@@ -1,7 +1,7 @@
 import { handlers, runCodeRequest } from "@query/auth";
 import { rateLimit, resolveClientIp } from "@query/api";
 import { siteOrigin } from "@query/core/server";
-import { CODES_BUSY, CODES_PAUSED } from "@/lib/email-sign-in";
+import { CODES_BUSY, CODES_PAUSED, EMAIL_LIMITED } from "@/lib/email-sign-in";
 import type { NextRequest } from "next/server";
 
 export const { GET } = handlers;
@@ -12,6 +12,15 @@ export const { GET } = handlers;
 const codesBusy = () =>
   Response.json(
     { url: `${siteOrigin()}/login?error=${CODES_BUSY}` },
+    { status: 429 },
+  );
+
+// What the page reads when the mail account itself is out of quota. Not
+// CodesBusy: that is our own cap, with other ways in to offer, and this one
+// gets the "come back in an hour" popup.
+const emailLimited = () =>
+  Response.json(
+    { url: `${siteOrigin()}/login?error=${EMAIL_LIMITED}` },
     { status: 429 },
   );
 
@@ -43,10 +52,11 @@ export async function POST(request: NextRequest) {
   if (!rateLimit(`signin-email:${ip}`, 20, 0.01).allowed) return codesBusy();
 
   // Auth.js answers "sent" whatever the hook did, so ask the hook.
-  const { response, busy, linkOnly } = await runCodeRequest(ip, () =>
+  const { response, busy, linkOnly, limited } = await runCodeRequest(ip, () =>
     handlers.POST(request),
   );
   if (busy) return codesBusy();
+  if (limited) return emailLimited();
   return linkOnly ? linkSent(response) : response;
 }
 

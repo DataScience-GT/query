@@ -46,6 +46,8 @@ import type { HackathonStatus, ParticipantStatus } from "@query/db/constants";
 import { venueFormat } from "@/lib/venue-time";
 import { useIsClient } from "@/lib/use-is-client";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
+import { useEmailLimitDialog } from "@query/ui/EmailLimitDialog";
+import { SendProgress } from "@/components/admin/SendProgress";
 
 // What toLocaleString() prints in en-US, on the venue's clock.
 const DATE_TIME = { year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" } as const;
@@ -190,7 +192,12 @@ export function AttendeesTab({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkError, setBulkError] = useState<string | null>(null);
   const [emailProgress, setEmailProgress] = useState<string | null>(null);
+  /** How far a running mass send has got; null when none is running. */
+  const [sendRun, setSendRun] = useState<{ done: number; total: number } | null>(
+    null,
+  );
   const [emailSending, setEmailSending] = useState(false);
+  const emailLimit = useEmailLimitDialog();
   const [exporting, setExporting] = useState(false);
   /** True once the selection covers every matching row, not just this page. */
   const [selectedAllMatching, setSelectedAllMatching] = useState(false);
@@ -391,16 +398,18 @@ export function AttendeesTab({
       return;
 
     setBulkError(null);
+    setEmailProgress(null);
     setEmailSending(true);
     let approved = 0;
     let emailed = 0;
     let failed = 0;
+    let notEmailed = 0;
+    let reached = 0;
+    let limited = false;
 
     for (let i = 0; i < ids.length; i += MASS_EMAIL_BATCH) {
       const chunk = ids.slice(i, i + MASS_EMAIL_BATCH);
-      setEmailProgress(
-        `Sending ${i + 1}-${i + chunk.length} of ${ids.length}...`,
-      );
+      setSendRun({ done: i, total: ids.length });
       try {
         const result = await massAccept.mutateAsync({
           hackathonId,
@@ -409,6 +418,15 @@ export function AttendeesTab({
         approved += result.approved;
         emailed += result.emailed;
         failed += result.failedEmails.length;
+        notEmailed += result.notEmailed;
+        reached = i + chunk.length;
+        // The mail account is out of quota: every batch after this one would
+        // fail the same way, so stop here. The server left the people it did
+        // not reach unmarked, so a run later mails exactly them.
+        if (result.limited) {
+          limited = true;
+          break;
+        }
       } catch (error) {
         // Stop rather than continue: whatever broke this batch — a timeout, a
         // provider limit — will break the next one too, and every extra
@@ -420,8 +438,13 @@ export function AttendeesTab({
       }
     }
 
+    setSendRun(null);
+    if (limited) emailLimit.show();
+    const notStarted = ids.length - reached;
     setEmailProgress(
-      `Approved ${approved}. Emailed ${emailed}.${failed > 0 ? ` ${failed} could not be delivered.` : ""}`,
+      limited
+        ? `Paused at the email limit. Approved ${approved} and emailed ${emailed}. ${notEmailed} approved but not emailed yet${notStarted > 0 ? `, and ${notStarted} not started` : ""}. In an hour, select the approved applicants and use Accept and email again. Anyone already emailed is skipped.`
+        : `Approved ${approved}. Emailed ${emailed}.${failed > 0 ? ` ${failed} could not be delivered.` : ""}`,
     );
     setEmailSending(false);
     setSelectedIds(new Set());
@@ -451,6 +474,7 @@ export function AttendeesTab({
         participantIds: [participantId],
       });
       setEmailProgress(result.message);
+      if (result.limited) emailLimit.show();
     } catch (error) {
       setBulkError(error instanceof Error ? error.message : "Accept failed");
     }
@@ -561,6 +585,7 @@ export function AttendeesTab({
 
   return (
     <div className="space-y-8">
+      {emailLimit.dialog}
       {/* Its deadline and inputs are in the organiser's own time zone, which
           the server does not know: drawn after hydration so both agree. */}
       {isClient && (
@@ -737,6 +762,8 @@ export function AttendeesTab({
       {bulkError && (
         <Alert rule>That action did not go through: {bulkError}</Alert>
       )}
+
+      {sendRun && <SendProgress done={sendRun.done} total={sendRun.total} />}
 
       {emailProgress && (
         <p

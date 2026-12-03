@@ -14,6 +14,7 @@ import {
 } from "@query/ui/classes";
 import { MASS_EMAIL_BATCH } from "@query/api/email-limits";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
+import { useEmailLimitDialog } from "@query/ui/EmailLimitDialog";
 
 /**
  * Accept applicants in numbered waves: take the oldest N pending, approve them,
@@ -31,6 +32,7 @@ export function AcceptanceWaves({ hackathonId }: { hackathonId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
+  const emailLimit = useEmailLimitDialog();
 
   const { data: status } = trpc.hackathon.waveStatus.useQuery({ hackathonId });
   const acceptWave = trpc.hackathon.acceptWave.useMutation();
@@ -68,18 +70,27 @@ export function AcceptanceWaves({ hackathonId }: { hackathonId: string }) {
         return;
       }
 
+      // Accepting is committed; the mail is the part that can run out.
+      setResult(`Wave ${wave.wave}: ${wave.accepted} accepted. Emailing them…`);
+
       const sent = await sendEmails.mutateAsync({
         hackathonId,
         participantIds: wave.participantIds,
       });
 
+      if (sent.limited) emailLimit.show();
       setResult(
         `Wave ${wave.wave}: ${wave.accepted} accepted, ${sent.emailed} emailed.` +
+          (sent.limited
+            ? ` Paused at the email limit: ${sent.notEmailed} accepted but not emailed yet. In an hour, select them under Applications and use Accept and email. Anyone already emailed is skipped.`
+            : "") +
           (sent.failedEmails.length > 0
             ? ` ${sent.failedEmails.length} address(es) were rejected — press again to retry just those.`
             : ""),
       );
     } catch (e) {
+      // Not "Emailing them…" over an error that says the mail did not go.
+      setResult(null);
       setError(e instanceof Error ? e.message : "Wave failed");
     } finally {
       setBusy(false);
@@ -91,6 +102,7 @@ export function AcceptanceWaves({ hackathonId }: { hackathonId: string }) {
 
   return (
     <section className={sectionRule}>
+      {emailLimit.dialog}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
         <div>
           <h2 className={sectionTitle}>Acceptance waves</h2>

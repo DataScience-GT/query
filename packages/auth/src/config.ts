@@ -2,7 +2,7 @@ import type { NextAuthConfig } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
 import EmailProvider from "next-auth/providers/nodemailer";
 import { db } from "@query/db";
-import { NOREPLY_EMAIL, ORG_NAME_SPOKEN } from "@query/core";
+import { NOREPLY_EMAIL } from "@query/core";
 import { siteOrigin } from "@query/core/server";
 import { linkPaidPaymentByVerifiedEmail } from "@query/db/services/membership";
 import {
@@ -25,100 +25,37 @@ import { discordProviders, hasVerifiedDiscordEmail } from "./discord";
 import {
   currentClientIp,
   markCodesBusy,
+  markEmailLimited,
   markLinkOnly,
 } from "./sign-in-attempt";
+import { isMailLimited } from "./mail-limit";
+import { escapeHtml, renderShell } from "./email-shell";
 
+// The sign-in code in the shared shell (email-shell.ts), so it looks like the
+// rest of the club's mail. The code is one run of text, not a box per digit:
+// it can be selected and copied whole, and no client has to honour fixed sizes.
 function html(params: { code: string; host: string }) {
   const { code, host } = params;
-
-  const mainColor = "#10b981";
-  const backgroundColor = "#0f172a";
-  const textColor = "#f8fafc";
-
-  return `
-<body style="background: ${backgroundColor}; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 20px; margin: 0;">
-  <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background: ${backgroundColor}; max-width: 600px; margin: auto; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);">
-    <!-- Header with Gradient Border -->
-    <tr>
-      <td style="background: linear-gradient(90deg, #10b981 0%, #0ea5e9 100%); height: 4px;"></td>
-    </tr>
-
-    <!-- Content Area -->
-    <tr>
-      <td style="padding: 40px 20px; text-align: center; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255,255,255,0.05);">
-
-        <div style="margin-bottom: 24px;">
-           <h1 style="color: ${textColor}; font-size: 24px; font-weight: 300; letter-spacing: 1px; margin: 0;">DataScience<span style="font-weight: 600; color: ${mainColor};">GT</span></h1>
-        </div>
-
-        <h2 style="color: ${textColor}; font-size: 20px; font-weight: 400; margin-bottom: 16px;">Your Verification Code</h2>
-
-        <p style="color: #94a3b8; font-size: 15px; line-height: 1.6; margin-bottom: 24px;">
-          Enter this code on <strong>${host}</strong> to sign in. It expires in 10 minutes.
-        </p>
-
-        <!-- Code Display -->
-        <div style="margin: 32px auto; max-width: 320px;">
-          <table border="0" cellspacing="0" cellpadding="0" style="margin: auto;">
-            <tr>
-              ${code
-                .split("")
-                .map(
-                  (d) =>
-                    `<td style="padding: 0 4px;"><div style="width: 44px; height: 56px; background: rgba(16, 185, 129, 0.1); border: 2px solid rgba(16, 185, 129, 0.3); border-radius: 8px; font-size: 28px; font-weight: 700; color: ${mainColor}; line-height: 56px; text-align: center; font-family: 'Courier New', monospace;">${d}</div></td>`,
-                )
-                .join("")}
-            </tr>
-          </table>
-        </div>
-
-        <p style="color: #64748b; font-size: 12px; margin-top: 40px; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 20px;">
-          If you didn't request this email, you can safely ignore it.
-        </p>
-      </td>
-    </tr>
-
-    <!-- Footer -->
-    <tr>
-      <td style="text-align: center; padding: 20px; background: #020617; color: #475569; font-size: 11px;">
-        &copy; ${new Date().getFullYear()} ${ORG_NAME_SPOKEN}
-      </td>
-    </tr>
-  </table>
-</body>
-`;
+  return renderShell({
+    heading: "Your Verification Code",
+    bodyHtml: `<p style="margin: 0 0 16px 0;">Enter this code on <strong>${escapeHtml(host)}</strong> to sign in. It expires in 10 minutes.</p>
+            <p style="margin: 0 0 8px 0; font-family: 'Courier New', Courier, monospace; font-size: 32px; line-height: 40px; font-weight: 700; letter-spacing: 8px; color: #111827;">${escapeHtml(code)}</p>`,
+    note: "If you didn't request this email, you can safely ignore it.",
+  });
 }
 
 /** How long a sign-in link emailed to an address locked out of codes works. */
 const LINK_MAX_AGE_SECONDS = 60 * 60;
 
-const escapeHtml = (value: string) =>
-  value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-
 /** The email for an address locked out of codes: Auth.js's link, no code. */
 function linkHtml(params: { url: string; host: string }) {
-  const url = escapeHtml(params.url);
-  return `
-<body style="background: #0f172a; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 20px; margin: 0;">
-  <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background: #0f172a; max-width: 600px; margin: auto; border-radius: 16px; overflow: hidden;">
-    <tr><td style="background: linear-gradient(90deg, #10b981 0%, #0ea5e9 100%); height: 4px;"></td></tr>
-    <tr>
-      <td style="padding: 40px 20px; text-align: center; background: rgba(255, 255, 255, 0.03);">
-        <h2 style="color: #f8fafc; font-size: 20px; font-weight: 400; margin: 0 0 16px;">Use this link to sign in</h2>
-        <p style="color: #94a3b8; font-size: 15px; line-height: 1.6; margin: 0 0 24px;">
-          Codes for this address are paused for a while after too many wrong tries, so this email has a link, not a code. It works once and expires in an hour.
-        </p>
-        <a href="${url}" style="display: inline-block; background: #10b981; color: #052e16; font-weight: 600; text-decoration: none; padding: 12px 28px; border-radius: 8px;">Sign in to ${escapeHtml(params.host)}</a>
-        <p style="color: #64748b; font-size: 12px; margin-top: 32px;">If you didn't request this email, you can safely ignore it.</p>
-      </td>
-    </tr>
-  </table>
-</body>
-`;
+  return renderShell({
+    heading: "Use this link to sign in",
+    bodyHtml: `<p style="margin: 0 0 16px 0;">Codes for this address are paused for a while after too many wrong tries, so this email has a link, not a code. It works once and expires in an hour.</p>`,
+    ctaLabel: `Sign in to ${params.host}`,
+    ctaUrl: params.url,
+    note: "If you didn't request this email, you can safely ignore it.",
+  });
 }
 
 class CodeCapReached extends Error {}
@@ -312,7 +249,7 @@ export const authConfig: NextAuthConfig = {
           if (failed.length) {
             throw new Error(`Email(s) could not be sent`);
           }
-        } catch {
+        } catch (error) {
           // The row above now looks freshly issued; left in place it would make
           // the retry inside the next minute send nothing and report success.
           // (A link has no row of its own to take back.)
@@ -326,8 +263,18 @@ export const authConfig: NextAuthConfig = {
               )
               .catch(() => undefined);
           }
+          // Out of quota is not this address's fault. Whatever is thrown here
+          // reaches the page as `error=Configuration` (Auth.js logs the message
+          // and drops it), which reads as a problem with the address. So say it
+          // the way the busy caps do: mark the request, return, and let the
+          // route answer.
+          if (isMailLimited(error)) {
+            markEmailLimited();
+            return;
+          }
           throw new Error(
             "Failed to send verification email. Please try again later.",
+            { cause: error },
           );
         }
         // Only once it is sent: a failed send is an error, not a link.

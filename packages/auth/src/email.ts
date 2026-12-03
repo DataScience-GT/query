@@ -8,6 +8,7 @@ import {
   SITE_ORIGIN,
   VENUE_TZ,
 } from "@query/core";
+import { escapeHtml, renderShell } from "./email-shell";
 
 // Owns the pooled SMTP connection for the process. `pool: true` only does
 // anything if the transporter outlives the message — built per call, every
@@ -79,62 +80,6 @@ export class Mailer {
 
 /** One per process, so the pool is shared by every template below. */
 export const mailer = new Mailer();
-
-const escapeHtml = (value: string) =>
-  value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
-
-// The shared shell every transactional message uses, so an announcement looks
-// like it came from the same organisation as the acceptance.
-const renderShell = ({
-  heading,
-  bodyHtml,
-  ctaLabel,
-  ctaUrl,
-}: {
-  heading: string;
-  bodyHtml: string;
-  ctaLabel?: string;
-  ctaUrl?: string;
-}) => {
-  const mainColor = "#10b981";
-  const backgroundColor = "#0f172a";
-  const textColor = "#f8fafc";
-
-  const cta =
-    ctaLabel && ctaUrl
-      ? `<a href="${escapeHtml(ctaUrl)}" style="display: inline-block; padding: 14px 32px; background: ${mainColor}; color: #052e21; font-weight: 700; text-decoration: none; font-size: 14px; letter-spacing: 0.5px;">${escapeHtml(ctaLabel)}</a>`
-      : "";
-
-  return `
-<body style="background: ${backgroundColor}; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 20px; margin: 0;">
-  <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background: ${backgroundColor}; max-width: 600px; margin: auto; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);">
-    <tr>
-      <td style="background: linear-gradient(90deg, #10b981 0%, #0ea5e9 100%); height: 4px;"></td>
-    </tr>
-    <tr>
-      <td style="padding: 40px 20px; text-align: center; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255,255,255,0.05);">
-        <div style="margin-bottom: 24px;">
-          <h1 style="color: ${textColor}; font-size: 24px; font-weight: 300; letter-spacing: 1px; margin: 0;">DataScience<span style="font-weight: 600; color: ${mainColor};">GT</span></h1>
-        </div>
-        <h2 style="color: ${textColor}; font-size: 20px; font-weight: 400; margin-bottom: 16px;">${escapeHtml(heading)}</h2>
-        <div style="color: #94a3b8; font-size: 15px; line-height: 1.6; margin-bottom: 24px; text-align: left;">${bodyHtml}</div>
-        ${cta}
-      </td>
-    </tr>
-    <tr>
-      <td style="text-align: center; padding: 20px; background: #020617; color: #475569; font-size: 11px;">
-        &copy; ${new Date().getFullYear()} ${ORG_NAME_SPOKEN}
-      </td>
-    </tr>
-  </table>
-</body>
-  `;
-};
 
 // The Hacklytics look, for mail about a Hacklytics edition: the event site's
 // dark ground, bloom pink button and pixel wordmark (sites/hacklytics2027

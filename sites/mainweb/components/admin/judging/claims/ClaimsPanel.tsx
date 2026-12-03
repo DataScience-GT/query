@@ -22,10 +22,12 @@ import { eventMoment } from "@/components/hackathon/judging/event-time";
 import { OFFICER_POLL_MS } from "@/components/admin/judging/shared";
 import { useDebounced } from "@/components/admin/hackathons/points/use-debounced";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
+import { useEmailLimitDialog } from "@query/ui/EmailLimitDialog";
 
 type BatchResult = {
   sent: number;
   failed: string[];
+  limited: boolean;
   skipped: { memberId: string; reason: string }[];
 };
 
@@ -44,6 +46,7 @@ export function ClaimsPanel({ hackathonId }: { hackathonId: string }) {
   // send failed or was skipped sit behind it until the pass ends, so they do
   // not take every batch; the next pass retries them.
   const [cursor, setCursor] = useState<string | undefined>(undefined);
+  const emailLimit = useEmailLimitDialog();
   const [lastBatch, setLastBatch] = useState<BatchResult | null>(null);
   const [copied, setCopied] = useState<{
     memberId: string;
@@ -60,6 +63,8 @@ export function ClaimsPanel({ hackathonId }: { hackathonId: string }) {
     onSuccess: (result) => {
       setLastBatch(result);
       setCursor(result.nextCursor ?? undefined);
+      // The count under the button still says how many are left to email.
+      if (result.limited) emailLimit.show();
       void utils.judging.hacker.claimOverview.invalidate({ hackathonId });
     },
     onError: (e) => setError(trpcErrorMessage(e, "No emails were sent.")),
@@ -141,6 +146,7 @@ export function ClaimsPanel({ hackathonId }: { hackathonId: string }) {
 
   return (
     <div className="space-y-10">
+      {emailLimit.dialog}
       <section>
         <h2 className={sectionTitle}>Claims</h2>
         <p className={`mt-2 ${meta}`}>

@@ -5,6 +5,7 @@ import { trpc } from "@/lib/trpc";
 import { venueFormat } from "@/lib/venue-time";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import { Alert } from "@query/ui/Alert";
+import { useEmailLimitDialog } from "@query/ui/EmailLimitDialog";
 import {
   body,
   btnDanger,
@@ -112,9 +113,13 @@ export function RegistrationControls({
   );
 
   const [notifyError, setNotifyError] = React.useState<string | null>(null);
+  const emailLimit = useEmailLimitDialog();
 
   const notifyInterest = trpc.hackathon.notifyRegistrationOpen.useMutation({
     onSuccess: (result) => {
+      // The list above says how many are still waiting; pressing the button
+      // again after the hour sends only them.
+      if (result.limited) emailLimit.show();
       setNotifyError(
         result.failed.length > 0
           ? `${result.failed.length} address(es) were rejected by the mail provider: ${result.failed.slice(0, 5).join(", ")}`
@@ -132,6 +137,7 @@ export function RegistrationControls({
 
   return (
     <section>
+      {emailLimit.dialog}
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-6">
         <div>
           <h2 className={sectionTitle}>Registration</h2>

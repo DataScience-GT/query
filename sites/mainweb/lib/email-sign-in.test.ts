@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   CODES_BUSY,
   CODES_PAUSED,
+  EMAIL_LIMITED,
   emailSignInProblem,
+  isEmailLimited,
   linkOnlySent,
 } from "./email-sign-in";
 
@@ -80,5 +82,15 @@ describe("linkOnlySent", () => {
 
   it("does not count a problem with the send as a link", () => {
     expect(emailSignInProblem({ ok: true, url: `https://x/login?notice=${CODES_PAUSED}` }, { discord: false, inAppBrowser: false })).toBeNull();
+  });
+});
+
+describe("isEmailLimited", () => {
+  it("is true only for the error the route sends when the mail account is out of quota", () => {
+    expect(isEmailLimited({ ok: false, error: EMAIL_LIMITED })).toBe(true);
+    expect(isEmailLimited({ ok: false, error: CODES_BUSY })).toBe(false);
+    expect(isEmailLimited({ ok: false, error: "Configuration" })).toBe(false);
+    expect(isEmailLimited({ ok: true })).toBe(false);
+    expect(isEmailLimited(undefined)).toBe(false);
   });
 });
