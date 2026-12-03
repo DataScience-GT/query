@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { protectedProcedure, textUploadProcedure } from "../trpc";
 import type { admins, projectLeaders } from "@query/db";
 import { CacheKeys } from "./cache";
+import { isHackathonBanned } from "./hackathon-ban";
 import {
   isStaffRole,
   isBugTesterRole,
@@ -215,11 +216,7 @@ export const notHackathonBanned = protectedProcedure.use(
       const key = hackathonBanCacheKey(email);
       let banned = ctx.cache.get<boolean>(key);
       if (banned === null) {
-        const ban = await db.query.hackathonBans.findFirst({
-          where: { email: email.trim().toLowerCase() },
-          columns: { id: true },
-        });
-        banned = !!ban;
+        banned = await isHackathonBanned(db, email);
         ctx.cache.set(key, banned, 60);
       }
 

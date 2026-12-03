@@ -23,8 +23,8 @@ export const dynamic = "force-dynamic";
 /**
  * Starts the Discord link. Also the "Linked Roles Verification URL" in the
  * Discord developer portal, which sends no query: the edition then defaults to
- * the newest live one in which the signed-in user holds a role (a hacker who
- * confirmed they are coming, an approved judge, or a volunteer).
+ * the newest live one in which the signed-in user holds a role (an accepted
+ * hacker, an approved judge, or a volunteer).
  *
  *   ?hackathon=ID     optional
  *   ?ramadan=1|0      optional; absent keeps the stored choice

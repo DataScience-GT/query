@@ -271,6 +271,13 @@ export const statusProcedures = {
               picked.map((row) => row.id),
             ),
           );
+        // A linked Discord account is owed a sync, whatever this request
+        // reaches. A returning hacker linked at an earlier edition holds
+        // accepted: 0 until it runs.
+        await markDiscordRolesPending(
+          tx as unknown as DrizzleDB,
+          picked.map((row) => row.userId),
+        );
 
         return { wave, picked, full: false };
       });
@@ -287,6 +294,11 @@ export const statusProcedures = {
       }
 
       await autoAssignFoodGroups(db, input.hackathonId);
+      // After the flowers, so the metadata carries them.
+      await syncDiscordRolesFor(
+        db,
+        picked.map((row) => row.userId),
+      );
 
       await recordAdminAction(db, {
         userId: ctx.userId,
@@ -394,11 +406,24 @@ export const statusProcedures = {
               ne(hackathonParticipants.registrationStatus, "checked_in"),
             ),
           );
+        // A linked Discord account is owed a sync, whatever this request
+        // reaches.
+        await markDiscordRolesPending(
+          tx as unknown as DrizzleDB,
+          toAccept.map((participant) => participant.userId),
+        );
       });
 
       // Before the mail: a send of hundreds can die at the request limit, and the
-      // acceptances above are already committed.
-      if (toAccept.length > 0) await autoAssignFoodGroups(db, hackathonId);
+      // acceptances above are already committed. The Discord sync goes before it
+      // for the same reason.
+      if (toAccept.length > 0) {
+        await autoAssignFoodGroups(db, hackathonId);
+        await syncDiscordRolesFor(
+          db,
+          toAccept.map((participant) => participant.userId),
+        );
+      }
 
       const { sendAcceptanceEmail } = await import("@query/auth/email");
 

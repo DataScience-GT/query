@@ -30,7 +30,6 @@ function answer(over: Record<string, unknown> = {}) {
     enabled: true,
     eligible: true,
     roles: { ...NO_ROLES, hacker: true },
-    awaitingConfirmation: false,
     linked: false,
     username: null,
     foodGroup: FLOWER,
@@ -71,7 +70,7 @@ describe("DiscordCard bloom", () => {
 });
 
 describe("DiscordCard roles", () => {
-  it("lets a hacker who confirmed join, without calling it required", () => {
+  it("lets an accepted hacker join at once, without calling it required", () => {
     answer();
     const view = render();
     expect(view.textContent).toContain("Join the DS@GT Discord");
@@ -81,18 +80,13 @@ describe("DiscordCard roles", () => {
     );
   });
 
-  it("asks an accepted hacker who has not confirmed to confirm, and offers no invite", () => {
-    answer({
-      eligible: false,
-      roles: NO_ROLES,
-      awaitingConfirmation: true,
-    });
-    const view = render();
-    expect(view.textContent).toContain(
-      "Confirm you're coming to get the Discord invite.",
-    );
+  it("offers an accepted hacker the invite and their flower with no confirmation step", () => {
+    answer();
+    const view = render({ bloom: true });
+    expect(view.textContent).not.toContain("Confirm you're coming");
     expect(view.textContent).toContain("Your bloom: Lily");
-    expect(joinLink(view)).toBeUndefined();
+    expect(view.textContent).toContain("to get your flower role.");
+    expect(joinLink(view)).toBeDefined();
   });
 
   it("tells a judge joining is required and why", () => {
@@ -132,18 +126,17 @@ describe("DiscordCard roles", () => {
     expect(view.textContent).toContain("Unlink");
   });
 
-  it("keeps a hacker linked before the confirmation step linked, and still asks to confirm", () => {
+  it("keeps a linked person with no role linked, so they can unlink", () => {
     answer({
       eligible: false,
       roles: NO_ROLES,
-      awaitingConfirmation: true,
       linked: true,
       username: "ada",
     });
     const view = render();
     expect(view.textContent).toContain("Linked as @ada");
-    expect(view.textContent).toContain("Confirm you're coming");
     expect(view.textContent).toContain("Unlink");
+    expect(joinLink(view)).toBeUndefined();
   });
 
   it("draws nothing for someone with no role, or when it has no edition", () => {

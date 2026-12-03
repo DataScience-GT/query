@@ -543,7 +543,7 @@ export async function sendAcceptanceEmail({
     paragraphs: [
       `Congratulations! You have been accepted to participate in ${hackathonName}.`,
       "Head over to the Hackathon Hub to view the event details, find a team, and get ready to build.",
-      "Confirm you're coming in the Hackathon Hub, then join the Hacklytics Discord to get your flower role.",
+      "Join the Hacklytics Discord from the Hackathon Hub to get your flower role, and confirm you're coming there.",
     ],
     ctaLabel: "Go to Hackathon Hub",
     ctaUrl: `${host}/hackathons`,
