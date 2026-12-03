@@ -39,7 +39,7 @@ Root `turbo.json` defines `build`, `dev`, `lint`, `typecheck`, `test`, `format`,
 | `conventions` | [Conventions](./conventions.md) |
 | `run_check` | `pnpm turbo run lint`, `typecheck`, `test` or `build`, optionally for one workspace. `test` and `build` refuse a `DATABASE_URL` or `TEST_DATABASE_URL` that is not local |
 
-The code tools build a graph of `sites/`, `packages/` and `tooling/` with `@babel/parser` (TypeScript 7 has no JavaScript API), keep it in memory, and re-read only the files whose mtime changed. The first call parses every file, about 5 to 10 seconds. After that a call costs a directory walk, a fraction of a second. `graphify-out/` is a separate prebuilt graph from another tool, not used here and not updated with the code.
+The code tools build a graph of `sites/`, `packages/` and `tooling/` with `@babel/parser` (TypeScript 7 has no JavaScript API), keep it in memory, and re-read only the files whose mtime changed. The first call parses every file, about 5 to 10 seconds. After that a call costs a directory walk, a fraction of a second. `graphify-out/` is a separate graph from another tool that an agent builds on demand and deletes after use (see `AGENTS.md`). These tools do not read it.
 
 All but `run_check` only read files. The readers scan the source text rather than importing it, so they need no database or environment, and a change to how routers or schemas are written may need a matching change in `tooling/mcp/src`. Its tests run the readers against the repo and fail when they drift.
 
