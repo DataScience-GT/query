@@ -70,6 +70,17 @@ env:
   #   firebase apphosting:secrets:grantaccess GITHUB_REPO_CHECK_TOKEN
   # - variable: GITHUB_TOKEN
   #   secret: GITHUB_REPO_CHECK_TOKEN
+  # The backup for the judging schedule: when the built-in solver finds no
+  # schedule, the portal asks this CP-SAT service. App Hosting builds a
+  # Node-only container, so CP-SAT runs as its own private Cloud Run service
+  # (docs/judging/scheduler.md, "Deploy the CP-SAT service"). Left commented
+  # out because a URL that points nowhere would make every fallback wait out
+  # its timeout. Deploy the service first, grant this backend's service
+  # account roles/run.invoker on it, put its URL here and uncomment:
+  # - variable: JUDGING_CPSAT_URL
+  #   value: https://cpsat-REPLACE-ME.a.run.app
+  #   availability:
+  #     - RUNTIME
   # Discord: the same application serves Discord sign-in (login grants no roles)
   # and the link for accepted Hacklytics hackers (docs/features/discord.md).
   # Redirect URIs to register on the application:

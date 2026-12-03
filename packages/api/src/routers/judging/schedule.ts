@@ -20,6 +20,7 @@ import type { DrizzleDB } from "@query/db";
 import { createTRPCRouter } from "../../trpc";
 import { isAdmin, isAdminUpload } from "../../middleware/procedures";
 import { recordAdminAction } from "../../middleware/audit";
+import { rateLimitShared } from "../../middleware/security";
 import {
   assertHackathonExists,
   ensureJudgingConfig,
@@ -424,7 +425,7 @@ function solveInventory(
 function adviceOf(
   inventory: Inventory,
   roster: Roster,
-  solved: ReturnType<typeof solveInventory>,
+  solved: { inputs: PlanInputs; result: PlanResult },
   timing: ScheduleTiming,
 ) {
   const names = namesOf(inventory);
@@ -613,6 +614,102 @@ function describeJudging(
     source: read.judging.source,
   };
 }
+
+type BackupSchedule = {
+  inputs: PlanInputs;
+  key: string;
+  read: Extract<ReturnType<typeof readCpsatSolution>, { ok: true }>;
+  /** What the script printed: saveCpsat reads it again before it writes. */
+  solution: string;
+};
+
+/** Editions with a backup run going, on this server. */
+const backupRuns = new Set<string>();
+
+/**
+ * aamoghCPSolver on the edition, or null when it threw: it throws when a
+ * check of its own answer fails, and the backup covers for that.
+ */
+function solveOrNull(
+  inventory: Inventory,
+  timing: ScheduleTiming,
+  judges?: readonly JudgeInput[],
+) {
+  try {
+    return solveInventory(inventory, timing, judges);
+  } catch (error) {
+    // Nothing to schedule is for the organiser to hear, not for a backup.
+    if (error instanceof TRPCError) throw error;
+    // Deliberate operational logging: the backup covers for it, and this is
+    // the only record of what went wrong.
+    // oxlint-disable-next-line no-console
+    console.error("[Judging] aamoghCPSolver failed:", error);
+    return null;
+  }
+}
+
+/**
+ * Runs CP-SAT here on the edition's problem, starting from aamoghCPSolver's
+ * schedule when it has one, and reads what it printed the way an upload is
+ * read, so nothing the script says is taken on trust. `reason` is what the
+ * organiser is told when there is no schedule to show. A run takes a process
+ * for up to two minutes, so one edition has one run at a time: a second is
+ * refused while the first is going.
+ */
+async function runBackup(
+  hackathonId: string,
+  inventory: Inventory,
+  timing: ScheduleTiming,
+  judges: readonly JudgeInput[],
+  options: { seconds: number; signal?: AbortSignal },
+): Promise<({ ok: true } & BackupSchedule) | { ok: false; reason: string }> {
+  if (backupRuns.has(hackathonId)) {
+    throw new TRPCError({
+      code: "TOO_MANY_REQUESTS",
+      message:
+        "A backup run is already going for this event. Wait for it to finish, then try again.",
+    });
+  }
+  backupRuns.add(hackathonId);
+  try {
+    const built = solveOrNull(inventory, timing);
+    const hint = built?.result.ok ? built.result.placements : undefined;
+    const { inputs, fingerprint } = planOf(inventory, timing);
+    const run = await runCpsat(
+      cpsatProblem(inputs, fingerprint, hint, judges),
+      options,
+    );
+    if (run.status === "failed") return { ok: false, reason: run.reason };
+    if (run.status === "timedOut") {
+      return {
+        ok: false,
+        reason:
+          "CP-SAT ran out of time before finding a schedule. Give it more seconds, or download the problem and run the script with a larger --time-limit.",
+      };
+    }
+    // A proof of infeasibility is refused here with its reasons; a schedule
+    // has to pass the same checks as an upload.
+    const read = readCpsatSolution(inputs, fingerprint, run.solution, judges);
+    if (!read.ok) return { ok: false, reason: read.reason };
+    return {
+      ok: true,
+      inputs,
+      read,
+      solution: run.solution,
+      key: candidateKey(fingerprint, read.relaxed, read.placements),
+    };
+  } finally {
+    backupRuns.delete(hackathonId);
+  }
+}
+
+/**
+ * Whether the built-in solver's miss may be its own. A capacity or overload
+ * diagnostic is a proof that no schedule fits, which no solver can beat; a
+ * presentation left unplaced is only where its search gave up.
+ */
+const mayHaveMissed = (result: PlanResult) =>
+  !result.ok && result.diagnostics.every((d) => d.kind === "unplaced");
 
 /** The saved schedule with everything the board and the move pickers need. */
 async function loadBoard(
@@ -1190,9 +1287,12 @@ const scheduleExists = () =>
 
 export const judgingScheduleRouter = createTRPCRouter({
   /**
-   * Solves the edition for a timing without saving anything. The answer is
-   * deterministic, and `candidateKey` names it so save can tell whether it
-   * would write the same schedule.
+   * Solves the edition for a timing with aamoghCPSolver, without saving
+   * anything. The answer is deterministic, and `candidateKey` names it so
+   * save can tell whether it would write the same schedule. This is a query,
+   * so it never starts CP-SAT: when the solver misses without a proof, or
+   * throws, and this server can run CP-SAT, the miss says `backupPossible` and
+   * the planner follows it with solveCpsat.
    */
   preview: isAdmin
     .input(z.object({ hackathonId: uuid, timing: timingInput }))
@@ -1205,9 +1305,25 @@ export const judgingScheduleRouter = createTRPCRouter({
       const inventory = await readInventory(db, input.hackathonId);
       const names = namesOf(inventory);
       const roster = await readRoster(db, input.hackathonId, inventory, new Date());
-      const solved = solveInventory(inventory, input.timing, roster.judges);
-      const { inputs, result, key, proven, roomsLeftOut } = solved;
-      const advice = adviceOf(inventory, roster, solved, input.timing);
+      const solved = solveOrNull(inventory, input.timing, roster.judges);
+      const backupPossible =
+        (!solved || mayHaveMissed(solved.result)) && cpsatAvailable();
+      if (!solved && !backupPossible) {
+        throw preconditionFailed(
+          "The built-in solver stopped on an internal error and this server cannot run the backup solver, CP-SAT.",
+        );
+      }
+
+      // Nothing was solved when aamoghCPSolver threw: the plan is all there
+      // is to describe.
+      const { inputs, result, key, proven, roomsLeftOut } = solved ?? {
+        inputs: planOf(inventory, input.timing).inputs,
+        result: { ok: false, diagnostics: [] } satisfies PlanResult,
+        key: null,
+        proven: null,
+        roomsLeftOut: 0,
+      };
+      const advice = adviceOf(inventory, roster, { inputs, result }, input.timing);
 
       if (!result.ok) {
         return {
@@ -1220,7 +1336,10 @@ export const judgingScheduleRouter = createTRPCRouter({
           ok: false as const,
           relaxed: false,
           candidateKey: null,
-          diagnostics: explain(result.diagnostics, names),
+          diagnostics: solved
+            ? explain(result.diagnostics, names)
+            : ["The built-in solver stopped on an internal error."],
+          backupPossible,
           advice,
           summary: null,
           proven: null,
@@ -1234,6 +1353,7 @@ export const judgingScheduleRouter = createTRPCRouter({
         candidateKey: key!,
         proven,
         advice,
+        solver: "ts" as const,
       };
     }),
 
@@ -1353,6 +1473,7 @@ export const judgingScheduleRouter = createTRPCRouter({
         ...written,
         relaxed: result.relaxed,
         reducedBreaks: result.reducedBreaks.length,
+        solver: "ts",
       };
 
       await recordAdminAction(db, {
@@ -1535,10 +1656,14 @@ export const judgingScheduleRouter = createTRPCRouter({
 
   /**
    * Runs CP-SAT here on the problem cpsatProblem would download, starting
-   * from aamoghCPSolver's schedule, and shows the result the way previewCpsat
-   * does. `solution` is what the script printed: saveCpsat takes it back and
+   * from aamoghCPSolver's schedule when it has one, and shows the result the
+   * way previewCpsat does. The planner calls it by itself when preview misses
+   * and says a backup is possible; the CP-SAT panel calls it for a longer
+   * search. `solution` is what the script printed: saveCpsat takes it back and
    * checks it again, exactly as it does an upload. The script is stopped if
-   * the request is abandoned (a closed tab) before it ends.
+   * the request is abandoned (a closed tab) before it ends. A run is a
+   * mutation, so bug testers cannot start one; each person is held to a few
+   * runs a minute, and each edition to one at a time.
    */
   solveCpsat: isAdmin
     .input(
@@ -1562,39 +1687,36 @@ export const judgingScheduleRouter = createTRPCRouter({
         throw preconditionFailed(CPSAT_UNAVAILABLE);
       }
 
+      // Each run holds a process for up to two minutes, here or on the
+      // service. A burst covers trying a few timings; after that, one every
+      // half minute.
+      const limit = await rateLimitShared(`judging-backup:${ctx.userId}`, 5, 1 / 30);
+      if (!limit.allowed) {
+        throw new TRPCError({
+          code: "TOO_MANY_REQUESTS",
+          message: "Too many backup runs in a row. Wait a minute, then try again.",
+        });
+      }
+
       const inventory = await readInventory(db, input.hackathonId);
-      const { inputs, result, fingerprint } = solveInventory(inventory, input.timing);
       const roster = await readRoster(db, input.hackathonId, inventory, new Date());
-      const run = await runCpsat(
-        cpsatProblem(
-          inputs,
-          fingerprint,
-          result.ok ? result.placements : undefined,
-          roster.judges,
-        ),
-        { seconds: input.seconds, signal },
-      );
-      if (run.status === "failed") {
-        throw badRequest(run.reason);
-      }
-      if (run.status === "timedOut") {
-        throw badRequest(
-          "CP-SAT ran out of time before finding a schedule. Give it more seconds, or download the problem and run the script with a larger --time-limit.",
-        );
-      }
-      // A proof of infeasibility is refused here with its reasons; a schedule
-      // has to pass the same checks as an upload.
-      const { read, key } = readUpload(
-        inventory,
-        input.timing,
-        run.solution,
-        roster.judges,
-      );
+      const run = await runBackup(input.hackathonId, inventory, input.timing, roster.judges, {
+        seconds: input.seconds,
+        signal,
+      });
+      if (!run.ok) throw badRequest(run.reason);
       return {
-        ...describePlan(read, inputs, namesOf(inventory), input.timing),
-        candidateKey: key,
-        solverStatus: read.status,
-        judging: describeJudging(read, roster.judges, inputs.tasks.length),
+        ...describePlan(run.read, run.inputs, namesOf(inventory), input.timing),
+        candidateKey: run.key,
+        advice: adviceOf(
+          inventory,
+          roster,
+          { inputs: run.inputs, result: run.read },
+          input.timing,
+        ),
+        solver: "cp-sat" as const,
+        solverStatus: run.read.status,
+        judging: describeJudging(run.read, roster.judges, run.inputs.tasks.length),
         solution: run.solution,
       };
     }),
