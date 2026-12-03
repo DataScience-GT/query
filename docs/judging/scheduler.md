@@ -97,7 +97,7 @@ CP-SAT is Google OR-Tools' constraint solver, driven by a Python script at `pack
 | Piece | File | Job |
 | --- | --- | --- |
 | Bridge | `cpsat-bridge.ts` | Builds the problem file (`cpsatProblem`, `cpsatAssignmentProblem`) and reads the answer (`readCpsatSolution`, `readCpsatAssignments`). Nothing from the script is trusted: it must carry the current fingerprint and pass `validateSchedule`; its judges pass `validateJudgeAssignment`. |
-| Runner | `cpsat-runner.ts` | Spawns the script on this server when `JUDGING_CPSAT_PYTHON` is set (and `JUDGING_CPSAT_SCRIPT` or the in-repo script is found). Time limit per attempt is 5 to 60 seconds, default 20 (`CPSAT_SECONDS`). Without the variable, `cpsatAvailable()` is false. |
+| Runner | `cpsat-runner.ts` | Runs the script one of two ways. With `JUDGING_CPSAT_URL` set it posts the problem to the CP-SAT service ([deploy it](#deploy-the-cp-sat-service)); production does this. Otherwise it spawns the script on this server when `JUDGING_CPSAT_PYTHON` is set (and `JUDGING_CPSAT_SCRIPT` or the in-repo script is found). The URL wins when both are set. Time limit per attempt is 5 to 60 seconds, default 20 (`CPSAT_SECONDS`). With neither variable, `cpsatAvailable()` is false. |
 
 ### The automatic backup
 
@@ -115,11 +115,64 @@ On a miss, and only when `cpsatAvailable()`, `preview` runs CP-SAT once with the
 
 `CpsatPanel.tsx` stays below the preview for a longer search or an offline run, and the normal case never needs it:
 
-- `cpsatProblem` downloads `problem.json` (with the in-app schedule as a hint when one was found), the organiser runs `CPSAT_COMMAND` on a laptop, and uploads the result with `previewCpsat` and `saveCpsat`. Where the server has no Python and OR-Tools, this is the only way CP-SAT can help.
-- `solveCpsat` runs the script on the server when it is available, with a time limit the organiser picks (up to 60 seconds), then the result is previewed and saved exactly like an upload.
+- `cpsatProblem` downloads `problem.json` (with the in-app schedule as a hint when one was found), the organiser runs `CPSAT_COMMAND` on a laptop, and uploads the result with `previewCpsat` and `saveCpsat`. Where the server has neither Python and OR-Tools nor the CP-SAT service, this is the only way CP-SAT can help.
+- `solveCpsat` runs the script (here or on the service) when it is available, with a time limit the organiser picks (up to 60 seconds), then the result is previewed and saved exactly like an upload.
 - `assignJudges` (the "Assign judges" button, below) uses CP-SAT for the judge stage when the server can run it, and otherwise the in-app assigner.
 
 `saveCpsat` goes through the same `writeSchedule` transaction as `save` and records `solver: "cp-sat"` in the audit entry.
+
+## Deploy the CP-SAT service
+
+App Hosting builds a Node-only container, so the portal cannot run `cpsat.py` there. In production the backup runs as its own private Cloud Run service, `packages/api/scripts/judging-schedule/server.py`, built by the `Dockerfile` beside it. It is the same `cpsat.py` the laptop route runs, not a copy. `cpsat-runner.ts` posts the problem to it when `JUDGING_CPSAT_URL` is set and reads the answer like a local run.
+
+| Piece | Detail |
+| --- | --- |
+| Request | `POST /solve?seconds=20`, the problem JSON as the body. `seconds` is held to 5 to 60 and the body to 8 MiB, whatever the portal sends. |
+| Answer | `200 {"exitCode", "stdout", "stderr"}`: the script's exit code (0 solved, 2 none exists, 3 out of time, 1 bad input), the solution it printed, and the end of its log. `GET /healthz` answers 200. |
+| Sign-in | Cloud Run checks the caller, not the code. The portal sends a Google identity token for the service's address, fetched from the metadata server (no new dependency). Only the App Hosting backend's service account may call it. |
+| Waiting | The portal waits as long as a local run may last (`CPSAT_SECONDS` limit times its attempts, plus 60) and 30 seconds more for a cold start. The service stops the script at its worst case, three time limits plus 60 seconds. |
+| Local | `PORT=8080 python -I packages/api/scripts/judging-schedule/server.py`, then `JUDGING_CPSAT_URL=http://127.0.0.1:8080`. A local address gets no token. |
+
+The commands the owner runs, from the repo root. The project, region and service account come from `apphosting.yaml` (`dsgt-website`, `us-east4`, `firebase-app-hosting-compute@dsgt-website.iam.gserviceaccount.com`).
+
+```bash
+# 1. Build and deploy a private service. The first run offers to create the
+#    cloud-run-source-deploy Artifact Registry repository: answer yes.
+gcloud run deploy cpsat \
+  --project dsgt-website --region us-east4 \
+  --source packages/api/scripts/judging-schedule \
+  --no-allow-unauthenticated \
+  --cpu 4 --memory 2Gi --concurrency 1 \
+  --min-instances 0 --max-instances 3 --timeout 300
+
+# 2. Let the App Hosting backend call it, and nobody else. Check first that
+#    this is the backend's runtime account (the backend is named `query`).
+gcloud run services describe query --project dsgt-website --region us-east4 \
+  --format 'value(spec.template.spec.serviceAccountName)'
+gcloud run services add-iam-policy-binding cpsat \
+  --project dsgt-website --region us-east4 \
+  --member serviceAccount:firebase-app-hosting-compute@dsgt-website.iam.gserviceaccount.com \
+  --role roles/run.invoker
+
+# 3. Read the service's address.
+URL=$(gcloud run services describe cpsat --project dsgt-website --region us-east4 \
+  --format 'value(status.url)')
+echo "$URL"
+
+# 4. Smoke check the service itself: the first two succeed, the third is refused.
+TOKEN=$(gcloud auth print-identity-token)
+curl -s -H "Authorization: Bearer $TOKEN" "$URL/healthz"
+curl -s -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  --data-binary @packages/api/scripts/judging-schedule/example-problem.json \
+  "$URL/solve?seconds=10" | head -c 300
+curl -s -o /dev/null -w '%{http_code}\n' "$URL/healthz"
+```
+
+Expect `{"status": "ok"}`, then `{"exitCode": 0, "stdout": "{\n  \"format\": \"query-judging-schedule-solution\"...`, then `403`. Step 4 uses the owner's own login, so that account needs `roles/run.invoker` as well unless it is a project Owner.
+
+Then point the portal at it: in `apphosting.yaml`, uncomment `JUDGING_CPSAT_URL`, set it to `$URL` (no path), and roll the backend out as usual. The URL is left commented in the repo on purpose: one that points nowhere would make every fallback wait out its timeout. To check from the app, open the Schedule tab of the judging console: with the variable set, the CP-SAT panel offers "Solve with CP-SAT" (`cpsatAvailability` is true), and pressing it runs through the service.
+
+Redeploy with the same step 1 whenever `cpsat.py` or its problem format changes. The `ortools` version is pinned in the `Dockerfile`; `test_cpsat.py` and `test_server.py` run against it with `python -I -m unittest` from the script folder (`test_cpsat.py` takes a quarter of an hour). Nothing in CI builds or tests the service.
 
 ## Assigning judges
 
