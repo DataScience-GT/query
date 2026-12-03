@@ -3,6 +3,7 @@
 // flow and the portal. See docs/features/discord.md.
 
 import type { DrizzleDB } from "@query/db";
+import { isHackathonBanned } from "../../middleware/hackathon-ban";
 import { isExpiredAdmin } from "../../types/portal-context";
 import { approvedVolunteerEditions } from "../volunteer";
 import { foodGroupByKey } from "./config";
@@ -67,9 +68,17 @@ const isApplicantEdition = (status: string) =>
 const holdsDesk = (staff: boolean, hackathonStatus: string) =>
   staff && isVolunteerEdition(hackathonStatus);
 
-/** The roles one person holds in one edition, from what the database says. */
+/**
+ * The roles one person holds in one edition, from what the database says. A
+ * banned person holds no hacker role however their row reads: acceptance can
+ * land after a ban (a status change does not check bans), and a role that is
+ * given on `approved` alone has no attendance step to be refused at. Judge and
+ * volunteer follow their own rows, which banning already acts on.
+ */
 export function rolesFor(input: {
   participant: { registrationStatus: string | null | undefined } | null;
+  /** The email is on the hackathon ban list. */
+  banned: boolean;
   judge: boolean;
   /** An active, unexpired volunteer staff tier. */
   staff: boolean;
@@ -82,7 +91,9 @@ export function rolesFor(input: {
   if (isOverEdition(input.hackathonStatus)) return { ...NO_ROLES };
   return {
     hacker:
-      !!input.participant && isAcceptedHacker(input.participant.registrationStatus),
+      !input.banned &&
+      !!input.participant &&
+      isAcceptedHacker(input.participant.registrationStatus),
     judge: input.judge,
     volunteer:
       holdsDesk(input.staff, input.hackathonStatus) ||
@@ -188,6 +199,15 @@ async function isVolunteer(db: DrizzleDB, userId: string): Promise<boolean> {
   return !!admin && !isExpiredAdmin(admin);
 }
 
+/** Whether the person's account email is on the hackathon ban list. */
+async function isBanned(db: DrizzleDB, userId: string): Promise<boolean> {
+  const user = await db.query.users.findFirst({
+    where: { id: userId },
+    columns: { email: true },
+  });
+  return !!user && (await isHackathonBanned(db, user.email));
+}
+
 /**
  * Everything the Discord step knows about one person for one edition. With a
  * hackathon id, that edition, even when they hold no role there (the portal
@@ -206,7 +226,7 @@ export async function discordContext(
       columns: HACKATHON_COLUMNS,
     });
     if (!hackathon) return null;
-    const [participant, judge, staff, approved] = await Promise.all([
+    const [participant, judge, staff, approved, banned] = await Promise.all([
       db.query.hackathonParticipants.findFirst({
         where: { hackathonId, userId },
         columns: PARTICIPANT_COLUMNS,
@@ -217,12 +237,14 @@ export async function discordContext(
       }),
       isVolunteer(db, userId),
       approvedVolunteerEditions(db, userId, hackathonId),
+      isBanned(db, userId),
     ]);
     return {
       hackathon: { id: hackathon.id, name: hackathon.name },
       participant: participant ?? null,
       roles: rolesFor({
         participant: participant ?? null,
+        banned,
         judge: !!judge,
         staff,
         approvedVolunteer: approved.length > 0,
@@ -232,9 +254,10 @@ export async function discordContext(
     };
   }
 
-  const [staff, approvedIds] = await Promise.all([
+  const [staff, approvedIds, banned] = await Promise.all([
     isVolunteer(db, userId),
     approvedVolunteerEditions(db, userId),
+    isBanned(db, userId),
   ]);
   const [participants, judgeRows, volunteerEditions] = await Promise.all([
     db.query.hackathonParticipants.findMany({
@@ -297,6 +320,7 @@ export async function discordContext(
           participant,
           roles: rolesFor({
             participant,
+            banned,
             judge,
             staff,
             approvedVolunteer: approvedIds.includes(edition.id),

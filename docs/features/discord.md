@@ -10,7 +10,7 @@ Three roles, held independently. One person can hold several, and the site publi
 
 | Role | Who | Joining is |
 | --- | --- | --- |
-| Hacker | A participant whose status is `approved` or `checked_in`, from the moment they are accepted. "I'm coming" on the hackathon Overview (`attendance_confirmed_at`) is attendance tracking only and gates nothing here. | Optional |
+| Hacker | A participant whose status is `approved` or `checked_in`, from the moment they are accepted. "I'm coming" on the hackathon Overview (`attendance_confirmed_at`) is attendance tracking only and gates nothing here. A banned email (`hackathon_ban`) holds no hacker role whatever the row says, since a status change can accept someone after a ban; judge and volunteer are left to their own rows. | Optional |
 | Judge | A `judge` row for that edition with `is_active` true, which is what approval sets. A pending, rejected or removed judge holds nothing. | Required |
 | Volunteer | An active, unexpired `admin` row with role `volunteer` (added on the staff page). Volunteers are org-wide, not per edition, so the role applies to any edition that is `open`, `closed` or `in_progress`: registration has opened and the event is not over. Not a draft, an announcement, a finished or a cancelled edition. Full staff are not volunteers. Also an `approved` volunteer application for that edition (`isApprovedVolunteer`), from the announcement until the edition is over; a decline, a withdrawal or a pending application holds nothing. Either one is enough. | Required |
 

@@ -126,6 +126,7 @@ describe("discord roles", () => {
     const rolesIn = (registrationStatus: string) =>
       rolesFor({
         participant: hacker(registrationStatus),
+        banned: false,
         judge: false,
         staff: false,
         approvedVolunteer: false,
@@ -141,6 +142,7 @@ describe("discord roles", () => {
   it("holds each role independently, and any combination", () => {
     const base = {
       participant: null,
+      banned: false,
       judge: false,
       staff: false,
       approvedVolunteer: false,
@@ -161,10 +163,24 @@ describe("discord roles", () => {
     ).toEqual({ hacker: false, judge: true, volunteer: false });
   });
 
+  it("takes the hacker role from a banned person and leaves judge and volunteer alone", () => {
+    expect(
+      rolesFor({
+        participant: hacker("approved"),
+        banned: true,
+        judge: true,
+        staff: true,
+        approvedVolunteer: false,
+        hackathonStatus: "open",
+      }),
+    ).toEqual({ hacker: false, judge: true, volunteer: true });
+  });
+
   it("gives the volunteer staff tier a role only while the edition is open or live", () => {
     const volunteerIn = (hackathonStatus: string) =>
       rolesFor({
         participant: null,
+        banned: false,
         judge: false,
         staff: true,
         approvedVolunteer: false,
@@ -180,6 +196,7 @@ describe("discord roles", () => {
     const applicantIn = (hackathonStatus: string) =>
       rolesFor({
         participant: null,
+        banned: false,
         judge: false,
         staff: false,
         approvedVolunteer: true,
@@ -198,6 +215,7 @@ describe("discord roles", () => {
       expect(
         rolesFor({
           participant: hacker("approved"),
+          banned: false,
           judge: true,
           staff: true,
           approvedVolunteer: true,

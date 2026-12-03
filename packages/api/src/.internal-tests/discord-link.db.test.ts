@@ -394,6 +394,65 @@ describe.skipIf(!URL)("discord link against a real database", () => {
       });
     });
 
+    // Acceptance can land after a ban (a status change does not check bans), so
+    // an `approved` row alone must not earn a banned person the hacker role.
+    it("a banned person with an approved row holds no hacker role and cannot link", async () => {
+      const h = await makeHackathon("banned");
+      const u = await makeUser("banned");
+      const p = await makeParticipant(h.id, u);
+      const email = `${u}@example.test`;
+      // The address is stored in whatever case the account has; bans are lowercase.
+      await S.db!
+        .update(S.users)
+        .set({ email: email.toUpperCase() })
+        .where(ops.eq(S.users.id, u));
+      await S.db!.insert(S.hackathonBans).values({ email, reason: "test" });
+      try {
+        for (const edition of [h.id, null]) {
+          const context = await svc.discordContext(S.db as any, u, edition);
+          expect(context?.roles.hacker ?? false).toBe(false);
+          expect(await svc.resolveConnectTarget(S.db as any, u, edition)).toBeNull();
+        }
+        const context = await svc.discordContext(S.db as any, u, h.id);
+        expect(
+          svc.roleMetadata(context!.roles, await svc.hackerPayload(S.db as any, context!, null)),
+        ).toEqual({ accepted: 0, food_group: 0, ramadan: 0, judge: 0, volunteer: 0 });
+        expect((await row(p.id)).foodGroup).toBeNull();
+
+        const mine = await hackathonAs(u).myDiscord({ hackathonId: h.id });
+        expect(mine).toMatchObject({
+          eligible: false,
+          roles: { hacker: false, judge: false, volunteer: false },
+        });
+
+        const f = discordFetch({ meId: `d-banned-${suffix}` });
+        expect(await link(u, h.id, f)).toEqual({ ok: false, reason: "not_accepted" });
+        expect(f.calls.some((c) => c.url.endsWith("/role-connection"))).toBe(false);
+      } finally {
+        await S.db!.delete(S.hackathonBans).where(ops.eq(S.hackathonBans.email, email));
+      }
+      // Lifting the ban is the only difference: the same row now holds the role.
+      expect(await svc.resolveConnectTarget(S.db as any, u, h.id)).not.toBeNull();
+    });
+
+    it("a ban takes only the hacker role: a banned approved judge still holds judge", async () => {
+      const h = await makeHackathon("banned-judge");
+      const u = await makeUser("banned-judge");
+      await makeParticipant(h.id, u);
+      await makeJudge(h.id, u);
+      const email = `${u}@example.test`;
+      await S.db!.insert(S.hackathonBans).values({ email, reason: "test" });
+      try {
+        const context = await svc.discordContext(S.db as any, u, h.id);
+        expect(context?.roles).toEqual({ hacker: false, judge: true, volunteer: false });
+        const f = discordFetch({ meId: `d-banned-judge-${suffix}` });
+        expect(await link(u, h.id, f)).toMatchObject({ ok: true, home: "judge" });
+        expect(sent(f)).toEqual({ accepted: 0, food_group: 0, ramadan: 0, judge: 1, volunteer: 0 });
+      } finally {
+        await S.db!.delete(S.hackathonBans).where(ops.eq(S.hackathonBans.email, email));
+      }
+    });
+
     it("an approved judge with no registration can link and gets judge, with the hacker values at 0", async () => {
       const h = await makeHackathon("judge");
       const u = await makeUser("judge");
