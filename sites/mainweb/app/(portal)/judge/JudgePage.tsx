@@ -69,6 +69,11 @@ function ApplicationActions({
               save.mutate({ hackathonId, canAttendInPerson: value === "Yes" });
             }}
           />
+          <p className={`mt-2 ${fieldHint}`}>
+            Judging takes place on Sunday only. You&apos;re welcome to join us
+            earlier in the weekend, but nothing is scheduled for judges before
+            Sunday.
+          </p>
           {error && (
             <p role="alert" className={`mt-2 ${fieldHint}`}>
               {error}
