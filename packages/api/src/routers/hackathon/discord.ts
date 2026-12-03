@@ -13,7 +13,6 @@ import {
   foodGroupByKey,
   hasDiscordRole,
   isAcceptedHacker,
-  isConfirmedHacker,
   NO_ROLES,
   storedLink,
   unlinkDiscord,
@@ -22,10 +21,10 @@ import {
 export const hackathonDiscordRouter = createTRPCRouter({
   // With a hackathon id, that edition. Without one (the judge page and the
   // check-in desk have none), the newest live edition in which the person
-  // holds a role. `eligible` means a role applies and they may link. A hacker
-  // who is accepted but has not said "I'm coming" is not eligible yet:
-  // `awaitingConfirmation` is what tells the portal to ask for it. Their
-  // flower is shown either way, because it is also their meal wave.
+  // holds a role. `eligible` means a role applies and they may link; an
+  // accepted hacker is eligible at once, without saying "I'm coming". Their
+  // flower is shown whether or not they link, because it is also their meal
+  // wave.
   myDiscord: protectedProcedure
     .input(z.object({ hackathonId: z.string().uuid().optional() }))
     .query(async ({ ctx, input }) => {
@@ -43,7 +42,6 @@ export const hackathonDiscordRouter = createTRPCRouter({
           enabled,
           eligible: false,
           roles: NO_ROLES,
-          awaitingConfirmation: false,
           linked: false,
           username: null,
           foodGroup: null,
@@ -66,7 +64,6 @@ export const hackathonDiscordRouter = createTRPCRouter({
         enabled,
         eligible: hasDiscordRole(roles),
         roles,
-        awaitingConfirmation: !!participant && accepted && !isConfirmedHacker(participant),
         linked: !!link,
         username: link?.username ?? null,
         foodGroup,

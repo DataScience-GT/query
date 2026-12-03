@@ -5,7 +5,7 @@ import { discordConfig, FOOD_GROUPS, foodGroupByKey } from "./config";
 import { autoAssignFoodGroups, pickFoodGroup } from "./food-group";
 import {
   hasDiscordRole,
-  isConfirmedHacker,
+  isAcceptedHacker,
   NO_ROLES,
   ramadanFlag,
   roleMetadata,
@@ -114,18 +114,27 @@ describe("ramadanFlag and config", () => {
 });
 
 describe("discord roles", () => {
-  const at = new Date("2027-02-01T00:00:00Z");
-  const hacker = (registrationStatus: string, attendanceConfirmedAt: Date | null) => ({
-    registrationStatus,
-    attendanceConfirmedAt,
-  });
+  const hacker = (registrationStatus: string) => ({ registrationStatus });
 
-  it("makes a hacker eligible only once they said they are coming, or are checked in", () => {
-    expect(isConfirmedHacker(hacker("approved", null))).toBe(false);
-    expect(isConfirmedHacker(hacker("approved", at))).toBe(true);
-    expect(isConfirmedHacker(hacker("checked_in", null))).toBe(true);
+  it("makes a hacker eligible once accepted, with no answer to \"I'm coming\" needed", () => {
+    expect(isAcceptedHacker("approved")).toBe(true);
+    expect(isAcceptedHacker("checked_in")).toBe(true);
+    for (const status of ["pending", "waitlisted", "rejected", null, undefined]) {
+      expect(isAcceptedHacker(status)).toBe(false);
+    }
+    // The role follows the status alone: an accepted hacker holds it, nobody else.
+    const rolesIn = (registrationStatus: string) =>
+      rolesFor({
+        participant: hacker(registrationStatus),
+        judge: false,
+        staff: false,
+        approvedVolunteer: false,
+        hackathonStatus: "open",
+      }).hacker;
+    expect(rolesIn("approved")).toBe(true);
+    expect(rolesIn("checked_in")).toBe(true);
     for (const status of ["pending", "waitlisted", "rejected"]) {
-      expect(isConfirmedHacker(hacker(status, at))).toBe(false);
+      expect(rolesIn(status)).toBe(false);
     }
   });
 
@@ -145,10 +154,10 @@ describe("discord roles", () => {
       volunteer: true,
     });
     expect(
-      rolesFor({ ...base, participant: hacker("approved", at), judge: true, staff: true }),
+      rolesFor({ ...base, participant: hacker("approved"), judge: true, staff: true }),
     ).toEqual({ hacker: true, judge: true, volunteer: true });
     expect(
-      rolesFor({ ...base, participant: hacker("approved", null), judge: true }),
+      rolesFor({ ...base, participant: hacker("pending"), judge: true }),
     ).toEqual({ hacker: false, judge: true, volunteer: false });
   });
 
@@ -188,7 +197,7 @@ describe("discord roles", () => {
     for (const hackathonStatus of ["completed", "cancelled"]) {
       expect(
         rolesFor({
-          participant: hacker("approved", at),
+          participant: hacker("approved"),
           judge: true,
           staff: true,
           approvedVolunteer: true,
@@ -220,7 +229,7 @@ describe("discord roles", () => {
       ...ZERO_METADATA,
       volunteer: 1,
     });
-    // A flower is never sent to somebody who is not a confirmed hacker.
+    // A flower is never sent to somebody who is not an accepted hacker.
     expect(
       roleMetadata({ hacker: false, judge: true, volunteer: false }, { foodGroup: 4, ramadan: 1 }),
     ).toEqual({ ...ZERO_METADATA, judge: 1 });

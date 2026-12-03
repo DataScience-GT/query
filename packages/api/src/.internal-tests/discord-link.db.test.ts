@@ -15,7 +15,7 @@ import type * as DiscordSvc from "../services/discord";
 /**
  * Real-Postgres test for the Discord link: balanced food groups, the
  * Linked Roles callback with a mocked fetch (Discord is never called), who may
- * link (confirmed hackers, approved judges, volunteers), the default edition
+ * link (accepted hackers, approved judges, volunteers), the default edition
  * for the verification URL, unlink, and the admin bits.
  * Needs TEST_DATABASE_URL (disposable; never Neon or production).
  */
@@ -85,8 +85,6 @@ describe.skipIf(!URL)("discord link against a real database", () => {
         hackathonId,
         userId,
         registrationStatus: "approved",
-        // Said "I'm coming": the Discord step waits for it.
-        attendanceConfirmedAt: new Date(),
         ramadanFasting: "Yes",
         ...extra,
       })
@@ -322,7 +320,7 @@ describe.skipIf(!URL)("discord link against a real database", () => {
     });
   });
 
-  describe("who may link: hackers who confirmed, approved judges, volunteers", () => {
+  describe("who may link: accepted hackers, approved judges, volunteers", () => {
     const makeJudge = async (hackathonId: string, userId: string, isActive = true) => {
       const [judge] = await S.db!
         .insert(S.judges)
@@ -343,47 +341,28 @@ describe.skipIf(!URL)("discord link against a real database", () => {
           .where(ops.eq(S.discordLinks.userId, userId))
       )[0];
 
-    it("an accepted hacker who has not said they are coming cannot link or get an invite", async () => {
+    it("an accepted hacker links and gets the invite without saying they are coming", async () => {
       const h = await makeHackathon("rsvp");
       const u = await makeUser("rsvp");
-      const p = await makeParticipant(h.id, u, { attendanceConfirmedAt: null });
-      const f = discordFetch();
-      expect(await link(u, h.id, f, null, "invite")).toEqual({
-        ok: false,
-        reason: "not_accepted",
-      });
-      expect(f.calls).toHaveLength(0);
-      expect(await svc.resolveConnectTarget(S.db as any, u, h.id)).toBeNull();
-      expect(await svc.resolveConnectTarget(S.db as any, u, null)).toBeNull();
+      const p = await makeParticipant(h.id, u);
+      expect(p.attendanceConfirmedAt).toBeNull();
+      expect(await svc.resolveConnectTarget(S.db as any, u, h.id)).not.toBeNull();
+      expect(await svc.resolveConnectTarget(S.db as any, u, null)).not.toBeNull();
 
-      // The portal still shows them their flower (it is their meal wave) and
-      // asks for the answer.
       const mine = await hackathonAs(u).myDiscord({ hackathonId: h.id });
       expect(mine).toMatchObject({
-        eligible: false,
-        awaitingConfirmation: true,
-        roles: { hacker: false, judge: false, volunteer: false },
+        eligible: true,
+        roles: { hacker: true, judge: false, volunteer: false },
         linked: false,
       });
       expect(mine.foodGroup?.key).toBe((await row(p.id)).foodGroup);
-      expect(await linkRow(u)).toBeUndefined();
-    });
-
-    it("saying they are coming opens the step, and the metadata says accepted with their flower", async () => {
-      const h = await makeHackathon("rsvp-yes");
-      const u = await makeUser("rsvp-yes");
-      const p = await makeParticipant(h.id, u, { attendanceConfirmedAt: null });
-      expect((await hackathonAs(u).myDiscord({ hackathonId: h.id })).eligible).toBe(false);
-
-      await hackathonAs(u).confirmAttendance({ hackathonId: h.id });
-      expect(await hackathonAs(u).myDiscord({ hackathonId: h.id })).toMatchObject({
-        eligible: true,
-        awaitingConfirmation: false,
-        roles: { hacker: true, judge: false, volunteer: false },
-      });
 
       const f = discordFetch({ meId: `d-rsvp-${suffix}` });
-      expect(await link(u, h.id, f)).toMatchObject({ ok: true, home: "hackathon" });
+      expect(await link(u, h.id, f, null, "invite")).toMatchObject({
+        ok: true,
+        then: "invite",
+        home: "hackathon",
+      });
       const number = svc.foodGroupByKey((await row(p.id)).foodGroup)!.number;
       expect(sent(f)).toEqual({
         accepted: 1,
@@ -392,15 +371,24 @@ describe.skipIf(!URL)("discord link against a real database", () => {
         judge: 0,
         volunteer: 0,
       });
+      expect(await linkRow(u)).toMatchObject({ discordUserId: `d-rsvp-${suffix}` });
     });
 
-    it("a hacker who is already checked in is through the door without the answer", async () => {
+    it("saying they are coming changes nothing about the Discord step", async () => {
+      const h = await makeHackathon("rsvp-yes");
+      const u = await makeUser("rsvp-yes");
+      await makeParticipant(h.id, u);
+      const before = await hackathonAs(u).myDiscord({ hackathonId: h.id });
+      expect(before.eligible).toBe(true);
+
+      await hackathonAs(u).confirmAttendance({ hackathonId: h.id });
+      expect(await hackathonAs(u).myDiscord({ hackathonId: h.id })).toEqual(before);
+    });
+
+    it("a hacker who is already checked in can link too", async () => {
       const h = await makeHackathon("rsvp-door");
       const u = await makeUser("rsvp-door");
-      await makeParticipant(h.id, u, {
-        registrationStatus: "checked_in",
-        attendanceConfirmedAt: null,
-      });
+      await makeParticipant(h.id, u, { registrationStatus: "checked_in" });
       expect(await link(u, h.id, discordFetch({ meId: `d-door-${suffix}` }))).toMatchObject({
         ok: true,
       });
@@ -525,7 +513,7 @@ describe.skipIf(!URL)("discord link against a real database", () => {
       expect(mine.roles.volunteer).toBe(true);
     });
 
-    it("a judge who is also a confirmed hacker gets both, and both stores hold the link", async () => {
+    it("a judge who is also an accepted hacker gets both, and both stores hold the link", async () => {
       const h = await makeHackathon("both");
       const u = await makeUser("both");
       const p = await makeParticipant(h.id, u);
@@ -544,19 +532,25 @@ describe.skipIf(!URL)("discord link against a real database", () => {
       expect(await linkRow(u)).toMatchObject({ discordUserId: `d-both-${suffix}` });
     });
 
-    it("a judge who is an accepted hacker not yet confirmed gets judge only, and the card asks for the answer", async () => {
+    it("a judge who is an accepted hacker gets both without confirming, and both stores hold the link", async () => {
       const h = await makeHackathon("judge-unconfirmed");
       const u = await makeUser("judge-unconfirmed");
-      const p = await makeParticipant(h.id, u, { attendanceConfirmedAt: null });
+      const p = await makeParticipant(h.id, u);
       await makeJudge(h.id, u);
       const f = discordFetch({ meId: `d-ju-${suffix}` });
-      expect(await link(u, h.id, f)).toMatchObject({ ok: true, home: "judge" });
-      expect(sent(f)).toEqual({ accepted: 0, food_group: 0, ramadan: 0, judge: 1, volunteer: 0 });
-      // The registration is left alone: no flower role, no mirrored link.
-      expect((await row(p.id)).discordUserId).toBeNull();
+      expect(await link(u, h.id, f)).toMatchObject({ ok: true, home: "hackathon" });
+      const number = svc.foodGroupByKey((await row(p.id)).foodGroup)!.number;
+      expect(sent(f)).toEqual({
+        accepted: 1,
+        food_group: number,
+        ramadan: 0,
+        judge: 1,
+        volunteer: 0,
+      });
+      expect(await row(p.id)).toMatchObject({ discordUserId: `d-ju-${suffix}` });
       expect(await hackathonAs(u).myDiscord({ hackathonId: h.id })).toMatchObject({
         eligible: true,
-        awaitingConfirmation: true,
+        roles: { hacker: true, judge: true, volunteer: false },
         linked: true,
       });
     });
@@ -571,7 +565,7 @@ describe.skipIf(!URL)("discord link against a real database", () => {
       expect(sent(f)).toEqual({ accepted: 0, food_group: 0, ramadan: 0, judge: 1, volunteer: 1 });
     });
 
-    it("un-confirming or withdrawing leaves an existing link in place", async () => {
+    it("losing the accepted status or the registration leaves an existing link in place", async () => {
       const h = await makeHackathon("keeplink");
       const u = await makeUser("keeplink");
       const p = await makeParticipant(h.id, u);
@@ -579,12 +573,11 @@ describe.skipIf(!URL)("discord link against a real database", () => {
 
       await S.db!
         .update(S.hackathonParticipants)
-        .set({ attendanceConfirmedAt: null })
+        .set({ registrationStatus: "rejected" })
         .where(ops.eq(S.hackathonParticipants.id, p.id));
       const after = await hackathonAs(u).myDiscord({ hackathonId: h.id });
       expect(after).toMatchObject({
         eligible: false,
-        awaitingConfirmation: true,
         linked: true,
         username: "ada",
       });
@@ -596,18 +589,16 @@ describe.skipIf(!URL)("discord link against a real database", () => {
       expect(await linkRow(u)).toMatchObject({ discordUserId: `d-keep2-${suffix}` });
     });
 
-    it("a hacker linked before the confirmation step keeps the link", async () => {
+    it("a hacker linked before judges and volunteers could keeps the link", async () => {
       const h = await makeHackathon("legacy");
       const u = await makeUser("legacy");
       await makeParticipant(h.id, u, {
-        attendanceConfirmedAt: null,
         discordUserId: `d-legacy-${suffix}`,
         discordUsername: "old",
         discordLinkedAt: new Date(),
       });
       expect(await hackathonAs(u).myDiscord({ hackathonId: h.id })).toMatchObject({
-        eligible: false,
-        awaitingConfirmation: true,
+        eligible: true,
         linked: true,
         username: "old",
       });
@@ -751,7 +742,6 @@ describe.skipIf(!URL)("discord link against a real database", () => {
     expect((await row(p.id)).foodGroup).toBe(before.foodGroup?.key);
     expect(await hackathonAs(stranger).myDiscord({ hackathonId: h.id })).toMatchObject({
       eligible: false,
-      awaitingConfirmation: false,
       foodGroup: null,
       linked: false,
     });
@@ -2083,7 +2073,7 @@ describe.skipIf(!URL)("discord link against a real database", () => {
       const admin = await staff("status-up-admin");
       const make = async (tag: string) => {
         const { u } = await newJudge(tag, h.id);
-        // Waitlisted, but already said they are coming.
+        // Waitlisted for now: no hacker role until an organizer accepts them.
         const p = await makeParticipant(h.id, u, { registrationStatus: "waitlisted" });
         await linkAs(u, h.id, acct(tag));
         expect(lastFor(acct(tag))).toEqual({ ...ZEROS, judge: 1 });

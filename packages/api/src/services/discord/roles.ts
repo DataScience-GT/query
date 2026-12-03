@@ -10,7 +10,7 @@ import { ensureFoodGroup } from "./food-group";
 
 /** One person can hold several of these at once. */
 export type DiscordRoles = {
-  /** Accepted and said "I'm coming" (or already checked in). */
+  /** Accepted: approved or checked in. */
   hacker: boolean;
   /** An approved judge of the edition. */
   judge: boolean;
@@ -30,21 +30,13 @@ export const NO_ROLES: DiscordRoles = {
 export const hasDiscordRole = (roles: DiscordRoles) =>
   roles.hacker || roles.judge || roles.volunteer;
 
-/** Accepted: seated, whether or not they have said they are coming. */
+/**
+ * Accepted: seated. This is what earns a hacker the Discord step and roles, as
+ * soon as they are accepted. Saying "I'm coming" is attendance tracking and
+ * gates nothing here.
+ */
 export const isAcceptedHacker = (status: string | null | undefined) =>
   status === "approved" || status === "checked_in";
-
-/**
- * A hacker earns the Discord step by answering "I'm coming" on the hackathon
- * Overview. Being accepted alone is not enough. Checked in counts without the
- * answer: they are in the building.
- */
-export const isConfirmedHacker = (p: {
-  registrationStatus: string | null | undefined;
-  attendanceConfirmedAt: Date | null | undefined;
-}) =>
-  p.registrationStatus === "checked_in" ||
-  (p.registrationStatus === "approved" && !!p.attendanceConfirmedAt);
 
 /**
  * Volunteers are org-wide staff, not tied to one edition, so they qualify for
@@ -77,10 +69,7 @@ const holdsDesk = (staff: boolean, hackathonStatus: string) =>
 
 /** The roles one person holds in one edition, from what the database says. */
 export function rolesFor(input: {
-  participant: {
-    registrationStatus: string | null | undefined;
-    attendanceConfirmedAt: Date | null | undefined;
-  } | null;
+  participant: { registrationStatus: string | null | undefined } | null;
   judge: boolean;
   /** An active, unexpired volunteer staff tier. */
   staff: boolean;
@@ -92,7 +81,8 @@ export function rolesFor(input: {
   // volunteers lose them at the next sync.
   if (isOverEdition(input.hackathonStatus)) return { ...NO_ROLES };
   return {
-    hacker: !!input.participant && isConfirmedHacker(input.participant),
+    hacker:
+      !!input.participant && isAcceptedHacker(input.participant.registrationStatus),
     judge: input.judge,
     volunteer:
       holdsDesk(input.staff, input.hackathonStatus) ||
@@ -119,7 +109,7 @@ export const ZERO_METADATA: RoleMetadata = {
 };
 
 /**
- * What the Linked Roles PUT carries. `accepted` is 1 only for confirmed
+ * What the Linked Roles PUT carries. `accepted` is 1 only for accepted
  * hackers; `food_group` and `ramadan` are a hacker's alone and 0 otherwise (no
  * flower role matches 0). `judge` and `volunteer` are 1 or 0. All five are
  * always sent, so a role that no longer applies is overwritten, not left behind.
@@ -153,7 +143,6 @@ export const ramadanFlag = (optIn: boolean, fasting: string | null | undefined) 
 export type DiscordParticipant = {
   id: string;
   registrationStatus: string;
-  attendanceConfirmedAt: Date | null;
   foodGroup: string | null;
   ramadanFasting: string | null;
   ramadanRoleOptIn: boolean | null;
@@ -173,7 +162,6 @@ export type DiscordContext = {
 const PARTICIPANT_COLUMNS = {
   id: true,
   registrationStatus: true,
-  attendanceConfirmedAt: true,
   foodGroup: true,
   ramadanFasting: true,
   ramadanRoleOptIn: true,
@@ -203,7 +191,7 @@ async function isVolunteer(db: DrizzleDB, userId: string): Promise<boolean> {
 /**
  * Everything the Discord step knows about one person for one edition. With a
  * hackathon id, that edition, even when they hold no role there (the portal
- * still shows a hacker who has not confirmed). Without one, which is what
+ * still shows their flower and link). Without one, which is what
  * Discord's Linked Roles verification URL sends, the newest edition that is
  * not cancelled or over in which they hold a role. Null when there is none.
  */
@@ -323,7 +311,7 @@ export async function discordContext(
 }
 
 /**
- * A confirmed hacker's flower number and Ramadan flag, or null for anyone else.
+ * An accepted hacker's flower number and Ramadan flag, or null for anyone else.
  * `ramadanOptIn` is the choice made in this flow; null keeps the stored one.
  * The flower is assigned first if they have none, so the metadata always has one.
  */

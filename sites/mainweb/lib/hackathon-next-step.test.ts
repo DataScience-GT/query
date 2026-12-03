@@ -590,45 +590,12 @@ describe("hackathonNextStep Discord step", () => {
         ?.step,
     ).toBe("status");
   });
-
-  it("asks an accepted hacker who has not confirmed to confirm, and holds the invite back", () => {
-    const next = step({
-      now: BEFORE,
-      registrationStatus: "approved",
-      discord: { linked: false, awaitingConfirmation: true },
-    });
-    expect(next).toEqual({
-      step: "confirm",
-      label: "Confirm you're coming",
-      detail: "You get the Discord invite once you do.",
-      href: `${BASE}?tab=INFO`,
-    });
-    // The same hacker who linked before the confirmation step still confirms.
-    expect(
-      step({
-        now: BEFORE,
-        registrationStatus: "approved",
-        discord: { linked: true, awaitingConfirmation: true },
-      })?.step,
-    ).toBe("confirm");
-  });
-
-  it("drops the confirm step once the event is over", () => {
-    expect(
-      step({
-        now: AFTER,
-        registrationStatus: "approved",
-        discord: { linked: false, awaitingConfirmation: true },
-      })?.step,
-    ).toBe("status");
-  });
 });
 
 describe("discordStep", () => {
   const data = (over: Record<string, unknown> = {}) => ({
     enabled: true,
     linked: false,
-    awaitingConfirmation: false,
     roles: { hacker: false },
     ...over,
   });
@@ -638,14 +605,10 @@ describe("discordStep", () => {
     expect(discordStep(data({ enabled: false, roles: { hacker: true } }))).toBeNull();
   });
 
-  it("joins a confirmed hacker, and asks an unconfirmed one to confirm", () => {
+  it("joins an accepted hacker, whether or not they said they are coming", () => {
     expect(discordStep(data({ roles: { hacker: true } }))).toEqual({ linked: false });
     expect(discordStep(data({ roles: { hacker: true }, linked: true }))).toEqual({
       linked: true,
-    });
-    expect(discordStep(data({ awaitingConfirmation: true }))).toEqual({
-      linked: false,
-      awaitingConfirmation: true,
     });
   });
 

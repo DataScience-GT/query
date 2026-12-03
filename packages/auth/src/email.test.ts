@@ -129,14 +129,14 @@ describe("Discord in the acceptance and judge emails", () => {
     sent.length = 0;
   });
 
-  it("asks an accepted hacker to confirm before joining the Discord", async () => {
+  it("lets an accepted hacker join the Discord without confirming first", async () => {
     await sendAcceptanceEmail({
       email: "ada@example.com",
       hackathonName: "Hacklytics: Digital Bloom",
       host: "https://datasciencegt.org",
     });
     expect(sent[0]?.text).toContain(
-      "Confirm you're coming in the Hackathon Hub, then join the Hacklytics Discord to get your flower role.",
+      "Join the Hacklytics Discord from the Hackathon Hub to get your flower role, and confirm you're coming there.",
     );
   });
 

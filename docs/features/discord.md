@@ -10,17 +10,17 @@ Three roles, held independently. One person can hold several, and the site publi
 
 | Role | Who | Joining is |
 | --- | --- | --- |
-| Hacker | A participant whose status is `approved` and who pressed "I'm coming" on the hackathon Overview (`attendance_confirmed_at` is set), or who is `checked_in`. Being accepted alone is not enough. | Optional |
+| Hacker | A participant whose status is `approved` or `checked_in`, from the moment they are accepted. "I'm coming" on the hackathon Overview (`attendance_confirmed_at`) is attendance tracking only and gates nothing here. | Optional |
 | Judge | A `judge` row for that edition with `is_active` true, which is what approval sets. A pending, rejected or removed judge holds nothing. | Required |
 | Volunteer | An active, unexpired `admin` row with role `volunteer` (added on the staff page). Volunteers are org-wide, not per edition, so the role applies to any edition that is `open`, `closed` or `in_progress`: registration has opened and the event is not over. Not a draft, an announcement, a finished or a cancelled edition. Full staff are not volunteers. Also an `approved` volunteer application for that edition (`isApprovedVolunteer`), from the announcement until the edition is over; a decline, a withdrawal or a pending application holds nothing. Either one is enough. | Required |
 
-Judges and volunteers need no registration. The edition is the one in the link (`?hackathon=ID`), or, from Discord's verification URL, the newest edition that is not cancelled or over in which the person holds a role. A confirmed hacker who is also a judge gets both. One Discord account links to one person: `discord_link.discord_user_id` is unique, and the same account may not sit on another person's registration for that hackathon.
+Judges and volunteers need no registration. The edition is the one in the link (`?hackathon=ID`), or, from Discord's verification URL, the newest edition that is not cancelled or over in which the person holds a role. An accepted hacker who is also a judge gets both. One Discord account links to one person: `discord_link.discord_user_id` is unique, and the same account may not sit on another person's registration for that hackathon.
 
 Where the link is stored:
 
 - `discord_link` holds one row per user: the Discord id and username, and the person's OAuth tokens, encrypted (see [Taking roles back](#taking-roles-back)). Every link writes it.
-- A confirmed hacker's link is also copied onto their `hackathon_participant` row (`discord_*` columns), which carries the Ramadan choice and feeds the admin roster. Hackers who linked before judges and volunteers could keep that link as it is: the portal reads the participant row first, then `discord_link`.
-- Unlink clears the roles on Discord first, then clears both stores. It does not need the person to be eligible, so someone who un-confirms, or is removed as a judge, can still unlink.
+- An accepted hacker's link is also copied onto their `hackathon_participant` row (`discord_*` columns), which carries the Ramadan choice and feeds the admin roster. Hackers who linked before judges and volunteers could keep that link as it is: the portal reads the participant row first, then `discord_link`.
+- Unlink clears the roles on Discord first, then clears both stores. It does not need the person to be eligible, so someone moved out of the accepted statuses, or removed as a judge, can still unlink.
 
 ## Taking roles back
 
@@ -38,7 +38,7 @@ It runs after commit on:
 | A volunteer granted, switched off, renewed with a new end date, or removed | `admin.create`, `admin.update`, `admin.remove` |
 | A volunteer application approved or declined, or withdrawn by the applicant | `volunteer.decide`, `volunteer.withdraw` |
 | An edition moved to or from `completed` or `cancelled` | `hackathon.update` |
-| A hacker's status changed in any direction, banned (which also declines their volunteer applications), or withdrawn | `updateParticipantStatus`, `batchUpdateParticipantStatus`, `banFromHackathons`, `withdrawRegistration`. Moving out of the accepted statuses takes the hacker roles back; moving in can give them, so a judge who is moved to approved after confirming gets the flower role at once. |
+| A hacker's status changed in any direction, banned (which also declines their volunteer applications), or withdrawn | `updateParticipantStatus`, `batchUpdateParticipantStatus`, `banFromHackathons`, `withdrawRegistration`. Moving out of the accepted statuses takes the hacker roles back; moving in gives them, so a judge who is also a hacker gets the flower role as soon as they are accepted. |
 | Unlink | `unlinkDiscord`: the roles are zeroed with the stored token before the row is deleted. If Discord cannot be reached the unlink fails with an error and nothing is deleted. |
 | Linking a different Discord account | `completeLink` zeroes the old account first, with the old account's token, then stores the new link. If the old account cannot be reached the link does not move. Linking X, unlinking, then linking Y, or linking Y straight over X, leaves the roles only on Y. |
 
@@ -52,13 +52,13 @@ Not covered:
 
 - **Links made before tokens were stored** have no token, so their roles cannot be changed from here. Today that is hackers' `accepted`, flower and Ramadan values, since judges and volunteers could not link before. To revoke one by hand, ask the person to remove the Hacklytics connection under Discord Settings > Connections, or to press "Update my roles" in the portal (which stores a token, after which everything above applies). Taking the server role away by hand is not enough on its own: Linked Roles lets them claim it again while their metadata still qualifies.
 - **An edition ending** clears its roles. `rolesFor` gives no hacker, judge or volunteer role for a `completed` or `cancelled` edition. Moving an edition to either (or back) with `hackathon.update` marks everyone linked who held a role for it pending, in the status transaction (`markEditionRolesPending`: participants, judges, approved volunteer applicants and the volunteer staff tier, whose role follows whichever editions are live), then syncs up to 100 of them inline. The daily job takes the rest, 15 a run, so a large edition takes days to clear fully.
-- There is no way to un-confirm "I'm coming" from the portal; an organizer changing the status is what takes a hacker's roles back.
+- Saying "I'm coming" does not change roles either way; an organizer changing the status is what takes a hacker's roles back.
 - A person whose roles apply in more than one live edition is synced for the newest, the same one a fresh link uses.
 
 ## What the hacker sees
 
-- Accepted and not yet confirmed: the dashboard's next step reads "Confirm you're coming" and the hackathon Overview shows the card with "Confirm you're coming to get the Discord invite." No invite and no link until they do. Their flower still shows, because it is also their meal wave and is assigned on acceptance.
-- Confirmed and not linked: the dashboard's next step reads "Join the Hacklytics Discord". The same card is on the hackathon page. The button goes to `/api/discord/connect` and, after a successful link, sends them to the server invite.
+- Accepted and not linked: the dashboard's next step reads "Join the Hacklytics Discord" and the hackathon Overview shows the same card, whether or not they pressed "I'm coming". The button goes to `/api/discord/connect` and, after a successful link, sends them to the server invite. Their flower shows from acceptance, because it is also their meal wave.
+- The "I'm coming" button stays on the Overview. It stamps `attendance_confirmed_at` so organizers can see who has answered and free the seats of those who never do. It has no step of its own on the dashboard and does not touch Discord.
 - Participants who answered "Yes" to Ramadan fasting see an unticked checkbox: "Add the Ramadan meals role. Others in the server can see your roles." Nobody else sees it.
 - Linked: "Linked as @name", their flower, "Update my roles" (runs the same flow again and returns to the portal) and "Unlink".
 - Inside Discord the hacker opens the server menu, then Linked Roles, and connects Hacklytics to claim their roles. Roles are claimed by the user in Discord; the site cannot hand them out.
@@ -104,7 +104,7 @@ Assignment is automatic and does not wait for the "I'm coming" answer. Whenever 
 5. In the server, create the roles, then Server Settings > Roles > (role) > Links > add requirement:
    - Flowers: `food_group` equals 1 for Cherry Blossom, up to 8 for Rose (see the table). Role names in the DS@GT server are "Bloom · <flower>".
    - Ramadan meals: `ramadan` equals true.
-   - Optional Hacklytics role: `accepted` equals true. It now means a hacker who confirmed they are coming, not merely one who was accepted.
+   - Optional Hacklytics role ("Hacker"): `accepted` equals true. It means a hacker who is accepted (approved or checked in), the moment they are accepted. It does not wait for "I'm coming".
    - "Hacklytics 2027 Judge": `judge` equals true.
    - "Hacklytics 2027 Volunteer": `volunteer` equals true.
 
@@ -138,9 +138,9 @@ Unless the three app variables are set the feature is hidden and `/api/discord/*
 
 | Key | Value |
 | --- | --- |
-| `accepted` | 1 only for a confirmed hacker, else 0 |
-| `food_group` | The flower number for a confirmed hacker, else 0 |
-| `ramadan` | 1 only when opted in and fasting is "Yes", for a confirmed hacker, else 0 |
+| `accepted` | 1 only for an accepted hacker, else 0 |
+| `food_group` | The flower number for an accepted hacker, else 0 |
+| `ramadan` | 1 only when opted in and fasting is "Yes", for an accepted hacker, else 0 |
 | `judge` | 1 or 0 |
 | `volunteer` | 1 or 0 |
 
