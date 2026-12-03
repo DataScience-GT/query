@@ -356,6 +356,7 @@ export const statusProcedures = {
           emailed: 0,
           failedEmails: [] as string[],
           limited: false,
+          notEmailed: 0,
           skipped: participantIds.length,
           message: `None of the ${participantIds.length} id(s) are registered for this hackathon.`,
         };

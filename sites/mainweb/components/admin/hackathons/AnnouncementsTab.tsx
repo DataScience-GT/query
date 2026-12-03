@@ -21,6 +21,8 @@ import {
 import { FormInput } from "@query/ui/FormInput";
 import type { HackathonStatus } from "@query/db/constants";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
+import { useEmailLimitDialog } from "@query/ui/EmailLimitDialog";
+import { SendProgress } from "@/components/admin/SendProgress";
 
 const AUDIENCES = [
   {
@@ -223,7 +225,10 @@ export function AnnouncementsTab({
   const [sending, setSending] = useState(false);
   const [testNote, setTestNote] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
+  /** How far a running send has got; null when none is running. */
+  const [run, setRun] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const emailLimit = useEmailLimitDialog();
   const [showInterest, setShowInterest] = useState(true);
 
   // The four questions the public form collects were shown to no organiser at
@@ -280,8 +285,11 @@ export function AnnouncementsTab({
   const drain = async (announcementId: string, total: number) => {
     setSending(true);
     setError(null);
+    setProgress(null);
+    setRun({ done: 0, total });
     let sent = 0;
     let failed = 0;
+    let limited = false;
 
     // Bounded rather than `while (true)`: a server that stopped decreasing
     // `remaining` would otherwise loop forever, mailing the same batch.
@@ -291,12 +299,17 @@ export function AnnouncementsTab({
 
         sent += result.sent;
         failed += result.failed.length;
-        setProgress(
-          total > 0
-            ? `Sent ${sent} of ${total}, ${result.remaining} to go...`
-            : `Sent ${sent}, ${result.remaining} to go...`,
-        );
+        // Counted off what is left, not off this run's sends, so resuming a
+        // half-finished announcement starts the bar where it stopped.
+        setRun({ done: Math.max(0, total - result.remaining), total });
 
+        // The mail account is out of quota: every batch after this one would
+        // fail the same way. The server left the rest unsent, so resuming
+        // later mails exactly them.
+        if (result.limited) {
+          limited = true;
+          break;
+        }
         if (result.done) break;
         // Nothing moved and nothing is left to try: stop rather than spin.
         if (result.sent === 0 && result.failed.length === 0) break;
@@ -306,8 +319,12 @@ export function AnnouncementsTab({
       }
     }
 
+    setRun(null);
+    if (limited) emailLimit.show();
     setProgress(
-      `Done. ${sent} delivered${failed > 0 ? `, ${failed} failed` : ""}.`,
+      limited
+        ? `Paused at the email limit. ${sent} delivered${failed > 0 ? `, ${failed} rejected` : ""}. In an hour, press Resume sending under Unfinished sends: only the people not yet emailed are sent.`
+        : `Done. ${sent} delivered${failed > 0 ? `, ${failed} failed` : ""}.`,
     );
     setSending(false);
     utils.hackathon.listAnnouncements.invalidate({ hackathonId });
@@ -344,7 +361,8 @@ export function AnnouncementsTab({
 
     try {
       const result = await sendTest.mutateAsync(message());
-      setTestNote(`Test sent to ${result.sentTo}.`);
+      if (result.limited) emailLimit.show();
+      else setTestNote(`Test sent to ${result.sentTo}.`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Test email failed");
     }
@@ -395,6 +413,7 @@ export function AnnouncementsTab({
 
   return (
     <div className="space-y-12">
+      {emailLimit.dialog}
       {/* A send that stopped part-way — a closed tab, a lost connection, a
           timeout. The remaining recipients are recorded server-side, so this
           continues rather than starting a second announcement. */}
@@ -596,6 +615,8 @@ export function AnnouncementsTab({
           {error && (
             <Alert rule>{error}</Alert>
           )}
+
+          {run && <SendProgress done={run.done} total={run.total} />}
 
           {progress && (
             <p
