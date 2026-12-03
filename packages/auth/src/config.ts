@@ -25,8 +25,10 @@ import { discordProviders, hasVerifiedDiscordEmail } from "./discord";
 import {
   currentClientIp,
   markCodesBusy,
+  markEmailLimited,
   markLinkOnly,
 } from "./sign-in-attempt";
+import { isMailLimited } from "./mail-limit";
 
 function html(params: { code: string; host: string }) {
   const { code, host } = params;
@@ -312,7 +314,7 @@ export const authConfig: NextAuthConfig = {
           if (failed.length) {
             throw new Error(`Email(s) could not be sent`);
           }
-        } catch {
+        } catch (error) {
           // The row above now looks freshly issued; left in place it would make
           // the retry inside the next minute send nothing and report success.
           // (A link has no row of its own to take back.)
@@ -325,6 +327,15 @@ export const authConfig: NextAuthConfig = {
                 `,
               )
               .catch(() => undefined);
+          }
+          // Out of quota is not this address's fault. Whatever is thrown here
+          // reaches the page as `error=Configuration` (Auth.js logs the message
+          // and drops it), which reads as a problem with the address. So say it
+          // the way the busy caps do: mark the request, return, and let the
+          // route answer.
+          if (isMailLimited(error)) {
+            markEmailLimited();
+            return;
           }
           throw new Error(
             "Failed to send verification email. Please try again later.",

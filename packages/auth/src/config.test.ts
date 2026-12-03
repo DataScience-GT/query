@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Throttle from "@query/db/services/auth-throttle";
 
 const state = vi.hoisted(() => ({
@@ -8,6 +8,8 @@ const state = vi.hoisted(() => ({
   inserts: 0,
   dbCalls: 0,
   cleared: [] as string[],
+  // What the next send throws, when a test wants the provider to refuse.
+  sendError: null as unknown,
 }));
 
 vi.mock("@query/core", () => ({ NOREPLY_EMAIL: "n@x.test", ORG_NAME_SPOKEN: "Org" }));
@@ -61,11 +63,15 @@ vi.mock("@query/db", () => ({
 }));
 vi.mock("nodemailer", () => ({
   createTransport: () => ({
-    sendMail: async () => ({ rejected: [], pending: [] }),
+    sendMail: async () => {
+      if (state.sendError) throw state.sendError;
+      return { rejected: [], pending: [] };
+    },
   }),
 }));
 
 import { authConfig } from "./config";
+import { runCodeRequest } from "./sign-in-attempt";
 
 const authorize = authConfig.callbacks?.signIn as (params: {
   user: unknown;
@@ -117,6 +123,53 @@ describe("email code send throttle", () => {
     state.committed = { "*global*": 300 };
     await send("b@x.test");
     expect(state.committed["b@x.test"]).toBeUndefined();
+  });
+});
+
+describe("email code send when the mail account refuses", () => {
+  beforeEach(() => {
+    state.committed = {};
+  });
+  afterEach(() => {
+    state.sendError = null;
+  });
+
+  // Auth.js reduces anything thrown here to `error=Configuration`, so a quota
+  // error has to leave through the request, not through a throw.
+  it("answers the request as limited, instead of failing it, when the account is out of quota", async () => {
+    state.sendError = Object.assign(new Error("Mail command failed"), {
+      code: "EENVELOPE",
+      command: "MAIL FROM",
+      responseCode: 550,
+      response: "550-5.4.5 Daily user sending quota exceeded.",
+    });
+
+    const result = await runCodeRequest("203.0.113.9", () =>
+      send("quota@x.test"),
+    );
+
+    expect(result).toMatchObject({ limited: true, busy: false, linkOnly: false });
+  });
+
+  it("still fails the request for a refusal the address caused", async () => {
+    state.sendError = Object.assign(new Error("Recipient command failed"), {
+      code: "EENVELOPE",
+      command: "RCPT TO",
+      responseCode: 550,
+      response: "550 5.1.1 The email account does not exist",
+    });
+
+    await expect(
+      runCodeRequest("203.0.113.9", () => send("nobody@x.test")),
+    ).rejects.toThrow("Failed to send verification email");
+  });
+
+  it("does not say limited when the send went out", async () => {
+    const result = await runCodeRequest("203.0.113.9", () =>
+      send("fine@x.test"),
+    );
+
+    expect(result).toMatchObject({ limited: false, busy: false });
   });
 });
 

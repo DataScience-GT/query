@@ -5,10 +5,12 @@ import { useSession, signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import {
   emailSignInProblem,
+  isEmailLimited,
   linkOnlySent,
   linkSentMessage,
 } from "@/lib/email-sign-in";
 import { Alert } from "@query/ui/Alert";
+import { useEmailLimitDialog } from "@query/ui/EmailLimitDialog";
 import {
   body,
   btnPrimary,
@@ -44,6 +46,7 @@ export default function LoginActions({
   const [emailError, setEmailError] = useState("");
   const [emailNotice, setEmailNotice] = useState("");
   const emailInputRef = useRef<HTMLInputElement>(null);
+  const emailLimit = useEmailLimitDialog();
 
   // A redirect to this page, such as /docs sending a signed-out visitor here,
   // arrives with the fragment of the page it left. It goes back on the
@@ -78,6 +81,14 @@ export default function LoginActions({
         callbackUrl: destination() ?? "/dashboard",
         redirect: false,
       });
+
+      // The club's mail account is out of quota: nothing is wrong with the
+      // address, so no error under the field, just when to come back.
+      if (isEmailLimited(res)) {
+        setEmailSending(false);
+        emailLimit.show();
+        return;
+      }
 
       const problem = emailSignInProblem(res, { discord, inAppBrowser });
       if (problem) {
@@ -171,6 +182,7 @@ export default function LoginActions({
       aria-label="Sign in"
       className="w-full max-w-md lg:justify-self-end lg:border-l lg:border-[var(--border-subtle)] lg:pl-12"
     >
+      {emailLimit.dialog}
       {isRedirecting && (
         <p role="status" className={`mb-5 ${body}`}>
           You&apos;re signed in. Taking you to the portal…

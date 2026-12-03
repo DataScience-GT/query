@@ -13,7 +13,12 @@ import {
   textLink,
 } from "@query/ui/classes";
 import { safeCallback } from "@/lib/safe-callback";
-import { linkOnlySent, linkSentMessage } from "@/lib/email-sign-in";
+import {
+  isEmailLimited,
+  linkOnlySent,
+  linkSentMessage,
+} from "@/lib/email-sign-in";
+import { useEmailLimitDialog } from "@query/ui/EmailLimitDialog";
 
 /**
  * The server sends one code per address per minute and silently drops a repeat
@@ -36,6 +41,7 @@ function VerifyContent() {
   // The resend went out as a sign-in link: codes for this address are paused.
   const [linkSent, setLinkSent] = useState(false);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const emailLimit = useEmailLimitDialog();
 
   const email = searchParams?.get("email") || "";
   const callbackUrl = safeCallback(searchParams?.get("callbackUrl"));
@@ -187,7 +193,10 @@ function VerifyContent() {
         redirect: false,
       });
 
-      if (!res?.ok || res.error) {
+      if (isEmailLimited(res)) {
+        // Out of quota, not a problem with this address.
+        emailLimit.show();
+      } else if (!res?.ok || res.error) {
         setError("We couldn't send a new code. Try again.");
       } else if (linkOnlySent(res)) {
         setLinkSent(true);
@@ -209,6 +218,7 @@ function VerifyContent() {
 
   return (
     <main className="min-h-[calc(100vh-4rem)] flex items-start md:items-center px-5 sm:px-8">
+      {emailLimit.dialog}
       <div className="mx-auto w-full max-w-lg py-10 md:py-16">
         <h1 className={pageTitle}>Check your email</h1>
         {email ? (
