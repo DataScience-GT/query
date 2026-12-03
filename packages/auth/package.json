@@ -7,7 +7,8 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./email": "./src/email.ts"
+    "./email": "./src/email.ts",
+    "./mail-limit": "./src/mail-limit.ts"
   },
   "scripts": {
     "lint": "oxlint .",
