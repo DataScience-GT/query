@@ -274,6 +274,7 @@ export const authConfig: NextAuthConfig = {
           }
           throw new Error(
             "Failed to send verification email. Please try again later.",
+            { cause: error },
           );
         }
         // Only once it is sent: a failed send is an error, not a link.

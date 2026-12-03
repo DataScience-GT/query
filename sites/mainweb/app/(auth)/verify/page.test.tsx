@@ -49,7 +49,8 @@ describe("verify page", () => {
       const button = [...host.querySelectorAll("button")].find(
         (b) => b.textContent?.trim() === "Resend code",
       );
-      await act(async () => button!.click());
+      if (!button) throw new Error("The resend button never appeared");
+      await act(async () => button.click());
     };
 
     it("shows the 'come back in an hour' popup when the mail account is out of quota", async () => {

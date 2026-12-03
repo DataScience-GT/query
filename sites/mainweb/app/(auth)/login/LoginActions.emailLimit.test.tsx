@@ -36,14 +36,21 @@ afterEach(() => {
 const button = (name: string) =>
   [...document.querySelectorAll("button")].find(
     (b) => b.textContent?.trim() === name,
-  ) as HTMLButtonElement | undefined;
+  );
+
+const press = async (name: string) => {
+  const target = button(name);
+  if (!target) throw new Error(`No "${name}" button on the page`);
+  await act(async () => target.click());
+};
 
 // React tracks the value itself, so a plain `.value =` is not seen as a change.
 const type = (input: HTMLInputElement, value: string) => {
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
-    input,
-    value,
-  );
+  const setValue = Object.getOwnPropertyDescriptor(
+    HTMLInputElement.prototype,
+    "value",
+  )?.set;
+  setValue?.call(input, value);
   input.dispatchEvent(new Event("input", { bubbles: true }));
 };
 
@@ -53,11 +60,11 @@ async function requestCode() {
       <LoginActions callbackUrl={null} discord={false} inAppBrowser={false} />,
     ),
   );
-  await act(async () => button("Email me a code")!.click());
+  await press("Email me a code");
   await act(async () =>
     type(document.getElementById("login-email") as HTMLInputElement, "a@b.co"),
   );
-  await act(async () => button("Send code")!.click());
+  await press("Send code");
 }
 
 describe("asking for an emailed code", () => {
@@ -73,7 +80,7 @@ describe("asking for an emailed code", () => {
     expect(document.querySelector('[role="alert"]')).toBeNull();
 
     // Dismissing leaves the form usable for the next try.
-    await act(async () => button("Let's roll")!.click());
+    await press("Let's roll");
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(button("Send code")?.disabled).toBe(false);
   });

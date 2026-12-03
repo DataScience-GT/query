@@ -21,7 +21,7 @@ afterEach(() => {
 // A real SMTP conversation over a socket, so the errors classified below are
 // the ones nodemailer builds from a server's reply, not a guess at their shape.
 async function sendThrough(script: Script) {
-  server = createServer((socket) => {
+  const listener = createServer((socket) => {
     let inData = false;
     socket.write(script.greeting ?? "220 test ESMTP\r\n");
     if (script.greeting?.startsWith("4")) return void socket.end();
@@ -52,8 +52,9 @@ async function sendThrough(script: Script) {
     });
     socket.on("error", () => undefined);
   });
-  await new Promise<void>((resolve) => server!.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address() as { port: number };
+  server = listener;
+  await new Promise<void>((resolve) => listener.listen(0, "127.0.0.1", resolve));
+  const { port } = listener.address() as { port: number };
 
   const transport = nodemailer.createTransport({
     host: "127.0.0.1",
