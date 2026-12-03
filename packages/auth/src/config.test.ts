@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
   cleared: [] as string[],
   // What the next send throws, when a test wants the provider to refuse.
   sendError: null as unknown,
+  mail: [] as { subject: string; text: string; html: string }[],
 }));
 
 vi.mock("@query/core", () => ({ NOREPLY_EMAIL: "n@x.test", ORG_NAME_SPOKEN: "Org" }));
@@ -63,8 +64,9 @@ vi.mock("@query/db", () => ({
 }));
 vi.mock("nodemailer", () => ({
   createTransport: () => ({
-    sendMail: async () => {
+    sendMail: async (message: { subject: string; text: string; html: string }) => {
       if (state.sendError) throw state.sendError;
+      state.mail.push(message);
       return { rejected: [], pending: [] };
     },
   }),
@@ -123,6 +125,28 @@ describe("email code send throttle", () => {
     state.committed = { "*global*": 300 };
     await send("b@x.test");
     expect(state.committed["b@x.test"]).toBeUndefined();
+  });
+});
+
+describe("the sign-in code email", () => {
+  beforeEach(() => {
+    state.committed = {};
+    state.mail.length = 0;
+  });
+
+  it("puts the code, and the same words as before, in the shared calm shell", async () => {
+    await send("code@x.test");
+
+    const [message] = state.mail;
+    const code = /sign-in code is: (\d{6})/.exec(message?.text ?? "")?.[1];
+    expect(code).toBeDefined();
+    expect(message?.html).toContain(`>${code}</p>`);
+    expect(message?.html).toContain("Your Verification Code");
+    expect(message?.html).toContain("Enter this code on <strong>query.example</strong> to sign in.");
+    expect(message?.html).toContain("It expires in 10 minutes.");
+    expect(message?.html).toContain("If you didn&#039;t request this email, you can safely ignore it.");
+    expect(message?.html).not.toContain("gradient");
+    expect(message?.html).not.toContain("text-align: center");
   });
 });
 

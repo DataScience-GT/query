@@ -139,38 +139,34 @@ function EmailPreview({
       <p className={label}>Preview</p>
       <p className={`mt-1 ${meta}`}>Subject: {subject.trim() || "—"}</p>
       <div
-        className="mt-2 max-w-[600px] overflow-hidden"
-        style={{ background: "#0f172a", borderRadius: 16 }}
+        className="mt-2 max-w-[560px] p-6"
+        style={{ background: "#f4f5f7", borderRadius: 8 }}
       >
+        <p style={{ color: "#111827", fontSize: 17, fontWeight: 300 }}>
+          DataScience
+          <span style={{ fontWeight: 600, color: "#047857" }}>GT</span>
+        </p>
         <div
           style={{
-            height: 4,
-            background: "linear-gradient(90deg, #10b981 0%, #0ea5e9 100%)",
+            marginTop: 16,
+            padding: 32,
+            background: "#ffffff",
+            border: "1px solid #e5e7eb",
+            borderRadius: 8,
           }}
-        />
-        <div style={{ padding: "40px 20px", textAlign: "center" }}>
-          <p style={{ color: "#f8fafc", fontSize: 24, fontWeight: 300 }}>
-            DataScience
-            <span style={{ fontWeight: 600, color: "#10b981" }}>GT</span>
-          </p>
+        >
           <p
             style={{
-              color: "#f8fafc",
-              fontSize: 20,
-              fontWeight: 400,
-              margin: "24px 0 16px",
+              color: "#111827",
+              fontSize: 22,
+              fontWeight: 600,
+              lineHeight: "30px",
+              margin: "0 0 16px",
             }}
           >
             {heading.trim()}
           </p>
-          <div
-            style={{
-              color: "#94a3b8",
-              fontSize: 15,
-              lineHeight: 1.6,
-              textAlign: "left",
-            }}
-          >
+          <div style={{ color: "#374151", fontSize: 16, lineHeight: "26px" }}>
             {body
               .trim()
               .split(/\n{2,}/)
@@ -188,12 +184,12 @@ function EmailPreview({
               style={{
                 display: "inline-block",
                 marginTop: 8,
-                padding: "14px 32px",
+                padding: "12px 24px",
                 background: "#10b981",
                 color: "#052e21",
-                fontWeight: 700,
-                fontSize: 14,
-                letterSpacing: 0.5,
+                fontWeight: 600,
+                fontSize: 15,
+                borderRadius: 6,
               }}
             >
               {ctaLabel.trim()}
