@@ -32,6 +32,7 @@ import { createTRPCRouter, protectedProcedure } from "../../trpc";
 import { isAdmin } from "../../middleware/procedures";
 import { rateLimitShared } from "../../middleware/security";
 import { badRequest, notFound } from "../errors";
+import { webUrl } from "../../lib/web-url";
 
 // Mass announcements: "registration is open", "results are up". Separate from
 // sendMassAcceptanceEmails because an acceptance also changes a participant's
@@ -77,18 +78,8 @@ const messageInput = z.object({
   ctaLabel: z.string().trim().max(60).optional(),
   // Also rendered as a link on hackers' event pages, which only link a web
   // address. `.url()` alone accepts data: and mailto: too.
-  ctaUrl: z
-    .string()
-    .url()
+  ctaUrl: webUrl("The button link must start with http:// or https://")
     .max(500)
-    .refine((value) => {
-      try {
-        const protocol = new URL(value).protocol;
-        return protocol === "http:" || protocol === "https:";
-      } catch {
-        return false;
-      }
-    }, "The button link must start with http:// or https://")
     .optional(),
 });
 

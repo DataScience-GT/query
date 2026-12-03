@@ -299,6 +299,27 @@ describe("Hackathon interest list", () => {
       ).toBeInstanceOf(Date);
     });
 
+    // The URL becomes the email button's href, so a script or data scheme would
+    // ship a clickable payload to every interested hacker.
+    it.each([
+      "javascript:alert(1)",
+      "javascript://x.test/%0Aalert(1)",
+      "data:text/html,x",
+      "mailto:a@b.test",
+    ])(
+      "refuses a %s registerUrl before sending anything",
+      async (registerUrl) => {
+        lookups({ hackathon: announced({ status: "open" }), isAdmin: true });
+        await expect(
+          callerFor(ADMIN).hackathon.notifyRegistrationOpen({
+            hackathonId: HACK,
+            registerUrl,
+          }),
+        ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+        expect(mockSendRegistrationOpen).not.toHaveBeenCalled();
+      },
+    );
+
     // Everyone who acts on the mail would land on a closed registration page.
     it("refuses while registration is still closed", async () => {
       lookups({ hackathon: announced({ status: "announced" }), isAdmin: true });

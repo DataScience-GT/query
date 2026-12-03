@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { judgeInterest } from "@query/db";
 import type { DrizzleDB } from "@query/db";
+import { isWebUrl } from "../lib/web-url";
 
 // The public "I might judge" form on the Hacklytics site. The validation, the
 // upsert and the CORS rule live here so the route handler stays thin and the
@@ -49,15 +50,7 @@ const linkedinUrl = z
   .optional()
   .transform((value) => (value ? value : undefined))
   .refine(
-    (value) => {
-      if (value === undefined) return true;
-      try {
-        const url = new URL(value);
-        return url.protocol === "https:" || url.protocol === "http:";
-      } catch {
-        return false;
-      }
-    },
+    (value) => value === undefined || isWebUrl(value),
     "Enter a full link, like https://www.linkedin.com/in/your-name.",
   );
 
