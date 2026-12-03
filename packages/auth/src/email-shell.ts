@@ -82,7 +82,7 @@ export const renderShell = ({
           </td>
         </tr>
         <tr>
-          <td style="padding: 20px 4px 0 4px; background: ${ground}; font-family: ${sans}; font-size: 12px; line-height: 18px; color: ${ink3};">&copy; ${new Date().getFullYear()} ${escapeHtml(ORG_NAME_SPOKEN)}</td>
+          <td style="padding: 20px 0 0 0; background: ${ground}; font-family: ${sans}; font-size: 12px; line-height: 18px; color: ${ink3};">&copy; ${new Date().getFullYear()} ${escapeHtml(ORG_NAME_SPOKEN)}</td>
         </tr>
       </table>
     </td>
