@@ -2156,6 +2156,69 @@ describe.skipIf(!URL)("discord link against a real database", () => {
       expect(lastFor(acct("up-batch"))!.food_group).toBeGreaterThan(0);
     });
 
+    describe("a returning hacker accepted for a new edition", () => {
+      /**
+       * Linked at an earlier edition, whose end zeroed their roles, then applying
+       * again. A link belongs to the person, so it is already there when the new
+       * application is accepted.
+       */
+      const returning = async (tags: string[]) => {
+        const old = await makeHackathon(`${tags[0]}-old`);
+        const h = await makeHackathon(`${tags[0]}-now`);
+        const admin = await staff(`${tags[0]}-admin`);
+        const people: { u: string; account: string }[] = [];
+        for (const tag of tags) {
+          const u = await makeUser(tag);
+          await makeParticipant(old.id, u);
+          await linkAs(u, old.id, acct(tag));
+          people.push({ u, account: acct(tag) });
+        }
+        await admin.hackathon.update({ id: old.id, status: "completed" });
+        for (const { account } of people) expect(lastFor(account)).toEqual(ZEROS);
+        const applied = async (u: string) =>
+          (await makeParticipant(h.id, u, { registrationStatus: "pending" })).id;
+        return { h, admin, people, applied };
+      };
+
+      it("an acceptance wave and a mass acceptance sync them at once", async () => {
+        await clearLinks();
+        const { h, admin, people, applied } = await returning(["ret-wave", "ret-mass"]);
+
+        await applied(people[0]!.u);
+        await admin.hackathon.acceptWave({ hackathonId: h.id, size: 1 });
+        expect(lastFor(people[0]!.account)).toMatchObject({ accepted: 1 });
+        expect(lastFor(people[0]!.account)!.food_group).toBeGreaterThan(0);
+
+        await admin.hackathon.sendMassAcceptanceEmails({
+          hackathonId: h.id,
+          participantIds: [await applied(people[1]!.u)],
+        });
+        expect(lastFor(people[1]!.account)).toMatchObject({ accepted: 1 });
+        expect(lastFor(people[1]!.account)!.food_group).toBeGreaterThan(0);
+      });
+
+      it("both leave the link owing a sync when the request cannot reach Discord", async () => {
+        await clearLinks();
+        const { h, admin, people, applied } = await returning(["ret-off-wave", "ret-off-mass"]);
+        for (const { u } of people) expect((await linkOf(u))!.rolesSig).not.toBeNull();
+
+        // No inline sync runs, as when the request is out of time: only the debt
+        // the acceptance itself recorded is left for the daily job.
+        vi.stubEnv("DISCORD_CLIENT_ID", "");
+        try {
+          await applied(people[0]!.u);
+          await admin.hackathon.acceptWave({ hackathonId: h.id, size: 1 });
+          await admin.hackathon.sendMassAcceptanceEmails({
+            hackathonId: h.id,
+            participantIds: [await applied(people[1]!.u)],
+          });
+        } finally {
+          vi.stubEnv("DISCORD_CLIENT_ID", CONFIG.clientId);
+        }
+        for (const { u } of people) expect((await linkOf(u))!.rolesSig).toBeNull();
+      });
+    });
+
     it("never throws into the change that triggered it", async () => {
       const h = await makeHackathon("nothrow");
       const { u, judgeId } = await newJudge("nothrow", h.id);

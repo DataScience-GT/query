@@ -38,7 +38,7 @@ It runs after commit on:
 | A volunteer granted, switched off, renewed with a new end date, or removed | `admin.create`, `admin.update`, `admin.remove` |
 | A volunteer application approved or declined, or withdrawn by the applicant | `volunteer.decide`, `volunteer.withdraw` |
 | An edition moved to or from `completed` or `cancelled` | `hackathon.update` |
-| A hacker's status changed in any direction, banned (which also declines their volunteer applications), or withdrawn | `updateParticipantStatus`, `batchUpdateParticipantStatus`, `banFromHackathons`, `withdrawRegistration`. Moving out of the accepted statuses takes the hacker roles back; moving in gives them, so a judge who is also a hacker gets the flower role as soon as they are accepted. |
+| A hacker's status changed in any direction, banned (which also declines their volunteer applications), or withdrawn | `updateParticipantStatus`, `batchUpdateParticipantStatus`, `acceptWave`, `sendMassAcceptanceEmails`, `banFromHackathons`, `withdrawRegistration`. Moving out of the accepted statuses takes the hacker roles back; moving in gives them, so a returning hacker whose link dates from an earlier edition gets the flower role as soon as they are accepted, without pressing "Update my roles". |
 | Unlink | `unlinkDiscord`: the roles are zeroed with the stored token before the row is deleted. If Discord cannot be reached the unlink fails with an error and nothing is deleted. |
 | Linking a different Discord account | `completeLink` zeroes the old account first, with the old account's token, then stores the new link. If the old account cannot be reached the link does not move. Linking X, unlinking, then linking Y, or linking Y straight over X, leaves the roles only on Y. |
 
