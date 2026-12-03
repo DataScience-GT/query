@@ -92,7 +92,7 @@ Budgets count work, never time, and the only randomness is a generator seeded fr
 
 ## CP-SAT: bridge and runner
 
-CP-SAT is Google OR-Tools' constraint solver, driven by a Python script at `packages/api/scripts/judging-schedule/cpsat.py` (with `example-problem.json` and `test_cpsat.py`). It is the backup for `aamoghCPSolver`: preview runs it by itself when the built-in solver does not work (below), and it is an optional second opinion. Save does not call it, and neither does live re-balance.
+CP-SAT is Google OR-Tools' constraint solver, driven by a Python script at `packages/api/scripts/judging-schedule/cpsat.py` (with `example-problem.json` and `test_cpsat.py`). It is the backup for `aamoghCPSolver`: the planner runs it by itself when the built-in solver does not work (below), and it is an optional second opinion. Save does not call it, and neither does live re-balance.
 
 | Piece | File | Job |
 | --- | --- | --- |
@@ -101,13 +101,17 @@ CP-SAT is Google OR-Tools' constraint solver, driven by a Python script at `pack
 
 ### The automatic backup
 
-`preview` (`buildSchedule` in the router) is the one action behind the Preview button. It runs `aamoghCPSolver` first. The built-in solver "does not work" when it throws (it throws only when a check of its own answer fails) or when it returns no schedule and no proof that none fits. A schedule stands, and so does a proof: a capacity or overload diagnostic means no schedule fits, so CP-SAT is not started for it. Only a presentation left unplaced, where the search gave up, counts as a miss.
+One click on Preview runs two requests. `preview` is a query, so it runs `aamoghCPSolver` and nothing else: a query can be sent by anyone with a read-only role, and a CP-SAT run holds a process for up to two minutes. The built-in solver "does not work" when it throws (it throws only when a check of its own answer fails) or when it returns no schedule and no proof that none fits. A schedule stands, and so does a proof: a capacity or overload diagnostic means no schedule fits, so no backup is offered for it. Only a presentation left unplaced, where the search gave up, counts as a miss.
 
-On a miss, and only when `cpsatAvailable()`, `preview` runs CP-SAT once with the default time limit and the judge roster, with no warm start because a failed `aamoghCPSolver` result carries no partial schedule. The answer is read like an upload (`readCpsatSolution`). The preview then says which solver built it: `solver` is `"ts"` or `"cp-sat"`, and the planner shows "Built with the backup solver" for CP-SAT.
+On a miss, `preview` answers `ok: false` with `backupPossible: true` when `cpsatAvailable()`. The planner (`build` in `SchedulePlanner.tsx`, in the click handler, not an effect) then calls the `solveCpsat` mutation once with the default time limit and the judge roster, and shows "Built with the backup solver" for what comes back. A bug tester gets the miss and no second request, and the server would refuse it: `isAdmin` rejects every mutation from a read-only role. If `aamoghCPSolver` threw, the miss carries one line saying so, and the error is logged.
 
-- A CP-SAT schedule is not deterministic, so `save` cannot solve it again. The preview returns the `solution` text and the browser saves it with `saveCpsat`, which checks it again against the edition as it stands.
-- If CP-SAT runs and finds nothing either, the "No schedule fits this timing" list ends with one more sentence from it ("The backup solver, CP-SAT, found no schedule either...": a proof, a timeout or a failed run). If the server cannot run CP-SAT, the list is the built-in solver's alone.
-- If `aamoghCPSolver` threw and CP-SAT cannot help, the preview is refused with one `PRECONDITION_FAILED` message, and the error is logged.
+`solveCpsat` starts from `aamoghCPSolver`'s schedule when it has one. After a miss it has none, so the run is a cold start. The answer is read like an upload (`readCpsatSolution`) and carries `solver: "cp-sat"`, `advice` and the printed `solution`.
+
+- A CP-SAT schedule is not deterministic, so `save` cannot solve it again. The browser saves the `solution` text with `saveCpsat`, which checks it again against the edition as it stands.
+- If CP-SAT runs and finds nothing either, the "No schedule fits this timing" list ends with one more sentence from it ("The backup solver, CP-SAT, found no schedule either...": a proof, a timeout or a failed run). If the server cannot run CP-SAT, `backupPossible` is false and the list is the built-in solver's alone.
+- If `aamoghCPSolver` threw and the server cannot run CP-SAT, the preview is refused with one `PRECONDITION_FAILED` message.
+
+Each run is limited, whoever asks. `runBackup` allows one run per edition at a time on a server, and a second gets `TOO_MANY_REQUESTS`, "A backup run is already going for this event". `solveCpsat` also holds each person to a burst of 5 runs and then one every 30 seconds (`rateLimitShared`, shared across instances when Redis is set). On the service, `server.py` refuses a second solve with 429 and kills the script when the caller hangs up (see [Deploy the CP-SAT service](#deploy-the-cp-sat-service)). `assignJudges` also runs CP-SAT, and these limits do not cover it.
 
 `save` and `suggestTiming` never use CP-SAT.
 
@@ -116,7 +120,7 @@ On a miss, and only when `cpsatAvailable()`, `preview` runs CP-SAT once with the
 `CpsatPanel.tsx` stays below the preview for a longer search or an offline run, and the normal case never needs it:
 
 - `cpsatProblem` downloads `problem.json` (with the in-app schedule as a hint when one was found), the organiser runs `CPSAT_COMMAND` on a laptop, and uploads the result with `previewCpsat` and `saveCpsat`. Where the server has neither Python and OR-Tools nor the CP-SAT service, this is the only way CP-SAT can help.
-- `solveCpsat` runs the script (here or on the service) when it is available, with a time limit the organiser picks (up to 60 seconds), then the result is previewed and saved exactly like an upload.
+- `solveCpsat` runs the script (here or on the service) when it is available, with a time limit the organiser picks (up to 60 seconds), then the result is previewed and saved exactly like an upload. It is the same call the planner makes by itself after a miss.
 - `assignJudges` (the "Assign judges" button, below) uses CP-SAT for the judge stage when the server can run it, and otherwise the in-app assigner.
 
 `saveCpsat` goes through the same `writeSchedule` transaction as `save` and records `solver: "cp-sat"` in the audit entry.
@@ -128,9 +132,11 @@ App Hosting builds a Node-only container, so the portal cannot run `cpsat.py` th
 | Piece | Detail |
 | --- | --- |
 | Request | `POST /solve?seconds=20`, the problem JSON as the body. `seconds` is held to 5 to 60 and the body to 8 MiB, whatever the portal sends. |
-| Answer | `200 {"exitCode", "stdout", "stderr"}`: the script's exit code (0 solved, 2 none exists, 3 out of time, 1 bad input), the solution it printed, and the end of its log. `GET /healthz` answers 200. |
+| Answer | `200 {"exitCode", "stdout", "stderr"}`: the script's exit code (0 solved, 2 none exists, 3 out of time, 1 bad input), the solution it printed, and the end of its log. `429` when another solve is running on the instance, `504` when the script ran past its time. `GET /healthz` answers 200. |
 | Sign-in | Cloud Run checks the caller, not the code. The portal sends a Google identity token for the service's address, fetched from the metadata server (no new dependency). Only the App Hosting backend's service account may call it. |
-| Waiting | The portal waits as long as a local run may last (`CPSAT_SECONDS` limit times its attempts, plus 60) and 30 seconds more for a cold start. The service stops the script at its worst case, three time limits plus 60 seconds. |
+| Waiting | The portal waits as long as a local run may last (`CPSAT_SECONDS` limit times its attempts, plus 60) and 30 seconds more for a cold start. The service stops the script at its worst case, three time limits plus 60 seconds, or as soon as the caller hangs up (a closed tab, the portal giving up). |
+| One at a time | A solve uses every CPU the service has. `server.py` holds a one-slot semaphore, so a second solve on the same instance gets 429 whatever `--concurrency` says. `--concurrency 1` stays in the deploy command: Cloud Run then sends the second request to another instance (up to `--max-instances`) and this is the backstop. |
+| Image | The `Dockerfile` pins the `python:3.12-slim` base by digest, so a rebuild cannot pick up a changed image. To move it, run `docker buildx imagetools inspect python:3.12-slim` and paste the new `Digest`. `ortools` is pinned by version; its dependencies are not pinned by hash. |
 | Local | `PORT=8080 python -I packages/api/scripts/judging-schedule/server.py`, then `JUDGING_CPSAT_URL=http://127.0.0.1:8080`. A local address gets no token. |
 
 The commands the owner runs, from the repo root. The project, region and service account come from `apphosting.yaml` (`dsgt-website`, `us-east4`, `firebase-app-hosting-compute@dsgt-website.iam.gserviceaccount.com`).
@@ -253,7 +259,7 @@ flowchart TD
 
 ## Preview and save
 
-`preview` and `save` are separate calls, but save re-solves instead of trusting the browser. The diagram is the built-in solver's path. When it finds no schedule, preview may build with CP-SAT instead ([the automatic backup](#the-automatic-backup)); that schedule cannot be solved again, so it is saved with `saveCpsat` from the `solution` the preview returned.
+`preview` and `save` are separate calls, but save re-solves instead of trusting the browser. The diagram is the built-in solver's path. When it finds no schedule, the planner may go on to build with CP-SAT through `solveCpsat` ([the automatic backup](#the-automatic-backup)); that schedule cannot be solved again, so it is saved with `saveCpsat` from the `solution` that call returned.
 
 ```mermaid
 flowchart TD
@@ -295,11 +301,12 @@ All in `packages/api/src/routers/judging/schedule.ts`, all `isAdmin` unless note
 
 | Procedure | Purpose |
 | --- | --- |
-| `preview` | Solve for a timing without saving: `aamoghCPSolver`, then CP-SAT when that does not work and the server can run it. Returns appointments, summary, `solver`, `advice`, `candidateKey`, and for the built-in solver `proven` flags, for CP-SAT `solution`. |
+| `preview` | Solve for a timing without saving, with `aamoghCPSolver` only. Returns appointments, summary, `solver: "ts"`, `advice`, `candidateKey` and `proven` flags. On a miss it returns `ok: false`, the reasons, and `backupPossible` (true when it may have been the solver's own miss and the server can run CP-SAT). |
 | `suggestTiming` | A starting window (see [adaptive.md](./adaptive.md)) |
 | `save` | Re-solve with `aamoghCPSolver`, compare key, write. A CP-SAT preview is saved with `saveCpsat` instead. |
 | `drop` | Delete the saved schedule, until the first result is in |
-| `cpsatProblem`, `previewCpsat`, `saveCpsat` (upload, and the save of a CP-SAT preview), `cpsatAvailability`, `solveCpsat` | CP-SAT by hand: a longer search, or an offline run |
+| `solveCpsat` | Run CP-SAT here or on the service. A mutation, so bug testers cannot start it. The planner calls it after a `backupPossible` miss, and the CP-SAT panel for a longer search. One run per edition at a time, and a per-person rate limit. Returns the schedule with `solver: "cp-sat"`, `advice` and `solution`. |
+| `cpsatProblem`, `previewCpsat`, `saveCpsat` (upload, and the save of a CP-SAT preview), `cpsatAvailability` | CP-SAT by hand: a longer search, or an offline run |
 | `get` | The live board; also triggers re-balance |
 | `moveChoices`, `move` | Move one appointment to another slot or room |
 | `judgeChoices`, `setAssignedJudge` | Set a judge by hand |

@@ -1127,7 +1127,7 @@ describe("saving a schedule", () => {
 });
 
 // ---------------------------------------------------------------------------
-describe("judging.schedule.preview: the backup solver", () => {
+describe("the backup solver", () => {
   const timing = {
     windowStart: at("16:00"),
     windowEnd: at("19:00"),
@@ -1142,9 +1142,18 @@ describe("judging.schedule.preview: the backup solver", () => {
     store.set(judgingSchedules, []);
     store.set(judgingAppointments, []);
   });
+  // vi.clearAllMocks keeps an implementation a test set; the next test must not inherit it.
+  afterEach(() => {
+    mockRun.mockReset();
+  });
 
-  const preview = () =>
-    admin().judging.schedule.preview({ hackathonId: HACK, timing });
+  // Each test is a person of its own, so none spends another's run limit.
+  let people = 0;
+  const person = () => callerAs(`backup_user_${(people += 1)}`);
+  const preview = (caller = person()) =>
+    caller.judging.schedule.preview({ hackathonId: HACK, timing });
+  const solve = (caller = person()) =>
+    caller.judging.schedule.solveCpsat({ hackathonId: HACK, timing });
 
   /** aamoghCPSolver gives up without a proof. */
   const misses = () => {
@@ -1153,6 +1162,13 @@ describe("judging.schedule.preview: the backup solver", () => {
       diagnostics: [{ kind: "unplaced", entryId: E1, challengeId: GENERAL }],
       stats: { lowerBounds: [], proven: [] },
     });
+  };
+
+  /** aamoghCPSolver breaks one of its own checks. */
+  const throws = () => {
+    solverOverride = () => {
+      throw new Error("aamoghCPSolver built a schedule that breaks its own rules");
+    };
   };
 
   /** What cpsat.py prints for `placements`, answering the problem it was given. */
@@ -1182,148 +1198,257 @@ describe("judging.schedule.preview: the backup solver", () => {
     }));
   }
 
-  it("builds with aamoghCPSolver alone when it finds a schedule", async () => {
-    mockAvailable.mockReturnValue(true);
+  describe("preview", () => {
+    it("builds with aamoghCPSolver alone when it finds a schedule", async () => {
+      mockAvailable.mockReturnValue(true);
 
-    const built = await preview();
+      const built = await preview();
 
-    if (!built.ok) throw new Error("the inventory fits the window");
-    expect(built.solver).toBe("ts");
-    expect(built.solution).toBeNull();
-    expect(mockRun).not.toHaveBeenCalled();
-  });
-
-  it("runs CP-SAT when aamoghCPSolver finds none, and shows its schedule with the solver named", async () => {
-    const placements = await builtInSchedule();
-    mockAvailable.mockReturnValue(true);
-    misses();
-    mockRun.mockImplementationOnce(async (problem: Row) =>
-      printed("feasible", placements)(problem),
-    );
-
-    const built = await preview();
-
-    if (!built.ok || built.solver !== "cp-sat") {
-      throw new Error("CP-SAT should have built it");
-    }
-    expect(built.appointments).toHaveLength(4);
-    expect(built.solverStatus).toBe("feasible");
-    expect(built.judging).toMatchObject({ presentations: 4 });
-    // It was given the problem with the judges, and the default time limit.
-    const [problem, options] = mockRun.mock.calls[0]!;
-    expect(problem.tasks).toHaveLength(4);
-    expect(problem.judges.map((j: Row) => j.id)).toEqual([M1, M2, GS]);
-    expect(options).toMatchObject({ seconds: 20 });
-
-    // What came back is what saveCpsat checks and writes.
-    await admin().judging.schedule.saveCpsat({
-      hackathonId: HACK,
-      timing,
-      solution: built.solution,
-      candidateKey: built.candidateKey,
-    });
-    expect(audits()[0]).toMatchObject({
-      action: "judging.schedule.save",
-      metadata: expect.objectContaining({ solver: "cp-sat" }),
-    });
-  });
-
-  it("runs CP-SAT when aamoghCPSolver throws", async () => {
-    const placements = await builtInSchedule();
-    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    mockAvailable.mockReturnValue(true);
-    solverOverride = () => {
-      throw new Error("aamoghCPSolver built a schedule that breaks its own rules");
-    };
-    mockRun.mockImplementationOnce(async (problem: Row) =>
-      printed("optimal", placements)(problem),
-    );
-
-    const built = await preview();
-
-    expect(built.ok && built.solver).toBe("cp-sat");
-    expect(log).toHaveBeenCalledOnce();
-    log.mockRestore();
-  });
-
-  it("tells the organiser once when CP-SAT finds none either", async () => {
-    mockAvailable.mockReturnValue(true);
-    misses();
-    mockRun.mockImplementationOnce(async (problem: Row) =>
-      printed("infeasible", [])(problem),
-    );
-
-    const built = await preview();
-
-    if (built.ok) throw new Error("no schedule was built");
-    expect(built.diagnostics).toEqual([
-      expect.stringContaining("No schedule fits every presentation"),
-      expect.stringContaining(
-        "The backup solver, CP-SAT, found no schedule either. CP-SAT proved no schedule fits",
-      ),
-    ]);
-
-    mockRun.mockResolvedValueOnce({ status: "timedOut", solution: "", log: [] });
-    const slow = await preview();
-    if (slow.ok) throw new Error("no schedule was built");
-    expect(slow.diagnostics.at(-1)).toContain("CP-SAT ran out of time");
-  });
-
-  it("leaves it at aamoghCPSolver's words when this server cannot run CP-SAT", async () => {
-    mockAvailable.mockReturnValue(false);
-    misses();
-
-    const built = await preview();
-
-    if (built.ok) throw new Error("no schedule was built");
-    expect(built.diagnostics).toEqual([
-      expect.stringContaining("No schedule fits every presentation"),
-    ]);
-    expect(mockRun).not.toHaveBeenCalled();
-  });
-
-  it("says so, and starts nothing, when no project is entered yet", async () => {
-    mockAvailable.mockReturnValue(true);
-    store.set(judgingEntryChallenges, []);
-
-    await expect(preview()).rejects.toThrow("No project is entered");
-    expect(mockRun).not.toHaveBeenCalled();
-  });
-
-  it("does not start CP-SAT for a proof that no schedule fits", async () => {
-    mockAvailable.mockReturnValue(true);
-    solverOverride = () => ({
-      ok: false,
-      diagnostics: [
-        { kind: "capacity", challengeId: GENERAL, presentations: 9, rooms: 2, capacity: 4 },
-      ],
-      stats: { lowerBounds: [], proven: [] },
+      if (!built.ok) throw new Error("the inventory fits the window");
+      expect(built.solver).toBe("ts");
+      expect(mockRun).not.toHaveBeenCalled();
     });
 
-    const built = await preview();
+    it("never starts CP-SAT: a miss says a backup is possible, and that is all", async () => {
+      mockAvailable.mockReturnValue(true);
+      misses();
 
-    if (built.ok) throw new Error("no schedule was built");
-    expect(built.diagnostics[0]).toContain("hold 4 in this window");
-    expect(mockRun).not.toHaveBeenCalled();
+      const built = await preview();
+
+      if (built.ok) throw new Error("no schedule was built");
+      expect(built.backupPossible).toBe(true);
+      expect(built.diagnostics).toEqual([
+        expect.stringContaining("No schedule fits every presentation"),
+      ]);
+      expect(mockRun).not.toHaveBeenCalled();
+    });
+
+    it("says no backup is possible when this server cannot run CP-SAT", async () => {
+      mockAvailable.mockReturnValue(false);
+      misses();
+
+      const built = await preview();
+
+      if (built.ok) throw new Error("no schedule was built");
+      expect(built.backupPossible).toBe(false);
+      expect(mockRun).not.toHaveBeenCalled();
+    });
+
+    it("says no backup is possible for a proof that no schedule fits", async () => {
+      mockAvailable.mockReturnValue(true);
+      solverOverride = () => ({
+        ok: false,
+        diagnostics: [
+          { kind: "capacity", challengeId: GENERAL, presentations: 9, rooms: 2, capacity: 4 },
+        ],
+        stats: { lowerBounds: [], proven: [] },
+      });
+
+      const built = await preview();
+
+      if (built.ok) throw new Error("no schedule was built");
+      expect(built.backupPossible).toBe(false);
+      expect(built.diagnostics[0]).toContain("hold 4 in this window");
+      expect(mockRun).not.toHaveBeenCalled();
+    });
+
+    it("answers a miss, not an error, when aamoghCPSolver throws and CP-SAT can run", async () => {
+      const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      mockAvailable.mockReturnValue(true);
+      throws();
+
+      const built = await preview();
+
+      if (built.ok) throw new Error("no schedule was built");
+      expect(built.backupPossible).toBe(true);
+      expect(built.diagnostics).toEqual([
+        "The built-in solver stopped on an internal error.",
+      ]);
+      expect(log).toHaveBeenCalledOnce();
+      expect(mockRun).not.toHaveBeenCalled();
+      log.mockRestore();
+    });
+
+    it("refuses with one clear message when aamoghCPSolver throws and CP-SAT cannot run", async () => {
+      const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      mockAvailable.mockReturnValue(false);
+      throws();
+
+      await expect(preview()).rejects.toThrow(
+        "The built-in solver stopped on an internal error and this server cannot run the backup solver, CP-SAT.",
+      );
+      log.mockRestore();
+    });
+
+    it("says so, and starts nothing, when no project is entered yet", async () => {
+      mockAvailable.mockReturnValue(true);
+      store.set(judgingEntryChallenges, []);
+
+      await expect(preview()).rejects.toThrow("No project is entered");
+      expect(mockRun).not.toHaveBeenCalled();
+    });
   });
 
-  it("refuses with one clear message when aamoghCPSolver throws and CP-SAT cannot help", async () => {
-    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    solverOverride = () => {
-      throw new Error("aamoghCPSolver built a schedule that breaks its own rules");
-    };
+  describe("solveCpsat, which the planner calls when preview misses", () => {
+    it("builds the schedule with CP-SAT, names the solver, and saveCpsat writes it", async () => {
+      const placements = await builtInSchedule();
+      mockAvailable.mockReturnValue(true);
+      misses();
+      mockRun.mockImplementationOnce(async (problem: Row) =>
+        printed("feasible", placements)(problem),
+      );
 
-    mockAvailable.mockReturnValue(false);
-    await expect(preview()).rejects.toThrow(
-      "The built-in solver stopped on an internal error and this server cannot run the backup solver, CP-SAT.",
-    );
+      const missed = await preview();
+      if (missed.ok || !missed.backupPossible) throw new Error("preview should miss");
+      expect(mockRun).not.toHaveBeenCalled();
 
-    mockAvailable.mockReturnValue(true);
-    mockRun.mockResolvedValueOnce({ status: "failed", reason: "no python", log: [] });
-    await expect(preview()).rejects.toThrow(
-      "the backup solver, CP-SAT, found no schedule either. no python",
-    );
-    log.mockRestore();
+      const built = await solve();
+
+      expect(built.solver).toBe("cp-sat");
+      expect(built.appointments).toHaveLength(4);
+      expect(built.solverStatus).toBe("feasible");
+      expect(built.judging).toMatchObject({ presentations: 4 });
+      expect(built.advice).toBeInstanceOf(Array);
+      // It was given the problem with the judges, no schedule to start from,
+      // and the default time limit.
+      expect(mockRun).toHaveBeenCalledOnce();
+      const [problem, options] = mockRun.mock.calls[0]!;
+      expect(problem.tasks).toHaveLength(4);
+      expect(problem.judges.map((j: Row) => j.id)).toEqual([M1, M2, GS]);
+      expect(options).toMatchObject({ seconds: 20 });
+
+      // What came back is what saveCpsat checks and writes.
+      await admin().judging.schedule.saveCpsat({
+        hackathonId: HACK,
+        timing,
+        solution: built.solution,
+        candidateKey: built.candidateKey,
+      });
+      expect(audits()[0]).toMatchObject({
+        action: "judging.schedule.save",
+        metadata: expect.objectContaining({ solver: "cp-sat" }),
+      });
+    });
+
+    it("runs when aamoghCPSolver throws, with no schedule to start from", async () => {
+      const placements = await builtInSchedule();
+      const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      mockAvailable.mockReturnValue(true);
+      throws();
+      mockRun.mockImplementationOnce(async (problem: Row) =>
+        printed("optimal", placements)(problem),
+      );
+
+      const built = await solve();
+
+      expect(built.solver).toBe("cp-sat");
+      expect(built.solverStatus).toBe("optimal");
+      expect(mockRun.mock.calls[0]![0].hint).toBeUndefined();
+      log.mockRestore();
+    });
+
+    it("starts from aamoghCPSolver's schedule when it has one", async () => {
+      const placements = await builtInSchedule();
+      mockAvailable.mockReturnValue(true);
+      mockRun.mockImplementationOnce(async (problem: Row) =>
+        printed("optimal", placements)(problem),
+      );
+
+      await solve();
+
+      expect(mockRun.mock.calls[0]![0].hint).toHaveLength(4);
+    });
+
+    it("tells the organiser why CP-SAT found none", async () => {
+      mockAvailable.mockReturnValue(true);
+      misses();
+      mockRun.mockImplementationOnce(async (problem: Row) =>
+        printed("infeasible", [])(problem),
+      );
+      await expect(solve()).rejects.toThrow("CP-SAT proved no schedule fits");
+
+      mockRun.mockResolvedValueOnce({ status: "timedOut", solution: "", log: [] });
+      await expect(solve()).rejects.toThrow("CP-SAT ran out of time");
+
+      mockRun.mockResolvedValueOnce({ status: "failed", reason: "no python", log: [] });
+      await expect(solve()).rejects.toThrow("no python");
+    });
+
+    it("is refused when this server cannot run CP-SAT", async () => {
+      mockAvailable.mockReturnValue(false);
+
+      await expect(solve()).rejects.toThrow("CP-SAT is not installed on this server");
+      expect(mockRun).not.toHaveBeenCalled();
+    });
+
+    it("cannot be started by a bug tester, who may still preview", async () => {
+      adminRow = { userId: "tester_user", isActive: true, role: "bug_tester" };
+      mockAvailable.mockReturnValue(true);
+      misses();
+
+      const missed = await preview();
+      if (missed.ok) throw new Error("no schedule was built");
+      expect(missed.backupPossible).toBe(true);
+
+      await expect(solve()).rejects.toThrow("Bug testers have read-only access");
+      expect(mockRun).not.toHaveBeenCalled();
+    });
+
+    it("refuses a second run for the edition while one is going", async () => {
+      const placements = await builtInSchedule();
+      mockAvailable.mockReturnValue(true);
+      let finish: (run: unknown) => void = () => undefined;
+      mockRun.mockImplementationOnce(
+        (problem: Row) =>
+          new Promise((resolve) => {
+            finish = () => resolve(printed("feasible", placements)(problem));
+          }),
+      );
+
+      const first = solve();
+      await vi.waitFor(() => expect(mockRun).toHaveBeenCalledOnce());
+
+      // Another organiser, the same edition.
+      await expect(solve()).rejects.toThrow("A backup run is already going");
+      expect(mockRun).toHaveBeenCalledOnce();
+
+      finish(undefined);
+      expect((await first).solver).toBe("cp-sat");
+
+      // Done: the next one runs.
+      mockRun.mockImplementationOnce(async (problem: Row) =>
+        printed("feasible", placements)(problem),
+      );
+      expect((await solve()).solver).toBe("cp-sat");
+      expect(mockRun).toHaveBeenCalledTimes(2);
+    });
+
+    it("lets the next run start after one that crashed", async () => {
+      const placements = await builtInSchedule();
+      mockAvailable.mockReturnValue(true);
+      mockRun.mockRejectedValueOnce(new Error("spawn failed"));
+      await expect(solve()).rejects.toThrow("spawn failed");
+
+      mockRun.mockImplementationOnce(async (problem: Row) =>
+        printed("feasible", placements)(problem),
+      );
+      expect((await solve()).solver).toBe("cp-sat");
+    });
+
+    it("limits each person to a few runs in a row", async () => {
+      mockAvailable.mockReturnValue(true);
+      mockRun.mockResolvedValue({ status: "timedOut", solution: "", log: [] });
+      const impatient = person();
+
+      for (let run = 0; run < 5; run += 1) {
+        await expect(solve(impatient)).rejects.toThrow("CP-SAT ran out of time");
+      }
+      await expect(solve(impatient)).rejects.toThrow("Too many backup runs in a row");
+      expect(mockRun).toHaveBeenCalledTimes(5);
+
+      // Someone else is not held to it.
+      await expect(solve()).rejects.toThrow("CP-SAT ran out of time");
+    });
   });
 });
 

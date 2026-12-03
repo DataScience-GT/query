@@ -2,7 +2,7 @@ import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { BackupNote } from "./SchedulePlanner";
-import type { SolvedPreview } from "./format";
+import type { BackupPreview } from "./format";
 
 // Rendered to markup, as CpsatPanel.test.tsx does. The planner reaches the
 // tRPC hooks only when it renders, so the module is stubbed to import.
@@ -14,15 +14,13 @@ vi.mock("@/lib/use-portal-context", () => ({
 }));
 vi.mock("@/lib/trpc", () => ({ trpc: {} }));
 
-type Backup = Extract<SolvedPreview, { solver: "cp-sat" }>;
-
-const built = (over: Partial<Backup>) =>
+const built = (over: Partial<BackupPreview>) =>
   ({
     solver: "cp-sat",
     solverStatus: "feasible",
     judging: { judges: 3, presentations: 4, unassigned: 1, source: "cp-sat" },
     ...over,
-  }) as Backup;
+  }) as BackupPreview;
 
 describe("BackupNote", () => {
   it("names the backup solver, how sure it is, and what it did for the judges", () => {

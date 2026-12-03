@@ -13,8 +13,12 @@ problem and reads the result the way it reads a local run.
 `exitCode` is how cpsat.py exited: 0 a schedule, 2 proof that none exists, 3
 out of time before finding one, 1 bad input. Any other status is the
 service's own: 400 a bad request, 411 no Content-Length, 413 a body over
-MAX_BODY, 504 the script still running past its time, each with
-{"error": "..."}. GET /healthz answers 200.
+MAX_BODY, 429 another solve already running here, 504 the script still running
+past its time, each with {"error": "..."}. GET /healthz answers 200.
+
+One solve runs at a time per instance (SOLVE_SLOT), whatever the deploy's
+--concurrency says, and the script is killed when the caller hangs up or its
+time is up, so an abandoned request does not keep the CPUs busy.
 
 The service holds no secrets and does not check who calls it: Cloud Run does,
 and only the portal's service account may. The caps below stand regardless.
@@ -25,8 +29,12 @@ from __future__ import annotations
 
 import json
 import os
+import socket
 import subprocess
 import sys
+import threading
+import time
+from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -45,22 +53,80 @@ MAX_BODY = 8 * 1024 * 1024
 LOG_BYTES = 16 * 1024
 # Search threads: match the --cpu the service is deployed with.
 WORKERS = int(os.environ.get("CPSAT_WORKERS", "4"))
+# How often a running script is checked for the caller hanging up and for its
+# time being up, in seconds.
+POLL_SECONDS = 0.25
+
+# Held for the length of a solve. A solve uses every CPU the service has, so a
+# second one at once is refused, not queued behind it. Cloud Run's
+# --concurrency 1 gives the same guarantee from outside; this keeps it if the
+# flag is ever dropped.
+SOLVE_SLOT = threading.Semaphore(1)
 
 
-def run_script(problem: bytes, seconds: int) -> dict:
-    """Runs cpsat.py on `problem` and reports how it ended. Raises
-    subprocess.TimeoutExpired, after killing it, if it runs far past its limit."""
-    done = subprocess.run(
-        [sys.executable, "-I", str(SCRIPT), "-", "--time-limit", str(seconds),
-         "--workers", str(WORKERS)],
-        input=problem,
-        capture_output=True,
-        timeout=seconds * ATTEMPTS + STARTUP_SECONDS,
+class ClientGone(Exception):
+    """The caller hung up while the script was running."""
+
+
+def client_gone(connection: socket.socket) -> bool:
+    """Whether the caller closed its end of `connection`. The request has been
+    read in full, so anything but "nothing to read yet" means it is gone: a
+    peek returns b"" once the caller has closed, and raises when it reset."""
+    kept = connection.gettimeout()
+    connection.settimeout(0)
+    try:
+        return connection.recv(1, socket.MSG_PEEK) == b""
+    except (BlockingIOError, InterruptedError):
+        return False
+    except OSError:
+        return True
+    finally:
+        connection.settimeout(kept)
+
+
+def run_script(
+    problem: bytes,
+    seconds: int,
+    gone: Callable[[], bool] = lambda: False,
+) -> dict:
+    """Runs cpsat.py on `problem` and reports how it ended. The script is
+    killed, and the exception raised, if it runs far past its limit
+    (subprocess.TimeoutExpired) or `gone()` says the caller hung up
+    (ClientGone)."""
+    command = [
+        sys.executable, "-I", str(SCRIPT), "-", "--time-limit", str(seconds),
+        "--workers", str(WORKERS),
+    ]
+    limit = seconds * ATTEMPTS + STARTUP_SECONDS
+    deadline = time.monotonic() + limit
+    child = subprocess.Popen(
+        command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE
     )
+    try:
+        sending: bytes | None = problem
+        while True:
+            try:
+                # A timeout keeps what was read and sent so far, so the next
+                # call carries on (and takes no input again).
+                stdout, stderr = child.communicate(sending, timeout=POLL_SECONDS)
+                break
+            except subprocess.TimeoutExpired:
+                sending = None
+                if gone():
+                    raise ClientGone() from None
+                if time.monotonic() >= deadline:
+                    raise subprocess.TimeoutExpired(command, limit) from None
+    except BaseException:
+        child.kill()
+        try:
+            child.communicate(timeout=10)
+        except Exception:
+            pass
+        raise
     return {
-        "exitCode": done.returncode,
-        "stdout": done.stdout.decode("utf-8", "replace"),
-        "stderr": done.stderr[-LOG_BYTES:].decode("utf-8", "replace"),
+        "exitCode": child.returncode,
+        "stdout": stdout.decode("utf-8", "replace"),
+        "stderr": stderr[-LOG_BYTES:].decode("utf-8", "replace"),
     }
 
 
@@ -111,9 +177,24 @@ class Handler(BaseHTTPRequestHandler):
         if length <= 0 or len(problem) != length:
             return self.send_json(400, {"error": "The problem did not arrive in full."})
 
+        if not SOLVE_SLOT.acquire(blocking=False):
+            return self.send_json(
+                429,
+                {"error": "The CP-SAT service is already solving another problem. Try again in a minute."},
+            )
+        timed_out = False
         try:
-            result = run_script(problem, seconds)
+            result = run_script(problem, seconds, lambda: client_gone(self.connection))
         except subprocess.TimeoutExpired:
+            timed_out = True
+        except ClientGone:
+            # Nobody is left to answer.
+            self.close_connection = True
+            return
+        finally:
+            # Before the answer goes out, so the next request sees it free.
+            SOLVE_SLOT.release()
+        if timed_out:
             return self.send_json(
                 504, {"error": "cpsat.py was still running past its time, so it was stopped."}
             )

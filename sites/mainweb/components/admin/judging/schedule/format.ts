@@ -4,17 +4,16 @@ import { toInputDate } from "@/components/admin/hackathons/constants";
 
 export type Timing = RouterInputs["judging"]["schedule"]["preview"]["timing"];
 export type ScheduleBoard = RouterOutputs["judging"]["schedule"]["get"];
-export type SolvedPreview = Extract<
-  RouterOutputs["judging"]["schedule"]["preview"],
-  { ok: true }
->;
+export type PreviewResult = RouterOutputs["judging"]["schedule"]["preview"];
+export type SolvedPreview = Extract<PreviewResult, { ok: true }>;
+/** What preview says when the built-in solver found no schedule. */
+export type MissedPreview = Extract<PreviewResult, { ok: false }>;
 /** A CP-SAT schedule the server checked, from its own run or an upload. */
 export type CpsatPreview = RouterOutputs["judging"]["schedule"]["previewCpsat"];
+/** The schedule CP-SAT built as the backup, with the solution saveCpsat reads. */
+export type BackupPreview = RouterOutputs["judging"]["schedule"]["solveCpsat"];
 /** What the in-app preview and a CP-SAT result both show. */
-export type PlanPreview = Omit<
-  SolvedPreview,
-  "proven" | "advice" | "solver" | "solution"
->;
+export type PlanPreview = Omit<SolvedPreview, "proven" | "advice" | "solver">;
 export type AppointmentStatus = ScheduleBoard["appointments"][number]["status"];
 
 /** The timing form as typed: datetime-local strings and minute counts. */

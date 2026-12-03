@@ -36,9 +36,9 @@ import {
   windowLabel,
 } from "./format";
 import type {
+  BackupPreview,
   PlanPreview,
   ScheduleBoard,
-  SolvedPreview,
   Timing,
   TimingFields,
 } from "./format";
@@ -61,7 +61,9 @@ type MinuteField = keyof typeof minuteFields;
  * Before a schedule exists: the timing form, what the solver makes of it
  * (CP-SAT steps in when the built-in solver finds none), and saving that
  * exact preview, or one CP-SAT found when the organiser asks for a longer
- * search.
+ * search. Preview only ever runs the built-in solver; when it misses and the
+ * server can run CP-SAT, the same click goes on to run it as a separate
+ * request, so the backup is a mutation that bug testers cannot start.
  */
 export function SchedulePlanner({
   hackathonId,
@@ -80,17 +82,14 @@ export function SchedulePlanner({
   const [acknowledgedKey, setAcknowledgedKey] = useState<string | null>(null);
 
   // Each call runs the solver for up to a few seconds, so it runs when the
-  // organiser presses Preview and not on focus, reconnect or remount.
+  // organiser presses Preview (build below) and never by itself: this only
+  // reads what that fetched.
   const preview = trpc.judging.schedule.preview.useQuery(
     submitted ? { hackathonId, timing: submitted } : skipToken,
-    {
-      retry: false,
-      staleTime: 0,
-      refetchOnMount: false,
-      refetchOnWindowFocus: false,
-      refetchOnReconnect: false,
-    },
+    { enabled: false, retry: false },
   );
+  // CP-SAT as the backup, for a timing the built-in solver missed.
+  const backup = trpc.judging.schedule.solveCpsat.useMutation();
 
   // A window sized to what is entered, to start from. Asked once; the
   // organiser's own edits are never overwritten by it.
@@ -114,13 +113,30 @@ export function SchedulePlanner({
     }
   }
 
+  // One click: the built-in solver, then CP-SAT when that found no schedule
+  // and the server can run it. A bug tester gets the miss and nothing more,
+  // since the server would refuse the backup anyway.
+  async function build(timing: Required<Timing>) {
+    save.reset();
+    saveBackup.reset();
+    backup.reset();
+    setSubmitted(timing);
+    // A failure is on `preview.error`.
+    const first = await utils.judging.schedule.preview
+      .fetch({ hackathonId, timing }, { staleTime: 0 })
+      .catch(() => null);
+    if (first && !first.ok && first.backupPossible && !readOnly) {
+      backup.mutate({ hackathonId, timing });
+    }
+  }
+
   // New rooms or tables change what the solver can do: solve again.
   async function onRoomsChanged() {
     await Promise.all([
       utils.judging.admin.invalidate(),
       utils.judging.schedule.get.invalidate({ hackathonId }),
     ]);
-    void preview.refetch();
+    if (submitted) void build(submitted);
   }
 
   const saved = {
@@ -145,11 +161,7 @@ export function SchedulePlanner({
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    save.reset();
-    saveBackup.reset();
-    const timing = timingFromFields(fields);
-    if (submitted && sameTiming(timing, submitted)) void preview.refetch();
-    else setSubmitted(timing);
+    void build(timingFromFields(fields));
   }
 
   const slot =
@@ -159,7 +171,11 @@ export function SchedulePlanner({
   const scheduledRooms = rooms.filter((r) => r.scheduled);
   const scheduledTables = scheduledRooms.filter((r) => r.kind === "table").length;
   const station = stationWord(scheduledRooms.length, scheduledTables);
-  const result = preview.isFetching ? undefined : preview.data;
+  // What the organiser is looking at: CP-SAT's schedule once it has built
+  // one, the built-in solver's answer before.
+  const built = backup.data ?? preview.data;
+  const solving = preview.isFetching || backup.isPending;
+  const result = solving ? undefined : built;
   const stale = !!submitted && !sameTiming(timingFromFields(fields), submitted);
   const acknowledged =
     !!result?.candidateKey && acknowledgedKey === result.candidateKey;
@@ -291,10 +307,10 @@ export function SchedulePlanner({
 
         <button
           type="submit"
-          disabled={preview.isFetching}
+          disabled={solving}
           className={result?.ok && !stale ? btnSecondary : btnPrimary}
         >
-          {preview.isFetching ? "Solving…" : "Preview"}
+          {solving ? "Solving…" : "Preview"}
         </button>
       </form>
 
@@ -302,8 +318,13 @@ export function SchedulePlanner({
         <section className={`${sectionRule} space-y-8`} aria-live="polite">
           {preview.isFetching ? (
             <p className={body} role="status">
-              Solving the schedule. A large edition takes a few seconds, and
-              longer if the backup solver has to step in.
+              Solving the schedule. A large edition takes a few seconds.
+            </p>
+          ) : backup.isPending ? (
+            <p className={body} role="status">
+              The built-in solver found no schedule for this timing, so the
+              backup solver, CP-SAT, is searching. A large edition takes a
+              minute or two.
             </p>
           ) : preview.error ? (
             <ErrorLine>
@@ -332,6 +353,16 @@ export function SchedulePlanner({
                     {sentence}
                   </li>
                 ))}
+                {backup.error && (
+                  <li
+                    className={`border-b border-[var(--border-subtle)] py-3 ${body}`}
+                  >
+                    {backup.error.data?.code === "TOO_MANY_REQUESTS"
+                      ? ""
+                      : "The backup solver, CP-SAT, found no schedule either. "}
+                    {trpcErrorMessage(backup.error, "It could not run.")}
+                  </li>
+                )}
               </ul>
               <PlanAdvice
                 hackathonId={hackathonId}
@@ -429,14 +460,14 @@ export function SchedulePlanner({
       {/* Keyed by the timing so a new one starts CP-SAT over. A refetch of
           the same timing keeps its result: the server checks it again on
           save. */}
-      {submitted && preview.data && (
+      {submitted && preview.data && !backup.isPending && (
         <CpsatPanel
           key={JSON.stringify(submitted)}
           hackathonId={hackathonId}
           rooms={rooms}
           timing={submitted}
-          found={preview.data.ok}
-          backup={preview.data.ok && preview.data.solver === "cp-sat"}
+          found={!!built?.ok}
+          backup={built?.ok === true && built.solver === "cp-sat"}
           stale={stale}
         />
       )}
@@ -448,7 +479,7 @@ export function SchedulePlanner({
 export function BackupNote({
   result,
 }: {
-  result: Extract<SolvedPreview, { solver: "cp-sat" }>;
+  result: BackupPreview;
 }) {
   const optimal = result.solverStatus === "optimal";
   return (
