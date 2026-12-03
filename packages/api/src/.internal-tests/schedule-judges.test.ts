@@ -33,15 +33,27 @@ import { cache } from "../middleware/cache";
 import { assignJudges } from "../services/judging/schedule/judges";
 import type * as Store from "../services/judging/evaluation-store";
 import type * as Runner from "../services/judging/schedule/cpsat-runner";
+import type * as Solver from "../services/judging/schedule/aamogh-cp-solver";
+import type { PlanInputs } from "../services/judging/schedule/inputs";
 
 const mockAvailable = vi.fn();
 const mockRun = vi.fn();
+// What aamoghCPSolver does instead of solving, when a test needs it to miss.
+let solverOverride: ((inputs: PlanInputs) => unknown) | null = null;
 
 // Nothing is due on any board read here, so there is nothing to reconcile.
 vi.mock("../services/judging/evaluation-store", async (importActual) => ({
   ...(await importActual<typeof Store>()),
   reconcileDueDrafts: async () => undefined,
 }));
+vi.mock("../services/judging/schedule/aamogh-cp-solver", async (importActual) => {
+  const actual = await importActual<typeof Solver>();
+  return {
+    ...actual,
+    aamoghCPSolver: (inputs: PlanInputs) =>
+      solverOverride ? solverOverride(inputs) : actual.aamoghCPSolver(inputs),
+  };
+});
 vi.mock("../services/judging/schedule/cpsat-runner", async (importActual) => ({
   ...(await importActual<typeof Runner>()),
   cpsatAvailable: () => mockAvailable(),
@@ -229,6 +241,7 @@ beforeEach(() => {
   reads.clear();
   onRead = null;
   mockAvailable.mockReturnValue(false);
+  solverOverride = null;
   adminRow = { userId: "admin_user", isActive: true, role: "admin" };
 
   store.clear();
@@ -1110,6 +1123,207 @@ describe("saving a schedule", () => {
     expect(audits()[0]).toMatchObject({
       metadata: expect.objectContaining({ solver: "cp-sat", judges: "cp-sat" }),
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe("judging.schedule.preview: the backup solver", () => {
+  const timing = {
+    windowStart: at("16:00"),
+    windowEnd: at("19:00"),
+    setupMinutes: 2,
+    judgingMinutes: 6,
+    teardownMinutes: 2,
+    sameBuildingBreakMinutes: 10,
+    crossBuildingBreakMinutes: 20,
+  };
+
+  beforeEach(() => {
+    store.set(judgingSchedules, []);
+    store.set(judgingAppointments, []);
+  });
+
+  const preview = () =>
+    admin().judging.schedule.preview({ hackathonId: HACK, timing });
+
+  /** aamoghCPSolver gives up without a proof. */
+  const misses = () => {
+    solverOverride = () => ({
+      ok: false,
+      diagnostics: [{ kind: "unplaced", entryId: E1, challengeId: GENERAL }],
+      stats: { lowerBounds: [], proven: [] },
+    });
+  };
+
+  /** What cpsat.py prints for `placements`, answering the problem it was given. */
+  const printed = (status: string, placements: unknown[]) => (problem: Row) => ({
+    status: "solved",
+    log: [],
+    solution: JSON.stringify({
+      format: "query-judging-schedule-solution",
+      version: 1,
+      fingerprint: problem.fingerprint,
+      status,
+      relaxed: false,
+      placements,
+      reasons: status === "infeasible" ? ["Not enough room slots."] : [],
+    }),
+  });
+
+  /** The schedule aamoghCPSolver builds, as CP-SAT would print it. */
+  async function builtInSchedule() {
+    const own = await preview();
+    if (!own.ok) throw new Error("the inventory fits the window");
+    return own.appointments.map((a) => ({
+      entryId: a.entryId,
+      challengeId: a.challengeId,
+      roomId: a.roomId,
+      slot: a.slot,
+    }));
+  }
+
+  it("builds with aamoghCPSolver alone when it finds a schedule", async () => {
+    mockAvailable.mockReturnValue(true);
+
+    const built = await preview();
+
+    if (!built.ok) throw new Error("the inventory fits the window");
+    expect(built.solver).toBe("ts");
+    expect(built.solution).toBeNull();
+    expect(mockRun).not.toHaveBeenCalled();
+  });
+
+  it("runs CP-SAT when aamoghCPSolver finds none, and shows its schedule with the solver named", async () => {
+    const placements = await builtInSchedule();
+    mockAvailable.mockReturnValue(true);
+    misses();
+    mockRun.mockImplementationOnce(async (problem: Row) =>
+      printed("feasible", placements)(problem),
+    );
+
+    const built = await preview();
+
+    if (!built.ok || built.solver !== "cp-sat") {
+      throw new Error("CP-SAT should have built it");
+    }
+    expect(built.appointments).toHaveLength(4);
+    expect(built.solverStatus).toBe("feasible");
+    expect(built.judging).toMatchObject({ presentations: 4 });
+    // It was given the problem with the judges, and the default time limit.
+    const [problem, options] = mockRun.mock.calls[0]!;
+    expect(problem.tasks).toHaveLength(4);
+    expect(problem.judges.map((j: Row) => j.id)).toEqual([M1, M2, GS]);
+    expect(options).toMatchObject({ seconds: 20 });
+
+    // What came back is what saveCpsat checks and writes.
+    await admin().judging.schedule.saveCpsat({
+      hackathonId: HACK,
+      timing,
+      solution: built.solution,
+      candidateKey: built.candidateKey,
+    });
+    expect(audits()[0]).toMatchObject({
+      action: "judging.schedule.save",
+      metadata: expect.objectContaining({ solver: "cp-sat" }),
+    });
+  });
+
+  it("runs CP-SAT when aamoghCPSolver throws", async () => {
+    const placements = await builtInSchedule();
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    mockAvailable.mockReturnValue(true);
+    solverOverride = () => {
+      throw new Error("aamoghCPSolver built a schedule that breaks its own rules");
+    };
+    mockRun.mockImplementationOnce(async (problem: Row) =>
+      printed("optimal", placements)(problem),
+    );
+
+    const built = await preview();
+
+    expect(built.ok && built.solver).toBe("cp-sat");
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
+  });
+
+  it("tells the organiser once when CP-SAT finds none either", async () => {
+    mockAvailable.mockReturnValue(true);
+    misses();
+    mockRun.mockImplementationOnce(async (problem: Row) =>
+      printed("infeasible", [])(problem),
+    );
+
+    const built = await preview();
+
+    if (built.ok) throw new Error("no schedule was built");
+    expect(built.diagnostics).toEqual([
+      expect.stringContaining("No schedule fits every presentation"),
+      expect.stringContaining(
+        "The backup solver, CP-SAT, found no schedule either. CP-SAT proved no schedule fits",
+      ),
+    ]);
+
+    mockRun.mockResolvedValueOnce({ status: "timedOut", solution: "", log: [] });
+    const slow = await preview();
+    if (slow.ok) throw new Error("no schedule was built");
+    expect(slow.diagnostics.at(-1)).toContain("CP-SAT ran out of time");
+  });
+
+  it("leaves it at aamoghCPSolver's words when this server cannot run CP-SAT", async () => {
+    mockAvailable.mockReturnValue(false);
+    misses();
+
+    const built = await preview();
+
+    if (built.ok) throw new Error("no schedule was built");
+    expect(built.diagnostics).toEqual([
+      expect.stringContaining("No schedule fits every presentation"),
+    ]);
+    expect(mockRun).not.toHaveBeenCalled();
+  });
+
+  it("says so, and starts nothing, when no project is entered yet", async () => {
+    mockAvailable.mockReturnValue(true);
+    store.set(judgingEntryChallenges, []);
+
+    await expect(preview()).rejects.toThrow("No project is entered");
+    expect(mockRun).not.toHaveBeenCalled();
+  });
+
+  it("does not start CP-SAT for a proof that no schedule fits", async () => {
+    mockAvailable.mockReturnValue(true);
+    solverOverride = () => ({
+      ok: false,
+      diagnostics: [
+        { kind: "capacity", challengeId: GENERAL, presentations: 9, rooms: 2, capacity: 4 },
+      ],
+      stats: { lowerBounds: [], proven: [] },
+    });
+
+    const built = await preview();
+
+    if (built.ok) throw new Error("no schedule was built");
+    expect(built.diagnostics[0]).toContain("hold 4 in this window");
+    expect(mockRun).not.toHaveBeenCalled();
+  });
+
+  it("refuses with one clear message when aamoghCPSolver throws and CP-SAT cannot help", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    solverOverride = () => {
+      throw new Error("aamoghCPSolver built a schedule that breaks its own rules");
+    };
+
+    mockAvailable.mockReturnValue(false);
+    await expect(preview()).rejects.toThrow(
+      "The built-in solver stopped on an internal error and this server cannot run the backup solver, CP-SAT.",
+    );
+
+    mockAvailable.mockReturnValue(true);
+    mockRun.mockResolvedValueOnce({ status: "failed", reason: "no python", log: [] });
+    await expect(preview()).rejects.toThrow(
+      "the backup solver, CP-SAT, found no schedule either. no python",
+    );
+    log.mockRestore();
   });
 });
 

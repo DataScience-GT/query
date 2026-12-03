@@ -33,24 +33,29 @@ const SECONDS = [20, 45, 60];
 type Candidate = { result: CpsatPreview; solution: string };
 
 /**
- * CP-SAT for the submitted timing: the way forward when the in-app solver
- * finds no schedule, and a second opinion when it does. The server runs it
- * when it has Python and OR-Tools; otherwise the organiser downloads the
- * problem, runs the script and uploads what it writes. The server checks
- * either answer before showing it, and again before saving it.
+ * A longer CP-SAT search for the submitted timing, for when the organiser
+ * wants one: preview already runs it by itself, with the default time limit,
+ * when the in-app solver finds no schedule and the server can. This runs it
+ * again with more time, or, where the server has no Python and OR-Tools (the
+ * usual case in production), the organiser downloads the problem, runs the
+ * script and uploads what it writes. The server checks either answer before
+ * showing it, and again before saving it.
  */
 export function CpsatPanel({
   hackathonId,
   rooms,
   timing,
   found,
+  backup,
   stale,
 }: {
   hackathonId: string;
   rooms: ScheduleBoard["rooms"];
   timing: Required<Timing>;
-  /** The in-app solver found a schedule for this timing. */
+  /** Preview found a schedule for this timing. */
   found: boolean;
+  /** CP-SAT built it, as the backup, so the in-app solver has none to offer. */
+  backup: boolean;
   /** The form has changed since `timing` was submitted. */
   stale: boolean;
 }) {
@@ -141,9 +146,11 @@ export function CpsatPanel({
           {found ? "Look for a better schedule" : "Try CP-SAT"}
         </h3>
         <p className={`mt-1 max-w-2xl ${body}`}>
-          {found
-            ? "CP-SAT searches longer than the preview and starts from its schedule, though it does not always beat it. Compare the figures and save the one you prefer."
-            : "The in-app solver can miss a schedule that exists. CP-SAT searches longer, and either finds one for this timing or proves none fits."}
+          {backup
+            ? "CP-SAT built the schedule above. A longer search may do better, though it does not always. Compare the figures and save the one you prefer."
+            : found
+              ? "CP-SAT searches longer than the preview and starts from its schedule, though it does not always beat it. Compare the figures and save the one you prefer."
+              : "The in-app solver can miss a schedule that exists. CP-SAT searches longer, and either finds one for this timing or proves none fits."}
         </p>
       </div>
 
@@ -290,7 +297,7 @@ export function CpsatPanel({
 }
 
 /** What a CP-SAT schedule says about its judges. */
-function judgesLine({
+export function judgesLine({
   judges,
   presentations,
   unassigned,

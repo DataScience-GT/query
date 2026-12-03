@@ -92,17 +92,31 @@ Budgets count work, never time, and the only randomness is a generator seeded fr
 
 ## CP-SAT: bridge and runner
 
-CP-SAT is Google OR-Tools' constraint solver, driven by a Python script at `packages/api/scripts/judging-schedule/cpsat.py` (with `example-problem.json` and `test_cpsat.py`). It is a fallback and an optional second opinion. Preview and save never call it, and neither does live re-balance.
+CP-SAT is Google OR-Tools' constraint solver, driven by a Python script at `packages/api/scripts/judging-schedule/cpsat.py` (with `example-problem.json` and `test_cpsat.py`). It is the backup for `aamoghCPSolver`: preview runs it by itself when the built-in solver does not work (below), and it is an optional second opinion. Save does not call it, and neither does live re-balance.
 
 | Piece | File | Job |
 | --- | --- | --- |
 | Bridge | `cpsat-bridge.ts` | Builds the problem file (`cpsatProblem`, `cpsatAssignmentProblem`) and reads the answer (`readCpsatSolution`, `readCpsatAssignments`). Nothing from the script is trusted: it must carry the current fingerprint and pass `validateSchedule`; its judges pass `validateJudgeAssignment`. |
 | Runner | `cpsat-runner.ts` | Spawns the script on this server when `JUDGING_CPSAT_PYTHON` is set (and `JUDGING_CPSAT_SCRIPT` or the in-repo script is found). Time limit per attempt is 5 to 60 seconds, default 20 (`CPSAT_SECONDS`). Without the variable, `cpsatAvailable()` is false. |
 
-When it is used, all from the Schedule tab (`CpsatPanel.tsx`):
+### The automatic backup
 
-- `cpsatProblem` downloads `problem.json` (with the in-app schedule as a hint when one was found), the organiser runs `CPSAT_COMMAND` on a laptop, and uploads the result with `previewCpsat` and `saveCpsat`.
-- `solveCpsat` runs the script on the server when it is available, then the result is previewed and saved exactly like an upload.
+`preview` (`buildSchedule` in the router) is the one action behind the Preview button. It runs `aamoghCPSolver` first. The built-in solver "does not work" when it throws (it throws only when a check of its own answer fails) or when it returns no schedule and no proof that none fits. A schedule stands, and so does a proof: a capacity or overload diagnostic means no schedule fits, so CP-SAT is not started for it. Only a presentation left unplaced, where the search gave up, counts as a miss.
+
+On a miss, and only when `cpsatAvailable()`, `preview` runs CP-SAT once with the default time limit and the judge roster, with no warm start because a failed `aamoghCPSolver` result carries no partial schedule. The answer is read like an upload (`readCpsatSolution`). The preview then says which solver built it: `solver` is `"ts"` or `"cp-sat"`, and the planner shows "Built with the backup solver" for CP-SAT.
+
+- A CP-SAT schedule is not deterministic, so `save` cannot solve it again. The preview returns the `solution` text and the browser saves it with `saveCpsat`, which checks it again against the edition as it stands.
+- If CP-SAT runs and finds nothing either, the "No schedule fits this timing" list ends with one more sentence from it ("The backup solver, CP-SAT, found no schedule either...": a proof, a timeout or a failed run). If the server cannot run CP-SAT, the list is the built-in solver's alone.
+- If `aamoghCPSolver` threw and CP-SAT cannot help, the preview is refused with one `PRECONDITION_FAILED` message, and the error is logged.
+
+`save` and `suggestTiming` never use CP-SAT.
+
+### On the Schedule tab
+
+`CpsatPanel.tsx` stays below the preview for a longer search or an offline run, and the normal case never needs it:
+
+- `cpsatProblem` downloads `problem.json` (with the in-app schedule as a hint when one was found), the organiser runs `CPSAT_COMMAND` on a laptop, and uploads the result with `previewCpsat` and `saveCpsat`. Where the server has no Python and OR-Tools, this is the only way CP-SAT can help.
+- `solveCpsat` runs the script on the server when it is available, with a time limit the organiser picks (up to 60 seconds), then the result is previewed and saved exactly like an upload.
 - `assignJudges` (the "Assign judges" button, below) uses CP-SAT for the judge stage when the server can run it, and otherwise the in-app assigner.
 
 `saveCpsat` goes through the same `writeSchedule` transaction as `save` and records `solver: "cp-sat"` in the audit entry.
@@ -186,7 +200,7 @@ flowchart TD
 
 ## Preview and save
 
-`preview` and `save` are separate calls, but save re-solves instead of trusting the browser.
+`preview` and `save` are separate calls, but save re-solves instead of trusting the browser. The diagram is the built-in solver's path. When it finds no schedule, preview may build with CP-SAT instead ([the automatic backup](#the-automatic-backup)); that schedule cannot be solved again, so it is saved with `saveCpsat` from the `solution` the preview returned.
 
 ```mermaid
 flowchart TD
@@ -228,11 +242,11 @@ All in `packages/api/src/routers/judging/schedule.ts`, all `isAdmin` unless note
 
 | Procedure | Purpose |
 | --- | --- |
-| `preview` | Solve for a timing without saving. Returns appointments, summary, `proven` flags, `advice`, `candidateKey`. |
+| `preview` | Solve for a timing without saving: `aamoghCPSolver`, then CP-SAT when that does not work and the server can run it. Returns appointments, summary, `solver`, `advice`, `candidateKey`, and for the built-in solver `proven` flags, for CP-SAT `solution`. |
 | `suggestTiming` | A starting window (see [adaptive.md](./adaptive.md)) |
-| `save` | Re-solve, compare key, write |
+| `save` | Re-solve with `aamoghCPSolver`, compare key, write. A CP-SAT preview is saved with `saveCpsat` instead. |
 | `drop` | Delete the saved schedule, until the first result is in |
-| `cpsatProblem`, `previewCpsat`, `saveCpsat` (upload), `cpsatAvailability`, `solveCpsat` | The CP-SAT fallback |
+| `cpsatProblem`, `previewCpsat`, `saveCpsat` (upload, and the save of a CP-SAT preview), `cpsatAvailability`, `solveCpsat` | CP-SAT by hand: a longer search, or an offline run |
 | `get` | The live board; also triggers re-balance |
 | `moveChoices`, `move` | Move one appointment to another slot or room |
 | `judgeChoices`, `setAssignedJudge` | Set a judge by hand |
