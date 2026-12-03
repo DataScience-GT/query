@@ -318,19 +318,23 @@ export function parseSource(
 ): Pick<FileInfo, "imports" | "decls" | "client" | "parseError"> {
   const ext = extname(file);
   let text = code;
-  let startLine = 1;
+  // Where the parsed text starts in the file. Babel offsets every node by it,
+  // so `code.slice(node.start, ...)` keeps working on the whole file.
+  let start = { index: 0, line: 1 };
   if (ext === ".astro") {
-    const match = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---/.exec(code);
+    const match = /^(---[ \t]*\r?\n)([\s\S]*?)\r?\n---/.exec(code);
     if (!match) return { imports: [], decls: [], client: false };
-    text = match[1];
-    startLine = 2;
+    text = match[2];
+    start = { index: match[1].length, line: 2 };
   }
   const jsx = ext !== ".ts" && ext !== ".mts" && ext !== ".cts";
   let ast: Node;
   try {
     ast = parse(text, {
       sourceType: "module",
-      startLine,
+      startIndex: start.index,
+      startLine: start.line,
+      startColumn: 0,
       errorRecovery: true,
       plugins: jsx ? ["typescript", "jsx"] : ["typescript"],
     }).program as unknown as Node;
@@ -396,12 +400,12 @@ export function parseSource(
             ),
           });
         } else if (stmt.declaration)
-          decls.push(...declsOf(stmt.declaration, text, jsx, true, false));
+          decls.push(...declsOf(stmt.declaration, code, jsx, true, false));
         break;
       case "ExportDefaultDeclaration": {
         const d = stmt.declaration as Node;
         if (["FunctionDeclaration", "ClassDeclaration"].includes(d.type)) {
-          const made = declsOf(d, text, jsx, true, true);
+          const made = declsOf(d, code, jsx, true, true);
           for (const item of made) {
             item.start = stmt.loc.start.line;
             item.end = stmt.loc.end.line;
@@ -421,7 +425,7 @@ export function parseSource(
         break;
       }
       default:
-        decls.push(...declsOf(stmt, text, jsx, false, false));
+        decls.push(...declsOf(stmt, code, jsx, false, false));
     }
   }
   // `export { a, b as c }` and `export default a` mark earlier declarations.
@@ -463,11 +467,7 @@ export function parseSource(
     return { imports, decls, client };
   }
   walkAst(ast, (n) => {
-    if (n.type === "CallExpression" && n.callee.type === "Import") {
-      const spec = stringArg(n.arguments[0]);
-      if (spec)
-        imports.push({ spec, kind: "dynamic", line: line(n), names: [] });
-    } else if (n.type === "ImportExpression") {
+    if (n.type === "ImportExpression") {
       const spec = stringArg(n.source);
       if (spec)
         imports.push({ spec, kind: "dynamic", line: line(n), names: [] });
@@ -480,7 +480,7 @@ export function parseSource(
       if (spec)
         imports.push({ spec, kind: "require", line: line(n), names: [] });
     } else if (n.type === "TSImportType") {
-      const spec = stringArg(n.argument?.literal ?? n.argument);
+      const spec = stringArg(n.source);
       if (spec) imports.push({ spec, kind: "type", line: line(n), names: [] });
     }
   });
