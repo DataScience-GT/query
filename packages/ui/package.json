@@ -36,7 +36,6 @@
     "oxlint-tsgolint": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "tailwindcss": "catalog:",
     "tsrs": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

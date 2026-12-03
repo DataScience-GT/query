@@ -246,15 +246,6 @@ describe.skipIf(!URL)("query semantics against a real database", () => {
         createdAt: new Date(now - HOUR),
       },
     ]);
-
-    // Payments for alice's address: one claimable, one already linked, one
-    // unpaid. Bob's address has only a linked one.
-    await db.insert(S.stripePayments).values([
-      { stripeSessionId: `cs-${s}-1`, customerEmail: `alice${s}@example.test`, paymentStatus: "paid" },
-      { stripeSessionId: `cs-${s}-2`, customerEmail: `alice${s}@example.test`, paymentStatus: "paid", linkedUserId: uid("carol") },
-      { stripeSessionId: `cs-${s}-3`, customerEmail: `alice${s}@example.test`, paymentStatus: "unpaid" },
-      { stripeSessionId: `cs-${s}-4`, customerEmail: `bob${s}@example.test`, paymentStatus: "paid", linkedUserId: uid("carol") },
-    ]);
   }, 120_000);
 
   afterAll(async () => {
@@ -267,9 +258,6 @@ describe.skipIf(!URL)("query semantics against a real database", () => {
     await db
       .delete(S.hackathonBans)
       .where(like(S.hackathonBans.email, `%${s}@example.test`));
-    await db
-      .delete(S.stripePayments)
-      .where(like(S.stripePayments.stripeSessionId, `cs-${s}-%`));
     await db.delete(S.users).where(
       inArray(
         S.users.id,
@@ -615,26 +603,6 @@ describe.skipIf(!URL)("query semantics against a real database", () => {
       expect(
         await admin().hackathon.getPublicProjects({ hackathonId: hDraft }),
       ).toEqual([]);
-    });
-  });
-
-  // ---------------------------------------------------------------------
-  describe("payment linking", () => {
-    it("finds a paid, unlinked payment by the account's address", async () => {
-      const res = await asUser(uid("alice")).stripe.checkPendingPayment();
-      expect(res.hasPendingPayment).toBe(true);
-      expect(res.paymentId).toBeTruthy();
-    });
-
-    it("ignores linked and unpaid payments", async () => {
-      // Bob's only payment is already linked.
-      expect(
-        (await asUser(uid("bob")).stripe.checkPendingPayment()).hasPendingPayment,
-      ).toBe(false);
-      // Carol has no payment under her address at all.
-      expect(
-        (await asUser(uid("carol")).stripe.checkPendingPayment()).hasPendingPayment,
-      ).toBe(false);
     });
   });
 

@@ -103,31 +103,6 @@ export const linkingProcedures = {
     });
   }),
 
-  // Whether the current user has an unlinked Stripe payment matching their
-  // email (the auto-link case).
-  checkPendingPayment: protectedProcedure.query(async ({ ctx }) => {
-    const user = await ctx.db!.query.users.findFirst({
-      where: { id: ctx.userId },
-    });
-
-    if (!user?.email) {
-      return { hasPendingPayment: false };
-    }
-
-    const pendingPayment = await ctx.db!.query.stripePayments.findFirst({
-      where: {
-        customerEmail: user.email,
-        linkedUserId: { isNull: true },
-        paymentStatus: "paid",
-      },
-    });
-
-    return {
-      hasPendingPayment: !!pendingPayment,
-      paymentId: pendingPayment?.id,
-    };
-  }),
-
   // Link a Stripe payment to the current user by the name and email used at
   // checkout.
   linkAccount: protectedProcedure

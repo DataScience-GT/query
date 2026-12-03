@@ -1,4 +1,4 @@
-export interface ScheduleEvent {
+interface ScheduleEvent {
   time: string;
   eventName: string;
   location: string;

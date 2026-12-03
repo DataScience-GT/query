@@ -102,7 +102,6 @@ The payment row is committed before the grant, in separate statements. If the gr
 | `createCheckoutSession` | Hosted Checkout URL. `returnUrl` must be a URL |
 | `reconcileMyPayments` | Recover unrecorded charges for the caller. Returns `{ recovered }` |
 | `attemptAutoLink` | Claim an unlinked paid row matching the account email |
-| `checkPendingPayment` | `hasPendingPayment` and `paymentId` for an unlinked paid row on the account email |
 | `linkAccount` | Claim a payment by typed name and email |
 | `getLinkedPayment` | The caller's linked payment: `linkedAt`, `stripeEmail`, `paymentDate` |
 
