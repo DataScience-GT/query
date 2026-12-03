@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isMailLimited } from "@query/auth/mail-limit";
 import { CLAIM_TIMEOUT_MS, MAX_RECIPIENTS_PER_CALL } from "../../services/email-limits";
 import {
   emailConcurrency,
@@ -356,6 +357,9 @@ export const hackathonInterestRouter = createTRPCRouter({
 
       let sent = 0;
       const failed: string[] = [];
+      // Set when the mail account is out of quota: every send after that fails
+      // too, so none is started.
+      let limited = false;
 
       // Same fan-out as the other two send sites.
       await forEachWithConcurrency(pending, emailConcurrency(), async (row) => {
@@ -376,6 +380,12 @@ export const hackathonInterestRouter = createTRPCRouter({
 
           sent++;
         } catch (error) {
+          // Not marked failed: that is permanent, and this address is fine. It
+          // stays pending for the next send, once the quota is back.
+          if (isMailLimited(error)) {
+            limited = true;
+            return;
+          }
           failed.push(row.email);
           // Marked failed rather than left pending. Left pending, a permanently bad
           // address is re-attempted every batch and the send never reports finished.
@@ -391,7 +401,25 @@ export const hackathonInterestRouter = createTRPCRouter({
             error,
           );
         }
-      });
+      }, () => limited);
+
+      // Hand back the claim on everyone this send never reached, or a retry
+      // within CLAIM_TIMEOUT_MS finds nothing to send.
+      if (limited) {
+        await db
+          .update(hackathonInterest)
+          .set({ registrationOpenEmailClaimedAt: null })
+          .where(
+            and(
+              inArray(
+                hackathonInterest.id,
+                claimed.map((row) => row.id),
+              ),
+              isNull(hackathonInterest.registrationOpenEmailSentAt),
+              isNull(hackathonInterest.registrationOpenEmailFailedAt),
+            ),
+          );
+      }
 
       // Counted, not inferred from the batch size. `pending.length < MAX` reported
       // "done" while recipients that had just failed were still unsent.
@@ -411,6 +439,7 @@ export const hackathonInterestRouter = createTRPCRouter({
       return {
         sent,
         failed,
+        limited,
         remaining: remaining?.count ?? 0,
         done: (remaining?.count ?? 0) === 0,
       };

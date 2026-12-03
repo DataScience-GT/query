@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { and, asc, eq, gt, ilike, inArray, isNull, sql } from "drizzle-orm";
+import { isMailLimited } from "@query/auth/mail-limit";
 import {
   judgingAppointments,
   judgingBuildings,
@@ -1029,6 +1030,9 @@ export const judgingHackerRouter = createTRPCRouter({
       const { sendJudgingClaimEmail } = await import("@query/auth/email");
       let sent = 0;
       const failed: string[] = [];
+      // Set when the mail account is out of quota: every send after that fails
+      // too, so none is started.
+      let limited = false;
       await forEachWithConcurrency(ready, emailConcurrency(), async (item) => {
         try {
           await sendJudgingClaimEmail({
@@ -1045,6 +1049,11 @@ export const judgingHackerRouter = createTRPCRouter({
             .where(eq(judgingClaimLinks.memberId, item.memberId));
           sent++;
         } catch (error) {
+          // Not a failed address: unstamped, so the next send mails them.
+          if (isMailLimited(error)) {
+            limited = true;
+            return;
+          }
           failed.push(item.email);
           // Deliberate operational logging: the only record of which address
           // the provider rejected.
@@ -1054,7 +1063,7 @@ export const judgingHackerRouter = createTRPCRouter({
             error,
           );
         }
-      });
+      }, () => limited);
 
       await recordAdminAction(db, {
         userId: ctx.userId,
@@ -1065,6 +1074,7 @@ export const judgingHackerRouter = createTRPCRouter({
           sent,
           failed: failed.length,
           skipped: skipped.length,
+          limited,
           memberId: input.memberId ?? null,
         },
       });
@@ -1073,7 +1083,10 @@ export const judgingHackerRouter = createTRPCRouter({
         sent,
         failed,
         skipped,
-        nextCursor: hasMore ? batch[batch.length - 1]!.id : null,
+        limited,
+        // Back to the start when limited: the people this send never reached
+        // are behind the cursor otherwise, and are the first the next one owes.
+        nextCursor: hasMore && !limited ? batch[batch.length - 1]!.id : null,
       };
     }),
 });

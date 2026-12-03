@@ -102,3 +102,33 @@ describe("emailConcurrency", () => {
     else process.env.EMAIL_MAX_CONNECTIONS = original;
   });
 });
+
+describe("forEachWithConcurrency shouldStop", () => {
+  it("starts nothing new once told to stop, and lets running work finish", async () => {
+    const started: number[] = [];
+    let stop = false;
+
+    await forEachWithConcurrency(
+      Array.from({ length: 20 }, (_, i) => i),
+      3,
+      async (item) => {
+        started.push(item);
+        if (item === 1) stop = true;
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      },
+      () => stop,
+    );
+
+    // Item 0 was already running when item 1 asked to stop and still
+    // finished; the third runner and the other seventeen items never started.
+    expect(started).toEqual([0, 1]);
+  });
+
+  it("runs everything when it never says stop", async () => {
+    const seen: number[] = [];
+    await forEachWithConcurrency([1, 2, 3], 2, async (item) => {
+      seen.push(item);
+    }, () => false);
+    expect(seen).toEqual([1, 2, 3]);
+  });
+});

@@ -400,6 +400,74 @@ describe("Announcements", () => {
       expect(stamped.some((row) => "sentAt" in row)).toBe(true);
     });
 
+    /**
+     * Out of quota is the account, not the address. Marking the rest failed
+     * would drop them from every later batch for good; the run instead stops,
+     * says so, and hands the unreached recipients back so a retry sends them.
+     */
+    it("stops at the mail quota without marking anyone failed, and releases the claim", async () => {
+      vi.stubEnv("EMAIL_MAX_CONNECTIONS", "1");
+      try {
+        asAdmin((table) =>
+          table === "hackathonAnnouncements" ? announcement : undefined,
+        );
+        const claimed = ["r1", "r2", "r3", "r4"].map((id) => ({
+          id,
+          email: `${id}@example.com`,
+        }));
+        mockUpdate.mockReturnValueOnce(claimed);
+        mockSelectRows.mockReturnValue([{ count: 3 }]);
+        mockSendAnnouncement
+          .mockResolvedValueOnce(undefined)
+          .mockRejectedValue(
+            Object.assign(new Error("Mail command failed"), {
+              code: "EENVELOPE",
+              command: "MAIL FROM",
+              responseCode: 550,
+              response: "550-5.4.5 Daily user sending quota exceeded.",
+            }),
+          );
+
+        const res = await callerFor(ADMIN).hackathon.sendBatch({
+          announcementId: ANNOUNCEMENT,
+        });
+
+        // The second send hit the quota; the other two were never tried.
+        expect(mockSendAnnouncement).toHaveBeenCalledTimes(2);
+        expect(res).toMatchObject({
+          limited: true,
+          sent: 1,
+          failed: [],
+          remaining: 3,
+          done: false,
+        });
+        const writes = mockUpdate.mock.calls.slice(1).map((c) => c[2][0]);
+        expect(writes.some((row) => "failedAt" in row)).toBe(false);
+        expect(writes.filter((row) => "sentAt" in row)).toHaveLength(1);
+        // The claim is handed back, or a retry inside the claim window finds
+        // nothing to send.
+        expect(writes).toContainEqual({ claimedAt: null });
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
+
+    it("does not release a claim when nothing was limited", async () => {
+      asAdmin((table) =>
+        table === "hackathonAnnouncements" ? announcement : undefined,
+      );
+      mockUpdate.mockReturnValueOnce([{ id: "r1", email: "ada@example.com" }]);
+      mockSelectRows.mockReturnValue([{ count: 0 }]);
+
+      const res = await callerFor(ADMIN).hackathon.sendBatch({
+        announcementId: ANNOUNCEMENT,
+      });
+
+      expect(res.limited).toBe(false);
+      const writes = mockUpdate.mock.calls.slice(1).map((c) => c[2][0]);
+      expect(writes).not.toContainEqual({ claimedAt: null });
+    });
+
     // Reopening a finished send must not re-mail its audience.
     it("sends nothing when no recipient is pending", async () => {
       asAdmin((table) =>
@@ -629,7 +697,7 @@ describe("Announcements", () => {
         ctaUrl: "https://datasciencegt.org/hacklytics",
       });
 
-      expect(res).toEqual({ sentTo: "organiser@example.com" });
+      expect(res).toEqual({ limited: false, sentTo: "organiser@example.com" });
       expect(mockSendAnnouncement).toHaveBeenCalledTimes(1);
       expect(mockSendAnnouncement).toHaveBeenCalledWith({
         email: "organiser@example.com",
@@ -710,6 +778,26 @@ describe("Announcements", () => {
       ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
 
       logged.mockRestore();
+      expect(mockInsert).not.toHaveBeenCalled();
+      expect(mockUpdate).not.toHaveBeenCalled();
+    });
+
+    it("says the account is out of quota instead of reporting an error", async () => {
+      asOrganiser();
+      mockSendAnnouncement.mockRejectedValueOnce(
+        Object.assign(new Error("Data command failed"), {
+          code: "EMESSAGE",
+          command: "DATA",
+          responseCode: 550,
+          response: "550 5.4.5 Daily user sending quota exceeded.",
+        }),
+      );
+
+      const res = await callerFor(nextOrganiser()).hackathon.sendTestToMe(
+        message,
+      );
+
+      expect(res).toEqual({ limited: true, sentTo: null });
       expect(mockInsert).not.toHaveBeenCalled();
       expect(mockUpdate).not.toHaveBeenCalled();
     });

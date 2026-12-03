@@ -311,6 +311,52 @@ describe("Hackathon interest list", () => {
       expect(mockSendRegistrationOpen).not.toHaveBeenCalled();
     });
 
+    // Out of quota is the account, not the address: marking them failed would
+    // drop the whole list from every later send.
+    it("stops at the mail quota, marks no one failed, and releases the claim", async () => {
+      vi.stubEnv("EMAIL_MAX_CONNECTIONS", "1");
+      try {
+        lookups({ hackathon: announced({ status: "open" }), isAdmin: true });
+        mockUpdate.mockReturnValueOnce([{ id: "int_1" }, { id: "int_2" }]);
+        mockSelectRows
+          .mockReturnValueOnce([])
+          .mockReturnValueOnce([
+            { id: "int_1", email: "ada@example.com" },
+            { id: "int_2", email: "grace@example.com" },
+          ])
+          .mockReturnValue([{ count: 2 }]);
+        mockSendRegistrationOpen.mockRejectedValueOnce(
+          Object.assign(new Error("Mail command failed"), {
+            command: "MAIL FROM",
+            responseCode: 550,
+            response: "550-5.4.5 Daily user sending quota exceeded.",
+          }),
+        );
+
+        const res = await callerFor(ADMIN).hackathon.notifyRegistrationOpen({
+          hackathonId: HACK,
+        });
+
+        expect(mockSendRegistrationOpen).toHaveBeenCalledTimes(1);
+        expect(res).toMatchObject({
+          limited: true,
+          sent: 0,
+          failed: [],
+          remaining: 2,
+          done: false,
+        });
+        const written = mockUpdate.mock.calls.slice(1).map((c) => c[2][0]);
+        expect(
+          written.some((row) => "registrationOpenEmailFailedAt" in row),
+        ).toBe(false);
+        expect(written).toContainEqual({
+          registrationOpenEmailClaimedAt: null,
+        });
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
+
     // A rejected address must not stop the rest of the batch, and must not be
     // marked as sent — otherwise it is silently never retried.
     /**
