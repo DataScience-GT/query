@@ -623,7 +623,10 @@ type BackupSchedule = {
   solution: string;
 };
 
-/** Editions with a backup run going, on this server. */
+/**
+ * Editions with a CP-SAT run going on this server, from the backup or from
+ * assigning judges: one process per edition at a time.
+ */
 const backupRuns = new Set<string>();
 
 /**
@@ -1153,15 +1156,27 @@ export async function rebalanceIfDue(
  * and its answer passes the checks, the in-app assigner otherwise.
  */
 async function makeAssignments(
+  hackathonId: string,
   judging: Judging,
   options: { seconds: number; signal?: AbortSignal },
 ) {
   const { plan, roster } = judging;
-  if (cpsatAvailable()) {
-    const run = await runCpsat(
-      cpsatAssignmentProblem(plan.inputs, plan.placements, roster.judges, plan.keep),
-      options,
+  // With a run already going for the edition, the in-app assigner answers
+  // instead of a second CP-SAT process.
+  if (cpsatAvailable() && !backupRuns.has(hackathonId)) {
+    const problem = cpsatAssignmentProblem(
+      plan.inputs,
+      plan.placements,
+      roster.judges,
+      plan.keep,
     );
+    backupRuns.add(hackathonId);
+    let run;
+    try {
+      run = await runCpsat(problem, options);
+    } finally {
+      backupRuns.delete(hackathonId);
+    }
     if (run.status === "solved") {
       const read = readCpsatAssignments(
         plan.inputs,
@@ -2173,6 +2188,7 @@ export const judgingScheduleRouter = createTRPCRouter({
       }
       const hereBefore = hereOf(before, first, firstNow);
       const made = await makeAssignments(
+        input.hackathonId,
         withoutAbsent(before, first, hereBefore),
         { seconds: input.seconds, signal },
       );
