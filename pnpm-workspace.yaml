@@ -20,7 +20,7 @@ catalog:
   astro: 7.4.12
   drizzle-orm: 1.0.0-rc.6
   eslint-plugin-turbo: 2.11.10
-  next: 16.4.5
+  next: 16.5.0
   next-auth: 5.0.0-beta.32
   oxlint: 1.90.0
   oxlint-tsgolint: 7.0.2005
