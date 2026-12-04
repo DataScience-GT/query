@@ -748,6 +748,33 @@ describe("judging.schedule.assignJudges", () => {
     expect((await run()).solver).toBe("in-app");
   });
 
+  it("uses the in-app assigner while a CP-SAT run for the edition is going", async () => {
+    mockAvailable.mockReturnValue(true);
+    let finish: () => void = () => undefined;
+    mockRun.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ status: "failed", reason: "stopped", log: [] });
+        }),
+    );
+
+    const first = run();
+    await vi.waitFor(() => expect(mockRun).toHaveBeenCalledOnce());
+
+    // Another organiser, the same edition: no second process.
+    expect((await run()).solver).toBe("in-app");
+    expect(mockRun).toHaveBeenCalledOnce();
+
+    finish();
+    // The board changed under it, so the first may be told to try again.
+    await first.catch(() => undefined);
+
+    // Done: the next one gets CP-SAT again.
+    mockRun.mockResolvedValueOnce({ status: "failed", reason: "no python", log: [] });
+    await run();
+    expect(mockRun).toHaveBeenCalledTimes(2);
+  });
+
   it("warns of each slot where judges run short", async () => {
     store.set(judgingJudges, [judge(M1, "member", "Ada")]);
     const result = await run();
