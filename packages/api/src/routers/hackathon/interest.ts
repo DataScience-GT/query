@@ -29,6 +29,7 @@ import { isAdmin, notHackathonBanned } from "../../middleware/procedures";
 import { rateLimitShared } from "../../middleware/security";
 import { VOLATILE_TTL } from "../../middleware/cache";
 import { badRequest, notFound } from "../errors";
+import { webUrl } from "../../lib/web-url";
 
 // The interest list for an edition announced but not yet taking
 // registrations. Its own table rather than a participant row with a new
@@ -267,7 +268,11 @@ export const hackathonInterestRouter = createTRPCRouter({
       z.object({
         hackathonId: z.string().uuid(),
         /** Where the CTA points. Defaults to the public funnel page. */
-        registerUrl: z.string().url().max(500).optional(),
+        registerUrl: webUrl(
+          "The register link must start with http:// or https://",
+        )
+          .max(500)
+          .optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {

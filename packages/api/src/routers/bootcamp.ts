@@ -17,6 +17,7 @@ import { isBugTesterRole } from "../types/portal-context";
 import { isUniqueViolation } from "../middleware/db-errors";
 import { withCheckInCounts } from "../services/derived-counts";
 import { badRequest, conflict, notFound } from "./errors";
+import { isWebUrl } from "../lib/web-url";
 
 // Sessions remain events and attendance remains `event_check_in`. Workshop
 // rows hold only the material officers publish beside those sessions.
@@ -73,10 +74,7 @@ const recordingUrl = z
   .trim()
   .max(2048)
   .url()
-  .refine((value) => {
-    const protocol = new URL(value).protocol;
-    return protocol === "http:" || protocol === "https:";
-  }, "Recording URL must use http or https");
+  .refine(isWebUrl, "Recording URL must use http or https");
 
 const workshopFields = {
   id: bootcampWorkshops.id,
