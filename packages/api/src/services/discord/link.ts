@@ -54,7 +54,7 @@ type LinkResult =
  * The edition a connect request is for, with what the person holds there.
  * With a hackathon id, that one; without (Discord's Linked Roles verification
  * URL sends none), the newest edition that is not cancelled or over in which
- * they hold a role. Null when they hold none: not a confirmed hacker, an
+ * they hold a role. Null when they hold none: not an accepted hacker, an
  * approved judge or a volunteer.
  */
 export async function resolveConnectTarget(
@@ -242,7 +242,7 @@ export async function completeLink(opts: {
       clearedOldAccount = cleared === "cleared" || cleared === "revoked";
     }
 
-    // Only a confirmed hacker has a flower and a Ramadan choice.
+    // Only an accepted hacker has a flower and a Ramadan choice.
     const hacker = await hackerPayload(
       tx,
       target,
@@ -272,7 +272,7 @@ export async function completeLink(opts: {
           .insert(discordLinks)
           .values({ userId: state.u, ...link })
           .onConflictDoUpdate({ target: discordLinks.userId, set: link });
-        // A confirmed hacker's link is mirrored on their participant row, which
+        // An accepted hacker's link is mirrored on their participant row, which
         // carries the Ramadan choice and the roster columns.
         if (hacker && participant) {
           await inner

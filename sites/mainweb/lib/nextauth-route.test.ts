@@ -5,6 +5,7 @@ const state = vi.hoisted(() => ({
   allowed: true,
   busy: false,
   linkOnly: false,
+  limited: false,
   ranFrom: null as string | null,
   posts: 0,
   cookie: null as string | null,
@@ -33,6 +34,7 @@ vi.mock("@query/auth", () => ({
       response: await handle(),
       busy: state.busy,
       linkOnly: state.linkOnly,
+      limited: state.limited,
     };
   },
 }));
@@ -59,6 +61,7 @@ describe("POST /api/auth/signin/nodemailer", () => {
     state.allowed = true;
     state.busy = false;
     state.linkOnly = false;
+    state.limited = false;
     state.ranFrom = null;
     state.posts = 0;
   });
@@ -78,6 +81,16 @@ describe("POST /api/auth/signin/nodemailer", () => {
     // next-auth/react reads `error` off the url it is given.
     const { url } = (await res.json()) as { url: string };
     expect(new URL(url).searchParams.get("error")).toBe("CodesBusy");
+  });
+
+  it("answers 429 with the error the page turns into the 'come back in an hour' popup when the mail account is out of quota", async () => {
+    state.limited = true;
+    const res = await post("signin/nodemailer");
+
+    expect(res.status).toBe(429);
+    const { url } = (await res.json()) as { url: string };
+    // Its own error, not CodesBusy: that one points at other ways in.
+    expect(new URL(url).searchParams.get("error")).toBe("EmailLimited");
   });
 
   it("tells the page a link went out instead of a code, so it does not wait for one", async () => {

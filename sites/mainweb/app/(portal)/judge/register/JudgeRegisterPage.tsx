@@ -511,6 +511,11 @@ export default function JudgeRegisterPage() {
                 value={canAttend}
                 onChange={setCanAttend}
               />
+              <p className={`mt-2 ${fieldHint}`}>
+                Judging takes place on Sunday only. You&apos;re welcome to join
+                us earlier in the weekend, but nothing is scheduled for judges
+                before Sunday.
+              </p>
             </div>
             <div className="mt-6">
               <FormMultiChipSelect

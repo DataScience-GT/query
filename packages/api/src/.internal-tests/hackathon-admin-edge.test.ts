@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type * as DiscordSync from "../services/discord/sync";
 import { appRouter } from "../root";
 import { errorFormatter } from "../trpc";
@@ -905,6 +905,121 @@ describe("Hackathon admin management edge cases", () => {
       expect(res.approved).toBe(2);
       expect(res.emailed).toBe(1);
       expect(res.failedEmails).toEqual(["ada@example.com"]);
+    });
+
+    /**
+     * Gmail's quota is per account and per day: once it is spent, every send
+     * after it fails the same way. Carrying on only burns attempts and, worse,
+     * used to list hundreds of good addresses as undeliverable. The run stops,
+     * says so, and stamps nobody it did not reach, so a retry an hour later
+     * mails exactly them.
+     */
+    describe("when the mail account is out of quota", () => {
+      const quota = () =>
+        Object.assign(new Error("Mail command failed: 550-5.4.5 Daily user sending quota exceeded."), {
+          code: "EENVELOPE",
+          command: "MAIL FROM",
+          responseCode: 550,
+          response: "550-5.4.5 Daily user sending quota exceeded.",
+        });
+      const people = (count: number) =>
+        Array.from({ length: count }, (_, i) => ({
+          id: `33333333-3333-4333-8333-${String(i).padStart(12, "0")}`,
+          hackathonId: HACK_A,
+          acceptanceEmailSentAt: null,
+          user: { email: `hacker${i}@example.com` },
+        }));
+      // clearAllMocks keeps an implementation, and a send that always rejects
+      // would carry into every test after these.
+      afterEach(() => mockSendAcceptanceEmail.mockReset());
+      const stamps = () =>
+        mockUpdate.mock.calls.filter(
+          (c) => c[2][0] && "acceptanceEmailSentAt" in c[2][0],
+        );
+
+      it("stops starting sends, reports it, and stamps only who was mailed", async () => {
+        // One connection, so "the rest" is deterministic: with five, five sends
+        // are already in flight when the first one fails.
+        vi.stubEnv("EMAIL_MAX_CONNECTIONS", "1");
+        try {
+          const caller = adminCaller({ hackathons: { name: "Hacklytics 2027" } });
+          const rows = people(12);
+          mockFindMany.mockReturnValue(rows);
+          mockSendAcceptanceEmail
+            .mockResolvedValueOnce(undefined)
+            .mockRejectedValue(quota());
+
+          const res = await caller.hackathon.sendMassAcceptanceEmails({
+            hackathonId: HACK_A,
+            participantIds: rows.map((row) => row.id),
+          });
+
+          // The second send hit the quota; the other ten were never tried.
+          expect(mockSendAcceptanceEmail).toHaveBeenCalledTimes(2);
+          expect(res).toMatchObject({
+            limited: true,
+            approved: 12,
+            emailed: 1,
+            notEmailed: 11,
+            failedEmails: [],
+          });
+          expect(res.message).toMatch(/email limit/i);
+          // Only the one who got their mail is marked as mailed.
+          expect(stamps()).toHaveLength(1);
+        } finally {
+          vi.unstubAllEnvs();
+        }
+      });
+
+      it("does not call a quota error a bad address", async () => {
+        const caller = adminCaller({ hackathons: { name: "Hacklytics 2027" } });
+        const rows = people(3);
+        mockFindMany.mockReturnValue(rows);
+        mockSendAcceptanceEmail.mockRejectedValue(quota());
+
+        const res = await caller.hackathon.sendMassAcceptanceEmails({
+          hackathonId: HACK_A,
+          participantIds: rows.map((row) => row.id),
+        });
+
+        expect(res.limited).toBe(true);
+        expect(res.failedEmails).toEqual([]);
+        expect(res.emailed).toBe(0);
+        expect(stamps()).toHaveLength(0);
+      });
+
+      it("carries on past an address the server refuses for itself", async () => {
+        vi.stubEnv("EMAIL_MAX_CONNECTIONS", "1");
+        const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+        try {
+          const caller = adminCaller({ hackathons: { name: "Hacklytics 2027" } });
+          const rows = people(3);
+          mockFindMany.mockReturnValue(rows);
+          mockSendAcceptanceEmail.mockRejectedValueOnce(
+            Object.assign(new Error("Recipient command failed"), {
+              code: "EENVELOPE",
+              command: "RCPT TO",
+              responseCode: 550,
+              response: "550 5.1.1 The email account that you tried to reach does not exist",
+            }),
+          );
+
+          const res = await caller.hackathon.sendMassAcceptanceEmails({
+            hackathonId: HACK_A,
+            participantIds: rows.map((row) => row.id),
+          });
+
+          expect(mockSendAcceptanceEmail).toHaveBeenCalledTimes(3);
+          expect(res).toMatchObject({
+            limited: false,
+            emailed: 2,
+            failedEmails: ["hacker0@example.com"],
+          });
+        } finally {
+          vi.unstubAllEnvs();
+          logged.mockRestore();
+        }
+      });
     });
 
     // A resend mid-event with "select all" includes people already in the

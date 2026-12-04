@@ -2,6 +2,13 @@
 export const CODES_BUSY = "CodesBusy";
 
 /**
+ * The `error` the sign-in route answers with when the mail account itself is
+ * out of quota, so no code could be sent to anyone. The page shows the
+ * "come back in an hour" popup for it.
+ */
+export const EMAIL_LIMITED = "EmailLimited";
+
+/**
  * The `notice` the sign-in route answers with when the email held a sign-in link
  * instead of a code, because wrong guesses have paused codes for the address.
  */
@@ -10,6 +17,10 @@ export const CODES_PAUSED = "CodesPaused";
 type SignInResult =
   | { ok?: boolean; error?: string; url?: string | null }
   | undefined;
+
+/** Whether the request failed because the mail account is out of quota. */
+export const isEmailLimited = (res: SignInResult): boolean =>
+  res?.error === EMAIL_LIMITED;
 
 /** Whether the email that went out holds a link, with no code to wait for. */
 export function linkOnlySent(res: SignInResult): boolean {

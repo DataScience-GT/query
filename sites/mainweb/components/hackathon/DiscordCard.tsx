@@ -13,8 +13,7 @@ import {
 } from "@query/ui/classes";
 
 const REASONS: Record<string, string> = {
-  not_accepted:
-    "Discord opens for hackers who confirmed they're coming, judges and volunteers.",
+  not_accepted: "Discord opens for accepted hackers, judges and volunteers.",
   bad_code: "Discord did not accept that sign-in. Try again.",
   bad_state: "That link expired. Try again.",
   cancelled: "Discord linking was cancelled.",
@@ -58,12 +57,11 @@ export function linkedRolesHint(roles: Roles) {
 }
 
 /**
- * Join the DS@GT Discord. For a hacker who confirmed they are coming, an
- * approved judge, or a volunteer; judges and volunteers are told it is
- * required. An accepted hacker who has not confirmed is asked to, and still
- * sees their flower, which is also their meal wave. With no `hackathonId` the
- * edition is the newest live one the person holds a role in (the judge page
- * and the check-in desk have none to name).
+ * Join the DS@GT Discord. For an accepted hacker, an approved judge, or a
+ * volunteer; judges and volunteers are told it is required. A hacker needs
+ * nothing beyond their acceptance. With no `hackathonId` the edition is the
+ * newest live one the person holds a role in (the judge page and the check-in
+ * desk have none to name).
  */
 export function DiscordCard({
   hackathonId,
@@ -103,11 +101,7 @@ export function DiscordCard({
 
   const data = query.data;
   const editionId = data?.hackathon?.id ?? hackathonId;
-  if (
-    !data ||
-    !editionId ||
-    (!data.eligible && !data.awaitingConfirmation && !data.linked)
-  ) {
+  if (!data || !editionId || (!data.eligible && !data.linked)) {
     return null;
   }
 
@@ -174,11 +168,6 @@ export function DiscordCard({
             <p className={`${body} font-semibold`}>Linked as @{data.username}</p>
           )}
           {bloomLine}
-          {data.awaitingConfirmation && (
-            <p className={body}>
-              Confirm you&apos;re coming to get the Discord invite.
-            </p>
-          )}
           {data.linked && unlinkButton}
         </>
       ) : data.linked ? (

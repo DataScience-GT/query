@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isMailLimited } from "@query/auth/mail-limit";
 import { CLAIM_TIMEOUT_MS, MAX_RECIPIENTS_PER_CALL } from "../../services/email-limits";
 import {
   emailConcurrency,
@@ -31,6 +32,7 @@ import { createTRPCRouter, protectedProcedure } from "../../trpc";
 import { isAdmin } from "../../middleware/procedures";
 import { rateLimitShared } from "../../middleware/security";
 import { badRequest, notFound } from "../errors";
+import { webUrl } from "../../lib/web-url";
 
 // Mass announcements: "registration is open", "results are up". Separate from
 // sendMassAcceptanceEmails because an acceptance also changes a participant's
@@ -76,18 +78,8 @@ const messageInput = z.object({
   ctaLabel: z.string().trim().max(60).optional(),
   // Also rendered as a link on hackers' event pages, which only link a web
   // address. `.url()` alone accepts data: and mailto: too.
-  ctaUrl: z
-    .string()
-    .url()
+  ctaUrl: webUrl("The button link must start with http:// or https://")
     .max(500)
-    .refine((value) => {
-      try {
-        const protocol = new URL(value).protocol;
-        return protocol === "http:" || protocol === "https:";
-      } catch {
-        return false;
-      }
-    }, "The button link must start with http:// or https://")
     .optional(),
 });
 
@@ -357,6 +349,9 @@ export const hackathonAnnounceRouter = createTRPCRouter({
         ctaUrl: input.ctaUrl,
       });
     } catch (error) {
+      // Out of quota is not a failed test: nothing is wrong with the message,
+      // and the page says so instead of reporting an error.
+      if (isMailLimited(error)) return { limited: true as const, sentTo: null };
       // Deliberate operational logging, as in sendBatch.
       // oxlint-disable-next-line no-console
       console.error("[Email Service] Announcement test failed:", error);
@@ -366,7 +361,7 @@ export const hackathonAnnounceRouter = createTRPCRouter({
       });
     }
 
-    return { sentTo: me.email };
+    return { limited: false as const, sentTo: me.email };
   }),
 
   // The latest announcements addressed to the caller, for their event page.
@@ -503,6 +498,9 @@ export const hackathonAnnounceRouter = createTRPCRouter({
 
       let sent = 0;
       const failed: string[] = [];
+      // Set when the mail account is out of quota: every send after that fails
+      // too, so none is started.
+      let limited = false;
 
       // Fanned out to the width of the SMTP pool; one at a time, a few hundred
       // recipients outran Cloud Run's 300s limit.
@@ -527,6 +525,12 @@ export const hackathonAnnounceRouter = createTRPCRouter({
 
             sent++;
           } catch (error) {
+            // Not marked failed: that is permanent, and this address is fine.
+            // It stays pending for the next batch, once the quota is back.
+            if (isMailLimited(error)) {
+              limited = true;
+              return;
+            }
             failed.push(recipient.email);
             await db
               .update(hackathonAnnouncementRecipients)
@@ -542,7 +546,26 @@ export const hackathonAnnounceRouter = createTRPCRouter({
             );
           }
         },
+        () => limited,
       );
+
+      // Hand back the claim on everyone this batch never reached, or a retry
+      // within CLAIM_TIMEOUT_MS finds nothing to send.
+      if (limited) {
+        await db
+          .update(hackathonAnnouncementRecipients)
+          .set({ claimedAt: null })
+          .where(
+            and(
+              inArray(
+                hackathonAnnouncementRecipients.id,
+                pending.map((recipient) => recipient.id),
+              ),
+              isNull(hackathonAnnouncementRecipients.sentAt),
+              isNull(hackathonAnnouncementRecipients.failedAt),
+            ),
+          );
+      }
 
       const [remaining] = await db
         .select({ count: sql<number>`count(*)::int` })
@@ -561,6 +584,7 @@ export const hackathonAnnounceRouter = createTRPCRouter({
       return {
         sent,
         failed,
+        limited,
         remaining: remaining?.count ?? 0,
         done: (remaining?.count ?? 0) === 0,
       };

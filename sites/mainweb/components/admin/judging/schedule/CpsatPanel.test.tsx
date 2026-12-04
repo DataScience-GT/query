@@ -126,13 +126,16 @@ function solution(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function render(props: { found?: boolean; stale?: boolean } = {}) {
+function render(
+  props: { found?: boolean; backup?: boolean; stale?: boolean } = {},
+) {
   return renderToStaticMarkup(
     <CpsatPanel
       hackathonId="hackathon-1"
       rooms={rooms as never}
       timing={timing}
       found={props.found ?? false}
+      backup={props.backup ?? false}
       stale={props.stale ?? false}
     />,
   );
@@ -163,6 +166,12 @@ describe("CpsatPanel", () => {
       expect(html).toMatch(`<option value="${seconds}"`);
     }
     expect(html).toContain("Or run it on your own computer");
+  });
+
+  it("says CP-SAT built the preview when it did, and starts no hint from the in-app one", () => {
+    const html = render({ found: true, backup: true });
+    expect(html).toContain("CP-SAT built the schedule above");
+    expect(html).not.toContain("starts from its schedule");
   });
 
   it("falls back to download and upload when it is not", () => {

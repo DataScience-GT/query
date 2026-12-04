@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { siteOrigin } from "@query/core/server";
 import { PARTICIPANT_STATUSES } from "@query/db/constants";
+import { isMailLimited } from "@query/auth/mail-limit";
 import {
   emailConcurrency,
   forEachWithConcurrency,
@@ -270,6 +271,13 @@ export const statusProcedures = {
               picked.map((row) => row.id),
             ),
           );
+        // A linked Discord account is owed a sync, whatever this request
+        // reaches. A returning hacker linked at an earlier edition holds
+        // accepted: 0 until it runs.
+        await markDiscordRolesPending(
+          tx as unknown as DrizzleDB,
+          picked.map((row) => row.userId),
+        );
 
         return { wave, picked, full: false };
       });
@@ -286,6 +294,11 @@ export const statusProcedures = {
       }
 
       await autoAssignFoodGroups(db, input.hackathonId);
+      // After the flowers, so the metadata carries them.
+      await syncDiscordRolesFor(
+        db,
+        picked.map((row) => row.userId),
+      );
 
       await recordAdminAction(db, {
         userId: ctx.userId,
@@ -354,6 +367,8 @@ export const statusProcedures = {
           approved: 0,
           emailed: 0,
           failedEmails: [] as string[],
+          limited: false,
+          notEmailed: 0,
           skipped: participantIds.length,
           message: `None of the ${participantIds.length} id(s) are registered for this hackathon.`,
         };
@@ -391,17 +406,34 @@ export const statusProcedures = {
               ne(hackathonParticipants.registrationStatus, "checked_in"),
             ),
           );
+        // A linked Discord account is owed a sync, whatever this request
+        // reaches.
+        await markDiscordRolesPending(
+          tx as unknown as DrizzleDB,
+          toAccept.map((participant) => participant.userId),
+        );
       });
 
       // Before the mail: a send of hundreds can die at the request limit, and the
-      // acceptances above are already committed.
-      if (toAccept.length > 0) await autoAssignFoodGroups(db, hackathonId);
+      // acceptances above are already committed. The Discord sync goes before it
+      // for the same reason.
+      if (toAccept.length > 0) {
+        await autoAssignFoodGroups(db, hackathonId);
+        await syncDiscordRolesFor(
+          db,
+          toAccept.map((participant) => participant.userId),
+        );
+      }
 
       const { sendAcceptanceEmail } = await import("@query/auth/email");
 
       let emailed = 0;
       let alreadyEmailed = 0;
       const failedEmails: string[] = [];
+      // Set when the mail account is out of quota. Every send after that fails
+      // too, so none is started; those people stay unstamped, and a run an hour
+      // later mails exactly them.
+      let limited = false;
 
       // Width of the SMTP pool; the per-row marker below makes a partial batch
       // safe to resume.
@@ -434,6 +466,10 @@ export const statusProcedures = {
               .where(eq(hackathonParticipants.id, participant.id));
             emailed++;
           } catch (error) {
+            if (isMailLimited(error)) {
+              limited = true;
+              return;
+            }
             failedEmails.push(participant.user.email);
             // Deliberate operational logging: the only record of which address the
             // provider rejected.
@@ -444,6 +480,7 @@ export const statusProcedures = {
             );
           }
         },
+        () => limited,
       );
 
       // Thousands of emails that cannot be unsent, in one action.
@@ -458,6 +495,7 @@ export const statusProcedures = {
           emailed,
           alreadyEmailed,
           failed: failedEmails.length,
+          limited,
           resend: input.resend,
         },
       });
@@ -469,6 +507,11 @@ export const statusProcedures = {
       );
 
       const skipped = participantIds.length - participants.length;
+      // Approved but neither mailed, already mailed nor rejected by the provider:
+      // what the quota stopped. Zero unless `limited`.
+      const notEmailed = limited
+        ? toAccept.length - emailed - alreadyEmailed - failedEmails.length
+        : 0;
 
       // Approved and emailed are reported separately because they differ: the
       // provider throttles and addresses bounce, and an organiser told "sent to
@@ -479,8 +522,10 @@ export const statusProcedures = {
         emailed,
         alreadyEmailed,
         failedEmails,
+        limited,
+        notEmailed,
         skipped,
-        message: `Approved ${toAccept.length} participant(s); ${emailed} acceptance email(s) sent.${checkedIn > 0 ? ` ${checkedIn} already checked in and were left alone.` : ""}${alreadyEmailed > 0 ? ` ${alreadyEmailed} had already been emailed and were left alone.` : ""}${failedEmails.length > 0 ? ` ${failedEmails.length} could not be delivered.` : ""}${skipped > 0 ? ` ${skipped} id(s) are not registered for this hackathon and were skipped.` : ""}`,
+        message: `Approved ${toAccept.length} participant(s); ${emailed} acceptance email(s) sent.${checkedIn > 0 ? ` ${checkedIn} already checked in and were left alone.` : ""}${alreadyEmailed > 0 ? ` ${alreadyEmailed} had already been emailed and were left alone.` : ""}${failedEmails.length > 0 ? ` ${failedEmails.length} could not be delivered.` : ""}${limited ? ` The email limit was reached: ${notEmailed} not emailed yet. Run it again in an hour and only they are mailed.` : ""}${skipped > 0 ? ` ${skipped} id(s) are not registered for this hackathon and were skipped.` : ""}`,
       };
     }),
 

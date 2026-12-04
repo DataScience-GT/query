@@ -15,7 +15,7 @@ Switching to a bulk provider is a config change. Point `EMAIL_SERVER_*` and `EMA
 `packages/auth/src/email.ts`.
 
 - `Mailer` owns one process-wide pooled SMTP transport (`pool: true`), built on first send. `EMAIL_MAX_CONNECTIONS` (default 5) and `EMAIL_MAX_MESSAGES` (default 100) tune it. A transport per message paid a full connect and login for every recipient.
-- Every template calls `sendTransactionalEmail`, which hands a `TransactionalEmail` (`email`, `subject`, `heading`, `paragraphs`, optional `ctaLabel` and `ctaUrl`) to `mailer.send`. That function renders the shared HTML shell and a plain-text alternative. Paragraphs are escaped and wrapped, so a name or an organiser's text cannot become markup. A link is only ever added through `ctaUrl`.
+- Every template calls `sendTransactionalEmail`, which hands a `TransactionalEmail` (`email`, `subject`, `heading`, `paragraphs`, optional `ctaLabel` and `ctaUrl`) to `mailer.send`. That function renders the shared HTML shell (`email-shell.ts`: a white card on a light ground, everything left-aligned, tables and inline styles only; the sign-in code and link emails use it too) and a plain-text alternative. The Hacklytics shell in `email.ts` is the only other look. Paragraphs are escaped and wrapped, so a name or an organiser's text cannot become markup. A link is only ever added through `ctaUrl`.
 - The sender is `EMAIL_FROM`, default `noreply@datasciencegt.org`.
 
 Templates:
@@ -41,11 +41,27 @@ Codes are capped per hour in `auth_code_throttle`, in the order a request meets 
 
 Guessing is bounded per address, in the same table. A code survives 5 wrong guesses, and 20 wrong guesses across reissued codes lock the address out of `/api/auth/verify-email` and of new codes: first for 15 minutes, then twice as long each time it comes round again, to a day. Failures count afresh after each lock, so the guesses an address allows in a day stay few, and a code is still 6 digits. Anyone can ask for a code for any address and guess at it, so the lock must not outlast the guesser's effort by a day: it ends by itself, and a successful sign-in by any method (the right code, or the Google or Discord sign-in event) clears it and starts the backoff over (`clearFailures`). While an address is locked, asking for a code sends Auth.js's own sign-in link instead of a code (`sendVerificationRequest` gets its `url`): the token in it cannot be guessed, so it needs no guess limit, and it works once for an hour. That email counts against the same hourly caps as a code, the code route stays shut, and the route answers the page with `notice=CodesPaused`, so `/login` and `/verify` say a link was sent instead of waiting for a code. Opening the link signs in and clears the lock, so a stranger cannot keep an owner out of an address they can still read. A mail scanner that opens links before the owner does will spend the link; the owner asks again.
 
+## When the mail account is out of quota
+
+Gmail answers a spent daily quota with `550 5.4.5 Daily user sending quota exceeded`, and a login burst with `454 4.7.0 Too many login attempts`. Every send after that fails the same way until the account recovers, so none of them is a bad address.
+
+`classifyMailError` (`packages/auth/src/mail-limit.ts`, exported as `@query/auth/mail-limit`) reads the fields nodemailer puts on an SMTP failure (`responseCode`, `response`, `command`, `message`) and answers `"limited"` or `"other"`. Limited is the account: the enhanced status `5.4.5`, wording about the sending quota, limit or rate, "too many login attempts", any `421`, or a `450`, `451`, `452` or `454` at a step other than `RCPT TO`. A refusal at `RCPT TO` is about one recipient (a full mailbox is `452 4.2.2`), so only the wording about our own quota counts there. Everything else, including a wrong password and a refused connection, is `"other"`. The tests run it on errors nodemailer builds from a scripted SMTP server.
+
+What each caller does with a limited send:
+
+- **Mass sends** (`sendMassAcceptanceEmails`, announcement `sendBatch`, `notifyRegistrationOpen`, `sendClaimEmails`) pass a `shouldStop` to `forEachWithConcurrency`, so no new send starts once one is limited. The result carries `limited: true` beside what did go out, rather than throwing, so the page keeps its counts. People not reached are left as they were: acceptance and claim-link rows stay unstamped, and announcement and interest-list rows get their claim handed back. They are not marked failed, which would drop them for good. A retry mails exactly them. `sendMassAcceptanceEmails` also returns `notEmailed`.
+- **`sendTestToMe`** returns `{ limited: true, sentTo: null }`.
+- **Sign-in codes**: the hook calls `markEmailLimited()` and returns instead of throwing, because Auth.js reduces anything thrown there to `error=Configuration`. The route answers 429 with `error=EmailLimited`, distinct from `CodesBusy`.
+
+The admin pages and the login and verify pages show `EmailLimitDialog` (`packages/ui`): "Hey!", "We've hit our email limit for now. Come back in an hour, please.", and a "Let's roll" button. `useEmailLimitDialog` keeps its state locally, so it needs no host. The admin sends show "Sending X of Y" while they run and end with a summary that says who was not mailed and how to finish.
+
+The judging itinerary and results notices and the application reminders do not stop early. They run after a commit with nobody watching, so there is no one to tell, and they log each failure.
+
 ## Fan-out
 
 `packages/api/src/services/fanout.ts`.
 
-- `forEachWithConcurrency(items, limit, worker)` runs a bounded number of workers at once. The worker must catch its own errors, because a rejection aborts the rest.
+- `forEachWithConcurrency(items, limit, worker, shouldStop?)` runs a bounded number of workers at once. The worker must catch its own errors, because a rejection aborts the rest. `shouldStop` is asked before each item starts; running items finish.
 - `emailConcurrency()` returns `EMAIL_MAX_CONNECTIONS` (default 5, minimum 1), matching the pool. More would only queue inside nodemailer.
 
 Sequential sends outran 300 seconds at a few hundred recipients; the pool width fixes that without opening more connections than the provider tolerates.
@@ -78,14 +94,15 @@ flowchart LR
   C --> D["forEachWithConcurrency<br/>width = EMAIL_MAX_CONNECTIONS"]
   D --> E["Mailer pooled SMTP send"]
   E -- ok --> F["sentAt stamped"]
-  E -- error --> G["failedAt stamped, skipped on retry"]
+  E -- bad address --> G["failedAt stamped, skipped on retry"]
+  E -- out of quota --> L["stop, release the claim,<br/>return limited: true"]
   F --> H{"remaining > 0?"}
   G --> H
   H -- yes --> C
   H -- no --> I["done"]
 ```
 
-Composing and sending are two steps (`routers/hackathon/announce.ts`). `createAnnouncement` freezes the message and the audience. `sendBatch` (admin) claims the next batch of unsent rows, sends them, and returns `{ sent, failed, remaining, done }`. The client calls it until `done`. The claim is one atomic UPDATE, so two overlapping requests get different rows rather than the same ones. A failed address is stamped and not retried on every batch, which would stall the loop on a permanent bounce.
+Composing and sending are two steps (`routers/hackathon/announce.ts`). `createAnnouncement` freezes the message and the audience. `sendBatch` (admin) claims the next batch of unsent rows, sends them, and returns `{ sent, failed, limited, remaining, done }`. The client calls it until `done`. The claim is one atomic UPDATE, so two overlapping requests get different rows rather than the same ones. A failed address is stamped and not retried on every batch, which would stall the loop on a permanent bounce.
 
 Audiences: `interested`, `registered`, `approved`, `checked_in`, `not_accepted`, `waitlisted`, `rejected`. Rejected and waitlisted participants are left out of `registered` (pending, approved, checked in), `approved` and `checked_in`, so "see you this weekend" never reaches someone turned down. `interested` is the interest list as is. An announcement can be in-app only, which writes recipient rows already marked delivered. Hackers see the latest three announcements on their event page.
 
@@ -99,7 +116,7 @@ Judging notices (`services/judging/notify.ts`, `judging.hacker`) send one messag
 
 1. Build the message with `sendTransactionalEmail` or a new template next to the others in `email.ts`. Do not write HTML in a router.
 2. Send after the database write commits, never inside the transaction, and catch the error. Club decision emails (`subteam.ts`, `initiative.ts`) log a failure and keep the decision.
-3. For more than a few recipients, use `forEachWithConcurrency(items, emailConcurrency(), ...)` and a per-recipient marker written right after each send.
+3. For more than a few recipients, use `forEachWithConcurrency(items, emailConcurrency(), ...)` and a per-recipient marker written right after each send. In the catch, check `isMailLimited(error)` first: set a flag, stop starting sends, leave the recipient unmarked, and return `limited` to the page.
 4. Cap the request size and say where the cap is documented.
 
 ## Code and tests
@@ -107,8 +124,11 @@ Judging notices (`services/judging/notify.ts`, `judging.hacker`) send one messag
 | What | Where |
 | --- | --- |
 | Mailer and templates | `packages/auth/src/email.ts` |
+| Shared HTML shell | `packages/auth/src/email-shell.ts` |
+| Quota classifier | `packages/auth/src/mail-limit.ts` |
+| Popup | `packages/ui/src/EmailLimitDialog.tsx` |
 | Sign-in code | `packages/auth/src/config.ts` |
 | Fan-out | `packages/api/src/services/fanout.ts` |
 | Batch size | `packages/api/src/services/email-limits.ts` |
 | Bulk sends | `packages/api/src/routers/hackathon/announce.ts`, `admin.ts`, `interest.ts`, `packages/api/src/services/judging/notify.ts` |
-| Tests | `services/fanout.test.ts`, `.internal-tests/announcements.test.ts`, `hackathon-interest.test.ts` |
+| Tests | `services/fanout.test.ts`, `.internal-tests/announcements.test.ts`, `hackathon-interest.test.ts`, `hackathon-admin-edge.test.ts`, `packages/auth/src/mail-limit.test.ts`, `email-shell.test.ts` |

@@ -229,4 +229,4 @@ The event site does not talk to the database. Interest and registration live on 
 ## What is not in this repo
 
 - `packages/consts` is mentioned in older notes and is **not** a workspace today.
-- `graphify-out/` is generated graph output, not product code.
+- `graphify-out/` exists only while an agent has built a code graph for a task. It is gitignored and never committed. See `AGENTS.md`.
