@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import type { RouterOutputs } from "@query/api";
 import { trpc } from "@/lib/trpc";
 import { trpcErrorMessage } from "@/lib/trpc-error";
+import { Alert } from "@query/ui/Alert";
 import { body, fieldLabel, input, meta } from "@query/ui/classes";
 import { StatusBadge } from "@/components/hackathon/StatusBadge";
 import { useDebounced } from "./use-debounced";
@@ -55,9 +56,9 @@ export function ParticipantSearch({
           {results.isLoading ? (
             <p className={`py-2 ${meta}`}>Searching…</p>
           ) : results.isError ? (
-            <p className="py-2 text-[15px] text-[var(--danger)]">
+            <Alert className="py-2">
               {trpcErrorMessage(results.error, "Search failed. Try again.")}
-            </p>
+            </Alert>
           ) : (results.data?.length ?? 0) === 0 ? (
             <p className={`py-2 ${body}`}>
               Nobody accepted matches &ldquo;{term}&rdquo;. Try part of their

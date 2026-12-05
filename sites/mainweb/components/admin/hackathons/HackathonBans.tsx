@@ -14,7 +14,9 @@ import {
   sectionRule,
   sectionTitle,
 } from "@query/ui/classes";
+import { EmptyState } from "@query/ui/EmptyState";
 import { FormInput } from "@query/ui/FormInput";
+import { Skeleton } from "@query/ui/Skeleton";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
 
 /**
@@ -120,26 +122,20 @@ export function HackathonBans() {
         part.
       </p>
 
-      {error && (
-        <Alert size={14} className="mt-4">
-          {error}
-        </Alert>
-      )}
+      {error && <Alert className="mt-4">{error}</Alert>}
       {notice && (
-        <p role="status" className="mt-4 text-sm text-[var(--success)]">
+        <p role="status" className="mt-4 text-[15px] text-[var(--success)]">
           {notice}
         </p>
       )}
 
       <div className="mt-8">
         {bans.isLoading ? (
-          <p className={meta}>Loading bans…</p>
+          <Skeleton className="h-20" />
         ) : bans.error ? (
-          <Alert size={14}>
-            The ban list didn&apos;t load. Reload the page to try again.
-          </Alert>
+          <Alert>The ban list didn&apos;t load. Reload the page to try again.</Alert>
         ) : !bans.data?.length ? (
-          <p className={body}>Nobody is banned from hackathons.</p>
+          <EmptyState>Nobody is banned from hackathons.</EmptyState>
         ) : (
           <ul className="border-t border-[var(--border-subtle)]">
             {bans.data.map((b) => (

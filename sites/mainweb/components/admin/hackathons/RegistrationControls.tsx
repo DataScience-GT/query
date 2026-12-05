@@ -20,6 +20,7 @@ import {
 } from "@query/ui/classes";
 import {
   localTimeZone,
+  STATUS_PILL,
   toInputDate,
 } from "@/components/admin/hackathons/constants";
 import type { HackathonStatus } from "@query/db/constants";
@@ -122,7 +123,7 @@ export function RegistrationControls({
       if (result.limited) emailLimit.show();
       setNotifyError(
         result.failed.length > 0
-          ? `${result.failed.length} address(es) were rejected by the mail provider: ${result.failed.slice(0, 5).join(", ")}`
+          ? `The mail provider rejected ${result.failed.length} ${result.failed.length === 1 ? "address" : "addresses"}: ${result.failed.slice(0, 5).join(", ")}`
           : null,
       );
       interestStatus.refetch();
@@ -130,10 +131,7 @@ export function RegistrationControls({
     onError: (error) => setNotifyError(error.message),
   });
 
-  const statusLabel = editionStatus
-    ? editionStatus.charAt(0).toUpperCase() +
-      editionStatus.slice(1).replace("_", " ")
-    : "Unknown";
+  const pill = STATUS_PILL[editionStatus] ?? STATUS_PILL.draft;
 
   return (
     <section>
@@ -145,13 +143,7 @@ export function RegistrationControls({
             <div>
               <dt className={label}>Status</dt>
               <dd className="mt-1">
-                <span
-                  className={statusClass(
-                    editionStatus === "open" ? "accent" : "warning",
-                  )}
-                >
-                  {statusLabel}
-                </span>
+                <span className={statusClass(pill.tone)}>{pill.label}</span>
               </dd>
             </div>
             <div className="sm:border-l sm:border-[var(--border-subtle)] sm:pl-8">

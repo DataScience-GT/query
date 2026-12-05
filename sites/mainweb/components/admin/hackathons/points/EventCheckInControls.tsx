@@ -105,7 +105,7 @@ export function EventCheckInControls({
               }}
               className={btnSecondary}
             >
-              Clear
+              Clear code
             </button>
           </>
         ) : (
