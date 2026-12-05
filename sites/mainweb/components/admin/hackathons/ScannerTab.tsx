@@ -26,6 +26,8 @@ import { ManualCheckIn } from "@/components/admin/hackathons/points/ManualCheckI
 import { parsePass } from "@/components/admin/hackathons/points/pass";
 import { ShiftGate } from "@/components/admin/hackathons/ShiftGate";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
+import { EmptyState } from "@query/ui/EmptyState";
+import { Skeleton } from "@query/ui/Skeleton";
 
 // How a roster row was made, for the volunteer reading the list.
 const METHOD_LABEL: Record<string, string> = {
@@ -204,6 +206,12 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
 
   return (
     <div className="w-full max-w-md">
+      <h2 className={itemTitle}>Event scanner</h2>
+      <p className={`mt-1 mb-6 ${meta}`}>
+        Check hackers in to one event at a time. Judges and volunteers check in
+        on the Staff check-in tab.
+      </p>
+
       {showScanner && (
         <QRScannerModal
           onClose={() => {
@@ -263,7 +271,7 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
             Event
           </label>
           {isLoading ? (
-            <p className={meta}>Loading events…</p>
+            <Skeleton className="h-11" />
           ) : (
             <select
               id="target-event"
@@ -380,9 +388,9 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
           </div>
 
           {roster.isLoading ? (
-            <p className={meta}>Loading check-ins…</p>
+            <Skeleton className="h-20" />
           ) : (roster.data?.attendees.length ?? 0) === 0 ? (
-            <p className={body}>Nobody has scanned into this event yet.</p>
+            <EmptyState>Nobody has scanned into this event yet.</EmptyState>
           ) : (
             <ul>
               {roster.data?.attendees.map((row) => {

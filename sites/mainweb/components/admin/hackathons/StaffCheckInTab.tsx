@@ -18,6 +18,8 @@ import {
   tab,
   tabList,
 } from "@query/ui/classes";
+import { Alert } from "@query/ui/Alert";
+import { EmptyState } from "@query/ui/EmptyState";
 import { FormInput } from "@query/ui/FormInput";
 import { QRScannerModal } from "@/components/portal/QRScannerModal";
 import { ScanResultModal } from "@/components/portal/ScanResultModal";
@@ -379,30 +381,29 @@ function NameSearch({
         hint="Tap a name to check them in. Look at their ID first."
       />
 
-      {outcome && (
-        <p
-          role={outcome.ok ? "status" : "alert"}
-          className={`text-[15px] leading-snug ${
-            outcome.ok
-              ? "text-[var(--text-primary)]"
-              : "text-[var(--danger)]"
-          }`}
-        >
-          {outcome.text}
-        </p>
-      )}
+      {outcome &&
+        (outcome.ok ? (
+          <p
+            role="status"
+            className="text-[15px] leading-snug text-[var(--text-primary)]"
+          >
+            {outcome.text}
+          </p>
+        ) : (
+          <Alert className="leading-snug">{outcome.text}</Alert>
+        ))}
 
       {searching &&
         (results.isLoading ? (
           <p className={meta}>Searching…</p>
         ) : results.isError ? (
-          <p className="text-[15px] text-[var(--danger)]">
+          <Alert>
             {trpcErrorMessage(results.error, "Search failed. Try again.")}
-          </p>
+          </Alert>
         ) : (results.data?.length ?? 0) === 0 ? (
-          <p className={body}>
+          <EmptyState>
             No approved judge or volunteer matches &ldquo;{term}&rdquo;.
-          </p>
+          </EmptyState>
         ) : (
           <ul className="border-t border-[var(--border-subtle)]">
             {results.data?.map((person) => {

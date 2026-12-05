@@ -13,7 +13,6 @@ import {
 import { UserPlus, Copy, ChevronDown } from "lucide-react";
 import { Alert } from "@query/ui/Alert";
 import {
-  body,
   btnDanger,
   btnInk,
   btnSecondary,
@@ -27,6 +26,7 @@ import {
 import { FormInput } from "@query/ui/FormInput";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
 import { EmptyState } from "@query/ui/EmptyState";
+import { Skeleton } from "@query/ui/Skeleton";
 
 type StatusFilter = "all" | "waiting" | "approved" | "unanswered";
 
@@ -233,17 +233,17 @@ export function JudgesTab({ hackathonId }: { hackathonId: string }) {
       : `${window.location.origin}/judge/register?hackathonId=${hackathonId}`;
 
   if (isLoading) {
-    return <p className={`py-16 ${body}`}>Loading judges…</p>;
+    return <Skeleton className="my-16 h-40" />;
   }
 
   if (isError) {
     return (
-      <p className={`py-16 ${body}`}>
+      <Alert className="my-16">
         {trpcErrorMessage(listError, "Could not load the judges.")}{" "}
         <button type="button" onClick={() => refetch()} className={textLink}>
           Try again
         </button>
-      </p>
+      </Alert>
     );
   }
 
@@ -429,17 +429,19 @@ export function JudgesTab({ hackathonId }: { hackathonId: string }) {
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-4 shrink-0">
-                    <span className={status(judge.isActive ? "success" : "warning")}>
-                      {judge.isActive ? "Approved" : "Waiting"}
-                    </span>
-                    {judge.isActive && (
-                      <span
-                        className={status(judge.checkedInAt ? "success" : "neutral")}
-                      >
-                        {judge.checkedInAt ? "Checked in" : "Not checked in"}
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:shrink-0">
+                    <span className="flex items-center gap-4 sm:min-w-56">
+                      <span className={`${status(judge.isActive ? "success" : "warning")} whitespace-nowrap`}>
+                        {judge.isActive ? "Approved" : "Waiting"}
                       </span>
-                    )}
+                      {judge.isActive && (
+                        <span
+                          className={`${status(judge.checkedInAt ? "success" : "neutral")} whitespace-nowrap`}
+                        >
+                          {judge.checkedInAt ? "Checked in" : "Not checked in"}
+                        </span>
+                      )}
+                    </span>
                     <button
                       type="button"
                       aria-expanded={isOpen}

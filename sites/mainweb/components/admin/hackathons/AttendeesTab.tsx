@@ -14,6 +14,8 @@ import {
   Download,
 } from "lucide-react";
 import { Alert } from "@query/ui/Alert";
+import { EmptyState } from "@query/ui/EmptyState";
+import { Skeleton } from "@query/ui/Skeleton";
 import {
   body,
   btnDanger,
@@ -240,15 +242,13 @@ export function AttendeesTab({
   };
 
   if (isLoading)
-    return <p className={`py-16 ${body}`}>Loading registrations…</p>;
+    return <Skeleton className="my-16 h-48" />;
 
   // Without this a failed fetch renders as "No matching registrations.".
   if (isError && !data)
     return (
       <div className="flex flex-col items-start gap-4 py-8">
-        <p className="border-l-2 border-[var(--danger)] pl-3 text-[15px] text-[var(--danger)]">
-          Couldn&apos;t load registrations. {error.message}
-        </p>
+        <Alert rule>Couldn&apos;t load registrations. {error.message}</Alert>
         <button
           type="button"
           onClick={() => refetch()}
@@ -414,7 +414,7 @@ export function AttendeesTab({
     const ids = Array.from(selectedIds);
     if (
       !await confirmDialog(
-        `Approve ${ids.length} applicant(s) and send each an acceptance email?\n\nAcceptance emails cannot be unsent.`,
+        `Approve ${ids.length} ${ids.length === 1 ? "applicant" : "applicants"} and send each an acceptance email?\n\nAcceptance emails cannot be unsent.`,
       )
     )
       return;
@@ -639,11 +639,11 @@ export function AttendeesTab({
             them apply.
           </p>
           {interestLoading ? (
-            <p className={body}>Loading this edition&apos;s list…</p>
+            <Skeleton className="h-24" />
           ) : (interestRows?.length ?? 0) === 0 ? (
-            <p className={body}>
+            <EmptyState>
               Nobody has joined this edition yet. The public form writes here.
-            </p>
+            </EmptyState>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
@@ -767,7 +767,9 @@ export function AttendeesTab({
           {selectedAllMatching ? (
             <>
               <span className="tabular-nums">
-                All {selectedIds.size} matching applicant(s) are selected.
+                All {selectedIds.size} matching{" "}
+                {selectedIds.size === 1 ? "applicant is" : "applicants are"}{" "}
+                selected.
               </span>
               <button
                 type="button"
@@ -861,21 +863,12 @@ export function AttendeesTab({
           refetch after a filter, page or search change would otherwise show
           them as if they were the new results. */}
       {isError && data && (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 border-l-2 border-[var(--danger)] pl-3"
-        >
-          <p className="text-[15px] text-[var(--danger)]">
-            Couldn&apos;t load these results. The rows below are from before.
-          </p>
-          <button
-            type="button"
-            onClick={() => refetch()}
-            className={btnSecondary}
-          >
+        <Alert rule>
+          Couldn&apos;t load these results. The rows below are from before.{" "}
+          <button type="button" onClick={() => refetch()} className={textLink}>
             Try again
           </button>
-        </div>
+        </Alert>
       )}
 
       <div className="overflow-x-auto border-t border-[var(--border-subtle)]">
@@ -1049,10 +1042,10 @@ export function AttendeesTab({
                       {venueFormat(attendee.registeredAt)}
                     </td>
                     <td
-                      className="px-3 py-3 text-right"
+                      className="min-w-56 whitespace-normal px-3 py-3 text-right"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <div className="flex items-center justify-end gap-1.5">
+                      <div className="flex flex-wrap items-center justify-end gap-1.5">
                         {/* The primary approve tells the hacker. Somebody
                             already approved without the mail still gets the
                             button, as the way to send it later; once the
