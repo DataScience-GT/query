@@ -472,13 +472,6 @@ describe("Hackathon admin management edge cases", () => {
       });
       mockFindMany.mockReturnValue([]);
 
-      const attendeeIds = await caller.hackathon
-        .adminGetAttendeeIds({ hackathonId: HACK_A })
-        .catch((e: Error) => e);
-      expect(String(attendeeIds)).not.toMatch(
-        /Admin access required|read-only/,
-      );
-
       await expect(
         caller.hackathon.getEventAttendees({
           hackathonId: HACK_A,
@@ -489,7 +482,7 @@ describe("Hackathon admin management edge cases", () => {
 
     // The roster rows carry phones, emergency contacts, citizenship and
     // essays, which a QA account has no need to read.
-    it("refuses a bug tester the applicant roster and its export", async () => {
+    it("refuses a bug tester the applicant roster, its export, its ids and its college list", async () => {
       const caller = testerCaller({
         hackathons: { id: HACK_A, name: "Hacklytics 2027" },
       });
@@ -499,6 +492,14 @@ describe("Hackathon admin management edge cases", () => {
       ).rejects.toMatchObject({ code: "FORBIDDEN" });
       await expect(
         caller.hackathon.exportAttendees({ hackathonId: HACK_A }),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+      // `search` reaches names and emails, so the ids and the counts would
+      // confirm, and read back the school of, whoever was searched for.
+      await expect(
+        caller.hackathon.adminGetAttendeeIds({ hackathonId: HACK_A }),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+      await expect(
+        caller.hackathon.adminApplicantSchools({ hackathonId: HACK_A }),
       ).rejects.toMatchObject({ code: "FORBIDDEN" });
     });
 

@@ -292,19 +292,24 @@ describe.skipIf(!URL)("query semantics against a real database", () => {
     const sameEverywhere = async (
       input: Record<string, unknown>,
       expected: string[],
+      hackathonId = hOpen,
     ) => {
-      const page = await rosterKeys(input);
+      const page = await admin().hackathon.adminGetAttendees({
+        hackathonId,
+        limit: 50,
+        ...input,
+      });
       expect(page.attendees.map((a: any) => a.id)).toEqual(ids(expected));
       expect(page.matching).toBe(expected.length);
 
       const all = await admin().hackathon.adminGetAttendeeIds({
-        hackathonId: hOpen,
+        hackathonId,
         ...input,
       });
       expect([...all].sort()).toEqual([...ids(expected)].sort());
 
       const exported = await admin().hackathon.exportAttendees({
-        hackathonId: hOpen,
+        hackathonId,
         ...input,
       });
       expect(exported.map((a: any) => a.id)).toEqual(ids(expected));
@@ -371,6 +376,107 @@ describe.skipIf(!URL)("query semantics against a real database", () => {
       // Columns the roster leaves out stay out.
       expect(row).not.toHaveProperty("pronouns");
       expect(row).not.toHaveProperty("teamId");
+    });
+
+    describe("college filter", () => {
+      // The other edition, newest first: alien (school never given), frank
+      // (blank), eve, dan, carol, bob, ban, admin. Georgia Tech is typed five
+      // ways, differing by case and by a space, a tab or an NBSP at the edge;
+      // four of them are the same spelling once trimmed, so that is the label.
+      const GT = ["dan", "carol", "bob", "ban", "admin"].map((k) => `c_${k}`);
+      const added: string[] = [];
+
+      beforeAll(async () => {
+        const rows = [
+          ["bob", "Georgia Tech", "approved", 6],
+          ["carol", "Georgia Tech ", "approved", 5],
+          ["dan", " georgia tech", "pending", 4],
+          ["eve", "Rice", "approved", 3],
+          ["frank", " \t ", "pending", 2],
+          ["ban", "Georgia Tech\t", "pending", 7],
+          ["admin", "Georgia Tech ", "approved", 8],
+        ] as const;
+        const inserted = await S.db!
+          .insert(S.hackathonParticipants)
+          .values(
+            rows.map(([user, school, registrationStatus, ago]) => ({
+              hackathonId: hOther,
+              userId: uid(user),
+              firstName: user,
+              school,
+              registrationStatus,
+              registeredAt: new Date(Date.now() - ago * HOUR),
+            })),
+          )
+          .returning({
+            id: S.hackathonParticipants.id,
+            userId: S.hackathonParticipants.userId,
+          });
+        for (const r of inserted) {
+          p[`c_${r.userId.replace(`qs-${s}-`, "")}`] = r.id;
+          added.push(r.id);
+        }
+      });
+
+      afterAll(async () => {
+        const { inArray } = await import("drizzle-orm");
+        await S.db!
+          .delete(S.hackathonParticipants)
+          .where(inArray(S.hackathonParticipants.id, added));
+      });
+
+      const schools = (input: Record<string, unknown> = {}) =>
+        admin().hackathon.adminApplicantSchools({ hackathonId: hOther, ...input });
+
+      it("lists spellings that differ by case and edge whitespace as one college, and no school as ''", async () => {
+        expect(await schools()).toEqual([
+          { school: "Georgia Tech", count: 5 },
+          { school: "", count: 2 },
+          { school: "Rice", count: 1 },
+        ]);
+      });
+
+      it("counts under the other roster filters, so the dropdown tracks what the list shows", async () => {
+        expect(await schools({ status: "approved" })).toEqual([
+          { school: "Georgia Tech", count: 3 },
+          { school: "", count: 1 },
+          { school: "Rice", count: 1 },
+        ]);
+        expect(await schools({ search: "carol" })).toEqual([
+          { school: "Georgia Tech", count: 1 },
+        ]);
+      });
+
+      it("keeps every college listed while one is picked", async () => {
+        expect(await schools({ school: "Rice" })).toEqual(await schools());
+      });
+
+      it("filters every endpoint by school, ignoring case and edge whitespace on either side", async () => {
+        await sameEverywhere({ school: "Georgia Tech" }, GT, hOther);
+        await sameEverywhere({ school: "georgia tech" }, GT, hOther);
+        await sameEverywhere({ school: "  GEORGIA TECH " }, GT, hOther);
+        // The label a tab- or NBSP-ended spelling would send if it were the
+        // most common one: it must land in the same group as the others.
+        await sameEverywhere({ school: "Georgia Tech\t" }, GT, hOther);
+        await sameEverywhere({ school: " Georgia Tech " }, GT, hOther);
+        await sameEverywhere({ school: "Rice" }, ["c_eve"], hOther);
+        await sameEverywhere({ school: "Atlantis" }, [], hOther);
+      });
+
+      it("filters school '' to applicants with no school, null or blank, whatever the blank is made of", async () => {
+        await sameEverywhere({ school: "" }, ["alien", "c_frank"], hOther);
+        await sameEverywhere({ school: "  \t" }, ["alien", "c_frank"], hOther);
+      });
+
+      it("combines school with the other filters and stays inside its edition", async () => {
+        await sameEverywhere(
+          { school: "Georgia Tech", status: "approved" },
+          ["c_carol", "c_bob", "c_admin"],
+          hOther,
+        );
+        await sameEverywhere({ school: "georgia tech" }, ["alice"]);
+        await sameEverywhere({ school: "" }, []);
+      });
     });
   });
 
