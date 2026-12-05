@@ -2,7 +2,8 @@
 
 import type { ReactNode } from "react";
 import { trpc } from "@/lib/trpc";
-import { body, itemTitle, meta } from "@query/ui/classes";
+import { body, itemTitle } from "@query/ui/classes";
+import { Skeleton } from "@query/ui/Skeleton";
 import { CheckInPass } from "@/components/portal/CheckInPass";
 import { volunteerPassPayload } from "@/components/admin/hackathons/points/pass";
 
@@ -28,7 +29,7 @@ export function ShiftGate({
     },
   );
 
-  if (shift.isPending) return <p className={meta}>Loading the desk…</p>;
+  if (shift.isPending) return <Skeleton className="h-24 w-full max-w-md" />;
 
   if (!shift.data?.gated || shift.data.checkedIn) return <>{children}</>;
 

@@ -218,7 +218,7 @@ export default function AdminHackathonDashboard() {
     <div className="relative min-h-screen bg-[var(--bg-primary)] text-[var(--text-muted)] flex flex-col pb-32 md:pb-12">
       <header className="relative sticky top-0 z-30 bg-[var(--bg-primary)] border-b border-[var(--border-subtle)] md:border-b-0">
         <div className="max-w-7xl mx-auto px-5 sm:px-8 md:px-12 pt-4 pb-4 md:pb-0">
-          <div className="flex items-end justify-between gap-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
             <div className="flex-1 min-w-0">
               <Link
                 href="/admin/hackathons"
@@ -232,7 +232,7 @@ export default function AdminHackathonDashboard() {
               </h1>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {["scanner", "attendees"].includes(activeTab) && (
+              {activeTab === "attendees" && (
                 // ScannerTab is rendered on this page; there is no
                 // /admin/hackathons/[id]/scanner route to link to.
                 <a href="#scanner" className={btnSecondary}>

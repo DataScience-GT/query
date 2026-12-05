@@ -36,6 +36,7 @@ import type {
 } from "@query/db/constants";
 import { Alert } from "@query/ui/Alert";
 import { EmptyState } from "@query/ui/EmptyState";
+import { Skeleton } from "@query/ui/Skeleton";
 import {
   body,
   btnInk,
@@ -193,16 +194,16 @@ export function VolunteersTab({
     );
   }
   if (roster.isLoading) {
-    return <p className={`py-16 ${body}`}>Loading volunteers…</p>;
+    return <Skeleton className="my-16 h-40" />;
   }
   if (roster.isError || !roster.data) {
     return (
-      <p className={`py-16 ${body}`}>
+      <Alert className="my-16">
         {trpcErrorMessage(roster.error, "Could not load the volunteers.")}{" "}
         <button type="button" onClick={() => roster.refetch()} className={textLink}>
           Try again
         </button>
-      </p>
+      </Alert>
     );
   }
 
@@ -486,19 +487,23 @@ export function VolunteersTab({
                             </p>
                           </div>
                         </div>
-                        <div className="flex shrink-0 flex-wrap items-center gap-3">
-                          <span className={statusClass(STATUS_TONE[app.status])}>
-                            {STATUS_LABEL[app.status]}
-                          </span>
-                          {app.status === "approved" && (
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:shrink-0">
+                          <span className="flex items-center gap-4 sm:min-w-56">
                             <span
-                              className={statusClass(
-                                app.checkedInAt ? "success" : "neutral",
-                              )}
+                              className={`${statusClass(STATUS_TONE[app.status])} whitespace-nowrap`}
                             >
-                              {app.checkedInAt ? "Checked in" : "Not checked in"}
+                              {STATUS_LABEL[app.status]}
                             </span>
-                          )}
+                            {app.status === "approved" && (
+                              <span
+                                className={`${statusClass(
+                                  app.checkedInAt ? "success" : "neutral",
+                                )} whitespace-nowrap`}
+                              >
+                                {app.checkedInAt ? "Checked in" : "Not checked in"}
+                              </span>
+                            )}
+                          </span>
                           <button
                             type="button"
                             aria-expanded={isOpen}
