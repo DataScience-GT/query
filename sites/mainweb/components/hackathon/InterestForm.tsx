@@ -15,7 +15,7 @@ import {
   sectionTitle,
 } from "@query/ui/classes";
 
-const EXPERIENCE_OPTIONS = [
+export const EXPERIENCE_OPTIONS = [
   { value: "first", label: "This would be my first" },
   { value: "one_or_two", label: "I've done one or two" },
   { value: "three_plus", label: "I've done three or more" },
