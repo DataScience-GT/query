@@ -11,6 +11,11 @@ import {
 } from "../../services/discord";
 import { portalOrigin } from "../../services/judging/claims";
 import {
+  checkInVolunteer,
+  checkInVolunteerByUser,
+  undoVolunteerCheckIn,
+} from "../../services/volunteer-check-in";
+import {
   matchingVolunteers,
   volunteerCoverage,
   volunteerFilter,
@@ -91,7 +96,14 @@ export const volunteerAdminRouter = createTRPCRouter({
 
       const before = await db.query.hackathonVolunteerApplications.findFirst({
         where: { id: input.applicationId },
-        columns: { status: true, hackathonId: true, userId: true, mode: true },
+        columns: {
+          status: true,
+          hackathonId: true,
+          userId: true,
+          mode: true,
+          checkedInAt: true,
+          checkedInById: true,
+        },
         with: { user: { columns: { email: true } } },
       });
       if (!before) {
@@ -117,6 +129,11 @@ export const volunteerAdminRouter = createTRPCRouter({
             reviewedById: ctx.userId,
             reviewedAt: new Date(),
             updatedAt: new Date(),
+            // A declined volunteer is out of the shift; approving them again
+            // means seeing them at the desk again.
+            ...(input.decision === "declined"
+              ? { checkedInAt: null, checkedInById: null }
+              : {}),
           })
           .where(
             and(
@@ -151,6 +168,13 @@ export const volunteerAdminRouter = createTRPCRouter({
           hackathonId: before.hackathonId,
           applicantId: before.userId,
           from: before.status,
+          // The decline clears the check-in stamp; the log keeps whose it was.
+          ...(input.decision === "declined" && before.checkedInAt
+            ? {
+                previousCheckedInById: before.checkedInById,
+                previousCheckedInAt: before.checkedInAt.toISOString(),
+              }
+            : {}),
         },
       });
 
@@ -189,6 +213,49 @@ export const volunteerAdminRouter = createTRPCRouter({
       }
 
       return { success: true, status: input.decision, changed: true };
+    }),
+
+  // The registration desk by hand, for a volunteer with no phone: the same
+  // check-in as scanning their pass, audited as a manual one. Undo takes it
+  // back and logs whose it was. Only an approved volunteer can be checked in.
+  setCheckedIn: isAdmin
+    .input(
+      z.object({
+        hackathonId: z.string().uuid(),
+        applicationId: z.string().uuid(),
+        checkedIn: z.boolean(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const db = ctx.db as DrizzleDB;
+      const { name } = input.checkedIn
+        ? await checkInVolunteer(db, {
+            ...input,
+            actorId: ctx.userId,
+            method: "manual",
+          })
+        : await undoVolunteerCheckIn(db, { ...input, actorId: ctx.userId });
+
+      return { success: true, name, checkedIn: input.checkedIn };
+    }),
+
+  // For a person who holds the volunteer role but has no approved application
+  // for this edition (the role is granted by hand on the Staff page). Without
+  // one the gate holds them out for good, and there is no application to scan.
+  // Approves theirs, or creates it, and checks them in, in one transaction.
+  checkInByUser: isAdmin
+    .input(
+      z.object({
+        hackathonId: z.string().uuid(),
+        userId: z.string().min(1).max(255),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const { name } = await checkInVolunteerByUser(ctx.db as DrizzleDB, {
+        ...input,
+        actorId: ctx.userId,
+      });
+      return { success: true, name };
     }),
 });
 

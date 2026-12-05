@@ -216,6 +216,12 @@ export function JudgesTab({ hackathonId }: { hackathonId: string }) {
     onError: (e) => setError(e.message),
   });
 
+  // The registration desk by hand, for a judge with no phone to show a pass.
+  const setCheckedIn = trpc.judge.setCheckedIn.useMutation({
+    onSuccess: refresh,
+    onError: (e) => setError(e.message),
+  });
+
   const removeJudge = trpc.judge.remove.useMutation({
     onSuccess: refresh,
     onError: (e) => setError(e.message),
@@ -243,6 +249,7 @@ export function JudgesTab({ hackathonId }: { hackathonId: string }) {
 
   const roster = judges ?? [];
   const approved = roster.filter((j) => j.isActive).length;
+  const checkedIn = roster.filter((j) => j.isActive && j.checkedInAt).length;
   const unanswered = roster.filter((j) => j.canAttendInPerson == null).length;
   const shown = roster.filter((j) =>
     filter === "all"
@@ -260,12 +267,15 @@ export function JudgesTab({ hackathonId }: { hackathonId: string }) {
         <div>
           <h2 className={sectionTitle}>Judges</h2>
           <p className={`mt-2 ${meta}`}>
-            {approved} approved · {roster.length - approved} waiting
+            {approved} approved · {checkedIn} checked in ·{" "}
+            {roster.length - approved} waiting
           </p>
           <p className={`mt-1 max-w-xl ${meta}`}>
             Approved judges sign in and pick a room or table on their judge
-            desk. Guest judges scan the QR code at a room or table instead and
-            are not listed here.
+            desk, but cannot grade until you check them in: scan their pass at
+            the check-in desk, or use Check in below for a judge with no phone.
+            Guest judges scan the QR code at a room or table instead and are
+            not listed here.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -423,6 +433,13 @@ export function JudgesTab({ hackathonId }: { hackathonId: string }) {
                     <span className={status(judge.isActive ? "success" : "warning")}>
                       {judge.isActive ? "Approved" : "Waiting"}
                     </span>
+                    {judge.isActive && (
+                      <span
+                        className={status(judge.checkedInAt ? "success" : "neutral")}
+                      >
+                        {judge.checkedInAt ? "Checked in" : "Not checked in"}
+                      </span>
+                    )}
                     <button
                       type="button"
                       aria-expanded={isOpen}
@@ -437,6 +454,23 @@ export function JudgesTab({ hackathonId }: { hackathonId: string }) {
                         className={isOpen ? "rotate-180" : undefined}
                       />
                     </button>
+                    {judge.isActive && (
+                      <button
+                        type="button"
+                        disabled={readOnly || setCheckedIn.isPending}
+                        title={readOnly ? READ_ONLY_TITLE : undefined}
+                        onClick={() =>
+                          setCheckedIn.mutate({
+                            hackathonId,
+                            judgeId: judge.id,
+                            checkedIn: !judge.checkedInAt,
+                          })
+                        }
+                        className={btnSecondary}
+                      >
+                        {judge.checkedInAt ? "Undo check-in" : "Check in"}
+                      </button>
+                    )}
                     <button
                       type="button"
                       disabled={readOnly || setActive.isPending}

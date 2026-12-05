@@ -42,6 +42,8 @@ describe.skipIf(!URL)("a judge on a project's team, against a real database", ()
     userId: id(name),
     judgeId: crypto.randomUUID(),
     displayName: name,
+    rosterId: null,
+    checkedInAt: new Date(),
   });
   const asGuest = (...accountIds: string[]): Judge => ({
     kind: "guest",

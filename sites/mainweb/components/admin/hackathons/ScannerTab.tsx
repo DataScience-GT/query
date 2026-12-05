@@ -23,6 +23,8 @@ import {
 import { QRScannerModal } from "@/components/portal/QRScannerModal";
 import { ScanResultModal } from "@/components/portal/ScanResultModal";
 import { ManualCheckIn } from "@/components/admin/hackathons/points/ManualCheckIn";
+import { parsePass } from "@/components/admin/hackathons/points/pass";
+import { ShiftGate } from "@/components/admin/hackathons/ShiftGate";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
 
 // How a roster row was made, for the volunteer reading the list.
@@ -37,7 +39,19 @@ const METHOD_LABEL: Record<string, string> = {
 const STRIP_MS = 2500;
 const REPEAT_MS = 3000;
 
+/**
+ * Hacker passes into one event. Judges and volunteers check in on the Staff
+ * check-in tab, and a volunteer who is not checked in yet sees why instead.
+ */
 export function ScannerTab({ hackathonId }: { hackathonId: string }) {
+  return (
+    <ShiftGate hackathonId={hackathonId}>
+      <EventScanner hackathonId={hackathonId} />
+    </ShiftGate>
+  );
+}
+
+function EventScanner({ hackathonId }: { hackathonId: string }) {
   const [selectedEventId, setSelectedEventId] = useState("");
   // Whether the event the desk opens on has been chosen yet.
   const [eventPreselected, setEventPreselected] = useState(false);
@@ -146,29 +160,19 @@ export function ScannerTab({ hackathonId }: { hackathonId: string }) {
     setIsProcessing(true);
 
     try {
-      const payload = JSON.parse(scannedData) as {
-        type?: string;
-        participantId?: string;
-        hackathonId?: string;
-      };
-      if (
-        payload.type !== "CHECK_IN" ||
-        !payload.participantId ||
-        !payload.hackathonId
-      ) {
-        throw new Error("This isn't a hackathon pass. Scan the QR code on their event pass.");
-      }
       // A pass from another edition would be looked up against this tab's
       // event and come back as "Event not found", which reads like a setup
-      // problem at the door.
-      if (payload.hackathonId !== hackathonId) {
-        throw new Error("This pass is for a different hackathon.");
+      // problem at the door, so parsePass refuses it here.
+      const pass = parsePass(scannedData, hackathonId);
+      if ("error" in pass) throw new Error(pass.error);
+      if (pass.kind !== "hacker") {
+        throw new Error(`This is a ${pass.kind} pass. Use Staff check-in.`);
       }
 
       const res = await scanPassMutation.mutateAsync({
         hackathonId,
         eventId: selectedEventId,
-        participantId: payload.participantId,
+        participantId: pass.participantId,
       });
 
       // The scanner stays open for the next badge.

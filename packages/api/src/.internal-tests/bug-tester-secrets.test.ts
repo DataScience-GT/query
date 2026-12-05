@@ -189,6 +189,10 @@ describe("bug testers do not obtain credentials from staff queries", () => {
     const input = { hackathonId: HACK, eventId: EVENT };
 
     it("shows the door screen's code to event staff", async () => {
+      // The volunteer's own application, checked in at the registration desk.
+      selectQueue.push([
+        { id: "application-1", status: "approved", checkedInAt: new Date() },
+      ]);
       const res = await callerAs("volunteer").hackathon.getEventCheckInCode(input);
       expect(res.checkInCode).toBe("SECRET-CODE");
     });

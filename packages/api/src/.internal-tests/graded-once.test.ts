@@ -74,7 +74,9 @@ const E_STALE = "40e8c254-6f71-4092-9da3-1e2f3a4b5c05";
 
 /** What the desk reads for a member judge at an edition with one challenge. */
 const memberWorld = (over: Answers = {}): Answers => ({
-  [via(judges)]: [{ name: "Grace Hopper" }],
+  [via(judges)]: [
+    { id: "roster-1", name: "Grace Hopper", checkedInAt: minutesAgo(30) },
+  ],
   [via(judgingJudges)]: [{ id: ME, displayName: "Grace Hopper" }],
   [via(judgingChallenges)]: [general],
   [via(judgingConfigs)]: [

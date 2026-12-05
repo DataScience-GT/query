@@ -1,8 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  JUDGE_NOT_CHECKED_IN,
+  JUDGE_NOT_ON_ROSTER,
   activateRoomLink,
   asJudge,
+  assertJudgeCheckedIn,
   guestCookieOptions,
+  isCheckedIn,
   readCookie,
   resolveDeskPrincipal,
   resolveMemberJudge,
@@ -139,15 +143,73 @@ describe("asJudge", () => {
         userId: "u",
         judgeId: "j",
         displayName: "Ada",
+        rosterId: "r",
+        checkedInAt: null,
       }),
     ).toMatchObject({ kind: "member" });
+  });
+});
+
+describe("assertJudgeCheckedIn", () => {
+  const member = {
+    kind: "member" as const,
+    hackathonId: HACK,
+    userId: "u",
+    judgeId: "j",
+    displayName: "Ada",
+    rosterId: "r" as string | null,
+    checkedInAt: null as Date | null,
+  };
+
+  it("refuses a member staff have not checked in", () => {
+    expect(() => assertJudgeCheckedIn(member)).toThrow(
+      expect.objectContaining({
+        code: "FORBIDDEN",
+        message: JUDGE_NOT_CHECKED_IN,
+      }),
+    );
+  });
+
+  it("lets a checked-in member through", () => {
+    expect(() =>
+      assertJudgeCheckedIn({ ...member, checkedInAt: new Date() }),
+    ).not.toThrow();
+  });
+
+  it("says why staff with no roster row cannot check in", () => {
+    expect(() => assertJudgeCheckedIn({ ...member, rosterId: null })).toThrow(
+      expect.objectContaining({
+        code: "FORBIDDEN",
+        message: JUDGE_NOT_ON_ROSTER,
+      }),
+    );
+  });
+
+  it("leaves guests to the organizer who lets them in", () => {
+    const guest = {
+      kind: "guest" as const,
+      hackathonId: HACK,
+      sessionId: "s",
+      linkId: "l",
+      roomId: "r",
+      roomChallengeId: "c",
+      judgeId: "j",
+      displayName: "Guest",
+      admitted: true,
+      accountIds: [],
+    };
+    expect(isCheckedIn(guest)).toBe(true);
+    expect(() => assertJudgeCheckedIn(guest)).not.toThrow();
   });
 });
 
 describe("resolveMemberJudge", () => {
   it("is an approved judge with their existing desk row", async () => {
     const { db, calls } = fakeDb({
-      select: [[{ name: "Ada" }], [{ id: "j1", displayName: "Ada" }]],
+      select: [
+        [{ id: "r1", name: "Ada", checkedInAt: null }],
+        [{ id: "j1", displayName: "Ada" }],
+      ],
     });
     await expect(
       resolveMemberJudge(db, { userId: "u1", hackathonId: HACK }),
@@ -157,8 +219,36 @@ describe("resolveMemberJudge", () => {
       userId: "u1",
       judgeId: "j1",
       displayName: "Ada",
+      rosterId: "r1",
+      checkedInAt: null,
     });
     expect(calls.insert).toBe(0);
+  });
+
+  it("carries the time staff checked the judge in", async () => {
+    const arrived = new Date("2026-12-05T14:00:00Z");
+    const { db } = fakeDb({
+      select: [
+        [{ id: "r1", name: "Ada", checkedInAt: arrived }],
+        [{ id: "j1", displayName: "Ada" }],
+      ],
+    });
+    await expect(
+      resolveMemberJudge(db, { userId: "u1", hackathonId: HACK }),
+    ).resolves.toMatchObject({ rosterId: "r1", checkedInAt: arrived });
+  });
+
+  it("gives staff with no roster row nothing to check in", async () => {
+    const { db } = fakeDb({
+      select: [
+        [],
+        [{ role: "admin", expiresAt: null }],
+        [{ id: "j9", displayName: "Grace" }],
+      ],
+    });
+    await expect(
+      resolveMemberJudge(db, { userId: "u2", hackathonId: HACK }),
+    ).resolves.toMatchObject({ rosterId: null, checkedInAt: null });
   });
 
   it("is null for someone who is neither a judge nor staff", async () => {
@@ -341,6 +431,45 @@ describe("activateRoomLink", () => {
       }),
     ).resolves.toEqual({ kind: "invalid" });
     expect(calls.select).toBe(0);
+  });
+
+  describe("a member judge", () => {
+    const LINK = "3f1c2b8e-9d4a-4c1e-8f2a-5b6c7d8e9f01";
+
+    // The scan finds the link, the judge's roster row and desk row, then
+    // seating locks the desk row and finds no open presence.
+    async function scan(checkedInAt: Date | null) {
+      process.env.AUTH_SECRET = "test-secret";
+      const { db, inserted } = fakeDb({
+        select: [
+          [{ hackathonId: HACK, roomId: "r1" }],
+          [{ id: "roster-1", name: "Ada", checkedInAt }],
+          [{ id: "j1", displayName: "Ada" }],
+          [{ id: "j1" }],
+          [],
+        ],
+      });
+      const result = await activateRoomLink(db as unknown as DrizzleDB, {
+        linkId: LINK,
+        sig: signRoomLink(LINK),
+        userId: "u1",
+      });
+      return { result, inserted };
+    }
+
+    it("takes a seat in the room once staff have checked them in", async () => {
+      const { result, inserted } = await scan(new Date());
+      expect(result).toEqual({ kind: "member", hackathonId: HACK, roomId: "r1" });
+      expect(inserted).toEqual([
+        expect.objectContaining({ judgeId: "j1", roomId: "r1" }),
+      ]);
+    });
+
+    it("lands on the desk but takes no seat before that", async () => {
+      const { result, inserted } = await scan(null);
+      expect(result).toEqual({ kind: "member", hackathonId: HACK, roomId: "r1" });
+      expect(inserted).toEqual([]);
+    });
   });
 
   describe("a guest who already has a session", () => {

@@ -20,6 +20,7 @@ import { publicProcedure } from "../../../trpc";
 import {
   GUEST_NOT_ADMITTED,
   asJudge,
+  assertJudgeCheckedIn,
   resolveDeskPrincipal,
 } from "../../../services/judging/principal";
 import type { Judge } from "../../../services/judging/principal";
@@ -53,7 +54,7 @@ export const deskProcedure = publicProcedure
  * organizer has let in. The room's code is posted on its door, so anyone can
  * scan it and name themselves; only an organizer's say-so makes that a judge.
  */
-export const judgeProcedure = deskProcedure.use(async ({ ctx, next }) => {
+const seatedJudgeProcedure = deskProcedure.use(async ({ ctx, next }) => {
   const judge = asJudge(ctx.principal);
   if (!judge) {
     throw new TRPCError({
@@ -66,6 +67,26 @@ export const judgeProcedure = deskProcedure.use(async ({ ctx, next }) => {
   }
   return next({ ctx: { ...ctx, judge } });
 });
+
+/**
+ * Judges who can judge, and may write only once staff have checked a member in
+ * at the registration desk. Reads pass, so the desk and the judge's pass show.
+ * A mutation is refused by default, so a write added later is gated without
+ * anyone remembering to; `judgeExitProcedure` is the opt-out.
+ */
+export const judgeProcedure = seatedJudgeProcedure.use(
+  async ({ ctx, type, next }) => {
+    if (type === "mutation") assertJudgeCheckedIn(ctx.judge);
+    return next();
+  },
+);
+
+/**
+ * For the writes that only give back or refresh the judge's own state (leave a
+ * room, keep a seat alive, release a project they opened). A judge whose check-in
+ * is undone mid-session must still be able to let go of what they hold.
+ */
+export const judgeExitProcedure = seatedJudgeProcedure;
 
 export const uuid = z.string().uuid();
 export const ratingsInput = z.record(uuid, z.number().int().min(1).max(5));

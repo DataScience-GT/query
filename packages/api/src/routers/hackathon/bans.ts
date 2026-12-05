@@ -133,6 +133,8 @@ export const hackathonBansRouter = createTRPCRouter({
             reviewedById: ctx.userId,
             reviewedAt: new Date(),
             updatedAt: new Date(),
+            checkedInAt: null,
+            checkedInById: null,
           })
           .where(
             and(

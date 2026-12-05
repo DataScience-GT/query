@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { isInPerson } from "@query/db/constants";
 import type { VolunteerAnswers, VolunteerStatus } from "@query/db/constants";
 import {
   body,
@@ -12,11 +13,19 @@ import {
 } from "@query/ui/classes";
 import type { Tone } from "@query/ui/classes";
 import { isHacklyticsName } from "@/lib/hackathon-slug";
+import { volunteerPassPayload } from "@/components/admin/hackathons/points/pass";
+import { CheckInPass } from "@/components/portal/CheckInPass";
 import { VolunteerSummary } from "./VolunteerSummary";
 
 type Props = {
-  hackathon: { name: string; startDate: Date | string };
-  application: { status: VolunteerStatus; answers: VolunteerAnswers };
+  hackathon: { id: string; name: string; startDate: Date | string };
+  application: {
+    id: string;
+    status: VolunteerStatus;
+    answers: VolunteerAnswers;
+    /** When organizers checked them in at the registration desk, or null. */
+    checkedInAt: Date | null;
+  };
   /** Whether the edition still takes new applications (for applying again). */
   accepting: boolean;
   /** Whether a pending application can still be corrected. */
@@ -105,6 +114,28 @@ export function VolunteerStatusView({
               organizers can plan around you.
             </li>
           </ol>
+          {isInPerson(answers) && (
+            <div className="mt-6 max-w-md">
+              {application.checkedInAt ? (
+                <p className={status("success")}>Checked in</p>
+              ) : (
+                <>
+                  <h3 className={itemTitle}>You&apos;re not checked in yet</h3>
+                  <p className={`mt-2 ${body}`}>
+                    Show this pass at the registration desk when you arrive.
+                    Until an organizer checks you in, the check-in tools stay
+                    locked.
+                  </p>
+                  <div className="mt-4">
+                    <CheckInPass
+                      value={volunteerPassPayload(hackathon.id, application.id)}
+                      label="Your volunteer check-in pass"
+                    />
+                  </div>
+                </>
+              )}
+            </div>
+          )}
           {discordCard && <div className="mt-6">{discordCard}</div>}
           <Link href={eventHref} className={`mt-6 ${btnPrimary}`}>
             Open the event page

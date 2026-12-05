@@ -44,7 +44,15 @@ export default function VolunteerPage() {
   const hackathon = hackathonQuery.data;
   const mine = trpc.volunteer.myApplication.useQuery(
     { hackathonId: hackathon?.id ?? "" },
-    { enabled: !!hackathon },
+    {
+      enabled: !!hackathon,
+      // An approved volunteer is waiting on the desk scan; re-read so the pass
+      // flips to checked in without a reload.
+      refetchInterval: (query) => {
+        const mine = query.state.data?.application;
+        return mine?.status === "approved" && !mine.checkedInAt ? 30_000 : false;
+      },
+    },
   );
 
   // "form" while someone applies, corrects, or applies again; the status

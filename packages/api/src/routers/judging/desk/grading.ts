@@ -40,6 +40,7 @@ import {
 } from "../../../services/judging/scoring";
 import { rootOf } from "../../../services/judging/scope";
 import {
+  judgeExitProcedure,
   judgeProcedure,
   uuid,
   ratingsInput,
@@ -259,7 +260,7 @@ export const gradingProcedures = {
   // project is not held for GRADING_HOLD_MS and an accidental open of a
   // scheduled presentation is not held until its deadline. It touches only the
   // judge's own draft, so it needs no seat or sponsor check.
-  releaseGrading: judgeProcedure
+  releaseGrading: judgeExitProcedure
     .input(z.object({ entryId: uuid, challengeId: uuid.optional() }))
     .mutation(async ({ ctx, input }) => {
       const db = ctx.db;

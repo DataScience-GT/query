@@ -11,6 +11,7 @@ import {
 } from "@query/db";
 import {
   asJudge,
+  isCheckedIn,
   nameGuest,
   seatJudge,
 } from "../../../services/judging/principal";
@@ -29,6 +30,7 @@ import {
 } from "../../../services/judging/scope";
 import {
   deskProcedure,
+  judgeExitProcedure,
   judgeProcedure,
   uuid,
   modeOf,
@@ -76,6 +78,17 @@ export const seatingProcedures = {
       needsName: !judge,
       // A guest the organizers have not let in yet waits on their own screen.
       admitted: principal.kind === "member" || principal.admitted,
+      // A member who staff have not checked in yet: the desk shows their pass
+      // instead of the projects. `passId` is what the pass carries; null for
+      // staff with no roster row, who have nothing to scan. Null for guests,
+      // whom an organizer lets in instead.
+      checkIn:
+        principal.kind === "member"
+          ? {
+              checkedIn: isCheckedIn(principal),
+              passId: principal.rosterId,
+            }
+          : null,
       judge: judge
         ? { id: judge.judgeId, displayName: judge.displayName }
         : null,
@@ -209,7 +222,7 @@ export const seatingProcedures = {
       return { roomId: room.id };
     }),
 
-  leaveRoom: judgeProcedure.mutation(async ({ ctx }) => {
+  leaveRoom: judgeExitProcedure.mutation(async ({ ctx }) => {
     if (ctx.judge.kind !== "member") {
       throw forbidden(
         "Guest judges stay at the room or table their QR code opened.",
@@ -228,11 +241,16 @@ export const seatingProcedures = {
     return { left: closed.length > 0 };
   }),
 
-  // Tells organisers the judge is still in the room (polled every 60s).
-  heartbeat: judgeProcedure.mutation(async ({ ctx }) => {
+  // Tells organisers the judge is still in the room (polled every 60s). On the
+  // exit procedure so a judge who was checked out can still call it, and for
+  // them it ends the seat instead of keeping it alive: a heartbeat must not
+  // show someone in a room they have no check-in to be in.
+  heartbeat: judgeExitProcedure.mutation(async ({ ctx }) => {
+    const now = new Date();
+    const checkedIn = isCheckedIn(ctx.judge);
     const [seat] = await ctx.db
       .update(judgingPresence)
-      .set({ lastSeenAt: new Date() })
+      .set(checkedIn ? { lastSeenAt: now } : { leftAt: now })
       .where(
         and(
           eq(judgingPresence.judgeId, ctx.judge.judgeId),
@@ -240,7 +258,7 @@ export const seatingProcedures = {
         ),
       )
       .returning({ roomId: judgingPresence.roomId });
-    return { roomId: seat?.roomId ?? null };
+    return { roomId: checkedIn ? (seat?.roomId ?? null) : null };
   }),
 
   // The edition-wide message and the judge's room's, global first. Guests see

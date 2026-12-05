@@ -46,6 +46,7 @@ export const volunteerPortalRouter = createTRPCRouter({
             mode: true,
             answers: true,
             reviewedAt: true,
+            checkedInAt: true,
             createdAt: true,
             updatedAt: true,
           },
@@ -94,6 +95,9 @@ export const volunteerPortalRouter = createTRPCRouter({
             reviewedById: null,
             reviewedAt: null,
             updatedAt: new Date(),
+            // Starting over starts at the desk too.
+            checkedInAt: null,
+            checkedInById: null,
           })
           .where(
             and(
@@ -166,7 +170,13 @@ export const volunteerPortalRouter = createTRPCRouter({
       const withdrawn = await db.transaction(async (tx) => {
         const [row] = await tx
           .update(applications)
-          .set({ status: "withdrawn", updatedAt: new Date() })
+          .set({
+            status: "withdrawn",
+            updatedAt: new Date(),
+            // Stepping back ends the shift and its check-in.
+            checkedInAt: null,
+            checkedInById: null,
+          })
           .where(
             and(
               eq(applications.userId, userId),
