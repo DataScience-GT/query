@@ -380,9 +380,10 @@ describe.skipIf(!URL)("query semantics against a real database", () => {
 
     describe("college filter", () => {
       // The other edition, newest first: alien (school never given), frank
-      // (blank), eve, dan, carol, bob. Georgia Tech is typed three ways; two
-      // of them are the same spelling, so that is the label.
-      const GT = ["dan", "carol", "bob"].map((k) => `c_${k}`);
+      // (blank), eve, dan, carol, bob, ban, admin. Georgia Tech is typed five
+      // ways, differing by case and by a space, a tab or an NBSP at the edge;
+      // four of them are the same spelling once trimmed, so that is the label.
+      const GT = ["dan", "carol", "bob", "ban", "admin"].map((k) => `c_${k}`);
       const added: string[] = [];
 
       beforeAll(async () => {
@@ -391,7 +392,9 @@ describe.skipIf(!URL)("query semantics against a real database", () => {
           ["carol", "Georgia Tech ", "approved", 5],
           ["dan", " georgia tech", "pending", 4],
           ["eve", "Rice", "approved", 3],
-          ["frank", "  ", "pending", 2],
+          ["frank", " \t ", "pending", 2],
+          ["ban", "Georgia Tech\t", "pending", 7],
+          ["admin", "Georgia Tech ", "approved", 8],
         ] as const;
         const inserted = await S.db!
           .insert(S.hackathonParticipants)
@@ -425,9 +428,9 @@ describe.skipIf(!URL)("query semantics against a real database", () => {
       const schools = (input: Record<string, unknown> = {}) =>
         admin().hackathon.adminApplicantSchools({ hackathonId: hOther, ...input });
 
-      it("lists spellings that differ by case and edge spaces as one college, and no school as ''", async () => {
+      it("lists spellings that differ by case and edge whitespace as one college, and no school as ''", async () => {
         expect(await schools()).toEqual([
-          { school: "Georgia Tech", count: 3 },
+          { school: "Georgia Tech", count: 5 },
           { school: "", count: 2 },
           { school: "Rice", count: 1 },
         ]);
@@ -435,7 +438,7 @@ describe.skipIf(!URL)("query semantics against a real database", () => {
 
       it("counts under the other roster filters, so the dropdown tracks what the list shows", async () => {
         expect(await schools({ status: "approved" })).toEqual([
-          { school: "Georgia Tech", count: 2 },
+          { school: "Georgia Tech", count: 3 },
           { school: "", count: 1 },
           { school: "Rice", count: 1 },
         ]);
@@ -448,22 +451,27 @@ describe.skipIf(!URL)("query semantics against a real database", () => {
         expect(await schools({ school: "Rice" })).toEqual(await schools());
       });
 
-      it("filters every endpoint by school, ignoring case and edge spaces", async () => {
+      it("filters every endpoint by school, ignoring case and edge whitespace on either side", async () => {
         await sameEverywhere({ school: "Georgia Tech" }, GT, hOther);
         await sameEverywhere({ school: "georgia tech" }, GT, hOther);
         await sameEverywhere({ school: "  GEORGIA TECH " }, GT, hOther);
+        // The label a tab- or NBSP-ended spelling would send if it were the
+        // most common one: it must land in the same group as the others.
+        await sameEverywhere({ school: "Georgia Tech\t" }, GT, hOther);
+        await sameEverywhere({ school: " Georgia Tech " }, GT, hOther);
         await sameEverywhere({ school: "Rice" }, ["c_eve"], hOther);
         await sameEverywhere({ school: "Atlantis" }, [], hOther);
       });
 
-      it("filters school '' to applicants with no school, null or blank", async () => {
+      it("filters school '' to applicants with no school, null or blank, whatever the blank is made of", async () => {
         await sameEverywhere({ school: "" }, ["alien", "c_frank"], hOther);
+        await sameEverywhere({ school: "  \t" }, ["alien", "c_frank"], hOther);
       });
 
       it("combines school with the other filters and stays inside its edition", async () => {
         await sameEverywhere(
           { school: "Georgia Tech", status: "approved" },
-          ["c_carol", "c_bob"],
+          ["c_carol", "c_bob", "c_admin"],
           hOther,
         );
         await sameEverywhere({ school: "georgia tech" }, ["alice"]);

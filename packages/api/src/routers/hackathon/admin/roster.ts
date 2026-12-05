@@ -11,13 +11,15 @@ import {
   attendeeFilterInput,
   buildAttendeeWhere,
   schoolKey,
+  trimSchool,
 } from "./attendee-where";
 import type { AttendeeFilterInput } from "./attendee-where";
 import { forbidden } from "../../errors";
 
-// isAdmin lets a bug tester run every admin read. These two hand over
-// applicants' phones, emergency contacts, citizenship and essays, so bug
-// testers are turned away here rather than shown real people's data.
+// isAdmin lets a bug tester run every admin read. The roster and its export
+// hand over applicants' phones, emergency contacts, citizenship and essays, and
+// the ids and college counts let a search for one person confirm they applied,
+// so bug testers are turned away here rather than shown real people's data.
 export const refuseBugTester = (role: string | null | undefined) => {
   if (isBugTesterRole(role)) {
     throw forbidden("Admin access required");
@@ -47,10 +49,11 @@ const buildAttendeeFilter = (input: AttendeeFilterInput) => {
     );
   }
 
-  if (input.school !== undefined) {
+  const school = input.school;
+  if (school !== undefined) {
     clauses.push({
       RAW: (table, { sql: rawSql }) =>
-        rawSql`${schoolKey(table.school)} = lower(${input.school})`,
+        rawSql`${schoolKey(table.school)} = ${schoolKey(school)}`,
     });
   }
 
@@ -210,6 +213,9 @@ export const rosterProcedures = {
   adminGetAttendeeIds: isAdmin
     .input(attendeeFilterInput)
     .query(async ({ ctx, input }) => {
+      // The ids alone say nothing, but with search and school as filters they
+      // confirm whether a named person applied and from where.
+      refuseBugTester(ctx.admin.role);
       const rows = await (ctx.db as DrizzleDB)
         .select({ id: hackathonParticipants.id })
         .from(hackathonParticipants)
@@ -302,7 +308,7 @@ export const rosterProcedures = {
       // One row per schoolKey group, labelled with its most common spelling
       // as the applicants wrote it. A tie lands on whichever Postgres picks,
       // which is stable for the same rows.
-      const label = sql<string>`coalesce(mode() within group (order by trim(${hackathonParticipants.school})), '')`;
+      const label = sql<string>`coalesce(mode() within group (order by ${trimSchool(hackathonParticipants.school)}), '')`;
       const count = sql<number>`count(*)::int`;
       return (ctx.db as DrizzleDB)
         .select({ school: label, count })

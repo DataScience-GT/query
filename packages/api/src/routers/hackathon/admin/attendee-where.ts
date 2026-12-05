@@ -15,17 +15,29 @@ export const attendeeFilterInput = z.object({
   search: z.string().trim().max(200).optional(),
   status: PARTICIPANT_STATUSES.optional(),
   unconfirmedOnly: z.boolean().optional(),
-  // "" is the applicants who gave no school.
-  school: z.string().trim().max(200).optional(),
+  // "" is the applicants who gave no school. Not trimmed here: schoolKey
+  // trims it the way it trims the column, so the two cannot disagree. 300 is
+  // the length registration accepts.
+  school: z.string().max(300).optional(),
 });
 export type AttendeeFilterInput = z.infer<typeof attendeeFilterInput>;
+
+// What String.prototype.trim strips, spelled out. Postgres trim() takes only
+// spaces and [[:space:]] leaves NBSP out in most locales, so "Georgia Tech\t"
+// would be its own college in the dropdown and still filter into the main
+// one. The client trims with JS, so both sides need this same set.
+export const EDGE_WHITESPACE =
+  "[\\t\\n\\v\\f\\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+";
+
+export const trimSchool = (school: SQLWrapper | string) =>
+  sql`regexp_replace(${school}, ${`^${EDGE_WHITESPACE}|${EDGE_WHITESPACE}$`}, '', 'g')`;
 
 // School is free text, so "Georgia Tech" and " georgia tech " are one college.
 // The filter and the dropdown's GROUP BY both go through this, which is what
 // keeps a count equal to the rows behind it. A missing school and a blank one
 // are the same group, "".
-export const schoolKey = (school: SQLWrapper) =>
-  sql`lower(trim(coalesce(${school}, '')))`;
+export const schoolKey = (school: SQLWrapper | string) =>
+  sql`lower(${trimSchool(sql`coalesce(${school}, '')`)})`;
 
 // The WHERE shared by the paged roster and the CSV export, so the downloaded
 // file matches the list on screen. ILIKE rather than lower(...) LIKE because
@@ -48,7 +60,7 @@ export const buildAttendeeWhere = (input: AttendeeFilterInput) => {
 
   if (input.school !== undefined) {
     clauses.push(
-      sql`${schoolKey(hackathonParticipants.school)} = lower(${input.school})`,
+      sql`${schoolKey(hackathonParticipants.school)} = ${schoolKey(input.school)}`,
     );
   }
 

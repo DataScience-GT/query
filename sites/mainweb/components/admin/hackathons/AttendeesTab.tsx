@@ -41,7 +41,8 @@ const NO_SCHOOL = "No school given";
 
 /** School is typed free text, so a dropdown option's label is the most common
  *  spelling of a group and can change under a pick. Compared folded, as the
- *  server groups them. */
+ *  server groups them: its edge-whitespace set is the one String.trim strips
+ *  (EDGE_WHITESPACE, kept equal by a test). */
 const sameSchool = (a: string, b: string) =>
   a.trim().toLowerCase() === b.trim().toLowerCase();
 
