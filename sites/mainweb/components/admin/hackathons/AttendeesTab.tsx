@@ -37,6 +37,14 @@ import { MASS_EMAIL_BATCH } from "@query/api/email-limits";
  *  (see adminGetAttendees), so the roster is also kept small by row count. */
 const PAGE_SIZE = 50;
 
+const NO_SCHOOL = "No school given";
+
+/** School is typed free text, so a dropdown option's label is the most common
+ *  spelling of a group and can change under a pick. Compared folded, as the
+ *  server groups them. */
+const sameSchool = (a: string, b: string) =>
+  a.trim().toLowerCase() === b.trim().toLowerCase();
+
 import { RegistrationControls } from "./RegistrationControls";
 import { AcceptanceWaves } from "./AcceptanceWaves";
 import { AttendeeStats } from "./AttendeeStats";
@@ -98,19 +106,29 @@ export function AttendeesTab({
   );
   // Accepted and silent: the seats worth chasing before the event.
   const [unconfirmedOnly, setUnconfirmedOnly] = useState(false);
+  // One college at a time; "" is the applicants who gave none.
+  const [schoolFilter, setSchoolFilter] = useState<string | null>(null);
 
   // Typing straight into the query would fire a request per keystroke against
   // a table this size. 300ms is below the point where the list feels detached
   // from the box.
   const debouncedSearch = useDebounced(searchQuery, 300);
 
-  const query = {
+  // Everything but the college, which is what the dropdown counts under: the
+  // other colleges stay listed while one is picked.
+  const baseFilter = {
     hackathonId,
-    limit: PAGE_SIZE,
-    offset: page * PAGE_SIZE,
     search: debouncedSearch.trim() || undefined,
     status: statusFilter === "all" ? undefined : statusFilter,
     unconfirmedOnly: unconfirmedOnly || undefined,
+  };
+  // What the list, select-all and the CSV all send, so they cannot disagree.
+  const filter = { ...baseFilter, school: schoolFilter ?? undefined };
+
+  const query = {
+    ...filter,
+    limit: PAGE_SIZE,
+    offset: page * PAGE_SIZE,
   };
 
   const { data, isLoading, isFetching, isError, error, refetch } =
@@ -135,6 +153,10 @@ export function AttendeesTab({
       { hackathonId },
       { enabled: announced },
     );
+  const { data: schools } = trpc.hackathon.adminApplicantSchools.useQuery(
+    baseFilter,
+    { enabled: !announced, placeholderData: (previous) => previous },
+  );
 
   const attendees = data?.attendees;
 
@@ -155,6 +177,8 @@ export function AttendeesTab({
             }
           : previous,
       );
+      // Under a status filter the counts move with the status.
+      utils.hackathon.adminApplicantSchools.invalidate();
       utils.hackathon.analytics.invalidate({ hackathonId });
       utils.hackathon.getById.invalidate({ id: hackathonId });
       utils.hackathon.listAll.invalidate();
@@ -173,6 +197,7 @@ export function AttendeesTab({
         // A bulk action can move rows out of the current filter, so unlike the
         // single-row path this genuinely has to refetch the page.
         utils.hackathon.adminGetAttendees.invalidate();
+        utils.hackathon.adminApplicantSchools.invalidate();
         utils.hackathon.analytics.invalidate({ hackathonId });
         utils.hackathon.getById.invalidate({ id: hackathonId });
         utils.hackathon.listAll.invalidate();
@@ -249,12 +274,7 @@ export function AttendeesTab({
       ReturnType<typeof utils.hackathon.exportAttendees.fetch>
     >;
     try {
-      all = await utils.hackathon.exportAttendees.fetch({
-        hackathonId,
-        search: debouncedSearch.trim() || undefined,
-        status: statusFilter === "all" ? undefined : statusFilter,
-        unconfirmedOnly: unconfirmedOnly || undefined,
-      });
+      all = await utils.hackathon.exportAttendees.fetch(filter);
     } catch (error) {
       setBulkError(error instanceof Error ? error.message : "Export failed");
       setExporting(false);
@@ -374,6 +394,7 @@ export function AttendeesTab({
   // tally and the Emailed column, so it refetches rather than patching a row.
   const refreshAfterAccept = () => {
     utils.hackathon.adminGetAttendees.invalidate();
+    utils.hackathon.adminApplicantSchools.invalidate();
     utils.hackathon.analytics.invalidate({ hackathonId });
     utils.hackathon.getById.invalidate({ id: hackathonId });
     utils.hackathon.listAll.invalidate();
@@ -513,12 +534,7 @@ export function AttendeesTab({
   const selectAllMatching = async () => {
     setBulkError(null);
     try {
-      const ids = await utils.hackathon.adminGetAttendeeIds.fetch({
-        hackathonId,
-        search: debouncedSearch.trim() || undefined,
-        status: statusFilter === "all" ? undefined : statusFilter,
-        unconfirmedOnly: unconfirmedOnly || undefined,
-      });
+      const ids = await utils.hackathon.adminGetAttendeeIds.fetch(filter);
       setSelectedIds(new Set(ids));
       setSelectedAllMatching(true);
     } catch (error) {
@@ -572,6 +588,26 @@ export function AttendeesTab({
     setSelectedIds(new Set());
     setSelectedAllMatching(false);
   };
+
+  const changeSchool = (next: string | null) => {
+    setSchoolFilter(next);
+    setPage(0);
+    setSelectedIds(new Set());
+    setSelectedAllMatching(false);
+  };
+
+  const isPickedSchool = (school: string) =>
+    schoolFilter !== null && sameSchool(school, schoolFilter);
+  // A picked college whose last applicant just left the counts (a search, a
+  // status) stays on screen at zero, or the filter would have no way off.
+  const counted = schools ?? [];
+  const schoolRows =
+    schoolFilter !== null && !counted.some((row) => isPickedSchool(row.school))
+      ? [...counted, { school: schoolFilter, count: 0 }]
+      : counted;
+  // Options are addressed by position, since the labels are free text and
+  // "" (no school) cannot also stand for "All colleges".
+  const pickedSchool = schoolRows.findIndex((row) => isPickedSchool(row.school));
 
   const th = "px-3 py-2.5 text-[13px] font-medium text-[var(--text-subtle)]";
   const rowAction =
@@ -660,6 +696,7 @@ export function AttendeesTab({
             {matching === 0
               ? "No matching registrations."
               : `Showing ${page * PAGE_SIZE + 1}-${page * PAGE_SIZE + filteredAttendees.length} of ${matching}`}
+            {schoolFilter !== null && ` · ${schoolFilter || NO_SCHOOL}`}
             {isFetching && " · updating…"}
           </p>
         </div>
@@ -785,6 +822,29 @@ export function AttendeesTab({
             className={input}
           />
         </div>
+        {schoolRows.length > 0 && (
+          <div className="w-64 max-w-full">
+            <select
+              aria-label="Filter by college"
+              value={pickedSchool < 0 ? "" : pickedSchool}
+              onChange={(e) =>
+                changeSchool(
+                  e.target.value === ""
+                    ? null
+                    : (schoolRows[Number(e.target.value)]?.school ?? null),
+                )
+              }
+              className={`${input} cursor-pointer`}
+            >
+              <option value="">All colleges</option>
+              {schoolRows.map((row, i) => (
+                <option key={row.school} value={i}>
+                  {row.school || NO_SCHOOL} ({row.count})
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <button
           type="button"
           aria-pressed={unconfirmedOnly}

@@ -96,6 +96,7 @@ export function AcceptanceWaves({ hackathonId }: { hackathonId: string }) {
       setBusy(false);
       utils.hackathon.waveStatus.invalidate({ hackathonId });
       utils.hackathon.adminGetAttendees.invalidate();
+      utils.hackathon.adminApplicantSchools.invalidate();
       utils.hackathon.analytics.invalidate({ hackathonId });
     }
   };
