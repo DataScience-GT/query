@@ -5,6 +5,7 @@ import { trpc } from "@/lib/trpc";
 import { trpcErrorMessage } from "@/lib/trpc-error";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import { Alert } from "@query/ui/Alert";
+import { Skeleton } from "@query/ui/Skeleton";
 import {
   btnDanger,
   btnSecondary,
@@ -69,12 +70,12 @@ export function StorePurchases({ hackathonId }: { hackathonId: string }) {
       </div>
 
       {sales.isLoading ? (
-        <p className={meta}>Loading sales…</p>
+        <Skeleton className="h-24" />
       ) : sales.isError && !sales.data ? (
-        <p className="text-[15px] text-[var(--danger)]">
+        <Alert>
           {trpcErrorMessage(sales.error, "Couldn't load sales.")} It retries
           every few seconds.
-        </p>
+        </Alert>
       ) : rows.length === 0 ? (
         <EmptyState className="border-t border-[var(--border-subtle)] pt-4">
           No sales yet. Each one recorded at the table appears here.

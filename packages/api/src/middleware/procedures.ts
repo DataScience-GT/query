@@ -1,5 +1,7 @@
 import { TRPCError } from "@trpc/server";
+import { z } from "zod";
 import { protectedProcedure, textUploadProcedure } from "../trpc";
+import { assertVolunteerCheckedIn } from "../services/volunteer-check-in";
 import type { admins, projectLeaders } from "@query/db";
 import { CacheKeys } from "./cache";
 import { isHackathonBanned } from "./hackathon-ban";
@@ -88,6 +90,23 @@ export const isScanner = protectedProcedure.use(async ({ ctx, next, type }) => {
 
 const READ_ONLY_MESSAGE =
   "Bug testers have read-only access. Ask an admin to make this change.";
+
+// isScanner for the tools of one hackathon: pass scans, admits, the points
+// store. A volunteer is refused until an organizer has checked them in for
+// that edition (assertVolunteerCheckedIn); every other staff role passes. The
+// edition comes from the input, which a procedure may extend but must keep
+// naming `hackathonId`. A hackathon-scoped scanner procedure built on bare
+// isScanner would skip the check, which is why this exists.
+export const hackathonScanner = isScanner
+  .input(z.object({ hackathonId: z.string().uuid("Invalid hackathon ID") }))
+  .use(async ({ ctx, input, next }) => {
+    await assertVolunteerCheckedIn(
+      ctx.db as NonNullable<typeof ctx.db>,
+      ctx.admin,
+      { userId: ctx.userId, hackathonId: input.hackathonId },
+    );
+    return next();
+  });
 
 // Full staff. Volunteers are rejected here — they hold an admins row, so
 // without the role check they would pass every admin gate in the API. Bug

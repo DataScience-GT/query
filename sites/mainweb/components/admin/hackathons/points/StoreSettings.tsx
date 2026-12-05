@@ -5,12 +5,9 @@ import { trpc } from "@/lib/trpc";
 import { trpcErrorMessage } from "@/lib/trpc-error";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import { Alert } from "@query/ui/Alert";
-import {
-  btnSecondary,
-  fieldHint,
-  meta,
-} from "@query/ui/classes";
+import { btnSecondary, fieldHint } from "@query/ui/classes";
 import { FormInput } from "@query/ui/FormInput";
+import { Skeleton } from "@query/ui/Skeleton";
 import { Checkbox } from "@query/ui/Checkbox";
 
 /**
@@ -36,11 +33,11 @@ export function StoreSettings({ hackathonId }: { hackathonId: string }) {
 
   if (!settings.data) {
     return settings.isError ? (
-      <p className="text-[15px] text-[var(--danger)]">
+      <Alert>
         {trpcErrorMessage(settings.error, "Couldn't load store settings.")}
-      </p>
+      </Alert>
     ) : (
-      <p className={meta}>Loading store settings…</p>
+      <Skeleton className="h-24" />
     );
   }
 

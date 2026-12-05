@@ -4,11 +4,11 @@ import { trpc } from "@/lib/trpc";
 import {
   itemTitle,
   label,
-  meta,
   sectionRule,
   sectionTitle,
 } from "@query/ui/classes";
 import { EmptyState } from "@query/ui/EmptyState";
+import { Skeleton } from "@query/ui/Skeleton";
 
 const statValue =
   "mt-1 font-[family-name:var(--font-display)] text-[32px] md:text-[40px] font-semibold leading-tight tabular-nums text-[var(--text-primary)]";
@@ -19,7 +19,12 @@ export function AnalyticsTab({ hackathonId }: { hackathonId: string }) {
   });
 
   if (isLoading)
-    return <p className={`py-20 ${meta}`}>Calculating stats…</p>;
+    return (
+      <div className="space-y-6" aria-busy="true">
+        <Skeleton className="h-8 w-64" />
+        <Skeleton className="h-24" />
+      </div>
+    );
   if (!analytics)
     return (
       <EmptyState className="py-20">
@@ -34,8 +39,8 @@ export function AnalyticsTab({ hackathonId }: { hackathonId: string }) {
     <div className="space-y-10">
       <section>
         <h2 className={sectionTitle}>Registration overview</h2>
-        <dl className="mt-5 flex flex-wrap gap-y-6">
-          <div className="pr-8">
+        <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-6 sm:flex sm:flex-wrap sm:gap-x-0">
+          <div className="sm:pr-8">
             <dt className={label}>Total registrations</dt>
             <dd className={statValue}>{analytics.totalRegistrations}</dd>
           </div>
@@ -43,7 +48,7 @@ export function AnalyticsTab({ hackathonId }: { hackathonId: string }) {
             ([status, count]) => (
               <div
                 key={status}
-                className="border-l border-[var(--border-subtle)] px-8"
+                className="sm:border-l sm:border-[var(--border-subtle)] sm:px-8"
               >
                 <dt className={`truncate first-letter:uppercase ${label}`}>
                   {status.replace(/_/g, " ")}
@@ -58,36 +63,48 @@ export function AnalyticsTab({ hackathonId }: { hackathonId: string }) {
       <div className={`grid grid-cols-1 md:grid-cols-2 gap-10 ${sectionRule}`}>
         <section>
           <h3 className={itemTitle}>Shirt sizes</h3>
-          <ul className="mt-3">
-            {Object.entries(analytics.shirtSizes)
-              .sort((a, b) => b[1] - a[1])
-              .map(([size, count]) => (
-                <li key={size} className={row}>
-                  <span className="text-[var(--text-muted)]">{size}</span>
-                  <span className="tabular-nums text-[var(--text-primary)]">
-                    {count}
-                  </span>
-                </li>
-              ))}
-          </ul>
+          {Object.keys(analytics.shirtSizes).length === 0 ? (
+            <EmptyState className="mt-3">
+              No shirt sizes yet. They appear as people register.
+            </EmptyState>
+          ) : (
+            <ul className="mt-3">
+              {Object.entries(analytics.shirtSizes)
+                .sort((a, b) => b[1] - a[1])
+                .map(([size, count]) => (
+                  <li key={size} className={row}>
+                    <span className="text-[var(--text-muted)]">{size}</span>
+                    <span className="tabular-nums text-[var(--text-primary)]">
+                      {count}
+                    </span>
+                  </li>
+                ))}
+            </ul>
+          )}
         </section>
 
         <section>
           <h3 className={itemTitle}>Dietary restrictions</h3>
-          <ul className="mt-3">
-            {Object.entries(analytics.dietaryRestrictions)
-              .sort((a, b) => b[1] - a[1])
-              .map(([res, count]) => (
-                <li key={res} className={row}>
-                  <span className="inline-block text-[var(--text-muted)] first-letter:uppercase">
-                    {res.replace(/_/g, " ")}
-                  </span>
-                  <span className="tabular-nums text-[var(--text-primary)]">
-                    {count}
-                  </span>
-                </li>
-              ))}
-          </ul>
+          {Object.keys(analytics.dietaryRestrictions).length === 0 ? (
+            <EmptyState className="mt-3">
+              No dietary restrictions reported.
+            </EmptyState>
+          ) : (
+            <ul className="mt-3">
+              {Object.entries(analytics.dietaryRestrictions)
+                .sort((a, b) => b[1] - a[1])
+                .map(([res, count]) => (
+                  <li key={res} className={row}>
+                    <span className="inline-block text-[var(--text-muted)] first-letter:uppercase">
+                      {res.replace(/_/g, " ")}
+                    </span>
+                    <span className="tabular-nums text-[var(--text-primary)]">
+                      {count}
+                    </span>
+                  </li>
+                ))}
+            </ul>
+          )}
         </section>
       </div>
     </div>

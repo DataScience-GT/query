@@ -21,6 +21,7 @@ flowchart TD
 2. **Approve.** An admin calls `judge.setActive`. The assignment status mirrors it (`approved` or `pending`). The approval email is sent only on the transition from inactive to active, and a mail failure does not undo the approval.
 3. **Walk-ins.** `judge.create` adds a sponsor or walk-in by email without an application. The person needs an account, which signing in once creates. The judge is active immediately and gets a separate "added as a judge" email.
 4. **Use.** `judge.isJudge` returns whether the caller is an active judge for an edition. The portal shows the Judge tab from it.
+5. **Check in.** An approved judge cannot write at the judging desk until staff check them in at the registration desk, like a hacker's badge scan. The judge's desk shows a QR pass (`{ type: "JUDGE_CHECK_IN", hackathonId, judgeId }`); staff scan it on the Staff check-in desk (`hackathon.scanJudgePass`, `method: "scan"`), tap their name there (the same procedure, `method: "manual"`), or press Check in on the Judges tab (`judge.setCheckedIn`, audited as manual). A volunteer cannot check in their own judge row. The hacker event scanner does not take it: it answers "This is a judge pass. Use Staff check-in." See [Judging day](../judging/judging-day.md#entering-the-desk).
 
 ## Procedures
 
@@ -34,6 +35,7 @@ All under `trpc.judge.*`, in `packages/api/src/routers/judge/`.
 | `list` | admin | `admin.ts` | Judges, optionally for one edition, with user and assignments. |
 | `create` | admin | `admin.ts` | Add a judge by email or user id. |
 | `setActive` | admin | `admin.ts` | Approve or revoke. |
+| `setCheckedIn` | admin | `admin.ts` | Check an approved judge in, or undo it. The service audits both: `judge.checkIn` (with `method`) and `judge.undoCheckIn` (with the previous `checkedInById` and `checkedInAt`, since the undo clears the stamp). |
 | `remove` | super admin | `admin.ts` | Delete a judge. |
 
 ## Rules and edge cases
@@ -45,7 +47,8 @@ All under `trpc.judge.*`, in `packages/api/src/routers/judge/`.
 - **Bans.** `register` uses `notHackathonBanned`, so a hackathon ban stops judge applications. See [Hackathons](hackathons.md).
 - **Removal protection.** `remove` refuses a judge who has submitted votes, since the votes cascade. The vote table belongs to the retired pool-dispatch judging.
 - **Cache.** Approval, creation and removal clear the per-user judge cache and the portal context, so the Judge tab appears (or goes) immediately instead of after the cache expires.
-- **`judge.is_active` is the gate.** Judging procedures read it. `judge_assignment.status` only mirrors it.
+- **`judge.is_active` is the gate.** Judging procedures read it. `judge_assignment.status` only mirrors it. Writes at the desk also need `checked_in_at`; guest judges are exempt, since an organizer letting them in is their check-in.
+- **Check-in is once.** A second scan, or Check in on a checked-in judge, answers `CONFLICT` and keeps the first time. Only an approved (`is_active`) judge can be checked in. An undo and `setActive(false)` both clear `checked_in_at` and `checked_in_by_id` and end the judge's open seats (`judging_presence`), and the audit log keeps who checked them in; approved again, they are seen at the desk again. A heartbeat from a member who is not checked in closes their seat instead of refreshing it, and the desk does not send one. A name is never replaced by the email: the strip says the roster name, the account name, or "This judge".
 
 ## How it connects to judging
 
@@ -69,7 +72,7 @@ Schema: `packages/db/src/schemas/judge.ts`.
 
 | Table | Holds |
 | --- | --- |
-| `judge` | One row per person per edition: contact and background fields, `is_active`. |
+| `judge` | One row per person per edition: contact and background fields, `is_active`, and `checked_in_at` / `checked_in_by_id` (when and by whom staff checked them in). |
 | `judge_assignment` | The application: edition, `track`, `status` (`pending`, `approved`, `rejected`), `is_lead`. |
 | `judge_interest` | Public interest leads from the Hacklytics site (above). |
 

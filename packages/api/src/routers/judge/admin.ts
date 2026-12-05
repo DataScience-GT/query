@@ -8,6 +8,12 @@ import {
 } from "@query/db";
 import { eq, and, sql, desc } from "drizzle-orm";
 import { isAdmin, isSuperAdmin } from "../../middleware/procedures";
+import { recordAdminAction } from "../../middleware/audit";
+import {
+  checkInJudge,
+  closeJudgeSeats,
+  undoJudgeCheckIn,
+} from "../../services/judging/check-in";
 import { CacheKeys, invalidatePortalContext } from "../../middleware/cache";
 import { portalOrigin } from "../../services/judging/claims";
 import { syncDiscordRoles } from "../../services/discord";
@@ -163,12 +169,19 @@ export const judgeAdminRouter = createTRPCRouter({
       // approval email has to know whether this click was the transition.
       const before = await (ctx.db as DrizzleDB).query.judges.findFirst({
         where: { id: input.judgeId },
-        columns: { isActive: true },
+        columns: { isActive: true, checkedInAt: true, checkedInById: true },
       });
 
+      // Taking approval away takes the check-in with it: a judge approved again
+      // later has to be seen at the desk again, and the stamp would otherwise
+      // wait there to be inherited.
       const [updated] = await (ctx.db as DrizzleDB)
         .update(judges)
-        .set({ isActive: input.isActive })
+        .set(
+          input.isActive
+            ? { isActive: true }
+            : { isActive: false, checkedInAt: null, checkedInById: null },
+        )
         .where(eq(judges.id, input.judgeId))
         .returning({
           userId: judges.userId,
@@ -178,6 +191,23 @@ export const judgeAdminRouter = createTRPCRouter({
 
       if (!updated) {
         throw notFound("Judge not found");
+      }
+
+      if (!input.isActive) {
+        await closeJudgeSeats(ctx.db as DrizzleDB, updated);
+        if (before?.checkedInAt) {
+          await recordAdminAction(ctx.db as DrizzleDB, {
+            userId: ctx.userId,
+            action: "judge.undoCheckIn",
+            resourceId: input.judgeId,
+            metadata: {
+              hackathonId: updated.hackathonId,
+              reason: "deactivated",
+              previousCheckedInById: before.checkedInById,
+              previousCheckedInAt: before.checkedInAt.toISOString(),
+            },
+          });
+        }
       }
 
       // Keeps the application's own status column honest. judges.isActive is
@@ -233,6 +263,29 @@ export const judgeAdminRouter = createTRPCRouter({
       }
 
       return { success: true, isActive: input.isActive };
+    }),
+
+  // The registration desk by hand, for a judge with no phone: the same check-in
+  // as scanning their pass, audited as a manual one since no pass was read.
+  // Both directions write the audit row (judge.checkIn, judge.undoCheckIn): the
+  // stamp does not keep who vouched once it is undone, the log does. Admin
+  // only, like the rest of this roster; desk volunteers scan the pass.
+  setCheckedIn: isAdmin
+    .input(
+      z.object({
+        hackathonId: z.string().uuid(),
+        judgeId: z.string().uuid(),
+        checkedIn: z.boolean(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const db = ctx.db as DrizzleDB;
+      const actor = { id: ctx.userId, role: ctx.admin.role };
+      const { name } = input.checkedIn
+        ? await checkInJudge(db, { ...input, actor, method: "manual" })
+        : await undoJudgeCheckIn(db, { ...input, actor });
+
+      return { success: true, name, checkedIn: input.checkedIn };
     }),
 
   // Sets the in-person answer for a judge who replied by email. null puts it

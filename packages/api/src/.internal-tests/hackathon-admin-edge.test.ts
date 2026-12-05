@@ -28,6 +28,13 @@ const mockMaxParticipants = vi.fn<() => number | undefined>(() => undefined);
  * attendance joined to its event. Empty unless a test says otherwise.
  */
 const mockEarlierAttendance = vi.fn<() => unknown[]>(() => []);
+/**
+ * The caller's volunteer application as the scanner gate reads it. A volunteer
+ * is checked in unless a test says otherwise; other roles never read it.
+ */
+const mockVolunteerShift = vi.fn<() => unknown[]>(() => [
+  { id: "application-1", status: "approved", checkedInAt: new Date() },
+]);
 // Acceptance emails are sent through a dynamic import; intercept it so we can
 // see exactly who a mass-approval actually mailed.
 const mockSendAcceptanceEmail = vi.fn();
@@ -114,6 +121,9 @@ vi.mock("@query/db", async () => {
       delete: deleteStub((...a) => mockDelete(...a)),
       select: vi.fn().mockImplementation(() => ({
         from: (tbl: any) => {
+          if (tbl?._t === "hackathonVolunteerApplications") {
+            return thenable(mockVolunteerShift());
+          }
           const count = mockCount(tbl?._t) ?? 0;
           const node = thenable([
             {
@@ -317,6 +327,9 @@ describe("Hackathon admin management edge cases", () => {
     mockCount.mockReturnValue(0);
     mockMaxParticipants.mockImplementation(() => undefined);
     mockEarlierAttendance.mockReturnValue([]);
+    mockVolunteerShift.mockReturnValue([
+      { id: "application-1", status: "approved", checkedInAt: new Date() },
+    ]);
     mockFindMany.mockReturnValue([]);
     mockInsert.mockReturnValue([{}]);
     mockUpdate.mockReturnValue([{}]);
@@ -439,6 +452,52 @@ describe("Hackathon admin management edge cases", () => {
       ).resolves.toMatchObject({ matching: 0 });
     });
 
+    // A volunteer holds the scanner role the moment staff grant it, but works
+    // the hackathon's tools only once an organizer has seen them at the desk.
+    it("holds a volunteer out of the desk until they are checked in", async () => {
+      const caller = volunteerCaller({
+        hackathonEvents: { id: EVENT_A, hackathonId: HACK_A },
+      });
+      mockFindMany.mockReturnValue([]);
+      const attendees = () =>
+        caller.hackathon.getEventAttendees({
+          hackathonId: HACK_A,
+          eventId: EVENT_A,
+        });
+
+      mockVolunteerShift.mockReturnValueOnce([
+        { id: "application-1", status: "approved", checkedInAt: null },
+      ]);
+      await expect(attendees()).rejects.toThrow(
+        "Check in at the registration desk before you start your shift.",
+      );
+
+      // No application, or one that is not approved, is refused too.
+      mockVolunteerShift.mockReturnValueOnce([]);
+      await expect(attendees()).rejects.toThrow(/no approved volunteer application/);
+      mockVolunteerShift.mockReturnValueOnce([
+        { id: "application-1", status: "declined", checkedInAt: new Date() },
+      ]);
+      await expect(attendees()).rejects.toThrow(/no approved volunteer application/);
+    });
+
+    it("does not hold full staff to the check-in", async () => {
+      mockVolunteerShift.mockReturnValue([]);
+      for (const role of ["admin", "moderator"]) {
+        const caller = adminCaller(
+          { hackathonEvents: { id: EVENT_A, hackathonId: HACK_A } },
+          role,
+        );
+        mockFindMany.mockReturnValue([]);
+        await expect(
+          caller.hackathon.getEventAttendees({
+            hackathonId: HACK_A,
+            eventId: EVENT_A,
+          }),
+        ).resolves.toBeDefined();
+      }
+    });
+
     // Full staff must keep the scan access they already had — the tier is
     // additive at the desk, not a replacement for it.
     it("still lets full staff scan", async () => {
@@ -472,13 +531,6 @@ describe("Hackathon admin management edge cases", () => {
       });
       mockFindMany.mockReturnValue([]);
 
-      const attendeeIds = await caller.hackathon
-        .adminGetAttendeeIds({ hackathonId: HACK_A })
-        .catch((e: Error) => e);
-      expect(String(attendeeIds)).not.toMatch(
-        /Admin access required|read-only/,
-      );
-
       await expect(
         caller.hackathon.getEventAttendees({
           hackathonId: HACK_A,
@@ -489,7 +541,7 @@ describe("Hackathon admin management edge cases", () => {
 
     // The roster rows carry phones, emergency contacts, citizenship and
     // essays, which a QA account has no need to read.
-    it("refuses a bug tester the applicant roster and its export", async () => {
+    it("refuses a bug tester the applicant roster, its export, its ids and its college list", async () => {
       const caller = testerCaller({
         hackathons: { id: HACK_A, name: "Hacklytics 2027" },
       });
@@ -499,6 +551,14 @@ describe("Hackathon admin management edge cases", () => {
       ).rejects.toMatchObject({ code: "FORBIDDEN" });
       await expect(
         caller.hackathon.exportAttendees({ hackathonId: HACK_A }),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+      // `search` reaches names and emails, so the ids and the counts would
+      // confirm, and read back the school of, whoever was searched for.
+      await expect(
+        caller.hackathon.adminGetAttendeeIds({ hackathonId: HACK_A }),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+      await expect(
+        caller.hackathon.adminApplicantSchools({ hackathonId: HACK_A }),
       ).rejects.toMatchObject({ code: "FORBIDDEN" });
     });
 

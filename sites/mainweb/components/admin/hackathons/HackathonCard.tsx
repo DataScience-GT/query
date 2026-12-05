@@ -22,6 +22,8 @@ import {
   status as statusPill,
   textLink,
 } from "@query/ui/classes";
+import { EmptyState } from "@query/ui/EmptyState";
+import { Skeleton } from "@query/ui/Skeleton";
 import { adminHackathonPath } from "@/lib/hackathon-slug";
 import { STATUS_PILL } from "@/components/admin/hackathons/constants";
 import type { HackathonStatus } from "@query/db/constants";
@@ -53,6 +55,11 @@ export function HackathonCard({
   const canDelete = portalContext?.role === "super_admin";
   const dashboardPath = adminHackathonPath(hackathon.name, hackathon.id);
   const pill = STATUS_PILL[hackathon.status] ?? STATUS_PILL.draft;
+  const announced = hackathon.status === "announced";
+  const seatsFilled =
+    !announced && hackathon.maxParticipants
+      ? (hackathon.currentParticipants / hackathon.maxParticipants) * 100
+      : null;
 
   const { data: events, isLoading: eventsLoading } =
     trpc.hackathon.getEvents.useQuery({ hackathonId: hackathon.id });
@@ -113,41 +120,37 @@ export function HackathonCard({
             </div>
             <div className="min-w-0 sm:border-l sm:border-[var(--border-subtle)] sm:pl-8">
               <dt className={label}>
-                {hackathon.status === "announced"
-                  ? "Interest list"
-                  : "Participants"}
+                {announced ? "Interest list" : "Participants"}
               </dt>
               <dd className="mt-1 flex flex-wrap items-baseline gap-x-3">
-                <span className="font-[family-name:var(--font-display)] text-[28px] font-semibold leading-tight tabular-nums text-[var(--text-primary)]">
-                  {hackathon.status === "announced"
-                    ? `${interestCount ?? "…"} interested`
-                    : `${hackathon.currentParticipants}${
-                        hackathon.maxParticipants
-                          ? ` of ${hackathon.maxParticipants}`
-                          : " registered"
-                      }`}
-                </span>
-                {hackathon.status !== "announced" &&
-                  hackathon.maxParticipants && (
+                {announced && interestCount === undefined ? (
+                  <Skeleton className="h-7 w-36" />
+                ) : (
+                  <span className="font-[family-name:var(--font-display)] text-[22px] font-semibold leading-tight tabular-nums text-[var(--text-primary)]">
+                    {announced
+                      ? `${interestCount} interested`
+                      : `${hackathon.currentParticipants}${
+                          hackathon.maxParticipants
+                            ? ` of ${hackathon.maxParticipants}`
+                            : " registered"
+                        }`}
+                  </span>
+                )}
+                {seatsFilled !== null && (
                   <span className={`tabular-nums ${meta}`}>
-                    {Math.round(
-                      (hackathon.currentParticipants /
-                        hackathon.maxParticipants) *
-                        100,
-                    )}
-                    % full
+                    {Math.round(seatsFilled)}% full
                   </span>
                 )}
               </dd>
             </div>
           </dl>
 
-          {hackathon.status !== "announced" && hackathon.maxParticipants && (
+          {seatsFilled !== null && (
             <div className="mt-5 h-1 w-full overflow-hidden rounded-full bg-[var(--bg-secondary)]">
               <div
                 className="h-full bg-accent transition-[width] duration-500"
                 style={{
-                  width: `${Math.min(100, Math.max(4, (hackathon.currentParticipants / hackathon.maxParticipants) * 100))}%`,
+                  width: `${seatsFilled === 0 ? 0 : Math.min(100, Math.max(4, seatsFilled))}%`,
                 }}
               />
             </div>
@@ -164,12 +167,19 @@ export function HackathonCard({
             </div>
 
             {eventsLoading ? (
-              <p className={`mt-3 ${meta}`}>Loading events…</p>
+              <Skeleton className="mt-3 h-16" />
             ) : !events || events.length === 0 ? (
-              <p className={`mt-3 ${body}`}>
-                No schedule yet. Open the dashboard to add workshops
-                and meals for this edition — club meetings stay on Club Hub.
-              </p>
+              <EmptyState
+                className="mt-2"
+                action={
+                  <Link href={`${dashboardPath}#events`} className={textLink}>
+                    Add the first event
+                  </Link>
+                }
+              >
+                No schedule yet. Workshops and meals for this edition go here.
+                Club meetings stay on Club hub.
+              </EmptyState>
             ) : (
               <ul className="mt-2 grid grid-cols-1 md:grid-cols-2 md:gap-x-8">
                 {events.slice(0, 4).map((event) => (
@@ -205,7 +215,9 @@ export function HackathonCard({
                       href={`${dashboardPath}#events`}
                       className="text-[13px] text-[var(--text-subtle)] transition-colors hover:text-[var(--text-primary)]"
                     >
-                      {events.length - 4} more events. View the full schedule
+                      {events.length - 4} more{" "}
+                      {events.length - 4 === 1 ? "event" : "events"}. View the
+                      full schedule
                     </Link>
                   </li>
                 )}
@@ -214,7 +226,7 @@ export function HackathonCard({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-6 border-t border-[var(--border-subtle)] pt-6">
+        <div className="flex flex-col-reverse gap-6 border-t border-[var(--border-subtle)] pt-6 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           {/* Left group: Visibility, with Delete kept away from the primary action */}
           <div className="flex flex-wrap items-center gap-3">
             <button
@@ -273,7 +285,7 @@ export function HackathonCard({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-center">
             <button
               type="button"
               onClick={onEdit}
@@ -289,7 +301,10 @@ export function HackathonCard({
             >
               Judging
             </Link>
-            <Link href={dashboardPath} className={btnPrimary}>
+            <Link
+              href={dashboardPath}
+              className={`col-span-2 order-first sm:order-none ${btnPrimary}`}
+            >
               Open dashboard
             </Link>
           </div>

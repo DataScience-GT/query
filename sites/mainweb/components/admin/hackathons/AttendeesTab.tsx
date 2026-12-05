@@ -14,6 +14,8 @@ import {
   Download,
 } from "lucide-react";
 import { Alert } from "@query/ui/Alert";
+import { EmptyState } from "@query/ui/EmptyState";
+import { Skeleton } from "@query/ui/Skeleton";
 import {
   body,
   btnDanger,
@@ -36,6 +38,15 @@ import { MASS_EMAIL_BATCH } from "@query/api/email-limits";
 /** Rows per page. Each row carries the columns the expanded detail view draws
  *  (see adminGetAttendees), so the roster is also kept small by row count. */
 const PAGE_SIZE = 50;
+
+const NO_SCHOOL = "No school given";
+
+/** School is typed free text, so a dropdown option's label is the most common
+ *  spelling of a group and can change under a pick. Compared folded, as the
+ *  server groups them: its edge-whitespace set is the one String.trim strips
+ *  (EDGE_WHITESPACE, kept equal by a test). */
+const sameSchool = (a: string, b: string) =>
+  a.trim().toLowerCase() === b.trim().toLowerCase();
 
 import { RegistrationControls } from "./RegistrationControls";
 import { AcceptanceWaves } from "./AcceptanceWaves";
@@ -98,19 +109,29 @@ export function AttendeesTab({
   );
   // Accepted and silent: the seats worth chasing before the event.
   const [unconfirmedOnly, setUnconfirmedOnly] = useState(false);
+  // One college at a time; "" is the applicants who gave none.
+  const [schoolFilter, setSchoolFilter] = useState<string | null>(null);
 
   // Typing straight into the query would fire a request per keystroke against
   // a table this size. 300ms is below the point where the list feels detached
   // from the box.
   const debouncedSearch = useDebounced(searchQuery, 300);
 
-  const query = {
+  // Everything but the college, which is what the dropdown counts under: the
+  // other colleges stay listed while one is picked.
+  const baseFilter = {
     hackathonId,
-    limit: PAGE_SIZE,
-    offset: page * PAGE_SIZE,
     search: debouncedSearch.trim() || undefined,
     status: statusFilter === "all" ? undefined : statusFilter,
     unconfirmedOnly: unconfirmedOnly || undefined,
+  };
+  // What the list, select-all and the CSV all send, so they cannot disagree.
+  const filter = { ...baseFilter, school: schoolFilter ?? undefined };
+
+  const query = {
+    ...filter,
+    limit: PAGE_SIZE,
+    offset: page * PAGE_SIZE,
   };
 
   const { data, isLoading, isFetching, isError, error, refetch } =
@@ -135,6 +156,10 @@ export function AttendeesTab({
       { hackathonId },
       { enabled: announced },
     );
+  const { data: schools } = trpc.hackathon.adminApplicantSchools.useQuery(
+    baseFilter,
+    { enabled: !announced, placeholderData: (previous) => previous },
+  );
 
   const attendees = data?.attendees;
 
@@ -155,6 +180,8 @@ export function AttendeesTab({
             }
           : previous,
       );
+      // Under a status filter the counts move with the status.
+      utils.hackathon.adminApplicantSchools.invalidate();
       utils.hackathon.analytics.invalidate({ hackathonId });
       utils.hackathon.getById.invalidate({ id: hackathonId });
       utils.hackathon.listAll.invalidate();
@@ -173,6 +200,7 @@ export function AttendeesTab({
         // A bulk action can move rows out of the current filter, so unlike the
         // single-row path this genuinely has to refetch the page.
         utils.hackathon.adminGetAttendees.invalidate();
+        utils.hackathon.adminApplicantSchools.invalidate();
         utils.hackathon.analytics.invalidate({ hackathonId });
         utils.hackathon.getById.invalidate({ id: hackathonId });
         utils.hackathon.listAll.invalidate();
@@ -214,15 +242,13 @@ export function AttendeesTab({
   };
 
   if (isLoading)
-    return <p className={`py-16 ${body}`}>Loading registrations…</p>;
+    return <Skeleton className="my-16 h-48" />;
 
   // Without this a failed fetch renders as "No matching registrations.".
   if (isError && !data)
     return (
       <div className="flex flex-col items-start gap-4 py-8">
-        <p className="border-l-2 border-[var(--danger)] pl-3 text-[15px] text-[var(--danger)]">
-          Couldn&apos;t load registrations. {error.message}
-        </p>
+        <Alert rule>Couldn&apos;t load registrations. {error.message}</Alert>
         <button
           type="button"
           onClick={() => refetch()}
@@ -249,12 +275,7 @@ export function AttendeesTab({
       ReturnType<typeof utils.hackathon.exportAttendees.fetch>
     >;
     try {
-      all = await utils.hackathon.exportAttendees.fetch({
-        hackathonId,
-        search: debouncedSearch.trim() || undefined,
-        status: statusFilter === "all" ? undefined : statusFilter,
-        unconfirmedOnly: unconfirmedOnly || undefined,
-      });
+      all = await utils.hackathon.exportAttendees.fetch(filter);
     } catch (error) {
       setBulkError(error instanceof Error ? error.message : "Export failed");
       setExporting(false);
@@ -374,6 +395,7 @@ export function AttendeesTab({
   // tally and the Emailed column, so it refetches rather than patching a row.
   const refreshAfterAccept = () => {
     utils.hackathon.adminGetAttendees.invalidate();
+    utils.hackathon.adminApplicantSchools.invalidate();
     utils.hackathon.analytics.invalidate({ hackathonId });
     utils.hackathon.getById.invalidate({ id: hackathonId });
     utils.hackathon.listAll.invalidate();
@@ -392,7 +414,7 @@ export function AttendeesTab({
     const ids = Array.from(selectedIds);
     if (
       !await confirmDialog(
-        `Approve ${ids.length} applicant(s) and send each an acceptance email?\n\nAcceptance emails cannot be unsent.`,
+        `Approve ${ids.length} ${ids.length === 1 ? "applicant" : "applicants"} and send each an acceptance email?\n\nAcceptance emails cannot be unsent.`,
       )
     )
       return;
@@ -513,12 +535,7 @@ export function AttendeesTab({
   const selectAllMatching = async () => {
     setBulkError(null);
     try {
-      const ids = await utils.hackathon.adminGetAttendeeIds.fetch({
-        hackathonId,
-        search: debouncedSearch.trim() || undefined,
-        status: statusFilter === "all" ? undefined : statusFilter,
-        unconfirmedOnly: unconfirmedOnly || undefined,
-      });
+      const ids = await utils.hackathon.adminGetAttendeeIds.fetch(filter);
       setSelectedIds(new Set(ids));
       setSelectedAllMatching(true);
     } catch (error) {
@@ -573,6 +590,26 @@ export function AttendeesTab({
     setSelectedAllMatching(false);
   };
 
+  const changeSchool = (next: string | null) => {
+    setSchoolFilter(next);
+    setPage(0);
+    setSelectedIds(new Set());
+    setSelectedAllMatching(false);
+  };
+
+  const isPickedSchool = (school: string) =>
+    schoolFilter !== null && sameSchool(school, schoolFilter);
+  // A picked college whose last applicant just left the counts (a search, a
+  // status) stays on screen at zero, or the filter would have no way off.
+  const counted = schools ?? [];
+  const schoolRows =
+    schoolFilter !== null && !counted.some((row) => isPickedSchool(row.school))
+      ? [...counted, { school: schoolFilter, count: 0 }]
+      : counted;
+  // Options are addressed by position, since the labels are free text and
+  // "" (no school) cannot also stand for "All colleges".
+  const pickedSchool = schoolRows.findIndex((row) => isPickedSchool(row.school));
+
   const th = "px-3 py-2.5 text-[13px] font-medium text-[var(--text-subtle)]";
   const rowAction =
     "rounded-[var(--radius-sm)] border border-[var(--border-medium)] px-2.5 py-1 text-[13px] font-semibold text-[var(--text-primary)] hover:border-[var(--border-hover)] hover:bg-[var(--bg-primary)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
@@ -602,11 +639,11 @@ export function AttendeesTab({
             them apply.
           </p>
           {interestLoading ? (
-            <p className={body}>Loading this edition&apos;s list…</p>
+            <Skeleton className="h-24" />
           ) : (interestRows?.length ?? 0) === 0 ? (
-            <p className={body}>
+            <EmptyState>
               Nobody has joined this edition yet. The public form writes here.
-            </p>
+            </EmptyState>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
@@ -660,6 +697,7 @@ export function AttendeesTab({
             {matching === 0
               ? "No matching registrations."
               : `Showing ${page * PAGE_SIZE + 1}-${page * PAGE_SIZE + filteredAttendees.length} of ${matching}`}
+            {schoolFilter !== null && ` · ${schoolFilter || NO_SCHOOL}`}
             {isFetching && " · updating…"}
           </p>
         </div>
@@ -729,7 +767,9 @@ export function AttendeesTab({
           {selectedAllMatching ? (
             <>
               <span className="tabular-nums">
-                All {selectedIds.size} matching applicant(s) are selected.
+                All {selectedIds.size} matching{" "}
+                {selectedIds.size === 1 ? "applicant is" : "applicants are"}{" "}
+                selected.
               </span>
               <button
                 type="button"
@@ -785,6 +825,29 @@ export function AttendeesTab({
             className={input}
           />
         </div>
+        {schoolRows.length > 0 && (
+          <div className="w-64 max-w-full">
+            <select
+              aria-label="Filter by college"
+              value={pickedSchool < 0 ? "" : pickedSchool}
+              onChange={(e) =>
+                changeSchool(
+                  e.target.value === ""
+                    ? null
+                    : (schoolRows[Number(e.target.value)]?.school ?? null),
+                )
+              }
+              className={`${input} cursor-pointer`}
+            >
+              <option value="">All colleges</option>
+              {schoolRows.map((row, i) => (
+                <option key={row.school} value={i}>
+                  {row.school || NO_SCHOOL} ({row.count})
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <button
           type="button"
           aria-pressed={unconfirmedOnly}
@@ -800,21 +863,12 @@ export function AttendeesTab({
           refetch after a filter, page or search change would otherwise show
           them as if they were the new results. */}
       {isError && data && (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 border-l-2 border-[var(--danger)] pl-3"
-        >
-          <p className="text-[15px] text-[var(--danger)]">
-            Couldn&apos;t load these results. The rows below are from before.
-          </p>
-          <button
-            type="button"
-            onClick={() => refetch()}
-            className={btnSecondary}
-          >
+        <Alert rule>
+          Couldn&apos;t load these results. The rows below are from before.{" "}
+          <button type="button" onClick={() => refetch()} className={textLink}>
             Try again
           </button>
-        </div>
+        </Alert>
       )}
 
       <div className="overflow-x-auto border-t border-[var(--border-subtle)]">
@@ -988,10 +1042,10 @@ export function AttendeesTab({
                       {venueFormat(attendee.registeredAt)}
                     </td>
                     <td
-                      className="px-3 py-3 text-right"
+                      className="min-w-56 whitespace-normal px-3 py-3 text-right"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <div className="flex items-center justify-end gap-1.5">
+                      <div className="flex flex-wrap items-center justify-end gap-1.5">
                         {/* The primary approve tells the hacker. Somebody
                             already approved without the mail still gets the
                             button, as the way to send it later; once the

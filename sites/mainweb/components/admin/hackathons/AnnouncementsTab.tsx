@@ -18,6 +18,7 @@ import {
   sectionTitle,
   textLink,
 } from "@query/ui/classes";
+import { EmptyState } from "@query/ui/EmptyState";
 import { FormInput } from "@query/ui/FormInput";
 import type { HackathonStatus } from "@query/db/constants";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
@@ -249,6 +250,7 @@ export function AnnouncementsTab({
   const sendTest = trpc.hackathon.sendTestToMe.useMutation();
 
   const recipientCount = counts?.[audience] ?? 0;
+  const recipients = `${recipientCount} ${recipientCount === 1 ? "recipient" : "recipients"}`;
 
   const unfinished =
     announcements?.filter((a) => a.pending > 0) ?? [];
@@ -369,8 +371,8 @@ export function AnnouncementsTab({
     if (
       !await confirmDialog(
         inAppOnly
-          ? `Publish "${subject}" on the event page of ${recipientCount} recipient(s) (${audienceLabel})?\n\nNo email is sent. This cannot be unpublished.`
-          : `Send "${subject}" to ${recipientCount} recipient(s) (${audienceLabel})?\n\nThis cannot be unsent.`,
+          ? `Publish "${subject}" on the event page of ${recipients} (${audienceLabel})?\n\nNo email is sent. This cannot be unpublished.`
+          : `Send "${subject}" to ${recipients} (${audienceLabel})?\n\nThis cannot be unsent.`,
       )
     )
       return;
@@ -467,7 +469,7 @@ export function AnnouncementsTab({
                 type="button"
                 onClick={() => selectAudience(option.id)}
                 aria-pressed={audience === option.id}
-                className={`py-3 text-left border-t-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                className={`flex h-full flex-col py-3 text-left border-t-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
                   audience === option.id
                     ? "border-accent"
                     : "border-[var(--border-subtle)] hover:border-[var(--border-hover)]"
@@ -479,7 +481,7 @@ export function AnnouncementsTab({
                   {option.label}
                 </p>
                 <p className={`mt-0.5 ${meta}`}>{option.hint}</p>
-                <p className="mt-2 font-[family-name:var(--font-display)] text-[28px] font-semibold leading-none tabular-nums text-[var(--text-primary)]">
+                <p className="mt-auto pt-3 font-[family-name:var(--font-display)] text-[22px] font-semibold leading-none tabular-nums text-[var(--text-primary)]">
                   {counts?.[option.id] ?? "—"}
                 </p>
               </button>
@@ -585,8 +587,8 @@ export function AnnouncementsTab({
                   ? "Publishing…"
                   : "Sending…"
                 : inAppOnly
-                  ? `Publish to ${recipientCount} recipient(s)`
-                  : `Send to ${recipientCount} recipient(s)`}
+                  ? `Publish to ${recipients}`
+                  : `Send to ${recipients}`}
             </button>
             <button
               type="button"
@@ -646,9 +648,7 @@ export function AnnouncementsTab({
         {showInterest && (
           <div className="mt-4 overflow-x-auto">
             {(interestRows?.length ?? 0) === 0 ? (
-              <p className={bodyText}>
-                Nobody has registered interest yet.
-              </p>
+              <EmptyState>Nobody has registered interest yet.</EmptyState>
             ) : (
               <table className="w-full text-left text-sm">
                 <thead>

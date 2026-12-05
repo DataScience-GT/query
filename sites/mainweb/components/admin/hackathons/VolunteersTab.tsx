@@ -36,6 +36,7 @@ import type {
 } from "@query/db/constants";
 import { Alert } from "@query/ui/Alert";
 import { EmptyState } from "@query/ui/EmptyState";
+import { Skeleton } from "@query/ui/Skeleton";
 import {
   body,
   btnInk,
@@ -175,6 +176,15 @@ export function VolunteersTab({
     onError: (e) => setError(trpcErrorMessage(e, "That didn't go through.")),
   });
 
+  // The registration desk by hand, for a volunteer with no phone to show a pass.
+  const setCheckedIn = trpc.volunteer.setCheckedIn.useMutation({
+    onSuccess: () => {
+      setError(null);
+      void utils.volunteer.list.invalidate();
+    },
+    onError: (e) => setError(trpcErrorMessage(e, "That didn't go through.")),
+  });
+
   if (readOnly) {
     return (
       <p className={`py-16 ${body}`}>
@@ -184,16 +194,16 @@ export function VolunteersTab({
     );
   }
   if (roster.isLoading) {
-    return <p className={`py-16 ${body}`}>Loading volunteers…</p>;
+    return <Skeleton className="my-16 h-40" />;
   }
   if (roster.isError || !roster.data) {
     return (
-      <p className={`py-16 ${body}`}>
+      <Alert className="my-16">
         {trpcErrorMessage(roster.error, "Could not load the volunteers.")}{" "}
         <button type="button" onClick={() => roster.refetch()} className={textLink}>
           Try again
         </button>
-      </p>
+      </Alert>
     );
   }
 
@@ -252,6 +262,11 @@ export function VolunteersTab({
           <p className={`mt-2 ${meta}`}>
             {counts.approved} approved · {counts.pending} pending ·{" "}
             {counts.declined} declined · {counts.withdrawn} withdrawn
+          </p>
+          <p className={`mt-1 max-w-xl ${meta}`}>
+            Volunteers with the volunteer role can&apos;t use the check-in tools
+            until you check them in: scan their pass at the registration desk,
+            or use Check in on their row.
           </p>
           <p className={`mt-1 max-w-xl ${meta}`}>
             Approving doesn&apos;t give check-in scanner access. Grant that on
@@ -472,9 +487,22 @@ export function VolunteersTab({
                             </p>
                           </div>
                         </div>
-                        <div className="flex shrink-0 flex-wrap items-center gap-3">
-                          <span className={statusClass(STATUS_TONE[app.status])}>
-                            {STATUS_LABEL[app.status]}
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:shrink-0">
+                          <span className="flex items-center gap-4 sm:min-w-56">
+                            <span
+                              className={`${statusClass(STATUS_TONE[app.status])} whitespace-nowrap`}
+                            >
+                              {STATUS_LABEL[app.status]}
+                            </span>
+                            {app.status === "approved" && (
+                              <span
+                                className={`${statusClass(
+                                  app.checkedInAt ? "success" : "neutral",
+                                )} whitespace-nowrap`}
+                              >
+                                {app.checkedInAt ? "Checked in" : "Not checked in"}
+                              </span>
+                            )}
                           </span>
                           <button
                             type="button"
@@ -490,6 +518,22 @@ export function VolunteersTab({
                               className={isOpen ? "rotate-180" : undefined}
                             />
                           </button>
+                          {app.status === "approved" && (
+                            <button
+                              type="button"
+                              disabled={setCheckedIn.isPending}
+                              onClick={() =>
+                                setCheckedIn.mutate({
+                                  hackathonId,
+                                  applicationId: app.id,
+                                  checkedIn: !app.checkedInAt,
+                                })
+                              }
+                              className={btnSecondary}
+                            >
+                              {app.checkedInAt ? "Undo check-in" : "Check in"}
+                            </button>
+                          )}
                           {app.status !== "approved" &&
                             app.status !== "withdrawn" && (
                               <button

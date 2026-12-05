@@ -17,6 +17,7 @@ import {
   status,
 } from "@query/ui/classes";
 import { EmptyState } from "@query/ui/EmptyState";
+import { Skeleton } from "@query/ui/Skeleton";
 import { QRScannerModal } from "@/components/portal/QRScannerModal";
 import { StatusBadge } from "@/components/hackathon/StatusBadge";
 import { pointsLabel } from "@/components/hackathon/points/format";
@@ -184,11 +185,11 @@ export function SaleStation({ hackathonId }: { hackathonId: string }) {
                 )}
               </div>
             ) : buyer.isError ? (
-              <p className="text-[15px] text-[var(--danger)]">
+              <Alert>
                 {trpcErrorMessage(buyer.error, "Couldn't load this buyer.")}
-              </p>
+              </Alert>
             ) : (
-              <p className={meta}>Loading buyer…</p>
+              <Skeleton className="h-14 w-56" />
             )}
             <button
               type="button"
@@ -231,10 +232,10 @@ export function SaleStation({ hackathonId }: { hackathonId: string }) {
       </div>
 
       {/* 2. Item and quantity */}
-      <fieldset className="space-y-3">
+      <fieldset className="min-w-0 space-y-3">
         <legend className={label}>Item</legend>
         {items.isLoading ? (
-          <p className={meta}>Loading the catalog…</p>
+          <Skeleton className="h-32" />
         ) : catalog.length === 0 ? (
           <EmptyState>
             Nothing to sell yet. Add items under Items below.
@@ -269,14 +270,14 @@ export function SaleStation({ hackathonId }: { hackathonId: string }) {
                     <span className="min-w-0 flex-1 truncate text-[15px] text-[var(--text-primary)]">
                       {row.name}
                     </span>
-                    <span className={`shrink-0 tabular-nums ${meta}`}>
+                    <span className={`w-16 shrink-0 text-right tabular-nums ${meta}`}>
                       {gone ? (
                         <span className={status("neutral")}>Sold out</span>
                       ) : row.stock !== null ? (
                         `${row.stock} left`
                       ) : null}
                     </span>
-                    <span className="shrink-0 text-[15px] tabular-nums text-[var(--text-primary)]">
+                    <span className="w-12 shrink-0 text-right text-[15px] tabular-nums text-[var(--text-primary)]">
                       {row.price.toLocaleString("en-US")}
                     </span>
                   </label>
@@ -331,13 +332,13 @@ export function SaleStation({ hackathonId }: { hackathonId: string }) {
               {pointsLabel(total)}
             </p>
             {itemGone(item) ? (
-              <p className="text-[13px] text-[var(--danger)]">
+              <Alert size={13}>
                 Sold out since you picked it. Pick something else.
-              </p>
+              </Alert>
             ) : quantity > maxQuantity ? (
-              <p className="text-[13px] tabular-nums text-[var(--danger)]">
+              <Alert size={13} className="tabular-nums">
                 Only {maxQuantity} left. Lower the quantity.
-              </p>
+              </Alert>
             ) : (
               buyer.data && (
                 <p
@@ -367,14 +368,14 @@ export function SaleStation({ hackathonId }: { hackathonId: string }) {
               ? "Try again"
               : "Record sale"}
         </button>
-        {outcome && (
-          <p
-            role={outcome.ok ? "status" : "alert"}
-            className={`text-[15px] ${outcome.ok ? "text-[var(--success)]" : "text-[var(--danger)]"}`}
-          >
-            {outcome.text}
-          </p>
-        )}
+        {outcome &&
+          (outcome.ok ? (
+            <p role="status" className="text-[15px] text-[var(--success)]">
+              {outcome.text}
+            </p>
+          ) : (
+            <Alert>{outcome.text}</Alert>
+          ))}
       </div>
     </section>
   );

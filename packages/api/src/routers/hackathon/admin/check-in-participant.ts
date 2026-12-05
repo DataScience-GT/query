@@ -11,6 +11,7 @@ import { eq, and } from "drizzle-orm";
 import type { DrizzleDB } from "@query/db";
 import { evictParticipantCaches } from "./seats";
 import { autoAssignFoodGroups } from "../../../services/discord";
+import { assertNotSelfCheckIn } from "../../../services/volunteer-check-in";
 import { forbidden, notFound } from "../../errors";
 
 /**
@@ -24,6 +25,8 @@ export async function checkInParticipant(
     db: DrizzleDB;
     cache: { delete: (key: string) => boolean };
     userId: string;
+    /** The scanner's admin role: a volunteer may not scan their own pass. */
+    role: string;
   },
   input: { hackathonId: string; eventId: string; participantId: string },
   method: "scan" | "manual",
@@ -39,6 +42,12 @@ export async function checkInParticipant(
       "Participant not found or not registered for this hackathon.",
     );
   }
+
+  // 1a. A volunteer who is also a hacker does not credit their own points.
+  assertNotSelfCheckIn(
+    { id: ctx.userId, role: ctx.role },
+    participant.userId,
+  );
 
   // 1b. Only accepted participants may check in. Pending and waitlisted are not
   // yet admitted; rejected never are.

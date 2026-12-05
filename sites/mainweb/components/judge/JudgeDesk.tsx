@@ -24,6 +24,7 @@ import { DeskAnnouncements } from "./DeskAnnouncements";
 import { GuestNameGate } from "./GuestNameGate";
 import { GuestWaiting } from "./GuestWaiting";
 import { Itinerary } from "./Itinerary";
+import { JudgeCheckIn } from "./JudgeCheckIn";
 import { DEFAULT_FILTERS, NO_SKIPS, ProjectQueue } from "./ProjectQueue";
 import type { QueueFilters, SkipState } from "./ProjectQueue";
 import { RoomSwitcher } from "./RoomSwitcher";
@@ -286,7 +287,10 @@ function Desk({
   // Whether the open project was opened from this page, so closing it can
   // step back in history instead of stacking another entry.
   const openedHere = useRef(false);
-  useHeartbeat(hackathonId);
+  // A judge who is not checked in has no seat to keep alive; the server would
+  // only close it.
+  const checkedIn = !context.checkIn || context.checkIn.checkedIn;
+  useHeartbeat(hackathonId, checkedIn);
 
   const isMember = context.kind === "member";
   const hasProjects = context.challenges.length > 0;
@@ -321,6 +325,18 @@ function Desk({
   useEffect(() => {
     if (pickingRoom && !projectId) window.scrollTo(0, 0);
   }, [pickingRoom, projectId]);
+
+  // Staff have not checked this judge in, and the server refuses their grades
+  // until they do. The context is polled, so this gives way by itself.
+  if (!checkedIn) {
+    return (
+      <main className={deskPage}>
+        <BackToJudging />
+        <JudgeCheckIn context={context} />
+        <DeskAnnouncements hackathonId={hackathonId} />
+      </main>
+    );
+  }
 
   if (projectId) {
     return (

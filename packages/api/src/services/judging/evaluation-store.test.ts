@@ -53,6 +53,8 @@ const member: Judge = {
   userId: "u",
   judgeId: "j",
   displayName: "Ada",
+  rosterId: "r",
+  checkedInAt: new Date(),
 };
 const guest: Judge = {
   kind: "guest",
