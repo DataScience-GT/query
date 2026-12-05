@@ -11,12 +11,12 @@ import {
   fieldLabel,
   input,
   itemTitle,
-  meta,
   object,
   sectionTitle,
 } from "@query/ui/classes";
 import { FormInput } from "@query/ui/FormInput";
 import { FormTextarea } from "@query/ui/FormTextarea";
+import { Skeleton } from "@query/ui/Skeleton";
 import {
   localTimeZone,
   splitList,
@@ -129,9 +129,7 @@ export function EditHackathonForm({
   }
 
   if (isLoading || !hackathon) {
-    return (
-      <p className={`mt-6 ${meta}`}>Loading hackathon…</p>
-    );
+    return <Skeleton className="mt-6 h-40 rounded-[var(--radius-md)]" />;
   }
 
   return (
@@ -140,7 +138,7 @@ export function EditHackathonForm({
           control — keyboard users get Escape instead (see the effect above). */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-[var(--bg-primary)]/80"
+        className="absolute inset-0 bg-[var(--bg-primary)]/85"
         onClick={onClose}
       />
       <div
@@ -197,6 +195,7 @@ export function EditHackathonForm({
 
             <FormInput
               label="Name"
+              required
               id="edit-name"
               type="text"
               value={name}
@@ -316,36 +315,19 @@ export function EditHackathonForm({
               </div>
             </div>
 
-            <div>
-              <label
-                htmlFor="edit-max-participants"
-                className={fieldLabel}
-              >
-                Max participants
-              </label>
-              <input
-                id="edit-max-participants"
-                type="number"
-                value={maxParticipants}
-                onChange={(e) => setMaxParticipants(e.target.value)}
-                placeholder="Leave blank for no cap"
-                className={input}
-              />
-              {/* The cap counts SEATS: approved and checked-in people only
-                  (assertSeats). Pending applications do not use one. */}
-              <p className={fieldHint}>
-                Caps accepted people, not applications. Pending applications do
-                not count, so you can take more applications than seats and
-                accept in waves until the cap is reached. Leave blank for no
-                cap.
-              </p>
-            </div>
+            {/* The cap counts SEATS: approved and checked-in people only
+                (assertSeats). Pending applications do not use one. */}
+            <FormInput
+              label="Max participants"
+              id="edit-max-participants"
+              type="number"
+              value={maxParticipants}
+              onChange={(e) => setMaxParticipants(e.target.value)}
+              placeholder="Leave blank for no cap"
+              hint="Counts accepted people, not applications, so you can take more applications than seats and accept in waves. Leave blank for no cap."
+            />
 
-            {error && (
-              <div>
-                <Alert>{error}</Alert>
-              </div>
-            )}
+            {error && <Alert rule>{error}</Alert>}
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <button

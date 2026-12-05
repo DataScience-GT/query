@@ -17,7 +17,6 @@ import {
   adminTitle,
   btnPrimary,
   btnSecondary,
-  meta,
   pageDek,
 } from "@query/ui/classes";
 
@@ -31,7 +30,7 @@ import { HackathonBans } from "@/components/admin/hackathons/HackathonBans";
 // The wait shows in the page, where the create form will appear and where the
 // edit form shows its own loading line.
 function FormLoading() {
-  return <p className={`mt-6 ${meta}`}>Loading…</p>;
+  return <Skeleton className="mt-6 h-40 rounded-[var(--radius-md)]" />;
 }
 const loadCreateForm = () => import("@/components/admin/hackathons/CreateHackathonForm").then((m) => m.CreateHackathonForm);
 const CreateHackathonForm = dynamic(loadCreateForm, { loading: FormLoading });
@@ -141,7 +140,7 @@ export default function AdminHackathonsPage() {
           ) : isLoading || hackathons === undefined ? (
             <div className="space-y-6">
               {[1, 2, 3].map((n) => (
-                <Skeleton key={n} className="h-36 rounded-[var(--radius-md)]" />
+                <Skeleton key={n} className="h-72 rounded-[var(--radius-md)]" />
               ))}
             </div>
           ) : hackathons.length === 0 ? (

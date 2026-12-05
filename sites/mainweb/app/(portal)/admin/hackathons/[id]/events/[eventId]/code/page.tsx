@@ -128,7 +128,7 @@ export default function EventCodeDisplayPage() {
                 </p>
                 <p
                   aria-label={code.split("").join(" ")}
-                  className="mt-2 whitespace-nowrap font-mono text-[clamp(4rem,15vw,13rem)] font-semibold leading-none tracking-[0.06em] tabular-nums text-[var(--text-primary)]"
+                  className="mt-2 whitespace-nowrap font-mono text-[clamp(4rem,15vw,13rem)] font-semibold leading-none tracking-[0.06em] tabular-nums text-[var(--text-primary)] lg:text-[clamp(4rem,10vw,13rem)]"
                 >
                   {code.slice(0, 3)}
                   <span className="ml-[0.3em]">{code.slice(3)}</span>
