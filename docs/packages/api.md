@@ -83,7 +83,7 @@ Defined in `src/trpc.ts` and `src/middleware/procedures.ts`.
 | `publicProcedure` | Optional session | Requires DB, scrub markup, content-type, DDoS + public rate limit |
 | `protectedProcedure` | Signed-in | Same sanitizer + authenticated rate limit + mutation cache invalidation |
 | `uploadProcedure` | Signed-in | 2MB payload cap; skips recursive markup scrub (base64 images) |
-| `isScanner` | Active `admin` row | Volunteers included. Badge / door scanning only |
+| `isScanner` | Active `admin` row | Volunteers included. Badge / door scanning only. `hackathonScanner` (`isScanner` plus a `hackathonId` input) also holds a `volunteer` out until their application for that edition is checked in |
 | `isAdmin` | Active staff `admin` | Rejects `volunteer` |
 | `isSuperAdmin` | `role === "super_admin"` | Hackathon delete, judge remove, set project leader. Staff role changes are `isAdmin` + `assertMayManage` in `admin.ts` |
 | `isProjectLeader` | Active `project_leader` **or** staff | Staff can cover a quiet leader; leaders cannot use this to pass `isAdmin` |

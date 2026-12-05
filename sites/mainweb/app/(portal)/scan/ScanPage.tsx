@@ -12,6 +12,8 @@ import {
   meta,
   page,
   pageTitle,
+  tab,
+  tabList,
 } from "@query/ui/classes";
 import { ScanAccess } from "@/components/portal/ScanAccess";
 import { DiscordCard } from "@/components/hackathon/DiscordCard";
@@ -23,6 +25,14 @@ const loadScannerTab = () =>
 const ScannerTab = dynamic(loadScannerTab, {
   loading: () => <p className={meta}>Loading scanner…</p>,
 });
+// Judges and volunteers check in at their own desk, opened from the tabs below.
+const StaffCheckInTab = dynamic(
+  () =>
+    import("@/components/admin/hackathons/StaffCheckInTab").then(
+      (m) => m.StaffCheckInTab,
+    ),
+  { loading: () => <p className={meta}>Loading scanner…</p> },
+);
 
 /**
  * Hackathon badge check-in.
@@ -39,6 +49,8 @@ export default function ScanPage() {
   }, [isScanner]);
   // null until the volunteer picks one, so a single live edition can stand in.
   const [pickedId, setPickedId] = useState<string | null>(null);
+  // Hackers into an event, or judges and volunteers into the hackathon.
+  const [desk, setDesk] = useState<"event" | "staff">("event");
 
   const { data: hackathons, isLoading } = trpc.hackathon.list.useQuery(
     {},
@@ -89,10 +101,40 @@ export default function ScanPage() {
           </div>
         )}
 
+        {hackathonId && (
+          <div
+            role="tablist"
+            aria-label="Check-in desk"
+            className={`mt-6 max-w-md ${tabList}`}
+          >
+            {(
+              [
+                ["event", "Event scan"],
+                ["staff", "Staff check-in"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={desk === id}
+                onClick={() => setDesk(id)}
+                className={`min-h-11 ${tab(desk === id)}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+
         <div className="mt-6">
           {hackathonId ? (
             // An event picked for one edition means nothing in another.
-            <ScannerTab key={hackathonId} hackathonId={hackathonId} />
+            desk === "event" ? (
+              <ScannerTab key={hackathonId} hackathonId={hackathonId} />
+            ) : (
+              <StaffCheckInTab key={hackathonId} hackathonId={hackathonId} />
+            )
           ) : isLoading ? (
             <p className={meta}>Loading hackathons…</p>
           ) : (

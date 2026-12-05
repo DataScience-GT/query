@@ -47,6 +47,7 @@ function render(
     name?: string;
     answers?: VolunteerAnswers;
     discordCard?: React.ReactNode;
+    checkedInAt?: Date | null;
   } = {},
 ) {
   const calls = { edit: vi.fn(), withdraw: vi.fn(), again: vi.fn() };
@@ -58,10 +59,16 @@ function render(
     root.render(
       <VolunteerStatusView
         hackathon={{
+          id: "h1",
           name: over.name ?? "Hacklytics: Digital Bloom",
           startDate: "2027-02-26T22:00:00Z",
         }}
-        application={{ status, answers: over.answers ?? answers }}
+        application={{
+          id: "app-1",
+          status,
+          answers: over.answers ?? answers,
+          checkedInAt: over.checkedInAt ?? null,
+        }}
         accepting={over.accepting ?? true}
         canEdit={over.canEdit ?? true}
         eventHref="/hackathons/hacklytics-digital-bloom"
@@ -136,6 +143,31 @@ describe("VolunteerStatusView", () => {
       expect(
         render(s, { discordCard: card }).el.querySelector("[data-testid=discord-card]"),
       ).toBeNull();
+    }
+  });
+
+  it("shows an approved in-person volunteer the pass to scan until they are checked in", () => {
+    const view = render("approved");
+    expect(view.el.textContent).toContain("You're not checked in yet");
+    expect(view.el.textContent).toContain("Show this pass at the registration desk");
+    const pass = view.el.querySelector('[role="img"]');
+    expect(pass?.getAttribute("aria-label")).toBe("Your volunteer check-in pass");
+    expect(pass?.querySelector("svg")).not.toBeNull();
+  });
+
+  it("swaps the pass for a checked-in mark once organizers have checked them in", () => {
+    const view = render("approved", { checkedInAt: new Date("2027-02-26T23:00:00Z") });
+    expect(view.el.textContent).toContain("Checked in");
+    expect(view.el.textContent).not.toContain("not checked in yet");
+    expect(view.el.querySelector('[role="img"]')).toBeNull();
+  });
+
+  it("shows no pass to an online-only mentor, or to anyone not approved", () => {
+    expect(
+      render("approved", { answers: mentorAnswers }).el.querySelector('[role="img"]'),
+    ).toBeNull();
+    for (const s of ["pending", "declined", "withdrawn"] as const) {
+      expect(render(s).el.querySelector('[role="img"]')).toBeNull();
     }
   });
 

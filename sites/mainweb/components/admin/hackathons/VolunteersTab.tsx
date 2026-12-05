@@ -175,6 +175,15 @@ export function VolunteersTab({
     onError: (e) => setError(trpcErrorMessage(e, "That didn't go through.")),
   });
 
+  // The registration desk by hand, for a volunteer with no phone to show a pass.
+  const setCheckedIn = trpc.volunteer.setCheckedIn.useMutation({
+    onSuccess: () => {
+      setError(null);
+      void utils.volunteer.list.invalidate();
+    },
+    onError: (e) => setError(trpcErrorMessage(e, "That didn't go through.")),
+  });
+
   if (readOnly) {
     return (
       <p className={`py-16 ${body}`}>
@@ -252,6 +261,11 @@ export function VolunteersTab({
           <p className={`mt-2 ${meta}`}>
             {counts.approved} approved · {counts.pending} pending ·{" "}
             {counts.declined} declined · {counts.withdrawn} withdrawn
+          </p>
+          <p className={`mt-1 max-w-xl ${meta}`}>
+            Volunteers with the volunteer role can&apos;t use the check-in tools
+            until you check them in: scan their pass at the registration desk,
+            or use Check in on their row.
           </p>
           <p className={`mt-1 max-w-xl ${meta}`}>
             Approving doesn&apos;t give check-in scanner access. Grant that on
@@ -476,6 +490,15 @@ export function VolunteersTab({
                           <span className={statusClass(STATUS_TONE[app.status])}>
                             {STATUS_LABEL[app.status]}
                           </span>
+                          {app.status === "approved" && (
+                            <span
+                              className={statusClass(
+                                app.checkedInAt ? "success" : "neutral",
+                              )}
+                            >
+                              {app.checkedInAt ? "Checked in" : "Not checked in"}
+                            </span>
+                          )}
                           <button
                             type="button"
                             aria-expanded={isOpen}
@@ -490,6 +513,22 @@ export function VolunteersTab({
                               className={isOpen ? "rotate-180" : undefined}
                             />
                           </button>
+                          {app.status === "approved" && (
+                            <button
+                              type="button"
+                              disabled={setCheckedIn.isPending}
+                              onClick={() =>
+                                setCheckedIn.mutate({
+                                  hackathonId,
+                                  applicationId: app.id,
+                                  checkedIn: !app.checkedInAt,
+                                })
+                              }
+                              className={btnSecondary}
+                            >
+                              {app.checkedInAt ? "Undo check-in" : "Check in"}
+                            </button>
+                          )}
                           {app.status !== "approved" &&
                             app.status !== "withdrawn" && (
                               <button

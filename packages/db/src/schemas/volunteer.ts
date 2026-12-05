@@ -47,6 +47,16 @@ export const hackathonVolunteerApplications = pgTable(
       onDelete: "set null",
     }),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    // Set when an organiser sees the volunteer at the registration desk, by
+    // pass scan or by hand. Until then a volunteer with the scanner role cannot
+    // use hackathon staff tools for this edition (assertVolunteerCheckedIn).
+    // Cleared with checkedInById when the application leaves "approved" (decline,
+    // withdraw, reapply) or the check-in is undone; the audit log
+    // (volunteer.checkIn, volunteer.undoCheckIn) keeps who did it.
+    checkedInAt: timestamp("checked_in_at", { withTimezone: true }),
+    checkedInById: text("checked_in_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),

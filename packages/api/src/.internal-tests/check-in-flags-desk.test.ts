@@ -27,7 +27,7 @@ import {
   users,
 } from "@query/db";
 import { judgingDeskRouter } from "../routers/judging/desk";
-import { guestCtx, via } from "./_judging-desk";
+import { guestCtx, minutesAgo, via } from "./_judging-desk";
 
 const HACK = "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b";
 const CHALLENGE = "0c4a8e10-2b3d-4c5e-9f60-7a8b9c0d1e2f";
@@ -123,7 +123,9 @@ function fakeDb(answers: Answers) {
 
 /** What the desk reads before the project list or the project itself. */
 const deskBasics = (): Answers => ({
-  [via(judges)]: [{ name: "Grace Hopper" }],
+  [via(judges)]: [
+    { id: "roster-1", name: "Grace Hopper", checkedInAt: minutesAgo(30) },
+  ],
   [via(judgingJudges)]: [{ id: JUDGE_ID, displayName: "Grace Hopper" }],
   [via(judgingChallenges)]: challenges,
 });

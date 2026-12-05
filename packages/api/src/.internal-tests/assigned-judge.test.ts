@@ -81,7 +81,9 @@ const seatAt = (challengeId: string, roomId = ROOM) => [
 
 /** A table judge seated at the sponsor's room, with a schedule saved. */
 const world = (over: Answers = {}): Answers => ({
-  [via(judges)]: [{ name: "Grace Hopper" }],
+  [via(judges)]: [
+    { id: "roster-1", name: "Grace Hopper", checkedInAt: minutesAgo(30) },
+  ],
   [via(judgingJudges)]: [{ id: ME, displayName: "Grace Hopper" }],
   [via(judgingChallenges)]: [general, sponsor],
   [via(judgingConfigs)]: [

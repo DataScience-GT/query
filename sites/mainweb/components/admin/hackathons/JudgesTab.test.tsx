@@ -14,7 +14,10 @@ Object.assign(globalThis, { React });
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
-const state = vi.hoisted(() => ({ judges: [] as unknown[] }));
+const state = vi.hoisted(() => ({
+  judges: [] as unknown[],
+  setCheckedIn: vi.fn(),
+}));
 
 vi.mock("@/lib/use-portal-context", () => ({
   READ_ONLY_TITLE: "Read-only",
@@ -39,6 +42,12 @@ vi.mock("@/lib/trpc", () => {
         },
         create: { useMutation: mutation },
         setActive: { useMutation: mutation },
+        setCheckedIn: {
+          useMutation: () => ({
+            isPending: false,
+            mutate: (input: unknown) => state.setCheckedIn(input),
+          }),
+        },
         setCanAttendInPerson: { useMutation: mutation },
         remove: { useMutation: mutation },
       },
@@ -48,6 +57,7 @@ vi.mock("@/lib/trpc", () => {
 
 afterEach(() => {
   state.judges = [];
+  state.setCheckedIn.mockReset();
   vi.unstubAllGlobals();
   document.body.innerHTML = "";
 });
@@ -203,6 +213,50 @@ describe("JudgesTab review", () => {
     await act(async () => button("Details").click());
 
     expect(container.textContent).toContain(expected);
+  });
+
+  it("shows who is checked in, and checks a judge in or out by hand", async () => {
+    const present = judge({
+      id: "p",
+      name: "Present Pia",
+      isActive: true,
+      checkedInAt: new Date("2026-11-01T14:00:00Z"),
+    });
+    state.judges = [waiting, approvedJudge, present];
+    const { container } = await renderRoster();
+
+    expect(container.textContent).toContain("2 approved · 1 checked in · 1 waiting");
+    const row = (name: string) => {
+      const found = [...container.querySelectorAll("li")].find((li) =>
+        li.textContent?.includes(name),
+      );
+      if (!found) throw new Error(`no row for ${name}`);
+      return found;
+    };
+    expect(row("Present Pia").textContent).toContain("Checked in");
+    expect(row("Approved Andy").textContent).toContain("Not checked in");
+    // A judge who has not been approved has nothing to check in to.
+    expect(row("Waiting Wendy").textContent).not.toContain("checked in");
+    expect(row("Waiting Wendy").textContent).not.toContain("Check in");
+
+    const press = (name: string, label: string) =>
+      act(async () =>
+        [...row(name).querySelectorAll("button")]
+          .find((b) => b.textContent === label)
+          ?.click(),
+      );
+    await press("Approved Andy", "Check in");
+    expect(state.setCheckedIn).toHaveBeenLastCalledWith({
+      hackathonId: "h1",
+      judgeId: "a",
+      checkedIn: true,
+    });
+    await press("Present Pia", "Undo check-in");
+    expect(state.setCheckedIn).toHaveBeenLastCalledWith({
+      hackathonId: "h1",
+      judgeId: "p",
+      checkedIn: false,
+    });
   });
 
   it("filters the roster by status", async () => {

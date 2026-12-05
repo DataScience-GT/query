@@ -32,6 +32,7 @@ import {
   Megaphone,
   ScanLine,
   Store,
+  UserCheck,
   Users,
 } from "lucide-react";
 
@@ -42,6 +43,8 @@ const loadEditForm = () => import("@/components/admin/hackathons/EditHackathonFo
 const EditHackathonForm = dynamic(loadEditForm);
 const loadScannerTab = () => import("@/components/admin/hackathons/ScannerTab").then((m) => m.ScannerTab);
 const ScannerTab = dynamic(loadScannerTab);
+const loadStaffCheckInTab = () => import("@/components/admin/hackathons/StaffCheckInTab").then((m) => m.StaffCheckInTab);
+const StaffCheckInTab = dynamic(loadStaffCheckInTab);
 const loadAnalyticsTab = () => import("@/components/admin/hackathons/AnalyticsTab").then((m) => m.AnalyticsTab);
 const AnalyticsTab = dynamic(loadAnalyticsTab);
 const loadEventsTab = () => import("@/components/admin/hackathons/EventsTab").then((m) => m.EventsTab);
@@ -57,12 +60,13 @@ const PointsAdminTab = dynamic(loadPointsTab);
 const loadStoreTab = () => import("@/components/admin/hackathons/points/StoreTab").then((m) => m.StoreTab);
 const StoreTab = dynamic(loadStoreTab);
 const preloadTabs = () => {
-  for (const load of [loadEditForm, loadScannerTab, loadAnalyticsTab, loadEventsTab, loadJudgesTab, loadVolunteersTab, loadAnnouncementsTab, loadPointsTab, loadStoreTab]) void load();
+  for (const load of [loadEditForm, loadScannerTab, loadStaffCheckInTab, loadAnalyticsTab, loadEventsTab, loadJudgesTab, loadVolunteersTab, loadAnnouncementsTab, loadPointsTab, loadStoreTab]) void load();
 };
 
 const TABS = [
   "events",
   "scanner",
+  "staff-check-in",
   "attendees",
   "analytics",
   "judges",
@@ -186,6 +190,11 @@ export default function AdminHackathonDashboard() {
     },
     { id: "scanner", label: "Scan", icon: <ScanLine {...icon} /> },
     {
+      id: "staff-check-in",
+      label: "Staff check-in",
+      icon: <UserCheck {...icon} />,
+    },
+    {
       id: "analytics",
       label: "Stats",
       icon: <BarChart3 {...icon} />,
@@ -271,6 +280,9 @@ export default function AdminHackathonDashboard() {
         <div className="max-w-7xl mx-auto w-full">
           {activeTab === "events" && <EventsTab hackathonId={hackathon.id} />}
           {activeTab === "scanner" && <ScannerTab hackathonId={hackathon.id} />}
+          {activeTab === "staff-check-in" && (
+            <StaffCheckInTab hackathonId={hackathon.id} />
+          )}
           {activeTab === "attendees" && (
             <AttendeesTab
               hackathonId={hackathon.id}
