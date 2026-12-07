@@ -1,0 +1,82 @@
+{
+  "events.create": {
+    "file": "query/v1/club_event_pb",
+    "service": "ClubEventService",
+    "method": "create"
+  },
+  "events.update": {
+    "file": "query/v1/club_event_pb",
+    "service": "ClubEventService",
+    "method": "update"
+  },
+  "events.regenerateQR": {
+    "file": "query/v1/club_event_pb",
+    "service": "ClubEventService",
+    "method": "regenerateQR"
+  },
+  "events.listAll": {
+    "file": "query/v1/club_event_pb",
+    "service": "ClubEventService",
+    "method": "listAll"
+  },
+  "events.list": {
+    "file": "query/v1/club_event_pb",
+    "service": "ClubEventService",
+    "method": "list"
+  },
+  "events.getById": {
+    "file": "query/v1/club_event_pb",
+    "service": "ClubEventService",
+    "method": "getById"
+  },
+  "events.toggleCheckIn": {
+    "file": "query/v1/club_event_pb",
+    "service": "ClubEventService",
+    "method": "toggleCheckIn"
+  },
+  "events.delete": {
+    "file": "query/v1/club_event_pb",
+    "service": "ClubEventService",
+    "method": "delete"
+  },
+  "events.checkIn": {
+    "file": "query/v1/club_event_pb",
+    "service": "ClubEventService",
+    "method": "checkIn"
+  },
+  "events.manualCheckIn": {
+    "file": "query/v1/club_event_pb",
+    "service": "ClubEventService",
+    "method": "manualCheckIn"
+  },
+  "events.scanMemberPass": {
+    "file": "query/v1/club_event_pb",
+    "service": "ClubEventService",
+    "method": "scanMemberPass"
+  },
+  "events.attendees": {
+    "file": "query/v1/club_event_pb",
+    "service": "ClubEventService",
+    "method": "attendees"
+  },
+  "events.removeAttendance": {
+    "file": "query/v1/club_event_pb",
+    "service": "ClubEventService",
+    "method": "removeAttendance"
+  },
+  "events.attendanceMetrics": {
+    "file": "query/v1/club_event_pb",
+    "service": "ClubEventService",
+    "method": "attendanceMetrics"
+  },
+  "events.myEvents": {
+    "file": "query/v1/club_event_pb",
+    "service": "ClubEventService",
+    "method": "myEvents"
+  },
+  "events.myStats": {
+    "file": "query/v1/club_event_pb",
+    "service": "ClubEventService",
+    "method": "myStats"
+  }
+}
