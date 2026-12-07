@@ -12,10 +12,12 @@ import (
 	"github.com/DataScience-GT/query/sites/backend/internal/audit"
 	"github.com/DataScience-GT/query/sites/backend/internal/auth"
 	"github.com/DataScience-GT/query/sites/backend/internal/cache"
+	domain "github.com/DataScience-GT/query/sites/backend/internal/discord"
 	"github.com/DataScience-GT/query/sites/backend/internal/gen/query/v1/queryv1connect"
 	"github.com/DataScience-GT/query/sites/backend/internal/guard"
 	"github.com/DataScience-GT/query/sites/backend/internal/ratelimit"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc"
+	rpcdiscord "github.com/DataScience-GT/query/sites/backend/internal/rpc/discord"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/signin"
 	rpcstatus "github.com/DataScience-GT/query/sites/backend/internal/rpc/status"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/user"
@@ -35,6 +37,9 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewStatusServiceHandler(rpcstatus.New(pool), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return queryv1connect.NewDiscordServiceHandler(rpcdiscord.New(pool, domain.FromEnv(pool, os.Getenv)), opts...)
 		},
 	} {
 		if err := m.Register(newHandler); err != nil {
