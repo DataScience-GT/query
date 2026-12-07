@@ -65,7 +65,7 @@ beforeEach(() => {
   calls = [];
   answer = ada;
   mocks.requestHeaders = new Headers({
-    cookie: "theme=dark; authjs.session-token=tok-123",
+    cookie: "theme=dark; __Secure-authjs.session-token=tok-123",
     "x-forwarded-for": "203.0.113.7, 34.8.0.1",
   });
   vi.stubEnv("BACKEND_URL", GO);
@@ -112,7 +112,7 @@ describe("the server's Connect client", () => {
     await load(me, {});
     memo = new Map();
     mocks.requestHeaders = new Headers({
-      cookie: "authjs.session-token=other",
+      cookie: "__Secure-authjs.session-token=other",
     });
     await load(me, {});
 

@@ -42,10 +42,14 @@ function readCookie(cookie: string | null, name: string): string | undefined {
  */
 export function callerOf(headers: Headers): Caller {
   const cookie = headers.get("cookie");
+  // Auth.js reads one name, picked by the site's scheme. Taking the other would
+  // let a cookie set from a sibling http host stand in for the session.
+  const secure = siteOrigin().startsWith("https:");
   return {
-    session:
-      readCookie(cookie, SECURE_SESSION_COOKIE) ??
-      readCookie(cookie, PLAIN_SESSION_COOKIE),
+    session: readCookie(
+      cookie,
+      secure ? SECURE_SESSION_COOKIE : PLAIN_SESSION_COOKIE,
+    ),
     judgeGuest: readCookie(cookie, JUDGE_GUEST_COOKIE),
     clientIp: resolveClientIp(headers.get("x-forwarded-for")),
   };

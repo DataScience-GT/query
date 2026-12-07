@@ -68,7 +68,7 @@ describe("POST /api/rpc", () => {
     ]) {
       const response = await call(ME, {
         origin,
-        headers: { cookie: "authjs.session-token=tok" },
+        headers: { cookie: "__Secure-authjs.session-token=tok" },
       });
 
       expect(response.status, origin).toBe(403);
@@ -96,7 +96,7 @@ describe("POST /api/rpc", () => {
   it("sends the call to the same path under /rpc with the session cookie as x-query-session", async () => {
     const response = await call(ME, {
       origin: "https://query.example",
-      headers: { cookie: "theme=dark; authjs.session-token=tok-123" },
+      headers: { cookie: "theme=dark; __Secure-authjs.session-token=tok-123" },
     });
 
     expect(await response.json()).toEqual({

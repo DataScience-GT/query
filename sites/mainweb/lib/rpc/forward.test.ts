@@ -57,22 +57,27 @@ const sentBody = (call?: Sent) =>
   new Response(call?.init.body as BodyInit).text();
 
 describe("who a request is from", () => {
-  it("reads the session from the secure cookie, then the plain one", () => {
-    expect(
-      callerOf(
-        new Headers({
-          cookie:
-            "theme=dark; __Secure-authjs.session-token=secure; authjs.session-token=plain",
-        }),
-      ).session,
-    ).toBe("secure");
-    expect(
-      callerOf(new Headers({ cookie: "authjs.session-token=plain" })).session,
-    ).toBe("plain");
+  it("reads the session from the cookie name the site's scheme picks", () => {
+    const both =
+      "theme=dark; __Secure-authjs.session-token=secure; authjs.session-token=plain";
+    expect(callerOf(new Headers({ cookie: both })).session).toBe("secure");
+    vi.stubEnv("NEXTAUTH_URL", "http://localhost:3000");
+    expect(callerOf(new Headers({ cookie: both })).session).toBe("plain");
     expect(
       callerOf(new Headers({ cookie: "theme=dark" })).session,
     ).toBeUndefined();
     expect(callerOf(new Headers()).session).toBeUndefined();
+  });
+
+  it("ignores the plain cookie on https and the secure one on http", () => {
+    expect(
+      callerOf(new Headers({ cookie: "authjs.session-token=plain" })).session,
+    ).toBeUndefined();
+    vi.stubEnv("NEXTAUTH_URL", "http://localhost:3000");
+    expect(
+      callerOf(new Headers({ cookie: "__Secure-authjs.session-token=secure" }))
+        .session,
+    ).toBeUndefined();
   });
 
   it("reads the judging guest cookie and decodes it", () => {
@@ -124,7 +129,7 @@ describe("forward", () => {
     await forward(
       request({
         headers: {
-          cookie: "theme=dark; authjs.session-token=tok-123",
+          cookie: "theme=dark; __Secure-authjs.session-token=tok-123",
           authorization: "Bearer browser",
         },
       }),
@@ -137,6 +142,15 @@ describe("forward", () => {
     expect(headers?.get("x-query-session")).toBe("tok-123");
     expect(headers?.get("cookie")).toBeNull();
     expect(headers?.get("authorization")).toBeNull();
+  });
+
+  it("sends no session to Go for the plain cookie when the site is https", async () => {
+    await forward(
+      request({ headers: { cookie: "authjs.session-token=planted" } }),
+      "/rpc/x",
+    );
+
+    expect(sent[0]?.init.headers.get("x-query-session")).toBeNull();
   });
 
   it("sends the judging guest cookie and the client address too", async () => {
@@ -170,7 +184,7 @@ describe("forward", () => {
           "x-query-judge-guest": "stolen",
           "x-query-client-ip": "1.2.3.4",
           "x-query-other": "x",
-          cookie: "authjs.session-token=real",
+          cookie: "__Secure-authjs.session-token=real",
         },
       }),
       "/rpc/x",
