@@ -13,6 +13,8 @@ export const dynamic = "force-dynamic";
 const toGo = (req: Request) =>
   forward(req, "/forms/judge-interest", {
     headers: ["content-type", "origin"],
+    // Go refuses anything over 8 KiB; refuse it here before buffering it.
+    maxBodyBytes: 8 * 1024,
   });
 
 export const POST = toGo;
