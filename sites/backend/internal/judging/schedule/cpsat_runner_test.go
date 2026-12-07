@@ -31,11 +31,14 @@ import (
 //	answer <status> <code>  print a solution for the problem it was given, with its
 //	                        hint as the placements, and exit with code
 //	exit <code>
+//	env                     write the environment it started with to <script>.env,
+//	                        one JSON list of NAME=value
 //	hang                    run until killed
 //
-// Every start is recorded in <script>.runs, one JSON list of arguments per line.
+// Every start is recorded in <script>.runs, one JSON list of arguments per line. A
+// test binary is never started as `-I <script> <file>` by anything but the runner.
 func TestMain(m *testing.M) {
-	if len(os.Args) > 3 && os.Args[1] == "-I" && os.Getenv("CPSAT_FAKE") == "1" {
+	if len(os.Args) > 3 && os.Args[1] == "-I" {
 		fakeCPSAT(os.Args[2], os.Args[3])
 		return
 	}
@@ -84,6 +87,9 @@ func fakeCPSAT(script, problemFile string) {
 		case "exit":
 			n, _ := strconv.Atoi(rest)
 			os.Exit(n)
+		case "env":
+			raw, _ := json.Marshal(os.Environ())
+			_ = os.WriteFile(script+".env", raw, 0o600) //nolint:gosec // G306: a test's file.
 		case "hang":
 			time.Sleep(time.Hour)
 		}
@@ -111,6 +117,25 @@ func startsOf(t *testing.T, script string) [][]string {
 	return starts
 }
 
+// startedWith is the environment the fake Python started with, by name.
+func startedWith(t *testing.T, script string) map[string]string {
+	t.Helper()
+	raw, err := os.ReadFile(script + ".env") //nolint:gosec // G304: a test's path.
+	if err != nil {
+		t.Fatal(err)
+	}
+	var entries []string
+	if err := json.Unmarshal(raw, &entries); err != nil {
+		t.Fatal(err)
+	}
+	env := map[string]string{}
+	for _, entry := range entries {
+		name, value, _ := strings.Cut(entry, "=")
+		env[name] = value
+	}
+	return env
+}
+
 // The optimum (see cpsat_test.go), sent as the hint so the fake script can hand it back.
 var runnerProblem = CPSATProblem(bridgePlan, "fp-test", bridgePlacements, nil)
 
@@ -130,7 +155,6 @@ func fakeRunner(t *testing.T, directives string, second time.Duration) (*Runner,
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("CPSAT_FAKE", "1")
 	r := NewRunner(envOf(map[string]string{"JUDGING_CPSAT_PYTHON": python, "JUDGING_CPSAT_SCRIPT": script}))
 	if second > 0 {
 		r.second = second
@@ -201,6 +225,45 @@ func TestRunnerRun(t *testing.T) {
 		want := []string{"-I", script, file, "--time-limit", "20", "--workers", strconv.Itoa(min(4, runtime.NumCPU()))}
 		if !slices.Equal(starts[0], want) {
 			t.Errorf("args %q, want %q", starts[0], want)
+		}
+	})
+
+	t.Run("gives the script the variables it needs and none of the server's secrets", func(t *testing.T) {
+		t.Setenv("DATABASE_URL", "postgres://user:secret@db/query")
+		t.Setenv("AUTH_SECRET", "hunter2")
+		t.Setenv("HOME", "/home/solver")
+		t.Setenv("LANG", "C.UTF-8")
+		r, script := fakeRunner(t, "env\nanswer optimal 0", 0)
+		if run := r.Run(context.Background(), runnerProblem, CPSATSecondsDefault); run.Status != RunSolved {
+			t.Fatalf("got %+v", run)
+		}
+
+		env := startedWith(t, script)
+		for name := range env {
+			if !slices.Contains([]string{"PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "LD_LIBRARY_PATH"}, name) {
+				t.Errorf("the script was given %s", name)
+			}
+		}
+		if env["HOME"] != "/home/solver" || env["LANG"] != "C.UTF-8" || env["PATH"] == "" {
+			t.Errorf("the script's HOME, LANG and PATH are %q, %q, %q", env["HOME"], env["LANG"], env["PATH"])
+		}
+	})
+
+	t.Run("gives the script no environment at all when none of the variables it may have is set", func(t *testing.T) {
+		t.Setenv("DATABASE_URL", "postgres://user:secret@db/query")
+		for _, name := range []string{"PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "LD_LIBRARY_PATH"} {
+			t.Setenv(name, "")
+			if err := os.Unsetenv(name); err != nil {
+				t.Fatal(err)
+			}
+		}
+		r, script := fakeRunner(t, "env\nanswer optimal 0", 0)
+		if run := r.Run(context.Background(), runnerProblem, CPSATSecondsDefault); run.Status != RunSolved {
+			t.Fatalf("got %+v", run)
+		}
+
+		if env := startedWith(t, script); len(env) != 0 {
+			t.Errorf("the script was given %d variables", len(env))
 		}
 	})
 

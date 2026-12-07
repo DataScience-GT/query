@@ -48,6 +48,24 @@ var scriptsInRepo = []string{
 	"sites/cpsat/cpsat.py",
 }
 
+// solverEnvNames are the variables the script gets from this server's environment:
+// where to find programs, a home and temp directory, the locale for its output, and
+// the library path a Python outside the system's may need. The rest (DATABASE_URL,
+// AUTH_SECRET and the like) stays here, since the script has no use for them.
+var solverEnvNames = []string{"PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "LD_LIBRARY_PATH"}
+
+// solverEnv is solverEnvNames as they are set. It is never nil: a nil Env means the
+// whole environment to exec.
+func solverEnv() []string {
+	env := []string{}
+	for _, name := range solverEnvNames {
+		if value, ok := os.LookupEnv(name); ok {
+			env = append(env, name+"="+value)
+		}
+	}
+	return env
+}
+
 // CPSATUnavailable is what a run says on a server that cannot run CP-SAT.
 const CPSATUnavailable = "CP-SAT is not installed on this server. Download the problem and run the script instead."
 
@@ -397,6 +415,7 @@ func (r *Runner) runLocal(ctx context.Context, problem Runnable, seconds int) Ru
 	defer cancel()
 	//nolint:gosec // G204: the Python and script are deployment configuration, not input.
 	cmd := exec.CommandContext(runCtx, r.python, "-I", r.script, file, "--time-limit", strconv.Itoa(seconds), "--workers", strconv.Itoa(min(4, runtime.NumCPU())))
+	cmd.Env = solverEnv()
 	var stdout bytes.Buffer
 	var stderr tail
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
