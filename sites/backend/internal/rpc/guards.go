@@ -29,6 +29,17 @@ func CacheFrom(ctx context.Context) *cache.Cache {
 	return g.cache
 }
 
+// EventsFrom is the security log of the Mux that serves the call, for a handler to
+// record a refusal worth keeping. It is nil outside a Mux, and recording on nil
+// drops the event.
+func EventsFrom(ctx context.Context) *guard.Events {
+	g, _ := ctx.Value(guardsKey{}).(*guards)
+	if g == nil {
+		return nil
+	}
+	return g.events
+}
+
 // SharedFrom is the limiter of the Mux that serves the call that holds across
 // instances, for a handler of an abuse-prone method to spend tokens from. It is
 // nil outside a Mux.

@@ -28,7 +28,7 @@ func rpcEngine(t *testing.T) *gin.Engine {
 	}
 	t.Cleanup(pool.Close)
 	engine := newEngine(nil)
-	if err := mountRPC(engine, pool); err != nil {
+	if _, err := mountRPC(engine, pool); err != nil {
 		t.Fatal(err)
 	}
 	return engine
@@ -104,7 +104,7 @@ func TestEveryMethodRefusesAnonymous(t *testing.T) {
 // looks broken and not empty.
 func TestRPCWithoutADatabaseRefusesEveryMethod(t *testing.T) {
 	engine := newEngine(nil)
-	if err := mountRPC(engine, nil); err != nil {
+	if _, err := mountRPC(engine, nil); err != nil {
 		t.Fatal(err)
 	}
 	eachMethod(t, func(method string, level queryv1.Access) {

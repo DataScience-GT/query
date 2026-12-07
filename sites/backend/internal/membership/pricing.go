@@ -25,10 +25,10 @@ const (
 	MaxMembershipChargeCents = 10000
 )
 
-// bootcampAddonType marks a payment that bought the bootcamp alone. Nine paths
+// BootcampAddonType marks a payment that bought the bootcamp alone. Nine paths
 // grant memberships from a stored payment, and without this each reads a paid $10
 // row as a bought year, so the marker travels on the payment.
-const bootcampAddonType = "bootcamp_addon"
+const BootcampAddonType = "bootcamp_addon"
 
 // Plan is how long a membership was bought for. A year and a semester are the
 // same membership with the same access, and only the expiry differs.
@@ -102,7 +102,7 @@ func EntitlementForPayment(metadata *string, amountTotal *int32) *Entitlement {
 		return nil
 	}
 	amount := *amountTotal
-	if metaField(metadata, "type") == bootcampAddonType {
+	if metaField(metadata, "type") == BootcampAddonType {
 		if amount == BootcampAddonCents {
 			return &Entitlement{Plan: Annual, Bootcamp: true, AddOnOnly: true}
 		}

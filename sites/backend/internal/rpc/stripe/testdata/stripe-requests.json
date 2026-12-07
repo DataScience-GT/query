@@ -1,0 +1,281 @@
+[
+  {
+    "name": "checkout session, annual",
+    "method": "POST",
+    "path": "/v1/checkout/sessions",
+    "version": "2026-10-28.endive",
+    "form": [
+      [
+        "cancel_url",
+        "https://datasciencegt.org/portal?payment=cancelled"
+      ],
+      [
+        "customer_email",
+        "member@gatech.edu"
+      ],
+      [
+        "line_items[0][price_data][currency]",
+        "usd"
+      ],
+      [
+        "line_items[0][price_data][product_data][description]",
+        "Membership to Data Science at Georgia Tech for one year"
+      ],
+      [
+        "line_items[0][price_data][product_data][name]",
+        "DS@GT Membership"
+      ],
+      [
+        "line_items[0][price_data][unit_amount]",
+        "2500"
+      ],
+      [
+        "line_items[0][quantity]",
+        "1"
+      ],
+      [
+        "metadata[bootcamp]",
+        "false"
+      ],
+      [
+        "metadata[plan]",
+        "annual"
+      ],
+      [
+        "metadata[userId]",
+        "user_1"
+      ],
+      [
+        "mode",
+        "payment"
+      ],
+      [
+        "success_url",
+        "https://datasciencegt.org/portal?payment=success&session_id={CHECKOUT_SESSION_ID}"
+      ]
+    ]
+  },
+  {
+    "name": "checkout session, semester with the bootcamp",
+    "method": "POST",
+    "path": "/v1/checkout/sessions",
+    "version": "2026-10-28.endive",
+    "form": [
+      [
+        "cancel_url",
+        "https://datasciencegt.org/portal?payment=cancelled"
+      ],
+      [
+        "customer_email",
+        "member@gatech.edu"
+      ],
+      [
+        "line_items[0][price_data][currency]",
+        "usd"
+      ],
+      [
+        "line_items[0][price_data][product_data][description]",
+        "Membership to Data Science at Georgia Tech for one semester, including bootcamp access"
+      ],
+      [
+        "line_items[0][price_data][product_data][name]",
+        "DS@GT Membership + Bootcamp"
+      ],
+      [
+        "line_items[0][price_data][unit_amount]",
+        "2500"
+      ],
+      [
+        "line_items[0][quantity]",
+        "1"
+      ],
+      [
+        "metadata[bootcamp]",
+        "true"
+      ],
+      [
+        "metadata[plan]",
+        "semester"
+      ],
+      [
+        "metadata[userId]",
+        "user_1"
+      ],
+      [
+        "mode",
+        "payment"
+      ],
+      [
+        "success_url",
+        "https://datasciencegt.org/portal?payment=success&session_id={CHECKOUT_SESSION_ID}"
+      ]
+    ]
+  },
+  {
+    "name": "payment intent, annual",
+    "method": "POST",
+    "path": "/v1/payment_intents",
+    "version": "2026-10-28.endive",
+    "form": [
+      [
+        "amount",
+        "2500"
+      ],
+      [
+        "automatic_payment_methods[enabled]",
+        "true"
+      ],
+      [
+        "currency",
+        "usd"
+      ],
+      [
+        "description",
+        "DS@GT Membership — one year ($25.00)"
+      ],
+      [
+        "metadata[bootcamp]",
+        "false"
+      ],
+      [
+        "metadata[plan]",
+        "annual"
+      ],
+      [
+        "metadata[type]",
+        "membership"
+      ],
+      [
+        "metadata[userEmail]",
+        "member@gatech.edu"
+      ],
+      [
+        "metadata[userId]",
+        "user_1"
+      ],
+      [
+        "receipt_email",
+        "member@gatech.edu"
+      ]
+    ]
+  },
+  {
+    "name": "payment intent, annual with the bootcamp",
+    "method": "POST",
+    "path": "/v1/payment_intents",
+    "version": "2026-10-28.endive",
+    "form": [
+      [
+        "amount",
+        "3500"
+      ],
+      [
+        "automatic_payment_methods[enabled]",
+        "true"
+      ],
+      [
+        "currency",
+        "usd"
+      ],
+      [
+        "description",
+        "DS@GT Membership (one year) + Bootcamp ($35.00)"
+      ],
+      [
+        "metadata[bootcamp]",
+        "true"
+      ],
+      [
+        "metadata[plan]",
+        "annual"
+      ],
+      [
+        "metadata[type]",
+        "membership"
+      ],
+      [
+        "metadata[userEmail]",
+        "member@gatech.edu"
+      ],
+      [
+        "metadata[userId]",
+        "user_1"
+      ],
+      [
+        "receipt_email",
+        "member@gatech.edu"
+      ]
+    ]
+  },
+  {
+    "name": "payment intent, the add-on alone",
+    "method": "POST",
+    "path": "/v1/payment_intents",
+    "version": "2026-10-28.endive",
+    "form": [
+      [
+        "amount",
+        "1000"
+      ],
+      [
+        "automatic_payment_methods[enabled]",
+        "true"
+      ],
+      [
+        "currency",
+        "usd"
+      ],
+      [
+        "description",
+        "DS@GT Bootcamp — one semester ($10.00)"
+      ],
+      [
+        "metadata[bootcamp]",
+        "true"
+      ],
+      [
+        "metadata[plan]",
+        "annual"
+      ],
+      [
+        "metadata[type]",
+        "bootcamp_addon"
+      ],
+      [
+        "metadata[userEmail]",
+        "member@gatech.edu"
+      ],
+      [
+        "metadata[userId]",
+        "user_1"
+      ],
+      [
+        "receipt_email",
+        "member@gatech.edu"
+      ]
+    ]
+  },
+  {
+    "name": "retrieve a payment intent",
+    "method": "GET",
+    "path": "/v1/payment_intents/pi_abc",
+    "version": "2026-10-28.endive",
+    "form": []
+  },
+  {
+    "name": "search a user's succeeded intents",
+    "method": "GET",
+    "path": "/v1/payment_intents/search",
+    "version": "2026-10-28.endive",
+    "form": [
+      [
+        "limit",
+        "20"
+      ],
+      [
+        "query",
+        "metadata['userId']:'user_1' AND status:'succeeded'"
+      ]
+    ]
+  }
+]

@@ -22,6 +22,7 @@ import (
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/initiative"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/signin"
 	rpcstatus "github.com/DataScience-GT/query/sites/backend/internal/rpc/status"
+	rpcstripe "github.com/DataScience-GT/query/sites/backend/internal/rpc/stripe"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/subteam"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/user"
 	"github.com/DataScience-GT/query/sites/backend/internal/status"
@@ -51,6 +52,9 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewSubteamServiceHandler(subteam.New(pool, mailer), opts...)
 		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return queryv1connect.NewStripeServiceHandler(rpcstripe.New(pool, rpcstripe.ConfigFromEnv(os.Getenv)), opts...)
+		},
 	} {
 		if err := m.Register(newHandler); err != nil {
 			return err
@@ -61,8 +65,10 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 
 // mountRPC serves the Connect services under rpc.Prefix, and the internal ones
 // under rpc.InternalPrefix. rpc.Mux routes by the full path, so Gin hands it each
-// whole subtree. A nil pool means no database, and every call is refused.
-func mountRPC(engine *gin.Engine, pool *pgxpool.Pool) error {
+// whole subtree. A nil pool means no database, and every call is refused. It
+// returns the cache the services read through, for a route that changes what they
+// cache; it is nil without a pool.
+func mountRPC(engine *gin.Engine, pool *pgxpool.Pool) (*cache.Cache, error) {
 	cfg := rpc.Config{Log: os.Stdout, Flood: ratelimit.FloodFromEnv(os.Getenv)}
 	if pool != nil {
 		cfg.Store = auth.NewStore(pool)
@@ -74,11 +80,11 @@ func mountRPC(engine *gin.Engine, pool *pgxpool.Pool) error {
 	}
 	m := rpc.NewMux(cfg)
 	if err := registerServices(m, pool); err != nil {
-		return err
+		return nil, err
 	}
 	engine.Any(rpc.Prefix+"/*path", gin.WrapH(m))
 	engine.Any(rpc.InternalPrefix+"/*path", gin.WrapH(m))
-	return nil
+	return cfg.Cache, nil
 }
 
 // plainPath answers 404 to a path that needs cleaning: an empty segment that is

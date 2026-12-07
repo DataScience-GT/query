@@ -141,11 +141,13 @@ func main() {
 		gin.SetMode(gin.ReleaseMode)
 	}
 	engine := newEngine(checkDB)
-	if err := mountRPC(engine, pool); err != nil {
+	rpcCache, err := mountRPC(engine, pool)
+	if err != nil {
 		slog.Error("rpc setup failed", "err", err)
 		os.Exit(1)
 	}
 	mountMetrics(engine, pool, os.Getenv)
+	mountWebhooks(engine, pool, rpcCache, os.Getenv)
 	slog.Info("listening", "addr", ln.Addr().String())
 	if err := run(ctx, ln, engine); err != nil {
 		slog.Error("server stopped", "err", err)

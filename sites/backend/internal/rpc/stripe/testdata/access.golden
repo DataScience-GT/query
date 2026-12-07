@@ -1,0 +1,9 @@
+query.v1.StripeService.CreateCheckoutSession ACCESS_SIGNED_IN write INPUT_UNSPECIFIED evicts=stripe:*
+query.v1.StripeService.CreatePaymentIntent ACCESS_SIGNED_IN write INPUT_UNSPECIFIED evicts=stripe:*
+query.v1.StripeService.ConfirmMembershipAfterPayment ACCESS_SIGNED_IN write INPUT_UNSPECIFIED evicts=stripe:*
+query.v1.StripeService.ReconcileMyPayments ACCESS_SIGNED_IN write INPUT_UNSPECIFIED evicts=stripe:*
+query.v1.StripeService.AttemptAutoLink ACCESS_SIGNED_IN write INPUT_UNSPECIFIED evicts=member:*
+query.v1.StripeService.LinkAccount ACCESS_SIGNED_IN write INPUT_UNSPECIFIED evicts=member:*
+query.v1.StripeService.ListUnlinkedPayments ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
+query.v1.StripeService.LinkPaymentToUser ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=stripe:*
+query.v1.StripeService.GetLinkedPayment ACCESS_SIGNED_IN read INPUT_UNSPECIFIED evicts=

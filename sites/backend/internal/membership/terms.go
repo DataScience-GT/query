@@ -34,7 +34,7 @@ func PaidForBootcamp(metadata *string) bool {
 // IsBootcampAddOnOnly reports whether a stored payment bought the bootcamp alone,
 // not a membership.
 func IsBootcampAddOnOnly(metadata *string) bool {
-	return metaField(metadata, "type") == bootcampAddonType
+	return metaField(metadata, "type") == BootcampAddonType
 }
 
 // SplitName is a first and last name from one string, split on white space. The

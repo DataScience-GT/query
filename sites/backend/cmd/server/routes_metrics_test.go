@@ -104,7 +104,7 @@ func TestScrapeShowsTheCallsTheServerServed(t *testing.T) {
 		}
 	}
 	engine := newEngine(nil)
-	if err := mountRPC(engine, pool); err != nil {
+	if _, err := mountRPC(engine, pool); err != nil {
 		t.Fatal(err)
 	}
 	mountMetrics(engine, pool, env(map[string]string{"METRICS_TOKEN": "s3cret"}))
