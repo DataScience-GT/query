@@ -337,15 +337,25 @@ func TestSendOverTLS(t *testing.T) {
 		}
 	})
 
-	t.Run("does not send the password in clear to a remote host", func(t *testing.T) {
-		s := newSink(t, nil) // offers AUTH and no STARTTLS
-		m := mailerTo(t, s, creds)
-		err := send(t, m, plain)
-		if err == nil || !strings.Contains(err.Error(), "unencrypted") {
-			t.Errorf("err = %v, want the login refused", err)
+	t.Run("sends nothing to a remote host that offers no TLS", func(t *testing.T) {
+		for name, env := range map[string]map[string]string{"with a login": creds, "without one": {"EMAIL_SERVER_HOST": "mail.example.com"}} {
+			s := newSink(t, nil) // offers AUTH and no STARTTLS
+			err := send(t, mailerTo(t, s, env), plain)
+			if err == nil || !strings.Contains(err.Error(), "offers no TLS") {
+				t.Errorf("%s: err = %v, want the send refused", name, err)
+			}
+			if s.seen("AUTH") || s.seen("MAIL") || len(s.got()) != 0 {
+				t.Errorf("%s: credentials or a message reached a server that offered no TLS", name)
+			}
 		}
-		if s.seen("AUTH") || len(s.got()) != 0 {
-			t.Error("credentials or a message reached a server that offered no TLS")
+	})
+
+	t.Run("sends in clear to this machine", func(t *testing.T) {
+		for _, host := range []string{"localhost", "127.0.0.1", "::1"} {
+			s := newSink(t, nil)
+			if err := send(t, mailerTo(t, s, map[string]string{"EMAIL_SERVER_HOST": host}), plain); err != nil || len(s.got()) != 1 {
+				t.Errorf("%s: err = %v, delivered %d", host, err, len(s.got()))
+			}
 		}
 	})
 }

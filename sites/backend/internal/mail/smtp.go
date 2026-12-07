@@ -3,6 +3,7 @@ package mail
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"net"
 	"net/smtp"
 )
@@ -35,8 +36,8 @@ func step(command string, err error) error {
 // connect is a connection ready to send on: an idle one that still answers, or
 // a new one, upgraded with STARTTLS when the server offers it and logged in when
 // there are credentials, as nodemailer does. Port 465 is TLS from the first
-// byte, and nodemailer's default for it. Credentials go only over TLS or to this
-// machine, which net/smtp enforces: nodemailer would send them in clear.
+// byte, and nodemailer's default for it. Nothing is sent in clear to another
+// machine, which nodemailer would do when STARTTLS is not offered.
 func (m *Mailer) connect(ctx context.Context) (*session, error) {
 	deadline, _ := ctx.Deadline()
 	for {
@@ -93,6 +94,9 @@ func (s *session) open(m *Mailer, cfg *tls.Config) error {
 			return step("STARTTLS", err)
 		}
 	}
+	if _, secure := s.c.TLSConnectionState(); !secure && !local(m.host) {
+		return step("STARTTLS", errors.New("the server offers no TLS"))
+	}
 	// nodemailer logs in only when the server offers AUTH, and not at all
 	// without credentials.
 	if ok, _ := s.c.Extension("AUTH"); ok && (m.user != "" || m.pass != "") {
@@ -121,4 +125,10 @@ func (s *session) deliver(from, to string, body []byte) error {
 	}
 	// The server's verdict on the whole message comes after the final dot.
 	return step("DATA", w.Close())
+}
+
+// local reports whether host is this machine, where a server without TLS is a dev sink.
+func local(host string) bool {
+	ip := net.ParseIP(host)
+	return host == "localhost" || ip != nil && ip.IsLoopback()
 }
