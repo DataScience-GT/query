@@ -1,0 +1,107 @@
+{
+  "hackathon.list": {
+    "file": "query/v1/hackathon_pb",
+    "service": "HackathonService",
+    "method": "list"
+  },
+  "hackathon.listAll": {
+    "file": "query/v1/hackathon_pb",
+    "service": "HackathonService",
+    "method": "listAll"
+  },
+  "hackathon.getById": {
+    "file": "query/v1/hackathon_pb",
+    "service": "HackathonService",
+    "method": "getById"
+  },
+  "hackathon.create": {
+    "file": "query/v1/hackathon_pb",
+    "service": "HackathonService",
+    "method": "create"
+  },
+  "hackathon.update": {
+    "file": "query/v1/hackathon_pb",
+    "service": "HackathonService",
+    "method": "update"
+  },
+  "hackathon.delete": {
+    "file": "query/v1/hackathon_pb",
+    "service": "HackathonService",
+    "method": "delete"
+  },
+  "hackathon.register": {
+    "file": "query/v1/hackathon_pb",
+    "service": "HackathonService",
+    "method": "register"
+  },
+  "hackathon.getMyDraft": {
+    "file": "query/v1/hackathon_pb",
+    "service": "HackathonService",
+    "method": "getMyDraft"
+  },
+  "hackathon.saveMyDraft": {
+    "file": "query/v1/hackathon_pb",
+    "service": "HackathonService",
+    "method": "saveMyDraft"
+  },
+  "hackathon.withdrawRegistration": {
+    "file": "query/v1/hackathon_pb",
+    "service": "HackathonService",
+    "method": "withdrawRegistration"
+  },
+  "hackathon.updateMyRegistration": {
+    "file": "query/v1/hackathon_pb",
+    "service": "HackathonService",
+    "method": "updateMyRegistration"
+  },
+  "hackathon.confirmAttendance": {
+    "file": "query/v1/hackathon_pb",
+    "service": "HackathonService",
+    "method": "confirmAttendance"
+  },
+  "hackathon.myRegistrations": {
+    "file": "query/v1/hackathon_pb",
+    "service": "HackathonService",
+    "method": "myRegistrations"
+  },
+  "hackathon.getUpcoming": {
+    "file": "query/v1/hackathon_pb",
+    "service": "HackathonService",
+    "method": "getUpcoming"
+  },
+  "hackathon.myInterest": {
+    "file": "query/v1/hackathon_pb",
+    "service": "HackathonService",
+    "method": "myInterest"
+  },
+  "hackathon.registerInterest": {
+    "file": "query/v1/hackathon_pb",
+    "service": "HackathonService",
+    "method": "registerInterest"
+  },
+  "hackathon.withdrawInterest": {
+    "file": "query/v1/hackathon_pb",
+    "service": "HackathonService",
+    "method": "withdrawInterest"
+  },
+  "hackathon.registrationOpenEmailStatus": {
+    "file": "query/v1/hackathon_pb",
+    "service": "HackathonService",
+    "method": "registrationOpenEmailStatus"
+  },
+  "hackathon.notifyRegistrationOpen": {
+    "file": "query/v1/hackathon_pb",
+    "service": "HackathonService",
+    "method": "notifyRegistrationOpen"
+  },
+  "hackathon.listInterest": {
+    "file": "query/v1/hackathon_pb",
+    "service": "HackathonService",
+    "method": "listInterest"
+  },
+  "hackathon.interestCount": {
+    "file": "query/v1/hackathon_pb",
+    "service": "HackathonService",
+    "method": "interestCount"
+  }
+}
