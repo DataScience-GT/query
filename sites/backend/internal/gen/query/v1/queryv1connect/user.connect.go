@@ -35,12 +35,30 @@ const (
 const (
 	// UserServiceMeProcedure is the fully-qualified name of the UserService's Me RPC.
 	UserServiceMeProcedure = "/query.v1.UserService/Me"
+	// UserServiceGetPortalContextProcedure is the fully-qualified name of the UserService's
+	// GetPortalContext RPC.
+	UserServiceGetPortalContextProcedure = "/query.v1.UserService/GetPortalContext"
+	// UserServiceUpdateProfileProcedure is the fully-qualified name of the UserService's UpdateProfile
+	// RPC.
+	UserServiceUpdateProfileProcedure = "/query.v1.UserService/UpdateProfile"
+	// UserServiceUpdateProfileImageProcedure is the fully-qualified name of the UserService's
+	// UpdateProfileImage RPC.
+	UserServiceUpdateProfileImageProcedure = "/query.v1.UserService/UpdateProfileImage"
 )
 
 // UserServiceClient is a client for the query.v1.UserService service.
 type UserServiceClient interface {
 	// Me is the signed-in user with their profile (tRPC user.me).
 	Me(context.Context, *connect.Request[v1.UserServiceMeRequest]) (*connect.Response[v1.UserServiceMeResponse], error)
+	// GetPortalContext is what the portal shell gates on: the caller's staff,
+	// judge, project leader and membership state (tRPC user.getPortalContext).
+	GetPortalContext(context.Context, *connect.Request[v1.UserServiceGetPortalContextRequest]) (*connect.Response[v1.UserServiceGetPortalContextResponse], error)
+	// UpdateProfile changes the fields it names (tRPC user.updateProfile). An
+	// empty website, location or bio clears it, and so does an empty gt_email.
+	UpdateProfile(context.Context, *connect.Request[v1.UserServiceUpdateProfileRequest]) (*connect.Response[v1.UserServiceUpdateProfileResponse], error)
+	// UpdateProfileImage stores a JPEG, PNG or WebP data URI as the caller's
+	// image (tRPC user.updateProfileImage).
+	UpdateProfileImage(context.Context, *connect.Request[v1.UserServiceUpdateProfileImageRequest]) (*connect.Response[v1.UserServiceUpdateProfileImageResponse], error)
 }
 
 // NewUserServiceClient constructs a client for the query.v1.UserService service. By default, it
@@ -61,12 +79,34 @@ func NewUserServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		getPortalContext: connect.NewClient[v1.UserServiceGetPortalContextRequest, v1.UserServiceGetPortalContextResponse](
+			httpClient,
+			baseURL+UserServiceGetPortalContextProcedure,
+			connect.WithSchema(userServiceMethods.ByName("GetPortalContext")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		updateProfile: connect.NewClient[v1.UserServiceUpdateProfileRequest, v1.UserServiceUpdateProfileResponse](
+			httpClient,
+			baseURL+UserServiceUpdateProfileProcedure,
+			connect.WithSchema(userServiceMethods.ByName("UpdateProfile")),
+			connect.WithClientOptions(opts...),
+		),
+		updateProfileImage: connect.NewClient[v1.UserServiceUpdateProfileImageRequest, v1.UserServiceUpdateProfileImageResponse](
+			httpClient,
+			baseURL+UserServiceUpdateProfileImageProcedure,
+			connect.WithSchema(userServiceMethods.ByName("UpdateProfileImage")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // userServiceClient implements UserServiceClient.
 type userServiceClient struct {
-	me *connect.Client[v1.UserServiceMeRequest, v1.UserServiceMeResponse]
+	me                 *connect.Client[v1.UserServiceMeRequest, v1.UserServiceMeResponse]
+	getPortalContext   *connect.Client[v1.UserServiceGetPortalContextRequest, v1.UserServiceGetPortalContextResponse]
+	updateProfile      *connect.Client[v1.UserServiceUpdateProfileRequest, v1.UserServiceUpdateProfileResponse]
+	updateProfileImage *connect.Client[v1.UserServiceUpdateProfileImageRequest, v1.UserServiceUpdateProfileImageResponse]
 }
 
 // Me calls query.v1.UserService.Me.
@@ -74,10 +114,34 @@ func (c *userServiceClient) Me(ctx context.Context, req *connect.Request[v1.User
 	return c.me.CallUnary(ctx, req)
 }
 
+// GetPortalContext calls query.v1.UserService.GetPortalContext.
+func (c *userServiceClient) GetPortalContext(ctx context.Context, req *connect.Request[v1.UserServiceGetPortalContextRequest]) (*connect.Response[v1.UserServiceGetPortalContextResponse], error) {
+	return c.getPortalContext.CallUnary(ctx, req)
+}
+
+// UpdateProfile calls query.v1.UserService.UpdateProfile.
+func (c *userServiceClient) UpdateProfile(ctx context.Context, req *connect.Request[v1.UserServiceUpdateProfileRequest]) (*connect.Response[v1.UserServiceUpdateProfileResponse], error) {
+	return c.updateProfile.CallUnary(ctx, req)
+}
+
+// UpdateProfileImage calls query.v1.UserService.UpdateProfileImage.
+func (c *userServiceClient) UpdateProfileImage(ctx context.Context, req *connect.Request[v1.UserServiceUpdateProfileImageRequest]) (*connect.Response[v1.UserServiceUpdateProfileImageResponse], error) {
+	return c.updateProfileImage.CallUnary(ctx, req)
+}
+
 // UserServiceHandler is an implementation of the query.v1.UserService service.
 type UserServiceHandler interface {
 	// Me is the signed-in user with their profile (tRPC user.me).
 	Me(context.Context, *connect.Request[v1.UserServiceMeRequest]) (*connect.Response[v1.UserServiceMeResponse], error)
+	// GetPortalContext is what the portal shell gates on: the caller's staff,
+	// judge, project leader and membership state (tRPC user.getPortalContext).
+	GetPortalContext(context.Context, *connect.Request[v1.UserServiceGetPortalContextRequest]) (*connect.Response[v1.UserServiceGetPortalContextResponse], error)
+	// UpdateProfile changes the fields it names (tRPC user.updateProfile). An
+	// empty website, location or bio clears it, and so does an empty gt_email.
+	UpdateProfile(context.Context, *connect.Request[v1.UserServiceUpdateProfileRequest]) (*connect.Response[v1.UserServiceUpdateProfileResponse], error)
+	// UpdateProfileImage stores a JPEG, PNG or WebP data URI as the caller's
+	// image (tRPC user.updateProfileImage).
+	UpdateProfileImage(context.Context, *connect.Request[v1.UserServiceUpdateProfileImageRequest]) (*connect.Response[v1.UserServiceUpdateProfileImageResponse], error)
 }
 
 // NewUserServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -94,10 +158,35 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	userServiceGetPortalContextHandler := connect.NewUnaryHandler(
+		UserServiceGetPortalContextProcedure,
+		svc.GetPortalContext,
+		connect.WithSchema(userServiceMethods.ByName("GetPortalContext")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	userServiceUpdateProfileHandler := connect.NewUnaryHandler(
+		UserServiceUpdateProfileProcedure,
+		svc.UpdateProfile,
+		connect.WithSchema(userServiceMethods.ByName("UpdateProfile")),
+		connect.WithHandlerOptions(opts...),
+	)
+	userServiceUpdateProfileImageHandler := connect.NewUnaryHandler(
+		UserServiceUpdateProfileImageProcedure,
+		svc.UpdateProfileImage,
+		connect.WithSchema(userServiceMethods.ByName("UpdateProfileImage")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/query.v1.UserService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case UserServiceMeProcedure:
 			userServiceMeHandler.ServeHTTP(w, r)
+		case UserServiceGetPortalContextProcedure:
+			userServiceGetPortalContextHandler.ServeHTTP(w, r)
+		case UserServiceUpdateProfileProcedure:
+			userServiceUpdateProfileHandler.ServeHTTP(w, r)
+		case UserServiceUpdateProfileImageProcedure:
+			userServiceUpdateProfileImageHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -109,4 +198,16 @@ type UnimplementedUserServiceHandler struct{}
 
 func (UnimplementedUserServiceHandler) Me(context.Context, *connect.Request[v1.UserServiceMeRequest]) (*connect.Response[v1.UserServiceMeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("query.v1.UserService.Me is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) GetPortalContext(context.Context, *connect.Request[v1.UserServiceGetPortalContextRequest]) (*connect.Response[v1.UserServiceGetPortalContextResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("query.v1.UserService.GetPortalContext is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) UpdateProfile(context.Context, *connect.Request[v1.UserServiceUpdateProfileRequest]) (*connect.Response[v1.UserServiceUpdateProfileResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("query.v1.UserService.UpdateProfile is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) UpdateProfileImage(context.Context, *connect.Request[v1.UserServiceUpdateProfileImageRequest]) (*connect.Response[v1.UserServiceUpdateProfileImageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("query.v1.UserService.UpdateProfileImage is not implemented"))
 }

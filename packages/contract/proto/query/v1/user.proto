@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package query.v1;
 
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
 import "query/v1/options.proto";
 
 service UserService {
@@ -9,6 +11,28 @@ service UserService {
   rpc Me(UserServiceMeRequest) returns (UserServiceMeResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // GetPortalContext is what the portal shell gates on: the caller's staff,
+  // judge, project leader and membership state (tRPC user.getPortalContext).
+  rpc GetPortalContext(UserServiceGetPortalContextRequest) returns (UserServiceGetPortalContextResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // UpdateProfile changes the fields it names (tRPC user.updateProfile). An
+  // empty website, location or bio clears it, and so does an empty gt_email.
+  rpc UpdateProfile(UserServiceUpdateProfileRequest) returns (UserServiceUpdateProfileResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "user:*";
+  }
+
+  // UpdateProfileImage stores a JPEG, PNG or WebP data URI as the caller's
+  // image (tRPC user.updateProfileImage).
+  rpc UpdateProfileImage(UserServiceUpdateProfileImageRequest) returns (UserServiceUpdateProfileImageResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.input) = INPUT_UPLOAD;
+    option (query.v1.evicts) = "user:*";
   }
 }
 
@@ -23,4 +47,71 @@ message UserServiceMeResponse {
   optional string website = 6;
   optional string location = 7;
   optional string gt_email = 8;
+}
+
+message UserServiceGetPortalContextRequest {}
+
+message UserServiceGetPortalContextResponse {
+  // Full staff. False for volunteers, who may only scan badges.
+  bool is_admin = 1;
+  // Any active admin row, volunteers included.
+  bool is_scanner = 2;
+  // Read-only QA: opens the admin pages, changes nothing.
+  bool is_bug_tester = 3;
+  optional string role = 4;
+  repeated string permissions = 5;
+  bool is_judge = 6;
+  optional string judge_id = 7;
+  optional string judge_name = 8;
+  // Runs club initiatives. Staff count too.
+  bool is_project_leader = 9;
+  UserServiceMemberContext member = 10;
+}
+
+message UserServiceMemberContext {
+  // Paid and unexpired. Club benefits gate on this.
+  bool is_member = 1;
+  bool is_active = 2;
+  // Had a membership and it ran out.
+  bool has_lapsed = 3;
+  optional google.protobuf.Timestamp expires_at = 4;
+  // Whole days to expires_at, rounded up. Negative once it has passed.
+  optional int32 days_remaining = 5;
+  optional string member_type = 6;
+  int32 renewal_count = 7;
+}
+
+message UserServiceUpdateProfileRequest {
+  optional string name = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 100
+  }];
+  // A URL whose scheme is not javascript:, data:, vbscript: or file:.
+  optional string image = 2;
+  optional string bio = 3 [(buf.validate.field).string.max_len = 500];
+  // Empty clears it. Otherwise a URL with a safe scheme.
+  optional string website = 4 [(buf.validate.field).string.max_len = 500];
+  optional string location = 5 [(buf.validate.field).string.max_len = 200];
+  // Empty clears it. Otherwise a gatech.edu address, stored lowercase.
+  optional string gt_email = 6 [(buf.validate.field).string.max_len = 255];
+}
+
+message UserServiceUpdateProfileResponse {
+  bool success = 1;
+}
+
+message UserServiceUpdateProfileImageRequest {
+  // A data URI, at most 2 MiB, whose picture is at most 2000 by 2000 pixels.
+  string base64_image = 1 [
+    (buf.validate.field).string.max_len = 2097152,
+    (buf.validate.field).cel = {
+      id: "user.image_format"
+      message: "Invalid image format"
+      expression: "this.matches('^data:image/(jpeg|png|webp);base64,[a-zA-Z0-9+/]+={0,2}$')"
+    }
+  ];
+}
+
+message UserServiceUpdateProfileImageResponse {
+  bool success = 1;
 }

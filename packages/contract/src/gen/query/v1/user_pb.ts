@@ -4,6 +4,9 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import { file_buf_validate_validate } from "../../buf/validate/validate_pb";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import { file_query_v1_options } from "./options_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -11,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file query/v1/user.proto.
  */
 export const file_query_v1_user: GenFile = /*@__PURE__*/
-  fileDesc("ChNxdWVyeS92MS91c2VyLnByb3RvEghxdWVyeS52MSIWChRVc2VyU2VydmljZU1lUmVxdWVzdCLwAQoVVXNlclNlcnZpY2VNZVJlc3BvbnNlEgoKAmlkGAEgASgJEg0KBWVtYWlsGAIgASgJEhEKBG5hbWUYAyABKAlIAIgBARISCgVpbWFnZRgEIAEoCUgBiAEBEhAKA2JpbxgFIAEoCUgCiAEBEhQKB3dlYnNpdGUYBiABKAlIA4gBARIVCghsb2NhdGlvbhgHIAEoCUgEiAEBEhUKCGd0X2VtYWlsGAggASgJSAWIAQFCBwoFX25hbWVCCAoGX2ltYWdlQgYKBF9iaW9CCgoIX3dlYnNpdGVCCwoJX2xvY2F0aW9uQgsKCV9ndF9lbWFpbDJdCgtVc2VyU2VydmljZRJOCgJNZRIeLnF1ZXJ5LnYxLlVzZXJTZXJ2aWNlTWVSZXF1ZXN0Gh8ucXVlcnkudjEuVXNlclNlcnZpY2VNZVJlc3BvbnNlIgeQAgGItRgCQqcBCgxjb20ucXVlcnkudjFCCVVzZXJQcm90b1ABWktnaXRodWIuY29tL0RhdGFTY2llbmNlLUdUL3F1ZXJ5L3NpdGVzL2JhY2tlbmQvaW50ZXJuYWwvZ2VuL3F1ZXJ5L3YxO3F1ZXJ5djGiAgNRWFiqAghRdWVyeS5WMcoCCFF1ZXJ5XFYx4gIUUXVlcnlcVjFcR1BCTWV0YWRhdGHqAglRdWVyeTo6VjFiBnByb3RvMw", [file_query_v1_options]);
+  fileDesc("ChNxdWVyeS92MS91c2VyLnByb3RvEghxdWVyeS52MSIWChRVc2VyU2VydmljZU1lUmVxdWVzdCLwAQoVVXNlclNlcnZpY2VNZVJlc3BvbnNlEgoKAmlkGAEgASgJEg0KBWVtYWlsGAIgASgJEhEKBG5hbWUYAyABKAlIAIgBARISCgVpbWFnZRgEIAEoCUgBiAEBEhAKA2JpbxgFIAEoCUgCiAEBEhQKB3dlYnNpdGUYBiABKAlIA4gBARIVCghsb2NhdGlvbhgHIAEoCUgEiAEBEhUKCGd0X2VtYWlsGAggASgJSAWIAQFCBwoFX25hbWVCCAoGX2ltYWdlQgYKBF9iaW9CCgoIX3dlYnNpdGVCCwoJX2xvY2F0aW9uQgsKCV9ndF9lbWFpbCIkCiJVc2VyU2VydmljZUdldFBvcnRhbENvbnRleHRSZXF1ZXN0IsACCiNVc2VyU2VydmljZUdldFBvcnRhbENvbnRleHRSZXNwb25zZRIQCghpc19hZG1pbhgBIAEoCBISCgppc19zY2FubmVyGAIgASgIEhUKDWlzX2J1Z190ZXN0ZXIYAyABKAgSEQoEcm9sZRgEIAEoCUgAiAEBEhMKC3Blcm1pc3Npb25zGAUgAygJEhAKCGlzX2p1ZGdlGAYgASgIEhUKCGp1ZGdlX2lkGAcgASgJSAGIAQESFwoKanVkZ2VfbmFtZRgIIAEoCUgCiAEBEhkKEWlzX3Byb2plY3RfbGVhZGVyGAkgASgIEjIKBm1lbWJlchgKIAEoCzIiLnF1ZXJ5LnYxLlVzZXJTZXJ2aWNlTWVtYmVyQ29udGV4dEIHCgVfcm9sZUILCglfanVkZ2VfaWRCDQoLX2p1ZGdlX25hbWUiiQIKGFVzZXJTZXJ2aWNlTWVtYmVyQ29udGV4dBIRCglpc19tZW1iZXIYASABKAgSEQoJaXNfYWN0aXZlGAIgASgIEhIKCmhhc19sYXBzZWQYAyABKAgSMwoKZXhwaXJlc19hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBIAIgBARIbCg5kYXlzX3JlbWFpbmluZxgFIAEoBUgBiAEBEhgKC21lbWJlcl90eXBlGAYgASgJSAKIAQESFQoNcmVuZXdhbF9jb3VudBgHIAEoBUINCgtfZXhwaXJlc19hdEIRCg9fZGF5c19yZW1haW5pbmdCDgoMX21lbWJlcl90eXBlIpICCh9Vc2VyU2VydmljZVVwZGF0ZVByb2ZpbGVSZXF1ZXN0EhwKBG5hbWUYASABKAlCCbpIBnIEEAEYZEgAiAEBEhIKBWltYWdlGAIgASgJSAGIAQESGgoDYmlvGAMgASgJQgi6SAVyAxj0A0gCiAEBEh4KB3dlYnNpdGUYBCABKAlCCLpIBXIDGPQDSAOIAQESHwoIbG9jYXRpb24YBSABKAlCCLpIBXIDGMgBSASIAQESHwoIZ3RfZW1haWwYBiABKAlCCLpIBXIDGP8BSAWIAQFCBwoFX25hbWVCCAoGX2ltYWdlQgYKBF9iaW9CCgoIX3dlYnNpdGVCCwoJX2xvY2F0aW9uQgsKCV9ndF9lbWFpbCIzCiBVc2VyU2VydmljZVVwZGF0ZVByb2ZpbGVSZXNwb25zZRIPCgdzdWNjZXNzGAEgASgIIsABCiRVc2VyU2VydmljZVVwZGF0ZVByb2ZpbGVJbWFnZVJlcXVlc3QSlwEKDGJhc2U2NF9pbWFnZRgBIAEoCUKAAbpIfboBcwoRdXNlci5pbWFnZV9mb3JtYXQSFEludmFsaWQgaW1hZ2UgZm9ybWF0Gkh0aGlzLm1hdGNoZXMoJ15kYXRhOmltYWdlLyhqcGVnfHBuZ3x3ZWJwKTtiYXNlNjQsW2EtekEtWjAtOSsvXSs9ezAsMn0kJylyBRiAgIABIjgKJVVzZXJTZXJ2aWNlVXBkYXRlUHJvZmlsZUltYWdlUmVzcG9uc2USDwoHc3VjY2VzcxgBIAEoCDLbAwoLVXNlclNlcnZpY2USTgoCTWUSHi5xdWVyeS52MS5Vc2VyU2VydmljZU1lUmVxdWVzdBofLnF1ZXJ5LnYxLlVzZXJTZXJ2aWNlTWVSZXNwb25zZSIHkAIBiLUYAhJ4ChBHZXRQb3J0YWxDb250ZXh0EiwucXVlcnkudjEuVXNlclNlcnZpY2VHZXRQb3J0YWxDb250ZXh0UmVxdWVzdBotLnF1ZXJ5LnYxLlVzZXJTZXJ2aWNlR2V0UG9ydGFsQ29udGV4dFJlc3BvbnNlIgeQAgGItRgCEnYKDVVwZGF0ZVByb2ZpbGUSKS5xdWVyeS52MS5Vc2VyU2VydmljZVVwZGF0ZVByb2ZpbGVSZXF1ZXN0GioucXVlcnkudjEuVXNlclNlcnZpY2VVcGRhdGVQcm9maWxlUmVzcG9uc2UiDoi1GAKStRgGdXNlcjoqEokBChJVcGRhdGVQcm9maWxlSW1hZ2USLi5xdWVyeS52MS5Vc2VyU2VydmljZVVwZGF0ZVByb2ZpbGVJbWFnZVJlcXVlc3QaLy5xdWVyeS52MS5Vc2VyU2VydmljZVVwZGF0ZVByb2ZpbGVJbWFnZVJlc3BvbnNlIhKItRgCkrUYBnVzZXI6Kpi1GAFCpwEKDGNvbS5xdWVyeS52MUIJVXNlclByb3RvUAFaS2dpdGh1Yi5jb20vRGF0YVNjaWVuY2UtR1QvcXVlcnkvc2l0ZXMvYmFja2VuZC9pbnRlcm5hbC9nZW4vcXVlcnkvdjE7cXVlcnl2MaICA1FYWKoCCFF1ZXJ5LlYxygIIUXVlcnlcVjHiAhRRdWVyeVxWMVxHUEJNZXRhZGF0YeoCCVF1ZXJ5OjpWMWIGcHJvdG8z", [file_buf_validate_validate, file_google_protobuf_timestamp, file_query_v1_options]);
 
 /**
  * @generated from message query.v1.UserServiceMeRequest
@@ -79,6 +82,243 @@ export const UserServiceMeResponseSchema: GenMessage<UserServiceMeResponse> = /*
   messageDesc(file_query_v1_user, 1);
 
 /**
+ * @generated from message query.v1.UserServiceGetPortalContextRequest
+ */
+export type UserServiceGetPortalContextRequest = Message<"query.v1.UserServiceGetPortalContextRequest"> & {
+};
+
+/**
+ * Describes the message query.v1.UserServiceGetPortalContextRequest.
+ * Use `create(UserServiceGetPortalContextRequestSchema)` to create a new message.
+ */
+export const UserServiceGetPortalContextRequestSchema: GenMessage<UserServiceGetPortalContextRequest> = /*@__PURE__*/
+  messageDesc(file_query_v1_user, 2);
+
+/**
+ * @generated from message query.v1.UserServiceGetPortalContextResponse
+ */
+export type UserServiceGetPortalContextResponse = Message<"query.v1.UserServiceGetPortalContextResponse"> & {
+  /**
+   * Full staff. False for volunteers, who may only scan badges.
+   *
+   * @generated from field: bool is_admin = 1;
+   */
+  isAdmin: boolean;
+
+  /**
+   * Any active admin row, volunteers included.
+   *
+   * @generated from field: bool is_scanner = 2;
+   */
+  isScanner: boolean;
+
+  /**
+   * Read-only QA: opens the admin pages, changes nothing.
+   *
+   * @generated from field: bool is_bug_tester = 3;
+   */
+  isBugTester: boolean;
+
+  /**
+   * @generated from field: optional string role = 4;
+   */
+  role?: string | undefined;
+
+  /**
+   * @generated from field: repeated string permissions = 5;
+   */
+  permissions: string[];
+
+  /**
+   * @generated from field: bool is_judge = 6;
+   */
+  isJudge: boolean;
+
+  /**
+   * @generated from field: optional string judge_id = 7;
+   */
+  judgeId?: string | undefined;
+
+  /**
+   * @generated from field: optional string judge_name = 8;
+   */
+  judgeName?: string | undefined;
+
+  /**
+   * Runs club initiatives. Staff count too.
+   *
+   * @generated from field: bool is_project_leader = 9;
+   */
+  isProjectLeader: boolean;
+
+  /**
+   * @generated from field: query.v1.UserServiceMemberContext member = 10;
+   */
+  member?: UserServiceMemberContext | undefined;
+};
+
+/**
+ * Describes the message query.v1.UserServiceGetPortalContextResponse.
+ * Use `create(UserServiceGetPortalContextResponseSchema)` to create a new message.
+ */
+export const UserServiceGetPortalContextResponseSchema: GenMessage<UserServiceGetPortalContextResponse> = /*@__PURE__*/
+  messageDesc(file_query_v1_user, 3);
+
+/**
+ * @generated from message query.v1.UserServiceMemberContext
+ */
+export type UserServiceMemberContext = Message<"query.v1.UserServiceMemberContext"> & {
+  /**
+   * Paid and unexpired. Club benefits gate on this.
+   *
+   * @generated from field: bool is_member = 1;
+   */
+  isMember: boolean;
+
+  /**
+   * @generated from field: bool is_active = 2;
+   */
+  isActive: boolean;
+
+  /**
+   * Had a membership and it ran out.
+   *
+   * @generated from field: bool has_lapsed = 3;
+   */
+  hasLapsed: boolean;
+
+  /**
+   * @generated from field: optional google.protobuf.Timestamp expires_at = 4;
+   */
+  expiresAt?: Timestamp | undefined;
+
+  /**
+   * Whole days to expires_at, rounded up. Negative once it has passed.
+   *
+   * @generated from field: optional int32 days_remaining = 5;
+   */
+  daysRemaining?: number | undefined;
+
+  /**
+   * @generated from field: optional string member_type = 6;
+   */
+  memberType?: string | undefined;
+
+  /**
+   * @generated from field: int32 renewal_count = 7;
+   */
+  renewalCount: number;
+};
+
+/**
+ * Describes the message query.v1.UserServiceMemberContext.
+ * Use `create(UserServiceMemberContextSchema)` to create a new message.
+ */
+export const UserServiceMemberContextSchema: GenMessage<UserServiceMemberContext> = /*@__PURE__*/
+  messageDesc(file_query_v1_user, 4);
+
+/**
+ * @generated from message query.v1.UserServiceUpdateProfileRequest
+ */
+export type UserServiceUpdateProfileRequest = Message<"query.v1.UserServiceUpdateProfileRequest"> & {
+  /**
+   * @generated from field: optional string name = 1;
+   */
+  name?: string | undefined;
+
+  /**
+   * A URL whose scheme is not javascript:, data:, vbscript: or file:.
+   *
+   * @generated from field: optional string image = 2;
+   */
+  image?: string | undefined;
+
+  /**
+   * @generated from field: optional string bio = 3;
+   */
+  bio?: string | undefined;
+
+  /**
+   * Empty clears it. Otherwise a URL with a safe scheme.
+   *
+   * @generated from field: optional string website = 4;
+   */
+  website?: string | undefined;
+
+  /**
+   * @generated from field: optional string location = 5;
+   */
+  location?: string | undefined;
+
+  /**
+   * Empty clears it. Otherwise a gatech.edu address, stored lowercase.
+   *
+   * @generated from field: optional string gt_email = 6;
+   */
+  gtEmail?: string | undefined;
+};
+
+/**
+ * Describes the message query.v1.UserServiceUpdateProfileRequest.
+ * Use `create(UserServiceUpdateProfileRequestSchema)` to create a new message.
+ */
+export const UserServiceUpdateProfileRequestSchema: GenMessage<UserServiceUpdateProfileRequest> = /*@__PURE__*/
+  messageDesc(file_query_v1_user, 5);
+
+/**
+ * @generated from message query.v1.UserServiceUpdateProfileResponse
+ */
+export type UserServiceUpdateProfileResponse = Message<"query.v1.UserServiceUpdateProfileResponse"> & {
+  /**
+   * @generated from field: bool success = 1;
+   */
+  success: boolean;
+};
+
+/**
+ * Describes the message query.v1.UserServiceUpdateProfileResponse.
+ * Use `create(UserServiceUpdateProfileResponseSchema)` to create a new message.
+ */
+export const UserServiceUpdateProfileResponseSchema: GenMessage<UserServiceUpdateProfileResponse> = /*@__PURE__*/
+  messageDesc(file_query_v1_user, 6);
+
+/**
+ * @generated from message query.v1.UserServiceUpdateProfileImageRequest
+ */
+export type UserServiceUpdateProfileImageRequest = Message<"query.v1.UserServiceUpdateProfileImageRequest"> & {
+  /**
+   * A data URI, at most 2 MiB, whose picture is at most 2000 by 2000 pixels.
+   *
+   * @generated from field: string base64_image = 1;
+   */
+  base64Image: string;
+};
+
+/**
+ * Describes the message query.v1.UserServiceUpdateProfileImageRequest.
+ * Use `create(UserServiceUpdateProfileImageRequestSchema)` to create a new message.
+ */
+export const UserServiceUpdateProfileImageRequestSchema: GenMessage<UserServiceUpdateProfileImageRequest> = /*@__PURE__*/
+  messageDesc(file_query_v1_user, 7);
+
+/**
+ * @generated from message query.v1.UserServiceUpdateProfileImageResponse
+ */
+export type UserServiceUpdateProfileImageResponse = Message<"query.v1.UserServiceUpdateProfileImageResponse"> & {
+  /**
+   * @generated from field: bool success = 1;
+   */
+  success: boolean;
+};
+
+/**
+ * Describes the message query.v1.UserServiceUpdateProfileImageResponse.
+ * Use `create(UserServiceUpdateProfileImageResponseSchema)` to create a new message.
+ */
+export const UserServiceUpdateProfileImageResponseSchema: GenMessage<UserServiceUpdateProfileImageResponse> = /*@__PURE__*/
+  messageDesc(file_query_v1_user, 8);
+
+/**
  * @generated from service query.v1.UserService
  */
 export const UserService: GenService<{
@@ -91,6 +331,39 @@ export const UserService: GenService<{
     methodKind: "unary";
     input: typeof UserServiceMeRequestSchema;
     output: typeof UserServiceMeResponseSchema;
+  },
+  /**
+   * GetPortalContext is what the portal shell gates on: the caller's staff,
+   * judge, project leader and membership state (tRPC user.getPortalContext).
+   *
+   * @generated from rpc query.v1.UserService.GetPortalContext
+   */
+  getPortalContext: {
+    methodKind: "unary";
+    input: typeof UserServiceGetPortalContextRequestSchema;
+    output: typeof UserServiceGetPortalContextResponseSchema;
+  },
+  /**
+   * UpdateProfile changes the fields it names (tRPC user.updateProfile). An
+   * empty website, location or bio clears it, and so does an empty gt_email.
+   *
+   * @generated from rpc query.v1.UserService.UpdateProfile
+   */
+  updateProfile: {
+    methodKind: "unary";
+    input: typeof UserServiceUpdateProfileRequestSchema;
+    output: typeof UserServiceUpdateProfileResponseSchema;
+  },
+  /**
+   * UpdateProfileImage stores a JPEG, PNG or WebP data URI as the caller's
+   * image (tRPC user.updateProfileImage).
+   *
+   * @generated from rpc query.v1.UserService.UpdateProfileImage
+   */
+  updateProfileImage: {
+    methodKind: "unary";
+    input: typeof UserServiceUpdateProfileImageRequestSchema;
+    output: typeof UserServiceUpdateProfileImageResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_query_v1_user, 0);

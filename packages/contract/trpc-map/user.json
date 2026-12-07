@@ -3,5 +3,20 @@
     "file": "query/v1/user_pb",
     "service": "UserService",
     "method": "me"
+  },
+  "user.getPortalContext": {
+    "file": "query/v1/user_pb",
+    "service": "UserService",
+    "method": "getPortalContext"
+  },
+  "user.updateProfile": {
+    "file": "query/v1/user_pb",
+    "service": "UserService",
+    "method": "updateProfile"
+  },
+  "user.updateProfileImage": {
+    "file": "query/v1/user_pb",
+    "service": "UserService",
+    "method": "updateProfileImage"
   }
 }

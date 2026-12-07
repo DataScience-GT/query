@@ -16,6 +16,7 @@ import (
 	"github.com/DataScience-GT/query/sites/backend/internal/guard"
 	"github.com/DataScience-GT/query/sites/backend/internal/ratelimit"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc"
+	"github.com/DataScience-GT/query/sites/backend/internal/rpc/signin"
 	rpcstatus "github.com/DataScience-GT/query/sites/backend/internal/rpc/status"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/user"
 	"github.com/DataScience-GT/query/sites/backend/internal/status"
@@ -28,6 +29,9 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 	for _, newHandler := range []func(...connect.HandlerOption) (string, http.Handler){
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewUserServiceHandler(user.New(pool), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return queryv1connect.NewSignInServiceHandler(signin.New(pool), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewStatusServiceHandler(rpcstatus.New(pool), opts...)
