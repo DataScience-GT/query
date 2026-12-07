@@ -249,6 +249,26 @@ func pushEventBody(at, ref string) map[string]any {
 	return map[string]any{"type": "PushEvent", "created_at": at, "actor": map[string]any{"login": "ada"}, "payload": map[string]any{"ref": ref}}
 }
 
+func TestGitHubClientReadsAtMost4MBOfAnAnswer(t *testing.T) {
+	read := func(t *testing.T, padding int) githubReply {
+		t.Helper()
+		g := newFakeGitHub(t, answer("/repos/team/app", reply{body: map[string]any{"pad": strings.Repeat("x", padding)}}))
+		got, err := g.client("").get(t.Context(), "/repos/team/app")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+
+	if got := read(t, 3<<20); got.status != 200 || got.body == nil {
+		t.Errorf("an answer of 3 MB: %+v", got.status)
+	}
+	// What is cut off is not JSON, which reads as no body at all.
+	if got := read(t, 5<<20); got.status != 200 || got.body != nil {
+		t.Errorf("an answer of 5 MB: status %d, body read: %t", got.status, got.body != nil)
+	}
+}
+
 func TestCheckRepo(t *testing.T) {
 	run := func(t *testing.T, grace int32, token string, rules ...rule) (*fakeGitHub, repoOne, error) {
 		t.Helper()

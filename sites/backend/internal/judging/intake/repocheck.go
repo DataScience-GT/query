@@ -48,7 +48,11 @@ const (
 	maxRepos       = 3
 	requestTimeout = 10 * time.Second
 	maxInFlight    = 5
-	evidenceLimit  = 20
+	// maxReplyBytes is the most of a GitHub answer that is read, well over the largest
+	// page this client asks for (100 events). What is cut off is not JSON, so it reads
+	// as no body.
+	maxReplyBytes = 4 << 20
+	evidenceLimit = 20
 	// RepoCheckEvery is how often an edition's check may start.
 	RepoCheckEvery = 15 * time.Minute
 	// SubmissionWindow is how long after hacking begins projects are still accepted:
@@ -286,7 +290,7 @@ func (g *githubClient) get(ctx context.Context, path string) (githubReply, error
 	}
 
 	var body any
-	if raw, err := io.ReadAll(resp.Body); err != nil || json.Unmarshal(raw, &body) != nil {
+	if raw, err := io.ReadAll(io.LimitReader(resp.Body, maxReplyBytes)); err != nil || json.Unmarshal(raw, &body) != nil {
 		body = nil
 	}
 	// A secondary rate limit is a 403 whose message says so.
