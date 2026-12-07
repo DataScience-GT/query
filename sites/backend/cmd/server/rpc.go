@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"net/http"
 	"os"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	domain "github.com/DataScience-GT/query/sites/backend/internal/discord"
 	"github.com/DataScience-GT/query/sites/backend/internal/gen/query/v1/queryv1connect"
 	"github.com/DataScience-GT/query/sites/backend/internal/guard"
+	"github.com/DataScience-GT/query/sites/backend/internal/judging"
 	"github.com/DataScience-GT/query/sites/backend/internal/mail"
 	"github.com/DataScience-GT/query/sites/backend/internal/ratelimit"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc"
@@ -34,6 +36,7 @@ import (
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/subteam"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/team"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/user"
+	"github.com/DataScience-GT/query/sites/backend/internal/rpc/volunteer"
 	"github.com/DataScience-GT/query/sites/backend/internal/status"
 	"github.com/DataScience-GT/query/sites/backend/internal/upstash"
 )
@@ -43,6 +46,8 @@ import (
 func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 	d, mailer := domain.FromEnv(pool, os.Getenv), mail.FromEnv(os.Getenv)
 	desk := checkin.New(pool, audit.New(pool), d)
+	// Links in a notice outlive the request, so they use the configured address.
+	origin := judging.PortalOrigin(cmp.Or(os.Getenv("NEXTAUTH_URL"), os.Getenv("AUTH_URL")))
 	for _, newHandler := range []func(...connect.HandlerOption) (string, http.Handler){
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewUserServiceHandler(user.New(pool), opts...)
@@ -58,6 +63,9 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewHackathonAdminServiceHandler(hackathonadmin.New(pool, d, mailer, os.Getenv), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return queryv1connect.NewDiscordServiceHandler(rpcdiscord.New(pool, d), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewInitiativeServiceHandler(initiative.New(pool, mailer), opts...)
@@ -88,6 +96,9 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewPointsServiceHandler(rpcpoints.New(pool, desk, audit.New(pool)), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return queryv1connect.NewVolunteerServiceHandler(volunteer.New(pool, desk, d, mailer, origin), opts...)
 		},
 	} {
 		if err := m.Register(newHandler); err != nil {
