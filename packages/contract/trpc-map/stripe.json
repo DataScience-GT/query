@@ -1,0 +1,47 @@
+{
+  "stripe.createCheckoutSession": {
+    "file": "query/v1/stripe_pb",
+    "service": "StripeService",
+    "method": "createCheckoutSession"
+  },
+  "stripe.createPaymentIntent": {
+    "file": "query/v1/stripe_pb",
+    "service": "StripeService",
+    "method": "createPaymentIntent"
+  },
+  "stripe.confirmMembershipAfterPayment": {
+    "file": "query/v1/stripe_pb",
+    "service": "StripeService",
+    "method": "confirmMembershipAfterPayment"
+  },
+  "stripe.reconcileMyPayments": {
+    "file": "query/v1/stripe_pb",
+    "service": "StripeService",
+    "method": "reconcileMyPayments"
+  },
+  "stripe.attemptAutoLink": {
+    "file": "query/v1/stripe_pb",
+    "service": "StripeService",
+    "method": "attemptAutoLink"
+  },
+  "stripe.linkAccount": {
+    "file": "query/v1/stripe_pb",
+    "service": "StripeService",
+    "method": "linkAccount"
+  },
+  "stripe.listUnlinkedPayments": {
+    "file": "query/v1/stripe_pb",
+    "service": "StripeService",
+    "method": "listUnlinkedPayments"
+  },
+  "stripe.linkPaymentToUser": {
+    "file": "query/v1/stripe_pb",
+    "service": "StripeService",
+    "method": "linkPaymentToUser"
+  },
+  "stripe.getLinkedPayment": {
+    "file": "query/v1/stripe_pb",
+    "service": "StripeService",
+    "method": "getLinkedPayment"
+  }
+}
