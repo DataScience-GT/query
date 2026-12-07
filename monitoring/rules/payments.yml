@@ -54,9 +54,9 @@ groups:
     rules:
       - alert: PortalApiErrorRate
         expr: >-
-          sum(rate(dsgt_trpc_duration_seconds_count{ok="false"}[5m]))
+          sum(rate(dsgt_rpc_duration_seconds_count{code!="ok"}[5m]))
             /
-          sum(rate(dsgt_trpc_duration_seconds_count[5m]))
+          sum(rate(dsgt_rpc_duration_seconds_count[5m]))
             > 0.1
         for: 10m
         annotations:
@@ -66,7 +66,7 @@ groups:
         expr: >-
           histogram_quantile(
             0.95,
-            sum by (le) (rate(dsgt_trpc_duration_seconds_bucket[5m]))
+            sum by (le) (rate(dsgt_rpc_duration_seconds_bucket[5m]))
           ) > 2
         for: 10m
         annotations:
@@ -83,28 +83,29 @@ groups:
   # interpolation, not a measurement.
   - name: latency
     rules:
-      - record: job:dsgt_trpc_duration_seconds:p99
+      - record: job:dsgt_rpc_duration_seconds:p99
         expr: >-
           histogram_quantile(
             0.99,
-            sum by (le) (rate(dsgt_trpc_duration_seconds_bucket[5m]))
+            sum by (le) (rate(dsgt_rpc_duration_seconds_bucket[5m]))
           )
 
       # Which procedure to open first. Same expression, kept by name.
-      - record: procedure:dsgt_trpc_duration_seconds:p99
+      - record: procedure:dsgt_rpc_duration_seconds:p99
         expr: >-
           histogram_quantile(
             0.99,
-            sum by (le, procedure) (rate(dsgt_trpc_duration_seconds_bucket[5m]))
+            sum by (le, procedure) (rate(dsgt_rpc_duration_seconds_bucket[5m]))
           )
 
       - alert: PortalApiTailSlow
-        expr: job:dsgt_trpc_duration_seconds:p99 > 5
+        expr: job:dsgt_rpc_duration_seconds:p99 > 5
         for: 10m
         annotations:
           summary: "p99 portal API latency above 5s"
           description: >-
             One call in a hundred is taking over five seconds. Sort
-            procedure:dsgt_trpc_duration_seconds:p99 to see which, and check
-            dsgt_nodejs_eventloop_lag_p99_seconds alongside it — a stall in the
-            instance moves every procedure at once, a slow query moves one.
+            procedure:dsgt_rpc_duration_seconds:p99 to see which, and check
+            dsgt_go_goroutines and dsgt_go_gc_duration_seconds alongside it — a
+            stall in the instance moves every procedure at once, a slow query
+            moves one.

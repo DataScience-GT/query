@@ -145,6 +145,7 @@ func main() {
 		slog.Error("rpc setup failed", "err", err)
 		os.Exit(1)
 	}
+	mountMetrics(engine, pool, os.Getenv)
 	slog.Info("listening", "addr", ln.Addr().String())
 	if err := run(ctx, ln, engine); err != nil {
 		slog.Error("server stopped", "err", err)

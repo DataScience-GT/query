@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 	"connectrpc.com/validate"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/DataScience-GT/query/sites/backend/internal/auth"
 	queryv1 "github.com/DataScience-GT/query/sites/backend/internal/gen/query/v1"
+	"github.com/DataScience-GT/query/sites/backend/internal/metrics"
 )
 
 const (
@@ -41,6 +43,9 @@ type Config struct {
 	Authenticate Authenticate
 	// Log receives one JSON line per failed call.
 	Log io.Writer
+	// Sample receives the duration of every call, and whether it ended in a server
+	// error, for the status page. Nil drops it.
+	Sample func(d time.Duration, serverError bool)
 }
 
 // Mux routes Connect requests to the registered services.
@@ -50,7 +55,7 @@ type Mux struct {
 }
 
 // NewMux returns an empty Mux. The interceptors run in this order, outermost
-// first: failures, authenticate, authorize, then protovalidate. The tRPC
+// first: metrics, failures, authenticate, authorize, then protovalidate. The tRPC
 // middleware ran in the same order, and the guards sit between authenticate and
 // authorize as they sat between isAuthed and the role check.
 func NewMux(cfg Config) *Mux {
@@ -64,7 +69,8 @@ func NewMux(cfg Config) *Mux {
 			// cost gigabytes of CPU before any interceptor runs.
 			connect.WithCompression("gzip", nil, nil),
 			connect.WithInterceptors(
-				// observability: its interceptor goes here, outside failures, to see the error the client sees.
+				// Outside failures, to see the error the client sees.
+				metrics.Interceptor(cfg.Sample),
 				failures(cfg.Log),
 				authenticate(cfg.Store, cfg.Authenticate),
 				// guards: rate limit, input scrub and size cap, and cache eviction go here.
