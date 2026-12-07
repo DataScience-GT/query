@@ -1,7 +1,9 @@
 # CI-only override, layered on docker/compose.local.yml by tooling/scripts/src/local.ts
 # and .github/workflows/ci.yml. The database is throwaway there, so skip
 # durability: no fsync, and keep the data in memory. Local dev does not use this
-# file and keeps its persistent volume.
+# file and keeps its persistent volume. The go job in ci.yml runs Postgres as a
+# service container, which takes no command line, and sets the same three
+# options with ALTER SYSTEM.
 #
 # postgres:18 keeps PGDATA under /var/lib/postgresql/18/docker, so the tmpfs
 # replaces the pgdata volume at the same mount point, /var/lib/postgresql.
