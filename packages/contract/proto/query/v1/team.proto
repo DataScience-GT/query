@@ -1,0 +1,381 @@
+syntax = "proto3";
+
+package query.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "query/v1/options.proto";
+
+// TeamService is how hackers form teams and hand in a project during an edition
+// (tRPC team.*). Who may take part is the registration status, and when is the
+// edition's clock: teams form until 34 hours into the hacking, rosters lock at 24,
+// and projects are accepted from 12 to 36.
+service TeamService {
+  // CreateTeam makes a team with the caller as captain.
+  rpc CreateTeam(TeamServiceCreateTeamRequest) returns (TeamServiceCreateTeamResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "hackathon:*:participants";
+    option (query.v1.evicts) = "hackathon:*:teams";
+    option (query.v1.evicts) = "hackathon:registrations:*";
+  }
+
+  // JoinTeam takes a seat on an open team that has room.
+  rpc JoinTeam(TeamServiceJoinTeamRequest) returns (TeamServiceJoinTeamResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "hackathon:*:participants";
+    option (query.v1.evicts) = "hackathon:*:teams";
+    option (query.v1.evicts) = "hackathon:registrations:*";
+  }
+
+  // LeaveTeam gives up the caller's seat. The captain of a team with nobody else
+  // disbands it.
+  rpc LeaveTeam(TeamServiceLeaveTeamRequest) returns (TeamServiceLeaveTeamResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "hackathon:*:participants";
+    option (query.v1.evicts) = "hackathon:*:teams";
+    option (query.v1.evicts) = "hackathon:registrations:*";
+  }
+
+  // DisbandTeam deletes a team, for its captain.
+  rpc DisbandTeam(TeamServiceDisbandTeamRequest) returns (TeamServiceDisbandTeamResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "hackathon:*:participants";
+    option (query.v1.evicts) = "hackathon:*:teams";
+    option (query.v1.evicts) = "hackathon:registrations:*";
+  }
+
+  // SetOpen lets the captain stop new joins, or allow them again.
+  rpc SetOpen(TeamServiceSetOpenRequest) returns (TeamServiceSetOpenResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "team:*";
+  }
+
+  // SubmitProject files the caller's project, or updates the one already filed.
+  rpc SubmitProject(TeamServiceSubmitProjectRequest) returns (TeamServiceSubmitProjectResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "hackathon:*:projects";
+    option (query.v1.evicts) = "hackathon:*:public-projects*";
+    option (query.v1.evicts) = "hackathon:registrations:*";
+  }
+
+  // WithdrawProject puts the caller's submission back to draft.
+  rpc WithdrawProject(TeamServiceWithdrawProjectRequest) returns (TeamServiceWithdrawProjectResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "hackathon:*:projects";
+    option (query.v1.evicts) = "hackathon:*:public-projects*";
+  }
+
+  // Window is the team clock, so the page can disable what would be refused.
+  rpc Window(TeamServiceWindowRequest) returns (TeamServiceWindowResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // List is every team of an edition. It is not paged: the caller finds their own
+  // team in it.
+  rpc List(TeamServiceListRequest) returns (TeamServiceListResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // SubmissionWindow is the submission clock, so the submit page can say whether
+  // it is open before anybody fills the form in.
+  rpc SubmissionWindow(TeamServiceSubmissionWindowRequest) returns (TeamServiceSubmissionWindowResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // MySubmission is the one project the caller owns for an edition, the record a
+  // resubmit overwrites.
+  rpc MySubmission(TeamServiceMySubmissionRequest) returns (TeamServiceMySubmissionResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // MyProjects is every project the caller owns, across editions.
+  rpc MyProjects(TeamServiceMyProjectsRequest) returns (TeamServiceMyProjectsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+}
+
+message TeamServiceCreateTeamRequest {
+  string hackathon_id = 1 [(buf.validate.field).cel = {
+    id: "hackathon.id"
+    message: "Invalid hackathon ID"
+    expression: "this.matches('(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')"
+  }];
+  string name = 2 [
+    (buf.validate.field).string.max_len = 100,
+    (buf.validate.field).cel = {
+      id: "team.name"
+      message: "Team name is required"
+      expression: "size(this) >= 1"
+    }
+  ];
+  optional string description = 3 [(buf.validate.field).string.max_len = 500];
+  // Default 4.
+  optional int32 max_members = 4 [(buf.validate.field).int32 = {
+    gte: 2
+    lte: 4
+  }];
+}
+
+message TeamServiceCreateTeamResponse {
+  string id = 1;
+  string hackathon_id = 2;
+  string name = 3;
+  optional string description = 4;
+  int32 max_members = 5;
+  string captain_id = 6;
+  bool is_open = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp updated_at = 9;
+}
+
+message TeamServiceJoinTeamRequest {
+  string hackathon_id = 1 [(buf.validate.field).cel = {
+    id: "hackathon.id"
+    message: "Invalid hackathon ID"
+    expression: "this.matches('(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')"
+  }];
+  string team_id = 2 [(buf.validate.field).cel = {
+    id: "team.id"
+    message: "Invalid team ID"
+    expression: "this.matches('(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')"
+  }];
+}
+
+message TeamServiceJoinTeamResponse {
+  bool success = 1;
+}
+
+message TeamServiceLeaveTeamRequest {
+  string hackathon_id = 1 [(buf.validate.field).cel = {
+    id: "hackathon.id"
+    message: "Invalid hackathon ID"
+    expression: "this.matches('(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')"
+  }];
+}
+
+message TeamServiceLeaveTeamResponse {
+  bool success = 1;
+  // "Team disbanded." when the captain left a team with nobody else.
+  optional string message = 2;
+}
+
+message TeamServiceDisbandTeamRequest {
+  string hackathon_id = 1 [(buf.validate.field).cel = {
+    id: "hackathon.id"
+    message: "Invalid hackathon ID"
+    expression: "this.matches('(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')"
+  }];
+  string team_id = 2 [(buf.validate.field).cel = {
+    id: "team.id"
+    message: "Invalid team ID"
+    expression: "this.matches('(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')"
+  }];
+}
+
+message TeamServiceDisbandTeamResponse {
+  bool success = 1;
+}
+
+message TeamServiceSetOpenRequest {
+  string hackathon_id = 1 [(buf.validate.field).cel = {
+    id: "hackathon.id"
+    message: "Invalid hackathon ID"
+    expression: "this.matches('(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')"
+  }];
+  string team_id = 2 [(buf.validate.field).cel = {
+    id: "team.id"
+    message: "Invalid team ID"
+    expression: "this.matches('(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')"
+  }];
+  bool is_open = 3;
+}
+
+message TeamServiceSetOpenResponse {
+  bool success = 1;
+}
+
+// The project name is trimmed before its length is checked: 1 to 120 characters.
+// A link is empty, or a URL.
+message TeamServiceSubmitProjectRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // Someone on a team always submits as that team, whether or not this is sent.
+  optional string team_id = 2 [(buf.validate.field).string.uuid = true];
+  string name = 3;
+  string description = 4 [
+    (buf.validate.field).string.max_len = 5000,
+    (buf.validate.field).cel = {
+      id: "project.description_min"
+      message: "Description must be at least 10 characters"
+      expression: "size(this) >= 10"
+    }
+  ];
+  repeated string technologies = 5 [(buf.validate.field).repeated = {
+    max_items: 30
+    items: {string: {max_len: 60}}
+  }];
+  repeated string tracks = 6 [(buf.validate.field).repeated = {
+    max_items: 20
+    items: {string: {max_len: 100}}
+  }];
+  repeated string challenges = 7 [(buf.validate.field).repeated = {
+    max_items: 20
+    items: {string: {max_len: 100}}
+  }];
+  // Files the project under the CreateX challenge when it is promoted into judging.
+  optional bool is_create_x = 8;
+  optional string github_url = 9;
+  optional string demo_url = 10;
+  optional string video_url = 11;
+}
+
+message TeamServiceSubmitProjectResponse {
+  TeamServiceProject project = 1;
+}
+
+message TeamServiceWithdrawProjectRequest {
+  string hackathon_id = 1 [(buf.validate.field).cel = {
+    id: "hackathon.id"
+    message: "Invalid hackathon ID"
+    expression: "this.matches('(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')"
+  }];
+}
+
+message TeamServiceWithdrawProjectResponse {
+  bool success = 1;
+}
+
+message TeamServiceWindowRequest {
+  string hackathon_id = 1 [(buf.validate.field).cel = {
+    id: "hackathon.id"
+    message: "Invalid hackathon ID"
+    expression: "this.matches('(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')"
+  }];
+}
+
+message TeamServiceWindowResponse {
+  google.protobuf.Timestamp closes_at = 1;
+  google.protobuf.Timestamp leave_locks_at = 2;
+  bool is_open = 3;
+  bool can_create = 4;
+  bool can_join = 5;
+  bool can_leave = 6;
+}
+
+message TeamServiceListRequest {
+  string hackathon_id = 1 [(buf.validate.field).cel = {
+    id: "hackathon.id"
+    message: "Invalid hackathon ID"
+    expression: "this.matches('(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')"
+  }];
+}
+
+message TeamServiceUser {
+  string id = 1;
+  optional string name = 2;
+  optional string image = 3;
+}
+
+// A seat on a team. It carries neither the registration status nor the
+// participant id: any signed-in caller reads every team.
+message TeamServiceMember {
+  string user_id = 1;
+  TeamServiceUser user = 2;
+}
+
+message TeamServiceTeam {
+  string id = 1;
+  string hackathon_id = 2;
+  string name = 3;
+  optional string description = 4;
+  int32 max_members = 5;
+  string captain_id = 6;
+  bool is_open = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp updated_at = 9;
+  TeamServiceUser captain = 10;
+  repeated TeamServiceMember participants = 11;
+  // The seats held by participant rows.
+  int32 current_members = 12;
+}
+
+message TeamServiceListResponse {
+  repeated TeamServiceTeam items = 1;
+}
+
+message TeamServiceSubmissionWindowRequest {
+  string hackathon_id = 1 [(buf.validate.field).cel = {
+    id: "hackathon.id"
+    message: "Invalid hackathon ID"
+    expression: "this.matches('(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')"
+  }];
+}
+
+message TeamServiceSubmissionWindowResponse {
+  google.protobuf.Timestamp opens_at = 1;
+  // After this an existing submission is frozen. New ones still land.
+  google.protobuf.Timestamp edits_close_at = 2;
+  google.protobuf.Timestamp closes_at = 3;
+  bool is_open = 4;
+  bool not_yet_open = 5;
+  bool can_edit_existing = 6;
+  bool cancelled = 7;
+}
+
+message TeamServiceMySubmissionRequest {
+  string hackathon_id = 1 [(buf.validate.field).cel = {
+    id: "hackathon.id"
+    message: "Invalid hackathon ID"
+    expression: "this.matches('(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')"
+  }];
+}
+
+// A project, without the participant id of who filed it: that id is the whole
+// content of the participant's event pass QR.
+message TeamServiceProject {
+  string id = 1;
+  string hackathon_id = 2;
+  optional string team_id = 3;
+  string name = 4;
+  string description = 5;
+  repeated string technologies = 6;
+  repeated string tracks = 7;
+  repeated string challenges = 8;
+  optional bool is_create_x = 9;
+  repeated string team_members = 10;
+  optional string github_url = 11;
+  optional string demo_url = 12;
+  optional string video_url = 13;
+  optional string slides = 14;
+  string status = 15;
+  optional int32 score = 16;
+  optional int32 ranking = 17;
+  optional google.protobuf.Timestamp submitted_at = 18;
+  optional google.protobuf.Timestamp withdrawn_by_admin_at = 19;
+  google.protobuf.Timestamp created_at = 20;
+  google.protobuf.Timestamp updated_at = 21;
+  // Set by MyProjects.
+  optional TeamServiceTeamRef team = 22;
+}
+
+message TeamServiceTeamRef {
+  string id = 1;
+  string name = 2;
+}
+
+message TeamServiceMySubmissionResponse {
+  // Absent when the caller has no project.
+  TeamServiceProject value = 1;
+  // The project was promoted into a judging entry that is still live.
+  bool in_judging = 2;
+}
+
+message TeamServiceMyProjectsRequest {}
+
+message TeamServiceMyProjectsResponse {
+  repeated TeamServiceProject items = 1;
+}

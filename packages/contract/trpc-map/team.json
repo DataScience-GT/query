@@ -1,0 +1,62 @@
+{
+  "team.createTeam": {
+    "file": "query/v1/team_pb",
+    "service": "TeamService",
+    "method": "createTeam"
+  },
+  "team.joinTeam": {
+    "file": "query/v1/team_pb",
+    "service": "TeamService",
+    "method": "joinTeam"
+  },
+  "team.leaveTeam": {
+    "file": "query/v1/team_pb",
+    "service": "TeamService",
+    "method": "leaveTeam"
+  },
+  "team.disbandTeam": {
+    "file": "query/v1/team_pb",
+    "service": "TeamService",
+    "method": "disbandTeam"
+  },
+  "team.setOpen": {
+    "file": "query/v1/team_pb",
+    "service": "TeamService",
+    "method": "setOpen"
+  },
+  "team.submitProject": {
+    "file": "query/v1/team_pb",
+    "service": "TeamService",
+    "method": "submitProject"
+  },
+  "team.withdrawProject": {
+    "file": "query/v1/team_pb",
+    "service": "TeamService",
+    "method": "withdrawProject"
+  },
+  "team.window": {
+    "file": "query/v1/team_pb",
+    "service": "TeamService",
+    "method": "window"
+  },
+  "team.list": {
+    "file": "query/v1/team_pb",
+    "service": "TeamService",
+    "method": "list"
+  },
+  "team.submissionWindow": {
+    "file": "query/v1/team_pb",
+    "service": "TeamService",
+    "method": "submissionWindow"
+  },
+  "team.mySubmission": {
+    "file": "query/v1/team_pb",
+    "service": "TeamService",
+    "method": "mySubmission"
+  },
+  "team.myProjects": {
+    "file": "query/v1/team_pb",
+    "service": "TeamService",
+    "method": "myProjects"
+  }
+}
