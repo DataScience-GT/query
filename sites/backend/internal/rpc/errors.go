@@ -139,7 +139,7 @@ func Public(err error) *connect.Error { return public(err) }
 // Only ce's own cause counts: a Refuse buried in a wrapped error would show the
 // text around it, which may carry detail.
 func meantForClient(ce *connect.Error) bool {
-	switch ce.Unwrap().(type) {
+	switch ce.Unwrap().(type) { //nolint:errorlint // Only the direct cause counts; see above.
 	case *shown, *protovalidate.ValidationError:
 		return true
 	}
