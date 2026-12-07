@@ -36,7 +36,8 @@ func (e *FileError) Error() string { return e.Message }
 // mark, quoted cells holding commas, line breaks and doubled quotes, and CRLF, LF or
 // bare CR line endings. Rows with nothing in them are dropped. A quote that is never
 // closed makes the whole file unreadable, since everything after it would be read
-// into one cell.
+// into one cell, and so does a file of more than maxDataRows rows, which it stops
+// reading at.
 func parseCSV(text string) ([][]string, error) {
 	var rows [][]string
 	var row []string
@@ -44,7 +45,7 @@ func parseCSV(text string) ([][]string, error) {
 	quoted := false
 	text = strings.TrimPrefix(text, "\xef\xbb\xbf")
 
-	endRow := func() {
+	endRow := func() error {
 		row = append(row, cell.String())
 		// A blank line, or a line of bare commas a spreadsheet left behind, is not
 		// a row.
@@ -53,6 +54,11 @@ func parseCSV(text string) ([][]string, error) {
 		}
 		row = nil
 		cell.Reset()
+		// The header is the first row.
+		if len(rows) > maxDataRows+1 {
+			return &FileError{fmt.Sprintf("The file has more than %d rows. Devpost exports one row per project and opt-in prize, so this is not a submissions export. Export it from Devpost again and upload that file unchanged.", maxDataRows)}
+		}
+		return nil
 	}
 
 	for i := 0; i < len(text); i++ {
@@ -78,7 +84,9 @@ func parseCSV(text string) ([][]string, error) {
 			row = append(row, cell.String())
 			cell.Reset()
 		case ch == '\r' || ch == '\n':
-			endRow()
+			if err := endRow(); err != nil {
+				return nil, err
+			}
 			if ch == '\r' && i+1 < len(text) && text[i+1] == '\n' {
 				i++
 			}
@@ -93,7 +101,9 @@ func parseCSV(text string) ([][]string, error) {
 		return nil, &FileError{"The file is not valid CSV: a quoted cell is never closed. Export it from Devpost again and upload that file unchanged."}
 	}
 	if cell.Len() > 0 || len(row) > 0 {
-		endRow()
+		if err := endRow(); err != nil {
+			return nil, err
+		}
 	}
 	return rows, nil
 }
@@ -128,6 +138,12 @@ const (
 	longUniversitiesPrefix = "list all of the universities"
 	// Devpost allows teams of four: the submitter and three more.
 	maxAdditionalMembers = 3
+
+	// maxDataRows is the most rows under the header a file may have. The export has a
+	// row per project and opt-in prize, and the largest file an import takes
+	// (DevpostMaxBytes of long descriptions) is about 4,400, so this is well past any
+	// real one. It keeps a file of millions of short lines from costing gigabytes.
+	maxDataRows = 20_000
 
 	maxTitle       = 255
 	maxDescription = 50_000

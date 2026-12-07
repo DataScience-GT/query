@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -490,6 +491,42 @@ func TestReadDevpostExport(t *testing.T) {
 		_, err := ReadDevpostExport(exportOf(devpostColumns, with(tidewater, func(f *fixture) { f.count = "5" })))
 		if err == nil || !strings.Contains(err.Error(), "first problem: Tidewater: It lists 5 teammates") {
 			t.Errorf("err = %v", err)
+		}
+	})
+}
+
+// A file of short lines is the cheapest way to make the parser build rows: a 10 MB
+// import is millions of them. The parser refuses past maxDataRows and stops reading
+// there, so its memory follows the cap and not the file.
+func TestReadDevpostExportRefusesTooManyRows(t *testing.T) {
+	header := strings.Join(devpostColumns, ",") + "\n"
+	draft := with(tidewater, func(f *fixture) { f.status = "Draft" })
+	oneRow := strings.Join(mapStrings(draft.row(), csvQuote), ",") + "\n"
+
+	t.Run("takes exactly the cap", func(t *testing.T) {
+		_, err := ReadDevpostExport(header + strings.Repeat(oneRow, maxDataRows))
+		if err == nil || !strings.Contains(err.Error(), "only drafts") {
+			t.Errorf("err = %v, want the file read as drafts only", err)
+		}
+	})
+	t.Run("refuses one row more", func(t *testing.T) {
+		_, err := ReadDevpostExport(header + strings.Repeat(oneRow, maxDataRows+1))
+		if fileErr := new(FileError); !errors.As(err, &fileErr) || !strings.Contains(err.Error(), "more than 20000 rows") {
+			t.Errorf("err = %v, want a FileError about more than 20000 rows", err)
+		}
+	})
+	t.Run("stops at the cap on a file of short lines", func(t *testing.T) {
+		text := header + strings.Repeat("a,b\n", DevpostMaxBytes/4)
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		_, err := ReadDevpostExport(text)
+		runtime.ReadMemStats(&after)
+
+		if fileErr := new(FileError); !errors.As(err, &fileErr) || !strings.Contains(err.Error(), "more than 20000 rows") {
+			t.Errorf("err = %v, want a FileError about more than 20000 rows", err)
+		}
+		if got := (after.TotalAlloc - before.TotalAlloc) >> 20; got > 16 {
+			t.Errorf("reading the file allocated %d MiB, want under 16", got)
 		}
 	})
 }
