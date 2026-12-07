@@ -1,0 +1,67 @@
+{
+  "judge.isJudge": {
+    "file": "query/v1/judge_pb",
+    "service": "JudgeService",
+    "method": "isJudge"
+  },
+  "judge.myApplications": {
+    "file": "query/v1/judge_pb",
+    "service": "JudgeService",
+    "method": "myApplications"
+  },
+  "judge.register": {
+    "file": "query/v1/judge_pb",
+    "service": "JudgeService",
+    "method": "register"
+  },
+  "judge.myApplication": {
+    "file": "query/v1/judge_pb",
+    "service": "JudgeService",
+    "method": "myApplication"
+  },
+  "judge.updateMyApplication": {
+    "file": "query/v1/judge_pb",
+    "service": "JudgeService",
+    "method": "updateMyApplication"
+  },
+  "judge.setMyAttendance": {
+    "file": "query/v1/judge_pb",
+    "service": "JudgeService",
+    "method": "setMyAttendance"
+  },
+  "judge.list": {
+    "file": "query/v1/judge_pb",
+    "service": "JudgeService",
+    "method": "list"
+  },
+  "judge.create": {
+    "file": "query/v1/judge_pb",
+    "service": "JudgeService",
+    "method": "create"
+  },
+  "judge.setActive": {
+    "file": "query/v1/judge_pb",
+    "service": "JudgeService",
+    "method": "setActive"
+  },
+  "judge.setCheckedIn": {
+    "file": "query/v1/judge_pb",
+    "service": "JudgeService",
+    "method": "setCheckedIn"
+  },
+  "judge.setCanAttendInPerson": {
+    "file": "query/v1/judge_pb",
+    "service": "JudgeService",
+    "method": "setCanAttendInPerson"
+  },
+  "judge.remove": {
+    "file": "query/v1/judge_pb",
+    "service": "JudgeService",
+    "method": "remove"
+  },
+  "judge.interestList": {
+    "file": "query/v1/judge_pb",
+    "service": "JudgeService",
+    "method": "interestList"
+  }
+}

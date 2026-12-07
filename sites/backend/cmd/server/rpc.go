@@ -29,6 +29,7 @@ import (
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/hackathoncheckin"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/hackathoncontent"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/initiative"
+	"github.com/DataScience-GT/query/sites/backend/internal/rpc/judge"
 	rpcpoints "github.com/DataScience-GT/query/sites/backend/internal/rpc/points"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/signin"
 	rpcstatus "github.com/DataScience-GT/query/sites/backend/internal/rpc/status"
@@ -65,9 +66,6 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 			return queryv1connect.NewHackathonAdminServiceHandler(hackathonadmin.New(pool, d, mailer, os.Getenv), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
-			return queryv1connect.NewDiscordServiceHandler(rpcdiscord.New(pool, d), opts...)
-		},
-		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewInitiativeServiceHandler(initiative.New(pool, mailer), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
@@ -86,7 +84,7 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 			return queryv1connect.NewBootcampServiceHandler(bootcamp.New(pool), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
-			return queryv1connect.NewHackathonContentServiceHandler(hackathoncontent.New(pool, mail.FromEnv(os.Getenv)), opts...)
+			return queryv1connect.NewHackathonContentServiceHandler(hackathoncontent.New(pool, mailer), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewTeamServiceHandler(team.New(pool), opts...)
@@ -99,6 +97,9 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewVolunteerServiceHandler(volunteer.New(pool, desk, d, mailer, origin), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return queryv1connect.NewJudgeServiceHandler(judge.New(pool, desk, d, mailer, origin), opts...)
 		},
 	} {
 		if err := m.Register(newHandler); err != nil {
