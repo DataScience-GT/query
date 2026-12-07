@@ -7,7 +7,8 @@ name: CI/CD
 #
 # The checks run as parallel jobs, each with its own checkout and install, so a
 # run takes as long as the slowest one rather than their sum. `verify` waits
-# for all of them.
+# for all of them. The Go backend in sites/backend has its own four: go,
+# go-lint, contract and docker.
 on:
   push:
     branches: ["main", "dev"]
@@ -99,13 +100,22 @@ jobs:
         with:
           node-version-file: .nvmrc
 
+      # local:up builds the schema with `go run ./cmd/queryctl migrate up`.
+      # No Go cache: the go job owns that key, and a shard saving a smaller
+      # cache first would shadow it.
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: sites/backend/go.mod
+          cache: false
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
       # The compose database with its schema and fake data. DATABASE_URL stays
       # on these steps: the build must not look for a database that is gone.
       # Waits for the background start, then local:up db is a no-op for the
-      # container (already healthy) and pushes the schema and seeds.
+      # container (already healthy) and applies the goose migrations and seeds
+      # with queryctl.
       - name: Start test database
         run: |
           for _ in $(seq 120); do
@@ -128,6 +138,152 @@ jobs:
           # Opts in the tests that write to a real database. Only the throwaway
           # CI database is ever set here.
           TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5434/neondb
+
+  # The Go service in sites/backend. The tests make a database each from a
+  # template, so the server only has to be a throwaway one.
+  go:
+    name: Go test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: sites/backend
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+    services:
+      postgres:
+        image: postgres:18.6
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: sites/backend/go.mod
+          cache-dependency-path: sites/backend/go.sum
+
+      # A service container takes no command line, so the same settings as
+      # docker/compose.ci.yml go in through the server. Nothing here has to
+      # survive a crash.
+      - name: Postgres without fsync
+        run: |
+          docker exec "$POSTGRES" psql -v ON_ERROR_STOP=1 -U postgres \
+            -c "ALTER SYSTEM SET fsync = off" \
+            -c "ALTER SYSTEM SET synchronous_commit = off" \
+            -c "ALTER SYSTEM SET full_page_writes = off" \
+            -c "SELECT pg_reload_conf()"
+        env:
+          POSTGRES: ${{ job.services.postgres.id }}
+
+      - run: go vet ./...
+      - run: go build ./...
+      - run: go test -race ./...
+
+  # The Go service's static checks, apart from the tests so that the two run at
+  # the same time. golangci-lint, govulncheck and sqlc are built from the module
+  # pinned in tools/go.mod.
+  go-lint:
+    name: Go lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: sites/backend
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      # Its own cache key: the go job saves -race builds under go.sum alone.
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: sites/backend/go.mod
+          cache-dependency-path: |
+            sites/backend/go.sum
+            sites/backend/tools/go.sum
+
+      - run: go tool -modfile=tools/go.mod golangci-lint run
+      - run: go tool -modfile=tools/go.mod govulncheck ./...
+
+      # sqlc builds without cgo: its parser runs as WebAssembly.
+      - name: sqlc output is fresh
+        run: |
+          go tool -modfile=tools/go.mod sqlc generate
+          git add --intent-to-add -- internal/dbq
+          git diff --exit-code -- internal/dbq
+        env:
+          CGO_ENABLED: "0"
+
+  # The protobuf contract in packages/contract. `buf lint` already runs in
+  # check, as the package's lint task. This proves the Go and TypeScript code
+  # committed beside it is what its .proto files generate. buf and protoc-gen-es
+  # come from pnpm; protoc-gen-go and protoc-gen-connect-go from the `tool`
+  # lines of sites/backend/go.mod, so they match the runtime the service links.
+  contract:
+    name: Contract is generated
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+
+      # Two small plugin builds. No cache, so the go job's key stays its own.
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: sites/backend/go.mod
+          cache: false
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --filter @query/contract
+
+      - name: Generated code is fresh
+        run: |
+          pnpm --filter @query/contract generate
+          git status --short
+          test -z "$(git status --porcelain)"
+
+  # The image Cloud Run runs, built the way it will be, then started to prove it
+  # boots and answers. It needs no database: /healthz does not touch one.
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Build
+        run: docker build --tag query-backend:ci sites/backend
+
+      - name: Serves /healthz
+        run: |
+          docker run --detach --name backend --publish 8080:8080 query-backend:ci
+          for _ in $(seq 30); do
+            if [ "$(curl -fs http://localhost:8080/healthz)" = "ok" ]; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs backend
+          exit 1
 
   build:
     name: Build
@@ -196,7 +352,7 @@ jobs:
   # fully verified build.
   verify:
     name: Lint, typecheck, test, build
-    needs: [check, test, build]
+    needs: [check, test, go, go-lint, contract, docker, build]
     if: always()
     runs-on: ubuntu-latest
     steps:
