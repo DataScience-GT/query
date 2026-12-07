@@ -7,7 +7,13 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { appRouter } from "../root";
 import { cache } from "../middleware/cache";
 import { testCtx } from "./_caller";
-import { db, judges, judgeAssignments, judgingEntries } from "@query/db";
+import {
+  db,
+  judges,
+  judgeAssignments,
+  judgingEntries,
+  judgingPresence,
+} from "@query/db";
 
 // Fully mock the DB at the file level, mirroring hackathon-flow.test.ts.
 const mockFindFirst = vi.fn();
@@ -137,6 +143,13 @@ vi.mock("@query/db", async () => {
       track: "track",
       status: "status",
     },
+    judgingJudges: {
+      id: "id",
+      userId: "user_id",
+      hackathonId: "hackathon_id",
+      kind: "kind",
+    },
+    judgingPresence: { id: "id", judgeId: "judge_id", leftAt: "left_at" },
     judgingProjects: {
       id: "id",
       hackathonId: "hackathon_id",
@@ -257,6 +270,7 @@ describe("Judge roster edge cases", () => {
 
     // Approval only flips the judge row and mirrors it onto the application.
     // There is no queue to build: judges are seated in rooms on the day.
+    // Taking approval away also ends the judge's open seats, and nothing else.
     it("writes no rows beyond the judge and its application", async () => {
       wireApproval();
 
@@ -265,6 +279,10 @@ describe("Judge roster edge cases", () => {
         isActive: true,
       });
       expect(approved).toEqual({ success: true, isActive: true });
+      const approvedTables = new Set(
+        mockUpdate.mock.calls.map((c) => c[1]?.[0]),
+      );
+      expect(approvedTables).toEqual(new Set([judges, judgeAssignments]));
 
       const suspended = await adminCaller().judge.setActive({
         judgeId: JUDGE_ID,
@@ -275,7 +293,9 @@ describe("Judge roster edge cases", () => {
       expect(mockInsert).not.toHaveBeenCalled();
       expect(mockDelete).not.toHaveBeenCalled();
       const updatedTables = new Set(mockUpdate.mock.calls.map((c) => c[1]?.[0]));
-      expect(updatedTables).toEqual(new Set([judges, judgeAssignments]));
+      expect(updatedTables).toEqual(
+        new Set([judges, judgeAssignments, judgingPresence]),
+      );
     });
 
     it("mirrors approval onto the application's status", async () => {

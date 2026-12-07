@@ -2,7 +2,7 @@ import { z } from "zod";
 import { createTRPCRouter, publicProcedure } from "../../trpc";
 import { hackathonEvents, hackathonEventAttendees } from "@query/db";
 import { eq, inArray, sql } from "drizzle-orm";
-import { isAdmin, isScanner } from "../../middleware/procedures";
+import { isAdmin, hackathonScanner } from "../../middleware/procedures";
 import { isBugTesterRole } from "../../types/portal-context";
 import { recordAdminAction } from "../../middleware/audit";
 import { assignCheckInCode } from "../../services/points";
@@ -337,7 +337,7 @@ export const hackathonEventsRouter = createTRPCRouter({
 
   // What the screen at the door shows. Volunteers run doors, so any event
   // staff can read it; they can already check anyone in by name.
-  getEventCheckInCode: isScanner
+  getEventCheckInCode: hackathonScanner
     .input(eventScope)
     .query(async ({ ctx, input }) => {
       // isScanner lets a bug tester through for reads; this is the one read

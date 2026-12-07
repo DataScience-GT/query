@@ -61,6 +61,8 @@ export function rosterOf(source: {
         userId: row.userId ?? "",
         judgeId: row.id,
         displayName: row.displayName,
+        rosterId: null,
+        checkedInAt: null,
       };
       judges.push({
         id: row.id,

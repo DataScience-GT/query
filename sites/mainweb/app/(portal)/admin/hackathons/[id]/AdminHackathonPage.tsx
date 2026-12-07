@@ -32,6 +32,7 @@ import {
   Megaphone,
   ScanLine,
   Store,
+  UserCheck,
   Users,
 } from "lucide-react";
 
@@ -42,6 +43,8 @@ const loadEditForm = () => import("@/components/admin/hackathons/EditHackathonFo
 const EditHackathonForm = dynamic(loadEditForm);
 const loadScannerTab = () => import("@/components/admin/hackathons/ScannerTab").then((m) => m.ScannerTab);
 const ScannerTab = dynamic(loadScannerTab);
+const loadStaffCheckInTab = () => import("@/components/admin/hackathons/StaffCheckInTab").then((m) => m.StaffCheckInTab);
+const StaffCheckInTab = dynamic(loadStaffCheckInTab);
 const loadAnalyticsTab = () => import("@/components/admin/hackathons/AnalyticsTab").then((m) => m.AnalyticsTab);
 const AnalyticsTab = dynamic(loadAnalyticsTab);
 const loadEventsTab = () => import("@/components/admin/hackathons/EventsTab").then((m) => m.EventsTab);
@@ -57,12 +60,13 @@ const PointsAdminTab = dynamic(loadPointsTab);
 const loadStoreTab = () => import("@/components/admin/hackathons/points/StoreTab").then((m) => m.StoreTab);
 const StoreTab = dynamic(loadStoreTab);
 const preloadTabs = () => {
-  for (const load of [loadEditForm, loadScannerTab, loadAnalyticsTab, loadEventsTab, loadJudgesTab, loadVolunteersTab, loadAnnouncementsTab, loadPointsTab, loadStoreTab]) void load();
+  for (const load of [loadEditForm, loadScannerTab, loadStaffCheckInTab, loadAnalyticsTab, loadEventsTab, loadJudgesTab, loadVolunteersTab, loadAnnouncementsTab, loadPointsTab, loadStoreTab]) void load();
 };
 
 const TABS = [
   "events",
   "scanner",
+  "staff-check-in",
   "attendees",
   "analytics",
   "judges",
@@ -186,6 +190,11 @@ export default function AdminHackathonDashboard() {
     },
     { id: "scanner", label: "Scan", icon: <ScanLine {...icon} /> },
     {
+      id: "staff-check-in",
+      label: "Staff check-in",
+      icon: <UserCheck {...icon} />,
+    },
+    {
       id: "analytics",
       label: "Stats",
       icon: <BarChart3 {...icon} />,
@@ -209,7 +218,7 @@ export default function AdminHackathonDashboard() {
     <div className="relative min-h-screen bg-[var(--bg-primary)] text-[var(--text-muted)] flex flex-col pb-32 md:pb-12">
       <header className="relative sticky top-0 z-30 bg-[var(--bg-primary)] border-b border-[var(--border-subtle)] md:border-b-0">
         <div className="max-w-7xl mx-auto px-5 sm:px-8 md:px-12 pt-4 pb-4 md:pb-0">
-          <div className="flex items-end justify-between gap-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
             <div className="flex-1 min-w-0">
               <Link
                 href="/admin/hackathons"
@@ -223,7 +232,7 @@ export default function AdminHackathonDashboard() {
               </h1>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {["scanner", "attendees"].includes(activeTab) && (
+              {activeTab === "attendees" && (
                 // ScannerTab is rendered on this page; there is no
                 // /admin/hackathons/[id]/scanner route to link to.
                 <a href="#scanner" className={btnSecondary}>
@@ -271,6 +280,9 @@ export default function AdminHackathonDashboard() {
         <div className="max-w-7xl mx-auto w-full">
           {activeTab === "events" && <EventsTab hackathonId={hackathon.id} />}
           {activeTab === "scanner" && <ScannerTab hackathonId={hackathon.id} />}
+          {activeTab === "staff-check-in" && (
+            <StaffCheckInTab hackathonId={hackathon.id} />
+          )}
           {activeTab === "attendees" && (
             <AttendeesTab
               hackathonId={hackathon.id}

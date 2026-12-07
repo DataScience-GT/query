@@ -16,6 +16,7 @@ import {
   meta,
 } from "@query/ui/classes";
 import { FormInput } from "@query/ui/FormInput";
+import { Skeleton } from "@query/ui/Skeleton";
 import { StatusBadge } from "@/components/hackathon/StatusBadge";
 import { pointsLabel, signedPoints } from "@/components/hackathon/points/format";
 import { ParticipantSearch } from "./ParticipantSearch";
@@ -164,15 +165,15 @@ function ParticipantLedger({
   if (!ledger.data) {
     return ledger.isError ? (
       <div className="space-y-3">
-        <p className="text-[15px] text-[var(--danger)]">
+        <Alert>
           {trpcErrorMessage(ledger.error, "Couldn't load this hacker's points.")}
-        </p>
+        </Alert>
         <button type="button" onClick={onClose} className={btnSecondary}>
           Close
         </button>
       </div>
     ) : (
-      <p className={meta}>Loading their points…</p>
+      <Skeleton className="h-40" />
     );
   }
 
@@ -189,7 +190,7 @@ function ParticipantLedger({
     <section className="space-y-6 border-l-2 border-l-accent pl-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className={`${itemTitle} break-words`}>{participant.name}</h3>
+          <h4 className={`${itemTitle} break-words`}>{participant.name}</h4>
           <p className={`flex flex-wrap gap-x-3 ${meta}`}>
             <span className="truncate">{participant.email}</span>
             <StatusBadge status={participant.registrationStatus} />

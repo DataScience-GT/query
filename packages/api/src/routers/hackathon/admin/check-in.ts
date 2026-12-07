@@ -1,7 +1,11 @@
 // Event check-in at the door: scans, manual admits and attendance fixes.
 
 import { z } from "zod";
-import { isScanner } from "../../../middleware/procedures";
+import {
+  hackathonScanner,
+  isAdmin,
+  isScanner,
+} from "../../../middleware/procedures";
 import { recordAdminAction } from "../../../middleware/audit";
 import {
   fullName,
@@ -10,11 +14,23 @@ import {
   searchParticipants,
 } from "../../../services/points";
 import { flaggingRuleBreaks } from "../../../services/check-in-flags";
+import { checkInJudge } from "../../../services/judging/check-in";
+import { searchStaffCheckIn } from "../../../services/staff-check-in";
+import { isStaffRole } from "../../../types/portal-context";
+import {
+  assertNotSelfCheckIn,
+  checkInVolunteer,
+  volunteerShift,
+} from "../../../services/volunteer-check-in";
 import { hackathonEventAttendees, hackathonParticipants } from "@query/db";
 import { eq, and, inArray, sql } from "drizzle-orm";
 import type { DrizzleDB } from "@query/db";
 import { checkInParticipant } from "./check-in-participant";
 import { forbidden, notFound } from "../../errors";
+
+// How the staffer knew who was in front of them. Defaults to a pass read, which
+// is what a camera scan sends.
+const checkInMethod = z.enum(["scan", "manual"]).default("scan");
 
 // Scoped through the event's own hackathonId rather than the pair in the
 // input, so an eventId from another edition returns nothing.
@@ -36,7 +52,7 @@ export const checkInProcedures = {
   // Who scanned into one event. The scanner writes these rows and nothing ever
   // read them, so a station left on the wrong event produced dozens of check-ins
   // an organiser could count but not inspect.
-  getEventAttendees: isScanner
+  getEventAttendees: hackathonScanner
     .input(
       z.object({
         hackathonId: z.string().uuid("Invalid hackathon ID"),
@@ -75,7 +91,7 @@ export const checkInProcedures = {
   // Undoes one scan. The scan path is hard to fool — duplicates CONFLICT, ended
   // events are FORBIDDEN — but none of that helps when the mistake is the event
   // itself. Somebody has to be able to take a row back out.
-  removeEventAttendance: isScanner
+  removeEventAttendance: hackathonScanner
     .input(
       z.object({
         hackathonId: z.string().uuid("Invalid hackathon ID"),
@@ -139,7 +155,7 @@ export const checkInProcedures = {
       return { success: true };
     }),
 
-  scanParticipantPass: isScanner
+  scanParticipantPass: hackathonScanner
     .input(
       z.object({
         hackathonId: z.string().uuid("Invalid hackathon ID"),
@@ -149,7 +165,12 @@ export const checkInProcedures = {
     )
     .mutation(({ ctx, input }) =>
       checkInParticipant(
-        { db: ctx.db as DrizzleDB, cache: ctx.cache, userId: ctx.userId },
+        {
+          db: ctx.db as DrizzleDB,
+          cache: ctx.cache,
+          userId: ctx.userId,
+          role: ctx.admin.role,
+        },
         input,
         "scan",
       ),
@@ -159,7 +180,7 @@ export const checkInProcedures = {
   // person by name and admit them. The same check-in as a pass scan, recorded
   // as a manual one, with a trail of who vouched for whom since no pass was
   // read.
-  admit: isScanner
+  admit: hackathonScanner
     .input(
       z.object({
         hackathonId: z.string().uuid("Invalid hackathon ID"),
@@ -171,7 +192,7 @@ export const checkInProcedures = {
       const db = ctx.db as DrizzleDB;
 
       const result = await checkInParticipant(
-        { db, cache: ctx.cache, userId: ctx.userId },
+        { db, cache: ctx.cache, userId: ctx.userId, role: ctx.admin.role },
         input,
         "manual",
       );
@@ -193,7 +214,7 @@ export const checkInProcedures = {
   // The station without a camera: staff type part of a name or email. Each
   // match says whether that person is already in this event, so the list
   // answers "did I get them?" without a second lookup.
-  searchEventCheckIn: isScanner
+  searchEventCheckIn: hackathonScanner
     .input(
       z.object({
         hackathonId: z.string().uuid("Invalid hackathon ID"),
@@ -238,7 +259,7 @@ export const checkInProcedures = {
   // Checks one person in by name. Unlike the pass scan it never admits anyone
   // to the hackathon: arrival happens at the registration desk, and a name in
   // a search box is not proof somebody is in the building.
-  manualEventCheckIn: isScanner
+  manualEventCheckIn: hackathonScanner
     .input(
       z.object({
         hackathonId: z.string().uuid("Invalid hackathon ID"),
@@ -257,6 +278,7 @@ export const checkInProcedures = {
             firstName: true,
             lastName: true,
             registrationStatus: true,
+            userId: true,
           },
           with: { user: { columns: { name: true, email: true } } },
         }),
@@ -280,6 +302,12 @@ export const checkInProcedures = {
       if (!event) {
         throw notFound("Event not found.");
       }
+
+      // A volunteer who is also a hacker does not credit their own points.
+      assertNotSelfCheckIn(
+        { id: ctx.userId, role: ctx.admin.role },
+        participant.userId,
+      );
 
       const name = fullName(
         personName({ ...participant, accountName: participant.user.name }),
@@ -315,5 +343,83 @@ export const checkInProcedures = {
       ctx.cache.delete(`hackathon:${input.hackathonId}:events`);
 
       return { name, eventName: event.name, pointsAwarded };
+    }),
+
+  // A judge's check-in at the registration desk. Unlocks their grading at the
+  // judge desk, and nothing else: it is no event attendance. A second scan is a
+  // CONFLICT, as for a hacker. `method` says how the staffer knew who it was:
+  // "scan" for a pass read by the camera, "manual" for a name picked from the
+  // list (the client declares it, as for hackathon.admit). Either way the
+  // check-in is audited, and a volunteer cannot check themselves in.
+  scanJudgePass: hackathonScanner
+    .input(
+      z.object({
+        judgeId: z.string().uuid("Invalid judge ID"),
+        method: checkInMethod,
+      }),
+    )
+    .mutation(({ ctx, input }) =>
+      checkInJudge(ctx.db as DrizzleDB, {
+        hackathonId: input.hackathonId,
+        judgeId: input.judgeId,
+        actor: { id: ctx.userId, role: ctx.admin.role },
+        method: input.method,
+      }),
+    ),
+
+  // A volunteer's check-in, by pass or by name. Full staff only: a volunteer
+  // cannot vouch for another volunteer, and until they are checked in
+  // themselves they cannot reach this desk anyway.
+  scanVolunteerPass: isAdmin
+    .input(
+      z.object({
+        hackathonId: z.string().uuid("Invalid hackathon ID"),
+        applicationId: z.string().uuid("Invalid application ID"),
+        method: checkInMethod,
+      }),
+    )
+    .mutation(({ ctx, input }) =>
+      checkInVolunteer(ctx.db as DrizzleDB, {
+        hackathonId: input.hackathonId,
+        applicationId: input.applicationId,
+        actorId: ctx.userId,
+        method: input.method,
+      }),
+    ),
+
+  // The by-name list behind the staff check-in: approved judges, and approved
+  // volunteers for full staff, whose scan is the only one that can check them
+  // in. Name, kind and whether they are in; no contact details.
+  searchStaffCheckIn: hackathonScanner
+    .input(z.object({ query: z.string().trim().min(2).max(120) }))
+    .query(({ ctx, input }) =>
+      searchStaffCheckIn(ctx.db as DrizzleDB, {
+        hackathonId: input.hackathonId,
+        query: input.query,
+        includeVolunteers: isStaffRole(ctx.admin.role),
+      }),
+    ),
+
+  // Whether this station is locked for the caller and which pass opens it. On
+  // bare isScanner on purpose: it is how the desk learns why its other calls
+  // are refused, so it cannot sit behind the check.
+  myShift: isScanner
+    .input(z.object({ hackathonId: z.string().uuid("Invalid hackathon ID") }))
+    .query(async ({ ctx, input }) => {
+      if (ctx.admin.role !== "volunteer") {
+        return {
+          gated: false,
+          applicationId: null,
+          approved: false,
+          checkedIn: true,
+        };
+      }
+      return {
+        gated: true,
+        ...(await volunteerShift(ctx.db as DrizzleDB, {
+          userId: ctx.userId,
+          hackathonId: input.hackathonId,
+        })),
+      };
     }),
 };

@@ -8,7 +8,6 @@ import { trpcErrorMessage } from "@/lib/trpc-error";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import { Alert } from "@query/ui/Alert";
 import {
-  body,
   btnDanger,
   btnInk,
   btnSecondary,
@@ -25,6 +24,7 @@ import { pointsLabel } from "@/components/hackathon/points/format";
 import { Checkbox } from "@query/ui/Checkbox";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
 import { EmptyState } from "@query/ui/EmptyState";
+import { Skeleton } from "@query/ui/Skeleton";
 
 type Item = RouterOutputs["points"]["store"]["items"][number];
 
@@ -317,13 +317,10 @@ export function StoreItems({ hackathonId }: { hackathonId: string }) {
             )}
 
             {formError && (
-              <div
-                role="alert"
-                className="flex flex-wrap items-center gap-3 border-l-2 border-[var(--danger)] pl-3"
-              >
-                <p className="text-[15px] text-[var(--danger)]">
+              <div className="flex flex-wrap items-center gap-3 border-l-2 border-[var(--danger)] pl-3">
+                <Alert>
                   {trpcErrorMessage(formError, "Couldn't save this item.")}
-                </p>
+                </Alert>
                 {conflict && (
                   <button
                     type="button"
@@ -367,12 +364,12 @@ export function StoreItems({ hackathonId }: { hackathonId: string }) {
       )}
 
       {items.isLoading ? (
-        <p className={body}>Loading items…</p>
+        <Skeleton className="h-32" />
       ) : items.isError && !items.data ? (
-        <p className="text-[15px] text-[var(--danger)]">
+        <Alert>
           {trpcErrorMessage(items.error, "Couldn't load the catalog.")} It
           retries every few seconds.
-        </p>
+        </Alert>
       ) : all.length === 0 ? (
         <EmptyState className="border-t border-[var(--border-subtle)] pt-5">
           No items yet. Add the first one; hackers see it once the catalog is

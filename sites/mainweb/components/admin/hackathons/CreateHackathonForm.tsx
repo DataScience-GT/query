@@ -89,9 +89,10 @@ export function CreateHackathonForm({
         </button>
       </div>
 
-      <div className="space-y-5">
+      <div className="max-w-3xl space-y-5">
         <FormInput
-          label="Name *"
+          label="Name"
+          required
           id="create-name"
           type="text"
           value={name}
@@ -125,72 +126,73 @@ export function CreateHackathonForm({
             onChange={(e) => setTheme(e.target.value)}
             placeholder="Data for Good"
           />
+        </div>
 
-          <FormInput
-            label="Tracks"
-            id="create-tracks"
-            type="text"
-            value={tracks}
-            onChange={(e) => setTracks(e.target.value)}
-            placeholder="AI, Healthcare, Finance"
-            hint="Comma separated. Teams pick from these when they submit, and judges are matched on them."
-          />
+        <div>
+          <label htmlFor="create-status" className={fieldLabel}>
+            Status
+          </label>
+          <select
+            id="create-status"
+            value={status}
+            onChange={(e) =>
+              setStatus(e.target.value as "draft" | "announced" | "open")
+            }
+            className={input}
+          >
+            <option value="draft">Draft — hidden, nobody can register</option>
+            <option value="announced">
+              Announced — public page and interest list, no registration
+            </option>
+            <option value="open">Open — registration live immediately</option>
+          </select>
+          <p className={fieldHint}>
+            Announced is the safe way to publish months ahead: /hacklytics
+            goes live and collects interest, but memberships and check-in keep
+            pointing at the current edition until you switch this to Open.
+          </p>
+        </div>
 
-          <FormInput
-            label="Sponsor challenges"
-            id="create-challenges"
-            type="text"
-            value={challenges}
-            onChange={(e) => setChallenges(e.target.value)}
-            placeholder="AWS, MongoDB, Capital One"
-          />
-
-          <FormInput
-            label="Website"
-            id="create-website"
-            type="url"
-            value={websiteUrl}
-            onChange={(e) => setWebsiteUrl(e.target.value)}
-            placeholder="https://hacklytics.io"
-          />
-
-          <div>
-            <label
-              htmlFor="create-visibility"
-              className={fieldLabel}
-            >
-              Visibility
-            </label>
-            <select
-              id="create-visibility"
-              value={status}
-              onChange={(e) =>
-                setStatus(e.target.value as "draft" | "announced" | "open")
-              }
-              className={input}
-            >
-              <option value="draft">Draft — hidden, nobody can register</option>
-              <option value="announced">
-                Announced — public page and interest list, no registration
-              </option>
-              <option value="open">Open — registration live immediately</option>
-            </select>
-            <p className={fieldHint}>
-              Announced is the safe way to publish months ahead: /hacklytics
-              goes live and collects interest, but memberships and check-in keep
-              pointing at the current edition until you switch this to Open.
-            </p>
+        <div className="border-t border-[var(--border-subtle)] pt-5">
+          <h3 className={`mb-4 ${itemTitle}`}>Judging and info</h3>
+          <div className="space-y-5">
+            <FormInput
+              label="Tracks"
+              id="create-tracks"
+              type="text"
+              value={tracks}
+              onChange={(e) => setTracks(e.target.value)}
+              placeholder="AI, Healthcare, Finance"
+              hint="Comma separated. Teams pick from these when they submit, and judges are matched on them."
+            />
+            <FormInput
+              label="Sponsor challenges"
+              id="create-challenges"
+              type="text"
+              value={challenges}
+              onChange={(e) => setChallenges(e.target.value)}
+              placeholder="AWS, MongoDB, Capital One"
+            />
+            <FormInput
+              label="Website"
+              id="create-website"
+              type="url"
+              value={websiteUrl}
+              onChange={(e) => setWebsiteUrl(e.target.value)}
+              placeholder="https://hacklytics.io"
+            />
           </div>
         </div>
 
-        <div className="mt-4 border-t border-[var(--border-subtle)] pt-6">
+        <div className="border-t border-[var(--border-subtle)] pt-5">
           <h3 className={`mb-1 ${itemTitle}`}>Timing</h3>
           <p className={`mb-4 ${fieldHint}`}>
             Times are entered in your local time zone ({localTimeZone()}).
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-5">
             <FormInput
-              label="Start date *"
+              label="Start date"
+              required
               id="create-start-date"
               type="datetime-local"
               value={startDate}
@@ -198,7 +200,8 @@ export function CreateHackathonForm({
               hint="When doors open and the schedule begins."
             />
             <FormInput
-              label="End date *"
+              label="End date"
+              required
               id="create-end-date"
               type="datetime-local"
               value={endDate}
@@ -227,38 +230,19 @@ export function CreateHackathonForm({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-          <div>
-            <label
-              htmlFor="create-max-participants"
-              className={fieldLabel}
-            >
-              Max participants
-            </label>
-            <input
-              id="create-max-participants"
-              type="number"
-              value={maxParticipants}
-              onChange={(e) => setMaxParticipants(e.target.value)}
-              placeholder="Leave blank for no cap"
-              className={input}
-            />
-            {/* The cap counts SEATS: approved and checked-in people only
-                (assertSeats). Pending applications do not use one. */}
-            <p className={fieldHint}>
-              Caps accepted people, not applications. Pending applications do
-              not count, so you can take more applications than seats and
-              accept in waves until the cap is reached. Leave blank for no cap.
-            </p>
-          </div>
-          <div>{/* empty cell for layout */}</div>
-        </div>
+        {/* The cap counts SEATS: approved and checked-in people only
+            (assertSeats). Pending applications do not use one. */}
+        <FormInput
+          label="Max participants"
+          id="create-max-participants"
+          type="number"
+          value={maxParticipants}
+          onChange={(e) => setMaxParticipants(e.target.value)}
+          placeholder="Leave blank for no cap"
+          hint="Counts accepted people, not applications, so you can take more applications than seats and accept in waves. Leave blank for no cap."
+        />
 
-        {error && (
-          <div>
-            <Alert>{error}</Alert>
-          </div>
-        )}
+        {error && <Alert rule>{error}</Alert>}
 
         <div className="flex flex-wrap items-center gap-3 pt-2">
           <button

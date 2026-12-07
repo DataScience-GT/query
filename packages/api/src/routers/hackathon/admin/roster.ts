@@ -5,14 +5,21 @@ import { isAdmin } from "../../../middleware/procedures";
 import { recordAdminAction } from "../../../middleware/audit";
 import { isBugTesterRole } from "../../../types/portal-context";
 import { hackathonParticipants, memberResumes, users } from "@query/db";
-import { inArray, sql } from "drizzle-orm";
+import { asc, desc, inArray, sql } from "drizzle-orm";
 import type { DrizzleDB } from "@query/db";
-import { PARTICIPANT_STATUSES, buildAttendeeWhere } from "./attendee-where";
+import {
+  attendeeFilterInput,
+  buildAttendeeWhere,
+  schoolKey,
+  trimSchool,
+} from "./attendee-where";
+import type { AttendeeFilterInput } from "./attendee-where";
 import { forbidden } from "../../errors";
 
-// isAdmin lets a bug tester run every admin read. These two hand over
-// applicants' phones, emergency contacts, citizenship and essays, so bug
-// testers are turned away here rather than shown real people's data.
+// isAdmin lets a bug tester run every admin read. The roster and its export
+// hand over applicants' phones, emergency contacts, citizenship and essays, and
+// the ids and college counts let a search for one person confirm they applied,
+// so bug testers are turned away here rather than shown real people's data.
 export const refuseBugTester = (role: string | null | undefined) => {
   if (isBugTesterRole(role)) {
     throw forbidden("Admin access required");
@@ -28,12 +35,7 @@ type AttendeeFilter = NonNullable<
   >["where"]
 >;
 
-const buildAttendeeFilter = (input: {
-  hackathonId: string;
-  search?: string;
-  status?: z.infer<typeof PARTICIPANT_STATUSES>;
-  unconfirmedOnly?: boolean;
-}) => {
+const buildAttendeeFilter = (input: AttendeeFilterInput) => {
   const clauses: AttendeeFilter[] = [];
 
   if (input.status) {
@@ -45,6 +47,14 @@ const buildAttendeeFilter = (input: {
       { registrationStatus: "approved" },
       { attendanceConfirmedAt: { isNull: true } },
     );
+  }
+
+  const school = input.school;
+  if (school !== undefined) {
+    clauses.push({
+      RAW: (table, { sql: rawSql }) =>
+        rawSql`${schoolKey(table.school)} = ${schoolKey(school)}`,
+    });
   }
 
   const term = input.search?.trim();
@@ -78,13 +88,9 @@ const buildAttendeeFilter = (input: {
 export const rosterProcedures = {
   adminGetAttendees: isAdmin
     .input(
-      z.object({
-        hackathonId: z.string().uuid("Invalid hackathon ID"),
+      attendeeFilterInput.extend({
         limit: z.number().int().min(1).max(200).default(50),
         offset: z.number().int().min(0).default(0),
-        search: z.string().trim().max(200).optional(),
-        status: PARTICIPANT_STATUSES.optional(),
-        unconfirmedOnly: z.boolean().optional(),
       }),
     )
     .query(async ({ ctx, input }) => {
@@ -205,15 +211,11 @@ export const rosterProcedures = {
   // fails outright. Ids, not rows: the set is fixed at the moment the organiser
   // chose it instead of re-evaluating a filter that may have moved.
   adminGetAttendeeIds: isAdmin
-    .input(
-      z.object({
-        hackathonId: z.string().uuid("Invalid hackathon ID"),
-        search: z.string().trim().max(200).optional(),
-        status: PARTICIPANT_STATUSES.optional(),
-        unconfirmedOnly: z.boolean().optional(),
-      }),
-    )
+    .input(attendeeFilterInput)
     .query(async ({ ctx, input }) => {
+      // The ids alone say nothing, but with search and school as filters they
+      // confirm whether a named person applied and from where.
+      refuseBugTester(ctx.admin.role);
       const rows = await (ctx.db as DrizzleDB)
         .select({ id: hackathonParticipants.id })
         .from(hackathonParticipants)
@@ -229,14 +231,7 @@ export const rosterProcedures = {
   // flag so the one call that hands over every attendee's PII is explicit at
   // the call site and can be audited or restricted later.
   exportAttendees: isAdmin
-    .input(
-      z.object({
-        hackathonId: z.string().uuid("Invalid hackathon ID"),
-        search: z.string().trim().max(200).optional(),
-        status: PARTICIPANT_STATUSES.optional(),
-        unconfirmedOnly: z.boolean().optional(),
-      }),
-    )
+    .input(attendeeFilterInput)
     .query(async ({ ctx, input }) => {
       refuseBugTester(ctx.admin.role);
       const rows = await (ctx.db as DrizzleDB).query.hackathonParticipants.findMany({
@@ -299,5 +294,27 @@ export const rosterProcedures = {
       });
 
       return rows;
+    }),
+
+  // The colleges applicants gave, with a head count each: the options of the
+  // roster's college dropdown. Takes every roster filter except school, so
+  // picking one college does not make the others disappear. Counts only, but
+  // `search` reaches names and emails, so a search for one person would read
+  // back their school: bug testers are refused as they are on the roster.
+  adminApplicantSchools: isAdmin
+    .input(attendeeFilterInput.omit({ school: true }))
+    .query(async ({ ctx, input }) => {
+      refuseBugTester(ctx.admin.role);
+      // One row per schoolKey group, labelled with its most common spelling
+      // as the applicants wrote it. A tie lands on whichever Postgres picks,
+      // which is stable for the same rows.
+      const label = sql<string>`coalesce(mode() within group (order by ${trimSchool(hackathonParticipants.school)}), '')`;
+      const count = sql<number>`count(*)::int`;
+      return (ctx.db as DrizzleDB)
+        .select({ school: label, count })
+        .from(hackathonParticipants)
+        .where(buildAttendeeWhere(input))
+        .groupBy(schoolKey(hackathonParticipants.school))
+        .orderBy(desc(count), asc(label));
     }),
 };

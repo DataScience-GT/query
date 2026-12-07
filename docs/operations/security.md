@@ -20,12 +20,12 @@ Roles are rows, not JWT claims.
 | Gate | Who |
 | --- | --- |
 | Signed-in | Any `user` |
-| `isScanner` | Any active `admin` including `volunteer` |
+| `isScanner` | Any active `admin` including `volunteer`. Hackathon-scoped procedures use `hackathonScanner`, which also refuses a `volunteer` who is not checked in for that edition |
 | `isAdmin` | Active admin whose role is **not** `volunteer` |
 | `isSuperAdmin` | `super_admin` |
 | `isProjectLeader` | Active `project_leader` or staff |
 
-Volunteers can staff check-in desks. They cannot delete editions, grant memberships, or pass `isAdmin`.
+Volunteers can staff check-in desks. They cannot delete editions, grant memberships, or pass `isAdmin`. A volunteer cannot check in a judge row or a hacker pass that is their own (`assertNotSelfCheckIn`), and every judge and volunteer check-in is audited with its method (`scan` or `manual`); an undo logs the previous actor and time, because it clears the stamp.
 
 Draft hackathons are staff-only. Public child queries (`getEvents`, projects, results) call `assertHackathonVisible` and return `NOT_FOUND` (not `FORBIDDEN`) so existence is not leaked.
 

@@ -5,6 +5,7 @@ import { Check, X } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { trpcErrorMessage } from "@/lib/trpc-error";
 import { READ_ONLY_TITLE } from "@/lib/use-portal-context";
+import { Alert } from "@query/ui/Alert";
 import {
   body,
   btnSecondary,
@@ -150,9 +151,9 @@ export function ManualCheckIn({
         (results.isLoading ? (
           <p className={meta}>Searching…</p>
         ) : results.isError ? (
-          <p className="text-[15px] text-[var(--danger)]">
+          <Alert>
             {trpcErrorMessage(results.error, "Search failed. Try again.")}
-          </p>
+          </Alert>
         ) : (results.data?.length ?? 0) === 0 ? (
           <p className={body}>
             Nobody accepted matches &ldquo;{term}&rdquo;. Try part of their

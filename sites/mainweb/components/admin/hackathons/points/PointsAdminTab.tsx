@@ -3,8 +3,10 @@
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { trpcErrorMessage } from "@/lib/trpc-error";
+import { Alert } from "@query/ui/Alert";
 import {
   body,
+  fieldLabel,
   input,
   itemTitle,
   meta,
@@ -13,6 +15,7 @@ import {
   status,
 } from "@query/ui/classes";
 import { EmptyState } from "@query/ui/EmptyState";
+import { Skeleton } from "@query/ui/Skeleton";
 import { PointsLedger } from "./PointsLedger";
 
 // Officer screens poll every 10s.
@@ -22,7 +25,8 @@ const POLL = { refetchInterval: 10_000 } as const;
 // the rest without rendering a thousand rows.
 const BOARD_ROWS = 100;
 
-const th = "px-3 py-2.5 text-[13px] font-medium text-[var(--text-subtle)]";
+const th =
+  "whitespace-nowrap px-3 py-2.5 text-[13px] font-medium text-[var(--text-subtle)]";
 const td = "px-3 py-2.5";
 
 /**
@@ -71,7 +75,8 @@ export function PointsAdminTab({ hackathonId }: { hackathonId: string }) {
       <section>
         <h2 className={sectionTitle}>Points</h2>
         <p className={`mt-1 tabular-nums ${meta}`}>
-          {rows.length.toLocaleString("en-US")} checked-in hackers ·{" "}
+          {rows.length.toLocaleString("en-US")} checked-in{" "}
+          {rows.length === 1 ? "hacker" : "hackers"} ·{" "}
           {awarded.toLocaleString("en-US")} points from events ·{" "}
           {spent.toLocaleString("en-US")} spent at the store
         </p>
@@ -79,25 +84,28 @@ export function PointsAdminTab({ hackathonId }: { hackathonId: string }) {
 
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-12">
         <section className="min-w-0">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <h3 className={itemTitle}>Leaderboard</h3>
+          <h3 className={itemTitle}>Leaderboard</h3>
+          <div className="mt-3">
+            <label htmlFor="leaderboard-filter" className={fieldLabel}>
+              Filter the leaderboard
+            </label>
             <input
+              id="leaderboard-filter"
               type="search"
-              aria-label="Filter the leaderboard by name or email"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
-              placeholder="Filter by name or email"
-              className={`min-h-11 sm:max-w-xs ${input}`}
+              placeholder="Name or email"
+              className={`min-h-11 ${input}`}
             />
           </div>
 
           {board.isLoading ? (
-            <p className={`mt-4 ${meta}`}>Loading the leaderboard…</p>
+            <Skeleton className="mt-4 h-32" />
           ) : board.isError && !board.data ? (
-            <p className="mt-4 text-[15px] text-[var(--danger)]">
+            <Alert className="mt-4">
               {trpcErrorMessage(board.error, "Couldn't load the leaderboard.")}{" "}
               It retries every few seconds.
-            </p>
+            </Alert>
           ) : rows.length === 0 ? (
             <p className={`mt-4 border-t border-[var(--border-subtle)] pt-4 ${body}`}>
               Nobody is checked in yet. Hackers join the board when their pass
@@ -179,6 +187,7 @@ export function PointsAdminTab({ hackathonId }: { hackathonId: string }) {
         </section>
 
         <aside id="points-ledger" className="min-w-0 scroll-mt-24">
+          <h3 className={`mb-3 ${itemTitle}`}>Hacker points</h3>
           <PointsLedger
             hackathonId={hackathonId}
             participantId={selectedId}
@@ -193,12 +202,12 @@ export function PointsAdminTab({ hackathonId }: { hackathonId: string }) {
           How each event&apos;s check-ins came in, and what they paid out.
         </p>
         {attendance.isLoading ? (
-          <p className={`mt-4 ${meta}`}>Loading events…</p>
+          <Skeleton className="mt-4 h-32" />
         ) : attendance.isError && !attendance.data ? (
-          <p className="mt-4 text-[15px] text-[var(--danger)]">
+          <Alert className="mt-4">
             {trpcErrorMessage(attendance.error, "Couldn't load events.")} It
             retries every few seconds.
-          </p>
+          </Alert>
         ) : (attendance.data?.length ?? 0) === 0 ? (
           <EmptyState className="mt-4">
             No events yet. Add them under Events, with the points each is

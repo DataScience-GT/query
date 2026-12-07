@@ -49,6 +49,13 @@ type MemberJudge = {
   userId: string;
   judgeId: string;
   displayName: string;
+  /**
+   * The judge roster row (`judge.id`) behind this member, which is also what
+   * their check-in pass carries. Null for staff judging with no roster row.
+   */
+  rosterId: string | null;
+  /** When staff checked them in at the registration desk, or null. */
+  checkedInAt: Date | null;
 };
 
 export type GuestJudge = {
@@ -89,6 +96,37 @@ export function asJudge(principal: DeskPrincipal): Judge | null {
     judgeId: principal.judgeId,
     displayName: principal.displayName,
   };
+}
+
+export const JUDGE_NOT_CHECKED_IN =
+  "Check in at the registration desk before you start judging.";
+
+/** Staff can open the desk without applying, but they have no pass to show. */
+export const JUDGE_NOT_ON_ROSTER =
+  "You are not on this edition's judge roster. Ask an organizer to add you as a judge, then check in at the registration desk.";
+
+/**
+ * Whether the person at the desk has been seen at the registration desk. Guests
+ * are let in by an organizer instead (GuestJudge.admitted), so they pass here.
+ * Staff are judges like anyone: with no roster row they have nothing to check
+ * in, so they do not pass either.
+ */
+export const isCheckedIn = (judge: Judge) =>
+  judge.kind === "guest" || judge.checkedInAt !== null;
+
+/**
+ * The one gate in front of everything a member judge writes at the desk. Reads
+ * stay open so the judge can see the desk and their pass.
+ */
+export function assertJudgeCheckedIn(judge: Judge) {
+  if (isCheckedIn(judge)) return;
+  throw new TRPCError({
+    code: "FORBIDDEN",
+    message:
+      judge.kind === "member" && judge.rosterId === null
+        ? JUDGE_NOT_ON_ROSTER
+        : JUDGE_NOT_CHECKED_IN,
+  });
 }
 
 /** One cookie's value from a Cookie header, or null. */
@@ -142,7 +180,11 @@ export async function resolveMemberJudge(
   input: { userId: string; hackathonId: string; userName?: string | null },
 ): Promise<MemberJudge | null> {
   const [rostered] = await db
-    .select({ name: judges.name })
+    .select({
+      id: judges.id,
+      name: judges.name,
+      checkedInAt: judges.checkedInAt,
+    })
     .from(judges)
     .where(
       and(
@@ -221,6 +263,8 @@ export async function resolveMemberJudge(
     userId: input.userId,
     judgeId: judge.id,
     displayName: judge.displayName,
+    rosterId: rostered?.id ?? null,
+    checkedInAt: rostered?.checkedInAt ?? null,
   };
 }
 
@@ -545,17 +589,21 @@ export async function activateRoomLink(
       userName: input.userName,
     });
     if (member) {
-      await db.transaction((tx) =>
-        seatJudge(
-          tx,
-          {
-            judgeId: member.judgeId,
-            roomId: link.roomId,
-            hackathonId: link.hackathonId,
-          },
-          now,
-        ),
-      );
+      // A judge staff have not checked in is not counted as in the room, the
+      // way joinRoom refuses them a seat: the desk tells them why.
+      if (member.checkedInAt) {
+        await db.transaction((tx) =>
+          seatJudge(
+            tx,
+            {
+              judgeId: member.judgeId,
+              roomId: link.roomId,
+              hackathonId: link.hackathonId,
+            },
+            now,
+          ),
+        );
+      }
       return {
         kind: "member",
         hackathonId: link.hackathonId,

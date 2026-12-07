@@ -45,6 +45,16 @@ export const judges = pgTable(
     canAttendInPerson: boolean("can_attend_in_person"),
     whyJudge: text("why_judge"),
     isActive: boolean("is_active").notNull().default(false),
+    // Set when staff see the judge at the registration desk, by pass scan or by
+    // hand. Stamped once, so it keeps the time of arrival; a judge who is not
+    // checked in cannot grade (assertJudgeCheckedIn).
+    checkedInAt: timestamp("checked_in_at", { withTimezone: true }),
+    // The staff member who checked them in. Null once that account is deleted
+    // (set null), and cleared with the stamp on an undo: the audit log
+    // (judge.checkIn, judge.undoCheckIn) is what keeps who did it.
+    checkedInById: text("checked_in_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },

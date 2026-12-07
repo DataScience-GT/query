@@ -13,7 +13,6 @@ import {
 import { UserPlus, Copy, ChevronDown } from "lucide-react";
 import { Alert } from "@query/ui/Alert";
 import {
-  body,
   btnDanger,
   btnInk,
   btnSecondary,
@@ -27,6 +26,7 @@ import {
 import { FormInput } from "@query/ui/FormInput";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
 import { EmptyState } from "@query/ui/EmptyState";
+import { Skeleton } from "@query/ui/Skeleton";
 
 type StatusFilter = "all" | "waiting" | "approved" | "unanswered";
 
@@ -216,6 +216,12 @@ export function JudgesTab({ hackathonId }: { hackathonId: string }) {
     onError: (e) => setError(e.message),
   });
 
+  // The registration desk by hand, for a judge with no phone to show a pass.
+  const setCheckedIn = trpc.judge.setCheckedIn.useMutation({
+    onSuccess: refresh,
+    onError: (e) => setError(e.message),
+  });
+
   const removeJudge = trpc.judge.remove.useMutation({
     onSuccess: refresh,
     onError: (e) => setError(e.message),
@@ -227,22 +233,23 @@ export function JudgesTab({ hackathonId }: { hackathonId: string }) {
       : `${window.location.origin}/judge/register?hackathonId=${hackathonId}`;
 
   if (isLoading) {
-    return <p className={`py-16 ${body}`}>Loading judges…</p>;
+    return <Skeleton className="my-16 h-40" />;
   }
 
   if (isError) {
     return (
-      <p className={`py-16 ${body}`}>
+      <Alert className="my-16">
         {trpcErrorMessage(listError, "Could not load the judges.")}{" "}
         <button type="button" onClick={() => refetch()} className={textLink}>
           Try again
         </button>
-      </p>
+      </Alert>
     );
   }
 
   const roster = judges ?? [];
   const approved = roster.filter((j) => j.isActive).length;
+  const checkedIn = roster.filter((j) => j.isActive && j.checkedInAt).length;
   const unanswered = roster.filter((j) => j.canAttendInPerson == null).length;
   const shown = roster.filter((j) =>
     filter === "all"
@@ -260,12 +267,15 @@ export function JudgesTab({ hackathonId }: { hackathonId: string }) {
         <div>
           <h2 className={sectionTitle}>Judges</h2>
           <p className={`mt-2 ${meta}`}>
-            {approved} approved · {roster.length - approved} waiting
+            {approved} approved · {checkedIn} checked in ·{" "}
+            {roster.length - approved} waiting
           </p>
           <p className={`mt-1 max-w-xl ${meta}`}>
             Approved judges sign in and pick a room or table on their judge
-            desk. Guest judges scan the QR code at a room or table instead and
-            are not listed here.
+            desk, but cannot grade until you check them in: scan their pass at
+            the check-in desk, or use Check in below for a judge with no phone.
+            Guest judges scan the QR code at a room or table instead and are
+            not listed here.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -419,9 +429,18 @@ export function JudgesTab({ hackathonId }: { hackathonId: string }) {
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-4 shrink-0">
-                    <span className={status(judge.isActive ? "success" : "warning")}>
-                      {judge.isActive ? "Approved" : "Waiting"}
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:shrink-0">
+                    <span className="flex items-center gap-4 sm:min-w-56">
+                      <span className={`${status(judge.isActive ? "success" : "warning")} whitespace-nowrap`}>
+                        {judge.isActive ? "Approved" : "Waiting"}
+                      </span>
+                      {judge.isActive && (
+                        <span
+                          className={`${status(judge.checkedInAt ? "success" : "neutral")} whitespace-nowrap`}
+                        >
+                          {judge.checkedInAt ? "Checked in" : "Not checked in"}
+                        </span>
+                      )}
                     </span>
                     <button
                       type="button"
@@ -437,6 +456,23 @@ export function JudgesTab({ hackathonId }: { hackathonId: string }) {
                         className={isOpen ? "rotate-180" : undefined}
                       />
                     </button>
+                    {judge.isActive && (
+                      <button
+                        type="button"
+                        disabled={readOnly || setCheckedIn.isPending}
+                        title={readOnly ? READ_ONLY_TITLE : undefined}
+                        onClick={() =>
+                          setCheckedIn.mutate({
+                            hackathonId,
+                            judgeId: judge.id,
+                            checkedIn: !judge.checkedInAt,
+                          })
+                        }
+                        className={btnSecondary}
+                      >
+                        {judge.checkedInAt ? "Undo check-in" : "Check in"}
+                      </button>
+                    )}
                     <button
                       type="button"
                       disabled={readOnly || setActive.isPending}

@@ -14,6 +14,8 @@ import {
   Download,
 } from "lucide-react";
 import { Alert } from "@query/ui/Alert";
+import { EmptyState } from "@query/ui/EmptyState";
+import { Skeleton } from "@query/ui/Skeleton";
 import {
   body,
   btnDanger,
@@ -37,9 +39,19 @@ import { MASS_EMAIL_BATCH } from "@query/api/email-limits";
  *  (see adminGetAttendees), so the roster is also kept small by row count. */
 const PAGE_SIZE = 50;
 
+const NO_SCHOOL = "No school given";
+
+/** School is typed free text, so a dropdown option's label is the most common
+ *  spelling of a group and can change under a pick. Compared folded, as the
+ *  server groups them: its edge-whitespace set is the one String.trim strips
+ *  (EDGE_WHITESPACE, kept equal by a test). */
+const sameSchool = (a: string, b: string) =>
+  a.trim().toLowerCase() === b.trim().toLowerCase();
+
 import { RegistrationControls } from "./RegistrationControls";
 import { AcceptanceWaves } from "./AcceptanceWaves";
 import { AttendeeStats } from "./AttendeeStats";
+import { EXPERIENCE_OPTIONS } from "@/components/hackathon/InterestForm";
 import { StatusBadge } from "@/components/hackathon/StatusBadge";
 import { useDebounced } from "./points/use-debounced";
 import type { HackathonStatus, ParticipantStatus } from "@query/db/constants";
@@ -54,6 +66,9 @@ const DATE_TIME = { year: "numeric", month: "numeric", day: "numeric", hour: "nu
 
 const yesNoCell = (v: boolean | null) =>
   v == null ? "Not asked" : v ? "Yes" : "No";
+
+const experienceLabel = (value: string | null) =>
+  EXPERIENCE_OPTIONS.find((o) => o.value === value)?.label ?? "—";
 
 const detailLabel = "text-[13px] font-medium text-[var(--text-subtle)] mb-1";
 const detailValue = "text-sm text-[var(--text-primary)]";
@@ -98,19 +113,29 @@ export function AttendeesTab({
   );
   // Accepted and silent: the seats worth chasing before the event.
   const [unconfirmedOnly, setUnconfirmedOnly] = useState(false);
+  // One college at a time; "" is the applicants who gave none.
+  const [schoolFilter, setSchoolFilter] = useState<string | null>(null);
 
   // Typing straight into the query would fire a request per keystroke against
   // a table this size. 300ms is below the point where the list feels detached
   // from the box.
   const debouncedSearch = useDebounced(searchQuery, 300);
 
-  const query = {
+  // Everything but the college, which is what the dropdown counts under: the
+  // other colleges stay listed while one is picked.
+  const baseFilter = {
     hackathonId,
-    limit: PAGE_SIZE,
-    offset: page * PAGE_SIZE,
     search: debouncedSearch.trim() || undefined,
     status: statusFilter === "all" ? undefined : statusFilter,
     unconfirmedOnly: unconfirmedOnly || undefined,
+  };
+  // What the list, select-all and the CSV all send, so they cannot disagree.
+  const filter = { ...baseFilter, school: schoolFilter ?? undefined };
+
+  const query = {
+    ...filter,
+    limit: PAGE_SIZE,
+    offset: page * PAGE_SIZE,
   };
 
   const { data, isLoading, isFetching, isError, error, refetch } =
@@ -135,6 +160,10 @@ export function AttendeesTab({
       { hackathonId },
       { enabled: announced },
     );
+  const { data: schools } = trpc.hackathon.adminApplicantSchools.useQuery(
+    baseFilter,
+    { enabled: !announced, placeholderData: (previous) => previous },
+  );
 
   const attendees = data?.attendees;
 
@@ -155,6 +184,8 @@ export function AttendeesTab({
             }
           : previous,
       );
+      // Under a status filter the counts move with the status.
+      utils.hackathon.adminApplicantSchools.invalidate();
       utils.hackathon.analytics.invalidate({ hackathonId });
       utils.hackathon.getById.invalidate({ id: hackathonId });
       utils.hackathon.listAll.invalidate();
@@ -173,6 +204,7 @@ export function AttendeesTab({
         // A bulk action can move rows out of the current filter, so unlike the
         // single-row path this genuinely has to refetch the page.
         utils.hackathon.adminGetAttendees.invalidate();
+        utils.hackathon.adminApplicantSchools.invalidate();
         utils.hackathon.analytics.invalidate({ hackathonId });
         utils.hackathon.getById.invalidate({ id: hackathonId });
         utils.hackathon.listAll.invalidate();
@@ -214,15 +246,13 @@ export function AttendeesTab({
   };
 
   if (isLoading)
-    return <p className={`py-16 ${body}`}>Loading registrations…</p>;
+    return <Skeleton className="my-16 h-48" />;
 
   // Without this a failed fetch renders as "No matching registrations.".
   if (isError && !data)
     return (
       <div className="flex flex-col items-start gap-4 py-8">
-        <p className="border-l-2 border-[var(--danger)] pl-3 text-[15px] text-[var(--danger)]">
-          Couldn&apos;t load registrations. {error.message}
-        </p>
+        <Alert rule>Couldn&apos;t load registrations. {error.message}</Alert>
         <button
           type="button"
           onClick={() => refetch()}
@@ -249,12 +279,7 @@ export function AttendeesTab({
       ReturnType<typeof utils.hackathon.exportAttendees.fetch>
     >;
     try {
-      all = await utils.hackathon.exportAttendees.fetch({
-        hackathonId,
-        search: debouncedSearch.trim() || undefined,
-        status: statusFilter === "all" ? undefined : statusFilter,
-        unconfirmedOnly: unconfirmedOnly || undefined,
-      });
+      all = await utils.hackathon.exportAttendees.fetch(filter);
     } catch (error) {
       setBulkError(error instanceof Error ? error.message : "Export failed");
       setExporting(false);
@@ -374,6 +399,7 @@ export function AttendeesTab({
   // tally and the Emailed column, so it refetches rather than patching a row.
   const refreshAfterAccept = () => {
     utils.hackathon.adminGetAttendees.invalidate();
+    utils.hackathon.adminApplicantSchools.invalidate();
     utils.hackathon.analytics.invalidate({ hackathonId });
     utils.hackathon.getById.invalidate({ id: hackathonId });
     utils.hackathon.listAll.invalidate();
@@ -392,7 +418,7 @@ export function AttendeesTab({
     const ids = Array.from(selectedIds);
     if (
       !await confirmDialog(
-        `Approve ${ids.length} applicant(s) and send each an acceptance email?\n\nAcceptance emails cannot be unsent.`,
+        `Approve ${ids.length} ${ids.length === 1 ? "applicant" : "applicants"} and send each an acceptance email?\n\nAcceptance emails cannot be unsent.`,
       )
     )
       return;
@@ -513,12 +539,7 @@ export function AttendeesTab({
   const selectAllMatching = async () => {
     setBulkError(null);
     try {
-      const ids = await utils.hackathon.adminGetAttendeeIds.fetch({
-        hackathonId,
-        search: debouncedSearch.trim() || undefined,
-        status: statusFilter === "all" ? undefined : statusFilter,
-        unconfirmedOnly: unconfirmedOnly || undefined,
-      });
+      const ids = await utils.hackathon.adminGetAttendeeIds.fetch(filter);
       setSelectedIds(new Set(ids));
       setSelectedAllMatching(true);
     } catch (error) {
@@ -573,6 +594,26 @@ export function AttendeesTab({
     setSelectedAllMatching(false);
   };
 
+  const changeSchool = (next: string | null) => {
+    setSchoolFilter(next);
+    setPage(0);
+    setSelectedIds(new Set());
+    setSelectedAllMatching(false);
+  };
+
+  const isPickedSchool = (school: string) =>
+    schoolFilter !== null && sameSchool(school, schoolFilter);
+  // A picked college whose last applicant just left the counts (a search, a
+  // status) stays on screen at zero, or the filter would have no way off.
+  const counted = schools ?? [];
+  const schoolRows =
+    schoolFilter !== null && !counted.some((row) => isPickedSchool(row.school))
+      ? [...counted, { school: schoolFilter, count: 0 }]
+      : counted;
+  // Options are addressed by position, since the labels are free text and
+  // "" (no school) cannot also stand for "All colleges".
+  const pickedSchool = schoolRows.findIndex((row) => isPickedSchool(row.school));
+
   const th = "px-3 py-2.5 text-[13px] font-medium text-[var(--text-subtle)]";
   const rowAction =
     "rounded-[var(--radius-sm)] border border-[var(--border-medium)] px-2.5 py-1 text-[13px] font-semibold text-[var(--text-primary)] hover:border-[var(--border-hover)] hover:bg-[var(--bg-primary)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
@@ -582,6 +623,476 @@ export function AttendeesTab({
     "rounded-[var(--radius-sm)] border border-[var(--danger)]/40 px-2.5 py-1 text-[13px] font-semibold text-[var(--danger)] hover:bg-[var(--danger-glow)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
   const detailGroup =
     "border-t border-[var(--border-subtle)] pt-3 text-[13px] font-semibold text-[var(--text-primary)]";
+
+  type Attendee = (typeof filteredAttendees)[number];
+
+  const renderApplicant = (attendee: Attendee) => (
+    <div className="flex items-center gap-3">
+      <Image
+        src={
+          attendee.user?.image || "/avatars/default.svg"
+        }
+        alt="Avatar"
+        width={32}
+        height={32}
+        className="rounded-full bg-[var(--bg-secondary)] shrink-0"
+      />
+      <div className="min-w-0 break-words">
+        <p className="text-[15px] font-semibold text-[var(--text-primary)]">
+          {attendee.firstName && attendee.lastName
+            ? `${attendee.firstName} ${attendee.lastName}`
+            : attendee.user?.name || "Unknown user"}
+        </p>
+        <p className={meta}>
+          {attendee.user?.email || "No email"}
+        </p>
+      </div>
+    </div>
+  );
+
+  const renderStatus = (attendee: Attendee) => (
+    <>
+    <StatusBadge status={attendee.registrationStatus} />
+    {/* Only an accepted hacker has anything to confirm. */}
+    {attendee.registrationStatus === "approved" && (
+      <p className="mt-1">
+        {attendee.attendanceConfirmedAt ? (
+          <span
+            className={statusPill("success")}
+            title={venueFormat(attendee.attendanceConfirmedAt, DATE_TIME)}
+          >
+            Confirmed
+          </span>
+        ) : (
+          <span className={meta}>Not confirmed</span>
+        )}
+      </p>
+    )}
+    </>
+  );
+
+  const renderEmailed = (attendee: Attendee) => (
+    <>
+    {/* Approved with no mail is the state worth seeing:
+        silent approvals, waves and walk-ins all land here. */}
+    {attendee.acceptanceEmailSentAt ? (
+      <span
+        className="tabular-nums text-[var(--text-muted)]"
+        title={venueFormat(attendee.acceptanceEmailSentAt, DATE_TIME)}
+      >
+        {venueFormat(attendee.acceptanceEmailSentAt)}
+      </span>
+    ) : attendee.registrationStatus === "approved" ? (
+      <span className={statusPill("warning")}>
+        Not emailed
+      </span>
+    ) : (
+      <span className="text-[var(--text-subtle)]">—</span>
+    )}
+    </>
+  );
+
+  const renderSchool = (attendee: Attendee) => (
+    <>
+      <p className="text-[var(--text-primary)] max-w-[200px] truncate">
+        {attendee.school || "—"}
+      </p>
+      <p className={`truncate max-w-[200px] ${meta}`}>
+        {attendee.major || "—"}
+      </p>
+    </>
+  );
+
+  // One set of buttons for the table row and the phone card.
+  const renderActions = (attendee: Attendee) => (
+    <>
+      {/* The primary approve tells the hacker. Somebody
+          already approved without the mail still gets the
+          button, as the way to send it later; once the
+          marker is set there is nothing left to send. */}
+      {attendee.registrationStatus !== "checked_in" &&
+        !(
+          attendee.registrationStatus === "approved" &&
+          attendee.acceptanceEmailSentAt
+        ) && (
+          <button
+            type="button"
+            onClick={() =>
+              handleAcceptAndEmail(
+                attendee.id,
+                attendee.user?.email ?? undefined,
+              )
+            }
+            disabled={
+              readOnly ||
+              updateStatus.isPending ||
+              emailSending
+            }
+            title={
+              readOnly
+                ? READ_ONLY_TITLE
+                : "Approve and send the acceptance email. It cannot be unsent."
+            }
+            className={rowActionPrimary}
+          >
+            {attendee.registrationStatus === "approved"
+              ? "Email acceptance"
+              : "Accept + email"}
+          </button>
+        )}
+      {attendee.registrationStatus !== "approved" && (
+        <button
+          type="button"
+          onClick={() =>
+            handleStatusUpdate(attendee.id, "approved")
+          }
+          disabled={readOnly || updateStatus.isPending}
+          title={
+            readOnly
+              ? READ_ONLY_TITLE
+              : "Sets the status only. No email is sent."
+          }
+          className={rowAction}
+        >
+          Approve (no email)
+        </button>
+      )}
+      {attendee.registrationStatus !== "waitlisted" && (
+        <button
+          type="button"
+          onClick={() =>
+            handleStatusUpdate(attendee.id, "waitlisted")
+          }
+          disabled={readOnly || updateStatus.isPending}
+          title={readOnly ? READ_ONLY_TITLE : "Waitlist"}
+          className={rowAction}
+        >
+          Waitlist
+        </button>
+      )}
+      {/* Checking somebody in by hand. The door scan does
+          this on its own, but it needs an event to scan
+          them into — and submitting a project requires the
+          status, so there has to be a path that does not
+          depend on the schedule existing yet. Offered only
+          for people who have been accepted; the server
+          refuses the rest. */}
+      {attendee.registrationStatus === "approved" && (
+        <button
+          type="button"
+          onClick={() =>
+            handleStatusUpdate(attendee.id, "checked_in")
+          }
+          disabled={readOnly || updateStatus.isPending}
+          title={readOnly ? READ_ONLY_TITLE : "Check in"}
+          className={rowAction}
+        >
+          Check in
+        </button>
+      )}
+      {attendee.registrationStatus !== "rejected" && (
+        <button
+          type="button"
+          onClick={() =>
+            handleStatusUpdate(attendee.id, "rejected")
+          }
+          disabled={readOnly || updateStatus.isPending}
+          title={readOnly ? READ_ONLY_TITLE : "Reject"}
+          className={rowActionDanger}
+        >
+          Reject
+        </button>
+      )}
+    </>
+  );
+
+  const renderDetails = (attendee: Attendee) => {
+    const schoolLevel = [attendee.school, attendee.levelOfStudy]
+      .filter(Boolean)
+      .join(" · ");
+    const year = attendee.graduationYear;
+    const majorYear =
+      attendee.major && year
+        ? `${attendee.major} (class of ${year})`
+        : attendee.major || (year ? `Class of ${year}` : "");
+    return (
+      <div className="px-4 py-6 md:px-8 whitespace-normal">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <div className="space-y-4">
+            <h4 className={detailGroup}>
+              Application details
+            </h4>
+            {(schoolLevel || majorYear) && (
+              <div>
+                <p className={detailLabel}>Education</p>
+                {schoolLevel && (
+                  <p className="text-sm text-[var(--text-primary)]">
+                    {schoolLevel}
+                  </p>
+                )}
+                {majorYear && (
+                  <p className="text-sm text-[var(--text-muted)]">
+                    {majorYear}
+                  </p>
+                )}
+              </div>
+            )}
+            <div>
+              <p className={detailLabel}>Personal</p>
+              <p className="text-sm text-[var(--text-primary)]">
+                {[
+                  attendee.age ? `${attendee.age} years old` : null,
+                  attendee.gender || "Not specified",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+              {attendee.country && (
+                <p className="text-sm text-[var(--text-primary)]">
+                  {attendee.country}
+                </p>
+              )}
+              {attendee.phone && (
+                <p className="text-sm tabular-nums text-[var(--text-muted)] mt-1">
+                  {attendee.phone}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <h4 className={detailGroup}>
+              Logistics and links
+            </h4>
+            <div className="flex flex-wrap gap-4">
+              {/* A resume uploaded in the portal is stored
+                  apart from the application, so the row's
+                  own URL is empty for those people. The
+                  route serves it to staff by user id. */}
+              {(attendee.resumeUrl ||
+                attendee.hasStoredResume) && (
+                <a
+                  href={
+                    attendee.resumeUrl ||
+                    `/api/resume/${attendee.userId}`
+                  }
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={textLink}
+                >
+                  Resume
+                  <ExternalLink
+                    size={14}
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                </a>
+              )}
+              {attendee.githubUrl && (
+                <a
+                  href={attendee.githubUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={textLink}
+                >
+                  GitHub
+                  <ExternalLink
+                    size={14}
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                </a>
+              )}
+              {attendee.linkedinUrl && (
+                <a
+                  href={attendee.linkedinUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={textLink}
+                >
+                  LinkedIn
+                  <ExternalLink
+                    size={14}
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                </a>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-4 pt-2">
+              <Detail label="Shirt size">
+                {attendee.shirtSize || "N/A"}
+              </Detail>
+              <Detail label="Dietary">
+                {(attendee.dietaryRestrictions || []).join(
+                  ", ",
+                ) || "None"}
+              </Detail>
+            </div>
+            {(attendee.emergencyContact || attendee.emergencyPhone) && (
+              <div>
+                <p className={detailLabel}>Emergency contact</p>
+                {attendee.emergencyContact && (
+                  <p className="text-sm text-[var(--text-primary)]">
+                    {attendee.emergencyContact}
+                  </p>
+                )}
+                {attendee.emergencyPhone && (
+                  <p className="text-sm tabular-nums text-[var(--text-muted)]">
+                    {attendee.emergencyPhone}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-4 lg:col-span-1 md:col-span-2">
+            <h4 className={detailGroup}>Questionnaire</h4>
+            <Detail label="Hackathons attended" className="text-sm tabular-nums text-[var(--text-primary)]">
+              {attendee.hackathonsAttended ?? 0}
+            </Detail>
+            <Detail label="What do they hope to learn or gain?" className={detailQuote}>
+              {attendee.whyAttend
+                ? `"${attendee.whyAttend}"`
+                : "No answer provided."}
+            </Detail>
+            <div className="grid grid-cols-1 gap-4">
+            <Detail label="Georgia Tech student">
+              {yesNoCell(attendee.isGtStudent)}
+            </Detail>
+            <Detail label="DS@GT member">
+              {yesNoCell(attendee.isDsgtMember)}
+            </Detail>
+            <Detail label="Been to Hacklytics before">
+              {yesNoCell(attendee.attendedHacklyticsBefore)}
+            </Detail>
+            <Detail label="U.S. citizen">
+              {attendee.usCitizen || "Not asked"}
+            </Detail>
+            <Detail label="Track interest">
+              {attendee.trackInterest || "Not asked"}
+            </Detail>
+            <Detail label="Heard about us">
+              {attendee.referralSource || "Not asked"}
+            </Detail>
+            </div>
+            <Detail label="Journey in tech" className={detailQuote}>
+              {attendee.techJourney || "Not asked"}
+            </Detail>
+            <Detail label="Most helpful feedback" className={detailQuote}>
+              {attendee.helpfulFeedback || "Not asked"}
+            </Detail>
+            <Detail label="What they would build" className={detailQuote}>
+              {attendee.dreamBuild || "Not asked"}
+            </Detail>
+            <Detail label="Anything else" className={detailQuote}>
+              {attendee.anythingElse || "Not asked"}
+            </Detail>
+            <h4 className={detailGroup}>Travel</h4>
+            <div className="grid grid-cols-1 gap-4">
+            <Detail label="Travel reimbursement">
+              {yesNoCell(attendee.travelReimbursement)}
+            </Detail>
+            <Detail label="Coming from">
+              {[attendee.travelFromCity, attendee.travelFromState, attendee.travelFromCountry].filter(Boolean).join(", ") || "Not asked"}
+            </Detail>
+            <Detail label="Distance">
+              {attendee.travelDistance || "Not asked"}
+            </Detail>
+            <Detail label="Method">
+              {attendee.travelMethod || "Not asked"}
+            </Detail>
+            <Detail label="Fasting for Ramadan">
+              {attendee.ramadanFasting || "Not asked"}
+            </Detail>
+            <Detail label="Discord">
+              {attendee.discordUsername
+                ? `@${attendee.discordUsername}`
+                : "Not linked"}
+            </Detail>
+            <Detail label="Food group">
+              {foodGroupByKey(attendee.foodGroup)?.name ??
+                "Not assigned"}
+            </Detail>
+            <Detail label="Ramadan role">
+              {attendee.ramadanRoleOptIn ? "Opted in" : "No"}
+            </Detail>
+            </div>
+            <h4 className={detailGroup}>Just for fun</h4>
+            <div className="grid grid-cols-1 gap-4">
+            <Detail label="Favorite flower">
+              {attendee.favoriteFlower || "Not asked"}
+            </Detail>
+            <Detail label="Favorite snack">
+              {attendee.favoriteSnack || "Not asked"}
+            </Detail>
+            <Detail label="Excitement (1-10)" className="text-sm tabular-nums text-[var(--text-primary)]">
+              {attendee.excitement ?? "Not asked"}
+            </Detail>
+            </div>
+
+            <div className="pt-4 flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)]">
+              <span className="mr-1 text-[13px] font-medium text-[var(--text-subtle)]">
+                Decision
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  handleStatusUpdate(attendee.id, "approved")
+                }
+                disabled={
+                  readOnly ||
+                  updateStatus.isPending ||
+                  attendee.registrationStatus === "approved"
+                }
+                title={
+                  readOnly
+                    ? READ_ONLY_TITLE
+                    : "Sets the status only. No email is sent; use Accept and email to notify."
+                }
+                className={rowAction}
+              >
+                Approve without email
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  handleStatusUpdate(
+                    attendee.id,
+                    "waitlisted",
+                  )
+                }
+                disabled={
+                  readOnly ||
+                  updateStatus.isPending ||
+                  attendee.registrationStatus === "waitlisted"
+                }
+                title={readOnly ? READ_ONLY_TITLE : undefined}
+                className={rowAction}
+              >
+                Waitlist
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  handleStatusUpdate(attendee.id, "rejected")
+                }
+                disabled={
+                  readOnly ||
+                  updateStatus.isPending ||
+                  attendee.registrationStatus === "rejected"
+                }
+                title={readOnly ? READ_ONLY_TITLE : undefined}
+                className={rowActionDanger}
+              >
+                Reject
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-8">
@@ -602,11 +1113,11 @@ export function AttendeesTab({
             them apply.
           </p>
           {interestLoading ? (
-            <p className={body}>Loading this edition&apos;s list…</p>
+            <Skeleton className="h-24" />
           ) : (interestRows?.length ?? 0) === 0 ? (
-            <p className={body}>
+            <EmptyState>
               Nobody has joined this edition yet. The public form writes here.
-            </p>
+            </EmptyState>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
@@ -627,15 +1138,15 @@ export function AttendeesTab({
                       className="border-b border-[var(--border-subtle)] hover:bg-[var(--bg-secondary)] transition-colors"
                     >
                       <td className="py-2.5 pr-3 text-[var(--text-primary)]">
-                        {row.name ?? "—"}
+                        {row.name || "—"}
                       </td>
                       <td className="px-3 py-2.5">{row.email}</td>
-                      <td className="px-3 py-2.5">{row.school ?? "—"}</td>
-                      <td className="px-3 py-2.5">{row.country ?? "—"}</td>
+                      <td className="px-3 py-2.5">{row.school || "—"}</td>
+                      <td className="px-3 py-2.5">{row.country || "—"}</td>
                       <td className="px-3 py-2.5 text-right tabular-nums">
                         {row.graduationYear ?? "—"}
                       </td>
-                      <td className="px-3 py-2.5">{row.experience ?? "—"}</td>
+                      <td className="px-3 py-2.5">{experienceLabel(row.experience)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -660,6 +1171,7 @@ export function AttendeesTab({
             {matching === 0
               ? "No matching registrations."
               : `Showing ${page * PAGE_SIZE + 1}-${page * PAGE_SIZE + filteredAttendees.length} of ${matching}`}
+            {schoolFilter !== null && ` · ${schoolFilter || NO_SCHOOL}`}
             {isFetching && " · updating…"}
           </p>
         </div>
@@ -729,7 +1241,9 @@ export function AttendeesTab({
           {selectedAllMatching ? (
             <>
               <span className="tabular-nums">
-                All {selectedIds.size} matching applicant(s) are selected.
+                All {selectedIds.size} matching{" "}
+                {selectedIds.size === 1 ? "applicant is" : "applicants are"}{" "}
+                selected.
               </span>
               <button
                 type="button"
@@ -785,6 +1299,29 @@ export function AttendeesTab({
             className={input}
           />
         </div>
+        {schoolRows.length > 0 && (
+          <div className="w-64 max-w-full">
+            <select
+              aria-label="Filter by college"
+              value={pickedSchool < 0 ? "" : pickedSchool}
+              onChange={(e) =>
+                changeSchool(
+                  e.target.value === ""
+                    ? null
+                    : (schoolRows[Number(e.target.value)]?.school ?? null),
+                )
+              }
+              className={`${input} cursor-pointer`}
+            >
+              <option value="">All colleges</option>
+              {schoolRows.map((row, i) => (
+                <option key={row.school} value={i}>
+                  {row.school || NO_SCHOOL} ({row.count})
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <button
           type="button"
           aria-pressed={unconfirmedOnly}
@@ -800,24 +1337,124 @@ export function AttendeesTab({
           refetch after a filter, page or search change would otherwise show
           them as if they were the new results. */}
       {isError && data && (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 border-l-2 border-[var(--danger)] pl-3"
-        >
-          <p className="text-[15px] text-[var(--danger)]">
-            Couldn&apos;t load these results. The rows below are from before.
-          </p>
-          <button
-            type="button"
-            onClick={() => refetch()}
-            className={btnSecondary}
-          >
+        <Alert rule>
+          Couldn&apos;t load these results. The rows below are from before.{" "}
+          <button type="button" onClick={() => refetch()} className={textLink}>
             Try again
           </button>
-        </div>
+        </Alert>
       )}
 
-      <div className="overflow-x-auto border-t border-[var(--border-subtle)]">
+      {/* Phones get a card per applicant: the table is wider than the screen
+          and scrolls Status and Actions out of sight. */}
+      <ul className="border-t border-[var(--border-subtle)] md:hidden">
+        {filteredAttendees.length === 0 ? (
+          <li className={`px-3 py-12 ${body}`}>
+            No registrations match this search or filter.
+          </li>
+        ) : (
+          <>
+            <li className="border-b border-[var(--border-subtle)] px-3 py-3">
+              <label className="flex items-center gap-3 text-[13px] font-medium text-[var(--text-subtle)]">
+                <input
+                  type="checkbox"
+                  aria-label="Select all on this page"
+                  checked={pageFullySelected}
+                  onChange={selectAllVisible}
+                  className="w-4 h-4 rounded-sm accent-[var(--accent)] cursor-pointer"
+                />
+                Select all on this page
+              </label>
+            </li>
+            {filteredAttendees.map((attendee) => {
+              const open = expandedRow === attendee.id;
+              const who =
+                attendee.user?.name || attendee.user?.email || "applicant";
+              return (
+                <li
+                  key={attendee.id}
+                  className={`border-b border-[var(--border-subtle)] ${
+                    selectedIds.has(attendee.id) ? "bg-[var(--accent-dim)]" : ""
+                  }`}
+                >
+                  <div className="flex items-start gap-3 px-3 py-3">
+                    <label className="-m-2 p-2">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(attendee.id)}
+                        onChange={() => toggleSelect(attendee.id)}
+                        aria-label={`Select ${who}`}
+                        className="block w-4 h-4 rounded-sm accent-[var(--accent)] cursor-pointer"
+                      />
+                    </label>
+                    <div className="min-w-0 flex-1 space-y-3">
+                      {renderApplicant(attendee)}
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                        <div>{renderStatus(attendee)}</div>
+                        {(attendee.acceptanceEmailSentAt ||
+                          attendee.registrationStatus === "approved") && (
+                          <div className="text-[13px]">
+                            {attendee.acceptanceEmailSentAt && (
+                              <span className={meta}>Emailed </span>
+                            )}
+                            {renderEmailed(attendee)}
+                          </div>
+                        )}
+                      </div>
+                      {(attendee.school || attendee.major) && (
+                        <div className="min-w-0">
+                          {attendee.school && (
+                            <p className="text-[var(--text-primary)] truncate">
+                              {attendee.school}
+                            </p>
+                          )}
+                          {attendee.major && (
+                            <p className={`truncate ${meta}`}>{attendee.major}</p>
+                          )}
+                        </div>
+                      )}
+                      <p className={`tabular-nums ${meta}`}>
+                        Applied {venueFormat(attendee.registeredAt)}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {renderActions(attendee)}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      aria-label={`${open ? "Collapse" : "Expand"} details for ${who}`}
+                      onClick={() => toggleExpanded(attendee.id)}
+                      className="-m-2 p-2"
+                    >
+                      {open ? (
+                        <ChevronUp
+                          size={16}
+                          strokeWidth={1.75}
+                          className="text-[var(--text-primary)]"
+                        />
+                      ) : (
+                        <ChevronDown
+                          size={16}
+                          strokeWidth={1.75}
+                          className="text-[var(--text-subtle)]"
+                        />
+                      )}
+                    </button>
+                  </div>
+                  {open && (
+                    <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-secondary)]">
+                      {renderDetails(attendee)}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </>
+        )}
+      </ul>
+
+      <div className="hidden overflow-x-auto border-t border-[var(--border-subtle)] md:block">
         <table className="w-full text-left text-sm whitespace-nowrap min-w-[900px]">
           <thead>
             <tr className="border-b border-[var(--border-subtle)]">
@@ -906,80 +1543,25 @@ export function AttendeesTab({
                       className="px-3 py-3"
                       onClick={() => toggleExpanded(attendee.id)}
                     >
-                      <div className="flex items-center gap-3">
-                        <Image
-                          src={
-                            attendee.user?.image || "/avatars/default.svg"
-                          }
-                          alt="Avatar"
-                          width={32}
-                          height={32}
-                          className="rounded-full bg-[var(--bg-secondary)] shrink-0"
-                        />
-                        <div>
-                          <p className="text-[15px] font-semibold text-[var(--text-primary)]">
-                            {attendee.firstName && attendee.lastName
-                              ? `${attendee.firstName} ${attendee.lastName}`
-                              : attendee.user?.name || "Unknown user"}
-                          </p>
-                          <p className={meta}>
-                            {attendee.user?.email || "No email"}
-                          </p>
-                        </div>
-                      </div>
+                      {renderApplicant(attendee)}
                     </td>
                     <td
                       className="px-3 py-3"
                       onClick={() => toggleExpanded(attendee.id)}
                     >
-                      <StatusBadge status={attendee.registrationStatus} />
-                      {/* Only an accepted hacker has anything to confirm. */}
-                      {attendee.registrationStatus === "approved" && (
-                        <p className="mt-1">
-                          {attendee.attendanceConfirmedAt ? (
-                            <span
-                              className={statusPill("success")}
-                              title={venueFormat(attendee.attendanceConfirmedAt, DATE_TIME)}
-                            >
-                              Confirmed
-                            </span>
-                          ) : (
-                            <span className={meta}>Not confirmed</span>
-                          )}
-                        </p>
-                      )}
+                      {renderStatus(attendee)}
                     </td>
                     <td
                       className="px-3 py-3"
                       onClick={() => toggleExpanded(attendee.id)}
                     >
-                      {/* Approved with no mail is the state worth seeing:
-                          silent approvals, waves and walk-ins all land here. */}
-                      {attendee.acceptanceEmailSentAt ? (
-                        <span
-                          className="tabular-nums text-[var(--text-muted)]"
-                          title={venueFormat(attendee.acceptanceEmailSentAt, DATE_TIME)}
-                        >
-                          {venueFormat(attendee.acceptanceEmailSentAt)}
-                        </span>
-                      ) : attendee.registrationStatus === "approved" ? (
-                        <span className={statusPill("warning")}>
-                          Not emailed
-                        </span>
-                      ) : (
-                        <span className="text-[var(--text-subtle)]">—</span>
-                      )}
+                      {renderEmailed(attendee)}
                     </td>
                     <td
                       className="px-3 py-3"
                       onClick={() => toggleExpanded(attendee.id)}
                     >
-                      <p className="text-[var(--text-primary)] max-w-[200px] truncate">
-                        {attendee.school || "N/A"}
-                      </p>
-                      <p className={`truncate max-w-[200px] ${meta}`}>
-                        {attendee.major || "N/A"}
-                      </p>
+                      {renderSchool(attendee)}
                     </td>
                     <td
                       className="px-3 py-3 text-right tabular-nums text-[var(--text-muted)]"
@@ -988,369 +1570,18 @@ export function AttendeesTab({
                       {venueFormat(attendee.registeredAt)}
                     </td>
                     <td
-                      className="px-3 py-3 text-right"
+                      className="min-w-56 whitespace-normal px-3 py-3 text-right"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <div className="flex items-center justify-end gap-1.5">
-                        {/* The primary approve tells the hacker. Somebody
-                            already approved without the mail still gets the
-                            button, as the way to send it later; once the
-                            marker is set there is nothing left to send. */}
-                        {attendee.registrationStatus !== "checked_in" &&
-                          !(
-                            attendee.registrationStatus === "approved" &&
-                            attendee.acceptanceEmailSentAt
-                          ) && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleAcceptAndEmail(
-                                  attendee.id,
-                                  attendee.user?.email ?? undefined,
-                                )
-                              }
-                              disabled={
-                                readOnly ||
-                                updateStatus.isPending ||
-                                emailSending
-                              }
-                              title={
-                                readOnly
-                                  ? READ_ONLY_TITLE
-                                  : "Approve and send the acceptance email. It cannot be unsent."
-                              }
-                              className={rowActionPrimary}
-                            >
-                              {attendee.registrationStatus === "approved"
-                                ? "Email acceptance"
-                                : "Accept + email"}
-                            </button>
-                          )}
-                        {attendee.registrationStatus !== "approved" && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleStatusUpdate(attendee.id, "approved")
-                            }
-                            disabled={readOnly || updateStatus.isPending}
-                            title={
-                              readOnly
-                                ? READ_ONLY_TITLE
-                                : "Sets the status only. No email is sent."
-                            }
-                            className={rowAction}
-                          >
-                            Approve (no email)
-                          </button>
-                        )}
-                        {attendee.registrationStatus !== "waitlisted" && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleStatusUpdate(attendee.id, "waitlisted")
-                            }
-                            disabled={readOnly || updateStatus.isPending}
-                            title={readOnly ? READ_ONLY_TITLE : "Waitlist"}
-                            className={rowAction}
-                          >
-                            Waitlist
-                          </button>
-                        )}
-                        {/* Checking somebody in by hand. The door scan does
-                            this on its own, but it needs an event to scan
-                            them into — and submitting a project requires the
-                            status, so there has to be a path that does not
-                            depend on the schedule existing yet. Offered only
-                            for people who have been accepted; the server
-                            refuses the rest. */}
-                        {attendee.registrationStatus === "approved" && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleStatusUpdate(attendee.id, "checked_in")
-                            }
-                            disabled={readOnly || updateStatus.isPending}
-                            title={readOnly ? READ_ONLY_TITLE : "Check in"}
-                            className={rowAction}
-                          >
-                            Check in
-                          </button>
-                        )}
-                        {attendee.registrationStatus !== "rejected" && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleStatusUpdate(attendee.id, "rejected")
-                            }
-                            disabled={readOnly || updateStatus.isPending}
-                            title={readOnly ? READ_ONLY_TITLE : "Reject"}
-                            className={rowActionDanger}
-                          >
-                            Reject
-                          </button>
-                        )}
+                      <div className="flex flex-wrap items-center justify-end gap-1.5">
+                        {renderActions(attendee)}
                       </div>
                     </td>
                   </tr>
                   {expandedRow === attendee.id && (
                     <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-secondary)]">
                       <td colSpan={8} className="p-0">
-                        <div className="px-4 py-6 md:px-8 whitespace-normal">
-                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                            <div className="space-y-4">
-                              <h4 className={detailGroup}>
-                                Application details
-                              </h4>
-                              <div>
-                                <p className={detailLabel}>Education</p>
-                                <p className="text-sm text-[var(--text-primary)]">
-                                  {attendee.school} · {attendee.levelOfStudy}
-                                </p>
-                                <p className="text-sm text-[var(--text-muted)]">
-                                  {attendee.major} (class of{" "}
-                                  {attendee.graduationYear})
-                                </p>
-                              </div>
-                              <div>
-                                <p className={detailLabel}>Personal</p>
-                                <p className="text-sm text-[var(--text-primary)]">
-                                  {attendee.age} years old ·{" "}
-                                  {attendee.gender || "Not specified"}
-                                </p>
-                                <p className="text-sm text-[var(--text-primary)]">
-                                  {attendee.country}
-                                </p>
-                                <p className="text-sm tabular-nums text-[var(--text-muted)] mt-1">
-                                  {attendee.phone}
-                                </p>
-                              </div>
-                            </div>
-
-                            <div className="space-y-4">
-                              <h4 className={detailGroup}>
-                                Logistics and links
-                              </h4>
-                              <div className="flex flex-wrap gap-4">
-                                {/* A resume uploaded in the portal is stored
-                                    apart from the application, so the row's
-                                    own URL is empty for those people. The
-                                    route serves it to staff by user id. */}
-                                {(attendee.resumeUrl ||
-                                  attendee.hasStoredResume) && (
-                                  <a
-                                    href={
-                                      attendee.resumeUrl ||
-                                      `/api/resume/${attendee.userId}`
-                                    }
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className={textLink}
-                                  >
-                                    Resume
-                                    <ExternalLink
-                                      size={14}
-                                      strokeWidth={1.75}
-                                      aria-hidden="true"
-                                    />
-                                  </a>
-                                )}
-                                {attendee.githubUrl && (
-                                  <a
-                                    href={attendee.githubUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className={textLink}
-                                  >
-                                    GitHub
-                                    <ExternalLink
-                                      size={14}
-                                      strokeWidth={1.75}
-                                      aria-hidden="true"
-                                    />
-                                  </a>
-                                )}
-                                {attendee.linkedinUrl && (
-                                  <a
-                                    href={attendee.linkedinUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className={textLink}
-                                  >
-                                    LinkedIn
-                                    <ExternalLink
-                                      size={14}
-                                      strokeWidth={1.75}
-                                      aria-hidden="true"
-                                    />
-                                  </a>
-                                )}
-                              </div>
-                              <div className="grid grid-cols-2 gap-4 pt-2">
-                                <Detail label="Shirt size">
-                                  {attendee.shirtSize || "N/A"}
-                                </Detail>
-                                <Detail label="Dietary">
-                                  {(attendee.dietaryRestrictions || []).join(
-                                    ", ",
-                                  ) || "None"}
-                                </Detail>
-                              </div>
-                              <div>
-                                <p className={detailLabel}>Emergency contact</p>
-                                <p className="text-sm text-[var(--text-primary)]">
-                                  {attendee.emergencyContact}
-                                </p>
-                                <p className="text-sm tabular-nums text-[var(--text-muted)]">
-                                  {attendee.emergencyPhone}
-                                </p>
-                              </div>
-                            </div>
-
-                            <div className="space-y-4 lg:col-span-1 md:col-span-2">
-                              <h4 className={detailGroup}>Questionnaire</h4>
-                              <Detail label="Hackathons attended" className="text-sm tabular-nums text-[var(--text-primary)]">
-                                {attendee.hackathonsAttended ?? 0}
-                              </Detail>
-                              <Detail label="What do they hope to learn or gain?" className={detailQuote}>
-                                {attendee.whyAttend
-                                  ? `"${attendee.whyAttend}"`
-                                  : "No answer provided."}
-                              </Detail>
-                              <div className="grid grid-cols-1 gap-4">
-                              <Detail label="Georgia Tech student">
-                                {yesNoCell(attendee.isGtStudent)}
-                              </Detail>
-                              <Detail label="DS@GT member">
-                                {yesNoCell(attendee.isDsgtMember)}
-                              </Detail>
-                              <Detail label="Been to Hacklytics before">
-                                {yesNoCell(attendee.attendedHacklyticsBefore)}
-                              </Detail>
-                              <Detail label="U.S. citizen">
-                                {attendee.usCitizen || "Not asked"}
-                              </Detail>
-                              <Detail label="Track interest">
-                                {attendee.trackInterest || "Not asked"}
-                              </Detail>
-                              <Detail label="Heard about us">
-                                {attendee.referralSource || "Not asked"}
-                              </Detail>
-                              </div>
-                              <Detail label="Journey in tech" className={detailQuote}>
-                                {attendee.techJourney || "Not asked"}
-                              </Detail>
-                              <Detail label="Most helpful feedback" className={detailQuote}>
-                                {attendee.helpfulFeedback || "Not asked"}
-                              </Detail>
-                              <Detail label="What they would build" className={detailQuote}>
-                                {attendee.dreamBuild || "Not asked"}
-                              </Detail>
-                              <Detail label="Anything else" className={detailQuote}>
-                                {attendee.anythingElse || "Not asked"}
-                              </Detail>
-                              <h4 className={detailGroup}>Travel</h4>
-                              <div className="grid grid-cols-1 gap-4">
-                              <Detail label="Travel reimbursement">
-                                {yesNoCell(attendee.travelReimbursement)}
-                              </Detail>
-                              <Detail label="Coming from">
-                                {[attendee.travelFromCity, attendee.travelFromState, attendee.travelFromCountry].filter(Boolean).join(", ") || "Not asked"}
-                              </Detail>
-                              <Detail label="Distance">
-                                {attendee.travelDistance || "Not asked"}
-                              </Detail>
-                              <Detail label="Method">
-                                {attendee.travelMethod || "Not asked"}
-                              </Detail>
-                              <Detail label="Fasting for Ramadan">
-                                {attendee.ramadanFasting || "Not asked"}
-                              </Detail>
-                              <Detail label="Discord">
-                                {attendee.discordUsername
-                                  ? `@${attendee.discordUsername}`
-                                  : "Not linked"}
-                              </Detail>
-                              <Detail label="Food group">
-                                {foodGroupByKey(attendee.foodGroup)?.name ??
-                                  "Not assigned"}
-                              </Detail>
-                              <Detail label="Ramadan role">
-                                {attendee.ramadanRoleOptIn ? "Opted in" : "No"}
-                              </Detail>
-                              </div>
-                              <h4 className={detailGroup}>Just for fun</h4>
-                              <div className="grid grid-cols-1 gap-4">
-                              <Detail label="Favorite flower">
-                                {attendee.favoriteFlower || "Not asked"}
-                              </Detail>
-                              <Detail label="Favorite snack">
-                                {attendee.favoriteSnack || "Not asked"}
-                              </Detail>
-                              <Detail label="Excitement (1-10)" className="text-sm tabular-nums text-[var(--text-primary)]">
-                                {attendee.excitement ?? "Not asked"}
-                              </Detail>
-                              </div>
-
-                              <div className="pt-4 flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)]">
-                                <span className="mr-1 text-[13px] font-medium text-[var(--text-subtle)]">
-                                  Decision
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    handleStatusUpdate(attendee.id, "approved")
-                                  }
-                                  disabled={
-                                    readOnly ||
-                                    updateStatus.isPending ||
-                                    attendee.registrationStatus === "approved"
-                                  }
-                                  title={
-                                    readOnly
-                                      ? READ_ONLY_TITLE
-                                      : "Sets the status only. No email is sent; use Accept and email to notify."
-                                  }
-                                  className={rowAction}
-                                >
-                                  Approve without email
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    handleStatusUpdate(
-                                      attendee.id,
-                                      "waitlisted",
-                                    )
-                                  }
-                                  disabled={
-                                    readOnly ||
-                                    updateStatus.isPending ||
-                                    attendee.registrationStatus === "waitlisted"
-                                  }
-                                  title={readOnly ? READ_ONLY_TITLE : undefined}
-                                  className={rowAction}
-                                >
-                                  Waitlist
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    handleStatusUpdate(attendee.id, "rejected")
-                                  }
-                                  disabled={
-                                    readOnly ||
-                                    updateStatus.isPending ||
-                                    attendee.registrationStatus === "rejected"
-                                  }
-                                  title={readOnly ? READ_ONLY_TITLE : undefined}
-                                  className={rowActionDanger}
-                                >
-                                  Reject
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
+                        {renderDetails(attendee)}
                       </td>
                     </tr>
                   )}

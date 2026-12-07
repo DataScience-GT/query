@@ -10,7 +10,7 @@ import {
 } from "@query/db";
 import type { DrizzleDB } from "@query/db";
 import { createTRPCRouter } from "../../trpc";
-import { isAdmin, isScanner } from "../../middleware/procedures";
+import { isAdmin, hackathonScanner } from "../../middleware/procedures";
 import { recordAdminAction } from "../../middleware/audit";
 import { CacheKeys } from "../../middleware/cache";
 import { isUniqueViolation } from "../../middleware/db-errors";
@@ -134,7 +134,7 @@ export const pointsStoreRouter = createTRPCRouter({
 
   // The catalog as the table sees it. Archived items only on request: they
   // are out of the catalog but their purchases still point at them.
-  items: isScanner
+  items: hackathonScanner
     .input(
       hackathonScope.extend({ includeArchived: z.boolean().default(false) }),
     )
@@ -309,7 +309,7 @@ export const pointsStoreRouter = createTRPCRouter({
   }),
 
   // Finding the buyer by name or email, with what they can spend.
-  searchParticipants: isScanner
+  searchParticipants: hackathonScanner
     .input(hackathonScope.extend({ query: z.string().trim().min(1).max(120) }))
     .query(async ({ ctx, input }) => {
       const db = ctx.db as DrizzleDB;
@@ -333,7 +333,7 @@ export const pointsStoreRouter = createTRPCRouter({
     }),
 
   // The buyer from a scanned pass, which carries only their participant id.
-  lookupParticipant: isScanner
+  lookupParticipant: hackathonScanner
     .input(
       hackathonScope.extend({
         participantId: z.string().uuid("Invalid participant ID"),
@@ -374,7 +374,7 @@ export const pointsStoreRouter = createTRPCRouter({
   // One sale at the table. The id comes from the station's browser and is
   // the idempotency key: a retry after a dropped response finds the sale it
   // already made instead of charging twice.
-  purchase: isScanner
+  purchase: hackathonScanner
     .input(
       hackathonScope.extend({
         purchaseId: z.string().uuid("Invalid purchase ID"),
@@ -644,7 +644,7 @@ export const pointsStoreRouter = createTRPCRouter({
     }),
 
   // Sales, newest first, for the whole store or one buyer.
-  purchases: isScanner
+  purchases: hackathonScanner
     .input(
       hackathonScope.extend({
         participantId: z.string().uuid("Invalid participant ID").optional(),

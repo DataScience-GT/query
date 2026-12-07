@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   readOnly: false,
   list: vi.fn(),
   decide: vi.fn(),
+  setCheckedIn: vi.fn(),
   exportRows: vi.fn(),
   data: undefined as unknown,
 }));
@@ -46,6 +47,12 @@ vi.mock("@/lib/trpc", () => ({
         useMutation: () => ({
           isPending: false,
           mutate: (input: unknown) => state.decide(input),
+        }),
+      },
+      setCheckedIn: {
+        useMutation: () => ({
+          isPending: false,
+          mutate: (input: unknown) => state.setCheckedIn(input),
         }),
       },
     },
@@ -188,6 +195,7 @@ describe("VolunteersTab", () => {
     state.readOnly = false;
     state.list.mockReset();
     state.decide.mockReset();
+    state.setCheckedIn.mockReset();
     state.exportRows.mockReset();
     state.data = {
       applications: [
@@ -264,13 +272,56 @@ describe("VolunteersTab", () => {
       [...(li?.querySelectorAll("button") ?? [])].map((b) => b.textContent);
     // A pending row can go either way; an approved one can only be declined.
     expect(labels(rows[0])).toEqual(["Details", "Approve", "Decline"]);
-    expect(labels(rows[1])).toEqual(["Details", "Decline"]);
+    expect(labels(rows[1])).toEqual(["Details", "Check in", "Decline"]);
     expect(labels(rows[2])).toEqual(["Details", "Approve", "Decline"]);
 
     press("Approve", true);
     expect(state.decide).toHaveBeenCalledWith({
       applicationId: "a1",
       decision: "approved",
+    });
+  });
+
+  it("shows who is checked in, and checks an approved volunteer in or out by hand", () => {
+    state.data = {
+      applications: [
+        application("a1", "pending", "Ada"),
+        application("a2", "approved", "Bo"),
+        { ...application("a4", "approved", "Di"), checkedInAt: new Date("2027-02-26T23:00:00Z") },
+      ],
+      coverage: coverage(),
+    };
+    const { el } = render();
+    const row = (email: string) => {
+      const found = [...el.querySelectorAll("li")].find((li) =>
+        li.textContent?.includes(email),
+      );
+      if (!found) throw new Error(`no row for ${email}`);
+      return found;
+    };
+    const press = (email: string, label: string) =>
+      act(() =>
+        [...row(email).querySelectorAll("button")]
+          .find((b) => b.textContent === label)
+          ?.click(),
+      );
+
+    expect(row("bo@example.com").textContent).toContain("Not checked in");
+    expect(row("di@example.com").textContent).toContain("Checked in");
+    // Only an approved volunteer has anything to check in to.
+    expect(row("ada@example.com").textContent).not.toContain("hecked in");
+
+    press("bo@example.com", "Check in");
+    expect(state.setCheckedIn).toHaveBeenLastCalledWith({
+      hackathonId: "h1",
+      applicationId: "a2",
+      checkedIn: true,
+    });
+    press("di@example.com", "Undo check-in");
+    expect(state.setCheckedIn).toHaveBeenLastCalledWith({
+      hackathonId: "h1",
+      applicationId: "a4",
+      checkedIn: false,
     });
   });
 

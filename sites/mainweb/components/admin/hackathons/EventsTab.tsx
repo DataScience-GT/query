@@ -23,6 +23,7 @@ import {
 } from "@query/ui/classes";
 import { FormTextarea } from "@query/ui/FormTextarea";
 import { EmptyState } from "@query/ui/EmptyState";
+import { Skeleton } from "@query/ui/Skeleton";
 import {
   localTimeZone,
   toInputDate,
@@ -387,9 +388,26 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
       )}
 
       {isLoading ? (
-        <p className={`py-12 ${body}`}>Loading events…</p>
+        <div className="space-y-3 border-t border-[var(--border-subtle)] pt-6" aria-busy="true">
+          <Skeleton className="h-16" />
+          <Skeleton className="h-16" />
+          <Skeleton className="h-16" />
+        </div>
       ) : !events || events.length === 0 ? (
-        <EmptyState className="border-t border-[var(--border-subtle)] pt-6">
+        <EmptyState
+          className="border-t border-[var(--border-subtle)] pt-6"
+          action={
+            <button
+              type="button"
+              onClick={openCreate}
+              disabled={readOnly}
+              title={readOnly ? READ_ONLY_TITLE : undefined}
+              className={btnSecondary}
+            >
+              Add the first event
+            </button>
+          }
+        >
           No schedule yet. Add workshops, meals and ceremonies for this
           weekend; club meetings belong on Club hub.
         </EmptyState>
@@ -420,12 +438,12 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
                       <span className="tabular-nums">
                         {start.toLocaleDateString()}{" "}
                         {start.toLocaleTimeString([], {
-                          hour: "2-digit",
+                          hour: "numeric",
                           minute: "2-digit",
                         })}{" "}
                         –{" "}
                         {end.toLocaleTimeString([], {
-                          hour: "2-digit",
+                          hour: "numeric",
                           minute: "2-digit",
                         })}
                       </span>

@@ -37,16 +37,24 @@ export function beatOnReturn(
   };
 }
 
-/** Tells organisers the judge is still in their room. */
-export function useHeartbeat(hackathonId: string) {
+/**
+ * Tells organisers the judge is still in their room. Off while `enabled` is
+ * false (a judge who is not checked in has no seat), including the beat on
+ * return, which a manual refetch would otherwise send anyway.
+ */
+export function useHeartbeat(hackathonId: string, enabled = true) {
   const utils = trpc.useUtils();
   const { refetch } = useQuery({
     queryKey: ["judging", "desk", "heartbeat", hackathonId],
     queryFn: () => utils.client.judging.desk.heartbeat.mutate({ hackathonId }),
+    enabled,
     ...HEARTBEAT_POLL,
   });
   useEffect(
-    () => beatOnReturn(document, window, () => void refetch()),
-    [refetch],
+    () =>
+      enabled
+        ? beatOnReturn(document, window, () => void refetch())
+        : undefined,
+    [enabled, refetch],
   );
 }
