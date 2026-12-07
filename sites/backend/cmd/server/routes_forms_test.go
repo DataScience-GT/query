@@ -9,6 +9,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -64,7 +65,8 @@ func form(over map[string]any) map[string]any {
 	return out
 }
 
-var next int
+// next numbers the addresses; the tests run in parallel and share it.
+var next atomic.Int64
 
 // post sends body as the form, from a fresh address unless headers name one.
 func submit(t *testing.T, h http.Handler, body any, headers map[string]string) *httptest.ResponseRecorder {
@@ -78,10 +80,9 @@ func submit(t *testing.T, h http.Handler, body any, headers map[string]string) *
 		text = string(raw)
 	}
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/forms/judge-interest", strings.NewReader(text))
-	next++
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", site)
-	req.Header.Set("x-query-client-ip", "203.0.113."+strconv.Itoa(next))
+	req.Header.Set("x-query-client-ip", "203.0.113."+strconv.FormatInt(next.Add(1), 10))
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}
