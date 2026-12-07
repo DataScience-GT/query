@@ -15,11 +15,14 @@ import (
 	domain "github.com/DataScience-GT/query/sites/backend/internal/discord"
 	"github.com/DataScience-GT/query/sites/backend/internal/gen/query/v1/queryv1connect"
 	"github.com/DataScience-GT/query/sites/backend/internal/guard"
+	"github.com/DataScience-GT/query/sites/backend/internal/mail"
 	"github.com/DataScience-GT/query/sites/backend/internal/ratelimit"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc"
 	rpcdiscord "github.com/DataScience-GT/query/sites/backend/internal/rpc/discord"
+	"github.com/DataScience-GT/query/sites/backend/internal/rpc/initiative"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/signin"
 	rpcstatus "github.com/DataScience-GT/query/sites/backend/internal/rpc/status"
+	"github.com/DataScience-GT/query/sites/backend/internal/rpc/subteam"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/user"
 	"github.com/DataScience-GT/query/sites/backend/internal/status"
 	"github.com/DataScience-GT/query/sites/backend/internal/upstash"
@@ -28,6 +31,7 @@ import (
 // registerServices mounts every service on m. It returns an error when a method
 // has no access option, so the server never starts with an unguarded one.
 func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
+	mailer := mail.FromEnv(os.Getenv)
 	for _, newHandler := range []func(...connect.HandlerOption) (string, http.Handler){
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewUserServiceHandler(user.New(pool), opts...)
@@ -40,6 +44,12 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewDiscordServiceHandler(rpcdiscord.New(pool, domain.FromEnv(pool, os.Getenv)), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return queryv1connect.NewInitiativeServiceHandler(initiative.New(pool, mailer), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return queryv1connect.NewSubteamServiceHandler(subteam.New(pool, mailer), opts...)
 		},
 	} {
 		if err := m.Register(newHandler); err != nil {

@@ -1,0 +1,395 @@
+// Package initiative serves query.v1.InitiativeService: club projects that a
+// leader runs, members apply to and admins approve.
+package initiative
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"time"
+
+	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"github.com/DataScience-GT/query/sites/backend/internal/auth"
+	"github.com/DataScience-GT/query/sites/backend/internal/dbq"
+	queryv1 "github.com/DataScience-GT/query/sites/backend/internal/gen/query/v1"
+	"github.com/DataScience-GT/query/sites/backend/internal/jstime"
+	"github.com/DataScience-GT/query/sites/backend/internal/mail"
+	"github.com/DataScience-GT/query/sites/backend/internal/portalctx"
+	"github.com/DataScience-GT/query/sites/backend/internal/rpc"
+)
+
+// DB is what the service reads and writes through: a pool, or anything that
+// begins a transaction.
+type DB interface {
+	dbq.DBTX
+	Begin(context.Context) (pgx.Tx, error)
+}
+
+// Service is query.v1.InitiativeService. Decisions are mailed through sender, after
+// the change is committed.
+type Service struct {
+	db   DB
+	mail mail.Sender
+}
+
+// New reads and writes through db.
+func New(db DB, sender mail.Sender) *Service { return &Service{db: db, mail: sender} }
+
+// A team is the leader plus the people they accept, so the stored cap counts
+// accepted members only and is one less than this. Applied when a leader names
+// no cap; an explicit "uncapped" still means uncapped.
+const defaultTeamSize = 4
+
+func badRequest(message string) *connect.Error {
+	return rpc.Refuse(connect.CodeInvalidArgument, message)
+}
+
+func notFound(message string) *connect.Error { return rpc.Refuse(connect.CodeNotFound, message) }
+
+// errProject is what a project the caller may not manage answers, rather than a
+// refusal, so guessing another leader's id does not reveal that it exists.
+func errProject() *connect.Error { return notFound("Project not found") }
+
+func ts(t time.Time) *timestamppb.Timestamp { return timestamppb.New(jstime.Millis(t)) }
+
+func tsOpt(t *time.Time) *timestamppb.Timestamp {
+	if t == nil {
+		return nil
+	}
+	return ts(*t)
+}
+
+// now is the instant a write stamps, as a JavaScript Date held it.
+func now() time.Time { return jstime.Millis(time.Now()) }
+
+// send mails a notice. It is called after the change commits, and a failure is
+// logged and not returned: the decision stands, and this is the only record that
+// the notice did not go out.
+func (s *Service) send(ctx context.Context, e mail.Email) {
+	if err := s.mail.Send(ctx, e); err != nil {
+		slog.Error("initiative: notice not sent", "subject", e.Subject, "err", err)
+	}
+}
+
+// manageable is the initiative id, when the caller may manage it: staff manage
+// every one and a leader their own. read is q.InitiativeByID, or
+// q.InitiativeForUpdate to hold the row.
+func manageable(ctx context.Context, read func(context.Context, string) (dbq.Initiative, error), c *rpc.Caller, id string) (dbq.Initiative, error) {
+	initiative, err := read(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !c.PlatformAdmin && initiative.LeaderUserID != c.ID) {
+		return dbq.Initiative{}, errProject()
+	}
+	return initiative, err
+}
+
+// fields are the settable columns of an initiative once the request passed its
+// checks.
+type fields struct {
+	title                            string
+	summary, description, commitment *string
+	maxMembers                       *int32
+}
+
+// checkFields is what the schema cannot say of a request that names an
+// initiative: its text, trimmed, and its cap. A cap that is neither a number nor
+// "uncapped" is the default.
+func checkFields(title string, summary, description, commitment *string, maxMembers int32, uncapped bool) (fields, error) {
+	f := &Form{}
+	out := fields{
+		title:       f.Text("title", title, 1, 200, ""),
+		summary:     f.Optional("summary", summary, 300),
+		description: f.Optional("description", description, 4000),
+		commitment:  f.Optional("commitment", commitment, 120),
+	}
+	switch {
+	case uncapped:
+	case maxMembers > 0:
+		out.maxMembers = &maxMembers
+	default:
+		capacity := int32(defaultTeamSize - 1)
+		out.maxMembers = &capacity
+	}
+	return out, f.Err()
+}
+
+// ListMine is what the leader screen lists: the initiatives that exist, with the
+// applications each has waiting and accepted.
+func (s *Service) ListMine(ctx context.Context, _ *connect.Request[queryv1.InitiativeServiceListMineRequest]) (*connect.Response[queryv1.InitiativeServiceListMineResponse], error) {
+	c := rpc.CallerFrom(ctx)
+	rows, err := dbq.New(s.db).InitiativeListMine(ctx, dbq.InitiativeListMineParams{Every: c.PlatformAdmin, UserID: c.ID})
+	if err != nil {
+		return nil, err
+	}
+	items := make([]*queryv1.InitiativeServiceLeaderInitiative, len(rows))
+	for i, r := range rows {
+		items[i] = &queryv1.InitiativeServiceLeaderInitiative{
+			Id: r.ID, Title: r.Title, Summary: r.Summary, Description: r.Description, Commitment: r.Commitment,
+			Status: r.Status, MaxMembers: r.MaxMembers, ArchivedAt: tsOpt(r.ArchivedAt),
+			LeaderUserId: r.LeaderUserID, LeaderName: r.LeaderName, CreatedAt: ts(r.CreatedAt),
+			Pending: r.Pending, Accepted: r.Accepted, IsMine: r.LeaderUserID == c.ID,
+		}
+	}
+	return connect.NewResponse(&queryv1.InitiativeServiceListMineResponse{Items: items}), nil
+}
+
+// GetById is an initiative and who applied to it.
+func (s *Service) GetById(ctx context.Context, req *connect.Request[queryv1.InitiativeServiceGetByIdRequest]) (*connect.Response[queryv1.InitiativeServiceGetByIdResponse], error) {
+	q := dbq.New(s.db)
+	initiative, err := manageable(ctx, q.InitiativeByID, rpc.CallerFrom(ctx), req.Msg.Id)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := q.InitiativeApplicants(ctx, initiative.ID)
+	if err != nil {
+		return nil, err
+	}
+	accepted := int32(0)
+	applicants := make([]*queryv1.InitiativeServiceApplicant, len(rows))
+	for i, r := range rows {
+		if r.Status == "accepted" {
+			accepted++
+		}
+		applicants[i] = &queryv1.InitiativeServiceApplicant{
+			UserId: r.UserID, Name: r.Name, Email: r.Email, Image: r.Image, Status: r.Status, Pitch: r.Pitch,
+			ResumeFileName: r.ResumeFileName, AppliedAt: ts(r.AppliedAt), DecidedAt: tsOpt(r.DecidedAt),
+		}
+	}
+	return connect.NewResponse(&queryv1.InitiativeServiceGetByIdResponse{
+		Initiative: &queryv1.InitiativeServiceInitiative{
+			Id: initiative.ID, LeaderUserId: initiative.LeaderUserID, Title: initiative.Title, Summary: initiative.Summary,
+			Description: initiative.Description, Commitment: initiative.Commitment, Status: initiative.Status,
+			MaxMembers: initiative.MaxMembers, ArchivedAt: tsOpt(initiative.ArchivedAt), ReviewedAt: tsOpt(initiative.ReviewedAt),
+			ReviewedById: initiative.ReviewedByID, ReviewNote: initiative.ReviewNote,
+			CreatedAt: ts(initiative.CreatedAt), UpdatedAt: ts(initiative.UpdatedAt),
+		},
+		Applicants: applicants,
+		Accepted:   accepted,
+	}), nil
+}
+
+// Create makes a draft. A project leader's own is theirs. Staff may pass the
+// gate without being a leader, so they name the leader it belongs to, who must be
+// one: defaulting to the caller stored the admin as the leader and showed their
+// name to members.
+func (s *Service) Create(ctx context.Context, req *connect.Request[queryv1.InitiativeServiceCreateRequest]) (*connect.Response[queryv1.InitiativeServiceCreateResponse], error) {
+	m, c := req.Msg, rpc.CallerFrom(ctx)
+	in, err := checkFields(m.Title, m.Summary, m.Description, m.Commitment, m.GetMaxMembers(), m.GetUncapped() != nil)
+	if err != nil {
+		return nil, err
+	}
+	q := dbq.New(s.db)
+	leader := c.ID
+	if named := m.GetLeaderUserId(); named != "" && named != c.ID {
+		if !c.PlatformAdmin {
+			return nil, rpc.Refuse(connect.CodePermissionDenied, "Only an admin can create a project for someone else.")
+		}
+		isLeader, err := q.IsProjectLeader(ctx, named)
+		if err != nil {
+			return nil, err
+		}
+		if !isLeader {
+			return nil, badRequest("That person is not a project leader.")
+		}
+		leader = named
+	} else if !c.Leader {
+		// An admin who named nobody would otherwise become the leader by default,
+		// which is the bug this branch exists to stop.
+		return nil, badRequest("You are not a project leader. Name the leader this project belongs to.")
+	}
+	// Nothing reaches members until the leader opens it.
+	r, err := q.InitiativeInsert(ctx, dbq.InitiativeInsertParams{
+		LeaderUserID: leader, Title: in.title, Summary: in.summary, Description: in.description,
+		Commitment: in.commitment, MaxMembers: in.maxMembers, Status: "draft",
+	})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&queryv1.InitiativeServiceCreateResponse{
+		Id: r.ID, LeaderUserId: r.LeaderUserID, Title: r.Title, Summary: r.Summary, Description: r.Description,
+		Commitment: r.Commitment, Status: r.Status, MaxMembers: r.MaxMembers, ArchivedAt: tsOpt(r.ArchivedAt),
+		ReviewedAt: tsOpt(r.ReviewedAt), ReviewedById: r.ReviewedByID, ReviewNote: r.ReviewNote,
+		CreatedAt: ts(r.CreatedAt), UpdatedAt: ts(r.UpdatedAt),
+	}), nil
+}
+
+// Update writes every settable column, so a field the request leaves out is
+// cleared. The edit form prefills from ListMine and resubmits all of them.
+func (s *Service) Update(ctx context.Context, req *connect.Request[queryv1.InitiativeServiceUpdateRequest]) (*connect.Response[queryv1.InitiativeServiceUpdateResponse], error) {
+	m := req.Msg
+	in, err := checkFields(m.Title, m.Summary, m.Description, m.Commitment, m.GetMaxMembers(), m.GetUncapped() != nil)
+	if err != nil {
+		return nil, err
+	}
+	q := dbq.New(s.db)
+	if _, err := manageable(ctx, q.InitiativeByID, rpc.CallerFrom(ctx), m.Id); err != nil {
+		return nil, err
+	}
+	r, err := q.InitiativeUpdate(ctx, dbq.InitiativeUpdateParams{
+		ID: m.Id, Title: in.title, Summary: in.summary, Description: in.description, Commitment: in.commitment,
+		MaxMembers: in.maxMembers, UpdatedAt: now(),
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, errProject()
+	}
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&queryv1.InitiativeServiceUpdateResponse{
+		Id: r.ID, LeaderUserId: r.LeaderUserID, Title: r.Title, Summary: r.Summary, Description: r.Description,
+		Commitment: r.Commitment, Status: r.Status, MaxMembers: r.MaxMembers, ArchivedAt: tsOpt(r.ArchivedAt),
+		ReviewedAt: tsOpt(r.ReviewedAt), ReviewedById: r.ReviewedByID, ReviewNote: r.ReviewNote,
+		CreatedAt: ts(r.CreatedAt), UpdatedAt: ts(r.UpdatedAt),
+	}), nil
+}
+
+// SetStatus opens, closes or drafts an initiative. Closing decides nothing:
+// queued applications can still be accepted, which is what a leader with enough
+// applicants wants. Lowering the cap below the accepted count is likewise left
+// alone, because nobody is thrown off by an edit.
+func (s *Service) SetStatus(ctx context.Context, req *connect.Request[queryv1.InitiativeServiceSetStatusRequest]) (*connect.Response[queryv1.InitiativeServiceSetStatusResponse], error) {
+	q := dbq.New(s.db)
+	initiative, err := manageable(ctx, q.InitiativeByID, rpc.CallerFrom(ctx), req.Msg.Id)
+	if err != nil {
+		return nil, err
+	}
+	// An archived initiative is hidden from members whatever the status says.
+	if initiative.ArchivedAt != nil {
+		return nil, badRequest("Restore this project before changing its status.")
+	}
+	// A proposal goes live only through ReviewProposal. Without this a leader whose
+	// proposal was declined could open it anyway.
+	if initiative.Status == "proposed" || initiative.Status == "declined" {
+		return nil, badRequest("This proposal has not been approved yet.")
+	}
+	r, err := q.InitiativeSetStatus(ctx, dbq.InitiativeSetStatusParams{ID: initiative.ID, Status: req.Msg.Status, UpdatedAt: now()})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, errProject()
+	}
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&queryv1.InitiativeServiceSetStatusResponse{Id: r.ID, Status: r.Status}), nil
+}
+
+// SetArchived hides an initiative from members. Archiving shuts the door too, so
+// restoring later does not silently re-open applications nobody decided to
+// re-open.
+func (s *Service) SetArchived(ctx context.Context, req *connect.Request[queryv1.InitiativeServiceSetArchivedRequest]) (*connect.Response[queryv1.InitiativeServiceSetArchivedResponse], error) {
+	q := dbq.New(s.db)
+	initiative, err := manageable(ctx, q.InitiativeByID, rpc.CallerFrom(ctx), req.Msg.Id)
+	if err != nil {
+		return nil, err
+	}
+	stamp := now()
+	at, status := (*time.Time)(nil), initiative.Status
+	if req.Msg.Archived {
+		at, status = &stamp, "closed"
+	}
+	r, err := q.InitiativeSetArchived(ctx, dbq.InitiativeSetArchivedParams{ID: initiative.ID, ArchivedAt: at, Status: status, UpdatedAt: stamp})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, errProject()
+	}
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&queryv1.InitiativeServiceSetArchivedResponse{Id: r.ID, ArchivedAt: tsOpt(r.ArchivedAt)}), nil
+}
+
+// ApplicantResume is the resume an applicant attached.
+func (s *Service) ApplicantResume(ctx context.Context, req *connect.Request[queryv1.InitiativeServiceApplicantResumeRequest]) (*connect.Response[queryv1.InitiativeServiceApplicantResumeResponse], error) {
+	q := dbq.New(s.db)
+	if _, err := manageable(ctx, q.InitiativeByID, rpc.CallerFrom(ctx), req.Msg.InitiativeId); err != nil {
+		return nil, err
+	}
+	r, err := q.InitiativeApplicantResume(ctx, dbq.InitiativeApplicantResumeParams{InitiativeID: req.Msg.InitiativeId, UserID: req.Msg.UserId})
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && r.ResumeData == nil) {
+		return nil, notFound("No resume on this application.")
+	}
+	if err != nil {
+		return nil, err
+	}
+	name := "resume.pdf"
+	if r.ResumeFileName != nil {
+		name = *r.ResumeFileName
+	}
+	return connect.NewResponse(&queryv1.InitiativeServiceApplicantResumeResponse{FileName: name, DataUrl: *r.ResumeData}), nil
+}
+
+// Decide accepts or rejects an application. A decision can be taken back: a
+// rejection reversed, an acceptance revoked and the seat returned. The one
+// refused transition is deciding on somebody who withdrew.
+func (s *Service) Decide(ctx context.Context, req *connect.Request[queryv1.InitiativeServiceDecideRequest]) (*connect.Response[queryv1.InitiativeServiceDecideResponse], error) {
+	m, c := req.Msg, rpc.CallerFrom(ctx)
+	var status, title, applicant string
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		q := dbq.New(tx)
+		// Locked before it is read: a concurrent archive or lowered cap is seen, and
+		// a cap with one seat left holds.
+		initiative, err := manageable(ctx, q.InitiativeForUpdate, c, m.InitiativeId)
+		if err != nil {
+			return err
+		}
+		title = initiative.Title
+		application, err := q.InitiativeApplicationFor(ctx, dbq.InitiativeApplicationForParams{InitiativeID: initiative.ID, UserID: m.UserId})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return notFound("That member has not applied.")
+		}
+		if err != nil {
+			return err
+		}
+		if application.Status == "withdrawn" {
+			return badRequest("They withdrew their application.")
+		}
+		// Two leaders clicking the same button: the second is a no-op, so decidedAt
+		// keeps pointing at the real decision and no second email goes out.
+		if application.Status == m.Decision {
+			status = application.Status
+			return nil
+		}
+		if m.Decision == "accepted" && initiative.MaxMembers != nil {
+			taken, err := q.InitiativeAcceptedSeats(ctx, initiative.ID)
+			if err != nil {
+				return err
+			}
+			if taken >= *initiative.MaxMembers {
+				return badRequest("This project is full.")
+			}
+		}
+		decidedAt := now()
+		if err := q.InitiativeApplicationDecide(ctx, dbq.InitiativeApplicationDecideParams{
+			ID: application.ID, Status: m.Decision, DecidedAt: &decidedAt, DecidedByID: &c.ID,
+		}); err != nil {
+			return err
+		}
+		status = m.Decision
+		user, err := q.UserEmailName(ctx, m.UserId)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		applicant = user.Email
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	// After the transaction, never inside: a mail provider timeout must not roll
+	// back a decision that has been made.
+	if applicant != "" {
+		s.send(ctx, mail.InitiativeDecision(mail.InitiativeDecisionParams{
+			To: applicant, InitiativeTitle: title, Accepted: m.Decision == "accepted", Kind: "application",
+		}))
+	}
+	return connect.NewResponse(&queryv1.InitiativeServiceDecideResponse{Status: status}), nil
+}
+
+// forgetLeader drops what is cached of whether the user leads a project: the
+// role gate, and the portal context the sidebar reads. Without both the new
+// leader sees a tab the methods refuse.
+func forgetLeader(ctx context.Context, userID string) {
+	c := rpc.CacheFrom(ctx)
+	auth.ForgetLeader(c, userID)
+	c.Delete(portalctx.Key(userID))
+}
