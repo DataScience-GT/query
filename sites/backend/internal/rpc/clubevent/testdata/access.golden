@@ -1,0 +1,16 @@
+query.v1.ClubEventService.Create ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=event*
+query.v1.ClubEventService.Update ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=event*
+query.v1.ClubEventService.RegenerateQR ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=event*
+query.v1.ClubEventService.ListAll ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
+query.v1.ClubEventService.List ACCESS_PUBLIC read INPUT_UNSPECIFIED evicts=
+query.v1.ClubEventService.GetById ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
+query.v1.ClubEventService.ToggleCheckIn ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=event*
+query.v1.ClubEventService.Delete ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=event*
+query.v1.ClubEventService.CheckIn ACCESS_SIGNED_IN write INPUT_UNSPECIFIED evicts=event*,member:*
+query.v1.ClubEventService.ManualCheckIn ACCESS_SCANNER write INPUT_UNSPECIFIED evicts=event*
+query.v1.ClubEventService.ScanMemberPass ACCESS_SCANNER write INPUT_UNSPECIFIED evicts=event*
+query.v1.ClubEventService.Attendees ACCESS_SCANNER read INPUT_UNSPECIFIED evicts=
+query.v1.ClubEventService.RemoveAttendance ACCESS_SCANNER write INPUT_UNSPECIFIED evicts=event*
+query.v1.ClubEventService.AttendanceMetrics ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
+query.v1.ClubEventService.MyEvents ACCESS_SIGNED_IN read INPUT_UNSPECIFIED evicts=
+query.v1.ClubEventService.MyStats ACCESS_SIGNED_IN read INPUT_UNSPECIFIED evicts=
