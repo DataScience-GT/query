@@ -6,8 +6,10 @@ import (
 	"testing"
 )
 
-// The same inputs, byte for byte, as testdata/bench-scrub.mjs times the
-// TypeScript scrub on. The 12 MiB ones are the size of a Devpost export.
+// The same inputs, byte for byte, as the TypeScript scrub was timed on (best of 5
+// per input, from packages/api/src/trpc.ts at commit 10fe2186, by
+// testdata/bench-scrub.mjs, which lives in that commit only). The 12 MiB ones are
+// the size of a Devpost export.
 const (
 	benchProse = "Our project, SmartRoute, picks the class where loss<threshold, then retrains: see https://github.com/team/smartroute for the demo. " +
 		"It uses vector<int> buffers and a<b comparisons, built with Python, TensorFlow and React. We trained the model on 12,000 labelled examples (Q&A pairs) " +

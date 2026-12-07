@@ -85,7 +85,9 @@ func TestReadImageSizeRefusesZeroSizedAndTruncatedBuffersInsteadOfLooping(t *tes
 
 // ports: none, new in the Go backend. images.json holds buffers and what the
 // TypeScript reader made of each: valid headers, every truncation of them, byte
-// changes and noise.
+// changes and noise. It was generated from readImageDimensions in
+// packages/api/src/services/image-dimensions.ts at commit e573fd9d, by
+// testdata/gen-images.mjs, which lives in that commit only.
 func TestReadImageSizeMatchesTypeScript(t *testing.T) {
 	t.Parallel()
 	raw, err := os.ReadFile("testdata/images.json")

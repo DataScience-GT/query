@@ -611,7 +611,7 @@ func TestConfirmingTheSamePaymentTogetherGrantsItOnce(t *testing.T) {
 }
 
 // The Stripe requests carry what the TypeScript sent, which stripe-node encoded: the
-// same form fields under the same API version. gen.mjs recorded them.
+// same form fields under the same API version. stripe-requests.json recorded them from stripe-node 23.1.0 at commit bf979588 (see golden_test.go).
 func TestStripeIsCalledTheWayStripeNodeCalledIt(t *testing.T) {
 	t.Parallel()
 	golden := loadRequests(t)

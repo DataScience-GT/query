@@ -1,4 +1,4 @@
-// ports: none, new in the Go backend. The vectors are what stripe-node, which the TypeScript backend called Stripe with, says; testdata/gen.mjs writes them.
+// ports: none, new in the Go backend. The vectors are what stripe-node, which the TypeScript backend called Stripe with, says; they were generated from stripe-node 23.1.0 at commit bf979588, by testdata/gen.mjs, which lives in that commit only.
 package stripe_test
 
 import (

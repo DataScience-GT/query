@@ -390,9 +390,11 @@ func TestStoredTokensFailWhenAnyPartIsChangedOrTheTagIsCutShort(t *testing.T) {
 	}
 }
 
-// golden.json holds what the TypeScript made ("ts", by vectors.mts gen) and what
-// this code makes ("go", by -update, and checked by vectors.mts verify): the two
-// must read each other for the stored tokens and the links in flight to survive.
+// golden.json holds what the TypeScript made ("ts") and what this code makes ("go",
+// by -update): the two must read each other for the stored tokens and the links in
+// flight to survive. "ts" was generated from packages/api/src/services/discord/
+// token-crypto.ts and state.ts at commit 8b6a4dca, by testdata/vectors.mts gen, and
+// the TypeScript opened "go" with vectors.mts verify; both live in that commit only.
 type goldenToken struct {
 	Secret string `json:"secret"`
 	UserID string `json:"userId"`
@@ -428,7 +430,7 @@ func TestGoldenVectorsFromTheTypeScript(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(g.TS.Tokens) < 3 || len(g.TS.States) < 3 {
-		t.Fatalf("golden.json has %d tokens and %d states: run vectors.mts gen", len(g.TS.Tokens), len(g.TS.States))
+		t.Fatalf("golden.json has %d tokens and %d states, want 3 of each or more", len(g.TS.Tokens), len(g.TS.States))
 	}
 	for _, v := range g.TS.Tokens {
 		if got, ok := OpenToken(&v.Sealed, v.Secret, v.UserID); !ok || got != v.Plain {
@@ -460,8 +462,8 @@ func TestGoldenVectorsFromTheTypeScript(t *testing.T) {
 	}
 }
 
-// -update writes what Go makes: sealed tokens and states with a fixed nonce, for
-// vectors.mts verify to open with the TypeScript.
+// -update writes what Go makes: sealed tokens and states with a fixed nonce, which
+// the TypeScript opened once, at the commit named above.
 func TestGoldenVectorsForTheTypeScriptToRead(t *testing.T) {
 	raw, err := os.ReadFile("testdata/golden.json")
 	if err != nil {

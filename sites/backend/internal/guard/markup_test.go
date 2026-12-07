@@ -74,7 +74,8 @@ func TestDangerousIsNotLimitedByLength(t *testing.T) {
 // The scan answers as the TypeScript scan did on strings it generated, which
 // include its edges: a tag with no `>`, a name of 32 and 33 letters, a handler
 // after white space, and the same input with and without a closing `>`.
-// testdata/gen-markup.mjs regenerates the file from the TypeScript.
+// markup.json was generated from hasDangerousMarkup in packages/api/src/trpc.ts at
+// commit 10fe2186, by testdata/gen-markup.mjs, which lives in that commit only.
 func TestDangerousMatchesTypeScript(t *testing.T) {
 	raw, err := os.ReadFile("testdata/markup.json")
 	if err != nil {
