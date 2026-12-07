@@ -12,7 +12,9 @@ import (
 	"github.com/DataScience-GT/query/sites/backend/internal/auth"
 	"github.com/DataScience-GT/query/sites/backend/internal/gen/query/v1/queryv1connect"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc"
+	rpcstatus "github.com/DataScience-GT/query/sites/backend/internal/rpc/status"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/user"
+	"github.com/DataScience-GT/query/sites/backend/internal/status"
 )
 
 // registerServices mounts every service on m. It returns an error when a method
@@ -21,6 +23,9 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 	for _, newHandler := range []func(...connect.HandlerOption) (string, http.Handler){
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewUserServiceHandler(user.New(pool), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return queryv1connect.NewStatusServiceHandler(rpcstatus.New(pool), opts...)
 		},
 	} {
 		if err := m.Register(newHandler); err != nil {
@@ -37,6 +42,7 @@ func mountRPC(engine *gin.Engine, pool *pgxpool.Pool) error {
 	cfg := rpc.Config{Log: os.Stdout}
 	if pool != nil {
 		cfg.Store = auth.NewStore(pool)
+		cfg.Sample = status.NewPoolRecorder(pool).Record
 	}
 	m := rpc.NewMux(cfg)
 	if err := registerServices(m, pool); err != nil {
