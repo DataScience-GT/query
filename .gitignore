@@ -55,6 +55,11 @@ next-env.d.ts
 *.db
 *.db-journal
 migrations/
+# The Go backend's goose migrations are source.
+!sites/backend/db/migrations/
+
+# Go builds of one package write the binary into bin/.
+sites/backend/bin/
 
 # Editor
 .vscode/*
