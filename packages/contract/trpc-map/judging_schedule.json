@@ -1,0 +1,92 @@
+{
+  "judging.schedule.preview": {
+    "file": "query/v1/judging_schedule_pb",
+    "service": "JudgingScheduleService",
+    "method": "preview"
+  },
+  "judging.schedule.suggestTiming": {
+    "file": "query/v1/judging_schedule_pb",
+    "service": "JudgingScheduleService",
+    "method": "suggestTiming"
+  },
+  "judging.schedule.save": {
+    "file": "query/v1/judging_schedule_pb",
+    "service": "JudgingScheduleService",
+    "method": "save"
+  },
+  "judging.schedule.drop": {
+    "file": "query/v1/judging_schedule_pb",
+    "service": "JudgingScheduleService",
+    "method": "drop"
+  },
+  "judging.schedule.cpsatProblem": {
+    "file": "query/v1/judging_schedule_pb",
+    "service": "JudgingScheduleService",
+    "method": "cpsatProblem"
+  },
+  "judging.schedule.previewCpsat": {
+    "file": "query/v1/judging_schedule_pb",
+    "service": "JudgingScheduleService",
+    "method": "previewCpsat"
+  },
+  "judging.schedule.saveCpsat": {
+    "file": "query/v1/judging_schedule_pb",
+    "service": "JudgingScheduleService",
+    "method": "saveCpsat"
+  },
+  "judging.schedule.cpsatAvailability": {
+    "file": "query/v1/judging_schedule_pb",
+    "service": "JudgingScheduleService",
+    "method": "cpsatAvailability"
+  },
+  "judging.schedule.solveCpsat": {
+    "file": "query/v1/judging_schedule_pb",
+    "service": "JudgingScheduleService",
+    "method": "solveCpsat"
+  },
+  "judging.schedule.get": {
+    "file": "query/v1/judging_schedule_pb",
+    "service": "JudgingScheduleService",
+    "method": "get"
+  },
+  "judging.schedule.moveChoices": {
+    "file": "query/v1/judging_schedule_pb",
+    "service": "JudgingScheduleService",
+    "method": "moveChoices"
+  },
+  "judging.schedule.move": {
+    "file": "query/v1/judging_schedule_pb",
+    "service": "JudgingScheduleService",
+    "method": "move"
+  },
+  "judging.schedule.judgeChoices": {
+    "file": "query/v1/judging_schedule_pb",
+    "service": "JudgingScheduleService",
+    "method": "judgeChoices"
+  },
+  "judging.schedule.setAssignedJudge": {
+    "file": "query/v1/judging_schedule_pb",
+    "service": "JudgingScheduleService",
+    "method": "setAssignedJudge"
+  },
+  "judging.schedule.assignJudges": {
+    "file": "query/v1/judging_schedule_pb",
+    "service": "JudgingScheduleService",
+    "method": "assignJudges"
+  },
+  "judging.schedule.setAutoRebalance": {
+    "file": "query/v1/judging_schedule_pb",
+    "service": "JudgingScheduleService",
+    "method": "setAutoRebalance"
+  },
+  "judging.schedule.assignChoices": {
+    "file": "query/v1/judging_schedule_pb",
+    "service": "JudgingScheduleService",
+    "method": "assignChoices"
+  },
+  "judging.schedule.assign": {
+    "file": "query/v1/judging_schedule_pb",
+    "service": "JudgingScheduleService",
+    "method": "assign"
+  }
+}
