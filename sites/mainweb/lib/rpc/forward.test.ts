@@ -315,6 +315,23 @@ describe("forward", () => {
     expect(sent).toHaveLength(1);
   });
 
+  it("takes a larger body when the route says how large", async () => {
+    const big = new Uint8Array(14 << 20);
+
+    const ok = await forward(request({ body: big }), "/files/x", {
+      maxBodyBytes: 20 << 20,
+    });
+    const tooBig = await forward(
+      request({ body: new Uint8Array((20 << 20) + 1) }),
+      "/files/x",
+      { maxBodyBytes: 20 << 20 },
+    );
+
+    expect(ok.status).toBe(200);
+    expect(tooBig.status).toBe(413);
+    expect(sent).toHaveLength(1);
+  });
+
   it("never follows a redirect with the credentials on the request", async () => {
     await forward(request(), "/rpc/x");
 

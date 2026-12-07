@@ -86,9 +86,12 @@ export function refuse(
 
 const unavailable = () => refuse(503, "unavailable", "Backend unavailable.");
 
-/** The body, or undefined when it holds more than `MAX_BODY_BYTES`. */
-async function readCapped(req: Request): Promise<Blob | undefined> {
-  if (Number(req.headers.get("content-length")) > MAX_BODY_BYTES) {
+/** The body, or undefined when it holds more than `max` bytes. */
+async function readCapped(
+  req: Request,
+  max: number,
+): Promise<Blob | undefined> {
+  if (Number(req.headers.get("content-length")) > max) {
     return undefined;
   }
   // A chunked body declares no length, so count what arrives.
@@ -100,7 +103,7 @@ async function readCapped(req: Request): Promise<Blob | undefined> {
       const next = await reader?.read();
       if (!next || next.done) break;
       size += next.value.byteLength;
-      if (size > MAX_BODY_BYTES) return undefined;
+      if (size > max) return undefined;
       chunks.push(next.value);
     }
   } finally {
@@ -122,6 +125,8 @@ type ForwardOptions = {
    * stay here, so it cannot set an `x-query-*` identity header of its own.
    */
   headers?: readonly string[];
+  /** The most body bytes Go gets. Defaults to `MAX_BODY_BYTES`. */
+  maxBodyBytes?: number;
 };
 
 /**
@@ -133,14 +138,17 @@ type ForwardOptions = {
 export async function forward(
   req: Request,
   path: string,
-  { headers = ["content-type"] }: ForwardOptions = {},
+  {
+    headers = ["content-type"],
+    maxBodyBytes = MAX_BODY_BYTES,
+  }: ForwardOptions = {},
 ): Promise<Response> {
   const baseUrl = backendUrl();
   if (!baseUrl) return unavailable();
 
   try {
     const hasBody = req.method !== "GET" && req.method !== "HEAD";
-    const body = hasBody ? await readCapped(req) : null;
+    const body = hasBody ? await readCapped(req, maxBodyBytes) : null;
     if (body === undefined) {
       return refuse(413, "resource_exhausted", "Request too large.");
     }
