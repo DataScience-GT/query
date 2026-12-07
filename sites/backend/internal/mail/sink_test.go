@@ -185,10 +185,12 @@ func (s *sink) serve(c net.Conn) {
 				}
 				data.WriteString(strings.TrimPrefix(l, "."))
 			}
-			say(s.answer("data", "250 2.0.0 OK\r\n"))
+			// Recorded before the answer: the client's send returns on the answer, and
+			// a test reads the messages as soon as it has.
 			s.mu.Lock()
 			s.messages = append(s.messages, delivered{from, to, data.String(), secure, user, pass})
 			s.mu.Unlock()
+			say(s.answer("data", "250 2.0.0 OK\r\n"))
 			if onConn++; s.dropAt > 0 && onConn >= s.dropAt {
 				return
 			}
