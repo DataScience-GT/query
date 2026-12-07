@@ -1,0 +1,97 @@
+{
+  "initiative.listMine": {
+    "file": "query/v1/initiative_pb",
+    "service": "InitiativeService",
+    "method": "listMine"
+  },
+  "initiative.getById": {
+    "file": "query/v1/initiative_pb",
+    "service": "InitiativeService",
+    "method": "getById"
+  },
+  "initiative.create": {
+    "file": "query/v1/initiative_pb",
+    "service": "InitiativeService",
+    "method": "create"
+  },
+  "initiative.update": {
+    "file": "query/v1/initiative_pb",
+    "service": "InitiativeService",
+    "method": "update"
+  },
+  "initiative.setStatus": {
+    "file": "query/v1/initiative_pb",
+    "service": "InitiativeService",
+    "method": "setStatus"
+  },
+  "initiative.setArchived": {
+    "file": "query/v1/initiative_pb",
+    "service": "InitiativeService",
+    "method": "setArchived"
+  },
+  "initiative.applicantResume": {
+    "file": "query/v1/initiative_pb",
+    "service": "InitiativeService",
+    "method": "applicantResume"
+  },
+  "initiative.decide": {
+    "file": "query/v1/initiative_pb",
+    "service": "InitiativeService",
+    "method": "decide"
+  },
+  "initiative.list": {
+    "file": "query/v1/initiative_pb",
+    "service": "InitiativeService",
+    "method": "list"
+  },
+  "initiative.myApplications": {
+    "file": "query/v1/initiative_pb",
+    "service": "InitiativeService",
+    "method": "myApplications"
+  },
+  "initiative.requestToJoin": {
+    "file": "query/v1/initiative_pb",
+    "service": "InitiativeService",
+    "method": "requestToJoin"
+  },
+  "initiative.withdraw": {
+    "file": "query/v1/initiative_pb",
+    "service": "InitiativeService",
+    "method": "withdraw"
+  },
+  "initiative.propose": {
+    "file": "query/v1/initiative_pb",
+    "service": "InitiativeService",
+    "method": "propose"
+  },
+  "initiative.myProposals": {
+    "file": "query/v1/initiative_pb",
+    "service": "InitiativeService",
+    "method": "myProposals"
+  },
+  "initiative.withdrawProposal": {
+    "file": "query/v1/initiative_pb",
+    "service": "InitiativeService",
+    "method": "withdrawProposal"
+  },
+  "initiative.listProposals": {
+    "file": "query/v1/initiative_pb",
+    "service": "InitiativeService",
+    "method": "listProposals"
+  },
+  "initiative.reviewProposal": {
+    "file": "query/v1/initiative_pb",
+    "service": "InitiativeService",
+    "method": "reviewProposal"
+  },
+  "initiative.listLeaders": {
+    "file": "query/v1/initiative_pb",
+    "service": "InitiativeService",
+    "method": "listLeaders"
+  },
+  "initiative.setLeader": {
+    "file": "query/v1/initiative_pb",
+    "service": "InitiativeService",
+    "method": "setLeader"
+  }
+}
