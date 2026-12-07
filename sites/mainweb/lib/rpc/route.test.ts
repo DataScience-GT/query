@@ -171,6 +171,21 @@ describe("POST /api/rpc", () => {
   });
 });
 
+describe("POST /api/rpc server-only calls", () => {
+  it("answers 404 for ActivateRoomLink and never calls Go, so no page script can read a guest token", async () => {
+    const response = await call(
+      ["query.v1.JudgingDeskService", "ActivateRoomLink"],
+      {
+        body: JSON.stringify({ linkId: "x", sig: "y" }),
+        origin: "https://query.example",
+      },
+    );
+
+    expect(response.status).toBe(404);
+    expect(sent).toEqual([]);
+  });
+});
+
 describe("the browser's Connect client through /api/rpc", () => {
   it("reads Go's answer", async () => {
     const client = createClient(

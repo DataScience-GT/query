@@ -7,6 +7,11 @@ import { RPC_PREFIX } from "@query/contract/backend";
 const SERVICE = /^query\.v1\.[A-Za-z0-9]+$/;
 const METHOD = /^[A-Za-z0-9]+$/;
 
+// Calls only a Next route makes, as the server. Their answer holds a secret the
+// httpOnly cookie keeps from page scripts (the guest token), so the browser's way
+// through this proxy does not carry them.
+const SERVER_ONLY = new Set(["query.v1.JudgingDeskService/ActivateRoomLink"]);
+
 /**
  * The browser's way to Go: `POST /api/rpc/query.v1.<Service>/<Method>`, Connect
  * over JSON. Go checks the session and the method's access for itself; this route
@@ -26,7 +31,12 @@ export async function POST(
   }
   const { path } = await params;
   const [service = "", method = "", ...rest] = path;
-  if (!SERVICE.test(service) || !METHOD.test(method) || rest.length > 0) {
+  if (
+    !SERVICE.test(service) ||
+    !METHOD.test(method) ||
+    rest.length > 0 ||
+    SERVER_ONLY.has(`${service}/${method}`)
+  ) {
     return refuse(404, "not_found", "Not found.");
   }
   return forward(req, `${RPC_PREFIX}/${service}/${method}`, {
