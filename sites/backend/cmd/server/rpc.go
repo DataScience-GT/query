@@ -12,6 +12,7 @@ import (
 	"github.com/DataScience-GT/query/sites/backend/internal/audit"
 	"github.com/DataScience-GT/query/sites/backend/internal/auth"
 	"github.com/DataScience-GT/query/sites/backend/internal/cache"
+	"github.com/DataScience-GT/query/sites/backend/internal/checkin"
 	domain "github.com/DataScience-GT/query/sites/backend/internal/discord"
 	"github.com/DataScience-GT/query/sites/backend/internal/gen/query/v1/queryv1connect"
 	"github.com/DataScience-GT/query/sites/backend/internal/guard"
@@ -23,8 +24,10 @@ import (
 	rpcdiscord "github.com/DataScience-GT/query/sites/backend/internal/rpc/discord"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/hackathon"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/hackathonadmin"
+	"github.com/DataScience-GT/query/sites/backend/internal/rpc/hackathoncheckin"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/hackathoncontent"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/initiative"
+	rpcpoints "github.com/DataScience-GT/query/sites/backend/internal/rpc/points"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/signin"
 	rpcstatus "github.com/DataScience-GT/query/sites/backend/internal/rpc/status"
 	rpcstripe "github.com/DataScience-GT/query/sites/backend/internal/rpc/stripe"
@@ -39,6 +42,7 @@ import (
 // has no access option, so the server never starts with an unguarded one.
 func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 	d, mailer := domain.FromEnv(pool, os.Getenv), mail.FromEnv(os.Getenv)
+	desk := checkin.New(pool, audit.New(pool), d)
 	for _, newHandler := range []func(...connect.HandlerOption) (string, http.Handler){
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewUserServiceHandler(user.New(pool), opts...)
@@ -78,6 +82,12 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewTeamServiceHandler(team.New(pool), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return queryv1connect.NewHackathonCheckInServiceHandler(hackathoncheckin.New(pool, desk, audit.New(pool)), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return queryv1connect.NewPointsServiceHandler(rpcpoints.New(pool, desk, audit.New(pool)), opts...)
 		},
 	} {
 		if err := m.Register(newHandler); err != nil {
