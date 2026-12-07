@@ -104,7 +104,7 @@ The route calls `refreshDbGauges(db)` and returns `registry.metrics()` as Promet
 
 ```mermaid
 flowchart LR
-  A["Any tRPC call"] --> B["recordDuration middleware<br/>dsgt_trpc_duration_seconds"]
+  A["Any tRPC call"] --> B["recordDuration middleware<br/>dsgt_rpc_duration_seconds"]
   C["Stripe grant paths"] --> D["Counters in the registry"]
   B --> E["prom-client registry<br/>in process memory"]
   D --> E
@@ -141,7 +141,7 @@ Production runs several instances that autoscale and get discarded. That splits 
 | `dsgt_membership_grants_total{source,plan}` | Grants by the path that made them |
 | `dsgt_membership_grant_failures_total{source}` | A grant threw after the payment was recorded |
 | `dsgt_payments_recovered_total` | Charges `reconcileMyPayments` found unrecorded |
-| `dsgt_trpc_duration_seconds{procedure,type,ok}` | Histogram of every API call |
+| `dsgt_rpc_duration_seconds{procedure,type,ok}` | Histogram of every API call |
 | `dsgt_process_*`, `dsgt_nodejs_*` | Default Node metrics: memory, event loop lag, GC |
 
 A local `next dev` is one process, so these are exact there.
@@ -163,10 +163,10 @@ Evaluated by Prometheus from `monitoring/rules/`. There is no Alertmanager in th
 | `ReconcileRecoveringOften` | More than 3 recoveries in an hour | The webhook or the confirm call is dropping payments. Check that `payment_intent.succeeded` is subscribed in Stripe |
 | `PortalApiErrorRate` | More than 10% of calls fail for 10 minutes | |
 | `PortalApiSlow` | p95 above 2s for 10 minutes | |
-| `PortalApiTailSlow` | p99 above 5s for 10 minutes | One call in a hundred is slow. Sort `procedure:dsgt_trpc_duration_seconds:p99` to find which, and compare event loop lag |
+| `PortalApiTailSlow` | p99 above 5s for 10 minutes | One call in a hundred is slow. Sort `procedure:dsgt_rpc_duration_seconds:p99` to find which, and compare event loop lag |
 | `HackathonJudgingIdle` | Judging on, tables assigned, zero scores, for 30 minutes (`monitoring/rules/hackathon.yml`) | Judges may be blocked from submitting |
 
-Two recording rules, `job:dsgt_trpc_duration_seconds:p99` and `procedure:dsgt_trpc_duration_seconds:p99`, exist because `histogram_quantile` over a 5 minute rate is the most expensive expression on the dashboard.
+Two recording rules, `job:dsgt_rpc_duration_seconds:p99` and `procedure:dsgt_rpc_duration_seconds:p99`, exist because `histogram_quantile` over a 5 minute rate is the most expensive expression on the dashboard.
 
 ## Admin analytics (inside the portal)
 

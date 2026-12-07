@@ -21,7 +21,7 @@ Open items as of 2026-11-19. Delete a line when it is done.
       paid Neon plan is the cheapest fix; `minInstances: 1` (roughly
       $30-50/month at `cpu: 2` / 1 GiB) and `DB_POOL_MIN` (keeps Neon awake)
       cost more.
-- [ ] **Read the histogram before optimising further.** `dsgt_trpc_duration_seconds`
+- [ ] **Read the histogram before optimising further.** `dsgt_rpc_duration_seconds`
       is bucketed for the tail. Everything below is a guess until it is scraped.
 - [ ] **Metrics are per-instance.** In-memory registry, `maxInstances: 10`,
       scale to zero: a scrape samples one instance and counters reset when it

@@ -61,7 +61,7 @@ function latencyThresholds() {
     rules
       .split(/^\s*- alert:/m)
       .slice(1)
-      .filter((block) => /dsgt_trpc_duration_seconds/.test(block))
+      .filter((block) => /dsgt_rpc_duration_seconds/.test(block))
       .flatMap((block) => [...block.matchAll(/>\s*([\d.]+)/g)])
       .map((match) => Number(match[1]))
       // The error-rate alert compares a ratio, not seconds.
@@ -170,11 +170,11 @@ describe("the rules that read them", () => {
   });
 
   it("records p99 for the whole API and per procedure", () => {
-    expect(rules).toContain("record: job:dsgt_trpc_duration_seconds:p99");
-    expect(rules).toContain("record: procedure:dsgt_trpc_duration_seconds:p99");
+    expect(rules).toContain("record: job:dsgt_rpc_duration_seconds:p99");
+    expect(rules).toContain("record: procedure:dsgt_rpc_duration_seconds:p99");
 
     const perProcedure = rules.slice(
-      rules.indexOf("record: procedure:dsgt_trpc_duration_seconds:p99"),
+      rules.indexOf("record: procedure:dsgt_rpc_duration_seconds:p99"),
     );
     expect(perProcedure).toMatch(/sum by \(le, procedure\)/);
   });

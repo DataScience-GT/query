@@ -84,7 +84,7 @@ export const statusSampleWriteFailures = new Counter({
 });
 
 export const trpcDuration = new Histogram({
-  name: "dsgt_trpc_duration_seconds",
+  name: "dsgt_rpc_duration_seconds",
   help: "Portal API call duration, by procedure and outcome.",
   labelNames: ["procedure", "type", "ok"] as const,
   // Tuned for a Neon round trip from a serverless instance, not for a CDN.
