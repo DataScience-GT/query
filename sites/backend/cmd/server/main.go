@@ -150,6 +150,7 @@ func main() {
 	mountWebhooks(engine, pool, rpcCache, os.Getenv)
 	mountCron(engine, os.Getenv, newCronJobs(pool, os.Getenv))
 	mountBootcamp(engine, pool, os.Getenv)
+	mountForms(engine, pool, os.Getenv)
 	slog.Info("listening", "addr", ln.Addr().String())
 	if err := run(ctx, ln, engine); err != nil {
 		slog.Error("server stopped", "err", err)

@@ -117,6 +117,14 @@ const RESPONSE_HEADERS = [
   "content-type",
   "content-disposition",
   "cache-control",
+  // What a public cross-origin form needs of Go's answer: its CORS headers, and
+  // when to try again.
+  "access-control-allow-origin",
+  "access-control-allow-methods",
+  "access-control-allow-headers",
+  "access-control-max-age",
+  "vary",
+  "retry-after",
 ];
 
 type ForwardOptions = {
