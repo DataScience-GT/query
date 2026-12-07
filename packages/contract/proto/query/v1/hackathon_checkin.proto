@@ -1,0 +1,496 @@
+syntax = "proto3";
+
+package query.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "query/v1/options.proto";
+
+// HackathonCheckInService is the door of a hackathon: the schedule of its events,
+// and what the staff at a station do with it: scan a pass, admit somebody by
+// name, undo a scan, and check in the judges and volunteers. Hackathon events are
+// not club events (ClubEventService).
+//
+// Every method that takes a hackathon id and is open to scanners first refuses a
+// volunteer an organizer has not checked in for that hackathon, except MyShift,
+// which is how a station learns why its other calls are refused.
+//
+// A request's text fields are trimmed before the length rules apply, and the
+// lengths are counted in UTF-16 code units, as zod did. The schema cannot say
+// that, so the handler checks those fields and answers with the same violation
+// detail as protovalidate.
+service HackathonCheckInService {
+  // GetEventAttendees is who scanned into one event, newest first, with how many
+  // there are in all (tRPC hackathon.getEventAttendees). An event of another
+  // hackathon is NOT_FOUND.
+  rpc GetEventAttendees(HackathonCheckInServiceGetEventAttendeesRequest) returns (HackathonCheckInServiceGetEventAttendeesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SCANNER;
+  }
+
+  // RemoveEventAttendance undoes one scan and takes its points back (tRPC
+  // hackathon.removeEventAttendance). It is audited, because volunteers reach it.
+  rpc RemoveEventAttendance(HackathonCheckInServiceRemoveEventAttendanceRequest) returns (HackathonCheckInServiceRemoveEventAttendanceResponse) {
+    option (query.v1.access) = ACCESS_SCANNER;
+  }
+
+  // ScanParticipantPass checks an accepted participant into an event and, on
+  // their first arrival, into the hackathon (tRPC hackathon.scanParticipantPass).
+  // The event's own cache key is evicted by the handler, so no pattern is named.
+  rpc ScanParticipantPass(HackathonCheckInServiceScanParticipantPassRequest) returns (HackathonCheckInServiceScanParticipantPassResponse) {
+    option (query.v1.access) = ACCESS_SCANNER;
+  }
+
+  // Admit is the desk for a hacker with no phone: the same check-in as a pass
+  // scan, recorded as a manual one, with a trail of who vouched (tRPC
+  // hackathon.admit).
+  rpc Admit(HackathonCheckInServiceAdmitRequest) returns (HackathonCheckInServiceAdmitResponse) {
+    option (query.v1.access) = ACCESS_SCANNER;
+  }
+
+  // SearchEventCheckIn finds accepted participants by name or email, each with
+  // whether they are in this event already (tRPC hackathon.searchEventCheckIn).
+  rpc SearchEventCheckIn(HackathonCheckInServiceSearchEventCheckInRequest) returns (HackathonCheckInServiceSearchEventCheckInResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SCANNER;
+  }
+
+  // ManualEventCheckIn checks one person into an event by name. Unlike a pass
+  // scan it never admits anyone to the hackathon (tRPC
+  // hackathon.manualEventCheckIn).
+  rpc ManualEventCheckIn(HackathonCheckInServiceManualEventCheckInRequest) returns (HackathonCheckInServiceManualEventCheckInResponse) {
+    option (query.v1.access) = ACCESS_SCANNER;
+  }
+
+  // ScanJudgePass is a judge's check-in at the registration desk, by pass or by
+  // name (tRPC hackathon.scanJudgePass). It unlocks their grading and is no event
+  // attendance. It evicts the hackathon cache, as the TypeScript namespace
+  // fallback did.
+  rpc ScanJudgePass(HackathonCheckInServiceScanJudgePassRequest) returns (HackathonCheckInServiceScanJudgePassResponse) {
+    option (query.v1.access) = ACCESS_SCANNER;
+    option (query.v1.evicts) = "hackathon:*";
+  }
+
+  // ScanVolunteerPass is a volunteer's check-in, by pass or by name, for full
+  // staff only (tRPC hackathon.scanVolunteerPass).
+  rpc ScanVolunteerPass(HackathonCheckInServiceScanVolunteerPassRequest) returns (HackathonCheckInServiceScanVolunteerPassResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "hackathon:*";
+  }
+
+  // SearchStaffCheckIn is the by-name list behind the staff check-in: approved
+  // judges, and for full staff the volunteers too (tRPC
+  // hackathon.searchStaffCheckIn).
+  rpc SearchStaffCheckIn(HackathonCheckInServiceSearchStaffCheckInRequest) returns (HackathonCheckInServiceSearchStaffCheckInResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SCANNER;
+  }
+
+  // MyShift is whether this station is locked for the caller and which pass opens
+  // it (tRPC hackathon.myShift). It is not behind the volunteer check, because it
+  // is how the desk learns why its other calls are refused.
+  rpc MyShift(HackathonCheckInServiceMyShiftRequest) returns (HackathonCheckInServiceMyShiftResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SCANNER;
+  }
+
+  // CreateEvent adds an event to the schedule (tRPC hackathon.createEvent). An
+  // event that takes self check-in gets its code at once.
+  rpc CreateEvent(HackathonCheckInServiceCreateEventRequest) returns (HackathonCheckInServiceCreateEventResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "hackathon:*:events";
+  }
+
+  // UpdateEvent edits an event (tRPC hackathon.updateEvent). Past check-ins keep
+  // the points they were given. Switching self check-in on issues the first code.
+  rpc UpdateEvent(HackathonCheckInServiceUpdateEventRequest) returns (HackathonCheckInServiceUpdateEventResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "hackathon:*:events";
+  }
+
+  // DeleteEvent removes an event and, with it, every check-in it had (tRPC
+  // hackathon.deleteEvent). With check-ins it is refused unless forced.
+  rpc DeleteEvent(HackathonCheckInServiceDeleteEventRequest) returns (HackathonCheckInServiceDeleteEventResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "hackathon:*:events";
+  }
+
+  // GetEvents is the public schedule of a hackathon, never with check-in codes,
+  // cached for a minute (tRPC hackathon.getEvents). A draft hackathon is
+  // NOT_FOUND to anyone but staff.
+  rpc GetEvents(HackathonCheckInServiceGetEventsRequest) returns (HackathonCheckInServiceGetEventsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // AdminGetEvents is the schedule as staff see it, with the codes, read fresh
+  // (tRPC hackathon.adminGetEvents). A bug tester gets no codes.
+  rpc AdminGetEvents(HackathonCheckInServiceAdminGetEventsRequest) returns (HackathonCheckInServiceAdminGetEventsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // GetEventCheckInCode is what the screen at the door shows (tRPC
+  // hackathon.getEventCheckInCode). Any event staff may read it, a bug tester
+  // may not.
+  rpc GetEventCheckInCode(HackathonCheckInServiceGetEventCheckInCodeRequest) returns (HackathonCheckInServiceGetEventCheckInCodeResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SCANNER;
+  }
+
+  // GenerateEventCheckInCode issues a code, or replaces the current one so the old
+  // one stops working at once (tRPC hackathon.generateEventCheckInCode).
+  rpc GenerateEventCheckInCode(HackathonCheckInServiceGenerateEventCheckInCodeRequest) returns (HackathonCheckInServiceGenerateEventCheckInCodeResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // ClearEventCheckInCode takes the code away (tRPC
+  // hackathon.clearEventCheckInCode). Self check-in stays as it was; with no code
+  // there is nothing to type.
+  rpc ClearEventCheckInCode(HackathonCheckInServiceClearEventCheckInCodeRequest) returns (HackathonCheckInServiceClearEventCheckInCodeResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+}
+
+// HackathonCheckInServiceEvent is an event of the schedule. check_in_code is left
+// out of the public schedule and of a bug tester's view.
+message HackathonCheckInServiceEvent {
+  string id = 1;
+  string hackathon_id = 2;
+  string name = 3;
+  optional string description = 4;
+  string type = 5;
+  string location = 6;
+  google.protobuf.Timestamp start_time = 7;
+  google.protobuf.Timestamp end_time = 8;
+  int32 points = 9;
+  optional string check_in_code = 10;
+  bool self_check_in = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+  // How many people scanned in.
+  int32 attendee_count = 14;
+}
+
+message HackathonCheckInServiceGetEventAttendeesRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string event_id = 2 [(buf.validate.field).string.uuid = true];
+  // 1 to 200. Left out, 50.
+  optional int32 limit = 3 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 200
+  }];
+  optional int32 offset = 4 [(buf.validate.field).int32.gte = 0];
+}
+
+message HackathonCheckInServiceAttendee {
+  string id = 1;
+  string event_id = 2;
+  string participant_id = 3;
+  google.protobuf.Timestamp checked_in_at = 4;
+  optional int32 points_awarded = 5;
+  optional string method = 6;
+  optional string checked_in_by_id = 7;
+  HackathonCheckInServiceAttendeeParticipant participant = 8;
+}
+
+message HackathonCheckInServiceAttendeeParticipant {
+  string id = 1;
+  optional string first_name = 2;
+  optional string last_name = 3;
+  HackathonCheckInServiceAttendeeUser user = 4;
+}
+
+message HackathonCheckInServiceAttendeeUser {
+  optional string name = 1;
+  string email = 2;
+}
+
+message HackathonCheckInServiceGetEventAttendeesResponse {
+  repeated HackathonCheckInServiceAttendee attendees = 1;
+  // How many people scanned into the event, not only this page.
+  int32 matching = 2;
+}
+
+message HackathonCheckInServiceRemoveEventAttendanceRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string event_id = 2 [(buf.validate.field).string.uuid = true];
+  string participant_id = 3 [(buf.validate.field).string.uuid = true];
+}
+
+message HackathonCheckInServiceRemoveEventAttendanceResponse {
+  bool success = 1;
+}
+
+message HackathonCheckInServiceScanParticipantPassRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string event_id = 2 [(buf.validate.field).string.uuid = true];
+  string participant_id = 3 [(buf.validate.field).string.uuid = true];
+}
+
+message HackathonCheckInServiceScanParticipantPassResponse {
+  bool success = 1;
+  // Whether this scan was their arrival at the hackathon.
+  bool checked_in = 2;
+  int32 points_awarded = 3;
+  string event_name = 4;
+  string name = 5;
+  string message = 6;
+}
+
+message HackathonCheckInServiceAdmitRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string event_id = 2 [(buf.validate.field).string.uuid = true];
+  string participant_id = 3 [(buf.validate.field).string.uuid = true];
+}
+
+message HackathonCheckInServiceAdmitResponse {
+  bool success = 1;
+  bool checked_in = 2;
+  int32 points_awarded = 3;
+  string event_name = 4;
+  string name = 5;
+  string message = 6;
+}
+
+message HackathonCheckInServiceSearchEventCheckInRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string event_id = 2 [(buf.validate.field).string.uuid = true];
+  // 1 to 120 characters once trimmed.
+  string query = 3;
+}
+
+message HackathonCheckInServiceEventMatch {
+  string id = 1;
+  string name = 2;
+  string email = 3;
+  string registration_status = 4;
+  bool checked_into_event = 5;
+}
+
+message HackathonCheckInServiceSearchEventCheckInResponse {
+  repeated HackathonCheckInServiceEventMatch items = 1;
+}
+
+message HackathonCheckInServiceManualEventCheckInRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string event_id = 2 [(buf.validate.field).string.uuid = true];
+  string participant_id = 3 [(buf.validate.field).string.uuid = true];
+}
+
+message HackathonCheckInServiceManualEventCheckInResponse {
+  string name = 1;
+  string event_name = 2;
+  int32 points_awarded = 3;
+}
+
+message HackathonCheckInServiceScanJudgePassRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string judge_id = 2 [(buf.validate.field).string.uuid = true];
+  // How the staffer knew who it was: "scan" for a pass read by the camera,
+  // "manual" for a name picked from the list. Left out, "scan".
+  optional string method = 3 [(buf.validate.field).string = {
+    in: ["scan", "manual"]
+  }];
+}
+
+message HackathonCheckInServiceScanJudgePassResponse {
+  string name = 1;
+}
+
+message HackathonCheckInServiceScanVolunteerPassRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string application_id = 2 [(buf.validate.field).string.uuid = true];
+  // As for a judge: "scan" or "manual". Left out, "scan".
+  optional string method = 3 [(buf.validate.field).string = {
+    in: ["scan", "manual"]
+  }];
+}
+
+message HackathonCheckInServiceScanVolunteerPassResponse {
+  string name = 1;
+}
+
+message HackathonCheckInServiceSearchStaffCheckInRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // 2 to 120 characters once trimmed.
+  string query = 2;
+}
+
+message HackathonCheckInServiceStaffMatch {
+  // What the check-in takes: the judge row, the volunteer application, or for
+  // "staff" the account itself.
+  string id = 1;
+  // "judge", "volunteer", or "staff": somebody who holds the volunteer role with
+  // no approved application, whom only an admin can check in.
+  string kind = 2;
+  string name = 3;
+  bool checked_in = 4;
+  // For "staff": where their application stands, "none" if they never applied.
+  optional string application = 5;
+}
+
+message HackathonCheckInServiceSearchStaffCheckInResponse {
+  repeated HackathonCheckInServiceStaffMatch items = 1;
+}
+
+message HackathonCheckInServiceMyShiftRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message HackathonCheckInServiceMyShiftResponse {
+  // Whether the caller is held out until checked in: volunteers only.
+  bool gated = 1;
+  optional string application_id = 2;
+  bool approved = 3;
+  bool checked_in = 4;
+}
+
+message HackathonCheckInServiceCreateEventRequest {
+  option (buf.validate.message).cel = {
+    id: "hackathon_check_in.end_after_start"
+    message: "End time must be after start time"
+    expression: "this.end_time > this.start_time"
+  };
+
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string name = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 200
+  }];
+  optional string description = 3 [(buf.validate.field).string.max_len = 2000];
+  string type = 4 [(buf.validate.field).string = {
+    in: ["workshop", "meal", "ceremony", "activity", "sponsor_session"]
+  }];
+  string location = 5 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 500
+  }];
+  google.protobuf.Timestamp start_time = 6 [(buf.validate.field).required = true];
+  google.protobuf.Timestamp end_time = 7 [(buf.validate.field).required = true];
+  // What attending is worth, 0 to 10,000. Left out, 0.
+  optional int32 points = 8 [(buf.validate.field).cel = {
+    id: "hackathon_check_in.points_range"
+    expression: "this < 0 ? 'Points cannot be negative' : this > 10000 ? 'Points are capped at 10,000 per event' : ''"
+  }];
+  bool self_check_in = 9;
+}
+
+// The new event, with its code when it takes self check-in.
+message HackathonCheckInServiceCreateEventResponse {
+  string id = 1;
+  string hackathon_id = 2;
+  string name = 3;
+  optional string description = 4;
+  string type = 5;
+  string location = 6;
+  google.protobuf.Timestamp start_time = 7;
+  google.protobuf.Timestamp end_time = 8;
+  int32 points = 9;
+  optional string check_in_code = 10;
+  bool self_check_in = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+}
+
+message HackathonCheckInServiceUpdateEventRequest {
+  string event_id = 1 [(buf.validate.field).string.uuid = true];
+  optional string name = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 200
+  }];
+  optional string description = 3 [(buf.validate.field).string.max_len = 2000];
+  optional string type = 4 [(buf.validate.field).string = {
+    in: ["workshop", "meal", "ceremony", "activity", "sponsor_session"]
+  }];
+  optional string location = 5 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 500
+  }];
+  google.protobuf.Timestamp start_time = 6;
+  google.protobuf.Timestamp end_time = 7;
+  // Past check-ins keep the points they were given.
+  optional int32 points = 8 [(buf.validate.field).cel = {
+    id: "hackathon_check_in.points_range"
+    expression: "this < 0 ? 'Points cannot be negative' : this > 10000 ? 'Points are capped at 10,000 per event' : ''"
+  }];
+  optional bool self_check_in = 9;
+}
+
+message HackathonCheckInServiceUpdateEventResponse {
+  string id = 1;
+  string hackathon_id = 2;
+  string name = 3;
+  optional string description = 4;
+  string type = 5;
+  string location = 6;
+  google.protobuf.Timestamp start_time = 7;
+  google.protobuf.Timestamp end_time = 8;
+  int32 points = 9;
+  optional string check_in_code = 10;
+  bool self_check_in = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+}
+
+message HackathonCheckInServiceDeleteEventRequest {
+  string event_id = 1 [(buf.validate.field).string.uuid = true];
+  // Delete even though people have already scanned in. Their check-ins go with it.
+  bool force = 2;
+}
+
+message HackathonCheckInServiceDeleteEventResponse {
+  bool success = 1;
+  int32 deleted_check_ins = 2;
+}
+
+message HackathonCheckInServiceGetEventsRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message HackathonCheckInServiceGetEventsResponse {
+  repeated HackathonCheckInServiceEvent items = 1;
+}
+
+message HackathonCheckInServiceAdminGetEventsRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message HackathonCheckInServiceAdminGetEventsResponse {
+  repeated HackathonCheckInServiceEvent items = 1;
+}
+
+message HackathonCheckInServiceGetEventCheckInCodeRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string event_id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message HackathonCheckInServiceGetEventCheckInCodeResponse {
+  string id = 1;
+  string hackathon_id = 2;
+  string name = 3;
+  string location = 4;
+  google.protobuf.Timestamp start_time = 5;
+  google.protobuf.Timestamp end_time = 6;
+  int32 points = 7;
+  bool self_check_in = 8;
+  optional string check_in_code = 9;
+}
+
+message HackathonCheckInServiceGenerateEventCheckInCodeRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string event_id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message HackathonCheckInServiceGenerateEventCheckInCodeResponse {
+  string check_in_code = 1;
+}
+
+message HackathonCheckInServiceClearEventCheckInCodeRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string event_id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message HackathonCheckInServiceClearEventCheckInCodeResponse {
+  bool success = 1;
+}

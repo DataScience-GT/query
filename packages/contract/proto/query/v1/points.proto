@@ -1,0 +1,671 @@
+syntax = "proto3";
+
+package query.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+import "query/v1/options.proto";
+
+// PointsService is the points of a hackathon: earned at events, adjusted by staff,
+// spent at the store. No balance is stored; every number is a sum over the rows
+// behind it. Methods named Admin and Store are for staff and the people at the
+// store table, and My methods are for the hacker themselves. Store methods open to
+// scanners first refuse a volunteer an organizer has not checked in.
+//
+// A request's text fields are trimmed before the length rules apply, and the
+// lengths are counted in UTF-16 code units, as zod did. The schema cannot say
+// that, so the handler checks those fields and answers with the same violation
+// detail as protovalidate.
+service PointsService {
+  // AdminAdjust adds or takes away points by hand, with the reason the hacker sees
+  // on their own history (tRPC points.admin.adjust).
+  rpc AdminAdjust(PointsServiceAdminAdjustRequest) returns (PointsServiceAdminAdjustResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "points:*";
+  }
+
+  // AdminLedger is everything behind one person's balance, with who did what
+  // (tRPC points.admin.ledger).
+  rpc AdminLedger(PointsServiceAdminLedgerRequest) returns (PointsServiceAdminLedgerResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // AdminLeaderboard is the whole board with full names and spending (tRPC
+  // points.admin.leaderboard).
+  rpc AdminLeaderboard(PointsServiceAdminLeaderboardRequest) returns (PointsServiceAdminLeaderboardResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // AdminAttendance is how each event's check-ins arrived and what they paid out
+  // (tRPC points.admin.attendance). An event with nobody in it still gets a row.
+  rpc AdminAttendance(PointsServiceAdminAttendanceRequest) returns (PointsServiceAdminAttendanceResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // StoreSettings is whether the catalog is shown and the table open, and where
+  // the pickup is (tRPC points.store.settings).
+  rpc StoreSettings(PointsServiceStoreSettingsRequest) returns (PointsServiceStoreSettingsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // StoreUpdateSettings changes them (tRPC points.store.updateSettings).
+  // Visibility and open are separate on purpose. Closed is a note for hackers, not
+  // a lock.
+  rpc StoreUpdateSettings(PointsServiceStoreUpdateSettingsRequest) returns (PointsServiceStoreUpdateSettingsResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "points:*";
+  }
+
+  // StoreItems is the catalog as the table sees it (tRPC points.store.items).
+  rpc StoreItems(PointsServiceStoreItemsRequest) returns (PointsServiceStoreItemsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SCANNER;
+  }
+
+  // StoreCreateItem adds an item (tRPC points.store.createItem).
+  rpc StoreCreateItem(PointsServiceStoreCreateItemRequest) returns (PointsServiceStoreCreateItemResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "points:*";
+  }
+
+  // StoreUpdateItem edits an item, guarded by the revision the form was opened at
+  // (tRPC points.store.updateItem). A sale bumps the revision too.
+  rpc StoreUpdateItem(PointsServiceStoreUpdateItemRequest) returns (PointsServiceStoreUpdateItemResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "points:*";
+  }
+
+  // StoreDeleteItem removes an item nobody has bought (tRPC
+  // points.store.deleteItem).
+  rpc StoreDeleteItem(PointsServiceStoreDeleteItemRequest) returns (PointsServiceStoreDeleteItemResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "points:*";
+  }
+
+  // StoreSearchParticipants finds the buyer by name or email, with what they can
+  // spend (tRPC points.store.searchParticipants).
+  rpc StoreSearchParticipants(PointsServiceStoreSearchParticipantsRequest) returns (PointsServiceStoreSearchParticipantsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SCANNER;
+  }
+
+  // StoreLookupParticipant is the buyer from a scanned pass, which carries only
+  // their participant id (tRPC points.store.lookupParticipant).
+  rpc StoreLookupParticipant(PointsServiceStoreLookupParticipantRequest) returns (PointsServiceStoreLookupParticipantResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SCANNER;
+  }
+
+  // StorePurchase is one sale at the table (tRPC points.store.purchase). The
+  // purchase id comes from the station's browser and is the idempotency key: a
+  // retry after a dropped response finds the sale it already made.
+  rpc StorePurchase(PointsServiceStorePurchaseRequest) returns (PointsServiceStorePurchaseResponse) {
+    option (query.v1.access) = ACCESS_SCANNER;
+    option (query.v1.evicts) = "points:*";
+  }
+
+  // StoreVoidPurchase undoes a sale and gives the points back (tRPC
+  // points.store.voidPurchase). The row stays, marked voided. Voiding twice
+  // changes nothing.
+  rpc StoreVoidPurchase(PointsServiceStoreVoidPurchaseRequest) returns (PointsServiceStoreVoidPurchaseResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "points:*";
+  }
+
+  // StorePurchases is the sales, newest first, for the whole store or one buyer
+  // (tRPC points.store.purchases).
+  rpc StorePurchases(PointsServiceStorePurchasesRequest) returns (PointsServiceStorePurchasesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SCANNER;
+  }
+
+  // MySummary is the caller's balance and every row behind it, without staff names
+  // (tRPC points.me.summary).
+  rpc MySummary(PointsServiceMySummaryRequest) returns (PointsServiceMySummaryResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // MyLeaderboard is the top of the board and where the caller stands on it. Other
+  // hackers appear as "First L." with no ids (tRPC points.me.leaderboard).
+  rpc MyLeaderboard(PointsServiceMyLeaderboardRequest) returns (PointsServiceMyLeaderboardResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // MyStore is the store's status and pickup location for every accepted hacker,
+  // and the catalog once they are checked in and it has been revealed (tRPC
+  // points.me.store).
+  rpc MyStore(PointsServiceMyStoreRequest) returns (PointsServiceMyStoreResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // MyCheckIn is self check-in with the code shown at the event (tRPC
+  // points.me.checkIn). A banned hacker is refused.
+  rpc MyCheckIn(PointsServiceMyCheckInRequest) returns (PointsServiceMyCheckInResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "points:*";
+  }
+}
+
+// PointsServiceBalance is what a person has earned, spent and may still spend.
+message PointsServiceBalance {
+  int32 earned = 1;
+  int32 spent = 2;
+  int32 available = 3;
+}
+
+message PointsServiceAdjustment {
+  string id = 1;
+  string hackathon_id = 2;
+  string participant_id = 3;
+  int32 delta = 4;
+  string reason = 5;
+  optional string actor_id = 6;
+  google.protobuf.Timestamp created_at = 7;
+}
+
+message PointsServiceAdminAdjustRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string participant_id = 2 [(buf.validate.field).string.uuid = true];
+  // A whole number of points, not 0, at most 1,000 either way.
+  int32 delta = 3 [(buf.validate.field).cel = {
+    id: "points.adjust_delta"
+    expression: "this == 0 ? 'An adjustment of 0 changes nothing' : this < -1000 || this > 1000 ? 'Adjust by at most 1,000 points at a time' : ''"
+  }];
+  // 1 to 300 characters once trimmed.
+  string reason = 4;
+}
+
+message PointsServiceAdminAdjustResponse {
+  PointsServiceAdjustment adjustment = 1;
+  PointsServiceBalance balance = 2;
+}
+
+message PointsServiceAdminLedgerRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string participant_id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message PointsServiceLedgerParticipant {
+  string id = 1;
+  string name = 2;
+  string email = 3;
+  string registration_status = 4;
+}
+
+message PointsServiceLedgerAttendance {
+  string id = 1;
+  string event_id = 2;
+  string event_name = 3;
+  google.protobuf.Timestamp event_start_time = 4;
+  google.protobuf.Timestamp checked_in_at = 5;
+  optional int32 points_awarded = 6;
+  optional string method = 7;
+  optional string checked_in_by_id = 8;
+  optional string checked_in_by_name = 9;
+}
+
+message PointsServiceLedgerAdjustment {
+  string id = 1;
+  int32 delta = 2;
+  string reason = 3;
+  optional string actor_id = 4;
+  google.protobuf.Timestamp created_at = 5;
+  optional string actor_name = 6;
+}
+
+message PointsServiceLedgerPurchase {
+  string id = 1;
+  string item_name = 2;
+  int32 unit_price = 3;
+  int32 quantity = 4;
+  int32 total = 5;
+  optional string actor_id = 6;
+  google.protobuf.Timestamp created_at = 7;
+  optional google.protobuf.Timestamp voided_at = 8;
+  optional string voided_by_id = 9;
+  optional string void_reason = 10;
+  bool restocked = 11;
+  optional string actor_name = 12;
+  optional string voided_by_name = 13;
+}
+
+message PointsServiceAdminLedgerResponse {
+  PointsServiceLedgerParticipant participant = 1;
+  PointsServiceBalance balance = 2;
+  repeated PointsServiceLedgerAttendance attendance = 3;
+  repeated PointsServiceLedgerAdjustment adjustments = 4;
+  repeated PointsServiceLedgerPurchase purchases = 5;
+}
+
+message PointsServiceAdminLeaderboardRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message PointsServiceAdminLeaderboardEntry {
+  // 1 for the most points. Equal points share a rank and the next rank skips.
+  int32 rank = 1;
+  string participant_id = 2;
+  string name = 3;
+  string email = 4;
+  int32 earned = 5;
+  int32 spent = 6;
+  int32 available = 7;
+}
+
+message PointsServiceAdminLeaderboardResponse {
+  repeated PointsServiceAdminLeaderboardEntry items = 1;
+}
+
+message PointsServiceAdminAttendanceRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message PointsServiceEventAttendance {
+  string event_id = 1;
+  string name = 2;
+  string type = 3;
+  google.protobuf.Timestamp start_time = 4;
+  google.protobuf.Timestamp end_time = 5;
+  int32 points = 6;
+  bool self_check_in = 7;
+  bool has_code = 8;
+  int32 total = 9;
+  int32 by_scan = 10;
+  int32 by_code = 11;
+  int32 by_manual = 12;
+  int32 points_awarded = 13;
+}
+
+message PointsServiceAdminAttendanceResponse {
+  repeated PointsServiceEventAttendance items = 1;
+}
+
+message PointsServiceStoreSettingsRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message PointsServiceStoreSettingsResponse {
+  bool catalog_visible = 1;
+  bool open = 2;
+  optional string location = 3;
+}
+
+message PointsServiceStoreUpdateSettingsRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // Left out, unchanged.
+  optional bool catalog_visible = 2;
+  optional bool open = 3;
+  // At most 240 characters once trimmed. Blank clears it; left out, unchanged.
+  optional string location = 4;
+}
+
+message PointsServiceStoreUpdateSettingsResponse {
+  bool catalog_visible = 1;
+  bool open = 2;
+  optional string location = 3;
+}
+
+// PointsServiceStoreItem is a row of the store catalog.
+message PointsServiceStoreItem {
+  string id = 1;
+  string hackathon_id = 2;
+  string name = 3;
+  optional string description = 4;
+  int32 price = 5;
+  // How many are on the shelf. Left out, nobody is counting and sold_out says when
+  // it is gone.
+  optional int32 stock = 6;
+  bool sold_out = 7;
+  bool archived = 8;
+  int32 display_order = 9;
+  int32 revision = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+}
+
+message PointsServiceStoreItemsRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // Archived items are out of the catalog but their purchases still point at them.
+  bool include_archived = 2;
+}
+
+message PointsServiceStoreItemsResponse {
+  repeated PointsServiceStoreItem items = 1;
+}
+
+message PointsServiceStoreCreateItemRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // 1 to 120 characters once trimmed.
+  string name = 2;
+  // At most 2000 characters once trimmed. Blank means none.
+  optional string description = 3;
+  // Whole points, 0 to 100,000.
+  int32 price = 4 [(buf.validate.field).cel = {
+    id: "points.item_price"
+    expression: "this < 0 ? 'A price cannot be negative' : this > 100000 ? 'Number must be less than or equal to 100000' : ''"
+  }];
+  // Left out, nobody is counting. Otherwise 0 to 100,000.
+  optional int32 stock = 5 [(buf.validate.field).cel = {
+    id: "points.item_stock"
+    expression: "this < 0 ? 'Stock cannot be negative' : this > 100000 ? 'Number must be less than or equal to 100000' : ''"
+  }];
+  // Means nothing while stock is counted.
+  bool sold_out = 6;
+  // 0 to 10,000. Left out, 0.
+  optional int32 display_order = 7 [(buf.validate.field).int32 = {
+    gte: 0
+    lte: 10000
+  }];
+}
+
+message PointsServiceStoreCreateItemResponse {
+  string id = 1;
+  string hackathon_id = 2;
+  string name = 3;
+  optional string description = 4;
+  int32 price = 5;
+  optional int32 stock = 6;
+  bool sold_out = 7;
+  bool archived = 8;
+  int32 display_order = 9;
+  int32 revision = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+}
+
+message PointsServiceStoreUpdateItemRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string item_id = 2 [(buf.validate.field).string.uuid = true];
+  // The revision the form was opened at.
+  int32 revision = 3 [(buf.validate.field).int32.gte = 0];
+  // 1 to 120 characters once trimmed. Left out, unchanged.
+  optional string name = 4;
+  // At most 2000 characters once trimmed. Blank clears it; left out, unchanged.
+  optional string description = 5;
+  // Whole points, 0 to 100,000. Left out, unchanged.
+  optional int32 price = 6 [(buf.validate.field).cel = {
+    id: "points.item_price"
+    expression: "this < 0 ? 'A price cannot be negative' : this > 100000 ? 'Number must be less than or equal to 100000' : ''"
+  }];
+  // Neither set, the stock is unchanged.
+  oneof stock {
+    // How many are on the shelf, 0 to 100,000.
+    int32 stock_count = 7 [(buf.validate.field).cel = {
+      id: "points.item_stock"
+      expression: "this < 0 ? 'Stock cannot be negative' : this > 100000 ? 'Number must be less than or equal to 100000' : ''"
+    }];
+    // Stop counting.
+    google.protobuf.Empty stock_uncounted = 8;
+  }
+  optional bool sold_out = 9;
+  optional bool archived = 10;
+  optional int32 display_order = 11 [(buf.validate.field).int32 = {
+    gte: 0
+    lte: 10000
+  }];
+}
+
+message PointsServiceStoreUpdateItemResponse {
+  string id = 1;
+  string hackathon_id = 2;
+  string name = 3;
+  optional string description = 4;
+  int32 price = 5;
+  optional int32 stock = 6;
+  bool sold_out = 7;
+  bool archived = 8;
+  int32 display_order = 9;
+  int32 revision = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+}
+
+message PointsServiceStoreDeleteItemRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string item_id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message PointsServiceStoreDeleteItemResponse {
+  bool success = 1;
+}
+
+message PointsServiceStoreSearchParticipantsRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // 1 to 120 characters once trimmed.
+  string query = 2;
+}
+
+// PointsServiceBuyer is somebody at the store table, with what they can spend.
+message PointsServiceBuyer {
+  string id = 1;
+  string name = 2;
+  string email = 3;
+  string registration_status = 4;
+  PointsServiceBalance balance = 5;
+}
+
+message PointsServiceStoreSearchParticipantsResponse {
+  repeated PointsServiceBuyer items = 1;
+}
+
+message PointsServiceStoreLookupParticipantRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string participant_id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message PointsServiceStoreLookupParticipantResponse {
+  string id = 1;
+  string name = 2;
+  string email = 3;
+  string registration_status = 4;
+  PointsServiceBalance balance = 5;
+}
+
+message PointsServiceStorePurchaseRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string purchase_id = 2 [(buf.validate.field).string.uuid = true];
+  string participant_id = 3 [(buf.validate.field).string.uuid = true];
+  string item_id = 4 [(buf.validate.field).string.uuid = true];
+  // 1 to 20 of one item per sale.
+  int32 quantity = 5 [(buf.validate.field).cel = {
+    id: "points.purchase_quantity"
+    expression: "this < 1 ? 'Buy at least one' : this > 20 ? 'At most 20 of one item per sale' : ''"
+  }];
+  // The price the station showed. A different price now means someone edited the
+  // item, and the buyer should see the new total first.
+  int32 unit_price = 6 [(buf.validate.field).cel = {
+    id: "points.item_price"
+    expression: "this < 0 ? 'A price cannot be negative' : this > 100000 ? 'Number must be less than or equal to 100000' : ''"
+  }];
+}
+
+// PointsServicePurchase is a row of the sales.
+message PointsServicePurchase {
+  string id = 1;
+  string hackathon_id = 2;
+  optional string participant_id = 3;
+  string participant_name = 4;
+  optional string item_id = 5;
+  string item_name = 6;
+  int32 unit_price = 7;
+  int32 quantity = 8;
+  int32 total = 9;
+  bool stock_tracked = 10;
+  optional string actor_id = 11;
+  google.protobuf.Timestamp created_at = 12;
+  optional google.protobuf.Timestamp voided_at = 13;
+  optional string voided_by_id = 14;
+  optional string void_reason = 15;
+  bool restocked = 16;
+}
+
+message PointsServiceStorePurchaseResponse {
+  PointsServicePurchase purchase = 1;
+  // The sale was already made, and this is it again.
+  bool replayed = 2;
+  PointsServiceBalance balance = 3;
+}
+
+message PointsServiceStoreVoidPurchaseRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string purchase_id = 2 [(buf.validate.field).string.uuid = true];
+  // Put the items back on the shelf count. Only possible when stock was counted at
+  // the sale and still is.
+  bool restock = 3;
+  // 1 to 300 characters once trimmed.
+  string reason = 4;
+}
+
+message PointsServiceStoreVoidPurchaseResponse {
+  PointsServicePurchase purchase = 1;
+  bool already_voided = 2;
+}
+
+message PointsServiceStorePurchasesRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // Left out, the whole store.
+  optional string participant_id = 2 [(buf.validate.field).string.uuid = true];
+  // 1 to 100. Left out, 50.
+  optional int32 limit = 3 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 100
+  }];
+  optional int32 offset = 4 [(buf.validate.field).int32.gte = 0];
+}
+
+message PointsServiceSale {
+  string id = 1;
+  optional string participant_id = 2;
+  string participant_name = 3;
+  optional string item_id = 4;
+  string item_name = 5;
+  int32 unit_price = 6;
+  int32 quantity = 7;
+  int32 total = 8;
+  bool stock_tracked = 9;
+  google.protobuf.Timestamp created_at = 10;
+  optional google.protobuf.Timestamp voided_at = 11;
+  optional string void_reason = 12;
+  bool restocked = 13;
+  optional string actor_name = 14;
+  // Whether a void could also restock, so the button can say so.
+  bool can_restock = 15;
+}
+
+message PointsServiceStorePurchasesResponse {
+  repeated PointsServiceSale purchases = 1;
+  // How many sales match, not only this page.
+  int32 matching = 2;
+}
+
+message PointsServiceMySummaryRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message PointsServiceMyEvent {
+  string id = 1;
+  string event_id = 2;
+  string event_name = 3;
+  google.protobuf.Timestamp event_start_time = 4;
+  google.protobuf.Timestamp checked_in_at = 5;
+  int32 points = 6;
+  optional string method = 7;
+}
+
+message PointsServiceMyAdjustment {
+  string id = 1;
+  int32 delta = 2;
+  string reason = 3;
+  google.protobuf.Timestamp created_at = 4;
+}
+
+message PointsServiceMyPurchase {
+  string id = 1;
+  string item_name = 2;
+  int32 quantity = 3;
+  int32 unit_price = 4;
+  int32 total = 5;
+  google.protobuf.Timestamp created_at = 6;
+  optional google.protobuf.Timestamp voided_at = 7;
+}
+
+message PointsServiceMySummaryResponse {
+  bool checked_in = 1;
+  PointsServiceBalance balance = 2;
+  repeated PointsServiceMyEvent events = 3;
+  repeated PointsServiceMyAdjustment adjustments = 4;
+  repeated PointsServiceMyPurchase purchases = 5;
+}
+
+message PointsServiceMyLeaderboardRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // 1 to 100. Left out, 10.
+  optional int32 limit = 2 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 100
+  }];
+}
+
+message PointsServiceMyLeaderboardEntry {
+  int32 rank = 1;
+  // "First L." for everyone, the caller included.
+  string name = 2;
+  int32 earned = 3;
+  bool is_me = 4;
+}
+
+message PointsServiceMyRank {
+  int32 rank = 1;
+  int32 earned = 2;
+}
+
+message PointsServiceMyLeaderboardResponse {
+  repeated PointsServiceMyLeaderboardEntry entries = 1;
+  // Left out until the caller is checked in: only arrivals are ranked.
+  optional PointsServiceMyRank me = 2;
+  // How many people are ranked.
+  int32 ranked = 3;
+}
+
+message PointsServiceMyStoreRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message PointsServiceMyStoreItem {
+  string id = 1;
+  string name = 2;
+  optional string description = 3;
+  int32 price = 4;
+  optional int32 stock = 5;
+  bool sold_out = 6;
+  // How many more points the caller needs to afford one.
+  int32 points_short = 7;
+}
+
+message PointsServiceMyStoreResponse {
+  bool catalog_visible = 1;
+  bool open = 2;
+  optional string location = 3;
+  bool checked_in = 4;
+  // What the caller can spend. Left out while the catalog is not shown to them.
+  optional int32 available = 5;
+  repeated PointsServiceMyStoreItem items = 6;
+}
+
+message PointsServiceMyCheckInRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string code = 2 [(buf.validate.field).string.max_len = 32];
+}
+
+message PointsServiceMyCheckInResponse {
+  string event_name = 1;
+  int32 points_awarded = 2;
+}
