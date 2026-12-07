@@ -1,0 +1,181 @@
+{
+ "note": "Outputs of packages/api/src/services/judging/room-link.ts (signRoomLink, roomLinkPath, hashGuestToken), of Array.prototype.sort with String.prototype.localeCompare (labels sorted) and of encodeURIComponent, run on these inputs under Node 24.",
+ "links": [
+  {
+   "secret": "golden-secret-for-room-links",
+   "linkId": "3f1c2b8e-9d4a-4c1e-8f2a-5b6c7d8e9f01",
+   "signature": "KnT7xFkCXV6SNTlhcbdMprrxOtUfTTxoDtMd0WJCvcA",
+   "path": "/judge/activate/3f1c2b8e-9d4a-4c1e-8f2a-5b6c7d8e9f01?sig=KnT7xFkCXV6SNTlhcbdMprrxOtUfTTxoDtMd0WJCvcA"
+  },
+  {
+   "secret": "golden-secret-for-room-links",
+   "linkId": "7a2d4e6f-1b3c-4d5e-9f8a-0b1c2d3e4f56",
+   "signature": "kUhRsfI2TnrrWxMdolwsCirEtal17h1Xck14PeNDd3Y",
+   "path": "/judge/activate/7a2d4e6f-1b3c-4d5e-9f8a-0b1c2d3e4f56?sig=kUhRsfI2TnrrWxMdolwsCirEtal17h1Xck14PeNDd3Y"
+  },
+  {
+   "secret": "golden-secret-for-room-links",
+   "linkId": "00000000-0000-0000-0000-000000000000",
+   "signature": "h1BB57ck4sffa6FNBbNJGFzjs8QpVJi-1sebGQbZqOA",
+   "path": "/judge/activate/00000000-0000-0000-0000-000000000000?sig=h1BB57ck4sffa6FNBbNJGFzjs8QpVJi-1sebGQbZqOA"
+  },
+  {
+   "secret": "golden-secret-for-room-links",
+   "linkId": "not a uuid?&=#",
+   "signature": "b3rg3rbGW3Kk49ojBGN_jXOQBVXInc5_DUfw9MAWOHE",
+   "path": "/judge/activate/not a uuid?&=#?sig=b3rg3rbGW3Kk49ojBGN_jXOQBVXInc5_DUfw9MAWOHE"
+  },
+  {
+   "secret": "séçret-ключ-🔑 with spaces",
+   "linkId": "3f1c2b8e-9d4a-4c1e-8f2a-5b6c7d8e9f01",
+   "signature": "ioD5rOKJzI3CfaBqO5UiiDobdltYZZgWsGfjZg4KQ-U",
+   "path": "/judge/activate/3f1c2b8e-9d4a-4c1e-8f2a-5b6c7d8e9f01?sig=ioD5rOKJzI3CfaBqO5UiiDobdltYZZgWsGfjZg4KQ-U"
+  },
+  {
+   "secret": "séçret-ключ-🔑 with spaces",
+   "linkId": "7a2d4e6f-1b3c-4d5e-9f8a-0b1c2d3e4f56",
+   "signature": "0lA71TYAC1vav4cMrycurPJ-hOPGfWuzRpSRC3AXDfk",
+   "path": "/judge/activate/7a2d4e6f-1b3c-4d5e-9f8a-0b1c2d3e4f56?sig=0lA71TYAC1vav4cMrycurPJ-hOPGfWuzRpSRC3AXDfk"
+  },
+  {
+   "secret": "séçret-ключ-🔑 with spaces",
+   "linkId": "00000000-0000-0000-0000-000000000000",
+   "signature": "goVPtMFTpVKm7NJuMe1OHIe5cRkGPt1jEVVTgAVppS8",
+   "path": "/judge/activate/00000000-0000-0000-0000-000000000000?sig=goVPtMFTpVKm7NJuMe1OHIe5cRkGPt1jEVVTgAVppS8"
+  },
+  {
+   "secret": "séçret-ключ-🔑 with spaces",
+   "linkId": "not a uuid?&=#",
+   "signature": "Lp2JziR5lzo5rgkUOIqOuevQtkjJ60BTf-FHHo47jG4",
+   "path": "/judge/activate/not a uuid?&=#?sig=Lp2JziR5lzo5rgkUOIqOuevQtkjJ60BTf-FHHo47jG4"
+  }
+ ],
+ "guestTokens": [
+  {
+   "token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "hash": "0f007385b6f9d4b7eeb2748605afe1a984a0a3bfa3f014d09e2a784ce9e5cd1a"
+  },
+  {
+   "token": "Zm9vYmFyLXRva2VuLV8tYWJjZGVmZ2hpamtsbW5vcA",
+   "hash": "2b739ed147ab489afa3218afa14e8ae72d1a6d296a94a048d455904281f914d1"
+  },
+  {
+   "token": "k7_Q-1xT0wY2mZpL9sD3vN8aB4cE6fH5jI1uO0rG2tU",
+   "hash": "b259186c4f8fb8f5bd1a257a5fff7f5e555f8187eb096f12c24d2d999412af2d"
+  },
+  {
+   "token": "",
+   "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "token": "tökén with ünïcode and 🔑",
+   "hash": "ad8e2530c1860f83e0ae4e9e460f9ae9d304bc85c2cf1028a632801dc56a2159"
+  }
+ ],
+ "encoded": [
+  {
+   "value": "abc",
+   "encoded": "abc"
+  },
+  {
+   "value": "a+b/c",
+   "encoded": "a%2Bb%2Fc"
+  },
+  {
+   "value": "A-Z_a.z~!*'()",
+   "encoded": "A-Z_a.z~!*'()"
+  },
+  {
+   "value": "sp ace",
+   "encoded": "sp%20ace"
+  },
+  {
+   "value": "ünï",
+   "encoded": "%C3%BCn%C3%AF"
+  },
+  {
+   "value": "🔑",
+   "encoded": "%F0%9F%94%91"
+  },
+  {
+   "value": "a=b&c?d#e",
+   "encoded": "a%3Db%26c%3Fd%23e"
+  },
+  {
+   "value": "%25",
+   "encoded": "%2525"
+  },
+  {
+   "value": "",
+   "encoded": ""
+  }
+ ],
+ "labels": [
+  "General",
+  "general",
+  "MLH Challenges",
+  "Best use of MongoDB",
+  "Best Use of MongoDB",
+  "Best use of Cloudflare",
+  "Sponsor Prize",
+  "Online Judging",
+  "Étoile",
+  "Etoile",
+  "etoile",
+  "zebra",
+  "Zebra",
+  "10 things",
+  "9 things",
+  "a b",
+  "ab",
+  "a-b",
+  "a_b",
+  "A",
+  "a",
+  "",
+  "Table 2",
+  "Table 10",
+  "Ünder",
+  "Under",
+  "Øre",
+  "Ore",
+  "ß",
+  "ss",
+  "İstanbul",
+  "Istanbul"
+ ],
+ "sorted": [
+  "",
+  "10 things",
+  "9 things",
+  "a",
+  "A",
+  "a b",
+  "a_b",
+  "a-b",
+  "ab",
+  "Best use of Cloudflare",
+  "Best use of MongoDB",
+  "Best Use of MongoDB",
+  "etoile",
+  "Etoile",
+  "Étoile",
+  "general",
+  "General",
+  "Istanbul",
+  "İstanbul",
+  "MLH Challenges",
+  "Online Judging",
+  "Ore",
+  "Øre",
+  "Sponsor Prize",
+  "ss",
+  "ß",
+  "Table 10",
+  "Table 2",
+  "Under",
+  "Ünder",
+  "zebra",
+  "Zebra"
+ ]
+}
