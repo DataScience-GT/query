@@ -1,0 +1,580 @@
+// Package hackathon serves query.v1.HackathonService.
+package hackathon
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/url"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"github.com/DataScience-GT/query/sites/backend/internal/audit"
+	"github.com/DataScience-GT/query/sites/backend/internal/cache"
+	"github.com/DataScience-GT/query/sites/backend/internal/db"
+	"github.com/DataScience-GT/query/sites/backend/internal/dbq"
+	"github.com/DataScience-GT/query/sites/backend/internal/discord"
+	"github.com/DataScience-GT/query/sites/backend/internal/fanout"
+	queryv1 "github.com/DataScience-GT/query/sites/backend/internal/gen/query/v1"
+	"github.com/DataScience-GT/query/sites/backend/internal/jstext"
+	"github.com/DataScience-GT/query/sites/backend/internal/jstime"
+	"github.com/DataScience-GT/query/sites/backend/internal/mail"
+	"github.com/DataScience-GT/query/sites/backend/internal/rpc"
+)
+
+// volatileTTL is how long what an edition write can change is kept: short
+// enough that a seat count or a deadline that passes is never long out of date.
+const volatileTTL = 5 * time.Second
+
+// Service is query.v1.HackathonService.
+type Service struct {
+	pool  *pgxpool.Pool
+	q     *dbq.Queries
+	d     *discord.Discord
+	mail  mail.Sender
+	audit *audit.Recorder
+	// emailConcurrency is how many sends of the registration-open notice run at once.
+	emailConcurrency int
+	// Now is the clock. A test sets it; New leaves time.Now.
+	Now func() time.Time
+}
+
+// New serves editions and registrations from pool. d gets the Discord roles an
+// edition ending or a withdrawal can take back, and sender the registration-open
+// notices. getenv reads the mail concurrency.
+func New(pool *pgxpool.Pool, d *discord.Discord, sender mail.Sender, getenv func(string) string) *Service {
+	return &Service{
+		pool: pool, q: dbq.New(pool), d: d, mail: sender, audit: audit.New(pool),
+		emailConcurrency: fanout.EmailConcurrency(getenv), Now: time.Now,
+	}
+}
+
+// now is the clock in whole milliseconds, as a JavaScript Date held it.
+func (s *Service) now() time.Time { return jstime.Millis(s.Now()) }
+
+func badRequest(message string) *connect.Error {
+	return rpc.Refuse(connect.CodeInvalidArgument, message)
+}
+func forbidden(message string) *connect.Error {
+	return rpc.Refuse(connect.CodePermissionDenied, message)
+}
+func conflict(message string) *connect.Error { return rpc.Refuse(connect.CodeAlreadyExists, message) }
+func notFound(message string) *connect.Error { return rpc.Refuse(connect.CodeNotFound, message) }
+
+func ts(t time.Time) *timestamppb.Timestamp { return timestamppb.New(jstime.Millis(t)) }
+
+func tsPtr(t *time.Time) *timestamppb.Timestamp {
+	if t == nil {
+		return nil
+	}
+	return ts(*t)
+}
+
+// timePtr is the instant of t, in whole milliseconds, or nil for an absent one.
+func timePtr(t *timestamppb.Timestamp) *time.Time {
+	if t == nil {
+		return nil
+	}
+	m := jstime.Millis(t.AsTime())
+	return &m
+}
+
+// prize is one entry of the prizes column, as the TypeScript stored it.
+type prize struct {
+	Place       string  `json:"place"`
+	Amount      float64 `json:"amount"`
+	Description *string `json:"description,omitempty"`
+}
+
+func prizesOf(raw []byte) []*queryv1.HackathonServicePrize {
+	var stored []prize
+	if json.Unmarshal(raw, &stored) != nil {
+		return nil
+	}
+	out := make([]*queryv1.HackathonServicePrize, len(stored))
+	for i, p := range stored {
+		out[i] = &queryv1.HackathonServicePrize{Place: p.Place, Amount: p.Amount, Description: p.Description}
+	}
+	return out
+}
+
+func prizesJSON(p *queryv1.HackathonServicePrizes) ([]byte, error) {
+	if p == nil {
+		return nil, nil
+	}
+	stored := make([]prize, len(p.Items))
+	for i, item := range p.Items {
+		stored[i] = prize{Place: item.Place, Amount: item.Amount, Description: item.Description}
+	}
+	return json.Marshal(stored)
+}
+
+// hackathonMsg is an edition with its seats taken.
+func hackathonMsg(h dbq.Hackathon, seated int32) *queryv1.HackathonServiceHackathon {
+	return &queryv1.HackathonServiceHackathon{
+		Id: h.ID, Name: h.Name, Description: h.Description, Location: h.Location,
+		StartDate: ts(h.StartDate), EndDate: ts(h.EndDate),
+		RegistrationDeadline: tsPtr(h.RegistrationDeadline), HackingStartTime: tsPtr(h.HackingStartTime),
+		MaxParticipants: h.MaxParticipants, Status: h.Status, Prizes: prizesOf(h.Prizes),
+		Rules: h.Rules, Theme: h.Theme, Tracks: h.Tracks, Challenges: h.Challenges, WebsiteUrl: h.WebsiteUrl,
+		IsPublic: h.IsPublic, JudgingActive: h.JudgingActive,
+		StoreCatalogVisible: h.StoreCatalogVisible, StoreOpen: h.StoreOpen, StoreLocation: h.StoreLocation,
+		CreatedAt: ts(h.CreatedAt), UpdatedAt: ts(h.UpdatedAt), CurrentParticipants: seated,
+	}
+}
+
+// into reads src into dst, a message that carries the same fields under the same
+// numbers: the edition's fields direct in a response, and the application form
+// without its consents. TestSharedFieldsKeepTheirNumbers holds the messages to
+// that.
+func into(dst, src proto.Message) error {
+	b, err := proto.Marshal(src)
+	if err != nil {
+		return err
+	}
+	return proto.Unmarshal(b, dst)
+}
+
+// List is the editions the caller may see. The public read starts beside the
+// staff check, so nearly every caller, who is not staff, costs one round trip: a
+// staff caller discards it and reads the staff listing. Staff-only statuses stay
+// listable by staff (the setup and judging pages pick an edition off this), so
+// both the rows and the cache entry depend on who asks.
+func (s *Service) List(ctx context.Context, req *connect.Request[queryv1.HackathonServiceListRequest]) (*connect.Response[queryv1.HackathonServiceListResponse], error) {
+	in := req.Msg
+	status := in.GetStatus()
+	limit, offset := int32(20), in.GetOffset()
+	if in.Limit != nil {
+		limit = *in.Limit
+	}
+	read := func(staff bool) ([]*queryv1.HackathonServiceHackathon, error) {
+		viewer := "public"
+		if staff {
+			viewer = "admin"
+		}
+		upcoming := "all"
+		if in.GetUpcoming() {
+			upcoming = "upcoming"
+		}
+		key := fmt.Sprintf("hackathons:list:%s:%s:%s:%d:%d", viewer, cmp.Or(status, "all"), upcoming, limit, offset)
+		return cache.GetOrSet(ctx, rpc.CacheFrom(ctx), key, volatileTTL, func(ctx context.Context) ([]*queryv1.HackathonServiceHackathon, error) {
+			arg := dbq.ListSeatedHackathonsParams{PublicOnly: !staff, PageLimit: limit, PageOffset: offset}
+			if in.Status != nil {
+				arg.Status = in.Status
+			}
+			if in.GetUpcoming() {
+				now := s.now()
+				arg.StartsAfter = &now
+			}
+			rows, err := s.q.ListSeatedHackathons(ctx, arg)
+			if err != nil {
+				return nil, err
+			}
+			items := make([]*queryv1.HackathonServiceHackathon, len(rows))
+			for i, r := range rows {
+				items[i] = hackathonMsg(r.Hackathon, r.CurrentParticipants)
+			}
+			return items, nil
+		})
+	}
+
+	type listing struct {
+		items []*queryv1.HackathonServiceHackathon
+		err   error
+	}
+	var public chan listing
+	if status != "draft" {
+		public = make(chan listing, 1)
+		go func() {
+			items, err := read(false)
+			public <- listing{items, err}
+		}()
+	}
+	staff, err := rpc.IsStaff(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var items []*queryv1.HackathonServiceHackathon
+	switch {
+	case staff:
+		items, err = read(true)
+	case public != nil:
+		l := <-public
+		items, err = l.items, l.err
+	}
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&queryv1.HackathonServiceListResponse{Items: items}), nil
+}
+
+// ListAll is every edition with its seats, for staff.
+func (s *Service) ListAll(ctx context.Context, _ *connect.Request[queryv1.HackathonServiceListAllRequest]) (*connect.Response[queryv1.HackathonServiceListAllResponse], error) {
+	items, err := cache.GetOrSet(ctx, rpc.CacheFrom(ctx), "hackathons:list:all", volatileTTL, func(ctx context.Context) ([]*queryv1.HackathonServiceHackathon, error) {
+		rows, err := s.q.ListAllSeatedHackathons(ctx)
+		if err != nil {
+			return nil, err
+		}
+		items := make([]*queryv1.HackathonServiceHackathon, len(rows))
+		for i, r := range rows {
+			items[i] = hackathonMsg(r.Hackathon, r.CurrentParticipants)
+		}
+		return items, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&queryv1.HackathonServiceListAllResponse{Items: items}), nil
+}
+
+var uuidPattern = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+
+// toSlug must match hackathonSlug in sites/mainweb/lib/hackathon-slug.ts. The
+// special case is JavaScript's full lowercase mapping of the dotted capital I,
+// which is an i and a combining dot, where Go's is the i alone: the dot is a
+// separator here, and the two disagree on whether one follows.
+func toSlug(value string) string {
+	value = strings.ToLower(strings.ReplaceAll(value, "İ", "i̇"))
+	return strings.Trim(slugRuns.ReplaceAllString(value, "-"), "-")
+}
+
+var slugRuns = regexp.MustCompile(`[^a-z0-9]+`)
+
+// decodeParam must match decodeHackathonParam in the same file: decodeURIComponent
+// up to twice, stopping at a string that does not decode. It throws on a
+// malformed escape and on bytes that are not UTF-8, and url.PathUnescape only on
+// the first.
+func decodeParam(value string) string {
+	current := value
+	for range 2 {
+		next, err := url.PathUnescape(current)
+		if err != nil || !utf8.ValidString(next) || next == current {
+			break
+		}
+		current = next
+	}
+	return current
+}
+
+// uniqueNonEmpty is values without the empty and the repeated, in order.
+func uniqueNonEmpty(values ...string) []string {
+	var out []string
+	for _, v := range values {
+		if v != "" && !slices.Contains(out, v) {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+// findByNameOrSlug is the exact name first (including a percent-encoded name
+// from old admin links), then the slug the portal links with. The name is unique
+// and indexed, so a link carrying it exactly stops at one key lookup and never
+// scans; anything else is answered from the one read of every name.
+func (s *Service) findByNameOrSlug(ctx context.Context, value string) (dbq.SeatedHackathonByNameRow, error) {
+	candidates := uniqueNonEmpty(value, decodeParam(value))
+	if len(candidates) == 0 {
+		return dbq.SeatedHackathonByNameRow{}, pgx.ErrNoRows
+	}
+	exact, err := s.q.SeatedHackathonByName(ctx, candidates[0])
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return exact, err
+	}
+	names, err := s.q.HackathonNames(ctx)
+	if err != nil {
+		return exact, err
+	}
+	slugs := make([]string, len(candidates))
+	for i, c := range candidates {
+		slugs[i] = toSlug(c)
+	}
+	found := -1
+	for i, n := range names {
+		if slices.Contains(candidates, n.Name) {
+			found = i
+			break
+		}
+	}
+	for i, n := range names {
+		if found >= 0 {
+			break
+		}
+		if slices.Contains(slugs, toSlug(n.Name)) {
+			found = i
+		}
+	}
+	if found < 0 {
+		return exact, pgx.ErrNoRows
+	}
+	return s.q.SeatedHackathonByName(ctx, names[found].Name)
+}
+
+// visible refuses an edition only staff may see, as an edition that does not
+// exist: saying a hidden one exists is most of the leak.
+func visible(ctx context.Context, status string) error {
+	if status != "draft" {
+		return nil
+	}
+	staff, err := rpc.IsStaff(ctx)
+	if err != nil {
+		return err
+	}
+	if !staff {
+		return notFound("Hackathon not found")
+	}
+	return nil
+}
+
+// GetById is an edition by id, name or slug. A draft stays fetchable by anyone
+// who guesses either, so visibility is enforced on the way out of the cache too:
+// otherwise one staff lookup would warm it and serve the unannounced edition to
+// everybody. Only a draft is held back: an edition that is not public is
+// invite-only, and its participants still need to open the link.
+//
+// An edition is cached under its id and nothing else. A name lookup always reads
+// the database and only refreshes the id's entry: a second copy under the name
+// would outlive the eviction by id and keep serving a stale seat count.
+func (s *Service) GetById(ctx context.Context, req *connect.Request[queryv1.HackathonServiceGetByIdRequest]) (*connect.Response[queryv1.HackathonServiceGetByIdResponse], error) {
+	id := req.Msg.Id
+	isUUID := uuidPattern.MatchString(id)
+	c := rpc.CacheFrom(ctx)
+	if isUUID {
+		if cached, ok := cache.Get[*queryv1.HackathonServiceGetByIdResponse](c, "hackathon:"+id); ok {
+			if err := visible(ctx, cached.Status); err != nil {
+				return nil, err
+			}
+			return connect.NewResponse(cached), nil
+		}
+	}
+	var h dbq.Hackathon
+	var seated int32
+	var err error
+	if isUUID {
+		var row dbq.SeatedHackathonByIDRow
+		row, err = s.q.SeatedHackathonByID(ctx, id)
+		h, seated = row.Hackathon, row.CurrentParticipants
+	} else {
+		var row dbq.SeatedHackathonByNameRow
+		row, err = s.findByNameOrSlug(ctx, id)
+		h, seated = row.Hackathon, row.CurrentParticipants
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, notFound("Hackathon not found")
+	}
+	if err != nil {
+		return nil, err
+	}
+	res := &queryv1.HackathonServiceGetByIdResponse{}
+	if err := into(res, hackathonMsg(h, seated)); err != nil {
+		return nil, err
+	}
+	c.Set("hackathon:"+h.ID, res, volatileTTL)
+	if err := visible(ctx, h.Status); err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(res), nil
+}
+
+// websiteURL refuses a string new URL() does not parse, as z.string().url() did,
+// and one that is not a web link. The TypeScript took any scheme, and the page
+// renders this as a link for everyone, so a stored data: or javascript: URL was a
+// script waiting for a click.
+func websiteURL(v *string) []rpc.Violation {
+	if v == nil {
+		return nil
+	}
+	protocol, ok := jstext.URLProtocol(*v)
+	switch {
+	case !ok:
+		return []rpc.Violation{{Field: "website_url", Message: "Invalid URL"}}
+	case protocol != "http:" && protocol != "https:":
+		return []rpc.Violation{{Field: "website_url", Message: "Must start with http:// or https://"}}
+	}
+	return nil
+}
+
+// Create is a new edition. Admin links are built from the name, so a duplicate
+// makes one of the two unreachable, which is worth saying plainly.
+func (s *Service) Create(ctx context.Context, req *connect.Request[queryv1.HackathonServiceCreateRequest]) (*connect.Response[queryv1.HackathonServiceCreateResponse], error) {
+	in := req.Msg
+	if v := websiteURL(in.WebsiteUrl); v != nil {
+		return nil, rpc.Invalid(v...)
+	}
+	prizes, err := prizesJSON(in.Prizes)
+	if err != nil {
+		return nil, err
+	}
+	h, err := s.q.InsertHackathon(ctx, dbq.InsertHackathonParams{
+		Name: in.Name, Description: in.Description, Location: in.Location,
+		StartDate: *timePtr(in.StartDate), EndDate: *timePtr(in.EndDate),
+		RegistrationDeadline: timePtr(in.RegistrationDeadline), HackingStartTime: timePtr(in.HackingStartTime),
+		MaxParticipants: in.MaxParticipants, Prizes: prizes, Rules: in.Rules, Theme: in.Theme,
+		Tracks: listOf(in.Tracks), Challenges: listOf(in.Challenges), WebsiteUrl: in.WebsiteUrl,
+		Status: cmp.Or(in.GetStatus(), "draft"),
+	})
+	if db.IsUniqueViolation(err) {
+		return nil, conflict(fmt.Sprintf("A hackathon named \"%s\" already exists. Names are used in admin links, so they have to be distinct.", in.Name))
+	}
+	if err != nil {
+		return nil, err
+	}
+	rpc.CacheFrom(ctx).DeletePattern("hackathons:*")
+	res := &queryv1.HackathonServiceCreateResponse{}
+	if err := into(res, hackathonMsg(h, 0)); err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(res), nil
+}
+
+// Update changes the fields the request names. The dates are checked against the
+// stored ones, so a partial update cannot end an edition before it starts. The
+// registration deadline is deliberately not held to the start date here, as it is
+// when creating: organisers reopen registration mid-event to admit walk-ins.
+func (s *Service) Update(ctx context.Context, req *connect.Request[queryv1.HackathonServiceUpdateRequest]) (*connect.Response[queryv1.HackathonServiceUpdateResponse], error) {
+	in := req.Msg
+	if v := websiteURL(in.WebsiteUrl); v != nil {
+		return nil, rpc.Invalid(v...)
+	}
+	existing, err := s.q.GetHackathon(ctx, in.Id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, notFound("Hackathon not found")
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	start, end := existing.StartDate, existing.EndDate
+	if in.StartDate != nil {
+		start = *timePtr(in.StartDate)
+	}
+	if in.EndDate != nil {
+		end = *timePtr(in.EndDate)
+	}
+	if !end.After(start) {
+		return nil, badRequest("End date must be after start date")
+	}
+	hacking := existing.HackingStartTime
+	switch {
+	case in.ClearHackingStartTime:
+		hacking = nil
+	case in.HackingStartTime != nil:
+		hacking = timePtr(in.HackingStartTime)
+	}
+	if hacking != nil && (hacking.Before(start) || hacking.After(end)) {
+		return nil, badRequest("Hacking start time must be within the event window (between start date and end date)")
+	}
+
+	prizes, err := prizesJSON(in.Prizes)
+	if err != nil {
+		return nil, err
+	}
+	arg := dbq.UpdateHackathonParams{
+		ID: in.Id, Name: in.Name, Description: in.Description, Location: in.Location,
+		StartDate: timePtr(in.StartDate), EndDate: timePtr(in.EndDate),
+		ClearRegistrationDeadline: in.ClearRegistrationDeadline, RegistrationDeadline: timePtr(in.RegistrationDeadline),
+		ClearHackingStartTime: in.ClearHackingStartTime, HackingStartTime: timePtr(in.HackingStartTime),
+		ClearMaxParticipants: in.ClearMaxParticipants, MaxParticipants: in.MaxParticipants,
+		Status:      in.Status,
+		ClearPrizes: in.ClearPrizes, Prizes: prizes,
+		ClearRules: in.ClearRules, Rules: in.Rules, Theme: in.Theme,
+		ClearTracks: in.ClearTracks, Tracks: listOf(in.Tracks),
+		ClearChallenges: in.ClearChallenges, Challenges: listOf(in.Challenges),
+		ClearWebsiteUrl: in.ClearWebsiteUrl, WebsiteUrl: in.WebsiteUrl,
+		IsPublic: in.IsPublic, UpdatedAt: s.now(),
+	}
+
+	// An edition that ends takes its Discord roles with it, and one that is
+	// reopened gives them back. Everyone linked who held one is marked pending in
+	// the same transaction as the status.
+	flips := in.Status != nil && discord.IsOverEdition(*in.Status) != discord.IsOverEdition(existing.Status)
+	var updated dbq.Hackathon
+	var owed []string
+	if flips {
+		err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) (err error) {
+			if updated, err = dbq.New(tx).UpdateHackathon(ctx, arg); err != nil {
+				return err
+			}
+			owed, err = discord.MarkEditionRolesPending(ctx, tx, in.Id)
+			return err
+		})
+	} else {
+		updated, err = s.q.UpdateHackathon(ctx, arg)
+	}
+	switch {
+	case db.IsUniqueViolation(err):
+		return nil, conflict(fmt.Sprintf("Another hackathon is already named \"%s\". Names are used in admin links, so they have to be distinct.", in.GetName()))
+	case errors.Is(err, pgx.ErrNoRows):
+		return nil, notFound("Hackathon not found")
+	case err != nil:
+		return nil, err
+	}
+
+	// As many as one request has time for are cleared now; the daily job takes the rest.
+	s.d.SyncRolesFor(ctx, owed, 0)
+
+	c := rpc.CacheFrom(ctx)
+	c.Delete("hackathon:" + in.Id)
+	c.DeletePattern("hackathons:*")
+	res := &queryv1.HackathonServiceUpdateResponse{}
+	if err := into(res, hackathonMsg(updated, 0)); err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(res), nil
+}
+
+// listOf is the items of a list the request names, empty when it names an empty
+// one and nil when it names none: the difference between setting a list to
+// nothing and leaving it alone.
+func listOf(l *queryv1.HackathonServiceTextList) []string {
+	if l == nil {
+		return nil
+	}
+	return append([]string{}, l.Items...)
+}
+
+// Delete removes an edition and, by cascade, everything that hangs off it.
+func (s *Service) Delete(ctx context.Context, req *connect.Request[queryv1.HackathonServiceDeleteRequest]) (*connect.Response[queryv1.HackathonServiceDeleteResponse], error) {
+	in := req.Msg
+	existing, err := s.q.GetHackathon(ctx, in.HackathonId)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, notFound("Hackathon not found")
+	}
+	if err != nil {
+		return nil, err
+	}
+	// Eleven tables cascade off this row. A click-through confirm is one stray
+	// Enter key; the name has to be typed and has to match.
+	if jstext.Trim(in.ConfirmName) != jstext.Trim(existing.Name) {
+		return nil, badRequest(fmt.Sprintf("Type the hackathon's exact name to confirm. Expected \"%s\".", existing.Name))
+	}
+	// Every child table cascades off this row, so reporting success for an id that
+	// matched nothing hides a delete that never happened.
+	n, err := s.q.DeleteHackathon(ctx, in.HackathonId)
+	if err != nil {
+		return nil, err
+	}
+	if n == 0 {
+		return nil, notFound("Hackathon not found")
+	}
+	s.audit.Record(ctx, audit.Entry{
+		UserID: rpc.CallerFrom(ctx).ID, Action: "hackathon.delete", ResourceID: in.HackathonId,
+		Severity: dbq.SecuritySeverityCritical,
+		// The name is recorded because the row it came from no longer exists.
+		Metadata: map[string]any{"name": existing.Name},
+	})
+	c := rpc.CacheFrom(ctx)
+	c.Delete("hackathon:" + in.HackathonId)
+	c.DeletePattern("hackathons:*")
+	return connect.NewResponse(&queryv1.HackathonServiceDeleteResponse{Success: true}), nil
+}

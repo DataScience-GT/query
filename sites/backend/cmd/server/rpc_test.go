@@ -76,7 +76,9 @@ func TestEveryMethodRefusesAnonymous(t *testing.T) {
 	eachMethod(t, func(method string, level queryv1.Access) {
 		switch level {
 		case queryv1.Access_ACCESS_PUBLIC:
-			if rec := post(t, engine, rpc.Prefix+method); rec.Code == http.StatusNotFound {
+			// A method may answer not_found about what it was asked for, which is a
+			// 404 too; only the router's own 404 says nothing serves the path.
+			if rec := post(t, engine, rpc.Prefix+method); rec.Code == http.StatusNotFound && !strings.Contains(rec.Body.String(), `"not_found"`) {
 				t.Errorf("%s%s is public and not served", rpc.Prefix, method)
 			}
 		case queryv1.Access_ACCESS_INTERNAL:

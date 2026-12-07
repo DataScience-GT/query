@@ -42,7 +42,9 @@ func isVolunteerEdition(status string) bool {
 	return status == "open" || status == "closed" || status == "in_progress"
 }
 
-func isOverEdition(status string) bool { return status == "completed" || status == "cancelled" }
+// IsOverEdition reports whether an edition has ended, which takes its Discord
+// roles with it, and a reopened one gives them back.
+func IsOverEdition(status string) bool { return status == "completed" || status == "cancelled" }
 
 // An approved volunteer application is for one edition and is taken from the
 // announcement on, since that is when applications open.
@@ -72,7 +74,7 @@ type rolesInput struct {
 // status change does not check bans). Judge and volunteer follow their own rows,
 // which banning already acts on. An edition that is over holds nobody to a role.
 func rolesFor(in rolesInput) Roles {
-	if isOverEdition(in.hackathonStatus) {
+	if IsOverEdition(in.hackathonStatus) {
 		return Roles{}
 	}
 	return Roles{
@@ -261,7 +263,7 @@ func contextFor(ctx context.Context, c dbq.DBTX, userID string, hackathonID *str
 	var best *Context
 	var bestStart time.Time
 	for _, h := range order {
-		if isOverEdition(h.edition.status) {
+		if IsOverEdition(h.edition.status) {
 			continue
 		}
 		var registration *string
