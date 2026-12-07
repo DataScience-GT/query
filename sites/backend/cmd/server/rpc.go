@@ -29,6 +29,7 @@ import (
 	rpcstatus "github.com/DataScience-GT/query/sites/backend/internal/rpc/status"
 	rpcstripe "github.com/DataScience-GT/query/sites/backend/internal/rpc/stripe"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/subteam"
+	"github.com/DataScience-GT/query/sites/backend/internal/rpc/team"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/user"
 	"github.com/DataScience-GT/query/sites/backend/internal/status"
 	"github.com/DataScience-GT/query/sites/backend/internal/upstash"
@@ -74,6 +75,9 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewHackathonContentServiceHandler(hackathoncontent.New(pool, mail.FromEnv(os.Getenv)), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return queryv1connect.NewTeamServiceHandler(team.New(pool), opts...)
 		},
 	} {
 		if err := m.Register(newHandler); err != nil {

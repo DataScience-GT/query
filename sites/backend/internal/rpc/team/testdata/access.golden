@@ -1,0 +1,12 @@
+query.v1.TeamService.CreateTeam ACCESS_SIGNED_IN write INPUT_UNSPECIFIED evicts=hackathon:*:participants,hackathon:*:teams,hackathon:registrations:*
+query.v1.TeamService.JoinTeam ACCESS_SIGNED_IN write INPUT_UNSPECIFIED evicts=hackathon:*:participants,hackathon:*:teams,hackathon:registrations:*
+query.v1.TeamService.LeaveTeam ACCESS_SIGNED_IN write INPUT_UNSPECIFIED evicts=hackathon:*:participants,hackathon:*:teams,hackathon:registrations:*
+query.v1.TeamService.DisbandTeam ACCESS_SIGNED_IN write INPUT_UNSPECIFIED evicts=hackathon:*:participants,hackathon:*:teams,hackathon:registrations:*
+query.v1.TeamService.SetOpen ACCESS_SIGNED_IN write INPUT_UNSPECIFIED evicts=team:*
+query.v1.TeamService.SubmitProject ACCESS_SIGNED_IN write INPUT_UNSPECIFIED evicts=hackathon:*:projects,hackathon:*:public-projects*,hackathon:registrations:*
+query.v1.TeamService.WithdrawProject ACCESS_SIGNED_IN write INPUT_UNSPECIFIED evicts=hackathon:*:projects,hackathon:*:public-projects*
+query.v1.TeamService.Window ACCESS_SIGNED_IN read INPUT_UNSPECIFIED evicts=
+query.v1.TeamService.List ACCESS_SIGNED_IN read INPUT_UNSPECIFIED evicts=
+query.v1.TeamService.SubmissionWindow ACCESS_SIGNED_IN read INPUT_UNSPECIFIED evicts=
+query.v1.TeamService.MySubmission ACCESS_SIGNED_IN read INPUT_UNSPECIFIED evicts=
+query.v1.TeamService.MyProjects ACCESS_SIGNED_IN read INPUT_UNSPECIFIED evicts=
