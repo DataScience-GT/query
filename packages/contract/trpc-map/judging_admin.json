@@ -1,0 +1,252 @@
+{
+  "judging.admin.admitGuest": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "admitGuest"
+  },
+  "judging.admin.archiveRooms": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "archiveRooms"
+  },
+  "judging.admin.checklist": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "checklist"
+  },
+  "judging.admin.clearAnnouncement": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "clearAnnouncement"
+  },
+  "judging.admin.createBuilding": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "createBuilding"
+  },
+  "judging.admin.createChallenge": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "createChallenge"
+  },
+  "judging.admin.createRoom": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "createRoom"
+  },
+  "judging.admin.createTables": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "createTables"
+  },
+  "judging.admin.decideRepoCheck": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "decideRepoCheck"
+  },
+  "judging.admin.deleteBuilding": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "deleteBuilding"
+  },
+  "judging.admin.deleteChallenge": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "deleteChallenge"
+  },
+  "judging.admin.deleteRoom": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "deleteRoom"
+  },
+  "judging.admin.dismissCheckInFlag": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "dismissCheckInFlag"
+  },
+  "judging.admin.dropEvaluations": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "dropEvaluations"
+  },
+  "judging.admin.dropRooms": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "dropRooms"
+  },
+  "judging.admin.generateRoomLink": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "generateRoomLink"
+  },
+  "judging.admin.generateRoomLinks": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "generateRoomLinks"
+  },
+  "judging.admin.getRepoCheck": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "getRepoCheck"
+  },
+  "judging.admin.getRubric": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "getRubric"
+  },
+  "judging.admin.importDevpost": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "importDevpost"
+  },
+  "judging.admin.initializeGroups": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "initializeGroups"
+  },
+  "judging.admin.listAnnouncements": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "listAnnouncements"
+  },
+  "judging.admin.listChallenges": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "listChallenges"
+  },
+  "judging.admin.listEntries": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "listEntries"
+  },
+  "judging.admin.listRooms": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "listRooms"
+  },
+  "judging.admin.overview": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "overview"
+  },
+  "judging.admin.promoteSubmissions": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "promoteSubmissions"
+  },
+  "judging.admin.reinstateRepoCheck": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "reinstateRepoCheck"
+  },
+  "judging.admin.removeEntry": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "removeEntry"
+  },
+  "judging.admin.renameBuilding": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "renameBuilding"
+  },
+  "judging.admin.reopenGrade": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "reopenGrade"
+  },
+  "judging.admin.reorderRooms": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "reorderRooms"
+  },
+  "judging.admin.resetAll": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "resetAll"
+  },
+  "judging.admin.resetLaunch": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "resetLaunch"
+  },
+  "judging.admin.resetProjects": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "resetProjects"
+  },
+  "judging.admin.resetSetup": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "resetSetup"
+  },
+  "judging.admin.restoreEntry": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "restoreEntry"
+  },
+  "judging.admin.revokeRoomLink": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "revokeRoomLink"
+  },
+  "judging.admin.runRepoCheckNow": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "runRepoCheckNow"
+  },
+  "judging.admin.saveRubric": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "saveRubric"
+  },
+  "judging.admin.setAnnouncement": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "setAnnouncement"
+  },
+  "judging.admin.setEntryChallenges": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "setEntryChallenges"
+  },
+  "judging.admin.setLaunch": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "setLaunch"
+  },
+  "judging.admin.setPrizeEligibility": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "setPrizeEligibility"
+  },
+  "judging.admin.setRepoCheck": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "setRepoCheck"
+  },
+  "judging.admin.setRoomArchived": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "setRoomArchived"
+  },
+  "judging.admin.setShowAllScores": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "setShowAllScores"
+  },
+  "judging.admin.setState": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "setState"
+  },
+  "judging.admin.updateChallenge": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "updateChallenge"
+  },
+  "judging.admin.updateRoom": {
+    "file": "query/v1/judging_admin_pb",
+    "service": "JudgingAdminService",
+    "method": "updateRoom"
+  }
+}

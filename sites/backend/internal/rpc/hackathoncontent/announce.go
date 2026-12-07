@@ -1,0 +1,389 @@
+package hackathoncontent
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"os"
+	"strconv"
+	"sync"
+	"sync/atomic"
+	"unicode/utf8"
+
+	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/DataScience-GT/query/sites/backend/internal/dbq"
+	"github.com/DataScience-GT/query/sites/backend/internal/fanout"
+	queryv1 "github.com/DataScience-GT/query/sites/backend/internal/gen/query/v1"
+	"github.com/DataScience-GT/query/sites/backend/internal/jstext"
+	"github.com/DataScience-GT/query/sites/backend/internal/jstime"
+	"github.com/DataScience-GT/query/sites/backend/internal/mail"
+	"github.com/DataScience-GT/query/sites/backend/internal/ratelimit"
+	"github.com/DataScience-GT/query/sites/backend/internal/rpc"
+)
+
+// Mass announcements: "registration is open", "results are up". They are separate
+// from the acceptance emails because an acceptance also changes a participant's
+// status and must go out exactly once, while an announcement writes nothing about
+// the person. Composing and sending are two steps: CreateAnnouncement freezes the
+// message and audience, SendBatch walks the unsent rows. That split is what makes
+// a send resumable when an organiser's tab closes.
+
+// audiences are the groups a message can be addressed to. not_accepted, waitlisted
+// and rejected are deliberately last and chosen on purpose: rejected and waitlisted
+// applicants are left out of every other audience, because "see you this weekend"
+// to somebody turned down is worse than no email, but leaving them out everywhere
+// left silence as the only outcome. The narrow ones exist because the two groups
+// need different messages: "we have no place for you" is wrong for someone still
+// waiting on a seat.
+var audiences = []string{
+	"interested", "registered", "approved", "checked_in", "not_accepted", "waitlisted", "rejected",
+	"judges", "judges_in_person_unanswered",
+}
+
+// recipient is one person an announcement reaches. The address is the one on their
+// account, not the one on the interest or participant row.
+type recipient struct{ UserID, Email string }
+
+func recipients[R ~struct{ UserID, Email string }](rows []R, err error) ([]recipient, error) {
+	out := make([]recipient, len(rows))
+	for i, r := range rows {
+		out[i] = recipient(r)
+	}
+	return out, err
+}
+
+// audience is everyone in the group. "registered" is everyone holding a seat at
+// any stage; rejected and waitlisted are excluded from it and have to be picked
+// deliberately, as not_accepted (both), waitlisted or rejected.
+func (s *Service) audience(ctx context.Context, hackathonID, audience string) ([]recipient, error) {
+	switch audience {
+	case "interested":
+		rows, err := s.q.ContentAudienceInterested(ctx, hackathonID)
+		return recipients(rows, err)
+	case "judges", "judges_in_person_unanswered":
+		rows, err := s.q.ContentAudienceJudges(ctx, dbq.ContentAudienceJudgesParams{HackathonID: hackathonID, UnansweredOnly: audience == "judges_in_person_unanswered"})
+		return recipients(rows, err)
+	}
+	statuses := []string{audience}
+	switch audience {
+	case "registered":
+		statuses = []string{"pending", "approved", "checked_in"}
+	case "not_accepted":
+		statuses = []string{"rejected", "waitlisted"}
+	}
+	rows, err := s.q.ContentAudienceParticipants(ctx, dbq.ContentAudienceParticipantsParams{HackathonID: hackathonID, Statuses: statuses})
+	return recipients(rows, err)
+}
+
+// AudienceCounts is how many people each audience would reach.
+func (s *Service) AudienceCounts(ctx context.Context, req *connect.Request[queryv1.HackathonContentServiceAudienceCountsRequest]) (*connect.Response[queryv1.HackathonContentServiceAudienceCountsResponse], error) {
+	counts := make(map[string]int32, len(audiences))
+	for _, a := range audiences {
+		rows, err := s.audience(ctx, req.Msg.HackathonId, a)
+		if err != nil {
+			return nil, err
+		}
+		counts[a] = int32(len(rows)) //nolint:gosec // an audience is far below int32.
+	}
+	return connect.NewResponse(&queryv1.HackathonContentServiceAudienceCountsResponse{Counts: counts}), nil
+}
+
+// ListAnnouncements is the edition's announcements and how far each got, so a
+// reopened tab can pick an unfinished send back up instead of starting a
+// duplicate.
+func (s *Service) ListAnnouncements(ctx context.Context, req *connect.Request[queryv1.HackathonContentServiceListAnnouncementsRequest]) (*connect.Response[queryv1.HackathonContentServiceListAnnouncementsResponse], error) {
+	rows, err := s.q.ContentListAnnouncements(ctx, req.Msg.HackathonId)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]*queryv1.HackathonContentServiceAnnouncementProgress, len(rows))
+	for i, r := range rows {
+		items[i] = &queryv1.HackathonContentServiceAnnouncementProgress{
+			Id: r.ID, Subject: r.Subject, Audience: r.Audience, CreatedAt: ts(r.CreatedAt),
+			Total: r.Total, Sent: r.Sent, Failed: r.Failed, Pending: r.Pending, InAppOnly: r.InAppOnly,
+		}
+	}
+	return connect.NewResponse(&queryv1.HackathonContentServiceListAnnouncementsResponse{Items: items}), nil
+}
+
+// message is an announcement's text as it is stored: trimmed, and checked.
+type message struct {
+	subject, heading, body string
+	ctaLabel, ctaURL       *string
+}
+
+// checkMessage is what the schema cannot say of a message: each part is trimmed
+// before its length is checked, the button link is a web address, and the length
+// messages are zod's. CreateAnnouncement and SendTestToMe both read it, so a test
+// goes through exactly the validation the real send does.
+func checkMessage(subject, heading, body string, ctaLabel, ctaURL *string) (message, error) {
+	m := message{subject: jstext.Trim(subject), heading: jstext.Trim(heading), body: jstext.Trim(body)}
+	var bad []rpc.Violation
+	for _, f := range []struct {
+		field, value string
+		max          int
+	}{{"subject", m.subject, 200}, {"heading", m.heading, 200}, {"body", m.body, 5000}} {
+		switch n := utf8.RuneCountInString(f.value); {
+		case n < 1:
+			bad = append(bad, rpc.Violation{Field: f.field, Message: "Too small: expected string to have >=1 characters"})
+		case n > f.max:
+			bad = append(bad, rpc.Violation{Field: f.field, Message: "Too big: expected string to have <=" + strconv.Itoa(f.max) + " characters"})
+		}
+	}
+	if ctaLabel != nil {
+		label := jstext.Trim(*ctaLabel)
+		m.ctaLabel = &label
+		if utf8.RuneCountInString(label) > 60 {
+			bad = append(bad, rpc.Violation{Field: "cta_label", Message: "Too big: expected string to have <=60 characters"})
+		}
+	}
+	if ctaURL != nil {
+		m.ctaURL = ctaURL
+		// Also rendered as a link on hackers' event pages, which only link a web
+		// address: new URL() alone accepts data: and mailto: too. A string that does
+		// not parse draws both messages, as zod ran the second check regardless.
+		protocol, ok := jstext.URLProtocol(*ctaURL)
+		if !ok {
+			bad = append(bad, rpc.Violation{Field: "cta_url", Message: "Invalid URL"})
+		}
+		if protocol != "http:" && protocol != "https:" {
+			bad = append(bad, rpc.Violation{Field: "cta_url", Message: "The button link must start with http:// or https://"})
+		}
+		if utf8.RuneCountInString(*ctaURL) > 500 {
+			bad = append(bad, rpc.Violation{Field: "cta_url", Message: "Too big: expected string to have <=500 characters"})
+		}
+	}
+	if len(bad) > 0 {
+		return message{}, rpc.Invalid(bad...)
+	}
+	return m, nil
+}
+
+// requireCompleteCta refuses half a button: a label without a target renders a
+// dead button, and a target without a label renders nothing, and both are only
+// visible once the message is in someone's inbox.
+func (m message) requireCompleteCta() error {
+	if (m.ctaLabel != nil && *m.ctaLabel != "") != (m.ctaURL != nil && *m.ctaURL != "") {
+		return rpc.Refuse(connect.CodeInvalidArgument, "A button needs both a label and a link, or neither.")
+	}
+	return nil
+}
+
+func (m message) email(to, subject string) mail.Email {
+	p := mail.AnnouncementParams{To: to, Subject: subject, Heading: m.heading, Body: m.body}
+	if m.ctaLabel != nil {
+		p.CTALabel = *m.ctaLabel
+	}
+	if m.ctaURL != nil {
+		p.CTAURL = *m.ctaURL
+	}
+	return mail.Announcement(p)
+}
+
+// CreateAnnouncement freezes a message and its audience. It sends nothing. The
+// recipient rows are the resume marker: SendBatch only looks at rows with no
+// sent_at, so a batch that never ran, a closed tab and a second click converge on
+// the same set.
+func (s *Service) CreateAnnouncement(ctx context.Context, req *connect.Request[queryv1.HackathonContentServiceCreateAnnouncementRequest]) (*connect.Response[queryv1.HackathonContentServiceCreateAnnouncementResponse], error) {
+	m := req.Msg
+	msg, err := checkMessage(m.Subject, m.Heading, m.Body, m.CtaLabel, m.CtaUrl)
+	if err != nil {
+		return nil, err
+	}
+	exists, err := s.q.ContentHackathonExists(ctx, m.HackathonId)
+	if err != nil {
+		return nil, err
+	}
+	if !exists {
+		return nil, rpc.Refuse(connect.CodeNotFound, "Hackathon not found")
+	}
+	if err := msg.requireCompleteCta(); err != nil {
+		return nil, err
+	}
+	all, err := s.audience(ctx, m.HackathonId, m.Audience)
+	if err != nil {
+		return nil, err
+	}
+	// Nobody is in a list twice: an address is on one account, and an account has one
+	// row per audience.
+	userIDs, emails := make([]string, len(all)), make([]string, len(all))
+	for i, r := range all {
+		userIDs[i], emails[i] = r.UserID, r.Email
+	}
+	if len(all) == 0 {
+		return nil, rpc.Refuse(connect.CodeInvalidArgument, "That audience has nobody in it.")
+	}
+
+	var id string
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := dbq.New(tx)
+		creator := rpc.CallerFrom(ctx).ID
+		id, err = q.ContentInsertAnnouncement(ctx, dbq.ContentInsertAnnouncementParams{
+			HackathonID: m.HackathonId, Audience: m.Audience, Subject: msg.subject, Heading: msg.heading, Body: msg.body,
+			CtaLabel: msg.ctaLabel, CtaUrl: msg.ctaURL, CreatedByID: &creator,
+		})
+		if err != nil {
+			return err
+		}
+		// An in-app post has no send step to resume: see the query.
+		return q.ContentInsertRecipients(ctx, dbq.ContentInsertRecipientsParams{
+			AnnouncementID: id, UserIds: userIDs, Emails: emails, InApp: m.GetInAppOnly(), Now: jstime.Millis(s.now()),
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&queryv1.HackathonContentServiceCreateAnnouncementResponse{
+		AnnouncementId: id, TotalRecipients: int32(len(all)), //nolint:gosec // an audience is far below int32.
+		InAppOnly: m.GetInAppOnly(),
+	}), nil
+}
+
+// testLimit is the limit on test sends, since every test is a real SMTP message. A
+// burst of three covers fixing a typo and trying again, and after that one every
+// ten seconds.
+var testLimit = ratelimit.Limit{Max: 3, Refill: 0.1}
+
+// SendTestToMe mails the composed message to the caller's own address only. No
+// announcement and no recipient rows are written, so a test leaves nothing for
+// SendBatch to find and cannot be mistaken for a send.
+func (s *Service) SendTestToMe(ctx context.Context, req *connect.Request[queryv1.HackathonContentServiceSendTestToMeRequest]) (*connect.Response[queryv1.HackathonContentServiceSendTestToMeResponse], error) {
+	m := req.Msg
+	msg, err := checkMessage(m.Subject, m.Heading, m.Body, m.CtaLabel, m.CtaUrl)
+	if err != nil {
+		return nil, err
+	}
+	if err := msg.requireCompleteCta(); err != nil {
+		return nil, err
+	}
+	userID := rpc.CallerFrom(ctx).ID
+	if !rpc.SharedFrom(ctx).Consume(ctx, "announcement-test:"+userID, testLimit, 1).Allowed {
+		// Not the limiter's retry-after: that is its backoff and not when the next
+		// token refills, so it would say "1 seconds" and then refuse again.
+		return nil, rpc.Refuse(connect.CodeResourceExhausted, "Too many test emails. Try again in a few seconds.")
+	}
+	to, err := s.q.ContentUserEmail(ctx, userID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, err
+	}
+	if to == "" {
+		return nil, rpc.Refuse(connect.CodeInvalidArgument, "Your account has no email address to send a test to.")
+	}
+	// Marked so a test is never mistaken for the real one in an inbox.
+	switch err := s.mail.Send(ctx, msg.email(to, "[Test] "+msg.subject)); {
+	case mail.Limited(err):
+		// Out of quota is not a failed test: nothing is wrong with the message, and
+		// the page says so instead of reporting an error.
+		return connect.NewResponse(&queryv1.HackathonContentServiceSendTestToMeResponse{Limited: true}), nil
+	case err != nil:
+		slog.Error("announcement test failed", "err", err)
+		return nil, rpc.Refuse(connect.CodeInternal, "The test email could not be sent.")
+	}
+	return connect.NewResponse(&queryv1.HackathonContentServiceSendTestToMeResponse{SentTo: &to}), nil
+}
+
+// ListForMe is the latest announcements addressed to the caller, for their event
+// page. Only the message comes back, not the audience, other recipients or send
+// state.
+func (s *Service) ListForMe(ctx context.Context, req *connect.Request[queryv1.HackathonContentServiceListForMeRequest]) (*connect.Response[queryv1.HackathonContentServiceListForMeResponse], error) {
+	rows, err := s.q.ContentMyAnnouncements(ctx, dbq.ContentMyAnnouncementsParams{HackathonID: req.Msg.HackathonId, UserID: rpc.CallerFrom(ctx).ID})
+	if err != nil {
+		return nil, err
+	}
+	items := make([]*queryv1.HackathonContentServiceMyAnnouncement, len(rows))
+	for i, r := range rows {
+		items[i] = &queryv1.HackathonContentServiceMyAnnouncement{Id: r.ID, Subject: r.Subject, Heading: r.Heading, Body: r.Body}
+		if r.CtaLabel != nil && *r.CtaLabel != "" && r.CtaUrl != nil && *r.CtaUrl != "" {
+			items[i].Cta = &queryv1.HackathonContentServiceButton{Label: *r.CtaLabel, Url: *r.CtaUrl}
+		}
+		// Not yet emailed to this person, or the address bounced: the message is
+		// still theirs, dated from when it was composed.
+		items[i].SentAt = ts(r.CreatedAt)
+		if r.DeliveredAt != nil {
+			items[i].SentAt = ts(*r.DeliveredAt)
+		}
+	}
+	return connect.NewResponse(&queryv1.HackathonContentServiceListForMeResponse{Items: items}), nil
+}
+
+// SendBatch mails the next batch. Call it until done. Each recipient is marked
+// the moment their send returns, so nothing depends on the caller keeping count:
+// the client's offset arithmetic used to be the only thing between a dropped
+// connection and a second delivery to everyone already reached.
+func (s *Service) SendBatch(ctx context.Context, req *connect.Request[queryv1.HackathonContentServiceSendBatchRequest]) (*connect.Response[queryv1.HackathonContentServiceSendBatchResponse], error) {
+	id := req.Msg.AnnouncementId
+	a, err := s.q.ContentAnnouncement(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, rpc.Refuse(connect.CodeNotFound, "Announcement not found")
+	}
+	if err != nil {
+		return nil, err
+	}
+	now := s.now()
+	claimed, err := s.q.ContentClaimRecipients(ctx, dbq.ContentClaimRecipientsParams{
+		Now: jstime.Millis(now), AnnouncementID: id, Cutoff: jstime.Millis(now.Add(-mail.ClaimTimeout)), Batch: mail.MaxRecipientsPerCall,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	msg := message{subject: a.Subject, heading: a.Heading, body: a.Body, ctaLabel: a.CtaLabel, ctaURL: a.CtaUrl}
+	var sent atomic.Int32
+	var limited atomic.Bool
+	var mu sync.Mutex
+	var failed []string
+	var writeErr error
+	// A closed tab must not mark everyone it did not reach as failed.
+	sendCtx := context.WithoutCancel(ctx)
+	// Fanned out to the width of the SMTP pool: one at a time, a few hundred
+	// recipients outran Cloud Run's 300 s limit.
+	fanout.ForEach(claimed, fanout.EmailConcurrency(os.Getenv), func(r dbq.ContentClaimRecipientsRow, _ int) {
+		err := s.mail.Send(sendCtx, msg.email(r.Email, a.Subject))
+		switch {
+		case err == nil:
+			sent.Add(1)
+			err = s.q.ContentMarkSent(sendCtx, dbq.ContentMarkSentParams{ID: r.ID, At: jstime.Millis(s.now())})
+		case mail.Limited(err):
+			// Not marked failed: that is permanent, and this address is fine. It stays
+			// pending for the next batch, once the quota is back.
+			limited.Store(true)
+			return
+		default:
+			mu.Lock()
+			failed = append(failed, r.Email)
+			mu.Unlock()
+			// The only record of which address the provider rejected.
+			slog.Error("announcement failed", "email", r.Email, "err", err)
+			err = s.q.ContentMarkFailed(sendCtx, dbq.ContentMarkFailedParams{ID: r.ID, At: jstime.Millis(s.now())})
+		}
+		if err != nil {
+			mu.Lock()
+			writeErr = err
+			mu.Unlock()
+		}
+	}, limited.Load)
+	if writeErr != nil {
+		return nil, writeErr
+	}
+
+	// Hand back the claim on everyone this batch never reached, or a retry within
+	// the claim window finds nothing to send.
+	if limited.Load() {
+		ids := make([]string, len(claimed))
+		for i, r := range claimed {
+			ids[i] = r.ID
+		}
+		if err := s.q.ContentReleaseClaims(ctx, ids); err != nil {
+			return nil, err
+		}
+	}
+	remaining, err := s.q.ContentRemainingRecipients(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&queryv1.HackathonContentServiceSendBatchResponse{
+		Sent: sent.Load(), Failed: failed, Limited: limited.Load(), Remaining: remaining, Done: remaining == 0,
+	}), nil
+}

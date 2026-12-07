@@ -1,0 +1,421 @@
+syntax = "proto3";
+
+package query.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "query/v1/options.proto";
+
+// ClubEventService is the club's own events: meetings and bootcamp sessions, the
+// QR code at the door and who came. Hackathon events are another system
+// (HackathonService); nothing here reads them.
+service ClubEventService {
+  // Create makes an event with a fresh door QR code. Week N of a bootcamp is
+  // filed under the current term (tRPC events.create).
+  rpc Create(ClubEventServiceCreateRequest) returns (ClubEventServiceCreateResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "event*";
+  }
+
+  // Update corrects an event in place, so its QR code and check-ins survive
+  // (tRPC events.update). A field left out is left as it was.
+  rpc Update(ClubEventServiceUpdateRequest) returns (ClubEventServiceUpdateResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "event*";
+  }
+
+  // RegenerateQR swaps the door QR code, which kills the printed one
+  // (tRPC events.regenerateQR).
+  rpc RegenerateQR(ClubEventServiceRegenerateQRRequest) returns (ClubEventServiceRegenerateQRResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "event*";
+  }
+
+  // ListAll is the admin list: the latest 100 events with their QR codes, kept
+  // for 30 seconds (tRPC events.listAll). A bug tester gets the QR codes blank.
+  rpc ListAll(ClubEventServiceListAllRequest) returns (ClubEventServiceListAllResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // List is the public list: the latest 50 events without their QR codes, kept
+  // for 30 seconds (tRPC events.list).
+  rpc List(ClubEventServiceListRequest) returns (ClubEventServiceListResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // GetById is one event with everyone who checked in (tRPC events.getById).
+  rpc GetById(ClubEventServiceGetByIdRequest) returns (ClubEventServiceGetByIdResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // ToggleCheckIn opens or closes the door (tRPC events.toggleCheckIn).
+  rpc ToggleCheckIn(ClubEventServiceToggleCheckInRequest) returns (ClubEventServiceToggleCheckInResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "event*";
+  }
+
+  // Delete removes an event and its check-ins (tRPC events.delete).
+  rpc Delete(ClubEventServiceDeleteRequest) returns (ClubEventServiceDeleteResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "event*";
+  }
+
+  // CheckIn records the caller at the door whose QR code they scanned
+  // (tRPC events.checkIn). Anyone signed in may; a bootcamp session needs that
+  // term's bootcamp.
+  rpc CheckIn(ClubEventServiceCheckInRequest) returns (ClubEventServiceCheckInResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "event*";
+    option (query.v1.evicts) = "member:*";
+  }
+
+  // ManualCheckIn is an officer checking somebody in by email
+  // (tRPC events.manualCheckIn).
+  rpc ManualCheckIn(ClubEventServiceManualCheckInRequest) returns (ClubEventServiceManualCheckInResponse) {
+    option (query.v1.access) = ACCESS_SCANNER;
+    option (query.v1.evicts) = "event*";
+  }
+
+  // ScanMemberPass is an officer checking a member in from their pass
+  // (tRPC events.scanMemberPass).
+  rpc ScanMemberPass(ClubEventServiceScanMemberPassRequest) returns (ClubEventServiceScanMemberPassResponse) {
+    option (query.v1.access) = ACCESS_SCANNER;
+    option (query.v1.evicts) = "event*";
+  }
+
+  // Attendees is the roster behind the scanner (tRPC events.attendees).
+  rpc Attendees(ClubEventServiceAttendeesRequest) returns (ClubEventServiceAttendeesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SCANNER;
+  }
+
+  // RemoveAttendance undoes one check-in (tRPC events.removeAttendance).
+  rpc RemoveAttendance(ClubEventServiceRemoveAttendanceRequest) returns (ClubEventServiceRemoveAttendanceResponse) {
+    option (query.v1.access) = ACCESS_SCANNER;
+    option (query.v1.evicts) = "event*";
+  }
+
+  // AttendanceMetrics is club meeting attendance for /scan/club, kept for 60
+  // seconds per range (tRPC events.attendanceMetrics). Club events only.
+  rpc AttendanceMetrics(ClubEventServiceAttendanceMetricsRequest) returns (ClubEventServiceAttendanceMetricsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // MyEvents is the caller's last 50 check-ins, kept for 60 seconds
+  // (tRPC events.myEvents).
+  rpc MyEvents(ClubEventServiceMyEventsRequest) returns (ClubEventServiceMyEventsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // MyStats is how many events the caller has been to, kept for 60 seconds
+  // (tRPC events.myStats).
+  rpc MyStats(ClubEventServiceMyStatsRequest) returns (ClubEventServiceMyStatsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+}
+
+// ClubEventServiceEvent is an event row as staff see it, QR code included.
+message ClubEventServiceEvent {
+  string id = 1;
+  string title = 2;
+  optional string description = 3;
+  optional string location = 4;
+  google.protobuf.Timestamp event_date = 5;
+  string qr_code = 6;
+  bool check_in_enabled = 7;
+  optional int32 bootcamp_week = 8;
+  optional string bootcamp_term = 9;
+  bool bootcamp_only = 10;
+  // "club" or "bootcamp", from whether the event has a bootcamp term.
+  optional string kind = 11;
+  optional int32 max_check_ins = 12;
+  string created_by_id = 13;
+  google.protobuf.Timestamp created_at = 14;
+  google.protobuf.Timestamp updated_at = 15;
+  // The rows counted, not a stored counter. Absent where the call does not count.
+  optional int32 current_check_ins = 16;
+  // Who made it. Set by ListAll only.
+  optional ClubEventServiceCreator created_by = 17;
+}
+
+message ClubEventServiceCreator {
+  optional string name = 1;
+  string email = 2;
+}
+
+message ClubEventServiceCreateRequest {
+  string title = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 200
+  }];
+  optional string description = 2 [(buf.validate.field).string.max_len = 1000];
+  optional string location = 3 [(buf.validate.field).string.max_len = 200];
+  google.protobuf.Timestamp event_date = 4 [(buf.validate.field).required = true];
+  optional int32 max_check_ins = 5 [(buf.validate.field).int32.gt = 0];
+  // Marks this event as week N of the bootcamp running this term.
+  optional int32 bootcamp_week = 6 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 52
+  }];
+  optional bool bootcamp_only = 7;
+}
+
+message ClubEventServiceCreateResponse {
+  ClubEventServiceEvent event = 1;
+}
+
+message ClubEventServiceUpdateRequest {
+  string event_id = 1 [(buf.validate.field).string.uuid = true];
+  optional string title = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 200
+  }];
+  // Empty clears it.
+  optional string description = 3 [(buf.validate.field).string.max_len = 1000];
+  // Empty clears it.
+  optional string location = 4 [(buf.validate.field).string.max_len = 200];
+  optional google.protobuf.Timestamp event_date = 5;
+  // 0 removes the cap.
+  optional int32 max_check_ins = 6 [(buf.validate.field).int32.gte = 0];
+  // 0 takes the event back out of the bootcamp.
+  optional int32 bootcamp_week = 7 [(buf.validate.field).int32 = {
+    gte: 0
+    lte: 52
+  }];
+  optional bool bootcamp_only = 8;
+}
+
+message ClubEventServiceUpdateResponse {
+  // Absent when the event was deleted while the update ran.
+  optional ClubEventServiceEvent event = 1;
+}
+
+message ClubEventServiceRegenerateQRRequest {
+  string event_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message ClubEventServiceRegenerateQRResponse {
+  ClubEventServiceEvent event = 1;
+}
+
+message ClubEventServiceListAllRequest {}
+
+message ClubEventServiceListAllResponse {
+  repeated ClubEventServiceEvent items = 1;
+}
+
+message ClubEventServiceListRequest {}
+
+message ClubEventServiceListResponse {
+  repeated ClubEventServicePublicEvent items = 1;
+}
+
+// ClubEventServicePublicEvent is what the public pages render. Left out: the QR
+// code (it checks anyone in), who made it, the bootcamp term and bootcamp_only.
+message ClubEventServicePublicEvent {
+  string id = 1;
+  string title = 2;
+  optional string description = 3;
+  // Absent for a bootcamp session: its room is for enrolled members.
+  optional string location = 4;
+  google.protobuf.Timestamp event_date = 5;
+  bool check_in_enabled = 6;
+  optional int32 max_check_ins = 7;
+  optional int32 bootcamp_week = 8;
+  optional string kind = 9;
+  int32 current_check_ins = 10;
+  // "open" while the door is on and the event started less than a day ago,
+  // else "closed".
+  string status = 11;
+}
+
+message ClubEventServiceGetByIdRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message ClubEventServiceGetByIdResponse {
+  ClubEventServiceEvent event = 1;
+  // Newest first. Every one, not a page.
+  repeated ClubEventServiceCheckInRow check_ins = 2;
+}
+
+// ClubEventServiceCheckInRow is one check-in. Which of user, member and event
+// are set depends on the call: GetById sets user and member, Attendees sets
+// user, MyEvents sets event.
+message ClubEventServiceCheckInRow {
+  string id = 1;
+  string event_id = 2;
+  string user_id = 3;
+  optional string member_id = 4;
+  string check_in_method = 5;
+  google.protobuf.Timestamp checked_in_at = 6;
+  optional ClubEventServiceUser user = 7;
+  optional ClubEventServiceMemberName member = 8;
+  optional ClubEventServiceEventSummary event = 9;
+}
+
+message ClubEventServiceUser {
+  string id = 1;
+  optional string name = 2;
+  string email = 3;
+  // Set by GetById only.
+  optional string image = 4;
+}
+
+message ClubEventServiceMemberName {
+  string first_name = 1;
+  string last_name = 2;
+}
+
+message ClubEventServiceEventSummary {
+  string id = 1;
+  string title = 2;
+  optional string description = 3;
+  optional string location = 4;
+  google.protobuf.Timestamp event_date = 5;
+  optional string kind = 6;
+}
+
+message ClubEventServiceToggleCheckInRequest {
+  string event_id = 1 [(buf.validate.field).string.uuid = true];
+  bool enabled = 2;
+}
+
+message ClubEventServiceToggleCheckInResponse {
+  ClubEventServiceEvent event = 1;
+}
+
+message ClubEventServiceDeleteRequest {
+  string event_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message ClubEventServiceDeleteResponse {
+  bool success = 1;
+}
+
+message ClubEventServiceCheckInRequest {
+  string qr_code = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message ClubEventServiceCheckInResponse {
+  bool success = 1;
+  string event_title = 2;
+}
+
+message ClubEventServiceManualCheckInRequest {
+  string event_id = 1 [(buf.validate.field).string.uuid = true];
+  // Trimmed, then an email of at most 255 characters.
+  string email = 2;
+}
+
+message ClubEventServiceManualCheckInResponse {
+  bool success = 1;
+  string name = 2;
+  bool is_member = 3;
+}
+
+message ClubEventServiceScanMemberPassRequest {
+  string event_id = 1 [(buf.validate.field).string.uuid = true];
+  string pass_code = 2 [(buf.validate.field).cel = {
+    id: "club_event.pass_code"
+    message: "That is not a member pass"
+    expression: "this.matches('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')"
+  }];
+}
+
+message ClubEventServiceScanMemberPassResponse {
+  bool success = 1;
+  string name = 2;
+  bool membership_active = 3;
+}
+
+message ClubEventServiceAttendeesRequest {
+  string event_id = 1 [(buf.validate.field).string.uuid = true];
+  // At most 200. Defaults to 50.
+  optional int32 limit = 2 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 200
+  }];
+  optional int32 offset = 3 [(buf.validate.field).int32.gte = 0];
+}
+
+message ClubEventServiceAttendeesResponse {
+  repeated ClubEventServiceCheckInRow attendees = 1;
+  int32 matching = 2;
+}
+
+message ClubEventServiceRemoveAttendanceRequest {
+  string event_id = 1 [(buf.validate.field).string.uuid = true];
+  string user_id = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 255
+  }];
+}
+
+message ClubEventServiceRemoveAttendanceResponse {
+  bool success = 1;
+}
+
+message ClubEventServiceAttendanceMetricsRequest {
+  // term, 90d or all. Defaults to term.
+  optional string range = 1 [(buf.validate.field).string = {
+    in: ["term", "90d", "all"]
+  }];
+}
+
+message ClubEventServiceAttendanceMetricsResponse {
+  // Where the range starts. Absent for "all".
+  optional google.protobuf.Timestamp from = 1;
+  ClubEventServiceAttendanceSummary summary = 2;
+  // Newest first.
+  repeated ClubEventServiceHeldEvent events = 3;
+  // Most meetings first.
+  repeated ClubEventServicePerson people = 4;
+}
+
+message ClubEventServiceAttendanceSummary {
+  int32 events_held = 1;
+  int32 check_ins = 2;
+  int32 unique_attendees = 3;
+  double average_per_event = 4;
+  int32 active_members = 5;
+  // Members active today who came to at least one meeting in range.
+  int32 active_members_attended = 6;
+}
+
+message ClubEventServiceHeldEvent {
+  string id = 1;
+  string title = 2;
+  optional string location = 3;
+  google.protobuf.Timestamp event_date = 4;
+  optional int32 max_check_ins = 5;
+  int32 check_ins = 6;
+}
+
+message ClubEventServicePerson {
+  string user_id = 1;
+  string email = 2;
+  bool is_member = 3;
+  int32 events_attended = 4;
+  google.protobuf.Timestamp last_attended = 5;
+  // The member's name, else the account's, else "Unknown".
+  string name = 6;
+}
+
+message ClubEventServiceMyEventsRequest {}
+
+message ClubEventServiceMyEventsResponse {
+  repeated ClubEventServiceCheckInRow items = 1;
+}
+
+message ClubEventServiceMyStatsRequest {}
+
+message ClubEventServiceMyStatsResponse {
+  int32 total_events = 1;
+}

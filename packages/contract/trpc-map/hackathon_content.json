@@ -1,0 +1,62 @@
+{
+  "hackathon.adminUpdateProject": {
+    "file": "query/v1/hackathon_content_pb",
+    "service": "HackathonContentService",
+    "method": "adminUpdateProject"
+  },
+  "hackathon.adminWithdrawProject": {
+    "file": "query/v1/hackathon_content_pb",
+    "service": "HackathonContentService",
+    "method": "adminWithdrawProject"
+  },
+  "hackathon.getResults": {
+    "file": "query/v1/hackathon_content_pb",
+    "service": "HackathonContentService",
+    "method": "getResults"
+  },
+  "hackathon.projects": {
+    "file": "query/v1/hackathon_content_pb",
+    "service": "HackathonContentService",
+    "method": "projects"
+  },
+  "hackathon.myParticipantRecord": {
+    "file": "query/v1/hackathon_content_pb",
+    "service": "HackathonContentService",
+    "method": "myParticipantRecord"
+  },
+  "hackathon.getPublicProjects": {
+    "file": "query/v1/hackathon_content_pb",
+    "service": "HackathonContentService",
+    "method": "getPublicProjects"
+  },
+  "hackathon.audienceCounts": {
+    "file": "query/v1/hackathon_content_pb",
+    "service": "HackathonContentService",
+    "method": "audienceCounts"
+  },
+  "hackathon.listAnnouncements": {
+    "file": "query/v1/hackathon_content_pb",
+    "service": "HackathonContentService",
+    "method": "listAnnouncements"
+  },
+  "hackathon.createAnnouncement": {
+    "file": "query/v1/hackathon_content_pb",
+    "service": "HackathonContentService",
+    "method": "createAnnouncement"
+  },
+  "hackathon.sendTestToMe": {
+    "file": "query/v1/hackathon_content_pb",
+    "service": "HackathonContentService",
+    "method": "sendTestToMe"
+  },
+  "hackathon.listForMe": {
+    "file": "query/v1/hackathon_content_pb",
+    "service": "HackathonContentService",
+    "method": "listForMe"
+  },
+  "hackathon.sendBatch": {
+    "file": "query/v1/hackathon_content_pb",
+    "service": "HackathonContentService",
+    "method": "sendBatch"
+  }
+}

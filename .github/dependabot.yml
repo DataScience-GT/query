@@ -13,6 +13,63 @@ updates:
       interval: "weekly"
     labels:
       - "dependencies"
+    groups:
+      # protoc-gen-es, its runtime and buf move together: the code in
+      # packages/contract/src/gen has to be regenerated with them.
+      contract:
+        patterns:
+          - "@bufbuild/*"
+          - "@connectrpc/*"
+
+  # The Go backend. A new release waits a week before it is offered.
+  - package-ecosystem: "gomod"
+    directory: "/sites/backend"
+    target-branch: "dev"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    labels:
+      - "dependencies"
+    groups:
+      # The generated Go code names the protoc-gen-go and protoc-gen-connect-go
+      # versions it came from, and both come from this go.mod. They move
+      # together with the runtime the service links.
+      contract:
+        patterns:
+          - "google.golang.org/protobuf"
+          - "connectrpc.com/*"
+          - "buf.build/*"
+
+  # Only the three tools in tools/go.mod: the modules below them are pinned by
+  # their own go.sum, so offering each one would be hundreds of pull requests.
+  - package-ecosystem: "gomod"
+    directory: "/sites/backend/tools"
+    target-branch: "dev"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    labels:
+      - "dependencies"
+    allow:
+      - dependency-name: "github.com/golangci/golangci-lint/v2"
+        dependency-type: "all"
+      - dependency-name: "github.com/sqlc-dev/sqlc"
+        dependency-type: "all"
+      - dependency-name: "golang.org/x/vuln"
+        dependency-type: "all"
+
+  # The golang and distroless base images in sites/backend/Dockerfile.
+  - package-ecosystem: "docker"
+    directory: "/sites/backend"
+    target-branch: "dev"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    labels:
+      - "dependencies"
 
   - package-ecosystem: "github-actions"
     directory: "/"

@@ -1,0 +1,47 @@
+{
+  "volunteer.myApplication": {
+    "file": "query/v1/volunteer_pb",
+    "service": "VolunteerService",
+    "method": "myApplication"
+  },
+  "volunteer.submit": {
+    "file": "query/v1/volunteer_pb",
+    "service": "VolunteerService",
+    "method": "submit"
+  },
+  "volunteer.update": {
+    "file": "query/v1/volunteer_pb",
+    "service": "VolunteerService",
+    "method": "update"
+  },
+  "volunteer.withdraw": {
+    "file": "query/v1/volunteer_pb",
+    "service": "VolunteerService",
+    "method": "withdraw"
+  },
+  "volunteer.list": {
+    "file": "query/v1/volunteer_pb",
+    "service": "VolunteerService",
+    "method": "list"
+  },
+  "volunteer.exportApplications": {
+    "file": "query/v1/volunteer_pb",
+    "service": "VolunteerService",
+    "method": "exportApplications"
+  },
+  "volunteer.decide": {
+    "file": "query/v1/volunteer_pb",
+    "service": "VolunteerService",
+    "method": "decide"
+  },
+  "volunteer.setCheckedIn": {
+    "file": "query/v1/volunteer_pb",
+    "service": "VolunteerService",
+    "method": "setCheckedIn"
+  },
+  "volunteer.checkInByUser": {
+    "file": "query/v1/volunteer_pb",
+    "service": "VolunteerService",
+    "method": "checkInByUser"
+  }
+}

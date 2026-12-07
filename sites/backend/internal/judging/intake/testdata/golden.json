@@ -1,0 +1,4959 @@
+{
+ "note": "Outputs of packages/api/src/services/judging/{devpost,scope}.ts (httpUrl, submissionKey, parseDevpostDate, splitList, normalizeLabel, readDevpostExport), of parseRepoUrl from repo-check.ts, of Number(), String.prototype.toLowerCase and node:crypto sha256, run on these inputs under Node 24. devpost_fixture.csv is the export readDevpostExport read for `export`.",
+ "urls": [
+  {
+   "input": "https://Devpost.com/software/tidewater/",
+   "httpUrl": "https://devpost.com/software/tidewater/",
+   "submissionKey": "https://devpost.com/software/tidewater",
+   "repo": null
+  },
+  {
+   "input": "https://devpost.com/software/tidewater",
+   "httpUrl": "https://devpost.com/software/tidewater",
+   "submissionKey": "https://devpost.com/software/tidewater",
+   "repo": null
+  },
+  {
+   "input": " https://tidewater.vercel.app/#demo ",
+   "httpUrl": "https://tidewater.vercel.app/",
+   "submissionKey": "https://tidewater.vercel.app/",
+   "repo": null
+  },
+  {
+   "input": "http://example.org/a?b=1",
+   "httpUrl": "http://example.org/a?b=1",
+   "submissionKey": "http://example.org/a?b=1",
+   "repo": null
+  },
+  {
+   "input": "javascript:alert(1)",
+   "httpUrl": null,
+   "submissionKey": null,
+   "repo": null
+  },
+  {
+   "input": "ftp://files.example.org/x",
+   "httpUrl": null,
+   "submissionKey": null,
+   "repo": null
+  },
+  {
+   "input": "github.com/team/repo",
+   "httpUrl": null,
+   "submissionKey": null,
+   "repo": {
+    "owner": "team",
+    "repo": "repo"
+   }
+  },
+  {
+   "input": "",
+   "httpUrl": null,
+   "submissionKey": null,
+   "repo": null
+  },
+  {
+   "input": "http://0x7f.1/a/../b?x y#z",
+   "httpUrl": "http://127.0.0.1/b?x%20y",
+   "submissionKey": "http://127.0.0.1/b?x%20y",
+   "repo": null
+  },
+  {
+   "input": "https://EXAMPLE.com:443/a b/%7e?q=ä",
+   "httpUrl": "https://example.com/a%20b/%7e?q=%C3%A4",
+   "submissionKey": "https://example.com/a%20b/%7e?q=%C3%A4",
+   "repo": null
+  },
+  {
+   "input": "https://münchen.de/",
+   "httpUrl": "https://xn--mnchen-3ya.de/",
+   "submissionKey": "https://xn--mnchen-3ya.de/",
+   "repo": null
+  },
+  {
+   "input": "https://a.com\\b",
+   "httpUrl": "https://a.com/b",
+   "submissionKey": "https://a.com/b",
+   "repo": null
+  },
+  {
+   "input": "  https://a.com/x  ",
+   "httpUrl": "https://a.com/x",
+   "submissionKey": "https://a.com/x",
+   "repo": null
+  },
+  {
+   "input": "https://a.com/#",
+   "httpUrl": "https://a.com/",
+   "submissionKey": "https://a.com/",
+   "repo": null
+  },
+  {
+   "input": "https://[::1]:8080/",
+   "httpUrl": "https://[::1]:8080/",
+   "submissionKey": "https://[::1]:8080/",
+   "repo": null
+  },
+  {
+   "input": "https://user:pw@A.com/",
+   "httpUrl": "https://user:pw@a.com/",
+   "submissionKey": "https://user:pw@a.com/",
+   "repo": null
+  },
+  {
+   "input": "https://a.com",
+   "httpUrl": "https://a.com/",
+   "submissionKey": "https://a.com/",
+   "repo": null
+  },
+  {
+   "input": "HTTPS://A.COM/Path",
+   "httpUrl": "https://a.com/Path",
+   "submissionKey": "https://a.com/Path",
+   "repo": null
+  },
+  {
+   "input": "https://a.com/x//",
+   "httpUrl": "https://a.com/x//",
+   "submissionKey": "https://a.com/x",
+   "repo": null
+  },
+  {
+   "input": "https://a.com/x/?q=1#f",
+   "httpUrl": "https://a.com/x/?q=1",
+   "submissionKey": "https://a.com/x?q=1",
+   "repo": null
+  },
+  {
+   "input": "https://a.com:80/",
+   "httpUrl": "https://a.com:80/",
+   "submissionKey": "https://a.com:80/",
+   "repo": null
+  },
+  {
+   "input": "http://a.com:80/",
+   "httpUrl": "http://a.com/",
+   "submissionKey": "http://a.com/",
+   "repo": null
+  },
+  {
+   "input": "http://a.com:8080",
+   "httpUrl": "http://a.com:8080/",
+   "submissionKey": "http://a.com:8080/",
+   "repo": null
+  },
+  {
+   "input": "https://a.com/a/./b/../c/",
+   "httpUrl": "https://a.com/a/c/",
+   "submissionKey": "https://a.com/a/c",
+   "repo": null
+  },
+  {
+   "input": "https://a.com/%zz",
+   "httpUrl": "https://a.com/%zz",
+   "submissionKey": "https://a.com/%zz",
+   "repo": null
+  },
+  {
+   "input": "https://a.com/é/",
+   "httpUrl": "https://a.com/%C3%A9/",
+   "submissionKey": "https://a.com/%C3%A9",
+   "repo": null
+  },
+  {
+   "input": "https://a.com/😀",
+   "httpUrl": "https://a.com/%F0%9F%98%80",
+   "submissionKey": "https://a.com/%F0%9F%98%80",
+   "repo": null
+  },
+  {
+   "input": "https://xn--mnchen-3ya.de/",
+   "httpUrl": "https://xn--mnchen-3ya.de/",
+   "submissionKey": "https://xn--mnchen-3ya.de/",
+   "repo": null
+  },
+  {
+   "input": "https://exa mple.com/",
+   "httpUrl": null,
+   "submissionKey": null,
+   "repo": null
+  },
+  {
+   "input": "https://a.com/\ttab\nnl",
+   "httpUrl": "https://a.com/tabnl",
+   "submissionKey": "https://a.com/tabnl",
+   "repo": null
+  },
+  {
+   "input": "data:text/html,hi",
+   "httpUrl": null,
+   "submissionKey": null,
+   "repo": null
+  },
+  {
+   "input": "mailto:a@b.co",
+   "httpUrl": null,
+   "submissionKey": null,
+   "repo": null
+  },
+  {
+   "input": "//a.com/x",
+   "httpUrl": null,
+   "submissionKey": null,
+   "repo": null
+  },
+  {
+   "input": "/relative",
+   "httpUrl": null,
+   "submissionKey": null,
+   "repo": null
+  },
+  {
+   "input": "https://",
+   "httpUrl": null,
+   "submissionKey": null,
+   "repo": null
+  },
+  {
+   "input": "https://devpost.com/software/foo-bar?ref_content=x&ref_feature=y",
+   "httpUrl": "https://devpost.com/software/foo-bar?ref_content=x&ref_feature=y",
+   "submissionKey": "https://devpost.com/software/foo-bar?ref_content=x&ref_feature=y",
+   "repo": null
+  },
+  {
+   "input": "https://github.com/team/app.git",
+   "httpUrl": "https://github.com/team/app.git",
+   "submissionKey": "https://github.com/team/app.git",
+   "repo": {
+    "owner": "team",
+    "repo": "app"
+   }
+  },
+  {
+   "input": "https://github.com/team/app/tree/main/src",
+   "httpUrl": "https://github.com/team/app/tree/main/src",
+   "submissionKey": "https://github.com/team/app/tree/main/src",
+   "repo": {
+    "owner": "team",
+    "repo": "app"
+   }
+  },
+  {
+   "input": "https://www.github.com/team/app/",
+   "httpUrl": "https://www.github.com/team/app/",
+   "submissionKey": "https://www.github.com/team/app",
+   "repo": {
+    "owner": "team",
+    "repo": "app"
+   }
+  },
+  {
+   "input": "http://github.com/team/app",
+   "httpUrl": "http://github.com/team/app",
+   "submissionKey": "http://github.com/team/app",
+   "repo": {
+    "owner": "team",
+    "repo": "app"
+   }
+  },
+  {
+   "input": "github.com/team/app",
+   "httpUrl": null,
+   "submissionKey": null,
+   "repo": {
+    "owner": "team",
+    "repo": "app"
+   }
+  },
+  {
+   "input": "https://github.com.evil.io/team/app",
+   "httpUrl": "https://github.com.evil.io/team/app",
+   "submissionKey": "https://github.com.evil.io/team/app",
+   "repo": null
+  },
+  {
+   "input": "https://evil.io/github.com/team/app",
+   "httpUrl": "https://evil.io/github.com/team/app",
+   "submissionKey": "https://evil.io/github.com/team/app",
+   "repo": null
+  },
+  {
+   "input": "https://gist.github.com/team/abc",
+   "httpUrl": "https://gist.github.com/team/abc",
+   "submissionKey": "https://gist.github.com/team/abc",
+   "repo": null
+  },
+  {
+   "input": "https://github.com/team",
+   "httpUrl": "https://github.com/team",
+   "submissionKey": "https://github.com/team",
+   "repo": null
+  },
+  {
+   "input": "https://github.com/",
+   "httpUrl": "https://github.com/",
+   "submissionKey": "https://github.com/",
+   "repo": null
+  },
+  {
+   "input": "https://github.com/orgs/team/people",
+   "httpUrl": "https://github.com/orgs/team/people",
+   "submissionKey": "https://github.com/orgs/team/people",
+   "repo": null
+  },
+  {
+   "input": "https://github.com/settings/profile",
+   "httpUrl": "https://github.com/settings/profile",
+   "submissionKey": "https://github.com/settings/profile",
+   "repo": null
+  },
+  {
+   "input": "https://github.com/team/..",
+   "httpUrl": "https://github.com/",
+   "submissionKey": "https://github.com/",
+   "repo": null
+  },
+  {
+   "input": "https://github.com/-bad/app",
+   "httpUrl": "https://github.com/-bad/app",
+   "submissionKey": "https://github.com/-bad/app",
+   "repo": null
+  },
+  {
+   "input": "https://github.com/team/ap p",
+   "httpUrl": "https://github.com/team/ap%20p",
+   "submissionKey": "https://github.com/team/ap%20p",
+   "repo": null
+  },
+  {
+   "input": "https://github.com/team/my.app-v2_x",
+   "httpUrl": "https://github.com/team/my.app-v2_x",
+   "submissionKey": "https://github.com/team/my.app-v2_x",
+   "repo": {
+    "owner": "team",
+    "repo": "my.app-v2_x"
+   }
+  },
+  {
+   "input": "https://github.com/Team/App.GIT",
+   "httpUrl": "https://github.com/Team/App.GIT",
+   "submissionKey": "https://github.com/Team/App.GIT",
+   "repo": {
+    "owner": "Team",
+    "repo": "App"
+   }
+  },
+  {
+   "input": "https://GITHUB.com/Team/App",
+   "httpUrl": "https://github.com/Team/App",
+   "submissionKey": "https://github.com/Team/App",
+   "repo": {
+    "owner": "Team",
+    "repo": "App"
+   }
+  },
+  {
+   "input": "https://github.com:443/team/app",
+   "httpUrl": "https://github.com/team/app",
+   "submissionKey": "https://github.com/team/app",
+   "repo": {
+    "owner": "team",
+    "repo": "app"
+   }
+  },
+  {
+   "input": "https://github.com/team/app?x=1#top",
+   "httpUrl": "https://github.com/team/app?x=1",
+   "submissionKey": "https://github.com/team/app?x=1",
+   "repo": {
+    "owner": "team",
+    "repo": "app"
+   }
+  },
+  {
+   "input": "ssh://github.com/team/app",
+   "httpUrl": null,
+   "submissionKey": null,
+   "repo": null
+  },
+  {
+   "input": "git@github.com:team/app.git",
+   "httpUrl": null,
+   "submissionKey": null,
+   "repo": null
+  },
+  {
+   "input": "https://github.com/team/%61pp",
+   "httpUrl": "https://github.com/team/%61pp",
+   "submissionKey": "https://github.com/team/%61pp",
+   "repo": null
+  },
+  {
+   "input": "https://github.com/team/apé",
+   "httpUrl": "https://github.com/team/ap%C3%A9",
+   "submissionKey": "https://github.com/team/ap%C3%A9",
+   "repo": null
+  },
+  {
+   "input": "https://github.com/a/b/c/d",
+   "httpUrl": "https://github.com/a/b/c/d",
+   "submissionKey": "https://github.com/a/b/c/d",
+   "repo": {
+    "owner": "a",
+    "repo": "b"
+   }
+  },
+  {
+   "input": "https://github.com/oooooooooooooooooooooooooooooooooooooooo/app",
+   "httpUrl": "https://github.com/oooooooooooooooooooooooooooooooooooooooo/app",
+   "submissionKey": "https://github.com/oooooooooooooooooooooooooooooooooooooooo/app",
+   "repo": null
+  },
+  {
+   "input": "https://github.com/ooooooooooooooooooooooooooooooooooooooo/app",
+   "httpUrl": "https://github.com/ooooooooooooooooooooooooooooooooooooooo/app",
+   "submissionKey": "https://github.com/ooooooooooooooooooooooooooooooooooooooo/app",
+   "repo": {
+    "owner": "ooooooooooooooooooooooooooooooooooooooo",
+    "repo": "app"
+   }
+  },
+  {
+   "input": "https://github.com/team/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+   "httpUrl": "https://github.com/team/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+   "submissionKey": "https://github.com/team/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+   "repo": null
+  },
+  {
+   "input": "https://github.com/team/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+   "httpUrl": "https://github.com/team/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+   "submissionKey": "https://github.com/team/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+   "repo": {
+    "owner": "team",
+    "repo": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+   }
+  },
+  {
+   "input": "not a url",
+   "httpUrl": null,
+   "submissionKey": null,
+   "repo": null
+  },
+  {
+   "input": "https://github.com//team//app//",
+   "httpUrl": "https://github.com//team//app//",
+   "submissionKey": "https://github.com//team//app",
+   "repo": {
+    "owner": "team",
+    "repo": "app"
+   }
+  }
+ ],
+ "dates": [
+  {
+   "input": "2027-02-08 14:03:22",
+   "iso": "2027-02-08T14:03:22.000Z"
+  },
+  {
+   "input": "02/08/2027 14:03:22",
+   "iso": "2027-02-08T14:03:22.000Z"
+  },
+  {
+   "input": "2/8/2027 2:03:22 PM",
+   "iso": "2027-02-08T14:03:22.000Z"
+  },
+  {
+   "input": "2027-02-08 09:03:22 -0500",
+   "iso": "2027-02-08T14:03:22.000Z"
+  },
+  {
+   "input": "2027-02-08T14:03:22Z",
+   "iso": "2027-02-08T14:03:22.000Z"
+  },
+  {
+   "input": "02/08/2027 12:00 AM",
+   "iso": "2027-02-08T00:00:00.000Z"
+  },
+  {
+   "input": "02/08/2027 12:00 PM",
+   "iso": "2027-02-08T12:00:00.000Z"
+  },
+  {
+   "input": "",
+   "iso": null
+  },
+  {
+   "input": "sometime Saturday",
+   "iso": null
+  },
+  {
+   "input": "13/40/2027 10:00",
+   "iso": null
+  },
+  {
+   "input": "2027-02-08 14:03:22 UTC",
+   "iso": "2027-02-08T14:03:22.000Z"
+  },
+  {
+   "input": "2027-02-08 14:03:22 GMT",
+   "iso": "2027-02-08T14:03:22.000Z"
+  },
+  {
+   "input": "2027-02-08 14:03:22.123456",
+   "iso": "2027-02-08T14:03:22.000Z"
+  },
+  {
+   "input": "2027-02-08 14:03:22.5 +05:30",
+   "iso": "2027-02-08T08:33:22.000Z"
+  },
+  {
+   "input": "2027-02-08T14:03",
+   "iso": "2027-02-08T14:03:00.000Z"
+  },
+  {
+   "input": "2027-02-08 14:03 -05:00",
+   "iso": "2027-02-08T19:03:00.000Z"
+  },
+  {
+   "input": "2027-2-8 4:05",
+   "iso": "2027-02-08T04:05:00.000Z"
+  },
+  {
+   "input": "2027-02-30 10:00",
+   "iso": "2027-03-02T10:00:00.000Z"
+  },
+  {
+   "input": "2027-02-31 10:00:00",
+   "iso": "2027-03-03T10:00:00.000Z"
+  },
+  {
+   "input": "2027-04-31 10:00",
+   "iso": "2027-05-01T10:00:00.000Z"
+  },
+  {
+   "input": "2027-02-08 24:00:00",
+   "iso": null
+  },
+  {
+   "input": "2027-02-08 23:60:00",
+   "iso": null
+  },
+  {
+   "input": "2027-02-08 23:59:60",
+   "iso": null
+  },
+  {
+   "input": "0027-02-08 10:00",
+   "iso": "1927-02-08T10:00:00.000Z"
+  },
+  {
+   "input": "0099-12-31 23:59",
+   "iso": "1999-12-31T23:59:00.000Z"
+  },
+  {
+   "input": "0100-01-01 00:00",
+   "iso": "0100-01-01T00:00:00.000Z"
+  },
+  {
+   "input": "2027-02-08 14:03:22 z",
+   "iso": "2027-02-08T14:03:22.000Z"
+  },
+  {
+   "input": "2027-02-08t14:03:22Z",
+   "iso": "2027-02-08T14:03:22.000Z"
+  },
+  {
+   "input": "2/8/2027 0:30 AM",
+   "iso": null
+  },
+  {
+   "input": "2/8/2027 13:30 PM",
+   "iso": null
+  },
+  {
+   "input": "2/8/2027 1:30 pm",
+   "iso": "2027-02-08T13:30:00.000Z"
+  },
+  {
+   "input": "2/8/2027 1:30pm EST",
+   "iso": null
+  },
+  {
+   "input": "2/8/2027  1:30  PM  UTC",
+   "iso": "2027-02-08T13:30:00.000Z"
+  },
+  {
+   "input": "02/08/2027 14:03",
+   "iso": "2027-02-08T14:03:00.000Z"
+  },
+  {
+   "input": "2/8/2027 14:03:22 -0800",
+   "iso": "2027-02-08T22:03:22.000Z"
+  },
+  {
+   "input": "2027-02-08",
+   "iso": "2027-02-08T00:00:00.000Z"
+  },
+  {
+   "input": "2027-02",
+   "iso": "2027-02-01T00:00:00.000Z"
+  },
+  {
+   "input": "2027",
+   "iso": "2027-01-01T00:00:00.000Z"
+  },
+  {
+   "input": "2027-02-30",
+   "iso": "2027-03-02T00:00:00.000Z"
+  },
+  {
+   "input": "2027-13-01",
+   "iso": null
+  },
+  {
+   "input": "2027-00-10",
+   "iso": null
+  },
+  {
+   "input": "2027-02-00",
+   "iso": null
+  },
+  {
+   "input": "2027-02-08 14:03:22 UTC",
+   "iso": "2027-02-08T14:03:22.000Z"
+  },
+  {
+   "input": "2027-02-08 14:03:22　+0100",
+   "iso": "2027-02-08T13:03:22.000Z"
+  },
+  {
+   "input": "  2027-02-08 14:03:22  ",
+   "iso": "2027-02-08T14:03:22.000Z"
+  },
+  {
+   "input": "2027-02-08 14:03:22 +9999",
+   "iso": "2027-02-04T09:24:22.000Z"
+  },
+  {
+   "input": "2027-02-08 14:03:22 -0000",
+   "iso": "2027-02-08T14:03:22.000Z"
+  },
+  {
+   "input": "1999-12-31 23:59:59",
+   "iso": "1999-12-31T23:59:59.000Z"
+  },
+  {
+   "input": "9999-12-31 23:59:59",
+   "iso": "9999-12-31T23:59:59.000Z"
+  },
+  {
+   "input": "02/08/2027 12:00:00 AM -0500",
+   "iso": "2027-02-08T05:00:00.000Z"
+  },
+  {
+   "input": "12/31/2027 11:59:59 PM",
+   "iso": "2027-12-31T23:59:59.000Z"
+  }
+ ],
+ "numbers": [
+  {
+   "input": "0",
+   "finite": true,
+   "value": 0,
+   "integer": true
+  },
+  {
+   "input": "1",
+   "finite": true,
+   "value": 1,
+   "integer": true
+  },
+  {
+   "input": "3",
+   "finite": true,
+   "value": 3,
+   "integer": true
+  },
+  {
+   "input": "03",
+   "finite": true,
+   "value": 3,
+   "integer": true
+  },
+  {
+   "input": "3.0",
+   "finite": true,
+   "value": 3,
+   "integer": true
+  },
+  {
+   "input": "3.5",
+   "finite": true,
+   "value": 3.5,
+   "integer": false
+  },
+  {
+   "input": "-1",
+   "finite": true,
+   "value": -1,
+   "integer": true
+  },
+  {
+   "input": "+2",
+   "finite": true,
+   "value": 2,
+   "integer": true
+  },
+  {
+   "input": "1e1",
+   "finite": true,
+   "value": 10,
+   "integer": true
+  },
+  {
+   "input": "1E0",
+   "finite": true,
+   "value": 1,
+   "integer": true
+  },
+  {
+   "input": "0x2",
+   "finite": true,
+   "value": 2,
+   "integer": true
+  },
+  {
+   "input": "0X3",
+   "finite": true,
+   "value": 3,
+   "integer": true
+  },
+  {
+   "input": "0b10",
+   "finite": true,
+   "value": 2,
+   "integer": true
+  },
+  {
+   "input": "0o7",
+   "finite": true,
+   "value": 7,
+   "integer": true
+  },
+  {
+   "input": "0x",
+   "finite": false,
+   "value": null,
+   "integer": false
+  },
+  {
+   "input": ".5",
+   "finite": true,
+   "value": 0.5,
+   "integer": false
+  },
+  {
+   "input": "5.",
+   "finite": true,
+   "value": 5,
+   "integer": true
+  },
+  {
+   "input": "1_0",
+   "finite": false,
+   "value": null,
+   "integer": false
+  },
+  {
+   "input": "two",
+   "finite": false,
+   "value": null,
+   "integer": false
+  },
+  {
+   "input": " 2 ",
+   "finite": true,
+   "value": 2,
+   "integer": true
+  },
+  {
+   "input": "99",
+   "finite": true,
+   "value": 99,
+   "integer": true
+  },
+  {
+   "input": "100",
+   "finite": true,
+   "value": 100,
+   "integer": true
+  },
+  {
+   "input": "1e21",
+   "finite": true,
+   "value": 1e+21,
+   "integer": true
+  },
+  {
+   "input": "0x10",
+   "finite": true,
+   "value": 16,
+   "integer": true
+  },
+  {
+   "input": "Infinity",
+   "finite": false,
+   "value": null,
+   "integer": false
+  },
+  {
+   "input": "-Infinity",
+   "finite": false,
+   "value": null,
+   "integer": false
+  },
+  {
+   "input": "NaN",
+   "finite": false,
+   "value": null,
+   "integer": false
+  },
+  {
+   "input": "1e",
+   "finite": false,
+   "value": null,
+   "integer": false
+  },
+  {
+   "input": "--1",
+   "finite": false,
+   "value": null,
+   "integer": false
+  },
+  {
+   "input": "+-1",
+   "finite": false,
+   "value": null,
+   "integer": false
+  },
+  {
+   "input": "0.0",
+   "finite": true,
+   "value": 0,
+   "integer": true
+  },
+  {
+   "input": "00",
+   "finite": true,
+   "value": 0,
+   "integer": true
+  },
+  {
+   "input": "-0",
+   "finite": true,
+   "value": 0,
+   "integer": true
+  },
+  {
+   "input": "٣",
+   "finite": false,
+   "value": null,
+   "integer": false
+  },
+  {
+   "input": "１",
+   "finite": false,
+   "value": null,
+   "integer": false
+  },
+  {
+   "input": "2 ",
+   "finite": true,
+   "value": 2,
+   "integer": true
+  }
+ ],
+ "lowers": [
+  {
+   "input": "İ",
+   "lower": "i̇",
+   "key": "i̇"
+  },
+  {
+   "input": "ΑΣ",
+   "lower": "ας",
+   "key": "ας"
+  },
+  {
+   "input": "ΑΣ ΑΣΑ",
+   "lower": "ας ασα",
+   "key": "ας ασα"
+  },
+  {
+   "input": "Σ",
+   "lower": "σ",
+   "key": "σ"
+  },
+  {
+   "input": "ǅ",
+   "lower": "ǆ",
+   "key": "ǆ"
+  },
+  {
+   "input": "ẞ",
+   "lower": "ß",
+   "key": "ß"
+  },
+  {
+   "input": "MLH Challenges",
+   "lower": "mlh challenges",
+   "key": "mlh challenges"
+  },
+  {
+   "input": "Best Use of Snowflake",
+   "lower": "best use of snowflake",
+   "key": "best use of snowflake"
+  },
+  {
+   "input": "İSTANBUL",
+   "lower": "i̇stanbul",
+   "key": "i̇stanbul"
+  },
+  {
+   "input": "ÀÉÎÕÜ",
+   "lower": "àéîõü",
+   "key": "àéîõü"
+  },
+  {
+   "input": "ǈ",
+   "lower": "ǉ",
+   "key": "ǉ"
+  },
+  {
+   "input": "ΌΣΟΣ",
+   "lower": "όσος",
+   "key": "όσος"
+  },
+  {
+   "input": "K",
+   "lower": "k",
+   "key": "k"
+  },
+  {
+   "input": "Hello World",
+   "lower": "hello world",
+   "key": "hello world"
+  }
+ ],
+ "labels": [
+  {
+   "input": "  Best   Use\tof\nSnowflake ",
+   "normalized": "Best Use of Snowflake"
+  },
+  {
+   "input": " nbsp ",
+   "normalized": "nbsp"
+  },
+  {
+   "input": "﻿bom﻿",
+   "normalized": "bom"
+  },
+  {
+   "input": "a b",
+   "normalized": "a b"
+  },
+  {
+   "input": "ab",
+   "normalized": "ab"
+  },
+  {
+   "input": "tab\u000bvt",
+   "normalized": "tab vt"
+  }
+ ],
+ "tags": [
+  {
+   "input": "",
+   "tag": "e3b0c44298fc"
+  },
+  {
+   "input": "Project Title,Submitter Email\nTidewater,priya@gatech.edu\n",
+   "tag": "0d05a0fa1384"
+  },
+  {
+   "input": "héllo 😀",
+   "tag": "a53c56966616"
+  },
+  {
+   "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "tag": "41edece42d63"
+  }
+ ],
+ "lists": [
+  {
+   "input": "python; react,  Snowflake\nreact\r\n",
+   "items": [
+    "python",
+    "react",
+    "Snowflake"
+   ]
+  },
+  {
+   "input": "",
+   "items": []
+  },
+  {
+   "input": "a,,b;;c",
+   "items": [
+    "a",
+    "b",
+    "c"
+   ]
+  },
+  {
+   "input": "  ;  ",
+   "items": []
+  },
+  {
+   "input": "x y; z",
+   "items": [
+    "x y",
+    "z"
+   ]
+  }
+ ],
+ "export": {
+  "projects": [
+   {
+    "submissionUrl": "https://devpost.com/software/proj-0",
+    "title": "Project 0 LedgerLens",
+    "description": "About 0",
+    "demoLinks": [
+     "https://demo0.vercel.app/",
+     "https://github.com/team0/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "CreateX"
+    ],
+    "participantCount": 3,
+    "members": [
+     {
+      "name": "Ana Raman",
+      "email": "ana0@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Émilie Müller",
+      "email": "priya0.0@gatech.edu",
+      "order": 1
+     },
+     {
+      "name": "Nguyễn Lee",
+      "email": "nguyễn0.1@gatech.edu",
+      "order": 2
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T00:00:00.000Z",
+    "submittedAt": "2027-02-07T20:15:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-1",
+    "title": "Project 1 Naïve",
+    "description": "About 1",
+    "demoLinks": [
+     "https://demo1.vercel.app/",
+     "https://github.com/team1/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [
+     "Σίσυφος"
+    ],
+    "participantCount": 4,
+    "members": [
+     {
+      "name": "José Wang",
+      "email": "josé.1@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Nguyễn Müller",
+      "email": "kim1.0@uga.edu",
+      "order": 1
+     },
+     {
+      "name": "Noor Müller",
+      "email": "lena1.1@uga.edu",
+      "order": 2
+     },
+     {
+      "name": "Ana Lee",
+      "email": "李1.2@uga.edu",
+      "order": 3
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T01:15:00.000Z",
+    "submittedAt": "2027-02-08T00:00:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-2",
+    "title": "Project 2 Court Vision",
+    "description": "About 2",
+    "demoLinks": [
+     "https://demo2.vercel.app/",
+     "https://github.com/team2/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "Rookie Award",
+     "Σίσυφος"
+    ],
+    "participantCount": 4,
+    "members": [
+     {
+      "name": "Kim Zhang",
+      "email": "kim.2@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Ana Müller",
+      "email": "noor2.0@emory.edu",
+      "order": 1
+     },
+     {
+      "name": "Sam Çelik",
+      "email": "priya2.1@gatech.edu",
+      "order": 2
+     },
+     {
+      "name": "Jordan Okafor",
+      "email": "nguyễn2.2@emory.edu",
+      "order": 3
+     }
+    ],
+    "projectCreatedAt": "2027-02-03T22:15:30.000Z",
+    "submittedAt": "2027-02-07T20:15:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-3",
+    "title": "Project 3 LedgerLens",
+    "description": "Line one.\r\nLine \"two\", with comma 3",
+    "demoLinks": [
+     "https://demo3.vercel.app/",
+     "https://github.com/team3/app0"
+    ],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "[MLH] Best Use of MongoDB Atlas"
+    ],
+    "participantCount": 3,
+    "members": [
+     {
+      "name": "Kim Müller",
+      "email": "kim3@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Émilie Souza",
+      "email": "олег3.0@gsu.edu",
+      "order": 1
+     },
+     {
+      "name": "Lena Çelik",
+      "email": "noor3.1@emory.edu",
+      "order": 2
+     }
+    ],
+    "projectCreatedAt": null,
+    "submittedAt": "2027-02-02T09:41:07.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-4",
+    "title": "Project 4 Æther",
+    "description": "About 4",
+    "demoLinks": [
+     "https://demo4.vercel.app/",
+     "https://github.com/team4/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [
+     "10x Prize",
+     "Rookie Award"
+    ],
+    "participantCount": 4,
+    "members": [
+     {
+      "name": "Priya Raman",
+      "email": "priya4@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Noor Park",
+      "email": "kim4.0@uga.edu",
+      "order": 1
+     },
+     {
+      "name": "Priya",
+      "email": "marcus4.2@gsu.edu",
+      "order": 2
+     }
+    ],
+    "projectCreatedAt": null,
+    "submittedAt": "2027-02-07T20:15:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-5",
+    "title": "Project 5 Court Vision",
+    "description": "About 5",
+    "demoLinks": [
+     "https://demo5.vercel.app/",
+     "https://github.com/team5/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "[MLH] Best Use of Gemini API",
+     "Best_Use",
+     "İstanbul Prize"
+    ],
+    "participantCount": 2,
+    "members": [
+     {
+      "name": "Олег",
+      "email": "олег5@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Émilie Souza",
+      "email": "zoë5.0@gsu.edu",
+      "order": 1
+     }
+    ],
+    "projectCreatedAt": "2027-02-07T09:41:07.000Z",
+    "submittedAt": "2027-02-07T20:15:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-7",
+    "title": "Project 7 Tidewater",
+    "description": "About 7",
+    "demoLinks": [
+     "https://demo7.vercel.app/",
+     "https://github.com/team7/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "10x Prize"
+    ],
+    "participantCount": 1,
+    "members": [
+     {
+      "name": "Åsa Souza",
+      "email": "åsa.7@gatech.edu",
+      "order": 0
+     }
+    ],
+    "projectCreatedAt": "2027-02-06T20:12:00.000Z",
+    "submittedAt": null
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-8",
+    "title": "Project 8 Tidewater",
+    "description": "About 8",
+    "demoLinks": [],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "[MLH] Best Use of Gemini API",
+     "MLH: Best Domain Name",
+     "Rookie Award"
+    ],
+    "participantCount": 1,
+    "members": [
+     {
+      "name": "Jürgen García",
+      "email": "jürgen.8@gatech.edu",
+      "order": 0
+     }
+    ],
+    "projectCreatedAt": null,
+    "submittedAt": "2027-02-08T00:00:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-9",
+    "title": "Project 9 Court Vision",
+    "description": "Line one.\r\nLine \"two\", with comma 9",
+    "demoLinks": [
+     "https://demo9.vercel.app/",
+     "https://github.com/team9/app0"
+    ],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "best overall"
+    ],
+    "participantCount": 1,
+    "members": [
+     {
+      "name": "Lena O'Neil",
+      "email": "lena.9@gatech.edu",
+      "order": 0
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T00:00:00.000Z",
+    "submittedAt": "2027-02-08T00:00:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-10",
+    "title": "Project 10 Naïve",
+    "description": "Line one.\r\nLine \"two\", with comma 10",
+    "demoLinks": [],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "best overall"
+    ],
+    "participantCount": 2,
+    "members": [
+     {
+      "name": "Marcus Al-Sayed",
+      "email": "marcus.10@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Sam Lee",
+      "email": "zoë10.0@gatech.edu",
+      "order": 1
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T01:15:00.000Z",
+    "submittedAt": "2027-02-08T01:15:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-11",
+    "title": "Project 11 Æther",
+    "description": "About 11",
+    "demoLinks": [
+     "https://demo11.vercel.app/",
+     "https://github.com/team11/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "best-use"
+    ],
+    "participantCount": 2,
+    "members": [
+     {
+      "name": "Lena Wang",
+      "email": "lena11@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Åsa Иванов",
+      "email": "nguyễn11.0@gsu.edu",
+      "order": 1
+     }
+    ],
+    "projectCreatedAt": "2027-02-07T20:15:00.000Z",
+    "submittedAt": "2027-02-08T00:00:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-12",
+    "title": "Project 12 LedgerLens",
+    "description": "About 12",
+    "demoLinks": [
+     "https://demo12.vercel.app/",
+     "https://github.com/team12/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "Prize 2"
+    ],
+    "participantCount": 3,
+    "members": [
+     {
+      "name": "Noor O'Neil",
+      "email": "noor.12@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Marcus García",
+      "email": "jordan12.0@uga.edu",
+      "order": 1
+     },
+     {
+      "name": "Kim Çelik",
+      "email": "åsa12.1@gatech.edu",
+      "order": 2
+     }
+    ],
+    "projectCreatedAt": "2027-02-02T09:41:07.000Z",
+    "submittedAt": "2027-02-07T20:15:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-13",
+    "title": "Project 13 Court Vision",
+    "description": "About 13",
+    "demoLinks": [],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "Best Overall"
+    ],
+    "participantCount": 3,
+    "members": [
+     {
+      "name": "Jürgen García",
+      "email": "jürgen.13@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Jürgen Okafor",
+      "email": "priya13.0@gatech.edu",
+      "order": 1
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T00:00:00.000Z",
+    "submittedAt": "2027-02-08T00:00:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-14",
+    "title": "Project 14 Tidewater",
+    "description": "About 14",
+    "demoLinks": [],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [
+     "İstanbul Prize"
+    ],
+    "participantCount": 4,
+    "members": [
+     {
+      "name": "Kim García",
+      "email": "kim14@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Åsa Smith",
+      "email": "kim14.0@uga.edu",
+      "order": 1
+     },
+     {
+      "name": "Priya Lee",
+      "email": "sam14.1@gatech.edu",
+      "order": 2
+     },
+     {
+      "name": "Marcus Al-Sayed",
+      "email": "åsa14.2@gsu.edu",
+      "order": 3
+     }
+    ],
+    "projectCreatedAt": "2027-02-07T20:15:00.000Z",
+    "submittedAt": "2027-02-01T14:05:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-15",
+    "title": "Project 15 Tidewater",
+    "description": "About 15",
+    "demoLinks": [
+     "https://demo15.vercel.app/",
+     "https://github.com/team15/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "[MLH] Best Use of Gemini API",
+     "Zebra Prize",
+     "Σίσυφος"
+    ],
+    "participantCount": 1,
+    "members": [
+     {
+      "name": "Jürgen Raman",
+      "email": "jürgen.15@gatech.edu",
+      "order": 0
+     }
+    ],
+    "projectCreatedAt": "2027-02-06T12:58:00.000Z",
+    "submittedAt": null
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-16",
+    "title": "Project 16 LedgerLens",
+    "description": "About 16",
+    "demoLinks": [],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "[MLH] Best Use of Gemini API"
+    ],
+    "participantCount": 3,
+    "members": [
+     {
+      "name": "Jordan Hill",
+      "email": "jordan16@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Zoë Park",
+      "email": "priya16.0@emory.edu",
+      "order": 1
+     },
+     {
+      "name": "Lena Souza",
+      "email": "lena16.1@emory.edu",
+      "order": 2
+     }
+    ],
+    "projectCreatedAt": "2027-02-01T19:42:00.000Z",
+    "submittedAt": "2027-02-08T01:15:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-17",
+    "title": "Project 17 Æther",
+    "description": "About 17",
+    "demoLinks": [
+     "https://demo17.vercel.app/",
+     "https://github.com/team17/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "Rookie Award"
+    ],
+    "participantCount": 2,
+    "members": [
+     {
+      "name": "Noor O'Neil",
+      "email": "noor.17@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Jordan Wang",
+      "email": "李17.0@uga.edu",
+      "order": 1
+     }
+    ],
+    "projectCreatedAt": "2027-02-04T09:41:07.000Z",
+    "submittedAt": null
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-20",
+    "title": "Project 20 Naïve",
+    "description": "About 20",
+    "demoLinks": [
+     "https://demo20.vercel.app/",
+     "https://github.com/team20/app0"
+    ],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "[MLH] Best Use of Gemini API"
+    ],
+    "participantCount": 3,
+    "members": [
+     {
+      "name": "Zoë Иванов",
+      "email": "zoë20@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Ana Wang",
+      "email": "zoë20.0@uga.edu",
+      "order": 1
+     },
+     {
+      "name": "Kim García",
+      "email": "nguyễn20.1@emory.edu",
+      "order": 2
+     }
+    ],
+    "projectCreatedAt": null,
+    "submittedAt": "2027-02-01T09:41:07.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-21",
+    "title": "Project 21 Court Vision",
+    "description": "About 21",
+    "demoLinks": [
+     "https://demo21.vercel.app/",
+     "https://github.com/team21/app0"
+    ],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "İstanbul Prize"
+    ],
+    "participantCount": 3,
+    "members": [
+     {
+      "name": "李 Park",
+      "email": "李21@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Marcus Wang",
+      "email": "josé21.0@gatech.edu",
+      "order": 1
+     },
+     {
+      "name": "Ana",
+      "email": "李21.1@uga.edu",
+      "order": 2
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T01:15:00.000Z",
+    "submittedAt": "2027-02-08T01:15:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-22",
+    "title": "Project 22 Æther",
+    "description": "Line one.\r\nLine \"two\", with comma 22",
+    "demoLinks": [],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [
+     "ΑΣ"
+    ],
+    "participantCount": 2,
+    "members": [
+     {
+      "name": "Åsa Zhang",
+      "email": "åsa22@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Émilie García",
+      "email": "åsa22.0@emory.edu",
+      "order": 1
+     }
+    ],
+    "projectCreatedAt": "2027-02-07T20:15:00.000Z",
+    "submittedAt": null
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-23",
+    "title": "Project 23 Æther",
+    "description": "About 23",
+    "demoLinks": [],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [],
+    "participantCount": 2,
+    "members": [
+     {
+      "name": "Ana O'Neil",
+      "email": "ana.23@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Émilie Zhang",
+      "email": "émilie23.0@gsu.edu",
+      "order": 1
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T01:15:00.000Z",
+    "submittedAt": "2027-02-08T00:00:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-24",
+    "title": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+    "description": "About 24",
+    "demoLinks": [
+     "https://demo24.vercel.app/",
+     "https://github.com/team24/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "[MLH] Best Use of Gemini API"
+    ],
+    "participantCount": 1,
+    "members": [
+     {
+      "name": "李 Иванов",
+      "email": "李.24@gatech.edu",
+      "order": 0
+     }
+    ],
+    "projectCreatedAt": "2027-02-02T09:41:07.000Z",
+    "submittedAt": "2027-02-04T09:41:07.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-25",
+    "title": "Project 25 LedgerLens",
+    "description": "About 25",
+    "demoLinks": [
+     "https://demo25.vercel.app/",
+     "https://github.com/team25/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [
+     "Best Overall"
+    ],
+    "participantCount": 3,
+    "members": [
+     {
+      "name": "Олег Çelik",
+      "email": "олег.25@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "李 Zhang",
+      "email": "李25.0@gsu.edu",
+      "order": 1
+     },
+     {
+      "name": "Jürgen Müller",
+      "email": "sam25.1@gatech.edu",
+      "order": 2
+     }
+    ],
+    "projectCreatedAt": null,
+    "submittedAt": "2027-02-02T09:41:07.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-26",
+    "title": "Project 26 Tidewater",
+    "description": "About 26",
+    "demoLinks": [
+     "https://demo26.vercel.app/",
+     "https://github.com/team26/app0"
+    ],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "Σίσυφος"
+    ],
+    "participantCount": 1,
+    "members": [
+     {
+      "name": "José Souza",
+      "email": "josé26@gatech.edu",
+      "order": 0
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T01:15:00.000Z",
+    "submittedAt": "2027-02-07T20:15:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-27",
+    "title": "Project 27 Naïve",
+    "description": "Line one.\r\nLine \"two\", with comma 27",
+    "demoLinks": [
+     "https://demo27.vercel.app/",
+     "https://github.com/team27/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "Best Use of Snowflake",
+     "CreateX",
+     "İstanbul Prize"
+    ],
+    "participantCount": 4,
+    "members": [
+     {
+      "name": "Noor Иванов",
+      "email": "noor.27@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Nguyễn O'Neil",
+      "email": "marcus27.0@gatech.edu",
+      "order": 1
+     },
+     {
+      "name": "Priya Zhang",
+      "email": "kim27.2@uga.edu",
+      "order": 2
+     }
+    ],
+    "projectCreatedAt": "2027-02-07T14:27:00.000Z",
+    "submittedAt": "2027-02-07T20:15:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-28",
+    "title": "Project 28 Æther",
+    "description": "Line one.\r\nLine \"two\", with comma 28",
+    "demoLinks": [],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [
+     "CreateX"
+    ],
+    "participantCount": 4,
+    "members": [
+     {
+      "name": "Priya Hill",
+      "email": "priya.28@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "José García",
+      "email": "marcus28.0@gsu.edu",
+      "order": 1
+     },
+     {
+      "name": "Олег Wang",
+      "email": "ana28.1@uga.edu",
+      "order": 2
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T00:00:00.000Z",
+    "submittedAt": "2027-02-01T09:41:07.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-29",
+    "title": "Project 29 LedgerLens",
+    "description": "About 29",
+    "demoLinks": [
+     "https://demo29.vercel.app/",
+     "https://github.com/team29/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "best overall"
+    ],
+    "participantCount": 2,
+    "members": [
+     {
+      "name": "Émilie Smith",
+      "email": "émilie29@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Sam Okafor",
+      "email": "олег29.0@uga.edu",
+      "order": 1
+     }
+    ],
+    "projectCreatedAt": null,
+    "submittedAt": "2027-02-07T20:15:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-30",
+    "title": "Project 30 Æther",
+    "description": "About 30",
+    "demoLinks": [
+     "https://demo30.vercel.app/",
+     "https://github.com/team30/app0"
+    ],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "Best Use of Databricks"
+    ],
+    "participantCount": 2,
+    "members": [
+     {
+      "name": "李 Wang",
+      "email": "李.30@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Zoë Park",
+      "email": "josé30.0@emory.edu",
+      "order": 1
+     }
+    ],
+    "projectCreatedAt": "2027-02-07T20:15:00.000Z",
+    "submittedAt": "2027-02-07T09:41:07.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-32",
+    "title": "Project 32 Æther",
+    "description": "About 32",
+    "demoLinks": [
+     "https://demo32.vercel.app/",
+     "https://github.com/team32/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [
+     "Best Use of Snowflake"
+    ],
+    "participantCount": 4,
+    "members": [
+     {
+      "name": "Marcus Raman",
+      "email": "marcus.32@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "李 Okafor",
+      "email": "zoë32.0@gatech.edu",
+      "order": 1
+     },
+     {
+      "name": "Lena Al-Sayed",
+      "email": "nguyễn32.2@uga.edu",
+      "order": 2
+     }
+    ],
+    "projectCreatedAt": null,
+    "submittedAt": null
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-33",
+    "title": "Project 33 LedgerLens",
+    "description": "About 33",
+    "demoLinks": [
+     "https://demo33.vercel.app/",
+     "https://github.com/team33/app0"
+    ],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [],
+    "participantCount": 1,
+    "members": [
+     {
+      "name": "Noor Raman",
+      "email": "noor33@gatech.edu",
+      "order": 0
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T01:15:00.000Z",
+    "submittedAt": null
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-34",
+    "title": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+    "description": "Line one.\r\nLine \"two\", with comma 34",
+    "demoLinks": [],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [
+     "Best Sustainability Hack"
+    ],
+    "participantCount": 1,
+    "members": [
+     {
+      "name": "李 Zhang",
+      "email": "李.34@gatech.edu",
+      "order": 0
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T00:00:00.000Z",
+    "submittedAt": "2027-02-08T01:15:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-37",
+    "title": "Project 37 Æther",
+    "description": "About 37",
+    "demoLinks": [
+     "https://demo37.vercel.app/",
+     "https://github.com/team37/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [
+     "Best Overall",
+     "MLH: Best Domain Name"
+    ],
+    "participantCount": 4,
+    "members": [
+     {
+      "name": "Zoë O'Neil",
+      "email": "zoë.37@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Олег O'Neil",
+      "email": "nguyễn37.0@uga.edu",
+      "order": 1
+     },
+     {
+      "name": "Nguyễn Okafor",
+      "email": "ana37.1@gatech.edu",
+      "order": 2
+     },
+     {
+      "name": "Nguyễn García",
+      "email": "jordan37.2@gsu.edu",
+      "order": 3
+     }
+    ],
+    "projectCreatedAt": "2027-02-01T09:41:07.000Z",
+    "submittedAt": "2027-01-05T21:15:30.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-38",
+    "title": "Project 38 LedgerLens",
+    "description": "About 38",
+    "demoLinks": [
+     "https://demo38.vercel.app/",
+     "https://github.com/team38/app0"
+    ],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "Prize 10"
+    ],
+    "participantCount": 3,
+    "members": [
+     {
+      "name": "Émilie Zhang",
+      "email": "émilie38@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Kim Zhang",
+      "email": "émilie38.0@uga.edu",
+      "order": 1
+     },
+     {
+      "name": "Noor Çelik",
+      "email": "олег38.1@gsu.edu",
+      "order": 2
+     }
+    ],
+    "projectCreatedAt": "2027-02-05T16:58:00.000Z",
+    "submittedAt": "2027-02-08T00:00:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-39",
+    "title": "Project 39 LedgerLens",
+    "description": "About 39",
+    "demoLinks": [
+     "https://demo39.vercel.app/",
+     "https://github.com/team39/app0"
+    ],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "best overall"
+    ],
+    "participantCount": 1,
+    "members": [
+     {
+      "name": "Priya Zhang",
+      "email": "priya39@gatech.edu",
+      "order": 0
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T01:15:00.000Z",
+    "submittedAt": "2027-02-08T01:15:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-40",
+    "title": "Project 40 Court Vision",
+    "description": "About 40",
+    "demoLinks": [],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "MLH: Best Domain Name"
+    ],
+    "participantCount": 2,
+    "members": [
+     {
+      "name": "Noor Raman",
+      "email": "noor40@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Priya Raman",
+      "email": "jordan40.0@emory.edu",
+      "order": 1
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T00:00:00.000Z",
+    "submittedAt": "2027-01-05T19:15:30.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-42",
+    "title": "Project 42 LedgerLens",
+    "description": "About 42",
+    "demoLinks": [
+     "https://demo42.vercel.app/",
+     "https://github.com/team42/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "Rookie Award"
+    ],
+    "participantCount": 2,
+    "members": [
+     {
+      "name": "Priya Müller",
+      "email": "priya.42@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Kim Hill",
+      "email": "jordan42.0@gatech.edu",
+      "order": 1
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T01:15:00.000Z",
+    "submittedAt": null
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-43",
+    "title": "Project 43 LedgerLens",
+    "description": "About 43",
+    "demoLinks": [],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [
+     "10x Prize",
+     "Best Use of Databricks"
+    ],
+    "participantCount": 1,
+    "members": [
+     {
+      "name": "Sam Hill",
+      "email": "sam43@gatech.edu",
+      "order": 0
+     }
+    ],
+    "projectCreatedAt": "2027-02-04T23:15:30.000Z",
+    "submittedAt": "2027-02-08T01:15:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-46",
+    "title": "Project 46 Naïve",
+    "description": "About 46",
+    "demoLinks": [
+     "https://demo46.vercel.app/",
+     "https://github.com/team46/app0"
+    ],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [
+     "Best Overall"
+    ],
+    "participantCount": 1,
+    "members": [
+     {
+      "name": "Åsa Müller",
+      "email": "åsa46@gatech.edu",
+      "order": 0
+     }
+    ],
+    "projectCreatedAt": "2027-02-07T21:45:00.000Z",
+    "submittedAt": "2027-02-08T00:00:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-47",
+    "title": "Project 47 LedgerLens",
+    "description": "Line one.\r\nLine \"two\", with comma 47",
+    "demoLinks": [],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [
+     "Best Use of Databricks"
+    ],
+    "participantCount": 4,
+    "members": [
+     {
+      "name": "Kim O'Neil",
+      "email": "kim.47@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Émilie",
+      "email": "zoë47.0@uga.edu",
+      "order": 1
+     },
+     {
+      "name": "Priya Park",
+      "email": "priya47.1@gatech.edu",
+      "order": 2
+     },
+     {
+      "name": "Lena",
+      "email": "jürgen47.2@uga.edu",
+      "order": 3
+     }
+    ],
+    "projectCreatedAt": "2027-02-07T20:15:00.000Z",
+    "submittedAt": null
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-48",
+    "title": "Project 48 Naïve",
+    "description": "Line one.\r\nLine \"two\", with comma 48",
+    "demoLinks": [
+     "https://demo48.vercel.app/",
+     "https://github.com/team48/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [
+     "Best Overall"
+    ],
+    "participantCount": 1,
+    "members": [
+     {
+      "name": "Jordan Иванов",
+      "email": "jordan48@gatech.edu",
+      "order": 0
+     }
+    ],
+    "projectCreatedAt": "2027-02-06T10:56:00.000Z",
+    "submittedAt": "2027-02-07T20:15:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-50",
+    "title": "Project 50 LedgerLens",
+    "description": "About 50",
+    "demoLinks": [
+     "https://demo50.vercel.app/",
+     "https://github.com/team50/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [
+     "Prize 10"
+    ],
+    "participantCount": 2,
+    "members": [
+     {
+      "name": "Lena Al-Sayed",
+      "email": "lena.50@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Sam O'Neil",
+      "email": "李50.0@uga.edu",
+      "order": 1
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T00:00:00.000Z",
+    "submittedAt": null
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-51",
+    "title": "Project 51 Tidewater",
+    "description": "About 51",
+    "demoLinks": [
+     "https://demo51.vercel.app/",
+     "https://github.com/team51/app0"
+    ],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "MLH: Best Domain Name"
+    ],
+    "participantCount": 4,
+    "members": [
+     {
+      "name": "José",
+      "email": "josé51@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Zoë Souza",
+      "email": "noor51.0@uga.edu",
+      "order": 1
+     },
+     {
+      "name": "Sam García",
+      "email": "noor51.1@uga.edu",
+      "order": 2
+     },
+     {
+      "name": "Nguyễn Okafor",
+      "email": "émilie51.2@uga.edu",
+      "order": 3
+     }
+    ],
+    "projectCreatedAt": null,
+    "submittedAt": null
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-53",
+    "title": "Project 53 Naïve",
+    "description": "About 53",
+    "demoLinks": [
+     "https://demo53.vercel.app/",
+     "https://github.com/team53/app0"
+    ],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "[MLH] Best Use of Gemini API",
+     "ΑΣ"
+    ],
+    "participantCount": 2,
+    "members": [
+     {
+      "name": "Émilie",
+      "email": "émilie53@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Priya Lee",
+      "email": "åsa53.0@emory.edu",
+      "order": 1
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T01:15:00.000Z",
+    "submittedAt": "2027-02-03T11:45:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-54",
+    "title": "Project 54 Naïve",
+    "description": "About 54",
+    "demoLinks": [
+     "https://demo54.vercel.app/",
+     "https://github.com/team54/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "Ætna Prize",
+     "Prize 2",
+     "Rookie Award"
+    ],
+    "participantCount": 3,
+    "members": [
+     {
+      "name": "Noor Lee",
+      "email": "noor.54@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Zoë Hill",
+      "email": "émilie54.0@emory.edu",
+      "order": 1
+     },
+     {
+      "name": "Kim",
+      "email": "zoë54.1@emory.edu",
+      "order": 2
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T00:00:00.000Z",
+    "submittedAt": "2027-02-06T09:41:07.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-58",
+    "title": "Project 58 Tidewater",
+    "description": "About 58",
+    "demoLinks": [],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [
+     "best use of snowflake",
+     "MLH: Best Domain Name"
+    ],
+    "participantCount": 2,
+    "members": [
+     {
+      "name": "Priya Lee",
+      "email": "priya.58@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "José Иванов",
+      "email": "李58.0@gatech.edu",
+      "order": 1
+     }
+    ],
+    "projectCreatedAt": "2027-01-08T19:15:30.000Z",
+    "submittedAt": null
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-60",
+    "title": "Project 60 Æther",
+    "description": "About 60",
+    "demoLinks": [
+     "https://demo60.vercel.app/",
+     "https://github.com/team60/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [
+     "Best Sustainability Hack"
+    ],
+    "participantCount": 3,
+    "members": [
+     {
+      "name": "Lena Wang",
+      "email": "lena.60@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Lena Park",
+      "email": "lena60.0@gsu.edu",
+      "order": 1
+     },
+     {
+      "name": "Zoë Lee",
+      "email": "李60.1@emory.edu",
+      "order": 2
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T00:00:00.000Z",
+    "submittedAt": "2027-02-04T20:15:30.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-61",
+    "title": "Project 61 Æther",
+    "description": "About 61",
+    "demoLinks": [
+     "https://demo61.vercel.app/",
+     "https://github.com/team61/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "Prize 2"
+    ],
+    "participantCount": 4,
+    "members": [
+     {
+      "name": "Åsa Иванов",
+      "email": "åsa.61@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Sam Çelik",
+      "email": "åsa61.0@emory.edu",
+      "order": 1
+     },
+     {
+      "name": "Lena Zhang",
+      "email": "олег61.1@emory.edu",
+      "order": 2
+     }
+    ],
+    "projectCreatedAt": null,
+    "submittedAt": "2027-02-07T20:15:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-62",
+    "title": "Project 62 Naïve",
+    "description": "Line one.\r\nLine \"two\", with comma 62",
+    "demoLinks": [
+     "https://demo62.vercel.app/",
+     "https://github.com/team62/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "Best Use of Databricks",
+     "Best Use of Snowflake"
+    ],
+    "participantCount": 3,
+    "members": [
+     {
+      "name": "李 O'Neil",
+      "email": "李.62@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Олег",
+      "email": "jordan62.1@gsu.edu",
+      "order": 1
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T00:00:00.000Z",
+    "submittedAt": "2027-02-03T13:15:30.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-64",
+    "title": "Project 64 Tidewater",
+    "description": "Line one.\r\nLine \"two\", with comma 64",
+    "demoLinks": [],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "Σίσυφος"
+    ],
+    "participantCount": 1,
+    "members": [
+     {
+      "name": "Jürgen Park",
+      "email": "jürgen64@gatech.edu",
+      "order": 0
+     }
+    ],
+    "projectCreatedAt": "2027-01-08T18:15:30.000Z",
+    "submittedAt": null
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-65",
+    "title": "Project 65 Tidewater",
+    "description": "About 65",
+    "demoLinks": [
+     "https://demo65.vercel.app/",
+     "https://github.com/team65/app0"
+    ],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "Best Use of Snowflake"
+    ],
+    "participantCount": 1,
+    "members": [
+     {
+      "name": "Åsa Souza",
+      "email": "åsa.65@gatech.edu",
+      "order": 0
+     }
+    ],
+    "projectCreatedAt": "2027-02-05T09:41:07.000Z",
+    "submittedAt": null
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-67",
+    "title": "Project 67 LedgerLens",
+    "description": "About 67",
+    "demoLinks": [
+     "https://demo67.vercel.app/",
+     "https://github.com/team67/app0"
+    ],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "best overall"
+    ],
+    "participantCount": 3,
+    "members": [
+     {
+      "name": "Priya Al-Sayed",
+      "email": "priya67@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Ana Souza",
+      "email": "lena67.0@gsu.edu",
+      "order": 1
+     },
+     {
+      "name": "Marcus García",
+      "email": "nguyễn67.1@emory.edu",
+      "order": 2
+     }
+    ],
+    "projectCreatedAt": null,
+    "submittedAt": "2027-02-08T00:00:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-68",
+    "title": "Project 68 LedgerLens",
+    "description": "Line one.\r\nLine \"two\", with comma 68",
+    "demoLinks": [],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "ΑΣ"
+    ],
+    "participantCount": 2,
+    "members": [
+     {
+      "name": "Émilie",
+      "email": "émilie.68@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Jürgen Raman",
+      "email": "åsa68.0@gatech.edu",
+      "order": 1
+     }
+    ],
+    "projectCreatedAt": null,
+    "submittedAt": "2027-02-08T01:15:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-70",
+    "title": "Project 70 Court Vision",
+    "description": "About 70",
+    "demoLinks": [
+     "https://demo70.vercel.app/",
+     "https://github.com/team70/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [
+     "Best_Use"
+    ],
+    "participantCount": 3,
+    "members": [
+     {
+      "name": "Marcus Al-Sayed",
+      "email": "marcus70@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Émilie",
+      "email": "kim70.1@emory.edu",
+      "order": 1
+     }
+    ],
+    "projectCreatedAt": "2027-02-01T19:15:30.000Z",
+    "submittedAt": "2027-02-08T00:00:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-71",
+    "title": "Project 71 Court Vision",
+    "description": "About 71",
+    "demoLinks": [
+     "https://demo71.vercel.app/",
+     "https://github.com/team71/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [],
+    "participantCount": 1,
+    "members": [
+     {
+      "name": "Noor Müller",
+      "email": "noor.71@gatech.edu",
+      "order": 0
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T00:00:00.000Z",
+    "submittedAt": "2027-01-07T16:15:30.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-72",
+    "title": "Project 72 Naïve",
+    "description": "About 72",
+    "demoLinks": [
+     "https://demo72.vercel.app/",
+     "https://github.com/team72/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [],
+    "participantCount": 1,
+    "members": [
+     {
+      "name": "Marcus Hill",
+      "email": "marcus.72@gatech.edu",
+      "order": 0
+     }
+    ],
+    "projectCreatedAt": "2027-02-01T09:41:07.000Z",
+    "submittedAt": "2027-02-07T19:24:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-73",
+    "title": "Project 73 Naïve",
+    "description": "Line one.\r\nLine \"two\", with comma 73",
+    "demoLinks": [],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "Prize 10"
+    ],
+    "participantCount": 1,
+    "members": [
+     {
+      "name": "Priya",
+      "email": "priya.73@gatech.edu",
+      "order": 0
+     }
+    ],
+    "projectCreatedAt": null,
+    "submittedAt": "2027-02-02T15:35:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-74",
+    "title": "Project 74 Naïve",
+    "description": "About 74",
+    "demoLinks": [],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "Prize 10"
+    ],
+    "participantCount": 4,
+    "members": [
+     {
+      "name": "Jordan Müller",
+      "email": "jordan.74@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Lena Wang",
+      "email": "jordan74.0@gsu.edu",
+      "order": 1
+     },
+     {
+      "name": "Zoë Raman",
+      "email": "jürgen74.1@emory.edu",
+      "order": 2
+     },
+     {
+      "name": "Kim Park",
+      "email": "émilie74.2@emory.edu",
+      "order": 3
+     }
+    ],
+    "projectCreatedAt": null,
+    "submittedAt": "2027-02-08T09:41:07.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-75",
+    "title": "Project 75 Naïve",
+    "description": "About 75",
+    "demoLinks": [
+     "https://demo75.vercel.app/",
+     "https://github.com/team75/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [
+     "best overall",
+     "Best Use of Snowflake",
+     "best-use"
+    ],
+    "participantCount": 4,
+    "members": [
+     {
+      "name": "Nguyễn García",
+      "email": "nguyễn75@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Jordan Okafor",
+      "email": "marcus75.0@gsu.edu",
+      "order": 1
+     },
+     {
+      "name": "Zoë Al-Sayed",
+      "email": "kim75.1@uga.edu",
+      "order": 2
+     },
+     {
+      "name": "Jürgen Al-Sayed",
+      "email": "sam75.2@emory.edu",
+      "order": 3
+     }
+    ],
+    "projectCreatedAt": null,
+    "submittedAt": "2027-02-08T00:00:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-78",
+    "title": "Project 78 Tidewater",
+    "description": "Line one.\r\nLine \"two\", with comma 78",
+    "demoLinks": [
+     "https://demo78.vercel.app/",
+     "https://github.com/team78/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "Prize 2"
+    ],
+    "participantCount": 3,
+    "members": [
+     {
+      "name": "Noor Wang",
+      "email": "noor.78@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Jürgen Smith",
+      "email": "sam78.0@gsu.edu",
+      "order": 1
+     },
+     {
+      "name": "Kim Park",
+      "email": "李78.1@uga.edu",
+      "order": 2
+     }
+    ],
+    "projectCreatedAt": "2027-02-01T09:41:07.000Z",
+    "submittedAt": "2027-02-07T20:15:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-79",
+    "title": "Project 79 Tidewater",
+    "description": "Line one.\r\nLine \"two\", with comma 79",
+    "demoLinks": [
+     "https://demo79.vercel.app/",
+     "https://github.com/team79/app0"
+    ],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "[MLH] Best Use of Gemini API"
+    ],
+    "participantCount": 3,
+    "members": [
+     {
+      "name": "Zoë O'Neil",
+      "email": "zoë79@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Олег Müller",
+      "email": "李79.0@gsu.edu",
+      "order": 1
+     },
+     {
+      "name": "Priya",
+      "email": "zoë79.1@emory.edu",
+      "order": 2
+     }
+    ],
+    "projectCreatedAt": "2027-02-07T20:15:00.000Z",
+    "submittedAt": "2027-02-08T01:15:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-81",
+    "title": "Project 81 Naïve",
+    "description": "About 81",
+    "demoLinks": [],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [
+     "best-use"
+    ],
+    "participantCount": 2,
+    "members": [
+     {
+      "name": "Sam Park",
+      "email": "sam.81@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Zoë Lee",
+      "email": "marcus81.0@gatech.edu",
+      "order": 1
+     }
+    ],
+    "projectCreatedAt": "2027-02-07T20:15:00.000Z",
+    "submittedAt": null
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-82",
+    "title": "Project 82 Court Vision",
+    "description": "About 82",
+    "demoLinks": [],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "Σίσυφος"
+    ],
+    "participantCount": 3,
+    "members": [
+     {
+      "name": "José Çelik",
+      "email": "josé.82@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Ana",
+      "email": "李82.0@emory.edu",
+      "order": 1
+     }
+    ],
+    "projectCreatedAt": null,
+    "submittedAt": "2027-02-01T09:41:07.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-84",
+    "title": "Project 84 LedgerLens",
+    "description": "About 84",
+    "demoLinks": [
+     "https://demo84.vercel.app/",
+     "https://github.com/team84/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [
+     "Best Use of Databricks"
+    ],
+    "participantCount": 1,
+    "members": [
+     {
+      "name": "Noor Иванов",
+      "email": "noor.84@gatech.edu",
+      "order": 0
+     }
+    ],
+    "projectCreatedAt": null,
+    "submittedAt": "2027-02-08T00:00:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-85",
+    "title": "Project 85 Æther",
+    "description": "About 85",
+    "demoLinks": [
+     "https://demo85.vercel.app/",
+     "https://github.com/team85/app0"
+    ],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "ΑΣ"
+    ],
+    "participantCount": 4,
+    "members": [
+     {
+      "name": "Олег Çelik",
+      "email": "олег.85@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "李",
+      "email": "zoë85.1@gatech.edu",
+      "order": 1
+     },
+     {
+      "name": "Sam Okafor",
+      "email": "lena85.2@gsu.edu",
+      "order": 2
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T09:41:07.000Z",
+    "submittedAt": "2027-02-08T00:00:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-86",
+    "title": "Project 86 Æther",
+    "description": "Line one.\r\nLine \"two\", with comma 86",
+    "demoLinks": [
+     "https://demo86.vercel.app/",
+     "https://github.com/team86/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "best-use"
+    ],
+    "participantCount": 1,
+    "members": [
+     {
+      "name": "Олег",
+      "email": "олег86@gatech.edu",
+      "order": 0
+     }
+    ],
+    "projectCreatedAt": null,
+    "submittedAt": "2027-02-08T00:00:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-87",
+    "title": "Project 87 Naïve",
+    "description": "About 87",
+    "demoLinks": [
+     "https://demo87.vercel.app/",
+     "https://github.com/team87/app0"
+    ],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "Best Use of Snowflake"
+    ],
+    "participantCount": 2,
+    "members": [
+     {
+      "name": "Marcus Souza",
+      "email": "marcus87@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Ana García",
+      "email": "émilie87.0@emory.edu",
+      "order": 1
+     }
+    ],
+    "projectCreatedAt": "2027-02-05T20:15:30.000Z",
+    "submittedAt": "2027-02-07T20:15:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-88",
+    "title": "Project 88 Æther",
+    "description": "About 88",
+    "demoLinks": [
+     "https://demo88.vercel.app/",
+     "https://github.com/team88/app0"
+    ],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "CreateX"
+    ],
+    "participantCount": 2,
+    "members": [
+     {
+      "name": "Lena Park",
+      "email": "lena88@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Kim García",
+      "email": "marcus88.0@gatech.edu",
+      "order": 1
+     }
+    ],
+    "projectCreatedAt": null,
+    "submittedAt": "2027-02-08T00:00:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-89",
+    "title": "Project 89 Naïve",
+    "description": "About 89",
+    "demoLinks": [],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [],
+    "participantCount": 3,
+    "members": [
+     {
+      "name": "Jordan Иванов",
+      "email": "jordan.89@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Олег Raman",
+      "email": "ana89.0@gatech.edu",
+      "order": 1
+     },
+     {
+      "name": "Kim García",
+      "email": "priya89.1@gatech.edu",
+      "order": 2
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T01:15:00.000Z",
+    "submittedAt": "2027-02-07T20:15:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-90",
+    "title": "Project 90 Naïve",
+    "description": "About 90",
+    "demoLinks": [],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [
+     "Zebra Prize"
+    ],
+    "participantCount": 3,
+    "members": [
+     {
+      "name": "Nguyễn Park",
+      "email": "nguyễn.90@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Олег García",
+      "email": "kim90.0@emory.edu",
+      "order": 1
+     }
+    ],
+    "projectCreatedAt": null,
+    "submittedAt": "2027-02-04T18:43:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-91",
+    "title": "Project 91 LedgerLens",
+    "description": "About 91",
+    "demoLinks": [
+     "https://demo91.vercel.app/",
+     "https://github.com/team91/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "CreateX",
+     "Σίσυφος"
+    ],
+    "participantCount": 4,
+    "members": [
+     {
+      "name": "José",
+      "email": "josé.91@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "José Smith",
+      "email": "ana91.0@emory.edu",
+      "order": 1
+     },
+     {
+      "name": "Émilie Souza",
+      "email": "marcus91.1@emory.edu",
+      "order": 2
+     },
+     {
+      "name": "Zoë",
+      "email": "zoë91.2@uga.edu",
+      "order": 3
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T01:15:00.000Z",
+    "submittedAt": "2027-02-06T21:15:30.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-92",
+    "title": "Project 92 Tidewater",
+    "description": "About 92",
+    "demoLinks": [
+     "https://demo92.vercel.app/",
+     "https://github.com/team92/app0"
+    ],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "Best Sustainability Hack",
+     "Best_Use"
+    ],
+    "participantCount": 1,
+    "members": [
+     {
+      "name": "Ana Raman",
+      "email": "ana.92@gatech.edu",
+      "order": 0
+     }
+    ],
+    "projectCreatedAt": "2027-02-06T19:15:30.000Z",
+    "submittedAt": "2027-02-03T21:15:30.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-94",
+    "title": "Project 94 LedgerLens",
+    "description": "About 94",
+    "demoLinks": [
+     "https://demo94.vercel.app/",
+     "https://github.com/team94/app0"
+    ],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "Prize 10",
+     "Rookie Award",
+     "Zebra Prize"
+    ],
+    "participantCount": 3,
+    "members": [
+     {
+      "name": "Олег Wang",
+      "email": "олег94@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Nguyễn Lee",
+      "email": "josé94.0@gatech.edu",
+      "order": 1
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T00:00:00.000Z",
+    "submittedAt": "2027-02-08T01:15:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-95",
+    "title": "Project 95 Court Vision",
+    "description": "Line one.\r\nLine \"two\", with comma 95",
+    "demoLinks": [
+     "https://demo95.vercel.app/",
+     "https://github.com/team95/app0"
+    ],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "10x Prize"
+    ],
+    "participantCount": 2,
+    "members": [
+     {
+      "name": "Zoë Raman",
+      "email": "zoë95@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Émilie Hill",
+      "email": "sam95.0@gsu.edu",
+      "order": 1
+     }
+    ],
+    "projectCreatedAt": null,
+    "submittedAt": "2027-02-07T20:15:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-96",
+    "title": "Project 96 Tidewater",
+    "description": "About 96",
+    "demoLinks": [],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "Rookie Award"
+    ],
+    "participantCount": 3,
+    "members": [
+     {
+      "name": "Олег Иванов",
+      "email": "олег96@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Ana Souza",
+      "email": "李96.0@gsu.edu",
+      "order": 1
+     },
+     {
+      "name": "Marcus Wang",
+      "email": "jordan96.1@emory.edu",
+      "order": 2
+     }
+    ],
+    "projectCreatedAt": "2027-02-07T20:15:00.000Z",
+    "submittedAt": "2027-02-08T00:00:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-97",
+    "title": "Project 97 Æther",
+    "description": "About 97",
+    "demoLinks": [
+     "https://demo97.vercel.app/",
+     "https://github.com/team97/app0"
+    ],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [
+     "[MLH] Best Use of Gemini API",
+     "Prize 10"
+    ],
+    "participantCount": 4,
+    "members": [
+     {
+      "name": "Ana Raman",
+      "email": "ana.97@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "José Müller",
+      "email": "priya97.0@gatech.edu",
+      "order": 1
+     },
+     {
+      "name": "Zoë Park",
+      "email": "олег97.2@uga.edu",
+      "order": 2
+     }
+    ],
+    "projectCreatedAt": "2027-02-04T17:15:30.000Z",
+    "submittedAt": null
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-100",
+    "title": "Project 100 Court Vision",
+    "description": "Line one.\r\nLine \"two\", with comma 100",
+    "demoLinks": [
+     "https://demo100.vercel.app/",
+     "https://github.com/team100/app0"
+    ],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [
+     "Best Use of Databricks"
+    ],
+    "participantCount": 2,
+    "members": [
+     {
+      "name": "Marcus Zhang",
+      "email": "marcus100@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Priya Souza",
+      "email": "jürgen100.0@gatech.edu",
+      "order": 1
+     }
+    ],
+    "projectCreatedAt": "2027-02-07T20:15:00.000Z",
+    "submittedAt": null
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-103",
+    "title": "Project 103 Naïve",
+    "description": "About 103",
+    "demoLinks": [
+     "https://demo103.vercel.app/",
+     "https://github.com/team103/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "CreateX"
+    ],
+    "participantCount": 4,
+    "members": [
+     {
+      "name": "Zoë Al-Sayed",
+      "email": "zoë.103@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Émilie O'Neil",
+      "email": "josé103.0@emory.edu",
+      "order": 1
+     },
+     {
+      "name": "Kim Souza",
+      "email": "олег103.1@uga.edu",
+      "order": 2
+     },
+     {
+      "name": "Ana García",
+      "email": "priya103.2@gsu.edu",
+      "order": 3
+     }
+    ],
+    "projectCreatedAt": "2027-02-03T09:41:07.000Z",
+    "submittedAt": null
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-105",
+    "title": "Project 105 Naïve",
+    "description": "About 105",
+    "demoLinks": [
+     "https://demo105.vercel.app/",
+     "https://github.com/team105/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "[MLH] Best Use of Gemini API"
+    ],
+    "participantCount": 4,
+    "members": [
+     {
+      "name": "Олег Smith",
+      "email": "олег.105@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Priya Smith",
+      "email": "kim105.0@uga.edu",
+      "order": 1
+     },
+     {
+      "name": "Lena Okafor",
+      "email": "émilie105.1@uga.edu",
+      "order": 2
+     },
+     {
+      "name": "Sam Lee",
+      "email": "李105.2@emory.edu",
+      "order": 3
+     }
+    ],
+    "projectCreatedAt": null,
+    "submittedAt": "2027-02-03T10:18:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-106",
+    "title": "Project 106 Æther",
+    "description": "About 106",
+    "demoLinks": [],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "[MLH] Best Use of MongoDB Atlas"
+    ],
+    "participantCount": 2,
+    "members": [
+     {
+      "name": "Åsa Zhang",
+      "email": "åsa106@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Noor Lee",
+      "email": "kim106.0@gatech.edu",
+      "order": 1
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T01:15:00.000Z",
+    "submittedAt": "2027-02-08T00:00:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-107",
+    "title": "Project 107 Tidewater",
+    "description": "About 107",
+    "demoLinks": [
+     "https://demo107.vercel.app/",
+     "https://github.com/team107/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [
+     "Best Sustainability Hack"
+    ],
+    "participantCount": 1,
+    "members": [
+     {
+      "name": "José Müller",
+      "email": "josé.107@gatech.edu",
+      "order": 0
+     }
+    ],
+    "projectCreatedAt": null,
+    "submittedAt": "2027-02-08T01:15:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-108",
+    "title": "Project 108 Æther",
+    "description": "About 108",
+    "demoLinks": [],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [
+     "CreateX"
+    ],
+    "participantCount": 3,
+    "members": [
+     {
+      "name": "Ana",
+      "email": "ana108@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Émilie Raman",
+      "email": "zoë108.0@emory.edu",
+      "order": 1
+     },
+     {
+      "name": "Marcus Okafor",
+      "email": "jordan108.1@uga.edu",
+      "order": 2
+     }
+    ],
+    "projectCreatedAt": "2027-02-03T21:15:30.000Z",
+    "submittedAt": "2027-02-01T14:52:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-109",
+    "title": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+    "description": "About 109",
+    "demoLinks": [
+     "https://demo109.vercel.app/",
+     "https://github.com/team109/app0"
+    ],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "Best Use of Databricks"
+    ],
+    "participantCount": 3,
+    "members": [
+     {
+      "name": "Jordan Çelik",
+      "email": "jordan109@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Nguyễn Al-Sayed",
+      "email": "émilie109.0@gatech.edu",
+      "order": 1
+     },
+     {
+      "name": "Nguyễn Al-Sayed",
+      "email": "sam109.1@gatech.edu",
+      "order": 2
+     }
+    ],
+    "projectCreatedAt": "2027-02-05T15:15:30.000Z",
+    "submittedAt": "2027-02-07T20:15:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-110",
+    "title": "Project 110 Naïve",
+    "description": "Line one.\r\nLine \"two\", with comma 110",
+    "demoLinks": [],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [
+     "CreateX"
+    ],
+    "participantCount": 4,
+    "members": [
+     {
+      "name": "Noor García",
+      "email": "noor.110@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Priya Okafor",
+      "email": "李110.0@uga.edu",
+      "order": 1
+     },
+     {
+      "name": "Sam Raman",
+      "email": "kim110.1@emory.edu",
+      "order": 2
+     },
+     {
+      "name": "Lena Иванов",
+      "email": "priya110.2@emory.edu",
+      "order": 3
+     }
+    ],
+    "projectCreatedAt": "2027-02-01T09:41:07.000Z",
+    "submittedAt": "2027-02-08T01:15:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-111",
+    "title": "Project 111 Naïve",
+    "description": "About 111",
+    "demoLinks": [
+     "https://demo111.vercel.app/",
+     "https://github.com/team111/app0"
+    ],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "best use of snowflake",
+     "MLH: Best Domain Name"
+    ],
+    "participantCount": 1,
+    "members": [
+     {
+      "name": "Zoë Wang",
+      "email": "zoë111@gatech.edu",
+      "order": 0
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T15:15:30.000Z",
+    "submittedAt": "2027-01-06T14:15:30.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-112",
+    "title": "Project 112 Court Vision",
+    "description": "About 112",
+    "demoLinks": [
+     "https://demo112.vercel.app/",
+     "https://github.com/team112/app0"
+    ],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [],
+    "participantCount": 4,
+    "members": [
+     {
+      "name": "Lena Lee",
+      "email": "lena112@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Олег O'Neil",
+      "email": "josé112.0@gatech.edu",
+      "order": 1
+     },
+     {
+      "name": "José Al-Sayed",
+      "email": "jürgen112.1@gatech.edu",
+      "order": 2
+     },
+     {
+      "name": "Ana Zhang",
+      "email": "jürgen112.2@gatech.edu",
+      "order": 3
+     }
+    ],
+    "projectCreatedAt": "2027-02-03T16:41:00.000Z",
+    "submittedAt": "2027-02-08T01:15:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-115",
+    "title": "Project 115 Court Vision",
+    "description": "About 115",
+    "demoLinks": [],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "Best Use of Databricks"
+    ],
+    "participantCount": 2,
+    "members": [
+     {
+      "name": "Noor Çelik",
+      "email": "noor115@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Ana Raman",
+      "email": "олег115.0@gatech.edu",
+      "order": 1
+     }
+    ],
+    "projectCreatedAt": null,
+    "submittedAt": "2027-02-07T20:08:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-116",
+    "title": "Project 116 Tidewater",
+    "description": "About 116",
+    "demoLinks": [],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [
+     "10x Prize",
+     "İstanbul Prize"
+    ],
+    "participantCount": 1,
+    "members": [
+     {
+      "name": "Олег Raman",
+      "email": "олег116@gatech.edu",
+      "order": 0
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T01:15:00.000Z",
+    "submittedAt": "2027-02-08T00:00:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-117",
+    "title": "Project 117 Æther",
+    "description": "About 117",
+    "demoLinks": [],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [
+     "MLH: Best Domain Name"
+    ],
+    "participantCount": 3,
+    "members": [
+     {
+      "name": "Émilie Wang",
+      "email": "émilie.117@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Jordan Smith",
+      "email": "ana117.0@uga.edu",
+      "order": 1
+     },
+     {
+      "name": "Jürgen Okafor",
+      "email": "émilie117.1@emory.edu",
+      "order": 2
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T00:00:00.000Z",
+    "submittedAt": "2027-02-07T20:15:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-118",
+    "title": "Project 118 Æther",
+    "description": "Line one.\r\nLine \"two\", with comma 118",
+    "demoLinks": [],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "best-use"
+    ],
+    "participantCount": 3,
+    "members": [
+     {
+      "name": "Nguyễn Müller",
+      "email": "nguyễn118@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Åsa Wang",
+      "email": "åsa118.0@emory.edu",
+      "order": 1
+     },
+     {
+      "name": "José Smith",
+      "email": "jürgen118.1@gsu.edu",
+      "order": 2
+     }
+    ],
+    "projectCreatedAt": "2027-02-06T21:00:00.000Z",
+    "submittedAt": null
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-119",
+    "title": "Project 119 LedgerLens",
+    "description": "About 119",
+    "demoLinks": [
+     "https://demo119.vercel.app/",
+     "https://github.com/team119/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "Σίσυφος"
+    ],
+    "participantCount": 1,
+    "members": [
+     {
+      "name": "Noor Wang",
+      "email": "noor.119@gatech.edu",
+      "order": 0
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T00:00:00.000Z",
+    "submittedAt": null
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-120",
+    "title": "Project 120 Tidewater",
+    "description": "About 120",
+    "demoLinks": [
+     "https://demo120.vercel.app/",
+     "https://github.com/team120/app0"
+    ],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [
+     "[MLH] Best Use of Gemini API"
+    ],
+    "participantCount": 2,
+    "members": [
+     {
+      "name": "Sam Zhang",
+      "email": "sam120@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Priya Raman",
+      "email": "jordan120.0@gatech.edu",
+      "order": 1
+     }
+    ],
+    "projectCreatedAt": null,
+    "submittedAt": null
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-121",
+    "title": "Project 121 Naïve",
+    "description": "About 121",
+    "demoLinks": [],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [
+     "best overall",
+     "MLH: Best Domain Name"
+    ],
+    "participantCount": 4,
+    "members": [
+     {
+      "name": "Émilie Okafor",
+      "email": "émilie.121@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Ana Al-Sayed",
+      "email": "sam121.0@gsu.edu",
+      "order": 1
+     },
+     {
+      "name": "李 Souza",
+      "email": "émilie121.1@emory.edu",
+      "order": 2
+     },
+     {
+      "name": "José Müller",
+      "email": "åsa121.2@emory.edu",
+      "order": 3
+     }
+    ],
+    "projectCreatedAt": "2027-02-05T09:41:07.000Z",
+    "submittedAt": null
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-122",
+    "title": "Project 122 Tidewater",
+    "description": "About 122",
+    "demoLinks": [
+     "https://demo122.vercel.app/",
+     "https://github.com/team122/app0"
+    ],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "best overall"
+    ],
+    "participantCount": 1,
+    "members": [
+     {
+      "name": "Zoë",
+      "email": "zoë122@gatech.edu",
+      "order": 0
+     }
+    ],
+    "projectCreatedAt": null,
+    "submittedAt": "2027-02-08T13:36:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-126",
+    "title": "Project 126 Court Vision",
+    "description": "About 126",
+    "demoLinks": [
+     "https://demo126.vercel.app/",
+     "https://github.com/team126/app0"
+    ],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "Σίσυφος"
+    ],
+    "participantCount": 3,
+    "members": [
+     {
+      "name": "Émilie Иванов",
+      "email": "émilie126@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Noor Wang",
+      "email": "sam126.0@gatech.edu",
+      "order": 1
+     },
+     {
+      "name": "Noor Zhang",
+      "email": "jordan126.1@emory.edu",
+      "order": 2
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T01:15:00.000Z",
+    "submittedAt": null
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-128",
+    "title": "Project 128 Naïve",
+    "description": "About 128",
+    "demoLinks": [
+     "https://demo128.vercel.app/",
+     "https://github.com/team128/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [
+     "Prize 2",
+     "Σίσυφος"
+    ],
+    "participantCount": 3,
+    "members": [
+     {
+      "name": "Noor Smith",
+      "email": "noor.128@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "Noor Çelik",
+      "email": "kim128.0@emory.edu",
+      "order": 1
+     },
+     {
+      "name": "Zoë",
+      "email": "ana128.1@emory.edu",
+      "order": 2
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T01:15:00.000Z",
+    "submittedAt": "2027-02-03T12:20:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-132",
+    "title": "Project 132 Tidewater",
+    "description": "About 132",
+    "demoLinks": [
+     "https://demo132.vercel.app/",
+     "https://github.com/team132/app0"
+    ],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [],
+    "participantCount": 1,
+    "members": [
+     {
+      "name": "Priya García",
+      "email": "priya132@gatech.edu",
+      "order": 0
+     }
+    ],
+    "projectCreatedAt": "2027-02-02T09:41:07.000Z",
+    "submittedAt": "2027-01-05T14:15:30.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-133",
+    "title": "Project 133 Court Vision",
+    "description": "About 133",
+    "demoLinks": [
+     "https://demo133.vercel.app/",
+     "https://github.com/team133/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [],
+    "prizeCategories": [
+     "Prize 2"
+    ],
+    "participantCount": 2,
+    "members": [
+     {
+      "name": "李 Okafor",
+      "email": "李133@gatech.edu",
+      "order": 0
+     }
+    ],
+    "projectCreatedAt": null,
+    "submittedAt": null
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-134",
+    "title": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+    "description": "Line one.\r\nLine \"two\", with comma 134",
+    "demoLinks": [
+     "https://demo134.vercel.app/",
+     "https://github.com/team134/app0"
+    ],
+    "videoUrl": null,
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "Ætna Prize"
+    ],
+    "participantCount": 4,
+    "members": [
+     {
+      "name": "Åsa García",
+      "email": "åsa134@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "李 García",
+      "email": "priya134.0@uga.edu",
+      "order": 1
+     },
+     {
+      "name": "Zoë Hill",
+      "email": "josé134.1@gsu.edu",
+      "order": 2
+     },
+     {
+      "name": "Jordan Zhang",
+      "email": "zoë134.2@emory.edu",
+      "order": 3
+     }
+    ],
+    "projectCreatedAt": null,
+    "submittedAt": "2027-02-08T00:00:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/proj-135",
+    "title": "Project 135 Naïve",
+    "description": "About 135",
+    "demoLinks": [
+     "https://demo135.vercel.app/",
+     "https://github.com/team135/app0"
+    ],
+    "videoUrl": "https://youtu.be/abc",
+    "technologies": [
+     "python",
+     "react",
+     "next.js"
+    ],
+    "universities": [
+     "Georgia Institute of Technology",
+     "Emory University"
+    ],
+    "prizeCategories": [
+     "[MLH] Best Use of MongoDB Atlas",
+     "CreateX"
+    ],
+    "participantCount": 3,
+    "members": [
+     {
+      "name": "Sam Al-Sayed",
+      "email": "sam.135@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "李 O'Neil",
+      "email": "sam135.0@gatech.edu",
+      "order": 1
+     },
+     {
+      "name": "Marcus Park",
+      "email": "émilie135.1@gatech.edu",
+      "order": 2
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T00:00:00.000Z",
+    "submittedAt": "2027-02-08T00:00:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/count-5",
+    "title": "Count 5",
+    "description": "About",
+    "demoLinks": [],
+    "videoUrl": null,
+    "technologies": [],
+    "universities": [],
+    "prizeCategories": [
+     "Rookie Award"
+    ],
+    "participantCount": 4,
+    "members": [
+     {
+      "name": "Ana Souza",
+      "email": "count5@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "A B",
+      "email": "ab@x.co",
+      "order": 1
+     },
+     {
+      "name": "C D",
+      "email": "cd@x.co",
+      "order": 2
+     },
+     {
+      "name": "E F",
+      "email": "ef@x.co",
+      "order": 3
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T10:00:00.000Z",
+    "submittedAt": "2027-02-08T11:00:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/count-8",
+    "title": "Count 8",
+    "description": "About",
+    "demoLinks": [],
+    "videoUrl": null,
+    "technologies": [],
+    "universities": [],
+    "prizeCategories": [
+     "Rookie Award"
+    ],
+    "participantCount": 4,
+    "members": [
+     {
+      "name": "Ana Souza",
+      "email": "count8@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "A B",
+      "email": "ab@x.co",
+      "order": 1
+     },
+     {
+      "name": "C D",
+      "email": "cd@x.co",
+      "order": 2
+     },
+     {
+      "name": "E F",
+      "email": "ef@x.co",
+      "order": 3
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T10:00:00.000Z",
+    "submittedAt": "2027-02-08T11:00:00.000Z"
+   },
+   {
+    "submissionUrl": "https://devpost.com/software/count-9",
+    "title": "Count 9",
+    "description": "About",
+    "demoLinks": [],
+    "videoUrl": null,
+    "technologies": [],
+    "universities": [],
+    "prizeCategories": [
+     "Rookie Award"
+    ],
+    "participantCount": 3,
+    "members": [
+     {
+      "name": "Ana Souza",
+      "email": "count9@gatech.edu",
+      "order": 0
+     },
+     {
+      "name": "A B",
+      "email": "ab@x.co",
+      "order": 1
+     },
+     {
+      "name": "C D",
+      "email": "cd@x.co",
+      "order": 2
+     }
+    ],
+    "projectCreatedAt": "2027-02-08T10:00:00.000Z",
+    "submittedAt": "2027-02-08T11:00:00.000Z"
+   }
+  ],
+  "labels": [
+   "[MLH] Best Use of Gemini API",
+   "[MLH] Best Use of MongoDB Atlas",
+   "10x Prize",
+   "Ætna Prize",
+   "best overall",
+   "Best Sustainability Hack",
+   "Best Use of Databricks",
+   "Best Use of Snowflake",
+   "Best_Use",
+   "best-use",
+   "CreateX",
+   "İstanbul Prize",
+   "MLH: Best Domain Name",
+   "Prize 10",
+   "Prize 2",
+   "Rookie Award",
+   "Zebra Prize",
+   "ΑΣ",
+   "Σίσυφος"
+  ],
+  "rejected": [
+   {
+    "project": "Project 36 LedgerLens",
+    "reason": "Its submission URL \"devpost.com/software/nope\" is not an http or https link."
+   },
+   {
+    "project": "Project 36 LedgerLens",
+    "reason": "Its submission URL \"devpost.com/software/nope\" is not an http or https link."
+   },
+   {
+    "project": "Project 44 Naïve",
+    "reason": "It is marked submitted but has no submission URL."
+   },
+   {
+    "project": "Project 59 Æther",
+    "reason": "Its submission URL \"devpost.com/software/nope\" is not an http or https link."
+   },
+   {
+    "project": "Project 77 Court Vision",
+    "reason": "Its submission URL \"devpost.com/software/nope\" is not an http or https link."
+   },
+   {
+    "project": "Project 77 Court Vision",
+    "reason": "Its submission URL \"devpost.com/software/nope\" is not an http or https link."
+   },
+   {
+    "project": "Project 104 Æther",
+    "reason": "Its submission URL \"devpost.com/software/nope\" is not an http or https link."
+   },
+   {
+    "project": "Project 114 Court Vision",
+    "reason": "It is marked submitted but has no submission URL."
+   },
+   {
+    "project": "Project 136 LedgerLens",
+    "reason": "Its submission URL \"devpost.com/software/nope\" is not an http or https link."
+   },
+   {
+    "project": "https://devpost.com/software/proj-18",
+    "reason": "It has no project title."
+   },
+   {
+    "project": "Project 19 Naïve",
+    "reason": "Teammate 1's email \"bad email\" is not an email address."
+   },
+   {
+    "project": "Project 35 LedgerLens",
+    "reason": "It is missing the submitter's name or email."
+   },
+   {
+    "project": "Project 41 Æther",
+    "reason": "Teammate 1 has a name but no email."
+   },
+   {
+    "project": "Project 45 LedgerLens",
+    "reason": "Teammate 1 has a name but no email."
+   },
+   {
+    "project": "Project 49 Tidewater",
+    "reason": "The submitter's email \"not-an-email\" is not an email address."
+   },
+   {
+    "project": "Project 52 Tidewater",
+    "reason": "The submitter's email \"not-an-email\" is not an email address."
+   },
+   {
+    "project": "Project 55 Æther",
+    "reason": "It is missing the submitter's name or email."
+   },
+   {
+    "project": "https://devpost.com/software/proj-56",
+    "reason": "It has no project title."
+   },
+   {
+    "project": "Project 63 Naïve",
+    "reason": "Teammate 2 has a name but no email."
+   },
+   {
+    "project": "Project 69 Æther",
+    "reason": "Its rows disagree (lines 101 and 102 give a different title, description, submitter or team for the same URL). Fix the export and import again."
+   },
+   {
+    "project": "Project 76 Æther",
+    "reason": "Teammate 1 has a name but no email."
+   },
+   {
+    "project": "Project 80 Court Vision",
+    "reason": "The submitter's email \"not-an-email\" is not an email address."
+   },
+   {
+    "project": "https://devpost.com/software/proj-93",
+    "reason": "It has no project title."
+   },
+   {
+    "project": "Project 101 Æther",
+    "reason": "Teammate 1 has a name but no email."
+   },
+   {
+    "project": "Project 113 Æther",
+    "reason": "Teammate 3's email \"bad email\" is not an email address."
+   },
+   {
+    "project": "Project 124 LedgerLens",
+    "reason": "Teammate 1 has a name but no email."
+   },
+   {
+    "project": "https://devpost.com/software/proj-125",
+    "reason": "It has no project title."
+   },
+   {
+    "project": "https://devpost.com/software/proj-127",
+    "reason": "It has no project title."
+   },
+   {
+    "project": "Project 129 LedgerLens",
+    "reason": "The submitter's email \"not-an-email\" is not an email address."
+   },
+   {
+    "project": "Project 130 Court Vision",
+    "reason": "The submitter's email \"not-an-email\" is not an email address."
+   },
+   {
+    "project": "https://devpost.com/software/proj-131",
+    "reason": "It has no project title."
+   },
+   {
+    "project": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+    "reason": "The title is longer than 255 characters."
+   },
+   {
+    "project": "Count 0",
+    "reason": "It lists 4 teammates besides the submitter; teams are at most 4 people."
+   },
+   {
+    "project": "Count 1",
+    "reason": "Its Additional Team Member Count \"two\" is not a whole number."
+   },
+   {
+    "project": "Count 2",
+    "reason": "Its Additional Team Member Count \"-1\" is not a whole number."
+   },
+   {
+    "project": "Count 3",
+    "reason": "It lists 99 teammates besides the submitter; teams are at most 4 people."
+   },
+   {
+    "project": "Count 4",
+    "reason": "It lists 1e+21 teammates besides the submitter; teams are at most 4 people."
+   },
+   {
+    "project": "Count 6",
+    "reason": "Its Additional Team Member Count \"3.5\" is not a whole number."
+   },
+   {
+    "project": "Count 7",
+    "reason": "Its Additional Team Member Count \"Infinity\" is not a whole number."
+   }
+  ],
+  "drafts": 11,
+  "collapsedRows": 41
+ }
+}

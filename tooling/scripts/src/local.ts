@@ -1,7 +1,7 @@
 /**
  * One entry point for the local test environment.
  *
- *   pnpm local:up       env files, containers, schema, seed data
+ *   pnpm local:up       env files, containers, schema, seed data (needs Go)
  *   pnpm local:up db    same, but start only the named compose services
  *   pnpm local:down     stop the containers, keep the data
  *   pnpm local:reset    stop them and delete the data (next local:up starts clean)
@@ -14,6 +14,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+const backend = resolve(root, "sites/backend");
 // CI adds a faster, non-durable Postgres (docker/compose.ci.yml). Every compose
 // call must use the same files, or compose sees a config change and recreates
 // the container.
@@ -25,20 +26,21 @@ const compose = [
   ...(process.env.CI ? ["-f", "docker/compose.ci.yml"] : []),
 ];
 
-function run(command: string[]) {
+function run(command: string[], cwd = root) {
   // One command string: passing args alongside shell: true is deprecated, and
   // the shell is what finds pnpm.cmd on Windows.
   const { status } = spawnSync(command.join(" "), {
-    cwd: root,
+    cwd,
     stdio: "inherit",
     shell: true,
   });
   if (status !== 0) process.exit(status ?? 1);
 }
 
-// Next.js reads sites/mainweb/.env.local, drizzle and the seed read the root
-// .env. Existing files are never overwritten. CI sets what it needs per step,
-// and a generated .env.local would point its build at the test database.
+// Next.js reads sites/mainweb/.env.local, queryctl reads the root .env through
+// the environment (see up below). Existing files are never overwritten. CI sets
+// what it needs per step, and a generated .env.local would point its build at
+// the test database.
 function ensureEnvFiles() {
   if (process.env.CI) return;
   for (const target of [".env", "sites/mainweb/.env.local"]) {
@@ -54,9 +56,13 @@ if (command === "up") {
   ensureEnvFiles();
   // Before anything starts: a .env that points at a hosted database stops here.
   run(["node", "tooling/scripts/src/guard-local.ts"]);
+  // queryctl loads no .env file, so hand it the root one. A variable already set
+  // wins, as with dotenv.
+  const rootEnv = resolve(root, ".env");
+  if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
   run([...compose, "up", "-d", "--wait", ...services]);
-  run(["pnpm", "--filter", "@query/db", "migrate:push"]);
-  run(["pnpm", "--filter", "@query/db", "db:seed"]);
+  run(["go", "run", "./cmd/queryctl", "migrate", "up"], backend);
+  run(["go", "run", "./cmd/queryctl", "seed"], backend);
   console.log(`
 Local environment is up.
   pnpm dev                web on http://localhost:3001

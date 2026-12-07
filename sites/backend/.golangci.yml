@@ -1,0 +1,33 @@
+version: "2"
+
+linters:
+  # errcheck, govet, ineffassign, staticcheck, unused
+  default: standard
+  enable:
+    - bodyclose
+    - depguard
+    - errorlint
+    - gosec
+    - noctx
+    - sqlclosecheck
+  settings:
+    depguard:
+      rules:
+        # rpctest takes the caller from a request header, which is the whole
+        # point of it in a test and a full bypass of access in a server.
+        rpctest-is-for-tests:
+          files:
+            - "!$test"
+          deny:
+            - pkg: github.com/DataScience-GT/query/sites/backend/internal/rpc/rpctest
+              desc: rpctest trusts a header for who is calling; import it from _test.go files only
+  exclusions:
+    rules:
+      # The generated models and queries.
+      - path: ^internal/dbq/
+        linters:
+          - gosec
+
+formatters:
+  enable:
+    - gofmt

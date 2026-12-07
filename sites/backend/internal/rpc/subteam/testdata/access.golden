@@ -1,0 +1,12 @@
+query.v1.SubteamService.List ACCESS_SIGNED_IN read INPUT_UNSPECIFIED evicts=
+query.v1.SubteamService.MyApplications ACCESS_SIGNED_IN read INPUT_UNSPECIFIED evicts=
+query.v1.SubteamService.RequestToJoin ACCESS_SIGNED_IN write INPUT_UNSPECIFIED evicts=subteam:*
+query.v1.SubteamService.Withdraw ACCESS_SIGNED_IN write INPUT_UNSPECIFIED evicts=subteam:*
+query.v1.SubteamService.AdminList ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
+query.v1.SubteamService.Create ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=subteam:*
+query.v1.SubteamService.Update ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=subteam:*
+query.v1.SubteamService.SetArchived ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=subteam:*
+query.v1.SubteamService.Applicants ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
+query.v1.SubteamService.Roster ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
+query.v1.SubteamService.Decide ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=subteam:*
+query.v1.SubteamService.RemoveMember ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=subteam:*

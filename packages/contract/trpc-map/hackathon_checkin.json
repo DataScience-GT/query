@@ -1,0 +1,92 @@
+{
+  "hackathon.getEventAttendees": {
+    "file": "query/v1/hackathon_checkin_pb",
+    "service": "HackathonCheckInService",
+    "method": "getEventAttendees"
+  },
+  "hackathon.removeEventAttendance": {
+    "file": "query/v1/hackathon_checkin_pb",
+    "service": "HackathonCheckInService",
+    "method": "removeEventAttendance"
+  },
+  "hackathon.scanParticipantPass": {
+    "file": "query/v1/hackathon_checkin_pb",
+    "service": "HackathonCheckInService",
+    "method": "scanParticipantPass"
+  },
+  "hackathon.admit": {
+    "file": "query/v1/hackathon_checkin_pb",
+    "service": "HackathonCheckInService",
+    "method": "admit"
+  },
+  "hackathon.searchEventCheckIn": {
+    "file": "query/v1/hackathon_checkin_pb",
+    "service": "HackathonCheckInService",
+    "method": "searchEventCheckIn"
+  },
+  "hackathon.manualEventCheckIn": {
+    "file": "query/v1/hackathon_checkin_pb",
+    "service": "HackathonCheckInService",
+    "method": "manualEventCheckIn"
+  },
+  "hackathon.scanJudgePass": {
+    "file": "query/v1/hackathon_checkin_pb",
+    "service": "HackathonCheckInService",
+    "method": "scanJudgePass"
+  },
+  "hackathon.scanVolunteerPass": {
+    "file": "query/v1/hackathon_checkin_pb",
+    "service": "HackathonCheckInService",
+    "method": "scanVolunteerPass"
+  },
+  "hackathon.searchStaffCheckIn": {
+    "file": "query/v1/hackathon_checkin_pb",
+    "service": "HackathonCheckInService",
+    "method": "searchStaffCheckIn"
+  },
+  "hackathon.myShift": {
+    "file": "query/v1/hackathon_checkin_pb",
+    "service": "HackathonCheckInService",
+    "method": "myShift"
+  },
+  "hackathon.createEvent": {
+    "file": "query/v1/hackathon_checkin_pb",
+    "service": "HackathonCheckInService",
+    "method": "createEvent"
+  },
+  "hackathon.updateEvent": {
+    "file": "query/v1/hackathon_checkin_pb",
+    "service": "HackathonCheckInService",
+    "method": "updateEvent"
+  },
+  "hackathon.deleteEvent": {
+    "file": "query/v1/hackathon_checkin_pb",
+    "service": "HackathonCheckInService",
+    "method": "deleteEvent"
+  },
+  "hackathon.getEvents": {
+    "file": "query/v1/hackathon_checkin_pb",
+    "service": "HackathonCheckInService",
+    "method": "getEvents"
+  },
+  "hackathon.adminGetEvents": {
+    "file": "query/v1/hackathon_checkin_pb",
+    "service": "HackathonCheckInService",
+    "method": "adminGetEvents"
+  },
+  "hackathon.getEventCheckInCode": {
+    "file": "query/v1/hackathon_checkin_pb",
+    "service": "HackathonCheckInService",
+    "method": "getEventCheckInCode"
+  },
+  "hackathon.generateEventCheckInCode": {
+    "file": "query/v1/hackathon_checkin_pb",
+    "service": "HackathonCheckInService",
+    "method": "generateEventCheckInCode"
+  },
+  "hackathon.clearEventCheckInCode": {
+    "file": "query/v1/hackathon_checkin_pb",
+    "service": "HackathonCheckInService",
+    "method": "clearEventCheckInCode"
+  }
+}

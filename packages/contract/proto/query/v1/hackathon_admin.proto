@@ -1,0 +1,512 @@
+syntax = "proto3";
+
+package query.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "query/v1/options.proto";
+
+// HackathonAdminService is how staff run an edition's applicants: the roster and
+// its export, moving people between statuses (one, a selection, a numbered wave,
+// the acceptance mail), the registration numbers, and the hackathon ban list. The
+// tRPC methods lived in hackathon.* and keep their names. Every method is
+// ACCESS_ADMIN, so a volunteer is refused and a bug tester may read; the roster
+// reads and the export also refuse a bug tester, whose QA account has no need of
+// applicants' phones, essays and ids.
+service HackathonAdminService {
+  // AdminGetAttendees is tRPC hackathon.adminGetAttendees: one page of the
+  // roster, newest registration first, and how many people match the filter.
+  rpc AdminGetAttendees(HackathonAdminServiceAdminGetAttendeesRequest) returns (HackathonAdminServiceAdminGetAttendeesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // AdminGetAttendeeIds is tRPC hackathon.adminGetAttendeeIds: the ids matching
+  // the filter, at most 2500, so "select all" means every matching applicant.
+  rpc AdminGetAttendeeIds(HackathonAdminServiceAdminGetAttendeeIdsRequest) returns (HackathonAdminServiceAdminGetAttendeeIdsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // ExportAttendees is tRPC hackathon.exportAttendees: the whole filtered roster
+  // for the CSV. Every call is audited, because it is the roster's personal data
+  // leaving the building.
+  rpc ExportAttendees(HackathonAdminServiceExportAttendeesRequest) returns (HackathonAdminServiceExportAttendeesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // AdminApplicantSchools is tRPC hackathon.adminApplicantSchools: the colleges
+  // applicants gave, with a head count each, under every roster filter but school.
+  rpc AdminApplicantSchools(HackathonAdminServiceAdminApplicantSchoolsRequest) returns (HackathonAdminServiceAdminApplicantSchoolsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // UpdateParticipantStatus is tRPC hackathon.updateParticipantStatus.
+  rpc UpdateParticipantStatus(HackathonAdminServiceUpdateParticipantStatusRequest) returns (HackathonAdminServiceUpdateParticipantStatusResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "hackathon:*:participants";
+    option (query.v1.evicts) = "hackathon:*:analytics";
+  }
+
+  // WaveStatus is tRPC hackathon.waveStatus: what the next wave would take, and
+  // what the previous ones did.
+  rpc WaveStatus(HackathonAdminServiceWaveStatusRequest) returns (HackathonAdminServiceWaveStatusResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // AcceptWave is tRPC hackathon.acceptWave, which the cache map did not name, so
+  // it evicted the whole hackathon namespace.
+  rpc AcceptWave(HackathonAdminServiceAcceptWaveRequest) returns (HackathonAdminServiceAcceptWaveResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "hackathon:*";
+  }
+
+  // SendMassAcceptanceEmails is tRPC hackathon.sendMassAcceptanceEmails. It evicts
+  // exactly the keys it names itself, so the namespace sweep stays off.
+  rpc SendMassAcceptanceEmails(HackathonAdminServiceSendMassAcceptanceEmailsRequest) returns (HackathonAdminServiceSendMassAcceptanceEmailsResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // BatchUpdateParticipantStatus is tRPC hackathon.batchUpdateParticipantStatus.
+  rpc BatchUpdateParticipantStatus(HackathonAdminServiceBatchUpdateParticipantStatusRequest) returns (HackathonAdminServiceBatchUpdateParticipantStatusResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "hackathon:*:participants";
+    option (query.v1.evicts) = "hackathon:*:analytics";
+  }
+
+  // Analytics is tRPC hackathon.analytics: registration counts for an edition.
+  rpc Analytics(HackathonAdminServiceAnalyticsRequest) returns (HackathonAdminServiceAnalyticsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // ListBans is tRPC hackathon.listBans.
+  rpc ListBans(HackathonAdminServiceListBansRequest) returns (HackathonAdminServiceListBansResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // BanFromHackathons is tRPC hackathon.banFromHackathons, which the cache map did
+  // not name, so it evicted the whole hackathon namespace.
+  rpc BanFromHackathons(HackathonAdminServiceBanFromHackathonsRequest) returns (HackathonAdminServiceBanFromHackathonsResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "hackathon:*";
+  }
+
+  // LiftHackathonBan is tRPC hackathon.liftHackathonBan, the same.
+  rpc LiftHackathonBan(HackathonAdminServiceLiftHackathonBanRequest) returns (HackathonAdminServiceLiftHackathonBanResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "hackathon:*";
+  }
+}
+
+// The roster filter is the same four fields on every roster method, so the list,
+// the ids, the export and the college counts cannot drift apart on what a filter
+// field means. The length rules on search and school count UTF-16 units after
+// trimming, as zod did, so the handler checks them.
+
+message HackathonAdminServiceAdminGetAttendeesRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // Matches names, school, major and essay of the applicant and the account's
+  // name and email, ignoring case. At most 200 characters once trimmed.
+  optional string search = 2;
+  optional string status = 3 [(buf.validate.field).string = {
+    in: [
+      "pending",
+      "approved",
+      "rejected",
+      "waitlisted",
+      "checked_in"
+    ]
+  }];
+  // Accepted hackers who have not said they are coming.
+  optional bool unconfirmed_only = 4;
+  // A college as the applicant may have typed it. Empty is the applicants who gave
+  // none. At most 300 characters.
+  optional string school = 5;
+  // Default 50.
+  optional int32 limit = 6 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 200
+  }];
+  optional int32 offset = 7 [(buf.validate.field).int32.gte = 0];
+}
+
+message HackathonAdminServiceAdminGetAttendeesResponse {
+  repeated HackathonAdminServiceAttendee attendees = 1;
+  // How many match the filter, not how many there are.
+  int32 matching = 2;
+  int32 limit = 3;
+  int32 offset = 4;
+}
+
+// HackathonAdminServiceAccount is the user behind a registration.
+message HackathonAdminServiceAccount {
+  string id = 1;
+  optional string name = 2;
+  string email = 3;
+  optional string image = 4;
+}
+
+// HackathonAdminServiceAttendee is a roster row: the table and its expanded row.
+// The consent flags, the demographics the row does not draw, hardware, member and
+// wave ids and the team are left out.
+message HackathonAdminServiceAttendee {
+  string id = 1;
+  string user_id = 2;
+  string registration_status = 3;
+  google.protobuf.Timestamp registered_at = 4;
+  optional google.protobuf.Timestamp acceptance_email_sent_at = 5;
+  optional google.protobuf.Timestamp attendance_confirmed_at = 6;
+  optional string first_name = 7;
+  optional string last_name = 8;
+  optional string phone = 9;
+  optional int32 age = 10;
+  optional string gender = 11;
+  optional string school = 12;
+  optional string major = 13;
+  optional string level_of_study = 14;
+  optional int32 graduation_year = 15;
+  optional string country = 16;
+  optional int32 hackathons_attended = 17;
+  optional string resume_url = 18;
+  optional string linkedin_url = 19;
+  optional string github_url = 20;
+  optional string why_attend = 21;
+  optional bool is_gt_student = 22;
+  optional bool is_dsgt_member = 23;
+  optional bool attended_hacklytics_before = 24;
+  optional string us_citizen = 25;
+  optional bool travel_reimbursement = 26;
+  optional string travel_from_city = 27;
+  optional string travel_from_state = 28;
+  optional string travel_from_country = 29;
+  optional string travel_distance = 30;
+  optional string travel_method = 31;
+  optional string tech_journey = 32;
+  optional string helpful_feedback = 33;
+  optional string track_interest = 34;
+  optional string dream_build = 35;
+  optional string referral_source = 36;
+  optional string ramadan_fasting = 37;
+  optional string anything_else = 38;
+  optional string favorite_flower = 39;
+  optional string favorite_snack = 40;
+  optional int32 excitement = 41;
+  optional string shirt_size = 42;
+  repeated string dietary_restrictions = 43;
+  optional string emergency_contact = 44;
+  optional string emergency_phone = 45;
+  optional string discord_username = 46;
+  // The hacker's flower. The wire name stays food_group, which the UI reads.
+  optional string food_group = 47;
+  optional bool ramadan_role_opt_in = 48;
+  HackathonAdminServiceAccount user = 49;
+  // A resume uploaded to the portal lives in member_resume, not on the row, so the
+  // row's own resume_url is empty for those people.
+  bool has_stored_resume = 50;
+}
+
+message HackathonAdminServiceAdminGetAttendeeIdsRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  optional string search = 2;
+  optional string status = 3 [(buf.validate.field).string = {
+    in: [
+      "pending",
+      "approved",
+      "rejected",
+      "waitlisted",
+      "checked_in"
+    ]
+  }];
+  optional bool unconfirmed_only = 4;
+  optional string school = 5;
+}
+
+message HackathonAdminServiceAdminGetAttendeeIdsResponse {
+  repeated string items = 1;
+}
+
+message HackathonAdminServiceExportAttendeesRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  optional string search = 2;
+  optional string status = 3 [(buf.validate.field).string = {
+    in: [
+      "pending",
+      "approved",
+      "rejected",
+      "waitlisted",
+      "checked_in"
+    ]
+  }];
+  optional bool unconfirmed_only = 4;
+  optional string school = 5;
+}
+
+message HackathonAdminServiceExportAttendeesResponse {
+  repeated HackathonAdminServiceExportRow items = 1;
+}
+
+// HackathonAdminServiceExportRow is exactly what the CSV writes, so a new column
+// on the table is not exported until the CSV asks for it. The id is not in the
+// file; it keeps the file matchable to the roster.
+message HackathonAdminServiceExportRow {
+  string id = 1;
+  string registration_status = 2;
+  google.protobuf.Timestamp registered_at = 3;
+  optional string first_name = 4;
+  optional string last_name = 5;
+  optional string school = 6;
+  optional string major = 7;
+  optional int32 graduation_year = 8;
+  optional string why_attend = 9;
+  optional bool is_gt_student = 10;
+  optional bool is_dsgt_member = 11;
+  optional bool attended_hacklytics_before = 12;
+  optional string us_citizen = 13;
+  optional bool travel_reimbursement = 14;
+  optional string travel_from_city = 15;
+  optional string travel_from_state = 16;
+  optional string travel_from_country = 17;
+  optional string travel_distance = 18;
+  optional string travel_method = 19;
+  optional string tech_journey = 20;
+  optional string helpful_feedback = 21;
+  optional string track_interest = 22;
+  optional string dream_build = 23;
+  optional string referral_source = 24;
+  optional string ramadan_fasting = 25;
+  optional string anything_else = 26;
+  optional string favorite_flower = 27;
+  optional string favorite_snack = 28;
+  optional int32 excitement = 29;
+  optional string shirt_size = 30;
+  repeated string dietary_restrictions = 31;
+  optional string emergency_contact = 32;
+  optional string emergency_phone = 33;
+  optional string discord_username = 34;
+  optional string food_group = 35;
+  optional bool ramadan_role_opt_in = 36;
+  HackathonAdminServiceExportAccount user = 37;
+  // Absent for somebody on no team.
+  optional HackathonAdminServiceExportTeam team = 38;
+}
+
+message HackathonAdminServiceExportAccount {
+  string id = 1;
+  optional string name = 2;
+  string email = 3;
+}
+
+message HackathonAdminServiceExportTeam {
+  string id = 1;
+  string name = 2;
+}
+
+message HackathonAdminServiceAdminApplicantSchoolsRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  optional string search = 2;
+  optional string status = 3 [(buf.validate.field).string = {
+    in: [
+      "pending",
+      "approved",
+      "rejected",
+      "waitlisted",
+      "checked_in"
+    ]
+  }];
+  optional bool unconfirmed_only = 4;
+}
+
+message HackathonAdminServiceAdminApplicantSchoolsResponse {
+  // Biggest college first.
+  repeated HackathonAdminServiceSchool items = 1;
+}
+
+// HackathonAdminServiceSchool is one college: applicants' spellings that differ by
+// case and edge whitespace are one group, labelled with the most common one. No
+// school at all is the empty label.
+message HackathonAdminServiceSchool {
+  string school = 1;
+  int32 count = 2;
+}
+
+message HackathonAdminServiceUpdateParticipantStatusRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string participant_id = 2 [(buf.validate.field).string.uuid = true];
+  string status = 3 [(buf.validate.field).string = {
+    in: [
+      "pending",
+      "approved",
+      "rejected",
+      "waitlisted",
+      "checked_in"
+    ]
+  }];
+}
+
+message HackathonAdminServiceUpdateParticipantStatusResponse {
+  bool success = 1;
+}
+
+message HackathonAdminServiceWaveStatusRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message HackathonAdminServiceWaveStatusResponse {
+  // Applicants still waiting.
+  int32 pending = 1;
+  // Applicants holding a seat.
+  int32 accepted = 2;
+  repeated HackathonAdminServiceWave waves = 3;
+  int32 next_wave = 4;
+}
+
+message HackathonAdminServiceWave {
+  int32 wave = 1;
+  int32 accepted = 2;
+  // How many of them have had their acceptance mail.
+  int32 emailed = 3;
+}
+
+message HackathonAdminServiceAcceptWaveRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // One wave is one mailable batch.
+  int32 size = 2 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 500
+  }];
+}
+
+message HackathonAdminServiceAcceptWaveResponse {
+  int32 wave = 1;
+  int32 accepted = 2;
+  repeated string participant_ids = 3;
+  string message = 4;
+}
+
+message HackathonAdminServiceSendMassAcceptanceEmailsRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // One SMTP round trip each. The bound is shared with the UI, which chunks a
+  // larger selection.
+  repeated string participant_ids = 2 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 200
+    items: {
+      string: {uuid: true}
+    }
+  }];
+  // Mail people who already had their acceptance. Off by default: the ordinary
+  // reason to run it again is that the first run died partway.
+  bool resend = 3;
+}
+
+message HackathonAdminServiceSendMassAcceptanceEmailsResponse {
+  bool success = 1;
+  // Accepted by this call, not the number of ids pasted.
+  int32 approved = 2;
+  int32 emailed = 3;
+  int32 already_emailed = 4;
+  // The addresses the mail server refused for themselves.
+  repeated string failed_emails = 5;
+  // The mail account is out of quota, so the rest were not tried.
+  bool limited = 6;
+  int32 not_emailed = 7;
+  // Ids that are not registered for this hackathon.
+  int32 skipped = 8;
+  string message = 9;
+}
+
+message HackathonAdminServiceBatchUpdateParticipantStatusRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // Sized for one organiser selecting every applicant at a 2000-person event.
+  repeated string participant_ids = 2 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 2500
+    items: {
+      string: {uuid: true}
+    }
+  }];
+  string status = 3 [(buf.validate.field).string = {
+    in: [
+      "pending",
+      "approved",
+      "rejected",
+      "waitlisted",
+      "checked_in"
+    ]
+  }];
+}
+
+message HackathonAdminServiceBatchUpdateParticipantStatusResponse {
+  bool success = 1;
+  int32 updated = 2;
+  // Ids not in this hackathon, or not accepted yet when checking in.
+  int32 skipped = 3;
+}
+
+message HackathonAdminServiceAnalyticsRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message HackathonAdminServiceAnalyticsResponse {
+  int32 total_registrations = 1;
+  HackathonAdminServiceStatusBreakdown status_breakdown = 2;
+  map<string, int32> shirt_sizes = 3;
+  map<string, int32> dietary_restrictions = 4;
+}
+
+message HackathonAdminServiceStatusBreakdown {
+  int32 approved = 1;
+  int32 pending = 2;
+  int32 rejected = 3;
+  int32 waitlisted = 4;
+  int32 checked_in = 5;
+}
+
+message HackathonAdminServiceListBansRequest {}
+
+message HackathonAdminServiceListBansResponse {
+  // Newest first.
+  repeated HackathonAdminServiceBan items = 1;
+}
+
+message HackathonAdminServiceBan {
+  string id = 1;
+  string email = 2;
+  // The account's name, when an account holds the address in any case.
+  optional string name = 3;
+  bool has_account = 4;
+  string reason = 5;
+  // Who banned, by name and else by email.
+  optional string banned_by = 6;
+  google.protobuf.Timestamp created_at = 7;
+}
+
+message HackathonAdminServiceBanFromHackathonsRequest {
+  // Trimmed, then an email address of at most 320 characters.
+  string email = 1;
+  // Trimmed, then 3 to 500 characters.
+  string reason = 2;
+}
+
+// The ban row. Banning an address already banned updates its reason.
+message HackathonAdminServiceBanFromHackathonsResponse {
+  string id = 1;
+  string email = 2;
+  string reason = 3;
+  optional string banned_by = 4;
+  google.protobuf.Timestamp created_at = 5;
+}
+
+message HackathonAdminServiceLiftHackathonBanRequest {
+  // Trimmed, then an email address of at most 320 characters.
+  string email = 1;
+}
+
+message HackathonAdminServiceLiftHackathonBanResponse {
+  bool lifted = 1;
+}

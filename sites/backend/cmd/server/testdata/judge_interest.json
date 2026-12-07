@@ -1,0 +1,1043 @@
+[
+ {
+  "name": "a valid submission",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  },
+  "ok": true,
+  "data": {
+   "name": "Ada Lovelace",
+   "email": "ada@example.com",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  }
+ },
+ {
+  "name": "only the required fields",
+  "input": {
+   "name": "A",
+   "email": "a@b.co",
+   "company": "C"
+  },
+  "ok": true,
+  "data": {
+   "name": "A",
+   "email": "a@b.co",
+   "company": "C"
+  }
+ },
+ {
+  "name": "blank optional fields",
+  "input": {
+   "name": "A",
+   "email": "a@b.co",
+   "company": "C",
+   "title": "",
+   "linkedinUrl": "",
+   "expertise": "   ",
+   "message": "\n"
+  },
+  "ok": true,
+  "data": {
+   "name": "A",
+   "email": "a@b.co",
+   "company": "C"
+  }
+ },
+ {
+  "name": "extra keys are ignored",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help.",
+   "role": "admin",
+   "id": 7
+  },
+  "ok": true,
+  "data": {
+   "name": "Ada Lovelace",
+   "email": "ada@example.com",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  }
+ },
+ {
+  "name": "a honeypot hit",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help.",
+   "website": "http://spam.example"
+  },
+  "ok": true,
+  "data": {
+   "name": "Ada Lovelace",
+   "email": "ada@example.com",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help.",
+   "website": "http://spam.example"
+  }
+ },
+ {
+  "name": "an empty honeypot",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help.",
+   "website": ""
+  },
+  "ok": true,
+  "data": {
+   "name": "Ada Lovelace",
+   "email": "ada@example.com",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help.",
+   "website": ""
+  }
+ },
+ {
+  "name": "an over-long honeypot",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help.",
+   "website": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  "ok": false,
+  "error": "Too big: expected string to have <=500 characters",
+  "fields": {
+   "website": "Too big: expected string to have <=500 characters"
+  }
+ },
+ {
+  "name": "a non-string honeypot",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help.",
+   "website": 5
+  },
+  "ok": false,
+  "error": "Invalid input: expected string, received number",
+  "fields": {
+   "website": "Invalid input: expected string, received number"
+  }
+ },
+ {
+  "name": "a missing name",
+  "input": {
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  },
+  "ok": false,
+  "error": "Invalid input: expected string, received undefined",
+  "fields": {
+   "name": "Invalid input: expected string, received undefined"
+  }
+ },
+ {
+  "name": "an empty name",
+  "input": {
+   "name": "",
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  },
+  "ok": false,
+  "error": "Enter your name.",
+  "fields": {
+   "name": "Enter your name."
+  }
+ },
+ {
+  "name": "a blank name",
+  "input": {
+   "name": "  ﻿ ",
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  },
+  "ok": false,
+  "error": "Enter your name.",
+  "fields": {
+   "name": "Enter your name."
+  }
+ },
+ {
+  "name": "a name of 120",
+  "input": {
+   "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  },
+  "ok": true,
+  "data": {
+   "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "email": "ada@example.com",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  }
+ },
+ {
+  "name": "a name of 121",
+  "input": {
+   "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  },
+  "ok": false,
+  "error": "Too big: expected string to have <=120 characters",
+  "fields": {
+   "name": "Too big: expected string to have <=120 characters"
+  }
+ },
+ {
+  "name": "a name of 60 emoji",
+  "input": {
+   "name": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  },
+  "ok": true,
+  "data": {
+   "name": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+   "email": "ada@example.com",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  }
+ },
+ {
+  "name": "a name of 61 emoji",
+  "input": {
+   "name": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  },
+  "ok": true,
+  "data": {
+   "name": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+   "email": "ada@example.com",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  }
+ },
+ {
+  "name": "a numeric name",
+  "input": {
+   "name": 5,
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  },
+  "ok": false,
+  "error": "Invalid input: expected string, received number",
+  "fields": {
+   "name": "Invalid input: expected string, received number"
+  }
+ },
+ {
+  "name": "a null name",
+  "input": {
+   "name": null,
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  },
+  "ok": false,
+  "error": "Invalid input: expected string, received null",
+  "fields": {
+   "name": "Invalid input: expected string, received null"
+  }
+ },
+ {
+  "name": "a missing email",
+  "input": {
+   "name": "Ada Lovelace",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  },
+  "ok": false,
+  "error": "Invalid input: expected string, received undefined",
+  "fields": {
+   "email": "Invalid input: expected string, received undefined"
+  }
+ },
+ {
+  "name": "a bad email",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "not-an-email",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  },
+  "ok": false,
+  "error": "Enter a valid email address.",
+  "fields": {
+   "email": "Enter a valid email address."
+  }
+ },
+ {
+  "name": "an email with no dot",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "a@b",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  },
+  "ok": false,
+  "error": "Enter a valid email address.",
+  "fields": {
+   "email": "Enter a valid email address."
+  }
+ },
+ {
+  "name": "an email with a leading dot",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": ".a@b.co",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  },
+  "ok": false,
+  "error": "Enter a valid email address.",
+  "fields": {
+   "email": "Enter a valid email address."
+  }
+ },
+ {
+  "name": "an email with two dots",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "a..b@c.co",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  },
+  "ok": false,
+  "error": "Enter a valid email address.",
+  "fields": {
+   "email": "Enter a valid email address."
+  }
+ },
+ {
+  "name": "an email of 254",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.co",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  },
+  "ok": true,
+  "data": {
+   "name": "Ada Lovelace",
+   "email": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.co",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  }
+ },
+ {
+  "name": "an email of 255",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.co",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  },
+  "ok": false,
+  "error": "Too big: expected string to have <=254 characters",
+  "fields": {
+   "email": "Too big: expected string to have <=254 characters"
+  }
+ },
+ {
+  "name": "an over-long bad email",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  },
+  "ok": false,
+  "error": "Too big: expected string to have <=254 characters",
+  "fields": {
+   "email": "Too big: expected string to have <=254 characters"
+  }
+ },
+ {
+  "name": "an upper case email",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "ADA@EXAMPLE.COM",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  },
+  "ok": true,
+  "data": {
+   "name": "Ada Lovelace",
+   "email": "ada@example.com",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  }
+ },
+ {
+  "name": "a plus address",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "ada+judge@example.com",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  },
+  "ok": true,
+  "data": {
+   "name": "Ada Lovelace",
+   "email": "ada+judge@example.com",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  }
+ },
+ {
+  "name": "a missing company",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "  Ada@Example.COM ",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  },
+  "ok": false,
+  "error": "Invalid input: expected string, received undefined",
+  "fields": {
+   "company": "Invalid input: expected string, received undefined"
+  }
+ },
+ {
+  "name": "a blank company",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "  Ada@Example.COM ",
+   "company": "  ",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  },
+  "ok": false,
+  "error": "Enter your company.",
+  "fields": {
+   "company": "Enter your company."
+  }
+ },
+ {
+  "name": "a company of 161",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "  Ada@Example.COM ",
+   "company": "ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  },
+  "ok": false,
+  "error": "Too big: expected string to have <=160 characters",
+  "fields": {
+   "company": "Too big: expected string to have <=160 characters"
+  }
+ },
+ {
+  "name": "a title of 160",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  },
+  "ok": true,
+  "data": {
+   "name": "Ada Lovelace",
+   "email": "ada@example.com",
+   "company": "Analytical Engines",
+   "title": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  }
+ },
+ {
+  "name": "a title of 161",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  },
+  "ok": false,
+  "error": "Keep this under 160 characters.",
+  "fields": {
+   "title": "Keep this under 160 characters."
+  }
+ },
+ {
+  "name": "a numeric title",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": 5,
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  },
+  "ok": false,
+  "error": "Invalid input: expected string, received number",
+  "fields": {
+   "title": "Invalid input: expected string, received number"
+  }
+ },
+ {
+  "name": "a null title",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": null,
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  },
+  "ok": false,
+  "error": "Invalid input: expected string, received null",
+  "fields": {
+   "title": "Invalid input: expected string, received null"
+  }
+ },
+ {
+  "name": "an expertise of 301",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  },
+  "ok": false,
+  "error": "Keep this under 300 characters.",
+  "fields": {
+   "expertise": "Keep this under 300 characters."
+  }
+ },
+ {
+  "name": "a message of 1000",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+  },
+  "ok": true,
+  "data": {
+   "name": "Ada Lovelace",
+   "email": "ada@example.com",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+  }
+ },
+ {
+  "name": "a message of 1001",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+  },
+  "ok": false,
+  "error": "Keep this under 1000 characters.",
+  "fields": {
+   "message": "Keep this under 1000 characters."
+  }
+ },
+ {
+  "name": "a message of 500 emoji",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+  },
+  "ok": true,
+  "data": {
+   "name": "Ada Lovelace",
+   "email": "ada@example.com",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+  }
+ },
+ {
+  "name": "a message of 501 emoji",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+  },
+  "ok": true,
+  "data": {
+   "name": "Ada Lovelace",
+   "email": "ada@example.com",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+  }
+ },
+ {
+  "name": "a message padded with spaces",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                hi"
+  },
+  "ok": true,
+  "data": {
+   "name": "Ada Lovelace",
+   "email": "ada@example.com",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "hi"
+  }
+ },
+ {
+  "name": "a linkedin link that is not a link",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "linkedin",
+   "message": "Happy to help."
+  },
+  "ok": false,
+  "error": "Enter a full link, like https://www.linkedin.com/in/your-name.",
+  "fields": {
+   "linkedinUrl": "Enter a full link, like https://www.linkedin.com/in/your-name."
+  }
+ },
+ {
+  "name": "a javascript linkedin link",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "javascript:alert(1)",
+   "message": "Happy to help."
+  },
+  "ok": false,
+  "error": "Enter a full link, like https://www.linkedin.com/in/your-name.",
+  "fields": {
+   "linkedinUrl": "Enter a full link, like https://www.linkedin.com/in/your-name."
+  }
+ },
+ {
+  "name": "an ftp linkedin link",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "ftp://x.test",
+   "message": "Happy to help."
+  },
+  "ok": false,
+  "error": "Enter a full link, like https://www.linkedin.com/in/your-name.",
+  "fields": {
+   "linkedinUrl": "Enter a full link, like https://www.linkedin.com/in/your-name."
+  }
+ },
+ {
+  "name": "a padded linkedin link",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "  https://www.linkedin.com/in/x  ",
+   "message": "Happy to help."
+  },
+  "ok": true,
+  "data": {
+   "name": "Ada Lovelace",
+   "email": "ada@example.com",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/x",
+   "message": "Happy to help."
+  }
+ },
+ {
+  "name": "a bare host linkedin link",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://x",
+   "message": "Happy to help."
+  },
+  "ok": true,
+  "data": {
+   "name": "Ada Lovelace",
+   "email": "ada@example.com",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://x",
+   "message": "Happy to help."
+  }
+ },
+ {
+  "name": "an upper case scheme",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "HTTPS://WWW.LINKEDIN.COM/IN/X",
+   "message": "Happy to help."
+  },
+  "ok": true,
+  "data": {
+   "name": "Ada Lovelace",
+   "email": "ada@example.com",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "HTTPS://WWW.LINKEDIN.COM/IN/X",
+   "message": "Happy to help."
+  }
+ },
+ {
+  "name": "a linkedin link of 301",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://a.test/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "message": "Happy to help."
+  },
+  "ok": false,
+  "error": "Keep the LinkedIn link under 300 characters.",
+  "fields": {
+   "linkedinUrl": "Keep the LinkedIn link under 300 characters."
+  }
+ },
+ {
+  "name": "a linkedin link of 300",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://a.test/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "message": "Happy to help."
+  },
+  "ok": true,
+  "data": {
+   "name": "Ada Lovelace",
+   "email": "ada@example.com",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://a.test/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "message": "Happy to help."
+  }
+ },
+ {
+  "name": "an over-long bad linkedin link",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "message": "Happy to help."
+  },
+  "ok": false,
+  "error": "Keep the LinkedIn link under 300 characters.",
+  "fields": {
+   "linkedinUrl": "Keep the LinkedIn link under 300 characters."
+  }
+ },
+ {
+  "name": "a numeric linkedin link",
+  "input": {
+   "name": "Ada Lovelace",
+   "email": "  Ada@Example.COM ",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": 5,
+   "message": "Happy to help."
+  },
+  "ok": false,
+  "error": "Invalid input: expected string, received number",
+  "fields": {
+   "linkedinUrl": "Invalid input: expected string, received number"
+  }
+ },
+ {
+  "name": "two problems",
+  "input": {
+   "name": "",
+   "email": "  Ada@Example.COM ",
+   "company": "",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "Happy to help."
+  },
+  "ok": false,
+  "error": "Enter your name.",
+  "fields": {
+   "name": "Enter your name.",
+   "company": "Enter your company."
+  }
+ },
+ {
+  "name": "three problems in schema order",
+  "input": {
+   "name": "",
+   "email": "bad",
+   "company": "Analytical Engines",
+   "title": "Principal",
+   "expertise": "ML",
+   "linkedinUrl": "https://www.linkedin.com/in/ada",
+   "message": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+  },
+  "ok": false,
+  "error": "Enter your name.",
+  "fields": {
+   "name": "Enter your name.",
+   "email": "Enter a valid email address.",
+   "message": "Keep this under 1000 characters."
+  }
+ },
+ {
+  "name": "an array body",
+  "input": [],
+  "ok": false,
+  "error": "Invalid input: expected object, received array",
+  "fields": {
+   "form": "Invalid input: expected object, received array"
+  }
+ },
+ {
+  "name": "a string body",
+  "input": "hello",
+  "ok": false,
+  "error": "Invalid input: expected object, received string",
+  "fields": {
+   "form": "Invalid input: expected object, received string"
+  }
+ },
+ {
+  "name": "a number body",
+  "input": 5,
+  "ok": false,
+  "error": "Invalid input: expected object, received number",
+  "fields": {
+   "form": "Invalid input: expected object, received number"
+  }
+ },
+ {
+  "name": "a null body",
+  "input": null,
+  "ok": false,
+  "error": "Invalid input: expected object, received null",
+  "fields": {
+   "form": "Invalid input: expected object, received null"
+  }
+ },
+ {
+  "name": "a boolean body",
+  "input": true,
+  "ok": false,
+  "error": "Invalid input: expected object, received boolean",
+  "fields": {
+   "form": "Invalid input: expected object, received boolean"
+  }
+ },
+ {
+  "name": "an empty object",
+  "input": {},
+  "ok": false,
+  "error": "Invalid input: expected string, received undefined",
+  "fields": {
+   "name": "Invalid input: expected string, received undefined",
+   "email": "Invalid input: expected string, received undefined",
+   "company": "Invalid input: expected string, received undefined"
+  }
+ }
+]

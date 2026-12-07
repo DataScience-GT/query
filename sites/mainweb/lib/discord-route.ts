@@ -1,33 +1,86 @@
+import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { siteOrigin } from "@query/core/server";
-import {
-  BURST_LIMITS,
-  rateLimitShared,
-  resolveClientIp,
-} from "@query/api/middleware/security";
-import type { LinkHome } from "@query/api/discord";
-import { hackathonPathSegment } from "@/lib/hackathon-slug";
 
-export function authSecret(): string | null {
-  return process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || null;
+import {
+  backendUrl,
+  createBackendTransport,
+  RPC_PREFIX,
+} from "@query/contract/backend";
+import { DiscordService } from "@query/contract/gen/query/v1/discord_pb";
+import { siteOrigin } from "@query/core/server";
+import { hackathonPathSegment } from "@/lib/hackathon-slug";
+import { callerOf } from "@/lib/rpc/forward";
+import { CALL_TIMEOUT_MS } from "@/lib/rpc/shared";
+
+/** Where the person goes back to, which is where that role's Discord card lives. */
+export type LinkHome = "hackathon" | "judge" | "scan" | "volunteer";
+
+const HOMES: readonly string[] = ["hackathon", "judge", "scan", "volunteer"];
+
+export const isLinkHome = (home: string | undefined): home is LinkHome =>
+  home !== undefined && HOMES.includes(home);
+
+/** The cookie that holds the signed state between the connect step and the callback. */
+export const STATE_COOKIE = "discord_link_state";
+
+/** Long enough to sign in at Discord, as long as the state itself is good for. */
+const STATE_MAX_AGE_SECONDS = 10 * 60;
+
+/** Where the call from this request goes: the Go service, as the person who made it. */
+export function discordService(request: Request) {
+  return createClient(
+    DiscordService,
+    createBackendTransport({
+      baseUrl: backendUrl(),
+      prefix: RPC_PREFIX,
+      timeoutMs: CALL_TIMEOUT_MS,
+      caller: () => callerOf(request.headers),
+    }),
+  );
 }
 
-export const redirectUri = () => `${siteOrigin()}/api/discord/callback`;
+/**
+ * The state is set as a cookie the callback must give back: the state names the
+ * signed-in person, and the cookie names the browser that was sent to Discord.
+ * It is not readable by a script, and rides the redirect back from discord.com
+ * (a top-level GET), which SameSite=Lax allows.
+ */
+export const stateCookie = (value: string) => ({
+  name: STATE_COOKIE,
+  value,
+  httpOnly: true,
+  sameSite: "lax" as const,
+  secure: siteOrigin().startsWith("https:"),
+  path: "/api/discord",
+  maxAge: STATE_MAX_AGE_SECONDS,
+});
 
-/** True once this user, from this address, has used up the hour's attempts. */
-export async function overLimit(
-  request: NextRequest,
-  route: "connect" | "callback",
-  userId: string,
-) {
-  const ip = resolveClientIp(request.headers.get("x-forwarded-for"));
-  const { allowed } = await rateLimitShared(
-    `discord-${route}:${userId}:${ip}`,
-    BURST_LIMITS.tenPerHour.maxTokens,
-    BURST_LIMITS.tenPerHour.refillRate,
-  );
-  return !allowed;
+/**
+ * The state Discord sent back, if it is the one this browser was given; empty
+ * when it is missing or is not, which Go reads as a bad state.
+ */
+export function returnedState(request: NextRequest): string {
+  const sent = request.nextUrl.searchParams.get("state");
+  const kept = request.cookies.get(STATE_COOKIE)?.value;
+  return sent && kept === sent ? sent : "";
+}
+
+/**
+ * What a call to Go that did not answer means for a route. The signed-out are
+ * sent to sign in, and a Discord that is not set up is not there; anything else
+ * is Discord or Go failing, which the person is told as a Discord error.
+ */
+export function failed(
+  error: unknown,
+  signedOut: () => NextResponse,
+): NextResponse {
+  const code = ConnectError.from(error).code;
+  if (code === Code.Unauthenticated) return signedOut();
+  if (code === Code.NotFound) {
+    return NextResponse.json({ error: "Not available" }, { status: 404 });
+  }
+  return backToPortal(null, { discord: "error", reason: "discord_error" });
 }
 
 /**

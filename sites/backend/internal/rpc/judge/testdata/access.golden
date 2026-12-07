@@ -1,0 +1,13 @@
+query.v1.JudgeService.IsJudge ACCESS_SIGNED_IN read INPUT_UNSPECIFIED evicts=
+query.v1.JudgeService.MyApplications ACCESS_SIGNED_IN read INPUT_UNSPECIFIED evicts=
+query.v1.JudgeService.Register ACCESS_SIGNED_IN write INPUT_UNSPECIFIED evicts=judge:*
+query.v1.JudgeService.MyApplication ACCESS_SIGNED_IN read INPUT_UNSPECIFIED evicts=
+query.v1.JudgeService.UpdateMyApplication ACCESS_SIGNED_IN write INPUT_UNSPECIFIED evicts=judge:*
+query.v1.JudgeService.SetMyAttendance ACCESS_SIGNED_IN write INPUT_UNSPECIFIED evicts=judge:*
+query.v1.JudgeService.List ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
+query.v1.JudgeService.Create ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=judge:*
+query.v1.JudgeService.SetActive ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=judge:*
+query.v1.JudgeService.SetCheckedIn ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=judge:*
+query.v1.JudgeService.SetCanAttendInPerson ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=judge:*
+query.v1.JudgeService.Remove ACCESS_SUPER_ADMIN write INPUT_UNSPECIFIED evicts=judge:*
+query.v1.JudgeService.InterestList ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=

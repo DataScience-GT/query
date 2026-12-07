@@ -1,0 +1,42 @@
+{
+  "bootcamp.myProgress": {
+    "file": "query/v1/bootcamp_pb",
+    "service": "BootcampService",
+    "method": "myProgress"
+  },
+  "bootcamp.workshops": {
+    "file": "query/v1/bootcamp_pb",
+    "service": "BootcampService",
+    "method": "workshops"
+  },
+  "bootcamp.adminWorkshops": {
+    "file": "query/v1/bootcamp_pb",
+    "service": "BootcampService",
+    "method": "adminWorkshops"
+  },
+  "bootcamp.createWorkshop": {
+    "file": "query/v1/bootcamp_pb",
+    "service": "BootcampService",
+    "method": "createWorkshop"
+  },
+  "bootcamp.updateWorkshop": {
+    "file": "query/v1/bootcamp_pb",
+    "service": "BootcampService",
+    "method": "updateWorkshop"
+  },
+  "bootcamp.upsertSession": {
+    "file": "query/v1/bootcamp_pb",
+    "service": "BootcampService",
+    "method": "upsertSession"
+  },
+  "bootcamp.setPublished": {
+    "file": "query/v1/bootcamp_pb",
+    "service": "BootcampService",
+    "method": "setPublished"
+  },
+  "bootcamp.attendance": {
+    "file": "query/v1/bootcamp_pb",
+    "service": "BootcampService",
+    "method": "attendance"
+  }
+}

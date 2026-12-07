@@ -1,0 +1,123 @@
+{
+  "go": {
+    "states": [
+      {
+        "secret": "golden-secret-0123456789-0123456789-0123456789",
+        "now": 1800000000000,
+        "input": {
+          "u": "user-1",
+          "h": "8c0e5f7a-0000-4000-8000-000000000001",
+          "r": 1,
+          "t": "invite",
+          "n": "",
+          "e": 0
+        },
+        "token": "eyJ1IjoidXNlci0xIiwiaCI6IjhjMGU1ZjdhLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwMSIsInIiOjEsInQiOiJpbnZpdGUiLCJuIjoiQUFFQ0F3UUZCZ2NJQ1FvTCIsImUiOjE4MDAwMDA2MDAwMDB9.D3CuB8eFdIw-NTGqOCKCBHKx3BZ1X8hkp1wzaiU2zp4"
+      },
+      {
+        "secret": "golden-secret-0123456789-0123456789-0123456789",
+        "now": 1800000000000,
+        "input": {
+          "u": "user-1",
+          "h": "8c0e5f7a-0000-4000-8000-000000000001",
+          "r": 0,
+          "t": "portal",
+          "n": "",
+          "e": 0
+        },
+        "token": "eyJ1IjoidXNlci0xIiwiaCI6IjhjMGU1ZjdhLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwMSIsInIiOjAsInQiOiJwb3J0YWwiLCJuIjoiQVFFQ0F3UUZCZ2NJQ1FvTCIsImUiOjE4MDAwMDA2MDAwMDB9.aJ9_XJaCDAFxQygYXh9nbRffaGTk9NeamhxeACAjTnk"
+      },
+      {
+        "secret": "golden-secret-0123456789-0123456789-0123456789",
+        "now": 1800000000000,
+        "input": {
+          "u": "ünïcode-user",
+          "h": "8c0e5f7a-0000-4000-8000-000000000002",
+          "r": null,
+          "t": "portal",
+          "n": "",
+          "e": 0
+        },
+        "token": "eyJ1Ijoiw7xuw69jb2RlLXVzZXIiLCJoIjoiOGMwZTVmN2EtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAyIiwiciI6bnVsbCwidCI6InBvcnRhbCIsIm4iOiJBZ0VDQXdRRkJnY0lDUW9MIiwiZSI6MTgwMDAwMDYwMDAwMH0.fv_2qLb1OfjlpM62WW4JOEwkKiLfbmSCjUeXHjbq8oo"
+      }
+    ],
+    "tokens": [
+      {
+        "secret": "golden-secret-0123456789-0123456789-0123456789",
+        "userId": "user-1",
+        "plain": "a-discord-access-token",
+        "sealed": "v1._98wU6hjN8GIjA0d.6lfRUitHf7sgFUPJ85eONEDIgDqymA.afky4c-RtGND0mgC2Sh9bw"
+      },
+      {
+        "secret": "golden-secret-0123456789-0123456789-0123456789",
+        "userId": "user_01H8Z",
+        "plain": "refresh.token/with+symbols=",
+        "sealed": "v1.xE4iPqwExtKnwmm0.guGN3-eZADyjYBcIBbE6qlSYuiPshKHJrIA-.rCW1LEsxD68yjeQIH8ZBnA"
+      },
+      {
+        "secret": "golden-secret-0123456789-0123456789-0123456789",
+        "userId": "ünïcode-user",
+        "plain": "tok-🌸-bloom",
+        "sealed": "v1.i0BKJl5pBnSWUhjH.r7j22y_3nId51vAD1i4.VMc8meOBdvXQ4W26ivZBiQ"
+      }
+    ]
+  },
+  "ts": {
+    "tokens": [
+      {
+        "secret": "golden-secret-0123456789-0123456789-0123456789",
+        "userId": "user-1",
+        "plain": "a-discord-access-token",
+        "sealed": "v1.QM5JCXP1gjsedILj.afibhQEJXkUx727btqoHdQvlbWDXyw.gFXeB0645zBhJ6einl6Wsw"
+      },
+      {
+        "secret": "golden-secret-0123456789-0123456789-0123456789",
+        "userId": "user_01H8Z",
+        "plain": "refresh.token/with+symbols=",
+        "sealed": "v1.lNTtTi7xOz-J4EiS.Io2_-ZVQi_I0oYsacp163J9u6XCJfpA3MD1T.lNEKZZyWlGOtbjaBfQVtUA"
+      },
+      {
+        "secret": "golden-secret-0123456789-0123456789-0123456789",
+        "userId": "ünïcode-user",
+        "plain": "tok-🌸-bloom",
+        "sealed": "v1.7DmOVWkGCv21Dh1T.cDaoWNqe4-2NroCV9Pc.YLxo8Bo4yzUcoh2ykrmkrg"
+      }
+    ],
+    "states": [
+      {
+        "secret": "golden-secret-0123456789-0123456789-0123456789",
+        "now": 1800000000000,
+        "input": {
+          "u": "user-1",
+          "h": "8c0e5f7a-0000-4000-8000-000000000001",
+          "r": 1,
+          "t": "invite"
+        },
+        "token": "eyJ1IjoidXNlci0xIiwiaCI6IjhjMGU1ZjdhLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwMSIsInIiOjEsInQiOiJpbnZpdGUiLCJuIjoiNmxZeXhaSkl5VWxIR2FlNyIsImUiOjE4MDAwMDA2MDAwMDB9.0RQkk0BaM4A29Zo6TjP5E7OSEZ_DpnY3POzQ1xT2fCc"
+      },
+      {
+        "secret": "golden-secret-0123456789-0123456789-0123456789",
+        "now": 1800000000000,
+        "input": {
+          "u": "user-1",
+          "h": "8c0e5f7a-0000-4000-8000-000000000001",
+          "r": 0,
+          "t": "portal"
+        },
+        "token": "eyJ1IjoidXNlci0xIiwiaCI6IjhjMGU1ZjdhLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwMSIsInIiOjAsInQiOiJwb3J0YWwiLCJuIjoiX1otRkRYZzJ5Q3hoQmhqRiIsImUiOjE4MDAwMDA2MDAwMDB9.uCx5FYZM63YyzeZFZk2TQdDXiBN3MIcPAT4qBozX1Uw"
+      },
+      {
+        "secret": "golden-secret-0123456789-0123456789-0123456789",
+        "now": 1800000000000,
+        "input": {
+          "u": "ünïcode-user",
+          "h": "8c0e5f7a-0000-4000-8000-000000000002",
+          "r": null,
+          "t": "portal"
+        },
+        "token": "eyJ1Ijoiw7xuw69jb2RlLXVzZXIiLCJoIjoiOGMwZTVmN2EtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAyIiwiciI6bnVsbCwidCI6InBvcnRhbCIsIm4iOiItUk9DSGdVTEFCMHU5dG40IiwiZSI6MTgwMDAwMDYwMDAwMH0.tL0vSM43H15l98O7W0TWkp3tNdj73i6c_WkcyS7u3pU"
+      }
+    ],
+    "authorizeUrl": "https://discord.com/oauth2/authorize?response_type=code\u0026client_id=1234567890\u0026scope=identify+role_connections.write\u0026prompt=consent\u0026redirect_uri=https%3A%2F%2Fdatasciencegt.org%2Fapi%2Fdiscord%2Fcallback\u0026state=eyJ1IjoidXNlci0xIiwiaCI6IjhjMGU1ZjdhLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwMSIsInIiOjEsInQiOiJpbnZpdGUiLCJuIjoiNmxZeXhaSkl5VWxIR2FlNyIsImUiOjE4MDAwMDA2MDAwMDB9.0RQkk0BaM4A29Zo6TjP5E7OSEZ_DpnY3POzQ1xT2fCc"
+  }
+}

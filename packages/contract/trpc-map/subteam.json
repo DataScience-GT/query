@@ -1,0 +1,62 @@
+{
+  "subteam.list": {
+    "file": "query/v1/subteam_pb",
+    "service": "SubteamService",
+    "method": "list"
+  },
+  "subteam.myApplications": {
+    "file": "query/v1/subteam_pb",
+    "service": "SubteamService",
+    "method": "myApplications"
+  },
+  "subteam.requestToJoin": {
+    "file": "query/v1/subteam_pb",
+    "service": "SubteamService",
+    "method": "requestToJoin"
+  },
+  "subteam.withdraw": {
+    "file": "query/v1/subteam_pb",
+    "service": "SubteamService",
+    "method": "withdraw"
+  },
+  "subteam.adminList": {
+    "file": "query/v1/subteam_pb",
+    "service": "SubteamService",
+    "method": "adminList"
+  },
+  "subteam.create": {
+    "file": "query/v1/subteam_pb",
+    "service": "SubteamService",
+    "method": "create"
+  },
+  "subteam.update": {
+    "file": "query/v1/subteam_pb",
+    "service": "SubteamService",
+    "method": "update"
+  },
+  "subteam.setArchived": {
+    "file": "query/v1/subteam_pb",
+    "service": "SubteamService",
+    "method": "setArchived"
+  },
+  "subteam.applicants": {
+    "file": "query/v1/subteam_pb",
+    "service": "SubteamService",
+    "method": "applicants"
+  },
+  "subteam.roster": {
+    "file": "query/v1/subteam_pb",
+    "service": "SubteamService",
+    "method": "roster"
+  },
+  "subteam.decide": {
+    "file": "query/v1/subteam_pb",
+    "service": "SubteamService",
+    "method": "decide"
+  },
+  "subteam.removeMember": {
+    "file": "query/v1/subteam_pb",
+    "service": "SubteamService",
+    "method": "removeMember"
+  }
+}

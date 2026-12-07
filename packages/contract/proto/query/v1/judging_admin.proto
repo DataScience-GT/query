@@ -1,0 +1,1374 @@
+syntax = "proto3";
+
+package query.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+import "query/v1/options.proto";
+
+// JudgingAdminService is how organisers set up and run room judging: getting
+// projects in, shaping challenges, rooms and the rubric, the switches flipped on
+// judging day, and the resets (tRPC judging.admin.*). Reads are open to bug
+// testers. A write that checks state before changing it takes the edition lock
+// first. Every write sweeps the judging cache namespace, as the tRPC fallback did.
+service JudgingAdminService {
+  // Overview is the console header: the edition, its switches and how much is set
+  // up. It starts the late-push check when one is due (tRPC judging.admin.overview).
+  rpc Overview(JudgingAdminServiceOverviewRequest) returns (JudgingAdminServiceOverviewResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // Checklist is what still stands between an edition and judging day (tRPC
+  // judging.admin.checklist).
+  rpc Checklist(JudgingAdminServiceChecklistRequest) returns (JudgingAdminServiceChecklistResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // ImportDevpost applies a Devpost submissions export, sent as its text (tRPC
+  // judging.admin.importDevpost).
+  rpc ImportDevpost(JudgingAdminServiceImportDevpostRequest) returns (JudgingAdminServiceImportDevpostResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.input) = INPUT_TEXT_UPLOAD;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // PromoteSubmissions copies portal submissions into judging. Safe to run again
+  // (tRPC judging.admin.promoteSubmissions).
+  rpc PromoteSubmissions(JudgingAdminServicePromoteSubmissionsRequest) returns (JudgingAdminServicePromoteSubmissionsResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // InitializeGroups creates the General and MLH Challenges groups if they never
+  // were (tRPC judging.admin.initializeGroups).
+  rpc InitializeGroups(JudgingAdminServiceInitializeGroupsRequest) returns (JudgingAdminServiceInitializeGroupsResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // ListEntries is a page of the edition's projects with their people, challenges,
+  // counts and check-in flags (tRPC judging.admin.listEntries).
+  rpc ListEntries(JudgingAdminServiceListEntriesRequest) returns (JudgingAdminServiceListEntriesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // SetEntryChallenges sets the challenges a project opted into. Group and general
+  // memberships follow (tRPC judging.admin.setEntryChallenges).
+  rpc SetEntryChallenges(JudgingAdminServiceSetEntryChallengesRequest) returns (JudgingAdminServiceSetEntryChallengesResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // RemoveEntry takes a project out of judging (tRPC judging.admin.removeEntry).
+  rpc RemoveEntry(JudgingAdminServiceRemoveEntryRequest) returns (JudgingAdminServiceRemoveEntryResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // RestoreEntry puts a removed project back (tRPC judging.admin.restoreEntry).
+  rpc RestoreEntry(JudgingAdminServiceRestoreEntryRequest) returns (JudgingAdminServiceRestoreEntryResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // DismissCheckInFlag clears a check-in flag an organiser has looked into, or
+  // opens it again (tRPC judging.admin.dismissCheckInFlag).
+  rpc DismissCheckInFlag(JudgingAdminServiceDismissCheckInFlagRequest) returns (JudgingAdminServiceDismissCheckInFlagResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // SetPrizeEligibility pulls a project from prizes, or puts it back (tRPC
+  // judging.admin.setPrizeEligibility).
+  rpc SetPrizeEligibility(JudgingAdminServiceSetPrizeEligibilityRequest) returns (JudgingAdminServiceSetPrizeEligibilityResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // ListChallenges is the challenge tree with how much hangs on each (tRPC
+  // judging.admin.listChallenges).
+  rpc ListChallenges(JudgingAdminServiceListChallengesRequest) returns (JudgingAdminServiceListChallengesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // CreateChallenge adds a challenge or a group (tRPC judging.admin.createChallenge).
+  rpc CreateChallenge(JudgingAdminServiceCreateChallengeRequest) returns (JudgingAdminServiceCreateChallengeResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // UpdateChallenge renames a challenge or changes its place in the tree (tRPC
+  // judging.admin.updateChallenge).
+  rpc UpdateChallenge(JudgingAdminServiceUpdateChallengeRequest) returns (JudgingAdminServiceUpdateChallengeResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // DeleteChallenge deletes a challenge nothing uses (tRPC
+  // judging.admin.deleteChallenge).
+  rpc DeleteChallenge(JudgingAdminServiceDeleteChallengeRequest) returns (JudgingAdminServiceDeleteChallengeResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // ListRooms is the buildings and every room, archived ones included, with live
+  // state and the guests waiting to be let in (tRPC judging.admin.listRooms). A bug
+  // tester gets no QR link.
+  rpc ListRooms(JudgingAdminServiceListRoomsRequest) returns (JudgingAdminServiceListRoomsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // CreateBuilding is tRPC judging.admin.createBuilding.
+  rpc CreateBuilding(JudgingAdminServiceCreateBuildingRequest) returns (JudgingAdminServiceCreateBuildingResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // RenameBuilding is tRPC judging.admin.renameBuilding.
+  rpc RenameBuilding(JudgingAdminServiceRenameBuildingRequest) returns (JudgingAdminServiceRenameBuildingResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // DeleteBuilding deletes a building no active room is in (tRPC
+  // judging.admin.deleteBuilding).
+  rpc DeleteBuilding(JudgingAdminServiceDeleteBuildingRequest) returns (JudgingAdminServiceDeleteBuildingResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // CreateRoom is tRPC judging.admin.createRoom.
+  rpc CreateRoom(JudgingAdminServiceCreateRoomRequest) returns (JudgingAdminServiceCreateRoomResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // CreateTables adds a hall's numbered tables in one go (tRPC
+  // judging.admin.createTables).
+  rpc CreateTables(JudgingAdminServiceCreateTablesRequest) returns (JudgingAdminServiceCreateTablesResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // UpdateRoom edits an active room (tRPC judging.admin.updateRoom).
+  rpc UpdateRoom(JudgingAdminServiceUpdateRoomRequest) returns (JudgingAdminServiceUpdateRoomResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // ReorderRooms sets the order rooms are listed in (tRPC judging.admin.reorderRooms).
+  rpc ReorderRooms(JudgingAdminServiceReorderRoomsRequest) returns (JudgingAdminServiceReorderRoomsResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // SetRoomArchived archives a room or brings it back (tRPC
+  // judging.admin.setRoomArchived).
+  rpc SetRoomArchived(JudgingAdminServiceSetRoomArchivedRequest) returns (JudgingAdminServiceSetRoomArchivedResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // ArchiveRooms archives many rooms at once, all or nothing (tRPC
+  // judging.admin.archiveRooms).
+  rpc ArchiveRooms(JudgingAdminServiceArchiveRoomsRequest) returns (JudgingAdminServiceArchiveRoomsResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // DeleteRoom deletes a room that hosts no scheduled presentation (tRPC
+  // judging.admin.deleteRoom).
+  rpc DeleteRoom(JudgingAdminServiceDeleteRoomRequest) returns (JudgingAdminServiceDeleteRoomResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // GenerateRoomLink issues a room's QR link, retiring the old one (tRPC
+  // judging.admin.generateRoomLink).
+  rpc GenerateRoomLink(JudgingAdminServiceGenerateRoomLinkRequest) returns (JudgingAdminServiceGenerateRoomLinkResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // GenerateRoomLinks issues a link to each listed room that has none (tRPC
+  // judging.admin.generateRoomLinks).
+  rpc GenerateRoomLinks(JudgingAdminServiceGenerateRoomLinksRequest) returns (JudgingAdminServiceGenerateRoomLinksResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // AdmitGuest lets a guest judge in. Saying it twice changes nothing (tRPC
+  // judging.admin.admitGuest).
+  rpc AdmitGuest(JudgingAdminServiceAdmitGuestRequest) returns (JudgingAdminServiceAdmitGuestResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // RevokeRoomLink retires a room's QR link and signs out its guests (tRPC
+  // judging.admin.revokeRoomLink).
+  rpc RevokeRoomLink(JudgingAdminServiceRevokeRoomLinkRequest) returns (JudgingAdminServiceRevokeRoomLinkResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // GetRubric is the rubric and why it cannot be edited, if it cannot (tRPC
+  // judging.admin.getRubric).
+  rpc GetRubric(JudgingAdminServiceGetRubricRequest) returns (JudgingAdminServiceGetRubricResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // SaveRubric replaces the rubric (tRPC judging.admin.saveRubric).
+  rpc SaveRubric(JudgingAdminServiceSaveRubricRequest) returns (JudgingAdminServiceSaveRubricResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // SetState moves judging between draft, open and closed (tRPC
+  // judging.admin.setState).
+  rpc SetState(JudgingAdminServiceSetStateRequest) returns (JudgingAdminServiceSetStateResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // SetShowAllScores lets member judges see every project's scores (tRPC
+  // judging.admin.setShowAllScores).
+  rpc SetShowAllScores(JudgingAdminServiceSetShowAllScoresRequest) returns (JudgingAdminServiceSetShowAllScoresResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // SetLaunch flips the hacker-facing switches: the itinerary and emergency mode
+  // (tRPC judging.admin.setLaunch).
+  rpc SetLaunch(JudgingAdminServiceSetLaunchRequest) returns (JudgingAdminServiceSetLaunchResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // ListAnnouncements is the messages on judges' screens now (tRPC
+  // judging.admin.listAnnouncements).
+  rpc ListAnnouncements(JudgingAdminServiceListAnnouncementsRequest) returns (JudgingAdminServiceListAnnouncementsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // SetAnnouncement replaces the message for everyone or for one room (tRPC
+  // judging.admin.setAnnouncement).
+  rpc SetAnnouncement(JudgingAdminServiceSetAnnouncementRequest) returns (JudgingAdminServiceSetAnnouncementResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // ClearAnnouncement is tRPC judging.admin.clearAnnouncement.
+  rpc ClearAnnouncement(JudgingAdminServiceClearAnnouncementRequest) returns (JudgingAdminServiceClearAnnouncementResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // ReopenGrade deletes one evaluation, its drafts and the draft placings, so the
+  // project is open to another judge (tRPC judging.admin.reopenGrade).
+  rpc ReopenGrade(JudgingAdminServiceReopenGradeRequest) returns (JudgingAdminServiceReopenGradeResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // DropEvaluations removes every evaluation, draft and computed placing. Each
+  // reset takes the hackathon's name typed out (tRPC judging.admin.dropEvaluations).
+  rpc DropEvaluations(JudgingAdminServiceDropEvaluationsRequest) returns (JudgingAdminServiceDropEvaluationsResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // ResetProjects is tRPC judging.admin.resetProjects.
+  rpc ResetProjects(JudgingAdminServiceResetProjectsRequest) returns (JudgingAdminServiceResetProjectsResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // DropRooms is tRPC judging.admin.dropRooms.
+  rpc DropRooms(JudgingAdminServiceDropRoomsRequest) returns (JudgingAdminServiceDropRoomsResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // ResetSetup is tRPC judging.admin.resetSetup.
+  rpc ResetSetup(JudgingAdminServiceResetSetupRequest) returns (JudgingAdminServiceResetSetupResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // ResetLaunch is tRPC judging.admin.resetLaunch.
+  rpc ResetLaunch(JudgingAdminServiceResetLaunchRequest) returns (JudgingAdminServiceResetLaunchResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // ResetAll is tRPC judging.admin.resetAll.
+  rpc ResetAll(JudgingAdminServiceResetAllRequest) returns (JudgingAdminServiceResetAllResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // GetRepoCheck is the late-push check's switch, grace and deadline, and every
+  // project it could not clear (tRPC judging.admin.getRepoCheck).
+  rpc GetRepoCheck(JudgingAdminServiceGetRepoCheckRequest) returns (JudgingAdminServiceGetRepoCheckResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // SetRepoCheck turns the check on or off, or sets the grace (tRPC
+  // judging.admin.setRepoCheck).
+  rpc SetRepoCheck(JudgingAdminServiceSetRepoCheckRequest) returns (JudgingAdminServiceSetRepoCheckResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // RunRepoCheckNow runs the check at once and waits up to 25 seconds for it (tRPC
+  // judging.admin.runRepoCheckNow).
+  rpc RunRepoCheckNow(JudgingAdminServiceRunRepoCheckNowRequest) returns (JudgingAdminServiceRunRepoCheckNowResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // DecideRepoCheck confirms or clears a flag (tRPC judging.admin.decideRepoCheck).
+  rpc DecideRepoCheck(JudgingAdminServiceDecideRepoCheckRequest) returns (JudgingAdminServiceDecideRepoCheckResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // ReinstateRepoCheck undoes a disqualification (tRPC
+  // judging.admin.reinstateRepoCheck).
+  rpc ReinstateRepoCheck(JudgingAdminServiceReinstateRepoCheckRequest) returns (JudgingAdminServiceReinstateRepoCheckResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Console
+
+message JudgingAdminServiceOverviewRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingAdminServiceOverviewResponse {
+  JudgingAdminServiceHackathon hackathon = 1;
+  JudgingAdminServiceConfig config = 2;
+  JudgingAdminServiceCounts counts = 3;
+  // Absent until a schedule is saved.
+  JudgingAdminServiceSchedule schedule = 4;
+  JudgingAdminServiceLocks locks = 5;
+}
+
+message JudgingAdminServiceHackathon {
+  string id = 1;
+  string name = 2;
+  google.protobuf.Timestamp start_date = 3;
+  google.protobuf.Timestamp end_date = 4;
+}
+
+message JudgingAdminServiceConfig {
+  string state = 1;
+  optional google.protobuf.Timestamp opened_at = 2;
+  optional google.protobuf.Timestamp closed_at = 3;
+  bool show_all_scores = 4;
+  optional google.protobuf.Timestamp inventory_locked_at = 5;
+  optional google.protobuf.Timestamp groups_initialized_at = 6;
+  bool itinerary_published = 7;
+  bool emergency_mode = 8;
+  optional google.protobuf.Timestamp claims_started_at = 9;
+}
+
+message JudgingAdminServiceCounts {
+  JudgingAdminServiceEntryCounts entries = 1;
+  JudgingAdminServiceMemberCounts members = 2;
+  JudgingAdminServiceChallengeCounts challenges = 3;
+  JudgingAdminServiceRoomCounts rooms = 4;
+  JudgingAdminServiceRubricCounts rubric = 5;
+  JudgingAdminServiceEvaluationCounts evaluations = 6;
+  int32 announcements = 7;
+  int32 judges_seated = 8;
+  // Only how many wait for a decision. Who and why stay in the project list.
+  JudgingAdminServiceFlagCounts check_in_flags = 9;
+}
+
+message JudgingAdminServiceEntryCounts {
+  int32 devpost = 1;
+  int32 portal = 2;
+  int32 removed = 3;
+}
+
+message JudgingAdminServiceMemberCounts {
+  int32 total = 1;
+  int32 linked = 2;
+}
+
+message JudgingAdminServiceChallengeCounts {
+  int32 total = 1;
+  int32 groups = 2;
+}
+
+message JudgingAdminServiceRoomCounts {
+  int32 active = 1;
+  int32 tables = 2;
+  int32 archived = 3;
+  int32 linked = 4;
+}
+
+message JudgingAdminServiceRubricCounts {
+  int32 ratings = 1;
+  int32 responses = 2;
+}
+
+message JudgingAdminServiceEvaluationCounts {
+  int32 total = 1;
+  // The ones that hold a rating for every rating item, which is what placings count.
+  int32 complete = 2;
+  int32 drafts = 3;
+}
+
+message JudgingAdminServiceFlagCounts {
+  int32 open = 1;
+}
+
+message JudgingAdminServiceSchedule {
+  string id = 1;
+  google.protobuf.Timestamp window_start = 2;
+  google.protobuf.Timestamp window_end = 3;
+  optional google.protobuf.Timestamp first_result_at = 4;
+  google.protobuf.Timestamp created_at = 5;
+  int32 appointments = 6;
+}
+
+message JudgingAdminServiceLocks {
+  // The challenge tree is fixed once a schedule is saved or scoring has started.
+  bool structure = 1;
+  // Why the rubric cannot be edited; absent when it can.
+  optional string rubric = 2;
+}
+
+message JudgingAdminServiceChecklistRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingAdminServiceChecklistResponse {
+  repeated JudgingAdminServiceChecklistItem items = 1;
+  int32 done = 2;
+  int32 total = 3;
+}
+
+message JudgingAdminServiceChecklistItem {
+  string key = 1;
+  string label = 2;
+  bool done = 3;
+  string hint = 4;
+}
+
+message JudgingAdminServiceImportDevpostRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string csv = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 10485760
+  }];
+  // automatic (the default) or replace.
+  optional string mode = 3 [(buf.validate.field).string = {
+    in: ["automatic", "replace"]
+  }];
+  // The hackathon's name typed out, for a replace after the inventory is locked.
+  optional string confirmation = 4 [(buf.validate.field).string.max_len = 255];
+}
+
+message JudgingAdminServiceImportDevpostResponse {
+  string mode = 1;
+  int32 imported = 2;
+  int32 skipped = 3;
+  int32 removed = 4;
+  int32 new_challenges = 5;
+  int32 links_revoked = 6;
+  int32 guests_signed_out = 7;
+  int32 collapsed_rows = 8;
+  int32 drafts = 9;
+  repeated JudgingAdminServiceRejection rejected = 10;
+  string file_tag = 11;
+  int32 bytes = 12;
+}
+
+message JudgingAdminServiceRejection {
+  string project = 1;
+  string reason = 2;
+}
+
+message JudgingAdminServicePromoteSubmissionsRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingAdminServicePromoteSubmissionsResponse {
+  int32 promoted = 1;
+  int32 already_promoted = 2;
+  int32 unlinked_members = 3;
+  int32 new_challenges = 4;
+}
+
+message JudgingAdminServiceInitializeGroupsRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingAdminServiceInitializeGroupsResponse {
+  bool created = 1;
+}
+
+// ---------------------------------------------------------------------------
+// Projects
+
+message JudgingAdminServiceListEntriesRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // Matches a title, or a member's name or email. At most 200 characters once trimmed.
+  optional string search = 2;
+  // all (the default), devpost or portal.
+  optional string source = 3 [(buf.validate.field).string = {
+    in: ["all", "devpost", "portal"]
+  }];
+  // live (the default), removed or all.
+  optional string status = 4 [(buf.validate.field).string = {
+    in: ["live", "removed", "all"]
+  }];
+  optional string challenge_id = 5 [(buf.validate.field).string.uuid = true];
+  // Only projects with a check-in flag nobody has dismissed.
+  optional bool flagged = 6;
+  // From 1, the default.
+  optional int32 page = 7 [(buf.validate.field).int32.gte = 1];
+  // 1 to 200, 50 by default.
+  optional int32 page_size = 8 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 200
+  }];
+}
+
+message JudgingAdminServiceListEntriesResponse {
+  int32 total = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+  repeated JudgingAdminServiceEntry entries = 4;
+}
+
+message JudgingAdminServiceEntry {
+  string id = 1;
+  string source = 2;
+  optional string source_project_id = 3;
+  string title = 4;
+  optional string submission_url = 5;
+  string description = 6;
+  repeated string demo_links = 7;
+  optional string video_url = 8;
+  repeated string technologies = 9;
+  repeated string universities = 10;
+  repeated string prize_categories = 11;
+  int32 participant_count = 12;
+  optional google.protobuf.Timestamp submitted_at = 13;
+  optional google.protobuf.Timestamp deleted_at = 14;
+  bool prize_ineligible = 15;
+  google.protobuf.Timestamp created_at = 16;
+  repeated JudgingAdminServiceEntryMember members = 17;
+  repeated JudgingAdminServiceEntryChallenge challenges = 18;
+  int32 appointments = 19;
+  int32 complete_evaluations = 20;
+  repeated JudgingAdminServiceCheckInFlag check_in_flags = 21;
+}
+
+message JudgingAdminServiceEntryMember {
+  string id = 1;
+  string name = 2;
+  string email = 3;
+  bool linked = 4;
+  optional google.protobuf.Timestamp claimed_at = 5;
+  bool invited = 6;
+}
+
+message JudgingAdminServiceEntryChallenge {
+  string challenge_id = 1;
+  bool is_opt_in = 2;
+  string label = 3;
+  bool is_group = 4;
+  bool is_general = 5;
+}
+
+// One refused check-in attempt. Names and events of other people: organisers only.
+message JudgingAdminServiceCheckInFlag {
+  string id = 1;
+  string participant_name = 2;
+  string rule = 3;
+  string event_name = 4;
+  string conflict_event_name = 5;
+  string method = 6;
+  int32 attempts = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp last_attempt_at = 9;
+  bool dismissed = 10;
+}
+
+message JudgingAdminServiceSetEntryChallengesRequest {
+  string entry_id = 1 [(buf.validate.field).string.uuid = true];
+  repeated string challenge_ids = 2 [(buf.validate.field).repeated = {
+    max_items: 100
+    items: {string: {uuid: true}}
+  }];
+}
+
+message JudgingAdminServiceSetEntryChallengesResponse {
+  repeated string challenge_ids = 1;
+}
+
+message JudgingAdminServiceRemoveEntryRequest {
+  string entry_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingAdminServiceRemoveEntryResponse {
+  bool removed = 1;
+}
+
+message JudgingAdminServiceRestoreEntryRequest {
+  string entry_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingAdminServiceRestoreEntryResponse {
+  bool restored = 1;
+}
+
+message JudgingAdminServiceDismissCheckInFlagRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string flag_id = 2 [(buf.validate.field).string.uuid = true];
+  bool dismissed = 3;
+}
+
+message JudgingAdminServiceDismissCheckInFlagResponse {
+  bool dismissed = 1;
+}
+
+message JudgingAdminServiceSetPrizeEligibilityRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string entry_id = 2 [(buf.validate.field).string.uuid = true];
+  bool eligible = 3;
+}
+
+message JudgingAdminServiceSetPrizeEligibilityResponse {
+  bool changed = 1;
+}
+
+// ---------------------------------------------------------------------------
+// Challenges
+
+message JudgingAdminServiceListChallengesRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingAdminServiceListChallengesResponse {
+  bool structure_locked = 1;
+  repeated JudgingAdminServiceChallengeView challenges = 2;
+}
+
+message JudgingAdminServiceChallengeView {
+  string id = 1;
+  string hackathon_id = 2;
+  string label = 3;
+  optional string parent_id = 4;
+  bool is_group = 5;
+  optional string import_label_match = 6;
+  bool is_general = 7;
+  string mode = 8;
+  int32 display_order = 9;
+  google.protobuf.Timestamp created_at = 10;
+  string effective_mode = 11;
+  int32 opt_ins = 12;
+  int32 entries = 13;
+  // Rooms and tables together; tables is how many are tables.
+  int32 rooms = 14;
+  int32 tables = 15;
+  int32 children = 16;
+}
+
+message JudgingAdminServiceCreateChallengeRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // One to 255 characters once trimmed.
+  string label = 2;
+  optional bool is_group = 3;
+  // Absent is the top level.
+  optional string parent_id = 4 [(buf.validate.field).string.uuid = true];
+  // scheduled (the default), unscheduled or remote.
+  optional string mode = 5 [(buf.validate.field).string = {
+    in: ["scheduled", "unscheduled", "remote"]
+  }];
+  // At most 100 characters once trimmed. Only a group collects imported labels.
+  optional string import_label_match = 6;
+  optional bool is_general = 7;
+}
+
+message JudgingAdminServiceCreateChallengeResponse {
+  string id = 1;
+  string hackathon_id = 2;
+  string label = 3;
+  optional string parent_id = 4;
+  bool is_group = 5;
+  optional string import_label_match = 6;
+  bool is_general = 7;
+  string mode = 8;
+  int32 display_order = 9;
+  google.protobuf.Timestamp created_at = 10;
+}
+
+message JudgingAdminServiceUpdateChallengeRequest {
+  string challenge_id = 1 [(buf.validate.field).string.uuid = true];
+  // One to 255 characters once trimmed.
+  optional string label = 2;
+  // Neither set leaves the place as it is.
+  oneof parent {
+    string parent_id = 3 [(buf.validate.field).string.uuid = true];
+    // Moves it to the top level.
+    google.protobuf.Empty top_level = 4;
+  }
+  optional string mode = 5 [(buf.validate.field).string = {
+    in: ["scheduled", "unscheduled", "remote"]
+  }];
+  // At most 100 characters once trimmed. Empty clears it.
+  optional string import_label_match = 6;
+  optional bool is_general = 7;
+}
+
+message JudgingAdminServiceUpdateChallengeResponse {
+  string id = 1;
+  string hackathon_id = 2;
+  string label = 3;
+  optional string parent_id = 4;
+  bool is_group = 5;
+  optional string import_label_match = 6;
+  bool is_general = 7;
+  string mode = 8;
+  int32 display_order = 9;
+  google.protobuf.Timestamp created_at = 10;
+}
+
+message JudgingAdminServiceDeleteChallengeRequest {
+  string challenge_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingAdminServiceDeleteChallengeResponse {
+  bool deleted = 1;
+}
+
+// ---------------------------------------------------------------------------
+// Rooms
+
+message JudgingAdminServiceListRoomsRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingAdminServiceListRoomsResponse {
+  // Who to let in, oldest first, with the account each one scanned the code on.
+  repeated JudgingAdminServiceGuestWaiting guests_waiting = 1;
+  repeated JudgingAdminServiceBuildingView buildings = 2;
+  repeated JudgingAdminServiceRoomView rooms = 3;
+}
+
+message JudgingAdminServiceGuestWaiting {
+  string session_id = 1;
+  string room_id = 2;
+  string room_name = 3;
+  string name = 4;
+  google.protobuf.Timestamp since = 5;
+  // The signed-in account that scanned the code, as "Name (email)".
+  optional string account = 6;
+}
+
+message JudgingAdminServiceBuildingView {
+  string id = 1;
+  string name = 2;
+  // Active rooms.
+  int32 rooms = 3;
+  // Where "Add tables" starts when no first number is given.
+  int32 next_table = 4;
+}
+
+message JudgingAdminServiceRoomView {
+  string id = 1;
+  string name = 2;
+  string kind = 3;
+  optional string building_id = 4;
+  string challenge_id = 5;
+  int32 display_order = 6;
+  optional google.protobuf.Timestamp archived_at = 7;
+  optional string building_name = 8;
+  string challenge_label = 9;
+  string challenge_mode = 10;
+  // Absent when the room has no live link.
+  optional JudgingAdminServiceRoomLink link = 11;
+  int32 judges_seated = 12;
+  int32 guest_sessions = 13;
+  int32 appointments = 14;
+  optional JudgingAdminServiceRoomNotice announcement = 15;
+}
+
+message JudgingAdminServiceRoomLink {
+  // The id and signed URL are the door credential, so a bug tester gets them empty.
+  string id = 1;
+  google.protobuf.Timestamp created_at = 2;
+  string url = 3;
+}
+
+message JudgingAdminServiceRoomNotice {
+  string id = 1;
+  string room_id = 2;
+  string message = 3;
+  bool is_urgent = 4;
+  bool include_guests = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message JudgingAdminServiceCreateBuildingRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // One to 120 characters once trimmed.
+  string name = 2;
+}
+
+message JudgingAdminServiceCreateBuildingResponse {
+  string id = 1;
+  string hackathon_id = 2;
+  string name = 3;
+  google.protobuf.Timestamp created_at = 4;
+}
+
+message JudgingAdminServiceRenameBuildingRequest {
+  string building_id = 1 [(buf.validate.field).string.uuid = true];
+  // One to 120 characters once trimmed.
+  string name = 2;
+}
+
+message JudgingAdminServiceRenameBuildingResponse {
+  string id = 1;
+  string hackathon_id = 2;
+  string name = 3;
+  google.protobuf.Timestamp created_at = 4;
+}
+
+message JudgingAdminServiceDeleteBuildingRequest {
+  string building_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingAdminServiceDeleteBuildingResponse {
+  bool deleted = 1;
+}
+
+message JudgingAdminServiceCreateRoomRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // One to 120 characters once trimmed.
+  string name = 2;
+  // room (the default) or table.
+  optional string kind = 3 [(buf.validate.field).string = {
+    in: ["room", "table"]
+  }];
+  string challenge_id = 4 [(buf.validate.field).string.uuid = true];
+  optional string building_id = 5 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingAdminServiceCreateRoomResponse {
+  string id = 1;
+  string hackathon_id = 2;
+  string challenge_id = 3;
+  optional string building_id = 4;
+  string name = 5;
+  string kind = 6;
+  int32 display_order = 7;
+  optional google.protobuf.Timestamp archived_at = 8;
+  google.protobuf.Timestamp created_at = 9;
+}
+
+message JudgingAdminServiceCreateTablesRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string challenge_id = 2 [(buf.validate.field).string.uuid = true];
+  string building_id = 3 [(buf.validate.field).string.uuid = true];
+  int32 count = 4 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 200
+  }];
+  // Absent is one past the hall's highest table number.
+  optional int32 first_number = 5 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 9999
+  }];
+}
+
+message JudgingAdminServiceCreateTablesResponse {
+  int32 created = 1;
+  repeated int32 numbers = 2;
+}
+
+message JudgingAdminServiceUpdateRoomRequest {
+  string room_id = 1 [(buf.validate.field).string.uuid = true];
+  // One to 120 characters once trimmed.
+  optional string name = 2;
+  optional string kind = 3 [(buf.validate.field).string = {
+    in: ["room", "table"]
+  }];
+  optional string challenge_id = 4 [(buf.validate.field).string.uuid = true];
+  // Neither set leaves the building as it is.
+  oneof building {
+    string building_id = 5 [(buf.validate.field).string.uuid = true];
+    // Takes the room out of its building.
+    google.protobuf.Empty no_building = 6;
+  }
+  // The room's name typed out, to retire a live QR link when the challenge changes.
+  optional string confirmation = 7;
+}
+
+message JudgingAdminServiceUpdateRoomResponse {
+  JudgingAdminServiceRoom room = 1;
+  int32 signed_out = 2;
+  bool challenge_changes = 3;
+}
+
+message JudgingAdminServiceRoom {
+  string id = 1;
+  string hackathon_id = 2;
+  string challenge_id = 3;
+  optional string building_id = 4;
+  string name = 5;
+  string kind = 6;
+  int32 display_order = 7;
+  optional google.protobuf.Timestamp archived_at = 8;
+  google.protobuf.Timestamp created_at = 9;
+}
+
+message JudgingAdminServiceReorderRoomsRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  repeated string room_ids = 2 [(buf.validate.field).repeated = {
+    max_items: 2000
+    items: {string: {uuid: true}}
+  }];
+}
+
+message JudgingAdminServiceReorderRoomsResponse {
+  int32 reordered = 1;
+}
+
+message JudgingAdminServiceSetRoomArchivedRequest {
+  string room_id = 1 [(buf.validate.field).string.uuid = true];
+  bool archived = 2;
+}
+
+message JudgingAdminServiceSetRoomArchivedResponse {
+  JudgingAdminServiceRoom room = 1;
+  int32 signed_out = 2;
+}
+
+message JudgingAdminServiceArchiveRoomsRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  repeated string room_ids = 2 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 500
+    items: {string: {uuid: true}}
+  }];
+}
+
+message JudgingAdminServiceArchiveRoomsResponse {
+  int32 archived = 1;
+}
+
+message JudgingAdminServiceDeleteRoomRequest {
+  string room_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingAdminServiceDeleteRoomResponse {
+  bool deleted = 1;
+}
+
+// ---------------------------------------------------------------------------
+// Room links
+
+message JudgingAdminServiceGenerateRoomLinkRequest {
+  string room_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingAdminServiceGenerateRoomLinkResponse {
+  string link_id = 1;
+  google.protobuf.Timestamp created_at = 2;
+  string url = 3;
+  bool replaced = 4;
+  int32 guests_signed_out = 5;
+}
+
+message JudgingAdminServiceGenerateRoomLinksRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  repeated string room_ids = 2 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 500
+    items: {string: {uuid: true}}
+  }];
+}
+
+message JudgingAdminServiceGenerateRoomLinksResponse {
+  int32 issued = 1;
+}
+
+message JudgingAdminServiceAdmitGuestRequest {
+  string session_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingAdminServiceAdmitGuestResponse {
+  string session_id = 1;
+}
+
+message JudgingAdminServiceRevokeRoomLinkRequest {
+  string room_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingAdminServiceRevokeRoomLinkResponse {
+  bool revoked = 1;
+  int32 guests_signed_out = 2;
+}
+
+// ---------------------------------------------------------------------------
+// Rubric and switches
+
+message JudgingAdminServiceGetRubricRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingAdminServiceGetRubricResponse {
+  repeated JudgingAdminServiceRubricItem items = 1;
+  // Why the rubric cannot be edited; absent when it can.
+  optional string locked_because = 2;
+}
+
+message JudgingAdminServiceRubricItem {
+  string id = 1;
+  string hackathon_id = 2;
+  string kind = 3;
+  string label = 4;
+  optional string description = 5;
+  int32 display_order = 6;
+  bool required = 7;
+  optional string member_visibility = 8;
+  optional string guest_visibility = 9;
+  google.protobuf.Timestamp created_at = 10;
+}
+
+message JudgingAdminServiceSaveRubricRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  repeated JudgingAdminServiceRubricInput items = 2 [(buf.validate.field).repeated.max_items = 30];
+}
+
+message JudgingAdminServiceRubricInput {
+  // rating (1 to 5, always required) or response.
+  string kind = 1 [(buf.validate.field).string = {
+    in: ["rating", "response"]
+  }];
+  // One to 120 characters once trimmed.
+  string label = 2;
+  // At most 500 characters once trimmed.
+  optional string description = 3;
+  // A response only, required by default.
+  optional bool required = 4;
+  // A response only, and then needed: public, optional or private.
+  optional string guest_visibility = 5 [(buf.validate.field).string = {
+    in: ["public", "optional", "private"]
+  }];
+}
+
+message JudgingAdminServiceSaveRubricResponse {
+  repeated JudgingAdminServiceRubricItem items = 1;
+}
+
+message JudgingAdminServiceSetStateRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string state = 2 [(buf.validate.field).string = {
+    in: ["draft", "open", "closed"]
+  }];
+}
+
+message JudgingAdminServiceSetStateResponse {
+  string state = 1;
+  optional google.protobuf.Timestamp opened_at = 2;
+  optional google.protobuf.Timestamp closed_at = 3;
+}
+
+message JudgingAdminServiceSetShowAllScoresRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  bool show_all_scores = 2;
+}
+
+message JudgingAdminServiceSetShowAllScoresResponse {
+  bool show_all_scores = 1;
+}
+
+message JudgingAdminServiceSetLaunchRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // At least one of the two is needed.
+  optional bool itinerary_published = 2;
+  optional bool emergency_mode = 3;
+}
+
+message JudgingAdminServiceSetLaunchResponse {
+  bool itinerary_published = 1;
+  bool emergency_mode = 2;
+}
+
+// ---------------------------------------------------------------------------
+// Announcements and regrading
+
+message JudgingAdminServiceListAnnouncementsRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingAdminServiceListAnnouncementsResponse {
+  repeated JudgingAdminServiceAnnouncementView items = 1;
+}
+
+message JudgingAdminServiceAnnouncementView {
+  string id = 1;
+  optional string room_id = 2;
+  optional string room_name = 3;
+  string message = 4;
+  bool include_guests = 5;
+  bool is_urgent = 6;
+  google.protobuf.Timestamp created_at = 7;
+}
+
+message JudgingAdminServiceSetAnnouncementRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // Absent is the message for everyone.
+  optional string room_id = 2 [(buf.validate.field).string.uuid = true];
+  // One to 1000 characters once trimmed. Line breaks are allowed; other control
+  // characters are not.
+  string message = 3;
+  // True by default.
+  optional bool include_guests = 4;
+  optional bool is_urgent = 5;
+}
+
+message JudgingAdminServiceSetAnnouncementResponse {
+  string id = 1;
+  string hackathon_id = 2;
+  optional string room_id = 3;
+  string message = 4;
+  bool include_guests = 5;
+  bool is_urgent = 6;
+  optional string created_by_id = 7;
+  google.protobuf.Timestamp created_at = 8;
+  optional google.protobuf.Timestamp cleared_at = 9;
+}
+
+message JudgingAdminServiceClearAnnouncementRequest {
+  string announcement_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingAdminServiceClearAnnouncementResponse {
+  bool cleared = 1;
+}
+
+message JudgingAdminServiceReopenGradeRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string evaluation_id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingAdminServiceReopenGradeResponse {
+  bool reopened = 1;
+  int32 drafts = 2;
+  // Draft placings cleared with it: compute again once it is regraded.
+  int32 placings = 3;
+}
+
+// ---------------------------------------------------------------------------
+// Resets. Each takes the hackathon's name typed out, one to 255 characters once
+// trimmed.
+
+message JudgingAdminServiceDropEvaluationsRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string confirmation = 2;
+}
+
+message JudgingAdminServiceDropEvaluationsResponse {
+  int32 evaluations = 1;
+  int32 drafts = 2;
+  int32 placements = 3;
+}
+
+message JudgingAdminServiceResetProjectsRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string confirmation = 2;
+}
+
+message JudgingAdminServiceResetProjectsResponse {
+  int32 entries = 1;
+  int32 challenges = 2;
+}
+
+message JudgingAdminServiceDropRoomsRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string confirmation = 2;
+}
+
+message JudgingAdminServiceDropRoomsResponse {
+  int32 rooms = 1;
+  int32 announcements = 2;
+}
+
+message JudgingAdminServiceResetSetupRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string confirmation = 2;
+}
+
+message JudgingAdminServiceResetSetupResponse {
+  int32 groups = 1;
+  int32 rubric_items = 2;
+}
+
+message JudgingAdminServiceResetLaunchRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string confirmation = 2;
+}
+
+message JudgingAdminServiceResetLaunchResponse {
+  int32 claim_links = 1;
+  int32 unclaimed_members = 2;
+}
+
+message JudgingAdminServiceResetAllRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string confirmation = 2;
+}
+
+message JudgingAdminServiceResetAllResponse {
+  int32 entries = 1;
+  int32 challenges = 2;
+  int32 rooms = 3;
+  int32 judges = 4;
+  int32 evaluations = 5;
+  int32 drafts = 6;
+  bool schedule_dropped = 7;
+}
+
+// ---------------------------------------------------------------------------
+// The late-push check
+
+message JudgingAdminServiceGetRepoCheckRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingAdminServiceGetRepoCheckResponse {
+  bool enabled = 1;
+  int32 grace_minutes = 2;
+  optional google.protobuf.Timestamp last_run_at = 3;
+  bool running = 4;
+  bool judging_open = 5;
+  // Without a GitHub token, GitHub allows 60 requests an hour: one small edition.
+  bool has_token = 6;
+  google.protobuf.Timestamp deadline = 7;
+  // How many projects have been checked.
+  int32 checked = 8;
+  // Every project the check could not clear, undecided ones first.
+  repeated JudgingAdminServiceRepoFlag flagged = 9;
+}
+
+message JudgingAdminServiceRepoFlag {
+  string entry_id = 1;
+  string title = 2;
+  // When the project was removed from judging, if it was.
+  optional google.protobuf.Timestamp removed = 3;
+  optional string repo_owner = 4;
+  optional string repo_name = 5;
+  string outcome = 6;
+  optional google.protobuf.Timestamp pushed_at = 7;
+  optional JudgingAdminServiceRepoEvidence evidence = 8;
+  google.protobuf.Timestamp checked_at = 9;
+  string decision = 10;
+  optional google.protobuf.Timestamp decided_at = 11;
+  optional string note = 12;
+  bool removed_entry = 13;
+  repeated JudgingAdminServiceRepoPart repos = 14;
+  optional string last_outcome = 15;
+}
+
+// Commits and pushes after the deadline, shown for context and never decided on.
+message JudgingAdminServiceRepoEvidence {
+  repeated JudgingAdminServiceRepoCommit commits = 1;
+  repeated JudgingAdminServiceRepoPush pushes = 2;
+}
+
+message JudgingAdminServiceRepoCommit {
+  string sha = 1;
+  string message = 2;
+  optional string author = 3;
+  // An ISO 8601 time, as GitHub wrote it.
+  optional string committed_at = 4;
+  string url = 5;
+}
+
+message JudgingAdminServiceRepoPush {
+  // An ISO 8601 time, as GitHub wrote it.
+  string at = 1;
+  optional string ref = 2;
+  optional string pusher = 3;
+}
+
+// How one repo of a project fared.
+message JudgingAdminServiceRepoPart {
+  string owner = 1;
+  string repo = 2;
+  string outcome = 3;
+  // An ISO 8601 time, as GitHub wrote it.
+  optional string pushed_at = 4;
+  optional JudgingAdminServiceRepoEvidence evidence = 5;
+}
+
+message JudgingAdminServiceSetRepoCheckRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  optional bool enabled = 2;
+  // Minutes after the deadline a push still counts as on time.
+  optional int32 grace_minutes = 3 [(buf.validate.field).int32 = {
+    gte: 0
+    lte: 1440
+  }];
+}
+
+message JudgingAdminServiceSetRepoCheckResponse {
+  bool ok = 1;
+}
+
+message JudgingAdminServiceRunRepoCheckNowRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingAdminServiceRunRepoCheckNowResponse {
+  bool started = 1;
+  // False when the run was still going after the wait; what it finished is kept.
+  bool finished = 2;
+}
+
+message JudgingAdminServiceDecideRepoCheckRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string entry_id = 2 [(buf.validate.field).string.uuid = true];
+  string decision = 3 [(buf.validate.field).string = {
+    in: ["disqualified", "cleared"]
+  }];
+  // At most 500 characters once trimmed.
+  optional string note = 4;
+}
+
+message JudgingAdminServiceDecideRepoCheckResponse {
+  string decision = 1;
+}
+
+message JudgingAdminServiceReinstateRepoCheckRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string entry_id = 2 [(buf.validate.field).string.uuid = true];
+  // At most 500 characters once trimmed.
+  optional string note = 3;
+}
+
+message JudgingAdminServiceReinstateRepoCheckResponse {
+  string decision = 1;
+}

@@ -12,6 +12,7 @@ import { useState } from "react";
 import superjson from "superjson";
 import { trpc } from "@/lib/trpc";
 import { createAppQueryClient } from "@/lib/query-client";
+import { RpcProvider } from "@/lib/rpc/client";
 import { ConfirmHost } from "@query/ui/ConfirmDialog";
 import { AppThemeProvider } from "@/components/portal/AppThemeProvider";
 
@@ -42,7 +43,9 @@ export function Providers({
       <SessionProvider basePath="/api/auth" session={session}>
         <trpc.Provider client={trpcClient} queryClient={queryClient}>
           <QueryClientProvider client={queryClient}>
-            <HydrationBoundary state={state}>{children}</HydrationBoundary>
+            <RpcProvider>
+              <HydrationBoundary state={state}>{children}</HydrationBoundary>
+            </RpcProvider>
             <ConfirmHost />
           </QueryClientProvider>
         </trpc.Provider>

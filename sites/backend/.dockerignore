@@ -1,0 +1,4 @@
+# Keeps these out of the build context, so a change to one of them does not
+# invalidate the layer that copies the source.
+bin/
+tools/

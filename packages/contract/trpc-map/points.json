@@ -1,0 +1,97 @@
+{
+  "points.admin.adjust": {
+    "file": "query/v1/points_pb",
+    "service": "PointsService",
+    "method": "adminAdjust"
+  },
+  "points.admin.ledger": {
+    "file": "query/v1/points_pb",
+    "service": "PointsService",
+    "method": "adminLedger"
+  },
+  "points.admin.leaderboard": {
+    "file": "query/v1/points_pb",
+    "service": "PointsService",
+    "method": "adminLeaderboard"
+  },
+  "points.admin.attendance": {
+    "file": "query/v1/points_pb",
+    "service": "PointsService",
+    "method": "adminAttendance"
+  },
+  "points.store.settings": {
+    "file": "query/v1/points_pb",
+    "service": "PointsService",
+    "method": "storeSettings"
+  },
+  "points.store.updateSettings": {
+    "file": "query/v1/points_pb",
+    "service": "PointsService",
+    "method": "storeUpdateSettings"
+  },
+  "points.store.items": {
+    "file": "query/v1/points_pb",
+    "service": "PointsService",
+    "method": "storeItems"
+  },
+  "points.store.createItem": {
+    "file": "query/v1/points_pb",
+    "service": "PointsService",
+    "method": "storeCreateItem"
+  },
+  "points.store.updateItem": {
+    "file": "query/v1/points_pb",
+    "service": "PointsService",
+    "method": "storeUpdateItem"
+  },
+  "points.store.deleteItem": {
+    "file": "query/v1/points_pb",
+    "service": "PointsService",
+    "method": "storeDeleteItem"
+  },
+  "points.store.searchParticipants": {
+    "file": "query/v1/points_pb",
+    "service": "PointsService",
+    "method": "storeSearchParticipants"
+  },
+  "points.store.lookupParticipant": {
+    "file": "query/v1/points_pb",
+    "service": "PointsService",
+    "method": "storeLookupParticipant"
+  },
+  "points.store.purchase": {
+    "file": "query/v1/points_pb",
+    "service": "PointsService",
+    "method": "storePurchase"
+  },
+  "points.store.voidPurchase": {
+    "file": "query/v1/points_pb",
+    "service": "PointsService",
+    "method": "storeVoidPurchase"
+  },
+  "points.store.purchases": {
+    "file": "query/v1/points_pb",
+    "service": "PointsService",
+    "method": "storePurchases"
+  },
+  "points.me.summary": {
+    "file": "query/v1/points_pb",
+    "service": "PointsService",
+    "method": "mySummary"
+  },
+  "points.me.leaderboard": {
+    "file": "query/v1/points_pb",
+    "service": "PointsService",
+    "method": "myLeaderboard"
+  },
+  "points.me.store": {
+    "file": "query/v1/points_pb",
+    "service": "PointsService",
+    "method": "myStore"
+  },
+  "points.me.checkIn": {
+    "file": "query/v1/points_pb",
+    "service": "PointsService",
+    "method": "myCheckIn"
+  }
+}

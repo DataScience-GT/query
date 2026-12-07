@@ -1,0 +1,12 @@
+{
+  "hackathon.myDiscord": {
+    "file": "query/v1/discord_pb",
+    "service": "DiscordService",
+    "method": "myDiscord"
+  },
+  "hackathon.unlinkDiscord": {
+    "file": "query/v1/discord_pb",
+    "service": "DiscordService",
+    "method": "unlinkDiscord"
+  }
+}

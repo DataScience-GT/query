@@ -1,0 +1,61 @@
+syntax = "proto3";
+
+package query.v1;
+
+import "google/protobuf/timestamp.proto";
+import "query/v1/options.proto";
+
+service StatusService {
+  // Summary is what the /status page renders: a live database check and the
+  // uptime history, as rows. The page folds them into its headline.
+  rpc Summary(StatusServiceSummaryRequest) returns (StatusServiceSummaryResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+}
+
+message StatusServiceSummaryRequest {}
+
+message StatusServiceSummaryResponse {
+  google.protobuf.Timestamp generated_at = 1;
+  StatusServiceLive live = 2;
+  // False when the history could not be read; the charts then say so.
+  bool history_ok = 3;
+  // The last 24 hours, one row per five-minute bucket that had traffic, oldest
+  // first, summed across instances.
+  repeated StatusServiceBucket hours = 4;
+  // UTC days, oldest first: the 89 finished days before today, then today.
+  repeated StatusServiceDay days = 5;
+}
+
+// StatusServiceLive is one `select 1` taken while the call ran.
+message StatusServiceLive {
+  bool db_ok = 1;
+  int32 db_ms = 2;
+  google.protobuf.Timestamp checked_at = 3;
+}
+
+message StatusServiceBucket {
+  google.protobuf.Timestamp start = 1;
+  int32 requests = 2;
+  int32 errors = 3;
+  // The slowest instance's p95.
+  int32 p95_ms = 4;
+  // The slowest instance's p99; absent for rows from before p99 was recorded.
+  optional int32 p99_ms = 5;
+  bool db_ok = 6;
+  int32 db_ms = 7;
+}
+
+message StatusServiceDay {
+  // The UTC date, YYYY-MM-DD.
+  string day = 1;
+  int32 requests = 2;
+  int32 errors = 3;
+  int32 worst_p95_ms = 4;
+  // Absent when no bucket of the day recorded a p99.
+  optional int32 worst_p99_ms = 5;
+  int32 minutes_with_data = 6;
+  int32 minutes_db_down = 7;
+  int32 minutes_up = 8;
+}

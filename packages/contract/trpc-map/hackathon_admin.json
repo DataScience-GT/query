@@ -1,0 +1,67 @@
+{
+  "hackathon.adminGetAttendees": {
+    "file": "query/v1/hackathon_admin_pb",
+    "service": "HackathonAdminService",
+    "method": "adminGetAttendees"
+  },
+  "hackathon.adminGetAttendeeIds": {
+    "file": "query/v1/hackathon_admin_pb",
+    "service": "HackathonAdminService",
+    "method": "adminGetAttendeeIds"
+  },
+  "hackathon.exportAttendees": {
+    "file": "query/v1/hackathon_admin_pb",
+    "service": "HackathonAdminService",
+    "method": "exportAttendees"
+  },
+  "hackathon.adminApplicantSchools": {
+    "file": "query/v1/hackathon_admin_pb",
+    "service": "HackathonAdminService",
+    "method": "adminApplicantSchools"
+  },
+  "hackathon.updateParticipantStatus": {
+    "file": "query/v1/hackathon_admin_pb",
+    "service": "HackathonAdminService",
+    "method": "updateParticipantStatus"
+  },
+  "hackathon.waveStatus": {
+    "file": "query/v1/hackathon_admin_pb",
+    "service": "HackathonAdminService",
+    "method": "waveStatus"
+  },
+  "hackathon.acceptWave": {
+    "file": "query/v1/hackathon_admin_pb",
+    "service": "HackathonAdminService",
+    "method": "acceptWave"
+  },
+  "hackathon.sendMassAcceptanceEmails": {
+    "file": "query/v1/hackathon_admin_pb",
+    "service": "HackathonAdminService",
+    "method": "sendMassAcceptanceEmails"
+  },
+  "hackathon.batchUpdateParticipantStatus": {
+    "file": "query/v1/hackathon_admin_pb",
+    "service": "HackathonAdminService",
+    "method": "batchUpdateParticipantStatus"
+  },
+  "hackathon.analytics": {
+    "file": "query/v1/hackathon_admin_pb",
+    "service": "HackathonAdminService",
+    "method": "analytics"
+  },
+  "hackathon.listBans": {
+    "file": "query/v1/hackathon_admin_pb",
+    "service": "HackathonAdminService",
+    "method": "listBans"
+  },
+  "hackathon.banFromHackathons": {
+    "file": "query/v1/hackathon_admin_pb",
+    "service": "HackathonAdminService",
+    "method": "banFromHackathons"
+  },
+  "hackathon.liftHackathonBan": {
+    "file": "query/v1/hackathon_admin_pb",
+    "service": "HackathonAdminService",
+    "method": "liftHackathonBan"
+  }
+}

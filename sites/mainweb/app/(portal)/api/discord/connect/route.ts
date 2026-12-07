@@ -1,20 +1,13 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { db } from "@query/db";
-import { auth } from "@query/auth";
 import { siteOrigin } from "@query/core/server";
-import {
-  discordConfig,
-  resolveConnectTarget,
-  signState,
-} from "@query/api/discord";
 import { isUuid } from "@/lib/is-uuid";
 import { safeCallback } from "@/lib/safe-callback";
 import {
-  authSecret,
   backToPortal,
-  overLimit,
-  redirectUri,
+  discordService,
+  failed,
+  stateCookie,
 } from "@/lib/discord-route";
 
 export const runtime = "nodejs";
@@ -32,59 +25,40 @@ export const dynamic = "force-dynamic";
  *
  * A GET on purpose: it is a top-level navigation to discord.com, which the
  * CSP's form-action rule does not touch. It changes nothing here; the signed
- * state is what protects the callback.
+ * state is what protects the callback. Go checks the session, the limit and who
+ * may link, and signs the state; this sets it in a cookie and redirects.
  */
 export async function GET(request: NextRequest) {
-  const config = discordConfig();
-  const secret = authSecret();
-  if (!config || !secret || !db) {
-    return NextResponse.json({ error: "Not available" }, { status: 404 });
-  }
-
-  const session = await auth();
-  const userId = session?.user?.id;
-  if (!userId) {
-    const here = safeCallback(request.nextUrl.pathname + request.nextUrl.search);
-    const login = new URL("/login", siteOrigin());
-    if (here) login.searchParams.set("callbackUrl", here);
-    return NextResponse.redirect(login);
-  }
-
-  if (await overLimit(request, "connect", userId)) {
-    return backToPortal(null, { discord: "error", reason: "rate_limited" });
-  }
-
   const params = request.nextUrl.searchParams;
   const rawHackathon = params.get("hackathon");
-  const hackathonId =
-    rawHackathon && isUuid(rawHackathon) ? rawHackathon : null;
-  const target = await resolveConnectTarget(
-    db,
-    userId,
-    hackathonId,
-  );
-  if (!target) {
-    return backToPortal(null, { discord: "error", reason: "not_accepted" });
+  const ramadan = params.get("ramadan");
+
+  let link;
+  try {
+    link = await discordService(request).startLink({
+      hackathonId:
+        rawHackathon && isUuid(rawHackathon) ? rawHackathon : undefined,
+      ramadan: ramadan === "1" ? true : ramadan === "0" ? false : undefined,
+      then: params.get("then") === "invite" ? "invite" : "portal",
+    });
+  } catch (error) {
+    return failed(error, () => {
+      const here = safeCallback(
+        request.nextUrl.pathname + request.nextUrl.search,
+      );
+      const login = new URL("/login", siteOrigin());
+      if (here) login.searchParams.set("callbackUrl", here);
+      return NextResponse.redirect(login);
+    });
   }
 
-  const ramadan = params.get("ramadan");
-  const state = signState(
-    {
-      u: userId,
-      h: target.hackathon.id,
-      r: ramadan === "1" ? 1 : ramadan === "0" ? 0 : null,
-      t: params.get("then") === "invite" ? "invite" : "portal",
-    },
-    secret,
-  );
-
-  const authorize = new URL("https://discord.com/oauth2/authorize");
-  authorize.searchParams.set("response_type", "code");
-  authorize.searchParams.set("client_id", config.clientId);
-  authorize.searchParams.set("scope", "identify role_connections.write");
-  authorize.searchParams.set("prompt", "consent");
-  authorize.searchParams.set("redirect_uri", redirectUri());
-  authorize.searchParams.set("state", state);
-
-  return NextResponse.redirect(authorize);
+  if (!link.url || !link.state) {
+    return backToPortal(null, {
+      discord: "error",
+      reason: link.reason ?? "discord_error",
+    });
+  }
+  const response = NextResponse.redirect(link.url);
+  response.cookies.set(stateCookie(link.state));
+  return response;
 }
