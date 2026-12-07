@@ -1,6 +1,6 @@
 module github.com/DataScience-GT/query/sites/backend
 
-go 1.27
+go 1.27.0
 
 toolchain go1.27.4
 
@@ -11,6 +11,7 @@ require (
 	connectrpc.com/validate v0.9.0
 	github.com/gin-gonic/gin v1.12.0
 	github.com/jackc/pgx/v5 v5.13.0
+	github.com/nationallibraryofnorway/whatwg-url v0.9.1
 	github.com/pressly/goose/v3 v3.30.2
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/client_model v0.6.3
