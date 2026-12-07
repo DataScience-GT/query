@@ -12,9 +12,14 @@
     "typecheck": "tsrs --noEmit"
   },
   "dependencies": {
+    "@bufbuild/protobuf": "catalog:",
+    "@connectrpc/connect": "catalog:",
+    "@connectrpc/connect-query": "catalog:",
+    "@connectrpc/connect-web": "catalog:",
     "@google-cloud/storage": "^9.0.0",
     "@query/api": "workspace:*",
     "@query/auth": "workspace:*",
+    "@query/contract": "workspace:*",
     "@query/core": "workspace:*",
     "@query/db": "workspace:*",
     "@query/ui": "workspace:*",
