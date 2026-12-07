@@ -87,6 +87,12 @@ const (
 	logLines = 20
 	// logBytes is the end of the script's log that is ever kept.
 	logBytes = 16_384
+	// maxSolverBytes is the most the script may print, or the service answer with. A
+	// solution is well under 1 MB; the problem the service takes is capped at 8 MB.
+	maxSolverBytes = 16 << 20
+	// maxTokenBytes is the most of an identity token that is read. A real one is
+	// about 1 KB.
+	maxTokenBytes = 64 << 10
 )
 
 // How a run ended. A run prints a solution file in the first three.
@@ -315,9 +321,12 @@ func (r *Runner) runRemote(ctx context.Context, problem Runnable, seconds int) R
 		return stopped(err)
 	}
 	defer func() { _ = response.Body.Close() }()
-	text, err := io.ReadAll(response.Body)
+	text, err := io.ReadAll(io.LimitReader(response.Body, maxSolverBytes+1))
 	if err != nil {
 		return stopped(err)
+	}
+	if len(text) > maxSolverBytes {
+		return failed(tooMuch("The CP-SAT service answered with"), nil)
 	}
 
 	if response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden {
@@ -362,7 +371,7 @@ func (r *Runner) identityToken(ctx context.Context, origin string) (string, erro
 	if response.StatusCode < 200 || response.StatusCode > 299 {
 		return "", fmt.Errorf("the metadata server answered HTTP %d", response.StatusCode)
 	}
-	token, err := io.ReadAll(response.Body)
+	token, err := io.ReadAll(io.LimitReader(response.Body, maxTokenBytes))
 	return jstext.Trim(string(token)), err
 }
 
@@ -375,6 +384,25 @@ func (t *tail) Write(p []byte) (int, error) {
 		t.buf = t.buf[over:]
 	}
 	return len(p), nil
+}
+
+// capped keeps what is written to it up to maxSolverBytes and refuses the rest, which
+// ends the copy from the script's pipe: its next write breaks the pipe.
+type capped struct {
+	buf  bytes.Buffer
+	over bool
+}
+
+func (c *capped) Write(p []byte) (int, error) {
+	if c.buf.Len()+len(p) > maxSolverBytes {
+		c.over = true
+		return 0, errors.New("too much output")
+	}
+	return c.buf.Write(p)
+}
+
+func tooMuch(who string) string {
+	return fmt.Sprintf("%s more than %d MB, so this server stopped reading it.", who, maxSolverBytes>>20)
 }
 
 // signalNames are what a JavaScript process reports for the signals a crash gives.
@@ -416,18 +444,21 @@ func (r *Runner) runLocal(ctx context.Context, problem Runnable, seconds int) Ru
 	//nolint:gosec // G204: the Python and script are deployment configuration, not input.
 	cmd := exec.CommandContext(runCtx, r.python, "-I", r.script, file, "--time-limit", strconv.Itoa(seconds), "--workers", strconv.Itoa(min(4, runtime.NumCPU())))
 	cmd.Env = solverEnv()
-	var stdout bytes.Buffer
+	var stdout capped
 	var stderr tail
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	cmd.WaitDelay = 2 * time.Second
 	runErr := cmd.Run()
 	log := lastLines(strings.ToValidUTF8(string(stderr.buf), ""))
+	if stdout.over {
+		return failed(tooMuch("CP-SAT printed"), log)
+	}
 
 	switch exited := cmd.ProcessState != nil && cmd.ProcessState.Exited(); {
 	case exited:
 		code := cmd.ProcessState.ExitCode()
 		if status := statusOfExit(code); status != "" {
-			return Run{Status: status, Solution: stdout.String(), Log: log}
+			return Run{Status: status, Solution: stdout.buf.String(), Log: log}
 		}
 		return failed(stoppedWith(fmt.Sprintf("exit code %d", code), log), log)
 	case ctx.Err() != nil:

@@ -31,6 +31,7 @@ import (
 //	answer <status> <code>  print a solution for the problem it was given, with its
 //	                        hint as the placements, and exit with code
 //	exit <code>
+//	stdout <n>              print n bytes to stdout and exit 0
 //	env                     write the environment it started with to <script>.env,
 //	                        one JSON list of NAME=value
 //	hang                    run until killed
@@ -87,6 +88,10 @@ func fakeCPSAT(script, problemFile string) {
 		case "exit":
 			n, _ := strconv.Atoi(rest)
 			os.Exit(n)
+		case "stdout":
+			n, _ := strconv.Atoi(rest)
+			_, _ = os.Stdout.WriteString(strings.Repeat("x", n))
+			os.Exit(0)
 		case "env":
 			raw, _ := json.Marshal(os.Environ())
 			_ = os.WriteFile(script+".env", raw, 0o600) //nolint:gosec // G306: a test's file.
@@ -264,6 +269,14 @@ func TestRunnerRun(t *testing.T) {
 
 		if env := startedWith(t, script); len(env) != 0 {
 			t.Errorf("the script was given %d variables", len(env))
+		}
+	})
+
+	t.Run("fails a script that prints more than 16 MB", func(t *testing.T) {
+		r, _ := fakeRunner(t, "stdout "+strconv.Itoa(17<<20), 0)
+		run := r.Run(context.Background(), runnerProblem, CPSATSecondsDefault)
+		if run.Status != RunFailed || run.Solution != "" || !strings.Contains(run.Reason, "more than 16 MB") {
+			t.Errorf("got status %q, %d bytes, reason %q", run.Status, len(run.Solution), run.Reason)
 		}
 	})
 
@@ -582,6 +595,28 @@ func TestRunnerOnTheService(t *testing.T) {
 		}
 		if got := reason(t, hangUp); !strings.HasPrefix(got, "The CP-SAT service could not be reached: ") {
 			t.Errorf("hang up: %s", got)
+		}
+	})
+
+	t.Run("fails when the service answers with more than 16 MB", func(t *testing.T) {
+		run := fakeService(t, true, ended(0, strings.Repeat("x", 17<<20), "")).runner.Run(ctx, runnerProblem, CPSATSecondsDefault)
+		if run.Status != RunFailed || run.Solution != "" || !strings.Contains(run.Reason, "more than 16 MB") {
+			t.Errorf("got status %q, %d bytes, reason %q", run.Status, len(run.Solution), run.Reason)
+		}
+	})
+
+	t.Run("reads at most 64 KB of a metadata answer", func(t *testing.T) {
+		s := fakeService(t, true, ended(0, printed, ""))
+		metadata := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = io.WriteString(w, strings.Repeat("a", 1<<20))
+		}))
+		t.Cleanup(metadata.Close)
+		s.runner.metadata = metadata.URL
+
+		s.runner.Run(ctx, runnerProblem, CPSATSecondsDefault)
+
+		if posts := s.posted(); len(posts) != 1 || len(posts[0].header.Get("Authorization")) > 64<<10+len("Bearer ") {
+			t.Errorf("posts %d, token of %d bytes", len(posts), len(s.posted()[0].header.Get("Authorization")))
 		}
 	})
 
