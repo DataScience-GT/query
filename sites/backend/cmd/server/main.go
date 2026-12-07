@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/DataScience-GT/query/sites/backend/internal/db"
 )
@@ -59,11 +60,16 @@ func (p *probe) check(ctx context.Context) error {
 // routes. checkDB is the probe behind /healthz/db.
 //
 // A wrong method on a known path is 405, and a path that ends in a slash its
-// pattern does not is 404, not a redirect.
+// pattern does not is 404, not a redirect. A path is matched as it was sent, so
+// an encoded slash is not a separator, and plainPath refuses one that needs
+// cleaning. A route parameter is handed over as it was sent too, still escaped.
 func newEngine(checkDB func(context.Context) error) *gin.Engine {
 	engine := gin.New()
 	engine.HandleMethodNotAllowed = true
 	engine.RedirectTrailingSlash = false
+	engine.UseEscapedPath = true
+	engine.UnescapePathValues = false
+	engine.Use(plainPath)
 	getHead(engine, "/healthz", func(c *gin.Context) {
 		c.String(http.StatusOK, "ok")
 	})
@@ -105,8 +111,10 @@ func main() {
 	defer stop()
 
 	checkDB := func(context.Context) error { return errors.New("DATABASE_URL is not set") }
+	var pool *pgxpool.Pool
 	if url := os.Getenv("DATABASE_URL"); url != "" {
-		pool, err := db.Connect(ctx, url, os.Getenv)
+		var err error
+		pool, err = db.Connect(ctx, url, os.Getenv)
 		if err != nil {
 			slog.Error("database pool failed", "err", err)
 			os.Exit(1)
@@ -133,6 +141,10 @@ func main() {
 		gin.SetMode(gin.ReleaseMode)
 	}
 	engine := newEngine(checkDB)
+	if err := mountRPC(engine, pool); err != nil {
+		slog.Error("rpc setup failed", "err", err)
+		os.Exit(1)
+	}
 	slog.Info("listening", "addr", ln.Addr().String())
 	if err := run(ctx, ln, engine); err != nil {
 		slog.Error("server stopped", "err", err)

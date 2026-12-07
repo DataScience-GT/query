@@ -1,0 +1,64 @@
+package main
+
+import (
+	"net/http"
+	"os"
+	"strings"
+
+	"connectrpc.com/connect"
+	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/DataScience-GT/query/sites/backend/internal/auth"
+	"github.com/DataScience-GT/query/sites/backend/internal/gen/query/v1/queryv1connect"
+	"github.com/DataScience-GT/query/sites/backend/internal/rpc"
+	"github.com/DataScience-GT/query/sites/backend/internal/rpc/user"
+)
+
+// registerServices mounts every service on m. It returns an error when a method
+// has no access option, so the server never starts with an unguarded one.
+func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
+	for _, newHandler := range []func(...connect.HandlerOption) (string, http.Handler){
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return queryv1connect.NewUserServiceHandler(user.New(pool), opts...)
+		},
+	} {
+		if err := m.Register(newHandler); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// mountRPC serves the Connect services under rpc.Prefix, and the internal ones
+// under rpc.InternalPrefix. rpc.Mux routes by the full path, so Gin hands it each
+// whole subtree. A nil pool means no database, and every call is refused.
+func mountRPC(engine *gin.Engine, pool *pgxpool.Pool) error {
+	cfg := rpc.Config{Log: os.Stdout}
+	if pool != nil {
+		cfg.Store = auth.NewStore(pool)
+	}
+	m := rpc.NewMux(cfg)
+	if err := registerServices(m, pool); err != nil {
+		return err
+	}
+	engine.Any(rpc.Prefix+"/*path", gin.WrapH(m))
+	engine.Any(rpc.InternalPrefix+"/*path", gin.WrapH(m))
+	return nil
+}
+
+// plainPath answers 404 to a path that needs cleaning: an empty segment that is
+// not the last, a "." or ".." segment (also percent-encoded), or an encoded
+// slash. Gin routes a path as sent, so /rpc/../healthz would reach the /rpc
+// handler, and the Next proxy builds the path from what a browser sent. Nothing
+// is cleaned or redirected: the path is served as sent or not at all.
+func plainPath(c *gin.Context) {
+	segments := strings.Split(strings.TrimPrefix(strings.ToLower(c.Request.URL.EscapedPath()), "/"), "/")
+	for i, segment := range segments {
+		switch dots := strings.ReplaceAll(segment, "%2e", "."); {
+		case dots == "." || dots == "..", segment == "" && i < len(segments)-1, strings.Contains(segment, "%2f"):
+			c.AbortWithStatus(http.StatusNotFound)
+			return
+		}
+	}
+}
