@@ -1,0 +1,29 @@
+version: v2
+# Go lands in the backend module, TypeScript beside the client. Both are
+# committed, and CI regenerates them to prove they are fresh.
+managed:
+  enabled: true
+  override:
+    - file_option: go_package_prefix
+      value: github.com/DataScience-GT/query/sites/backend/internal/gen
+  # protovalidate's Go package is the module's own (buf.build/gen/go/...), so
+  # its go_package stays as published.
+  disable:
+    - module: buf.build/bufbuild/protovalidate
+plugins:
+  # The Go generators are `tool` directives in sites/backend/go.mod, so they
+  # share the runtime's pinned versions.
+  - local: [go, -C, ../../sites/backend, tool, protoc-gen-go]
+    out: ../../sites/backend/internal/gen
+    opt: paths=source_relative
+  - local: [go, -C, ../../sites/backend, tool, protoc-gen-connect-go]
+    out: ../../sites/backend/internal/gen
+    opt: paths=source_relative
+  - local: protoc-gen-es
+    out: src/gen
+    opt: target=ts
+    # The generated messages import buf/validate/validate_pb, so it is
+    # generated beside them.
+    include_imports: true
+inputs:
+  - directory: proto

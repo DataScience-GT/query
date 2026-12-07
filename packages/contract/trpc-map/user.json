@@ -1,0 +1,7 @@
+{
+  "user.me": {
+    "file": "query/v1/user_pb",
+    "service": "UserService",
+    "method": "me"
+  }
+}

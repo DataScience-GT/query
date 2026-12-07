@@ -1,0 +1,26 @@
+syntax = "proto3";
+
+package query.v1;
+
+import "query/v1/options.proto";
+
+service UserService {
+  // Me is the signed-in user with their profile (tRPC user.me).
+  rpc Me(UserServiceMeRequest) returns (UserServiceMeResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+}
+
+message UserServiceMeRequest {}
+
+message UserServiceMeResponse {
+  string id = 1;
+  string email = 2;
+  optional string name = 3;
+  optional string image = 4;
+  optional string bio = 5;
+  optional string website = 6;
+  optional string location = 7;
+  optional string gt_email = 8;
+}
