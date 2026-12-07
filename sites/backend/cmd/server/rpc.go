@@ -18,6 +18,7 @@ import (
 	"github.com/DataScience-GT/query/sites/backend/internal/gen/query/v1/queryv1connect"
 	"github.com/DataScience-GT/query/sites/backend/internal/guard"
 	"github.com/DataScience-GT/query/sites/backend/internal/judging"
+	"github.com/DataScience-GT/query/sites/backend/internal/judging/schedule"
 	"github.com/DataScience-GT/query/sites/backend/internal/mail"
 	"github.com/DataScience-GT/query/sites/backend/internal/ratelimit"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc"
@@ -32,6 +33,7 @@ import (
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/judge"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/judgingadmin"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/judgingdesk"
+	"github.com/DataScience-GT/query/sites/backend/internal/rpc/judgingschedule"
 	rpcpoints "github.com/DataScience-GT/query/sites/backend/internal/rpc/points"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/signin"
 	rpcstatus "github.com/DataScience-GT/query/sites/backend/internal/rpc/status"
@@ -51,6 +53,7 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 	desk := checkin.New(pool, audit.New(pool), d)
 	// Links in a notice outlive the request, so they use the configured address.
 	origin := judging.PortalOrigin(cmp.Or(os.Getenv("NEXTAUTH_URL"), os.Getenv("AUTH_URL")))
+	scheduler := judgingschedule.New(pool, audit.New(pool), schedule.NewRunner(os.Getenv))
 	for _, newHandler := range []func(...connect.HandlerOption) (string, http.Handler){
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewUserServiceHandler(user.New(pool), opts...)
@@ -104,8 +107,11 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 			return queryv1connect.NewJudgeServiceHandler(judge.New(pool, desk, d, mailer, origin), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
-			// The nil is the live re-balance the itinerary runs: the judging schedule wires it in.
-			return queryv1connect.NewJudgingDeskServiceHandler(judgingdesk.New(pool, os.Getenv("AUTH_SECRET"), nil), opts...)
+			// The itinerary re-balances the edition's judges when that is due, as the board does.
+			return queryv1connect.NewJudgingDeskServiceHandler(judgingdesk.New(pool, os.Getenv("AUTH_SECRET"), scheduler.RebalanceIfDue), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return queryv1connect.NewJudgingScheduleServiceHandler(scheduler, opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewJudgingAdminServiceHandler(judgingadmin.New(pool, mailer, os.Getenv), opts...)
