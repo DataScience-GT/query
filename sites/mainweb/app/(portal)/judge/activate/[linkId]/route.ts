@@ -1,20 +1,25 @@
+import type { NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import type { NextRequest } from "next/server";
-import { auth } from "@query/auth";
-import { db } from "@query/db";
-import {
-  JUDGING_GUEST_COOKIE,
-  activateRoomLink,
-  guestCookieOptions,
-} from "@query/api/judging-access";
 import { isUuid } from "@/lib/is-uuid";
+import { callerOf } from "@/lib/rpc/forward";
+import { CALL_TIMEOUT_MS } from "@/lib/rpc/shared";
+import { Code, ConnectError, createClient } from "@connectrpc/connect";
+
+import {
+  backendUrl,
+  createBackendTransport,
+  RPC_PREFIX,
+} from "@query/contract/backend";
+import { JudgingDeskService } from "@query/contract/gen/query/v1/judging_desk_pb";
+import { JUDGE_GUEST_COOKIE } from "@query/contract/headers";
 
 /**
- * Where a judging room's QR code lands. A signed-in judge is seated in the
- * room and goes to their desk; anyone else gets a guest session for that room
- * and goes to the guest desk to give a name. The redirects are relative so
- * they keep whatever host the proxy in front of us answered on.
+ * Where a judging room's QR code lands. A signed-in judge is seated in the room
+ * and goes to their desk; anyone else gets a guest session for that room and goes
+ * to the guest desk to give a name. Go decides which, as the person who scanned;
+ * this sets the cookie and redirects. The redirects are relative so they keep
+ * whatever host the proxy in front of us answered on.
  */
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,29 +35,43 @@ export async function GET(
   // The id goes into a uuid column; anything else is a mistyped link, not a 500.
   if (!sig || !isUuid(linkId)) redirect(DEAD_LINK);
 
-  if (!db) {
+  const judging = createClient(
+    JudgingDeskService,
+    createBackendTransport({
+      baseUrl: backendUrl(),
+      prefix: RPC_PREFIX,
+      timeoutMs: CALL_TIMEOUT_MS,
+      caller: () => callerOf(request.headers),
+    }),
+  );
+  let result;
+  try {
+    result = await judging.activateRoomLink({ linkId, sig });
+  } catch (error) {
+    // Go is not there, or has no database.
+    const { code } = ConnectError.from(error);
+    if (code !== Code.Unavailable && code !== Code.FailedPrecondition)
+      throw error;
     return new Response(
       "Judging is unavailable right now. Scan the QR code again in a minute.",
       { status: 503, headers: { "content-type": "text/plain; charset=utf-8" } },
     );
   }
 
-  const session = await auth();
-  const cookieStore = await cookies();
-  const result = await activateRoomLink(db, {
-    linkId,
-    sig,
-    userId: session?.user?.id ?? null,
-    userName: session?.user?.name ?? null,
-    guestToken: cookieStore.get(JUDGING_GUEST_COOKIE)?.value ?? null,
-  });
-
-  if (result.kind === "invalid") redirect(DEAD_LINK);
+  if (result.kind === "invalid" || !result.hackathonId) redirect(DEAD_LINK);
   if (result.kind === "member") redirect(`/judge/${result.hackathonId}`);
 
-  // No token means this browser already holds a live session for this room.
+  // No token means this browser already holds a live session for this room. The
+  // cookie is httpOnly because the desk never reads it, only Go does, and lax so it
+  // rides along when a camera app opens the QR code's link.
   if (result.token) {
-    cookieStore.set(JUDGING_GUEST_COOKIE, result.token, guestCookieOptions());
+    (await cookies()).set(JUDGE_GUEST_COOKIE, result.token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: result.cookieMaxAgeSeconds,
+    });
   }
   redirect(`/judge/guest/${result.hackathonId}`);
 }
