@@ -144,8 +144,12 @@ func (s *Service) makeAssignments(ctx context.Context, hackathonID string, j *ju
 	// With a run already going for the edition, the in-app assigner answers instead
 	// of a second CP-SAT process.
 	if s.cpsat.Available() && s.going.start(hackathonID) {
-		run := s.cpsat.Run(ctx, schedule.CPSATAssignmentProblem(plan.Inputs, plan.Placements, j.roster.Judges, plan.Keep), seconds)
-		s.going.end(hackathonID)
+		// Released by defer: a panic in the run must not leave the edition marked as
+		// running, with no way to start another.
+		run := func() schedule.Run {
+			defer s.going.end(hackathonID)
+			return s.cpsat.Run(ctx, schedule.CPSATAssignmentProblem(plan.Inputs, plan.Placements, j.roster.Judges, plan.Keep), seconds)
+		}()
 		if run.Status == schedule.RunSolved {
 			read, err := schedule.ReadCPSATAssignments(plan.Inputs, plan.Placements, j.roster.Judges, plan.Keep, run.Solution)
 			if err == nil {
