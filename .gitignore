@@ -141,3 +141,6 @@ id_ed25519
 # Firebase local state, which carries project ids and cached tokens.
 .firebase/
 .firebaserc.local
+
+# Test fixtures are source.
+!sites/backend/**/testdata/*.csv
