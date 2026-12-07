@@ -45,7 +45,7 @@ afterEach(() => {
 
 const call = (
   query = `?code=c0de&state=${STATE}`,
-  cookie = `authjs.session-token=tok-1; discord_link_state=${STATE}`,
+  cookie = `__Secure-authjs.session-token=tok-1; discord_link_state=${STATE}`,
 ) =>
   GET(
     new NextRequest(`https://query.example/api/discord/callback${query}`, {
@@ -126,8 +126,8 @@ describe("GET /api/discord/callback", () => {
 
   it("sends no state when the browser does not hold the one that came back", async () => {
     for (const cookie of [
-      "authjs.session-token=tok-1",
-      "authjs.session-token=tok-1; discord_link_state=another.state",
+      "__Secure-authjs.session-token=tok-1",
+      "__Secure-authjs.session-token=tok-1; discord_link_state=another.state",
     ]) {
       sent = [];
 

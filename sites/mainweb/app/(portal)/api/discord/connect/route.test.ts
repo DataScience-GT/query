@@ -45,7 +45,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-const call = (query = "", cookie = "authjs.session-token=tok-1") =>
+const call = (query = "", cookie = "__Secure-authjs.session-token=tok-1") =>
   GET(
     new NextRequest(`https://query.example/api/discord/connect${query}`, {
       headers: { cookie, "x-forwarded-for": "203.0.113.9" },
