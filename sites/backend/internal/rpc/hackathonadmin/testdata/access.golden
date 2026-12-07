@@ -1,0 +1,13 @@
+query.v1.HackathonAdminService.AdminGetAttendees ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
+query.v1.HackathonAdminService.AdminGetAttendeeIds ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
+query.v1.HackathonAdminService.ExportAttendees ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
+query.v1.HackathonAdminService.AdminApplicantSchools ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
+query.v1.HackathonAdminService.UpdateParticipantStatus ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=hackathon:*:participants,hackathon:*:analytics
+query.v1.HackathonAdminService.WaveStatus ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
+query.v1.HackathonAdminService.AcceptWave ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=hackathon:*
+query.v1.HackathonAdminService.SendMassAcceptanceEmails ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=
+query.v1.HackathonAdminService.BatchUpdateParticipantStatus ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=hackathon:*:participants,hackathon:*:analytics
+query.v1.HackathonAdminService.Analytics ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
+query.v1.HackathonAdminService.ListBans ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
+query.v1.HackathonAdminService.BanFromHackathons ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=hackathon:*
+query.v1.HackathonAdminService.LiftHackathonBan ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=hackathon:*

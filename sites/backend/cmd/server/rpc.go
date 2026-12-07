@@ -19,6 +19,7 @@ import (
 	"github.com/DataScience-GT/query/sites/backend/internal/ratelimit"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc"
 	rpcdiscord "github.com/DataScience-GT/query/sites/backend/internal/rpc/discord"
+	"github.com/DataScience-GT/query/sites/backend/internal/rpc/hackathonadmin"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/initiative"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/signin"
 	rpcstatus "github.com/DataScience-GT/query/sites/backend/internal/rpc/status"
@@ -32,7 +33,7 @@ import (
 // registerServices mounts every service on m. It returns an error when a method
 // has no access option, so the server never starts with an unguarded one.
 func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
-	mailer := mail.FromEnv(os.Getenv)
+	d, mailer := domain.FromEnv(pool, os.Getenv), mail.FromEnv(os.Getenv)
 	for _, newHandler := range []func(...connect.HandlerOption) (string, http.Handler){
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewUserServiceHandler(user.New(pool), opts...)
@@ -44,7 +45,10 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 			return queryv1connect.NewStatusServiceHandler(rpcstatus.New(pool), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
-			return queryv1connect.NewDiscordServiceHandler(rpcdiscord.New(pool, domain.FromEnv(pool, os.Getenv)), opts...)
+			return queryv1connect.NewDiscordServiceHandler(rpcdiscord.New(pool, d), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return queryv1connect.NewHackathonAdminServiceHandler(hackathonadmin.New(pool, d, mailer, os.Getenv), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewInitiativeServiceHandler(initiative.New(pool, mailer), opts...)
