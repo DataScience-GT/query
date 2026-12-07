@@ -18,7 +18,35 @@ import { convert, loadContract, report } from "./trpc-to-connect.ts";
 
 const root = path.resolve(import.meta.dirname, "../../..");
 const script = path.join(import.meta.dirname, "trpc-to-connect.ts");
-const contract = loadContract(path.join(root, "packages/contract"));
+
+/** A map of procedure to [generated file, service, method], as the trpc-map files hold. */
+const routesOf = (
+  entries: Record<string, [file: string, service: string, method: string]>,
+): Contract["routes"] =>
+  new Map(
+    Object.entries(entries).map(([procedure, [file, service, method]]) => [
+      procedure,
+      { file, service, method },
+    ]),
+  );
+
+/**
+ * The user service alone, so the cases hold whatever else packages/contract/trpc-map
+ * maps by now: anything outside it is unmapped here. Its generated code is the real
+ * user_pb that the typecheck cases compile against.
+ */
+const contract: Contract = {
+  routes: routesOf({
+    "user.me": ["query/v1/user_pb", "UserService", "me"],
+    "user.getPortalContext": [
+      "query/v1/user_pb",
+      "UserService",
+      "getPortalContext",
+    ],
+    "user.updateProfile": ["query/v1/user_pb", "UserService", "updateProfile"],
+  }),
+  generated: loadContract(path.join(root, "packages/contract")).generated,
+};
 const run = (source: string, file = "x.tsx", c: Contract = contract) =>
   convert(source, file, c);
 
@@ -27,28 +55,23 @@ const synthetic = (
   generated: Contract["generated"] = () => undefined,
 ): Contract => ({
   generated,
-  routes: new Map(
-    Object.entries({
-      "judging.admin.list": [
-        "query/v1/judging_admin_pb",
-        "JudgingAdminService",
-        "list",
-      ],
-      "judging.admin.get": [
-        "query/v1/judging_admin_pb",
-        "JudgingAdminService",
-        "get",
-      ],
-      "judging.desk.projects": [
-        "query/v1/judging_desk_pb",
-        "JudgingDeskService",
-        "projects",
-      ],
-    }).map(([procedure, [file, service, method]]) => [
-      procedure,
-      { file, service, method },
-    ]),
-  ),
+  routes: routesOf({
+    "judging.admin.list": [
+      "query/v1/judging_admin_pb",
+      "JudgingAdminService",
+      "list",
+    ],
+    "judging.admin.get": [
+      "query/v1/judging_admin_pb",
+      "JudgingAdminService",
+      "get",
+    ],
+    "judging.desk.projects": [
+      "query/v1/judging_desk_pb",
+      "JudgingDeskService",
+      "projects",
+    ],
+  }),
 });
 
 const SHAPES = [
@@ -549,13 +572,13 @@ describe("the command", () => {
     writeFileSync(path.join(dir, "nested/a.tsx"), source);
     writeFileSync(
       path.join(dir, "b.tsx"),
-      `import { trpc } from "@/lib/trpc";\nexport const q = () => trpc.points.me.summary.useQuery();\n`,
+      `import { trpc } from "@/lib/trpc";\nexport const q = () => trpc.fixture.unmapped.useQuery();\n`,
     );
     const out = cli("--dry-run", dir);
     expect(out).toContain("2 files read, 2 would change, 0 failed to parse");
     expect(out).toContain("rewrites: hook 2");
     expect(out).toContain(
-      "unmapped (no trpc-map entry): 1 uses of 1 procedures (points 1)",
+      "unmapped (no trpc-map entry): 1 uses of 1 procedures (fixture 1)",
     );
     expect(readFileSync(path.join(dir, "nested/a.tsx"), "utf8")).toBe(source);
   });
