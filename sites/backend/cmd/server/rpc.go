@@ -30,6 +30,7 @@ import (
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/hackathoncontent"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/initiative"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/judge"
+	"github.com/DataScience-GT/query/sites/backend/internal/rpc/judgingadmin"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/judgingdesk"
 	rpcpoints "github.com/DataScience-GT/query/sites/backend/internal/rpc/points"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/signin"
@@ -105,6 +106,9 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			// The nil is the live re-balance the itinerary runs: the judging schedule wires it in.
 			return queryv1connect.NewJudgingDeskServiceHandler(judgingdesk.New(pool, os.Getenv("AUTH_SECRET"), nil), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return queryv1connect.NewJudgingAdminServiceHandler(judgingadmin.New(pool, mailer, os.Getenv), opts...)
 		},
 	} {
 		if err := m.Register(newHandler); err != nil {
