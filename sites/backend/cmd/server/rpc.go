@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/DataScience-GT/query/sites/backend/internal/audit"
 	"github.com/DataScience-GT/query/sites/backend/internal/auth"
 	"github.com/DataScience-GT/query/sites/backend/internal/cache"
 	"github.com/DataScience-GT/query/sites/backend/internal/gen/query/v1/queryv1connect"
@@ -50,6 +51,7 @@ func mountRPC(engine *gin.Engine, pool *pgxpool.Pool) error {
 		cfg.Link = upstash.FromEnv(os.Getenv)
 		cfg.Cache = cache.New(cache.Options{Link: cfg.Link})
 		cfg.Events = guard.NewEvents(guard.AuditSink{DB: pool})
+		cfg.Events.AfterFlush = audit.New(pool).MaybePrune
 	}
 	m := rpc.NewMux(cfg)
 	if err := registerServices(m, pool); err != nil {

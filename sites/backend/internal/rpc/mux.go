@@ -19,8 +19,8 @@ import (
 	"github.com/DataScience-GT/query/sites/backend/internal/auth"
 	"github.com/DataScience-GT/query/sites/backend/internal/cache"
 	queryv1 "github.com/DataScience-GT/query/sites/backend/internal/gen/query/v1"
-	"github.com/DataScience-GT/query/sites/backend/internal/metrics"
 	"github.com/DataScience-GT/query/sites/backend/internal/guard"
+	"github.com/DataScience-GT/query/sites/backend/internal/metrics"
 	"github.com/DataScience-GT/query/sites/backend/internal/ratelimit"
 	"github.com/DataScience-GT/query/sites/backend/internal/upstash"
 )
