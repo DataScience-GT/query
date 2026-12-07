@@ -1,0 +1,790 @@
+syntax = "proto3";
+
+package query.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "query/v1/options.proto";
+
+// JudgingDeskService is the judge's desk at a hackathon: where a judge sits, what
+// they judge, the evaluation editor and their private shortlist. A judge is a
+// signed-in member an organizer approved, or a guest who scanned a room's QR code
+// and was let in, so every method is ACCESS_PUBLIC and the handler works out who is
+// calling from the session and the guest cookie (tRPC judging.desk.*).
+//
+// Every method names its edition. Reads are polled (the desk every 15 s,
+// announcements every 30 s, the heartbeat every minute), so nothing here is cached
+// and no write evicts anything. A method that writes is refused for a member staff
+// have not checked in, except the three that only give back what the judge holds:
+// LeaveRoom, Heartbeat and ReleaseGrading.
+service JudgingDeskService {
+  // Context is who is at the desk, which edition, which room, and where judging
+  // stands (judging.desk.context). A guest who has not given a name gets
+  // needs_name and little else, and one not yet let in gets admitted false.
+  rpc Context(JudgingDeskServiceContextRequest) returns (JudgingDeskServiceContextResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // SetGuestName is the guest name gate (judging.desk.setGuestName): it creates the
+  // guest's judge row and seats them in the room their QR code opened.
+  rpc SetGuestName(JudgingDeskServiceSetGuestNameRequest) returns (JudgingDeskServiceSetGuestNameResponse) {
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // Rooms is the open rooms and tables to sit at (judging.desk.rooms). A guest sees
+  // only their own.
+  rpc Rooms(JudgingDeskServiceRoomsRequest) returns (JudgingDeskServiceRoomsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // JoinRoom seats a member judge at a room or table (judging.desk.joinRoom).
+  rpc JoinRoom(JudgingDeskServiceJoinRoomRequest) returns (JudgingDeskServiceJoinRoomResponse) {
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // LeaveRoom ends a member judge's seat (judging.desk.leaveRoom).
+  rpc LeaveRoom(JudgingDeskServiceLeaveRoomRequest) returns (JudgingDeskServiceLeaveRoomResponse) {
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // Heartbeat tells organizers the judge is still in the room (judging.desk.heartbeat).
+  // For a judge whose check-in was undone it ends the seat instead of keeping it
+  // alive, so a heartbeat never shows someone in a room they have no check-in to be
+  // in.
+  rpc Heartbeat(JudgingDeskServiceHeartbeatRequest) returns (JudgingDeskServiceHeartbeatResponse) {
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // Announcements is the edition-wide message and the judge's room's, edition-wide
+  // first (judging.desk.announcements). A guest sees only what organizers marked for
+  // guests.
+  rpc Announcements(JudgingDeskServiceAnnouncementsRequest) returns (JudgingDeskServiceAnnouncementsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // Projects is the projects to judge for one challenge (judging.desk.projects).
+  // Open ones come first, then those another judge holds or has graded, each with
+  // where it stands for the caller and never which judge.
+  rpc Projects(JudgingDeskServiceProjectsRequest) returns (JudgingDeskServiceProjectsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // Itinerary is the presentations assigned to the judge that have not ended,
+  // soonest first (judging.desk.itinerary).
+  rpc Itinerary(JudgingDeskServiceItineraryRequest) returns (JudgingDeskServiceItineraryResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // Project is one project as the evaluation editor needs it (judging.desk.project):
+  // the rubric, the judge's draft or evaluation, whether they can write and against
+  // what deadline, and scores once they may see them.
+  rpc Project(JudgingDeskServiceProjectRequest) returns (JudgingDeskServiceProjectResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // NextProject is the next project for the judge to grade (judging.desk.nextProject),
+  // in the order their queue sends them.
+  rpc NextProject(JudgingDeskServiceNextProjectRequest) returns (JudgingDeskServiceNextProjectResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // StartGrading opens a project to grade it (judging.desk.startGrading): it runs the
+  // checks a first save would and, when they pass, creates or touches the judge's
+  // draft so the hold starts as the project opens.
+  rpc StartGrading(JudgingDeskServiceStartGradingRequest) returns (JudgingDeskServiceStartGradingResponse) {
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // ReleaseGrading gives back a project the judge opened and never saved to
+  // (judging.desk.releaseGrading).
+  rpc ReleaseGrading(JudgingDeskServiceReleaseGradingRequest) returns (JudgingDeskServiceReleaseGradingResponse) {
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // SaveDraft is the autosave (judging.desk.saveDraft). A save from a stale window is
+  // refused rather than overwriting.
+  rpc SaveDraft(JudgingDeskServiceSaveDraftRequest) returns (JudgingDeskServiceSaveDraftResponse) {
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // Submit submits an evaluation, or a new revision of one (judging.desk.submit).
+  rpc Submit(JudgingDeskServiceSubmitRequest) returns (JudgingDeskServiceSubmitResponse) {
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // MyEvaluations is everything the judge has submitted in the edition, newest first
+  // (judging.desk.myEvaluations).
+  rpc MyEvaluations(JudgingDeskServiceMyEvaluationsRequest) returns (JudgingDeskServiceMyEvaluationsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // DeliberationList is the judge's private shortlist (judging.desk.deliberation.list).
+  rpc DeliberationList(JudgingDeskServiceDeliberationListRequest) returns (JudgingDeskServiceDeliberationListResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // DeliberationAddSection adds a section (judging.desk.deliberation.addSection).
+  rpc DeliberationAddSection(JudgingDeskServiceDeliberationAddSectionRequest) returns (JudgingDeskServiceDeliberationAddSectionResponse) {
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // DeliberationRenameSection renames a section (judging.desk.deliberation.renameSection).
+  rpc DeliberationRenameSection(JudgingDeskServiceDeliberationRenameSectionRequest) returns (JudgingDeskServiceDeliberationRenameSectionResponse) {
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // DeliberationRemoveSection removes a section with its projects and notes
+  // (judging.desk.deliberation.removeSection).
+  rpc DeliberationRemoveSection(JudgingDeskServiceDeliberationRemoveSectionRequest) returns (JudgingDeskServiceDeliberationRemoveSectionResponse) {
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // DeliberationReorderSections puts the sections in the order given
+  // (judging.desk.deliberation.reorderSections).
+  rpc DeliberationReorderSections(JudgingDeskServiceDeliberationReorderSectionsRequest) returns (JudgingDeskServiceDeliberationReorderSectionsResponse) {
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // DeliberationAdd puts a project the judge has finished on the shortlist
+  // (judging.desk.deliberation.add).
+  rpc DeliberationAdd(JudgingDeskServiceDeliberationAddRequest) returns (JudgingDeskServiceDeliberationAddResponse) {
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // DeliberationRemove takes a project off the shortlist (judging.desk.deliberation.remove).
+  rpc DeliberationRemove(JudgingDeskServiceDeliberationRemoveRequest) returns (JudgingDeskServiceDeliberationRemoveResponse) {
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // DeliberationMove moves a project, note and all, to the end of another section
+  // (judging.desk.deliberation.move).
+  rpc DeliberationMove(JudgingDeskServiceDeliberationMoveRequest) returns (JudgingDeskServiceDeliberationMoveResponse) {
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // DeliberationReorder puts a section's projects in the order given
+  // (judging.desk.deliberation.reorder).
+  rpc DeliberationReorder(JudgingDeskServiceDeliberationReorderRequest) returns (JudgingDeskServiceDeliberationReorderResponse) {
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // DeliberationSetNote sets the note on a shortlisted project
+  // (judging.desk.deliberation.setNote).
+  rpc DeliberationSetNote(JudgingDeskServiceDeliberationSetNoteRequest) returns (JudgingDeskServiceDeliberationSetNoteResponse) {
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // ActivateRoomLink is what scanning a room's QR code does, for the Next route
+  // /judge/activate/<link>, which sets the guest cookie and redirects. A signed-in
+  // member judge is seated in the room; anyone else gets a guest session, unless
+  // the browser already holds a live one from the same link. Not a tRPC procedure.
+  rpc ActivateRoomLink(JudgingDeskServiceActivateRoomLinkRequest) returns (JudgingDeskServiceActivateRoomLinkResponse) {
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+}
+
+// JudgingDeskServiceChallenge is the challenge a judge is evaluating.
+message JudgingDeskServiceChallenge {
+  string id = 1;
+  string label = 2;
+  // How it is judged: scheduled, unscheduled or remote.
+  string mode = 3;
+}
+
+// JudgingDeskServiceTag is a challenge a project opted into.
+message JudgingDeskServiceTag {
+  string id = 1;
+  string label = 2;
+}
+
+// JudgingDeskServiceRoom is a room or table. your_track is set by Rooms only.
+message JudgingDeskServiceRoom {
+  string id = 1;
+  string name = 2;
+  string kind = 3;
+  optional string building_name = 4;
+  string challenge_id = 5;
+  string challenge_label = 6;
+  string mode = 7;
+  // The room serves the track the judge applied for, by its challenge or the group
+  // that challenge sits in.
+  bool your_track = 8;
+}
+
+// JudgingDeskServiceAnswer is a written response and whether the team may read it.
+message JudgingDeskServiceAnswer {
+  string value = 1 [(buf.validate.field).cel = {
+    id: "judging_desk.answer_length"
+    message: "Keep each answer under 2000 characters."
+    expression: "this.size() <= 2000"
+  }];
+  bool is_public = 2;
+}
+
+message JudgingDeskServiceContextRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingDeskServiceContextResponse {
+  // member or guest.
+  string kind = 1;
+  // A guest who has not given a name yet.
+  bool needs_name = 2;
+  // A guest an organizer has let in, or any member.
+  bool admitted = 3;
+  // A member only: whether staff have checked them in at the registration desk, and
+  // the pass id their pass carries. The pass id is absent for staff with no roster
+  // row, who have nothing to scan.
+  optional JudgingDeskServiceCheckIn check_in = 4;
+  optional JudgingDeskServiceJudge judge = 5;
+  JudgingDeskServiceHackathon hackathon = 6;
+  // draft, open or closed.
+  string state = 7;
+  bool show_all_scores = 8;
+  optional JudgingDeskServiceRoom room = 9;
+  // The challenges the judge may pick.
+  repeated JudgingDeskServiceContextChallenge challenges = 10;
+  google.protobuf.Timestamp server_now = 11;
+}
+
+message JudgingDeskServiceCheckIn {
+  bool checked_in = 1;
+  optional string pass_id = 2;
+}
+
+message JudgingDeskServiceJudge {
+  string id = 1;
+  string display_name = 2;
+}
+
+message JudgingDeskServiceHackathon {
+  string id = 1;
+  string name = 2;
+}
+
+message JudgingDeskServiceContextChallenge {
+  string id = 1;
+  string label = 2;
+  optional string parent_id = 3;
+  bool is_general = 4;
+  bool is_group = 5;
+  string mode = 6;
+}
+
+message JudgingDeskServiceSetGuestNameRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // 1 to 80 characters once trimmed: "Enter your name."
+  string display_name = 2;
+}
+
+message JudgingDeskServiceSetGuestNameResponse {
+  string judge_id = 1;
+  string display_name = 2;
+}
+
+message JudgingDeskServiceRoomsRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingDeskServiceRoomsResponse {
+  optional string current_room_id = 1;
+  repeated JudgingDeskServiceRoom rooms = 2;
+}
+
+message JudgingDeskServiceJoinRoomRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string room_id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingDeskServiceJoinRoomResponse {
+  string room_id = 1;
+}
+
+message JudgingDeskServiceLeaveRoomRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingDeskServiceLeaveRoomResponse {
+  bool left = 1;
+}
+
+message JudgingDeskServiceHeartbeatRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingDeskServiceHeartbeatResponse {
+  // The room the seat is still in, absent when there is none or the judge is not
+  // checked in.
+  optional string room_id = 1;
+}
+
+message JudgingDeskServiceAnnouncementsRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingDeskServiceAnnouncementsResponse {
+  repeated JudgingDeskServiceAnnouncement items = 1;
+}
+
+message JudgingDeskServiceAnnouncement {
+  string id = 1;
+  string message = 2;
+  bool is_urgent = 3;
+  // Absent for the edition-wide message.
+  optional string room_id = 4;
+  optional string room_name = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message JudgingDeskServiceProjectsRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  optional string challenge_id = 2 [(buf.validate.field).string.uuid = true];
+  // At most 100 characters once trimmed.
+  optional string search = 3;
+  // Left out, true: projects the judge has judged are hidden.
+  optional bool hide_judged = 4;
+  // Left out, true: only projects presenting in the judge's room.
+  optional bool in_my_room_only = 5;
+  // scheduled (the default) or title.
+  optional string sort = 6 [(buf.validate.field).string = {
+    in: ["scheduled", "title"]
+  }];
+}
+
+message JudgingDeskServiceProjectsResponse {
+  JudgingDeskServiceChallenge challenge = 1;
+  // Why the room filter is or is not applied: off, untimed, no-room or applied.
+  string room_filter = 2;
+  google.protobuf.Timestamp server_now = 3;
+  // Projects the judge has judged, whether or not they are listed.
+  int32 judged_count = 4;
+  repeated JudgingDeskServiceProjectItem projects = 5;
+}
+
+message JudgingDeskServiceProjectItem {
+  string id = 1;
+  string title = 2;
+  int32 participant_count = 3;
+  repeated JudgingDeskServiceTag challenges = 4;
+  // A bare marker that organizers flagged the team, never who or why.
+  bool flagged = 5;
+  optional JudgingDeskServicePresentation presentation = 6;
+  optional JudgingDeskServiceMyEvaluation my_evaluation = 7;
+  // The judge has saved to a draft of it.
+  bool has_draft = 8;
+  // mine, graded, in_progress, reserved or open. Never which judge.
+  string grading = 9;
+  // When a reserved project opens to this judge.
+  optional google.protobuf.Timestamp reserved_until = 10;
+  bool assigned_to_you = 11;
+}
+
+message JudgingDeskServicePresentation {
+  string id = 1;
+  string room_id = 2;
+  string room_name = 3;
+  optional string building_name = 4;
+  google.protobuf.Timestamp starts_at = 5;
+  google.protobuf.Timestamp deadline_at = 6;
+  google.protobuf.Timestamp ends_at = 7;
+}
+
+message JudgingDeskServiceMyEvaluation {
+  int32 revision = 1;
+  // It counts, as placings count it: every rating is in.
+  bool counted = 2;
+}
+
+message JudgingDeskServiceItineraryRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingDeskServiceItineraryResponse {
+  repeated JudgingDeskServiceItineraryItem presentations = 1;
+  google.protobuf.Timestamp server_now = 2;
+}
+
+message JudgingDeskServiceItineraryItem {
+  string id = 1;
+  string entry_id = 2;
+  string challenge_id = 3;
+  string title = 4;
+  string room_id = 5;
+  string room_name = 6;
+  string room_kind = 7;
+  optional string building_name = 8;
+  google.protobuf.Timestamp starts_at = 9;
+  google.protobuf.Timestamp deadline_at = 10;
+  string challenge_label = 11;
+  // Graded by anyone: nothing is left to do for it.
+  bool graded = 12;
+  // Another judge started it after the takeover time.
+  bool taken_over = 13;
+  bool in_room = 14;
+}
+
+message JudgingDeskServiceProjectRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string entry_id = 2 [(buf.validate.field).string.uuid = true];
+  optional string challenge_id = 3 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingDeskServiceProjectResponse {
+  JudgingDeskServiceEntry entry = 1;
+  JudgingDeskServiceChallenge challenge = 2;
+  repeated JudgingDeskServiceRubricItem rubric = 3;
+  optional JudgingDeskServiceEvaluation evaluation = 4;
+  optional JudgingDeskServiceDraft draft = 5;
+  // mine, graded, in_progress, reserved or open: where the project stands for the
+  // judge. Never which judge.
+  string grading = 6;
+  JudgingDeskServiceAccess access = 7;
+  optional JudgingDeskServiceProjectPresentation presentation = 8;
+  optional JudgingDeskServiceScores scores = 9;
+  google.protobuf.Timestamp server_now = 10;
+}
+
+message JudgingDeskServiceEntry {
+  string id = 1;
+  string title = 2;
+  string description = 3;
+  optional string submission_url = 4;
+  repeated string demo_links = 5;
+  optional string video_url = 6;
+  repeated string technologies = 7;
+  int32 participant_count = 8;
+  // Names only.
+  repeated string members = 9;
+  repeated JudgingDeskServiceTag challenges = 10;
+  bool flagged = 11;
+}
+
+message JudgingDeskServiceRubricItem {
+  string id = 1;
+  // rating or response.
+  string kind = 2;
+  string label = 3;
+  optional string description = 4;
+  bool required = 5;
+  // Who will read a response: public, optional or private. Absent for a rating.
+  optional string visibility = 6;
+}
+
+message JudgingDeskServiceEvaluation {
+  string id = 1;
+  int32 revision = 2;
+  bool is_complete = 3;
+  google.protobuf.Timestamp submitted_at = 4;
+  optional google.protobuf.Timestamp auto_submitted_at = 5;
+  google.protobuf.Timestamp updated_at = 6;
+  map<string, int32> ratings = 7;
+  map<string, JudgingDeskServiceAnswer> responses = 8;
+  // The mean of the ratings once every rating is in.
+  optional double score = 9;
+}
+
+message JudgingDeskServiceDraft {
+  map<string, int32> ratings = 1;
+  map<string, JudgingDeskServiceAnswer> responses = 2;
+  int32 revision = 3;
+  optional google.protobuf.Timestamp deadline_at = 4;
+  google.protobuf.Timestamp updated_at = 5;
+}
+
+// JudgingDeskServiceAccess is whether the judge may write now, and why not.
+message JudgingDeskServiceAccess {
+  string judging_state = 1;
+  bool can_edit = 2;
+  optional string reason = 3;
+  // Shut because another judge graded the project or is grading it.
+  bool graded_elsewhere = 4;
+  optional google.protobuf.Timestamp deadline_at = 5;
+  optional google.protobuf.Timestamp opens_at = 6;
+  // Shut because the presentation's deadline passed: scores are final.
+  bool ended = 7;
+  // Shut only because the judge is not in the room that serves the challenge.
+  bool needs_room = 8;
+}
+
+message JudgingDeskServiceProjectPresentation {
+  google.protobuf.Timestamp starts_at = 1;
+  google.protobuf.Timestamp deadline_at = 2;
+  google.protobuf.Timestamp ends_at = 3;
+  string room_name = 4;
+  optional string building_name = 5;
+}
+
+message JudgingDeskServiceScores {
+  JudgingDeskServiceScore challenge = 1;
+  // Members only: guests never see the score across challenges.
+  optional JudgingDeskServiceScore overall = 2;
+}
+
+message JudgingDeskServiceScore {
+  // Absent when no counted evaluation has a rating.
+  optional double score = 1;
+  int32 count = 2;
+}
+
+message JudgingDeskServiceNextProjectRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  optional string challenge_id = 2 [(buf.validate.field).string.uuid = true];
+  // Projects the judge turned down, at most 20.
+  repeated string skip = 3 [(buf.validate.field).repeated = {
+    max_items: 20
+    items: {string: {uuid: true}}
+  }];
+}
+
+message JudgingDeskServiceNextProjectResponse {
+  JudgingDeskServiceChallenge challenge = 1;
+  optional string entry_id = 2;
+  // The challenge is scheduled and the judge is not seated in a room that serves it.
+  bool needs_room = 3;
+  // Every project on offer was skipped.
+  bool all_skipped = 4;
+}
+
+message JudgingDeskServiceStartGradingRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string entry_id = 2 [(buf.validate.field).string.uuid = true];
+  optional string challenge_id = 3 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingDeskServiceStartGradingResponse {
+  // False when the judge already graded the project and there is nothing to hold.
+  bool held = 1;
+  int32 revision = 2;
+  optional google.protobuf.Timestamp deadline_at = 3;
+}
+
+message JudgingDeskServiceReleaseGradingRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string entry_id = 2 [(buf.validate.field).string.uuid = true];
+  optional string challenge_id = 3 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingDeskServiceReleaseGradingResponse {
+  bool released = 1;
+}
+
+message JudgingDeskServiceSaveDraftRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string entry_id = 2 [(buf.validate.field).string.uuid = true];
+  string challenge_id = 3 [(buf.validate.field).string.uuid = true];
+  map<string, int32> ratings = 4 [(buf.validate.field).map = {
+    keys: {string: {uuid: true}}
+    values: {int32: {gte: 1, lte: 5}}
+  }];
+  map<string, JudgingDeskServiceAnswer> responses = 5 [(buf.validate.field).map.keys.string.uuid = true];
+  // The draft revision the editor last saw, 0 for none.
+  int32 revision = 6 [(buf.validate.field).int32.gte = 0];
+}
+
+message JudgingDeskServiceSaveDraftResponse {
+  int32 revision = 1;
+  optional google.protobuf.Timestamp deadline_at = 2;
+  google.protobuf.Timestamp saved_at = 3;
+}
+
+message JudgingDeskServiceSubmitRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string entry_id = 2 [(buf.validate.field).string.uuid = true];
+  string challenge_id = 3 [(buf.validate.field).string.uuid = true];
+  map<string, int32> ratings = 4 [(buf.validate.field).map = {
+    keys: {string: {uuid: true}}
+    values: {int32: {gte: 1, lte: 5}}
+  }];
+  map<string, JudgingDeskServiceAnswer> responses = 5 [(buf.validate.field).map.keys.string.uuid = true];
+  // The revision the editor shows, 0 for a first submission.
+  int32 expected_revision = 6 [(buf.validate.field).int32.gte = 0];
+}
+
+message JudgingDeskServiceSubmitResponse {
+  string evaluation_id = 1;
+  int32 revision = 2;
+  bool is_complete = 3;
+  optional double score = 4;
+}
+
+message JudgingDeskServiceMyEvaluationsRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingDeskServiceMyEvaluationsResponse {
+  repeated JudgingDeskServiceSubmitted items = 1;
+}
+
+message JudgingDeskServiceSubmitted {
+  string id = 1;
+  string entry_id = 2;
+  string challenge_id = 3;
+  string challenge_label = 4;
+  string title = 5;
+  int32 revision = 6;
+  bool is_complete = 7;
+  google.protobuf.Timestamp submitted_at = 8;
+  optional google.protobuf.Timestamp auto_submitted_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
+  // The project was withdrawn after the judge graded it.
+  bool withdrawn = 11;
+  map<string, int32> ratings = 12;
+  map<string, JudgingDeskServiceAnswer> responses = 13;
+  // Shown once the evaluation counts, as placings count it.
+  optional double score = 14;
+}
+
+message JudgingDeskServiceDeliberationListRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingDeskServiceDeliberationListResponse {
+  repeated JudgingDeskServiceSection items = 1;
+}
+
+message JudgingDeskServiceSection {
+  string id = 1;
+  string title = 2;
+  int32 display_order = 3;
+  repeated JudgingDeskServiceShortlisted entries = 4;
+}
+
+message JudgingDeskServiceShortlisted {
+  string id = 1;
+  string section_id = 2;
+  string entry_id = 3;
+  string note = 4;
+  int32 display_order = 5;
+  string title = 6;
+  // The project was withdrawn after the judge listed it.
+  bool withdrawn = 7;
+}
+
+message JudgingDeskServiceDeliberationAddSectionRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // 1 to 80 characters once trimmed: "Give the section a name."
+  string title = 2;
+}
+
+message JudgingDeskServiceDeliberationAddSectionResponse {
+  string id = 1;
+  string title = 2;
+}
+
+message JudgingDeskServiceDeliberationRenameSectionRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string section_id = 2 [(buf.validate.field).string.uuid = true];
+  // 1 to 80 characters once trimmed.
+  string title = 3;
+}
+
+message JudgingDeskServiceDeliberationRenameSectionResponse {
+  string id = 1;
+  string title = 2;
+}
+
+message JudgingDeskServiceDeliberationRemoveSectionRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string section_id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingDeskServiceDeliberationRemoveSectionResponse {
+  bool removed = 1;
+}
+
+message JudgingDeskServiceDeliberationReorderSectionsRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  repeated string section_ids = 2 [(buf.validate.field).repeated = {
+    max_items: 200
+    items: {string: {uuid: true}}
+  }];
+}
+
+message JudgingDeskServiceDeliberationReorderSectionsResponse {
+  bool reordered = 1;
+}
+
+message JudgingDeskServiceDeliberationAddRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string section_id = 2 [(buf.validate.field).string.uuid = true];
+  string entry_id = 3 [(buf.validate.field).string.uuid = true];
+  optional string note = 4 [(buf.validate.field).string.max_len = 2000];
+}
+
+message JudgingDeskServiceDeliberationAddResponse {
+  string id = 1;
+}
+
+message JudgingDeskServiceDeliberationRemoveRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string row_id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingDeskServiceDeliberationRemoveResponse {
+  bool removed = 1;
+}
+
+message JudgingDeskServiceDeliberationMoveRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string row_id = 2 [(buf.validate.field).string.uuid = true];
+  string section_id = 3 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingDeskServiceDeliberationMoveResponse {
+  bool moved = 1;
+}
+
+message JudgingDeskServiceDeliberationReorderRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string section_id = 2 [(buf.validate.field).string.uuid = true];
+  repeated string row_ids = 3 [(buf.validate.field).repeated = {
+    max_items: 1000
+    items: {string: {uuid: true}}
+  }];
+}
+
+message JudgingDeskServiceDeliberationReorderResponse {
+  bool reordered = 1;
+}
+
+message JudgingDeskServiceDeliberationSetNoteRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string row_id = 2 [(buf.validate.field).string.uuid = true];
+  string note = 3 [(buf.validate.field).cel = {
+    id: "judging_desk.note_length"
+    message: "Keep notes under 2000 characters."
+    expression: "this.size() <= 2000"
+  }];
+}
+
+message JudgingDeskServiceDeliberationSetNoteResponse {
+  string id = 1;
+  string note = 2;
+}
+
+message JudgingDeskServiceActivateRoomLinkRequest {
+  string link_id = 1 [(buf.validate.field).string.uuid = true];
+  string sig = 2 [(buf.validate.field).string.min_len = 1];
+}
+
+message JudgingDeskServiceActivateRoomLinkResponse {
+  // invalid, member or guest.
+  string kind = 1;
+  // Where the judge goes: absent for an invalid link.
+  optional string hackathon_id = 2;
+  // The raw guest session token for the route to set as the cookie. Absent when the
+  // browser already holds a live session for this room, and for a member.
+  optional string token = 3;
+  // How long the cookie lives, in seconds. It outlives the session, so scanning
+  // another code soon after still recognises the judge.
+  int32 cookie_max_age_seconds = 4;
+}

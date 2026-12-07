@@ -1,0 +1,132 @@
+{
+  "judging.desk.context": {
+    "file": "query/v1/judging_desk_pb",
+    "service": "JudgingDeskService",
+    "method": "context"
+  },
+  "judging.desk.setGuestName": {
+    "file": "query/v1/judging_desk_pb",
+    "service": "JudgingDeskService",
+    "method": "setGuestName"
+  },
+  "judging.desk.rooms": {
+    "file": "query/v1/judging_desk_pb",
+    "service": "JudgingDeskService",
+    "method": "rooms"
+  },
+  "judging.desk.joinRoom": {
+    "file": "query/v1/judging_desk_pb",
+    "service": "JudgingDeskService",
+    "method": "joinRoom"
+  },
+  "judging.desk.leaveRoom": {
+    "file": "query/v1/judging_desk_pb",
+    "service": "JudgingDeskService",
+    "method": "leaveRoom"
+  },
+  "judging.desk.heartbeat": {
+    "file": "query/v1/judging_desk_pb",
+    "service": "JudgingDeskService",
+    "method": "heartbeat"
+  },
+  "judging.desk.announcements": {
+    "file": "query/v1/judging_desk_pb",
+    "service": "JudgingDeskService",
+    "method": "announcements"
+  },
+  "judging.desk.projects": {
+    "file": "query/v1/judging_desk_pb",
+    "service": "JudgingDeskService",
+    "method": "projects"
+  },
+  "judging.desk.itinerary": {
+    "file": "query/v1/judging_desk_pb",
+    "service": "JudgingDeskService",
+    "method": "itinerary"
+  },
+  "judging.desk.project": {
+    "file": "query/v1/judging_desk_pb",
+    "service": "JudgingDeskService",
+    "method": "project"
+  },
+  "judging.desk.nextProject": {
+    "file": "query/v1/judging_desk_pb",
+    "service": "JudgingDeskService",
+    "method": "nextProject"
+  },
+  "judging.desk.startGrading": {
+    "file": "query/v1/judging_desk_pb",
+    "service": "JudgingDeskService",
+    "method": "startGrading"
+  },
+  "judging.desk.releaseGrading": {
+    "file": "query/v1/judging_desk_pb",
+    "service": "JudgingDeskService",
+    "method": "releaseGrading"
+  },
+  "judging.desk.saveDraft": {
+    "file": "query/v1/judging_desk_pb",
+    "service": "JudgingDeskService",
+    "method": "saveDraft"
+  },
+  "judging.desk.submit": {
+    "file": "query/v1/judging_desk_pb",
+    "service": "JudgingDeskService",
+    "method": "submit"
+  },
+  "judging.desk.myEvaluations": {
+    "file": "query/v1/judging_desk_pb",
+    "service": "JudgingDeskService",
+    "method": "myEvaluations"
+  },
+  "judging.desk.deliberation.list": {
+    "file": "query/v1/judging_desk_pb",
+    "service": "JudgingDeskService",
+    "method": "deliberationList"
+  },
+  "judging.desk.deliberation.addSection": {
+    "file": "query/v1/judging_desk_pb",
+    "service": "JudgingDeskService",
+    "method": "deliberationAddSection"
+  },
+  "judging.desk.deliberation.renameSection": {
+    "file": "query/v1/judging_desk_pb",
+    "service": "JudgingDeskService",
+    "method": "deliberationRenameSection"
+  },
+  "judging.desk.deliberation.removeSection": {
+    "file": "query/v1/judging_desk_pb",
+    "service": "JudgingDeskService",
+    "method": "deliberationRemoveSection"
+  },
+  "judging.desk.deliberation.reorderSections": {
+    "file": "query/v1/judging_desk_pb",
+    "service": "JudgingDeskService",
+    "method": "deliberationReorderSections"
+  },
+  "judging.desk.deliberation.add": {
+    "file": "query/v1/judging_desk_pb",
+    "service": "JudgingDeskService",
+    "method": "deliberationAdd"
+  },
+  "judging.desk.deliberation.remove": {
+    "file": "query/v1/judging_desk_pb",
+    "service": "JudgingDeskService",
+    "method": "deliberationRemove"
+  },
+  "judging.desk.deliberation.move": {
+    "file": "query/v1/judging_desk_pb",
+    "service": "JudgingDeskService",
+    "method": "deliberationMove"
+  },
+  "judging.desk.deliberation.reorder": {
+    "file": "query/v1/judging_desk_pb",
+    "service": "JudgingDeskService",
+    "method": "deliberationReorder"
+  },
+  "judging.desk.deliberation.setNote": {
+    "file": "query/v1/judging_desk_pb",
+    "service": "JudgingDeskService",
+    "method": "deliberationSetNote"
+  }
+}
