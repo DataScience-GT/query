@@ -17,8 +17,12 @@ import (
 	"google.golang.org/protobuf/reflect/protoregistry"
 
 	"github.com/DataScience-GT/query/sites/backend/internal/auth"
+	"github.com/DataScience-GT/query/sites/backend/internal/cache"
 	queryv1 "github.com/DataScience-GT/query/sites/backend/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/sites/backend/internal/metrics"
+	"github.com/DataScience-GT/query/sites/backend/internal/guard"
+	"github.com/DataScience-GT/query/sites/backend/internal/ratelimit"
+	"github.com/DataScience-GT/query/sites/backend/internal/upstash"
 )
 
 const (
@@ -46,6 +50,16 @@ type Config struct {
 	// Sample receives the duration of every call, and whether it ended in a server
 	// error, for the status page. Nil drops it.
 	Sample func(d time.Duration, serverError bool)
+	// Cache holds the roles Store reads and what handlers keep (see CacheFrom),
+	// and is where a write method evicts. Nil caches nothing.
+	Cache *cache.Cache
+	// Link is the shared Redis, for the limiter that holds across instances
+	// (SharedFrom). Nil is Redis off.
+	Link *upstash.Link
+	// Events receives the security events of the guards. Nil drops them.
+	Events *guard.Events
+	// Flood tunes the flood guard of public methods. The zero value is the default.
+	Flood ratelimit.FloodConfig
 }
 
 // Mux routes Connect requests to the registered services.
@@ -59,6 +73,7 @@ type Mux struct {
 // middleware ran in the same order, and the guards sit between authenticate and
 // authorize as they sat between isAuthed and the role check.
 func NewMux(cfg Config) *Mux {
+	store := cfg.Store.WithCache(cfg.Cache)
 	return &Mux{
 		mux: http.NewServeMux(),
 		opts: []connect.HandlerOption{
@@ -72,8 +87,8 @@ func NewMux(cfg Config) *Mux {
 				// Outside failures, to see the error the client sees.
 				metrics.Interceptor(cfg.Sample),
 				failures(cfg.Log),
-				authenticate(cfg.Store, cfg.Authenticate),
-				// guards: rate limit, input scrub and size cap, and cache eviction go here.
+				authenticate(store, cfg.Authenticate),
+				newGuards(cfg).intercept(),
 				authorize(),
 				validate.NewInterceptor(),
 			),

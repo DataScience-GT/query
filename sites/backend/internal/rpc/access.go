@@ -100,9 +100,11 @@ func authenticate(store *auth.Store, resolve Authenticate) connect.UnaryIntercep
 	}
 }
 
-// authorize checks the caller's role against the method's access level. Roles
-// are read from the database on every call, so a demotion takes effect on the
-// next one. A bug tester passes the staff levels for reads only.
+// authorize checks the caller's role against the method's access level. The
+// Store reads roles from the database on every call unless the Mux was given a
+// cache, and then a demotion shows when the entry lapses (the admin row in 5 s,
+// the rest in a minute) or is forgotten. A bug tester passes the staff levels for
+// reads only.
 func authorize() connect.UnaryInterceptorFunc {
 	return func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
@@ -192,8 +194,7 @@ func (c *call) admin(ctx context.Context) (*dbq.Admin, error) {
 // not, because this widens answers and lets the caller act on other leaders'
 // initiatives.
 func (c *call) isStaff(ctx context.Context) (bool, error) {
-	admin, err := c.admin(ctx)
-	return admin != nil && auth.IsStaff(admin.Role), err
+	return c.roles.Staff(ctx, c.caller.ID)
 }
 
 // IsStaff reports whether the caller holds a full staff role, for an

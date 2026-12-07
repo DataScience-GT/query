@@ -10,11 +10,15 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/DataScience-GT/query/sites/backend/internal/auth"
+	"github.com/DataScience-GT/query/sites/backend/internal/cache"
 	"github.com/DataScience-GT/query/sites/backend/internal/gen/query/v1/queryv1connect"
+	"github.com/DataScience-GT/query/sites/backend/internal/guard"
+	"github.com/DataScience-GT/query/sites/backend/internal/ratelimit"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc"
 	rpcstatus "github.com/DataScience-GT/query/sites/backend/internal/rpc/status"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/user"
 	"github.com/DataScience-GT/query/sites/backend/internal/status"
+	"github.com/DataScience-GT/query/sites/backend/internal/upstash"
 )
 
 // registerServices mounts every service on m. It returns an error when a method
@@ -39,10 +43,13 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 // under rpc.InternalPrefix. rpc.Mux routes by the full path, so Gin hands it each
 // whole subtree. A nil pool means no database, and every call is refused.
 func mountRPC(engine *gin.Engine, pool *pgxpool.Pool) error {
-	cfg := rpc.Config{Log: os.Stdout}
+	cfg := rpc.Config{Log: os.Stdout, Flood: ratelimit.FloodFromEnv(os.Getenv)}
 	if pool != nil {
 		cfg.Store = auth.NewStore(pool)
 		cfg.Sample = status.NewPoolRecorder(pool).Record
+		cfg.Link = upstash.FromEnv(os.Getenv)
+		cfg.Cache = cache.New(cache.Options{Link: cfg.Link})
+		cfg.Events = guard.NewEvents(guard.AuditSink{DB: pool})
 	}
 	m := rpc.NewMux(cfg)
 	if err := registerServices(m, pool); err != nil {
