@@ -40,6 +40,11 @@ func eachMethod(t *testing.T, fn func(method string, level queryv1.Access)) {
 	t.Helper()
 	calls := 0
 	protoregistry.GlobalFiles.RangeFiles(func(fd protoreflect.FileDescriptor) bool {
+		// The registry holds every proto a dependency links in, such as the Cloud
+		// Storage client's, and those are not this contract.
+		if fd.Package() != "query.v1" {
+			return true
+		}
 		for i := range fd.Services().Len() {
 			sd := fd.Services().Get(i)
 			for j := range sd.Methods().Len() {

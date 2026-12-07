@@ -18,6 +18,7 @@ import (
 	"github.com/DataScience-GT/query/sites/backend/internal/mail"
 	"github.com/DataScience-GT/query/sites/backend/internal/ratelimit"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc"
+	"github.com/DataScience-GT/query/sites/backend/internal/rpc/bootcamp"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/clubevent"
 	rpcdiscord "github.com/DataScience-GT/query/sites/backend/internal/rpc/discord"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/hackathon"
@@ -66,6 +67,9 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewClubEventServiceHandler(clubevent.New(pool), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return queryv1connect.NewBootcampServiceHandler(bootcamp.New(pool), opts...)
 		},
 	} {
 		if err := m.Register(newHandler); err != nil {
