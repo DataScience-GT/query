@@ -52,7 +52,8 @@ type guards struct {
 
 func newGuards(cfg Config) *guards {
 	g := &guards{cache: cfg.Cache, events: cfg.Events, bucket: ratelimit.NewBucket(nil)}
-	g.shared = ratelimit.NewShared(cfg.Link, g.bucket)
+	// Its fallback bucket is its own: it and the public per-call bucket both key on the bare user id.
+	g.shared = ratelimit.NewShared(cfg.Link, ratelimit.NewBucket(nil))
 	g.flood = ratelimit.NewFlood(cfg.Flood, nil, func(key, details string) {
 		g.events.Record(guard.Event{Type: guard.RateLimit, Identifier: key, Details: details})
 	})

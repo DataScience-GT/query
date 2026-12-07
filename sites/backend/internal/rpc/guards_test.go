@@ -57,6 +57,9 @@ func guardedMethods() []guarded {
 	return []guarded{
 		{name: "PublicRead", level: queryv1.Access_ACCESS_PUBLIC, read: true},
 		{name: "PublicWrite", level: queryv1.Access_ACCESS_PUBLIC},
+		{name: "PublicShared", level: queryv1.Access_ACCESS_PUBLIC, read: true, run: func(ctx context.Context) (bool, error) {
+			return rpc.SharedFrom(ctx).Consume(ctx, rpc.CallerFrom(ctx).ID, ratelimit.TenPerHour, 1).Allowed, nil
+		}},
 		{name: "Read", level: queryv1.Access_ACCESS_SIGNED_IN, read: true, evicts: []string{"never:*"}},
 		{name: "Write", level: queryv1.Access_ACCESS_SIGNED_IN, evicts: []string{"hackathon:*:participants", "events:list*", "exact:key"}},
 		{name: "WriteNothing", level: queryv1.Access_ACCESS_SIGNED_IN, evicts: nil},
@@ -485,6 +488,18 @@ func TestHandlersReachTheCacheAndTheSharedLimiter(t *testing.T) {
 	s := newServer(t, ratelimit.FloodConfig{})
 	if got := s.post("Plumbing", "ada", "{}"); got.body["value"] != true {
 		t.Errorf("got %v", got.body)
+	}
+}
+
+// The shared limiter's in-memory fallback and the public per-call bucket both key on the
+// bare user id. They must not share a record, or public calls refill a ten-an-hour limit.
+func TestPublicCallsDoNotRefillTheSharedLimit(t *testing.T) {
+	s := newServer(t, ratelimit.FloodConfig{})
+	for i := 1; i <= 11; i++ {
+		got := s.post("PublicShared", "ada", "{}")
+		if want := i <= 10; got.body["value"] != want {
+			t.Fatalf("call %d: got %d %v, want allowed=%v", i, got.status, got.body, want)
+		}
 	}
 }
 
