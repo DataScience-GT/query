@@ -307,9 +307,12 @@ func TestRebuildDerivedMemberships(t *testing.T) {
 	w.entry(h, "Two")
 	w.exec(`INSERT INTO judging_entry_challenge (entry_id, challenge_id, hackathon_id, is_opt_in) VALUES ($1, $2, $3, true)`, e1, gemini, h)
 
+	// Sorted here, not by the database, whose collation decides where "[" falls.
 	pairs := func() []string {
-		return w.strings(`SELECT (SELECT title FROM judging_entry WHERE id = entry_id) || ':' || (SELECT label FROM judging_challenge WHERE id = challenge_id) || ':' || is_opt_in
-			FROM judging_entry_challenge WHERE hackathon_id = $1 ORDER BY 1`, h)
+		got := w.strings(`SELECT (SELECT title FROM judging_entry WHERE id = entry_id) || ':' || (SELECT label FROM judging_challenge WHERE id = challenge_id) || ':' || is_opt_in
+			FROM judging_entry_challenge WHERE hackathon_id = $1`, h)
+		slices.Sort(got)
+		return got
 	}
 	want := []string{
 		"One:General:false", "One:MLH Challenges:false", "One:[MLH] Best Use of Gemini API:true", "Two:General:false",
