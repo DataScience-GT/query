@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -25,6 +26,9 @@ func faultMethods() []method {
 		fail("Shown", func() error { return rpc.Refuse(connect.CodeNotFound, "No such event.") }),
 		fail("Leak", func() error { return errors.New(`ERROR: relation "admin" does not exist (SQLSTATE 42P01)`) }),
 		fail("Wrapped", func() error { return connect.NewError(connect.CodeNotFound, errors.New("no rows in result set")) }),
+		fail("Annotated", func() error {
+			return connect.NewError(connect.CodeNotFound, fmt.Errorf("lookup %s: %w", "SELECT secret FROM admin", rpc.Refuse(connect.CodeNotFound, "No such event.")))
+		}),
 		fail("Panic", func() error { panic("boom") }),
 		fail("Invalid", func() error {
 			return rpc.Invalid(rpc.Violation{Field: "gt_email", Message: "Must be a gatech.edu address"})
@@ -49,6 +53,7 @@ func TestFailuresShowOnlyWhatWasWrittenForTheClient(t *testing.T) {
 		{"Shown", "not_found", "No such event.", "warn", "No such event.", http.StatusNotFound},
 		{"Leak", "internal", "An unexpected error occurred", "error", `relation \"admin\" does not exist`, http.StatusInternalServerError},
 		{"Wrapped", "not_found", "Request failed.", "warn", "no rows in result set", http.StatusNotFound},
+		{"Annotated", "not_found", "Request failed.", "warn", "SELECT secret FROM admin", http.StatusNotFound},
 		{"Panic", "internal", "An unexpected error occurred", "error", "panic: boom", http.StatusInternalServerError},
 	} {
 		srv.Log.Reset()

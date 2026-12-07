@@ -136,10 +136,14 @@ func public(err error) *connect.Error {
 func Public(err error) *connect.Error { return public(err) }
 
 // meantForClient reports whether ce carries a message written for the client.
+// Only ce's own cause counts: a Refuse buried in a wrapped error would show the
+// text around it, which may carry detail.
 func meantForClient(ce *connect.Error) bool {
-	var s *shown
-	var v *protovalidate.ValidationError
-	return errors.As(ce, &s) || errors.As(ce, &v)
+	switch ce.Unwrap().(type) {
+	case *shown, *protovalidate.ValidationError:
+		return true
+	}
+	return false
 }
 
 // shown marks the cause of an error built by Refuse.
