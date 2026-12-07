@@ -143,4 +143,4 @@ id_ed25519
 .firebaserc.local
 
 # Test fixtures are source.
-!sites/backend/**/testdata/*.csv
+!sites/backend/**/testdata/**
