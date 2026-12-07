@@ -115,6 +115,14 @@ func TestConnectVerifiesRemoteTLS(t *testing.T) {
 		})
 	}
 
+	t.Run("refuses a mounted Cloud SQL socket as it does a remote host", func(t *testing.T) {
+		t.Parallel()
+		const socket = "postgres://u:p@/query?host=%2Fcloudsql%2Fproj%3Aus-east1%3Adb&sslmode=disable"
+		if _, err := db.PoolConfig(socket, env(nil)); err == nil {
+			t.Fatal("PoolConfig accepted a /cloudsql socket without TLS")
+		}
+	})
+
 	t.Run("leaves a local host as written", func(t *testing.T) {
 		t.Parallel()
 		cfg, err := db.PoolConfig("postgres://u:p@127.0.0.1:5432/query?sslmode=disable", env(nil))
@@ -198,8 +206,10 @@ func TestIsLocalHost(t *testing.T) {
 	t.Parallel()
 	for host, want := range map[string]bool{
 		"localhost": true, "LOCALHOST": true, "127.0.0.1": true, "::1": true,
-		"/var/run/postgresql": true,
-		"db.example.com":      false, "ep-x.us-east-2.aws.neon.tech": false, "": false, "10.0.0.5": false,
+		"/var/run/postgresql": true, "/tmp": true, "/run/postgresql": true, "/run/postgresql/17": true,
+		"/cloudsql/proj:us-east1:db": false, "/": false, "/home/ada": false, "/tmp/../cloudsql/x": false,
+		"/tmpx": false, "/run/postgresql/../../cloudsql/x": false, "/tmp/sock": false,
+		"db.example.com": false, "ep-x.us-east-2.aws.neon.tech": false, "": false, "10.0.0.5": false,
 	} {
 		if got := db.IsLocalHost(host); got != want {
 			t.Errorf("IsLocalHost(%q) = %v, want %v", host, got, want)

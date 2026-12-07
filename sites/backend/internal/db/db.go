@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -18,13 +19,18 @@ import (
 )
 
 // IsLocalHost reports whether host is this machine: localhost, a loopback
-// address or a unix socket directory.
+// address or the unix socket directory of a local Postgres, which is where pgx
+// looks by default, or under /run/postgresql. Any other path may be a mounted
+// socket to a remote database, such as /cloudsql/PROJECT:REGION:NAME, so it is
+// not local: it gets the TLS rule of a remote host, and no seed or test run.
 func IsLocalHost(host string) bool {
 	switch strings.ToLower(host) {
 	case "localhost", "127.0.0.1", "::1":
 		return true
 	}
-	return strings.HasPrefix(host, "/")
+	dir := path.Clean(host)
+	return dir == "/tmp" || dir == "/private/tmp" || dir == "/var/run/postgresql" ||
+		dir == "/run/postgresql" || strings.HasPrefix(dir, "/run/postgresql/")
 }
 
 // requireTLS makes conn fit for a remote host. pgx reads sslmode=require as

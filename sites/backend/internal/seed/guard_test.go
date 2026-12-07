@@ -19,6 +19,7 @@ func TestGuard(t *testing.T) {
 		{"IPv6 loopback", "postgres://postgres:pw@[::1]:5432/query", true},
 		{"upper case host", "postgres://postgres:pw@LOCALHOST/query", true},
 		{"a unix socket directory", "postgres://postgres@%2Fvar%2Frun%2Fpostgresql/query", true},
+		{"a Cloud SQL socket", "postgres://postgres@/query?host=%2Fcloudsql%2Fproj%3Aus-east1%3Adb", false},
 		{"a ?host= that overrides the authority", "postgres://u:p@localhost/postgres?host=db.example.com", false},
 		{"an encoded Neon ?host=", "postgres://u:p@localhost/postgres?host=x.neon%2Etech", false},
 		{"a second host", "postgres://postgres:pw@localhost,db.internal/query", false},
