@@ -12,7 +12,7 @@ catalog:
   "@tanstack/react-query": 5.105.0
   "@upstash/redis": 1.41.0
   "@trpc/client": 11.19.0
-  "@trpc/react-query": 11.19.0
+  "@trpc/react-query": 11.28.5
   "@trpc/server": 11.19.0
   "@types/node": 24.19.2
   "@types/react": 19.3.0
