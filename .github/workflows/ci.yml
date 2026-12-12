@@ -510,12 +510,18 @@ jobs:
       # reads, and a name both need (AUTH_URL, the email settings) must match in
       # both. Left out on purpose until each exists: UPSTASH_REDIS_REST_URL and
       # _TOKEN, GITHUB_TOKEN and JUDGING_CPSAT_URL (docs/operations/environment.md).
+      # BACKEND_ALLOWED_CALLER is the one service account Go answers: the unique ID
+      # of firebase-app-hosting-compute@, the account mainweb runs as, matched to
+      # the token's sub (always present, unlike email). Every other caller Cloud
+      # Run admits, project owners and editors included, gets a 403. Unset, Go
+      # refuses all.
       # The size is the one the first, by-hand deploy used (revision 00001), so
       # the first run of this job changes the code and nothing else.
       - name: Deploy the service
         run: |
           env_vars=(
             AUTH_URL=https://datasciencegt.org
+            BACKEND_ALLOWED_CALLER=111149117949457600139
             NEXTAUTH_URL=https://datasciencegt.org
             BOOTCAMP_BUCKET=dsgt-bootcamp
             RESUME_BUCKET=dsgt-resumes

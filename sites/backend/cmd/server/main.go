@@ -141,6 +141,7 @@ func main() {
 		gin.SetMode(gin.ReleaseMode)
 	}
 	engine := newEngine(checkDB)
+	engine.Use(callerGate(os.Getenv))
 	rpcCache, err := mountRPC(engine, pool)
 	if err != nil {
 		slog.Error("rpc setup failed", "err", err)

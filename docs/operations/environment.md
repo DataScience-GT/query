@@ -5,7 +5,7 @@ Names the processes actually read. Do not commit values. Two services read them.
 | Service | Reads |
 | --- | --- |
 | mainweb (`apphosting.yaml`) | `AUTH_SECRET` and `NEXTAUTH_SECRET`, `AUTH_URL` and `NEXTAUTH_URL`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`, `EMAIL_SERVER_*` and `EMAIL_FROM` (sign-in codes), `BACKEND_URL`, `CSP_ENFORCE`, `TRUSTED_PROXY_HOPS`, `UPSTASH_REDIS_FROM` (only for the `cache` field of `/api/ping`), `PORT`, `HOSTNAME`, `NODE_ENV` |
-| Go service (`ci.yml`) | `DATABASE_URL`, `AUTH_SECRET` and `NEXTAUTH_SECRET`, `AUTH_URL` and `NEXTAUTH_URL`, `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`, `RESUME_BUCKET`, `BOOTCAMP_BUCKET`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` and `DISCORD_INVITE_URL`, `EMAIL_SERVER_*` and `EMAIL_FROM`, `CRON_SECRET`, `METRICS_TOKEN`, `DDOS_*`, `UPSTASH_REDIS_FROM`. Optional, not set today: `UPSTASH_REDIS_REST_URL` and `_TOKEN`, `CACHE_PREFIX`, `GITHUB_TOKEN`, `JUDGING_CPSAT_URL`, `JUDGING_CPSAT_PYTHON`, `JUDGING_CPSAT_SCRIPT`, `DB_POOL_*`, `EMAIL_MAX_*`, `STRIPE_MOCK_MODE` |
+| Go service (`ci.yml`) | `BACKEND_ALLOWED_CALLER`, `DATABASE_URL`, `AUTH_SECRET` and `NEXTAUTH_SECRET`, `AUTH_URL` and `NEXTAUTH_URL`, `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`, `RESUME_BUCKET`, `BOOTCAMP_BUCKET`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` and `DISCORD_INVITE_URL`, `EMAIL_SERVER_*` and `EMAIL_FROM`, `CRON_SECRET`, `METRICS_TOKEN`, `DDOS_*`, `UPSTASH_REDIS_FROM`. Optional, not set today: `UPSTASH_REDIS_REST_URL` and `_TOKEN`, `CACHE_PREFIX`, `GITHUB_TOKEN`, `JUDGING_CPSAT_URL`, `JUDGING_CPSAT_PYTHON`, `JUDGING_CPSAT_SCRIPT`, `DB_POOL_*`, `EMAIL_MAX_*`, `STRIPE_MOCK_MODE` |
 
 Turbo `globalEnv` lists the ones that must invalidate the build cache when they change.
 
@@ -55,6 +55,7 @@ Without `DATABASE_URL` the Go service starts but refuses every call that needs t
 | `STRIPE_SECRET_KEY` | Go service only |
 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Browser Payment Element. The Go service holds it and serves it to the page; mainweb no longer does |
 | `STRIPE_WEBHOOK_SECRET` | Webhook signature, checked by the Go service (mainweb forwards the webhook) |
+| `BACKEND_ALLOWED_CALLER` | Go service | The one service account Go answers: `111149117949457600139`, the unique ID of `firebase-app-hosting-compute@dsgt-website.iam.gserviceaccount.com` (`gcloud iam service-accounts describe <email> --format='value(uniqueId)'`). Matched against the token's `sub`, which every identity token carries; a verified `email` equal to the value also matches. Unset with a non-`http://` `AUTH_URL`, Go refuses every request except `/healthz*`; a local run (`AUTH_URL` is `http://`) skips the check |
 | `STRIPE_MOCK_MODE` | Test helper, read by the Go service; honoured only when `AUTH_URL` is `http://` |
 
 ## Database pool
