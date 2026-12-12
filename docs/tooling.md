@@ -13,7 +13,7 @@ Each linted package has an `oxlint.config.mts`, and warnings fail the run. `base
 
 ## Turbo
 
-Root `turbo.json` defines `build`, `dev`, `lint`, `typecheck`, `test`, `format`, `clean`, plus `push` / `studio` / `ui-add`. `globalPassThroughEnv` hands secrets and tunables (database, auth, Stripe, email, DDoS, proxy hops) to every task without hashing them, so changing one does not bust the cache. `test` hashes `DATABASE_URL` on its own.
+Root `turbo.json` defines `build`, `dev`, `lint`, `typecheck`, `test`, `format`, `clean`, plus `ui-add`. `globalPassThroughEnv` hands secrets and tunables (database, auth, Stripe, email, DDoS, proxy hops) to every task without hashing them, so changing one does not bust the cache. `test` hashes `DATABASE_URL` on its own.
 
 `sites/mainweb/turbo.json` extends the root and sets Next `.next/**` build outputs.
 
@@ -29,10 +29,8 @@ Root `turbo.json` defines `build`, `dev`, `lint`, `typecheck`, `test`, `format`,
 | --- | --- |
 | `workspace` | Every workspace: path, scripts, internal dependencies and dependents |
 | `docs_search`, `docs_read` | Search and read `docs/**`, the root README, .github/CONTRIBUTING, and package READMEs |
-| `api_procedures` | tRPC procedures from `packages/api`: query or mutation, `isAdmin` / `protectedProcedure` / ..., file and line. Optional router prefix |
-| `db_schema` | Drizzle tables and columns from `packages/db`. Optional table |
 | `routes` | mainweb App Router URLs, route groups, handlers and client pages |
-| `code_symbol` | Where a function, component, const, type or tRPC router is defined, as `file:line` with its signature. Exact, prefix or substring match |
+| `code_symbol` | Where a function, component, const or type is defined, as `file:line` with its signature. Exact, prefix or substring match |
 | `code_outline` | A file's resolved imports and top-level declarations with line ranges, instead of its body |
 | `code_deps` | What a file imports, or what imports it, to depth 3. Resolves relative paths, `@/` and workspace package names through each `package.json` `exports`. External packages are listed, not expanded |
 | `code_impact` | Transitive importers of a file or exported symbol by workspace, and the mainweb routes (page, layout, route handler, client or server) that reach it |
@@ -41,13 +39,7 @@ Root `turbo.json` defines `build`, `dev`, `lint`, `typecheck`, `test`, `format`,
 
 The code tools build a graph of `sites/`, `packages/` and `tooling/` with `@babel/parser` (TypeScript 7 has no JavaScript API), keep it in memory, and re-read only the files whose mtime changed. The first call parses every file, about 5 to 10 seconds. After that a call costs a directory walk, a fraction of a second. `graphify-out/` is a separate graph from another tool that an agent builds on demand and deletes after use (see `AGENTS.md`). These tools do not read it.
 
-All but `run_check` only read files. The readers scan the source text rather than importing it, so they need no database or environment, and a change to how routers or schemas are written may need a matching change in `tooling/mcp/src`. Its tests run the readers against the repo and fail when they drift.
-
-## Drizzle MCP server and skill
-
-`.mcp.json` also registers `drizzle`: the MCP server that ships with drizzle-kit (`pnpm --dir packages/db exec drizzle-kit mcp`), with the `generate`, `push`, `pull`, `check`, `export`, `up` and `fix_conflicts` tools. Its `push` and `pull` use the database in `packages/db/drizzle.config.ts`, which reads `DATABASE_URL`, so point that at a local database before an agent calls them. Production schema changes go through the deploy, never through an agent.
-
-The matching agent skill is installed per machine, not committed: run `pnpm --dir packages/db exec drizzle-kit skills`. It writes `packages/db/.agents/skills/drizzle` (with a Claude Code link in `packages/db/.claude/skills`) and `packages/db/skills-lock.json`, all gitignored. Re-run it after a drizzle-kit upgrade; the skill says so when it is stale.
+All but `run_check` only read files. The readers scan the source text rather than importing it, so they need no database or environment, and a change to how routes are written may need a matching change in `tooling/mcp/src`. Its tests run the readers against the repo and fail when they drift.
 
 ## Build version
 

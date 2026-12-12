@@ -66,13 +66,13 @@ Route-level detail: [Main website](./sites/mainweb.md). Club vs hackathon vocabu
 
 Applying happens in the portal. A card with an `initiative_id` links to `/initiatives`, where a signed-in member says why they want to join and may attach a PDF resume; the leader reads both and accepts or declines from `/lead`. A card with no initiative falls back to `join_url`, then to the shared interest form.
 
-To reset the roster to the checked-in Fall 2026 list:
+To load the checked-in Fall 2026 list into a local database (run from `sites/backend`; `queryctl seed` refuses any database that is not local, and the roster is part of its fake data):
 
 ```bash
-pnpm --filter @query/db db:seed:club-projects
+go run ./cmd/queryctl seed
 ```
 
-The seed upserts on `slug` and never deletes, so re-running it republishes the roster without duplicating cards. Removing a project from the site is `is_published = false`, not a deleted row.
+The roster seed (`sites/backend/internal/seed/roster.go`) upserts on `slug` and never deletes, so re-running it republishes the roster without duplicating cards. It also creates the initiatives behind the cards, led by the seeded admin. Removing a project from the site is `is_published = false`, not a deleted row.
 
 ## Current status (Fall 2026)
 
@@ -94,9 +94,9 @@ High level only. Details live in the linked docs.
 | ---------------------- | ---------------------------------------------------- |
 | `sites/mainweb`        | Public club site **and** the authenticated portal    |
 | `sites/hacklytics2027` | Hacklytics 2027 marketing site (static; no database) |
-| `packages/api`         | tRPC, pricing, server logic                          |
+| `sites/backend`        | Go service: API, pricing, membership rules, schema   |
 | `packages/auth`        | Sign-in (NextAuth)                                   |
-| `packages/db`          | Schema and membership rules                          |
+| `packages/contract`    | Protobuf API definitions and generated clients       |
 | `packages/ui`          | Shared React components                              |
 
 Club operations (membership, club events, bootcamp, club projects) and hackathon editions share one database but are modeled as separate domains. Do not hang club tables off a hackathon row.

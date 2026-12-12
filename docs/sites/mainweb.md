@@ -14,14 +14,16 @@ This is the club’s public site **and** the authenticated portal. There is no s
 | `/` | Home (`HomePageClient`) |
 | `/team` | Team |
 | `/events` | Public club events (`kind` is `club`); bootcamp sessions are not listed here |
-| `/projects` | Club projects — current roster and past archive, read from `club_project` |
+| `/projects` | Club projects — current roster and past archive, read from `club_project` by the Go service |
 | `/history` | Club history |
 | `/bootcamp` | Public bootcamp page: the current term's sessions, a link to join in the portal, and the syllabus when no sessions are posted |
 | `/docs` | In-app docs UI |
 | `/status` | Uptime and latency from real traffic, see [Status page](../features/status.md) |
 | `/sitemap.xml` / `robots.txt` | Generated via `app/sitemap.ts`, `app/robots.ts` |
 
-`app/api/csp-report/route.ts` receives CSP violation reports (enforced and Report-Only).
+`/`, `/events`, `/projects` and `/bootcamp` are prerendered and revalidated every 300 seconds; `/status` renders on every request (`force-dynamic`). None has a signed-in caller, so they read the Go service through `publicClient` in `lib/rpc/public.ts`, not the database. `PublicSiteService` (`packages/contract/proto/query/v1/public_site.proto`, handler `sites/backend/internal/rpc/publicsite`) gives the events, the bootcamp sessions and the club-project roster, and `StatusService` gives `/status`. The loaders are `lib/club-projects.server.ts`, `lib/bootcamp-sessions.server.ts`, the `Events` call in `app/events/page.tsx` and `app/status/load.ts`. When Go does not answer, `unreachable()` in `lib/rpc/public.ts` decides. During `next build` (and in dev) the page renders its empty state and the first revalidation fills it, because a build has no identity token for the private Go service. Every public read times out after 10 seconds (`PUBLIC_TIMEOUT_MS`), so a hung Go cannot stall a regeneration for the default five minutes. On a running production server it rethrows, so Next keeps serving the last good page and tries again on the next request, instead of caching an empty page for five minutes. `/status` does not use `unreachable()`: it shows Down and asks Go again on the next view ([Status page](../features/status.md)).
+
+`app/api/csp-report/route.ts` forwards CSP violation reports (enforced and Report-Only) to the Go service's `/csp-report`, which size-caps, rate-limits per address and logs them, and answers 204 either way.
 
 ## Sign-in routes (`app/(auth)`)
 
@@ -32,7 +34,7 @@ This is the club’s public site **and** the authenticated portal. There is no s
 | `/auth/error` | NextAuth error page, where a failed sign-in lands (`pages.error` in `packages/auth/src/config.ts`) |
 | `/judge/guest/invalid-link` | Where a room QR code with a bad signature, a revoked link or an archived room ends up |
 
-The group's layout mounts the theme and `SessionProvider` and nothing else: no tRPC, react-query or sidebar, so a first-time visitor downloads none of the portal's data stack. It is a sibling of `(portal)` under the root layout, so moving between the two is a client navigation, not a reload. A `trpc` hook in any of these pages would throw at runtime, because the provider is not mounted here. `/judge/guest/invalid-link` lives here, not beside `/judge/guest/[hackathonId]` in `(portal)`; the static segment still wins over the dynamic one across groups.
+The group's layout mounts the theme and `SessionProvider` and nothing else: no `RpcProvider`, react-query or sidebar, so a first-time visitor downloads none of the portal's data stack. It is a sibling of `(portal)` under the root layout, so moving between the two is a client navigation, not a reload. A Connect query hook in any of these pages would throw at runtime, because `RpcProvider` is not mounted here. `/judge/guest/invalid-link` lives here, not beside `/judge/guest/[hackathonId]` in `(portal)`; the static segment still wins over the dynamic one across groups.
 
 ## Portal routes (`app/(portal)`)
 
@@ -69,27 +71,27 @@ Unauthenticated and authenticated product UI. `proxy.ts` marks these prefixes `p
 
 | Path | Role |
 | --- | --- |
-| `/api/trpc/[trpc]` | tRPC fetch adapter (`GET` + `POST`) |
+| `/api/rpc/[...path]` | The browser's way to Go: `POST /api/rpc/query.v1.<Service>/<Method>`, Connect over JSON. It checks the origin and the method name, then forwards to Go with the session (`app/api/rpc/[...path]/route.ts`) |
 | `/api/auth/[...nextauth]` | NextAuth handlers |
 | `/api/auth/verify-email` | Email-code verification |
-| `/api/webhooks/stripe` | Stripe webhooks |
+| `/api/webhooks/stripe` | Stripe webhooks, forwarded to Go |
 | `/api/bootcamp/materials/[workshopId]` | Delete a workshop and its ZIPs (`DELETE`, staff) |
 | `/api/bootcamp/materials/[workshopId]/[kind]` | Upload (`POST`, staff), download (`GET`, gated on the workshop's term and publish state) or clear (`DELETE`, staff) the `materials` or `solution` ZIP |
 
 ## Client data
 
-- `lib/trpc.tsx` — `createTRPCReact<AppRouter>()`
+- `lib/rpc/client.tsx` — `RpcProvider` (the Connect transport to `/api/rpc`) and `RpcHydrate`; `lib/rpc/server.ts` — `prefetch` and `load`, which call Go from server components as the request's visitor
 - `lib/query-client.ts` — TanStack Query client
-- `lib/use-portal-context.ts` — `user.getPortalContext`
+- `lib/use-portal-context.ts` — `UserService.GetPortalContext`
 - `components/portal/portal-sidebar-sections.tsx` — the sidebar nav, drawn on the server by the `(portal)` layout from `loadPortalBootstrap`. Icons arrive as elements, so the sidebar does not read the portal context or registrations in the browser. After a change that moves either (membership, roles, a withdrawn registration), call `useInvalidatePortalContext` or `router.refresh()`, or the nav keeps showing the old state until the next page load.
-- `(portal)/providers.tsx` — Query + tRPC providers
+- `(portal)/providers.tsx` — Query + Connect (`RpcProvider`) providers
 - `(auth)/layout.tsx` — theme and session only, for `/login` and `/verify`
 
-Helpers: `lib/hackathon-slug.ts`, `lib/phone.ts`, `lib/bootcamp-schedule.ts`, `lib/trpc-error.ts`, `lib/chunk-error.ts`, `lib/safe-callback.ts` (the last three have unit tests).
+Helpers: `lib/hackathon-slug.ts`, `lib/phone.ts`, `lib/bootcamp-schedule.ts`, `lib/chunk-error.ts`, `lib/rpc/errors.ts`, `lib/safe-callback.ts` (the last two have unit tests).
 
 ## Config highlights (`next.config.mjs`)
 
-- Transpiles `@query/api`, `@query/auth`, `@query/core`, `@query/db`, `@query/ui`
+- Transpiles `@query/auth`, `@query/core`, `@query/ui`
 - `outputFileTracingRoot` is the monorepo root (needed for standalone on App Hosting)
 - Security headers: HSTS, CSP (enforced in production via `CSP_ENFORCE=true`; Report-Only otherwise), frame options SAMEORIGIN (admin print/QR iframes), Permissions-Policy (camera **not** denied — `/scan` needs it)
 - React Compiler enabled

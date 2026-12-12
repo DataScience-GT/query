@@ -1,6 +1,6 @@
 # Repo conventions
 
-What a coding agent needs on the first read. Each point links to the page that holds the detail. The repo MCP server (`tooling/mcp`, see [Tooling](./tooling.md#repo-mcp-server)) serves this page as its `conventions` tool, and answers the questions that change with the code (workspaces, tRPC procedures, tables, routes) from the source itself rather than from a copy.
+What a coding agent needs on the first read. Each point links to the page that holds the detail. The repo MCP server (`tooling/mcp`, see [Tooling](./tooling.md#repo-mcp-server)) serves this page as its `conventions` tool, and answers the questions that change with the code (workspaces, routes, code) from the source itself rather than from a copy.
 
 ## Branch flow
 
@@ -38,14 +38,14 @@ pnpm `12.18.0` and Node `>=24.11.0 <25` (`.nvmrc` is `24`). All pnpm settings li
 From the root: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`. Lint, typecheck and build go through `turbo run`; `pnpm test` runs `vitest run` from the root `vitest.config.ts`, after the local-database guard. `turbo run test` runs each package's own `test` script.
 
 - `build`, `lint` and `typecheck` depend on `^build`, so a package builds after what it depends on.
-- Filter to one workspace with `--filter=<name>`, for example `pnpm turbo run typecheck --filter=@query/api`.
+- Filter to one workspace with `--filter=<name>`, for example `pnpm turbo run typecheck --filter=@query/auth`.
 - CI (`verify` in `ci.yml`) runs `turbo run lint typecheck`, then `pnpm test`, then `turbo run build`. `pnpm test` alone does not lint, typecheck or build.
 
 ## Tests and the database
 
-Tests that need Postgres use a disposable local database, never production or Neon. `pnpm local:up` starts the compose Postgres and Mailpit, pushes the schema and seeds fake data. Most suites mock the database and need none.
+Tests that need Postgres use a disposable local database, never production or Neon. `pnpm local:up` starts the compose Postgres and Mailpit, applies the goose migrations and seeds fake data. The TypeScript suites need no database. The Go suites in `sites/backend` build their own databases from `TEST_DATABASE_URL`.
 
-`tooling/scripts/src/guard-local.ts` runs before `pnpm test`, `migrate:push`, the seed scripts and `pnpm local:up`. It refuses a `DATABASE_URL` that is not `localhost`, `127.0.0.1`, `::1`, `db` or `postgres`, refuses Stripe live keys outside production, and passes when `DATABASE_URL` is unset. `ALLOW_NON_LOCAL_SERVICES=1` waives the database and email checks; an agent should not set it.
+`tooling/scripts/src/guard-local.ts` runs before `pnpm test` and `pnpm local:up`; `queryctl seed` applies the same local-database check itself (`sites/backend/internal/seed/guard.go`). It refuses a `DATABASE_URL` that is not `localhost`, `127.0.0.1`, `::1`, `db` or `postgres`, refuses Stripe live keys outside production, and passes when `DATABASE_URL` is unset. `ALLOW_NON_LOCAL_SERVICES=1` waives the database and email checks; an agent should not set it.
 
 Detail: [Testing](./operations/testing.md), [Getting started](./getting-started.md#local-test-environment-one-command).
 
@@ -57,25 +57,25 @@ Detail: [Testing](./operations/testing.md), [Getting started](./getting-started.
 
 ## Rules that have bitten before
 
-- Role checks go through `isAdmin`, `isScanner`, `isProjectLeader` or `isSuperAdmin`. Do not add an `adminProcedure` that is only `protectedProcedure`.
-- Dangerous HTML in tRPC input is rejected, not stripped. See [Security](./operations/security.md).
-- Prices live in `packages/api/src/services/pricing.ts`.
+- Every RPC method sets its `access` option in the proto (`ACCESS_ADMIN`, `ACCESS_SCANNER`, `ACCESS_PROJECT_LEADER`, `ACCESS_SUPER_ADMIN`, ...). Do not give a role-gated method `ACCESS_SIGNED_IN`.
+- Dangerous HTML in RPC input is rejected, not stripped. See [Security](./operations/security.md).
+- Prices live in `sites/backend/internal/membership/pricing.go`.
 - Keep club and hackathon tables apart. Do not add `hackathon_id` to a club table.
-- Shared rules go in the package every caller can import, for example membership logic in `@query/db/services/membership`.
+- Shared rules go in the package every caller can import, for example membership logic in `sites/backend/internal/membership`.
 - Package layers are enforced by `boundaries` in `turbo.json`. See [Architecture](./architecture.md).
 
 ## Schema changes
 
-Edit `packages/db/src/schemas/`, then `pnpm --filter @query/db migrate:push` against a database you may change, and `pnpm --filter @query/db db:check`. Destructive changes abort on App Hosting, so plan them separately. Read the comments on the table you touch. See [Contributing](./contributing.md#schema-changes).
+Add a numbered goose migration in `sites/backend/db/migrations` and apply it from `sites/backend` with `go run ./cmd/queryctl migrate up` against a database you may change. Queries live in `sites/backend/db/queries`, and sqlc generates `internal/dbq`. Never edit a migration that has merged. Read the comments on the table you touch. See [Contributing](./contributing.md#schema-changes).
 
 ## Where things live
 
 | Looking for                                         | Look in                                                                                   |
 | --------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | Public site and member portal pages, route handlers | `sites/mainweb/app` (Next.js App Router; `(portal)` and `(auth)` are route groups)        |
-| tRPC routers, middleware, pricing                   | `packages/api/src` (`root.ts` assembles `appRouter`; roles in `middleware/procedures.ts`) |
+| RPC services, SQL, migrations, pricing, membership  | `sites/backend` (`internal/rpc/<service>`, `db/queries`, `db/migrations`, `internal/membership`) |
 | Auth (NextAuth, email codes)                        | `packages/auth`                                                                           |
-| Drizzle schema, client, membership rules            | `packages/db/src`                                                                         |
+| RPC contract (protos, generated clients)            | `packages/contract` (`proto/query/v1`)                                                    |
 | Org, site and time constants                        | `packages/core`                                                                           |
 | Design system                                       | `packages/ui`                                                                             |
 | Hacklytics editions and the shared kit              | `sites/hacklytics2027`, `sites/hacklytics2026`, `packages/event-kit`                      |
@@ -85,4 +85,4 @@ Edit `packages/db/src/schemas/`, then `pnpm --filter @query/db migrate:push` aga
 | Workflows                                           | `.github/workflows`                                                                       |
 | Documentation                                       | `docs/`, indexed in [Documentation](./README.md)                                          |
 
-For the live lists, use the MCP tools: `workspace`, `api_procedures`, `db_schema` and `routes`. To find or follow code without reading whole files, use `code_symbol`, `code_outline`, `code_deps` and `code_impact`.
+For the live lists, use the MCP tools: `workspace` and `routes`. To find or follow code without reading whole files, use `code_symbol`, `code_outline`, `code_deps` and `code_impact`.

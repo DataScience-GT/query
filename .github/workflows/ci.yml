@@ -506,11 +506,10 @@ jobs:
 
       # --set-env-vars and --set-secrets replace what the service has, so this
       # step is the whole configuration and a variable removed here is removed
-      # there. Each value is what apphosting.yaml gives the same name: change
-      # one place, change the other. Left out on purpose, as in apphosting.yaml:
-      # UPSTASH_REDIS_REST_URL and _TOKEN, GITHUB_TOKEN and JUDGING_CPSAT_URL
-      # (add each when apphosting.yaml does; with Redis, also set CACHE_PREFIX to
-      # the same value on both, or Go and mainweb invalidate separate caches).
+      # there. This is Go's own list: apphosting.yaml holds only what mainweb
+      # reads, and a name both need (AUTH_URL, the email settings) must match in
+      # both. Left out on purpose until each exists: UPSTASH_REDIS_REST_URL and
+      # _TOKEN, GITHUB_TOKEN and JUDGING_CPSAT_URL (docs/operations/environment.md).
       # The size is the one the first, by-hand deploy used (revision 00001), so
       # the first run of this job changes the code and nothing else.
       - name: Deploy the service

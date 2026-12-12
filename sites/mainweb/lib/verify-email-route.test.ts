@@ -116,11 +116,21 @@ describe("verify-email answers", () => {
     expect(cookie).toMatch(/SameSite=lax/i);
   });
 
-  it("does not take a code or address too long to be real to Go", async () => {
-    const res = await request("1".repeat(65));
+  it("leaves judging a missing or non-string code or address to Go, as strings", async () => {
+    const res = await POST({
+      json: async () => ({ code: 123456, email: null }),
+      headers: {
+        get: (name: string) =>
+          ({
+            "content-type": "application/json",
+            origin: "https://query.example",
+          })[name.toLowerCase()] ?? null,
+      },
+    } as unknown as NextRequest);
 
     expect(res.status).toBe(401);
-    expect(state.rated).toBe(0);
+    expect(state.rated).toBe(1);
+    expect(state.verified).toEqual([{ email: "", code: "" }]);
   });
 });
 

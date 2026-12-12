@@ -64,25 +64,15 @@ export async function POST(request: NextRequest) {
         { status: 403 },
       );
     }
-    const body = await request.json();
-    const { code, email } = body as { code?: string; email?: string };
-
-    if (!code || !email) {
-      return NextResponse.json(
-        { success: false, error: "Missing code or email." },
-        { status: 400 },
-      );
-    }
-
-    // Past what Go accepts, so it can be neither a code nor an address.
-    if (
-      typeof code !== "string" ||
-      typeof email !== "string" ||
-      code.length > 64 ||
-      email.length > 320
-    ) {
-      return invalidCode();
-    }
+    const body: unknown = await request.json().catch(() => null);
+    // Whatever was sent becomes a string, and Go is the only judge of it: an
+    // empty or oversized code or address is answered as a wrong code.
+    const field = (name: string) => {
+      const value = (body as Record<string, unknown> | null)?.[name];
+      return typeof value === "string" ? value : "";
+    };
+    const code = field("code");
+    const email = field("email");
     const safeEmail = maskEmail(email);
 
     /**

@@ -26,6 +26,8 @@ const (
 	// maxCodeAttempts: six digits against five guesses is 1 in 200,000 per code.
 	maxCodeAttempts = 5
 	sessionTTL      = 30 * 24 * time.Hour
+	// The longest address and code VerifyCode and CheckRate take as real.
+	maxEmail, maxCode, maxIP = 320, 64, 64
 )
 
 // errBusy rolls the transaction back, so a request a cap refused spends none of
@@ -157,6 +159,11 @@ func recordFailure(ctx context.Context, q *dbq.Queries, identifier string) error
 // guesses are charged and committed, so they count however the request ends.
 func (s *Service) VerifyCode(ctx context.Context, req *connect.Request[queryv1.AuthServiceVerifyCodeRequest]) (*connect.Response[queryv1.AuthServiceVerifyCodeResponse], error) {
 	identifier := identifierOf(req.Msg.Email)
+	// Empty or overlong is neither a code nor an address: answered as a wrong
+	// code, and not charged, so it costs no row.
+	if identifier == "" || len(req.Msg.Email) > maxEmail || req.Msg.Code == "" || len(req.Msg.Code) > maxCode {
+		return connect.NewResponse(&queryv1.AuthServiceVerifyCodeResponse{Status: queryv1.AuthVerifyStatus_AUTH_VERIFY_STATUS_NO_LIVE_CODE}), nil
+	}
 	submitted := []byte("custom:" + req.Msg.Code)
 	now := s.now()
 	res := &queryv1.AuthServiceVerifyCodeResponse{}
@@ -277,13 +284,14 @@ func (s *Service) CheckRate(ctx context.Context, req *connect.Request[queryv1.Au
 	if shared == nil {
 		return connect.NewResponse(&queryv1.AuthServiceCheckRateResponse{Allowed: true}), nil
 	}
-	ip := req.Msg.ClientIp
+	ip := req.Msg.ClientIp[:min(len(req.Msg.ClientIp), maxIP)]
+	email := req.Msg.Email[:min(len(req.Msg.Email), maxEmail)]
 	allowed := true
 	switch req.Msg.Kind {
 	case queryv1.AuthRateKind_AUTH_RATE_KIND_SIGNIN_EMAIL:
 		allowed = shared.Consume(ctx, "signin-email:"+ip, signInEmailLimit, 1).Allowed
 	case queryv1.AuthRateKind_AUTH_RATE_KIND_VERIFY_EMAIL:
-		perEmail := shared.Consume(ctx, "verify-email:"+identifierOf(req.Msg.Email), verifyEmailLimit, 1).Allowed
+		perEmail := shared.Consume(ctx, "verify-email:"+identifierOf(email), verifyEmailLimit, 1).Allowed
 		perIP := shared.Consume(ctx, "verify-ip:"+ip, verifyIPLimit, 1).Allowed
 		allowed = perEmail && perIP
 	}

@@ -18,11 +18,11 @@ Mainweb mounts the handlers at `app/(portal)/api/auth/[...nextauth]/route.ts` (`
 
 ## Session strategy
 
-If `DATABASE_URL` is set and the Drizzle adapter constructs, sessions are **database** sessions (`maxAge` 30 days, `updateAge` 24 hours). Without a database, NextAuth falls back to JWT so the app can still boot.
+If `BACKEND_URL` is set, the adapter constructs and sessions are **database** sessions (`maxAge` 30 days, `updateAge` 24 hours), stored by the Go service. Without a backend, NextAuth falls back to JWT so the app can still boot.
 
 `trustHost: true` so App Hosting / Cloud Run can sit behind a proxy. `AUTH_URL` and `NEXTAUTH_URL` must still equal the public origin.
 
-The `session` callback only copies `user.id`. Judge/admin flags are **not** loaded here — that used to be a DB checkout on every request for every attendee. Consumers use `user.getPortalContext` or `judge.isJudge`.
+The `session` callback only copies `user.id`. Judge/admin flags are **not** loaded here — that used to be a DB checkout on every request for every attendee. Consumers use `UserService.GetPortalContext` or `JudgeService.IsJudge`.
 
 ## Providers
 
@@ -53,25 +53,25 @@ https://<public-origin>/api/auth/callback/discord
 
 ### Email code
 
-Nodemailer SMTP. Not a magic link: a 6-digit code from `crypto.randomInt`, stored as `custom:<code>` in `verificationToken`, 10-minute expiry. Outstanding `custom:%` tokens for that identifier are deleted first so spamming sign-in cannot stack valid codes.
+Nodemailer SMTP. Not a magic link: a 6-digit code from `crypto.randomInt`, stored as `custom:<code>` in `verificationToken`, 10-minute expiry. The store step is `AuthService.IssueCode` (`sites/backend/internal/rpc/authjs/code.go`): outstanding `custom:%` tokens for that identifier are deleted first so spamming sign-in cannot stack valid codes.
 
 HTML template is inline in `config.ts` (DSGT branding). SMTP host/user/password come from env (see [Environment](../operations/environment.md)).
 
 Sign-in codes do not go through the pooled `Mailer`. `sendVerificationRequest` builds its own transport on every request with `createTransport(provider.server)` (same `EMAIL_SERVER_*` and `EMAIL_FROM`, no pool).
 
 - One code email per address per minute. A repeat inside the minute sends nothing and keeps the live code.
-- A `pg_advisory_xact_lock(hashtext(identifier))` transaction serialises parallel requests for the same address.
-- On a send failure the new token row is deleted, so a retry can send.
+- `IssueCode` runs in a transaction that takes `pg_advisory_xact_lock(hashtext(identifier))` (query `AuthLockIdentifier` in `sites/backend/db/queries/authjs.sql`), which serialises parallel requests for the same address.
+- On a send failure the new token row is deleted (`AuthService.DiscardCode`), so a retry can send.
 
 Production currently uses consumer Gmail (~500 recipients/day, shared with acceptance and announcement mail). Acceptance waves are capped at 500 for that reason (server bound; the admin UI limits a wave to 200, `MASS_EMAIL_BATCH`). Switching providers is env-only: host, user, password secret, and a verified `EMAIL_FROM`.
 
 ## Adapter
 
-`@auth/drizzle-adapter` over `user` / `account` / `session` / `verificationToken`. `createVerificationToken` and `useVerificationToken` are raw SQL to avoid Drizzle `boolin` errors on the compound primary key in this deployment. `@auth/drizzle-adapter` 1.11.3 targets drizzle-orm 0.45 and imports `BaseSQLiteDatabase`, which 1.0 removed, so the bundle failed; `patches/@auth__drizzle-adapter@1.11.3.patch` drops its SQLite branch (this app only runs Postgres). Remove the patch when Auth.js ships a release for drizzle-orm 1.0.
+`src/adapter.ts` is an Auth.js adapter over the Go `AuthService` (`packages/contract/proto/query/v1/authjs.proto`, handlers in `sites/backend/internal/rpc/authjs/`), which reads and writes `user` / `account` / `session` / `verificationToken`. The calls go through `src/backend.ts` on the internal transport (`INTERNAL_PREFIX`, the service identity, never a browser's). `useVerificationToken` deletes and returns the row in one statement, so a link works once. Without `BACKEND_URL` the adapter is `undefined` and `src/auth.ts` falls back to JWT sessions.
 
 ## Sign-in event
 
-`events.signIn` calls `linkPaidPaymentByVerifiedEmail` from `@query/db/services/membership`. The address is provider-verified, which is enough proof to claim a paid Stripe row. Errors are swallowed so membership never blocks login.
+`events.signIn` calls `SignInService.ClaimPayments` (`sites/backend/internal/rpc/signin/signin.go`), which runs `membership.LinkPaidPaymentByVerifiedEmail` (`sites/backend/internal/membership/grant.go`). The address is provider-verified, which is enough proof to claim a paid Stripe row. Errors are swallowed so membership never blocks login. The same event calls `AuthService.ClearFailures`, which ends the address's code lockout.
 
 ## Mailer (`src/email.ts`)
 

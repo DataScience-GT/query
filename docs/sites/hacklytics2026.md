@@ -4,7 +4,7 @@ Path: `sites/hacklytics2026`
 Workspace name: `hacklytics2026`  
 Framework: Astro (static output), React 19 islands, Tailwind 4 (`@tailwindcss/vite`)
 
-Archived event site for Hacklytics 2026 (the Willy Wonka theme). It was imported from the standalone `DataScience-GT/Hacklytics2026` repo with its git history (via `git subtree add`). It has **no database** and **no tRPC**, and it is not under active development. The code is kept in the repo, but CI does not build, lint, typecheck, test or deploy it.
+Archived event site for Hacklytics 2026 (the Willy Wonka theme). It was imported from the standalone `DataScience-GT/Hacklytics2026` repo with its git history (via `git subtree add`). It has **no database** and **no backend**, and it is not under active development. The code is kept in the repo, but CI does not build, lint, typecheck, test or deploy it.
 
 ## Run
 

@@ -7,7 +7,7 @@
 # together. GOTOOLCHAIN=local makes the build fail, rather than fetch a newer
 # toolchain, when go.mod asks for one the golang image does not have yet.
 
-FROM golang:1.27.4@sha256:6c84d962396dfb090cedb41e7ec9e9f979888641bb159a317a2bcb11c4f99bd5 AS build
+FROM golang:1.27.5@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb AS build
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local
 WORKDIR /src
 

@@ -1877,7 +1877,9 @@ func (*AuthServiceDiscardCodeResponse) Descriptor() ([]byte, []int) {
 
 type AuthServiceVerifyCodeRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The address as typed. The service folds it to the form Auth.js stores.
+	// The address as typed. The service folds it to the form Auth.js stores. Not
+	// constrained here: an empty or overlong value is a wrong code, which the
+	// service answers with NO_LIVE_CODE like any other, not an error.
 	Email         string `protobuf:"bytes,1,opt,name=email,proto3" json:"email,omitempty"`
 	Code          string `protobuf:"bytes,2,opt,name=code,proto3" json:"code,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -2071,9 +2073,10 @@ func (*AuthServiceClearFailuresResponse) Descriptor() ([]byte, []int) {
 }
 
 type AuthServiceCheckRateRequest struct {
-	state    protoimpl.MessageState `protogen:"open.v1"`
-	Kind     AuthRateKind           `protobuf:"varint,1,opt,name=kind,proto3,enum=query.v1.AuthRateKind" json:"kind,omitempty"`
-	ClientIp string                 `protobuf:"bytes,2,opt,name=client_ip,json=clientIp,proto3" json:"client_ip,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Kind  AuthRateKind           `protobuf:"varint,1,opt,name=kind,proto3,enum=query.v1.AuthRateKind" json:"kind,omitempty"`
+	// Not constrained: the service cuts both to a size a key can have.
+	ClientIp string `protobuf:"bytes,2,opt,name=client_ip,json=clientIp,proto3" json:"client_ip,omitempty"`
 	// The address typed, for VERIFY_EMAIL.
 	Email         string `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -2319,11 +2322,10 @@ const file_query_v1_authjs_proto_rawDesc = "" +
 	"identifier\x12%\n" +
 	"\x04code\x18\x02 \x01(\tB\x11\xbaH\x0er\f2\n" +
 	"^[0-9]{6}$R\x04code\" \n" +
-	"\x1eAuthServiceDiscardCodeResponse\"_\n" +
-	"\x1cAuthServiceVerifyCodeRequest\x12 \n" +
-	"\x05email\x18\x01 \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\xc0\x02R\x05email\x12\x1d\n" +
-	"\x04code\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\x04code\"\xbd\x01\n" +
+	"\x1eAuthServiceDiscardCodeResponse\"H\n" +
+	"\x1cAuthServiceVerifyCodeRequest\x12\x14\n" +
+	"\x05email\x18\x01 \x01(\tR\x05email\x12\x12\n" +
+	"\x04code\x18\x02 \x01(\tR\x04code\"\xbd\x01\n" +
 	"\x1dAuthServiceVerifyCodeResponse\x122\n" +
 	"\x06status\x18\x01 \x01(\x0e2\x1a.query.v1.AuthVerifyStatusR\x06status\x12#\n" +
 	"\rsession_token\x18\x02 \x01(\tR\fsessionToken\x12C\n" +
@@ -2331,12 +2333,12 @@ const file_query_v1_authjs_proto_rawDesc = "" +
 	"\x1fAuthServiceClearFailuresRequest\x12 \n" +
 	"\x05email\x18\x01 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\xc0\x02R\x05email\"\"\n" +
-	" AuthServiceClearFailuresResponse\"\x9d\x01\n" +
+	" AuthServiceClearFailuresResponse\"\x88\x01\n" +
 	"\x1bAuthServiceCheckRateRequest\x126\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x16.query.v1.AuthRateKindB\n" +
-	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\x04kind\x12&\n" +
-	"\tclient_ip\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\bclientIp\x12\x1e\n" +
-	"\x05email\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\xc0\x02R\x05email\"8\n" +
+	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\x04kind\x12\x1b\n" +
+	"\tclient_ip\x18\x02 \x01(\tR\bclientIp\x12\x14\n" +
+	"\x05email\x18\x03 \x01(\tR\x05email\"8\n" +
 	"\x1cAuthServiceCheckRateResponse\x12\x18\n" +
 	"\aallowed\x18\x01 \x01(\bR\aallowed*\xac\x01\n" +
 	"\x10AuthIssueOutcome\x12\"\n" +

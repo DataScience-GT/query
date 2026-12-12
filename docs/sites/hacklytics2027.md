@@ -4,7 +4,7 @@ Path: `sites/hacklytics2027`
 Workspace name: `hacklytics2027`  
 Framework: Astro 7 (static build), React 19 islands, Tailwind 4 (`@tailwindcss/vite`)
 
-Marketing site for Hacklytics 2027 (“Digital Bloom”). It has **no database** and **no tRPC**. Anything dynamic (interest list, registration) lives on the portal.
+Marketing site for Hacklytics 2027 (“Digital Bloom”). It has **no database** and **no backend**. Anything dynamic (interest list, registration) lives on the portal.
 
 The page shell, navbar, footer and content sections come from [`@query/event-kit`](./event-kit.md). This site owns the edition's config (`src/event.config.ts`), its theme CSS, the hero and the pixel art. A new edition follows the same split.
 
@@ -116,7 +116,7 @@ The footer also links to the portal for the two audiences that are not waiting o
 
 Below the Judges section, the kit's `JudgeInterestForm` (`packages/event-kit/src/components/JudgeInterestForm.tsx`, a React island, `client:visible`) collects name, email, company, title, expertise, LinkedIn and a note, with no account. It posts JSON to `{links.portal}/api/judge-interest` (`judgeInterestUrl()` in the same file; on `localhost` it posts to `links.devPortal` from the event config, `http://localhost:3001`, so dev never touches the real list). The "Apply to judge" button above stays the full application.
 
-The endpoint is a portal route handler, so the portal must be deployed for the form to work. It allows only this site's origins, rate limits per IP and has a hidden honeypot field; see [Judge portal](../features/judge-portal.md#judge-interest-leads). Organizers read the list at `/admin/judging/interest`.
+The endpoint is a portal route handler that forwards to the Go service (`POST /forms/judge-interest`), so the portal and the backend must be deployed for the form to work. Go allows only this site's origins, rate limits per IP and checks a hidden honeypot field; see [Judge portal](../features/judge-portal.md#judge-interest-leads). Organizers read the list at `/admin/judging/interest`.
 
 ## Deploy
 

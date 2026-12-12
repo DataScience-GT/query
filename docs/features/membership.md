@@ -2,19 +2,19 @@
 
 Every person who signs in gets an account. Members are the subset who paid dues and still have time left on them. Signed-in users manage their profile in Settings. Staff grant or revoke memberships by hand when someone pays another way. The portal reads one cached payload, the portal context, to decide what each person sees.
 
-Sign-in itself (Google, Discord, email code, sessions) is in [`@query/auth`](../packages/auth.md). Paying for dues is in [Payments](./payments.md). Tables are in [`@query/db`](../packages/db.md).
+Sign-in itself (Google, Discord, email code, sessions) is in [`@query/auth`](../packages/auth.md). Paying for dues is in [Payments](./payments.md). Tables are in the goose migrations in `sites/backend/db/migrations` (`00001_baseline.sql`).
 
 ## Three separate things
 
 | Thing | Table | Created by | Means |
 | --- | --- | --- | --- |
 | Account | `user`, `account`, `session` | Sign-in | You can use the portal and the hackathon side |
-| Profile | `user_profile` (bio, website, location, `gt_email`) | `user.updateProfile` | Optional extras, nothing is gated on them |
+| Profile | `user_profile` (bio, website, location, `gt_email`) | `UserService.UpdateProfile` | Optional extras, nothing is gated on them |
 | Membership | `member`, `membership_history` | A completed payment, or staff | Club benefits |
 
-`member.register` writes a member row with `isActive: false` and no end date. It is a profile, not a membership. Only `createOrUpdateMembership` (called after a payment) or a staff grant sets a term. A free `renew` procedure once let any signed-in user extend themselves, so there is none.
+`MemberService.Register` writes a member row with `isActive: false` and no end date. It is a profile, not a membership. Only `membership.CreateOrUpdateMembership` (called after a payment) or a staff grant sets a term. A free `renew` method once let any signed-in user extend themselves, so there is none.
 
-A person is a member when `isActive` is true and `membershipEndDate` is in the future. At least five places compute this and must agree: `buildMemberContext` (`services/portal-context.ts`), `member.checkStatus`, `member.adminSearch`, `events.scanMemberPass` and `events.attendanceMetrics`. A row whose date has passed is `hasLapsed`. A row switched off with a future date is a staff action, not a lapse.
+A person is a member when `isActive` is true and `membershipEndDate` is in the future. At least five places compute this and must agree: `portalctx.Fetch` (`sites/backend/internal/portalctx/portalctx.go`), `MemberService.CheckStatus`, `MemberService.AdminSearch`, `ClubEventService.ScanMemberPass` and `ClubEventService.AttendanceMetrics`. A row whose date has passed is `hasLapsed`. A row switched off with a future date is a staff action, not a lapse.
 
 Hackathon participation does not need membership. See [Hackathons](./hackathons.md).
 
@@ -22,18 +22,18 @@ Hackathon participation does not need membership. See [Hackathons](./hackathons.
 
 ```mermaid
 flowchart TD
-  A["Sign in: Google, Discord or email code"] --> B["member.register writes a profile<br/>isActive false, no end date"]
-  B --> C["stripe.createPaymentIntent<br/>price decided on the server"]
+  A["Sign in: Google, Discord or email code"] --> B["MemberService.Register writes a profile<br/>isActive false, no end date"]
+  B --> C["StripeService.CreatePaymentIntent<br/>price decided on the server"]
   C --> D["Stripe Payment Element in the browser"]
-  D --> E["stripe.confirmMembershipAfterPayment"]
+  D --> E["StripeService.ConfirmMembershipAfterPayment"]
   D --> F["Stripe webhook payment_intent.succeeded"]
   E --> G["stripe_payment row<br/>unique on session id"]
   F --> G
-  G --> H["createOrUpdateMembership<br/>sets end date, history row"]
-  H --> I["clearMembershipCaches<br/>portal context refreshes"]
-  J["Browser closed before confirm"] --> K["stripe.reconcileMyPayments<br/>searches Stripe by user id"]
+  G --> H["CreateOrUpdateMembership<br/>sets end date, history row"]
+  H --> I["ClearMembershipCaches<br/>portal context refreshes"]
+  J["Browser closed before confirm"] --> K["StripeService.ReconcileMyPayments<br/>searches Stripe by user id"]
   K --> G
-  L["Paid as a guest or with another email"] --> M["Sign-in hook, attemptAutoLink<br/>or linkAccount"]
+  L["Paid as a guest or with another email"] --> M["SignInService.ClaimPayments,<br/>StripeService.AttemptAutoLink<br/>or LinkAccount"]
   M --> H
 ```
 
@@ -41,7 +41,7 @@ The confirm call and the webhook race on purpose. Both write the same synthetic 
 
 ### What a payment grants
 
-`createOrUpdateMembership` in `packages/db/src/services/membership.ts` is the one place a payment sets a term; staff grant/revoke (`member.adminGrant`, `member.adminRevoke`) are the only other writers. The sign-in hook, the tRPC router, the Stripe webhook and the verify-email route all call it.
+`membership.CreateOrUpdateMembership` in `sites/backend/internal/membership/grant.go` is the one place a payment sets a term; staff grant/revoke (`MemberService.AdminGrant`, `MemberService.AdminRevoke`) are the only other writers. The sign-in claim (`SignInService.ClaimPayments`, through `LinkPaidPaymentByVerifiedEmail`), the email-code sign-in (`sites/backend/internal/rpc/authjs/code.go`), `StripeService` and the Stripe webhook all reach it.
 
 | Rule | Behaviour |
 | --- | --- |
@@ -49,17 +49,17 @@ The confirm call and the webhook race on purpose. Both write the same synthetic 
 | Semester plan | End date is the end of the current semester (31 May or 31 Dec, 23:59:59.999 Eastern) |
 | Renewing early | The new term starts where the old one ends, so no time is lost |
 | Renewing after a lapse | The term starts today, with no credit for the gap |
-| `addOnOnly` ($10 bootcamp) | Stamps `bootcampMember` and `bootcampTerm` only. No new term, no history row. A no-op when there is no member row |
+| `AddOnOnly` ($10 bootcamp) | Stamps `bootcampMember` and `bootcampTerm` only. No new term, no history row. A no-op when there is no member row |
 | No member row | Inserts the row with `memberType: "new"` and a `joined` history row |
-| Any existing row, including a profile-only one from `member.register` | Sets `memberType: "continuous"`, adds 1 to `renewalCount`, adds a `renewed` history row |
+| Any existing row, including a profile-only one from `MemberService.Register` | Sets `memberType: "continuous"`, adds 1 to `renewalCount`, adds a `renewed` history row |
 
 A membership is keyed on the person, not on a hackathon edition. An older design tied it to an edition and every member read as lapsed the day a new edition opened. `membership_history` is the only record of which years someone was a member, because renewals overwrite `membershipEndDate`.
 
-Bootcamp access is per semester. `currentTerm()` returns `YYYY-spring` for January to May and `YYYY-fall` for June to December, in Eastern time. Bootcamp check-in compares `bootcampTerm` against the session's own term (`event.bootcampTerm ?? currentTerm()`), not the current term. See [Bootcamp materials](../bootcamp-materials.md).
+Bootcamp access is per semester. `membership.CurrentTerm` (`sites/backend/internal/membership/terms.go`) returns `YYYY-spring` for January to May and `YYYY-fall` for June to December, in Eastern time. Bootcamp check-in compares `bootcampTerm` against the session's own term (`event.BootcampTerm`, else `CurrentTerm`, in `ClubEventService.CheckIn`), not the current term. See [Bootcamp materials](../bootcamp-materials.md).
 
 ## Portal context
 
-`user.getPortalContext` returns what the sidebar, dashboard and admin layout gate on. `fetchPortalContext` runs four reads in parallel: the `admin` row, the `judge` row, the `project_leader` row and the `member` row.
+`UserService.GetPortalContext` returns what the sidebar, dashboard and admin layout gate on. `portalctx.Fetch` reads the `admin` row, the `judge` row, the `project_leader` row and the `member` row in one query (`PortalContextRows` in `sites/backend/db/queries/user.sql`).
 
 | Field | Source |
 | --- | --- |
@@ -70,51 +70,51 @@ Bootcamp access is per semester. `currentTerm()` returns `YYYY-spring` for Janua
 | `isProjectLeader` | Active `project_leader` row, or staff |
 | `member` | `isMember`, `isActive`, `hasLapsed`, `expiresAt`, `daysRemaining`, `memberType`, `renewalCount` |
 
-It is cached 300 seconds per user. Every writer that changes membership, a staff role or a leader appointment evicts it (`clearMembershipCaches`, `invalidatePortalContext`, `clearProjectLeaderCaches` in `middleware/cache.ts`). The sign-in hook lives in `@query/db`, which cannot import the cache, so `portal-context.ts` registers `setMembershipChangeHandler(clearMembershipCaches)` and the hook calls it through that.
+It is cached 300 seconds per user under `portalctx.Key` (`user:<id>:portal`). Every method that changes membership, a staff role or a leader appointment evicts it: the membership writers (`MemberService`, `StripeService`, the Stripe webhook) call `portalctx.ClearMembershipCaches`, and `AdminService`, `JudgeService` and `InitiativeService` delete `portalctx.Key(userID)` themselves. The sign-in hook reaches Go through `SignInService.ClaimPayments`, which calls `ClearMembershipCaches` itself after it links a payment.
 
-`resolveHackathonId` (same file) picks the default hackathon when none is named: the edition running now (status not draft or announced, start <= now <= end), else the newest by start date whose status is not draft or announced, cached 60 seconds.
+`portalctx.ResolveHackathonID` (same file) picks the default hackathon when none is named: the edition running now (status not draft or announced, start <= now <= end), else the newest by start date whose status is not draft or announced, cached 60 seconds.
 
-## Procedures
+## Methods
 
-Gate names are defined in `packages/api/src/trpc.ts` and `middleware/procedures.ts`; see [`@query/api`](../packages/api.md) for what each one checks.
+Gates are the `ACCESS_*` values of the `(query.v1.access)` option on each method (`packages/contract/proto/query/v1/options.proto`), enforced in `sites/backend/internal/rpc/access.go`. In the tables, "signed in" is `ACCESS_SIGNED_IN` and "admin" is `ACCESS_ADMIN`.
 
-### `user` (`routers/user.ts`)
+### `UserService` (`sites/backend/internal/rpc/user/`)
 
-| Procedure | Gate | Notes |
+| Method | Gate | Notes |
 | --- | --- | --- |
-| `me` | protected | Name, image, profile fields. Cached 120s |
-| `getPortalContext` | protected | See above. Cached 300s |
-| `updateProfile` | protected | At least one field. `image` and `website` must be valid URLs. The schemes `javascript:`, `data:`, `vbscript:` and `file:` are refused (a denylist, so an old `mailto:` entry does not block saving other fields). `gtEmail` must end in `gatech.edu` (subdomains allowed), is lowercased, and is unique across accounts. `""` clears `website` and `gtEmail`. A duplicate `gtEmail` returns `CONFLICT` |
-| `updateProfileImage` | upload (2MB cap) | Base64 data URL, JPEG, PNG or WebP. The file signature is read, not trusted. Max 2000 x 2000 pixels. Stored in the `user.image` column |
+| `Me` | signed in | Name, image, profile fields. Cached 120s |
+| `GetPortalContext` | signed in | See above. Cached 300s |
+| `UpdateProfile` | signed in | At least one field. `image` and `website` must be valid URLs. The schemes `javascript:`, `data:`, `vbscript:` and `file:` are refused (a denylist, so an old `mailto:` entry does not block saving other fields). `gt_email` must end in `gatech.edu` (subdomains allowed), is lowercased, and is unique across accounts. `""` clears `website` and `gt_email`. A duplicate `gt_email` returns `already_exists` |
+| `UpdateProfileImage` | signed in, `INPUT_UPLOAD` (2MB cap) | Base64 data URL, JPEG, PNG or WebP. The file signature is read, not trusted. Max 2000 x 2000 pixels. Stored in the `user.image` column |
 
 Text limits: name 100, bio 500, website 500, location 200.
 
-### `member` (`routers/member.ts`)
+### `MemberService` (`sites/backend/internal/rpc/member/`)
 
-| Procedure | Gate | Notes |
+| Method | Gate | Notes |
 | --- | --- | --- |
-| `me` | protected | Own member row or `null`. Cached 60s, negatives included |
-| `register` | protected | Creates the profile row. `BAD_REQUEST` if one exists. Names allow letters from any script, spaces, hyphens, apostrophes. Graduation year 2024 to 2035. Up to 20 skills and 20 interests, 50 chars each |
-| `update` | protected | Phone, school, major, graduation year and the URLs accept `null` to clear; names, skills and interests are optional only |
-| `checkStatus` | protected | The status object, cached 30s |
-| `history` | protected | Own last 50 `membership_history` rows. Cached 60s |
-| `myPass` | protected | `passCode`, the UUID in the member's QR |
-| `rotatePass` | protected | New `passCode` via `gen_random_uuid()`. Kills a shared or photographed pass |
-| `list`, `getById` | admin | `list` is the active members directory (filters `isActive`), cached 60s per page, max 100 per page. `getById` returns any member row, active or not. Both omit phone numbers |
-| `adminSearch` | admin | By email or name, up to 50 results |
-| `adminHistory` | admin | Up to 100 history rows for one user |
-| `adminGrant` | admin | `months` from -24 to 24 (not 0) and a required `note`. Adds to whatever term is left. In one transaction under a row lock. Audit severity `critical` |
-| `adminRevoke` | admin | Sets `isActive` false and the end date to now. The row and history stay. Audit severity `critical` |
+| `Me` | signed in | Own member row or `null`. Cached 60s, negatives included |
+| `Register` | signed in | Creates the profile row. `invalid_argument` if one exists. Names allow letters from any script, spaces, hyphens, apostrophes. Graduation year 2024 to 2035. Up to 20 skills and 20 interests, 50 chars each |
+| `Update` | signed in | Phone, school, major and the URLs clear with an empty string and graduation year with `clear_graduation_year`; names, skills and interests are optional only |
+| `CheckStatus` | signed in | The status object, cached 30s |
+| `History` | signed in | Own last 50 `membership_history` rows. Cached 60s |
+| `MyPass` | signed in | `passCode`, the UUID in the member's QR |
+| `RotatePass` | signed in | New `passCode` via `gen_random_uuid()`. Kills a shared or photographed pass |
+| `List`, `GetById` | admin | `List` is the active members directory (filters `isActive`), cached 60s per page, max 100 per page. `GetById` returns any member row, active or not. Both omit phone numbers |
+| `AdminSearch` | admin | By email or name, up to 50 results. Refuses bug testers, since a hit confirms an account exists |
+| `AdminHistory` | admin | Up to 100 history rows for one user |
+| `AdminGrant` | admin | `months` from -24 to 24 (not 0) and a required `note`. Adds to whatever term is left. In one transaction under a row lock. Audit severity `critical` |
+| `AdminRevoke` | admin | Sets `isActive` false and the end date to now. The row and history stay. Audit severity `critical` |
 
-"admin" means the `isAdmin` gate: full staff, plus read-only bug testers on queries. Volunteers are rejected. `adminGrant` on a user with no member row creates one (`firstName` and `lastName` are split from the account name) and refuses a negative `months` there.
+"admin" means `ACCESS_ADMIN`: full staff, plus read-only bug testers on reads (methods marked `NO_SIDE_EFFECTS`). Volunteers are rejected. `AdminGrant` on a user with no member row creates one (`firstName` and `lastName` are split from the account name by `membership.SplitName`) and refuses a negative `months` there.
 
 ## Pages
 
 | Route | What |
 | --- | --- |
 | `/login` | Sign-in. One page for everyone, whatever `callbackUrl` says. Hides the Discord button when that provider is not registered |
-| `/dashboard` | Home. Calls `stripe.attemptAutoLink`. Non-members and lapsed members see the pay or link block (`LinkStripeAccount`); members see it again when the term ends soon |
-| `/settings` | Tabs: profile (name, photo, bio, resume), membership, appearance, account. `MembershipTab` reads `member.me`, `checkStatus`, `history` and calls `member.register` and `member.update` |
+| `/dashboard` | Home. Calls `StripeService.AttemptAutoLink`. Non-members and lapsed members see the pay or link block (`LinkStripeAccount`); members see it again when the term ends soon |
+| `/settings` | Tabs: profile (name, photo, bio, resume), membership, appearance, account. `MembershipTab` reads `MemberService` `Me`, `CheckStatus` and `History` and calls `Register` and `Update` |
 | `/club` | Member hub, redirects non-members to `/dashboard`: pass card (`MemberPassCard`), event check-in, stats |
 | `/admin/members` | Staff search, history, grant and revoke (`app/(portal)/admin/members/page.tsx`) |
 
@@ -123,7 +123,7 @@ Resume upload and the resume book are in [Resume book](../resume-book.md).
 ## Limits and edge cases
 
 - A lapsed member keeps the member row and history. They see a renew prompt, not a join prompt.
-- Months removed by `adminGrant` can leave the term in the past. The row then reads as lapsed.
+- Months removed by `AdminGrant` can leave the term in the past. The row then reads as lapsed.
 - A member with a year left who buys the bootcamp pays $10 and gets no extension. The server decides this from their own row, never from a client flag.
 - A person can have one `member` row (`unique_member_per_user`).
 - Staff reads of the member table drop `phoneNumber`.
@@ -132,8 +132,8 @@ Resume upload and the resume book are in [Resume book](../resume-book.md).
 
 | What | Where |
 | --- | --- |
-| Routers | `packages/api/src/routers/user.ts`, `member.ts` |
-| Portal context | `packages/api/src/services/portal-context.ts`, `types/portal-context.ts` |
-| Membership rules | `packages/db/src/services/membership.ts` |
-| Schema | `packages/db/src/schemas/members.ts`, `auth.ts` |
-| Tests | `services/portal-context.test.ts`, `routers/user/portal-context.test.ts`, `packages/db/src/services/membership.test.ts`, `membership-edge.test.ts`, `.internal-tests/routers.test.ts`, `stripe-payments.test.ts` |
+| Protos and handlers | `packages/contract/proto/query/v1/user.proto` and `member.proto`; `sites/backend/internal/rpc/user/` and `sites/backend/internal/rpc/member/` |
+| Portal context | `sites/backend/internal/portalctx/portalctx.go`, query `PortalContextRows` in `sites/backend/db/queries/user.sql` |
+| Membership rules | `sites/backend/internal/membership/` (`grant.go`, `terms.go`, `hackathon.go`), queries in `sites/backend/db/queries/membership.sql` and `member.sql` |
+| Schema | `sites/backend/db/migrations/00001_baseline.sql` (`user`, `member`, `membership_history` and the rest) |
+| Tests | Go tests next to the code under `sites/backend/internal/`: `portalctx/portalctx_test.go`, `rpc/user/portal_test.go`, `membership/` (`grant_test.go`, `terms_test.go`, `link_test.go`), `rpc/member/` (`status_test.go`, `admin_test.go`, `profile_test.go`, `pass_test.go`, `directory_test.go`), `rpc/stripe/` (`webhook_test.go`, `reconcile_test.go`, `linking_test.go`, `race_test.go`) |

@@ -739,6 +739,32 @@ func TestTheSignInRoutesAreLimitedByClient(t *testing.T) {
 	}
 }
 
+// An empty or overlong code or address is a wrong code, not an error, and costs no row.
+func TestEmptyAndOverlongInputIsAWrongCodeNotAnError(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	long := strings.Repeat("a", 400)
+	for name, in := range map[string][2]string{
+		"empty address":    {"", "123456"},
+		"empty code":       {"a@x.test", ""},
+		"overlong address": {long + "@x.test", "123456"},
+		"overlong code":    {"a@x.test", strings.Repeat("1", 65)},
+	} {
+		if got := r.verify(t, in[0], in[1]).Status; got != queryv1.AuthVerifyStatus_AUTH_VERIFY_STATUS_NO_LIVE_CODE {
+			t.Errorf("%s: status %v", name, got)
+		}
+		res, err := r.c.CheckRate(t.Context(), connect.NewRequest(&queryv1.AuthServiceCheckRateRequest{
+			Kind: queryv1.AuthRateKind_AUTH_RATE_KIND_VERIFY_EMAIL, ClientIp: long, Email: in[0],
+		}))
+		if err != nil || !res.Msg.Allowed {
+			t.Errorf("%s: CheckRate %v, %v", name, res, err)
+		}
+	}
+	if n := r.count(t, `SELECT count(*) FROM auth_code_throttle`); n != 0 {
+		t.Errorf("%d throttle rows made", n)
+	}
+}
+
 func TestInvalidRequestsAreRefused(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)

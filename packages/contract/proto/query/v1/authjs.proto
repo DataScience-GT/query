@@ -276,9 +276,11 @@ enum AuthVerifyStatus {
 }
 
 message AuthServiceVerifyCodeRequest {
-  // The address as typed. The service folds it to the form Auth.js stores.
-  string email = 1 [(buf.validate.field).string.min_len = 1, (buf.validate.field).string.max_len = 320];
-  string code = 2 [(buf.validate.field).string.min_len = 1, (buf.validate.field).string.max_len = 64];
+  // The address as typed. The service folds it to the form Auth.js stores. Not
+  // constrained here: an empty or overlong value is a wrong code, which the
+  // service answers with NO_LIVE_CODE like any other, not an error.
+  string email = 1;
+  string code = 2;
 }
 
 message AuthServiceVerifyCodeResponse {
@@ -305,9 +307,10 @@ enum AuthRateKind {
 
 message AuthServiceCheckRateRequest {
   AuthRateKind kind = 1 [(buf.validate.field).enum = {defined_only: true, not_in: [0]}];
-  string client_ip = 2 [(buf.validate.field).string.min_len = 1, (buf.validate.field).string.max_len = 64];
+  // Not constrained: the service cuts both to a size a key can have.
+  string client_ip = 2;
   // The address typed, for VERIFY_EMAIL.
-  string email = 3 [(buf.validate.field).string.max_len = 320];
+  string email = 3;
 }
 
 message AuthServiceCheckRateResponse {
