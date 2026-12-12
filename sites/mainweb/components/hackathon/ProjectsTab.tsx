@@ -1,6 +1,5 @@
 "use client";
 
-import { trpc } from "@/lib/trpc";
 import {
   body,
   btnSecondary,
@@ -10,6 +9,9 @@ import {
   textLink,
 } from "@query/ui/classes";
 import { EmptyState } from "@query/ui/EmptyState";
+import { useQuery } from "@connectrpc/connect-query";
+import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
+import { errorText } from "@/lib/rpc/errors";
 
 export function ProjectsTab({ hackathonId }: { hackathonId: string }) {
   const {
@@ -18,7 +20,9 @@ export function ProjectsTab({ hackathonId }: { hackathonId: string }) {
     isError,
     error,
     refetch,
-  } = trpc.hackathon.getPublicProjects.useQuery({ hackathonId });
+  } = useQuery(HackathonContentService.method.getPublicProjects, {
+    hackathonId,
+  });
 
   if (isLoading) return <p className={`py-16 ${body}`}>Loading projects…</p>;
 
@@ -27,7 +31,7 @@ export function ProjectsTab({ hackathonId }: { hackathonId: string }) {
     return (
       <div className="flex flex-col items-start gap-4">
         <p className="text-[15px] text-[var(--danger)]">
-          Couldn&apos;t load projects. {error.message}
+          Couldn&apos;t load projects. {errorText(error)}
         </p>
         <button
           type="button"
@@ -39,7 +43,7 @@ export function ProjectsTab({ hackathonId }: { hackathonId: string }) {
       </div>
     );
 
-  if (!projects || projects.length === 0) {
+  if (!projects || projects.items.length === 0) {
     return (
       <EmptyState>
         No projects have been submitted yet. Submitted projects will be listed
@@ -50,7 +54,7 @@ export function ProjectsTab({ hackathonId }: { hackathonId: string }) {
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-10">
-      {projects.map((project) => (
+      {projects.items.map((project) => (
         <article
           key={project.id}
           className="flex flex-col border-t border-[var(--border-subtle)] pt-5"

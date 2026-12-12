@@ -50,7 +50,9 @@ export function ordinal(n: number): string {
 }
 
 /** How an attendance row was made, in the hacker's words. */
-export function attendanceMethodLabel(method: string | null): string | null {
+export function attendanceMethodLabel(
+  method: string | null | undefined,
+): string | null {
   switch (method) {
     case "scan":
       return "Pass scanned";

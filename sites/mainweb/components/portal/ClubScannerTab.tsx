@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { trpc } from "@/lib/trpc";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
+import { errorText } from "@/lib/rpc/errors";
 import { QRScannerModal } from "./QRScannerModal";
 import {
   body,
@@ -13,6 +13,13 @@ import {
   meta,
   sectionRule,
 } from "@query/ui/classes";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
+import { useQueryClient } from "@tanstack/react-query";
 
 type Outcome = {
   ok: boolean;
@@ -22,17 +29,24 @@ type Outcome = {
 
 /** Officer-side check-in for one club event: scan a member pass, or type an email. */
 export function ClubScannerTab({ eventId }: { eventId: string }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const readOnly = useReadOnly();
   const [scanning, setScanning] = useState(false);
   const [busy, setBusy] = useState(false);
   const [email, setEmail] = useState("");
   const [outcome, setOutcome] = useState<Outcome | null>(null);
 
-  const roster = trpc.events.attendees.useQuery({ eventId });
-  const refresh = () => utils.events.attendees.invalidate({ eventId });
+  const roster = useQuery(ClubEventService.method.attendees, { eventId });
+  const refresh = () =>
+    queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: ClubEventService.method.attendees,
+        input: { eventId },
+        cardinality: undefined,
+      }),
+    });
 
-  const scanPass = trpc.events.scanMemberPass.useMutation({
+  const scanPass = useMutation(ClubEventService.method.scanMemberPass, {
     onSuccess: async (r) => {
       setOutcome({
         ok: true,
@@ -41,11 +55,11 @@ export function ClubScannerTab({ eventId }: { eventId: string }) {
       });
       await refresh();
     },
-    onError: (e) => setOutcome({ ok: false, message: e.message }),
+    onError: (e) => setOutcome({ ok: false, message: errorText(e) }),
     onSettled: () => setBusy(false),
   });
 
-  const manual = trpc.events.manualCheckIn.useMutation({
+  const manual = useMutation(ClubEventService.method.manualCheckIn, {
     onSuccess: async (r) => {
       setEmail("");
       setOutcome({
@@ -55,15 +69,15 @@ export function ClubScannerTab({ eventId }: { eventId: string }) {
       });
       await refresh();
     },
-    onError: (e) => setOutcome({ ok: false, message: e.message }),
+    onError: (e) => setOutcome({ ok: false, message: errorText(e) }),
   });
 
-  const remove = trpc.events.removeAttendance.useMutation({
+  const remove = useMutation(ClubEventService.method.removeAttendance, {
     onSuccess: async () => {
       setOutcome({ ok: true, message: "Check-in removed." });
       await refresh();
     },
-    onError: (e) => setOutcome({ ok: false, message: e.message }),
+    onError: (e) => setOutcome({ ok: false, message: errorText(e) }),
   });
 
   const attendees = roster.data?.attendees ?? [];

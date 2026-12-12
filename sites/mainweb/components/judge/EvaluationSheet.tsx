@@ -2,8 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ExternalLink, Eye, EyeOff } from "lucide-react";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { Alert } from "@query/ui/Alert";
 import {
   body,
@@ -22,7 +20,9 @@ import {
   countdownTone,
   deskMeta,
   deskStatus,
+  epochMs,
   formatScore,
+  isProjectSheet,
   linkHost,
   roomPlace,
   startsIn,
@@ -38,6 +38,19 @@ import type { SaveStatus } from "./use-draft-autosave";
 import { useScreenWake } from "./use-screen-wake";
 import { useServerNow } from "./use-server-now";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
+import {
+  callUnaryMethod,
+  useQuery,
+  useMutation,
+  useTransport,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { JudgingDeskService } from "@query/contract/gen/query/v1/judging_desk_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
+import { Code } from "@connectrpc/connect";
+import { toDate } from "@/lib/rpc/time";
+import type { DateLike } from "@/lib/rpc/time";
 
 const MAX_RESPONSE = 2000;
 
@@ -63,26 +76,26 @@ export function EvaluationSheet({
   onPickRoom?: () => void;
 }) {
   const [reloads, setReloads] = useState(0);
-  const sheet = trpc.judging.desk.project.useQuery(
+  const sheet = useQuery(
+    JudgingDeskService.method.project,
     { hackathonId, entryId, challengeId },
     { refetchInterval: 15_000 },
   );
   const now = useServerNow(sheet.data?.serverNow, sheet.dataUpdatedAt);
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
 
   // Opening an open project to grade it takes it: the hold starts now, not at
   // the first save, so another judge is not sent to the same table. One call
   // for each time it is opened. Another judge getting there first shows as the
   // sheet's usual refusal; any other refusal is kept to say so here.
   const { refetch } = sheet;
+  const data =
+    sheet.data && isProjectSheet(sheet.data) ? sheet.data : undefined;
   const openKey =
-    sheet.data &&
-    sheet.data.grading === "open" &&
-    sheet.data.access.canEdit &&
-    !sheet.data.evaluation
-      ? `${sheet.data.entry.id}:${sheet.data.challenge.id}`
+    data && data.grading === "open" && data.access.canEdit && !data.evaluation
+      ? `${data.entry.id}:${data.challenge.id}`
       : null;
-  const challengeToStart = sheet.data?.challenge.id;
+  const challengeToStart = data?.challenge.id;
   const started = useRef<string | null>(null);
   const [refused, setRefused] = useState<{
     entryId: string;
@@ -100,10 +113,19 @@ export function EvaluationSheet({
     entryId: string;
     challengeId: string | undefined;
   } | null>(null);
-  const { mutate: release } = trpc.judging.desk.releaseGrading.useMutation({
-    onSettled: () =>
-      void utils.judging.desk.projects.invalidate({ hackathonId }),
-  });
+  const { mutate: release } = useMutation(
+    JudgingDeskService.method.releaseGrading,
+    {
+      onSettled: () =>
+        void queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: JudgingDeskService.method.projects,
+            input: { hackathonId },
+            cardinality: undefined,
+          }),
+        }),
+    },
+  );
   // Answers reached the server, so there is nothing to give back.
   const markSaved = useCallback(() => {
     holding.current = null;
@@ -118,33 +140,41 @@ export function EvaluationSheet({
     };
   }, [entryId, hackathonId, release]);
 
-  const { mutate: startGrading } = trpc.judging.desk.startGrading.useMutation({
-    onSuccess: (result, variables) => {
-      void utils.judging.desk.projects.invalidate({ hackathonId });
-      // Held with nothing saved. The judge may have left before this
-      // answered, and then there is no one to give it back later.
-      if (!result.held || result.revision > 0) return;
-      const held = {
-        entryId: variables.entryId,
-        challengeId: variables.challengeId,
-      };
-      if (viewing.current === variables.entryId) holding.current = held;
-      else release({ hackathonId, ...held });
-    },
-    onError: (error, variables) => {
-      if (error.data?.code === "CONFLICT") {
-        void refetch();
-      } else {
-        setRefused({
-          entryId: variables.entryId,
-          message: trpcErrorMessage(
-            error,
-            "This project did not open for you. Try again.",
-          ),
+  const { mutate: startGrading } = useMutation(
+    JudgingDeskService.method.startGrading,
+    {
+      onSuccess: (result, variables) => {
+        void queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: JudgingDeskService.method.projects,
+            input: { hackathonId },
+            cardinality: undefined,
+          }),
         });
-      }
+        // Held with nothing saved. The judge may have left before this
+        // answered, and then there is no one to give it back later.
+        if (!result.held || result.revision > 0 || !variables.entryId) return;
+        const held = {
+          entryId: variables.entryId,
+          challengeId: variables.challengeId,
+        };
+        if (viewing.current === variables.entryId) holding.current = held;
+        else release({ hackathonId, ...held });
+      },
+      onError: (error, variables) => {
+        if (error.code === Code.AlreadyExists) {
+          void refetch();
+        } else {
+          setRefused({
+            entryId: variables.entryId ?? entryId,
+            message:
+              errorText(error) ||
+              "This project did not open for you. Try again.",
+          });
+        }
+      },
     },
-  });
+  );
   useEffect(() => {
     if (!openKey || started.current === openKey) return;
     started.current = openKey;
@@ -168,13 +198,14 @@ export function EvaluationSheet({
     );
   }
 
-  if (!sheet.data) {
+  if (!data) {
     return (
       <>
         <BackButton onClose={onClose} />
         <div role="alert" className="mt-8">
           <p className={body}>
-            {trpcErrorMessage(sheet.error, "This project did not open.")}
+            {(sheet.error ? errorText(sheet.error) : "") ||
+              "This project did not open."}
           </p>
           <button
             type="button"
@@ -188,7 +219,6 @@ export function EvaluationSheet({
     );
   }
 
-  const data = sheet.data;
   // A new submission (the judge's own, another window's, or the one made for
   // them when time ran out), a deadline starting or ending, or access
   // changing all restart the editor from what the server now holds.
@@ -196,7 +226,7 @@ export function EvaluationSheet({
     data.entry.id,
     data.challenge.id,
     data.evaluation?.revision ?? 0,
-    data.access.deadlineAt?.getTime() ?? "untimed",
+    epochMs(data.access.deadlineAt) ?? "untimed",
     data.access.canEdit ? "open" : "shut",
     reloads,
   ].join(":");
@@ -210,7 +240,11 @@ export function EvaluationSheet({
         judgeId={judgeId}
         data={data}
         now={now}
-        skew={data.serverNow.getTime() - sheet.dataUpdatedAt}
+        skew={
+          data.serverNow
+            ? toDate(data.serverNow).getTime() - sheet.dataUpdatedAt
+            : 0
+        }
         refresh={sheet.refetch}
         onReload={() =>
           void sheet.refetch().then(() => setReloads((n) => n + 1))
@@ -257,7 +291,8 @@ function EvaluationForm({
   refusal: string | null;
   onPickRoom?: () => void;
 }) {
-  const utils = trpc.useUtils();
+  const transport = useTransport();
+  const queryClient = useQueryClient();
   const { entry, challenge, rubric, evaluation, draft, access, presentation } =
     data;
   const ratingItems = rubric.filter((item) => item.kind === "rating");
@@ -267,8 +302,14 @@ function EvaluationForm({
     draft?.ratings ?? evaluation?.ratings ?? {},
     ratingItems,
   );
+  // Copied to plain answers: the server's messages carry `$typeName`, which would
+  // reach the autosave key, the draft mirror and the save request.
   const serverResponses = onRubric(
-    draft?.responses ?? evaluation?.responses ?? {},
+    Object.fromEntries(
+      Object.entries(draft?.responses ?? evaluation?.responses ?? {}).map(
+        ([id, { value, isPublic }]) => [id, { value, isPublic }],
+      ),
+    ),
     responseItems,
   );
   const storageKey = judgeId
@@ -280,11 +321,11 @@ function EvaluationForm({
   // evaluation submitted for the judge when time ran out, and not touched
   // since, holds an older save than anything the device kept before then.
   const [restored] = useState(() => {
-    const serverAt = (draft?.updatedAt ?? evaluation?.updatedAt)?.getTime();
+    const serverAt = epochMs(draft?.updatedAt ?? evaluation?.updatedAt);
     const untouchedAuto =
       !draft &&
       !!evaluation?.autoSubmittedAt &&
-      evaluation.updatedAt.getTime() === evaluation.autoSubmittedAt.getTime();
+      epochMs(evaluation.updatedAt) === epochMs(evaluation.autoSubmittedAt);
     return storageKey && access.canEdit
       ? readMirror(
           storageKey,
@@ -308,16 +349,18 @@ function EvaluationForm({
   const deadlineAt = access.deadlineAt;
   const secondsLeft =
     deadlineAt && now !== null
-      ? Math.ceil((deadlineAt.getTime() - now) / 1000)
+      ? Math.ceil((toDate(deadlineAt).getTime() - now) / 1000)
       : null;
   // Split so the colon can sit at its natural width between the tabular digits.
   const [minutesLeft, secondsPart] = countdown(secondsLeft ?? 0).split(":");
   const timeUp = secondsLeft !== null && secondsLeft <= 0;
   const opensIn =
-    access.opensAt && now !== null ? access.opensAt.getTime() - now : null;
+    access.opensAt && now !== null
+      ? toDate(access.opensAt).getTime() - now
+      : null;
   const opensNow = opensIn !== null && opensIn <= 0;
 
-  const submit = trpc.judging.desk.submit.useMutation();
+  const submit = useMutation(JudgingDeskService.method.submit);
   const writable = access.canEdit && !timeUp && !refusal;
   const editable = writable && !sending;
 
@@ -328,20 +371,29 @@ function EvaluationForm({
     revision: draft?.revision ?? 0,
     serverKey: JSON.stringify([serverRatings, serverResponses]),
     storageKey,
-    save: (revision) =>
-      utils.client.judging.desk.saveDraft.mutate({
-        hackathonId,
-        entryId: entry.id,
-        challengeId: challenge.id,
-        ratings,
-        responses,
-        revision,
-      }),
+    save: async (revision) => {
+      const saved = await callUnaryMethod(
+        transport,
+        JudgingDeskService.method.saveDraft,
+        {
+          hackathonId,
+          entryId: entry.id,
+          challengeId: challenge.id,
+          ratings,
+          responses,
+          revision,
+        },
+      );
+      return {
+        revision: saved.revision,
+        savedAt: saved.savedAt ? toDate(saved.savedAt) : new Date(),
+      };
+    },
   });
   const { hold, release } = autosave;
 
   // A phone that locks mid-presentation leaves a countdown nobody can see.
-  useScreenWake(deadlineAt !== null);
+  useScreenWake(deadlineAt !== undefined);
 
   // When the clock runs out the server submits the draft on its next read.
   // Ask for that read now rather than wait for the poll.
@@ -390,10 +442,34 @@ function EvaluationForm({
       {
         onSuccess: () => {
           if (storageKey) clearMirror(storageKey);
-          void utils.judging.desk.project.invalidate({ hackathonId });
-          void utils.judging.desk.projects.invalidate({ hackathonId });
-          void utils.judging.desk.myEvaluations.invalidate({ hackathonId });
-          void utils.judging.desk.itinerary.invalidate({ hackathonId });
+          void queryClient.invalidateQueries({
+            queryKey: createConnectQueryKey({
+              schema: JudgingDeskService.method.project,
+              input: { hackathonId },
+              cardinality: undefined,
+            }),
+          });
+          void queryClient.invalidateQueries({
+            queryKey: createConnectQueryKey({
+              schema: JudgingDeskService.method.projects,
+              input: { hackathonId },
+              cardinality: undefined,
+            }),
+          });
+          void queryClient.invalidateQueries({
+            queryKey: createConnectQueryKey({
+              schema: JudgingDeskService.method.myEvaluations,
+              input: { hackathonId },
+              cardinality: undefined,
+            }),
+          });
+          void queryClient.invalidateQueries({
+            queryKey: createConnectQueryKey({
+              schema: JudgingDeskService.method.itinerary,
+              input: { hackathonId },
+              cardinality: undefined,
+            }),
+          });
           onSaved?.();
           if (!evaluation) onGraded?.();
         },
@@ -401,10 +477,7 @@ function EvaluationForm({
           release();
           setSending(false);
           setSubmitError(
-            trpcErrorMessage(
-              error,
-              "Your evaluation did not submit. Try again.",
-            ),
+            errorText(error) || "Your evaluation did not submit. Try again.",
           );
         },
       },
@@ -755,9 +828,9 @@ function EvaluationForm({
                     className={`${textLink} min-h-11`}
                     onClick={async () => {
                       if (
-                        !await confirmDialog(
+                        !(await confirmDialog(
                           "Reload the saved answers? Anything on this screen that has not saved will be lost.",
-                        )
+                        ))
                       ) {
                         return;
                       }
@@ -808,7 +881,7 @@ function EvaluationForm({
 function saveLine(
   saving: SaveStatus,
   writable: boolean,
-  restoredAt: Date | null,
+  restoredAt: DateLike | null,
   submitted: boolean,
 ): string {
   switch (saving.kind) {
@@ -887,7 +960,7 @@ function AccessNotice({
         <p className={`mt-1 ${body}`}>
           {evaluation.isComplete
             ? "Time ran out with every question answered."
-            : evaluation.score !== null
+            : evaluation.score !== undefined
               ? "Time ran out before you wrote every answer. Every rating is in, so it counts."
               : "Time ran out before you rated everything, so it does not count."}
         </p>
@@ -896,7 +969,8 @@ function AccessNotice({
   }
 
   const edited =
-    evaluation.updatedAt.getTime() > evaluation.submittedAt.getTime();
+    (epochMs(evaluation.updatedAt) ?? 0) >
+    (epochMs(evaluation.submittedAt) ?? 0);
   return (
     <p className={`mt-6 ${deskStatus("success")}`}>
       Submitted {clockTime(evaluation.submittedAt)}
@@ -907,11 +981,11 @@ function AccessNotice({
 
 function Scores({ data }: { data: ProjectSheet }) {
   const { scores, evaluation, challenge } = data;
-  if (!scores) return null;
+  if (!scores?.challenge) return null;
   const count = (n: number) => `${n} ${n === 1 ? "evaluation" : "evaluations"}`;
   // One number leads: the judge's own, or the challenge's before they have one.
   const own = evaluation?.score ?? null;
-  const line = (name: string, s: { score: number | null; count: number }) => (
+  const line = (name: string, s: { score?: number; count: number }) => (
     <p className={`mt-3 ${deskMeta}`}>
       {name}:{" "}
       <span className="text-[var(--text-primary)]">{formatScore(s.score)}</span>

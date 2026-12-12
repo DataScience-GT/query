@@ -3,9 +3,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
-import type { RouterOutputs } from "@query/api";
 import { Alert } from "@query/ui/Alert";
 import {
   body,
@@ -25,27 +22,39 @@ import {
 } from "@query/ui/classes";
 import { useDebounced } from "@/components/admin/hackathons/points/use-debounced";
 import { Itinerary, MissedBanner } from "./Itinerary";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { JudgingHackerService } from "@query/contract/gen/query/v1/judging_hacker_pb";
+import { TeamService } from "@query/contract/gen/query/v1/team_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import type { JudgingHackerServiceMyClaimResponse } from "@query/contract/gen/query/v1/judging_hacker_pb";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
 
 // Hackers poll every 30 seconds; the timer below covers the moment a slot ends.
 const POLL_MS = 30_000;
 // setTimeout overflows past this and fires at once.
 const MAX_TIMER_MS = 2_147_483_647;
 
-type MyClaim = RouterOutputs["judging"]["hacker"]["myClaim"];
+type MyClaim = JudgingHackerServiceMyClaimResponse;
 
 /**
  * The hacker's side of room judging: claim a place on the project, then see
  * where and when it presents, the team, and the judges' written feedback.
  */
 export function HackerJudgingTab({ hackathonId }: { hackathonId: string }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   // The event page's own path, so a tab link stays on it.
   const pathname = usePathname();
   const [lookup, setLookup] = useState<{ id: string; title: string } | null>(
     null,
   );
 
-  const claimQuery = trpc.judging.hacker.myClaim.useQuery(
+  const claimQuery = useQuery(
+    JudgingHackerService.method.myClaim,
     { hackathonId },
     { refetchInterval: POLL_MS },
   );
@@ -59,7 +68,8 @@ export function HackerJudgingTab({ hackathonId }: { hackathonId: string }) {
       ? (lookup?.id ?? null)
       : null;
 
-  const itinerary = trpc.judging.hacker.itinerary.useQuery(
+  const itinerary = useQuery(
+    JudgingHackerService.method.itinerary,
     { hackathonId, entryId: itineraryEntryId ?? undefined },
     {
       enabled: !!state?.checkedIn && itineraryEntryId !== null,
@@ -79,7 +89,8 @@ export function HackerJudgingTab({ hackathonId }: { hackathonId: string }) {
 
   // Read once on opening, then polled only once a judge has been through:
   // before that there is nothing to wait for.
-  const feedback = trpc.judging.hacker.feedback.useQuery(
+  const feedback = useQuery(
+    JudgingHackerService.method.feedback,
     { hackathonId },
     {
       enabled: !!state?.checkedIn && !!claim && !state.emergency,
@@ -90,8 +101,12 @@ export function HackerJudgingTab({ hackathonId }: { hackathonId: string }) {
   // Statuses change when a slot ends. Ask the server a second after the next
   // one does, by its clock rather than the phone's, instead of waiting for the
   // poll to come round.
-  const nextEndsAt = itineraryData?.nextEndsAt?.getTime();
-  const serverNow = itineraryData?.serverNow.getTime();
+  const nextEndsAt = itineraryData?.nextEndsAt
+    ? toDate(itineraryData.nextEndsAt).getTime()
+    : undefined;
+  const serverNow = itineraryData?.serverNow
+    ? toDate(itineraryData.serverNow).getTime()
+    : undefined;
   const refetchItinerary = itinerary.refetch;
   useEffect(() => {
     if (nextEndsAt === undefined || serverNow === undefined) return;
@@ -103,9 +118,27 @@ export function HackerJudgingTab({ hackathonId }: { hackathonId: string }) {
   }, [nextEndsAt, serverNow, refetchItinerary]);
 
   const refreshAll = () => {
-    void utils.judging.hacker.myClaim.invalidate({ hackathonId });
-    void utils.judging.hacker.itinerary.invalidate({ hackathonId });
-    void utils.judging.hacker.feedback.invalidate({ hackathonId });
+    void queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: JudgingHackerService.method.myClaim,
+        input: { hackathonId },
+        cardinality: undefined,
+      }),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: JudgingHackerService.method.itinerary,
+        input: { hackathonId },
+        cardinality: undefined,
+      }),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: JudgingHackerService.method.feedback,
+        input: { hackathonId },
+        cardinality: undefined,
+      }),
+    });
   };
 
   if (claimQuery.isLoading) {
@@ -116,10 +149,8 @@ export function HackerJudgingTab({ hackathonId }: { hackathonId: string }) {
     return (
       <div className="flex flex-col items-start gap-4">
         <p className={body}>
-          {trpcErrorMessage(
-            claimQuery.error,
-            "Judging did not load. Check your connection and try again.",
-          )}
+          {(claimQuery.error ? errorText(claimQuery.error) : "") ||
+            "Judging did not load. Check your connection and try again."}
         </p>
         <button
           type="button"
@@ -165,10 +196,8 @@ export function HackerJudgingTab({ hackathonId }: { hackathonId: string }) {
         ) : itinerary.isError || !itineraryData ? (
           <div className="flex flex-col items-start gap-4">
             <p className={body}>
-              {trpcErrorMessage(
-                itinerary.error,
-                "Times and places did not load. Try again in a moment.",
-              )}
+              {(itinerary.error ? errorText(itinerary.error) : "") ||
+                "Times and places did not load. Try again in a moment."}
             </p>
             <button
               type="button"
@@ -207,7 +236,13 @@ export function HackerJudgingTab({ hackathonId }: { hackathonId: string }) {
             hackathonId={hackathonId}
             claim={claim}
             onChanged={() =>
-              void utils.judging.hacker.myClaim.invalidate({ hackathonId })
+              void queryClient.invalidateQueries({
+                queryKey: createConnectQueryKey({
+                  schema: JudgingHackerService.method.myClaim,
+                  input: { hackathonId },
+                  cardinality: undefined,
+                }),
+              })
             }
           />
         </>
@@ -282,14 +317,14 @@ function ClaimPrompt({
   onClaimed: () => void;
 }) {
   const [error, setError] = useState<string | null>(null);
-  const claimByEmail = trpc.judging.hacker.claimByEmail.useMutation({
+  const claimByEmail = useMutation(JudgingHackerService.method.claimByEmail, {
     onSuccess: onClaimed,
-    onError: (e) =>
-      setError(trpcErrorMessage(e, "That claim did not go through.")),
+    onError: (e) => setError(errorText(e) || "That claim did not go through."),
   });
   // A project filed on the portal is not in judging until organisers move it,
   // so with nothing to claim this is what the hacker is waiting on.
-  const submission = trpc.team.mySubmission.useQuery(
+  const submission = useQuery(
+    TeamService.method.mySubmission,
     { hackathonId },
     { enabled: offers.length === 0 },
   );
@@ -299,10 +334,14 @@ function ClaimPrompt({
     if (submission.isLoading) {
       return <p className={body}>Loading your project…</p>;
     }
-    const submitted = submission.data;
+    const submitted = submission.data?.value;
     // A withdrawn project stays as a draft row, so the row alone is not a
     // submission.
-    if (submitted && submitted.status !== "draft" && !submitted.inJudging) {
+    if (
+      submitted &&
+      submitted.status !== "draft" &&
+      !submission.data?.inJudging
+    ) {
       return (
         <section className="max-w-xl">
           <h3 className={sectionTitle}>Your project</h3>
@@ -400,7 +439,7 @@ function ClaimedProject({
     tone: "success" | "warning" | "danger";
   } | null>(null);
 
-  const invite = trpc.judging.hacker.invite.useMutation({
+  const invite = useMutation(JudgingHackerService.method.invite, {
     onSuccess: (result) => {
       setNotice({
         text: result.message,
@@ -411,7 +450,7 @@ function ClaimedProject({
     },
     onError: (e) =>
       setNotice({
-        text: trpcErrorMessage(e, "That teammate was not added."),
+        text: errorText(e) || "That teammate was not added.",
         tone: "danger",
       }),
   });
@@ -427,11 +466,11 @@ function ClaimedProject({
       <p className={label}>Your project</p>
       <h3 className={`mt-1 ${sectionTitle}`}>{claim.title}</h3>
 
-      {claim.members && (
+      {claim.team && (
         <div className="mt-6">
           <h4 className={label}>Team</h4>
           <ul className="mt-2 border-t border-[var(--border-subtle)]">
-            {claim.members.map((member) => (
+            {claim.team.members.map((member) => (
               <li
                 key={member.id}
                 className="flex min-h-11 items-center justify-between gap-4 border-b border-[var(--border-subtle)] py-2.5"
@@ -522,7 +561,8 @@ function ProjectLookup({
 }) {
   const [search, setSearch] = useState("");
   const query = useDebounced(search.trim(), 300);
-  const results = trpc.judging.hacker.searchProjects.useQuery(
+  const results = useQuery(
+    JudgingHackerService.method.searchProjects,
     { hackathonId, query },
     { enabled: query.length >= 2 && !selected },
   );
@@ -567,14 +607,12 @@ function ProjectLookup({
             <p className={meta}>Searching…</p>
           ) : results.isError ? (
             <p className="text-[15px] text-[var(--danger)]">
-              {trpcErrorMessage(
-                results.error,
-                "Search did not work. Try again.",
-              )}
+              {(results.error ? errorText(results.error) : "") ||
+                "Search did not work. Try again."}
             </p>
-          ) : results.data && results.data.length > 0 ? (
+          ) : results.data && results.data.items.length > 0 ? (
             <ul className="border-t border-[var(--border-subtle)]">
-              {results.data.map((project) => (
+              {results.data.items.map((project) => (
                 <li key={project.id}>
                   <button
                     type="button"

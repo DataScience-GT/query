@@ -41,12 +41,8 @@ import (
 
 const metadataIdentity = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity"
 
-// scriptsInRepo is where cpsat.py lives, before and after the TypeScript backend
-// goes.
-var scriptsInRepo = []string{
-	"packages/api/scripts/judging-schedule/cpsat.py",
-	"sites/cpsat/cpsat.py",
-}
+// scriptsInRepo is where cpsat.py lives in the repo.
+var scriptsInRepo = []string{"sites/cpsat/cpsat.py"}
 
 // solverEnvNames are the variables the script gets from this server's environment:
 // where to find programs, a home and temp directory, the locale for its output, and

@@ -1,4 +1,7 @@
+import { InitiativeService } from "@query/contract/gen/query/v1/initiative_pb";
+import { MemberService } from "@query/contract/gen/query/v1/member_pb";
 import { PrefetchedPage } from "@/components/portal/PrefetchedPage";
+import { prefetch } from "@/lib/rpc/server";
 import InitiativesPage from "./InitiativesPage";
 
 export const metadata = { title: "Club projects" };
@@ -6,12 +9,12 @@ export const metadata = { title: "Club projects" };
 export default function Page() {
   return (
     <PrefetchedPage
-      reads={(c) => [
-        ["initiative.list", undefined, c.initiative.list()],
-        ["initiative.myApplications", undefined, c.initiative.myApplications()],
-        ["member.checkStatus", undefined, c.member.checkStatus()],
-        ["initiative.myProposals", undefined, c.initiative.myProposals()],
-      ]}
+      reads={() => {
+        prefetch(InitiativeService.method.list, {});
+        prefetch(InitiativeService.method.myApplications, {});
+        prefetch(MemberService.method.checkStatus, {});
+        prefetch(InitiativeService.method.myProposals, {});
+      }}
     >
       <InitiativesPage />
     </PrefetchedPage>

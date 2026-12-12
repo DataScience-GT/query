@@ -1,8 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import {
   btnDanger,
@@ -19,6 +17,11 @@ import {
   useRefreshJudging,
 } from "@/components/admin/judging/shared";
 import type { Overview } from "@/components/admin/judging/shared";
+import { useMutation, createConnectQueryKey } from "@connectrpc/connect-query";
+import { JudgingAdminService } from "@query/contract/gen/query/v1/judging_admin_pb";
+import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
 
 type ResetId =
   | "dropEvaluations"
@@ -44,7 +47,7 @@ export function DangerZone({
 }) {
   const readOnly = useReadOnly();
   const refresh = useRefreshJudging();
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const [open, setOpen] = useState<ResetId | null>(null);
   const [typed, setTyped] = useState("");
   const [summary, setSummary] = useState<{ id: ResetId; text: string } | null>(
@@ -58,46 +61,52 @@ export function DangerZone({
     void refresh();
     // These clear the public results too, and the portal keeps that query for
     // minutes.
-    if (CLEARS_RESULTS.has(id)) void utils.hackathon.getResults.invalidate();
+    if (CLEARS_RESULTS.has(id))
+      void queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: HackathonContentService.method.getResults,
+          cardinality: undefined,
+        }),
+      });
   };
 
   const mutations = {
-    dropEvaluations: trpc.judging.admin.dropEvaluations.useMutation({
+    dropEvaluations: useMutation(JudgingAdminService.method.dropEvaluations, {
       onSuccess: (r) =>
         finish(
           "dropEvaluations",
           `Deleted ${plural(r.evaluations, "evaluation")}, ${plural(r.drafts, "draft")} and ${plural(r.placements, "placing")}.`,
         ),
     }),
-    resetLaunch: trpc.judging.admin.resetLaunch.useMutation({
+    resetLaunch: useMutation(JudgingAdminService.method.resetLaunch, {
       onSuccess: (r) =>
         finish(
           "resetLaunch",
           `Itinerary hidden, emergency mode off. Deleted ${plural(r.claimLinks, "claim link")} and unlinked ${plural(r.unclaimedMembers, "Devpost team member")}.`,
         ),
     }),
-    dropRooms: trpc.judging.admin.dropRooms.useMutation({
+    dropRooms: useMutation(JudgingAdminService.method.dropRooms, {
       onSuccess: (r) =>
         finish(
           "dropRooms",
           `Deleted ${plural(r.rooms, "room or table", "rooms and tables")} and ${plural(r.announcements, "announcement")}.`,
         ),
     }),
-    resetProjects: trpc.judging.admin.resetProjects.useMutation({
+    resetProjects: useMutation(JudgingAdminService.method.resetProjects, {
       onSuccess: (r) =>
         finish(
           "resetProjects",
           `Deleted ${plural(r.entries, "project")} and ${plural(r.challenges, "challenge")}.`,
         ),
     }),
-    resetSetup: trpc.judging.admin.resetSetup.useMutation({
+    resetSetup: useMutation(JudgingAdminService.method.resetSetup, {
       onSuccess: (r) =>
         finish(
           "resetSetup",
           `Reset ${plural(r.groups, "group")} and deleted ${plural(r.rubricItems, "rubric question")}. Starter groups are back.`,
         ),
     }),
-    resetAll: trpc.judging.admin.resetAll.useMutation({
+    resetAll: useMutation(JudgingAdminService.method.resetAll, {
       onSuccess: (r) =>
         finish(
           "resetAll",
@@ -218,7 +227,10 @@ export function DangerZone({
                   onSubmit={(e) => {
                     e.preventDefault();
                     if (!typedMatches(typed, hackathon.name)) return;
-                    mutation.mutate({ hackathonId, confirmation: typed.trim() });
+                    mutation.mutate({
+                      hackathonId,
+                      confirmation: typed.trim(),
+                    });
                   }}
                 >
                   <TypedConfirm
@@ -230,7 +242,8 @@ export function DangerZone({
                   />
                   {mutation.error && (
                     <ErrorLine>
-                      {trpcErrorMessage(mutation.error, "The reset did not run.")}
+                      {(mutation.error ? errorText(mutation.error) : "") ||
+                        "The reset did not run."}
                     </ErrorLine>
                   )}
                   <div className="flex flex-wrap gap-3">
@@ -243,7 +256,9 @@ export function DangerZone({
                       }
                       className={btnDanger}
                     >
-                      {mutation.isPending ? "Working…" : `Confirm: ${reset.title.toLowerCase()}`}
+                      {mutation.isPending
+                        ? "Working…"
+                        : `Confirm: ${reset.title.toLowerCase()}`}
                     </button>
                     <button
                       type="button"

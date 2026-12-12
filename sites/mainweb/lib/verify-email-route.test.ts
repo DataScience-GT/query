@@ -1,83 +1,36 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { NextRequest } from "next/server";
+import { AuthVerifyStatus } from "@query/contract/gen/query/v1/authjs_pb";
 
+// What Go answers. The charge for a wrong guess, the lock, the attempts and the
+// session are Go's, and are tested there (internal/rpc/authjs); this route maps
+// the answer to a response and sets the cookie.
 const state = vi.hoisted(() => ({
-  live: null as null | { token: string; attempts: number; expires: Date },
-  updates: [] as unknown[],
-  deletes: 0,
-  failures: 0,
-  lockedOut: false,
+  allowed: true,
+  status: 0,
+  verified: [] as { email: string; code: string }[],
+  rated: 0,
 }));
 
 vi.mock("@query/core/server", () => ({
   siteOrigin: () => "https://query.example",
 }));
 
-vi.mock("@query/db/services/auth-throttle", () => ({
-  isLockedOut: async () => state.lockedOut,
-  recordFailure: async () => {
-    state.failures += 1;
-  },
-  clearFailures: async () => undefined,
-}));
-
-vi.mock("@query/db", () => {
-  // select … FOR UPDATE yields the live code row; every write is counted.
-  const selectChain: Record<string, unknown> = {};
-  for (const m of ["from", "where", "orderBy", "limit"]) {
-    selectChain[m] = () => selectChain;
-  }
-  selectChain.for = async () => (state.live ? [state.live] : []);
-  const tx = {
-    select: () => selectChain,
-    delete: () => ({
-      where: async () => {
-        state.deletes += 1;
-      },
-    }),
-    update: () => ({
-      set: (values: unknown) => ({
-        where: async () => {
-          state.updates.push(values);
-        },
-      }),
-    }),
-  };
-  return {
-    db: { transaction: async (cb: (t: typeof tx) => unknown) => cb(tx) },
-    users: {},
-    sessions: {},
-    accounts: {},
-    stripePayments: {},
-    userAccountLinks: {},
-    verificationTokens: {
-      identifier: "identifier",
-      token: "token",
-      attempts: "attempts",
-      expires: "expires",
+vi.mock("@query/auth/backend", () => ({
+  authService: () => ({
+    checkRate: async () => {
+      state.rated += 1;
+      return { allowed: state.allowed };
     },
-  };
-});
-
-vi.mock("@query/db/services/membership", () => ({
-  createOrUpdateMembership: vi.fn(),
-  paidForBootcamp: vi.fn(),
-  isBootcampAddOnOnly: vi.fn(),
-  planFromMetadata: vi.fn(),
-}));
-
-vi.mock("@query/api", () => ({
-  rateLimit: () => ({ allowed: true }),
-  cache: { delete: vi.fn(), deletePattern: vi.fn() },
-  resolveClientIp: () => "127.0.0.1",
-}));
-
-vi.mock("drizzle-orm", () => ({
-  eq: (...args: unknown[]) => ({ eq: args }),
-  and: (...args: unknown[]) => ({ and: args }),
-  isNull: (...args: unknown[]) => ({ isNull: args }),
-  like: (...args: unknown[]) => ({ like: args }),
-  sql: (strings: TemplateStringsArray) => ({ sql: strings.join("?") }),
+    verifyCode: async (request: { email: string; code: string }) => {
+      state.verified.push(request);
+      return {
+        status: state.status,
+        sessionToken: state.status === 1 ? "session-token" : "",
+        sessionExpires: { seconds: 1_900_000_000n, nanos: 0 },
+      };
+    },
+  }),
 }));
 
 const { POST } = await import("@/app/(portal)/api/auth/verify-email/route");
@@ -95,80 +48,87 @@ function request(
   } as unknown as NextRequest);
 }
 
-const live = (attempts = 0) => ({
-  token: "custom:123456",
-  attempts,
-  expires: new Date(Date.now() + 60_000),
-});
-
-describe("verify-email wrong guesses", () => {
+describe("verify-email answers", () => {
   beforeEach(() => {
-    state.live = live();
-    state.updates = [];
-    state.deletes = 0;
-    state.failures = 0;
-    state.lockedOut = false;
+    state.allowed = true;
+    state.status = AuthVerifyStatus.WRONG_CODE;
+    state.verified = [];
+    state.rated = 0;
   });
 
-  it("charges a wrong code to the live one and to the daily failure count", async () => {
+  it("answers 401 for a wrong code, and hands Go the address as typed", async () => {
     const res = await request("000000");
 
     expect(res.status).toBe(401);
-    expect(state.updates).toHaveLength(1);
-    expect(state.updates[0]).toHaveProperty("attempts");
-    expect(state.deletes).toBe(0);
-    expect(state.failures).toBe(1);
+    expect(state.verified).toEqual([
+      { email: "Member@GaTech.edu", code: "000000" },
+    ]);
   });
 
-  it("burns the code on the fifth wrong guess", async () => {
-    state.live = live(4);
-    const res = await request("000000");
+  it("answers 401 the same way when no code is live", async () => {
+    state.status = AuthVerifyStatus.NO_LIVE_CODE;
+    const wrong = await request("000000");
+    state.status = AuthVerifyStatus.WRONG_CODE;
+    const none = await request("000000");
 
-    expect(res.status).toBe(401);
-    expect(state.updates).toHaveLength(0);
-    expect(state.deletes).toBe(1);
+    expect(wrong.status).toBe(401);
+    expect(await wrong.json()).toEqual(await none.json());
   });
 
-  it("refuses even the right code once the code is out of attempts", async () => {
-    state.live = live(5);
+  it("answers 401 with its own message for a code past its time", async () => {
+    state.status = AuthVerifyStatus.EXPIRED;
     const res = await request("123456");
 
     expect(res.status).toBe(401);
-    expect(state.deletes).toBe(1);
-    expect(state.failures).toBe(1);
+    expect(((await res.json()) as { error: string }).error).toMatch(/expired/i);
   });
 
-  it("answers 401 without charging the address when no code is live", async () => {
-    state.live = null;
-    for (let i = 0; i < 25; i += 1) {
-      const res = await request("123456");
-      expect(res.status).toBe(401);
-    }
-    // Charging these would let anyone lock a chosen address out of sign-in.
-    expect(state.failures).toBe(0);
-  });
-
-  it("answers 429 without touching any code when the address is locked out", async () => {
-    state.lockedOut = true;
+  it("answers 429 when the address is locked out, and tells the owner how to get in", async () => {
+    state.status = AuthVerifyStatus.PAUSED;
     const res = await request("123456");
 
     expect(res.status).toBe(429);
-    expect(state.updates).toHaveLength(0);
-    expect(state.deletes).toBe(0);
-    // Not a dead end: the owner is told how to get in while codes are paused.
     expect(((await res.json()) as { error: string }).error).toMatch(
       /sign-in link/i,
     );
+  });
+
+  it("answers 429 without asking Go to check the code when the limit is spent", async () => {
+    state.allowed = false;
+    const res = await request("123456");
+
+    expect(res.status).toBe(429);
+    expect(state.verified).toHaveLength(0);
+  });
+
+  it("sets the session cookie Go made, and nothing else of it", async () => {
+    state.status = AuthVerifyStatus.OK;
+    const res = await request("123456");
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      success: true,
+      redirectUrl: "/dashboard",
+    });
+    const cookie = res.headers.get("set-cookie") ?? "";
+    expect(cookie).toContain("__Secure-authjs.session-token=session-token");
+    expect(cookie).toMatch(/HttpOnly/i);
+    expect(cookie).toMatch(/SameSite=lax/i);
+  });
+
+  it("does not take a code or address too long to be real to Go", async () => {
+    const res = await request("1".repeat(65));
+
+    expect(res.status).toBe(401);
+    expect(state.rated).toBe(0);
   });
 });
 
 describe("verify-email request origin", () => {
   beforeEach(() => {
-    state.live = live();
-    state.updates = [];
-    state.deletes = 0;
-    state.failures = 0;
-    state.lockedOut = false;
+    state.allowed = true;
+    state.status = AuthVerifyStatus.WRONG_CODE;
+    state.verified = [];
   });
 
   it("rejects a cross-origin POST", async () => {

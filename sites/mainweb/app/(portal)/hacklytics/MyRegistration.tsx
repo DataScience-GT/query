@@ -2,15 +2,17 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import type { RouterOutputs } from "@query/api";
-import { trpc } from "@/lib/trpc";
 import { hackathonSlug } from "@/lib/hackathon-slug";
 import { useNextStep } from "@/lib/use-next-step";
 import { StatusBadge } from "@/components/hackathon/StatusBadge";
 import { body, btnPrimary, meta, textLink } from "@query/ui/classes";
 import { hlSectionTitle } from "./styles";
+import type { UpcomingEdition } from "@/lib/upcoming-edition.server";
+import { useQuery } from "@connectrpc/connect-query";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
 
-type Upcoming = NonNullable<RouterOutputs["hackathon"]["getUpcoming"]>;
+// The server page reads this edition from Go and hands it down as it is.
+type Upcoming = UpcomingEdition;
 
 /**
  * A signed-in visitor who already registered for this edition gets their
@@ -28,10 +30,10 @@ export function MyRegistration({
   event: Upcoming;
   children: ReactNode;
 }) {
-  const { data: myRegs } = trpc.hackathon.myRegistrations.useQuery();
+  const { data: myRegs } = useQuery(HackathonService.method.myRegistrations);
   // oxlint-disable-next-line react/purity
   const now = new Date();
-  const myReg = myRegs?.find((r) => r.hackathonId === event.id);
+  const myReg = myRegs?.items.find((r) => r.hackathonId === event.id);
   const { step: nextStep } = useNextStep({
     now,
     hackathon: event,

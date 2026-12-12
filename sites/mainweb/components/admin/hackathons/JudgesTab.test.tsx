@@ -2,13 +2,14 @@
 import * as React from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { JudgesTab } from "./JudgesTab";
 
 Object.assign(globalThis, { React });
 
-// The tRPC hooks are stubbed, as in DangerZone.test.tsx; only the clipboard
+// The Connect hooks are stubbed, as in DangerZone.test.tsx; only the clipboard
 // button matters here.
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -25,35 +26,27 @@ vi.mock("@/lib/use-portal-context", () => ({
   usePortalContext: () => ({ data: { role: "admin" } }),
 }));
 
-vi.mock("@/lib/trpc", () => {
-  const mutation = () => ({ isPending: false, mutate: () => undefined });
-  return {
-    trpc: {
-      useUtils: () => ({ judge: { list: { invalidate: () => undefined } } }),
-      judge: {
-        list: {
-          useQuery: () => ({
-            data: state.judges,
-            isLoading: false,
-            isError: false,
-            error: null,
-            refetch: () => undefined,
-          }),
-        },
-        create: { useMutation: mutation },
-        setActive: { useMutation: mutation },
-        setCheckedIn: {
-          useMutation: () => ({
-            isPending: false,
-            mutate: (input: unknown) => state.setCheckedIn(input),
-          }),
-        },
-        setCanAttendInPerson: { useMutation: mutation },
-        remove: { useMutation: mutation },
-      },
+vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useQuery: () => ({
+    data: { items: state.judges },
+    isLoading: false,
+    isError: false,
+    error: null,
+    refetch: () => undefined,
+  }),
+  useMutation: (method: { localName: string }) => ({
+    isPending: false,
+    mutate: (input: unknown) => {
+      if (method.localName === "setCheckedIn") state.setCheckedIn(input);
     },
-  };
-});
+  }),
+}));
+
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useQueryClient: () => ({ invalidateQueries: () => undefined }),
+}));
 
 afterEach(() => {
   state.judges = [];
@@ -122,24 +115,14 @@ describe("JudgesTab apply link", () => {
   });
 });
 
+const at = (iso: string) => timestampFromDate(new Date(iso));
+
 const judge = (over: Record<string, unknown>) => ({
   id: "j",
   name: "Judge",
-  email: null,
-  phone: null,
-  company: null,
-  title: null,
-  specialty: null,
-  linkedinUrl: null,
-  githubUrl: null,
-  previousExperience: null,
-  dietaryRestrictions: null,
-  shirtSize: null,
-  canAttendInPerson: null,
-  whyJudge: null,
+  dietaryRestrictions: [],
   isActive: false,
-  createdAt: new Date("2026-11-01T12:00:00Z"),
-  user: null,
+  createdAt: at("2026-11-01T12:00:00Z"),
   assignments: [],
   ...over,
 });
@@ -205,7 +188,7 @@ describe("JudgesTab review", () => {
   it.each([
     [true, "Attends in personYes"],
     [false, "Attends in personNo"],
-    [null, "Attends in personNot asked"],
+    [undefined, "Attends in personNot asked"],
   ])("shows canAttendInPerson=%s in the details", async (answer, expected) => {
     state.judges = [judge({ id: "p", name: "Pat", canAttendInPerson: answer })];
     const { container, button } = await renderRoster();
@@ -220,7 +203,7 @@ describe("JudgesTab review", () => {
       id: "p",
       name: "Present Pia",
       isActive: true,
-      checkedInAt: new Date("2026-11-01T14:00:00Z"),
+      checkedInAt: at("2026-11-01T14:00:00Z"),
     });
     state.judges = [waiting, approvedJudge, present];
     const { container } = await renderRoster();

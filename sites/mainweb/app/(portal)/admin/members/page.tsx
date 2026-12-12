@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { trpc } from "@/lib/trpc";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import { Alert } from "@query/ui/Alert";
 import {
@@ -22,6 +21,14 @@ import { venueFormat } from "@/lib/venue-time";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
 import { EmptyState } from "@query/ui/EmptyState";
 import { UnlinkedPayments } from "./UnlinkedPayments";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { MemberService } from "@query/contract/gen/query/v1/member_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
 
 const HISTORY_ACTIONS: Record<string, string> = {
   joined: "Joined",
@@ -38,7 +45,7 @@ const HISTORY_ACTIONS: Record<string, string> = {
  * production. Every action here is audit-logged as critical.
  */
 export default function AdminMembersPage() {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const readOnly = useReadOnly();
 
   const [query, setQuery] = useState("");
@@ -49,45 +56,59 @@ export default function AdminMembersPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const results = trpc.member.adminSearch.useQuery(
+  const results = useQuery(
+    MemberService.method.adminSearch,
     { query: searched },
     { enabled: searched.length > 0 },
   );
 
-  const history = trpc.member.adminHistory.useQuery(
+  const history = useQuery(
+    MemberService.method.adminHistory,
     { userId: selected ?? "" },
     { enabled: !!selected },
   );
 
   const refresh = () => {
-    utils.member.adminSearch.invalidate();
-    utils.member.adminHistory.invalidate();
+    queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: MemberService.method.adminSearch,
+        cardinality: undefined,
+      }),
+    });
+    queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: MemberService.method.adminHistory,
+        cardinality: undefined,
+      }),
+    });
   };
 
-  const grant = trpc.member.adminGrant.useMutation({
+  const grant = useMutation(MemberService.method.adminGrant, {
     onSuccess: (result) => {
       setError(null);
       setNotice(
-        `Done. Membership now ${result.isActive ? "runs to" : "ended"} ${venueFormat(result.membershipEndDate)}.`,
+        `Done. Membership now ${result.isActive ? "runs to" : "ended"} ${result.membershipEndDate ? venueFormat(result.membershipEndDate) : "—"}.`,
       );
       setNote("");
       refresh();
     },
-    onError: (e) => setError(e.message),
+    onError: (e) => setError(errorText(e)),
   });
 
-  const revoke = trpc.member.adminRevoke.useMutation({
+  const revoke = useMutation(MemberService.method.adminRevoke, {
     onSuccess: () => {
       setError(null);
       setNotice("Membership ended.");
       setNote("");
       refresh();
     },
-    onError: (e) => setError(e.message),
+    onError: (e) => setError(errorText(e)),
   });
 
   const busy = grant.isPending || revoke.isPending;
-  const selectedRow = results.data?.find((row) => row.userId === selected);
+  const selectedRow = results.data?.items.find(
+    (row) => row.userId === selected,
+  );
 
   return (
     <div className={adminPage}>
@@ -127,16 +148,16 @@ export default function AdminMembersPage() {
           </button>
         </div>
 
-        {searched && results.data?.length === 0 && (
+        {searched && results.data?.items.length === 0 && (
           <p className="mt-3 text-[13px] text-[var(--warning)]">
             Nobody matches “{searched}”. They need to have signed in at least
             once.
           </p>
         )}
 
-        {(results.data?.length ?? 0) > 0 && (
+        {(results.data?.items.length ?? 0) > 0 && (
           <div className="mt-6 border-t border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)]">
-            {results.data?.map((row) => (
+            {results.data?.items.map((row) => (
               <button
                 key={row.userId}
                 type="button"
@@ -264,19 +285,20 @@ export default function AdminMembersPage() {
 
           <div className="border-t border-[var(--border-subtle)] pt-6">
             <h3 className={`${label} mb-2`}>History</h3>
-            {(history.data?.length ?? 0) === 0 ? (
+            {(history.data?.items.length ?? 0) === 0 ? (
               <EmptyState>
                 Nothing recorded yet. Grants and endings will be listed here.
               </EmptyState>
             ) : (
               <ul className="divide-y divide-[var(--border-subtle)]">
-                {history.data?.map((row) => (
+                {history.data?.items.map((row) => (
                   <li
                     key={row.id}
                     className="py-2 text-[14px] text-[var(--text-muted)] tabular-nums"
                   >
-                    {venueFormat(row.createdAt)} · {HISTORY_ACTIONS[row.action] ?? row.action} ·{" "}
-                    {venueFormat(row.startDate)} to{" "}
+                    {row.createdAt && venueFormat(row.createdAt)} ·{" "}
+                    {HISTORY_ACTIONS[row.action] ?? row.action} ·{" "}
+                    {row.startDate && venueFormat(row.startDate)} to{" "}
                     {row.endDate ? venueFormat(row.endDate) : "—"}
                     {row.notes ? ` · ${row.notes}` : ""}
                   </li>

@@ -1,7 +1,5 @@
 "use client";
 
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import {
   btnPrimary,
@@ -22,6 +20,9 @@ import {
 } from "@/components/admin/judging/shared";
 import type { Overview } from "@/components/admin/judging/shared";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
+import { useMutation } from "@connectrpc/connect-query";
+import { JudgingAdminService } from "@query/contract/gen/query/v1/judging_admin_pb";
+import { errorText } from "@/lib/rpc/errors";
 
 type State = Overview["config"]["state"];
 
@@ -55,19 +56,26 @@ export function LaunchSection({
   const refresh = useRefreshJudging();
   const { config, counts, schedule } = overview;
 
-  const setState = trpc.judging.admin.setState.useMutation({
+  const setState = useMutation(JudgingAdminService.method.setState, {
     onSuccess: () => void refresh(),
   });
-  const setShowAllScores = trpc.judging.admin.setShowAllScores.useMutation({
-    onSuccess: () => void refresh(),
-  });
-  const setLaunch = trpc.judging.admin.setLaunch.useMutation({
+  const setShowAllScores = useMutation(
+    JudgingAdminService.method.setShowAllScores,
+    {
+      onSuccess: () => void refresh(),
+    },
+  );
+  const setLaunch = useMutation(JudgingAdminService.method.setLaunch, {
     onSuccess: () => void refresh(),
   });
 
   const scored = counts.evaluations.total + counts.evaluations.drafts > 0;
   const noRatings = counts.rubric.ratings === 0;
-  const current = STATE[config.state];
+  const current = STATE[config.state] ?? {
+    ...STATE.draft,
+    label: config.state,
+    line: "",
+  };
 
   const change = async (to: State, question?: string) => {
     if (question && !await confirmDialog(question)) return;
@@ -82,8 +90,8 @@ export function LaunchSection({
       <div>
         <h2 className={sectionTitle}>State and launch</h2>
         <p className={`mt-1 max-w-2xl ${meta}`}>
-          Changes here reach judges&apos; and hackers&apos; screens within
-          half a minute.
+          Changes here reach judges&apos; and hackers&apos; screens within half
+          a minute.
         </p>
       </div>
 
@@ -216,8 +224,8 @@ export function LaunchSection({
             hint={
               config.emergencyMode ? (
                 <span className={status("danger")}>
-                  On: project search, team rosters and feedback are hidden
-                  from hackers.
+                  On: project search, team rosters and feedback are hidden from
+                  hackers.
                 </span>
               ) : (
                 "For when the schedule falls apart: hides project search, team rosters and feedback from hackers."
@@ -229,9 +237,9 @@ export function LaunchSection({
             onChange={async (next) => {
               if (
                 next &&
-                !await confirmDialog(
+                !(await confirmDialog(
                   "Turn on emergency mode? Hackers lose project search, team rosters and feedback until you turn it off.",
-                )
+                ))
               )
                 return;
               setLaunch.mutate({ hackathonId, emergencyMode: next });
@@ -241,7 +249,9 @@ export function LaunchSection({
       </section>
 
       {error && (
-        <ErrorLine>{trpcErrorMessage(error, "That change did not save.")}</ErrorLine>
+        <ErrorLine>
+          {(error ? errorText(error) : "") || "That change did not save."}
+        </ErrorLine>
       )}
     </div>
   );

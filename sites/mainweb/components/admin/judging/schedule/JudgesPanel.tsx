@@ -1,8 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import {
   body,
@@ -15,8 +13,13 @@ import {
   textLink,
 } from "@query/ui/classes";
 import { ErrorLine, plural } from "@/components/admin/judging/shared";
-import { clock, slotTime } from "./format";
+import { clock, dateOf, slotTime } from "./format";
 import type { ScheduleBoard } from "./format";
+import { useMutation, createConnectQueryKey } from "@connectrpc/connect-query";
+import { JudgingScheduleService } from "@query/contract/gen/query/v1/judging_schedule_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
+import { Code } from "@connectrpc/connect";
 
 type Judging = NonNullable<ScheduleBoard["judging"]>;
 
@@ -35,23 +38,43 @@ export function JudgesPanel({
   judging: Judging;
   windowStart: Date;
 }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const readOnly = useReadOnly();
   const [showAll, setShowAll] = useState(false);
 
-  const assign = trpc.judging.schedule.assignJudges.useMutation({
-    onSuccess: () => utils.judging.schedule.get.invalidate({ hackathonId }),
+  const assign = useMutation(JudgingScheduleService.method.assignJudges, {
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: JudgingScheduleService.method.get,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      }),
     // Appointments or judges changed while it worked: the board reloads and
     // the message says to run it again.
     onError: (error) => {
-      if (error.data?.code === "CONFLICT") {
-        void utils.judging.schedule.get.invalidate({ hackathonId });
+      if (error.code === Code.AlreadyExists) {
+        void queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: JudgingScheduleService.method.get,
+            input: { hackathonId },
+            cardinality: undefined,
+          }),
+        });
       }
     },
   });
 
-  const setAuto = trpc.judging.schedule.setAutoRebalance.useMutation({
-    onSuccess: () => utils.judging.schedule.get.invalidate({ hackathonId }),
+  const setAuto = useMutation(JudgingScheduleService.method.setAutoRebalance, {
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: JudgingScheduleService.method.get,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      }),
   });
 
   const { warnings, loads } = judging;
@@ -99,13 +122,14 @@ export function JudgesPanel({
           </p>
           {judging.lastRebalancedAt && judging.lastRebalanceChanged > 0 && (
             <p className={meta}>
-              Last re-balanced {clock(judging.lastRebalancedAt)}:{" "}
+              Last re-balanced {clock(dateOf(judging.lastRebalancedAt))}:{" "}
               {plural(judging.lastRebalanceChanged, "presentation")} moved.
             </p>
           )}
           {setAuto.error && (
             <ErrorLine>
-              {trpcErrorMessage(setAuto.error, "Could not save that setting.")}
+              {(setAuto.error ? errorText(setAuto.error) : "") ||
+                "Could not save that setting."}
             </ErrorLine>
           )}
         </div>
@@ -129,7 +153,8 @@ export function JudgesPanel({
       <div aria-live="polite" className="space-y-3">
         {assign.error && (
           <ErrorLine>
-            {trpcErrorMessage(assign.error, "Could not assign judges.")}
+            {(assign.error ? errorText(assign.error) : "") ||
+              "Could not assign judges."}
           </ErrorLine>
         )}
         {assign.data && (
@@ -151,7 +176,7 @@ export function JudgesPanel({
           <ul className={`space-y-1 ${meta}`}>
             {warnings.slice(0, SHOWN_AT_FIRST).map((w) => (
               <li key={`${w.slot}:${w.challengeId}`}>
-                {w.message}, at {slotTime(w.startsAt, windowStart)}
+                {w.message}, at {slotTime(dateOf(w.startsAt), windowStart)}
               </li>
             ))}
             {warnings.length > SHOWN_AT_FIRST && (

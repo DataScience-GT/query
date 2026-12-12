@@ -5,12 +5,12 @@ import {
   isOnline,
   volunteerModeLabel,
   volunteerTopicLabel,
-} from "@query/db/constants";
+} from "@/lib/db-constants";
 import type {
   VolunteerAnswers,
   VolunteerMode,
   VolunteerStatus,
-} from "@query/db/constants";
+} from "@/lib/db-constants";
 import { csvCell } from "@/lib/csv";
 import {
   volunteerBlockLabel,

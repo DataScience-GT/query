@@ -33,10 +33,8 @@ import { useSchoolOptions } from "@/components/hackathon/use-school-options";
 import { ResumeSection } from "@/components/portal/ResumeSection";
 import { formatPhoneAsTyped, normalizePhone, phoneDigits } from "@/lib/phone";
 import { overlapsRamadan } from "@/lib/ramadan";
-import { trpc } from "@/lib/trpc";
 import { useSession } from "next-auth/react";
 
-import type { RouterOutputs } from "@query/api";
 import { MLH_CODE_OF_CONDUCT_URL } from "@query/core";
 import {
   body,
@@ -50,6 +48,19 @@ import { FormInput } from "@query/ui/FormInput";
 import { FormTextarea } from "@query/ui/FormTextarea";
 import { SearchableSelect } from "@query/ui/SearchableSelect";
 import { StepProgress } from "@query/ui/StepProgress";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { ResumeService } from "@query/contract/gen/query/v1/resume_pb";
+import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import type { HackathonServiceInterest } from "@query/contract/gen/query/v1/hackathon_pb";
+import type { HackathonContentServiceParticipant } from "@query/contract/gen/query/v1/hackathon_content_pb";
+import { errorText } from "@/lib/rpc/errors";
+import type { DateLike } from "@/lib/rpc/time";
 
 type RegistrationStep = 0 | 1 | 2 | 3 | 4;
 const LAST_STEP = 4;
@@ -123,11 +134,9 @@ function savedPhone(stored: string | null | undefined): string {
   return formatPhoneAsTyped((stored ?? "").replace(/^\+1(?=\d{10}$)/, ""));
 }
 
-type Interest = NonNullable<RouterOutputs["hackathon"]["myInterest"]>;
+type Interest = HackathonServiceInterest;
 /** The application as saved, which an edit starts from. */
-export type SavedRegistration = NonNullable<
-  RouterOutputs["hackathon"]["myParticipantRecord"]
->;
+export type SavedRegistration = HackathonContentServiceParticipant;
 
 /** What the fields hold when an edit opens: the saved application, blanks
  *  included, so a seed never fills in what they left empty. */
@@ -249,8 +258,8 @@ type RegistrationFormProps = {
   hackathonId: string;
   hackathonName: string;
   /** When the event runs. The fasting question is asked only if it overlaps Ramadan. */
-  startDate: Date | string;
-  endDate: Date | string;
+  startDate: DateLike;
+  endDate: DateLike;
   /** The hackathon's tracks, offered as the track-interest choices. */
   tracks?: readonly string[] | null;
   /** What they told the interest list, offered only where it fits this form. */
@@ -270,12 +279,18 @@ export function RegistrationForm(props: RegistrationFormProps) {
   // failed read is not worth holding the form for: the browser's copy applies.
   // Dropped once unmounted and never refetched while open, so reopening asks the
   // server again and never starts from an older answer than the last save.
-  const draft = trpc.hackathon.getMyDraft.useQuery(
+  const draft = useQuery(
+    HackathonService.method.getMyDraft,
     { hackathonId: props.hackathonId },
     { enabled: !editing, gcTime: 0, staleTime: Infinity, retry: false },
   );
   if (!editing && draft.isPending) return <p className={body}>Loading…</p>;
-  return <RegistrationFormBody {...props} serverDraft={draft.data ?? null} />;
+  const found = draft.data?.value;
+  const serverDraft =
+    found?.data && found.updatedAt
+      ? { data: found.data, updatedAt: found.updatedAt }
+      : null;
+  return <RegistrationFormBody {...props} serverDraft={serverDraft} />;
 }
 
 function RegistrationFormBody({
@@ -377,7 +392,7 @@ function RegistrationFormBody({
   );
   const [resumeUrl, setResumeUrl] = useState(start.resumeUrl);
   // A resume is required: the upload above the link field, or the link.
-  const { data: resumeOnFile } = trpc.resume.me.useQuery();
+  const { data: resumeOnFile } = useQuery(ResumeService.method.me);
   const [linkedinUrl, setLinkedinUrl] = useState(start.linkedinUrl);
   const [githubUrl, setGithubUrl] = useState(start.githubUrl);
   const [whyAttend, setWhyAttend] = useState(start.whyAttend);
@@ -492,26 +507,56 @@ function RegistrationFormBody({
     return named.length > 0 ? [...named, NOT_SURE] : [];
   }, [tracks]);
 
-  const utils = trpc.useUtils();
-  const registerMutation = trpc.hackathon.register.useMutation({
+  const queryClient = useQueryClient();
+  const registerMutation = useMutation(HackathonService.method.register, {
     onSuccess: () => {
       clearLocalDraft(draftKey);
-      utils.hackathon.myRegistrations.invalidate();
-      utils.hackathon.list.invalidate();
-      utils.hackathon.getById.invalidate({ id: hackathonId });
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: HackathonService.method.myRegistrations,
+          cardinality: undefined,
+        }),
+      });
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: HackathonService.method.list,
+          cardinality: undefined,
+        }),
+      });
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: HackathonService.method.getById,
+          input: { id: hackathonId },
+          cardinality: undefined,
+        }),
+      });
       onRegistered();
     },
-    onError: (e) => setError(e.message),
+    onError: (e) => setError(errorText(e)),
   });
 
-  const updateMutation = trpc.hackathon.updateMyRegistration.useMutation({
-    onSuccess: () => {
-      utils.hackathon.myRegistrations.invalidate();
-      utils.hackathon.myParticipantRecord.invalidate({ hackathonId });
-      onUpdated();
+  const updateMutation = useMutation(
+    HackathonService.method.updateMyRegistration,
+    {
+      onSuccess: () => {
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: HackathonService.method.myRegistrations,
+            cardinality: undefined,
+          }),
+        });
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: HackathonContentService.method.myParticipantRecord,
+            input: { hackathonId },
+            cardinality: undefined,
+          }),
+        });
+        onUpdated();
+      },
+      onError: (e) => setError(errorText(e)),
     },
-    onError: (e) => setError(e.message),
-  });
+  );
 
   // Kept on the server a moment after the last change, so an application left
   // half done follows the person to another device and can be reminded about.
@@ -605,7 +650,7 @@ function RegistrationFormBody({
       );
       need(
         "resume",
-        !resumeOnFile && !resumeUrl.trim(),
+        !resumeOnFile?.file && !resumeUrl.trim(),
         "Upload your resume or paste a link to it.",
       );
     } else if (s === 3) {

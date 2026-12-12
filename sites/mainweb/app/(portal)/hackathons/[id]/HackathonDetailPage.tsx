@@ -10,7 +10,6 @@ import React, {
 } from "react";
 import { useLoginRedirect } from "@/lib/use-login-redirect";
 import { useSession } from "next-auth/react";
-import { trpc } from "@/lib/trpc";
 import { useParams, useSearchParams } from "next/navigation";
 import { LoadingScreen } from "@/components/portal/LoadingScreen";
 import Link from "next/link";
@@ -36,6 +35,11 @@ import { HackerAnnouncements } from "@/components/hackathon/HackerAnnouncements"
 import { NextStepStrip } from "@/components/hackathon/NextStepStrip";
 import { decodeHackathonParam, isHacklyticsName } from "@/lib/hackathon-slug";
 import { useNextStep } from "@/lib/use-next-step";
+import { useQuery } from "@connectrpc/connect-query";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { foodGroupByKey } from "@/lib/discord-config";
+import { errorText } from "@/lib/rpc/errors";
+import type { DateLike } from "@/lib/rpc/time";
 
 // Only the open tab is needed to draw, so the others stay out of the first
 // load. They are fetched once the browser is idle, so a click finds them ready.
@@ -55,7 +59,7 @@ const preloadTabs = () => {
   for (const load of [loadScheduleTab, loadProjectsTab, loadResultsTab, loadTeamsTab, loadHackerJudgingTab, loadPointsTab]) void load();
 };
 
-function formatDateRange(start: Date | string, end: Date | string) {
+function formatDateRange(start: DateLike, end: DateLike) {
   const s = venueParts(start);
   const e = venueParts(end);
   const short = { month: "short", day: "numeric" } as const;
@@ -105,7 +109,9 @@ export default function HackathonDetailPage() {
   const searchParams = useSearchParams();
   const rawId = params.id;
   const hackathonId = decodeHackathonParam(
-    Array.isArray(rawId) ? (rawId[0] ?? "") : ((rawId as string | undefined) ?? ""),
+    Array.isArray(rawId)
+      ? (rawId[0] ?? "")
+      : ((rawId as string | undefined) ?? ""),
   );
 
   // The URL is the only source of the tab, so a same-page ?tab= link works.
@@ -133,31 +139,42 @@ export default function HackathonDetailPage() {
   };
 
   const {
-    data: hackathon,
+    data: loaded,
     isLoading,
     error,
-  } = trpc.hackathon.getById.useQuery({
+  } = useQuery(HackathonService.method.getById, {
     id: hackathonId,
   });
-  const { data: myRegs } = trpc.hackathon.myRegistrations.useQuery(undefined, {
-    enabled: !!session,
-    // An accepted hacker is waiting on the door scan. While the event runs,
-    // re-read so the page flips to checked in without a reload.
-    refetchInterval: (query) => {
-      const today = startOfDay(new Date());
-      return query.state.data?.some(
-        (r) =>
-          r.hackathonId === hackathon?.id &&
-          r.registrationStatus === "approved" &&
-          startOfDay(r.hackathon.startDate) <= today &&
-          today <= startOfDay(r.hackathon.endDate),
-      )
-        ? 30_000
-        : false;
+  // Message fields are optional in TypeScript; an edition always has both dates.
+  const hackathon =
+    loaded?.startDate && loaded.endDate
+      ? { ...loaded, startDate: loaded.startDate, endDate: loaded.endDate }
+      : undefined;
+  const { data: myRegs } = useQuery(
+    HackathonService.method.myRegistrations,
+    undefined,
+    {
+      enabled: !!session,
+      // An accepted hacker is waiting on the door scan. While the event runs,
+      // re-read so the page flips to checked in without a reload.
+      refetchInterval: (query) => {
+        const today = startOfDay(new Date());
+        return query.state.data?.items.some(
+          (r) =>
+            r.hackathonId === hackathon?.id &&
+            r.registrationStatus === "approved" &&
+            r.hackathon?.startDate &&
+            r.hackathon.endDate &&
+            startOfDay(r.hackathon.startDate) <= today &&
+            today <= startOfDay(r.hackathon.endDate),
+        )
+          ? 30_000
+          : false;
+      },
     },
-  });
+  );
 
-  const myReg = myRegs?.find((r) => r.hackathonId === hackathon?.id);
+  const myReg = myRegs?.items.find((r) => r.hackathonId === hackathon?.id);
 
   // Only a flip seen while the page is open counts; the status it first
   // loaded with never announces itself.
@@ -190,7 +207,11 @@ export default function HackathonDetailPage() {
   // render the strip first exists in; the tab alone does not change then.
   const tabsRef = useRef<HTMLDivElement>(null);
   const tabsMounted =
-    authStatus !== "loading" && !isLoading && !!session && !error && !!hackathon;
+    authStatus !== "loading" &&
+    !isLoading &&
+    !!session &&
+    !error &&
+    !!hackathon;
   useEffect(() => {
     const list = tabsRef.current;
     const el = list?.querySelector<HTMLElement>(`#tab-${shownTab}`);
@@ -207,7 +228,10 @@ export default function HackathonDetailPage() {
   // A hackathon can be missing (bad link, deleted event) or hidden. Without
   // this branch the loading guard below never clears and the page spins
   // forever with nothing to click.
-  if (error || !hackathon) return <HackathonUnavailable message={error?.message} />;
+  if (error || !hackathon)
+    return (
+      <HackathonUnavailable message={error ? errorText(error) : undefined} />
+    );
 
   const isRegistered = !!myReg;
   // The status is moved by hand, so the start date counts too: an edition
@@ -226,7 +250,7 @@ export default function HackathonDetailPage() {
   // wrapper only re-points the colour and font tokens, so every other
   // hackathon is untouched.
   const bloom = isHacklyticsName(hackathon.name);
-  const foodGroup = discord?.foodGroup ?? null;
+  const foodGroup = foodGroupByKey(discord?.foodGroup?.key);
 
   const content = (
     <main className={page}>
@@ -245,9 +269,13 @@ export default function HackathonDetailPage() {
         <h1 className={`mt-3 ${pageTitle}`}>{hackathon.name}</h1>
         {/* "Hacklytics: Digital Bloom" already says its theme. */}
         {hackathon.theme &&
-          !hackathon.name.toLowerCase().includes(hackathon.theme.toLowerCase()) && (
-          <p className={`${pageDek}${bloom ? " hl-dek" : ""}`}>{hackathon.theme}</p>
-        )}
+          !hackathon.name
+            .toLowerCase()
+            .includes(hackathon.theme.toLowerCase()) && (
+            <p className={`${pageDek}${bloom ? " hl-dek" : ""}`}>
+              {hackathon.theme}
+            </p>
+          )}
         <p className={`mt-3 ${meta}`}>
           {[
             formatDateRange(hackathon.startDate, hackathon.endDate),

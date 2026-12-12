@@ -1,7 +1,13 @@
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { PortalContext } from "@query/api";
+import { create } from "@bufbuild/protobuf";
+import type { MessageInitShape } from "@bufbuild/protobuf";
+import {
+  UserServiceGetPortalContextResponseSchema,
+  UserServiceMemberContextSchema,
+} from "@query/contract/gen/query/v1/user_pb";
+import type { UserServiceGetPortalContextResponse as PortalContext } from "@query/contract/gen/query/v1/user_pb";
 import { portalNavSections } from "@/lib/portal-nav";
 import { portalSidebarSections } from "./portal-sidebar-sections";
 
@@ -9,30 +15,17 @@ import { portalSidebarSections } from "./portal-sidebar-sections";
 // written for Next's automatic runtime do not import React.
 Object.assign(globalThis, { React });
 
-const emptyMember = {
-  isMember: false,
-  isActive: false,
-  hasLapsed: false,
-  expiresAt: null,
-  daysRemaining: null,
-  memberType: null,
-  renewalCount: 0,
-} satisfies PortalContext["member"];
+const emptyMember = create(UserServiceMemberContextSchema);
 
-function ctx(overrides: Partial<PortalContext> = {}): PortalContext {
-  return {
-    isAdmin: false,
-    isScanner: false,
-    isBugTester: false,
-    role: null,
-    permissions: [],
-    isJudge: false,
-    judgeId: null,
-    judgeName: null,
-    isProjectLeader: false,
+function ctx(
+  overrides: MessageInitShape<
+    typeof UserServiceGetPortalContextResponseSchema
+  > = {},
+): PortalContext {
+  return create(UserServiceGetPortalContextResponseSchema, {
     member: emptyMember,
     ...overrides,
-  };
+  });
 }
 
 const viewers: [string, PortalContext | undefined][] = [

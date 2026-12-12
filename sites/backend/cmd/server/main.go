@@ -151,6 +151,8 @@ func main() {
 	mountCron(engine, os.Getenv, newCronJobs(pool, os.Getenv))
 	mountBootcamp(engine, pool, os.Getenv)
 	mountForms(engine, pool, os.Getenv)
+	mountResume(engine, pool, rpcCache, os.Getenv)
+	mountCSPReport(engine)
 	slog.Info("listening", "addr", ln.Addr().String())
 	if err := run(ctx, ln, engine); err != nil {
 		slog.Error("server stopped", "err", err)

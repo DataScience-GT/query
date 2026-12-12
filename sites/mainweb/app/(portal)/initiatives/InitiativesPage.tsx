@@ -32,13 +32,25 @@ import {
   pageTitle,
   sectionTitle,
 } from "@query/ui/classes";
-import { trpc } from "@/lib/trpc";
 import { useLoginRedirect } from "@/lib/use-login-redirect";
-import type { RouterOutputs } from "@query/api";
+import { errorText as errorMessage } from "@/lib/rpc/errors";
+import {
+  useMutation,
+  useQuery,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { InitiativeService } from "@query/contract/gen/query/v1/initiative_pb";
+import { MemberService } from "@query/contract/gen/query/v1/member_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import type {
+  InitiativeServiceListResponse,
+  InitiativeServiceMyApplicationsResponse,
+  InitiativeServiceMyProposalsResponse,
+} from "@query/contract/gen/query/v1/initiative_pb";
 
-type OpenInitiative = RouterOutputs["initiative"]["list"][number];
-type MyApplication = RouterOutputs["initiative"]["myApplications"][number];
-type MyProposal = RouterOutputs["initiative"]["myProposals"][number];
+type OpenInitiative = InitiativeServiceListResponse["items"][number];
+type MyApplication = InitiativeServiceMyApplicationsResponse["items"][number];
+type MyProposal = InitiativeServiceMyProposalsResponse["items"][number];
 
 const errorText = "text-sm text-[var(--danger)]";
 const quietAction =
@@ -55,15 +67,20 @@ const listRow = "border-b border-[var(--border-subtle)] py-5";
  * can earn that role.
  */
 function ProposeSection({ canPropose }: { canPropose: boolean }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(emptyDraft);
 
-  const propose = trpc.initiative.propose.useMutation({
+  const propose = useMutation(InitiativeService.method.propose, {
     onSuccess: async () => {
       setOpen(false);
       setDraft(emptyDraft);
-      await utils.initiative.myProposals.invalidate();
+      await queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: InitiativeService.method.myProposals,
+          cardinality: undefined,
+        }),
+      });
     },
   });
 
@@ -127,7 +144,7 @@ function ProposeSection({ canPropose }: { canPropose: boolean }) {
 
         {propose.error && (
           <p aria-live="polite" className={`${errorText} mt-3`}>
-            {propose.error.message}
+            {errorMessage(propose.error)}
           </p>
         )}
       </form>
@@ -136,11 +153,16 @@ function ProposeSection({ canPropose }: { canPropose: boolean }) {
 }
 
 function ProposalRow({ proposal }: { proposal: MyProposal }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
 
-  const withdraw = trpc.initiative.withdrawProposal.useMutation({
+  const withdraw = useMutation(InitiativeService.method.withdrawProposal, {
     onSuccess: async () => {
-      await utils.initiative.myProposals.invalidate();
+      await queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: InitiativeService.method.myProposals,
+          cardinality: undefined,
+        }),
+      });
     },
   });
 
@@ -194,7 +216,7 @@ function ProposalRow({ proposal }: { proposal: MyProposal }) {
       </div>
 
       {withdraw.error && (
-        <p className={`${errorText} mt-3`}>{withdraw.error.message}</p>
+        <p className={`${errorText} mt-3`}>{errorMessage(withdraw.error)}</p>
       )}
     </li>
   );
@@ -207,7 +229,7 @@ function OpenRow({
   initiative: OpenInitiative;
   canApply: boolean;
 }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const [writing, setWriting] = useState(false);
   const [pitch, setPitch] = useState("");
 
@@ -215,8 +237,18 @@ function OpenRow({
   // it into the other, so refreshing one alone renders it twice.
   const refresh = async () => {
     await Promise.all([
-      utils.initiative.list.invalidate(),
-      utils.initiative.myApplications.invalidate(),
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: InitiativeService.method.list,
+          cardinality: undefined,
+        }),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: InitiativeService.method.myApplications,
+          cardinality: undefined,
+        }),
+      }),
     ]);
   };
 
@@ -226,7 +258,7 @@ function OpenRow({
   } | null>(null);
   const [resumeError, setResumeError] = useState<string | null>(null);
 
-  const join = trpc.initiative.requestToJoin.useMutation({
+  const join = useMutation(InitiativeService.method.requestToJoin, {
     onSuccess: async () => {
       setWriting(false);
       setPitch("");
@@ -379,7 +411,7 @@ function OpenRow({
 
           {join.error && (
             <p aria-live="polite" className={`${errorText} mt-3`}>
-              {join.error.message}
+              {errorMessage(join.error)}
             </p>
           )}
         </form>
@@ -389,14 +421,24 @@ function OpenRow({
 }
 
 function ApplicationRow({ application }: { application: MyApplication }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const [confirm, setConfirm] = useState(false);
 
-  const withdraw = trpc.initiative.withdraw.useMutation({
+  const withdraw = useMutation(InitiativeService.method.withdraw, {
     onSuccess: async () => {
       await Promise.all([
-        utils.initiative.list.invalidate(),
-        utils.initiative.myApplications.invalidate(),
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: InitiativeService.method.list,
+            cardinality: undefined,
+          }),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: InitiativeService.method.myApplications,
+            cardinality: undefined,
+          }),
+        }),
       ]);
     },
   });
@@ -404,7 +446,7 @@ function ApplicationRow({ application }: { application: MyApplication }) {
   // Nothing to leave once the leader has said no, and an archived project is
   // over — the control would change nothing either way.
   const canWithdraw =
-    application.myStatus !== "rejected" && application.archivedAt === null;
+    application.myStatus !== "rejected" && !application.archivedAt;
   const leaving = application.myStatus === "accepted";
 
   return (
@@ -419,7 +461,7 @@ function ApplicationRow({ application }: { application: MyApplication }) {
           </div>
           <p className={`${meta} mt-1`}>
             Led by {application.leaderName ?? "a project leader"}
-            {application.archivedAt !== null ? " · archived" : ""}
+            {application.archivedAt ? " · archived" : ""}
           </p>
           {application.leaderEmail && (
             <p className={`${body} mt-1`}>
@@ -471,7 +513,7 @@ function ApplicationRow({ application }: { application: MyApplication }) {
       </div>
 
       {withdraw.error && (
-        <p className={`${errorText} mt-3`}>{withdraw.error.message}</p>
+        <p className={`${errorText} mt-3`}>{errorMessage(withdraw.error)}</p>
       )}
     </li>
   );
@@ -483,14 +525,16 @@ export default function InitiativesPage() {
   // the loading screen forever.
   useLoginRedirect(status);
 
-  const open = trpc.initiative.list.useQuery(undefined, { enabled: !!session });
-  const mine = trpc.initiative.myApplications.useQuery(undefined, {
+  const open = useQuery(InitiativeService.method.list, undefined, {
     enabled: !!session,
   });
-  const memberStatus = trpc.member.checkStatus.useQuery(undefined, {
+  const mine = useQuery(InitiativeService.method.myApplications, undefined, {
     enabled: !!session,
   });
-  const proposals = trpc.initiative.myProposals.useQuery(undefined, {
+  const memberStatus = useQuery(MemberService.method.checkStatus, undefined, {
+    enabled: !!session,
+  });
+  const proposals = useQuery(InitiativeService.method.myProposals, undefined, {
     enabled: !!session,
   });
 
@@ -503,11 +547,11 @@ export default function InitiativesPage() {
     return <LoadingScreen />;
   }
 
-  const applications = mine.data ?? [];
-  const myProposals = proposals.data ?? [];
+  const applications = mine.data?.items ?? [];
+  const myProposals = proposals.data?.items ?? [];
   // Already applied belongs in the member's own list, not in the one offering
   // them a chance to apply again.
-  const joinable = (open.data ?? []).filter((row) => row.myStatus === null);
+  const joinable = (open.data?.items ?? []).filter((row) => !row.myStatus);
   const canApply = !!memberStatus.data?.isActive;
   const loadError = open.error ?? mine.error ?? proposals.error;
 
@@ -534,7 +578,7 @@ export default function InitiativesPage() {
 
       {loadError && (
         <div className="mt-6 flex flex-wrap items-center gap-3">
-          <Alert size={14}>{loadError.message}</Alert>
+          <Alert size={14}>{errorMessage(loadError)}</Alert>
           <button
             type="button"
             onClick={() => {

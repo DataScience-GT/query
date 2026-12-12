@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 import { QRCodeModal } from "@/components/portal/QRCodeModal";
-import { trpc } from "@/lib/trpc";
+import { useMutation, createConnectQueryKey } from "@connectrpc/connect-query";
+import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
+import { BootcampService } from "@query/contract/gen/query/v1/bootcamp_pb";
+import { useQueryClient } from "@tanstack/react-query";
 
 type QREvent = {
   id: string;
@@ -21,7 +24,7 @@ type QREvent = {
  * Render `modal` somewhere in the page and call `show(event)` from a button.
  */
 export function useEventQR() {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
 
   const [shownEvent, setShownEvent] = useState<QREvent | null>(null);
   const [qrCodeDataURL, setQrCodeDataURL] = useState("");
@@ -48,13 +51,32 @@ export function useEventQR() {
     }
   };
 
-  const regenerateQRMutation = trpc.events.regenerateQR.useMutation({
-    onSuccess: (updatedEvent) => {
-      utils.events.listAll.invalidate();
-      utils.bootcamp.attendance.invalidate();
-      void show(updatedEvent);
+  const regenerateQRMutation = useMutation(
+    ClubEventService.method.regenerateQR,
+    {
+      onSuccess: ({ event: updatedEvent }) => {
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: ClubEventService.method.listAll,
+            cardinality: undefined,
+          }),
+        });
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: BootcampService.method.attendance,
+            cardinality: undefined,
+          }),
+        });
+        if (updatedEvent) {
+          void show({
+            ...updatedEvent,
+            currentCheckIns: updatedEvent.currentCheckIns ?? 0,
+            maxCheckIns: updatedEvent.maxCheckIns ?? null,
+          });
+        }
+      },
     },
-  });
+  );
 
   const download = () => {
     const link = document.createElement("a");

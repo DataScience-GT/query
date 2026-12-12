@@ -1,7 +1,8 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth, discordLoginEnabled } from "@query/auth";
-import { appRouter, createContext } from "@query/api";
+import { UserService } from "@query/contract/gen/query/v1/user_pb";
+import { load } from "@/lib/rpc/server";
 import { safeCallback } from "@/lib/safe-callback";
 import Image from "next/image";
 import { mastRule, pageDek, pageTitle } from "@query/ui/classes";
@@ -25,9 +26,7 @@ const IN_APP_BROWSER = /Instagram|FBAN|FBAV|TikTok|musical_ly|Line\//;
  */
 async function roleHome() {
   try {
-    const portal = await appRouter
-      .createCaller(await createContext())
-      .user.getPortalContext();
+    const portal = await load(UserService.method.getPortalContext, {});
     return portal.isJudge && !portal.isAdmin ? "/judge" : "/dashboard";
   } catch {
     return "/dashboard";

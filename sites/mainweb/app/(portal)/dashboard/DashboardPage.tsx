@@ -1,9 +1,9 @@
 "use client";
 
 import { venueDayNumber, venueFormat } from "@/lib/venue-time";
+import { toDate } from "@/lib/rpc/time";
 import { useSession, signOut } from "next-auth/react";
 import { useLoginRedirect } from "@/lib/use-login-redirect";
-import { trpc } from "@/lib/trpc";
 import {
   useInvalidatePortalContext,
   usePortalContext,
@@ -23,7 +23,7 @@ import {
   MEMBERSHIP_CENTS,
   SEMESTER_MEMBERSHIP_CENTS,
   formatCents,
-} from "@query/api/pricing";
+} from "@/lib/pricing";
 import { LoadingScreen } from "@/components/portal/LoadingScreen";
 import { ArrowRight } from "lucide-react";
 import { Skeleton } from "@query/ui/Skeleton";
@@ -45,23 +45,56 @@ import {
   tabList,
   textLink,
 } from "@query/ui/classes";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { UserService } from "@query/contract/gen/query/v1/user_pb";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import type { HackathonServiceRegistration } from "@query/contract/gen/query/v1/hackathon_pb";
+import { StripeService } from "@query/contract/gen/query/v1/stripe_pb";
+import { MemberService } from "@query/contract/gen/query/v1/member_pb";
+import { useQueryClient } from "@tanstack/react-query";
+
+// A message field is optional in the contract, but Go always sets a
+// registration's edition and its dates.
+function datedRegistrations(items: HackathonServiceRegistration[] = []) {
+  return items.flatMap((r) => {
+    const { hackathon } = r;
+    return hackathon?.startDate && hackathon.endDate
+      ? [
+          {
+            ...r,
+            hackathon: {
+              ...hackathon,
+              startDate: hackathon.startDate,
+              endDate: hackathon.endDate,
+            },
+          },
+        ]
+      : [];
+  });
+}
 
 export default function Dashboard() {
   const { data: session, status } = useSession();
   const router = useRouter();
 
   const { data: portalContext } = usePortalContext();
-  const { data: userData } = trpc.user.me.useQuery(undefined, {
+  const { data: userData } = useQuery(UserService.method.me, undefined, {
     enabled: !!session,
   });
-  const { data: myRegs, isLoading: loadingRegs } =
-    trpc.hackathon.myRegistrations.useQuery(undefined, {
+  const { data: myRegs, isLoading: loadingRegs } = useQuery(
+    HackathonService.method.myRegistrations,
+    undefined,
+    {
       enabled: !!session,
       // An accepted hacker is waiting on the door scan. While an event runs,
       // re-read so the headline flips to checked in without a reload.
       refetchInterval: (query) => {
         const today = venueDayNumber(new Date());
-        return query.state.data?.some(
+        return datedRegistrations(query.state.data?.items).some(
           (r) =>
             r.registrationStatus === "approved" &&
             venueDayNumber(r.hackathon.startDate) <= today &&
@@ -88,7 +121,8 @@ export default function Dashboard() {
   const now = new Date();
   // Somebody accepted to an event that is on today lands on the hackathon
   // half, member or not: that is the half with their next step.
-  const eventReg = myRegs?.find(
+  const regs = datedRegistrations(myRegs?.items);
+  const eventReg = regs.find(
     (r) =>
       (r.registrationStatus === "approved" ||
         r.registrationStatus === "checked_in") &&
@@ -100,14 +134,8 @@ export default function Dashboard() {
     (eventReg ? "hackathon" : memberStatus?.isMember ? "club" : "hackathon");
   const setView = setChosenView;
 
-  const activeRegs =
-    myRegs?.filter((r) =>
-      r.hackathon.endDate ? new Date(r.hackathon.endDate) >= now : true,
-    ) ?? [];
-  const pastRegs =
-    myRegs?.filter((r) =>
-      r.hackathon.endDate ? new Date(r.hackathon.endDate) < now : false,
-    ) ?? [];
+  const activeRegs = regs.filter((r) => toDate(r.hackathon.endDate) >= now);
+  const pastRegs = regs.filter((r) => toDate(r.hackathon.endDate) < now);
 
   // The event they are at, else the latest registration still on the
   // calendar.
@@ -121,22 +149,30 @@ export default function Dashboard() {
 
   // A link made here changes membership, so the page has to re-read it — or it
   // keeps showing the pay button to somebody who has already paid.
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const invalidatePortalContext = useInvalidatePortalContext();
-  const { mutate: attemptAutoLink } = trpc.stripe.attemptAutoLink.useMutation({
-    onSuccess: (data) => {
-      if (!data.success) return;
-      void utils.member.checkStatus.invalidate();
-      invalidatePortalContext();
+  const { mutate: attemptAutoLink } = useMutation(
+    StripeService.method.attemptAutoLink,
+    {
+      onSuccess: (data) => {
+        if (!data.success) return;
+        void queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: MemberService.method.checkStatus,
+            cardinality: undefined,
+          }),
+        });
+        invalidatePortalContext();
+      },
     },
-  });
+  );
   // Once per visit. `session` changes identity on every refetch (window focus),
   // and each re-fire past the first only hits the server's 10s throttle.
   const autoLinkFired = useRef(false);
   useEffect(() => {
     if (status !== "authenticated" || autoLinkFired.current) return;
     autoLinkFired.current = true;
-    attemptAutoLink();
+    attemptAutoLink({});
   }, [status, attemptAutoLink]);
   useLoginRedirect(status);
   useEffect(() => {

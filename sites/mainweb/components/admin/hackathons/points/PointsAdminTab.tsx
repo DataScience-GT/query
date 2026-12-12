@@ -1,8 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { Alert } from "@query/ui/Alert";
 import {
   body,
@@ -17,6 +15,10 @@ import {
 import { EmptyState } from "@query/ui/EmptyState";
 import { Skeleton } from "@query/ui/Skeleton";
 import { PointsLedger } from "./PointsLedger";
+import { useQuery } from "@connectrpc/connect-query";
+import { PointsService } from "@query/contract/gen/query/v1/points_pb";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
 
 // Officer screens poll every 10s.
 const POLL = { refetchInterval: 10_000 } as const;
@@ -37,13 +39,18 @@ export function PointsAdminTab({ hackathonId }: { hackathonId: string }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
 
-  const board = trpc.points.admin.leaderboard.useQuery({ hackathonId }, POLL);
-  const attendance = trpc.points.admin.attendance.useQuery(
+  const board = useQuery(
+    PointsService.method.adminLeaderboard,
+    { hackathonId },
+    POLL,
+  );
+  const attendance = useQuery(
+    PointsService.method.adminAttendance,
     { hackathonId },
     POLL,
   );
 
-  const rows = board.data ?? [];
+  const rows = board.data?.items ?? [];
   const term = filter.trim().toLowerCase();
   const filtered = term
     ? rows.filter(
@@ -54,7 +61,7 @@ export function PointsAdminTab({ hackathonId }: { hackathonId: string }) {
     : rows;
   const shown = filtered.slice(0, BOARD_ROWS);
 
-  const awarded = (attendance.data ?? []).reduce(
+  const awarded = (attendance.data?.items ?? []).reduce(
     (sum, event) => sum + event.pointsAwarded,
     0,
   );
@@ -103,11 +110,14 @@ export function PointsAdminTab({ hackathonId }: { hackathonId: string }) {
             <Skeleton className="mt-4 h-32" />
           ) : board.isError && !board.data ? (
             <Alert className="mt-4">
-              {trpcErrorMessage(board.error, "Couldn't load the leaderboard.")}{" "}
+              {(board.error ? errorText(board.error) : "") ||
+                "Couldn't load the leaderboard."}{" "}
               It retries every few seconds.
             </Alert>
           ) : rows.length === 0 ? (
-            <p className={`mt-4 border-t border-[var(--border-subtle)] pt-4 ${body}`}>
+            <p
+              className={`mt-4 border-t border-[var(--border-subtle)] pt-4 ${body}`}
+            >
               Nobody is checked in yet. Hackers join the board when their pass
               is scanned at the registration desk.
             </p>
@@ -129,8 +139,8 @@ export function PointsAdminTab({ hackathonId }: { hackathonId: string }) {
                       <tr>
                         <td colSpan={5} className={`${td} py-8 ${body}`}>
                           Nobody on the board matches &ldquo;{filter.trim()}
-                          &rdquo;. Use Find a hacker for someone not yet
-                          checked in.
+                          &rdquo;. Use Find a hacker for someone not yet checked
+                          in.
                         </td>
                       </tr>
                     ) : (
@@ -141,7 +151,9 @@ export function PointsAdminTab({ hackathonId }: { hackathonId: string }) {
                             key={row.participantId}
                             className={`border-b border-[var(--border-subtle)] tabular-nums ${selected ? "bg-[var(--accent-dim)]" : "hover:bg-[var(--bg-secondary)]"}`}
                           >
-                            <td className={`${td} text-right text-[var(--text-subtle)]`}>
+                            <td
+                              className={`${td} text-right text-[var(--text-subtle)]`}
+                            >
                               {row.rank}
                             </td>
                             <td className={`${td} max-w-0 w-full`}>
@@ -159,13 +171,19 @@ export function PointsAdminTab({ hackathonId }: { hackathonId: string }) {
                                 </span>
                               </button>
                             </td>
-                            <td className={`${td} text-right text-[var(--text-primary)]`}>
+                            <td
+                              className={`${td} text-right text-[var(--text-primary)]`}
+                            >
                               {row.earned.toLocaleString("en-US")}
                             </td>
-                            <td className={`${td} text-right text-[var(--text-muted)]`}>
+                            <td
+                              className={`${td} text-right text-[var(--text-muted)]`}
+                            >
                               {row.spent.toLocaleString("en-US")}
                             </td>
-                            <td className={`${td} text-right text-[var(--text-primary)]`}>
+                            <td
+                              className={`${td} text-right text-[var(--text-primary)]`}
+                            >
                               {row.available.toLocaleString("en-US")}
                             </td>
                           </tr>
@@ -205,13 +223,13 @@ export function PointsAdminTab({ hackathonId }: { hackathonId: string }) {
           <Skeleton className="mt-4 h-32" />
         ) : attendance.isError && !attendance.data ? (
           <Alert className="mt-4">
-            {trpcErrorMessage(attendance.error, "Couldn't load events.")} It
-            retries every few seconds.
+            {(attendance.error ? errorText(attendance.error) : "") ||
+              "Couldn't load events."}{" "}
+            It retries every few seconds.
           </Alert>
-        ) : (attendance.data?.length ?? 0) === 0 ? (
+        ) : (attendance.data?.items.length ?? 0) === 0 ? (
           <EmptyState className="mt-4">
-            No events yet. Add them under Events, with the points each is
-            worth.
+            No events yet. Add them under Events, with the points each is worth.
           </EmptyState>
         ) : (
           <div className="mt-4 overflow-x-auto border-t border-[var(--border-subtle)]">
@@ -229,7 +247,7 @@ export function PointsAdminTab({ hackathonId }: { hackathonId: string }) {
                 </tr>
               </thead>
               <tbody>
-                {attendance.data?.map((event) => (
+                {attendance.data?.items.map((event) => (
                   <tr
                     key={event.eventId}
                     className="border-b border-[var(--border-subtle)]"
@@ -239,17 +257,22 @@ export function PointsAdminTab({ hackathonId }: { hackathonId: string }) {
                         {event.name}
                       </span>
                       <span className={meta}>
-                        {new Date(event.startTime).toLocaleString([], {
-                          weekday: "short",
-                          hour: "numeric",
-                          minute: "2-digit",
-                        })}
+                        {event.startTime &&
+                          toDate(event.startTime).toLocaleString([], {
+                            weekday: "short",
+                            hour: "numeric",
+                            minute: "2-digit",
+                          })}
                       </span>
                     </td>
-                    <td className={`${td} text-right text-[var(--text-primary)]`}>
+                    <td
+                      className={`${td} text-right text-[var(--text-primary)]`}
+                    >
                       {event.points}
                     </td>
-                    <td className={`${td} text-right text-[var(--text-primary)]`}>
+                    <td
+                      className={`${td} text-right text-[var(--text-primary)]`}
+                    >
                       {event.total}
                     </td>
                     <td className={`${td} text-right text-[var(--text-muted)]`}>
@@ -261,13 +284,17 @@ export function PointsAdminTab({ hackathonId }: { hackathonId: string }) {
                     <td className={`${td} text-right text-[var(--text-muted)]`}>
                       {event.byManual}
                     </td>
-                    <td className={`${td} text-right text-[var(--text-primary)]`}>
+                    <td
+                      className={`${td} text-right text-[var(--text-primary)]`}
+                    >
                       {event.pointsAwarded.toLocaleString("en-US")}
                     </td>
                     <td className={td}>
                       {event.selfCheckIn ? (
                         <span
-                          className={status(event.hasCode ? "success" : "warning")}
+                          className={status(
+                            event.hasCode ? "success" : "warning",
+                          )}
                         >
                           {event.hasCode ? "On" : "On, no code"}
                         </span>

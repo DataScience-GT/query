@@ -1,11 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { keepPreviousData } from "@tanstack/react-query";
+import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, Search } from "lucide-react";
-import type { RouterOutputs } from "@query/api";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import {
   body,
@@ -29,9 +26,17 @@ import {
 import type { Challenge } from "@/components/admin/judging/shared";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
 import { useDebounced } from "@/components/admin/hackathons/points/use-debounced";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { JudgingAdminService } from "@query/contract/gen/query/v1/judging_admin_pb";
+import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
+import type { JudgingAdminServiceListEntriesResponse } from "@query/contract/gen/query/v1/judging_admin_pb";
+import { errorText } from "@/lib/rpc/errors";
 
-type Entry =
-  RouterOutputs["judging"]["admin"]["listEntries"]["entries"][number];
+type Entry = JudgingAdminServiceListEntriesResponse["entries"][number];
 type CheckInFlag = Entry["checkInFlags"][number];
 
 const PAGE_SIZE = 50;
@@ -63,7 +68,7 @@ function flagLine(flag: CheckInFlag) {
   const gap = flag.rule === "overlap" ? "same time" : "under 30 minutes apart";
   return [
     `${flag.participantName} tried ${flag.eventName} while checked into ${flag.conflictEventName} (${gap})`,
-    FLAG_METHOD[flag.method],
+    FLAG_METHOD[flag.method] ?? flag.method,
     flag.attempts > 1 ? plural(flag.attempts, "try", "tries") : null,
     shortTime(flag.lastAttemptAt),
     flag.dismissed ? "dismissed" : null,
@@ -82,7 +87,8 @@ export function EntriesList({ hackathonId }: { hackathonId: string }) {
   const [flagged, setFlagged] = useState(false);
   const [page, setPage] = useState(1);
 
-  const entries = trpc.judging.admin.listEntries.useQuery(
+  const entries = useQuery(
+    JudgingAdminService.method.listEntries,
     {
       hackathonId,
       search: query || undefined,
@@ -95,7 +101,7 @@ export function EntriesList({ hackathonId }: { hackathonId: string }) {
     },
     { placeholderData: keepPreviousData },
   );
-  const challenges = trpc.judging.admin.listChallenges.useQuery({
+  const challenges = useQuery(JudgingAdminService.method.listChallenges, {
     hackathonId,
   });
 
@@ -111,7 +117,11 @@ export function EntriesList({ hackathonId }: { hackathonId: string }) {
         <h3 className={itemTitle}>Projects in judging</h3>
         {data && (
           <p className={`${meta} tabular-nums`}>
-            {plural(data.total, filtered ? "match" : "project", filtered ? "matches" : "projects")}
+            {plural(
+              data.total,
+              filtered ? "match" : "project",
+              filtered ? "matches" : "projects",
+            )}
           </p>
         )}
       </div>
@@ -183,7 +193,10 @@ export function EntriesList({ hackathonId }: { hackathonId: string }) {
             {option.label}
           </button>
         ))}
-        <span className="mx-1 w-px self-stretch bg-[var(--border-subtle)]" aria-hidden="true" />
+        <span
+          className="mx-1 w-px self-stretch bg-[var(--border-subtle)]"
+          aria-hidden="true"
+        />
         {STATUSES.map((option) => (
           <button
             key={option.id}
@@ -220,7 +233,8 @@ export function EntriesList({ hackathonId }: { hackathonId: string }) {
           <p className={body}>Loading projects…</p>
         ) : entries.isError || !data ? (
           <p className={body}>
-            {trpcErrorMessage(entries.error, "Could not load the projects.")}{" "}
+            {(entries.error ? errorText(entries.error) : "") ||
+              "Could not load the projects."}{" "}
             <button
               type="button"
               onClick={() => entries.refetch()}
@@ -294,7 +308,7 @@ function EntryRow({
 }) {
   const readOnly = useReadOnly();
   const refresh = useRefreshJudging();
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
@@ -308,32 +322,44 @@ function EntryRow({
   // drop its copy too, as the Results tab does for eligibility.
   const doneResults = () => {
     done();
-    void utils.hackathon.getResults.invalidate();
+    void queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: HackathonContentService.method.getResults,
+        cardinality: undefined,
+      }),
+    });
   };
-  const setChallenges = trpc.judging.admin.setEntryChallenges.useMutation({
-    onSuccess: () => {
-      setEditing(false);
-      done();
+  const setChallenges = useMutation(
+    JudgingAdminService.method.setEntryChallenges,
+    {
+      onSuccess: () => {
+        setEditing(false);
+        done();
+      },
+      onError: (e) =>
+        setError(errorText(e) || "Could not save the challenges."),
     },
-    onError: (e) => setError(trpcErrorMessage(e, "Could not save the challenges.")),
-  });
-  const remove = trpc.judging.admin.removeEntry.useMutation({
+  );
+  const remove = useMutation(JudgingAdminService.method.removeEntry, {
     onSuccess: doneResults,
-    onError: (e) => setError(trpcErrorMessage(e, "Could not remove the project.")),
+    onError: (e) => setError(errorText(e) || "Could not remove the project."),
   });
-  const restore = trpc.judging.admin.restoreEntry.useMutation({
+  const restore = useMutation(JudgingAdminService.method.restoreEntry, {
     onSuccess: doneResults,
-    onError: (e) => setError(trpcErrorMessage(e, "Could not restore the project.")),
+    onError: (e) => setError(errorText(e) || "Could not restore the project."),
   });
-  const dismiss = trpc.judging.admin.dismissCheckInFlag.useMutation({
+  const dismiss = useMutation(JudgingAdminService.method.dismissCheckInFlag, {
     onSuccess: done,
-    onError: (e) => setError(trpcErrorMessage(e, "Could not update the flag.")),
+    onError: (e) => setError(errorText(e) || "Could not update the flag."),
   });
-  const setEligible = trpc.judging.admin.setPrizeEligibility.useMutation({
-    onSuccess: doneResults,
-    onError: (e) =>
-      setError(trpcErrorMessage(e, "Could not change prize eligibility.")),
-  });
+  const setEligible = useMutation(
+    JudgingAdminService.method.setPrizeEligibility,
+    {
+      onSuccess: doneResults,
+      onError: (e) =>
+        setError(errorText(e) || "Could not change prize eligibility."),
+    },
+  );
 
   const optIns = entry.challenges.filter((c) => c.isOptIn);
   const derived = entry.challenges.filter((c) => !c.isOptIn);

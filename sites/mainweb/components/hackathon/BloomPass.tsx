@@ -1,4 +1,4 @@
-import type { FoodGroup } from "@query/api/discord-config";
+import type { FoodGroup } from "@/lib/discord-config";
 import { QRCodeSVG } from "qrcode.react";
 import {
   BLOOM_FLOWERS,

@@ -6,8 +6,6 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { ArrowLeft } from "lucide-react";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { loginHref } from "@/lib/safe-callback";
 import { useIsClient } from "@/lib/use-is-client";
 import { LoadingScreen } from "@/components/portal/LoadingScreen";
@@ -30,8 +28,18 @@ import type { QueueFilters, SkipState } from "./ProjectQueue";
 import { RoomSwitcher } from "./RoomSwitcher";
 import { useHeartbeat } from "./use-heartbeat";
 import { BackButton } from "./BackButton";
-import { ICON_STROKE, deskMeta, deskPage, deskStatus } from "./desk";
+import {
+  ICON_STROKE,
+  deskMeta,
+  deskPage,
+  deskStatus,
+  judgingState,
+} from "./desk";
 import type { DeskContext } from "./desk";
+import { useQuery } from "@connectrpc/connect-query";
+import { JudgingDeskService } from "@query/contract/gen/query/v1/judging_desk_pb";
+import { errorText } from "@/lib/rpc/errors";
+import { Code } from "@connectrpc/connect";
 
 type Opened = "member" | "guest";
 type View = "projects" | "submitted" | "shortlist";
@@ -101,10 +109,10 @@ function whenIdle(run: () => void): () => void {
 
 // Codes that another try will not change.
 const FINAL = new Set([
-  "UNAUTHORIZED",
-  "FORBIDDEN",
-  "NOT_FOUND",
-  "BAD_REQUEST",
+  Code.Unauthenticated,
+  Code.PermissionDenied,
+  Code.NotFound,
+  Code.InvalidArgument,
 ]);
 
 /**
@@ -121,21 +129,21 @@ export function JudgeDesk({
 }) {
   const router = useRouter();
   const { status: authStatus } = useSession();
-  const context = trpc.judging.desk.context.useQuery(
+  const context = useQuery(
+    JudgingDeskService.method.context,
     { hackathonId },
     {
       refetchInterval: 15_000,
-      retry: (failures, error) =>
-        !FINAL.has(error.data?.code ?? "") && failures < 1,
+      retry: (failures, error) => !FINAL.has(error.code) && failures < 1,
     },
   );
 
-  const code = context.error?.data?.code;
+  const code = context.error?.code;
   const kind = context.data?.kind;
   const misplaced = !!kind && kind !== opened;
   const signedOut =
     opened === "member" &&
-    code === "UNAUTHORIZED" &&
+    code === Code.Unauthenticated &&
     authStatus === "unauthenticated";
 
   useEffect(() => {
@@ -158,16 +166,16 @@ export function JudgeDesk({
     return <LoadingScreen message="Opening the judge desk…" />;
   }
 
-  if (code === "UNAUTHORIZED") {
+  if (code === Code.Unauthenticated) {
     return opened === "guest" ? (
       <DeskStop
         title="This guest session has ended"
-        message={context.error?.message ?? ""}
+        message={context.error ? errorText(context.error) : ""}
       />
     ) : (
       <DeskStop
         title="You are not judging this edition"
-        message={context.error?.message ?? ""}
+        message={context.error ? errorText(context.error) : ""}
         action={
           <Link
             href={`/judge/register?hackathonId=${hackathonId}`}
@@ -186,7 +194,7 @@ export function JudgeDesk({
   }
 
   if (!context.data) {
-    const missing = code === "NOT_FOUND" || code === "BAD_REQUEST";
+    const missing = code === Code.NotFound || code === Code.InvalidArgument;
     return (
       <DeskStop
         title={
@@ -195,7 +203,7 @@ export function JudgeDesk({
         message={
           missing
             ? "Check the link, or open your desk from the judging page."
-            : `${trpcErrorMessage(context.error, "Something went wrong.")} Check your connection, then try again.`
+            : `${(context.error ? errorText(context.error) : "") || "Something went wrong."} Check your connection, then try again.`
         }
         action={
           missing ? undefined : (
@@ -370,7 +378,7 @@ function Desk({
   }
 
   const room = context.room;
-  const state = STATE_LINE[context.state];
+  const state = STATE_LINE[judgingState(context.state)];
   const views: { id: View; text: string }[] = [
     { id: "projects", text: "Projects" },
     { id: "submitted", text: "Submitted" },
@@ -387,7 +395,7 @@ function Desk({
 
       <header className={isMember ? "mt-4" : ""}>
         <p className={deskMeta}>
-          {context.hackathon.name}
+          {context.hackathon?.name}
           {context.judge ? ` · Judging as ${context.judge.displayName}` : ""}
         </p>
         <h1 className={`mt-2 ${pageTitle}`}>
@@ -462,7 +470,7 @@ function Desk({
               ) : (
                 <Shortlist
                   hackathonId={hackathonId}
-                  judgingState={context.state}
+                  judgingState={judgingState(context.state)}
                 />
               )
             }

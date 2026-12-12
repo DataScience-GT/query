@@ -5,7 +5,6 @@ import { loginHref } from "@/lib/safe-callback";
 import dynamic from "next/dynamic";
 import { useSession } from "next-auth/react";
 import { useTheme } from "next-themes";
-import { trpc } from "@/lib/trpc";
 import { termLabel } from "@/lib/public-events";
 import { useRouter } from "next/navigation";
 import { StatTile, StatTileSkeleton } from "@query/ui/StatTile";
@@ -19,6 +18,8 @@ import {
   pageDek,
   sectionTitle,
 } from "@query/ui/classes";
+import { useQuery } from "@connectrpc/connect-query";
+import { AdminService } from "@query/contract/gen/query/v1/admin_pb";
 
 const Line = dynamic(() => import("react-chartjs-2").then((m) => m.Line), {
   ssr: false,
@@ -108,7 +109,8 @@ export default function AnalyticsPage() {
   const [tokens, setTokens] = useState<ChartTokens | null>(null);
   const [showTable, setShowTable] = useState(false);
 
-  const { data: stats, isLoading } = trpc.admin.analyticsOverview.useQuery(
+  const { data: stats, isLoading } = useQuery(
+    AdminService.method.analyticsOverview,
     undefined,
     // Matched to the server's cache entry. Polling faster only produced
     // repeated cache hits and a request per tab per 5s for numbers that move
@@ -116,13 +118,15 @@ export default function AnalyticsPage() {
     { enabled: !!session, refetchInterval: 15000 },
   );
 
-  const live = trpc.admin.hackathonLive.useQuery(undefined, {
+  const live = useQuery(AdminService.method.hackathonLive, undefined, {
     enabled: !!session,
     refetchInterval: 15000,
   });
 
   // Growth moves on a monthly clock, so it is fetched once rather than polled.
-  const growth = trpc.admin.growth.useQuery(undefined, { enabled: !!session });
+  const growth = useQuery(AdminService.method.growth, undefined, {
+    enabled: !!session,
+  });
 
   useEffect(() => {
     import("chart.js").then(
@@ -268,10 +272,7 @@ export default function AnalyticsPage() {
   };
 
   return (
-    <div
-      ref={containerRef}
-      className={adminPage}
-    >
+    <div ref={containerRef} className={adminPage}>
       <header>
         <h1 className={adminTitle}>Club growth</h1>
         <p className={pageDek}>
@@ -489,8 +490,8 @@ export default function AnalyticsPage() {
       <section className="mt-12 border-t border-[var(--border-subtle)] pt-6">
         <h2 className={sectionTitle}>Live hackathon</h2>
         <p className={`mt-2 max-w-2xl ${body}`}>
-          Editions that are open, registration-closed, or in progress. These
-          are the same counts the metrics endpoint publishes.
+          Editions that are open, registration-closed, or in progress. These are
+          the same counts the metrics endpoint publishes.
         </p>
         {live.isPending ? (
           <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
@@ -498,12 +499,12 @@ export default function AnalyticsPage() {
               <StatTileSkeleton key={i} />
             ))}
           </dl>
-        ) : !live.data?.length ? (
+        ) : !live.data?.items.length ? (
           <p className={`mt-6 ${meta}`}>
             No edition is open, registration-closed, or in progress.
           </p>
         ) : (
-          live.data.map((edition) => {
+          live.data.items.map((edition) => {
             const judgingIdle =
               edition.judgingActive &&
               edition.judgingProjects > 0 &&
@@ -531,7 +532,10 @@ export default function AnalyticsPage() {
                     title="Pending"
                     value={edition.participants.pending}
                   />
-                  <StatTile title="Projects submitted" value={edition.projects} />
+                  <StatTile
+                    title="Projects submitted"
+                    value={edition.projects}
+                  />
                   <StatTile
                     title="Badge scans today"
                     value={edition.checkinsToday}

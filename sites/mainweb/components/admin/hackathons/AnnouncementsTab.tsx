@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import { trpc } from "@/lib/trpc";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import { Alert } from "@query/ui/Alert";
 import {
@@ -20,10 +19,18 @@ import {
 } from "@query/ui/classes";
 import { EmptyState } from "@query/ui/EmptyState";
 import { FormInput } from "@query/ui/FormInput";
-import type { HackathonStatus } from "@query/db/constants";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
 import { useEmailLimitDialog } from "@query/ui/EmailLimitDialog";
 import { SendProgress } from "@/components/admin/SendProgress";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
 
 const AUDIENCES = [
   {
@@ -107,7 +114,7 @@ const TEMPLATES: Partial<
 };
 
 // The audience an organiser most likely wants at each stage of an edition.
-const defaultAudience = (status: HackathonStatus): Audience =>
+const defaultAudience = (status: string): Audience =>
   status === "draft" || status === "announced"
     ? "interested"
     : status === "in_progress"
@@ -207,7 +214,7 @@ export function AnnouncementsTab({
   status,
 }: {
   hackathonId: string;
-  status: HackathonStatus;
+  status: string;
 }) {
   const [audience, setAudience] = useState<Audience>(() =>
     defaultAudience(status),
@@ -230,30 +237,38 @@ export function AnnouncementsTab({
 
   // The four questions the public form collects were shown to no organiser at
   // all — the data was gathered and then only ever read as a recipient count.
-  const { data: interestRows } = trpc.hackathon.listInterest.useQuery(
+  const { data: interestRows } = useQuery(
+    HackathonService.method.listInterest,
     { hackathonId },
     { enabled: showInterest },
   );
 
-  const { data: counts } = trpc.hackathon.audienceCounts.useQuery({
-    hackathonId,
-  });
+  const { data: counts } = useQuery(
+    HackathonContentService.method.audienceCounts,
+    {
+      hackathonId,
+    },
+  );
 
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const readOnly = useReadOnly();
-  const { data: announcements } = trpc.hackathon.listAnnouncements.useQuery({
-    hackathonId,
-  });
+  const { data: announcements } = useQuery(
+    HackathonContentService.method.listAnnouncements,
+    {
+      hackathonId,
+    },
+  );
 
-  const createAnnouncement = trpc.hackathon.createAnnouncement.useMutation();
-  const sendBatch = trpc.hackathon.sendBatch.useMutation();
-  const sendTest = trpc.hackathon.sendTestToMe.useMutation();
+  const createAnnouncement = useMutation(
+    HackathonContentService.method.createAnnouncement,
+  );
+  const sendBatch = useMutation(HackathonContentService.method.sendBatch);
+  const sendTest = useMutation(HackathonContentService.method.sendTestToMe);
 
-  const recipientCount = counts?.[audience] ?? 0;
+  const recipientCount = counts?.counts[audience] ?? 0;
   const recipients = `${recipientCount} ${recipientCount === 1 ? "recipient" : "recipients"}`;
 
-  const unfinished =
-    announcements?.filter((a) => a.pending > 0) ?? [];
+  const unfinished = announcements?.items.filter((a) => a.pending > 0) ?? [];
   const composed =
     subject.trim().length > 0 &&
     heading.trim().length > 0 &&
@@ -312,7 +327,7 @@ export function AnnouncementsTab({
         // Nothing moved and nothing is left to try: stop rather than spin.
         if (result.sent === 0 && result.failed.length === 0) break;
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Announcement failed");
+        setError(errorText(e) || "Announcement failed");
         break;
       }
     }
@@ -325,7 +340,13 @@ export function AnnouncementsTab({
         : `Done. ${sent} delivered${failed > 0 ? `, ${failed} failed` : ""}.`,
     );
     setSending(false);
-    utils.hackathon.listAnnouncements.invalidate({ hackathonId });
+    queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: HackathonContentService.method.listAnnouncements,
+        input: { hackathonId },
+        cardinality: undefined,
+      }),
+    });
   };
 
   /**
@@ -340,7 +361,8 @@ export function AnnouncementsTab({
     const untouched =
       (!subject.trim() && !heading.trim() && !body.trim()) ||
       Object.values(TEMPLATES).some(
-        (t) => t.subject === subject && t.heading === heading && t.body === body,
+        (t) =>
+          t.subject === subject && t.heading === heading && t.body === body,
       );
     if (!untouched) return;
     const template = TEMPLATES[next];
@@ -362,18 +384,18 @@ export function AnnouncementsTab({
       if (result.limited) emailLimit.show();
       else setTestNote(`Test sent to ${result.sentTo}.`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Test email failed");
+      setError(errorText(e) || "Test email failed");
     }
   };
 
   const handleSend = async () => {
     const audienceLabel = AUDIENCES.find((a) => a.id === audience)?.label;
     if (
-      !await confirmDialog(
+      !(await confirmDialog(
         inAppOnly
           ? `Publish "${subject}" on the event page of ${recipients} (${audienceLabel})?\n\nNo email is sent. This cannot be unpublished.`
           : `Send "${subject}" to ${recipients} (${audienceLabel})?\n\nThis cannot be unsent.`,
-      )
+      ))
     )
       return;
 
@@ -389,7 +411,13 @@ export function AnnouncementsTab({
         ...message(),
       });
 
-      utils.hackathon.listAnnouncements.invalidate({ hackathonId });
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: HackathonContentService.method.listAnnouncements,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      });
 
       // Nothing to send: the rows are written already delivered.
       if (created.inAppOnly) {
@@ -402,7 +430,7 @@ export function AnnouncementsTab({
 
       await drain(created.announcementId, created.totalRecipients);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Announcement failed");
+      setError(errorText(e) || "Announcement failed");
       setSending(false);
     }
   };
@@ -441,9 +469,7 @@ export function AnnouncementsTab({
                   type="button"
                   disabled={readOnly || sending}
                   title={readOnly ? READ_ONLY_TITLE : undefined}
-                  onClick={() =>
-                    drain(announcement.id, announcement.total)
-                  }
+                  onClick={() => drain(announcement.id, announcement.total)}
                   className={btnSecondary}
                 >
                   Resume sending
@@ -482,7 +508,7 @@ export function AnnouncementsTab({
                 </p>
                 <p className={`mt-0.5 ${meta}`}>{option.hint}</p>
                 <p className="mt-auto pt-3 font-[family-name:var(--font-display)] text-[22px] font-semibold leading-none tabular-nums text-[var(--text-primary)]">
-                  {counts?.[option.id] ?? "—"}
+                  {counts?.counts[option.id] ?? "—"}
                 </p>
               </button>
             ))}
@@ -610,9 +636,7 @@ export function AnnouncementsTab({
             </p>
           )}
 
-          {error && (
-            <Alert rule>{error}</Alert>
-          )}
+          {error && <Alert rule>{error}</Alert>}
 
           {run && <SendProgress done={run.done} total={run.total} />}
 
@@ -647,7 +671,7 @@ export function AnnouncementsTab({
 
         {showInterest && (
           <div className="mt-4 overflow-x-auto">
-            {(interestRows?.length ?? 0) === 0 ? (
+            {(interestRows?.items.length ?? 0) === 0 ? (
               <EmptyState>Nobody has registered interest yet.</EmptyState>
             ) : (
               <table className="w-full text-left text-sm">
@@ -662,7 +686,7 @@ export function AnnouncementsTab({
                   </tr>
                 </thead>
                 <tbody className="text-[var(--text-muted)]">
-                  {interestRows?.map((row) => (
+                  {interestRows?.items.map((row) => (
                     <tr
                       key={row.userId}
                       className="border-b border-[var(--border-subtle)] hover:bg-[var(--bg-secondary)] transition-colors"

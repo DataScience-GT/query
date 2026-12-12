@@ -1,9 +1,10 @@
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ResultsTab } from "./ResultsTab";
 
-// Rendered to markup with the tRPC hooks stubbed: the web app has no DOM test
+// Rendered to markup with the Connect hooks stubbed: the web app has no DOM test
 // environment, so these check what each state shows and disables, not clicks.
 
 // The root vitest config compiles JSX to React.createElement, and components
@@ -25,13 +26,9 @@ const mocks = vi.hoisted(() => {
     judgeId: `judge-${id}`,
     judgeName,
     kind: "member",
-    appointmentId: null,
     isComplete: true,
     revision: 1,
-    submittedAt: at,
     autoSubmitted: false,
-    autoSubmittedAt: null,
-    updatedAt: at,
     score: 4,
     counted: true,
     ...over,
@@ -39,7 +36,7 @@ const mocks = vi.hoisted(() => {
   return {
     at,
     readOnly: false,
-    publishedAt: null as Date | null,
+    publishedAt: undefined as Date | undefined,
     // One whole evaluation, one auto-submitted with every rating and a
     // response missing, one auto-submitted short of a rating.
     rows: [
@@ -47,12 +44,10 @@ const mocks = vi.hoisted(() => {
       audit("auto", "Ada Auto", {
         isComplete: false,
         autoSubmitted: true,
-        autoSubmittedAt: at,
       }),
       audit("short", "Cy Short", {
         isComplete: false,
         autoSubmitted: true,
-        autoSubmittedAt: at,
         counted: false,
       }),
     ],
@@ -64,57 +59,46 @@ vi.mock("@/lib/use-portal-context", () => ({
   useReadOnly: () => mocks.readOnly,
 }));
 
-vi.mock("@/lib/trpc", () => {
-  const idle = () => ({
+vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useQuery: (method: { localName: string }) => {
+    const data = {
+      getById: { status: "active" },
+      list: {
+        computedAt: timestampFromDate(mocks.at),
+        publishedAt: mocks.publishedAt && timestampFromDate(mocks.publishedAt),
+        evaluationsSinceCompute: 0,
+        calibration: [],
+        scopes: [],
+      },
+      evaluationAudit: {
+        items: mocks.rows.map((row) => ({
+          ...row,
+          submittedAt: timestampFromDate(mocks.at),
+          updatedAt: timestampFromDate(mocks.at),
+        })),
+      },
+    }[method.localName];
+    return {
+      data,
+      isLoading: false,
+      isError: false,
+      error: null,
+      refetch: () => undefined,
+    };
+  },
+  useMutation: () => ({
     isPending: false,
     variables: undefined,
     error: null,
     mutate: () => undefined,
-  });
-  const query = (data: unknown) => () => ({
-    data,
-    isLoading: false,
-    isError: false,
-    error: null,
-    refetch: () => undefined,
-  });
-  return {
-    trpc: {
-      useUtils: () => ({}),
-      hackathon: {
-        getById: { useQuery: query({ status: "active" }) },
-        update: { useMutation: idle },
-      },
-      judging: {
-        admin: {
-          setPrizeEligibility: { useMutation: idle },
-          reopenGrade: { useMutation: idle },
-        },
-        results: {
-          compute: { useMutation: idle },
-          publish: { useMutation: idle },
-          unpublish: { useMutation: idle },
-          list: {
-            useQuery: () => ({
-              data: {
-                computedAt: mocks.at,
-                publishedAt: mocks.publishedAt,
-                evaluationsSinceCompute: 0,
-                calibration: [],
-                scopes: [],
-              },
-              isLoading: false,
-              isError: false,
-              error: null,
-              refetch: () => undefined,
-            }),
-          },
-          evaluationAudit: { useQuery: query(mocks.rows) },
-        },
-      },
-    },
-  };
-});
+  }),
+}));
+
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useQueryClient: () => ({ invalidateQueries: () => undefined }),
+}));
 
 const render = () =>
   renderToStaticMarkup(
@@ -132,7 +116,7 @@ const reopenButtons = (markup: string) =>
 
 beforeEach(() => {
   mocks.readOnly = false;
-  mocks.publishedAt = null;
+  mocks.publishedAt = undefined;
 });
 
 describe("ResultsTab evaluations", () => {

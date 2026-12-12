@@ -2,8 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, Info, QrCode } from "lucide-react";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import {
   READ_ONLY_TITLE,
   useIsAdmin,
@@ -26,6 +24,16 @@ import { ScanResultModal } from "@/components/portal/ScanResultModal";
 import { ShiftGate } from "@/components/admin/hackathons/ShiftGate";
 import { parsePass } from "@/components/admin/hackathons/points/pass";
 import { useDebounced } from "@/components/admin/hackathons/points/use-debounced";
+import {
+  useMutation,
+  useQuery,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
+import { VolunteerService } from "@query/contract/gen/query/v1/volunteer_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
+import { Code, ConnectError } from "@connectrpc/connect";
 
 // How long the strip for a scan stays up, and how long the same pass is
 // ignored after a read so one held in front of the camera is not read twice.
@@ -40,6 +48,8 @@ const KIND_LABEL = {
   staff: "Volunteer",
 } as const;
 type Kind = keyof typeof KIND_LABEL;
+const isKind = (kind: string): kind is Kind =>
+  kind === "judge" || kind === "volunteer" || kind === "staff";
 
 // How the staffer knew who it was: a pass read by the camera, or a name tapped.
 type Method = "scan" | "manual";
@@ -60,9 +70,7 @@ const rowClass =
 
 /** A second check-in of the same person: the server's CONFLICT, which is not a failure. */
 const isRepeat = (error: unknown) =>
-  typeof error === "object" &&
-  error !== null &&
-  (error as { data?: { code?: string } }).data?.code === "CONFLICT";
+  ConnectError.from(error).code === Code.AlreadyExists;
 
 /**
  * The registration desk for judges and volunteers: scan the pass they show, or
@@ -79,7 +87,7 @@ export function StaffCheckInTab({ hackathonId }: { hackathonId: string }) {
 }
 
 function StaffDesk({ hackathonId }: { hackathonId: string }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const readOnly = useReadOnly();
   const isAdmin = useIsAdmin();
   const [mode, setMode] = useState<"scan" | "search">("scan");
@@ -96,9 +104,13 @@ function StaffDesk({ hackathonId }: { hackathonId: string }) {
   // The strip's own timer, so it cannot fire into an unmounted desk.
   useEffect(() => () => clearTimeout(stripTimer.current), []);
 
-  const checkInJudge = trpc.hackathon.scanJudgePass.useMutation();
-  const checkInVolunteer = trpc.hackathon.scanVolunteerPass.useMutation();
-  const checkInByUser = trpc.volunteer.checkInByUser.useMutation();
+  const checkInJudge = useMutation(
+    HackathonCheckInService.method.scanJudgePass,
+  );
+  const checkInVolunteer = useMutation(
+    HackathonCheckInService.method.scanVolunteerPass,
+  );
+  const checkInByUser = useMutation(VolunteerService.method.checkInByUser);
   // One write for a scan and a tapped name: the same person, the same rules,
   // told apart in the audit log by `method`.
   const checkIn = (target: Target, method: Method) =>
@@ -169,7 +181,7 @@ function StaffDesk({ hackathonId }: { hackathonId: string }) {
       if (kind && isRepeat(error)) {
         // The message names them: "Ada Judge is already checked in."
         showStrip({
-          text: error instanceof Error ? error.message : "Already checked in.",
+          text: errorText(error) || "Already checked in.",
           badge: null,
           repeat: true,
         });
@@ -180,9 +192,7 @@ function StaffDesk({ hackathonId }: { hackathonId: string }) {
         // The strip would sit over the modal with the previous pass's name.
         clearTimeout(stripTimer.current);
         setStrip(null);
-        setScanError(
-          error instanceof Error ? error.message : "Check-in failed",
-        );
+        setScanError(errorText(error) || "Check-in failed");
         setShowScanner(false);
       }
     } finally {
@@ -307,8 +317,14 @@ function StaffDesk({ hackathonId }: { hackathonId: string }) {
             readOnly={readOnly}
             checkIn={checkIn}
             onCheckedIn={() =>
-              void utils.hackathon.searchStaffCheckIn.invalidate({
-                hackathonId,
+              void queryClient.invalidateQueries({
+                queryKey: createConnectQueryKey({
+                  schema: HackathonCheckInService.method.searchStaffCheckIn,
+                  input: {
+                    hackathonId,
+                  },
+                  cardinality: undefined,
+                }),
               })
             }
           />
@@ -340,7 +356,8 @@ function NameSearch({
     null,
   );
 
-  const results = trpc.hackathon.searchStaffCheckIn.useQuery(
+  const results = useQuery(
+    HackathonCheckInService.method.searchStaffCheckIn,
     { hackathonId, query: term },
     { enabled: searching },
   );
@@ -356,10 +373,7 @@ function NameSearch({
     } catch (error: unknown) {
       setOutcome({
         ok: false,
-        text:
-          error instanceof Error
-            ? error.message
-            : "That check-in did not go through.",
+        text: errorText(error) || "That check-in did not go through.",
       });
     } finally {
       setBusyId(null);
@@ -398,17 +412,19 @@ function NameSearch({
           <p className={meta}>Searching…</p>
         ) : results.isError ? (
           <Alert>
-            {trpcErrorMessage(results.error, "Search failed. Try again.")}
+            {(results.error ? errorText(results.error) : "") ||
+              "Search failed. Try again."}
           </Alert>
-        ) : (results.data?.length ?? 0) === 0 ? (
+        ) : (results.data?.items.length ?? 0) === 0 ? (
           <EmptyState>
             No approved judge or volunteer matches &ldquo;{term}&rdquo;.
           </EmptyState>
         ) : (
           <ul className="border-t border-[var(--border-subtle)]">
-            {results.data?.map((person) => {
+            {results.data?.items.map((person) => {
+              if (!isKind(person.kind)) return null;
               const note = person.application
-                ? APPLICATION_NOTE[person.application]
+                ? (APPLICATION_NOTE[person.application] ?? person.application)
                 : undefined;
               const target = { kind: person.kind, id: person.id };
               return (
@@ -417,7 +433,7 @@ function NameSearch({
                     // Not a disabled button: the portal dims every :disabled to
                     // half, which made the finished state look unavailable.
                     <div className={rowClass}>
-                      <PersonLabel name={person.name} kind={person.kind} />
+                      <PersonLabel name={person.name} kind={target.kind} />
                       <span className={`shrink-0 ${status("success")}`}>
                         Checked in
                       </span>
@@ -455,7 +471,7 @@ function NameSearch({
                       disabled={readOnly || busyId !== null}
                       title={readOnly ? READ_ONLY_TITLE : undefined}
                       onClick={() =>
-                        person.kind === "staff"
+                        target.kind === "staff"
                           ? setConfirmingId(person.id)
                           : void tap(target)
                       }
@@ -463,7 +479,7 @@ function NameSearch({
                     >
                       <PersonLabel
                         name={person.name}
-                        kind={person.kind}
+                        kind={target.kind}
                         note={note}
                       />
                       <span className="inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-sm)] border border-[var(--border-medium)] px-4 text-sm font-semibold text-[var(--text-primary)]">

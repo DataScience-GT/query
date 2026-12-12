@@ -2,13 +2,15 @@
 
 import { venueFormat } from "@/lib/venue-time";
 import { useState } from "react";
-import { trpc } from "@/lib/trpc";
 import {
   body as bodyText,
   itemTitle,
   meta,
   textLink,
 } from "@query/ui/classes";
+import { useQuery } from "@connectrpc/connect-query";
+import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
 
 // Longer than this, or past three lines, and the body starts collapsed behind
 // "Show more". Shorter ones have nothing to reveal.
@@ -36,8 +38,8 @@ function Announcement({
     id: string;
     heading: string;
     body: string;
-    cta: { label: string; url: string } | null;
-    sentAt: Date | string;
+    cta?: { label: string; url: string };
+    sentAt?: Timestamp;
   };
 }) {
   const [open, setOpen] = useState(false);
@@ -49,7 +51,10 @@ function Announcement({
 
   return (
     <article className="py-4">
-      <p className={meta}>{venueFormat(announcement.sentAt, { month: "short", day: "numeric" })}</p>
+      <p className={meta}>
+        {announcement.sentAt &&
+          venueFormat(announcement.sentAt, { month: "short", day: "numeric" })}
+      </p>
       <h3 className="mt-1 text-[17px] font-semibold text-[var(--text-primary)]">
         {announcement.heading}
       </h3>
@@ -95,11 +100,14 @@ function Announcement({
  * when there is nothing to show, so it can sit on a page without a placeholder.
  */
 export function HackerAnnouncements({ hackathonId }: { hackathonId: string }) {
-  const { data: announcements } = trpc.hackathon.listForMe.useQuery({
-    hackathonId,
-  });
+  const { data: announcements } = useQuery(
+    HackathonContentService.method.listForMe,
+    {
+      hackathonId,
+    },
+  );
 
-  if (!announcements || announcements.length === 0) return null;
+  if (!announcements || announcements.items.length === 0) return null;
 
   return (
     <section
@@ -110,11 +118,8 @@ export function HackerAnnouncements({ hackathonId }: { hackathonId: string }) {
         Announcements
       </h2>
       <div className="mt-2 divide-y divide-[var(--border-subtle)]">
-        {announcements.map((announcement) => (
-          <Announcement
-            key={announcement.id}
-            announcement={announcement}
-          />
+        {announcements.items.map((announcement) => (
+          <Announcement key={announcement.id} announcement={announcement} />
         ))}
       </div>
     </section>

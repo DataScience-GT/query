@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { trpc } from "@/lib/trpc";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
+import { errorText } from "@/lib/rpc/errors";
 import { Modal } from "@query/ui/Modal";
 import {
   btnPrimary,
@@ -13,6 +13,14 @@ import {
   label,
   meta,
 } from "@query/ui/classes";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
+import { BootcampService } from "@query/contract/gen/query/v1/bootcamp_pb";
+import { useQueryClient } from "@tanstack/react-query";
 
 const removeButton =
   "shrink-0 rounded-[var(--radius-sm)] px-2 py-1 text-[13px] font-semibold text-[var(--danger)] transition-colors hover:bg-[var(--danger-glow)] disabled:opacity-50";
@@ -33,24 +41,40 @@ export function EventAttendanceModal({
   eventTitle: string;
   onClose: () => void;
 }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const readOnly = useReadOnly();
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const roster = trpc.events.attendees.useQuery({ eventId });
+  const roster = useQuery(ClubEventService.method.attendees, { eventId });
 
   const refresh = async () => {
     await Promise.all([
-      utils.events.attendees.invalidate({ eventId }),
-      utils.events.listAll.invalidate(),
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: ClubEventService.method.attendees,
+          input: { eventId },
+          cardinality: undefined,
+        }),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: ClubEventService.method.listAll,
+          cardinality: undefined,
+        }),
+      }),
       // Opened from the bootcamp page too, whose grid counts these rows.
-      utils.bootcamp.attendance.invalidate(),
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: BootcampService.method.attendance,
+          cardinality: undefined,
+        }),
+      }),
     ]);
   };
 
-  const checkIn = trpc.events.manualCheckIn.useMutation({
+  const checkIn = useMutation(ClubEventService.method.manualCheckIn, {
     onSuccess: async (result) => {
       setEmail("");
       setError(null);
@@ -63,11 +87,11 @@ export function EventAttendanceModal({
     },
     onError: (e) => {
       setNotice(null);
-      setError(e.message);
+      setError(errorText(e));
     },
   });
 
-  const remove = trpc.events.removeAttendance.useMutation({
+  const remove = useMutation(ClubEventService.method.removeAttendance, {
     onSuccess: async () => {
       setError(null);
       setNotice("Check-in removed.");
@@ -75,7 +99,7 @@ export function EventAttendanceModal({
     },
     onError: (e) => {
       setNotice(null);
-      setError(e.message);
+      setError(errorText(e));
     },
   });
 

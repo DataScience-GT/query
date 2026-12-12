@@ -3,9 +3,7 @@
 import { useState } from "react";
 import { useSession } from "next-auth/react";
 import { LoadingScreen } from "@/components/portal/LoadingScreen";
-import { trpc } from "@/lib/trpc";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
-import type { RouterOutputs } from "@query/api";
 import { Alert } from "@query/ui/Alert";
 import {
   adminPage,
@@ -23,6 +21,15 @@ import {
   sectionTitle,
 } from "@query/ui/classes";
 import { EmptyState } from "@query/ui/EmptyState";
+import {
+  useMutation,
+  useQuery,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { InitiativeService } from "@query/contract/gen/query/v1/initiative_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
+import type { InitiativeServiceListProposalsResponse } from "@query/contract/gen/query/v1/initiative_pb";
 
 /**
  * Who runs club initiatives.
@@ -34,19 +41,29 @@ import { EmptyState } from "@query/ui/EmptyState";
 function ProposalRow({
   proposal,
 }: {
-  proposal: RouterOutputs["initiative"]["listProposals"][number];
+  proposal: InitiativeServiceListProposalsResponse["items"][number];
 }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const readOnly = useReadOnly();
   const [note, setNote] = useState("");
   const [declining, setDeclining] = useState(false);
 
-  const review = trpc.initiative.reviewProposal.useMutation({
+  const review = useMutation(InitiativeService.method.reviewProposal, {
     onSuccess: async () => {
       await Promise.all([
-        utils.initiative.listProposals.invalidate(),
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: InitiativeService.method.listProposals,
+            cardinality: undefined,
+          }),
+        }),
         // Approving mints a project leader, so that list moves too.
-        utils.initiative.listLeaders.invalidate(),
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: InitiativeService.method.listLeaders,
+            cardinality: undefined,
+          }),
+        }),
       ]);
     },
   });
@@ -72,7 +89,7 @@ function ProposalRow({
           )}
           <p className={`${meta} mt-3`}>
             {proposal.commitment ?? "No commitment given"} ·{" "}
-            {proposal.maxMembers === null
+            {proposal.maxMembers === undefined
               ? "no team cap"
               : `cap ${proposal.maxMembers}`}
           </p>
@@ -138,7 +155,7 @@ function ProposalRow({
 
       {review.error && (
         <Alert size={13} className="mt-3">
-          {review.error.message}
+          {errorText(review.error)}
         </Alert>
       )}
     </div>
@@ -147,21 +164,30 @@ function ProposalRow({
 
 export default function AdminInitiativesPage() {
   const { data: session, status } = useSession();
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const readOnly = useReadOnly();
   const [userId, setUserId] = useState("");
 
-  const leaders = trpc.initiative.listLeaders.useQuery(undefined, {
+  const leaders = useQuery(InitiativeService.method.listLeaders, undefined, {
     enabled: !!session,
   });
-  const proposals = trpc.initiative.listProposals.useQuery(undefined, {
-    enabled: !!session,
-  });
+  const proposals = useQuery(
+    InitiativeService.method.listProposals,
+    undefined,
+    {
+      enabled: !!session,
+    },
+  );
 
-  const setLeader = trpc.initiative.setLeader.useMutation({
+  const setLeader = useMutation(InitiativeService.method.setLeader, {
     onSuccess: async () => {
       setUserId("");
-      await utils.initiative.listLeaders.invalidate();
+      await queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: InitiativeService.method.listLeaders,
+          cardinality: undefined,
+        }),
+      });
     },
   });
 
@@ -171,14 +197,13 @@ export default function AdminInitiativesPage() {
     return (
       <div className={adminPage}>
         <h1 className={adminTitle}>Project leaders</h1>
-        <Alert className="mt-3">
-          {leaders.error.message}
-        </Alert>
+        <Alert className="mt-3">{errorText(leaders.error)}</Alert>
       </div>
     );
   }
 
-  const rows = leaders.data ?? [];
+  const rows = leaders.data?.items ?? [];
+  const queued = proposals.data?.items ?? [];
 
   return (
     <div className={adminPage}>
@@ -191,19 +216,19 @@ export default function AdminInitiativesPage() {
       <section className="mt-10 border-t border-[var(--border-subtle)] pt-6">
         <h2 className={sectionTitle}>
           Proposals waiting on you
-          {proposals.data && proposals.data.length > 0 ? (
+          {queued.length > 0 ? (
             <span className="ml-2 text-[var(--text-subtle)] tabular-nums">
-              {proposals.data.length}
+              {queued.length}
             </span>
           ) : null}
         </h2>
         {proposals.error ? (
           <Alert size={13} className="mt-3">
-            {proposals.error.message}
+            {errorText(proposals.error)}
           </Alert>
-        ) : (proposals.data ?? []).length > 0 ? (
+        ) : queued.length > 0 ? (
           <div className="mt-2 divide-y divide-[var(--border-subtle)]">
-            {(proposals.data ?? []).map((proposal) => (
+            {queued.map((proposal) => (
               <ProposalRow key={proposal.id} proposal={proposal} />
             ))}
           </div>
@@ -250,7 +275,7 @@ export default function AdminInitiativesPage() {
 
         {setLeader.error && (
           <Alert size={13} className="mt-3">
-            {setLeader.error.message}
+            {errorText(setLeader.error)}
           </Alert>
         )}
 

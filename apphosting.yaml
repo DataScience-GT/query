@@ -1,12 +1,16 @@
 # Monorepo — the deployed app is sites/mainweb (workspace name: web).
 # There is no sites/portal; the portal is a route group inside mainweb.
 
-# Schema first, then the app. `push` applies additive changes; anything
-# destructive stops for a confirmation that </dev/null cannot give, so it aborts
-# rather than dropping a column. push exits 0 even then, so `db:check` is the
-# real gate — it fails the build if any declared column is still missing.
+# This build only builds the app; it does not touch the database. The schema
+# belongs to the goose migrations in sites/backend/db/migrations, which the
+# deploy-backend job in .github/workflows/ci.yml applies with
+# `queryctl migrate up` before each Go deploy (docs/operations/deployment.md,
+# "Go backend — Cloud Run"). This app never connects to the database: every
+# read and write goes through the Go service at BACKEND_URL, so the settings
+# only Go reads (database, Stripe keys, buckets, flood limits, metrics and
+# cron secrets) live on that service, set by deploy-backend.
 scripts:
-  buildCommand: pnpm install && pnpm --filter @query/db exec drizzle-kit push --verbose < /dev/null && pnpm --filter @query/db db:check && pnpm turbo run build --filter=web && mkdir -p sites/mainweb/.next/standalone/sites/mainweb/.next && cp -r sites/mainweb/.next/static sites/mainweb/.next/standalone/sites/mainweb/.next/static && (cp -r sites/mainweb/public sites/mainweb/.next/standalone/sites/mainweb/public || true)
+  buildCommand: pnpm install && pnpm turbo run build --filter=web && mkdir -p sites/mainweb/.next/standalone/sites/mainweb/.next && cp -r sites/mainweb/.next/static sites/mainweb/.next/standalone/sites/mainweb/.next/static && (cp -r sites/mainweb/public sites/mainweb/.next/standalone/sites/mainweb/public || true)
   runCommand: node sites/mainweb/.next/standalone/sites/mainweb/server.js
 
 runConfig:
@@ -25,14 +29,6 @@ env:
     value: "8080"
   - variable: HOSTNAME
     value: "0.0.0.0"
-  # BUILD too, for the schema push above. Grant the build service account
-  # access once:
-  #   firebase apphosting:secrets:grantaccess DATABASE_URL --backend query
-  - variable: DATABASE_URL
-    secret: DATABASE_URL
-    availability:
-      - BUILD
-      - RUNTIME
   - variable: AUTH_SECRET
     secret: AUTH_SECRET
   - variable: NEXTAUTH_SECRET
@@ -62,47 +58,32 @@ env:
     value: "2027-02-26T17:00:00-05:00"
     availability:
       - RUNTIME
-  # Optional: raises the judging repo check from 60 to 5000 GitHub requests an
-  # hour. Left commented out because a reference to a secret that does not exist
-  # breaks the rollout. Create it first (a token with no scopes is enough), then
-  # uncomment:
-  #   firebase apphosting:secrets:set GITHUB_REPO_CHECK_TOKEN
-  #   firebase apphosting:secrets:grantaccess GITHUB_REPO_CHECK_TOKEN
-  # - variable: GITHUB_TOKEN
-  #   secret: GITHUB_REPO_CHECK_TOKEN
-  # The backup for the judging schedule: when the built-in solver finds no
-  # schedule, the portal asks this CP-SAT service. App Hosting builds a
-  # Node-only container, so CP-SAT runs as its own private Cloud Run service
-  # (docs/judging/scheduler.md, "Deploy the CP-SAT service"). Left commented
-  # out because a URL that points nowhere would make every fallback wait out
-  # its timeout. Deploy the service first, grant this backend's service
-  # account roles/run.invoker on it, put its URL here and uncomment:
-  # - variable: JUDGING_CPSAT_URL
-  #   value: https://cpsat-REPLACE-ME.a.run.app
-  #   availability:
-  #     - RUNTIME
   # Discord: the same application serves Discord sign-in (login grants no roles)
   # and the link for accepted Hacklytics hackers (docs/features/discord.md).
   # Redirect URIs to register on the application:
   #   https://datasciencegt.org/api/auth/callback/discord  (sign-in)
   #   https://datasciencegt.org/api/discord/callback       (link)
-  # The app id and the invite are public; only the client secret is secret.
+  # The app id is public; only the client secret is secret.
   - variable: DISCORD_CLIENT_ID
     value: "1575184200972378302"
-  - variable: DISCORD_INVITE_URL
-    value: https://discord.gg/PznvWxKHNS
   - variable: DISCORD_CLIENT_SECRET
     secret: discord-client-secret
   - variable: AUTH_URL
     value: https://datasciencegt.org
   - variable: NEXTAUTH_URL
     value: https://datasciencegt.org
-  - variable: STRIPE_SECRET_KEY
-    secret: projects/672446353769/secrets/STRIPE_SECRET_KEY
-  - variable: NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
-    secret: projects/672446353769/secrets/NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
-  - variable: STRIPE_WEBHOOK_SECRET
-    secret: projects/672446353769/secrets/STRIPE_WEBHOOK_SECRET
+  # The Go service (sites/backend), a private Cloud Run service in this project
+  # named query-backend. Every database read and write goes to it: /api/rpc,
+  # the server-rendered pages, Auth.js, and the routes that forward to it. This backend's
+  # runtime service account holds roles/run.invoker on it, and each call carries
+  # a Google identity token, so the address is no secret. It is the service's
+  # deterministic URL (name, project number, region). Unset, those routes answer
+  # "Backend unavailable". RUNTIME only: the build cannot reach it, so the
+  # prerendered public pages ship empty and fill in at their first revalidation.
+  - variable: BACKEND_URL
+    value: https://query-backend-672446353769.us-east4.run.app
+    availability:
+      - RUNTIME
   - variable: NODE_ENV
     value: production
   # Enforce the Content-Security-Policy. BUILD too: next.config.mjs headers()
@@ -113,24 +94,6 @@ env:
     availability:
       - BUILD
       - RUNTIME
-  # Cloud Storage bucket holding resume PDFs. Postgres keeps only the metadata
-  # and the object key — 5000 resumes is 1.5 GB and this database is 0.5 GB.
-  # The runtime service account needs objectAdmin on it:
-  #   gcloud storage buckets create gs://dsgt-resumes --location=us-east4 \
-  #     --uniform-bucket-level-access --public-access-prevention
-  #   gcloud storage buckets add-iam-policy-binding gs://dsgt-resumes \
-  #     --member=serviceAccount:firebase-app-hosting-compute@dsgt-website.iam.gserviceaccount.com \
-  #     --role=roles/storage.objectAdmin
-  # Both are already applied in dsgt-website. us-east4 matches the backend's
-  # Cloud Run region, so reads and writes stay in-region.
-  - variable: RESUME_BUCKET
-    value: dsgt-resumes
-  # Cloud Storage bucket holding bootcamp workshop ZIPs — notebooks,
-  # datasets. Same runtime service account, same objectAdmin grant, already
-  # applied. Separate from the resume bucket on purpose: those are documents
-  # no member may read, these are files every enrolled member may.
-  - variable: BOOTCAMP_BUCKET
-    value: dsgt-bootcamp
   # Consumer Gmail, which caps around 500 recipients a day — shared between
   # sign-in codes and every acceptance or announcement send. Acceptance waves
   # are capped at 500 for that reason. Moving to a real provider is these three
@@ -149,19 +112,6 @@ env:
     secret: projects/672446353769/secrets/EMAIL_SERVER_PASSWORD
   - variable: EMAIL_FROM
     value: datascience.gt@gmail.com
-  # Flood-protection thresholds, sized per instance for a full venue.
-  # These are the ceiling for one signed-in person, not for the building —
-  # the limiter keys on user id when somebody is signed in. The short block
-  # duration bounds a false positive to a page refresh rather than locking
-  # an attendee out for five minutes in the middle of a workshop.
-  - variable: DDOS_BURST_THRESHOLD
-    value: "3000"
-  - variable: DDOS_MAX_REQUESTS_PER_MINUTE
-    value: "20000"
-  - variable: DDOS_SUSPICIOUS_THRESHOLD
-    value: "14000"
-  - variable: DDOS_BLOCK_DURATION_MS
-    value: "30000"
   # Proxies between the client and this process that append to
   # X-Forwarded-For. Set explicitly rather than left to the code default so
   # the value is reviewable here. App Hosting has 2: Google's front end and
@@ -174,22 +124,3 @@ env:
   # entries counted, so this stays safe against a spoofed prefix.
   - variable: TRUSTED_PROXY_HOPS
     value: "2"
-  # Gates /api/metrics, the Prometheus scrape target that carries the tRPC
-  # duration histogram. Without it the route answers 404 in production — by
-  # design, so it does not announce itself — and the p99 exists but is
-  # unreadable. RUNTIME only: nothing in the build scrapes.
-  - variable: METRICS_TOKEN
-    secret: METRICS_TOKEN
-    availability:
-      - RUNTIME
-  # Authorises the daily application-reminder run: the scheduler (Cloud
-  # Scheduler, set up separately) posts to /api/cron/application-reminders
-  # with this value (docs/features/hackathons.md, "Reminder setup"). Without it
-  # the route answers 404 and no reminder is sent. RUNTIME only: nothing in the
-  # build reads it. The secret exists (created 2026-11-26 with backend access
-  # granted); to rotate it, set a new version and update the scheduler job's
-  # Authorization header to match.
-  - variable: CRON_SECRET
-    secret: CRON_SECRET
-    availability:
-      - RUNTIME

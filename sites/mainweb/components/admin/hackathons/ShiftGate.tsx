@@ -1,11 +1,12 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { trpc } from "@/lib/trpc";
 import { body, itemTitle } from "@query/ui/classes";
 import { Skeleton } from "@query/ui/Skeleton";
 import { CheckInPass } from "@/components/portal/CheckInPass";
 import { volunteerPassPayload } from "@/components/admin/hackathons/points/pass";
+import { useQuery } from "@connectrpc/connect-query";
+import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
 
 /**
  * The check-in desks for one edition, held shut for a volunteer until an
@@ -21,7 +22,8 @@ export function ShiftGate({
   hackathonId: string;
   children: ReactNode;
 }) {
-  const shift = trpc.hackathon.myShift.useQuery(
+  const shift = useQuery(
+    HackathonCheckInService.method.myShift,
     { hackathonId },
     {
       refetchInterval: (query) =>

@@ -1,16 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import type { RouterOutputs } from "@query/api";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { READ_ONLY_TITLE } from "@/lib/use-portal-context";
 import { Alert } from "@query/ui/Alert";
 import { btnSecondary, meta, status, textLink } from "@query/ui/classes";
 import { Checkbox } from "@query/ui/Checkbox";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
+import { useMutation } from "@connectrpc/connect-query";
+import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
+import type { HackathonCheckInServiceAdminGetEventsResponse } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
+import { errorText } from "@/lib/rpc/errors";
 
-type AdminEvent = RouterOutputs["hackathon"]["adminGetEvents"][number];
+type AdminEvent =
+  HackathonCheckInServiceAdminGetEventsResponse["items"][number];
 
 /**
  * Self check-in for one event: the switch, the code hackers type, and the
@@ -28,15 +30,24 @@ export function EventCheckInControls({
   readOnly: boolean;
   onChanged: () => void;
 }) {
-  const setSelfCheckIn = trpc.hackathon.updateEvent.useMutation({
-    onSuccess: onChanged,
-  });
-  const generate = trpc.hackathon.generateEventCheckInCode.useMutation({
-    onSuccess: onChanged,
-  });
-  const clear = trpc.hackathon.clearEventCheckInCode.useMutation({
-    onSuccess: onChanged,
-  });
+  const setSelfCheckIn = useMutation(
+    HackathonCheckInService.method.updateEvent,
+    {
+      onSuccess: onChanged,
+    },
+  );
+  const generate = useMutation(
+    HackathonCheckInService.method.generateEventCheckInCode,
+    {
+      onSuccess: onChanged,
+    },
+  );
+  const clear = useMutation(
+    HackathonCheckInService.method.clearEventCheckInCode,
+    {
+      onSuccess: onChanged,
+    },
+  );
 
   const pending =
     setSelfCheckIn.isPending || generate.isPending || clear.isPending;
@@ -79,9 +90,9 @@ export function EventCheckInControls({
               title={readOnly ? READ_ONLY_TITLE : undefined}
               onClick={async () => {
                 if (
-                  !await confirmDialog(
+                  !(await confirmDialog(
                     `Replace the code for ${event.name}? ${event.checkInCode} stops working straight away, and the door screen and poster QR need the new one.`,
-                  )
+                  ))
                 )
                   return;
                 generate.mutate(scope);
@@ -96,9 +107,9 @@ export function EventCheckInControls({
               title={readOnly ? READ_ONLY_TITLE : undefined}
               onClick={async () => {
                 if (
-                  !await confirmDialog(
+                  !(await confirmDialog(
                     `Remove the code for ${event.name}? Nobody can self check in until a new one is made.`,
-                  )
+                  ))
                 )
                   return;
                 clear.mutate(scope);
@@ -127,13 +138,11 @@ export function EventCheckInControls({
         </p>
       )}
       {!event.selfCheckIn && event.checkInCode && (
-        <p className={meta}>
-          The code is refused until self check-in is on.
-        </p>
+        <p className={meta}>The code is refused until self check-in is on.</p>
       )}
       {error && (
         <Alert size={13} rule>
-          {trpcErrorMessage(error, "Couldn't change self check-in.")}
+          {(error ? errorText(error) : "") || "Couldn't change self check-in."}
         </Alert>
       )}
     </div>

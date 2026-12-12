@@ -1,6 +1,6 @@
 import { DAY, HOUR, VENUE_TZ } from "@query/core";
-
-type DateLike = Date | string | number;
+import { toDate } from "@/lib/rpc/time";
+import type { DateLike } from "@/lib/rpc/time";
 
 // Built on first use, not on import, for the same reason as lib/venue-time.ts:
 // the first Intl.DateTimeFormat with a time zone is slow to construct.
@@ -22,8 +22,8 @@ function inRamadan(ms: number): boolean {
 
 /** Whether any day from `start` to `end` falls in Ramadan. */
 export function overlapsRamadan(start: DateLike, end: DateLike): boolean {
-  const from = new Date(start).getTime();
-  const to = new Date(end).getTime();
+  const from = toDate(start).getTime();
+  const to = toDate(end).getTime();
   if (!Number.isFinite(from) || !Number.isFinite(to)) return false;
   // An Islamic year is about 354 days, so a span this long holds a Ramadan.
   if (to - from >= 355 * DAY) return true;

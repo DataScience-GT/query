@@ -1,11 +1,11 @@
 "use client";
 
 import { venueFormat } from "@/lib/venue-time";
+import { toDate } from "@/lib/rpc/time";
 import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useTheme } from "next-themes";
 import { Download } from "lucide-react";
-import { trpc } from "@/lib/trpc";
 import { csvCell } from "@/lib/csv";
 import { downloadBlob } from "@/components/admin/download-blob";
 import { StatTile, StatTileSkeleton } from "@query/ui/StatTile";
@@ -19,6 +19,8 @@ import {
   status,
   textLink,
 } from "@query/ui/classes";
+import { useQuery } from "@connectrpc/connect-query";
+import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
 
 const Bar = dynamic(() => import("react-chartjs-2").then((m) => m.Bar), {
   ssr: false,
@@ -103,7 +105,8 @@ export function ClubAttendanceMetrics({
   const [chartsReady, setChartsReady] = useState(false);
   const [tokens, setTokens] = useState<ChartTokens | null>(null);
 
-  const metrics = trpc.events.attendanceMetrics.useQuery(
+  const metrics = useQuery(
+    ClubEventService.method.attendanceMetrics,
     { range },
     // Matched to the server's cache entry.
     { refetchInterval: 60000 },
@@ -184,7 +187,7 @@ export function ClubAttendanceMetrics({
         p.email.toLowerCase().includes(query),
     );
     const last = (p: (typeof matching)[number]) =>
-      p.lastAttended ? new Date(p.lastAttended).getTime() : 0;
+      p.lastAttended ? toDate(p.lastAttended).getTime() : 0;
     return matching.sort((a, b) =>
       sort === "count"
         ? b.eventsAttended - a.eventsAttended || last(b) - last(a)
@@ -201,7 +204,7 @@ export function ClubAttendanceMetrics({
         p.email,
         p.isMember ? "Yes" : "No",
         p.eventsAttended,
-        p.lastAttended ? new Date(p.lastAttended).toISOString() : "",
+        p.lastAttended ? toDate(p.lastAttended).toISOString() : "",
       ]),
     ]
       .map((r) => r.map(csvCell).join(","))
@@ -218,7 +221,9 @@ export function ClubAttendanceMetrics({
   const ready = chartsReady && !!tokens && !!data;
 
   const chartData = {
-    labels: chronological.map((e) => shortDate(new Date(e.eventDate))),
+    labels: chronological.map((e) =>
+      e.eventDate ? shortDate(toDate(e.eventDate)) : "",
+    ),
     datasets: [
       {
         label: "Check-ins",
@@ -270,7 +275,9 @@ export function ClubAttendanceMetrics({
           </button>
         ))}
         {data?.from && (
-          <span className={`ml-1 ${meta}`}>Since {longDate(new Date(data.from))}</span>
+          <span className={`ml-1 ${meta}`}>
+            Since {longDate(toDate(data.from))}
+          </span>
         )}
       </div>
 
@@ -399,7 +406,9 @@ export function ClubAttendanceMetrics({
                           <td
                             className={`${td} whitespace-nowrap tabular-nums text-[var(--text-muted)]`}
                           >
-                            {longDate(new Date(event.eventDate))}
+                            {event.eventDate
+                              ? longDate(toDate(event.eventDate))
+                              : "—"}
                           </td>
                           <td className={`${td} text-[var(--text-muted)]`}>
                             {event.location || "—"}
@@ -539,7 +548,7 @@ export function ClubAttendanceMetrics({
                               className={`${td} pr-0 text-right whitespace-nowrap tabular-nums text-[var(--text-muted)]`}
                             >
                               {person.lastAttended
-                                ? longDate(new Date(person.lastAttended))
+                                ? longDate(toDate(person.lastAttended))
                                 : "—"}
                             </td>
                           </tr>

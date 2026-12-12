@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import * as React from "react";
 import { act } from "react";
@@ -8,6 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SavedRegistration } from "./RegistrationForm";
 import { RegistrationForm } from "./RegistrationForm";
 import { DRAFT_QUIET_MS } from "./use-draft-save";
+import type * as ConnectQuery from "@connectrpc/connect-query";
+import type * as ReactQuery from "@tanstack/react-query";
 
 Object.assign(globalThis, { React, IS_REACT_ACT_ENVIRONMENT: true });
 // jsdom has no layout, so no scrolling.
@@ -29,31 +32,32 @@ vi.mock("@/components/portal/ResumeSection", () => ({
   ResumeSection: () => null,
 }));
 
-vi.mock("@/lib/trpc", () => {
-  const mutation = () => ({
+vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof ConnectQuery>()),
+  useQuery: (
+    method: { localName: string },
+    input: unknown,
+    options: unknown,
+  ) =>
+    method.localName === "getMyDraft"
+      ? mocks.getMyDraft(input, options)
+      : { data: undefined },
+  useMutation: (method: { localName: string }) => ({
     isPending: false,
     isSuccess: false,
     mutate: () => undefined,
-    mutateAsync: () => Promise.resolve(),
-  });
-  return {
-    trpc: {
-      useUtils: () => ({ hackathon: {} }),
-      resume: { me: { useQuery: () => ({ data: null }) } },
-      hackathon: {
-        getMyDraft: { useQuery: mocks.getMyDraft },
-        saveMyDraft: {
-          useMutation: () => ({
-            ...mutation(),
-            mutateAsync: mocks.save,
-          }),
-        },
-        register: { useMutation: mutation },
-        updateMyRegistration: { useMutation: mutation },
-      },
-    },
-  };
-});
+    mutateAsync:
+      method.localName === "saveMyDraft" ? mocks.save : () => Promise.resolve(),
+  }),
+}));
+
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof ReactQuery>()),
+  useQueryClient: () => ({
+    invalidateQueries: () => Promise.resolve(),
+    resetQueries: () => Promise.resolve(),
+  }),
+}));
 
 const KEY = "reg-draft:h1:u1";
 
@@ -125,16 +129,21 @@ const wait = (ms: number) =>
 const serverDraft = (
   data: Record<string, unknown>,
   updatedAt = "2027-01-01T00:00:00Z",
-) => ({ isPending: false, data: { data, updatedAt: new Date(updatedAt) } });
+) => ({
+  isPending: false,
+  data: {
+    value: { data, updatedAt: timestampFromDate(new Date(updatedAt)) },
+  },
+});
 
 describe("RegistrationForm draft", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     localStorage.clear();
     mocks.getMyDraft.mockReset();
-    mocks.getMyDraft.mockReturnValue({ isPending: false, data: null });
+    mocks.getMyDraft.mockReturnValue({ isPending: false, data: undefined });
     mocks.save.mockReset();
-    mocks.save.mockResolvedValue({ savedAt: new Date() });
+    mocks.save.mockResolvedValue({ savedAt: timestampFromDate(new Date()) });
   });
   afterEach(() => {
     for (const { root, el } of mounted) {

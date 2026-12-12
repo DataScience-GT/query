@@ -1,9 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import type { RouterOutputs } from "@query/api";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import { Alert } from "@query/ui/Alert";
 import {
@@ -20,15 +17,31 @@ import { Skeleton } from "@query/ui/Skeleton";
 import { StatusBadge } from "@/components/hackathon/StatusBadge";
 import { pointsLabel, signedPoints } from "@/components/hackathon/points/format";
 import { ParticipantSearch } from "./ParticipantSearch";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { PointsService } from "@query/contract/gen/query/v1/points_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import type { PointsServiceAdminLedgerResponse } from "@query/contract/gen/query/v1/points_pb";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
 
-type Ledger = RouterOutputs["points"]["admin"]["ledger"];
+type Ledger = PointsServiceAdminLedgerResponse;
 
-const staffTime = (date: Date | string) =>
-  new Date(date).toLocaleString([], {
-    weekday: "short",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+const staffTime = (date: Timestamp | undefined) =>
+  date
+    ? toDate(date).toLocaleString([], {
+        weekday: "short",
+        hour: "numeric",
+        minute: "2-digit",
+      })
+    : "";
+
+const millis = (date: Timestamp | undefined) =>
+  date ? toDate(date).getTime() : 0;
 
 const METHOD: Record<string, string> = {
   scan: "Pass scan",
@@ -50,7 +63,7 @@ function ledgerRows(ledger: Ledger): Row[] {
   const rows: Row[] = [
     ...ledger.attendance.map((row) => ({
       key: `event-${row.id}`,
-      at: new Date(row.checkedInAt).getTime(),
+      at: millis(row.checkedInAt),
       title: row.eventName,
       detail: [
         staffTime(row.checkedInAt),
@@ -68,7 +81,7 @@ function ledgerRows(ledger: Ledger): Row[] {
     })),
     ...ledger.adjustments.map((row) => ({
       key: `adjustment-${row.id}`,
-      at: new Date(row.createdAt).getTime(),
+      at: millis(row.createdAt),
       title: row.reason,
       detail: `${staffTime(row.createdAt)} · Adjustment${row.actorName ? ` by ${row.actorName}` : ""}`,
       note: null,
@@ -77,7 +90,7 @@ function ledgerRows(ledger: Ledger): Row[] {
     })),
     ...ledger.purchases.map((row) => ({
       key: `purchase-${row.id}`,
-      at: new Date(row.createdAt).getTime(),
+      at: millis(row.createdAt),
       title:
         row.quantity > 1 ? `${row.quantity} × ${row.itemName}` : row.itemName,
       detail: `${staffTime(row.createdAt)} · Store${row.actorName ? `, sold by ${row.actorName}` : ""}`,
@@ -138,35 +151,66 @@ function ParticipantLedger({
   onClose: () => void;
 }) {
   const readOnly = useReadOnly();
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const [delta, setDelta] = useState("");
   const [reason, setReason] = useState("");
   const [done, setDone] = useState<string | null>(null);
 
-  const ledger = trpc.points.admin.ledger.useQuery(
+  const ledger = useQuery(
+    PointsService.method.adminLedger,
     { hackathonId, participantId },
     { refetchInterval: 10_000 },
   );
 
-  const adjust = trpc.points.admin.adjust.useMutation({
+  const adjust = useMutation(PointsService.method.adminAdjust, {
     onSuccess: (result) => {
-      const n = result.adjustment.delta;
+      const n = result.adjustment?.delta ?? 0;
       setDone(
-        `${n > 0 ? "Added" : "Took away"} ${pointsLabel(Math.abs(n))}. ${pointsLabel(result.balance.available)} to spend now.`,
+        `${n > 0 ? "Added" : "Took away"} ${pointsLabel(Math.abs(n))}. ${pointsLabel(result.balance?.available ?? 0)} to spend now.`,
       );
       setDelta("");
       setReason("");
-      void utils.points.admin.invalidate();
-      void utils.points.store.lookupParticipant.invalidate({ hackathonId });
-      void utils.points.store.searchParticipants.invalidate({ hackathonId });
+      void queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: PointsService.method.adminLedger,
+          cardinality: undefined,
+        }),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: PointsService.method.adminLeaderboard,
+          cardinality: undefined,
+        }),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: PointsService.method.adminAttendance,
+          cardinality: undefined,
+        }),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: PointsService.method.storeLookupParticipant,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: PointsService.method.storeSearchParticipants,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      });
     },
   });
 
-  if (!ledger.data) {
+  if (!ledger.data?.participant || !ledger.data.balance) {
     return ledger.isError ? (
       <div className="space-y-3">
         <Alert>
-          {trpcErrorMessage(ledger.error, "Couldn't load this hacker's points.")}
+          {(ledger.error ? errorText(ledger.error) : "") ||
+            "Couldn't load this hacker's points."}
         </Alert>
         <button type="button" onClick={onClose} className={btnSecondary}>
           Close
@@ -177,7 +221,8 @@ function ParticipantLedger({
     );
   }
 
-  const { participant, balance } = ledger.data;
+  const participant = ledger.data.participant;
+  const balance = ledger.data.balance;
   const rows = ledgerRows(ledger.data);
   const amount = Number(delta);
   const validAmount =
@@ -270,7 +315,8 @@ function ParticipantLedger({
         </p>
         {adjust.error && (
           <Alert size={13}>
-            {trpcErrorMessage(adjust.error, "Couldn't adjust their points.")}
+            {(adjust.error ? errorText(adjust.error) : "") ||
+              "Couldn't adjust their points."}
           </Alert>
         )}
         {done && (

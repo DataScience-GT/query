@@ -2,19 +2,20 @@
 
 import type { ReactNode } from "react";
 import { meta } from "@query/ui/classes";
-import { slotTime } from "./format";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { dateOf, slotTime } from "./format";
 
 export type BoardRoom = {
   id: string;
   name: string;
-  buildingName: string | null;
+  buildingName: string | undefined;
   challengeLabel: string;
 };
 
 type BoardRow = {
   key: string;
   roomId: string;
-  startsAt: Date;
+  startsAt?: Timestamp;
   entryTitle: string;
   challengeLabel: string;
 };
@@ -50,7 +51,7 @@ export function RoomBoard<R extends BoardRow>({
     <div className="grid gap-x-10 gap-y-10 md:grid-cols-2">
       {rooms.map((room) => {
         const booked = (byRoom.get(room.id) ?? []).sort(
-          (a, b) => a.startsAt.getTime() - b.startsAt.getTime(),
+          (a, b) => dateOf(a.startsAt).getTime() - dateOf(b.startsAt).getTime(),
         );
         if (hideEmpty && booked.length === 0) return null;
         return (
@@ -76,7 +77,7 @@ export function RoomBoard<R extends BoardRow>({
                     className="grid grid-cols-[4.75rem_minmax(0,1fr)] gap-x-3 border-b border-[var(--border-subtle)] py-2.5"
                   >
                     <span className="text-[13px] leading-6 tabular-nums text-[var(--text-secondary)]">
-                      {slotTime(row.startsAt, windowStart)}
+                      {slotTime(dateOf(row.startsAt), windowStart)}
                     </span>
                     <div className="min-w-0">
                       <p className="truncate text-[15px] font-semibold leading-6 text-[var(--text-primary)]">

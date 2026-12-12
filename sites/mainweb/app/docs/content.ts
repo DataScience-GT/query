@@ -28,12 +28,12 @@ export const STACK: Row[] = [
     body: "App Router and React 19. One app serves the public site and the signed-in portal.",
   },
   {
-    term: "tRPC 11",
-    body: "Typed API at `/api/trpc`, Zod inputs, superjson, TanStack Query on the client.",
+    term: "Connect RPC",
+    body: "Typed API from a protobuf contract. The Go backend serves it; the browser reaches it through `/api/rpc` and server pages call it directly.",
   },
   {
-    term: "Drizzle ORM",
-    body: "Postgres schema and queries. Neon in production, Docker Postgres locally.",
+    term: "Go, goose and sqlc",
+    body: "The backend in `sites/backend`. Schema is goose migrations, queries are sqlc. Neon in production, Docker Postgres locally.",
   },
   {
     term: "NextAuth v5",
@@ -74,11 +74,9 @@ export const READ_NEXT: Row[] = [
 
 export const QUICK_START = `# Node 24 and pnpm (see packageManager in package.json)
 pnpm install
-docker compose up -d        # Postgres on port 5433
+pnpm local:up db            # Postgres, goose migrations and seed data
 
-# Create .env with the names in docs/operations/environment.md,
-# then apply the schema:
-pnpm --filter @query/db migrate:push
+# Create .env with the names in docs/operations/environment.md
 
 pnpm --filter web dev       # http://localhost:3001`;
 
@@ -90,11 +88,12 @@ export const TREE = `query/
       app/docs/       this page
     hacklytics2026/   static site for the 2026 edition
     hacklytics2027/   static marketing site for the hackathon
+    backend/          Go service: Connect RPC, goose migrations, sqlc queries
+    cpsat/            judging schedule solver, run by the backend
   packages/
-    api/              tRPC routers, middleware, pricing
     auth/             NextAuth config, providers, mailer
+    contract/         protobuf contract and generated Connect clients
     core/             club identity and shared constants, no dependencies
-    db/               Drizzle schema, client, membership rules
     event-kit/        typed event config and components for Hacklytics sites
     ui/               shared React components
   tooling/            shared oxlint, Prettier, TypeScript configs and repo scripts
@@ -103,19 +102,13 @@ export const TREE = `query/
 
 export const PACKAGES: Row[] = [
   {
-    term: "@query/api",
-    body: "tRPC routers, procedure middleware, in-memory cache and pricing.",
-    href: "docs/packages/api.md",
-  },
-  {
     term: "@query/auth",
     body: "NextAuth configuration, providers and the email mailer.",
     href: "docs/packages/auth.md",
   },
   {
-    term: "@query/db",
-    body: "Drizzle schema, Postgres client and membership rules.",
-    href: "docs/packages/db.md",
+    term: "@query/contract",
+    body: "Protobuf definitions and the generated TypeScript clients.",
   },
   {
     term: "@query/ui",
@@ -125,11 +118,11 @@ export const PACKAGES: Row[] = [
 ];
 
 export const REQUEST_PATH: string[] = [
-  "The browser calls `/api/trpc/*` through `@trpc/react-query`.",
-  "`createContext` loads the NextAuth session and attaches the user id, client IP and cache.",
-  "Middleware runs in order: database required, input scrubbing, content type, then rate limit and DDoS checks.",
-  "A role gate runs when the procedure has one. Successful mutations evict cache entries.",
-  "The procedure queries Postgres through Drizzle and returns a typed result.",
+  "The browser calls `/api/rpc/*`. The Next route checks the origin and session, then forwards the call to Go.",
+  "Server pages call the Go backend directly with the session attached.",
+  "Go middleware runs in order: input scrubbing, then rate limit and DDoS checks.",
+  "A role gate runs when the service has one. Successful mutations evict cache entries.",
+  "The service queries Postgres through sqlc and returns a typed result.",
 ];
 
 export const ROUTERS: Row[] = [
@@ -164,86 +157,9 @@ export const ROUTERS: Row[] = [
   { term: "admin", body: "Staff directory, role changes, analytics." },
 ];
 
-export const PROCEDURE_KINDS: Row[] = [
-  {
-    term: "publicProcedure",
-    body: "Optional session. DDoS and public rate limit apply.",
-  },
-  {
-    term: "protectedProcedure",
-    body: "Signed-in users. Authenticated rate limit; mutations evict cache.",
-  },
-  {
-    term: "uploadProcedure",
-    body: "Signed-in, 2MB payload cap, for base64 images.",
-  },
-  {
-    term: "isScanner",
-    body: "Active staff row, volunteers included. Door scanning.",
-  },
-  { term: "isAdmin", body: "Active staff, volunteers excluded." },
-  {
-    term: "isSuperAdmin",
-    body: "Destructive actions such as deleting an edition.",
-  },
-  {
-    term: "isProjectLeader",
-    body: "Project leaders, or staff covering for one.",
-  },
-];
-
-export const SCHEMA_FILES: Row[] = [
-  {
-    term: "auth.ts",
-    body: "`user`, `account`, `session`, `verificationToken`.",
-  },
-  {
-    term: "members.ts",
-    body: "`user_profile`, `member`, `membership_history`.",
-  },
-  { term: "admins.ts", body: "`admin` (staff roles)." },
-  { term: "events.ts", body: "`event`, `event_check_in`." },
-  {
-    term: "bootcamp.ts",
-    body: "`bootcamp_workshop`; the ZIPs live in Cloud Storage.",
-  },
-  {
-    term: "initiatives.ts",
-    body: "`project_leader`, `initiative`, `initiative_application`.",
-  },
-  { term: "subteams.ts", body: "`subteam`, `subteam_application`." },
-  {
-    term: "club-projects.ts",
-    body: "`club_project`, shown on the public projects page.",
-  },
-  { term: "resumes.ts", body: "`member_resume`." },
-  {
-    term: "hackathons.ts",
-    body: "Editions, teams, participants, projects, interest, events, check-in flags, announcements.",
-  },
-  {
-    term: "judging.ts",
-    body: "The `judging_*` tables: rooms, schedule, rubric, evaluations, placements.",
-  },
-  {
-    term: "judge.ts",
-    body: "Live judge roster, plus retired tables kept for past editions.",
-  },
-  { term: "points.ts", body: "Point adjustments, store items and purchases." },
-  { term: "stripe.ts", body: "`stripe_payment`, `user_account_link`." },
-  { term: "security.ts", body: "`audit_logs`." },
-  { term: "settings.ts", body: "`system_settings`, a single row." },
-  {
-    term: "status.ts",
-    body: "`status_sample`, behind the public status page.",
-  },
-];
-
-export const DB_COMMANDS = `pnpm --filter @query/db migrate:push       # apply schema changes
-pnpm --filter @query/db migrate:generate   # generate SQL
-pnpm --filter @query/db db:check           # fail if a declared column is missing
-pnpm --filter @query/db studio             # Drizzle Studio
-pnpm --filter @query/db db:seed`;
+export const DB_COMMANDS = `cd sites/backend
+go run ./cmd/queryctl migrate up    # apply goose migrations
+go run ./cmd/queryctl seed          # fake local data`;
 
 export const PUBLIC_ROUTES: Row[] = [
   { term: "/", body: "Home." },
@@ -320,8 +236,7 @@ export const HOSTING: Row[] = [
 
 export const BUILD_STEPS: string[] = [
   "`pnpm install`.",
-  "`drizzle-kit push` applies additive schema changes. Anything destructive stops and is skipped.",
-  "`db:check` fails the build if a declared column is still missing.",
+  "`deploy-backend` runs the goose migrations before the new Go revision starts.",
   "`pnpm turbo run build --filter=web`, then the static assets are copied into the standalone output.",
 ];
 

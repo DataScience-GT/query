@@ -2,6 +2,7 @@
 import * as React from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AttendeesTab } from "./AttendeesTab";
@@ -25,52 +26,46 @@ vi.mock("@/lib/use-is-client", () => ({ useIsClient: () => false }));
 vi.mock("./RegistrationControls", () => ({ RegistrationControls: () => null }));
 vi.mock("./AcceptanceWaves", () => ({ AcceptanceWaves: () => null }));
 vi.mock("./AttendeeStats", () => ({ AttendeeStats: () => null }));
-vi.mock("@/lib/trpc", () => {
-  const mutation = () => ({
-    useMutation: () => ({ isPending: false, mutate: () => undefined }),
-  });
-  const none = { invalidate: () => undefined };
-  const query = (get: () => unknown) => ({
-    useQuery: () => ({ data: get(), isLoading: false, isFetching: false }),
-  });
-  return {
-    trpc: {
-      useUtils: () => ({ hackathon: new Proxy({}, { get: () => none }) }),
-      hackathon: {
-        adminGetAttendees: query(() => ({
-          attendees: state.attendees,
-          matching: state.attendees.length,
-        })),
-        analytics: query(() => undefined),
-        getById: query(() => ({ status: state.status })),
-        listInterest: query(() => state.interest),
-        adminApplicantSchools: query(() => []),
-        updateParticipantStatus: mutation(),
-        batchUpdateParticipantStatus: mutation(),
-        sendMassAcceptanceEmails: mutation(),
+vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useTransport: () => ({}),
+  useMutation: () => ({ isPending: false, mutate: () => undefined }),
+  useQuery: (method: { localName: string }) => {
+    const answers: Record<string, unknown> = {
+      adminGetAttendees: {
+        attendees: state.attendees,
+        matching: state.attendees.length,
       },
-    },
-  };
-});
+      getById: { status: state.status },
+      listInterest: { items: state.interest },
+      adminApplicantSchools: { items: [] },
+    };
+    return {
+      data: answers[method.localName],
+      isLoading: false,
+      isFetching: false,
+    };
+  },
+}));
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useQueryClient: () => ({
+    invalidateQueries: () => undefined,
+    setQueryData: () => undefined,
+    fetchQuery: () => undefined,
+  }),
+}));
+
+const at = (iso: string) => timestampFromDate(new Date(iso));
 
 const applicant = (over: Record<string, unknown> = {}) => ({
   id: "p1",
   userId: "u1",
-  user: { name: "Ada Lovelace", email: "ada@example.com", image: null },
+  user: { name: "Ada Lovelace", email: "ada@example.com" },
   firstName: "Ada",
   lastName: "Lovelace",
   registrationStatus: "pending",
-  registeredAt: "2026-11-01T12:00:00.000Z",
-  school: null,
-  major: null,
-  levelOfStudy: null,
-  graduationYear: null,
-  age: null,
-  gender: null,
-  country: null,
-  phone: null,
-  emergencyContact: null,
-  emergencyPhone: null,
+  registeredAt: at("2026-11-01T12:00:00.000Z"),
   dietaryRestrictions: [],
   ...over,
 });
@@ -158,7 +153,7 @@ describe("AttendeesTab placeholders", () => {
     state.attendees = [
       applicant({
         registrationStatus: "approved",
-        acceptanceEmailSentAt: "2026-11-02T12:00:00.000Z",
+        acceptanceEmailSentAt: at("2026-11-02T12:00:00.000Z"),
       }),
     ];
     const host = mount();
@@ -174,7 +169,7 @@ describe("AttendeesTab actions", () => {
       "approved, emailed",
       {
         registrationStatus: "approved",
-        acceptanceEmailSentAt: "2026-11-02T12:00:00.000Z",
+        acceptanceEmailSentAt: at("2026-11-02T12:00:00.000Z"),
       },
     ],
     ["waitlisted", { registrationStatus: "waitlisted" }],
@@ -199,7 +194,7 @@ describe("AttendeesTab selection", () => {
       applicant({
         id: "p2",
         userId: "u2",
-        user: { name: "Grace Hopper", email: "grace@example.com", image: null },
+        user: { name: "Grace Hopper", email: "grace@example.com" },
       }),
     ];
     const host = mount();
@@ -229,8 +224,21 @@ describe("AttendeesTab interest list", () => {
   it("shows experience labels and dashes for blanks", () => {
     state.status = "announced";
     state.interest = [
-      { userId: "u1", name: "A", email: "a@x.io", school: "", country: null, graduationYear: null, experience: "first" },
-      { userId: "u2", name: "B", email: "b@x.io", school: "MIT", country: "US", graduationYear: 2027, experience: null },
+      {
+        userId: "u1",
+        name: "A",
+        email: "a@x.io",
+        school: "",
+        experience: "first",
+      },
+      {
+        userId: "u2",
+        name: "B",
+        email: "b@x.io",
+        school: "MIT",
+        country: "US",
+        graduationYear: 2027,
+      },
     ];
     const host = mount();
     const [first, second] = Array.from(

@@ -2,8 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { Alert } from "@query/ui/Alert";
 import {
   btnPrimary,
@@ -16,6 +14,10 @@ import {
 } from "@query/ui/classes";
 import { deskMeta, deskPage, inOrAt } from "./desk";
 import type { DeskContext } from "./desk";
+import { useMutation, createConnectQueryKey } from "@connectrpc/connect-query";
+import { JudgingDeskService } from "@query/contract/gen/query/v1/judging_desk_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
 
 /** A guest's first screen after scanning: their name, then the desk. */
 export function GuestNameGate({
@@ -25,16 +27,23 @@ export function GuestNameGate({
   hackathonId: string;
   context: DeskContext;
 }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const [name, setName] = useState("");
-  const setGuestName = trpc.judging.desk.setGuestName.useMutation({
-    onSuccess: () => utils.judging.desk.context.invalidate({ hackathonId }),
+  const setGuestName = useMutation(JudgingDeskService.method.setGuestName, {
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: JudgingDeskService.method.context,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      }),
   });
   const room = context.room;
 
   return (
     <main className={deskPage}>
-      <p className={deskMeta}>{context.hackathon.name} · Guest judge</p>
+      <p className={deskMeta}>{context.hackathon?.name} · Guest judge</p>
       <h1 className={`mt-2 ${pageTitle}`}>
         {room ? room.name : "Guest judging"}
       </h1>
@@ -71,10 +80,8 @@ export function GuestNameGate({
         </p>
         {setGuestName.error && (
           <Alert size={13} className="mt-3">
-            {trpcErrorMessage(
-              setGuestName.error,
-              "Your name did not save. Try again.",
-            )}
+            {(setGuestName.error ? errorText(setGuestName.error) : "") ||
+              "Your name did not save. Try again."}
           </Alert>
         )}
         <button

@@ -1,6 +1,10 @@
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { createConnectQueryKey } from "@connectrpc/connect-query";
 import { describe, expect, it, vi } from "vitest";
+
+import { UserService } from "@query/contract/gen/query/v1/user_pb";
+
 import { useInvalidatePortalContext } from "./use-portal-context";
 
 // The root vitest config compiles JSX to React.createElement, and components
@@ -20,12 +24,9 @@ vi.mock("next-auth/react", () => ({
   useSession: () => ({ data: null, status: "unauthenticated" }),
 }));
 
-vi.mock("@/lib/trpc", () => ({
-  trpc: {
-    useUtils: () => ({
-      user: { getPortalContext: { invalidate: mocks.invalidate } },
-    }),
-  },
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useQueryClient: () => ({ invalidateQueries: mocks.invalidate }),
 }));
 
 describe("useInvalidatePortalContext", () => {
@@ -40,6 +41,12 @@ describe("useInvalidatePortalContext", () => {
     hooked[0]?.();
 
     expect(mocks.invalidate).toHaveBeenCalledTimes(1);
+    expect(mocks.invalidate).toHaveBeenCalledWith({
+      queryKey: createConnectQueryKey({
+        schema: UserService.method.getPortalContext,
+        cardinality: undefined,
+      }),
+    });
     expect(mocks.refresh).toHaveBeenCalledTimes(1);
   });
 });

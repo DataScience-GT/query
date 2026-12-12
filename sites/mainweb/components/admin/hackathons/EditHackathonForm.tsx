@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { trpc } from "@/lib/trpc";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import { Alert } from "@query/ui/Alert";
 import {
@@ -22,8 +21,11 @@ import {
   splitList,
   toInputDate,
 } from "@/components/admin/hackathons/constants";
-import { HACKATHON_STATUSES } from "@query/db/constants";
-import type { HackathonStatus } from "@query/db/constants";
+import { HACKATHON_STATUSES } from "@/lib/db-constants";
+import { useQuery, useMutation } from "@connectrpc/connect-query";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { errorText } from "@/lib/rpc/errors";
 
 export function EditHackathonForm({
   hackathonId,
@@ -34,9 +36,12 @@ export function EditHackathonForm({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const { data: hackathon, isLoading } = trpc.hackathon.getById.useQuery({
-    id: hackathonId,
-  });
+  const { data: hackathon, isLoading } = useQuery(
+    HackathonService.method.getById,
+    {
+      id: hackathonId,
+    },
+  );
 
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -47,7 +52,7 @@ export function EditHackathonForm({
   const [regDeadline, setRegDeadline] = useState("");
   const [maxParticipants, setMaxParticipants] = useState("");
   const [theme, setTheme] = useState("");
-  const [status, setStatus] = useState<HackathonStatus>("draft");
+  const [status, setStatus] = useState("draft");
   // Tracks and challenges decide which judges see which project, so they have
   // to be editable after creation — the setup wizard only wrote them once, at
   // create time, and InfoTab rendered all five of these as blank sections.
@@ -64,8 +69,8 @@ export function EditHackathonForm({
     setName(hackathon.name);
     setDescription(hackathon.description || "");
     setLocation(hackathon.location || "");
-    setStartDate(toInputDate(hackathon.startDate));
-    setEndDate(toInputDate(hackathon.endDate));
+    setStartDate(hackathon.startDate ? toInputDate(hackathon.startDate) : "");
+    setEndDate(hackathon.endDate ? toInputDate(hackathon.endDate) : "");
     setHackingStartTime(
       hackathon.hackingStartTime ? toInputDate(hackathon.hackingStartTime) : "",
     );
@@ -85,9 +90,9 @@ export function EditHackathonForm({
   }
 
   const readOnly = useReadOnly();
-  const updateMutation = trpc.hackathon.update.useMutation({
+  const updateMutation = useMutation(HackathonService.method.update, {
     onSuccess: () => onSaved(),
-    onError: (e) => setError(e.message),
+    onError: (e) => setError(errorText(e)),
   });
 
   // Escape closes the dialog. The backdrop handles pointers; this covers keyboards.
@@ -105,25 +110,37 @@ export function EditHackathonForm({
       return;
     }
     setError("");
+    const trackList = splitList(tracks);
+    const challengeList = splitList(challenges);
     updateMutation.mutate({
       id: hackathonId,
       name: name.trim(),
       description: description.trim() || undefined,
       location: location.trim() || undefined,
-      startDate: startDate ? new Date(startDate) : undefined,
-      endDate: endDate ? new Date(endDate) : undefined,
-      hackingStartTime: hackingStartTime ? new Date(hackingStartTime) : null,
-      // null, not undefined, when blank: undefined means "leave unchanged", so
-      // a deadline or cap that was set could otherwise never be cleared.
-      registrationDeadline: regDeadline ? new Date(regDeadline) : null,
-      maxParticipants: maxParticipants ? parseInt(maxParticipants) : null,
+      startDate: startDate ? timestampFromDate(new Date(startDate)) : undefined,
+      endDate: endDate ? timestampFromDate(new Date(endDate)) : undefined,
+      // Blank sets the clear flag, not undefined: undefined means "leave
+      // unchanged", so a deadline or cap that was set could otherwise never be
+      // cleared.
+      hackingStartTime: hackingStartTime
+        ? timestampFromDate(new Date(hackingStartTime))
+        : undefined,
+      clearHackingStartTime: !hackingStartTime,
+      registrationDeadline: regDeadline
+        ? timestampFromDate(new Date(regDeadline))
+        : undefined,
+      clearRegistrationDeadline: !regDeadline,
+      maxParticipants: maxParticipants ? parseInt(maxParticipants) : undefined,
+      clearMaxParticipants: !maxParticipants,
       theme: theme.trim() || undefined,
-      // null, not undefined, when emptied: undefined means "leave unchanged",
-      // so a field that was set could otherwise never be cleared.
-      tracks: splitList(tracks),
-      challenges: splitList(challenges),
-      rules: rules.trim() || null,
-      websiteUrl: websiteUrl.trim() || null,
+      tracks: trackList ? { items: trackList } : undefined,
+      clearTracks: !trackList,
+      challenges: challengeList ? { items: challengeList } : undefined,
+      clearChallenges: !challengeList,
+      rules: rules.trim() || undefined,
+      clearRules: !rules.trim(),
+      websiteUrl: websiteUrl.trim() || undefined,
+      clearWebsiteUrl: !websiteUrl.trim(),
       status,
     });
   }
@@ -149,10 +166,7 @@ export function EditHackathonForm({
       >
         <div className={`${object} p-6`}>
           <div className="flex items-baseline justify-between mb-6">
-            <h3
-              id="edit-hackathon-title"
-              className={sectionTitle}
-            >
+            <h3 id="edit-hackathon-title" className={sectionTitle}>
               Edit hackathon
             </h3>
             <button
@@ -167,16 +181,13 @@ export function EditHackathonForm({
 
           <div className="space-y-5">
             <div>
-              <label
-                htmlFor="edit-status"
-                className={fieldLabel}
-              >
+              <label htmlFor="edit-status" className={fieldLabel}>
                 Status
               </label>
               <select
                 id="edit-status"
                 value={status}
-                onChange={(e) => setStatus(e.target.value as HackathonStatus)}
+                onChange={(e) => setStatus(e.target.value)}
                 className={input}
               >
                 {HACKATHON_STATUSES.map((s) => (
@@ -254,10 +265,7 @@ export function EditHackathonForm({
                   placeholder="https://hacklytics.io"
                 />
                 <div>
-                  <label
-                    htmlFor="edit-rules"
-                    className={fieldLabel}
-                  >
+                  <label htmlFor="edit-rules" className={fieldLabel}>
                     Rules
                   </label>
                   <textarea
@@ -339,11 +347,7 @@ export function EditHackathonForm({
               >
                 {updateMutation.isPending ? "Saving…" : "Save changes"}
               </button>
-              <button
-                type="button"
-                onClick={onClose}
-                className={btnSecondary}
-              >
+              <button type="button" onClick={onClose} className={btnSecondary}>
                 Cancel
               </button>
             </div>

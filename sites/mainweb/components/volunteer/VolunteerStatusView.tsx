@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { isInPerson } from "@query/db/constants";
-import type { VolunteerAnswers, VolunteerStatus } from "@query/db/constants";
+import { isInPerson } from "@/lib/db-constants";
+import type { VolunteerAnswers, VolunteerStatus } from "@/lib/db-constants";
 import {
   body,
   btnPrimary,
@@ -63,7 +63,7 @@ export function VolunteerStatusView({
   onApplyAgain,
 }: Props) {
   const { status: current, answers } = application;
-  const badge = BADGE[current];
+  const badge = BADGE[current] ?? { ...BADGE.withdrawn, label: current };
   const discord = isHacklyticsName(hackathon.name)
     ? "the Hacklytics Discord"
     : "the event Discord";

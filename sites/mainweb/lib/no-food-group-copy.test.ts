@@ -12,8 +12,6 @@ const HACKER_FACING = [
   "sites/mainweb/components/admin/hackathons/VolunteersTab.tsx",
   "sites/mainweb/lib/volunteer-blocks.ts",
   "sites/mainweb/lib/volunteer-csv.ts",
-  "packages/api/src/services/volunteer.ts",
-  "packages/api/src/routers/volunteer",
   "packages/event-kit/src/components/VolunteersSection.tsx",
   "sites/mainweb/app/(portal)/hackathons",
   "sites/mainweb/app/(portal)/hacklytics",

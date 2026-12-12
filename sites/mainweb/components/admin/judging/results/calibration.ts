@@ -1,7 +1,7 @@
-import type { RouterOutputs } from "@query/api";
+import type { JudgingResultsServiceListResponse } from "@query/contract/gen/query/v1/judging_results_pb";
 
 export type CalibrationChallenge =
-  RouterOutputs["judging"]["results"]["list"]["calibration"][number];
+  JudgingResultsServiceListResponse["calibration"][number];
 type CalibratedJudge = CalibrationChallenge["judges"][number];
 
 type Numbers = Pick<CalibratedJudge, "grades" | "offset" | "spread" | "drift">;

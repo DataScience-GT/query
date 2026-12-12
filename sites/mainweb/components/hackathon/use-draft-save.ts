@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { trpc } from "@/lib/trpc";
+import { useMutation } from "@connectrpc/connect-query";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
 
 /** How long the form is left alone before its draft is sent. */
 export const DRAFT_QUIET_MS = 1500;
@@ -30,7 +31,7 @@ export function useDraftSave({
   enabled: boolean;
 }) {
   const [status, setStatus] = useState<DraftSaveStatus>("idle");
-  const { mutateAsync } = trpc.hackathon.saveMyDraft.useMutation();
+  const { mutateAsync } = useMutation(HackathonService.method.saveMyDraft);
   const savedKey = useRef(answersKey);
   const latestKey = useRef(answersKey);
   const inFlight = useRef(false);

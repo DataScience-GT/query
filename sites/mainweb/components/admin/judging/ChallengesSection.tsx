@@ -2,8 +2,6 @@
 
 import { useState } from "react";
 import { Plus } from "lucide-react";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import {
   body,
@@ -27,6 +25,8 @@ import {
   ErrorLine,
   MODE_HINT,
   MODE_LABEL,
+  modeHint,
+  modeLabel,
   plural,
   stationCount,
   useRefreshJudging,
@@ -34,6 +34,9 @@ import {
 import type { Challenge, Overview } from "@/components/admin/judging/shared";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
 import { EmptyState } from "@query/ui/EmptyState";
+import { useQuery, useMutation } from "@connectrpc/connect-query";
+import { JudgingAdminService } from "@query/contract/gen/query/v1/judging_admin_pb";
+import { errorText } from "@/lib/rpc/errors";
 
 type Mode = Challenge["mode"];
 
@@ -75,37 +78,39 @@ export function ChallengesSection({
 }) {
   const readOnly = useReadOnly();
   const refresh = useRefreshJudging();
-  const challenges = trpc.judging.admin.listChallenges.useQuery({ hackathonId });
+  const challenges = useQuery(JudgingAdminService.method.listChallenges, {
+    hackathonId,
+  });
   const [creating, setCreating] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [rowError, setRowError] = useState<{ id: string; message: string } | null>(
     null,
   );
 
-  const initialize = trpc.judging.admin.initializeGroups.useMutation({
+  const initialize = useMutation(JudgingAdminService.method.initializeGroups, {
     onSuccess: () => void refresh(),
   });
-  const create = trpc.judging.admin.createChallenge.useMutation({
+  const create = useMutation(JudgingAdminService.method.createChallenge, {
     onSuccess: () => {
       setCreating(false);
       void refresh();
     },
   });
-  const update = trpc.judging.admin.updateChallenge.useMutation({
+  const update = useMutation(JudgingAdminService.method.updateChallenge, {
     onSuccess: () => {
       setEditingId(null);
       void refresh();
     },
   });
-  const remove = trpc.judging.admin.deleteChallenge.useMutation({
+  const remove = useMutation(JudgingAdminService.method.deleteChallenge, {
     onSuccess: () => {
       setRowError(null);
       void refresh();
     },
     onError: (e, input) =>
       setRowError({
-        id: input.challengeId,
-        message: trpcErrorMessage(e, "Could not delete the challenge."),
+        id: input.challengeId ?? "",
+        message: errorText(e) || "Could not delete the challenge.",
       }),
   });
 
@@ -120,8 +125,8 @@ export function ChallengesSection({
     if (c.isGeneral) parts.push("Every project");
     parts.push(
       c.parentId
-        ? `${MODE_LABEL[c.effectiveMode ?? c.mode]}, from its group`
-        : `${MODE_LABEL[c.mode]}: ${MODE_HINT[c.mode].toLowerCase()}`,
+        ? `${modeLabel(c.effectiveMode || c.mode)}, from its group`
+        : `${modeLabel(c.mode)}: ${modeHint(c.mode).toLowerCase()}`,
     );
     if (c.importLabelMatch) {
       parts.push(`Collects imported labels containing “${c.importLabelMatch}”`);
@@ -144,7 +149,10 @@ export function ChallengesSection({
     const inUse = c.optIns > 0 || c.children > 0 || c.rooms > 0;
     const children = list.filter((child) => child.parentId === c.id);
     return (
-      <li key={c.id} className="border-b border-[var(--border-subtle)] last:border-b-0">
+      <li
+        key={c.id}
+        className="border-b border-[var(--border-subtle)] last:border-b-0"
+      >
         <div className="flex flex-col sm:flex-row sm:items-start gap-3 py-4">
           <div className="flex-1 min-w-0">
             <p className="text-[15px] font-semibold text-[var(--text-primary)] break-words">
@@ -171,7 +179,7 @@ export function ChallengesSection({
             <button
               type="button"
               onClick={async () => {
-                if (!await confirmDialog(`Delete ${c.label}?`)) return;
+                if (!(await confirmDialog(`Delete ${c.label}?`))) return;
                 remove.mutate({ challengeId: c.id });
               }}
               disabled={readOnly || inUse || remove.isPending}
@@ -200,19 +208,35 @@ export function ChallengesSection({
             groups={groups.filter((g) => g.id !== c.id)}
             locked={locked}
             pending={update.isPending}
-            error={update.error ? trpcErrorMessage(update.error, "Could not save.") : null}
+            error={
+              update.error
+                ? (update.error ? errorText(update.error) : "") ||
+                  "Could not save."
+                : null
+            }
             readOnly={readOnly}
             onCancel={() => setEditingId(null)}
             onSubmit={(draft) => {
-              const parentId = draft.parentId || null;
-              const match = draft.importLabelMatch.trim() || null;
+              const parentId = draft.parentId;
+              const match = draft.importLabelMatch.trim();
               update.mutate({
                 challengeId: c.id,
-                label: draft.label.trim() !== c.label ? draft.label.trim() : undefined,
-                parentId: parentId !== c.parentId ? parentId : undefined,
-                mode: !parentId && draft.mode !== c.mode ? draft.mode : undefined,
+                label:
+                  draft.label.trim() !== c.label
+                    ? draft.label.trim()
+                    : undefined,
+                parent:
+                  parentId === (c.parentId ?? "")
+                    ? undefined
+                    : parentId
+                      ? { case: "parentId", value: parentId }
+                      : { case: "topLevel", value: {} },
+                mode:
+                  !parentId && draft.mode !== c.mode ? draft.mode : undefined,
                 importLabelMatch:
-                  c.isGroup && match !== c.importLabelMatch ? match : undefined,
+                  c.isGroup && match !== (c.importLabelMatch ?? "")
+                    ? match
+                    : undefined,
                 isGeneral:
                   draft.isGeneral !== c.isGeneral ? draft.isGeneral : undefined,
               });
@@ -260,9 +284,9 @@ export function ChallengesSection({
         <section className="border-l-2 border-accent pl-4">
           <h3 className={itemTitle}>Starter groups</h3>
           <p className={`mt-1 max-w-2xl ${body}`}>
-            General (every project, scheduled) and MLH Challenges
-            (collects imported labels containing “MLH”, unscheduled). Importing
-            or promoting projects creates them too.
+            General (every project, scheduled) and MLH Challenges (collects
+            imported labels containing “MLH”, unscheduled). Importing or
+            promoting projects creates them too.
           </p>
           <button
             type="button"
@@ -276,7 +300,8 @@ export function ChallengesSection({
           {initialize.error && (
             <div className="mt-3">
               <ErrorLine>
-                {trpcErrorMessage(initialize.error, "Could not create the groups.")}
+                {(initialize.error ? errorText(initialize.error) : "") ||
+                  "Could not create the groups."}
               </ErrorLine>
             </div>
           )}
@@ -301,7 +326,12 @@ export function ChallengesSection({
             groups={groups}
             locked={locked}
             pending={create.isPending}
-            error={create.error ? trpcErrorMessage(create.error, "Could not create it.") : null}
+            error={
+              create.error
+                ? (create.error ? errorText(create.error) : "") ||
+                  "Could not create it."
+                : null
+            }
             readOnly={readOnly}
             onCancel={() => setCreating(false)}
             onSubmit={(draft) =>
@@ -309,11 +339,14 @@ export function ChallengesSection({
                 hackathonId,
                 label: draft.label.trim(),
                 isGroup: draft.isGroup,
-                parentId: draft.isGroup || draft.isGeneral ? null : draft.parentId || null,
+                parentId:
+                  draft.isGroup || draft.isGeneral
+                    ? undefined
+                    : draft.parentId || undefined,
                 mode: draft.mode,
                 importLabelMatch: draft.isGroup
-                  ? draft.importLabelMatch.trim() || null
-                  : null,
+                  ? draft.importLabelMatch.trim() || undefined
+                  : undefined,
                 isGeneral: draft.isGeneral,
               })
             }
@@ -326,7 +359,8 @@ export function ChallengesSection({
           <p className={body}>Loading challenges…</p>
         ) : challenges.isError ? (
           <p className={body}>
-            {trpcErrorMessage(challenges.error, "Could not load the challenges.")}{" "}
+            {(challenges.error ? errorText(challenges.error) : "") ||
+              "Could not load the challenges."}{" "}
             <button
               type="button"
               onClick={() => challenges.refetch()}
@@ -337,8 +371,8 @@ export function ChallengesSection({
           </p>
         ) : roots.length === 0 ? (
           <EmptyState>
-            No challenges yet. Create the starter groups, or import projects
-            and their Devpost prizes become challenges.
+            No challenges yet. Create the starter groups, or import projects and
+            their Devpost prizes become challenges.
           </EmptyState>
         ) : (
           <>

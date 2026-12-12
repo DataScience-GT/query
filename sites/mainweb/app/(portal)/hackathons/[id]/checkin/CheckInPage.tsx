@@ -4,10 +4,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
-import type { RouterOutputs } from "@query/api";
-import { trpc } from "@/lib/trpc";
 import { useLoginRedirect } from "@/lib/use-login-redirect";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { decodeHackathonParam } from "@/lib/hackathon-slug";
 import { LoadingScreen } from "@/components/portal/LoadingScreen";
 import { HackathonUnavailable } from "@/components/hackathon/HackathonUnavailable";
@@ -22,6 +19,17 @@ import {
   sectionRule,
   textLink,
 } from "@query/ui/classes";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { PointsService } from "@query/contract/gen/query/v1/points_pb";
+import type { PointsServiceMyCheckInResponse } from "@query/contract/gen/query/v1/points_pb";
+import { errorText } from "@/lib/rpc/errors";
+import { Code } from "@connectrpc/connect";
 
 /**
  * Where an event's poster QR lands: /hackathons/<id>/checkin?code=XXXXXX.
@@ -50,21 +58,42 @@ function EventCodeCheckIn() {
 
   useLoginRedirect(authStatus);
 
-  const hackathon = trpc.hackathon.getById.useQuery(
+  const hackathon = useQuery(
+    HackathonService.method.getById,
     { id: hackathonParam },
     { enabled: authStatus === "authenticated" },
   );
 
   // From the poster's code, or from one typed after it was refused.
-  const [checkedIn, setCheckedIn] = useState<
-    RouterOutputs["points"]["me"]["checkIn"] | null
-  >(null);
+  const [checkedIn, setCheckedIn] =
+    useState<PointsServiceMyCheckInResponse | null>(null);
 
-  const utils = trpc.useUtils();
-  const checkIn = trpc.points.me.checkIn.useMutation({
+  const queryClient = useQueryClient();
+  // Every read the old `points.me` router held.
+  const refreshPoints = () => {
+    void queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: PointsService.method.mySummary,
+        cardinality: undefined,
+      }),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: PointsService.method.myLeaderboard,
+        cardinality: undefined,
+      }),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: PointsService.method.myStore,
+        cardinality: undefined,
+      }),
+    });
+  };
+  const checkIn = useMutation(PointsService.method.myCheckIn, {
     onSuccess: (result) => {
       setCheckedIn(result);
-      void utils.points.me.invalidate();
+      refreshPoints();
     },
   });
   const { mutate: submitCode } = checkIn;
@@ -81,8 +110,9 @@ function EventCodeCheckIn() {
 
   // FORBIDDEN is also an event not taking codes or outside its window, for a
   // hacker who has arrived. Only one who has not is sent to their pass.
-  const refusedForbidden = checkIn.error?.data?.code === "FORBIDDEN";
-  const arrival = trpc.points.me.summary.useQuery(
+  const refusedForbidden = checkIn.error?.code === Code.PermissionDenied;
+  const arrival = useQuery(
+    PointsService.method.mySummary,
     { hackathonId: hackathonId ?? "" },
     { enabled: !!hackathonId && refusedForbidden },
   );
@@ -94,7 +124,11 @@ function EventCodeCheckIn() {
     return <LoadingScreen message="Loading check-in…" />;
   }
   if (!hackathon.data) {
-    return <HackathonUnavailable message={hackathon.error?.message} />;
+    return (
+      <HackathonUnavailable
+        message={hackathon.error ? errorText(hackathon.error) : undefined}
+      />
+    );
   }
 
   const pointsHref = `/hackathons/${hackathon.data.id}?tab=POINTS`;
@@ -147,24 +181,24 @@ function EventCodeCheckIn() {
   }
 
   if (checkIn.error) {
-    const refusal = checkIn.error.data?.code;
+    const refusal = checkIn.error.code;
     // Already in, or locked out for a minute: typing another code here does
     // not help, so the form is only offered for the other refusals. Nor for a
     // hacker who has not arrived yet, where the way forward is the pass.
     const notArrived =
-      refusal === "FORBIDDEN" && arrival.data?.checkedIn === false;
+      refusal === Code.PermissionDenied && arrival.data?.checkedIn === false;
     const offerForm =
-      refusal !== "CONFLICT" &&
-      refusal !== "TOO_MANY_REQUESTS" &&
+      refusal !== Code.AlreadyExists &&
+      refusal !== Code.ResourceExhausted &&
       !notArrived &&
-      !(refusal === "FORBIDDEN" && arrival.isLoading);
+      !(refusal === Code.PermissionDenied && arrival.isLoading);
     return (
       <main className={page}>
         <p className={meta}>{hackathon.data.name}</p>
         <h1 className={`mt-2 ${pageTitle}`}>
-          {refusal === "CONFLICT"
+          {refusal === Code.AlreadyExists
             ? "Already checked in"
-            : refusal === "TOO_MANY_REQUESTS"
+            : refusal === Code.ResourceExhausted
               ? "Too many tries"
               : notArrived
                 ? "Check in at the door first"
@@ -173,10 +207,8 @@ function EventCodeCheckIn() {
         <p className={pageDek}>
           {notArrived
             ? "Event codes work once your pass has been scanned at check-in."
-            : trpcErrorMessage(
-                checkIn.error,
-                "The check-in did not go through. Type the code from the screen below.",
-              )}
+            : (checkIn.error ? errorText(checkIn.error) : "") ||
+              "The check-in did not go through. Type the code from the screen below."}
         </p>
         {offerForm && (
           <section className={`mt-10 max-w-xl ${sectionRule}`}>

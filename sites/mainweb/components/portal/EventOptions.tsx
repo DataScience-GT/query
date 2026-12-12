@@ -1,7 +1,7 @@
 type EventOption = {
   id: string;
   title: string;
-  kind: "club" | "bootcamp" | null;
+  kind?: string | null;
 };
 
 const GROUPS = [

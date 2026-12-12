@@ -31,11 +31,19 @@ import {
   textLink,
 } from "@query/ui/classes";
 import { EmptyState } from "@query/ui/EmptyState";
-import { trpc } from "@/lib/trpc";
 import { useLoginRedirect } from "@/lib/use-login-redirect";
-import type { RouterOutputs } from "@query/api";
+import { errorText as errorMessage } from "@/lib/rpc/errors";
+import {
+  useMutation,
+  useQuery,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { InitiativeService } from "@query/contract/gen/query/v1/initiative_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import type { InitiativeServiceListMineResponse } from "@query/contract/gen/query/v1/initiative_pb";
+import { Code } from "@connectrpc/connect";
 
-type LeadInitiative = RouterOutputs["initiative"]["listMine"][number];
+type LeadInitiative = InitiativeServiceListMineResponse["items"][number];
 
 const statuses = [
   { value: "draft", label: "Draft" },
@@ -54,22 +62,27 @@ function InitiativeForm({
   initiative?: LeadInitiative;
   onDone: () => void;
 }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState(() => draftFrom(initiative));
 
   const done = async () => {
-    await utils.initiative.listMine.invalidate();
+    await queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: InitiativeService.method.listMine,
+        cardinality: undefined,
+      }),
+    });
     onDone();
   };
 
-  const create = trpc.initiative.create.useMutation({
+  const create = useMutation(InitiativeService.method.create, {
     onSuccess: done,
-    onError: (e) => setError(e.message),
+    onError: (e) => setError(errorMessage(e)),
   });
-  const update = trpc.initiative.update.useMutation({
+  const update = useMutation(InitiativeService.method.update, {
     onSuccess: done,
-    onError: (e) => setError(e.message),
+    onError: (e) => setError(errorMessage(e)),
   });
   const pending = create.isPending || update.isPending;
 
@@ -110,7 +123,7 @@ function InitiativeForm({
 }
 
 function InitiativeRow({ initiative }: { initiative: LeadInitiative }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
 
@@ -118,15 +131,26 @@ function InitiativeRow({ initiative }: { initiative: LeadInitiative }) {
   // it serving a stale initiative.
   const refresh = async () => {
     await Promise.all([
-      utils.initiative.listMine.invalidate(),
-      utils.initiative.getById.invalidate({ id: initiative.id }),
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: InitiativeService.method.listMine,
+          cardinality: undefined,
+        }),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: InitiativeService.method.getById,
+          input: { id: initiative.id },
+          cardinality: undefined,
+        }),
+      }),
     ]);
   };
 
-  const setStatus = trpc.initiative.setStatus.useMutation({
+  const setStatus = useMutation(InitiativeService.method.setStatus, {
     onSuccess: refresh,
   });
-  const archive = trpc.initiative.setArchived.useMutation({
+  const archive = useMutation(InitiativeService.method.setArchived, {
     onSuccess: refresh,
   });
 
@@ -246,7 +270,7 @@ function InitiativeRow({ initiative }: { initiative: LeadInitiative }) {
 
       {(setStatus.error ?? archive.error) && (
         <p className={`${errorText} mt-3`}>
-          {(setStatus.error ?? archive.error)?.message}
+          {errorMessage(setStatus.error ?? archive.error)}
         </p>
       )}
     </>
@@ -260,14 +284,14 @@ export default function LeadPage() {
   useLoginRedirect(status);
   const [creating, setCreating] = useState(false);
 
-  const listing = trpc.initiative.listMine.useQuery(undefined, {
+  const listing = useQuery(InitiativeService.method.listMine, undefined, {
     enabled: !!session,
   });
 
   if (status === "loading" || listing.isPending) return <LoadingScreen />;
 
   if (listing.error) {
-    const forbidden = listing.error.data?.code === "FORBIDDEN";
+    const forbidden = listing.error.code === Code.PermissionDenied;
     return (
       <div className={page}>
         <h1 className={pageTitle}>
@@ -282,7 +306,7 @@ export default function LeadPage() {
           </p>
         ) : (
           <div className="mt-3 flex flex-wrap items-center gap-3">
-            <Alert>{listing.error.message}</Alert>
+            <Alert>{errorMessage(listing.error)}</Alert>
             <button
               type="button"
               onClick={() => void listing.refetch()}
@@ -299,7 +323,7 @@ export default function LeadPage() {
     );
   }
 
-  const initiatives = listing.data ?? [];
+  const initiatives = listing.data?.items ?? [];
   const waiting = initiatives.reduce((total, row) => total + row.pending, 0);
 
   return (

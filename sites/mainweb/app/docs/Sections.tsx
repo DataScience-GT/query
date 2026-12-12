@@ -11,14 +11,12 @@ import {
   HOSTING,
   PACKAGES,
   PORTAL_ROUTES,
-  PROCEDURE_KINDS,
   PUBLIC_ROUTES,
   QUICK_START,
   READ_NEXT,
   REPO_URL,
   REQUEST_PATH,
   ROUTERS,
-  SCHEMA_FILES,
   SCRIPTS,
   STACK,
   TREE,
@@ -155,8 +153,8 @@ function Overview() {
     <>
       <Prose>
         Query is the monorepo behind datasciencegt.org: the public club site,
-        the member portal and the hackathon tools. Two Next.js sites share four
-        internal packages and one Postgres database.
+        the member portal and the hackathon tools. Two Next.js sites share the
+        internal packages, and one Go backend owns the Postgres database.
       </Prose>
       <Heading>Stack</Heading>
       <Rows rows={STACK} mono={false} />
@@ -178,8 +176,8 @@ function Architecture() {
   return (
     <>
       <Prose>
-        A pnpm and Turborepo monorepo. Two Next.js sites sit on four internal
-        packages. Only the main site talks to the database.
+        A pnpm and Turborepo monorepo. Two Next.js sites sit on the internal
+        packages. Only the Go backend talks to the database.
       </Prose>
       <CodeBlock label="layout" code={TREE} />
       <Heading>Two products, one database</Heading>
@@ -197,7 +195,7 @@ function Architecture() {
       <Steps items={REQUEST_PATH} />
       <Prose>
         The cache is in-memory and per server instance, not Redis. Pricing is
-        defined once in <C>@query/api</C>. Auth, payments and caching are
+        defined in the Go backend. Auth, payments and caching are
         covered in{" "}
         <GithubLink path="docs/architecture.md">Architecture</GithubLink>.
       </Prose>
@@ -209,24 +207,17 @@ function Api() {
   return (
     <>
       <Prose>
-        The server API is tRPC, mounted at <C>/api/trpc</C> and composed in{" "}
-        <C>packages/api/src/root.ts</C>. Every input is validated with Zod. The
-        site is its only client.
+        The server API is Connect RPC, served by the Go backend in{" "}
+        <C>sites/backend</C> from the protobuf contract in{" "}
+        <C>packages/contract</C>. Every input is validated in Go. The site is
+        its only client.
       </Prose>
-      <Heading>Routers</Heading>
+      <Heading>Services</Heading>
       <Rows rows={ROUTERS} />
       <Prose>
-        <C>hackathon</C> and <C>judge</C> merge several files, so names stay
-        flat, for example <C>hackathon.register</C>.
-      </Prose>
-      <Heading>Procedure kinds</Heading>
-      <Rows rows={PROCEDURE_KINDS} />
-      <Prose>
-        There is deliberately no <C>adminProcedure</C> that skips a role check.
-        Procedure lists, gates and notes per feature are in{" "}
-        <GithubLink path="docs/packages/api.md">the API reference</GithubLink>{" "}
-        and <GithubLink path="docs/operations/security.md">Security</GithubLink>
-        .
+        There is deliberately no admin call that skips a role check. Gates and
+        notes per feature are in{" "}
+        <GithubLink path="docs/operations/security.md">Security</GithubLink>.
       </Prose>
     </>
   );
@@ -236,12 +227,11 @@ function Database() {
   return (
     <>
       <Prose>
-        Postgres through Drizzle ORM. Schema files live in{" "}
-        <C>packages/db/src/schemas/</C>. Production runs on Neon; local
+        Postgres, owned by the Go backend. The schema is goose migrations in{" "}
+        <C>sites/backend/db/migrations</C> and the queries are sqlc files in{" "}
+        <C>sites/backend/db/queries</C>. Production runs on Neon; local
         development uses Docker Postgres.
       </Prose>
-      <Heading>Schema files</Heading>
-      <Rows rows={SCHEMA_FILES} />
       <Heading>Rules worth knowing</Heading>
       <Prose>
         Club tables are not keyed by a hackathon. A person is a member only
@@ -253,18 +243,11 @@ function Database() {
       </Prose>
       <Heading>Changing the schema</Heading>
       <Prose>
-        Schema work is push-based; there is no committed SQL migration history.
-        Production applies additive changes at build time and fails the build
-        when a declared column is missing.
+        A schema change is a new numbered migration file. The deploy applies
+        migrations before the new backend revision starts, so add first and
+        drop in a later release.
       </Prose>
       <CodeBlock label="terminal" code={DB_COMMANDS} />
-      <Prose>
-        Table-by-table detail and diagrams are in{" "}
-        <GithubLink path="docs/packages/db.md">
-          the database reference
-        </GithubLink>
-        .
-      </Prose>
     </>
   );
 }

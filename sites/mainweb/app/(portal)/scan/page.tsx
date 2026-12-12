@@ -1,5 +1,7 @@
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
 import { PrefetchedPage } from "@/components/portal/PrefetchedPage";
-import type { Prefetch } from "@/lib/portal-bootstrap.server";
+import { load, prefetch } from "@/lib/rpc/server";
 import ScanPage from "./ScanPage";
 
 export const metadata = { title: "Check-in desk" };
@@ -7,22 +9,15 @@ export const metadata = { title: "Check-in desk" };
 export default function Page() {
   return (
     <PrefetchedPage
-      reads={async (c) => {
-        const list = c.hackathon.list({});
-        const entries: Prefetch[] = [["hackathon.list", {}, list]];
+      reads={async () => {
+        const list = await load(HackathonService.method.list, {});
         // With exactly one live edition the desk opens on it.
-        const live = (await list.catch(() => [])).filter(
-          (h) => h.status === "in_progress",
-        );
+        const live = list.items.filter((h) => h.status === "in_progress");
         if (live.length === 1) {
-          const hackathonId = live[0].id;
-          entries.push([
-            "hackathon.getEvents",
-            { hackathonId },
-            c.hackathon.getEvents({ hackathonId }),
-          ]);
+          prefetch(HackathonCheckInService.method.getEvents, {
+            hackathonId: live[0].id,
+          });
         }
-        return entries;
       }}
     >
       <ScanPage />

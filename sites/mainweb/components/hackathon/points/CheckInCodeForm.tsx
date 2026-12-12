@@ -1,11 +1,13 @@
 "use client";
 
 import { useId, useState } from "react";
-import type { RouterOutputs } from "@query/api";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { btnPrimary, fieldHint, fieldLabel, input } from "@query/ui/classes";
 import { pointsLabel } from "./format";
+import { useMutation, createConnectQueryKey } from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
+import { PointsService } from "@query/contract/gen/query/v1/points_pb";
+import type { PointsServiceMyCheckInResponse } from "@query/contract/gen/query/v1/points_pb";
+import { errorText } from "@/lib/rpc/errors";
 
 // 20px so iOS does not zoom the page on focus, and so O-less, I-less codes
 // read the way they look on the projector.
@@ -20,16 +22,31 @@ export function CheckInCodeForm({
   onCheckedIn,
 }: {
   hackathonId: string;
-  onCheckedIn?: (result: RouterOutputs["points"]["me"]["checkIn"]) => void;
+  onCheckedIn?: (result: PointsServiceMyCheckInResponse) => void;
 }) {
   const fieldId = useId();
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const [code, setCode] = useState("");
 
-  const checkIn = trpc.points.me.checkIn.useMutation({
+  const checkIn = useMutation(PointsService.method.myCheckIn, {
     onSuccess: (result) => {
       setCode("");
-      void utils.points.me.invalidate();
+      for (const queryKey of [
+        createConnectQueryKey({
+          schema: PointsService.method.mySummary,
+          cardinality: undefined,
+        }),
+        createConnectQueryKey({
+          schema: PointsService.method.myLeaderboard,
+          cardinality: undefined,
+        }),
+        createConnectQueryKey({
+          schema: PointsService.method.myStore,
+          cardinality: undefined,
+        }),
+      ]) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
       onCheckedIn?.(result);
     },
   });
@@ -45,7 +62,7 @@ export function CheckInCodeForm({
     : checkIn.error
       ? {
           ok: false,
-          text: trpcErrorMessage(checkIn.error, "That code did not go through."),
+          text: errorText(checkIn.error) || "That code did not go through.",
         }
       : null;
 

@@ -2,7 +2,6 @@
 
 import { useSession } from "next-auth/react";
 import { loginHref } from "@/lib/safe-callback";
-import { trpc } from "@/lib/trpc";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import { LoadingScreen } from "@/components/portal/LoadingScreen";
 import { adminHackathonPath } from "@/lib/hackathon-slug";
@@ -24,6 +23,10 @@ import {
 
 import { HackathonCard } from "@/components/admin/hackathons/HackathonCard";
 import { HackathonBans } from "@/components/admin/hackathons/HackathonBans";
+import { useQuery, createConnectQueryKey } from "@connectrpc/connect-query";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
 
 // The create and edit forms open only on a click, so they load then. The
 // browser fetches them once the page settles, so the click finds them ready.
@@ -44,7 +47,7 @@ const preloadForms = () => {
 export default function AdminHackathonsPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const readOnly = useReadOnly();
 
   const [showCreate, setShowCreate] = useState(false);
@@ -61,10 +64,9 @@ export default function AdminHackathonsPage() {
     isError,
     error,
     refetch,
-  } = trpc.hackathon.listAll.useQuery(
-    undefined,
-    { enabled: !!session },
-  );
+  } = useQuery(HackathonService.method.listAll, undefined, {
+    enabled: !!session,
+  });
 
   if (status === "loading") return <LoadingScreen message="Loading hackathons…" />;
   if (status === "unauthenticated") {
@@ -99,7 +101,12 @@ export default function AdminHackathonsPage() {
             onClose={() => setShowCreate(false)}
             onCreated={(row) => {
               setShowCreate(false);
-              utils.hackathon.listAll.invalidate();
+              queryClient.invalidateQueries({
+                queryKey: createConnectQueryKey({
+                  schema: HackathonService.method.listAll,
+                  cardinality: undefined,
+                }),
+              });
               // Straight into the new edition's dashboard, where its
               // schedule, applications and judging are set up.
               router.push(adminHackathonPath(row.name, row.id));
@@ -114,9 +121,20 @@ export default function AdminHackathonsPage() {
             onSaved={() => {
               // The form seeds itself from getById; left cached, reopening it
               // shows the old values and a second save writes them back.
-              utils.hackathon.getById.invalidate({ id: editingId });
+              queryClient.invalidateQueries({
+                queryKey: createConnectQueryKey({
+                  schema: HackathonService.method.getById,
+                  input: { id: editingId },
+                  cardinality: undefined,
+                }),
+              });
               setEditingId(null);
-              utils.hackathon.listAll.invalidate();
+              queryClient.invalidateQueries({
+                queryKey: createConnectQueryKey({
+                  schema: HackathonService.method.listAll,
+                  cardinality: undefined,
+                }),
+              });
             }}
           />
         )}
@@ -126,9 +144,7 @@ export default function AdminHackathonsPage() {
               undefined, which used to hold the skeleton up forever. */}
           {isError ? (
             <div className="flex flex-col items-start gap-4 border-t border-[var(--border-subtle)] pt-6">
-              <Alert>
-                Couldn&apos;t load hackathons. {error.message}
-              </Alert>
+              <Alert>Couldn&apos;t load hackathons. {errorText(error)}</Alert>
               <button
                 type="button"
                 onClick={() => refetch()}
@@ -143,7 +159,7 @@ export default function AdminHackathonsPage() {
                 <Skeleton key={n} className="h-72 rounded-[var(--radius-md)]" />
               ))}
             </div>
-          ) : hackathons.length === 0 ? (
+          ) : hackathons.items.length === 0 ? (
             <EmptyState
               className="border-t border-[var(--border-subtle)] pt-6"
               action={
@@ -162,14 +178,19 @@ export default function AdminHackathonsPage() {
             </EmptyState>
           ) : (
             <div className="space-y-8">
-              {hackathons.map((h: NonNullable<typeof hackathons>[number]) => {
+              {hackathons.items.map((h) => {
                 return (
                   <HackathonCard
                     key={h.id}
                     hackathon={h}
                     onEdit={() => setEditingId(h.id)}
                     onStatusChange={(_newStatus) => {
-                      utils.hackathon.listAll.invalidate();
+                      queryClient.invalidateQueries({
+                        queryKey: createConnectQueryKey({
+                          schema: HackathonService.method.listAll,
+                          cardinality: undefined,
+                        }),
+                      });
                     }}
                   />
                 );

@@ -2,8 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { Copy, Mail, Search } from "lucide-react";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import { Alert } from "@query/ui/Alert";
 import {
@@ -23,6 +21,15 @@ import { OFFICER_POLL_MS } from "@/components/admin/judging/shared";
 import { useDebounced } from "@/components/admin/hackathons/points/use-debounced";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
 import { useEmailLimitDialog } from "@query/ui/EmailLimitDialog";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { JudgingHackerService } from "@query/contract/gen/query/v1/judging_hacker_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
 
 type BatchResult = {
   sent: number;
@@ -36,7 +43,7 @@ type BatchResult = {
  * those who have not: copy one for the help desk, or email the next batch.
  */
 export function ClaimsPanel({ hackathonId }: { hackathonId: string }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const readOnly = useReadOnly();
 
   const [search, setSearch] = useState("");
@@ -54,24 +61,34 @@ export function ClaimsPanel({ hackathonId }: { hackathonId: string }) {
     ok: boolean;
   } | null>(null);
 
-  const overview = trpc.judging.hacker.claimOverview.useQuery(
+  const overview = useQuery(
+    JudgingHackerService.method.claimOverview,
     { hackathonId, search: debouncedSearch || undefined },
-    { refetchInterval: OFFICER_POLL_MS, placeholderData: (previous) => previous },
+    {
+      refetchInterval: OFFICER_POLL_MS,
+      placeholderData: (previous) => previous,
+    },
   );
 
-  const sendBatch = trpc.judging.hacker.sendClaimEmails.useMutation({
+  const sendBatch = useMutation(JudgingHackerService.method.sendClaimEmails, {
     onSuccess: (result) => {
       setLastBatch(result);
       setCursor(result.nextCursor ?? undefined);
       // The count under the button still says how many are left to email.
       if (result.limited) emailLimit.show();
-      void utils.judging.hacker.claimOverview.invalidate({ hackathonId });
+      void queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: JudgingHackerService.method.claimOverview,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      });
     },
-    onError: (e) => setError(trpcErrorMessage(e, "No emails were sent.")),
+    onError: (e) => setError(errorText(e) || "No emails were sent."),
   });
 
-  const claimLink = trpc.judging.hacker.claimLink.useMutation({
-    onSuccess: async ({ url }, { memberId }) => {
+  const claimLink = useMutation(JudgingHackerService.method.claimLink, {
+    onSuccess: async ({ url }, { memberId = "" }) => {
       let ok = true;
       try {
         await navigator.clipboard.writeText(url);
@@ -81,7 +98,7 @@ export function ClaimsPanel({ hackathonId }: { hackathonId: string }) {
       }
       setCopied({ memberId, url, ok });
     },
-    onError: (e) => setError(trpcErrorMessage(e, "No link was issued.")),
+    onError: (e) => setError(errorText(e) || "No link was issued."),
   });
 
   useEffect(() => {
@@ -94,11 +111,16 @@ export function ClaimsPanel({ hackathonId }: { hackathonId: string }) {
     return <p className={`py-16 ${body}`}>Loading claims…</p>;
   }
 
-  if (overview.isError || !overview.data) {
+  if (
+    overview.isError ||
+    !overview.data?.summary ||
+    !overview.data.linksExpireAt
+  ) {
     return (
       <div className="flex flex-col items-start gap-4">
         <p className={body}>
-          {trpcErrorMessage(overview.error, "Claims did not load.")}
+          {(overview.error ? errorText(overview.error) : "") ||
+            "Claims did not load."}
         </p>
         <button
           type="button"
@@ -111,7 +133,9 @@ export function ClaimsPanel({ hackathonId }: { hackathonId: string }) {
     );
   }
 
-  const { summary, entries, claimsStartedAt, linksExpireAt } = overview.data;
+  const { entries, claimsStartedAt } = overview.data;
+  const summary = overview.data.summary;
+  const linksExpireAt = toDate(overview.data.linksExpireAt);
   // As of the last poll, which is at most ten seconds old.
   const linksClosed = linksExpireAt.getTime() <= overview.dataUpdatedAt;
   const nextBatch = Math.min(5, summary.unsent);
@@ -298,10 +322,10 @@ export function ClaimsPanel({ hackathonId }: { hackathonId: string }) {
                                       member.email.toLowerCase()
                                     ? `Claimed by ${member.claimedBy.name ?? member.claimedBy.email} (${member.claimedBy.email})`
                                     : member.claimedAt
-                                      ? `Claimed ${eventMoment(member.claimedAt)}`
+                                      ? `Claimed ${eventMoment(toDate(member.claimedAt))}`
                                       : "Linked from a portal submission"
                                   : member.emailedAt
-                                    ? `Emailed ${eventMoment(member.emailedAt)}`
+                                    ? `Emailed ${eventMoment(toDate(member.emailedAt))}`
                                     : "Not emailed"}
                                 {member.addedByTeammate
                                   ? " · added by a teammate"

@@ -2,8 +2,6 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import { Plus } from "lucide-react";
 import { Alert } from "@query/ui/Alert";
@@ -29,6 +27,17 @@ import {
   toInputDate,
 } from "@/components/admin/hackathons/constants";
 import { EventCheckInControls } from "@/components/admin/hackathons/points/EventCheckInControls";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
+import { Code } from "@connectrpc/connect";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { toDate } from "@/lib/rpc/time";
 
 type EventType =
   | "workshop"
@@ -82,54 +91,76 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
   /** Server's refusal message when the event already has check-ins. */
   const [deleteBlocked, setDeleteBlocked] = useState<string | null>(null);
 
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const readOnly = useReadOnly();
   // The staff read, with check-in codes; the public getEvents leaves them out.
   // Polled like the other officer screens so attendance counts keep moving.
-  const { data: events, isLoading } = trpc.hackathon.adminGetEvents.useQuery(
+  const { data: events, isLoading } = useQuery(
+    HackathonCheckInService.method.adminGetEvents,
     { hackathonId },
     { refetchInterval: 10_000 },
   );
 
   // The scanner tab reads the public list, so both go stale together.
   const refreshEvents = () => {
-    void utils.hackathon.adminGetEvents.invalidate({ hackathonId });
-    void utils.hackathon.getEvents.invalidate({ hackathonId });
+    void queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: HackathonCheckInService.method.adminGetEvents,
+        input: { hackathonId },
+        cardinality: undefined,
+      }),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: HackathonCheckInService.method.getEvents,
+        input: { hackathonId },
+        cardinality: undefined,
+      }),
+    });
   };
 
-  const createMutation = trpc.hackathon.createEvent.useMutation({
-    onSuccess: () => {
-      refreshEvents();
-      setShowCreate(false);
-      setForm(emptyForm);
+  const createMutation = useMutation(
+    HackathonCheckInService.method.createEvent,
+    {
+      onSuccess: () => {
+        refreshEvents();
+        setShowCreate(false);
+        setForm(emptyForm);
+      },
     },
-  });
+  );
 
-  const updateMutation = trpc.hackathon.updateEvent.useMutation({
-    onSuccess: () => {
-      refreshEvents();
-      setEditingId(null);
-      setForm(emptyForm);
+  const updateMutation = useMutation(
+    HackathonCheckInService.method.updateEvent,
+    {
+      onSuccess: () => {
+        refreshEvents();
+        setEditingId(null);
+        setForm(emptyForm);
+      },
     },
-  });
+  );
 
-  const deleteMutation = trpc.hackathon.deleteEvent.useMutation({
-    onSuccess: () => {
-      refreshEvents();
-      setDeleteConfirm(null);
-      setDeleteBlocked(null);
+  const deleteMutation = useMutation(
+    HackathonCheckInService.method.deleteEvent,
+    {
+      onSuccess: () => {
+        refreshEvents();
+        setDeleteConfirm(null);
+        setDeleteBlocked(null);
+      },
+      // The server refuses when people have already scanned in, and says how
+      // many. Overriding is only offered once that count has been shown.
+      onError: (error) =>
+        setDeleteBlocked(
+          error.code === Code.AlreadyExists
+            ? errorText(error)
+            : `Could not delete: ${errorText(error)}`,
+        ),
     },
-    // The server refuses when people have already scanned in, and says how
-    // many. Overriding is only offered once that count has been shown.
-    onError: (error) =>
-      setDeleteBlocked(
-        error.data?.code === "CONFLICT"
-          ? error.message
-          : `Could not delete: ${error.message}`,
-      ),
-  });
+  );
 
-  function openEdit(event: NonNullable<typeof events>[number]) {
+  function openEdit(event: NonNullable<typeof events>["items"][number]) {
     // The form is shared, so a rejection left over from the previous open would
     // otherwise greet the user on a form they have not submitted yet.
     createMutation.reset();
@@ -140,8 +171,8 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
       description: event.description || "",
       type: event.type as EventType,
       location: event.location,
-      startTime: toInputDate(event.startTime),
-      endTime: toInputDate(event.endTime),
+      startTime: event.startTime ? toInputDate(event.startTime) : "",
+      endTime: event.endTime ? toInputDate(event.endTime) : "",
       points: String(event.points),
       selfCheckIn: event.selfCheckIn,
     });
@@ -164,8 +195,8 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
       description: form.description || undefined,
       type: form.type,
       location: form.location,
-      startTime: new Date(form.startTime),
-      endTime: new Date(form.endTime),
+      startTime: timestampFromDate(new Date(form.startTime)),
+      endTime: timestampFromDate(new Date(form.endTime)),
       points: Number(form.points) || 0,
       selfCheckIn: form.selfCheckIn,
     };
@@ -185,9 +216,10 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
         <div>
           <h2 className={sectionTitle}>Schedule</h2>
           <p className={`mt-1 ${body}`}>
-            <span className="tabular-nums">{events?.length || 0}</span> session
-            {events?.length !== 1 ? "s" : ""} this edition: workshops, meals,
-            ceremonies.{" "}
+            <span className="tabular-nums">{events?.items.length || 0}</span>{" "}
+            session
+            {events?.items.length !== 1 ? "s" : ""} this edition: workshops,
+            meals, ceremonies.{" "}
             <Link href="/admin" className={textLink}>
               Club meetings are on Club hub
             </Link>
@@ -267,9 +299,7 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
                 type="text"
                 required
                 value={form.location}
-                onChange={(e) =>
-                  setForm({ ...form, location: e.target.value })
-                }
+                onChange={(e) => setForm({ ...form, location: e.target.value })}
                 placeholder="Room 101, Main Hall"
                 className={input}
               />
@@ -322,14 +352,12 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
                   step={1}
                   required
                   value={form.points}
-                  onChange={(e) =>
-                    setForm({ ...form, points: e.target.value })
-                  }
+                  onChange={(e) => setForm({ ...form, points: e.target.value })}
                   className={`tabular-nums ${input}`}
                 />
                 <p className={fieldHint}>
-                  Given at each check-in. Changing it leaves past check-ins
-                  as they were.
+                  Given at each check-in. Changing it leaves past check-ins as
+                  they were.
                 </p>
               </div>
               <div className="md:pt-6">
@@ -346,15 +374,16 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
                 </label>
                 <p className={`-mt-1 ${fieldHint}`}>
                   Hackers check themselves in by typing the event&apos;s code,
-                  from 15 minutes before the start until the end. Make the
-                  code from the event row once it is saved.
+                  from 15 minutes before the start until the end. Make the code
+                  from the event row once it is saved.
                 </p>
               </div>
             </div>
 
             {error && (
               <Alert rule>
-                {trpcErrorMessage(error, "Could not save this event.")}
+                {(error ? errorText(error) : "") ||
+                  "Could not save this event."}
               </Alert>
             )}
 
@@ -388,12 +417,15 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
       )}
 
       {isLoading ? (
-        <div className="space-y-3 border-t border-[var(--border-subtle)] pt-6" aria-busy="true">
+        <div
+          className="space-y-3 border-t border-[var(--border-subtle)] pt-6"
+          aria-busy="true"
+        >
           <Skeleton className="h-16" />
           <Skeleton className="h-16" />
           <Skeleton className="h-16" />
         </div>
-      ) : !events || events.length === 0 ? (
+      ) : !events || events.items.length === 0 ? (
         <EmptyState
           className="border-t border-[var(--border-subtle)] pt-6"
           action={
@@ -408,15 +440,15 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
             </button>
           }
         >
-          No schedule yet. Add workshops, meals and ceremonies for this
-          weekend; club meetings belong on Club hub.
+          No schedule yet. Add workshops, meals and ceremonies for this weekend;
+          club meetings belong on Club hub.
         </EmptyState>
       ) : (
         <ul className="border-t border-[var(--border-subtle)]">
-          {events.map((event) => {
+          {events.items.map((event) => {
             const typeMeta = getTypeMeta(event.type);
-            const start = new Date(event.startTime);
-            const end = new Date(event.endTime);
+            const start = event.startTime && toDate(event.startTime);
+            const end = event.endTime && toDate(event.endTime);
             const isActive = editingId === event.id;
 
             return (
@@ -435,18 +467,20 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
                       <span className="mx-1.5" aria-hidden="true">
                         ·
                       </span>
-                      <span className="tabular-nums">
-                        {start.toLocaleDateString()}{" "}
-                        {start.toLocaleTimeString([], {
-                          hour: "numeric",
-                          minute: "2-digit",
-                        })}{" "}
-                        –{" "}
-                        {end.toLocaleTimeString([], {
-                          hour: "numeric",
-                          minute: "2-digit",
-                        })}
-                      </span>
+                      {start && end && (
+                        <span className="tabular-nums">
+                          {start.toLocaleDateString()}{" "}
+                          {start.toLocaleTimeString([], {
+                            hour: "numeric",
+                            minute: "2-digit",
+                          })}{" "}
+                          –{" "}
+                          {end.toLocaleTimeString([], {
+                            hour: "numeric",
+                            minute: "2-digit",
+                          })}
+                        </span>
+                      )}
                     </p>
                     <h4 className="mt-1 text-[15px] font-semibold text-[var(--text-primary)] truncate">
                       {event.name}

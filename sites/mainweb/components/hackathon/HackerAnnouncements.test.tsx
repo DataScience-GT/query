@@ -2,9 +2,11 @@
 import * as React from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { describe, expect, it, vi } from "vitest";
 
 import { HackerAnnouncements } from "./HackerAnnouncements";
+import type * as ConnectQuery from "@connectrpc/connect-query";
 
 Object.assign(globalThis, { React });
 (
@@ -13,12 +15,9 @@ Object.assign(globalThis, { React });
 
 const mocks = vi.hoisted(() => ({ data: [] as unknown[] }));
 
-vi.mock("@/lib/trpc", () => ({
-  trpc: {
-    hackathon: {
-      listForMe: { useQuery: () => ({ data: mocks.data }) },
-    },
-  },
+vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof ConnectQuery>()),
+  useQuery: () => ({ data: { items: mocks.data } }),
 }));
 
 const long = "word ".repeat(80);
@@ -26,15 +25,15 @@ const older = {
   id: "a1",
   heading: "Parking",
   body: long,
-  cta: null,
-  sentAt: "2026-11-01T12:00:00.000Z",
+  cta: undefined,
+  sentAt: timestampFromDate(new Date("2026-11-01T12:00:00.000Z")),
 };
 const newer = {
   id: "a2",
   heading: "Doors open",
   body: "Short.",
-  cta: null,
-  sentAt: "2026-11-02T12:00:00.000Z",
+  cta: undefined,
+  sentAt: timestampFromDate(new Date("2026-11-02T12:00:00.000Z")),
 };
 
 describe("HackerAnnouncements", () => {

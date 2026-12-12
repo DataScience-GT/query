@@ -4,15 +4,14 @@ import { describe, expect, it, vi } from "vitest";
 import { BackupNote } from "./SchedulePlanner";
 import type { BackupPreview } from "./format";
 
-// Rendered to markup, as CpsatPanel.test.tsx does. The planner reaches the
-// tRPC hooks only when it renders, so the module is stubbed to import.
+// Rendered to markup, as CpsatPanel.test.tsx does. BackupNote calls no hook,
+// so only the portal context the module imports is stubbed.
 Object.assign(globalThis, { React });
 
 vi.mock("@/lib/use-portal-context", () => ({
   READ_ONLY_TITLE: "Read-only",
   useReadOnly: () => false,
 }));
-vi.mock("@/lib/trpc", () => ({ trpc: {} }));
 
 const built = (over: Partial<BackupPreview>) =>
   ({

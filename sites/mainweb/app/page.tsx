@@ -17,9 +17,8 @@ import { groupClubProjects } from "@/lib/club-projects";
 import { loadClubProjects } from "@/lib/club-projects.server";
 import { splitByDay } from "@/lib/public-events";
 
-import { startOfEasternDay } from "@query/api/eastern-time";
+import { currentTerm, startOfEasternDay } from "@/lib/eastern-time";
 import { HACKLYTICS_URL, VERIFIED_MEMBERS_LABEL } from "@query/core";
-import { currentTerm } from "@query/db/services/membership";
 
 export const metadata: Metadata = {
   description:

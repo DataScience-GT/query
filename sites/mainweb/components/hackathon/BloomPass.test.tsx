@@ -6,7 +6,7 @@ import sharp from "sharp";
 import { beforeAll, describe, expect, it } from "vitest";
 import { QRCodeSVG } from "qrcode.react";
 import { prepareZXingModule, readBarcodesFromImageData } from "zxing-wasm/reader";
-import { FOOD_GROUPS } from "@query/api/discord-config";
+import { FOOD_GROUPS } from "@/lib/discord-config";
 
 import { BloomPass, BloomQr } from "./BloomPass";
 

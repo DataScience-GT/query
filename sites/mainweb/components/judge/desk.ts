@@ -1,15 +1,41 @@
-import type { RouterOutputs } from "@query/api";
+import type {
+  JudgingDeskServiceAccess,
+  JudgingDeskServiceChallenge,
+  JudgingDeskServiceContextResponse,
+  JudgingDeskServiceEntry,
+  JudgingDeskServiceItineraryItem,
+  JudgingDeskServiceProjectItem,
+  JudgingDeskServiceProjectResponse,
+  JudgingDeskServiceSection,
+  JudgingDeskServiceSubmitted,
+} from "@query/contract/gen/query/v1/judging_desk_pb";
 import type { Tone } from "@query/ui/classes";
+import { toDate } from "@/lib/rpc/time";
+import type { DateLike } from "@/lib/rpc/time";
 
-type Desk = RouterOutputs["judging"]["desk"];
-export type DeskContext = Desk["context"];
-export type StationKind = NonNullable<DeskContext["room"]>["kind"];
-type ProjectList = Desk["projects"];
-export type ListedProject = ProjectList["projects"][number];
-export type ProjectSheet = Desk["project"];
-export type Submission = Desk["myEvaluations"][number];
-export type ShortlistSection = Desk["deliberation"]["list"][number];
-export type Assignment = Desk["itinerary"]["presentations"][number];
+export type DeskContext = JudgingDeskServiceContextResponse;
+export type StationKind = string;
+export type ListedProject = JudgingDeskServiceProjectItem;
+/** A project sheet with the three parts every editor reads: a message field is optional in TypeScript. */
+export type ProjectSheet = JudgingDeskServiceProjectResponse & {
+  entry: JudgingDeskServiceEntry;
+  challenge: JudgingDeskServiceChallenge;
+  access: JudgingDeskServiceAccess;
+};
+export type Submission = JudgingDeskServiceSubmitted;
+export type ShortlistSection = JudgingDeskServiceSection;
+export type Assignment = JudgingDeskServiceItineraryItem;
+export function isProjectSheet(
+  data: JudgingDeskServiceProjectResponse,
+): data is ProjectSheet {
+  return !!data.entry && !!data.challenge && !!data.access;
+}
+export type JudgingState = "draft" | "open" | "closed";
+
+/** The edition's judging state; one the desk does not know reads as not yet open. */
+export function judgingState(state: string): JudgingState {
+  return state === "open" || state === "closed" ? state : "draft";
+}
 
 /**
  * The desk's column. Narrower than the member pages: it is read on a phone
@@ -30,8 +56,13 @@ const timeOfDay = new Intl.DateTimeFormat("en-US", {
 });
 
 /** 2:40 PM, on the judge's own clock: they are in the building. */
-export function clockTime(at: Date) {
-  return timeOfDay.format(at);
+export function clockTime(at: DateLike | undefined) {
+  return at ? timeOfDay.format(toDate(at)) : "";
+}
+
+/** Epoch milliseconds of a moment, or undefined for one the server left out. */
+export function epochMs(at: DateLike | undefined) {
+  return at ? toDate(at).getTime() : undefined;
 }
 
 /** What is left on a countdown: 4:05. */
@@ -73,8 +104,8 @@ export function startsIn(ms: number) {
 }
 
 /** Scores are means of 1–5 ratings; two places tells two projects apart. */
-export function formatScore(score: number | null) {
-  return score === null ? "None yet" : score.toFixed(2);
+export function formatScore(score: number | null | undefined) {
+  return score == null ? "None yet" : score.toFixed(2);
 }
 
 /**
@@ -84,8 +115,8 @@ export function formatScore(score: number | null) {
  */
 export function nextPresentation<
   P extends {
-    presentation: { startsAt: Date; endsAt: Date } | null;
-    myEvaluation: unknown;
+    presentation?: { startsAt?: DateLike; endsAt?: DateLike } | null;
+    myEvaluation?: unknown;
     assignedToYou?: boolean;
   },
 >(projects: readonly P[], now: number): P | null {
@@ -94,8 +125,9 @@ export function nextPresentation<
   let nextStart = Infinity;
   for (const project of projects) {
     const slot = project.presentation;
-    if (!slot || project.myEvaluation || slot.endsAt.getTime() <= now) continue;
-    const start = slot.startsAt.getTime();
+    if (!slot?.startsAt || !slot.endsAt || project.myEvaluation) continue;
+    if (toDate(slot.endsAt).getTime() <= now) continue;
+    const start = toDate(slot.startsAt).getTime();
     const rank = project.assignedToYou && start <= now ? 0 : 1;
     if (rank < nextRank || (rank === nextRank && start < nextStart)) {
       next = project;
@@ -117,7 +149,7 @@ export function nextAssignment<
 }
 
 /** Room, then building: "1116 · Klaus". */
-export function roomPlace(room: string, building: string | null) {
+export function roomPlace(room: string, building: string | null | undefined) {
   return building ? `${room} · ${building}` : room;
 }
 
@@ -149,7 +181,7 @@ export function linkHost(href: string) {
  * something apart; stations with no building come last.
  */
 export function stationGroups<
-  S extends { buildingName: string | null; yourTrack: boolean },
+  S extends { buildingName?: string | null; yourTrack: boolean },
 >(stations: readonly S[]): { heading: string | null; stations: S[] }[] {
   const groups: { heading: string | null; stations: S[] }[] = [];
 

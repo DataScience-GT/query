@@ -6,8 +6,9 @@ import { ExternalLink } from "lucide-react";
 import { LoadingScreen } from "@/components/portal/LoadingScreen";
 import { BootcampAddOn } from "@/components/portal/BootcampAddOn";
 import { BootcampMaterialsTable } from "@/components/portal/BootcampMaterialsTable";
-import { trpc } from "@/lib/trpc";
 import { termLabel } from "@/lib/public-events";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
 import { useLoginRedirect } from "@/lib/use-login-redirect";
 import {
   BOOTCAMP_MEETING_TIME,
@@ -20,7 +21,7 @@ import {
   SEMESTER_MEMBERSHIP_CENTS,
   BOOTCAMP_ADDON_CENTS,
   formatCents,
-} from "@query/api/pricing";
+} from "@/lib/pricing";
 import { Alert } from "@query/ui/Alert";
 import {
   body,
@@ -36,6 +37,9 @@ import {
   sectionTitle,
   status,
 } from "@query/ui/classes";
+import { useQuery } from "@connectrpc/connect-query";
+import { MemberService } from "@query/contract/gen/query/v1/member_pb";
+import { BootcampService } from "@query/contract/gen/query/v1/bootcamp_pb";
 
 /** Where and when it meets — the thing somebody checks walking to class. */
 function MeetingCard() {
@@ -78,7 +82,7 @@ function WorkspaceLink() {
 
 /** Members buy the add-on here; non-members go to the flow that sells both. */
 function NotEnrolled({ term }: { term: string }) {
-  const memberStatus = trpc.member.checkStatus.useQuery();
+  const memberStatus = useQuery(MemberService.method.checkStatus);
   const isMember = !!memberStatus.data?.isActive;
 
   return (
@@ -111,10 +115,10 @@ export default function BootcampPortalPage() {
   // Queries wait on the session, so a signed-out visitor otherwise sits on
   // the loading screen forever.
   useLoginRedirect(sessionStatus);
-  const progress = trpc.bootcamp.myProgress.useQuery(undefined, {
+  const progress = useQuery(BootcampService.method.myProgress, undefined, {
     enabled: !!session,
   });
-  const workshops = trpc.bootcamp.workshops.useQuery(undefined, {
+  const workshops = useQuery(BootcampService.method.workshops, undefined, {
     enabled: !!session,
   });
 
@@ -161,13 +165,13 @@ export default function BootcampPortalPage() {
 
         {progress.error && (
           <Alert size={14} className="mt-6">
-            {progress.error.message}
+            {errorText(progress.error)}
           </Alert>
         )}
 
         {workshops.error && (
           <Alert size={14} className="mt-6">
-            {workshops.error.message}
+            {errorText(workshops.error)}
           </Alert>
         )}
 
@@ -180,14 +184,19 @@ export default function BootcampPortalPage() {
 
         {/* Scoped to the member's own cohort by the server, so a past cohort's
             files stay here after the term rolls even though the upsell shows. */}
-        {(enrolled || (workshops.data?.length ?? 0) > 0) && (
+        {(enrolled || (workshops.data?.items.length ?? 0) > 0) && (
           <section className="mt-12">
             <h2 className={sectionTitle}>Weekly materials</h2>
             <div className="mt-4">
               <BootcampMaterialsTable
-                rows={workshops.data ?? []}
+                rows={(workshops.data?.items ?? []).map((w) => ({
+                  ...w,
+                  eventDate: w.eventDate ? toDate(w.eventDate) : null,
+                }))}
                 term={
-                  data ? termLabel(workshops.data?.[0]?.term ?? data.term) : ""
+                  data
+                    ? termLabel(workshops.data?.items[0]?.term ?? data.term)
+                    : ""
                 }
               />
             </div>

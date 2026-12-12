@@ -36,6 +36,7 @@
         "DB_POOL_MIN",
         "CLUB_PROJECT_OWNER_EMAIL",
         "NEXT_RUNTIME",
+        "NEXT_PHASE",
         "DB_CONNECTION_TIMEOUT_MS",
         "RESUME_BUCKET",
         "BOOTCAMP_BUCKET",

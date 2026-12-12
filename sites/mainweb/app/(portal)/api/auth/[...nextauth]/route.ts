@@ -1,6 +1,8 @@
 import { handlers, runCodeRequest } from "@query/auth";
-import { rateLimit, resolveClientIp } from "@query/api";
+import { AuthRateKind } from "@query/contract/gen/query/v1/authjs_pb";
+import { authService } from "@query/auth/backend";
 import { siteOrigin } from "@query/core/server";
+import { resolveClientIp } from "@/lib/rpc/client-ip";
 import { CODES_BUSY, CODES_PAUSED, EMAIL_LIMITED } from "@/lib/email-sign-in";
 import type { NextRequest } from "next/server";
 
@@ -42,14 +44,18 @@ const linkSent = (from: Response) => {
 // mail to any number of inboxes. The caps that hold live in the database
 // (sendVerificationRequest): per address, per network, per email domain and for
 // the whole deployment. This per-IP bucket stops a single host before it
-// reaches them. It is per instance, so it is only a speed bump.
+// reaches them (Go, AuthService.CheckRate).
 export async function POST(request: NextRequest) {
   if (!new URL(request.url).pathname.endsWith("/signin/nodemailer")) {
     return handlers.POST(request);
   }
 
   const ip = resolveClientIp(request.headers.get("x-forwarded-for"));
-  if (!rateLimit(`signin-email:${ip}`, 20, 0.01).allowed) return codesBusy();
+  const { allowed } = await authService().checkRate({
+    kind: AuthRateKind.SIGNIN_EMAIL,
+    clientIp: ip,
+  });
+  if (!allowed) return codesBusy();
 
   // Auth.js answers "sent" whatever the hook did, so ask the hook.
   const { response, busy, linkOnly, limited } = await runCodeRequest(ip, () =>

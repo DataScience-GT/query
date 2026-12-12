@@ -19,10 +19,10 @@ Member-facing overview — what it is, what members use, current status, and how
 | `sites/mainweb` | `web` | Public club site + authenticated portal (App Hosting) |
 | `sites/hacklytics2027` | `hacklytics2027` | Hacklytics 2027 marketing site, Astro static build (Firebase Hosting) |
 | `sites/hacklytics2026` | `hacklytics2026` | Archived Hacklytics 2026 site, Astro static output (kept in the repo; CI does not build or deploy it) |
-| `packages/api` | `@query/api` | tRPC routers, middleware, pricing |
+| `sites/backend` | `@query/backend` | Go service: Connect RPC, file routes, migrations and queries (Cloud Run, private) |
 | `packages/auth` | `@query/auth` | NextAuth (Google, Discord, email codes) |
 | `packages/core` | `@query/core` | Org, site and time constants shared by every workspace |
-| `packages/db` | `@query/db` | Drizzle schema, client, membership rules |
+| `packages/contract` | `@query/contract` | Protos and the generated Connect clients mainweb calls Go with |
 | `packages/ui` | `@query/ui` | Design system: tokens, classes, primitives |
 | `tooling/*` | `@query/oxlint-config`, `@query/prettier-config`, `@query/tsconfig` | Shared configs |
 
@@ -43,13 +43,12 @@ flowchart LR
     pub["Public pages: / /team /events /projects /history /bootcamp"]
     portal["Portal: /login /dashboard /club /hacklytics /hackathons /judge /submit"]
     admin["Admin: /admin/*"]
-    routes["Route handlers: /api/trpc /api/auth /api/webhooks/stripe /api/resume /api/bootcamp/materials"]
+    routes["Route handlers: /api/rpc /api/auth /api/webhooks/stripe /api/resume /api/bootcamp/materials"]
   end
 
   hack["sites/hacklytics2027 (Astro static build)"]
-  api["@query/api (tRPC appRouter)"]
+  go["sites/backend (Go, Connect RPC)"]
   auth["@query/auth (NextAuth)"]
-  db["@query/db (Drizzle)"]
   pg[("Postgres: Neon or local")]
 
   stripe["Stripe"]
@@ -66,18 +65,17 @@ flowchart LR
   hack -->|"interest CTA: /login?callbackUrl=/hacklytics"| portal
   portal --> routes
   admin --> routes
-  routes --> api
+  routes -->|"Connect, identity headers"| go
   routes --> auth
-  api --> db
-  auth --> db
-  db --> pg
+  auth -->|"AuthService"| go
+  go --> pg
   auth --> oauth
   auth -->|"6-digit sign-in code"| smtp
-  api -->|"transactional mail (via @query/auth Mailer)"| smtp
-  routes --> gcs
-  stripe -->|"webhook"| routes
-  api --> stripe
-  devpost -.->|"imported by organisers"| api
+  go -->|"transactional mail"| smtp
+  go --> gcs
+  stripe -->|"webhook (forwarded to Go)"| routes
+  go --> stripe
+  devpost -.->|"imported by organisers"| go
 
   subgraph deploy["Deploy"]
     ah["Firebase App Hosting / Cloud Run (apphosting.yaml)"]
@@ -144,10 +142,10 @@ flowchart TD
 ```bash
 corepack enable
 pnpm install
-docker compose up -d
-DATABASE_URL=postgresql://postgres:postgres@localhost:5433/neondb \
-  pnpm --filter @query/db migrate:push
-pnpm dev
+docker compose -f docker/compose.yml up -d
+(cd sites/backend && DATABASE_URL=postgresql://postgres:postgres@localhost:5433/neondb \
+  go run ./cmd/queryctl migrate up)
+pnpm dev   # also starts the Go service
 ```
 
 - Club site + portal: [http://localhost:3001](http://localhost:3001)
@@ -169,20 +167,21 @@ pnpm build
 ```
 hacklytics2027 (static) ──interest CTA──► mainweb portal
                                               │
-                         @query/api  ◄──session──►  @query/auth
+                      sites/backend (Go)  ◄──AuthService──  @query/auth
                                               │
-                                         @query/db  →  Neon / local Postgres
+                                         Neon / local Postgres
 ```
 
 The portal is a route group inside `sites/mainweb`, not a separate app. The event site does not query the database.
 
-Details: [docs/architecture.md](./docs/architecture.md). Schema and the club/hackathon split: [docs/packages/db.md](./docs/packages/db.md).
+Details: [docs/architecture.md](./docs/architecture.md). The club/hackathon split: [docs/architecture.md](./docs/architecture.md#two-products-one-database).
 
 ## Deploy
 
 | Surface | Platform | Config |
 | --- | --- | --- |
 | `web` | Firebase App Hosting / Cloud Run | `apphosting.yaml` |
+| `@query/backend` | Cloud Run service `query-backend` (private) | `deploy-backend` job in `.github/workflows/ci.yml` |
 | `hacklytics2027` | Firebase Hosting target `hacklytics` | `firebase.json` |
 
 GCP project: `dsgt-website`. Local secret sync: [docs/operations/gcp-setup.md](./docs/operations/gcp-setup.md). Operations: [docs/operations/deployment.md](./docs/operations/deployment.md).

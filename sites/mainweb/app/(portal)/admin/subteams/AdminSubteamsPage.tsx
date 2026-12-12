@@ -8,11 +8,9 @@ import {
   SubteamChip,
   shortDate,
 } from "@/components/portal/subteams/chips";
-import { trpc } from "@/lib/trpc";
+import type { SubteamApplicationStatus } from "@/components/portal/subteams/chips";
 import { useDebounced } from "@/components/admin/hackathons/points/use-debounced";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
-import type { RouterOutputs } from "@query/api";
-import type { SubteamApplicationStatus } from "@query/db";
 import { Alert } from "@query/ui/Alert";
 import {
   adminPage,
@@ -33,10 +31,24 @@ import {
 } from "@query/ui/classes";
 import { FormInput } from "@query/ui/FormInput";
 import { EmptyState } from "@query/ui/EmptyState";
+import {
+  useMutation,
+  useQuery,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { SubteamService } from "@query/contract/gen/query/v1/subteam_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
+import type {
+  SubteamServiceAdminListResponse,
+  SubteamServiceApplicantsResponse,
+  SubteamServiceRosterResponse,
+} from "@query/contract/gen/query/v1/subteam_pb";
 
-type SubteamRow = RouterOutputs["subteam"]["adminList"][number];
-type Applicant = RouterOutputs["subteam"]["applicants"]["applicants"][number];
-type RosterMember = RouterOutputs["subteam"]["roster"][number];
+type SubteamRow = SubteamServiceAdminListResponse["items"][number];
+type Applicant = SubteamServiceApplicantsResponse["applicants"][number];
+type RosterMember = SubteamServiceRosterResponse["items"][number];
 
 const quietAction =
   "text-sm font-semibold text-[var(--text-subtle)] transition-colors hover:text-[var(--text-primary)] disabled:opacity-50 disabled:cursor-not-allowed";
@@ -77,16 +89,21 @@ function SubteamForm({
   subteam?: SubteamRow;
   onDone: () => void;
 }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const readOnly = useReadOnly();
   const [draft, setDraft] = useState(() => draftFrom(subteam));
 
   const onSuccess = async () => {
     onDone();
-    await utils.subteam.adminList.invalidate();
+    await queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: SubteamService.method.adminList,
+        cardinality: undefined,
+      }),
+    });
   };
-  const create = trpc.subteam.create.useMutation({ onSuccess });
-  const update = trpc.subteam.update.useMutation({ onSuccess });
+  const create = useMutation(SubteamService.method.create, { onSuccess });
+  const update = useMutation(SubteamService.method.update, { onSuccess });
   const save = subteam ? update : create;
 
   const setQuestion = (index: number, patch: Partial<QuestionDraft>) =>
@@ -97,7 +114,7 @@ function SubteamForm({
       ),
     }));
 
-  const archived = !!subteam && subteam.archivedAt !== null;
+  const archived = !!subteam && subteam.archivedAt !== undefined;
 
   return (
     <form
@@ -268,7 +285,7 @@ function SubteamForm({
 
       {save.error && (
         <Alert size={13} className="mt-3">
-          {save.error.message}
+          {errorText(save.error)}
         </Alert>
       )}
     </form>
@@ -282,14 +299,19 @@ function SubteamListRow({
   subteam: SubteamRow;
   onReview: () => void;
 }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const readOnly = useReadOnly();
   const [editing, setEditing] = useState(false);
-  const archived = subteam.archivedAt !== null;
+  const archived = subteam.archivedAt !== undefined;
 
-  const setArchived = trpc.subteam.setArchived.useMutation({
+  const setArchived = useMutation(SubteamService.method.setArchived, {
     onSuccess: async () => {
-      await utils.subteam.adminList.invalidate();
+      await queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: SubteamService.method.adminList,
+          cardinality: undefined,
+        }),
+      });
     },
   });
 
@@ -310,7 +332,9 @@ function SubteamListRow({
             <h3 className={itemTitle}>{subteam.name}</h3>
             <SubteamChip
               isOpen={subteam.isOpen}
-              archivedAt={subteam.archivedAt}
+              archivedAt={
+                subteam.archivedAt ? toDate(subteam.archivedAt) : null
+              }
             />
           </div>
           {subteam.summary && (
@@ -350,7 +374,7 @@ function SubteamListRow({
 
       {setArchived.error && (
         <Alert size={13} className="mt-3">
-          {setArchived.error.message}
+          {errorText(setArchived.error)}
         </Alert>
       )}
     </div>
@@ -370,7 +394,9 @@ function ApplicantRow({
   const [note, setNote] = useState("");
   const [writingNote, setWritingNote] = useState(false);
 
-  const decide = trpc.subteam.decide.useMutation({ onSuccess: onChanged });
+  const decide = useMutation(SubteamService.method.decide, {
+    onSuccess: onChanged,
+  });
   const send = (decision: "accepted" | "rejected") =>
     decide.mutate({
       applicationId: applicant.id,
@@ -386,7 +412,9 @@ function ApplicantRow({
         <p className="text-[15px] font-semibold text-[var(--text-primary)]">
           {applicant.name ?? applicant.email}
         </p>
-        <SubteamApplicationChip status={applicant.status} side="admin" />
+        {isApplicationStatus(applicant.status) && (
+          <SubteamApplicationChip status={applicant.status} side="admin" />
+        )}
       </div>
       <p className={`${meta} mt-0.5 break-all`}>
         <a
@@ -395,7 +423,8 @@ function ApplicantRow({
         >
           {applicant.email}
         </a>{" "}
-        · applied {shortDate(applicant.appliedAt)}
+        · applied{" "}
+        {applicant.appliedAt && shortDate(toDate(applicant.appliedAt))}
       </p>
 
       {applicant.answers.length > 0 && (
@@ -468,7 +497,7 @@ function ApplicantRow({
 
       {decide.error && (
         <Alert size={13} className="mt-3">
-          {decide.error.message}
+          {errorText(decide.error)}
         </Alert>
       )}
     </li>
@@ -484,7 +513,7 @@ function RosterRow({
 }) {
   const readOnly = useReadOnly();
   const [confirm, setConfirm] = useState(false);
-  const remove = trpc.subteam.removeMember.useMutation({
+  const remove = useMutation(SubteamService.method.removeMember, {
     onSuccess: onChanged,
   });
 
@@ -496,11 +525,13 @@ function RosterRow({
         </p>
         <p className={`${meta} break-all`}>
           {member.email}
-          {member.decidedAt ? ` · since ${shortDate(member.decidedAt)}` : ""}
+          {member.decidedAt
+            ? ` · since ${shortDate(toDate(member.decidedAt))}`
+            : ""}
         </p>
         {remove.error && (
           <Alert size={13} className="mt-3">
-            {remove.error.message}
+            {errorText(remove.error)}
           </Alert>
         )}
       </div>
@@ -554,6 +585,11 @@ const FILTERS: { value: SubteamApplicationStatus | null; label: string }[] = [
   { value: "removed", label: "Removed" },
 ];
 
+const isApplicationStatus = (
+  value: string,
+): value is SubteamApplicationStatus =>
+  FILTERS.some((option) => option.value === value);
+
 function SubteamReview({
   subteam,
   onBack,
@@ -561,16 +597,17 @@ function SubteamReview({
   subteam: SubteamRow;
   onBack: () => void;
 }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   // Waiting first: that is the queue somebody opened this to work.
   const [filter, setFilter] = useState<SubteamApplicationStatus | null>(
     "pending",
   );
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounced(search, 300);
-  const archived = subteam.archivedAt !== null;
+  const archived = subteam.archivedAt !== undefined;
 
-  const applicants = trpc.subteam.applicants.useQuery(
+  const applicants = useQuery(
+    SubteamService.method.applicants,
     {
       subteamId: subteam.id,
       status: filter ?? undefined,
@@ -578,23 +615,46 @@ function SubteamReview({
     },
     { placeholderData: (previous) => previous },
   );
-  const roster = trpc.subteam.roster.useQuery({ subteamId: subteam.id });
+  const roster = useQuery(SubteamService.method.roster, {
+    subteamId: subteam.id,
+  });
 
   // A decision moves a row between filters, onto the roster, and changes the
   // counts on the list behind this view.
   const refresh = () =>
     Promise.all([
-      utils.subteam.applicants.invalidate({ subteamId: subteam.id }),
-      utils.subteam.roster.invalidate({ subteamId: subteam.id }),
-      utils.subteam.adminList.invalidate(),
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: SubteamService.method.applicants,
+          input: { subteamId: subteam.id },
+          cardinality: undefined,
+        }),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: SubteamService.method.roster,
+          input: { subteamId: subteam.id },
+          cardinality: undefined,
+        }),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: SubteamService.method.adminList,
+          cardinality: undefined,
+        }),
+      }),
     ]);
 
   const counts = applicants.data?.counts;
   const total = counts
-    ? Object.values(counts).reduce((sum, value) => sum + value, 0)
+    ? counts.pending +
+      counts.accepted +
+      counts.rejected +
+      counts.withdrawn +
+      counts.removed
     : null;
   const rows = applicants.data?.applicants ?? [];
-  const members = roster.data ?? [];
+  const members = roster.data?.items ?? [];
 
   return (
     <div className={adminPage}>
@@ -607,7 +667,7 @@ function SubteamReview({
           <h1 className={adminTitle}>{subteam.name}</h1>
           <SubteamChip
             isOpen={subteam.isOpen}
-            archivedAt={subteam.archivedAt}
+            archivedAt={subteam.archivedAt ? toDate(subteam.archivedAt) : null}
           />
         </div>
         {archived && (
@@ -625,7 +685,7 @@ function SubteamReview({
         </div>
         {roster.error ? (
           <Alert size={13} className="mt-3">
-            {roster.error.message}
+            {errorText(roster.error)}
           </Alert>
         ) : members.length > 0 ? (
           <ul className="mt-4 border-t border-[var(--border-subtle)]">
@@ -684,7 +744,7 @@ function SubteamReview({
 
         {applicants.error ? (
           <Alert size={13} className="mt-3">
-            {applicants.error.message}
+            {errorText(applicants.error)}
           </Alert>
         ) : applicants.isPending ? (
           <p className={`${body} mt-6`}>Loading…</p>
@@ -717,7 +777,7 @@ export default function AdminSubteamsPage() {
   const [creating, setCreating] = useState(false);
   const [reviewingId, setReviewingId] = useState<string | null>(null);
 
-  const list = trpc.subteam.adminList.useQuery(undefined, {
+  const list = useQuery(SubteamService.method.adminList, undefined, {
     enabled: !!session,
   });
 
@@ -728,13 +788,13 @@ export default function AdminSubteamsPage() {
       <div className={adminPage}>
         <h1 className={adminTitle}>Subteams</h1>
         <Alert className="mt-3">
-          {list.error.message} Refresh the page to try again.
+          {errorText(list.error)} Refresh the page to try again.
         </Alert>
       </div>
     );
   }
 
-  const rows = list.data ?? [];
+  const rows = list.data?.items ?? [];
   const reviewing = rows.find((row) => row.id === reviewingId);
   if (reviewing) {
     return (
@@ -743,8 +803,8 @@ export default function AdminSubteamsPage() {
   }
 
   // Live ones first; archived stay reachable for their history.
-  const active = rows.filter((row) => row.archivedAt === null);
-  const archived = rows.filter((row) => row.archivedAt !== null);
+  const active = rows.filter((row) => row.archivedAt === undefined);
+  const archived = rows.filter((row) => row.archivedAt !== undefined);
 
   return (
     <div className={adminPage}>

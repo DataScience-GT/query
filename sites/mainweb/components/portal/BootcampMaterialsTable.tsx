@@ -10,14 +10,14 @@ export interface BootcampMaterialRow {
   week: number;
   title: string;
   eventDate: Date | string | null;
-  location: string | null;
-  materialsKey: string | null;
-  materialsFileName: string | null;
-  materialsSizeBytes: number | null;
-  solutionKey: string | null;
-  solutionFileName: string | null;
-  solutionSizeBytes: number | null;
-  recordingUrl: string | null;
+  location?: string | null;
+  materialsKey?: string | null;
+  materialsFileName?: string | null;
+  materialsSizeBytes?: number | null;
+  solutionKey?: string | null;
+  solutionFileName?: string | null;
+  solutionSizeBytes?: number | null;
+  recordingUrl?: string | null;
   isPublished: boolean;
 }
 
@@ -39,7 +39,7 @@ const dateLabel = (date: Date | string | null) =>
       })
     : "TBA";
 
-const fileLabel = (name: string | null, size: number | null) => {
+const fileLabel = (name?: string | null, size?: number | null) => {
   const label = name ?? "Download ZIP";
   if (!size) return label;
   const megabytes = size / (1024 * 1024);

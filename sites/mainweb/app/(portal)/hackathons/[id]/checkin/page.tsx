@@ -1,5 +1,7 @@
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
 import { PrefetchedPage } from "@/components/portal/PrefetchedPage";
 import { decodeHackathonParam } from "@/lib/hackathon-slug";
+import { prefetch } from "@/lib/rpc/server";
 import CheckInPage from "./CheckInPage";
 
 export const metadata = { title: "Check in" };
@@ -12,9 +14,9 @@ export default async function Page({
   const id = decodeHackathonParam((await params).id);
   return (
     <PrefetchedPage
-      reads={(c) => [
-        ["hackathon.getById", { id }, c.hackathon.getById({ id })],
-      ]}
+      reads={() => {
+        prefetch(HackathonService.method.getById, { id });
+      }}
     >
       <CheckInPage />
     </PrefetchedPage>

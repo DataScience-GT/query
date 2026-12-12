@@ -20,7 +20,7 @@ export function GuestWaiting({
   return (
     <main className={deskPage}>
       <p className={deskMeta}>
-        {context.hackathon.name} · Guest judge
+        {context.hackathon?.name} · Guest judge
         {context.judge ? ` · ${context.judge.displayName}` : ""}
       </p>
       <h1 className={`mt-2 ${pageTitle}`}>

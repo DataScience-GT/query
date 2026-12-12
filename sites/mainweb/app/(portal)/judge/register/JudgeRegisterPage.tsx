@@ -4,7 +4,6 @@ import React, { useState } from "react";
 import { useLoginRedirect } from "@/lib/use-login-redirect";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { trpc } from "@/lib/trpc";
 import { FormChipSelect, FormMultiChipSelect } from "@query/ui/FormChipSelect";
 import { FormInput } from "@query/ui/FormInput";
 import { FormTextarea } from "@query/ui/FormTextarea";
@@ -29,6 +28,15 @@ import {
   pageTitle,
   textLink,
 } from "@query/ui/classes";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { JudgeService } from "@query/contract/gen/query/v1/judge_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
 
 const JUDGE_REGISTRATION_STEPS = [
   "Event",
@@ -46,23 +54,37 @@ export default function JudgeRegisterPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
 
-  const { data: hackathons, isLoading } = trpc.hackathon.list.useQuery({});
+  const { data: hackathons, isLoading } = useQuery(
+    HackathonService.method.list,
+    {},
+  );
   // An application or a participant registration for the edition means the
   // form would only end in a refusal from judge.register.
   const signedIn = authStatus === "authenticated";
-  const { data: applications, isLoading: applicationsLoading } =
-    trpc.judge.myApplications.useQuery(undefined, { enabled: signedIn });
-  const { data: registrations, isLoading: registrationsLoading } =
-    trpc.hackathon.myRegistrations.useQuery(undefined, { enabled: signedIn });
-  const utils = trpc.useUtils();
-  const registerMutation = trpc.judge.register.useMutation({
+  const { data: applications, isLoading: applicationsLoading } = useQuery(
+    JudgeService.method.myApplications,
+    undefined,
+    { enabled: signedIn },
+  );
+  const { data: registrations, isLoading: registrationsLoading } = useQuery(
+    HackathonService.method.myRegistrations,
+    undefined,
+    { enabled: signedIn },
+  );
+  const queryClient = useQueryClient();
+  const registerMutation = useMutation(JudgeService.method.register, {
     onSuccess: () => {
       setSuccess(true);
       // Or /judge still offers "Apply to Judge", which now throws "already
       // applied".
-      void utils.judge.myApplications.invalidate();
+      void queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: JudgeService.method.myApplications,
+          cardinality: undefined,
+        }),
+      });
     },
-    onError: (e) => setError(e.message),
+    onError: (e) => setError(errorText(e)),
   });
 
   // Form State
@@ -76,21 +98,32 @@ export default function JudgeRegisterPage() {
   // ?edit=1 reopens the form on the judge's saved application.
   const editRequested =
     searchParams.get("edit") === "1" && !!linkedHackathonId;
-  const { data: saved, isLoading: savedLoading } =
-    trpc.judge.myApplication.useQuery(
-      { hackathonId: linkedHackathonId },
-      { enabled: signedIn && editRequested },
-    );
+  const { data: saved, isLoading: savedLoading } = useQuery(
+    JudgeService.method.myApplication,
+    { hackathonId: linkedHackathonId },
+    { enabled: signedIn && editRequested },
+  );
+  const savedApplication = saved?.value;
   // With no application to edit (an ?edit=1 link for an edition they never
   // applied to), fall back to the ordinary form instead of waiting forever.
-  const editing = editRequested && (savedLoading || !!saved);
-  const updateMutation = trpc.judge.updateMyApplication.useMutation({
+  const editing = editRequested && (savedLoading || !!savedApplication);
+  const updateMutation = useMutation(JudgeService.method.updateMyApplication, {
     onSuccess: () => {
-      void utils.judge.myApplications.invalidate();
-      void utils.judge.myApplication.invalidate();
+      void queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: JudgeService.method.myApplications,
+          cardinality: undefined,
+        }),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: JudgeService.method.myApplication,
+          cardinality: undefined,
+        }),
+      });
       router.push("/judge");
     },
-    onError: (e) => setError(e.message),
+    onError: (e) => setError(errorText(e)),
   });
   const [preferredTrack, setPreferredTrack] = useState("");
   // Null until edited, so the session's name and email fill in whenever it
@@ -113,24 +146,24 @@ export default function JudgeRegisterPage() {
 
   // Copy the saved answers in once. Done during render, not in an effect, so
   // the first paint of the form already shows them.
-  if (editing && saved && !prefilled) {
+  if (editing && savedApplication && !prefilled) {
     setPrefilled(true);
-    setName(saved.name ?? "");
-    setEmail(saved.email ?? "");
-    setPhone(saved.phone ?? "");
-    setCompany(saved.company ?? "");
-    setTitle(saved.title ?? "");
-    setSpecialty(saved.specialty ?? "");
-    setLinkedinUrl(saved.linkedinUrl ?? "");
-    setGithubUrl(saved.githubUrl ?? "");
-    setPreviousExperience(saved.previousExperience ?? "");
-    setWhyJudge(saved.whyJudge ?? "");
-    setDietary(saved.dietaryRestrictions);
-    setPreferredTrack(saved.preferredTrack ?? "");
+    setName(savedApplication.name ?? "");
+    setEmail(savedApplication.email ?? "");
+    setPhone(savedApplication.phone ?? "");
+    setCompany(savedApplication.company ?? "");
+    setTitle(savedApplication.title ?? "");
+    setSpecialty(savedApplication.specialty ?? "");
+    setLinkedinUrl(savedApplication.linkedinUrl ?? "");
+    setGithubUrl(savedApplication.githubUrl ?? "");
+    setPreviousExperience(savedApplication.previousExperience ?? "");
+    setWhyJudge(savedApplication.whyJudge ?? "");
+    setDietary(savedApplication.dietaryRestrictions);
+    setPreferredTrack(savedApplication.preferredTrack ?? "");
     setCanAttend(
-      saved.canAttendInPerson == null
+      savedApplication.canAttendInPerson == null
         ? ""
-        : saved.canAttendInPerson
+        : savedApplication.canAttendInPerson
           ? "Yes"
           : "No",
     );
@@ -157,7 +190,7 @@ export default function JudgeRegisterPage() {
   // *before* recruiting judges, and leaving it out emptied this page with no
   // explanation exactly when organisers were sending the link out.
   const activeHackathons =
-    hackathons?.filter(
+    hackathons?.items.filter(
       // Announced too: judges are recruited before registration opens.
       (h) =>
         h.status === "announced" ||
@@ -183,8 +216,10 @@ export default function JudgeRegisterPage() {
     pickedStep ??
     (activeHackathons.some((h) => h.id === linkedHackathonId) ? 1 : 0);
 
-  const application = applications?.find((a) => a.hackathonId === hackathonId);
-  const isParticipant = !!registrations?.some(
+  const application = applications?.items.find(
+    (a) => a.hackathonId === hackathonId,
+  );
+  const isParticipant = !!registrations?.items.some(
     (r) => r.hackathonId === hackathonId,
   );
 

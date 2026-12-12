@@ -1,11 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { keepPreviousData } from "@tanstack/react-query";
+import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
 import { useDebounced } from "@/components/admin/hackathons/points/use-debounced";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import {
   btnPrimary,
   btnSecondary,
@@ -24,6 +22,7 @@ import {
   deskLabel,
   deskMeta,
   deskStatus,
+  epochMs,
   inOrAt,
   nextPresentation,
   roomPlace,
@@ -31,6 +30,15 @@ import {
 } from "./desk";
 import type { DeskContext, ListedProject, StationKind } from "./desk";
 import { useServerNow } from "./use-server-now";
+import {
+  callUnaryMethod,
+  useQuery,
+  useMutation,
+  useTransport,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { JudgingDeskService } from "@query/contract/gen/query/v1/judging_desk_pb";
+import { errorText } from "@/lib/rpc/errors";
 
 export type QueueFilters = {
   /** Null: the server's pick, the judge's room's challenge or General. */
@@ -78,11 +86,14 @@ function progress(
   }
   if (project.hasDraft) return { tone: "warning", text: "Draft saved" };
   const p = project.presentation;
+  const startsAt = epochMs(p?.startsAt);
+  const endsAt = epochMs(p?.endsAt);
   if (
-    p &&
+    startsAt !== undefined &&
+    endsAt !== undefined &&
     now !== null &&
-    p.startsAt.getTime() <= now &&
-    now < p.endsAt.getTime()
+    startsAt <= now &&
+    now < endsAt
   ) {
     return { tone: "neutral", text: "Presenting now" };
   }
@@ -129,7 +140,8 @@ export function ProjectQueue({
   onPickRoom?: () => void;
 }) {
   const search = useDebounced(filters.search.trim(), 300);
-  const list = trpc.judging.desk.projects.useQuery(
+  const list = useQuery(
+    JudgingDeskService.method.projects,
     {
       hackathonId,
       challengeId: filters.challengeId ?? undefined,
@@ -140,13 +152,23 @@ export function ProjectQueue({
     { refetchInterval: 15_000, placeholderData: keepPreviousData },
   );
   const now = useServerNow(list.data?.serverNow, list.dataUpdatedAt);
-  const utils = trpc.useUtils();
+  const transport = useTransport();
+  const queryClient = useQueryClient();
   // Skipping a project the judge only opened gives it back. A failure changes
   // nothing the judge needs to hear: the hold lapses by itself.
-  const { mutate: release } = trpc.judging.desk.releaseGrading.useMutation({
-    onSettled: () =>
-      void utils.judging.desk.projects.invalidate({ hackathonId }),
-  });
+  const { mutate: release } = useMutation(
+    JudgingDeskService.method.releaseGrading,
+    {
+      onSettled: () =>
+        void queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: JudgingDeskService.method.projects,
+            input: { hackathonId },
+            cardinality: undefined,
+          }),
+        }),
+    },
+  );
   const [finding, setFinding] = useState(false);
   // Where the last "Grade next project" found nothing, and why.
   const [none, setNone] = useState<{
@@ -227,31 +249,36 @@ export function ProjectQueue({
     setNone(null);
     setFindError(null);
     try {
-      const found = await utils.client.judging.desk.nextProject.query({
-        hackathonId,
-        challengeId: filters.challengeId ?? undefined,
-        skip: skipped,
-      });
+      const found = await callUnaryMethod(
+        transport,
+        JudgingDeskService.method.nextProject,
+        {
+          hackathonId,
+          challengeId: filters.challengeId ?? undefined,
+          skip: skipped,
+        },
+      );
+      const foundChallenge = found.challenge ?? challenge;
       // With everything on offer skipped, the skips start over, so trying
       // again later goes back to the first of them: that team may be back.
       onSkips(
-        found.allSkipped ? NO_SKIPS : { skipped, offered: found.entryId },
+        found.allSkipped
+          ? NO_SKIPS
+          : { skipped, offered: found.entryId ?? null },
       );
       if (found.entryId) {
-        onOpen(found.entryId, found.challenge.id);
+        onOpen(found.entryId, foundChallenge.id);
       } else {
         setNone({
-          challengeId: found.challenge.id,
-          label: found.challenge.label,
+          challengeId: foundChallenge.id,
+          label: foundChallenge.label,
           needsRoom: found.needsRoom,
           allSkipped: found.allSkipped,
         });
       }
     } catch (error) {
       setFindError(
-        error instanceof Error && error.message
-          ? error.message
-          : "The next project did not load. Try again.",
+        errorText(error) || "The next project did not load. Try again.",
       );
     } finally {
       setFinding(false);
@@ -272,16 +299,16 @@ export function ProjectQueue({
 
   // Above the filters, so it is the first thing on a phone's screen. It only
   // exists in the judge's own room, which the heading already names.
+  const nextStart = epochMs(next?.presentation?.startsAt) ?? 0;
   const upNext =
     data && challenge && next?.presentation ? (
       <div className={`mb-6 ${object} p-5`}>
-        {now !== null && next.presentation.startsAt.getTime() <= now ? (
+        {now !== null && nextStart <= now ? (
           <p className={deskStatus("accent")}>Presenting now</p>
         ) : (
           <p className={deskStatus("neutral")}>
             Up next
-            {now !== null &&
-              `, ${startsIn(next.presentation.startsAt.getTime() - now)}`}
+            {now !== null && `, ${startsIn(nextStart - now)}`}
           </p>
         )}
         <h2 className={`mt-2 ${itemTitle}`}>{next.title}</h2>
@@ -474,7 +501,8 @@ export function ProjectQueue({
       ) : list.error && !data ? (
         <div role="alert" className="mt-8">
           <p className={body}>
-            {trpcErrorMessage(list.error, "Projects did not load.")}
+            {(list.error ? errorText(list.error) : "") ||
+              "Projects did not load."}
           </p>
           <button
             type="button"
@@ -572,7 +600,7 @@ function RoomFilterNote({
   roomKind,
   onPickRoom,
 }: {
-  filter: "off" | "untimed" | "no-room" | "applied";
+  filter: string;
   challengeLabel: string;
   roomName: string | null;
   roomKind: StationKind;

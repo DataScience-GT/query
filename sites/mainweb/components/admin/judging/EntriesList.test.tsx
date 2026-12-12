@@ -1,9 +1,11 @@
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { createConnectQueryKey } from "@connectrpc/connect-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
 import { EntriesList } from "./EntriesList";
 
-// Rendered to markup with the tRPC hooks stubbed: the web app has no DOM test
+// Rendered to markup with the Connect hooks stubbed: the web app has no DOM test
 // environment, so a mutation's onSuccess is read off the options each hook was
 // given and called directly, rather than through a click.
 
@@ -14,15 +16,14 @@ Object.assign(globalThis, { React });
 type MutationOptions = { onSuccess?: () => void };
 
 const mocks = vi.hoisted(() => ({
-  invalidateJudging: vi.fn(),
-  invalidateResults: vi.fn(),
+  invalidateQueries: vi.fn(),
   options: {} as Record<string, MutationOptions>,
   entry: {
     id: "entry-1",
     source: "portal",
     title: "Tidewater",
-    submissionUrl: null,
-    deletedAt: null,
+    submissionUrl: undefined,
+    deletedAt: undefined,
     prizeIneligible: false,
     appointments: 0,
     completeEvaluations: 0,
@@ -37,50 +38,49 @@ vi.mock("@/lib/use-portal-context", () => ({
   useReadOnly: () => false,
 }));
 
-vi.mock("@/lib/trpc", () => {
-  const mutation = (name: string) => (options: MutationOptions) => {
-    mocks.options[name] = options;
+vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useQuery: (method: { localName: string }) =>
+    method.localName === "listEntries"
+      ? {
+          data: {
+            entries: [mocks.entry],
+            total: 1,
+            page: 1,
+            pageSize: 50,
+          },
+          isLoading: false,
+          isError: false,
+          isPlaceholderData: false,
+          error: null,
+          refetch: () => undefined,
+        }
+      : { data: { challenges: [] } },
+  useMutation: (method: { localName: string }, options: MutationOptions) => {
+    mocks.options[method.localName] = options;
     return {
       isPending: false,
       variables: undefined,
       error: null,
       mutate: () => undefined,
     };
-  };
-  return {
-    trpc: {
-      useUtils: () => ({
-        judging: { invalidate: mocks.invalidateJudging },
-        hackathon: { getResults: { invalidate: mocks.invalidateResults } },
-      }),
-      judging: {
-        admin: {
-          listEntries: {
-            useQuery: () => ({
-              data: {
-                entries: [mocks.entry],
-                total: 1,
-                page: 1,
-                pageSize: 50,
-              },
-              isLoading: false,
-              isError: false,
-              isPlaceholderData: false,
-              error: null,
-              refetch: () => undefined,
-            }),
-          },
-          listChallenges: { useQuery: () => ({ data: { challenges: [] } }) },
-          setEntryChallenges: { useMutation: mutation("setEntryChallenges") },
-          removeEntry: { useMutation: mutation("removeEntry") },
-          restoreEntry: { useMutation: mutation("restoreEntry") },
-          dismissCheckInFlag: { useMutation: mutation("dismissCheckInFlag") },
-          setPrizeEligibility: { useMutation: mutation("setPrizeEligibility") },
-        },
-      },
-    },
-  };
-});
+  },
+}));
+
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useQueryClient: () => ({ invalidateQueries: mocks.invalidateQueries }),
+}));
+
+type Invalidation = {
+  queryKey?: readonly unknown[];
+  predicate?: (query: { queryKey: readonly unknown[] }) => boolean;
+};
+
+const invalidations = () =>
+  mocks.invalidateQueries.mock.calls.map(([filter]) => filter as Invalidation);
+const judging = () => invalidations().filter((call) => call.predicate);
+const results = () => invalidations().filter((call) => call.queryKey);
 
 const succeed = (name: string) => {
   renderToStaticMarkup(
@@ -90,8 +90,7 @@ const succeed = (name: string) => {
 };
 
 beforeEach(() => {
-  mocks.invalidateJudging.mockClear();
-  mocks.invalidateResults.mockClear();
+  mocks.invalidateQueries.mockClear();
   mocks.options = {};
 });
 
@@ -104,8 +103,15 @@ describe("EntriesList public results", () => {
     (name) => {
       succeed(name);
 
-      expect(mocks.invalidateJudging).toHaveBeenCalledTimes(1);
-      expect(mocks.invalidateResults).toHaveBeenCalledTimes(1);
+      expect(judging()).toHaveLength(1);
+      expect(results()).toEqual([
+        {
+          queryKey: createConnectQueryKey({
+            schema: HackathonContentService.method.getResults,
+            cardinality: undefined,
+          }),
+        },
+      ]);
     },
   );
 
@@ -114,8 +120,8 @@ describe("EntriesList public results", () => {
     (name) => {
       succeed(name);
 
-      expect(mocks.invalidateJudging).toHaveBeenCalledTimes(1);
-      expect(mocks.invalidateResults).not.toHaveBeenCalled();
+      expect(judging()).toHaveLength(1);
+      expect(results()).toEqual([]);
     },
   );
 });

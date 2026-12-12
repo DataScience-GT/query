@@ -6,11 +6,16 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { createConnectQueryKey } from "@connectrpc/connect-query";
+import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
 import { InfoTab } from "./InfoTab";
+import type { Transport } from "@connectrpc/connect";
+import type * as ConnectQuery from "@connectrpc/connect-query";
+import type * as ReactQuery from "@tanstack/react-query";
 
 // The registration form is a separate module that InfoTab loads when it is
 // opened, so these run the real InfoTab and the real form together with only
-// the session, router and tRPC hooks stubbed. The form loads its school list
+// the session, router and Connect hooks stubbed. The form loads its school list
 // through React Query, so a real client wraps it, as the portal's does.
 
 Object.assign(globalThis, { React, IS_REACT_ACT_ENVIRONMENT: true });
@@ -20,6 +25,7 @@ Object.assign(globalThis, { React, IS_REACT_ACT_ENVIRONMENT: true });
 vi.setConfig({ testTimeout: 30_000 });
 
 const mocks = vi.hoisted(() => ({
+  transport: {} as Transport,
   fetchRecord: vi.fn(),
   invalidate: vi.fn(),
   onSuccess: {} as Record<string, () => void>,
@@ -52,44 +58,45 @@ vi.mock("next/link", () => ({
   }) => <a href={href}>{children}</a>,
 }));
 
-vi.mock("@/lib/trpc", () => {
-  const mutation = (name: string) => (opts?: { onSuccess?: () => void }) => {
-    if (opts?.onSuccess) mocks.onSuccess[name] = opts.onSuccess;
-    return {
-      isPending: false,
-      isSuccess: false,
-      isError: false,
-      mutate: mocks.mutate[name],
-    };
+vi.mock("@connectrpc/connect-query", async (importOriginal) => {
+  const mutationNames: Record<string, string> = {
+    register: "register",
+    updateMyRegistration: "update",
+    withdrawRegistration: "withdraw",
+    confirmAttendance: "confirm",
   };
-  const query = () => ({ data: undefined, isLoading: false });
-  const invalidate = { invalidate: mocks.invalidate };
   return {
-    trpc: {
-      useUtils: () => ({
-        hackathon: {
-          myParticipantRecord: { fetch: mocks.fetchRecord, ...invalidate },
-          myRegistrations: invalidate,
-          list: invalidate,
-          getById: invalidate,
-        },
-      }),
-      resume: { me: { useQuery: query } },
-      hackathon: {
-        myInterest: { useQuery: query },
-        // No draft on the server, and saves that go nowhere.
-        getMyDraft: { useQuery: () => ({ data: null, isPending: false }) },
-        saveMyDraft: {
-          useMutation: () => ({ mutateAsync: () => Promise.resolve() }),
-        },
-        register: { useMutation: mutation("register") },
-        updateMyRegistration: { useMutation: mutation("update") },
-        withdrawRegistration: { useMutation: mutation("withdraw") },
-        confirmAttendance: { useMutation: mutation("confirm") },
-      },
+    ...(await importOriginal<typeof ConnectQuery>()),
+    useTransport: () => mocks.transport,
+    // No draft on the server, no interest row, no resume.
+    useQuery: () => ({ data: undefined, isLoading: false, isPending: false }),
+    useMutation: (
+      method: { localName: string },
+      opts?: { onSuccess?: () => void },
+    ) => {
+      // No draft on the server, and saves that go nowhere.
+      if (method.localName === "saveMyDraft") {
+        return { mutateAsync: () => Promise.resolve() };
+      }
+      const name = mutationNames[method.localName] ?? method.localName;
+      if (opts?.onSuccess) mocks.onSuccess[name] = opts.onSuccess;
+      return {
+        isPending: false,
+        isSuccess: false,
+        isError: false,
+        mutate: mocks.mutate[name],
+      };
     },
   };
 });
+
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof ReactQuery>()),
+  useQueryClient: () => ({
+    invalidateQueries: mocks.invalidate,
+    fetchQuery: mocks.fetchRecord,
+  }),
+}));
 
 const hackathon = {
   id: "h1",
@@ -231,10 +238,12 @@ describe("InfoTab registration form", () => {
       JSON.stringify({ firstName: "Draft" }),
     );
     mocks.fetchRecord.mockResolvedValue({
-      firstName: "Saved",
-      lastName: "Person",
-      phone: "+15551234567",
-      age: 22,
+      value: {
+        firstName: "Saved",
+        lastName: "Person",
+        phone: "+15551234567",
+        age: 22,
+      },
     });
     await mount({
       isRegistered: true,
@@ -244,8 +253,15 @@ describe("InfoTab registration form", () => {
     await click("Edit application");
 
     expect(mocks.fetchRecord).toHaveBeenCalledWith(
-      { hackathonId: "h1" },
-      { staleTime: 0 },
+      expect.objectContaining({
+        queryKey: createConnectQueryKey({
+          schema: HackathonContentService.method.myParticipantRecord,
+          input: { hackathonId: "h1" },
+          transport: mocks.transport,
+          cardinality: "finite",
+        }),
+        staleTime: 0,
+      }),
     );
     expect(host.textContent).toContain("Personal information");
     expect(field("First name").value).toBe("Saved");
@@ -306,7 +322,7 @@ const savedApplication = {
 };
 
 async function editToLogistics(dates: typeof duringRamadan) {
-  mocks.fetchRecord.mockResolvedValue(savedApplication);
+  mocks.fetchRecord.mockResolvedValue({ value: savedApplication });
   await mount({
     hackathon: { ...hackathon, ...dates },
     isRegistered: true,
@@ -332,8 +348,7 @@ describe("InfoTab fasting question", () => {
 
   it("holds the form at that step until it is answered", async () => {
     mocks.fetchRecord.mockResolvedValue({
-      ...savedApplication,
-      ramadanFasting: null,
+      value: { ...savedApplication, ramadanFasting: undefined },
     });
     await mount({
       hackathon: { ...hackathon, ...duringRamadan },

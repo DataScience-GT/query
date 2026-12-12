@@ -13,10 +13,7 @@ vi.mock("@query/auth", () => ({
   auth: async () => null,
   discordLoginEnabled: () => mocks.discord,
 }));
-vi.mock("@query/api", () => ({
-  appRouter: { createCaller: () => ({}) },
-  createContext: async () => ({}),
-}));
+vi.mock("@/lib/rpc/server", () => ({ load: async () => ({}) }));
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ "user-agent": "Mozilla/5.0" }),
 }));

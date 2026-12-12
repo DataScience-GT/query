@@ -38,7 +38,7 @@ export default async function DocsPage() {
   // undefined without a provider in scope and threw
   // "Cannot destructure property 'status'" — a hard 500 on this route.
   // Only the session context is needed here, not the full portal provider
-  // stack (tRPC / react-query / theme). The session is passed in so the first
+  // stack (Connect / react-query / theme). The session is passed in so the first
   // render already knows it, rather than showing a spinner while the browser
   // asks for the session the server just read.
   return (

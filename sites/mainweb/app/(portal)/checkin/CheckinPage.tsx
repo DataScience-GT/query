@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { LoadingScreen } from "@/components/portal/LoadingScreen";
 import { useEventCheckIn } from "@/components/portal/EventCheckIn";
-import { trpc } from "@/lib/trpc";
 import {
   body,
   btnPrimary,
@@ -15,6 +14,8 @@ import {
   pageDek,
   pageTitle,
 } from "@query/ui/classes";
+import { useQuery } from "@connectrpc/connect-query";
+import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
 
 /**
  * Event check-in for anyone signed in. The Club Portal has the same scanner,
@@ -25,9 +26,13 @@ export default function CheckInPage() {
   const router = useRouter();
   const checkIn = useEventCheckIn();
 
-  const { data: myStats } = trpc.events.myStats.useQuery(undefined, {
-    enabled: !!session,
-  });
+  const { data: myStats } = useQuery(
+    ClubEventService.method.myStats,
+    undefined,
+    {
+      enabled: !!session,
+    },
+  );
 
   // Straight back here after signing in: the QR is on the wall in front of
   // them, and a detour through the dashboard loses it.

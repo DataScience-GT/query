@@ -1,6 +1,6 @@
 "use client";
 
-import type { ParticipantStatus } from "@query/db/constants";
+import type { ParticipantStatus } from "@/lib/db-constants";
 import { sectionRule, status } from "@query/ui/classes";
 import type { Tone } from "@query/ui/classes";
 

@@ -2,7 +2,6 @@
 
 import { useSession } from "next-auth/react";
 import { loginHref } from "@/lib/safe-callback";
-import { trpc } from "@/lib/trpc";
 import { VENUE_TZ } from "@/lib/venue-time";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
@@ -24,6 +23,17 @@ import {
   textLink,
 } from "@query/ui/classes";
 import { FormInput } from "@query/ui/FormInput";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { TeamService } from "@query/contract/gen/query/v1/team_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
+import type { DateLike } from "@/lib/rpc/time";
 
 /**
  * Deadlines are rendered in the event's own time zone, not the viewer's. Half
@@ -42,9 +52,12 @@ const formatMoment = (moment: Date) =>
   });
 
 /** A deadline that never breaks across lines: "EST." alone on a line is unreadable. */
-const Moment = ({ at }: { at: Date }) => (
-  <span className="whitespace-nowrap font-semibold">{formatMoment(at)}</span>
-);
+const Moment = ({ at }: { at?: DateLike }) =>
+  at ? (
+    <span className="whitespace-nowrap font-semibold">
+      {formatMoment(toDate(at))}
+    </span>
+  ) : null;
 
 /** A teammate's view of the form: filed values read as values, not empty fields. */
 const readOnlyField =
@@ -56,7 +69,7 @@ function SubmitPortalContent() {
   const searchParams = useSearchParams();
   const urlHackathonId = searchParams.get("id");
 
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
 
   // Context & State
   const [selectedHackathonId, setSelectedHackathonId] = useState<string>(
@@ -87,8 +100,10 @@ function SubmitPortalContent() {
   const [prefilledFor, setPrefilledFor] = useState("");
 
   // Queries
-  const { data: myRegs, isLoading: loadingRegs } =
-    trpc.hackathon.myRegistrations.useQuery(undefined, {
+  const { data: myRegs, isLoading: loadingRegs } = useQuery(
+    HackathonService.method.myRegistrations,
+    undefined,
+    {
       enabled: !!session,
       // An accepted attendee gets checked in at the venue, which is what
       // unlocks the form. Poll for it only on the event's days, so the page
@@ -96,39 +111,46 @@ function SubmitPortalContent() {
       // the viewer's clock, as the event page does: a badge scanned before
       // doors open still counts.
       refetchInterval: (query) => {
-        const reg = query.state.data?.find(
+        const reg = query.state.data?.items.find(
           (r) => r.hackathonId === selectedHackathonId,
         );
         if (reg?.registrationStatus !== "approved") return false;
-        const startOfDay = (d: Date | string) =>
-          new Date(d).setHours(0, 0, 0, 0);
+        const startOfDay = (d: DateLike) => toDate(d).setHours(0, 0, 0, 0);
         const today = startOfDay(new Date());
-        const started = startOfDay(reg.hackathon.startDate) <= today;
+        const started =
+          !!reg.hackathon?.startDate &&
+          startOfDay(reg.hackathon.startDate) <= today;
         const ended =
-          !!reg.hackathon.endDate && today > startOfDay(reg.hackathon.endDate);
+          !!reg.hackathon?.endDate && today > startOfDay(reg.hackathon.endDate);
         return started && !ended ? 30_000 : false;
       },
-    });
+    },
+  );
 
   // The project a submit would overwrite — the team's entry, or the solo one
   // this participant filed. Reading it from the team alone leaves every solo
   // hacker staring at a blank form over a live submission.
-  const mySubmission = trpc.team.mySubmission.useQuery(
+  const mySubmission = useQuery(
+    TeamService.method.mySubmission,
     { hackathonId: selectedHackathonId },
     { enabled: !!session && !!selectedHackathonId },
   );
+  // Absent when the caller has no project.
+  const submission = mySubmission.data?.value;
 
   // The event's own track and challenge lists. Offering free text instead
   // would be worse than offering nothing: judge assignment matches these
   // strings exactly, so a typo silently removes a project from a judge's pool.
-  const { data: hackathonDetail } = trpc.hackathon.getById.useQuery(
+  const { data: hackathonDetail } = useQuery(
+    HackathonService.method.getById,
     { id: selectedHackathonId },
     { enabled: !!session && !!selectedHackathonId },
   );
 
   // The window the submit mutation gates on. The page never queried it, so the
   // refusal only ever arrived after the form was filled in.
-  const submissionWindow = trpc.team.submissionWindow.useQuery(
+  const submissionWindow = useQuery(
+    TeamService.method.submissionWindow,
     { hackathonId: selectedHackathonId },
     { enabled: !!session && !!selectedHackathonId },
   );
@@ -148,7 +170,9 @@ function SubmitPortalContent() {
     );
 
   // We get the specific registration / team context based on selected hackathon
-  const currentReg = myRegs?.find((r) => r.hackathonId === selectedHackathonId);
+  const currentReg = myRegs?.items.find(
+    (r) => r.hackathonId === selectedHackathonId,
+  );
   // Same gate as TeamsTab: forming a team needs acceptance, and the server
   // refuses anyone else, so the controls are not offered until then.
   const admitted =
@@ -157,7 +181,7 @@ function SubmitPortalContent() {
   // A withdrawn project stays as a draft row, so the row alone is not a
   // submission.
   const hasSubmitted =
-    (!!mySubmission.data && mySubmission.data.status !== "draft") ||
+    (!!submission && submission.status !== "draft") ||
     currentReg?.hasSubmittedProject ||
     projectSubmitted;
   // submitProject and withdrawProject refuse everyone but the captain, so
@@ -165,34 +189,55 @@ function SubmitPortalContent() {
   const readOnly =
     !!currentReg?.team && currentReg.team.captainId !== session?.user?.id;
   // The team list already carries the captain; it is read only to name them.
-  const teamRoster = trpc.team.list.useQuery(
+  const teamRoster = useQuery(
+    TeamService.method.list,
     { hackathonId: selectedHackathonId },
     { enabled: readOnly && !!selectedHackathonId },
   );
-  const captainName = teamRoster.data?.find(
+  const captainName = teamRoster.data?.items.find(
     (t) => t.id === currentReg?.team?.id,
   )?.captain?.name;
 
   // Mutations
-  const submitProject = trpc.team.submitProject.useMutation({
+  const submitProject = useMutation(TeamService.method.submitProject, {
     onSuccess: () => {
-      utils.hackathon.myRegistrations.invalidate();
-      utils.team.mySubmission.invalidate();
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: HackathonService.method.myRegistrations,
+          cardinality: undefined,
+        }),
+      });
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: TeamService.method.mySubmission,
+          cardinality: undefined,
+        }),
+      });
       setError("");
       setSuccessMessage(
         "Project submitted. Judging is in person: your team presents to judges for each challenge, and the event's Judging tab shows where and when.",
       );
       setProjectSubmitted(true);
     },
-    onError: (err) => setError(err.message),
+    onError: (err) => setError(errorText(err)),
   });
 
   // Leaving or disbanding a team refuses while a submission stands and tells
   // the user to withdraw it first, so there has to be a way to do that.
-  const withdrawProject = trpc.team.withdrawProject.useMutation({
+  const withdrawProject = useMutation(TeamService.method.withdrawProject, {
     onSuccess: () => {
-      utils.hackathon.myRegistrations.invalidate();
-      utils.team.mySubmission.invalidate();
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: HackathonService.method.myRegistrations,
+          cardinality: undefined,
+        }),
+      });
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: TeamService.method.mySubmission,
+          cardinality: undefined,
+        }),
+      });
       setError("");
       setProjectSubmitted(false);
       setConfirmWithdraw(false);
@@ -202,23 +247,23 @@ function SubmitPortalContent() {
     },
     onError: (err) => {
       setConfirmWithdraw(false);
-      setError(err.message);
+      setError(errorText(err));
     },
   });
 
   // Still submittable: until 12 hours after the event ends. The default pick
   // and the dropdown use the same rule; defaulting to myRegs[0] could select
   // a past edition the dropdown did not even list.
-  const isActiveReg = (reg: NonNullable<typeof myRegs>[number]) =>
-    reg.hackathon.endDate
+  const isActiveReg = (reg: NonNullable<typeof myRegs>["items"][number]) =>
+    reg.hackathon?.endDate
       ? new Date(
-          new Date(reg.hackathon.endDate).getTime() + 12 * 60 * 60 * 1000,
-        // oxlint-disable-next-line react/purity
+          toDate(reg.hackathon.endDate).getTime() + 12 * 60 * 60 * 1000,
+          // oxlint-disable-next-line react/purity
         ) >= new Date()
       : true;
 
-  if (!selectedHackathonId && myRegs && myRegs.length > 0) {
-    const firstReg = myRegs.find(isActiveReg);
+  if (!selectedHackathonId && myRegs && myRegs.items.length > 0) {
+    const firstReg = myRegs.items.find(isActiveReg);
     if (firstReg) {
       setSelectedHackathonId(firstReg.hackathonId);
     }
@@ -233,7 +278,7 @@ function SubmitPortalContent() {
     !mySubmission.isPending &&
     prefilledFor !== selectedHackathonId
   ) {
-    const p = mySubmission.data;
+    const p = submission;
     setProjectName(p?.name ?? "");
     setProjectDesc(p?.description ?? "");
     setGithubUrl(p?.githubUrl ?? "");
@@ -254,7 +299,7 @@ function SubmitPortalContent() {
     return null;
   }
 
-  const activeRegs = myRegs?.filter(isActiveReg) || [];
+  const activeRegs = myRegs?.items.filter(isActiveReg) || [];
   // One live event is already named by the kicker; the picker earns its place
   // only when there is something to choose.
   const showEventPicker =
@@ -283,15 +328,16 @@ function SubmitPortalContent() {
       </Link>
 
       <header className="mt-2">
-        {currentReg && <p className={kicker}>{currentReg.hackathon.name}</p>}
+        {currentReg?.hackathon && (
+          <p className={kicker}>{currentReg.hackathon.name}</p>
+        )}
         <h1 className={`mt-1 ${pageTitle}`}>Submit your project</h1>
       </header>
 
-      {!myRegs || myRegs.length === 0 ? (
+      {!myRegs || myRegs.items.length === 0 ? (
         <section className="mt-10 border-t border-[var(--border-subtle)] pt-6">
           <p className={body}>
-            Once you register for a hackathon, you can submit your project
-            here.
+            Once you register for a hackathon, you can submit your project here.
           </p>
           <Link href="/hackathons" className={`mt-4 ${btnPrimary}`}>
             Browse hackathons
@@ -323,7 +369,7 @@ function SubmitPortalContent() {
                   </option>
                   {activeRegs.map((r) => (
                     <option key={r.hackathonId} value={r.hackathonId}>
-                      {r.hackathon.name}
+                      {r.hackathon?.name}
                     </option>
                   ))}
                 </select>
@@ -633,9 +679,7 @@ function SubmitPortalContent() {
               <div className="space-y-4 border-t border-[var(--border-subtle)] pt-6 empty:hidden">
                 {/* Feedback lands beside the button that was tapped, not in
                     the notices above the form. */}
-                {error && (
-                  <Alert rule>{error}</Alert>
-                )}
+                {error && <Alert rule>{error}</Alert>}
 
                 {successMessage && (
                   <div

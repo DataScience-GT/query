@@ -1,0 +1,305 @@
+syntax = "proto3";
+
+package query.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "query/v1/options.proto";
+
+// AdminService is the staff roster and the numbers the admin analytics pages
+// read. Roles are a super admin's to give, with one exception: anyone on the
+// admin team may grant and revoke the volunteer tier, which scans badges and
+// nothing else. Anything that touches another role, or hands out permissions,
+// answers "Super admin access required" to a plain admin.
+//
+// Every write evicts the admin: namespace, as the TypeScript did through its
+// namespace fallback, and the handler also forgets the person's portal context
+// and the staff list.
+service AdminService {
+  // IsAdmin says whether the caller is full staff, with their role and
+  // permissions (tRPC admin.isAdmin). A lapsed term answers as no role at all.
+  rpc IsAdmin(AdminServiceIsAdminRequest) returns (AdminServiceIsAdminResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // AnalyticsOverview is the headline counts of the analytics page, kept 15
+  // seconds because the page polls (tRPC admin.analyticsOverview).
+  rpc AnalyticsOverview(AdminServiceAnalyticsOverviewRequest) returns (AdminServiceAnalyticsOverviewResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // HackathonLive is the same counts the Prometheus gauges carry, for each
+  // edition that is open, closed or in progress (tRPC admin.hackathonLive).
+  rpc HackathonLive(AdminServiceHackathonLiveRequest) returns (AdminServiceHackathonLiveResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // Growth is twelve months of membership joins and the bootcamp terms, for the
+  // Insights page (tRPC admin.growth).
+  rpc Growth(AdminServiceGrowthRequest) returns (AdminServiceGrowthResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // List is the staff roster, newest first, at most 100 (tRPC admin.list).
+  rpc List(AdminServiceListRequest) returns (AdminServiceListResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // FindUserByEmail finds the person a role is about to be granted to, by their
+  // exact sign-in address (tRPC admin.findUserByEmail). A bug tester is refused:
+  // confirming that an address has an account is not a read they need.
+  rpc FindUserByEmail(AdminServiceFindUserByEmailRequest) returns (AdminServiceFindUserByEmailResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // Create grants a role (tRPC admin.create). A volunteer who is linked to
+  // Discord gets the role there at once.
+  rpc Create(AdminServiceCreateRequest) returns (AdminServiceCreateResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "admin:*";
+  }
+
+  // Update changes a role, its permissions, whether it is switched on and when
+  // its term ends (tRPC admin.update). The last live super admin cannot be
+  // removed, and nobody changes their own role or switches off their own row.
+  rpc Update(AdminServiceUpdateRequest) returns (AdminServiceUpdateResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "admin:*";
+  }
+
+  // Remove takes a role away for good (tRPC admin.remove). Nobody removes their
+  // own row.
+  rpc Remove(AdminServiceRemoveRequest) returns (AdminServiceRemoveResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "admin:*";
+  }
+}
+
+message AdminServiceIsAdminRequest {}
+
+message AdminServiceIsAdminResponse {
+  // Full staff: a volunteer and a bug tester hold a role but are not.
+  bool is_admin = 1;
+  // Absent for nobody, and for a term that has run out.
+  optional string role = 2;
+  // Empty unless the caller is full staff.
+  repeated string permissions = 3;
+}
+
+message AdminServiceAnalyticsOverviewRequest {}
+
+message AdminServiceAnalyticsOverviewResponse {
+  int32 total_participants = 1;
+  // Club events, not bootcamp sessions.
+  int32 total_events = 2;
+  // Editions that are open or in progress.
+  int32 total_hackathons = 3;
+  // The sum of the two below, kept for a caller that knew only the blended number.
+  int32 checkins_today = 4;
+  // Hackathon badge scans since midnight in Atlanta.
+  int32 badge_scans_today = 5;
+  // Club door check-ins since midnight in Atlanta.
+  int32 door_checkins_today = 6;
+}
+
+message AdminServiceHackathonLiveRequest {}
+
+message AdminServiceHackathonLiveResponse {
+  repeated AdminServiceLiveHackathon items = 1;
+}
+
+message AdminServiceLiveHackathon {
+  string edition = 1;
+  string phase = 2;
+  bool judging_active = 3;
+  int32 projects = 4;
+  // Badge scans since midnight in Atlanta, not club door check-ins.
+  int32 checkins_today = 5;
+  int32 judging_projects = 6;
+  int32 votes = 7;
+  // Registrations by status, every status present.
+  map<string, int32> participants = 8;
+}
+
+message AdminServiceGrowthRequest {}
+
+message AdminServiceGrowthResponse {
+  // The last twelve months in UTC, oldest first.
+  repeated AdminServiceGrowthMonth months = 1;
+  // Bootcamp terms, oldest first.
+  repeated AdminServiceTermEnrollment terms = 2;
+  AdminServiceGrowthTotals totals = 3;
+}
+
+message AdminServiceGrowthMonth {
+  // "2026-09".
+  string month = 1;
+  int32 joined = 2;
+  int32 joined_bootcamp = 3;
+  // Everyone who had joined by the end of the month.
+  int32 members = 4;
+  int32 bootcamp_members = 5;
+}
+
+message AdminServiceTermEnrollment {
+  string term = 1;
+  int32 enrolled = 2;
+}
+
+message AdminServiceGrowthTotals {
+  int32 members = 1;
+  // Switched on and not past the end date.
+  int32 active_members = 2;
+  int32 bootcamp_all_time = 3;
+  int32 bootcamp_this_term = 4;
+  string current_term = 5;
+}
+
+message AdminServiceListRequest {}
+
+message AdminServiceListResponse {
+  repeated AdminServiceListedAdmin items = 1;
+}
+
+message AdminServiceListedAdmin {
+  string id = 1;
+  string user_id = 2;
+  string role = 3;
+  repeated string permissions = 4;
+  bool is_active = 5;
+  // Absent is a standing appointment.
+  optional google.protobuf.Timestamp expires_at = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+  AdminServiceUser user = 9;
+}
+
+message AdminServiceUser {
+  string id = 1;
+  optional string name = 2;
+  string email = 3;
+  optional string image = 4;
+}
+
+message AdminServiceFindUserByEmailRequest {
+  // A sign-in address, at most 255 characters once trimmed. The handler checks
+  // it, because zod trimmed before it checked.
+  string email = 1;
+}
+
+message AdminServiceFindUserByEmailResponse {
+  // Absent when no account uses the address.
+  AdminServiceFoundUser user = 1;
+}
+
+message AdminServiceFoundUser {
+  string id = 1;
+  optional string name = 2;
+  string email = 3;
+  optional string image = 4;
+  // The person's admin row, when they already have one.
+  optional AdminServiceExistingRole existing_role = 5;
+}
+
+message AdminServiceExistingRole {
+  string id = 1;
+  string role = 2;
+  bool is_active = 3;
+  optional google.protobuf.Timestamp expires_at = 4;
+}
+
+// AdminServicePermissions is a list of permissions as the request names it. It is
+// a message so that an empty list is not the same as none: a plain admin may
+// grant the volunteer tier only while naming no permissions at all, and an update
+// that names an empty list clears them.
+message AdminServicePermissions {
+  repeated string items = 1 [(buf.validate.field).repeated = {
+    max_items: 50
+    items: { string: { max_len: 100 } }
+  }];
+}
+
+message AdminServiceCreateRequest {
+  string user_id = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 255
+  }];
+  // "volunteer" is the check-in desk tier: it scans badges and nothing else.
+  // "bug_tester" is read-only QA.
+  string role = 2 [(buf.validate.field).string = {
+    in: [
+      "super_admin",
+      "admin",
+      "moderator",
+      "volunteer",
+      "bug_tester"
+    ]
+  }];
+  optional AdminServicePermissions permissions = 3;
+  // The end of a fixed-term appointment. Absent is a standing one.
+  optional google.protobuf.Timestamp expires_at = 4;
+}
+
+// The new row.
+message AdminServiceCreateResponse {
+  string id = 1;
+  string user_id = 2;
+  string role = 3;
+  repeated string permissions = 4;
+  bool is_active = 5;
+  optional google.protobuf.Timestamp expires_at = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+}
+
+message AdminServiceUpdateRequest {
+  option (buf.validate.message).cel = {
+    id: "admin.set_and_clear"
+    message: "The end date cannot be set and cleared in one update"
+    expression: "!(has(this.expires_at) && this.clear_expires_at)"
+  };
+  string admin_id = 1 [(buf.validate.field).string.uuid = true];
+  // The same set as Create, so a volunteer can be promoted back.
+  optional string role = 2 [(buf.validate.field).string = {
+    in: [
+      "super_admin",
+      "admin",
+      "moderator",
+      "volunteer",
+      "bug_tester"
+    ]
+  }];
+  // Absent leaves them as they are; an empty list clears them.
+  optional AdminServicePermissions permissions = 3;
+  optional bool is_active = 4;
+  // How a term is renewed. Absent leaves it alone, and clear_expires_at makes
+  // the appointment standing. Naming both is refused.
+  optional google.protobuf.Timestamp expires_at = 5;
+  bool clear_expires_at = 6;
+}
+
+// The updated row.
+message AdminServiceUpdateResponse {
+  string id = 1;
+  string user_id = 2;
+  string role = 3;
+  repeated string permissions = 4;
+  bool is_active = 5;
+  optional google.protobuf.Timestamp expires_at = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+}
+
+message AdminServiceRemoveRequest {
+  string admin_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message AdminServiceRemoveResponse {
+  bool success = 1;
+}

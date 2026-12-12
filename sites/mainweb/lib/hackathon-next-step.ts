@@ -1,3 +1,5 @@
+import { toDate } from "@/lib/rpc/time";
+import type { DateLike } from "@/lib/rpc/time";
 import { hackathonPathSegment } from "./hackathon-slug";
 import { VENUE_TZ, venueDayNumber } from "./venue-time";
 import { eventDay, eventMoment } from "../components/hackathon/judging/event-time";
@@ -31,8 +33,6 @@ export type HackathonNextStep = {
   href: string;
 };
 
-type DateLike = Date | string;
-
 export type NextStepHackathon = {
   id: string;
   name: string;
@@ -44,10 +44,10 @@ export type NextStepHackathon = {
 
 /** The parts of a judging itinerary appointment the strip reads. */
 type NextStepAppointment = {
-  startsAt: DateLike;
-  endsAt: DateLike;
-  room: string | null;
-  building: string | null;
+  startsAt?: DateLike;
+  endsAt?: DateLike;
+  room?: string | null;
+  building?: string | null;
   status: string;
 };
 
@@ -58,7 +58,7 @@ export type NextStepInput = {
   registrationStatus: string | null | undefined;
   hasTeam: boolean;
   /** `team.submissionWindow`; leave out while it is loading or not needed. */
-  submissionWindow?: { opensAt: DateLike; closesAt: DateLike } | null;
+  submissionWindow?: { opensAt?: DateLike; closesAt?: DateLike } | null;
   /** Whether their project is filed (see `projectSubmitted`). */
   submitted?: boolean;
   /**
@@ -66,7 +66,7 @@ export type NextStepInput = {
    * hold a place on, which may have come from Devpost rather than /submit.
    */
   itinerary?: {
-    entry: { id: string } | null;
+    entry?: { id: string } | null;
     appointments: readonly NextStepAppointment[];
   } | null;
   /** `hackathon.getResults` came back with rows. */
@@ -167,18 +167,14 @@ export function nextStepQueries(input: {
 function upcomingSlot(
   appointments: readonly NextStepAppointment[],
   now: Date,
-): NextStepAppointment | null {
-  let next: NextStepAppointment | null = null;
-  for (const appointment of appointments) {
-    if (appointment.status === "complete") continue;
-    if (new Date(appointment.endsAt).getTime() <= now.getTime()) continue;
-    if (
-      !next ||
-      new Date(appointment.startsAt).getTime() <
-        new Date(next.startsAt).getTime()
-    ) {
-      next = appointment;
-    }
+): { slot: NextStepAppointment; startsAt: Date } | null {
+  let next: { slot: NextStepAppointment; startsAt: Date } | null = null;
+  for (const slot of appointments) {
+    // A slot with no times is not one a hacker can be told to show up for.
+    if (slot.status === "complete" || !slot.startsAt || !slot.endsAt) continue;
+    if (toDate(slot.endsAt).getTime() <= now.getTime()) continue;
+    const startsAt = toDate(slot.startsAt);
+    if (!next || startsAt < next.startsAt) next = { slot, startsAt };
   }
   return next;
 }
@@ -192,7 +188,7 @@ export function hackathonNextStep(
 
   if (!registrationStatus) {
     const deadline = hackathon.registrationDeadline
-      ? new Date(hackathon.registrationDeadline)
+      ? toDate(hackathon.registrationDeadline)
       : null;
     if (hackathon.status !== "open" || (deadline && now > deadline)) {
       return null;
@@ -285,7 +281,7 @@ export function hackathonNextStep(
       label: "Show your pass at check-in",
       detail:
         startOfDay(hackathon.startDate) > startOfDay(now)
-          ? `The event starts ${eventDay(new Date(hackathon.startDate))}.`
+          ? `The event starts ${eventDay(toDate(hackathon.startDate))}.`
           : "Have it scanned at the door.",
       href: tab("SCHEDULE"),
     };
@@ -293,8 +289,8 @@ export function hackathonNextStep(
 
   // Checked in.
   const window = input.submissionWindow;
-  const opensAt = window ? new Date(window.opensAt) : null;
-  const closesAt = window ? new Date(window.closesAt) : null;
+  const opensAt = window?.opensAt ? toDate(window.opensAt) : null;
+  const closesAt = window?.closesAt ? toDate(window.closesAt) : null;
   const appointments = input.itinerary?.appointments ?? [];
   // A place in judging means a project is filed, however it got there.
   const hasEntry = input.submitted === true || !!input.itinerary?.entry;
@@ -333,9 +329,9 @@ export function hackathonNextStep(
     };
   }
 
-  const slot = upcomingSlot(appointments, now);
-  if (slot) {
-    const startsAt = new Date(slot.startsAt);
+  const upcoming = upcomingSlot(appointments, now);
+  if (upcoming) {
+    const { slot, startsAt } = upcoming;
     const place = [slot.room, slot.building].filter(Boolean).join(", ");
     return {
       step: "judging",
@@ -365,8 +361,8 @@ export function hackathonNextStep(
  */
 export function discordStep(
   data:
-    | { enabled: boolean; linked: boolean; roles: { hacker: boolean } }
+    | { enabled: boolean; linked: boolean; roles?: { hacker: boolean } }
     | undefined,
 ): { linked: boolean } | null {
-  return data?.enabled && data.roles.hacker ? { linked: data.linked } : null;
+  return data?.enabled && data.roles?.hacker ? { linked: data.linked } : null;
 }

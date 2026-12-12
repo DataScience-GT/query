@@ -1,5 +1,11 @@
 import { venueFormat } from "@/lib/venue-time";
-import type { SubteamApplicationStatus } from "@query/db";
+import type { DateLike } from "@/lib/rpc/time";
+export type SubteamApplicationStatus =
+  | "pending"
+  | "accepted"
+  | "rejected"
+  | "withdrawn"
+  | "removed";
 import { status as statusClass } from "@query/ui/classes";
 import type { Tone } from "@query/ui/classes";
 
@@ -23,13 +29,19 @@ const applicationTones: Record<
   },
 };
 
+// The contract carries a status as a plain string.
+const isApplicationStatus = (
+  status: string,
+): status is SubteamApplicationStatus => status in applicationTones;
+
 export function SubteamApplicationChip({
   status,
   side = "member",
 }: {
-  status: SubteamApplicationStatus;
+  status: string;
   side?: "member" | "admin";
 }) {
+  if (!isApplicationStatus(status)) return null;
   const tone = applicationTones[status];
   return (
     <span className={`${statusClass(tone.tone)} shrink-0`}>{tone[side]}</span>
@@ -42,10 +54,10 @@ export function SubteamChip({
   archivedAt,
 }: {
   isOpen: boolean;
-  archivedAt: Date | string | null;
+  archivedAt?: DateLike | null;
 }) {
   const [label, tone]: [string, Tone] =
-    archivedAt !== null
+    archivedAt != null
       ? ["Archived", "neutral"]
       : isOpen
         ? ["Taking applications", "accent"]
@@ -53,9 +65,11 @@ export function SubteamChip({
   return <span className={`${statusClass(tone)} shrink-0`}>{label}</span>;
 }
 
-export const shortDate = (value: Date | string) =>
-  venueFormat(value, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
+export const shortDate = (value?: DateLike) =>
+  value
+    ? venueFormat(value, {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      })
+    : "—";

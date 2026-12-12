@@ -1,4 +1,6 @@
+import { AdminService } from "@query/contract/gen/query/v1/admin_pb";
 import { PrefetchedPage } from "@/components/portal/PrefetchedPage";
+import { prefetch } from "@/lib/rpc/server";
 import AnalyticsPage from "./AnalyticsPage";
 
 export const metadata = { title: "Club growth" };
@@ -6,11 +8,11 @@ export const metadata = { title: "Club growth" };
 export default function Page() {
   return (
     <PrefetchedPage
-      reads={(c) => [
-        ["admin.analyticsOverview", undefined, c.admin.analyticsOverview()],
-        ["admin.hackathonLive", undefined, c.admin.hackathonLive()],
-        ["admin.growth", undefined, c.admin.growth()],
-      ]}
+      reads={() => {
+        prefetch(AdminService.method.analyticsOverview, {});
+        prefetch(AdminService.method.hackathonLive, {});
+        prefetch(AdminService.method.growth, {});
+      }}
     >
       <AnalyticsPage />
     </PrefetchedPage>

@@ -5,9 +5,6 @@ import { useParams } from "next/navigation";
 import { createPortal } from "react-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { Printer } from "lucide-react";
-import type { RouterOutputs } from "@query/api";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { useIsClient } from "@/lib/use-is-client";
 import {
   adminPage,
@@ -19,8 +16,12 @@ import {
   object,
   pageDek,
 } from "@query/ui/classes";
+import { useQuery } from "@connectrpc/connect-query";
+import { JudgingAdminService } from "@query/contract/gen/query/v1/judging_admin_pb";
+import type { JudgingAdminServiceListRoomsResponse } from "@query/contract/gen/query/v1/judging_admin_pb";
+import { errorText } from "@/lib/rpc/errors";
 
-type Room = RouterOutputs["judging"]["admin"]["listRooms"]["rooms"][number];
+type Room = JudgingAdminServiceListRoomsResponse["rooms"][number];
 
 // Every live room and table QR, ready to print for each door or each table's
 // judges. The portal's sidebar and header would print too, so the sheet
@@ -40,11 +41,13 @@ export default function RoomQrSheetPage() {
   const hackathonId = params?.hackathonId ?? "";
   const isClient = useIsClient();
 
-  const overview = trpc.judging.admin.overview.useQuery(
+  const overview = useQuery(
+    JudgingAdminService.method.overview,
     { hackathonId },
     { enabled: !!hackathonId },
   );
-  const rooms = trpc.judging.admin.listRooms.useQuery(
+  const rooms = useQuery(
+    JudgingAdminService.method.listRooms,
     { hackathonId },
     { enabled: !!hackathonId },
   );
@@ -52,7 +55,7 @@ export default function RoomQrSheetPage() {
   const active = (rooms.data?.rooms ?? []).filter((r) => !r.archivedAt);
   const printable = active.filter((r) => r.link);
   const missing = active.filter((r) => !r.link);
-  const edition = overview.data?.hackathon.name ?? "";
+  const edition = overview.data?.hackathon?.name ?? "";
 
   return (
     <div className={adminPage}>
@@ -65,9 +68,7 @@ export default function RoomQrSheetPage() {
       </Link>
       <header className="mt-4 mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className={adminTitle}>
-            Judging QR codes
-          </h1>
+          <h1 className={adminTitle}>Judging QR codes</h1>
           <p className={pageDek}>
             One room or table per page. Tape each room&apos;s sheet by its door,
             and hand each table&apos;s to its judges rather than leaving it on
@@ -81,7 +82,8 @@ export default function RoomQrSheetPage() {
           className={`${btnPrimary} shrink-0`}
         >
           <Printer size={16} strokeWidth={1.75} aria-hidden="true" />
-          Print {printable.length === 1 ? "1 sheet" : `${printable.length} sheets`}
+          Print{" "}
+          {printable.length === 1 ? "1 sheet" : `${printable.length} sheets`}
         </button>
       </header>
 
@@ -90,10 +92,8 @@ export default function RoomQrSheetPage() {
       ) : rooms.isError ? (
         <div className="space-y-4">
           <p className={body}>
-            {trpcErrorMessage(
-              rooms.error,
-              "Could not load the rooms and tables.",
-            )}
+            {(rooms.error ? errorText(rooms.error) : "") ||
+              "Could not load the rooms and tables."}
           </p>
           <button
             type="button"

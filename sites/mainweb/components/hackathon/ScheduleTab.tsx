@@ -4,7 +4,6 @@ import { VENUE_TZ } from "@query/core";
 import { venueDayNumber } from "@/lib/venue-time";
 import React from "react";
 import Link from "next/link";
-import { trpc } from "@/lib/trpc";
 import { QRCodeSVG } from "qrcode.react";
 import { Lock } from "lucide-react";
 import { Skeleton } from "@query/ui/Skeleton";
@@ -24,6 +23,12 @@ import {
   venueDayTime,
   venueTime,
 } from "@/components/hackathon/points/format";
+import { useQuery } from "@connectrpc/connect-query";
+import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
+import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
+import type { DateLike } from "@/lib/rpc/time";
 
 // The event runs in Atlanta; pinning the zone keeps every viewer, and the
 // server render, on the venue's clock rather than the browser's.
@@ -70,37 +75,40 @@ export function ScheduleTab({
 }: {
   hackathonId: string;
   isRegistered: boolean;
-  startDate: Date | string;
-  endDate: Date | string;
+  startDate: DateLike;
+  endDate: DateLike;
   pointsTabShown: boolean;
   /** A Hacklytics hacker's own flower: it themes the pass. */
   bloom?: PassBloom | null;
 }) {
   const {
-    data: events,
+    data: eventsData,
     isLoading: eventsLoading,
     isError: eventsError,
     error,
     refetch,
-  } = trpc.hackathon.getEvents.useQuery({ hackathonId });
-  const { data: myRecord, isLoading: recordLoading } =
-    trpc.hackathon.myParticipantRecord.useQuery(
-      { hackathonId },
-      {
-        enabled: isRegistered,
-        // An accepted hacker is waiting on the door scan. While the event
-        // runs, re-read so the pass flips to checked in without a reload.
-        refetchInterval: (query) => {
-          // Day granularity, on the venue's calendar: the last day counts all day.
-          const today = venueDayNumber(new Date());
-          return query.state.data?.registrationStatus === "approved" &&
-            venueDayNumber(startDate) <= today &&
-            today <= venueDayNumber(endDate)
-            ? 30_000
-            : false;
-        },
+  } = useQuery(HackathonCheckInService.method.getEvents, { hackathonId });
+  const { data: myRecordData, isLoading: recordLoading } = useQuery(
+    HackathonContentService.method.myParticipantRecord,
+    { hackathonId },
+    {
+      enabled: isRegistered,
+      // An accepted hacker is waiting on the door scan. While the event
+      // runs, re-read so the pass flips to checked in without a reload.
+      refetchInterval: (query) => {
+        // Day granularity, on the venue's calendar: the last day counts all day.
+        const today = venueDayNumber(new Date());
+        return query.state.data?.value?.registrationStatus === "approved" &&
+          venueDayNumber(startDate) <= today &&
+          today <= venueDayNumber(endDate)
+          ? 30_000
+          : false;
       },
-    );
+    },
+  );
+
+  const events = eventsData?.items;
+  const myRecord = myRecordData?.value;
 
   // Null on the server and while hydrating, so the first client render agrees
   // with the server's; past and live rows only show once the clock is known.
@@ -138,13 +146,30 @@ export function ScheduleTab({
   type Event = NonNullable<typeof events>[number];
   const days: {
     day: string;
-    rows: { start: string; end: string; event: Event }[];
+    rows: {
+      start: string;
+      end: string;
+      startsAt: number;
+      endsAt: number;
+      event: Event;
+    }[];
   }[] = [];
   for (const event of events ?? []) {
-    const { day, start, end } = formatEventTime(event.startTime, event.endTime);
+    // Go always sets both; an event without them has no day to sit under.
+    if (!event.startTime || !event.endTime) continue;
+    const startsAt = toDate(event.startTime);
+    const endsAt = toDate(event.endTime);
+    const { day, start, end } = formatEventTime(startsAt, endsAt);
+    const row = {
+      start,
+      end,
+      startsAt: startsAt.getTime(),
+      endsAt: endsAt.getTime(),
+      event,
+    };
     const last = days[days.length - 1];
-    if (last && last.day === day) last.rows.push({ start, end, event });
-    else days.push({ day, rows: [{ start, end, event }] });
+    if (last && last.day === day) last.rows.push(row);
+    else days.push({ day, rows: [row] });
   }
 
   return (
@@ -231,7 +256,7 @@ export function ScheduleTab({
         ) : eventsError ? (
           <div className="flex flex-col items-start gap-4 border-t border-[var(--border-subtle)] pt-5">
             <p className="text-[15px] text-[var(--danger)]">
-              Couldn&apos;t load the schedule. {error.message}
+              Couldn&apos;t load the schedule. {errorText(error)}
             </p>
             <button
               type="button"
@@ -254,13 +279,9 @@ export function ScheduleTab({
                   {day}
                 </h4>
                 <ul>
-                  {rows.map(({ start, end, event }) => {
-                    const past =
-                      now !== null && new Date(event.endTime).getTime() <= now;
-                    const live =
-                      now !== null &&
-                      !past &&
-                      new Date(event.startTime).getTime() <= now;
+                  {rows.map(({ start, end, startsAt, endsAt, event }) => {
+                    const past = now !== null && endsAt <= now;
+                    const live = now !== null && !past && startsAt <= now;
                     return (
                       <li
                         key={event.id}

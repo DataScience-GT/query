@@ -2,7 +2,6 @@
 
 import { venueFormat } from "@/lib/venue-time";
 import Link from "next/link";
-import { trpc } from "@/lib/trpc";
 import {
   READ_ONLY_TITLE,
   usePortalContext,
@@ -26,29 +25,27 @@ import { EmptyState } from "@query/ui/EmptyState";
 import { Skeleton } from "@query/ui/Skeleton";
 import { adminHackathonPath } from "@/lib/hackathon-slug";
 import { STATUS_PILL } from "@/components/admin/hackathons/constants";
-import type { HackathonStatus } from "@query/db/constants";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import type { HackathonServiceHackathon } from "@query/contract/gen/query/v1/hackathon_pb";
+import { errorText } from "@/lib/rpc/errors";
+import { useQueryClient } from "@tanstack/react-query";
 
 export function HackathonCard({
   hackathon,
   onEdit,
   onStatusChange,
 }: {
-  hackathon: {
-    id: string;
-    name: string;
-    description?: string | null;
-    location?: string | null;
-    startDate: Date | string;
-    endDate: Date | string;
-    status: HackathonStatus;
-    isPublic: boolean;
-    currentParticipants: number;
-    maxParticipants?: number | null;
-  };
+  hackathon: HackathonServiceHackathon;
   onEdit: () => void;
-  onStatusChange: (s: HackathonStatus) => void;
+  onStatusChange: (s: string) => void;
 }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const readOnly = useReadOnly();
   const { data: portalContext } = usePortalContext();
   // hackathon.delete is super-admin only; other staff would only meet the refusal.
@@ -61,27 +58,40 @@ export function HackathonCard({
       ? (hackathon.currentParticipants / hackathon.maxParticipants) * 100
       : null;
 
-  const { data: events, isLoading: eventsLoading } =
-    trpc.hackathon.getEvents.useQuery({ hackathonId: hackathon.id });
-  const { data: interestCount } = trpc.hackathon.interestCount.useQuery(
+  const { data: events, isLoading: eventsLoading } = useQuery(
+    HackathonCheckInService.method.getEvents,
+    { hackathonId: hackathon.id },
+  );
+  const { data: interestCount } = useQuery(
+    HackathonService.method.interestCount,
     { hackathonId: hackathon.id },
     { enabled: hackathon.status === "announced" },
   );
 
-  const updateMutation = trpc.hackathon.update.useMutation({
+  const updateMutation = useMutation(HackathonService.method.update, {
     onSuccess: () => {
-      utils.hackathon.listAll.invalidate();
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: HackathonService.method.listAll,
+          cardinality: undefined,
+        }),
+      });
       onStatusChange(hackathon.status);
     },
   });
 
-  const deleteMutation = trpc.hackathon.delete.useMutation({
+  const deleteMutation = useMutation(HackathonService.method.delete, {
     onSuccess: () => {
-      utils.hackathon.listAll.invalidate();
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: HackathonService.method.listAll,
+          cardinality: undefined,
+        }),
+      });
     },
     // A mistyped name and a blocking paid-membership reference both come back
     // here. Silently doing nothing would read as "deleted".
-    onError: (error) => window.alert(error.message),
+    onError: (error) => window.alert(errorText(error)),
   });
 
   return (
@@ -95,9 +105,7 @@ export function HackathonCard({
             >
               <h3 className={sectionTitle}>{hackathon.name}</h3>
             </Link>
-            <span className={statusPill(pill.tone)}>
-              {pill.label}
-            </span>
+            <span className={statusPill(pill.tone)}>{pill.label}</span>
           </div>
           {hackathon.description && (
             <p className={`mt-2 line-clamp-4 max-w-3xl ${body}`}>
@@ -115,7 +123,8 @@ export function HackathonCard({
             <div className="min-w-0 sm:border-l sm:border-[var(--border-subtle)] sm:pl-8">
               <dt className={label}>Dates</dt>
               <dd className="mt-1 text-[15px] tabular-nums text-[var(--text-primary)]">
-                {venueFormat(hackathon.startDate)} – {venueFormat(hackathon.endDate)}
+                {hackathon.startDate && venueFormat(hackathon.startDate)} –{" "}
+                {hackathon.endDate && venueFormat(hackathon.endDate)}
               </dd>
             </div>
             <div className="min-w-0 sm:border-l sm:border-[var(--border-subtle)] sm:pl-8">
@@ -128,7 +137,7 @@ export function HackathonCard({
                 ) : (
                   <span className="font-[family-name:var(--font-display)] text-[22px] font-semibold leading-tight tabular-nums text-[var(--text-primary)]">
                     {announced
-                      ? `${interestCount} interested`
+                      ? `${interestCount?.value} interested`
                       : `${hackathon.currentParticipants}${
                           hackathon.maxParticipants
                             ? ` of ${hackathon.maxParticipants}`
@@ -159,16 +168,16 @@ export function HackathonCard({
           <div className="mt-8 border-t border-[var(--border-subtle)] pt-6">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h4 className={itemTitle}>Schedule</h4>
-              {events && events.length > 0 && (
+              {events && events.items.length > 0 && (
                 <Link href={`${dashboardPath}#events`} className={textLink}>
-                  Manage schedule ({events.length})
+                  Manage schedule ({events.items.length})
                 </Link>
               )}
             </div>
 
             {eventsLoading ? (
               <Skeleton className="mt-3 h-16" />
-            ) : !events || events.length === 0 ? (
+            ) : !events || events.items.length === 0 ? (
               <EmptyState
                 className="mt-2"
                 action={
@@ -182,7 +191,7 @@ export function HackathonCard({
               </EmptyState>
             ) : (
               <ul className="mt-2 grid grid-cols-1 md:grid-cols-2 md:gap-x-8">
-                {events.slice(0, 4).map((event) => (
+                {events.items.slice(0, 4).map((event) => (
                   <li
                     key={event.id}
                     className="min-w-0 border-b border-[var(--border-subtle)] py-3"
@@ -209,15 +218,15 @@ export function HackathonCard({
                     </p>
                   </li>
                 ))}
-                {events.length > 4 && (
+                {events.items.length > 4 && (
                   <li className="pt-3 md:col-span-2">
                     <Link
                       href={`${dashboardPath}#events`}
                       className="text-[13px] text-[var(--text-subtle)] transition-colors hover:text-[var(--text-primary)]"
                     >
-                      {events.length - 4} more{" "}
-                      {events.length - 4 === 1 ? "event" : "events"}. View the
-                      full schedule
+                      {events.items.length - 4} more{" "}
+                      {events.items.length - 4 === 1 ? "event" : "events"}. View
+                      the full schedule
                     </Link>
                   </li>
                 )}
@@ -248,9 +257,17 @@ export function HackathonCard({
               }
             >
               {hackathon.isPublic ? (
-                <Eye className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                <Eye
+                  className="h-4 w-4"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
               ) : (
-                <EyeOff className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                <EyeOff
+                  className="h-4 w-4"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
               )}
               {hackathon.isPublic ? "Public" : "Hidden"}
             </button>

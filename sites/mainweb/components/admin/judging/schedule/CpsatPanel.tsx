@@ -1,8 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import {
   body,
@@ -18,12 +16,25 @@ import {
 } from "@query/ui/classes";
 import { ErrorLine, plural } from "@/components/admin/judging/shared";
 import { downloadBlob } from "@/components/admin/download-blob";
+import { timingInit } from "./format";
 import type { CpsatPreview, ScheduleBoard, Timing } from "./format";
 import {
   PreviewFigures,
   PreviewTimetable,
   ReducedBreaks,
 } from "./SchedulePlanner";
+import {
+  useQuery,
+  useMutation,
+  createQueryOptions,
+  useTransport,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { JudgingScheduleService } from "@query/contract/gen/query/v1/judging_schedule_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { JudgingAdminService } from "@query/contract/gen/query/v1/judging_admin_pb";
+import { errorText } from "@/lib/rpc/errors";
+import { Code } from "@connectrpc/connect";
 
 // How long CP-SAT may search on this server, per attempt. The API takes 5
 // to 60 seconds; shorter runs often end before it finds anything.
@@ -59,7 +70,8 @@ export function CpsatPanel({
   /** The form has changed since `timing` was submitted. */
   stale: boolean;
 }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
+  const transport = useTransport();
   const readOnly = useReadOnly();
   const [seconds, setSeconds] = useState(SECONDS[0]);
   const [download, setDownload] = useState<{
@@ -71,17 +83,21 @@ export function CpsatPanel({
   const [fileError, setFileError] = useState<string | null>(null);
   const [candidate, setCandidate] = useState<Candidate | null>(null);
 
-  const availability = trpc.judging.schedule.cpsatAvailability.useQuery({
-    hackathonId,
-  });
+  const availability = useQuery(
+    JudgingScheduleService.method.cpsatAvailability,
+    {
+      hackathonId,
+    },
+  );
   const canRun = availability.data?.available === true;
 
-  const solve = trpc.judging.schedule.solveCpsat.useMutation({
+  const solve = useMutation(JudgingScheduleService.method.solveCpsat, {
     onSuccess: (data) =>
       setCandidate({ result: data, solution: data.solution }),
   });
-  const check = trpc.judging.schedule.previewCpsat.useMutation({
-    onSuccess: (data, { solution }) => setCandidate({ result: data, solution }),
+  const check = useMutation(JudgingScheduleService.method.previewCpsat, {
+    onSuccess: (data, { solution }) =>
+      setCandidate({ result: data, solution: solution ?? "" }),
   });
   const busy = solve.isPending || check.isPending;
 
@@ -94,7 +110,7 @@ export function CpsatPanel({
 
   const run = () => {
     startOver();
-    solve.mutate({ hackathonId, timing, seconds });
+    solve.mutate({ hackathonId, timing: timingInit(timing), seconds });
   };
 
   async function downloadProblem() {
@@ -103,21 +119,21 @@ export function CpsatPanel({
     try {
       // Fetched fresh each time: the file has to match the projects and
       // rooms as they are when the solution comes back.
-      const problem = await utils.judging.schedule.cpsatProblem.fetch(
-        { hackathonId, timing },
-        { staleTime: 0 },
-      );
+      const problem = await queryClient.fetchQuery({
+        ...createQueryOptions(
+          JudgingScheduleService.method.cpsatProblem,
+          { hackathonId, timing: timingInit(timing) },
+          { transport },
+        ),
+        ...{ staleTime: 0 },
+      });
       downloadBlob(
         new Blob([problem.contents], { type: "application/json" }),
         problem.fileName,
       );
       setDownload({ command: problem.command, hinted: problem.hinted });
     } catch (error) {
-      setDownloadError(
-        error instanceof Error
-          ? error.message
-          : "Could not download the problem.",
-      );
+      setDownloadError(errorText(error) || "Could not download the problem.");
     } finally {
       setDownloading(false);
     }
@@ -128,7 +144,8 @@ export function CpsatPanel({
     if (!picked) return;
     startOver();
     picked.text().then(
-      (solution) => check.mutate({ hackathonId, timing, solution }),
+      (solution) =>
+        check.mutate({ hackathonId, timing: timingInit(timing), solution }),
       () =>
         setFileError(
           "Could not read that file. Pick the solution.json the script wrote.",
@@ -274,11 +291,13 @@ export function CpsatPanel({
           </p>
         ) : solve.error ? (
           <ErrorLine>
-            {trpcErrorMessage(solve.error, "CP-SAT could not run.")}
+            {(solve.error ? errorText(solve.error) : "") ||
+              "CP-SAT could not run."}
           </ErrorLine>
         ) : check.error ? (
           <ErrorLine>
-            {trpcErrorMessage(check.error, "Could not check that solution.")}
+            {(check.error ? errorText(check.error) : "") ||
+              "Could not check that solution."}
           </ErrorLine>
         ) : candidate ? (
           <CpsatResult
@@ -297,15 +316,11 @@ export function CpsatPanel({
 }
 
 /** What a CP-SAT schedule says about its judges. */
-export function judgesLine({
-  judges,
-  presentations,
-  unassigned,
-  source,
-}: CpsatPreview["judging"]) {
-  if (judges === 0) {
+export function judgesLine(judging: CpsatPreview["judging"]) {
+  if (!judging || judging.judges === 0) {
     return "No judge has joined yet. Assign judges from the schedule once they have.";
   }
+  const { judges, presentations, unassigned, source } = judging;
   return `${source === "cp-sat" ? "CP-SAT" : "The in-app assigner"} gave ${presentations - unassigned} of ${plural(presentations, "presentation")} a judge, from ${plural(judges, "judge")}.`;
 }
 
@@ -325,19 +340,36 @@ function CpsatResult({
   stale: boolean;
   candidate: Candidate;
 }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const readOnly = useReadOnly();
   const [acknowledged, setAcknowledged] = useState(false);
 
-  const save = trpc.judging.schedule.saveCpsat.useMutation({
+  const save = useMutation(JudgingScheduleService.method.saveCpsat, {
     onSuccess: async () => {
-      void utils.judging.admin.invalidate();
-      await utils.judging.schedule.get.invalidate({ hackathonId });
+      void queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: JudgingAdminService,
+          cardinality: undefined,
+        }),
+      });
+      await queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: JudgingScheduleService.method.get,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      });
     },
     onError: (error) => {
       // Another organiser saved one first; the board replaces this form.
-      if (error.data?.code === "CONFLICT") {
-        void utils.judging.schedule.get.invalidate({ hackathonId });
+      if (error.code === Code.AlreadyExists) {
+        void queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: JudgingScheduleService.method.get,
+            input: { hackathonId },
+            cardinality: undefined,
+          }),
+        });
       }
     },
   });
@@ -375,7 +407,7 @@ function CpsatResult({
             onClick={() =>
               save.mutate({
                 hackathonId,
-                timing,
+                timing: timingInit(timing),
                 solution,
                 candidateKey: result.candidateKey,
                 acknowledgeReducedBreaks: acknowledged,
@@ -401,7 +433,8 @@ function CpsatResult({
         </div>
         {save.error && (
           <ErrorLine>
-            {trpcErrorMessage(save.error, "Could not save the schedule.")}
+            {(save.error ? errorText(save.error) : "") ||
+              "Could not save the schedule."}
           </ErrorLine>
         )}
       </div>

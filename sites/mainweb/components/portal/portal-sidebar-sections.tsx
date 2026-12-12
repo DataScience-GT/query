@@ -19,7 +19,7 @@ import {
   Zap,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import type { PortalContext } from "@query/api";
+import type { UserServiceGetPortalContextResponse as PortalContext } from "@query/contract/gen/query/v1/user_pb";
 import { navHackathon, portalNavSections } from "@/lib/portal-nav";
 import type { PortalNavIcon } from "@/lib/portal-nav";
 import type { PortalSidebarSection } from "./PortalSidebar";

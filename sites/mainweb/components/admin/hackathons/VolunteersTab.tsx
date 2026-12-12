@@ -3,15 +3,14 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { keepPreviousData } from "@tanstack/react-query";
+import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Download } from "lucide-react";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { useReadOnly } from "@/lib/use-portal-context";
 import {
   volunteerBlockLabel,
   volunteerOnlineBlockLabel,
 } from "@/lib/volunteer-blocks";
+import { volunteerAnswers } from "@/lib/volunteer-answers";
 import { volunteerCsv } from "@/lib/volunteer-csv";
 import { downloadBlob } from "@/components/admin/download-blob";
 import { VolunteerSummary } from "@/components/volunteer/VolunteerSummary";
@@ -25,7 +24,7 @@ import {
   isInPerson,
   isOnline,
   volunteerModeLabel,
-} from "@query/db/constants";
+} from "@/lib/db-constants";
 import type {
   VolunteerBlock,
   VolunteerMode,
@@ -33,7 +32,7 @@ import type {
   VolunteerRole,
   VolunteerStatus,
   VolunteerTopic,
-} from "@query/db/constants";
+} from "@/lib/db-constants";
 import { Alert } from "@query/ui/Alert";
 import { EmptyState } from "@query/ui/EmptyState";
 import { Skeleton } from "@query/ui/Skeleton";
@@ -49,6 +48,16 @@ import {
   textLink,
 } from "@query/ui/classes";
 import type { Tone } from "@query/ui/classes";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+  createQueryOptions,
+  useTransport,
+} from "@connectrpc/connect-query";
+import { VolunteerService } from "@query/contract/gen/query/v1/volunteer_pb";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
 
 const STATUS_LABEL: Record<VolunteerStatus, string> = {
   pending: "Pending",
@@ -138,7 +147,8 @@ export function VolunteersTab({
   hackathonName: string;
   startDate: Date | string;
 }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
+  const transport = useTransport();
   const readOnly = useReadOnly();
 
   const [statusFilter, setStatusFilter] = useState<VolunteerStatus | null>(null);
@@ -162,27 +172,37 @@ export function VolunteersTab({
     topic: topic ?? undefined,
     onlineBlock: onlineBlock ?? undefined,
   };
-  const roster = trpc.volunteer.list.useQuery(filter, {
+  const roster = useQuery(VolunteerService.method.list, filter, {
     // The phone numbers are why a bug tester is turned away; do not ask.
     enabled: !readOnly,
     placeholderData: keepPreviousData,
   });
 
-  const decide = trpc.volunteer.decide.useMutation({
+  const decide = useMutation(VolunteerService.method.decide, {
     onSuccess: () => {
       setError(null);
-      void utils.volunteer.list.invalidate();
+      void queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: VolunteerService.method.list,
+          cardinality: undefined,
+        }),
+      });
     },
-    onError: (e) => setError(trpcErrorMessage(e, "That didn't go through.")),
+    onError: (e) => setError(errorText(e) || "That didn't go through."),
   });
 
   // The registration desk by hand, for a volunteer with no phone to show a pass.
-  const setCheckedIn = trpc.volunteer.setCheckedIn.useMutation({
+  const setCheckedIn = useMutation(VolunteerService.method.setCheckedIn, {
     onSuccess: () => {
       setError(null);
-      void utils.volunteer.list.invalidate();
+      void queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: VolunteerService.method.list,
+          cardinality: undefined,
+        }),
+      });
     },
-    onError: (e) => setError(trpcErrorMessage(e, "That didn't go through.")),
+    onError: (e) => setError(errorText(e) || "That didn't go through."),
   });
 
   if (readOnly) {
@@ -196,19 +216,25 @@ export function VolunteersTab({
   if (roster.isLoading) {
     return <Skeleton className="my-16 h-40" />;
   }
-  if (roster.isError || !roster.data) {
+  if (roster.isError || !roster.data?.coverage?.byStatus) {
     return (
       <Alert className="my-16">
-        {trpcErrorMessage(roster.error, "Could not load the volunteers.")}{" "}
-        <button type="button" onClick={() => roster.refetch()} className={textLink}>
+        {(roster.error ? errorText(roster.error) : "") ||
+          "Could not load the volunteers."}{" "}
+        <button
+          type="button"
+          onClick={() => roster.refetch()}
+          className={textLink}
+        >
           Try again
         </button>
       </Alert>
     );
   }
 
-  const { applications, coverage } = roster.data;
-  const counts = coverage.byStatus;
+  const { applications } = roster.data;
+  const coverage = roster.data.coverage;
+  const counts = roster.data.coverage.byStatus;
   const everyone =
     counts.pending + counts.approved + counts.declined + counts.withdrawn;
   const filtered = !!(
@@ -230,25 +256,48 @@ export function VolunteersTab({
   async function exportCsv() {
     setExporting(true);
     try {
-      const rows = await utils.volunteer.exportApplications.fetch(filter, {
-        // Every export reaches the server, so every one is audited.
-        staleTime: 0,
+      const rows = await queryClient.fetchQuery({
+        ...createQueryOptions(
+          VolunteerService.method.exportApplications,
+          filter,
+          { transport },
+        ),
+        ...{
+          // Every export reaches the server, so every one is audited.
+          staleTime: 0,
+        },
       });
-      if (rows.length === 0) {
+      const csvRows = rows.items.flatMap((app) => {
+        const answers = app.answers && volunteerAnswers(app.answers);
+        const status = VOLUNTEER_STATUSES.find((s) => s === app.status);
+        const mode = VOLUNTEER_MODES.find((m) => m.id === app.mode)?.id;
+        return answers && status && mode && app.createdAt
+          ? [
+              {
+                status,
+                mode,
+                createdAt: toDate(app.createdAt),
+                answers,
+                user: app.user
+                  ? { name: app.user.name ?? null, email: app.user.email }
+                  : null,
+              },
+            ]
+          : [];
+      });
+      if (csvRows.length === 0) {
         setError("Nothing to export with these filters.");
         return;
       }
       downloadBlob(
-        new Blob([volunteerCsv(rows, startDate)], {
+        new Blob([volunteerCsv(csvRows, startDate)], {
           type: "text/csv;charset=utf-8;",
         }),
         `${hackathonName.replace(/[^a-z0-9]/gi, "_").toLowerCase()}_volunteers.csv`,
       );
       setError(null);
     } catch (e) {
-      setError(
-        e instanceof Error ? e.message : "The export didn't go through.",
-      );
+      setError(errorText(e) || "The export didn't go through.");
     } finally {
       setExporting(false);
     }
@@ -446,16 +495,16 @@ export function VolunteersTab({
                   const isOpen = openId === app.id;
                   const name =
                     app.user?.name || app.user?.email || "Unnamed volunteer";
-                  const answers = app.answers;
+                  const answers = app.answers && volunteerAnswers(app.answers);
                   const offered = [
                     volunteerModeLabel(app.mode),
-                    isInPerson(answers)
+                    answers && isInPerson(answers)
                       ? `${answers.availability.length} of ${VOLUNTEER_BLOCKS.length} blocks`
                       : null,
-                    isOnline(answers)
+                    answers && isOnline(answers)
                       ? `${answers.topics.length} ${answers.topics.length === 1 ? "topic" : "topics"}`
                       : null,
-                    isInPerson(answers)
+                    answers && isInPerson(answers)
                       ? answers.roles.length
                         ? `${answers.roles.length} ${answers.roles.length === 1 ? "role" : "roles"}`
                         : "any role"
@@ -490,9 +539,9 @@ export function VolunteersTab({
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:shrink-0">
                           <span className="flex items-center gap-4 sm:min-w-56">
                             <span
-                              className={`${statusClass(STATUS_TONE[app.status])} whitespace-nowrap`}
+                              className={`${statusClass(STATUS_TONE[app.status] ?? "neutral")} whitespace-nowrap`}
                             >
-                              {STATUS_LABEL[app.status]}
+                              {STATUS_LABEL[app.status] ?? app.status}
                             </span>
                             {app.status === "approved" && (
                               <span
@@ -500,7 +549,9 @@ export function VolunteersTab({
                                   app.checkedInAt ? "success" : "neutral",
                                 )} whitespace-nowrap`}
                               >
-                                {app.checkedInAt ? "Checked in" : "Not checked in"}
+                                {app.checkedInAt
+                                  ? "Checked in"
+                                  : "Not checked in"}
                               </span>
                             )}
                           </span>
@@ -570,12 +621,16 @@ export function VolunteersTab({
                       </div>
                       {isOpen && (
                         <div className="pb-4">
-                          <VolunteerSummary
-                            answers={app.answers}
-                            startDate={startDate}
-                          />
+                          {answers && (
+                            <VolunteerSummary
+                              answers={answers}
+                              startDate={startDate}
+                            />
+                          )}
                           <p className={`mt-3 ${meta}`}>
-                            Applied {new Date(app.createdAt).toLocaleString()}
+                            Applied{" "}
+                            {app.createdAt &&
+                              toDate(app.createdAt).toLocaleString()}
                           </p>
                         </div>
                       )}

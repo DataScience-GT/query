@@ -39,10 +39,8 @@ vi.mock("@query/auth", () => ({
   },
 }));
 
-vi.mock("@query/api", () => ({
-  rateLimit: () => ({ allowed: state.allowed }),
-  resolveClientIp: (forwarded: string | null) =>
-    forwarded?.split(",").at(-1)?.trim() ?? "unknown",
+vi.mock("@query/auth/backend", () => ({
+  authService: () => ({ checkRate: async () => ({ allowed: state.allowed }) }),
 }));
 
 const { POST } = await import("@/app/(portal)/api/auth/[...nextauth]/route");
@@ -52,7 +50,7 @@ const post = (path: string) =>
     url: `https://query.example/api/auth/${path}`,
     headers: {
       get: (name: string) =>
-        name.toLowerCase() === "x-forwarded-for" ? "9.9.9.9, 203.0.113.7" : null,
+        name.toLowerCase() === "x-forwarded-for" ? "203.0.113.7" : null,
     },
   } as unknown as NextRequest);
 
@@ -110,7 +108,7 @@ describe("POST /api/auth/signin/nodemailer", () => {
     expect(res.headers.get("set-cookie")).toContain("authjs.callback-url=abc");
   });
 
-  it("answers the same way when this instance's own limiter refuses, without sending anything", async () => {
+  it("answers the same way when the rate limit refuses, without sending anything", async () => {
     state.allowed = false;
     const res = await post("signin/nodemailer");
 

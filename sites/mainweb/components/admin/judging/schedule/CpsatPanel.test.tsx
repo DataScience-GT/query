@@ -1,9 +1,12 @@
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type * as ConnectQuery from "@connectrpc/connect-query";
+import type * as ReactQuery from "@tanstack/react-query";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { CpsatPanel } from "./CpsatPanel";
 
-// Rendered to markup with the tRPC hooks stubbed: the web app has no DOM test
+// Rendered to markup with the Connect hooks stubbed: the web app has no DOM test
 // environment, so these check what each state shows and disables, not clicks.
 
 // The root vitest config compiles JSX to React.createElement, and components
@@ -24,7 +27,12 @@ vi.mock("@/lib/use-portal-context", () => ({
   useReadOnly: () => mocks.readOnly,
 }));
 
-vi.mock("@/lib/trpc", () => {
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof ReactQuery>()),
+  useQueryClient: () => ({}),
+}));
+
+vi.mock("@connectrpc/connect-query", async (importOriginal) => {
   const idle = () => ({
     isPending: false,
     error: null,
@@ -32,36 +40,28 @@ vi.mock("@/lib/trpc", () => {
     reset: () => undefined,
   });
   return {
-    trpc: {
-      useUtils: () => ({}),
-      judging: {
-        schedule: {
-          cpsatAvailability: {
-            useQuery: () => ({
-              isPending: mocks.available === undefined,
-              data:
-                mocks.available === undefined
-                  ? undefined
-                  : { available: mocks.available },
-            }),
-          },
-          solveCpsat: {
-            useMutation: (options: {
-              onSuccess: (data: Record<string, unknown>) => void;
-            }) => {
-              // Static rendering cannot click, so the result arrives the way
-              // a settled mutation hands it over: through onSuccess.
-              if (mocks.solved && !mocks.reported) {
-                mocks.reported = true;
-                options.onSuccess(mocks.solved);
-              }
-              return { ...idle(), isPending: mocks.solvePending };
-            },
-          },
-          previewCpsat: { useMutation: idle },
-          saveCpsat: { useMutation: idle },
-        },
-      },
+    ...(await importOriginal<typeof ConnectQuery>()),
+    useTransport: () => ({}),
+    // cpsatAvailability is the only query the panel makes.
+    useQuery: () => ({
+      isPending: mocks.available === undefined,
+      data:
+        mocks.available === undefined
+          ? undefined
+          : { available: mocks.available },
+    }),
+    useMutation: (
+      method: { localName: string },
+      options?: { onSuccess?: (data: Record<string, unknown>) => void },
+    ) => {
+      if (method.localName !== "solveCpsat") return idle();
+      // Static rendering cannot click, so the result arrives the way
+      // a settled mutation hands it over: through onSuccess.
+      if (mocks.solved && !mocks.reported) {
+        mocks.reported = true;
+        options?.onSuccess?.(mocks.solved);
+      }
+      return { ...idle(), isPending: mocks.solvePending };
     },
   };
 });
@@ -98,8 +98,7 @@ function solution(overrides: Record<string, unknown> = {}) {
     relaxed: false,
     diagnostics: [],
     summary: {
-      sponsorsDoneAt: null,
-      allDoneAt: new Date(2026, 10, 1, 10, 40),
+      allDoneAt: timestampFromDate(new Date(2026, 10, 1, 10, 40)),
       sponsorRoomIdleMinutes: 0,
       buildingChanges: 0,
       breakMinutes: 20,
@@ -114,7 +113,7 @@ function solution(overrides: Record<string, unknown> = {}) {
         roomName: "Klaus 1443",
         buildingName: "Klaus",
         slot: 0,
-        startsAt: new Date(2026, 10, 1, 10, 0),
+        startsAt: timestampFromDate(new Date(2026, 10, 1, 10, 0)),
       },
     ],
     reducedBreaks: [],
@@ -218,8 +217,8 @@ describe("CpsatPanel", () => {
       rooms: 2,
       tables: 2,
       summary: {
-        sponsorsDoneAt: new Date(2026, 10, 1, 10, 20),
-        allDoneAt: new Date(2026, 10, 1, 10, 40),
+        sponsorsDoneAt: timestampFromDate(new Date(2026, 10, 1, 10, 20)),
+        allDoneAt: timestampFromDate(new Date(2026, 10, 1, 10, 40)),
         sponsorRoomIdleMinutes: 0,
         buildingChanges: 0,
         breakMinutes: 20,

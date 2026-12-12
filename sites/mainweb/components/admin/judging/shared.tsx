@@ -1,17 +1,60 @@
 "use client";
 
 import { venueFormat } from "@/lib/venue-time";
-import type { RouterOutputs } from "@query/api";
-import { trpc } from "@/lib/trpc";
+import type { DateLike } from "@/lib/rpc/time";
+import { useQueryClient } from "@tanstack/react-query";
+import type { ConnectQueryKey } from "@connectrpc/connect-query";
 import { Alert } from "@query/ui/Alert";
 import { fieldHint, fieldLabel, input } from "@query/ui/classes";
 import { Switch } from "@query/ui/Switch";
+import { JudgingAdminService } from "@query/contract/gen/query/v1/judging_admin_pb";
+import { JudgingDeskService } from "@query/contract/gen/query/v1/judging_desk_pb";
+import { JudgingHackerService } from "@query/contract/gen/query/v1/judging_hacker_pb";
+import { JudgingResultsService } from "@query/contract/gen/query/v1/judging_results_pb";
+import { JudgingScheduleService } from "@query/contract/gen/query/v1/judging_schedule_pb";
+import type {
+  JudgingAdminServiceOverviewResponse,
+  JudgingAdminServiceListChallengesResponse,
+  JudgingAdminServiceHackathon,
+  JudgingAdminServiceConfig,
+  JudgingAdminServiceCounts,
+} from "@query/contract/gen/query/v1/judging_admin_pb";
 
 // Pieces every section of the judging console shares.
 
-export type Overview = RouterOutputs["judging"]["admin"]["overview"];
+export type JudgingState = "draft" | "open" | "closed";
+
+/** The console header once `isOverview` has seen the parts Go always sets. */
+export type Overview = Omit<
+  JudgingAdminServiceOverviewResponse,
+  "hackathon" | "config" | "counts"
+> & {
+  hackathon: JudgingAdminServiceHackathon;
+  config: JudgingAdminServiceConfig & { state: JudgingState };
+  counts: Required<JudgingAdminServiceCounts>;
+};
+
+export function isOverview(
+  o: JudgingAdminServiceOverviewResponse,
+): o is Overview {
+  const c = o.counts;
+  return (
+    !!o.hackathon &&
+    (o.config?.state === "draft" ||
+      o.config?.state === "open" ||
+      o.config?.state === "closed") &&
+    !!c &&
+    !!c.entries &&
+    !!c.members &&
+    !!c.challenges &&
+    !!c.rooms &&
+    !!c.rubric &&
+    !!c.evaluations &&
+    !!c.checkInFlags
+  );
+}
 export type Challenge =
-  RouterOutputs["judging"]["admin"]["listChallenges"]["challenges"][number];
+  JudgingAdminServiceListChallengesResponse["challenges"][number];
 
 export const SECTIONS = [
   { id: "checklist", label: "Checklist" },
@@ -59,17 +102,34 @@ export const MODE_HINT = {
   remote: "Judged without the team present",
 } as const;
 
-export const shortTime = (value: Date | string) =>
-  venueFormat(value, {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+/** Go sends a mode as a plain string: one outside the set shows as itself. */
+export const modeLabel = (mode: string): string =>
+  (MODE_LABEL as Record<string, string>)[mode] ?? mode;
+export const modeHint = (mode: string): string =>
+  (MODE_HINT as Record<string, string>)[mode] ?? "";
+
+export const shortTime = (value: DateLike | undefined) =>
+  value
+    ? venueFormat(value, {
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      })
+    : "";
 
 /** A 44px square button around a single icon (reorder, remove). */
 export const iconButton =
   "inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-muted)] hover:bg-[var(--bg-secondary)] hover:text-[var(--text-primary)] disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+
+// The services the old `judging.*` router became.
+const JUDGING_SERVICES: string[] = [
+  JudgingAdminService,
+  JudgingDeskService,
+  JudgingHackerService,
+  JudgingResultsService,
+  JudgingScheduleService,
+].map((service) => service.typeName);
 
 /**
  * A write here can change what any judging screen shows: a room move changes
@@ -77,8 +137,13 @@ export const iconButton =
  * refetch, so invalidating the whole namespace stays cheap.
  */
 export function useRefreshJudging() {
-  const utils = trpc.useUtils();
-  return () => utils.judging.invalidate();
+  const queryClient = useQueryClient();
+  return () =>
+    queryClient.invalidateQueries({
+      predicate: ({ queryKey }) =>
+        queryKey[0] === "connect-query" &&
+        JUDGING_SERVICES.includes((queryKey as ConnectQueryKey)[1].serviceName),
+    });
 }
 
 export function ErrorLine({ children }: { children: React.ReactNode }) {

@@ -5,8 +5,8 @@ import {
   isOnline,
   volunteerModeLabel,
   volunteerTopicLabel,
-} from "@query/db/constants";
-import type { VolunteerAnswers } from "@query/db/constants";
+} from "@/lib/db-constants";
+import type { VolunteerAnswers } from "@/lib/db-constants";
 import { meta } from "@query/ui/classes";
 import {
   volunteerBlockLabel,

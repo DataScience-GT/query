@@ -1,5 +1,7 @@
 import type { Tone } from "@query/ui/classes";
-import type { HackathonStatus } from "@query/db/constants";
+import type { HackathonStatus } from "@/lib/db-constants";
+import { toDate } from "@/lib/rpc/time";
+import type { DateLike } from "@/lib/rpc/time";
 
 /** Label and tone of the status pill on a hackathon card, from the portal's own scale. */
 export const STATUS_PILL: Record<HackathonStatus, { label: string; tone: Tone }> = {
@@ -38,8 +40,8 @@ export function splitList(value: string): string[] | null {
   return items.length > 0 ? items : null;
 }
 
-export function toInputDate(d: Date | string) {
-  const dt = new Date(d);
+export function toInputDate(d: DateLike) {
+  const dt = toDate(d);
   // Adjust for timezone offset to keep local time in the YYYY-MM-DDTHH:mm format
   const offset = dt.getTimezoneOffset() * 60000;
   return new Date(dt.getTime() - offset).toISOString().slice(0, 16);

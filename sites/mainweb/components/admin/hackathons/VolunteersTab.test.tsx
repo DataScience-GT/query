@@ -1,8 +1,17 @@
 // @vitest-environment jsdom
 import * as React from "react";
 import { act } from "react";
+import { create } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { createConnectQueryKey } from "@connectrpc/connect-query";
+import { createConnectTransport } from "@connectrpc/connect-web";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  VolunteerService,
+  VolunteerServiceAnswersSchema,
+} from "@query/contract/gen/query/v1/volunteer_pb";
 
 import { VolunteersTab } from "./VolunteersTab";
 
@@ -22,42 +31,43 @@ vi.mock("@/lib/use-portal-context", () => ({
   useReadOnly: () => state.readOnly,
 }));
 
-vi.mock("@/lib/trpc", () => ({
-  trpc: {
-    useUtils: () => ({
-      volunteer: {
-        list: { invalidate: () => undefined },
-        exportApplications: { fetch: state.exportRows },
-      },
-    }),
-    volunteer: {
-      list: {
-        useQuery: (input: unknown, options: { enabled?: boolean }) => {
-          state.list(input, options);
-          return {
-            data: options.enabled === false ? undefined : state.data,
-            isLoading: false,
-            isError: false,
-            error: null,
-            refetch: () => undefined,
-          };
-        },
-      },
-      decide: {
-        useMutation: () => ({
-          isPending: false,
-          mutate: (input: unknown) => state.decide(input),
-        }),
-      },
-      setCheckedIn: {
-        useMutation: () => ({
-          isPending: false,
-          mutate: (input: unknown) => state.setCheckedIn(input),
-        }),
-      },
-    },
+vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useTransport: () => transport,
+  useQuery: (
+    _method: unknown,
+    input: unknown,
+    options: { enabled?: boolean },
+  ) => {
+    state.list(input, options);
+    return {
+      data: options.enabled === false ? undefined : state.data,
+      isLoading: false,
+      isError: false,
+      error: null,
+      refetch: () => undefined,
+    };
   },
+  useMutation: (method: { localName: string }) => ({
+    isPending: false,
+    mutate: (input: unknown) =>
+      method.localName === "decide"
+        ? state.decide(input)
+        : state.setCheckedIn(input),
+  }),
 }));
+
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useQueryClient: () => ({
+    invalidateQueries: () => undefined,
+    fetchQuery: state.exportRows,
+  }),
+}));
+
+const transport = createConnectTransport({ baseUrl: "http://localhost" });
+
+const at = (iso: string) => timestampFromDate(new Date(iso));
 
 const zero = { approved: 0, pending: 0 };
 
@@ -127,14 +137,14 @@ const coverage = () => ({
 const mentorApplication = (id: string, status: string, name: string) => ({
   ...application(id, status, name),
   mode: "online",
-  answers: {
+  answers: create(VolunteerServiceAnswersSchema, {
     mode: "online",
     affiliation: "industry",
     topics: ["python", "llm_apps"],
     onlineAvailability: ["o_fri_evening", "o_sat_evening"],
     mentorExperience: "Four years on ML services.",
     acknowledged: true,
-  },
+  }),
 });
 
 const application = (id: string, status: string, name: string) => ({
@@ -143,8 +153,8 @@ const application = (id: string, status: string, name: string) => ({
   hackathonId: "h1",
   status,
   mode: "in_person",
-  createdAt: new Date("2027-01-12T15:30:00Z"),
-  answers: {
+  createdAt: at("2027-01-12T15:30:00Z"),
+  answers: create(VolunteerServiceAnswersSchema, {
     mode: "in_person",
     affiliation: "gt_student",
     availability: ["sat_morning"],
@@ -153,12 +163,11 @@ const application = (id: string, status: string, name: string) => ({
     dietary: [],
     phone: "(404) 555-0142",
     acknowledged: true,
-  },
+  }),
   user: {
     id: `u-${id}`,
     name,
     email: `${name.toLowerCase()}@example.com`,
-    image: null,
   },
 });
 
@@ -287,7 +296,10 @@ describe("VolunteersTab", () => {
       applications: [
         application("a1", "pending", "Ada"),
         application("a2", "approved", "Bo"),
-        { ...application("a4", "approved", "Di"), checkedInAt: new Date("2027-02-26T23:00:00Z") },
+        {
+          ...application("a4", "approved", "Di"),
+          checkedInAt: at("2027-02-26T23:00:00Z"),
+        },
       ],
       coverage: coverage(),
     };
@@ -335,7 +347,9 @@ describe("VolunteersTab", () => {
   });
 
   it("downloads the filtered roster as a CSV", async () => {
-    state.exportRows.mockResolvedValue([application("a1", "pending", "Ada")]);
+    state.exportRows.mockResolvedValue({
+      items: [application("a1", "pending", "Ada")],
+    });
     const created: Blob[] = [];
     // Only the two blob helpers: next/image builds URLs with the real one.
     Object.assign(URL, {
@@ -348,7 +362,18 @@ describe("VolunteersTab", () => {
     );
     const { press } = render();
     await act(async () => press("Export CSV"));
-    expect(state.exportRows).toHaveBeenCalledWith(NONE, { staleTime: 0 });
+    // Every export reaches the server, so none is served from the cache.
+    expect(state.exportRows).toHaveBeenCalledWith(
+      expect.objectContaining({
+        queryKey: createConnectQueryKey({
+          schema: VolunteerService.method.exportApplications,
+          input: NONE,
+          transport,
+          cardinality: "finite",
+        }),
+        staleTime: 0,
+      }),
+    );
     expect(created).toHaveLength(1);
     expect(await created[0]?.text()).toContain("ada@example.com");
   });

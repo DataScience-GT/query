@@ -1,8 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import {
   body,
@@ -31,6 +29,9 @@ import {
 import type { Overview } from "@/components/admin/judging/shared";
 import { EntriesList } from "@/components/admin/judging/EntriesList";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
+import { useMutation } from "@connectrpc/connect-query";
+import { JudgingAdminService } from "@query/contract/gen/query/v1/judging_admin_pb";
+import { errorText } from "@/lib/rpc/errors";
 
 // The API refuses anything larger; checking here saves uploading it first.
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -86,7 +87,7 @@ function DevpostImport({
   const [mode, setMode] = useState<Mode>("automatic");
   const [typed, setTyped] = useState("");
 
-  const importDevpost = trpc.judging.admin.importDevpost.useMutation({
+  const importDevpost = useMutation(JudgingAdminService.method.importDevpost, {
     onSuccess: () => {
       void refresh();
       setFile(null);
@@ -203,9 +204,9 @@ function DevpostImport({
       </p>
       {config.inventoryLockedAt && (
         <p className={`mt-3 ${meta}`}>
-          <span className={status("warning")}>Project list locked</span>{" "}
-          since {shortTime(config.inventoryLockedAt)}, when the first room link
-          or claim went out.
+          <span className={status("warning")}>Project list locked</span> since{" "}
+          {shortTime(config.inventoryLockedAt)}, when the first room link or
+          claim went out.
         </p>
       )}
 
@@ -297,7 +298,8 @@ function DevpostImport({
 
         {importDevpost.error && (
           <ErrorLine>
-            {trpcErrorMessage(importDevpost.error, "The import failed.")}
+            {(importDevpost.error ? errorText(importDevpost.error) : "") ||
+              "The import failed."}
           </ErrorLine>
         )}
       </div>
@@ -335,8 +337,8 @@ function DevpostImport({
             <div className="mt-6">
               <h4 className={label}>Rejected rows</h4>
               <p className={`mt-1 ${meta}`}>
-                Fix these on Devpost, export again and import in automatic
-                mode; projects already here are skipped.
+                Fix these on Devpost, export again and import in automatic mode;
+                projects already here are skipped.
               </p>
               <ul className="mt-3 max-h-80 overflow-y-auto border-t border-[var(--border-subtle)]">
                 {result.rejected.map((row, index) => (
@@ -365,7 +367,7 @@ function DevpostImport({
 function PromoteSubmissions({ hackathonId }: { hackathonId: string }) {
   const readOnly = useReadOnly();
   const refresh = useRefreshJudging();
-  const promote = trpc.judging.admin.promoteSubmissions.useMutation({
+  const promote = useMutation(JudgingAdminService.method.promoteSubmissions, {
     onSuccess: () => void refresh(),
   });
   const result = promote.data;
@@ -377,8 +379,8 @@ function PromoteSubmissions({ hackathonId }: { hackathonId: string }) {
           <h3 className={itemTitle}>Portal submissions</h3>
           <p className={`mt-1 ${meta}`}>
             Copies projects teams submitted through the portal into judging,
-            with their members already linked. Run it again as late
-            submissions land; projects already here are skipped.
+            with their members already linked. Run it again as late submissions
+            land; projects already here are skipped.
           </p>
         </div>
         <button
@@ -394,7 +396,8 @@ function PromoteSubmissions({ hackathonId }: { hackathonId: string }) {
       <div className="mt-4 max-w-2xl">
         {promote.error && (
           <ErrorLine>
-            {trpcErrorMessage(promote.error, "Could not promote submissions.")}
+            {(promote.error ? errorText(promote.error) : "") ||
+              "Could not promote submissions."}
           </ErrorLine>
         )}
         {result && (

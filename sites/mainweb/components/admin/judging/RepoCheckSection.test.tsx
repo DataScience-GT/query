@@ -1,21 +1,22 @@
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { createConnectQueryKey } from "@connectrpc/connect-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
 import { RepoCheckSection } from "./RepoCheckSection";
 
-// Rendered to markup with the tRPC hooks stubbed, as EntriesList.test.tsx does.
+// Rendered to markup with the Connect hooks stubbed, as EntriesList.test.tsx does.
 Object.assign(globalThis, { React });
 
 type MutationOptions = { onSuccess?: () => void };
 
 const mocks = vi.hoisted(() => ({
-  invalidateJudging: vi.fn(),
-  invalidateResults: vi.fn(),
+  invalidateQueries: vi.fn(),
   options: {} as Record<string, MutationOptions>,
   flag: {
     entryId: "entry-1",
     title: "Tidewater",
-    removed: null,
     repoOwner: "team",
     repoName: "app",
     outcome: "late",
@@ -38,66 +39,67 @@ const mocks = vi.hoisted(() => ({
             },
           ],
           pushes: [
-            { at: "2026-02-08T13:00:00Z", ref: "refs/heads/dev", pusher: "ada" },
+            {
+              at: "2026-02-08T13:00:00Z",
+              ref: "refs/heads/dev",
+              pusher: "ada",
+            },
           ],
         },
       },
-      { owner: "team", repo: "docs", outcome: "ok", pushedAt: null, evidence: null },
+      { owner: "team", repo: "docs", outcome: "ok" },
     ],
-    checkedAt: "2026-02-08T14:00:00.000Z",
     decision: "pending",
-    decidedAt: null,
-    note: null,
     removedEntry: false,
   } as Record<string, unknown>,
 }));
+
+const at = (iso: string) => timestampFromDate(new Date(iso));
 
 vi.mock("@/lib/use-portal-context", () => ({
   READ_ONLY_TITLE: "Read-only",
   useReadOnly: () => false,
 }));
 
-vi.mock("@/lib/trpc", () => {
-  const mutation = (name: string) => (options: MutationOptions) => {
-    mocks.options[name] = options;
-    return { isPending: false, error: null, mutate: () => undefined };
-  };
-  return {
-    trpc: {
-      useUtils: () => ({
-        judging: { invalidate: mocks.invalidateJudging },
-        hackathon: { getResults: { invalidate: mocks.invalidateResults } },
-      }),
-      judging: {
-        admin: {
-          getRepoCheck: {
-            useQuery: () => ({
-              data: {
-                enabled: true,
-                graceMinutes: 15,
-                lastRunAt: "2026-02-08T14:00:00.000Z",
-                running: false,
-                judgingOpen: true,
-                hasToken: false,
-                deadline: "2026-02-08T12:00:00.000Z",
-                checked: 12,
-                flagged: [mocks.flag],
-              },
-              isLoading: false,
-              isError: false,
-              error: null,
-              refetch: () => undefined,
-            }),
-          },
-          setRepoCheck: { useMutation: mutation("setRepoCheck") },
-          runRepoCheckNow: { useMutation: mutation("runRepoCheckNow") },
-          decideRepoCheck: { useMutation: mutation("decideRepoCheck") },
-          reinstateRepoCheck: { useMutation: mutation("reinstateRepoCheck") },
-        },
-      },
+vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useQuery: () => ({
+    data: {
+      enabled: true,
+      graceMinutes: 15,
+      lastRunAt: at("2026-02-08T14:00:00.000Z"),
+      running: false,
+      judgingOpen: true,
+      hasToken: false,
+      deadline: at("2026-02-08T12:00:00.000Z"),
+      checked: 12,
+      flagged: [{ ...mocks.flag, checkedAt: at("2026-02-08T14:00:00.000Z") }],
     },
-  };
-});
+    isLoading: false,
+    isError: false,
+    error: null,
+    refetch: () => undefined,
+  }),
+  useMutation: (method: { localName: string }, options: MutationOptions) => {
+    mocks.options[method.localName] = options;
+    return { isPending: false, error: null, mutate: () => undefined };
+  },
+}));
+
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useQueryClient: () => ({ invalidateQueries: mocks.invalidateQueries }),
+}));
+
+type Invalidation = {
+  queryKey?: readonly unknown[];
+  predicate?: (query: { queryKey: readonly unknown[] }) => boolean;
+};
+
+const invalidations = () =>
+  mocks.invalidateQueries.mock.calls.map(([filter]) => filter as Invalidation);
+const judging = () => invalidations().filter((call) => call.predicate);
+const results = () => invalidations().filter((call) => call.queryKey);
 
 const render = () =>
   renderToStaticMarkup(
@@ -105,8 +107,7 @@ const render = () =>
   );
 
 beforeEach(() => {
-  mocks.invalidateJudging.mockClear();
-  mocks.invalidateResults.mockClear();
+  mocks.invalidateQueries.mockClear();
   mocks.options = {};
 });
 
@@ -147,8 +148,15 @@ describe("RepoCheckSection", () => {
     (name) => {
       render();
       mocks.options[name]?.onSuccess?.();
-      expect(mocks.invalidateJudging).toHaveBeenCalledTimes(1);
-      expect(mocks.invalidateResults).toHaveBeenCalledTimes(1);
+      expect(judging()).toHaveLength(1);
+      expect(results()).toEqual([
+        {
+          queryKey: createConnectQueryKey({
+            schema: HackathonContentService.method.getResults,
+            cardinality: undefined,
+          }),
+        },
+      ]);
     },
   );
 });

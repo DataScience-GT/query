@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { trpc } from "@/lib/trpc";
 import { useDebounced } from "@/components/admin/hackathons/points/use-debounced";
 import { ResumePreview } from "@/components/portal/ResumePreview";
 import { venueFormat } from "@/lib/venue-time";
@@ -25,6 +24,8 @@ import {
   Search,
   X,
 } from "lucide-react";
+import { useQuery } from "@connectrpc/connect-query";
+import { ResumeService } from "@query/contract/gen/query/v1/resume_pb";
 
 type Scope = "members" | "all";
 
@@ -47,7 +48,7 @@ export default function AdminResumesPage() {
 
   const debounced = useDebounced(search, 250).trim();
 
-  const list = trpc.resume.adminList.useQuery({
+  const list = useQuery(ResumeService.method.adminList, {
     scope,
     search: debounced || undefined,
     limit: PAGE_SIZE,
@@ -225,7 +226,7 @@ export default function AdminResumesPage() {
                         <span className="font-mono">
                           {formatSize(row.sizeBytes)}
                         </span>{" "}
-                        · {venueFormat(row.uploadedAt)}
+                        · {row.uploadedAt && venueFormat(row.uploadedAt)}
                       </td>
                       <td className="py-3 px-3">
                         <button

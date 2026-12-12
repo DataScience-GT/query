@@ -1,6 +1,8 @@
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { HackathonAdminService } from "@query/contract/gen/query/v1/hackathon_admin_pb";
 import { PrefetchedPage } from "@/components/portal/PrefetchedPage";
 import { decodeHackathonParam } from "@/lib/hackathon-slug";
-import type { Prefetch } from "@/lib/portal-bootstrap.server";
+import { load, prefetch } from "@/lib/rpc/server";
 import AdminHackathonDashboard from "./AdminHackathonPage";
 
 export const metadata = { title: "Hackathon" };
@@ -18,51 +20,34 @@ export default async function Page({
   const id = decodeHackathonParam((await params).id);
   return (
     <PrefetchedPage
-      reads={async (c) => {
-        const hackathon = c.hackathon.getById({ id });
-        const found = await hackathon.catch(() => null);
-        if (!found) return [["hackathon.getById", { id }, hackathon]];
+      reads={async () => {
+        const found = await load(HackathonService.method.getById, { id });
         const hackathonId = found.id;
         const { status } = found;
-        const entries: Prefetch[] = [
-          ["hackathon.getById", { id }, hackathon],
-          ["hackathon.getById", { id: hackathonId }, hackathon],
-          [
-            "hackathon.adminGetAttendees",
-            { hackathonId, limit: PAGE_SIZE, offset: 0 },
-            c.hackathon.adminGetAttendees({
-              hackathonId,
-              limit: PAGE_SIZE,
-              offset: 0,
-            }),
-          ],
-          [
-            "hackathon.analytics",
-            { hackathonId },
-            c.hackathon.analytics({ hackathonId }),
-          ],
-        ];
+        // The page asks again by the id it resolved the slug to.
+        if (hackathonId !== id) {
+          prefetch(HackathonService.method.getById, { id: hackathonId });
+        }
+        prefetch(HackathonAdminService.method.adminGetAttendees, {
+          hackathonId,
+          limit: PAGE_SIZE,
+          offset: 0,
+        });
+        prefetch(HackathonAdminService.method.analytics, { hackathonId });
         // The Applications tab shows the interest list for an announced
         // edition and the acceptance waves for any other.
         if (status !== "announced") {
-          entries.push([
-            "hackathon.waveStatus",
-            { hackathonId },
-            c.hackathon.waveStatus({ hackathonId }),
-          ]);
+          prefetch(HackathonAdminService.method.waveStatus, { hackathonId });
         }
         if (
           status === "announced" ||
           status === "open" ||
           status === "in_progress"
         ) {
-          entries.push([
-            "hackathon.registrationOpenEmailStatus",
-            { hackathonId },
-            c.hackathon.registrationOpenEmailStatus({ hackathonId }),
-          ]);
+          prefetch(HackathonService.method.registrationOpenEmailStatus, {
+            hackathonId,
+          });
         }
-        return entries;
       }}
     >
       <AdminHackathonDashboard />

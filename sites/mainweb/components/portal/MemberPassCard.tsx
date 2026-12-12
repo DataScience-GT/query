@@ -2,27 +2,38 @@
 
 import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { trpc } from "@/lib/trpc";
+import { errorText } from "@/lib/rpc/errors";
 import { Alert } from "@query/ui/Alert";
 import { btnDanger, btnSecondary, itemTitle, meta, object } from "@query/ui/classes";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { MemberService } from "@query/contract/gen/query/v1/member_pb";
+import { useQueryClient } from "@tanstack/react-query";
 
 /** The member's own pass, for an officer to scan at a club event door. */
 export function MemberPassCard() {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const [confirmRotate, setConfirmRotate] = useState(false);
 
-  const pass = trpc.member.myPass.useQuery();
-  const rotate = trpc.member.rotatePass.useMutation({
+  const pass = useQuery(MemberService.method.myPass);
+  const rotate = useMutation(MemberService.method.rotatePass, {
     onSuccess: async () => {
       setConfirmRotate(false);
-      await utils.member.myPass.invalidate();
+      await queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: MemberService.method.myPass,
+          cardinality: undefined,
+        }),
+      });
     },
   });
 
-  const code = pass.data?.passCode;
-  const name = pass.data
-    ? `${pass.data.firstName} ${pass.data.lastName}`.trim()
-    : null;
+  const mine = pass.data?.pass;
+  const code = mine?.passCode;
+  const name = mine ? `${mine.firstName} ${mine.lastName}`.trim() : null;
 
   return (
     <div className={`${object} p-6 flex flex-col items-center text-center`}>
@@ -60,7 +71,7 @@ export function MemberPassCard() {
               <div className="flex gap-2 justify-center">
                 <button
                   type="button"
-                  onClick={() => rotate.mutate()}
+                  onClick={() => rotate.mutate({})}
                   disabled={rotate.isPending}
                   className={btnDanger}
                 >
@@ -87,7 +98,7 @@ export function MemberPassCard() {
 
           {rotate.error && (
             <Alert size={13} className="mt-3">
-              {rotate.error.message}
+              {errorText(rotate.error)}
             </Alert>
           )}
         </>

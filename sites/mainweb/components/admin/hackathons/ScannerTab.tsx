@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { trpc } from "@/lib/trpc";
 import { READ_ONLY_TITLE, useIsAdmin, useReadOnly } from "@/lib/use-portal-context";
 import { Check, QrCode } from "lucide-react";
 import { Alert } from "@query/ui/Alert";
@@ -28,6 +27,16 @@ import { ShiftGate } from "@/components/admin/hackathons/ShiftGate";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
 import { EmptyState } from "@query/ui/EmptyState";
 import { Skeleton } from "@query/ui/Skeleton";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
 
 // How a roster row was made, for the volunteer reading the list.
 const METHOD_LABEL: Record<string, string> = {
@@ -35,6 +44,9 @@ const METHOD_LABEL: Record<string, string> = {
   code: "Event code",
   manual: "By name",
 };
+
+// An event with no time reads as the epoch: already started and already over.
+const ms = (t: Timestamp | undefined) => (t ? toDate(t).getTime() : 0);
 
 // How long the strip for a good scan stays up, and how long the same badge is
 // ignored after a read so one held in front of the camera is not read twice.
@@ -89,19 +101,19 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
     isLoading,
     isError,
     refetch,
-  } = trpc.hackathon.getEvents.useQuery({
+  } = useQuery(HackathonCheckInService.method.getEvents, {
     hackathonId,
   });
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const readOnly = useReadOnly();
   // Volunteers work this same desk at /scan, and the staff page refuses them.
   const isAdmin = useIsAdmin();
 
   // An ended event refuses every scan, so it is not offered, unless it is the
   // one already selected. The schedule arrives in start order.
-  const notEnded = events?.filter((e) => e.endTime.getTime() > now);
-  const selectableEvents = events?.filter(
-    (e) => e.endTime.getTime() > now || e.id === selectedEventId,
+  const notEnded = events?.items.filter((e) => ms(e.endTime) > now);
+  const selectableEvents = events?.items.filter(
+    (e) => ms(e.endTime) > now || e.id === selectedEventId,
   );
 
   // The desk opens on the event running now, else the next one. Chosen once:
@@ -109,38 +121,62 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
   // badges under the wrong one.
   if (!eventPreselected && notEnded) {
     setEventPreselected(true);
-    const opening =
-      notEnded.find((e) => e.startTime.getTime() <= now) ?? notEnded[0];
+    const opening = notEnded.find((e) => ms(e.startTime) <= now) ?? notEnded[0];
     if (opening) setSelectedEventId(opening.id);
   }
 
   // Polled: hackers typing the event code land here without this station
   // doing anything.
-  const roster = trpc.hackathon.getEventAttendees.useQuery(
+  const roster = useQuery(
+    HackathonCheckInService.method.getEventAttendees,
     { hackathonId, eventId: selectedEventId },
     { enabled: !!selectedEventId, refetchInterval: 10_000 },
   );
 
-  const removeAttendance = trpc.hackathon.removeEventAttendance.useMutation({
-    onSuccess: () => {
-      utils.hackathon.getEventAttendees.invalidate({
-        hackathonId,
-        eventId: selectedEventId,
-      });
-      utils.hackathon.getEvents.invalidate({ hackathonId });
+  const removeAttendance = useMutation(
+    HackathonCheckInService.method.removeEventAttendance,
+    {
+      onSuccess: () => {
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: HackathonCheckInService.method.getEventAttendees,
+            input: {
+              hackathonId,
+              eventId: selectedEventId,
+            },
+            cardinality: undefined,
+          }),
+        });
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: HackathonCheckInService.method.getEvents,
+            input: { hackathonId },
+            cardinality: undefined,
+          }),
+        });
+      },
+      onError: (error) => window.alert(errorText(error)),
     },
-    onError: (error) => window.alert(error.message),
-  });
+  );
 
-  const scanPassMutation = trpc.hackathon.scanParticipantPass.useMutation({
-    onSuccess: () => {
-      // Keeps the list below the scanner honest as badges come in.
-      utils.hackathon.getEventAttendees.invalidate({
-        hackathonId,
-        eventId: selectedEventId,
-      });
+  const scanPassMutation = useMutation(
+    HackathonCheckInService.method.scanParticipantPass,
+    {
+      onSuccess: () => {
+        // Keeps the list below the scanner honest as badges come in.
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: HackathonCheckInService.method.getEventAttendees,
+            input: {
+              hackathonId,
+              eventId: selectedEventId,
+            },
+            cardinality: undefined,
+          }),
+        });
+      },
     },
-  });
+  );
 
   const handleScan = async (detectedCodes: { rawValue: string }[]) => {
     if (isProcessing || !detectedCodes || detectedCodes.length === 0) return;
@@ -192,7 +228,7 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
       // The strip would sit over the modal with the previous badge's name.
       clearTimeout(stripTimer.current);
       setLastCheckIn(null);
-      setScanError(error instanceof Error ? error.message : "Check-in failed");
+      setScanError(errorText(error) || "Check-in failed");
       setShowScanner(false);
     } finally {
       // Re-arm on every exit path. Clearing this only in the modal's onClose
@@ -246,7 +282,9 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
                 {lastCheckIn.firstArrival && (
                   <span className={status("success")}>First arrival</span>
                 )}
-                {lastCheckIn.points > 0 && <span>+{lastCheckIn.points} pts</span>}
+                {lastCheckIn.points > 0 && (
+                  <span>+{lastCheckIn.points} pts</span>
+                )}
               </p>
             )}
           </div>
@@ -303,17 +341,20 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
               </button>
             </Alert>
           )}
-          {!isLoading && !isError && (events?.length ?? 0) === 0 && (
+          {!isLoading && !isError && (events?.items.length ?? 0) === 0 && (
             <p className={fieldHint}>
-              No check-in event yet. An admin creates one on the edition's Events tab
-              under Admin, Hackathons; scans are recorded against an event.
+              No check-in event yet. An admin creates one on the edition's
+              Events tab under Admin, Hackathons; scans are recorded against an
+              event.
             </p>
           )}
-          {!isLoading && (events?.length ?? 0) > 0 && !selectableEvents?.length && (
-            <p className={fieldHint}>
-              Every event has ended, so there is nothing left to scan into.
-            </p>
-          )}
+          {!isLoading &&
+            (events?.items.length ?? 0) > 0 &&
+            !selectableEvents?.length && (
+              <p className={fieldHint}>
+                Every event has ended, so there is nothing left to scan into.
+              </p>
+            )}
         </div>
 
         <div
@@ -361,9 +402,15 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
               eventId={selectedEventId}
               readOnly={readOnly}
               onCheckedIn={() =>
-                void utils.hackathon.getEventAttendees.invalidate({
-                  hackathonId,
-                  eventId: selectedEventId,
+                void queryClient.invalidateQueries({
+                  queryKey: createConnectQueryKey({
+                    schema: HackathonCheckInService.method.getEventAttendees,
+                    input: {
+                      hackathonId,
+                      eventId: selectedEventId,
+                    },
+                    cardinality: undefined,
+                  }),
                 })
               }
             />
@@ -381,7 +428,8 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
           <div className="flex items-baseline justify-between mb-2">
             <h3 className={itemTitle}>Checked in</h3>
             <span className={`tabular-nums ${meta}`}>
-              {(roster.data?.attendees.length ?? 0) < (roster.data?.matching ?? 0)
+              {(roster.data?.attendees.length ?? 0) <
+              (roster.data?.matching ?? 0)
                 ? `Latest ${roster.data?.attendees.length} of ${roster.data?.matching}`
                 : `${roster.data?.matching ?? 0} total`}
             </span>
@@ -411,10 +459,11 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
                         {name}
                       </p>
                       <p className={`tabular-nums ${meta}`}>
-                        {new Date(row.checkedInAt).toLocaleTimeString([], {
-                          hour: "numeric",
-                          minute: "2-digit",
-                        })}
+                        {row.checkedInAt &&
+                          toDate(row.checkedInAt).toLocaleTimeString([], {
+                            hour: "numeric",
+                            minute: "2-digit",
+                          })}
                         {row.method && METHOD_LABEL[row.method]
                           ? ` · ${METHOD_LABEL[row.method]}`
                           : ""}
@@ -427,9 +476,9 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
                       onClick={async () => {
                         if (!row.participant?.id) return;
                         if (
-                          !await confirmDialog(
+                          !(await confirmDialog(
                             `Remove ${name}'s check-in from this event?`,
-                          )
+                          ))
                         )
                           return;
                         removeAttendance.mutate({

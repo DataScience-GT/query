@@ -1,6 +1,5 @@
 "use client";
 
-import { trpc } from "@/lib/trpc";
 import {
   discordStep,
   hackathonNextStep,
@@ -9,6 +8,11 @@ import {
   projectSubmitted,
 } from "@/lib/hackathon-next-step";
 import type { NextStepHackathon } from "@/lib/hackathon-next-step";
+import { useQuery } from "@connectrpc/connect-query";
+import { DiscordService } from "@query/contract/gen/query/v1/discord_pb";
+import { TeamService } from "@query/contract/gen/query/v1/team_pb";
+import { JudgingHackerService } from "@query/contract/gen/query/v1/judging_hacker_pb";
+import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
 
 const NO_QUERIES = { submission: false, judging: false, results: false };
 
@@ -39,23 +43,28 @@ export function useNextStep({
         })
       : NO_QUERIES;
   const hackathonId = hackathon?.id ?? "";
-  const discord = trpc.hackathon.myDiscord.useQuery(
+  const discord = useQuery(
+    DiscordService.method.myDiscord,
     { hackathonId },
     { enabled: enabled && isAdmitted(registration?.registrationStatus) },
   );
-  const submissionWindow = trpc.team.submissionWindow.useQuery(
+  const submissionWindow = useQuery(
+    TeamService.method.submissionWindow,
     { hackathonId },
     { enabled: enabled && needs.submission },
   );
-  const mySubmission = trpc.team.mySubmission.useQuery(
+  const mySubmission = useQuery(
+    TeamService.method.mySubmission,
     { hackathonId },
     { enabled: enabled && needs.submission },
   );
-  const itinerary = trpc.judging.hacker.itinerary.useQuery(
+  const itinerary = useQuery(
+    JudgingHackerService.method.itinerary,
     { hackathonId },
     { enabled: enabled && needs.judging },
   );
-  const results = trpc.hackathon.getResults.useQuery(
+  const results = useQuery(
+    HackathonContentService.method.getResults,
     { hackathonId },
     { enabled: enabled && needs.results },
   );
@@ -73,9 +82,9 @@ export function useNextStep({
           registrationStatus: registration.registrationStatus,
           hasTeam: !!registration.teamId,
           submissionWindow: submissionWindow.data,
-          submitted: projectSubmitted(mySubmission.data),
+          submitted: projectSubmitted(mySubmission.data?.value),
           itinerary: itinerary.data,
-          resultsPublished: (results.data?.length ?? 0) > 0,
+          resultsPublished: (results.data?.items.length ?? 0) > 0,
           discord: discordStep(discord.data),
         })
       : null;

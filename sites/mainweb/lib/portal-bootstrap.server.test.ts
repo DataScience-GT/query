@@ -1,67 +1,91 @@
+import * as React from "react";
+import { createQueryOptions, useTransport } from "@connectrpc/connect-query";
+import {
+  dehydrate,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
+import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { UserService } from "@query/contract/gen/query/v1/user_pb";
+
+Object.assign(globalThis, { React });
+
 const mocks = vi.hoisted(() => ({
-  cookies: [] as { name: string }[],
+  hasSession: true,
   session: null as unknown,
-  createContext: vi.fn(),
-  getPortalContext: vi.fn(),
-  myRegistrations: vi.fn(),
+  portal: vi.fn(),
+  registrations: vi.fn(),
   me: vi.fn(),
 }));
 
-vi.mock("next/headers", () => ({
-  cookies: async () => ({ getAll: () => mocks.cookies }),
-  headers: async () => new Headers(),
-}));
+vi.mock("@query/auth", () => ({ auth: async () => mocks.session }));
 
-vi.mock("@query/api", () => ({
-  resolveClientIp: () => undefined,
-  createContext: mocks.createContext,
-  appRouter: {
-    createCaller: () => ({
-      user: { getPortalContext: mocks.getPortalContext, me: mocks.me },
-      hackathon: { myRegistrations: mocks.myRegistrations },
-    }),
-  },
-}));
+// A fresh QueryClient per test stands in for a new render's cache.
+let client = new QueryClient();
+vi.mock("@/lib/rpc/server", async () => {
+  const { addStaticKeyToTransport, createQueryOptions } =
+    await import("@connectrpc/connect-query");
+  const { TRANSPORT_KEY } = await import("@/lib/rpc/shared");
+  const answers: Record<string, () => unknown> = {
+    GetPortalContext: () => mocks.portal(),
+    MyRegistrations: () => mocks.registrations(),
+    Me: () => mocks.me(),
+  };
+  const answer = (name: string) => (answers[name] ?? (() => undefined))();
+  // The transport answers from the mocks, so only the query key is real.
+  const transport = addStaticKeyToTransport(
+    {
+      unary: async (method: { name: string }) => ({
+        message: await answer(method.name),
+      }),
+    } as never,
+    TRANSPORT_KEY,
+  );
+  const options = (method: never, input: unknown) =>
+    createQueryOptions(method, input as never, { transport });
+  return {
+    hasSession: async () => mocks.hasSession,
+    getQueryClient: () => client,
+    load: (method: never, input: unknown) =>
+      client.fetchQuery(options(method, input)),
+    prefetch: (method: never, input: unknown) =>
+      client.prefetchQuery(options(method, input)),
+  };
+});
 
 const { loadPortalBootstrap } = await import("./portal-bootstrap.server");
+const { RpcProvider } = await import("@/lib/rpc/client");
 
 const signedIn = { user: { id: "u1", name: "Ada" }, expires: "2099-01-01" };
+const guest = { isAdmin: false, isBugTester: false };
 
 beforeEach(() => {
-  mocks.cookies = [{ name: "authjs.session-token" }];
-  mocks.createContext.mockReset();
-  mocks.createContext.mockImplementation(async () => ({
-    session: mocks.session,
-  }));
+  client = new QueryClient();
+  mocks.hasSession = true;
   mocks.session = signedIn;
-  mocks.getPortalContext.mockReset();
-  mocks.getPortalContext.mockResolvedValue({
-    isAdmin: false,
-    isBugTester: false,
-  });
-  mocks.myRegistrations.mockReset();
-  mocks.myRegistrations.mockResolvedValue([]);
-  mocks.me.mockReset();
-  mocks.me.mockResolvedValue({ id: "u1" });
+  mocks.portal.mockReset().mockResolvedValue(guest);
+  mocks.registrations.mockReset().mockResolvedValue({ items: [] });
+  mocks.me.mockReset().mockResolvedValue({ id: "u1" });
 });
 
 describe("loadPortalBootstrap round trips", () => {
   it("starts the registrations read before the portal context settles", async () => {
     let settle: (value: unknown) => void = () => {};
-    mocks.getPortalContext.mockReturnValue(
+    mocks.portal.mockReturnValue(
       new Promise((resolve) => {
         settle = resolve;
       }),
     );
 
     const loading = loadPortalBootstrap();
-    await vi.waitFor(() => expect(mocks.getPortalContext).toHaveBeenCalled());
-    await Promise.resolve();
-    expect(mocks.myRegistrations).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(mocks.portal).toHaveBeenCalled());
+    await vi.waitFor(() =>
+      expect(mocks.registrations).toHaveBeenCalledTimes(1),
+    );
 
-    settle({ isAdmin: false, isBugTester: false });
+    settle(guest);
     await loading;
   });
 
@@ -74,15 +98,17 @@ describe("loadPortalBootstrap round trips", () => {
   });
 
   it("leaves registrations out for staff and ignores a failure of the discarded read", async () => {
-    mocks.getPortalContext.mockResolvedValue({
-      isAdmin: true,
-      isBugTester: false,
-    });
-    mocks.myRegistrations.mockRejectedValue(new Error("not needed"));
+    mocks.portal.mockResolvedValue({ isAdmin: true, isBugTester: false });
+    mocks.registrations.mockRejectedValue(new Error("not needed"));
 
     const result = await loadPortalBootstrap();
     expect(result.registrations).toBeUndefined();
     expect(result.navFailed).toBe(false);
+  });
+
+  it("hands the sidebar the registrations a hacker has", async () => {
+    mocks.registrations.mockResolvedValue({ items: [{ id: "r1" }] });
+    expect((await loadPortalBootstrap()).registrations).toEqual([{ id: "r1" }]);
   });
 });
 
@@ -91,28 +117,57 @@ describe("loadPortalBootstrap navFailed", () => {
     expect((await loadPortalBootstrap()).navFailed).toBe(false);
   });
 
-  it("is false for a visitor with no session cookie", async () => {
-    mocks.cookies = [];
+  it("is false, and reads nothing, for a visitor with no session cookie", async () => {
+    mocks.hasSession = false;
     expect((await loadPortalBootstrap()).navFailed).toBe(false);
+    expect(mocks.portal).not.toHaveBeenCalled();
   });
 
   it("is true when the session lookup throws", async () => {
-    mocks.createContext.mockRejectedValue(new Error("db down"));
+    mocks.session = Promise.reject(new Error("db down"));
     expect((await loadPortalBootstrap()).navFailed).toBe(true);
   });
 
-  it("is true when a session cookie finds no session, since createContext swallows lookup errors", async () => {
+  it("is true when a session cookie finds no session", async () => {
     mocks.session = null;
     expect((await loadPortalBootstrap()).navFailed).toBe(true);
   });
 
   it("is true when the portal context read fails", async () => {
-    mocks.getPortalContext.mockRejectedValue(new Error("db down"));
+    mocks.portal.mockRejectedValue(new Error("db down"));
     expect((await loadPortalBootstrap()).navFailed).toBe(true);
   });
 
   it("is true when the registrations read fails", async () => {
-    mocks.myRegistrations.mockRejectedValue(new Error("db down"));
+    mocks.registrations.mockRejectedValue(new Error("db down"));
     expect((await loadPortalBootstrap()).navFailed).toBe(true);
+  });
+});
+
+describe("what the portal bootstrap prefetches", () => {
+  it("lands under the key the browser's useQuery builds", async () => {
+    await loadPortalBootstrap();
+
+    const keys: (readonly unknown[])[] = [];
+    function Probe() {
+      keys.push(
+        createQueryOptions(
+          UserService.method.getPortalContext,
+          {},
+          { transport: useTransport() },
+        ).queryKey,
+      );
+      return null;
+    }
+    renderToStaticMarkup(
+      React.createElement(
+        QueryClientProvider,
+        { client: new QueryClient() },
+        React.createElement(RpcProvider, null, React.createElement(Probe)),
+      ),
+    );
+
+    const dehydrated = dehydrate(client).queries.map((q) => q.queryKey);
+    expect(dehydrated).toContainEqual(keys[0]);
   });
 });

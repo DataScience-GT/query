@@ -1,5 +1,8 @@
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { HackathonAdminService } from "@query/contract/gen/query/v1/hackathon_admin_pb";
+import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
 import { PrefetchedPage } from "@/components/portal/PrefetchedPage";
-import type { Prefetch } from "@/lib/portal-bootstrap.server";
+import { load, prefetch } from "@/lib/rpc/server";
 import AdminHackathonsPage from "./AdminHackathonsPage";
 
 export const metadata = { title: "Hackathons" };
@@ -7,27 +10,13 @@ export const metadata = { title: "Hackathons" };
 export default function Page() {
   return (
     <PrefetchedPage
-      reads={async (c) => {
-        const all = c.hackathon.listAll();
-        const bans = c.hackathon.listBans();
-        const entries: Prefetch[] = [
-          ["hackathon.listAll", undefined, all],
-          ["hackathon.listBans", undefined, bans],
-        ];
-        // Each card reads its hackathon's events. Both reads are caught here,
-        // so a failure while the other is pending is skipped, not unhandled.
-        const [hackathons] = await Promise.all([
-          all.catch(() => []),
-          bans.catch(() => null),
-        ]);
-        for (const { id: hackathonId } of hackathons) {
-          entries.push([
-            "hackathon.getEvents",
-            { hackathonId },
-            c.hackathon.getEvents({ hackathonId }),
-          ]);
+      reads={async () => {
+        prefetch(HackathonAdminService.method.listBans, {});
+        const all = await load(HackathonService.method.listAll, {});
+        // Each card reads its hackathon's events.
+        for (const { id: hackathonId } of all.items) {
+          prefetch(HackathonCheckInService.method.getEvents, { hackathonId });
         }
-        return entries;
       }}
     >
       <AdminHackathonsPage />

@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { ORG_SHORT } from "@query/core";
-import { headers } from "next/headers";
-import { appRouter, createContext, resolveClientIp } from "@query/api";
-import type { RouterOutputs } from "@query/api";
+import { auth } from "@query/auth";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
 import { hackathonSlug } from "@/lib/hackathon-slug";
 import { VENUE_TZ } from "@/lib/venue-time";
 import { InterestForm } from "@/components/hackathon/InterestForm";
@@ -22,7 +21,10 @@ import {
 } from "@query/ui/classes";
 import { PrefetchedPage } from "@/components/portal/PrefetchedPage";
 import { nextStepReads } from "@/lib/next-step-reads.server";
-import type { Prefetch } from "@/lib/portal-bootstrap.server";
+import { load } from "@/lib/rpc/server";
+import { loadUpcomingEdition } from "@/lib/upcoming-edition.server";
+import type { UpcomingEdition } from "@/lib/upcoming-edition.server";
+import { toDate } from "@/lib/rpc/time";
 import { FlowerBed } from "@/components/hackathon/FlowerBed";
 import { MyRegistration } from "./MyRegistration";
 import { RetryButton } from "./RetryButton";
@@ -97,7 +99,7 @@ function Masthead({ signedIn }: { signedIn: boolean }) {
   );
 }
 
-type Upcoming = NonNullable<RouterOutputs["hackathon"]["getUpcoming"]>;
+type Upcoming = UpcomingEdition;
 
 /** What a visitor with no registration is offered, by where the edition is. */
 function CallToAction({
@@ -116,7 +118,7 @@ function CallToAction({
         <h2 className={hlSectionTitle}>Apply for {event.name}</h2>
         <p className={body}>
           {event.registrationDeadline
-            ? `Applications close ${formatDeadline(event.registrationDeadline)}.`
+            ? `Applications close ${formatDeadline(toDate(event.registrationDeadline))}.`
             : "Applications are reviewed as they arrive."}
         </p>
         <Link
@@ -170,15 +172,14 @@ function CallToAction({
 }
 
 export default async function HacklyticsPage() {
-  // getUpcoming is public and its rate limit is keyed by address. Without the
-  // visitor's own, every page view would draw on one shared "unknown" bucket.
-  const ctx = await createContext({
-    clientIp: resolveClientIp((await headers()).get("x-forwarded-for")),
-  });
-  let event: Upcoming | null = null;
+  // The transport sends the visitor's own address, so getUpcoming's rate limit
+  // does not draw on one shared "unknown" bucket.
+  const session = await auth().catch(() => null);
+  const userId = session?.user?.id;
+  let event: Upcoming | undefined;
   let failed = false;
   try {
-    event = await appRouter.createCaller(ctx).hackathon.getUpcoming();
+    event = await loadUpcomingEdition();
   } catch (error) {
     failed = true;
     console.error("[hacklytics] could not load the next hackathon:", error);
@@ -187,7 +188,7 @@ export default async function HacklyticsPage() {
   if (failed) {
     return (
       <main className={page}>
-        <Masthead signedIn={Boolean(ctx.userId)} />
+        <Masthead signedIn={Boolean(userId)} />
         <div className="mt-12">
           <p className={body}>
             We could not load the next hackathon just now. Check your
@@ -204,7 +205,7 @@ export default async function HacklyticsPage() {
   if (!event) {
     return (
       <main className={page}>
-        <Masthead signedIn={Boolean(ctx.userId)} />
+        <Masthead signedIn={Boolean(userId)} />
         <h1 className={`mt-12 ${pageTitle}`}>Nothing announced yet</h1>
         <p className={pageDek}>
           The next Hacklytics has not been announced. Follow {ORG_SHORT}
@@ -215,14 +216,12 @@ export default async function HacklyticsPage() {
     );
   }
 
-  const session = ctx.userId
-    ? { user: { email: ctx.session?.user?.email } }
-    : null;
-  const offer = <CallToAction event={event} session={session} />;
+  const knownSession = userId ? { user: { email: session?.user?.email } } : null;
+  const offer = <CallToAction event={event} session={knownSession} />;
 
   return (
     <main className={page}>
-      <Masthead signedIn={Boolean(ctx.userId)} />
+      <Masthead signedIn={Boolean(userId)} />
 
       <header className="mt-12">
         <p className={kicker}>
@@ -245,21 +244,15 @@ export default async function HacklyticsPage() {
       </header>
 
       <section className="mt-8 border-t border-[var(--border-subtle)] pt-6">
-        {ctx.userId ? (
+        {userId ? (
           <PrefetchedPage
-            reads={async (c) => {
-              const myRegs = c.hackathon.myRegistrations();
-              const entries: Prefetch[] = [
-                ["hackathon.myRegistrations", undefined, myRegs],
-              ];
-              const reg = (await myRegs.catch(() => [])).find(
-                (r) => r.hackathonId === event.id,
+            reads={async () => {
+              const { items } = await load(
+                HackathonService.method.myRegistrations,
+                {},
               );
-              if (!reg) return entries;
-              return [
-                ...entries,
-                ...nextStepReads(c, event, reg.registrationStatus),
-              ];
+              const reg = items.find((r) => r.hackathonId === event.id);
+              if (reg) nextStepReads(event, reg.registrationStatus);
             }}
           >
             <MyRegistration event={event}>{offer}</MyRegistration>
@@ -281,7 +274,7 @@ export default async function HacklyticsPage() {
         <div>
           <dt className={label}>When</dt>
           <dd className="mt-1 text-[15px] text-[var(--text-primary)]">
-            {formatRange(event.startDate, event.endDate)}
+            {formatRange(toDate(event.startDate), toDate(event.endDate))}
           </dd>
         </div>
         {event.location ? (

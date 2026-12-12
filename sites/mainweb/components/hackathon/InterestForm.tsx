@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { trpc } from "@/lib/trpc";
 import { Alert } from "@query/ui/Alert";
 import {
   body,
@@ -14,6 +13,14 @@ import {
   input,
   sectionTitle,
 } from "@query/ui/classes";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
 
 export const EXPERIENCE_OPTIONS = [
   { value: "first", label: "This would be my first" },
@@ -69,9 +76,10 @@ export function InterestForm({
   const { data: liveSession, status: sessionStatus } = useSession();
   const lookingUp = sessionStatus === "loading";
   const session = lookingUp ? serverSession : liveSession;
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
 
-  const mine = trpc.hackathon.myInterest.useQuery(
+  const mine = useQuery(
+    HackathonService.method.myInterest,
     { hackathonId },
     { enabled: !!hackathonId && !!session },
   );
@@ -85,44 +93,63 @@ export function InterestForm({
 
   // Refill the form whenever a new answer arrives. Done during render rather
   // than in an effect, so the stale form never paints.
-  const [filledFrom, setFilledFrom] = useState<typeof mine.data>(undefined);
-  if (mine.data && mine.data !== filledFrom) {
-    setFilledFrom(mine.data);
-    setSchool(mine.data.school ?? "");
-    setCountry(mine.data.country ?? "");
+  const answer = mine.data?.value;
+  const [filledFrom, setFilledFrom] = useState<typeof answer>(undefined);
+  if (answer && answer !== filledFrom) {
+    setFilledFrom(answer);
+    setSchool(answer.school ?? "");
+    setCountry(answer.country ?? "");
     setGraduationYear(
-      mine.data.graduationYear ? String(mine.data.graduationYear) : "",
+      answer.graduationYear ? String(answer.graduationYear) : "",
     );
-    setExperience((mine.data.experience as Experience) ?? "");
+    setExperience((answer.experience as Experience) ?? "");
   }
 
   const refresh = async () => {
     await Promise.all([
-      utils.hackathon.myInterest.invalidate({ hackathonId }),
-      utils.hackathon.interestCount.invalidate({ hackathonId }),
-      utils.hackathon.listInterest.invalidate({ hackathonId }),
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: HackathonService.method.myInterest,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: HackathonService.method.interestCount,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: HackathonService.method.listInterest,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      }),
     ]);
   };
 
-  const join = trpc.hackathon.registerInterest.useMutation({
+  const join = useMutation(HackathonService.method.registerInterest, {
     onSuccess: async () => {
       setError("");
       setEditing(false);
       await refresh();
     },
-    onError: (e) => setError(e.message),
+    onError: (e) => setError(errorText(e)),
   });
 
-  const leave = trpc.hackathon.withdrawInterest.useMutation({
+  const leave = useMutation(HackathonService.method.withdrawInterest, {
     onSuccess: async () => {
       setError("");
       setEditing(false);
       await refresh();
     },
-    onError: (e) => setError(e.message),
+    onError: (e) => setError(errorText(e)),
   });
 
-  const onList = !!mine.data;
+  const onList = !!answer;
   const showForm = !onList || editing;
   const busy = join.isPending || leave.isPending;
 
@@ -169,9 +196,9 @@ export function InterestForm({
             e.preventDefault();
             const parsedYear = graduationYear.trim()
               ? Number(graduationYear)
-              : null;
+              : undefined;
             if (
-              parsedYear !== null &&
+              parsedYear !== undefined &&
               (!Number.isInteger(parsedYear) ||
                 parsedYear < 1900 ||
                 parsedYear > 2100)

@@ -1,4 +1,6 @@
-import type { PortalContext } from "@query/api";
+import type { UserServiceGetPortalContextResponse as PortalContext } from "@query/contract/gen/query/v1/user_pb";
+import { toDate } from "./rpc/time";
+import type { DateLike } from "./rpc/time";
 import { hackathonPathSegment } from "./hackathon-slug";
 import { isWithinEditionDates } from "./hackathon-next-step";
 
@@ -56,7 +58,7 @@ function flags(ctx: PortalContext | undefined | null): NavFlags {
     isBugTester: !!ctx?.isBugTester,
     isScanner: !!ctx?.isScanner,
     isJudge: !!ctx?.isJudge,
-    isMember: !!ctx?.member.isMember,
+    isMember: !!ctx?.member?.isMember,
     isProjectLeader: !!ctx?.isProjectLeader,
   };
 }
@@ -70,12 +72,13 @@ export function navHackathon(
   registrations:
     | readonly {
         registrationStatus: string;
-        hackathon: {
+        // Optional because a protobuf message field is; Go always sets them.
+        hackathon?: {
           id: string;
           name: string;
           status: string;
-          startDate: Date | string;
-          endDate: Date | string;
+          startDate?: DateLike;
+          endDate?: DateLike;
         };
       }[]
     | null
@@ -83,6 +86,12 @@ export function navHackathon(
   now: Date,
 ): NavHackathon | null {
   const current = (registrations ?? [])
+    .flatMap((r) => {
+      const h = r.hackathon;
+      return h?.startDate && h.endDate
+        ? [{ ...r, hackathon: { ...h, startDate: h.startDate, endDate: h.endDate } }]
+        : [];
+    })
     .filter(
       (r) =>
         (r.registrationStatus === "approved" ||
@@ -92,8 +101,8 @@ export function navHackathon(
     )
     .sort(
       (a, b) =>
-        new Date(a.hackathon.startDate).getTime() -
-        new Date(b.hackathon.startDate).getTime(),
+        toDate(a.hackathon.startDate).getTime() -
+        toDate(b.hackathon.startDate).getTime(),
     )[0];
   return current
     ? { id: current.hackathon.id, name: current.hackathon.name }

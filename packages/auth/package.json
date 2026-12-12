@@ -8,17 +8,18 @@
   "exports": {
     ".": "./src/index.ts",
     "./email": "./src/email.ts",
-    "./mail-limit": "./src/mail-limit.ts"
+    "./mail-limit": "./src/mail-limit.ts",
+    "./backend": "./src/backend.ts"
   },
   "scripts": {
     "lint": "oxlint .",
     "typecheck": "tsrs --noEmit"
   },
   "dependencies": {
-    "@auth/drizzle-adapter": "1.11.3",
+    "@bufbuild/protobuf": "catalog:",
+    "@connectrpc/connect": "catalog:",
+    "@query/contract": "workspace:*",
     "@query/core": "workspace:*",
-    "@query/db": "workspace:*",
-    "drizzle-orm": "catalog:",
     "next-auth": "catalog:",
     "nodemailer": "^10.6.1"
   },

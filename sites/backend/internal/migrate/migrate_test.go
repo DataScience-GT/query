@@ -4,9 +4,15 @@ package migrate_test
 import (
 	"database/sql"
 	"errors"
+	"io/fs"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/pressly/goose/v3"
+
+	"github.com/DataScience-GT/query/sites/backend/db/migrations"
 	"github.com/DataScience-GT/query/sites/backend/internal/migrate"
 	"github.com/DataScience-GT/query/sites/backend/internal/testdb"
 )
@@ -62,6 +68,45 @@ func ledger(t *testing.T, conn *sql.DB) []int {
 	return out
 }
 
+// files is every embedded migration, oldest first. Up, Status and the ledger are
+// held to this list and not to a count, so a new migration file changes no test.
+func files(t *testing.T) []string {
+	t.Helper()
+	names, err := fs.Glob(migrations.FS, "*.sql")
+	if err != nil || len(names) == 0 || names[0] != "00001_baseline.sql" {
+		t.Fatalf("embedded migrations = %v, %v, want the baseline first", names, err)
+	}
+	return names
+}
+
+// wantLedger is what the goose table records once names are applied: its version 0
+// row, then each migration's number (00002_indexes.sql is 2).
+func wantLedger(t *testing.T, names []string) []int {
+	t.Helper()
+	out := []int{0}
+	for _, name := range names {
+		number, _, _ := strings.Cut(name, "_")
+		v, err := strconv.Atoi(number)
+		if err != nil {
+			t.Fatalf("migration %s does not start with its number: %v", name, err)
+		}
+		out = append(out, v)
+	}
+	return out
+}
+
+// assertApplied is that Up applied exactly names, in order.
+func assertApplied(t *testing.T, results []*goose.MigrationResult, names []string) {
+	t.Helper()
+	var got []string
+	for _, r := range results {
+		got = append(got, r.Source.Path)
+	}
+	if !slices.Equal(got, names) {
+		t.Fatalf("Up applied %v, want %v", got, names)
+	}
+}
+
 func hasLedger(t *testing.T, conn *sql.DB) bool {
 	t.Helper()
 	return count(t, conn, "SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tablename = 'goose_db_version'") == 1
@@ -73,14 +118,29 @@ func TestUpBuildsTheSchemaAndRecordsTheBaseline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(results) != 1 || results[0].Source.Version != 1 {
-		t.Fatalf("Up applied %v, want only the baseline", results)
-	}
+	assertApplied(t, results, files(t))
 	if n := publicTables(t, conn); n != 72 {
 		t.Errorf("%d public tables, want 72", n)
 	}
-	if got := ledger(t, conn); len(got) != 2 || got[0] != 0 || got[1] != 1 {
-		t.Errorf("ledger = %v, want [0 1]", got)
+	if got, want := ledger(t, conn), wantLedger(t, files(t)); !slices.Equal(got, want) {
+		t.Errorf("ledger = %v, want %v", got, want)
+	}
+	assertIndexesMigrated(t, conn)
+}
+
+// assertIndexesMigrated is what 00002_indexes.sql leaves: its new indexes valid (a
+// concurrent build that failed leaves an invalid one) and the ones it replaced gone.
+func assertIndexesMigrated(t *testing.T, conn *sql.DB) {
+	t.Helper()
+	for _, name := range []string{"judging_evaluation_appointment_idx", "judging_entry_member_hackathon_lower_email_idx"} {
+		if n := count(t, conn, `SELECT count(*) FROM pg_index WHERE indexrelid = to_regclass($1) AND indisvalid`, name); n != 1 {
+			t.Errorf("index %s is missing or invalid", name)
+		}
+	}
+	for _, name := range []string{"judging_entry_member_email_idx", "judging_project_hackathon_id_idx", "judging_challenge_hackathon_idx"} {
+		if n := count(t, conn, `SELECT count(*) FROM pg_indexes WHERE indexname = $1`, name); n != 0 {
+			t.Errorf("index %s is still there", name)
+		}
 	}
 }
 
@@ -93,23 +153,37 @@ func TestUpTwiceIsANoOp(t *testing.T) {
 	if err != nil || len(results) != 0 {
 		t.Fatalf("the second Up = %v, %v, want nothing applied", results, err)
 	}
-	if got := ledger(t, conn); len(got) != 2 {
-		t.Errorf("ledger = %v after two runs, want [0 1]", got)
+	if got, want := ledger(t, conn), wantLedger(t, files(t)); !slices.Equal(got, want) {
+		t.Errorf("ledger = %v after two runs, want %v", got, want)
 	}
 }
 
 func TestStatusSaysWhatIsPending(t *testing.T) {
 	conn := open(t, testdb.Empty(t))
 	statuses, err := migrate.Status(t.Context(), conn)
-	if err != nil || len(statuses) != 1 || statuses[0].State != "pending" || statuses[0].Source.Path != "00001_baseline.sql" {
-		t.Fatalf("Status before Up = %v, %v, want the baseline pending", statuses, err)
-	}
+	assertStatuses(t, statuses, err, goose.StatePending)
 	if _, err := migrate.Up(t.Context(), conn); err != nil {
 		t.Fatal(err)
 	}
 	statuses, err = migrate.Status(t.Context(), conn)
-	if err != nil || len(statuses) != 1 || statuses[0].State != "applied" {
-		t.Fatalf("Status after Up = %v, %v, want the baseline applied", statuses, err)
+	assertStatuses(t, statuses, err, goose.StateApplied)
+}
+
+// assertStatuses is that Status lists every embedded migration, in order, each in state.
+func assertStatuses(t *testing.T, statuses []*goose.MigrationStatus, err error, state goose.State) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var paths []string
+	for _, s := range statuses {
+		if s.State != state {
+			t.Errorf("%s is %s, want %s", s.Source.Path, s.State, state)
+		}
+		paths = append(paths, s.Source.Path)
+	}
+	if want := files(t); !slices.Equal(paths, want) {
+		t.Fatalf("Status lists %v, want %v", paths, want)
 	}
 }
 
@@ -133,21 +207,26 @@ func TestAdoptRecordsTheBaselineOnAnIdenticalDatabase(t *testing.T) {
 	if err != nil || !adopted {
 		t.Fatalf("Adopt = %v, %v, want it adopted", adopted, err)
 	}
-	if got := ledger(t, conn); len(got) != 2 || got[1] != 1 {
+	if got := ledger(t, conn); !slices.Equal(got, []int{0, 1}) {
 		t.Errorf("ledger = %v, want [0 1]", got)
 	}
 	// The tables are the ones Drizzle made: the baseline did not run again.
 	if n := publicTables(t, conn); n != 72 {
 		t.Errorf("%d public tables, want 72", n)
 	}
-	if results, err := migrate.Up(t.Context(), conn); err != nil || len(results) != 0 {
-		t.Errorf("Up after adopt = %v, %v, want nothing to apply", results, err)
+	// Only the baseline is recorded: every later migration is Up's, and runs on the
+	// database Drizzle built, which is the production path.
+	results, err := migrate.Up(t.Context(), conn)
+	if err != nil {
+		t.Fatal(err)
 	}
+	assertApplied(t, results, files(t)[1:])
+	assertIndexesMigrated(t, conn)
 	if adopted, err := migrate.Adopt(t.Context(), conn, dbURL); err != nil || adopted {
 		t.Errorf("a second Adopt = %v, %v, want it to change nothing", adopted, err)
 	}
-	if got := ledger(t, conn); len(got) != 2 {
-		t.Errorf("ledger = %v after a second Adopt, want [0 1]", got)
+	if got, want := ledger(t, conn), wantLedger(t, files(t)); !slices.Equal(got, want) {
+		t.Errorf("ledger = %v after a second Adopt, want %v", got, want)
 	}
 }
 

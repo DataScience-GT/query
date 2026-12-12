@@ -95,8 +95,6 @@ export const Card = ({ title }: Props) => <div>{title}</div>;
 const local = 1;
 export type Pair<T> = [T, T];
 export interface Shape extends Base { w: number }
-export const appRouter = createTRPCRouter({ a: 1 });
-export const isAdmin = protectedProcedure.use(async () => {});
 export default function Page() { return null; }
 const hidden = 1;
 export { hidden as shown };
@@ -117,8 +115,6 @@ export { hidden as shown };
     expect(by("local")).toMatchObject({ kind: "const", exported: false });
     expect(by("Pair")?.kind).toBe("type");
     expect(by("Shape")?.sig).toBe("export interface Shape extends Base");
-    expect(by("appRouter")?.kind).toBe("router");
-    expect(by("isAdmin")?.kind).toBe("procedure");
     expect(by("Page")).toMatchObject({
       kind: "component",
       isDefault: true,
@@ -143,8 +139,8 @@ describe("graph over this repo", () => {
 
   it("covers sites, packages and tooling and skips build output", () => {
     const files = [...graph.files.keys()];
-    expect(files).toContain("sites/mainweb/lib/trpc.tsx");
-    expect(files).toContain("packages/api/src/root.ts");
+    expect(files).toContain("sites/mainweb/lib/rpc/client.tsx");
+    expect(files).toContain("packages/auth/src/backend.ts");
     expect(files).toContain("tooling/mcp/src/graph.ts");
     expect(
       files.some(
@@ -167,36 +163,27 @@ describe("graph over this repo", () => {
   });
 
   it("resolves workspace package names through package.json exports", () => {
-    const edges = graph.out.get("packages/api/src/routers/admin.ts") ?? [];
-    expect(edges.find((e) => e.spec === "@query/db/constants")?.to).toBe(
-      "packages/db/src/constants/index.ts",
+    const edges = graph.out.get("sites/mainweb/lib/rpc/client.tsx") ?? [];
+    expect(edges.find((e) => e.spec === "@connectrpc/connect-web")).toMatchObject({
+      external: "@connectrpc/connect-web",
+    });
+    const auth = graph.out.get("sites/mainweb/app/(portal)/api/auth/[...nextauth]/route.ts") ?? [];
+    expect(auth.find((e) => e.spec === "@query/auth/backend")?.to).toBe(
+      "packages/auth/src/backend.ts",
     );
-    const trpc = graph.out.get("sites/mainweb/lib/trpc.tsx") ?? [];
-    expect(trpc.find((e) => e.spec === "@query/api")).toMatchObject({
-      to: "packages/api/src/index.ts",
-      kind: "type",
-    });
-    expect(trpc.find((e) => e.spec === "@trpc/react-query")).toMatchObject({
-      external: "@trpc/react-query",
-    });
   });
 
   it("resolves relative paths, extensions, index files and astro components", () => {
     expect(
       graph.out
-        .get("packages/api/src/root.ts")
-        ?.find((e) => e.spec === "./routers/user")?.to,
-    ).toBe("packages/api/src/routers/user.ts");
-    expect(
-      graph.out
-        .get("packages/api/src/routers/hackathon/index.ts")
-        ?.find((e) => e.spec === "./crud")?.to,
-    ).toBe("packages/api/src/routers/hackathon/crud.ts");
-    expect(
-      graph.out
         .get("tooling/mcp/src/server.ts")
-        ?.find((e) => e.spec === "./api.ts")?.to,
-    ).toBe("tooling/mcp/src/api.ts");
+        ?.find((e) => e.spec === "./docs.ts")?.to,
+    ).toBe("tooling/mcp/src/docs.ts");
+    expect(
+      graph.out
+        .get("sites/mainweb/lib/rpc/client.tsx")
+        ?.find((e) => e.spec === "./shared")?.to,
+    ).toBe("sites/mainweb/lib/rpc/shared.ts");
     const astro =
       graph.out.get("sites/hacklytics2027/src/components/Hero.astro") ?? [];
     expect(astro.find((e) => e.spec.endsWith("MlhBadge.astro"))?.to).toMatch(
@@ -226,7 +213,7 @@ describe("graph over this repo", () => {
     try {
       const files = [...getGraph().files.keys()];
       expect(files).not.toContain("sites/mainweb/next-env.d.ts");
-      expect(files).toContain("sites/mainweb/lib/trpc.tsx");
+      expect(files).toContain("sites/mainweb/lib/rpc/client.tsx");
     } finally {
       if (created) rmSync(generated, { force: true });
     }
@@ -257,27 +244,24 @@ describe("graph over this repo", () => {
 });
 
 describe("code_symbol", () => {
-  it("finds a router, a component and a procedure kind with file:line", () => {
-    expect(codeSymbol("userRouter")).toMatch(
-      /^packages\/api\/src\/routers\/user\.ts:\d+ {2}router {2}export const userRouter = createTRPCRouter/,
-    );
+  it("finds a component and a function with file:line", () => {
     expect(codeSymbol("AppThemeProvider")).toMatch(
       /components\/portal\/AppThemeProvider\.tsx:\d+ {2}component/,
     );
-    expect(codeSymbol("isAdmin")).toMatch(
-      /middleware\/procedures\.ts:\d+ {2}procedure/,
+    expect(codeSymbol("startOfEasternDay")).toMatch(
+      /lib\/eastern-time\.ts:\d+ {2}function/,
     );
   });
 
   it("ranks an exact name ahead of longer names that contain it", () => {
-    const first = codeSymbol("trpc").split("\n")[0];
+    const first = codeSymbol("RpcProvider").split("\n")[0];
     expect(first).toMatch(
-      /^sites\/mainweb\/lib\/trpc\.tsx:6 {2}const {2}export const trpc = /,
+      /^sites\/mainweb\/lib\/rpc\/client\.tsx:\d+ {2}component {2}export function RpcProvider/,
     );
   });
 
   it("matches by prefix and caps long results", () => {
-    expect(codeSymbol("protectedProc")).toContain("protectedProcedure");
+    expect(codeSymbol("startOfEastern")).toContain("startOfEasternDay");
     const many = codeSymbol("e");
     expect(many).toMatch(/truncated, \d+ more$/);
     expect(many.split("\n").length).toBeLessThanOrEqual(26);
@@ -286,19 +270,16 @@ describe("code_symbol", () => {
 
 describe("code_outline", () => {
   it("shows imports and declarations of a known file, not its body", () => {
-    const out = codeOutline("sites/mainweb/lib/trpc.tsx");
+    const out = codeOutline("sites/mainweb/lib/rpc/client.tsx");
     expect(out).toContain("[client]");
-    expect(out).toContain(
-      "type @query/api {AppRouter} -> packages/api/src/index.ts",
-    );
-    expect(out).toContain("external: @trpc/react-query");
-    expect(out).toMatch(
-      /L6 const {2}export const trpc = createTRPCReact<AppRouter>\(\)/,
-    );
+    expect(out).toContain("@connectrpc/connect-web");
+    expect(out).toMatch(/component {2}export function RpcProvider/);
   });
 
   it("accepts a unique path suffix and rejects outside paths", () => {
-    expect(codeOutline("lib/trpc.tsx")).toContain("sites/mainweb/lib/trpc.tsx");
+    expect(codeOutline("rpc/client.tsx")).toContain(
+      "sites/mainweb/lib/rpc/client.tsx",
+    );
     expect(() => codeOutline("../package.json")).toThrow(
       /outside the repository/,
     );
@@ -309,9 +290,9 @@ describe("code_outline", () => {
 });
 
 describe("code_deps", () => {
-  it("lists importers of the tRPC client hook", () => {
-    const out = codeDeps("sites/mainweb/lib/trpc.tsx", "importers", 1);
-    expect(out).toContain("<- sites/mainweb/app/(portal)/admin/AdminPage.tsx");
+  it("lists importers of the Connect provider", () => {
+    const out = codeDeps("sites/mainweb/lib/rpc/client.tsx", "importers", 1);
+    expect(out).toContain("<- sites/mainweb/app/(portal)/providers.tsx");
   });
 
   it("walks imports to depth 2 and marks types, dynamics, repeats and externals", () => {
@@ -330,8 +311,8 @@ describe("code_deps", () => {
   });
 
   it("follows a barrel re-export to the file behind it", () => {
-    const out = codeDeps("packages/api/src/index.ts", "imports", 1);
-    expect(out).toContain("-> packages/api/src/root.ts  [reexport]");
+    const out = codeDeps("packages/auth/src/index.ts", "imports", 1);
+    expect(out).toContain("[reexport]");
   });
 });
 
@@ -345,13 +326,10 @@ describe("code_impact", () => {
   });
 
   it("reaches client route files and groups by workspace from a package file", () => {
-    const out = codeImpact("sites/mainweb/lib/trpc.tsx");
-    expect(out).toMatch(
-      /\/admin\/hackathons\/\[id\]\/events\/\[eventId\]\/code {2}\(portal\) {2}page \[client\]/,
-    );
-    const fromApi = codeImpact("packages/api/src/services/pricing.ts");
-    expect(fromApi).toMatch(/by workspace: .*@query\/api \d+/);
-    expect(fromApi).toMatch(/by workspace: .*web \d+/);
+    const out = codeImpact("sites/mainweb/lib/rpc/client.tsx");
+    expect(out).toMatch(/\(portal\) {2}page \[(client|server)\]/);
+    const fromAuth = codeImpact("packages/auth/src/backend.ts");
+    expect(fromAuth).toMatch(/by workspace: .*web \d+/);
   });
 
   it("accepts an exported symbol name and says it is file-level", () => {

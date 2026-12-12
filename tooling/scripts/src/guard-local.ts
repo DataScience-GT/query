@@ -16,11 +16,11 @@
  *             mail real people from a dev machine.
  *
  * ALLOW_NON_LOCAL_SERVICES=1 waives --db and --email, for the day someone
- * really does mean to push a schema to a hosted database.
+ * really does mean to migrate to a hosted database.
  *
  * Values come from the environment first, then the root .env, which is the
- * order dotenv (and so drizzle.config.ts) resolves them in. Deploys run
- * `drizzle-kit push` directly and never pass through this file.
+ * order dotenv resolves them in. Deploys run the goose migrations directly and
+ * never pass through this file.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -109,7 +109,7 @@ if (import.meta.main) {
   const flags = process.argv
     .slice(2)
     .map((arg) => arg.replace(/^--/, "")) as Check[];
-  // Each env file is checked on its own, never merged: drizzle and the seeds
+  // Each env file is checked on its own, never merged: queryctl and the seeds
   // read the root .env while Next.js reads the web app's files, so a local
   // value in one must not hide a hosted one in another.
   const web = resolve(root, "sites/mainweb");

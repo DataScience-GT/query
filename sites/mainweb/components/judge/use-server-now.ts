@@ -1,6 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { toDate } from "@/lib/rpc/time";
+import type { DateLike } from "@/lib/rpc/time";
 
 // One shared tick for every clock on the desk, so a list of countdowns
 // re-renders once a second rather than once per row. The second is cached
@@ -41,10 +43,10 @@ const beforeHydration = () => 0;
  * response carrying `serverNow` arrived (React Query's `dataUpdatedAt`).
  */
 export function useServerNow(
-  serverNow: Date | undefined,
+  serverNow: DateLike | undefined,
   receivedAt: number,
 ): number | null {
   const tick = useSyncExternalStore(subscribe, getSecond, beforeHydration);
   if (!serverNow || tick === 0 || receivedAt === 0) return null;
-  return tick + (serverNow.getTime() - receivedAt);
+  return tick + (toDate(serverNow).getTime() - receivedAt);
 }

@@ -34,12 +34,13 @@ export const metadata: Metadata = {
 /**
  * Uptime and latency from real traffic.
  *
- * Read on the server, straight from Postgres, like /events: the tRPC provider
- * is mounted only inside the (portal) route group. A database that is asleep
- * renders a Down headline and empty charts instead of failing the page.
+ * Read on the server from Go, on every request: a prerender at build has no
+ * way to reach Go and would show Down until the first revalidation. Go caches
+ * the summary, so this is cheap. A backend that cannot be reached renders a Down
+ * headline and empty charts instead of failing the page.
  * Aggregates only; nothing here is about a person.
  */
-export const revalidate = 300;
+export const dynamic = "force-dynamic";
 
 const LEVELS: Record<
   Level,

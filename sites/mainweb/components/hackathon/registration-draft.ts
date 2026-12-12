@@ -1,3 +1,6 @@
+import { toDate } from "@/lib/rpc/time";
+import type { DateLike } from "@/lib/rpc/time";
+
 /**
  * The application draft kept in this browser, and the choice between it and the
  * one the server holds. The browser copy is the offline fallback: it is written
@@ -10,10 +13,10 @@ type LocalDraft = {
   savedAt: number;
 };
 
-/** What `hackathon.getMyDraft` returns. */
+/** What `HackathonService.getMyDraft` returns. */
 export type ServerDraft = {
   data: Record<string, unknown>;
-  updatedAt: Date | string;
+  updatedAt: DateLike;
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -68,7 +71,7 @@ export function newestDraft(
 ): Record<string, unknown> {
   if (!server) return local?.answers ?? {};
   if (!local) return server.data;
-  return local.savedAt > new Date(server.updatedAt).getTime()
+  return local.savedAt > toDate(server.updatedAt).getTime()
     ? local.answers
     : server.data;
 }

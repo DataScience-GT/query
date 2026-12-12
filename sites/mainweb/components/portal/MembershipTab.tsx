@@ -1,8 +1,8 @@
 "use client";
 
 import { venueFormat } from "@/lib/venue-time";
+import { errorText } from "@/lib/rpc/errors";
 import { useState } from "react";
-import { trpc } from "@/lib/trpc";
 import SkillsInterestsInput from "@/components/portal/profile/SkillsInterestsInput";
 import { Alert } from "@query/ui/Alert";
 import {
@@ -15,6 +15,13 @@ import {
   status as statusClass,
 } from "@query/ui/classes";
 import { FormInput } from "@query/ui/FormInput";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { MemberService } from "@query/contract/gen/query/v1/member_pb";
+import { useQueryClient } from "@tanstack/react-query";
 
 /**
  * The club member profile.
@@ -29,11 +36,12 @@ import { FormInput } from "@query/ui/FormInput";
  */
 
 export function MembershipTab() {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
 
-  const { data: member, isPending } = trpc.member.me.useQuery();
-  const { data: status } = trpc.member.checkStatus.useQuery();
-  const { data: history } = trpc.member.history.useQuery(undefined, {
+  const { data: meData, isPending } = useQuery(MemberService.method.me);
+  const member = meData?.member;
+  const { data: status } = useQuery(MemberService.method.checkStatus);
+  const { data: history } = useQuery(MemberService.method.history, undefined, {
     // Throws NOT_FOUND for somebody who has no member row at all, which is a
     // normal state here rather than an error worth retrying.
     enabled: !!member,
@@ -77,18 +85,28 @@ export function MembershipTab() {
   const done = () => {
     setError(null);
     setSaved(true);
-    utils.member.me.invalidate();
-    utils.member.history.invalidate();
+    queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: MemberService.method.me,
+        cardinality: undefined,
+      }),
+    });
+    queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: MemberService.method.history,
+        cardinality: undefined,
+      }),
+    });
     setTimeout(() => setSaved(false), 3000);
   };
 
-  const create = trpc.member.register.useMutation({
+  const create = useMutation(MemberService.method.register, {
     onSuccess: done,
-    onError: (e) => setError(e.message),
+    onError: (e) => setError(errorText(e)),
   });
-  const update = trpc.member.update.useMutation({
+  const update = useMutation(MemberService.method.update, {
     onSuccess: done,
-    onError: (e) => setError(e.message),
+    onError: (e) => setError(errorText(e)),
   });
 
   const save = () => {
@@ -107,29 +125,28 @@ export function MembershipTab() {
     }
 
     /**
-     * An emptied field sends `null`, not `undefined`.
+     * An emptied field sends `""`, not `undefined`.
      *
      * `undefined` means "leave it alone", so sending it for a field somebody
      * just cleared made the save report success and change nothing — the old
-     * value came straight back on the next read. `""` is not an option either:
-     * these validate as URLs and as min-length strings, so an empty string is
-     * a validation error rather than a clear.
+     * value came straight back on the next read. An empty string clears it.
      */
-    const orNull = (value: string) => value.trim() || null;
-
     const payload = {
-      school: orNull(form.school),
-      major: orNull(form.major),
-      graduationYear: year,
-      skills,
-      interests,
-      linkedinUrl: orNull(form.linkedinUrl),
-      githubUrl: orNull(form.githubUrl),
-      portfolioUrl: orNull(form.portfolioUrl),
+      school: form.school.trim(),
+      major: form.major.trim(),
+      linkedinUrl: form.linkedinUrl.trim(),
+      githubUrl: form.githubUrl.trim(),
+      portfolioUrl: form.portfolioUrl.trim(),
     };
 
     if (member) {
-      update.mutate(payload);
+      update.mutate({
+        ...payload,
+        graduationYear: year ?? undefined,
+        clearGraduationYear: year === null,
+        skills: { items: skills },
+        interests: { items: interests },
+      });
     } else {
       if (!form.firstName.trim() || !form.lastName.trim()) {
         setError("First and last name are required to create your profile.");
@@ -137,6 +154,9 @@ export function MembershipTab() {
       }
       create.mutate({
         ...payload,
+        graduationYear: year ?? undefined,
+        skills,
+        interests,
         firstName: form.firstName.trim(),
         lastName: form.lastName.trim(),
       });
@@ -161,7 +181,7 @@ export function MembershipTab() {
                 ? venueFormat(status.expiresAt)
                 : "—"}
             </span>
-            {status.daysRemaining !== null && (
+            {status.daysRemaining !== undefined && (
               <span className="text-[13px] text-[var(--text-subtle)]">
                 {status.daysRemaining} days left
               </span>
@@ -307,17 +327,17 @@ export function MembershipTab() {
         </button>
       </div>
 
-      {(history?.length ?? 0) > 0 && (
+      {(history?.items.length ?? 0) > 0 && (
         <div className="border-t border-[var(--border-subtle)] pt-6">
           <h3 className={itemTitle}>Membership history</h3>
           <ul className="mt-3 border-t border-[var(--border-subtle)]">
-            {history?.map((row) => (
+            {history?.items.map((row) => (
               <li
                 key={row.id}
                 className="flex flex-wrap items-baseline gap-x-2 py-2.5 border-b border-[var(--border-subtle)] text-[15px] text-[var(--text-primary)]"
               >
                 <span>
-                  {venueFormat(row.startDate)} –{" "}
+                  {row.startDate ? venueFormat(row.startDate) : "—"} –{" "}
                   {row.endDate ? venueFormat(row.endDate) : "—"}
                 </span>
                 <span className="text-[13px] text-[var(--text-subtle)]">

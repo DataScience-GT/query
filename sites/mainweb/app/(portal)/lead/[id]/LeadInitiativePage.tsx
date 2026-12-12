@@ -3,6 +3,7 @@
 import { use, useState } from "react";
 import Link from "next/link";
 import { LoadingScreen } from "@/components/portal/LoadingScreen";
+import { errorText as errorMessage } from "@/lib/rpc/errors";
 import {
   ApplicationChip,
   InitiativeChip,
@@ -22,11 +23,16 @@ import {
   sectionTitle,
   textLink,
 } from "@query/ui/classes";
-import { trpc } from "@/lib/trpc";
-import type { RouterOutputs } from "@query/api";
-import type { ApplicationStatus } from "@query/db";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { InitiativeService } from "@query/contract/gen/query/v1/initiative_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import type { InitiativeServiceGetByIdResponse } from "@query/contract/gen/query/v1/initiative_pb";
 
-type Applicant = RouterOutputs["initiative"]["getById"]["applicants"][number];
+type Applicant = InitiativeServiceGetByIdResponse["applicants"][number];
 
 const errorText = "text-sm text-[var(--danger)]";
 const quietAction =
@@ -46,24 +52,36 @@ function ApplicantRow({
   applicant: Applicant;
   full: boolean;
 }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [wantResume, setWantResume] = useState(false);
 
   // Fetched on click, not with the queue: thirty applicants would otherwise
   // mean thirty PDFs on page load.
-  const resume = trpc.initiative.applicantResume.useQuery(
+  const resume = useQuery(
+    InitiativeService.method.applicantResume,
     { initiativeId, userId: applicant.userId },
     { enabled: wantResume },
   );
 
-  const decide = trpc.initiative.decide.useMutation({
+  const decide = useMutation(InitiativeService.method.decide, {
     onSuccess: async () => {
       await Promise.all([
-        utils.initiative.getById.invalidate({ id: initiativeId }),
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: InitiativeService.method.getById,
+            input: { id: initiativeId },
+            cardinality: undefined,
+          }),
+        }),
         // The list row carries the pending count, so leaving it alone keeps
         // offering a queue that is already empty.
-        utils.initiative.listMine.invalidate(),
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: InitiativeService.method.listMine,
+            cardinality: undefined,
+          }),
+        }),
       ]);
     },
   });
@@ -120,7 +138,7 @@ function ApplicantRow({
             ))}
           {resume.error && (
             <p aria-live="polite" className={`${errorText} mt-2`}>
-              {resume.error.message}
+              {errorMessage(resume.error)}
             </p>
           )}
         </div>
@@ -196,7 +214,7 @@ function ApplicantRow({
       </div>
 
       {decide.error && (
-        <p className={`${errorText} mt-3`}>{decide.error.message}</p>
+        <p className={`${errorText} mt-3`}>{errorMessage(decide.error)}</p>
       )}
     </li>
   );
@@ -231,11 +249,12 @@ export default function LeadInitiativePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const detail = trpc.initiative.getById.useQuery({ id });
+  const detail = useQuery(InitiativeService.method.getById, { id });
 
   if (detail.isPending) return <LoadingScreen />;
 
-  if (detail.error) {
+  const initiative = detail.data?.initiative;
+  if (detail.error || !initiative) {
     return (
       <div className={page}>
         <Link href="/lead" className={backLink}>
@@ -243,7 +262,8 @@ export default function LeadInitiativePage({
         </Link>
         <h1 className={`${pageTitle} mt-6`}>This project did not load</h1>
         <p className={pageDek}>
-          {detail.error.message} Go back to your projects and open it again.
+          {detail.error ? errorMessage(detail.error) : "Project not found."} Go
+          back to your projects and open it again.
         </p>
         <Link href="/lead" className={`${textLink} mt-6`}>
           Back to your projects
@@ -252,12 +272,12 @@ export default function LeadInitiativePage({
     );
   }
 
-  const { initiative, applicants, accepted } = detail.data;
+  const { applicants, accepted } = detail.data;
   const state = initiativeState(initiative);
   const full =
-    initiative.maxMembers !== null && accepted >= initiative.maxMembers;
+    initiative.maxMembers !== undefined && accepted >= initiative.maxMembers;
 
-  const inState = (...wanted: ApplicationStatus[]) =>
+  const inState = (...wanted: string[]) =>
     applicants.filter((row) => wanted.includes(row.status));
 
   const row = (applicant: Applicant) => (

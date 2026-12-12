@@ -2,8 +2,6 @@
 
 import { useRef, useState } from "react";
 import { Minus, Plus, QrCode } from "lucide-react";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import { Alert } from "@query/ui/Alert";
 import {
@@ -24,8 +22,24 @@ import { pointsLabel } from "@/components/hackathon/points/format";
 import { ParticipantSearch } from "./ParticipantSearch";
 import { readPass } from "./pass";
 import { useStoreItems } from "./StoreItems";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { PointsService } from "@query/contract/gen/query/v1/points_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
+import { Code } from "@connectrpc/connect";
+import type { ConnectError } from "@connectrpc/connect";
 
 const MAX_QUANTITY = 20;
+
+// Only a refusal the server wrote ends the sale. A failed fetch (it keeps the
+// browser's error as its cause) or a gateway timeout may hide a sale that went
+// through, so the retry keeps its id.
+const answered = (error: ConnectError) =>
+  error.cause === undefined && error.code !== Code.Unavailable;
 
 /**
  * One sale at the store table: find the buyer by pass or by name, pick an
@@ -34,7 +48,7 @@ const MAX_QUANTITY = 20;
  */
 export function SaleStation({ hackathonId }: { hackathonId: string }) {
   const readOnly = useReadOnly();
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
 
   const [buyerId, setBuyerId] = useState<string | null>(null);
   const [itemId, setItemId] = useState<string | null>(null);
@@ -52,17 +66,21 @@ export function SaleStation({ hackathonId }: { hackathonId: string }) {
   const attempt = useRef<{ fields: string; id: string } | null>(null);
 
   const items = useStoreItems(hackathonId);
-  const buyer = trpc.points.store.lookupParticipant.useQuery(
+  const buyer = useQuery(
+    PointsService.method.storeLookupParticipant,
     { hackathonId, participantId: buyerId ?? "" },
     { enabled: !!buyerId, refetchInterval: 10_000 },
   );
 
-  const purchase = trpc.points.store.purchase.useMutation({
+  const purchase = useMutation(PointsService.method.storePurchase, {
     onSuccess: (result) => {
       attempt.current = null;
       const sale = result.purchase;
+      if (!sale || !result.balance) return;
       const what =
-        sale.quantity > 1 ? `${sale.quantity} × ${sale.itemName}` : sale.itemName;
+        sale.quantity > 1
+          ? `${sale.quantity} × ${sale.itemName}`
+          : sale.itemName;
       setOutcome({
         ok: true,
         text: result.replayed
@@ -71,20 +89,50 @@ export function SaleStation({ hackathonId }: { hackathonId: string }) {
       });
       setItemId(null);
       setQuantity(1);
-      void utils.points.store.items.invalidate({ hackathonId });
-      void utils.points.store.purchases.invalidate({ hackathonId });
-      void utils.points.store.lookupParticipant.invalidate({ hackathonId });
-      void utils.points.admin.leaderboard.invalidate({ hackathonId });
+      void queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: PointsService.method.storeItems,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: PointsService.method.storePurchases,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: PointsService.method.storeLookupParticipant,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: PointsService.method.adminLeaderboard,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      });
     },
     onError: (error) => {
       // An answer from the server means the transaction rolled back, so the
       // next press is a new sale. Only a lost response keeps the id.
-      if (error.data) attempt.current = null;
+      if (answered(error)) attempt.current = null;
       setOutcome({
         ok: false,
-        text: trpcErrorMessage(error, "The sale did not go through."),
+        text: errorText(error) || "The sale did not go through.",
       });
-      void utils.points.store.items.invalidate({ hackathonId });
+      void queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: PointsService.method.storeItems,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      });
     },
   });
 
@@ -106,13 +154,13 @@ export function SaleStation({ hackathonId }: { hackathonId: string }) {
     chooseBuyer(pass.participantId);
   };
 
-  const catalog = (items.data ?? []).filter((item) => !item.archived);
+  const catalog = (items.data?.items ?? []).filter((item) => !item.archived);
   const item = catalog.find((row) => row.id === itemId) ?? null;
   const itemGone = (row: (typeof catalog)[number]) =>
-    row.stock === null ? row.soldOut : row.stock < 1;
+    row.stock === undefined ? row.soldOut : row.stock < 1;
   const maxQuantity = Math.min(MAX_QUANTITY, item?.stock ?? MAX_QUANTITY);
   const total = item ? item.price * quantity : 0;
-  const available = buyer.data?.balance.available ?? 0;
+  const available = buyer.data?.balance?.available ?? 0;
   const buyerReady = buyer.data?.registrationStatus === "checked_in";
   const short = item ? Math.max(0, total - available) : 0;
 
@@ -175,7 +223,7 @@ export function SaleStation({ hackathonId }: { hackathonId: string }) {
                   <StatusBadge status={buyer.data.registrationStatus} />
                 </p>
                 <p className="mt-1 text-[15px] tabular-nums text-[var(--text-primary)]">
-                  {pointsLabel(buyer.data.balance.available)} to spend
+                  {pointsLabel(buyer.data.balance?.available ?? 0)} to spend
                 </p>
                 {!buyerReady && (
                   <p className="mt-1 text-[13px] text-[var(--warning)]">
@@ -186,7 +234,8 @@ export function SaleStation({ hackathonId }: { hackathonId: string }) {
               </div>
             ) : buyer.isError ? (
               <Alert>
-                {trpcErrorMessage(buyer.error, "Couldn't load this buyer.")}
+                {(buyer.error ? errorText(buyer.error) : "") ||
+                  "Couldn't load this buyer."}
               </Alert>
             ) : (
               <Skeleton className="h-14 w-56" />
@@ -217,11 +266,7 @@ export function SaleStation({ hackathonId }: { hackathonId: string }) {
               <QrCode size={16} strokeWidth={1.75} aria-hidden="true" />
               Scan their pass
             </button>
-            {scanError && (
-              <Alert>
-                {scanError}
-              </Alert>
-            )}
+            {scanError && <Alert>{scanError}</Alert>}
             <ParticipantSearch
               hackathonId={hackathonId}
               label="Or search by name or email"
@@ -270,10 +315,12 @@ export function SaleStation({ hackathonId }: { hackathonId: string }) {
                     <span className="min-w-0 flex-1 truncate text-[15px] text-[var(--text-primary)]">
                       {row.name}
                     </span>
-                    <span className={`w-16 shrink-0 text-right tabular-nums ${meta}`}>
+                    <span
+                      className={`w-16 shrink-0 text-right tabular-nums ${meta}`}
+                    >
                       {gone ? (
                         <span className={status("neutral")}>Sold out</span>
-                      ) : row.stock !== null ? (
+                      ) : row.stock !== undefined ? (
                         `${row.stock} left`
                       ) : null}
                     </span>
@@ -318,9 +365,7 @@ export function SaleStation({ hackathonId }: { hackathonId: string }) {
                 type="button"
                 aria-label="One more"
                 disabled={quantity >= maxQuantity}
-                onClick={() =>
-                  setQuantity((q) => Math.min(maxQuantity, q + 1))
-                }
+                onClick={() => setQuantity((q) => Math.min(maxQuantity, q + 1))}
                 className={`h-11 w-11 px-0 ${btnSecondary}`}
               >
                 <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -364,7 +409,7 @@ export function SaleStation({ hackathonId }: { hackathonId: string }) {
         >
           {purchase.isPending
             ? "Recording…"
-            : purchase.isError && !purchase.error.data
+            : purchase.isError && !answered(purchase.error)
               ? "Try again"
               : "Record sale"}
         </button>

@@ -4,8 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { CONTACT_EMAIL } from "@query/core";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
+import { VOLUNTEER_STATUSES } from "@/lib/db-constants";
+import type { VolunteerStatus } from "@/lib/db-constants";
 import { LoadingScreen } from "@/components/portal/LoadingScreen";
 import { DiscordCard } from "@/components/hackathon/DiscordCard";
 import { HackathonUnavailable } from "@/components/hackathon/HackathonUnavailable";
@@ -25,9 +25,43 @@ import {
   itemTitle,
 } from "@query/ui/classes";
 import { decodeHackathonParam, isHacklyticsName } from "@/lib/hackathon-slug";
+import { volunteerAnswers } from "@/lib/volunteer-answers";
 import { volunteerVenue } from "@/lib/volunteer-venue";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { VolunteerService } from "@query/contract/gen/query/v1/volunteer_pb";
+import type { VolunteerServiceOwnApplication } from "@query/contract/gen/query/v1/volunteer_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
 
 const HACKLYTICS_CONTACT = "hello@hacklytics.io";
+
+const isStatus = (value: string): value is VolunteerStatus =>
+  (VOLUNTEER_STATUSES as readonly string[]).includes(value);
+
+/**
+ * The application as the status view reads it. Go sends one flat answers
+ * message for every mode; `volunteerAnswers` turns it into the shared union,
+ * and an application whose answers do not fit it reads as none.
+ */
+function ownApplication(application: VolunteerServiceOwnApplication) {
+  const { status } = application;
+  const answers = application.answers && volunteerAnswers(application.answers);
+  if (!answers || !isStatus(status)) return undefined;
+  return {
+    id: application.id,
+    status,
+    answers,
+    checkedInAt: application.checkedInAt
+      ? toDate(application.checkedInAt)
+      : null,
+  };
+}
 
 /**
  * Apply to volunteer at one edition, and follow the application afterwards.
@@ -37,12 +71,15 @@ const HACKLYTICS_CONTACT = "hello@hacklytics.io";
 export default function VolunteerPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const param = decodeHackathonParam(params?.id ?? "");
 
-  const hackathonQuery = trpc.hackathon.getById.useQuery({ id: param });
+  const hackathonQuery = useQuery(HackathonService.method.getById, {
+    id: param,
+  });
   const hackathon = hackathonQuery.data;
-  const mine = trpc.volunteer.myApplication.useQuery(
+  const mine = useQuery(
+    VolunteerService.method.myApplication,
     { hackathonId: hackathon?.id ?? "" },
     {
       enabled: !!hackathon,
@@ -50,7 +87,9 @@ export default function VolunteerPage() {
       // flips to checked in without a reload.
       refetchInterval: (query) => {
         const mine = query.state.data?.application;
-        return mine?.status === "approved" && !mine.checkedInAt ? 30_000 : false;
+        return mine?.status === "approved" && !mine.checkedInAt
+          ? 30_000
+          : false;
       },
     },
   );
@@ -61,23 +100,37 @@ export default function VolunteerPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [error, setError] = useState("");
 
-  const withdraw = trpc.volunteer.withdraw.useMutation({
-    onSuccess: () => utils.volunteer.myApplication.invalidate(),
-    onError: (e) => setError(trpcErrorMessage(e, "That didn't go through. Try again.")),
+  const withdraw = useMutation(VolunteerService.method.withdraw, {
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: VolunteerService.method.myApplication,
+          cardinality: undefined,
+        }),
+      }),
+    onError: (e) =>
+      setError(errorText(e) || "That didn't go through. Try again."),
   });
 
   if (hackathonQuery.isLoading || (!!hackathon && mine.isLoading)) {
     return <LoadingScreen message="Loading…" />;
   }
-  if (hackathonQuery.error || !hackathon) {
-    return <HackathonUnavailable message={hackathonQuery.error?.message} />;
+  if (hackathonQuery.error || !hackathon?.startDate) {
+    return (
+      <HackathonUnavailable
+        message={
+          hackathonQuery.error ? errorText(hackathonQuery.error) : undefined
+        }
+      />
+    );
   }
   if (mine.error || !mine.data) {
     return (
       <main className={page}>
         <h1 className={pageTitle}>Your application didn&apos;t load</h1>
         <p className={pageDek}>
-          {trpcErrorMessage(mine.error, "Something went wrong reading it.")}
+          {(mine.error ? errorText(mine.error) : "") ||
+            "Something went wrong reading it."}
         </p>
         <button
           type="button"
@@ -90,7 +143,10 @@ export default function VolunteerPage() {
     );
   }
 
-  const { application, accepting, canEdit } = mine.data;
+  const { accepting, canEdit } = mine.data;
+  const application =
+    mine.data.application && ownApplication(mine.data.application);
+  const event = { ...hackathon, startDate: toDate(hackathon.startDate) };
   const bloom = isHacklyticsName(hackathon.name);
   const brand = bloom ? "Hacklytics" : hackathon.name;
   const venue = volunteerVenue(hackathon);
@@ -134,15 +190,17 @@ export default function VolunteerPage() {
 
       {showForm ? (
         <VolunteerForm
-          hackathon={hackathon}
+          hackathon={event}
           saved={application?.answers}
           editing={application?.status === "pending"}
           onDone={() => setFormOpen(false)}
-          onCancel={() => (application ? setFormOpen(false) : router.push(eventHref))}
+          onCancel={() =>
+            application ? setFormOpen(false) : router.push(eventHref)
+          }
         />
       ) : application ? (
         <VolunteerStatusView
-          hackathon={hackathon}
+          hackathon={event}
           application={application}
           accepting={accepting}
           canEdit={canEdit}

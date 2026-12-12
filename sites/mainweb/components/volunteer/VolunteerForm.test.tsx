@@ -4,8 +4,10 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { VolunteerAnswers } from "@query/db/constants";
+import type { VolunteerAnswers } from "@/lib/db-constants";
 import { VolunteerForm } from "./VolunteerForm";
+import type * as ConnectQuery from "@connectrpc/connect-query";
+import type * as ReactQuery from "@tanstack/react-query";
 
 Object.assign(globalThis, { React, IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -14,23 +16,19 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
 }));
 
-vi.mock("@/lib/trpc", () => {
-  const mutation = (mutate: (input: unknown) => void) => () => ({
+vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof ConnectQuery>()),
+  useMutation: (method: { localName: string }) => ({
     isPending: false,
-    mutate,
-  });
-  return {
-    trpc: {
-      useUtils: () => ({
-        volunteer: { myApplication: { invalidate: () => Promise.resolve() } },
-      }),
-      volunteer: {
-        submit: { useMutation: mutation((input) => mocks.submit(input)) },
-        update: { useMutation: mutation((input) => mocks.update(input)) },
-      },
-    },
-  };
-});
+    mutate: (input: unknown) =>
+      method.localName === "update" ? mocks.update(input) : mocks.submit(input),
+  }),
+}));
+
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof ReactQuery>()),
+  useQueryClient: () => ({ invalidateQueries: () => Promise.resolve() }),
+}));
 
 let mounted: { root: ReturnType<typeof createRoot>; el: HTMLElement }[] = [];
 

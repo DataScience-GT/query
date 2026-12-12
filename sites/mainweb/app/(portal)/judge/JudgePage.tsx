@@ -6,7 +6,6 @@ import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { ChevronRight } from "lucide-react";
 import { useLoginRedirect } from "@/lib/use-login-redirect";
-import { trpc } from "@/lib/trpc";
 import { FormChipSelect } from "@query/ui/FormChipSelect";
 import { useIsClient } from "@/lib/use-is-client";
 import { usePortalContext } from "@/lib/use-portal-context";
@@ -26,11 +25,22 @@ import {
   status,
   textLink,
 } from "@query/ui/classes";
+import {
+  useMutation,
+  useQuery,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { JudgeService } from "@query/contract/gen/query/v1/judge_pb";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
+import type { DateLike } from "@/lib/rpc/time";
 
 // Statuses that take judge applications; judge.register enforces the same.
 const APPLYING = new Set(["announced", "open", "closed", "in_progress"]);
 
-function formatDates(start: Date | string, end: Date | string) {
+function formatDates(start?: DateLike, end?: DateLike) {
+  if (!start || !end) return "";
   const opts: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" };
   return `${venueFormat(start, opts)} – ${venueFormat(end, { ...opts, year: "numeric" })}`;
 }
@@ -44,12 +54,18 @@ function ApplicationActions({
   hackathonId: string;
   canAttendInPerson: boolean | null;
 }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const [answer, setAnswer] = useState("");
   const [error, setError] = useState("");
-  const save = trpc.judge.setMyAttendance.useMutation({
-    onSuccess: () => utils.judge.myApplications.invalidate(),
-    onError: (e) => setError(e.message),
+  const save = useMutation(JudgeService.method.setMyAttendance, {
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: JudgeService.method.myApplications,
+          cardinality: undefined,
+        }),
+      }),
+    onError: (e) => setError(errorText(e)),
   });
 
   return (
@@ -97,12 +113,20 @@ export default function JudgePage() {
 
   // isJudge covers a judge an organiser added by email, who has no application;
   // myApplications covers every edition the user applied to, approved or not.
-  const { data: judgeStatus, isLoading: checkingJudge } =
-    trpc.judge.isJudge.useQuery(undefined, { enabled: !!session });
-  const { data: applications, isLoading: applicationsLoading } =
-    trpc.judge.myApplications.useQuery(undefined, { enabled: !!session });
-  const { data: hackathons, isLoading: hackathonsLoading } =
-    trpc.hackathon.list.useQuery({ limit: 50 });
+  const { data: judgeStatus, isLoading: checkingJudge } = useQuery(
+    JudgeService.method.isJudge,
+    undefined,
+    { enabled: !!session },
+  );
+  const { data: applications, isLoading: applicationsLoading } = useQuery(
+    JudgeService.method.myApplications,
+    undefined,
+    { enabled: !!session },
+  );
+  const { data: hackathons, isLoading: hackathonsLoading } = useQuery(
+    HackathonService.method.list,
+    { limit: 50 },
+  );
   // Staff can judge any edition without applying.
   const { data: portal } = usePortalContext();
 
@@ -121,31 +145,36 @@ export default function JudgePage() {
 
   if (!session) return null;
 
-  const byId = new Map((hackathons ?? []).map((h) => [h.id, h]));
+  const byId = new Map((hackathons?.items ?? []).map((h) => [h.id, h]));
 
   const judgingIds = new Set(
-    (applications ?? []).filter((a) => a.approved).map((a) => a.hackathonId),
+    (applications?.items ?? [])
+      .filter((a) => a.approved)
+      .map((a) => a.hackathonId),
   );
   if (judgeStatus?.isJudge && judgeStatus.hackathonId) {
     judgingIds.add(judgeStatus.hackathonId);
   }
   if (portal?.isAdmin) {
-    for (const h of hackathons ?? []) {
+    for (const h of hackathons?.items ?? []) {
       if (h.status === "in_progress") judgingIds.add(h.id);
     }
   }
   const waitingIds = new Set(
-    (applications ?? [])
+    (applications?.items ?? [])
       .filter((a) => !a.approved && !judgingIds.has(a.hackathonId))
       .map((a) => a.hackathonId),
   );
-  const canApply = (hackathons ?? []).filter(
+  const canApply = (hackathons?.items ?? []).filter(
     (h) =>
       APPLYING.has(h.status) && !judgingIds.has(h.id) && !waitingIds.has(h.id),
   );
 
   const attendanceById = new Map(
-    (applications ?? []).map((a) => [a.hackathonId, a.canAttendInPerson]),
+    (applications?.items ?? []).map((a) => [
+      a.hackathonId,
+      a.canAttendInPerson,
+    ]),
   );
   // Editing is refused once the edition is over, so offer it only before then.
   const editable = (id: string) => {

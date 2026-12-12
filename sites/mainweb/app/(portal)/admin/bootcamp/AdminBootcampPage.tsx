@@ -11,7 +11,6 @@ import { BootcampMaterialsTable } from "@/components/portal/BootcampMaterialsTab
 import type { BootcampMaterialRow } from "@/components/portal/BootcampMaterialsTable";
 import type { BootcampWorkshopFormData } from "@/components/portal/BootcampWorkshopModal";
 import { useEventQR } from "@/components/portal/EventQR";
-import { trpc } from "@/lib/trpc";
 import { termLabel } from "@/lib/public-events";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import { Alert } from "@query/ui/Alert";
@@ -34,6 +33,18 @@ import {
   textLink,
 } from "@query/ui/classes";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { BootcampService } from "@query/contract/gen/query/v1/bootcamp_pb";
+import type { BootcampServiceWorkshop } from "@query/contract/gen/query/v1/bootcamp_pb";
+import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
 
 /** Admin pages carry a smaller headline than member pages. */
 const th = "px-3 py-2.5 text-[13px] font-medium text-[var(--text-subtle)]";
@@ -45,6 +56,23 @@ function toLocalInput(date: Date) {
   );
   return local.toISOString().slice(0, 16);
 }
+
+/** The table reads null where the message has an absent field. */
+const toRow = (w: BootcampServiceWorkshop): BootcampMaterialRow => ({
+  id: w.id,
+  week: w.week,
+  title: w.title,
+  eventDate: w.eventDate ? toDate(w.eventDate) : null,
+  location: w.location ?? null,
+  materialsKey: w.materialsKey ?? null,
+  materialsFileName: w.materialsFileName ?? null,
+  materialsSizeBytes: w.materialsSizeBytes ?? null,
+  solutionKey: w.solutionKey ?? null,
+  solutionFileName: w.solutionFileName ?? null,
+  solutionSizeBytes: w.solutionSizeBytes ?? null,
+  recordingUrl: w.recordingUrl ?? null,
+  isPublished: w.isPublished,
+});
 
 /** A mailto with the whole cohort BCC'd stops being clickable somewhere around
  *  2000 characters, and browsers differ on where. Past that, copying is the only
@@ -137,20 +165,22 @@ export default function AdminBootcampPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const readOnly = useReadOnly();
 
-  const attendance = trpc.bootcamp.attendance.useQuery(
+  const attendance = useQuery(
+    BootcampService.method.attendance,
     { term },
     { enabled: !!session },
   );
-  const workshops = trpc.bootcamp.adminWorkshops.useQuery(
+  const workshops = useQuery(
+    BootcampService.method.adminWorkshops,
     { term },
     { enabled: !!session },
   );
-  const createWorkshop = trpc.bootcamp.createWorkshop.useMutation();
-  const updateWorkshop = trpc.bootcamp.updateWorkshop.useMutation();
-  const upsertSession = trpc.bootcamp.upsertSession.useMutation();
+  const createWorkshop = useMutation(BootcampService.method.createWorkshop);
+  const updateWorkshop = useMutation(BootcampService.method.updateWorkshop);
+  const upsertSession = useMutation(BootcampService.method.upsertSession);
 
   // Session check-in lives here rather than on the Club Hub: a session is
   // still an event underneath, with the same QR and door, but staff run it
@@ -160,14 +190,30 @@ export default function AdminBootcampPage() {
     id: string;
     title: string;
   } | null>(null);
-  const toggleCheckIn = trpc.events.toggleCheckIn.useMutation({
-    onSuccess: () => utils.bootcamp.attendance.invalidate(),
+  const toggleCheckIn = useMutation(ClubEventService.method.toggleCheckIn, {
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: BootcampService.method.attendance,
+          cardinality: undefined,
+        }),
+      }),
   });
-  const setPublished = trpc.bootcamp.setPublished.useMutation({
+  const setPublished = useMutation(BootcampService.method.setPublished, {
     onSuccess: async () => {
       await Promise.all([
-        utils.bootcamp.adminWorkshops.invalidate(),
-        utils.bootcamp.workshops.invalidate(),
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: BootcampService.method.adminWorkshops,
+            cardinality: undefined,
+          }),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: BootcampService.method.workshops,
+            cardinality: undefined,
+          }),
+        }),
       ]);
     },
   });
@@ -210,7 +256,7 @@ export default function AdminBootcampPage() {
     try {
       const fields = {
         title: form.title.trim(),
-        recordingUrl: form.recordingUrl.trim() || null,
+        recordingUrl: form.recordingUrl.trim(),
       };
       const saved = selected
         ? await updateWorkshop.mutateAsync({
@@ -219,23 +265,26 @@ export default function AdminBootcampPage() {
           })
         : await createWorkshop.mutateAsync({
             ...fields,
+            // The server refuses an empty URL on create; absent means none.
+            recordingUrl: fields.recordingUrl || undefined,
             week: Number(form.week),
             // The term being viewed, not the live one: adding a week while
             // filtered to a past cohort must land in that cohort. Undefined
             // until the officer picks one, which the server reads as current.
             term,
           });
-      workshopId = saved.id;
+      if (!saved.workshop) throw new Error("The workshop was not returned");
+      workshopId = saved.workshop.id;
       // A create followed by a failed upload must retry as an edit; otherwise
       // the second save collides with the draft row that already succeeded.
       setSelected({
-        ...saved,
+        ...toRow(saved.workshop),
         eventDate: selected?.eventDate ?? null,
         location: selected?.location ?? null,
       });
     } catch (cause) {
       setError(
-        `Workshop details were not saved: ${cause instanceof Error ? cause.message : "Unknown error"}`,
+        `Workshop details were not saved: ${cause instanceof Error ? errorText(cause) : "Unknown error"}`,
       );
       setIsSaving(false);
       return;
@@ -246,25 +295,67 @@ export default function AdminBootcampPage() {
       if (dateChanged || (locationChanged && form.sessionDate)) {
         await upsertSession.mutateAsync({
           workshopId,
-          sessionDate: form.sessionDate ? new Date(form.sessionDate) : null,
-          ...(locationChanged ? { location: form.location.trim() || null } : {}),
+          sessionDate: form.sessionDate
+            ? timestampFromDate(new Date(form.sessionDate))
+            : undefined,
+          ...(locationChanged ? { location: form.location.trim() } : {}),
         });
       }
       // Session writes affect the material join, attendance views, and every
       // event list that can expose the new QR-backed club event.
       await Promise.all([
-        utils.bootcamp.adminWorkshops.invalidate(),
-        utils.bootcamp.workshops.invalidate(),
-        utils.bootcamp.attendance.invalidate(),
-        utils.bootcamp.myProgress.invalidate(),
-        utils.events.listAll.invalidate(),
-        utils.events.list.invalidate(),
-        utils.events.myEvents.invalidate(),
-        utils.events.myStats.invalidate(),
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: BootcampService.method.adminWorkshops,
+            cardinality: undefined,
+          }),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: BootcampService.method.workshops,
+            cardinality: undefined,
+          }),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: BootcampService.method.attendance,
+            cardinality: undefined,
+          }),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: BootcampService.method.myProgress,
+            cardinality: undefined,
+          }),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: ClubEventService.method.listAll,
+            cardinality: undefined,
+          }),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: ClubEventService.method.list,
+            cardinality: undefined,
+          }),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: ClubEventService.method.myEvents,
+            cardinality: undefined,
+          }),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: ClubEventService.method.myStats,
+            cardinality: undefined,
+          }),
+        }),
       ]);
     } catch (cause) {
       setError(
-        `Workshop details were saved, but its session event was not: ${cause instanceof Error ? cause.message : "Unknown error"}`,
+        `Workshop details were saved, but its session event was not: ${cause instanceof Error ? errorText(cause) : "Unknown error"}`,
       );
       setIsSaving(false);
       return;
@@ -278,7 +369,12 @@ export default function AdminBootcampPage() {
         await upload(workshopId, "solution", form.solution);
       }
     } catch (cause) {
-      await utils.bootcamp.adminWorkshops.invalidate();
+      await queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: BootcampService.method.adminWorkshops,
+          cardinality: undefined,
+        }),
+      });
       setError(
         `Workshop details were saved, but a ZIP upload failed: ${cause instanceof Error ? cause.message : "Unknown error"}`,
       );
@@ -287,8 +383,18 @@ export default function AdminBootcampPage() {
     }
 
     await Promise.all([
-      utils.bootcamp.adminWorkshops.invalidate(),
-      utils.bootcamp.workshops.invalidate(),
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: BootcampService.method.adminWorkshops,
+          cardinality: undefined,
+        }),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: BootcampService.method.workshops,
+          cardinality: undefined,
+        }),
+      }),
     ]);
     setNotice(wasEditing ? "Workshop updated." : "Workshop created as a draft.");
     setIsSaving(false);
@@ -327,7 +433,12 @@ export default function AdminBootcampPage() {
             solutionSizeBytes: null,
           }),
     });
-    await utils.bootcamp.adminWorkshops.invalidate();
+    await queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: BootcampService.method.adminWorkshops,
+        cardinality: undefined,
+      }),
+    });
     setNotice(`${kind === "materials" ? "Materials" : "Solution"} ZIP removed.`);
     setIsSaving(false);
   };
@@ -353,8 +464,18 @@ export default function AdminBootcampPage() {
       return;
     }
     await Promise.all([
-      utils.bootcamp.adminWorkshops.invalidate(),
-      utils.bootcamp.workshops.invalidate(),
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: BootcampService.method.adminWorkshops,
+          cardinality: undefined,
+        }),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: BootcampService.method.workshops,
+          cardinality: undefined,
+        }),
+      }),
     ]);
     setNotice(`Week ${row.week} deleted.`);
   };
@@ -368,15 +489,21 @@ export default function AdminBootcampPage() {
       <div className={adminPage}>
         <Alert>
           The bootcamp did not load:{" "}
-          {attendance.error?.message ?? workshops.error?.message} Reload the
-          page to try again.
+          {errorText(attendance.error ?? workshops.error)} Reload the page to
+          try again.
         </Alert>
       </div>
     );
   }
 
   const data = attendance.data;
-  const { sessions, members, stats } = data;
+  const { sessions, members } = data;
+  const stats = data.stats ?? {
+    enrolled: 0,
+    sessionsPlanned: 0,
+    sessionsHeld: 0,
+    averageAttendance: 0,
+  };
 
   return (
     <div className="min-h-screen bg-[var(--bg-primary)] pb-20 text-[var(--text-muted)]">
@@ -464,7 +591,7 @@ export default function AdminBootcampPage() {
           )}
 
           <BootcampMaterialsTable
-            rows={workshops.data ?? []}
+            rows={workshops.data?.items.map(toRow) ?? []}
             term={termLabel(data.term)}
             isUpdating={setPublished.isPending}
             onEdit={(row) => {
@@ -487,7 +614,7 @@ export default function AdminBootcampPage() {
               } catch (cause) {
                 setError(
                   cause instanceof Error
-                    ? cause.message
+                    ? errorText(cause)
                     : "Could not change publication status.",
                 );
               }
@@ -540,7 +667,7 @@ export default function AdminBootcampPage() {
                     </div>
                     <p className={`mt-1 ${meta}`}>
                       {row.location || "No room set"} ·{" "}
-                      {venueFormat(row.eventDate)} ·{" "}
+                      {row.eventDate ? venueFormat(row.eventDate) : "No date"} ·{" "}
                       <span className="tabular-nums">{row.attendance}</span>{" "}
                       checked in
                     </p>
@@ -549,7 +676,12 @@ export default function AdminBootcampPage() {
                   <div className="flex flex-wrap items-center gap-3">
                     <button
                       type="button"
-                      onClick={() => void qr.show(row)}
+                      onClick={() =>
+                        void qr.show({
+                          ...row,
+                          maxCheckIns: row.maxCheckIns ?? null,
+                        })
+                      }
                       disabled={qr.generatingFor === row.qrCode}
                       className={`${btnSecondary} min-h-11`}
                     >

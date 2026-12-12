@@ -37,13 +37,11 @@ describe("query MCP server over stdio", () => {
   it("lists every tool", async () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
-      "api_procedures",
       "code_deps",
       "code_impact",
       "code_outline",
       "code_symbol",
       "conventions",
-      "db_schema",
       "docs_read",
       "docs_search",
       "routes",
@@ -56,24 +54,8 @@ describe("query MCP server over stdio", () => {
     const out = text(
       await client.callTool({ name: "workspace", arguments: {} }),
     );
-    expect(out).toContain("@query/api  packages/api");
+    expect(out).toContain("@query/auth  packages/auth");
     expect(out).toContain("@query/mcp  tooling/mcp");
-  });
-
-  it("answers api_procedures, whole and filtered", async () => {
-    const some = text(
-      await client.callTool({
-        name: "api_procedures",
-        arguments: { router: "admin" },
-      }),
-    );
-    expect(some).toMatch(/^\d+ procedures/);
-    expect(some).toContain("admin.list  query  isAdmin > protectedProcedure");
-    const bad = await client.callTool({
-      name: "api_procedures",
-      arguments: { router: "zzz" },
-    });
-    expect(bad.isError).toBe(true);
   });
 
   it("serves the conventions doc and refuses outside paths", async () => {
@@ -90,18 +72,18 @@ describe("query MCP server over stdio", () => {
   it("answers the code graph tools", async () => {
     const call = async (name: string, args: Record<string, unknown>) =>
       text(await client.callTool({ name, arguments: args }));
-    expect(await call("code_symbol", { name: "userRouter" })).toContain(
-      "packages/api/src/routers/user.ts",
+    expect(await call("code_symbol", { name: "RpcProvider" })).toContain(
+      "sites/mainweb/lib/rpc/client.tsx",
     );
     expect(
-      await call("code_outline", { path: "sites/mainweb/lib/trpc.tsx" }),
-    ).toContain("export const trpc");
+      await call("code_outline", { path: "sites/mainweb/lib/rpc/client.tsx" }),
+    ).toContain("export function RpcProvider");
     expect(
       await call("code_deps", {
-        path: "sites/mainweb/lib/trpc.tsx",
+        path: "sites/mainweb/lib/rpc/client.tsx",
         direction: "importers",
       }),
-    ).toContain("<- sites/mainweb/app/(portal)/admin/AdminPage.tsx");
+    ).toContain("<- sites/mainweb/app/(portal)/providers.tsx");
     expect(
       await call("code_impact", {
         target: "sites/mainweb/components/portal/EventCheckIn.tsx",
@@ -109,7 +91,7 @@ describe("query MCP server over stdio", () => {
     ).toContain("/checkin");
     const bad = await client.callTool({
       name: "code_deps",
-      arguments: { path: "sites/mainweb/lib/trpc.tsx", depth: 9 },
+      arguments: { path: "sites/mainweb/lib/rpc/client.tsx", depth: 9 },
     });
     expect(bad.isError).toBe(true);
   }, 60_000);

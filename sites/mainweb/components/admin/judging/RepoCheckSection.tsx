@@ -1,9 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import type { RouterOutputs } from "@query/api";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import { eventMoment } from "@/components/hackathon/judging/event-time";
 import {
@@ -31,8 +28,19 @@ import {
   plural,
   useRefreshJudging,
 } from "@/components/admin/judging/shared";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { JudgingAdminService } from "@query/contract/gen/query/v1/judging_admin_pb";
+import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import type { JudgingAdminServiceGetRepoCheckResponse } from "@query/contract/gen/query/v1/judging_admin_pb";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
 
-type Flag = RouterOutputs["judging"]["admin"]["getRepoCheck"]["flagged"][number];
+type Flag = JudgingAdminServiceGetRepoCheckResponse["flagged"][number];
 
 const OUTCOME: Record<Flag["outcome"], { label: string; tone: Tone }> = {
   ok: { label: "On time", tone: "success" },
@@ -41,6 +49,10 @@ const OUTCOME: Record<Flag["outcome"], { label: string; tone: Tone }> = {
   unreadable: { label: "Repo not readable", tone: "warning" },
   error: { label: "Could not check", tone: "neutral" },
 };
+
+/** Go sends outcome as a plain string: one outside the set shows as itself. */
+const outcomeOf = (outcome: string) =>
+  OUTCOME[outcome] ?? { ...OUTCOME.error, label: outcome };
 
 const DECISION: Record<Flag["decision"], { label: string; tone: Tone }> = {
   pending: { label: "Waiting for you", tone: "warning" },
@@ -57,19 +69,21 @@ const MAX_NOTE = 500;
 export function RepoCheckSection({ hackathonId }: { hackathonId: string }) {
   const readOnly = useReadOnly();
   const refresh = useRefreshJudging();
-  const check = trpc.judging.admin.getRepoCheck.useQuery(
+  const check = useQuery(
+    JudgingAdminService.method.getRepoCheck,
     { hackathonId },
     { refetchInterval: OFFICER_POLL_MS },
   );
-  const configure = trpc.judging.admin.setRepoCheck.useMutation({
+  const configure = useMutation(JudgingAdminService.method.setRepoCheck, {
     onSuccess: () => void refresh(),
   });
-  const runNow = trpc.judging.admin.runRepoCheckNow.useMutation({
+  const runNow = useMutation(JudgingAdminService.method.runRepoCheckNow, {
     onSuccess: () => void refresh(),
   });
 
   const [grace, setGrace] = useState<string | null>(null);
   const data = check.data;
+  const deadline = data?.deadline ? toDate(data.deadline) : undefined;
   const graceText = grace ?? String(data?.graceMinutes ?? 0);
   const graceValue = Number(graceText);
   const graceValid =
@@ -85,17 +99,18 @@ export function RepoCheckSection({ hackathonId }: { hackathonId: string }) {
         <p className={`mt-1 max-w-2xl ${meta}`}>
           Looks at each project&apos;s GitHub repo and flags the ones pushed to
           after the submission deadline. It goes by GitHub&apos;s own record of
-          the last push, on any branch. Commit dates are shown for context
-          only: they come from the hacker&apos;s computer and can be set to
-          anything. Nothing is disqualified until you confirm it.
+          the last push, on any branch. Commit dates are shown for context only:
+          they come from the hacker&apos;s computer and can be set to anything.
+          Nothing is disqualified until you confirm it.
         </p>
       </div>
 
       {check.isLoading ? (
         <p className={body}>Loading the repo check…</p>
-      ) : check.isError || !data ? (
+      ) : check.isError || !data || !deadline ? (
         <p className={body}>
-          {trpcErrorMessage(check.error, "Could not load the repo check.")}{" "}
+          {(check.error ? errorText(check.error) : "") ||
+            "Could not load the repo check."}{" "}
           <button
             type="button"
             onClick={() => check.refetch()}
@@ -109,9 +124,9 @@ export function RepoCheckSection({ hackathonId }: { hackathonId: string }) {
           {!data.hasToken && (
             <NoticeLine>
               No GitHub token is configured (<code>GITHUB_TOKEN</code>), so
-              GitHub allows only 60 requests an hour. That is roughly
-              one request per repo; projects past it are left as &quot;could
-              not check&quot; and picked up on later runs. Ask whoever runs the
+              GitHub allows only 60 requests an hour. That is roughly one
+              request per repo; projects past it are left as &quot;could not
+              check&quot; and picked up on later runs. Ask whoever runs the
               deployment to add a token before judging day.
             </NoticeLine>
           )}
@@ -136,7 +151,8 @@ export function RepoCheckSection({ hackathonId }: { hackathonId: string }) {
             {configure.error && (
               <div className="mt-3">
                 <ErrorLine>
-                  {trpcErrorMessage(configure.error, "Could not save that.")}
+                  {(configure.error ? errorText(configure.error) : "") ||
+                    "Could not save that."}
                 </ErrorLine>
               </div>
             )}
@@ -156,8 +172,7 @@ export function RepoCheckSection({ hackathonId }: { hackathonId: string }) {
             >
               <h3 className={label}>Deadline</h3>
               <p className={body}>
-                Submissions close {eventMoment(new Date(data.deadline))}{" "}
-                (Eastern).
+                Submissions close {eventMoment(deadline)} (Eastern).
               </p>
               <FormInput
                 label="Grace in minutes"
@@ -192,7 +207,7 @@ export function RepoCheckSection({ hackathonId }: { hackathonId: string }) {
               {data.running
                 ? "Checking repos now. Results appear here as they come in."
                 : data.lastRunAt
-                  ? `Last run ${eventMoment(new Date(data.lastRunAt))} Eastern.`
+                  ? `Last run ${eventMoment(toDate(data.lastRunAt))} Eastern.`
                   : "Not run yet."}{" "}
               {plural(data.checked, "project")} checked.
             </p>
@@ -210,7 +225,8 @@ export function RepoCheckSection({ hackathonId }: { hackathonId: string }) {
             {runNow.error && (
               <div className="mt-3">
                 <ErrorLine>
-                  {trpcErrorMessage(runNow.error, "Could not start the check.")}
+                  {(runNow.error ? errorText(runNow.error) : "") ||
+                    "Could not start the check."}
                 </ErrorLine>
               </div>
             )}
@@ -231,7 +247,7 @@ export function RepoCheckSection({ hackathonId }: { hackathonId: string }) {
                     key={flag.entryId}
                     hackathonId={hackathonId}
                     flag={flag}
-                    deadline={new Date(data.deadline)}
+                    deadline={deadline}
                     graceMinutes={data.graceMinutes}
                   />
                 ))}
@@ -257,24 +273,34 @@ function FlagRow({
 }) {
   const readOnly = useReadOnly();
   const refresh = useRefreshJudging();
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const [note, setNote] = useState("");
   // A disqualification or a reinstatement changes the public results, which
   // the portal keeps fresh for minutes, so drop that copy too.
   const onSuccess = () => {
     setNote("");
     void refresh();
-    void utils.hackathon.getResults.invalidate();
+    void queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: HackathonContentService.method.getResults,
+        cardinality: undefined,
+      }),
+    });
   };
-  const decide = trpc.judging.admin.decideRepoCheck.useMutation({ onSuccess });
-  const reinstate = trpc.judging.admin.reinstateRepoCheck.useMutation({
+  const decide = useMutation(JudgingAdminService.method.decideRepoCheck, {
+    onSuccess,
+  });
+  const reinstate = useMutation(JudgingAdminService.method.reinstateRepoCheck, {
     onSuccess,
   });
   const busy = decide.isPending || reinstate.isPending;
   const error = decide.error ?? reinstate.error;
 
-  const outcome = OUTCOME[flag.outcome];
-  const decision = DECISION[flag.decision];
+  const outcome = outcomeOf(flag.outcome);
+  const decision = DECISION[flag.decision] ?? {
+    label: flag.decision,
+    tone: "neutral" as const,
+  };
   const parts = flag.repos ?? [];
   const common = { hackathonId, entryId: flag.entryId, note: note.trim() || undefined };
 
@@ -286,17 +312,20 @@ function FlagRow({
       <p className={`mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 ${meta}`}>
         <span className={status(outcome.tone)}>{outcome.label}</span>
         <span className={status(decision.tone)}>{decision.label}</span>
-        <span>Checked {eventMoment(new Date(flag.checkedAt))}</span>
+        {flag.checkedAt && (
+          <span>Checked {eventMoment(toDate(flag.checkedAt))}</span>
+        )}
       </p>
       {flag.lastOutcome && flag.lastOutcome !== flag.outcome && (
         <p className={`mt-2 ${meta}`}>
-          Latest check: {OUTCOME[flag.lastOutcome].label.toLowerCase()}. The flag
-          above is from an earlier one and stays until you decide.
+          Latest check: {outcomeOf(flag.lastOutcome).label.toLowerCase()}. The
+          flag above is from an earlier one and stays until you decide.
         </p>
       )}
       {flag.note && (
         <p className={`mt-2 ${meta}`}>
-          Note: <span className="text-[var(--text-secondary)]">{flag.note}</span>
+          Note:{" "}
+          <span className="text-[var(--text-secondary)]">{flag.note}</span>
         </p>
       )}
 
@@ -367,7 +396,9 @@ function FlagRow({
       </div>
       {error && (
         <div className="mt-3">
-          <ErrorLine>{trpcErrorMessage(error, "Could not save that.")}</ErrorLine>
+          <ErrorLine>
+            {(error ? errorText(error) : "") || "Could not save that."}
+          </ErrorLine>
         </div>
       )}
     </li>
@@ -387,7 +418,7 @@ function RepoPart({
   graceMinutes: number;
 }) {
   const repo = `${part.owner}/${part.repo}`;
-  const outcome = OUTCOME[part.outcome];
+  const outcome = outcomeOf(part.outcome);
   const commits = part.evidence?.commits ?? [];
   const pushes = part.evidence?.pushes ?? [];
   return (

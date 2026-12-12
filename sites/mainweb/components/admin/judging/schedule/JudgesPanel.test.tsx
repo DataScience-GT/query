@@ -1,10 +1,13 @@
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type * as ConnectQuery from "@connectrpc/connect-query";
+import type * as ReactQuery from "@tanstack/react-query";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { JudgeDialog } from "./JudgeDialog";
 import { JudgesPanel } from "./JudgesPanel";
 
-// Rendered to markup with the tRPC hooks stubbed, as CpsatPanel.test.tsx does:
+// Rendered to markup with the Connect hooks stubbed, as CpsatPanel.test.tsx does:
 // these check what each state shows and disables, not clicks.
 Object.assign(globalThis, { React });
 
@@ -20,7 +23,12 @@ vi.mock("@/lib/use-portal-context", () => ({
   useReadOnly: () => mocks.readOnly,
 }));
 
-vi.mock("@/lib/trpc", () => {
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof ReactQuery>()),
+  useQueryClient: () => ({}),
+}));
+
+vi.mock("@connectrpc/connect-query", async (importOriginal) => {
   const idle = () => ({
     isPending: false,
     error: null,
@@ -28,32 +36,24 @@ vi.mock("@/lib/trpc", () => {
     reset: () => undefined,
   });
   return {
-    trpc: {
-      useUtils: () => ({}),
-      judging: {
-        schedule: {
-          assignJudges: {
-            // Static rendering cannot click, so a finished run is simply
-            // there as the mutation's data.
-            useMutation: () => ({
-              ...idle(),
-              data: mocks.assigned ?? undefined,
-              isPending: mocks.pending,
-            }),
-          },
-          setAssignedJudge: { useMutation: idle },
-          setAutoRebalance: { useMutation: idle },
-          judgeChoices: {
-            useQuery: () => ({
-              isLoading: mocks.choices === null,
-              error: null,
-              data: mocks.choices ?? undefined,
-              refetch: () => undefined,
-            }),
-          },
-        },
-      },
-    },
+    ...(await importOriginal<typeof ConnectQuery>()),
+    // judgeChoices is the only query either component makes.
+    useQuery: () => ({
+      isLoading: mocks.choices === null,
+      error: null,
+      data: mocks.choices ?? undefined,
+      refetch: () => undefined,
+    }),
+    useMutation: (method: { localName: string }) =>
+      method.localName === "assignJudges"
+        ? // Static rendering cannot click, so a finished run is simply
+          // there as the mutation's data.
+          {
+            ...idle(),
+            data: mocks.assigned ?? undefined,
+            isPending: mocks.pending,
+          }
+        : idle(),
   };
 });
 
@@ -68,7 +68,6 @@ const judging = (overrides: Record<string, unknown> = {}) => ({
       judgeId: "m1",
       name: "Ada",
       kind: "member",
-      roomName: null,
       available: true,
       load: 3,
     },
@@ -84,14 +83,12 @@ const judging = (overrides: Record<string, unknown> = {}) => ({
       judgeId: "old",
       name: "Linus",
       kind: "guest",
-      roomName: null,
       available: false,
       load: 0,
     },
   ],
   warnings: [],
   autoRebalance: true,
-  lastRebalancedAt: null,
   lastRebalanceChanged: 0,
   ...overrides,
 });
@@ -149,7 +146,7 @@ describe("JudgesPanel", () => {
       warnings: [
         {
           slot: 9,
-          startsAt: new Date(2026, 10, 1, 11, 30),
+          startsAt: timestampFromDate(new Date(2026, 10, 1, 11, 30)),
           challengeId: "general",
           challengeLabel: "General",
           presentations: 2,
@@ -190,7 +187,7 @@ describe("JudgesPanel", () => {
 
     html = panel({
       autoRebalance: false,
-      lastRebalancedAt: new Date(2026, 10, 1, 17, 32),
+      lastRebalancedAt: timestampFromDate(new Date(2026, 10, 1, 17, 32)),
       lastRebalanceChanged: 3,
     });
     expect(html).not.toContain('checked=""');
@@ -228,7 +225,7 @@ const choices = (over: Record<string, unknown> = {}) => ({
     entryTitle: "Pathfinder",
     challengeLabel: "General",
     roomName: "Table G1",
-    startsAt: new Date(2026, 10, 1, 11, 30),
+    startsAt: timestampFromDate(new Date(2026, 10, 1, 11, 30)),
     assignedJudgeId: "m1",
     canAssignJudge: true,
   },
@@ -238,7 +235,6 @@ const choices = (over: Record<string, unknown> = {}) => ({
       name: "Bea",
       kind: "member",
       load: 2,
-      bookedWith: null,
       booked: false,
     },
     {
@@ -246,7 +242,6 @@ const choices = (over: Record<string, unknown> = {}) => ({
       name: "Ada",
       kind: "member",
       load: 3,
-      bookedWith: null,
       booked: false,
     },
     {

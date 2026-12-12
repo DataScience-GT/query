@@ -9,15 +9,20 @@ import { useHeartbeat } from "./use-heartbeat";
 Object.assign(globalThis, { React, IS_REACT_ACT_ENVIRONMENT: true });
 
 const state = vi.hoisted(() => ({
+  method: undefined as { localName: string } | undefined,
+  input: undefined as unknown,
   options: undefined as { enabled?: boolean } | undefined,
   refetch: vi.fn(),
 }));
 
-vi.mock("@/lib/trpc", () => ({
-  trpc: { useUtils: () => ({ client: {} }) },
-}));
-vi.mock("@tanstack/react-query", () => ({
-  useQuery: (options: { enabled?: boolean }) => {
+vi.mock("@connectrpc/connect-query", () => ({
+  useQuery: (
+    method: { localName: string },
+    input: unknown,
+    options: { enabled?: boolean },
+  ) => {
+    state.method = method;
+    state.input = input;
     state.options = options;
     return { refetch: state.refetch };
   },
@@ -39,6 +44,8 @@ function render(enabled?: boolean) {
 }
 
 beforeEach(() => {
+  state.method = undefined;
+  state.input = undefined;
   state.options = undefined;
   state.refetch.mockReset();
 });
@@ -62,6 +69,8 @@ describe("useHeartbeat for a judge who is not checked in", () => {
 
   it("polls and beats on return once they are", () => {
     render(true);
+    expect(state.method?.localName).toBe("heartbeat");
+    expect(state.input).toEqual({ hackathonId: "hackathon-1" });
     expect(state.options?.enabled).toBe(true);
     act(() => {
       window.dispatchEvent(new Event("focus"));

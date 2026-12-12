@@ -1,8 +1,10 @@
 import { redirect } from "next/navigation";
+import { auth } from "@query/auth";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { VolunteerService } from "@query/contract/gen/query/v1/volunteer_pb";
 import { PrefetchedPage } from "@/components/portal/PrefetchedPage";
 import { decodeHackathonParam } from "@/lib/hackathon-slug";
-import { getPortalCaller } from "@/lib/portal-bootstrap.server";
-import type { Prefetch } from "@/lib/portal-bootstrap.server";
+import { load, prefetch } from "@/lib/rpc/server";
 import VolunteerPage from "./VolunteerPage";
 
 export const metadata = { title: "Volunteer" };
@@ -19,8 +21,7 @@ export default async function Page({
   // public site works for someone with no session. Done here, on the server,
   // so the page never paints a form it would have to take away. A failed
   // session lookup throws to the error screen instead of looking signed out.
-  const signedIn = await getPortalCaller();
-  if (!signedIn) {
+  if (!(await auth())?.user) {
     redirect(
       `/login?callbackUrl=${encodeURIComponent(`/hackathons/${raw}/volunteer`)}`,
     );
@@ -28,18 +29,11 @@ export default async function Page({
 
   return (
     <PrefetchedPage
-      reads={async (c) => {
-        const hackathon = c.hackathon.getById({ id });
-        const entries: Prefetch[] = [["hackathon.getById", { id }, hackathon]];
-        const found = await hackathon.catch(() => null);
-        if (!found) return entries;
-        const hackathonId = found.id;
-        entries.push([
-          "volunteer.myApplication",
-          { hackathonId },
-          c.volunteer.myApplication({ hackathonId }),
-        ]);
-        return entries;
+      reads={async () => {
+        const found = await load(HackathonService.method.getById, { id });
+        prefetch(VolunteerService.method.myApplication, {
+          hackathonId: found.id,
+        });
       }}
     >
       <VolunteerPage />

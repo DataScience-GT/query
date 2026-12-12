@@ -2,7 +2,6 @@
 
 import { venueFormat } from "@/lib/venue-time";
 import { useSession } from "next-auth/react";
-import { trpc } from "@/lib/trpc";
 import {
   canViewAdmin,
   READ_ONLY_TITLE,
@@ -32,6 +31,17 @@ import {
   textLink,
 } from "@query/ui/classes";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
+import type { ClubEventServiceEvent } from "@query/contract/gen/query/v1/club_event_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
 
 const inlineLink =
   "font-semibold text-[var(--text-primary)] underline decoration-accent underline-offset-4 hover:decoration-[var(--text-primary)]";
@@ -41,12 +51,25 @@ type Event = {
   title: string;
   description: string | null;
   location: string | null;
-  eventDate: Date;
+  eventDate: Date | null;
   qrCode: string;
   checkInEnabled: boolean;
   currentCheckIns: number;
   maxCheckIns: number | null;
 };
+
+// The message has absent fields where this page (and the QR modal) read null.
+const toEvent = (e: ClubEventServiceEvent): Event => ({
+  id: e.id,
+  title: e.title,
+  description: e.description ?? null,
+  location: e.location ?? null,
+  eventDate: e.eventDate ? toDate(e.eventDate) : null,
+  qrCode: e.qrCode,
+  checkInEnabled: e.checkInEnabled,
+  currentCheckIns: e.currentCheckIns ?? 0,
+  maxCheckIns: e.maxCheckIns ?? null,
+});
 
 // The event form and attendance dialogs open only on a click, so they load
 // then. The browser fetches them once the page settles, so the click finds
@@ -66,7 +89,7 @@ export default function AdminPage() {
     const id = window.setTimeout(preloadModals, 1000);
     return () => window.clearTimeout(id);
   }, []);
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
 
   const [showCreateEvent, setShowCreateEvent] = useState(false);
   const qr = useEventQR();
@@ -76,46 +99,73 @@ export default function AdminPage() {
 
   const { data: portalContext } = usePortalContext();
   const readOnly = useReadOnly();
-  const { data: allEvents, isLoading: eventsLoading } =
-    trpc.events.listAll.useQuery(undefined, {
+  const { data: allEvents, isLoading: eventsLoading } = useQuery(
+    ClubEventService.method.listAll,
+    undefined,
+    {
       enabled: !!session && canViewAdmin(portalContext),
-    });
+    },
+  );
   // Bootcamp sessions have their own check-in controls on /admin/bootcamp.
-  const events = allEvents?.filter((e) => e.kind === "club");
+  const events = allEvents?.items.filter((e) => e.kind === "club").map(toEvent);
 
   type StatusFilter = "all" | "open" | "closed";
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
-  const createEventMutation = trpc.events.create.useMutation({
-    onSuccess: (newEvent) => {
+  const createEventMutation = useMutation(ClubEventService.method.create, {
+    onSuccess: ({ event: newEvent }) => {
       if (newEvent) {
-        utils.events.listAll.invalidate();
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: ClubEventService.method.listAll,
+            cardinality: undefined,
+          }),
+        });
         setShowCreateEvent(false);
-        void qr.show(newEvent);
+        void qr.show(toEvent(newEvent));
       }
     },
   });
 
-  const toggleCheckInMutation = trpc.events.toggleCheckIn.useMutation({
-    onSuccess: () => utils.events.listAll.invalidate(),
-  });
+  const toggleCheckInMutation = useMutation(
+    ClubEventService.method.toggleCheckIn,
+    {
+      onSuccess: () =>
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: ClubEventService.method.listAll,
+            cardinality: undefined,
+          }),
+        }),
+    },
+  );
 
-  const deleteEventMutation = trpc.events.delete.useMutation({
+  const deleteEventMutation = useMutation(ClubEventService.method.delete, {
     onSuccess: () => {
-      utils.events.listAll.invalidate();
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: ClubEventService.method.listAll,
+          cardinality: undefined,
+        }),
+      });
       qr.hide();
     },
   });
 
   // Editing rather than delete-and-recreate: deleting takes every check-in
   // already collected with it, and mints a QR nobody's printed sign matches.
-  const updateEventMutation = trpc.events.update.useMutation({
+  const updateEventMutation = useMutation(ClubEventService.method.update, {
     onSuccess: () => {
-      utils.events.listAll.invalidate();
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: ClubEventService.method.listAll,
+          cardinality: undefined,
+        }),
+      });
       setEditingEvent(null);
       setEditError(null);
     },
-    onError: (error) => setEditError(error.message),
+    onError: (error) => setEditError(errorText(error)),
   });
 
   type EventForm = {
@@ -141,7 +191,7 @@ export default function AdminPage() {
       title: formData.title,
       description: formData.description || undefined,
       location: formData.location || undefined,
-      eventDate: new Date(formData.eventDate),
+      eventDate: timestampFromDate(new Date(formData.eventDate)),
       maxCheckIns: parseCapacity(formData.maxCheckIns),
     });
   };
@@ -152,10 +202,10 @@ export default function AdminPage() {
     updateEventMutation.mutate({
       eventId: editingEvent.id,
       title: formData.title,
-      description: formData.description || null,
-      location: formData.location || null,
-      eventDate: new Date(formData.eventDate),
-      maxCheckIns: parseCapacity(formData.maxCheckIns) ?? null,
+      description: formData.description,
+      location: formData.location,
+      eventDate: timestampFromDate(new Date(formData.eventDate)),
+      maxCheckIns: parseCapacity(formData.maxCheckIns) ?? 0,
     });
   };
 
@@ -184,7 +234,9 @@ export default function AdminPage() {
             title: editingEvent.title,
             description: editingEvent.description ?? "",
             location: editingEvent.location ?? "",
-            eventDate: toLocalInput(new Date(editingEvent.eventDate)),
+            eventDate: editingEvent.eventDate
+              ? toLocalInput(editingEvent.eventDate)
+              : "",
             maxCheckIns: editingEvent.maxCheckIns
               ? String(editingEvent.maxCheckIns)
               : "",
@@ -313,7 +365,10 @@ export default function AdminPage() {
                         )}
                         <p className={`${meta} mt-2 tabular-nums`}>
                           {event.location || "No location"} ·{" "}
-                          {venueFormat(event.eventDate)} ·{" "}
+                          {event.eventDate
+                            ? venueFormat(event.eventDate)
+                            : "No date"}{" "}
+                          ·{" "}
                           <span className="font-semibold text-[var(--text-primary)]">
                             {event.currentCheckIns} check-ins
                           </span>

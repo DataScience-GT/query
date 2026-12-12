@@ -1,6 +1,5 @@
 "use client";
 
-import { trpc } from "@/lib/trpc";
 import { itemTitle, object, textLink } from "@query/ui/classes";
 import {
   clockTime,
@@ -14,6 +13,9 @@ import {
 } from "./desk";
 import type { Assignment } from "./desk";
 import { useServerNow } from "./use-server-now";
+import { toDate } from "@/lib/rpc/time";
+import { useQuery } from "@connectrpc/connect-query";
+import { JudgingDeskService } from "@query/contract/gen/query/v1/judging_desk_pb";
 
 /** "1116 · Klaus": the room or table, then its building. */
 function placeName(assignment: Assignment) {
@@ -32,7 +34,8 @@ export function Itinerary({
   /** Members only: opens the room picker. */
   onPickRoom?: () => void;
 }) {
-  const itinerary = trpc.judging.desk.itinerary.useQuery(
+  const itinerary = useQuery(
+    JudgingDeskService.method.itinerary,
     { hackathonId },
     { refetchInterval: 15_000 },
   );
@@ -43,7 +46,7 @@ export function Itinerary({
 
   const next = nextAssignment(assignments);
   const rest = assignments.filter((a) => a !== next);
-  const startsAt = next?.startsAt.getTime() ?? 0;
+  const startsAt = next?.startsAt ? toDate(next.startsAt).getTime() : 0;
 
   return (
     <section

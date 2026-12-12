@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { trpc } from "@/lib/trpc";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import { Alert } from "@query/ui/Alert";
 import {
@@ -19,6 +18,10 @@ import {
   localTimeZone,
   splitList,
 } from "@/components/admin/hackathons/constants";
+import { useMutation } from "@connectrpc/connect-query";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { errorText } from "@/lib/rpc/errors";
 
 export function CreateHackathonForm({
   onClose,
@@ -46,9 +49,9 @@ export function CreateHackathonForm({
   const [error, setError] = useState("");
 
   const readOnly = useReadOnly();
-  const createMutation = trpc.hackathon.create.useMutation({
+  const createMutation = useMutation(HackathonService.method.create, {
     onSuccess: (row) => onCreated(row),
-    onError: (e) => setError(e.message),
+    onError: (e) => setError(errorText(e)),
   });
 
   function handleSubmit() {
@@ -57,20 +60,24 @@ export function CreateHackathonForm({
       return;
     }
     setError("");
+    const trackList = splitList(tracks);
+    const challengeList = splitList(challenges);
     createMutation.mutate({
       name: name.trim(),
       description: description.trim() || undefined,
       location: location.trim() || undefined,
-      startDate: new Date(startDate),
-      endDate: new Date(endDate),
-      registrationDeadline: regDeadline ? new Date(regDeadline) : undefined,
+      startDate: timestampFromDate(new Date(startDate)),
+      endDate: timestampFromDate(new Date(endDate)),
+      registrationDeadline: regDeadline
+        ? timestampFromDate(new Date(regDeadline))
+        : undefined,
       hackingStartTime: hackingStartTime
-        ? new Date(hackingStartTime)
+        ? timestampFromDate(new Date(hackingStartTime))
         : undefined,
       maxParticipants: maxParticipants ? parseInt(maxParticipants) : undefined,
       theme: theme.trim() || undefined,
-      tracks: splitList(tracks) ?? undefined,
-      challenges: splitList(challenges) ?? undefined,
+      tracks: trackList ? { items: trackList } : undefined,
+      challenges: challengeList ? { items: challengeList } : undefined,
       websiteUrl: websiteUrl.trim() || undefined,
       status,
     });

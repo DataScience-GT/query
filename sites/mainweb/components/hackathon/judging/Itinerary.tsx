@@ -1,17 +1,22 @@
 "use client";
 
 import { Footprints, MapPin } from "lucide-react";
-import type { RouterOutputs } from "@query/api";
 import { body, itemTitle, label, meta, status } from "@query/ui/classes";
 import type { Tone } from "@query/ui/classes";
 import { useServerNow } from "@/components/judge/use-server-now";
 import { eventClock, eventDay } from "./event-time";
+import { toDate } from "@/lib/rpc/time";
+import type { JudgingHackerServiceItineraryResponse } from "@query/contract/gen/query/v1/judging_hacker_pb";
 
-type ItineraryData = RouterOutputs["judging"]["hacker"]["itinerary"];
-type Appointment = ItineraryData["appointments"][number];
+type ItineraryData = JudgingHackerServiceItineraryResponse;
+/** A slot with its times as Dates. Go always sets both; one without them is dropped. */
+type Appointment = Omit<
+  ItineraryData["appointments"][number],
+  "startsAt" | "endsAt"
+> & { startsAt: Date; endsAt: Date };
 
 /** "Klaus · 1116", or whichever half is known. */
-function place(room: string | null, building: string | null) {
+function place(room: string | undefined, building: string | undefined) {
   return [building, room].filter(Boolean).join(" · ");
 }
 
@@ -104,7 +109,15 @@ export function Itinerary({
   data: ItineraryData;
   receivedAt: number;
 }) {
-  const now = data.serverNow.getTime();
+  const serverNow = data.serverNow
+    ? toDate(data.serverNow)
+    : new Date(receivedAt);
+  const now = serverNow.getTime();
+  const appointments: Appointment[] = data.appointments.flatMap((a) =>
+    a.startsAt && a.endsAt
+      ? [{ ...a, startsAt: toDate(a.startsAt), endsAt: toDate(a.endsAt) }]
+      : [],
+  );
 
   if (!data.published) {
     return (
@@ -128,13 +141,13 @@ export function Itinerary({
   }
 
   const current =
-    data.appointments.find(
+    appointments.find(
       (a) => a.startsAt.getTime() <= now && now < a.endsAt.getTime(),
-    ) ?? data.appointments.find((a) => a.status === "future");
+    ) ?? appointments.find((a) => a.status === "future");
 
   // Rows under the venue-clock day they start on, in time order.
   const days: { day: string; rows: Appointment[] }[] = [];
-  for (const appointment of data.appointments) {
+  for (const appointment of appointments) {
     const day = eventDay(appointment.startsAt);
     const last = days[days.length - 1];
     if (last && last.day === day) last.rows.push(appointment);
@@ -145,7 +158,7 @@ export function Itinerary({
   const unplaced = data.challenges.filter(
     (challenge) =>
       challenge.mode === "scheduled" &&
-      !data.appointments.some((a) => a.challengeId === challenge.id),
+      !appointments.some((a) => a.challengeId === challenge.id),
   );
 
   return (
@@ -246,7 +259,7 @@ export function Itinerary({
                         {shown.text === "Next" && (
                           <StartsIn
                             startsAt={appointment.startsAt}
-                            serverNow={data.serverNow}
+                            serverNow={serverNow}
                             receivedAt={receivedAt}
                           />
                         )}

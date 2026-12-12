@@ -1,35 +1,30 @@
 import { describe, it, expect } from "vitest";
-import type { PortalContext } from "@query/api";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import type { DateLike } from "./rpc/time";
+import { create } from "@bufbuild/protobuf";
+import type { MessageInitShape } from "@bufbuild/protobuf";
+import {
+  UserServiceGetPortalContextResponseSchema,
+  UserServiceMemberContextSchema,
+} from "@query/contract/gen/query/v1/user_pb";
+import type { UserServiceGetPortalContextResponse as PortalContext } from "@query/contract/gen/query/v1/user_pb";
 import {
   isPortalNavActive,
   navHackathon,
   portalNavSections,
 } from "./portal-nav";
 
-const emptyMember = {
-  isMember: false,
-  isActive: false,
-  hasLapsed: false,
-  expiresAt: null,
-  daysRemaining: null,
-  memberType: null,
-  renewalCount: 0,
-} satisfies PortalContext["member"];
+const emptyMember = create(UserServiceMemberContextSchema);
 
-function ctx(overrides: Partial<PortalContext> = {}): PortalContext {
-  return {
-    isAdmin: false,
-    isScanner: false,
-    isBugTester: false,
-    role: null,
-    permissions: [],
-    isJudge: false,
-    judgeId: null,
-    judgeName: null,
-    isProjectLeader: false,
+function ctx(
+  overrides: MessageInitShape<
+    typeof UserServiceGetPortalContextResponseSchema
+  > = {},
+): PortalContext {
+  return create(UserServiceGetPortalContextResponseSchema, {
     member: emptyMember,
     ...overrides,
-  };
+  });
 }
 
 function names(
@@ -198,7 +193,7 @@ describe("navHackathon", () => {
   };
   const reg = (
     registrationStatus: string,
-    overrides: Partial<typeof edition> = {},
+    overrides: { startDate?: DateLike; endDate?: DateLike; status?: string; id?: string; name?: string } = {},
   ) => ({ registrationStatus, hackathon: { ...edition, ...overrides } });
   const DURING = new Date("2027-02-27T18:00:00Z");
   const TWO_DAYS_OUT = new Date("2027-02-24T18:00:00Z");
@@ -217,6 +212,20 @@ describe("navHackathon", () => {
   it("starts two days before the edition and not earlier", () => {
     expect(navHackathon([reg("approved")], TWO_DAYS_OUT)).not.toBeNull();
     expect(navHackathon([reg("approved")], FOUR_DAYS_OUT)).toBeNull();
+  });
+
+  it("reads the Timestamps a Connect response carries", () => {
+    expect(
+      navHackathon(
+        [
+          reg("approved", {
+            startDate: timestampFromDate(edition.startDate),
+            endDate: timestampFromDate(edition.endDate),
+          }),
+        ],
+        DURING,
+      ),
+    ).toEqual({ id: edition.id, name: edition.name });
   });
 
   it("ends with the edition", () => {

@@ -1,16 +1,20 @@
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type * as ConnectQuery from "@connectrpc/connect-query";
+import { create } from "@bufbuild/protobuf";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { JudgingScheduleServiceAdviceSchema } from "@query/contract/gen/query/v1/judging_schedule_pb";
 import { PlanAdvice } from "./PlanAdvice";
 
-// Rendered to markup with the tRPC hooks stubbed, as JudgesPanel.test.tsx
+// Rendered to markup with the Connect hooks stubbed, as JudgesPanel.test.tsx
 // does: these check what each advice shows and disables, not clicks.
 Object.assign(globalThis, { React });
 
 const mocks = vi.hoisted(() => ({
   readOnly: false,
   pending: false,
-  error: null as { message: string } | null,
+  error: null as ConnectError | null,
 }));
 
 vi.mock("@/lib/use-portal-context", () => ({
@@ -18,54 +22,44 @@ vi.mock("@/lib/use-portal-context", () => ({
   useReadOnly: () => mocks.readOnly,
 }));
 
-vi.mock("@/lib/trpc", () => {
-  const mutation = () => ({
+vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof ConnectQuery>()),
+  useMutation: () => ({
     isPending: mocks.pending,
     error: mocks.error,
     mutate: () => undefined,
-  });
-  return {
-    trpc: {
-      judging: {
-        admin: {
-          archiveRooms: { useMutation: mutation },
-          createTables: { useMutation: mutation },
-          createRoom: { useMutation: mutation },
-        },
-      },
-    },
-  };
-});
+  }),
+}));
 
 const advice = [
   {
-    kind: "judges" as const,
+    kind: "judges",
     message: "3 presentations would have no judge.",
   },
   {
-    kind: "unusedTables" as const,
+    kind: "unusedTables",
     message: "16 tables won't be used with 4 table judges.",
-    action: { type: "archiveTables" as const, roomIds: ["a", "b"] },
+    action: { type: "archiveTables", roomIds: ["a", "b"] },
   },
   {
-    kind: "moreTables" as const,
+    kind: "moreTables",
     message: "General finishes last.",
     action: {
-      type: "addTables" as const,
+      type: "addTables",
       challengeId: "c",
       buildingId: "b",
       count: 3,
     },
   },
   {
-    kind: "sponsorRoom" as const,
+    kind: "sponsorRoom",
     message: "Sponsor Alpha decides when judging ends.",
     action: {
-      type: "addRooms" as const,
+      type: "addRooms",
       rooms: [{ challengeId: "c", buildingId: "b", name: "Alpha 2" }],
     },
   },
-];
+].map((a) => create(JudgingScheduleServiceAdviceSchema, a));
 
 const render = (list = advice) =>
   renderToStaticMarkup(
@@ -102,7 +96,12 @@ describe("PlanAdvice", () => {
   });
 
   it("shows the error a change gave", () => {
-    mocks.error = { message: "Table 4 has 1 scheduled presentation." };
-    expect(render()).toContain('role="alert"');
+    mocks.error = new ConnectError(
+      "Table 4 has 1 scheduled presentation.",
+      Code.FailedPrecondition,
+    );
+    const html = render();
+    expect(html).toContain('role="alert"');
+    expect(html).toContain("Table 4 has 1 scheduled presentation.");
   });
 });

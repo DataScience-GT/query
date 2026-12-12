@@ -2,8 +2,8 @@
 
 import { useSession } from "next-auth/react";
 import { loginHref } from "@/lib/safe-callback";
-import { trpc } from "@/lib/trpc";
 import { csvCell } from "@/lib/csv";
+import { toDate } from "@/lib/rpc/time";
 import { downloadBlob } from "@/components/admin/download-blob";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -22,6 +22,8 @@ import {
   status as statusText,
 } from "@query/ui/classes";
 import { EventOptions } from "@/components/portal/EventOptions";
+import { useQuery } from "@connectrpc/connect-query";
+import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
 
 const th = "px-4 py-3 text-[13px] font-medium text-[var(--text-subtle)]";
 const td = "px-4 py-3";
@@ -32,11 +34,16 @@ export default function AttendeesPage() {
 
   const [selectedEvent, setSelectedEvent] = useState<string | null>(null);
 
-  const { data: eventList } = trpc.events.listAll.useQuery(undefined, {
-    enabled: !!session,
-  });
+  const { data: eventList } = useQuery(
+    ClubEventService.method.listAll,
+    undefined,
+    {
+      enabled: !!session,
+    },
+  );
 
-  const { data: eventData, isLoading } = trpc.events.getById.useQuery(
+  const { data: eventData, isLoading } = useQuery(
+    ClubEventService.method.getById,
     selectedEvent ? { id: selectedEvent } : skipToken,
   );
 
@@ -55,7 +62,7 @@ export default function AttendeesPage() {
         a.member ? `${a.member.firstName} ${a.member.lastName}` : a.user?.name,
         a.user?.email,
         a.checkInMethod,
-        a.checkedInAt ? new Date(a.checkedInAt).toISOString() : "",
+        a.checkedInAt ? toDate(a.checkedInAt).toISOString() : "",
       ].map(csvCell),
     );
 
@@ -70,7 +77,7 @@ export default function AttendeesPage() {
 
     downloadBlob(
       new Blob([csv], { type: "text/csv;charset=utf-8;" }),
-      `${(eventData?.title ?? "event")
+      `${(eventData?.event?.title ?? "event")
         .replace(/[^a-z0-9]/gi, "_")
         .toLowerCase()}_attendees.csv`,
     );
@@ -100,7 +107,16 @@ export default function AttendeesPage() {
               className={`${input} min-h-11 cursor-pointer`}
             >
               <option value="">Select an event…</option>
-              <EventOptions events={eventList} />
+              <EventOptions
+                events={eventList?.items.map((event) => ({
+                  id: event.id,
+                  title: event.title,
+                  kind:
+                    event.kind === "club" || event.kind === "bootcamp"
+                      ? event.kind
+                      : null,
+                }))}
+              />
             </select>
           </div>
           {selectedEvent && (
@@ -177,7 +193,7 @@ export default function AttendeesPage() {
                       className={`${td} whitespace-nowrap tabular-nums text-[var(--text-muted)]`}
                     >
                       {attendee.checkedInAt
-                        ? new Date(attendee.checkedInAt).toLocaleString()
+                        ? toDate(attendee.checkedInAt).toLocaleString()
                         : "—"}
                     </td>
                   </tr>

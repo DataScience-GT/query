@@ -2,8 +2,6 @@
 
 import { useState } from "react";
 import { ChevronDown, ChevronUp, Plus, X } from "lucide-react";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import {
   body,
@@ -26,6 +24,9 @@ import {
   iconButton,
   useRefreshJudging,
 } from "@/components/admin/judging/shared";
+import { useQuery, useMutation } from "@connectrpc/connect-query";
+import { JudgingAdminService } from "@query/contract/gen/query/v1/judging_admin_pb";
+import { errorText } from "@/lib/rpc/errors";
 
 type Visibility = "public" | "optional" | "private";
 type Item =
@@ -51,12 +52,14 @@ const VISIBILITY: { id: Visibility; label: string }[] = [
 export function RubricSection({ hackathonId }: { hackathonId: string }) {
   const readOnly = useReadOnly();
   const refresh = useRefreshJudging();
-  const rubric = trpc.judging.admin.getRubric.useQuery({ hackathonId });
+  const rubric = useQuery(JudgingAdminService.method.getRubric, {
+    hackathonId,
+  });
   // null until the organiser changes something; until then the saved rubric
   // is what shows.
   const [draft, setDraft] = useState<Item[] | null>(null);
 
-  const save = trpc.judging.admin.saveRubric.useMutation({
+  const save = useMutation(JudgingAdminService.method.saveRubric, {
     onSuccess: () => {
       setDraft(null);
       void refresh();
@@ -75,7 +78,9 @@ export function RubricSection({ hackathonId }: { hackathonId: string }) {
           label: item.label,
           description: item.description ?? undefined,
           required: item.required,
-          guestVisibility: item.guestVisibility ?? "public",
+          guestVisibility:
+            VISIBILITY.find((v) => v.id === item.guestVisibility)?.id ??
+            "public",
         },
   );
   const lockedBecause = rubric.data?.lockedBecause ?? null;
@@ -106,8 +111,13 @@ export function RubricSection({ hackathonId }: { hackathonId: string }) {
   if (rubric.isError) {
     return (
       <p className={body}>
-        {trpcErrorMessage(rubric.error, "Could not load the rubric.")}{" "}
-        <button type="button" onClick={() => rubric.refetch()} className={textLink}>
+        {(rubric.error ? errorText(rubric.error) : "") ||
+          "Could not load the rubric."}{" "}
+        <button
+          type="button"
+          onClick={() => rubric.refetch()}
+          className={textLink}
+        >
           Try again
         </button>
       </p>
@@ -119,9 +129,9 @@ export function RubricSection({ hackathonId }: { hackathonId: string }) {
       <div>
         <h2 className={sectionTitle}>Rubric</h2>
         <p className={`mt-1 max-w-2xl ${meta}`}>
-          Ratings are scored 1 to 5 and always required; a project&apos;s
-          score is their mean. Written responses from member judges are shown
-          to the team; for guest judges you choose.
+          Ratings are scored 1 to 5 and always required; a project&apos;s score
+          is their mean. Written responses from member judges are shown to the
+          team; for guest judges you choose.
         </p>
       </div>
 
@@ -134,7 +144,8 @@ export function RubricSection({ hackathonId }: { hackathonId: string }) {
 
       <section className={sectionRule}>
         <h3 className={label}>
-          {plural(ratings, "rating")} · {plural(items.length - ratings, "response")}
+          {plural(ratings, "rating")} ·{" "}
+          {plural(items.length - ratings, "response")}
         </h3>
         {items.length === 0 ? (
           <EmptyState className="mt-3">
@@ -157,7 +168,11 @@ export function RubricSection({ hackathonId }: { hackathonId: string }) {
                       disabled={index === 0}
                       className={iconButton}
                     >
-                      <ChevronUp className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                      <ChevronUp
+                        className="h-4 w-4"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
                     </button>
                     <button
                       type="button"
@@ -166,18 +181,27 @@ export function RubricSection({ hackathonId }: { hackathonId: string }) {
                       disabled={index === items.length - 1}
                       className={iconButton}
                     >
-                      <ChevronDown className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                      <ChevronDown
+                        className="h-4 w-4"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
                     </button>
                   </div>
                 )}
                 <div className="flex-1 min-w-0">
                   <p className={label}>
-                    {item.kind === "rating" ? "Rating, 1 to 5" : "Written response"}
+                    {item.kind === "rating"
+                      ? "Rating, 1 to 5"
+                      : "Written response"}
                   </p>
                   {editable ? (
                     <div className="mt-2 space-y-3">
                       <div>
-                        <label htmlFor={`rubric-label-${index}`} className="sr-only">
+                        <label
+                          htmlFor={`rubric-label-${index}`}
+                          className="sr-only"
+                        >
                           Question
                         </label>
                         <input
@@ -185,7 +209,9 @@ export function RubricSection({ hackathonId }: { hackathonId: string }) {
                           type="text"
                           maxLength={120}
                           value={item.label}
-                          onChange={(e) => patch(index, { label: e.target.value })}
+                          onChange={(e) =>
+                            patch(index, { label: e.target.value })
+                          }
                           placeholder={
                             item.kind === "rating"
                               ? "Technical difficulty"
@@ -195,7 +221,10 @@ export function RubricSection({ hackathonId }: { hackathonId: string }) {
                         />
                       </div>
                       <div>
-                        <label htmlFor={`rubric-description-${index}`} className={fieldLabel}>
+                        <label
+                          htmlFor={`rubric-description-${index}`}
+                          className={fieldLabel}
+                        >
                           Guidance for judges (optional)
                         </label>
                         <textarea
@@ -276,7 +305,11 @@ export function RubricSection({ hackathonId }: { hackathonId: string }) {
                     onClick={() => edit(items.filter((_, i) => i !== index))}
                     className={`${iconButton} -my-1 shrink-0`}
                   >
-                    <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                    <X
+                      className="h-4 w-4"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
                   </button>
                 )}
               </li>
@@ -356,7 +389,10 @@ export function RubricSection({ hackathonId }: { hackathonId: string }) {
         </div>
       )}
       {save.error && (
-        <ErrorLine>{trpcErrorMessage(save.error, "Could not save the rubric.")}</ErrorLine>
+        <ErrorLine>
+          {(save.error ? errorText(save.error) : "") ||
+            "Could not save the rubric."}
+        </ErrorLine>
       )}
       {save.isSuccess && !draft && <NoticeLine>Rubric saved.</NoticeLine>}
     </div>

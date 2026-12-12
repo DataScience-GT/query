@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { trpc } from "@/lib/trpc";
 import { venueFormat } from "@/lib/venue-time";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import { Alert } from "@query/ui/Alert";
@@ -18,6 +17,14 @@ import { EmptyState } from "@query/ui/EmptyState";
 import { FormInput } from "@query/ui/FormInput";
 import { Skeleton } from "@query/ui/Skeleton";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { HackathonAdminService } from "@query/contract/gen/query/v1/hackathon_admin_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
 
 /**
  * People barred from hackathons. A ban stops registering, the interest list,
@@ -25,38 +32,48 @@ import { confirmDialog } from "@query/ui/ConfirmDialog";
  * is keyed by email, so it also covers an account they create later.
  */
 export function HackathonBans() {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const readOnly = useReadOnly();
   const [email, setEmail] = useState("");
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const bans = trpc.hackathon.listBans.useQuery();
+  const bans = useQuery(HackathonAdminService.method.listBans);
 
-  const ban = trpc.hackathon.banFromHackathons.useMutation({
+  const ban = useMutation(HackathonAdminService.method.banFromHackathons, {
     onSuccess: (_row, vars) => {
       setError(null);
       setNotice(`${vars.email} can no longer take part in hackathons.`);
       setEmail("");
       setReason("");
-      utils.hackathon.listBans.invalidate();
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: HackathonAdminService.method.listBans,
+          cardinality: undefined,
+        }),
+      });
     },
     onError: (e) => {
       setNotice(null);
-      setError(e.message);
+      setError(errorText(e));
     },
   });
 
-  const lift = trpc.hackathon.liftHackathonBan.useMutation({
+  const lift = useMutation(HackathonAdminService.method.liftHackathonBan, {
     onSuccess: (_res, vars) => {
       setError(null);
       setNotice(`Ban lifted for ${vars.email}.`);
-      utils.hackathon.listBans.invalidate();
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: HackathonAdminService.method.listBans,
+          cardinality: undefined,
+        }),
+      });
     },
     onError: (e) => {
       setNotice(null);
-      setError(e.message);
+      setError(errorText(e));
     },
   });
 
@@ -82,9 +99,9 @@ export function HackathonBans() {
           e.preventDefault();
           if (!canBan) return;
           if (
-            !await confirmDialog(
+            !(await confirmDialog(
               `Ban ${email.trim()} from all hackathons? They will be refused at registration, teams and submission.`,
-            )
+            ))
           )
             return;
           ban.mutate({ email: email.trim(), reason: reason.trim() });
@@ -133,12 +150,14 @@ export function HackathonBans() {
         {bans.isLoading ? (
           <Skeleton className="h-20" />
         ) : bans.error ? (
-          <Alert>The ban list didn&apos;t load. Reload the page to try again.</Alert>
-        ) : !bans.data?.length ? (
+          <Alert>
+            The ban list didn&apos;t load. Reload the page to try again.
+          </Alert>
+        ) : !bans.data?.items.length ? (
           <EmptyState>Nobody is banned from hackathons.</EmptyState>
         ) : (
           <ul className="border-t border-[var(--border-subtle)]">
-            {bans.data.map((b) => (
+            {bans.data.items.map((b) => (
               <li
                 key={b.id}
                 className="flex flex-col gap-3 border-b border-[var(--border-subtle)] py-4 sm:flex-row sm:items-start sm:justify-between"
@@ -151,11 +170,12 @@ export function HackathonBans() {
                   <p className={`mt-1 ${body}`}>{b.reason}</p>
                   <p className={`mt-1 ${meta}`}>
                     Banned{" "}
-                    {venueFormat(b.createdAt, {
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                    })}
+                    {b.createdAt &&
+                      venueFormat(b.createdAt, {
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                      })}
                     {b.bannedBy ? ` by ${b.bannedBy}` : ""}
                     {b.hasAccount ? "" : " · no account yet"}
                   </p>
@@ -166,7 +186,9 @@ export function HackathonBans() {
                   title={readOnly ? READ_ONLY_TITLE : undefined}
                   onClick={async () => {
                     if (
-                      await confirmDialog(`Lift the hackathon ban for ${b.email}?`)
+                      await confirmDialog(
+                        `Lift the hackathon ban for ${b.email}?`,
+                      )
                     ) {
                       lift.mutate({ email: b.email });
                     }

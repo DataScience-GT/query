@@ -1,4 +1,6 @@
 import { DAY, VENUE_TZ } from "@query/core";
+import { toDate } from "@/lib/rpc/time";
+import type { DateLike } from "@/lib/rpc/time";
 
 // Portal pages render on the server and again in the browser. A date printed
 // or compared in the runtime's own zone comes out differently in the two (Cloud
@@ -21,8 +23,6 @@ function formatter(options: Intl.DateTimeFormatOptions) {
   return format;
 }
 
-type DateLike = Date | string | number;
-
 /**
  * The date in en-US on the venue's calendar. No options gives "11/6/2026",
  * what `toLocaleDateString()` prints for a visitor in the US.
@@ -31,7 +31,7 @@ export function venueFormat(
   value: DateLike,
   options: Intl.DateTimeFormatOptions = {},
 ): string {
-  return formatter(options).format(new Date(value));
+  return formatter(options).format(toDate(value));
 }
 
 /** The venue's date as "Nov 6, 2026". */
@@ -46,7 +46,7 @@ export function venueParts(value: DateLike) {
     year: "numeric",
     month: "numeric",
     day: "numeric",
-  }).formatToParts(new Date(value))) {
+  }).formatToParts(toDate(value))) {
     if (part.type === "year" || part.type === "month" || part.type === "day") {
       found[part.type] = Number(part.value);
     }

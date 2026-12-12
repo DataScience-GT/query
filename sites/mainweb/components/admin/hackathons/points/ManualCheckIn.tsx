@@ -2,8 +2,6 @@
 
 import { useState } from "react";
 import { Check, X } from "lucide-react";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { READ_ONLY_TITLE } from "@/lib/use-portal-context";
 import { Alert } from "@query/ui/Alert";
 import {
@@ -16,6 +14,14 @@ import { FormInput } from "@query/ui/FormInput";
 import { pointsLabel } from "@/components/hackathon/points/format";
 import { useDebounced } from "./use-debounced";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
 
 const rowClass =
   "flex min-h-11 w-full items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-1 py-2.5";
@@ -49,7 +55,7 @@ export function ManualCheckIn({
   readOnly: boolean;
   onCheckedIn: () => void;
 }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const [query, setQuery] = useState("");
   const term = useDebounced(query.trim(), 300);
   const searching = term.length >= 2;
@@ -57,12 +63,13 @@ export function ManualCheckIn({
     null,
   );
 
-  const results = trpc.hackathon.searchEventCheckIn.useQuery(
+  const results = useQuery(
+    HackathonCheckInService.method.searchEventCheckIn,
     { hackathonId, eventId, query: term },
     { enabled: searching },
   );
 
-  const admit = trpc.hackathon.admit.useMutation({
+  const admit = useMutation(HackathonCheckInService.method.admit, {
     onSuccess: (result) => {
       setOutcome({
         ok: true,
@@ -71,34 +78,49 @@ export function ManualCheckIn({
             ? `${result.name} is admitted and checked into ${result.eventName}, ${pointsLabel(result.pointsAwarded)}.`
             : `${result.name} is admitted and checked into ${result.eventName}.`,
       });
-      void utils.hackathon.searchEventCheckIn.invalidate({ hackathonId, eventId });
+      void queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: HackathonCheckInService.method.searchEventCheckIn,
+          input: { hackathonId, eventId },
+          cardinality: undefined,
+        }),
+      });
       onCheckedIn();
     },
     onError: (error) =>
       setOutcome({
         ok: false,
-        text: trpcErrorMessage(error, "That admission did not go through."),
+        text: errorText(error) || "That admission did not go through.",
       }),
   });
 
-  const checkIn = trpc.hackathon.manualEventCheckIn.useMutation({
-    onSuccess: (result) => {
-      setOutcome({
-        ok: true,
-        text:
-          result.pointsAwarded > 0
-            ? `${result.name} is checked into ${result.eventName}, ${pointsLabel(result.pointsAwarded)}.`
-            : `${result.name} is checked into ${result.eventName}.`,
-      });
-      void utils.hackathon.searchEventCheckIn.invalidate({ hackathonId, eventId });
-      onCheckedIn();
+  const checkIn = useMutation(
+    HackathonCheckInService.method.manualEventCheckIn,
+    {
+      onSuccess: (result) => {
+        setOutcome({
+          ok: true,
+          text:
+            result.pointsAwarded > 0
+              ? `${result.name} is checked into ${result.eventName}, ${pointsLabel(result.pointsAwarded)}.`
+              : `${result.name} is checked into ${result.eventName}.`,
+        });
+        void queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: HackathonCheckInService.method.searchEventCheckIn,
+            input: { hackathonId, eventId },
+            cardinality: undefined,
+          }),
+        });
+        onCheckedIn();
+      },
+      onError: (error) =>
+        setOutcome({
+          ok: false,
+          text: errorText(error) || "That check-in did not go through.",
+        }),
     },
-    onError: (error) =>
-      setOutcome({
-        ok: false,
-        text: trpcErrorMessage(error, "That check-in did not go through."),
-      }),
-  });
+  );
 
   return (
     <div className="space-y-3">
@@ -152,19 +174,21 @@ export function ManualCheckIn({
           <p className={meta}>Searching…</p>
         ) : results.isError ? (
           <Alert>
-            {trpcErrorMessage(results.error, "Search failed. Try again.")}
+            {(results.error ? errorText(results.error) : "") ||
+              "Search failed. Try again."}
           </Alert>
-        ) : (results.data?.length ?? 0) === 0 ? (
+        ) : (results.data?.items.length ?? 0) === 0 ? (
           <p className={body}>
             Nobody accepted matches &ldquo;{term}&rdquo;. Try part of their
             email.
           </p>
         ) : (
           <ul className="border-t border-[var(--border-subtle)]">
-            {results.data?.map((person) => {
+            {results.data?.items.map((person) => {
               const arrived = person.registrationStatus === "checked_in";
               const busy =
-                checkIn.isPending && checkIn.variables?.participantId === person.id;
+                checkIn.isPending &&
+                checkIn.variables?.participantId === person.id;
               const admitting =
                 admit.isPending && admit.variables?.participantId === person.id;
               return (
@@ -208,9 +232,9 @@ export function ManualCheckIn({
                         title={readOnly ? READ_ONLY_TITLE : undefined}
                         onClick={async () => {
                           if (
-                            !await confirmDialog(
+                            !(await confirmDialog(
                               `Admit ${person.name}?\n\nOnly do this after checking their photo ID. It checks them into the hackathon and into this event.`,
-                            )
+                            ))
                           )
                             return;
                           setOutcome(null);

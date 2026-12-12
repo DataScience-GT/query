@@ -1,7 +1,6 @@
 "use client";
 
 import { useSession } from "next-auth/react";
-import { trpc } from "@/lib/trpc";
 import {
   body,
   btnSecondary,
@@ -9,6 +8,11 @@ import {
   meta,
   status,
 } from "@query/ui/classes";
+import { useQuery } from "@connectrpc/connect-query";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
+import { TeamService } from "@query/contract/gen/query/v1/team_pb";
+import { JudgingHackerService } from "@query/contract/gen/query/v1/judging_hacker_pb";
 
 // While the event runs and nothing is published, look again at this pace.
 const POLL_MS = 30_000;
@@ -30,12 +34,16 @@ const resultLink =
 export function ResultsTab({ hackathonId }: { hackathonId: string }) {
   const { data: session } = useSession();
   // The page reads both already, so these are usually served from the cache.
-  const { data: hackathon } = trpc.hackathon.getById.useQuery({
+  const { data: hackathon } = useQuery(HackathonService.method.getById, {
     id: hackathonId,
   });
-  const { data: myRegs } = trpc.hackathon.myRegistrations.useQuery(undefined, {
-    enabled: !!session,
-  });
+  const { data: myRegs } = useQuery(
+    HackathonService.method.myRegistrations,
+    undefined,
+    {
+      enabled: !!session,
+    },
+  );
   const inProgress = hackathon?.status === "in_progress";
 
   const {
@@ -43,13 +51,14 @@ export function ResultsTab({ hackathonId }: { hackathonId: string }) {
     isLoading,
     isError,
     refetch,
-  } = trpc.hackathon.getResults.useQuery(
+  } = useQuery(
+    HackathonContentService.method.getResults,
     { hackathonId },
     {
       // Organisers can publish while the event is still running; a hacker
       // already on this tab should not need to reload to see it.
       refetchInterval: (query) =>
-        inProgress && !query.state.data?.length ? POLL_MS : false,
+        inProgress && !query.state.data?.items.length ? POLL_MS : false,
     },
   );
 
@@ -57,22 +66,24 @@ export function ResultsTab({ hackathonId }: { hackathonId: string }) {
   // tag waits for the event's team list to show no other team uses the
   // caller's; otherwise a namesake's placing would read as theirs.
   const myTeam =
-    myRegs?.find((r) => r.hackathonId === hackathonId)?.team ?? null;
-  const { data: teams } = trpc.team.list.useQuery(
+    myRegs?.items.find((r) => r.hackathonId === hackathonId)?.team ?? null;
+  const { data: teams } = useQuery(
+    TeamService.method.list,
     { hackathonId },
-    { enabled: !!myTeam && !!results?.length },
+    { enabled: !!myTeam && !!results?.items.length },
   );
   const myTeamName =
     myTeam &&
     teams &&
-    !teams.some((t) => t.name === myTeam.name && t.id !== myTeam.id)
+    !teams.items.some((t) => t.name === myTeam.name && t.id !== myTeam.id)
       ? myTeam.name
       : null;
   // Room-judging rows carry their entry, so the caller's own place matches
   // exactly, solo projects included.
-  const { data: myClaim } = trpc.judging.hacker.myClaim.useQuery(
+  const { data: myClaim } = useQuery(
+    JudgingHackerService.method.myClaim,
     { hackathonId },
-    { enabled: !!session && !!results?.length },
+    { enabled: !!session && !!results?.items.length },
   );
   const myEntryId = myClaim?.claim?.entryId ?? null;
 
@@ -100,7 +111,7 @@ export function ResultsTab({ hackathonId }: { hackathonId: string }) {
     );
   }
 
-  if (!results || results.length === 0) {
+  if (!results || results.items.length === 0) {
     return (
       <div>
         <h3 className={itemTitle}>Results not published yet</h3>
@@ -114,8 +125,9 @@ export function ResultsTab({ hackathonId }: { hackathonId: string }) {
   }
 
   // The server already orders by scope, then placing.
-  const groups: { scope: string; label: string; rows: typeof results }[] = [];
-  for (const row of results) {
+  const groups: { scope: string; label: string; rows: typeof results.items }[] =
+    [];
+  for (const row of results.items) {
     const last = groups[groups.length - 1];
     if (last && last.scope === row.scope) last.rows.push(row);
     else groups.push({ scope: row.scope, label: row.scopeLabel, rows: [row] });

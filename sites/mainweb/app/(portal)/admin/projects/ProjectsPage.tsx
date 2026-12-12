@@ -2,11 +2,10 @@
 
 import { useSession } from "next-auth/react";
 import { loginHref } from "@/lib/safe-callback";
-import { trpc } from "@/lib/trpc";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { skipToken } from "@tanstack/react-query";
+import { skipToken, useQueryClient } from "@tanstack/react-query";
 import {
   adminPage,
   adminTitle,
@@ -24,6 +23,14 @@ import {
 } from "@query/ui/classes";
 import type { Tone } from "@query/ui/classes";
 import { EmptyState } from "@query/ui/EmptyState";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
+import { errorText } from "@/lib/rpc/errors";
 
 export default function ProjectsPage() {
   const { data: session, status } = useSession();
@@ -34,11 +41,16 @@ export default function ProjectsPage() {
     null,
   );
 
-  const { data: hackathonList } = trpc.hackathon.listAll.useQuery(undefined, {
-    enabled: !!session,
-  });
+  const { data: hackathonList } = useQuery(
+    HackathonService.method.listAll,
+    undefined,
+    {
+      enabled: !!session,
+    },
+  );
 
-  const { data: projects, isLoading } = trpc.hackathon.projects.useQuery(
+  const { data: projects, isLoading } = useQuery(
+    HackathonContentService.method.projects,
     selectedHackathon ? { hackathonId: selectedHackathon } : skipToken,
   );
 
@@ -54,33 +66,45 @@ export default function ProjectsPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [withdrawing, setWithdrawing] = useState<string | null>(null);
 
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
 
   const refresh = () => {
     if (selectedHackathon) {
-      utils.hackathon.projects.invalidate({ hackathonId: selectedHackathon });
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: HackathonContentService.method.projects,
+          input: { hackathonId: selectedHackathon },
+          cardinality: undefined,
+        }),
+      });
     }
   };
 
-  const updateProject = trpc.hackathon.adminUpdateProject.useMutation({
-    onSuccess: () => {
-      setEditing(null);
-      setActionError(null);
-      refresh();
+  const updateProject = useMutation(
+    HackathonContentService.method.adminUpdateProject,
+    {
+      onSuccess: () => {
+        setEditing(null);
+        setActionError(null);
+        refresh();
+      },
+      onError: (error) => setActionError(errorText(error)),
     },
-    onError: (error) => setActionError(error.message),
-  });
+  );
 
-  const withdrawProject = trpc.hackathon.adminWithdrawProject.useMutation({
-    onSuccess: () => {
-      setWithdrawing(null);
-      setActionError(null);
-      refresh();
+  const withdrawProject = useMutation(
+    HackathonContentService.method.adminWithdrawProject,
+    {
+      onSuccess: () => {
+        setWithdrawing(null);
+        setActionError(null);
+        refresh();
+      },
+      // A project already in judging comes back as CONFLICT with what that
+      // means; the second press confirms it.
+      onError: (error) => setActionError(errorText(error)),
     },
-    // A project already in judging comes back as CONFLICT with what that
-    // means; the second press confirms it.
-    onError: (error) => setActionError(error.message),
-  });
+  );
 
   if (status === "unauthenticated") {
     router.push(loginHref());
@@ -122,7 +146,7 @@ export default function ProjectsPage() {
               className={`${input} min-h-11 cursor-pointer`}
             >
               <option value="">Select a hackathon…</option>
-              {hackathonList?.map((h) => (
+              {hackathonList?.items.map((h) => (
                 <option key={h.id} value={h.id}>
                   {h.name}
                 </option>
@@ -130,7 +154,7 @@ export default function ProjectsPage() {
             </select>
           </div>
           <p className={`${meta} tabular-nums`}>
-            {projects?.length || 0} total projects
+            {projects?.items.length || 0} total projects
           </p>
         </div>
 
@@ -141,14 +165,14 @@ export default function ProjectsPage() {
             </p>
           ) : isLoading ? (
             <p className={meta}>Loading projects…</p>
-          ) : !projects || projects.length === 0 ? (
+          ) : !projects || projects.items.length === 0 ? (
             <EmptyState>
               No projects yet. They will appear here once participants submit
               them.
             </EmptyState>
           ) : (
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {projects.map((project) => (
+              {projects.items.map((project) => (
                 <div
                   key={project.id}
                   className={`${object} p-5 flex flex-col`}
@@ -219,10 +243,10 @@ export default function ProjectsPage() {
                               name: form.name.trim() || undefined,
                               description:
                                 form.description.trim() || undefined,
-                              // null clears; undefined leaves unchanged.
-                              githubUrl: form.githubUrl.trim() || null,
-                              demoUrl: form.demoUrl.trim() || null,
-                              videoUrl: form.videoUrl.trim() || null,
+                              // Empty clears; undefined leaves unchanged.
+                              githubUrl: form.githubUrl.trim(),
+                              demoUrl: form.demoUrl.trim(),
+                              videoUrl: form.videoUrl.trim(),
                             })
                           }
                           className={btnPrimary}

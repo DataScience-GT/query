@@ -2,7 +2,8 @@ name: CI/CD
 
 # One pipeline: every PR and every push to main/dev is linted, typechecked,
 # tested and built once. Hacklytics deploys only from that verified build —
-# a preview channel per PR, live on main. mainweb is not deployed here:
+# a preview channel per PR, live on main. The Go backend deploys from main too:
+# its migrations, then its Cloud Run service. mainweb is not deployed here:
 # Firebase App Hosting builds it from main itself (apphosting.yaml).
 #
 # The checks run as parallel jobs, each with its own checkout and install, so a
@@ -26,7 +27,7 @@ jobs:
     name: Boundaries, lint, typecheck
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       # No version pin: the one in packageManager is the one that reads
       # overrides and allowBuilds from pnpm-workspace.yaml. Pinning here
@@ -35,7 +36,7 @@ jobs:
 
       # No pnpm store cache: restoring 270 MB took longer than the install it
       # saves.
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: .nvmrc
 
@@ -47,7 +48,7 @@ jobs:
       # inputs did not change. Only lint, typecheck and the packages' build land
       # here, a few hundred KB.
       - name: Restore Turborepo cache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
           key: turbo-lint-${{ runner.os }}-${{ github.sha }}
@@ -81,7 +82,7 @@ jobs:
       matrix:
         shard: [1, 2]
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       # Start only the database now, in the background, so the image pull and
       # boot overlap install. Mailpit is not used by tests. The marker file
@@ -96,14 +97,14 @@ jobs:
       # Same setup as in check.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: .nvmrc
 
       # local:up builds the schema with `go run ./cmd/queryctl migrate up`.
       # No Go cache: the go job owns that key, and a shard saving a smaller
       # cache first would shadow it.
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: sites/backend/go.mod
           cache: false
@@ -163,11 +164,11 @@ jobs:
           --health-timeout 5s
           --health-retries 30
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
 
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: sites/backend/go.mod
           cache-dependency-path: sites/backend/go.sum
@@ -200,12 +201,12 @@ jobs:
       run:
         working-directory: sites/backend
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
 
       # Its own cache key: the go job saves -race builds under go.sum alone.
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: sites/backend/go.mod
           cache-dependency-path: |
@@ -234,18 +235,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: .nvmrc
 
       # Two small plugin builds. No cache, so the go job's key stays its own.
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: sites/backend/go.mod
           cache: false
@@ -266,7 +267,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
 
@@ -289,12 +290,12 @@ jobs:
     name: Build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       # Same setup as in check.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: .nvmrc
 
@@ -307,7 +308,7 @@ jobs:
       # fresh below and a changed photo would ship stale.
       - name: Restore encoded photos
         id: photos
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: sites/mainweb/public/photos
           key: photos-${{ hashFiles('sites/mainweb/assets/images/photos/*', 'sites/mainweb/image-sizes.mjs', 'sites/mainweb/scripts/build-photos.ts', 'pnpm-lock.yaml') }}
@@ -324,7 +325,7 @@ jobs:
       # Each run saves under its own sha and restores the newest, preferring
       # one from the same lockfile. Turborepo does not keep this folder.
       - name: Restore Next.js build cache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: sites/mainweb/.next/cache
           key: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
@@ -340,7 +341,7 @@ jobs:
         run: pnpm turbo run build --filter=!hacklytics2026 --no-cache
 
       - name: Upload Hacklytics build
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: hacklytics-out
           path: sites/hacklytics2027/out
@@ -380,9 +381,9 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: hacklytics-out
           path: sites/hacklytics2027/out
@@ -407,9 +408,9 @@ jobs:
       checks: write
       contents: read
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: hacklytics-out
           path: sites/hacklytics2027/out
@@ -424,3 +425,132 @@ jobs:
           entryPoint: "."
           # 15.34.1 checks the Service Usage API, which is disabled on dsgt-website.
           firebaseToolsVersion: "15.34.0"
+
+  # The Go service, from the build that just passed: its migrations, then its
+  # Cloud Run service. The service is private (Cloud Run refuses a call with no
+  # Google identity token) because Go trusts the identity headers mainweb sets.
+  # Its only caller is mainweb, whose runtime service account holds
+  # roles/run.invoker on it. The owner's one-time setup and the first deploy are
+  # in docs/operations/deployment.md, "Go backend — Cloud Run".
+  #
+  # A second push waits for the first instead of cancelling it: cancelling stops
+  # gcloud from waiting on the migration job but not the job itself, so the
+  # service could be left on an older image than the schema.
+  deploy-backend:
+    name: Deploy backend
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: deploy-backend
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      # Lets this run ask GitHub for the OIDC token that the Google credential
+      # below is exchanged for.
+      id-token: write
+    env:
+      PROJECT: dsgt-website
+      REGION: us-east4
+      # Go's own runtime account: it reads the secrets below and writes both
+      # buckets. It is deliberately not the App Hosting account, which is the
+      # only invoker of this service, so nothing running as Go can call Go.
+      RUNTIME_SA: query-backend@dsgt-website.iam.gserviceaccount.com
+      IMAGE: us-east4-docker.pkg.dev/dsgt-website/query/backend:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      # Workload Identity Federation: GitHub's OIDC token for this run is traded
+      # for the deploy service account's short-lived credential, so no JSON key
+      # exists to leak or rotate. The provider accepts this repository's main
+      # branch only, so a pull request or a feature branch gets nothing. The two
+      # variables are repository variables, not secrets: neither is sensitive.
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      # Built again here rather than taken from the docker job: that image is
+      # tagged for a runner that is gone, and the base images are pinned by
+      # digest, so the rebuild is the same image.
+      - name: Build and push the image
+        run: |
+          gcloud auth configure-docker us-east4-docker.pkg.dev --quiet
+          docker build --tag "$IMAGE" sites/backend
+          docker push "$IMAGE"
+
+      # The schema before the code, so the new service never starts on the old
+      # schema. A Cloud Run job rather than a step on this runner: it reads
+      # DATABASE_URL from Secret Manager as the runtime account, so the
+      # connection string never reaches GitHub. queryctl maps Neon's pooled host
+      # to the direct one itself. No retries: a migration that failed is for a
+      # person to read, not to run again. `execute --wait` returns the
+      # execution's result, so a failed migration stops this job here and the
+      # service below is never touched.
+      - name: Migrate the database
+        run: |
+          gcloud run jobs deploy query-migrate \
+            --project "$PROJECT" --region "$REGION" \
+            --image "$IMAGE" \
+            --service-account "$RUNTIME_SA" \
+            --command /queryctl --args migrate,up \
+            --set-secrets DATABASE_URL=DATABASE_URL:latest \
+            --max-retries 0 --task-timeout 15m
+          gcloud run jobs execute query-migrate \
+            --project "$PROJECT" --region "$REGION" --wait
+
+      # --set-env-vars and --set-secrets replace what the service has, so this
+      # step is the whole configuration and a variable removed here is removed
+      # there. Each value is what apphosting.yaml gives the same name: change
+      # one place, change the other. Left out on purpose, as in apphosting.yaml:
+      # UPSTASH_REDIS_REST_URL and _TOKEN, GITHUB_TOKEN and JUDGING_CPSAT_URL
+      # (add each when apphosting.yaml does; with Redis, also set CACHE_PREFIX to
+      # the same value on both, or Go and mainweb invalidate separate caches).
+      # The size is the one the first, by-hand deploy used (revision 00001), so
+      # the first run of this job changes the code and nothing else.
+      - name: Deploy the service
+        run: |
+          env_vars=(
+            AUTH_URL=https://datasciencegt.org
+            NEXTAUTH_URL=https://datasciencegt.org
+            BOOTCAMP_BUCKET=dsgt-bootcamp
+            RESUME_BUCKET=dsgt-resumes
+            DISCORD_CLIENT_ID=1575184200972378302
+            DISCORD_INVITE_URL=https://discord.gg/PznvWxKHNS
+            EMAIL_SERVER_HOST=smtp.gmail.com
+            EMAIL_SERVER_PORT=587
+            EMAIL_SERVER_USER=datascience.gt@gmail.com
+            EMAIL_FROM=datascience.gt@gmail.com
+            UPSTASH_REDIS_FROM=2027-02-26T17:00:00-05:00
+            DDOS_BURST_THRESHOLD=3000
+            DDOS_MAX_REQUESTS_PER_MINUTE=20000
+            DDOS_SUSPICIOUS_THRESHOLD=14000
+            DDOS_BLOCK_DURATION_MS=30000
+          )
+          secrets=(
+            AUTH_SECRET=AUTH_SECRET:latest
+            NEXTAUTH_SECRET=AUTH_SECRET:latest
+            CRON_SECRET=CRON_SECRET:latest
+            DATABASE_URL=DATABASE_URL:latest
+            DISCORD_CLIENT_SECRET=discord-client-secret:latest
+            EMAIL_SERVER_PASSWORD=EMAIL_SERVER_PASSWORD:latest
+            METRICS_TOKEN=METRICS_TOKEN:latest
+            STRIPE_SECRET_KEY=STRIPE_SECRET_KEY:latest
+            NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:latest
+            STRIPE_WEBHOOK_SECRET=STRIPE_WEBHOOK_SECRET:latest
+          )
+          join() { local IFS=,; echo "$*"; }
+          gcloud run deploy query-backend \
+            --project "$PROJECT" --region "$REGION" \
+            --image "$IMAGE" \
+            --no-allow-unauthenticated \
+            --service-account "$RUNTIME_SA" \
+            --cpu 1 --memory 512Mi --concurrency 80 \
+            --min-instances 0 --max-instances 10 --timeout 300 \
+            --set-env-vars "$(join "${env_vars[@]}")" \
+            --set-secrets "$(join "${secrets[@]}")"

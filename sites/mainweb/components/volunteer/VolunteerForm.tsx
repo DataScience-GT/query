@@ -1,8 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { FormChipSelect, FormMultiChipSelect } from "@query/ui/FormChipSelect";
 import { FormInput } from "@query/ui/FormInput";
 import { FormTextarea } from "@query/ui/FormTextarea";
@@ -26,7 +24,7 @@ import {
   VOLUNTEER_TOPICS,
   isInPerson,
   isOnline,
-} from "@query/db/constants";
+} from "@/lib/db-constants";
 import type {
   VolunteerAffiliation,
   VolunteerAnswers,
@@ -35,13 +33,17 @@ import type {
   VolunteerOnlineBlock,
   VolunteerRole,
   VolunteerTopic,
-} from "@query/db/constants";
+} from "@/lib/db-constants";
 import {
   volunteerBlockGroups,
   volunteerOnlineBlockGroups,
 } from "@/lib/volunteer-blocks";
 import { volunteerVenue } from "@/lib/volunteer-venue";
 import { isHacklyticsName } from "@/lib/hackathon-slug";
+import { useMutation, createConnectQueryKey } from "@connectrpc/connect-query";
+import { VolunteerService } from "@query/contract/gen/query/v1/volunteer_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
 
 const PHONE_SHAPE = /^[0-9+().\s-]*$/;
 
@@ -90,7 +92,7 @@ export function VolunteerForm({
   onDone,
   onCancel,
 }: Props) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const [step, setStep] = useState(0);
   const [error, setError] = useState("");
 
@@ -126,16 +128,22 @@ export function VolunteerForm({
 
   const finish = {
     onSuccess: async () => {
-      await utils.volunteer.myApplication.invalidate({
-        hackathonId: hackathon.id,
+      await queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: VolunteerService.method.myApplication,
+          input: {
+            hackathonId: hackathon.id,
+          },
+          cardinality: undefined,
+        }),
       });
       onDone();
     },
-    onError: (e: Parameters<typeof trpcErrorMessage>[0]) =>
-      setError(trpcErrorMessage(e, "That didn't save. Try again.")),
+    onError: (e: Error) =>
+      setError(errorText(e) || "That didn't save. Try again."),
   };
-  const submit = trpc.volunteer.submit.useMutation(finish);
-  const update = trpc.volunteer.update.useMutation(finish);
+  const submit = useMutation(VolunteerService.method.submit, finish);
+  const update = useMutation(VolunteerService.method.update, finish);
 
   const bloom = isHacklyticsName(hackathon.name);
   const discord = bloom ? "the Hacklytics Discord" : "the event Discord";

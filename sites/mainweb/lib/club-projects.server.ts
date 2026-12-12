@@ -1,33 +1,28 @@
-import { db } from "@query/db";
+import { publicClient, unreachable } from "@/lib/rpc/public";
+
+import { PublicSiteService } from "@query/contract/gen/query/v1/public_site_pb";
+
 import type { ClubProjectCard } from "./club-projects";
 
-// Read on the server, not through tRPC: the tRPC provider is mounted only
-// inside the (portal) route group and this audience is signed out.
 export async function loadClubProjects(): Promise<ClubProjectCard[]> {
-  if (!db) return [];
-
   try {
-    return await db.query.clubProjects.findMany({
-      where: { isPublished: true },
-      orderBy: { sortOrder: "asc", name: "asc" },
-      columns: {
-        id: true,
-        slug: true,
-        name: true,
-        status: true,
-        leadName: true,
-        summary: true,
-        tech: true,
-        repoUrl: true,
-        joinUrl: true,
-        capacityNote: true,
-        term: true,
-        initiativeId: true,
-        sortOrder: true,
-      },
-    });
+    const { items } = await publicClient(PublicSiteService).clubProjects({});
+    return items.map((item) => ({
+      id: item.id,
+      slug: item.slug,
+      name: item.name,
+      status: item.status as ClubProjectCard["status"],
+      leadName: item.leadName ?? null,
+      summary: item.summary,
+      tech: item.tech,
+      repoUrl: item.repoUrl ?? null,
+      joinUrl: item.joinUrl ?? null,
+      capacityNote: item.capacityNote ?? null,
+      term: item.term ?? null,
+      initiativeId: item.initiativeId ?? null,
+      sortOrder: item.sortOrder,
+    }));
   } catch (error) {
-    console.error("Failed to load club projects", error);
-    return [];
+    return unreachable(error, "club projects", []);
   }
 }

@@ -1,8 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import { Alert } from "@query/ui/Alert";
 import { Skeleton } from "@query/ui/Skeleton";
@@ -18,6 +16,15 @@ import {
 import { pointsLabel } from "@/components/hackathon/points/format";
 import { Checkbox } from "@query/ui/Checkbox";
 import { EmptyState } from "@query/ui/EmptyState";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { PointsService } from "@query/contract/gen/query/v1/points_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
 
 const PAGE_SIZE = 25;
 
@@ -28,26 +35,62 @@ const PAGE_SIZE = 25;
  */
 export function StorePurchases({ hackathonId }: { hackathonId: string }) {
   const readOnly = useReadOnly();
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const [page, setPage] = useState(0);
   const [voiding, setVoiding] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [restock, setRestock] = useState(false);
 
-  const sales = trpc.points.store.purchases.useQuery(
+  const sales = useQuery(
+    PointsService.method.storePurchases,
     { hackathonId, limit: PAGE_SIZE, offset: page * PAGE_SIZE },
     { refetchInterval: 10_000, placeholderData: (previous) => previous },
   );
 
-  const voidSale = trpc.points.store.voidPurchase.useMutation({
+  const voidSale = useMutation(PointsService.method.storeVoidPurchase, {
     onSuccess: () => {
       setVoiding(null);
       setReason("");
       setRestock(false);
-      void utils.points.store.purchases.invalidate({ hackathonId });
-      void utils.points.store.items.invalidate({ hackathonId });
-      void utils.points.store.lookupParticipant.invalidate({ hackathonId });
-      void utils.points.admin.invalidate();
+      void queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: PointsService.method.storePurchases,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: PointsService.method.storeItems,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: PointsService.method.storeLookupParticipant,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: PointsService.method.adminLedger,
+          cardinality: undefined,
+        }),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: PointsService.method.adminLeaderboard,
+          cardinality: undefined,
+        }),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: PointsService.method.adminAttendance,
+          cardinality: undefined,
+        }),
+      });
     },
   });
 
@@ -73,8 +116,9 @@ export function StorePurchases({ hackathonId }: { hackathonId: string }) {
         <Skeleton className="h-24" />
       ) : sales.isError && !sales.data ? (
         <Alert>
-          {trpcErrorMessage(sales.error, "Couldn't load sales.")} It retries
-          every few seconds.
+          {(sales.error ? errorText(sales.error) : "") ||
+            "Couldn't load sales."}{" "}
+          It retries every few seconds.
         </Alert>
       ) : rows.length === 0 ? (
         <EmptyState className="border-t border-[var(--border-subtle)] pt-4">
@@ -99,11 +143,12 @@ export function StorePurchases({ hackathonId }: { hackathonId: string }) {
                     {sale.participantName}
                   </p>
                   <p className={`mt-0.5 tabular-nums ${meta}`}>
-                    {new Date(sale.createdAt).toLocaleString([], {
-                      weekday: "short",
-                      hour: "numeric",
-                      minute: "2-digit",
-                    })}
+                    {sale.createdAt &&
+                      toDate(sale.createdAt).toLocaleString([], {
+                        weekday: "short",
+                        hour: "numeric",
+                        minute: "2-digit",
+                      })}
                     {sale.actorName ? ` · by ${sale.actorName}` : ""}
                   </p>
                   {sale.voidedAt && (
@@ -177,19 +222,22 @@ export function StorePurchases({ hackathonId }: { hackathonId: string }) {
                     />
                   ) : (
                     <p className={meta}>
-                      Stock was not counted for this sale, so nothing goes
-                      back on the shelf count.
+                      Stock was not counted for this sale, so nothing goes back
+                      on the shelf count.
                     </p>
                   )}
                   {voidSale.error && (
                     <Alert size={13}>
-                      {trpcErrorMessage(voidSale.error, "Couldn't void this sale.")}
+                      {(voidSale.error ? errorText(voidSale.error) : "") ||
+                        "Couldn't void this sale."}
                     </Alert>
                   )}
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="submit"
-                      disabled={readOnly || !reason.trim() || voidSale.isPending}
+                      disabled={
+                        readOnly || !reason.trim() || voidSale.isPending
+                      }
                       title={readOnly ? READ_ONLY_TITLE : undefined}
                       className={btnDanger}
                     >

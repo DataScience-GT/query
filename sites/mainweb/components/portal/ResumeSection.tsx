@@ -1,9 +1,9 @@
 "use client";
 
 import { venueFormat } from "@/lib/venue-time";
+import { toDate } from "@/lib/rpc/time";
 import { useRef, useState } from "react";
 import { FileText, Upload, Trash2, Eye, EyeOff, ExternalLink } from "lucide-react";
-import { trpc } from "@/lib/trpc";
 import { MAX_RESUME_BYTES, decodeStoredFileName } from "@/lib/resume-file";
 import { ResumePreview } from "@/components/portal/ResumePreview";
 import { Alert } from "@query/ui/Alert";
@@ -16,6 +16,9 @@ import {
   btnSecondary,
   btnDanger,
 } from "@query/ui/classes";
+import { useQuery, createConnectQueryKey } from "@connectrpc/connect-query";
+import { ResumeService } from "@query/contract/gen/query/v1/resume_pb";
+import { useQueryClient } from "@tanstack/react-query";
 
 function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -24,8 +27,9 @@ function formatSize(bytes: number) {
 }
 
 export function ResumeSection() {
-  const { data: resume, isLoading } = trpc.resume.me.useQuery();
-  const utils = trpc.useUtils();
+  const { data, isLoading } = useQuery(ResumeService.method.me);
+  const resume = data?.file;
+  const queryClient = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
 
   const [busy, setBusy] = useState(false);
@@ -83,7 +87,12 @@ export function ResumeSection() {
         );
       }
 
-      await utils.resume.me.invalidate();
+      await queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: ResumeService.method.me,
+          cardinality: undefined,
+        }),
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed. Try again.");
     } finally {
@@ -99,7 +108,12 @@ export function ResumeSection() {
       const res = await fetch("/api/resume", { method: "DELETE" });
       if (!res.ok) throw new Error("Could not remove your resume. Try again.");
       setPreview(false);
-      await utils.resume.me.invalidate();
+      await queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: ResumeService.method.me,
+          cardinality: undefined,
+        }),
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not remove your resume. Try again.");
     } finally {
@@ -145,7 +159,7 @@ export function ResumeSection() {
                 <p className={`${meta} mt-0.5`}>
                   <span className="font-mono">{formatSize(resume.sizeBytes)}</span>
                   {" · "}Uploaded{" "}
-                  {venueFormat(resume.uploadedAt)}
+                  {resume.uploadedAt ? venueFormat(resume.uploadedAt) : "—"}
                 </p>
               </div>
             </div>
@@ -199,7 +213,7 @@ export function ResumeSection() {
               after Replace. */}
           {preview && (
             <ResumePreview
-              src={`/api/resume/me?v=${new Date(resume.uploadedAt).getTime()}`}
+              src={`/api/resume/me?v=${resume.uploadedAt ? toDate(resume.uploadedAt).getTime() : 0}`}
               title="Your resume"
             />
           )}

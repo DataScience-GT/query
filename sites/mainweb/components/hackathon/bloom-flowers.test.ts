@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FOOD_GROUPS } from "@query/api/discord-config";
+import { FOOD_GROUPS } from "@/lib/discord-config";
 import { BLOOM_TINTS } from "@query/core";
 import { BLOOM_FLOWERS, spriteUri } from "./bloom-flowers";
 

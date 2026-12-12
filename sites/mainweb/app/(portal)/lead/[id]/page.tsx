@@ -1,4 +1,6 @@
+import { InitiativeService } from "@query/contract/gen/query/v1/initiative_pb";
 import { PrefetchedPage } from "@/components/portal/PrefetchedPage";
+import { prefetch } from "@/lib/rpc/server";
 import LeadInitiativePage from "./LeadInitiativePage";
 
 export const metadata = { title: "Project" };
@@ -6,9 +8,9 @@ export const metadata = { title: "Project" };
 export default function Page({ params }: { params: Promise<{ id: string }> }) {
   return (
     <PrefetchedPage
-      reads={async (c) => {
+      reads={async () => {
         const { id } = await params;
-        return [["initiative.getById", { id }, c.initiative.getById({ id })]];
+        prefetch(InitiativeService.method.getById, { id });
       }}
     >
       <LeadInitiativePage params={params} />

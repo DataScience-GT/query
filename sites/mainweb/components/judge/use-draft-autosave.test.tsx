@@ -4,6 +4,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Code, ConnectError } from "@connectrpc/connect";
 
 import { useDraftAutosave } from "./use-draft-autosave";
 
@@ -106,5 +107,38 @@ describe("useDraftAutosave onSaved", () => {
     await act(async () => void vi.advanceTimersByTime(300));
     expect(save).toHaveBeenCalledTimes(1);
     expect(onSaved).not.toHaveBeenCalled();
+  });
+});
+
+describe("useDraftAutosave after a failed save", () => {
+  const base = {
+    answersKey: "b",
+    enabled: true,
+    revision: 0,
+    serverKey: "a",
+    storageKey: null,
+  };
+
+  it("stops on a refusal that another try cannot change", async () => {
+    const save = vi.fn(async () => {
+      throw new ConnectError(
+        "Your answers changed in another window.",
+        Code.AlreadyExists,
+      );
+    });
+
+    render({ ...base, save });
+    await act(async () => void (await vi.advanceTimersByTimeAsync(60_000)));
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it("tries again when the connection drops", async () => {
+    const save = vi.fn(async () => {
+      throw new ConnectError("The connection dropped.", Code.Unavailable);
+    });
+
+    render({ ...base, save });
+    await act(async () => void (await vi.advanceTimersByTimeAsync(5_000)));
+    expect(save.mock.calls.length).toBeGreaterThan(1);
   });
 });

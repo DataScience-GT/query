@@ -2,11 +2,16 @@
 
 import { useState } from "react";
 import dynamic from "next/dynamic";
-import { trpc } from "@/lib/trpc";
 import { useInvalidatePortalContext } from "@/lib/use-portal-context";
-import { BOOTCAMP_ADDON_CENTS, formatCents } from "@query/api/pricing";
+import { errorText } from "@/lib/rpc/errors";
+import { BOOTCAMP_ADDON_CENTS, formatCents } from "@/lib/pricing";
 import { Alert } from "@query/ui/Alert";
 import { btnPrimary, fieldHint } from "@query/ui/classes";
+import { useMutation, createConnectQueryKey } from "@connectrpc/connect-query";
+import { StripeService } from "@query/contract/gen/query/v1/stripe_pb";
+import { BootcampService } from "@query/contract/gen/query/v1/bootcamp_pb";
+import { MemberService } from "@query/contract/gen/query/v1/member_pb";
+import { useQueryClient } from "@tanstack/react-query";
 
 const StripePaymentModal = dynamic(
   () =>
@@ -22,7 +27,7 @@ const StripePaymentModal = dynamic(
  * September had nowhere to go. The server prices it; this only asks.
  */
 export function BootcampAddOn({ term }: { term: string }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const invalidatePortalContext = useInvalidatePortalContext();
 
   const [paymentData, setPaymentData] = useState<{
@@ -34,22 +39,34 @@ export function BootcampAddOn({ term }: { term: string }) {
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const createIntent = trpc.stripe.createPaymentIntent.useMutation({
+  const createIntent = useMutation(StripeService.method.createPaymentIntent, {
     onSuccess: (data) => {
       setPaymentData(data);
       setError(null);
     },
-    onError: (err) => setError(err.message),
+    onError: (err) => setError(errorText(err)),
   });
 
-  const confirm = trpc.stripe.confirmMembershipAfterPayment.useMutation();
+  const confirm = useMutation(
+    StripeService.method.confirmMembershipAfterPayment,
+  );
 
   const finish = async () => {
     setPaymentData(null);
     invalidatePortalContext();
     await Promise.all([
-      utils.bootcamp.myProgress.invalidate(),
-      utils.member.checkStatus.invalidate(),
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: BootcampService.method.myProgress,
+          cardinality: undefined,
+        }),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: MemberService.method.checkStatus,
+          cardinality: undefined,
+        }),
+      }),
     ]);
   };
 

@@ -1,8 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import {
   body,
@@ -23,6 +21,9 @@ import {
   shortTime,
   useRefreshJudging,
 } from "@/components/admin/judging/shared";
+import { useQuery, useMutation } from "@connectrpc/connect-query";
+import { JudgingAdminService } from "@query/contract/gen/query/v1/judging_admin_pb";
+import { errorText } from "@/lib/rpc/errors";
 
 const MAX_LENGTH = 1000;
 
@@ -33,10 +34,10 @@ const MAX_LENGTH = 1000;
 export function AnnouncementsSection({ hackathonId }: { hackathonId: string }) {
   const readOnly = useReadOnly();
   const refresh = useRefreshJudging();
-  const announcements = trpc.judging.admin.listAnnouncements.useQuery({
+  const announcements = useQuery(JudgingAdminService.method.listAnnouncements, {
     hackathonId,
   });
-  const rooms = trpc.judging.admin.listRooms.useQuery({ hackathonId });
+  const rooms = useQuery(JudgingAdminService.method.listRooms, { hackathonId });
 
   /** "" is everyone. */
   const [target, setTarget] = useState("");
@@ -44,18 +45,18 @@ export function AnnouncementsSection({ hackathonId }: { hackathonId: string }) {
   const [includeGuests, setIncludeGuests] = useState(true);
   const [isUrgent, setIsUrgent] = useState(false);
 
-  const post = trpc.judging.admin.setAnnouncement.useMutation({
+  const post = useMutation(JudgingAdminService.method.setAnnouncement, {
     onSuccess: () => {
       setMessage("");
       setIsUrgent(false);
       void refresh();
     },
   });
-  const clear = trpc.judging.admin.clearAnnouncement.useMutation({
+  const clear = useMutation(JudgingAdminService.method.clearAnnouncement, {
     onSuccess: () => void refresh(),
   });
 
-  const live = announcements.data ?? [];
+  const live = announcements.data?.items ?? [];
   const activeRooms = (rooms.data?.rooms ?? []).filter((r) => !r.archivedAt);
   const replacing = live.find((a) => (a.roomId ?? "") === target);
   const targetName = target
@@ -79,7 +80,8 @@ export function AnnouncementsSection({ hackathonId }: { hackathonId: string }) {
           <p className={`mt-3 ${body}`}>Loading messages…</p>
         ) : announcements.isError ? (
           <p className={`mt-3 ${body}`}>
-            {trpcErrorMessage(announcements.error, "Could not load the messages.")}{" "}
+            {(announcements.error ? errorText(announcements.error) : "") ||
+              "Could not load the messages."}{" "}
             <button
               type="button"
               onClick={() => announcements.refetch()}
@@ -104,8 +106,12 @@ export function AnnouncementsSection({ hackathonId }: { hackathonId: string }) {
                     <span className="font-semibold text-[var(--text-secondary)]">
                       {a.roomId ? (a.roomName ?? "A room") : "Everyone"}
                     </span>
-                    {a.isUrgent && <span className={status("danger")}>Urgent</span>}
-                    <span>{a.includeGuests ? "Guests too" : "Member judges only"}</span>
+                    {a.isUrgent && (
+                      <span className={status("danger")}>Urgent</span>
+                    )}
+                    <span>
+                      {a.includeGuests ? "Guests too" : "Member judges only"}
+                    </span>
                     <span>{shortTime(a.createdAt)}</span>
                   </p>
                   <p className="mt-1 whitespace-pre-line break-words text-[15px] text-[var(--text-primary)]">
@@ -128,7 +134,8 @@ export function AnnouncementsSection({ hackathonId }: { hackathonId: string }) {
         {clear.error && (
           <div className="mt-3">
             <ErrorLine>
-              {trpcErrorMessage(clear.error, "Could not clear the message.")}
+              {(clear.error ? errorText(clear.error) : "") ||
+                "Could not clear the message."}
             </ErrorLine>
           </div>
         )}
@@ -142,7 +149,7 @@ export function AnnouncementsSection({ hackathonId }: { hackathonId: string }) {
             if (!message.trim()) return;
             post.mutate({
               hackathonId,
-              roomId: target || null,
+              roomId: target || undefined,
               message: message.trim(),
               includeGuests,
               isUrgent,
@@ -216,7 +223,8 @@ export function AnnouncementsSection({ hackathonId }: { hackathonId: string }) {
           </div>
           {post.error && (
             <ErrorLine>
-              {trpcErrorMessage(post.error, "Could not post the message.")}
+              {(post.error ? errorText(post.error) : "") ||
+                "Could not post the message."}
             </ErrorLine>
           )}
           <button

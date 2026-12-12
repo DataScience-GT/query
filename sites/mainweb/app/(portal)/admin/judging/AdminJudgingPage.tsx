@@ -3,7 +3,6 @@
 import { venueFormat } from "@/lib/venue-time";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import { trpc } from "@/lib/trpc";
 import { hackathonStatus } from "@/lib/hackathon-status";
 import {
   adminPage,
@@ -17,18 +16,22 @@ import {
   textLink,
 } from "@query/ui/classes";
 import { EmptyState } from "@query/ui/EmptyState";
+import { useQuery } from "@connectrpc/connect-query";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
 
 // Judging is run per edition. AdminLayout gates this page to staff.
 export default function AdminJudgingPage() {
-  const { data: hackathons, isLoading, isError, refetch } =
-    trpc.hackathon.list.useQuery({ limit: 50 });
+  const {
+    data: hackathons,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery(HackathonService.method.list, { limit: 50 });
 
   return (
     <div className={adminPage}>
       <header className="mb-8">
-        <h1 className={adminTitle}>
-          Judging
-        </h1>
+        <h1 className={adminTitle}>Judging</h1>
         <p className={pageDek}>
           Pick an edition to open its judging console: projects, challenges,
           rooms, the schedule, launch and results. Each edition&apos;s judge
@@ -55,23 +58,23 @@ export default function AdminJudgingPage() {
               Try again
             </button>
           </p>
-        ) : !hackathons || hackathons.length === 0 ? (
+        ) : !hackathons || hackathons.items.length === 0 ? (
           <EmptyState>
             No editions yet. Create one from{" "}
-            <Link
-              href="/admin/hackathons"
-              className={textLink}
-            >
+            <Link href="/admin/hackathons" className={textLink}>
               Hackathons
             </Link>{" "}
             first.
           </EmptyState>
         ) : (
           <ul className="border-t border-[var(--border-subtle)]">
-            {hackathons.map((h) => {
+            {hackathons.items.map((h) => {
               const conf = hackathonStatus(h.status);
               return (
-                <li key={h.id} className="border-b border-[var(--border-subtle)]">
+                <li
+                  key={h.id}
+                  className="border-b border-[var(--border-subtle)]"
+                >
                   <Link
                     href={`/admin/judging/${h.id}`}
                     className="flex items-center gap-4 py-4 min-h-11 hover:bg-[var(--bg-secondary)] transition-colors"
@@ -81,11 +84,12 @@ export default function AdminJudgingPage() {
                       <p className={`mt-1 ${meta}`}>
                         <span className={status(conf.tone)}>{conf.label}</span>
                         {" · "}
-                        {venueFormat(h.startDate, {
-                          month: "short",
-                          day: "numeric",
-                          year: "numeric",
-                        })}
+                        {h.startDate &&
+                          venueFormat(h.startDate, {
+                            month: "short",
+                            day: "numeric",
+                            year: "numeric",
+                          })}
                       </p>
                     </div>
                     <ChevronRight

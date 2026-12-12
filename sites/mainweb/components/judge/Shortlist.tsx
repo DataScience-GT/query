@@ -2,8 +2,6 @@
 
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Pencil, Trash2, X } from "lucide-react";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { Alert } from "@query/ui/Alert";
 import {
   body,
@@ -23,6 +21,14 @@ import {
   iconButton,
 } from "./desk";
 import type { ShortlistSection } from "./desk";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { JudgingDeskService } from "@query/contract/gen/query/v1/judging_desk_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
 
 type Row = ShortlistSection["entries"][number];
 
@@ -59,38 +65,66 @@ export function Shortlist({
   hackathonId: string;
   judgingState: "draft" | "open" | "closed";
 }) {
-  const utils = trpc.useUtils();
-  const list = trpc.judging.desk.deliberation.list.useQuery({ hackathonId });
-  const mine = trpc.judging.desk.myEvaluations.useQuery({ hackathonId });
+  const queryClient = useQueryClient();
+  const list = useQuery(JudgingDeskService.method.deliberationList, {
+    hackathonId,
+  });
+  const mine = useQuery(JudgingDeskService.method.myEvaluations, {
+    hackathonId,
+  });
   const [error, setError] = useState<string | null>(null);
   const [newTitle, setNewTitle] = useState("");
 
   const refresh = () => {
     setError(null);
-    return utils.judging.desk.deliberation.list.invalidate({ hackathonId });
+    return queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: JudgingDeskService.method.deliberationList,
+        input: { hackathonId },
+        cardinality: undefined,
+      }),
+    });
   };
-  const onError = (e: Parameters<typeof trpcErrorMessage>[0]) =>
-    setError(trpcErrorMessage(e, "That change did not save. Try again."));
+  const onError = (e: unknown) =>
+    setError((e ? errorText(e) : "") || "That change did not save. Try again.");
   const settled = { onSuccess: refresh, onError };
 
-  const addSection = trpc.judging.desk.deliberation.addSection.useMutation({
-    onSuccess: () => {
-      setNewTitle("");
-      return refresh();
+  const addSection = useMutation(
+    JudgingDeskService.method.deliberationAddSection,
+    {
+      onSuccess: () => {
+        setNewTitle("");
+        return refresh();
+      },
+      onError,
     },
-    onError,
-  });
-  const renameSection =
-    trpc.judging.desk.deliberation.renameSection.useMutation(settled);
-  const removeSection =
-    trpc.judging.desk.deliberation.removeSection.useMutation(settled);
-  const reorderSections =
-    trpc.judging.desk.deliberation.reorderSections.useMutation(settled);
-  const add = trpc.judging.desk.deliberation.add.useMutation(settled);
-  const remove = trpc.judging.desk.deliberation.remove.useMutation(settled);
-  const move = trpc.judging.desk.deliberation.move.useMutation(settled);
-  const reorder = trpc.judging.desk.deliberation.reorder.useMutation(settled);
-  const setNote = trpc.judging.desk.deliberation.setNote.useMutation(settled);
+  );
+  const renameSection = useMutation(
+    JudgingDeskService.method.deliberationRenameSection,
+    settled,
+  );
+  const removeSection = useMutation(
+    JudgingDeskService.method.deliberationRemoveSection,
+    settled,
+  );
+  const reorderSections = useMutation(
+    JudgingDeskService.method.deliberationReorderSections,
+    settled,
+  );
+  const add = useMutation(JudgingDeskService.method.deliberationAdd, settled);
+  const remove = useMutation(
+    JudgingDeskService.method.deliberationRemove,
+    settled,
+  );
+  const move = useMutation(JudgingDeskService.method.deliberationMove, settled);
+  const reorder = useMutation(
+    JudgingDeskService.method.deliberationReorder,
+    settled,
+  );
+  const setNote = useMutation(
+    JudgingDeskService.method.deliberationSetNote,
+    settled,
+  );
 
   const writable = judgingState === "open";
   const busy = [
@@ -104,13 +138,13 @@ export function Shortlist({
     reorder,
     setNote,
   ].some((m) => m.isPending);
-  const sections = list.data ?? [];
+  const sections = list.data?.items ?? [];
 
   // A project judged for two challenges is still one project to rank. One
   // with a score counts, as placings count it, so it can go on the shortlist.
   const finished = new Map<string, string>();
-  for (const row of mine.data ?? []) {
-    if (row.score !== null && !row.withdrawn) {
+  for (const row of mine.data?.items ?? []) {
+    if (row.score !== undefined && !row.withdrawn) {
       finished.set(row.entryId, row.title);
     }
   }
@@ -183,7 +217,8 @@ export function Shortlist({
       ) : list.error ? (
         <div role="alert" className="mt-8">
           <p className={body}>
-            {trpcErrorMessage(list.error, "Your shortlist did not load.")}
+            {(list.error ? errorText(list.error) : "") ||
+              "Your shortlist did not load."}
           </p>
           <button
             type="button"

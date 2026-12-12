@@ -2,10 +2,9 @@
 
 import { useState } from "react";
 import { useSession } from "next-auth/react";
-import { trpc } from "@/lib/trpc";
 import { LoadingScreen } from "@/components/portal/LoadingScreen";
 import { usePortalContext } from "@/lib/use-portal-context";
-import { isStaffRole } from "@query/api/portal-context";
+import { isStaffRole } from "@/lib/staff-role";
 import { Alert } from "@query/ui/Alert";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
 import {
@@ -24,6 +23,16 @@ import {
   sectionTitle,
   status,
 } from "@query/ui/classes";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { AdminService } from "@query/contract/gen/query/v1/admin_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
+import type { DateLike } from "@/lib/rpc/time";
 
 /**
  * Staff and roles.
@@ -69,11 +78,10 @@ const roleLabel = (id: string) => ROLES.find((r) => r.id === id)?.label ?? id;
 
 /** ISO day rather than a locale format: this renders on the server too, and a
  *  locale-dependent string mismatches on hydration. */
-const termDate = (value: string | Date) =>
-  new Date(value).toISOString().slice(0, 10);
+const termDate = (value: DateLike) => toDate(value).toISOString().slice(0, 10);
 
 export default function StaffPage() {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const { data: portalContext, isLoading: contextLoading } = usePortalContext();
   const { data: session } = useSession();
   const myUserId = session?.user?.id;
@@ -84,7 +92,9 @@ export default function StaffPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const { data: staff, isLoading: staffLoading } = trpc.admin.list.useQuery();
+  const { data: staff, isLoading: staffLoading } = useQuery(
+    AdminService.method.list,
+  );
 
   const isSuperAdmin = portalContext?.role === "super_admin";
   // Any full staff member may add and remove volunteers, so check-in desks can
@@ -95,7 +105,8 @@ export default function StaffPage() {
     : ROLES.filter((option) => option.id === "volunteer");
   const mayChange = (held: string) => isSuperAdmin || held === "volunteer";
 
-  const lookup = trpc.admin.findUserByEmail.useQuery(
+  const lookup = useQuery(
+    AdminService.method.findUserByEmail,
     { email: searchedEmail },
     { enabled: canManage && searchedEmail.length > 0, retry: false },
   );
@@ -103,18 +114,23 @@ export default function StaffPage() {
   const done = (message: string) => {
     setError(null);
     setNotice(message);
-    utils.admin.list.invalidate();
+    queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: AdminService.method.list,
+        cardinality: undefined,
+      }),
+    });
     lookup.refetch();
   };
 
-  const createStaff = trpc.admin.create.useMutation({
+  const createStaff = useMutation(AdminService.method.create, {
     onSuccess: () => done("Role granted."),
-    onError: (e) => setError(e.message),
+    onError: (e) => setError(errorText(e)),
   });
 
-  const updateStaff = trpc.admin.update.useMutation({
+  const updateStaff = useMutation(AdminService.method.update, {
     onSuccess: () => done("Role updated."),
-    onError: (e) => setError(e.message),
+    onError: (e) => setError(errorText(e)),
   });
 
   if (contextLoading) return <LoadingScreen message="Loading…" />;
@@ -133,9 +149,10 @@ export default function StaffPage() {
     );
   }
 
-  const heldRole = lookup.data?.existingRole?.role;
+  const found = lookup.data?.user;
+  const heldRole = found?.existingRole?.role;
   const locked = !!heldRole && !mayChange(heldRole);
-  const isSelf = !!myUserId && lookup.data?.id === myUserId;
+  const isSelf = !!myUserId && found?.id === myUserId;
 
   return (
     <div className={adminPage}>
@@ -181,26 +198,26 @@ export default function StaffPage() {
           </p>
         </div>
 
-        {searchedEmail && !lookup.isPending && !lookup.data && (
+        {searchedEmail && !lookup.isPending && !found && (
           <p className="text-[13px] text-[var(--warning)]">
             No account for {searchedEmail}. Ask them to sign in once, then look
             again.
           </p>
         )}
 
-        {lookup.data && (
+        {found && (
           <div className={`${object} p-5 space-y-5`}>
             <div>
               <p className="text-[15px] font-semibold text-[var(--text-primary)]">
-                {lookup.data.name ?? "Unnamed account"}
+                {found.name ?? "Unnamed account"}
               </p>
-              <p className={meta}>{lookup.data.email}</p>
-              {lookup.data.existingRole && (
+              <p className={meta}>{found.email}</p>
+              {found.existingRole && (
                 <p className="mt-2 text-[13px] text-[var(--text-secondary)]">
-                  Already {roleLabel(lookup.data.existingRole.role).toLowerCase()}
-                  {lookup.data.existingRole.isActive ? "" : " (deactivated)"}
-                  {lookup.data.existingRole.expiresAt
-                    ? ` until ${termDate(lookup.data.existingRole.expiresAt)}`
+                  Already {roleLabel(found.existingRole.role).toLowerCase()}
+                  {found.existingRole.isActive ? "" : " (deactivated)"}
+                  {found.existingRole.expiresAt
+                    ? ` until ${termDate(found.existingRole.expiresAt)}`
                     : ""}
                 </p>
               )}
@@ -239,7 +256,7 @@ export default function StaffPage() {
             <button
               type="button"
               onClick={async () => {
-                const target = lookup.data;
+                const target = found;
                 if (!target) return;
                 if (target.existingRole) {
                   if (
@@ -275,7 +292,7 @@ export default function StaffPage() {
               }
               className={btnPrimary}
             >
-              {lookup.data.existingRole
+              {found.existingRole
                 ? "Change role"
                 : roleOptions.length > 1
                   ? "Grant role"
@@ -311,13 +328,13 @@ export default function StaffPage() {
         <h2 className={`${sectionTitle} mb-4`}>Current staff</h2>
         {staffLoading ? (
           <p className={meta}>Loading…</p>
-        ) : (staff?.length ?? 0) === 0 ? (
+        ) : (staff?.items.length ?? 0) === 0 ? (
           <p className={body}>
             Nobody has a staff role yet. Find someone above to grant one.
           </p>
         ) : (
           <div className="border-t border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)]">
-            {staff?.map((row) => (
+            {staff?.items.map((row) => (
               <div
                 key={row.id}
                 className="py-3 flex items-center justify-between gap-3"
@@ -344,7 +361,7 @@ export default function StaffPage() {
                     {roleLabel(row.role)}
                     {row.expiresAt
                       // oxlint-disable-next-line react/purity
-                      ? new Date(row.expiresAt) < new Date()
+                      ? toDate(row.expiresAt) < new Date()
                         ? ` · expired ${termDate(row.expiresAt)}`
                         : ` · until ${termDate(row.expiresAt)}`
                       : ""}

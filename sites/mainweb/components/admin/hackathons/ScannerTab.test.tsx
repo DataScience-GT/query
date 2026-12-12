@@ -2,6 +2,7 @@
 import * as React from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ScannerTab } from "./ScannerTab";
@@ -30,51 +31,46 @@ vi.mock("@/lib/use-portal-context", () => ({
   useIsAdmin: () => true,
 }));
 
-vi.mock("@/lib/trpc", () => {
-  const invalidate = { invalidate: () => undefined };
-  return {
-    trpc: {
-      useUtils: () => ({
-        hackathon: { getEventAttendees: invalidate, getEvents: invalidate },
-      }),
-      hackathon: {
-        getEvents: {
-          useQuery: () => ({
-            data: [
+vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useQuery: (method: { localName: string }) => {
+    switch (method.localName) {
+      case "getEvents":
+        return {
+          data: {
+            items: [
               {
                 id: "event-1",
                 name: "Lunch",
-                startTime: new Date(Date.now() - 60_000),
-                endTime: new Date(Date.now() + 3_600_000),
+                startTime: timestampFromDate(new Date(Date.now() - 60_000)),
+                endTime: timestampFromDate(new Date(Date.now() + 3_600_000)),
               },
             ],
-            isLoading: false,
-            isError: false,
-            refetch: () => undefined,
-          }),
-        },
-        myShift: {
-          useQuery: () => ({
-            data: state.shift,
-            isPending: state.shift === undefined,
-          }),
-        },
-        getEventAttendees: {
-          useQuery: () => ({ data: undefined, isLoading: false }),
-        },
-        removeEventAttendance: {
-          useMutation: () => ({ isPending: false, mutate: () => undefined }),
-        },
-        scanParticipantPass: {
-          useMutation: () => ({
-            isPending: false,
-            mutateAsync: (input: unknown) => state.scanHacker(input),
-          }),
-        },
-      },
-    },
-  };
-});
+          },
+          isLoading: false,
+          isError: false,
+          refetch: () => undefined,
+        };
+      case "myShift":
+        return { data: state.shift, isPending: state.shift === undefined };
+      default:
+        return { data: undefined, isLoading: false };
+    }
+  },
+  useMutation: (method: { localName: string }) => ({
+    isPending: false,
+    mutate: () => undefined,
+    mutateAsync: (input: unknown) =>
+      method.localName === "scanParticipantPass"
+        ? state.scanHacker(input)
+        : undefined,
+  }),
+}));
+
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useQueryClient: () => ({ invalidateQueries: () => undefined }),
+}));
 
 // The camera is a stand-in with one button: pressing it reads `state.raw`.
 vi.mock("@/components/portal/QRScannerModal", () => ({
@@ -130,7 +126,6 @@ function render() {
 beforeEach(() => {
   state.shift = {
     gated: false,
-    applicationId: null,
     approved: false,
     checkedIn: true,
   };

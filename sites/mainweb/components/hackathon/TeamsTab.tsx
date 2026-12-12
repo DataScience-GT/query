@@ -4,7 +4,6 @@ import { venueFormat } from "@/lib/venue-time";
 import { useEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
-import { trpc } from "@/lib/trpc";
 import Image from "next/image";
 import { AlertCircle, Copy, Share } from "lucide-react";
 import {
@@ -26,6 +25,16 @@ import {
 import { FormInput } from "@query/ui/FormInput";
 import { FormTextarea } from "@query/ui/FormTextarea";
 import { EmptyState } from "@query/ui/EmptyState";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { TeamService } from "@query/contract/gen/query/v1/team_pb";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
 
 // First and last initial: a lone letter reads as a word once the avatars overlap.
 const initials = (name?: string | null) => {
@@ -53,8 +62,9 @@ export function TeamsTab({
     isError,
     error: listError,
     refetch,
-  } = trpc.team.list.useQuery({ hackathonId });
-  const { data: teamWindow } = trpc.team.window.useQuery(
+  } = useQuery(TeamService.method.list, { hackathonId });
+  const { data: teamWindow } = useQuery(
+    TeamService.method.window,
     { hackathonId },
     { enabled: isRegistered },
   );
@@ -82,62 +92,133 @@ export function TeamsTab({
     card.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [joinTarget, teams]);
 
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
 
-  const createTeam = trpc.team.createTeam.useMutation({
+  const createTeam = useMutation(TeamService.method.createTeam, {
     onSuccess: () => {
       setShowCreate(false);
       setTeamName("");
       setTeamDesc("");
       setError("");
-      utils.team.list.invalidate({ hackathonId });
-      utils.hackathon.myRegistrations.invalidate();
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: TeamService.method.list,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      });
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: HackathonService.method.myRegistrations,
+          cardinality: undefined,
+        }),
+      });
       // /submit prefills its form from this once per visit, so a team change
       // has to drop the old copy rather than just mark it stale.
-      utils.team.mySubmission.reset();
+      queryClient.resetQueries({
+        queryKey: createConnectQueryKey({
+          schema: TeamService.method.mySubmission,
+          cardinality: undefined,
+        }),
+      });
     },
-    onError: (e) => setError(e.message),
+    onError: (e) => setError(errorText(e)),
   });
 
-  const joinTeam = trpc.team.joinTeam.useMutation({
+  const joinTeam = useMutation(TeamService.method.joinTeam, {
     onSuccess: () => {
       setConfirmJoinId(null);
-      utils.team.list.invalidate({ hackathonId });
-      utils.hackathon.myRegistrations.invalidate();
-      utils.team.mySubmission.reset();
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: TeamService.method.list,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      });
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: HackathonService.method.myRegistrations,
+          cardinality: undefined,
+        }),
+      });
+      queryClient.resetQueries({
+        queryKey: createConnectQueryKey({
+          schema: TeamService.method.mySubmission,
+          cardinality: undefined,
+        }),
+      });
     },
     onError: (e) => {
       setConfirmJoinId(null);
-      setError(e.message);
+      setError(errorText(e));
     },
   });
 
-  const leaveTeam = trpc.team.leaveTeam.useMutation({
+  const leaveTeam = useMutation(TeamService.method.leaveTeam, {
     onSuccess: () => {
-      utils.team.list.invalidate({ hackathonId });
-      utils.hackathon.myRegistrations.invalidate();
-      utils.team.mySubmission.reset();
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: TeamService.method.list,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      });
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: HackathonService.method.myRegistrations,
+          cardinality: undefined,
+        }),
+      });
+      queryClient.resetQueries({
+        queryKey: createConnectQueryKey({
+          schema: TeamService.method.mySubmission,
+          cardinality: undefined,
+        }),
+      });
     },
-    onError: (e) => setError(e.message),
+    onError: (e) => setError(errorText(e)),
   });
 
   // A captain with other members cannot leave; the server points them here.
-  const disbandTeam = trpc.team.disbandTeam.useMutation({
+  const disbandTeam = useMutation(TeamService.method.disbandTeam, {
     onSuccess: () => {
       setConfirmDisband(false);
-      utils.team.list.invalidate({ hackathonId });
-      utils.hackathon.myRegistrations.invalidate();
-      utils.team.mySubmission.reset();
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: TeamService.method.list,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      });
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: HackathonService.method.myRegistrations,
+          cardinality: undefined,
+        }),
+      });
+      queryClient.resetQueries({
+        queryKey: createConnectQueryKey({
+          schema: TeamService.method.mySubmission,
+          cardinality: undefined,
+        }),
+      });
     },
     onError: (e) => {
       setConfirmDisband(false);
-      setError(e.message);
+      setError(errorText(e));
     },
   });
 
-  const setOpen = trpc.team.setOpen.useMutation({
-    onSuccess: () => utils.team.list.invalidate({ hackathonId }),
-    onError: (e) => setError(e.message),
+  const setOpen = useMutation(TeamService.method.setOpen, {
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: TeamService.method.list,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      }),
+    onError: (e) => setError(errorText(e)),
   });
 
   if (isLoading) return <p className={`py-16 ${body}`}>Loading teams…</p>;
@@ -146,7 +227,7 @@ export function TeamsTab({
     return (
       <div className="flex flex-col items-start gap-4">
         <p className="text-[15px] text-[var(--danger)]">
-          Couldn&apos;t load teams. {listError.message}
+          Couldn&apos;t load teams. {errorText(listError)}
         </p>
         <button
           type="button"
@@ -163,8 +244,8 @@ export function TeamsTab({
   const isAdmitted =
     registrationStatus === "approved" || registrationStatus === "checked_in";
 
-  const myTeam = teams?.find((t) => t.id === myTeamId);
-  const otherTeams = teams?.filter((t) => t.id !== myTeamId) ?? [];
+  const myTeam = teams?.items.find((t) => t.id === myTeamId);
+  const otherTeams = teams?.items.filter((t) => t.id !== myTeamId) ?? [];
   const isCaptain = !!myTeam && myTeam.captainId === session?.user?.id;
   // Where the browser has a share sheet (most phones) the invite goes there;
   // elsewhere it goes to the clipboard.
@@ -185,7 +266,7 @@ export function TeamsTab({
     return (
       t.name.toLowerCase().includes(needle) ||
       t.participants.some((p) =>
-        (p.user.name ?? "").toLowerCase().includes(needle),
+        (p.user?.name ?? "").toLowerCase().includes(needle),
       )
     );
   });
@@ -195,13 +276,15 @@ export function TeamsTab({
   const windowAllowsJoin = teamWindow?.canJoin ?? false;
   const canLeave = teamWindow?.canLeave ?? false;
 
-  const fmt = (d: Date | string) =>
-    venueFormat(d, {
-      month: "short",
-      day: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-    });
+  const fmt = (d: Timestamp | undefined) =>
+    d
+      ? venueFormat(d, {
+          month: "short",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+        })
+      : "";
 
   const windowNotice = !teamWindow
     ? null
@@ -250,7 +333,7 @@ export function TeamsTab({
           <ul className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
             {myTeam.participants.map((p) => (
               <li key={p.userId} className="flex items-center gap-2.5">
-                {p.user.image ? (
+                {p.user?.image ? (
                   <Image
                     unoptimized
                     src={p.user.image}
@@ -261,11 +344,11 @@ export function TeamsTab({
                   />
                 ) : (
                   <div className="w-7 h-7 rounded-full bg-[var(--border-subtle)] flex items-center justify-center text-[12px] font-semibold text-[var(--text-secondary)]">
-                    {initials(p.user.name)}
+                    {initials(p.user?.name)}
                   </div>
                 )}
                 <span className="text-[15px] text-[var(--text-primary)]">
-                  {p.user.name ?? "Unknown"}
+                  {p.user?.name ?? "Unknown"}
                 </span>
                 {p.userId === myTeam.captainId && (
                   <span className={meta}>Captain</span>
@@ -576,7 +659,7 @@ export function TeamsTab({
               !isFull &&
               windowAllowsJoin;
             const memberNames = team.participants
-              .map((p) => p.user.name ?? "Unknown")
+              .map((p) => p.user?.name ?? "Unknown")
               .join(", ");
 
             return (
@@ -613,7 +696,7 @@ export function TeamsTab({
                   <div className="flex items-center gap-3">
                     <div className="flex -space-x-1">
                       {team.participants.slice(0, 5).map((p) =>
-                        p.user.image ? (
+                        p.user?.image ? (
                           <Image
                             key={p.userId}
                             unoptimized
@@ -628,7 +711,7 @@ export function TeamsTab({
                             key={p.userId}
                             className="w-7 h-7 rounded-full bg-[var(--border-subtle)] border-2 border-[var(--bg-card)] flex items-center justify-center text-[12px] font-semibold text-[var(--text-secondary)] relative z-10"
                           >
-                            {initials(p.user.name)}
+                            {initials(p.user?.name)}
                           </div>
                         ),
                       )}

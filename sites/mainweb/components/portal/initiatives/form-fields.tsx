@@ -27,10 +27,10 @@ export const emptyDraft: InitiativeDraft = {
 
 export function draftFrom(row?: {
   title: string;
-  summary: string | null;
-  description: string | null;
-  commitment: string | null;
-  maxMembers: number | null;
+  summary?: string | null;
+  description?: string | null;
+  commitment?: string | null;
+  maxMembers?: number | null;
 }): InitiativeDraft {
   if (!row) return emptyDraft;
   return {
@@ -49,7 +49,10 @@ export function toInput(draft: InitiativeDraft) {
     summary: draft.summary.trim() || undefined,
     description: draft.description.trim() || undefined,
     commitment: draft.commitment.trim() || undefined,
-    maxMembers: draft.maxMembers ? Number(draft.maxMembers) : null,
+    // Neither case set is the default team of four, not "no limit".
+    cap: draft.maxMembers
+      ? { case: "maxMembers" as const, value: Number(draft.maxMembers) }
+      : { case: "uncapped" as const, value: {} },
   };
 }
 

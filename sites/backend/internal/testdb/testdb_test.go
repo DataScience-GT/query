@@ -2,13 +2,33 @@
 package testdb_test
 
 import (
+	"io/fs"
+	"strconv"
+	"strings"
 	"sync"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/DataScience-GT/query/sites/backend/db/migrations"
 	"github.com/DataScience-GT/query/sites/backend/internal/testdb"
 )
+
+// latestMigration is the number of the newest embedded migration (00002_indexes.sql
+// is 2): what a clone's ledger must have reached, whatever is added later.
+func latestMigration(t *testing.T) int {
+	t.Helper()
+	names, err := fs.Glob(migrations.FS, "*.sql")
+	if err != nil || len(names) == 0 {
+		t.Fatalf("embedded migrations = %v, %v", names, err)
+	}
+	number, _, _ := strings.Cut(names[len(names)-1], "_")
+	v, err := strconv.Atoi(number)
+	if err != nil {
+		t.Fatalf("migration %s does not start with its number: %v", names[len(names)-1], err)
+	}
+	return v
+}
 
 func TestGuard(t *testing.T) {
 	t.Parallel()
@@ -71,8 +91,8 @@ func TestNewClonesTheSchemaAndDropsItAfter(t *testing.T) {
 		if err != nil || tables != 72 {
 			t.Fatalf("tables in the clone: %d, %v; want 72", tables, err)
 		}
-		if err := pool.QueryRow(t.Context(), "SELECT max(version_id) FROM goose_db_version").Scan(&version); err != nil || version != 1 {
-			t.Fatalf("version in the clone: %d, %v; want 1", version, err)
+		if err := pool.QueryRow(t.Context(), "SELECT max(version_id) FROM goose_db_version").Scan(&version); err != nil || version != latestMigration(t) {
+			t.Fatalf("version in the clone: %d, %v; want %d", version, err, latestMigration(t))
 		}
 		// Rows written here must not reach the next test's copy.
 		if _, err := pool.Exec(t.Context(), `INSERT INTO "user" (id, email) VALUES ('u1', 'a@example.test')`); err != nil {

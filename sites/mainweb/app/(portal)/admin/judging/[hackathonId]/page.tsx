@@ -1,4 +1,6 @@
+import { JudgingAdminService } from "@query/contract/gen/query/v1/judging_admin_pb";
 import { PrefetchedPage } from "@/components/portal/PrefetchedPage";
+import { prefetch } from "@/lib/rpc/server";
 import AdminEditionJudgingPage from "./AdminEditionJudgingPage";
 
 export const metadata = { title: "Judging" };
@@ -11,18 +13,10 @@ export default async function Page({
   const { hackathonId } = await params;
   return (
     <PrefetchedPage
-      reads={(c) => [
-        [
-          "judging.admin.overview",
-          { hackathonId },
-          c.judging.admin.overview({ hackathonId }),
-        ],
-        [
-          "judging.admin.checklist",
-          { hackathonId },
-          c.judging.admin.checklist({ hackathonId }),
-        ],
-      ]}
+      reads={() => {
+        prefetch(JudgingAdminService.method.overview, { hackathonId });
+        prefetch(JudgingAdminService.method.checklist, { hackathonId });
+      }}
     >
       <AdminEditionJudgingPage />
     </PrefetchedPage>

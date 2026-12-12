@@ -1,14 +1,25 @@
 "use client";
 
 import { useState } from "react";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import { Alert } from "@query/ui/Alert";
 import { btnSecondary, fieldHint } from "@query/ui/classes";
 import { FormInput } from "@query/ui/FormInput";
 import { Skeleton } from "@query/ui/Skeleton";
 import { Checkbox } from "@query/ui/Checkbox";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+  useTransport,
+} from "@connectrpc/connect-query";
+import {
+  PointsService,
+  PointsServiceStoreSettingsResponseSchema,
+} from "@query/contract/gen/query/v1/points_pb";
+import { create } from "@bufbuild/protobuf";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
 
 /**
  * Whether hackers can see the catalog, whether the table is open, and where
@@ -17,15 +28,30 @@ import { Checkbox } from "@query/ui/Checkbox";
  */
 export function StoreSettings({ hackathonId }: { hackathonId: string }) {
   const readOnly = useReadOnly();
-  const utils = trpc.useUtils();
-  const settings = trpc.points.store.settings.useQuery({ hackathonId });
+  const queryClient = useQueryClient();
+  const transport = useTransport();
+  const settings = useQuery(PointsService.method.storeSettings, {
+    hackathonId,
+  });
 
   // The field starts from the saved location and is only ours once edited.
   const [location, setLocation] = useState<string | null>(null);
 
-  const update = trpc.points.store.updateSettings.useMutation({
+  const update = useMutation(PointsService.method.storeUpdateSettings, {
     onSuccess: (saved, variables) => {
-      utils.points.store.settings.setData({ hackathonId }, saved);
+      queryClient.setQueryData(
+        createConnectQueryKey({
+          schema: PointsService.method.storeSettings,
+          input: { hackathonId },
+          transport,
+          cardinality: "finite",
+        }),
+        create(PointsServiceStoreSettingsResponseSchema, {
+          catalogVisible: saved.catalogVisible,
+          open: saved.open,
+          location: saved.location,
+        }),
+      );
       // A toggle saved while the location is half-typed keeps the typing.
       if (variables.location !== undefined) setLocation(null);
     },
@@ -34,7 +60,8 @@ export function StoreSettings({ hackathonId }: { hackathonId: string }) {
   if (!settings.data) {
     return settings.isError ? (
       <Alert>
-        {trpcErrorMessage(settings.error, "Couldn't load store settings.")}
+        {(settings.error ? errorText(settings.error) : "") ||
+          "Couldn't load store settings."}
       </Alert>
     ) : (
       <Skeleton className="h-24" />
@@ -103,7 +130,8 @@ export function StoreSettings({ hackathonId }: { hackathonId: string }) {
 
       {update.error && (
         <Alert rule>
-          {trpcErrorMessage(update.error, "Couldn't save store settings.")}
+          {(update.error ? errorText(update.error) : "") ||
+            "Couldn't save store settings."}
         </Alert>
       )}
     </div>

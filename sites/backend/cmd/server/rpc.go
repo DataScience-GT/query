@@ -22,6 +22,8 @@ import (
 	"github.com/DataScience-GT/query/sites/backend/internal/mail"
 	"github.com/DataScience-GT/query/sites/backend/internal/ratelimit"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc"
+	"github.com/DataScience-GT/query/sites/backend/internal/rpc/admin"
+	"github.com/DataScience-GT/query/sites/backend/internal/rpc/authjs"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/bootcamp"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/clubevent"
 	rpcdiscord "github.com/DataScience-GT/query/sites/backend/internal/rpc/discord"
@@ -33,8 +35,13 @@ import (
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/judge"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/judgingadmin"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/judgingdesk"
+	"github.com/DataScience-GT/query/sites/backend/internal/rpc/judginghacker"
+	"github.com/DataScience-GT/query/sites/backend/internal/rpc/judgingresults"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/judgingschedule"
+	"github.com/DataScience-GT/query/sites/backend/internal/rpc/member"
 	rpcpoints "github.com/DataScience-GT/query/sites/backend/internal/rpc/points"
+	"github.com/DataScience-GT/query/sites/backend/internal/rpc/publicsite"
+	"github.com/DataScience-GT/query/sites/backend/internal/rpc/resume"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/signin"
 	rpcstatus "github.com/DataScience-GT/query/sites/backend/internal/rpc/status"
 	rpcstripe "github.com/DataScience-GT/query/sites/backend/internal/rpc/stripe"
@@ -62,6 +69,9 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 			return queryv1connect.NewSignInServiceHandler(signin.New(pool), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return queryv1connect.NewAuthServiceHandler(authjs.New(pool), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewStatusServiceHandler(rpcstatus.New(pool), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
@@ -75,6 +85,9 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewSubteamServiceHandler(subteam.New(pool, mailer), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return queryv1connect.NewAdminServiceHandler(admin.New(pool, d), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewStripeServiceHandler(rpcstripe.New(pool, rpcstripe.ConfigFromEnv(os.Getenv)), opts...)
@@ -115,6 +128,21 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewJudgingAdminServiceHandler(judgingadmin.New(pool, mailer, os.Getenv), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return queryv1connect.NewJudgingHackerServiceHandler(judginghacker.New(pool, mailer, os.Getenv), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return queryv1connect.NewJudgingResultsServiceHandler(judgingresults.New(pool, mailer, os.Getenv), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return queryv1connect.NewMemberServiceHandler(member.New(pool, audit.New(pool)), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return queryv1connect.NewResumeServiceHandler(resume.New(pool), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return queryv1connect.NewPublicSiteServiceHandler(publicsite.New(pool), opts...)
 		},
 	} {
 		if err := m.Register(newHandler); err != nil {

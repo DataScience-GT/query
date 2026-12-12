@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { VOLUNTEER_BLOCKS, VOLUNTEER_ONLINE_BLOCKS } from "@query/db/constants";
+import { VOLUNTEER_BLOCKS, VOLUNTEER_ONLINE_BLOCKS } from "@/lib/db-constants";
 import {
   volunteerBlockGroups,
   volunteerBlockLabel,

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { trpc } from "@/lib/trpc";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import { Alert } from "@query/ui/Alert";
 import {
@@ -12,9 +11,17 @@ import {
   sectionRule,
   sectionTitle,
 } from "@query/ui/classes";
-import { MASS_EMAIL_BATCH } from "@query/api/email-limits";
+import { MASS_EMAIL_BATCH } from "@/lib/email-limits";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
 import { useEmailLimitDialog } from "@query/ui/EmailLimitDialog";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { HackathonAdminService } from "@query/contract/gen/query/v1/hackathon_admin_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
 
 /**
  * Accept applicants in numbered waves: take the oldest N pending, approve them,
@@ -26,7 +33,7 @@ import { useEmailLimitDialog } from "@query/ui/EmailLimitDialog";
  * again finishes the send instead of congratulating anybody twice.
  */
 export function AcceptanceWaves({ hackathonId }: { hackathonId: string }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const readOnly = useReadOnly();
   const [size, setSize] = useState("150");
   const [busy, setBusy] = useState(false);
@@ -34,9 +41,13 @@ export function AcceptanceWaves({ hackathonId }: { hackathonId: string }) {
   const [result, setResult] = useState<string | null>(null);
   const emailLimit = useEmailLimitDialog();
 
-  const { data: status } = trpc.hackathon.waveStatus.useQuery({ hackathonId });
-  const acceptWave = trpc.hackathon.acceptWave.useMutation();
-  const sendEmails = trpc.hackathon.sendMassAcceptanceEmails.useMutation();
+  const { data: status } = useQuery(HackathonAdminService.method.waveStatus, {
+    hackathonId,
+  });
+  const acceptWave = useMutation(HackathonAdminService.method.acceptWave);
+  const sendEmails = useMutation(
+    HackathonAdminService.method.sendMassAcceptanceEmails,
+  );
 
   const parsedSize = parseInt(size, 10);
   const validSize =
@@ -91,13 +102,35 @@ export function AcceptanceWaves({ hackathonId }: { hackathonId: string }) {
     } catch (e) {
       // Not "Emailing them…" over an error that says the mail did not go.
       setResult(null);
-      setError(e instanceof Error ? e.message : "Wave failed");
+      setError(errorText(e) || "Wave failed");
     } finally {
       setBusy(false);
-      utils.hackathon.waveStatus.invalidate({ hackathonId });
-      utils.hackathon.adminGetAttendees.invalidate();
-      utils.hackathon.adminApplicantSchools.invalidate();
-      utils.hackathon.analytics.invalidate({ hackathonId });
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: HackathonAdminService.method.waveStatus,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      });
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: HackathonAdminService.method.adminGetAttendees,
+          cardinality: undefined,
+        }),
+      });
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: HackathonAdminService.method.adminApplicantSchools,
+          cardinality: undefined,
+        }),
+      });
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: HackathonAdminService.method.analytics,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      });
     }
   };
 

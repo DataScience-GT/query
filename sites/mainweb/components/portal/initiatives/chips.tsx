@@ -1,6 +1,9 @@
-import type { ApplicationStatus, InitiativeStatus } from "@query/db";
+import type { DateLike } from "@/lib/rpc/time";
 import { status as statusClass } from "@query/ui/classes";
 import type { Tone } from "@query/ui/classes";
+
+type ApplicationStatus = "pending" | "accepted" | "rejected" | "withdrawn";
+type InitiativeStatus = "proposed" | "declined" | "draft" | "open" | "closed";
 
 /**
  * One definition of each state, shared by the member list, the leader's queue
@@ -34,13 +37,18 @@ const applicationTones: Record<
   },
 };
 
+// The contract carries a status as a plain string.
+const isApplicationStatus = (status: string): status is ApplicationStatus =>
+  status in applicationTones;
+
 export function ApplicationChip({
   status,
   side = "member",
 }: {
-  status: ApplicationStatus;
+  status: string;
   side?: "member" | "leader";
 }) {
+  if (!isApplicationStatus(status)) return null;
   const tone = applicationTones[status];
   return (
     <span className={`${statusClass(tone.tone)} shrink-0`}>{tone[side]}</span>
@@ -68,14 +76,18 @@ const initiativeTones: Record<
   archived: { label: "Archived", tone: "neutral" },
 };
 
+const isInitiativeState = (state: string): state is InitiativeState =>
+  state in initiativeTones;
+
 export function initiativeState(initiative: {
-  status: InitiativeStatus;
-  archivedAt: Date | string | null;
-}): InitiativeState {
-  return initiative.archivedAt !== null ? "archived" : initiative.status;
+  status: string;
+  archivedAt?: DateLike | null;
+}) {
+  return initiative.archivedAt != null ? "archived" : initiative.status;
 }
 
-export function InitiativeChip({ state }: { state: InitiativeState }) {
+export function InitiativeChip({ state }: { state: string }) {
+  if (!isInitiativeState(state)) return null;
   const tone = initiativeTones[state];
   return (
     <span className={`${statusClass(tone.tone)} shrink-0`}>{tone.label}</span>
@@ -83,8 +95,8 @@ export function InitiativeChip({ state }: { state: InitiativeState }) {
 }
 
 /** A null cap is uncapped, not zero — "4 of 0" reads as nobody can join. */
-export function seatLabel(accepted: number, maxMembers: number | null) {
-  return maxMembers === null
+export function seatLabel(accepted: number, maxMembers?: number | null) {
+  return maxMembers == null
     ? `${accepted} on the team`
     : `${accepted} of ${maxMembers} spots taken`;
 }

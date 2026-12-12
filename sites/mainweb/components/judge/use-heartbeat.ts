@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { trpc } from "@/lib/trpc";
+import { useQuery } from "@connectrpc/connect-query";
+import { JudgingDeskService } from "@query/contract/gen/query/v1/judging_desk_pb";
 
 /**
  * Keeps beating in a hidden tab: a judge reading Devpost in another tab is
@@ -43,13 +43,11 @@ export function beatOnReturn(
  * return, which a manual refetch would otherwise send anyway.
  */
 export function useHeartbeat(hackathonId: string, enabled = true) {
-  const utils = trpc.useUtils();
-  const { refetch } = useQuery({
-    queryKey: ["judging", "desk", "heartbeat", hackathonId],
-    queryFn: () => utils.client.judging.desk.heartbeat.mutate({ hackathonId }),
-    enabled,
-    ...HEARTBEAT_POLL,
-  });
+  const { refetch } = useQuery(
+    JudgingDeskService.method.heartbeat,
+    { hackathonId },
+    { enabled, ...HEARTBEAT_POLL },
+  );
   useEffect(
     () =>
       enabled

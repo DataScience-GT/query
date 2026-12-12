@@ -3,8 +3,6 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import {
   READ_ONLY_TITLE,
   usePortalContext,
@@ -27,6 +25,16 @@ import { FormInput } from "@query/ui/FormInput";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
 import { EmptyState } from "@query/ui/EmptyState";
 import { Skeleton } from "@query/ui/Skeleton";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { JudgeService } from "@query/contract/gen/query/v1/judge_pb";
+import type { JudgeServiceListedJudge } from "@query/contract/gen/query/v1/judge_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
 
 type StatusFilter = "all" | "waiting" | "approved" | "unanswered";
 
@@ -43,21 +51,7 @@ const UNANSWERED: { value: StatusFilter; label: string } = {
 };
 
 type JudgeDetailsProps = {
-  judge: {
-    id: string;
-    phone: string | null;
-    company: string | null;
-    title: string | null;
-    specialty: string | null;
-    linkedinUrl: string | null;
-    githubUrl: string | null;
-    previousExperience: string | null;
-    dietaryRestrictions: string[] | null;
-    shirtSize: string | null;
-    canAttendInPerson: boolean | null;
-    whyJudge: string | null;
-    createdAt: Date | string;
-  };
+  judge: JudgeServiceListedJudge;
   email: string | null | undefined;
   track: string | null | undefined;
   isLead: boolean | undefined;
@@ -78,7 +72,7 @@ function JudgeDetails({
   onSetAttendance,
   attendanceLocked,
 }: JudgeDetailsProps) {
-  const link = (value: string | null) => {
+  const link = (value: string | undefined) => {
     if (!value) return null;
     const href = safeHref(value);
     return href ? (
@@ -134,7 +128,9 @@ function JudgeDetails({
           <button
             key={String(value)}
             type="button"
-            disabled={attendanceLocked || judge.canAttendInPerson === value}
+            disabled={
+              attendanceLocked || (judge.canAttendInPerson ?? null) === value
+            }
             title={attendanceLocked ? READ_ONLY_TITLE : undefined}
             onClick={() => onSetAttendance(value)}
             className={textLink}
@@ -144,7 +140,7 @@ function JudgeDetails({
         ))}
       </span>,
     ],
-    ["Applied", new Date(judge.createdAt).toLocaleString()],
+    ["Applied", judge.createdAt && toDate(judge.createdAt).toLocaleString()],
   ];
   return (
     <dl className="grid gap-x-6 gap-y-3 pb-4 sm:grid-cols-2">
@@ -166,7 +162,7 @@ function JudgeDetails({
  * results) is on /admin/judging.
  */
 export function JudgesTab({ hackathonId }: { hackathonId: string }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const readOnly = useReadOnly();
   const { data: portalContext } = usePortalContext();
   // judge.remove is super-admin only; other staff would only meet the refusal.
@@ -178,7 +174,7 @@ export function JudgesTab({ hackathonId }: { hackathonId: string }) {
     isError,
     error: listError,
     refetch,
-  } = trpc.judge.list.useQuery({
+  } = useQuery(JudgeService.method.list, {
     hackathonId,
   });
 
@@ -190,41 +186,47 @@ export function JudgesTab({ hackathonId }: { hackathonId: string }) {
   const [openId, setOpenId] = useState<string | null>(null);
 
   const refresh = () => {
-    void utils.judge.list.invalidate({ hackathonId });
+    void queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: JudgeService.method.list,
+        input: { hackathonId },
+        cardinality: undefined,
+      }),
+    });
     setError(null);
   };
 
-  const createJudge = trpc.judge.create.useMutation({
+  const createJudge = useMutation(JudgeService.method.create, {
     onSuccess: () => {
       refresh();
       setNewJudgeEmail("");
       setShowAddForm(false);
     },
-    onError: (e) => setError(e.message),
+    onError: (e) => setError(errorText(e)),
   });
 
   // Judges who applied through /judge/register arrive inactive; this is the
   // only thing that approves them.
-  const setActive = trpc.judge.setActive.useMutation({
+  const setActive = useMutation(JudgeService.method.setActive, {
     onSuccess: refresh,
-    onError: (e) => setError(e.message),
+    onError: (e) => setError(errorText(e)),
   });
 
   // Covers judges who answer the in-person question by email.
-  const setAttendance = trpc.judge.setCanAttendInPerson.useMutation({
+  const setAttendance = useMutation(JudgeService.method.setCanAttendInPerson, {
     onSuccess: refresh,
-    onError: (e) => setError(e.message),
+    onError: (e) => setError(errorText(e)),
   });
 
   // The registration desk by hand, for a judge with no phone to show a pass.
-  const setCheckedIn = trpc.judge.setCheckedIn.useMutation({
+  const setCheckedIn = useMutation(JudgeService.method.setCheckedIn, {
     onSuccess: refresh,
-    onError: (e) => setError(e.message),
+    onError: (e) => setError(errorText(e)),
   });
 
-  const removeJudge = trpc.judge.remove.useMutation({
+  const removeJudge = useMutation(JudgeService.method.remove, {
     onSuccess: refresh,
-    onError: (e) => setError(e.message),
+    onError: (e) => setError(errorText(e)),
   });
 
   const applyLink =
@@ -239,7 +241,8 @@ export function JudgesTab({ hackathonId }: { hackathonId: string }) {
   if (isError) {
     return (
       <Alert className="my-16">
-        {trpcErrorMessage(listError, "Could not load the judges.")}{" "}
+        {(listError ? errorText(listError) : "") ||
+          "Could not load the judges."}{" "}
         <button type="button" onClick={() => refetch()} className={textLink}>
           Try again
         </button>
@@ -247,7 +250,7 @@ export function JudgesTab({ hackathonId }: { hackathonId: string }) {
     );
   }
 
-  const roster = judges ?? [];
+  const roster = judges?.items ?? [];
   const approved = roster.filter((j) => j.isActive).length;
   const checkedIn = roster.filter((j) => j.isActive && j.checkedInAt).length;
   const unanswered = roster.filter((j) => j.canAttendInPerson == null).length;
@@ -405,128 +408,136 @@ export function JudgesTab({ hackathonId }: { hackathonId: string }) {
                   key={judge.id}
                   className="border-b border-[var(--border-subtle)]"
                 >
-                <div className="flex flex-col sm:flex-row sm:items-center gap-4 py-4">
-                  <div className="flex items-center gap-3 flex-1 min-w-0">
-                    <Image
-                      unoptimized
-                      src={judge.user?.image || "/avatars/default.svg"}
-                      alt=""
-                      width={36}
-                      height={36}
-                      className="rounded-full bg-[var(--bg-secondary)] shrink-0"
-                    />
-                    <div className="min-w-0">
-                      <p className={`${itemTitle} text-[17px] truncate`}>{name}</p>
-                      <p className={`truncate ${meta}`}>
-                        {[
-                          judge.user?.email ?? judge.email,
-                          application?.track
-                            ? `Prefers ${application.track}`
-                            : null,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:shrink-0">
-                    <span className="flex items-center gap-4 sm:min-w-56">
-                      <span className={`${status(judge.isActive ? "success" : "warning")} whitespace-nowrap`}>
-                        {judge.isActive ? "Approved" : "Waiting"}
-                      </span>
-                      {judge.isActive && (
-                        <span
-                          className={`${status(judge.checkedInAt ? "success" : "neutral")} whitespace-nowrap`}
-                        >
-                          {judge.checkedInAt ? "Checked in" : "Not checked in"}
-                        </span>
-                      )}
-                    </span>
-                    <button
-                      type="button"
-                      aria-expanded={isOpen}
-                      onClick={() => setOpenId(isOpen ? null : judge.id)}
-                      className={btnSecondary}
-                    >
-                      Details
-                      <ChevronDown
-                        size={16}
-                        strokeWidth={1.75}
-                        aria-hidden="true"
-                        className={isOpen ? "rotate-180" : undefined}
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-4 py-4">
+                    <div className="flex items-center gap-3 flex-1 min-w-0">
+                      <Image
+                        unoptimized
+                        src={judge.user?.image || "/avatars/default.svg"}
+                        alt=""
+                        width={36}
+                        height={36}
+                        className="rounded-full bg-[var(--bg-secondary)] shrink-0"
                       />
-                    </button>
-                    {judge.isActive && (
+                      <div className="min-w-0">
+                        <p className={`${itemTitle} text-[17px] truncate`}>
+                          {name}
+                        </p>
+                        <p className={`truncate ${meta}`}>
+                          {[
+                            judge.user?.email ?? judge.email,
+                            application?.track
+                              ? `Prefers ${application.track}`
+                              : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:shrink-0">
+                      <span className="flex items-center gap-4 sm:min-w-56">
+                        <span
+                          className={`${status(judge.isActive ? "success" : "warning")} whitespace-nowrap`}
+                        >
+                          {judge.isActive ? "Approved" : "Waiting"}
+                        </span>
+                        {judge.isActive && (
+                          <span
+                            className={`${status(judge.checkedInAt ? "success" : "neutral")} whitespace-nowrap`}
+                          >
+                            {judge.checkedInAt
+                              ? "Checked in"
+                              : "Not checked in"}
+                          </span>
+                        )}
+                      </span>
                       <button
                         type="button"
-                        disabled={readOnly || setCheckedIn.isPending}
+                        aria-expanded={isOpen}
+                        onClick={() => setOpenId(isOpen ? null : judge.id)}
+                        className={btnSecondary}
+                      >
+                        Details
+                        <ChevronDown
+                          size={16}
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                          className={isOpen ? "rotate-180" : undefined}
+                        />
+                      </button>
+                      {judge.isActive && (
+                        <button
+                          type="button"
+                          disabled={readOnly || setCheckedIn.isPending}
+                          title={readOnly ? READ_ONLY_TITLE : undefined}
+                          onClick={() =>
+                            setCheckedIn.mutate({
+                              hackathonId,
+                              judgeId: judge.id,
+                              checkedIn: !judge.checkedInAt,
+                            })
+                          }
+                          className={btnSecondary}
+                        >
+                          {judge.checkedInAt ? "Undo check-in" : "Check in"}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={readOnly || setActive.isPending}
                         title={readOnly ? READ_ONLY_TITLE : undefined}
                         onClick={() =>
-                          setCheckedIn.mutate({
-                            hackathonId,
+                          setActive.mutate({
                             judgeId: judge.id,
-                            checkedIn: !judge.checkedInAt,
+                            isActive: !judge.isActive,
                           })
                         }
                         className={btnSecondary}
                       >
-                        {judge.checkedInAt ? "Undo check-in" : "Check in"}
+                        {judge.isActive ? "Suspend" : "Approve"}
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      disabled={readOnly || setActive.isPending}
-                      title={readOnly ? READ_ONLY_TITLE : undefined}
-                      onClick={() =>
-                        setActive.mutate({
+                      <button
+                        type="button"
+                        disabled={
+                          readOnly || !canRemove || removeJudge.isPending
+                        }
+                        title={
+                          readOnly
+                            ? READ_ONLY_TITLE
+                            : !canRemove
+                              ? "Only a super admin can remove a judge. Suspend them instead."
+                              : undefined
+                        }
+                        onClick={async () => {
+                          if (
+                            !(await confirmDialog(
+                              `Remove ${name} from this edition's judges? Their application is deleted.`,
+                            ))
+                          )
+                            return;
+                          removeJudge.mutate({ judgeId: judge.id });
+                        }}
+                        className={btnDanger}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                  {isOpen && (
+                    <JudgeDetails
+                      judge={judge}
+                      email={judge.user?.email ?? judge.email}
+                      track={application?.track}
+                      isLead={application?.isLead}
+                      attendanceLocked={readOnly || setAttendance.isPending}
+                      onSetAttendance={(canAttendInPerson) =>
+                        setAttendance.mutate({
                           judgeId: judge.id,
-                          isActive: !judge.isActive,
+                          canAttendInPerson: canAttendInPerson ?? undefined,
                         })
                       }
-                      className={btnSecondary}
-                    >
-                      {judge.isActive ? "Suspend" : "Approve"}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={readOnly || !canRemove || removeJudge.isPending}
-                      title={
-                        readOnly
-                          ? READ_ONLY_TITLE
-                          : !canRemove
-                            ? "Only a super admin can remove a judge. Suspend them instead."
-                            : undefined
-                      }
-                      onClick={async () => {
-                        if (
-                          !await confirmDialog(
-                            `Remove ${name} from this edition's judges? Their application is deleted.`,
-                          )
-                        )
-                          return;
-                        removeJudge.mutate({ judgeId: judge.id });
-                      }}
-                      className={btnDanger}
-                    >
-                      Remove
-                    </button>
-                  </div>
-                </div>
-                {isOpen && (
-                  <JudgeDetails
-                    judge={judge}
-                    email={judge.user?.email ?? judge.email}
-                    track={application?.track}
-                    isLead={application?.isLead}
-                    attendanceLocked={readOnly || setAttendance.isPending}
-                    onSetAttendance={(canAttendInPerson) =>
-                      setAttendance.mutate({
-                        judgeId: judge.id,
-                        canAttendInPerson,
-                      })
-                    }
-                  />
-                )}
+                    />
+                  )}
                 </li>
               );
             })}

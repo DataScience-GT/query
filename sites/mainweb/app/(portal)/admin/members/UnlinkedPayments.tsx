@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { trpc } from "@/lib/trpc";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import { Alert } from "@query/ui/Alert";
 import {
@@ -13,18 +12,22 @@ import {
   meta,
 } from "@query/ui/classes";
 import { EmptyState } from "@query/ui/EmptyState";
-import { formatCents } from "@query/api/pricing";
+import { formatCents } from "@/lib/pricing";
 import { venueFormat } from "@/lib/venue-time";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { StripeService } from "@query/contract/gen/query/v1/stripe_pb";
+import type { StripeServiceEntitlement } from "@query/contract/gen/query/v1/stripe_pb";
+import { MemberService } from "@query/contract/gen/query/v1/member_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
 
 const PAGE_SIZE = 10;
 
-type Entitlement = {
-  plan: "annual" | "semester";
-  bootcamp: boolean;
-  addOnOnly: boolean;
-};
-
-const describeEntitlement = (e: Entitlement) => {
+const describeEntitlement = (e: StripeServiceEntitlement) => {
   if (e.addOnOnly) return "Bootcamp add-on only (no membership term)";
   const plan = e.plan === "semester" ? "Semester membership" : "Annual membership";
   return `${plan}${e.bootcamp ? " + bootcamp add-on" : ", no bootcamp add-on"}`;
@@ -36,7 +39,7 @@ const describeEntitlement = (e: Entitlement) => {
  * waits here for an officer to attach it to the right account.
  */
 export function UnlinkedPayments() {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const readOnly = useReadOnly();
 
   const [query, setQuery] = useState("");
@@ -48,7 +51,7 @@ export function UnlinkedPayments() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const payments = trpc.stripe.listUnlinkedPayments.useQuery({
+  const payments = useQuery(StripeService.method.listUnlinkedPayments, {
     query: searched,
     limit: PAGE_SIZE,
     offset: page * PAGE_SIZE,
@@ -57,28 +60,44 @@ export function UnlinkedPayments() {
   const typedEmail = email.trim().toLowerCase();
   // The same lookup the Memberships search uses, to show who the payment would
   // land on before an officer confirms.
-  const accounts = trpc.member.adminSearch.useQuery(
+  const accounts = useQuery(
+    MemberService.method.adminSearch,
     { query: typedEmail },
     { enabled: confirming && typedEmail.length > 0 },
   );
-  const account = accounts.data?.find(
+  const account = accounts.data?.items.find(
     (row) => row.email?.toLowerCase() === typedEmail,
   );
 
-  const link = trpc.stripe.linkPaymentToUser.useMutation({
+  const link = useMutation(StripeService.method.linkPaymentToUser, {
     onSuccess: (result) => {
       setError(null);
       setNotice(
-        `Linked. ${result.userEmail ?? "The account"} now has: ${describeEntitlement(result.entitlement)}.`,
+        `Linked. ${result.userEmail ?? "The account"} now has: ${result.entitlement ? describeEntitlement(result.entitlement) : "what the payment bought"}.`,
       );
       setActive(null);
       setEmail("");
       setConfirming(false);
-      utils.stripe.listUnlinkedPayments.invalidate();
-      utils.member.adminSearch.invalidate();
-      utils.member.adminHistory.invalidate();
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: StripeService.method.listUnlinkedPayments,
+          cardinality: undefined,
+        }),
+      });
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: MemberService.method.adminSearch,
+          cardinality: undefined,
+        }),
+      });
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: MemberService.method.adminHistory,
+          cardinality: undefined,
+        }),
+      });
     },
-    onError: (e) => setError(e.message),
+    onError: (e) => setError(errorText(e)),
   });
 
   const total = payments.data?.total ?? 0;
@@ -158,7 +177,7 @@ export function UnlinkedPayments() {
                       {row.amountTotal == null
                         ? "no amount"
                         : formatCents(row.amountTotal)}{" "}
-                      · {venueFormat(row.createdAt)}
+                      · {row.createdAt && venueFormat(row.createdAt)}
                     </p>
                     <p
                       className={`text-[13px] mt-1 ${

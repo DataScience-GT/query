@@ -4,8 +4,6 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import {
   adminPage,
   adminTitle,
@@ -21,11 +19,18 @@ import type { Tone } from "@query/ui/classes";
 import {
   OFFICER_POLL_MS,
   SECTIONS,
+  isOverview,
   plural,
   stationCount,
 } from "@/components/admin/judging/shared";
-import type { Overview, SectionId } from "@/components/admin/judging/shared";
+import type {
+  JudgingState,
+  SectionId,
+} from "@/components/admin/judging/shared";
 import { ChecklistSection } from "@/components/admin/judging/ChecklistSection";
+import { useQuery } from "@connectrpc/connect-query";
+import { JudgingAdminService } from "@query/contract/gen/query/v1/judging_admin_pb";
+import { errorText } from "@/lib/rpc/errors";
 
 // One edition's judging console. The section lives in the URL hash so the
 // checklist can link straight to the part that needs work and a reload keeps
@@ -100,19 +105,19 @@ function useSection(): SectionId {
   return sectionOf(hash);
 }
 
-const STATE: Record<Overview["config"]["state"], { label: string; tone: Tone }> =
-  {
-    draft: { label: "Draft", tone: "neutral" },
-    open: { label: "Open", tone: "success" },
-    closed: { label: "Closed", tone: "warning" },
-  };
+const STATE: Record<JudgingState, { label: string; tone: Tone }> = {
+  draft: { label: "Draft", tone: "neutral" },
+  open: { label: "Open", tone: "success" },
+  closed: { label: "Closed", tone: "warning" },
+};
 
 export default function AdminEditionJudgingPage() {
   const params = useParams<{ hackathonId: string }>();
   const hackathonId = params?.hackathonId ?? "";
   const section = useSection();
 
-  const overview = trpc.judging.admin.overview.useQuery(
+  const overview = useQuery(
+    JudgingAdminService.method.overview,
     { hackathonId },
     { enabled: !!hackathonId, refetchInterval: OFFICER_POLL_MS },
   );
@@ -128,7 +133,8 @@ export default function AdminEditionJudgingPage() {
     if (top < 0) contentRef.current?.scrollIntoView({ block: "start" });
   }, [section]);
 
-  const data = overview.data;
+  const loaded = overview.data;
+  const data = loaded && isOverview(loaded) ? loaded : undefined;
 
   return (
     <div className={adminPage}>
@@ -140,15 +146,18 @@ export default function AdminEditionJudgingPage() {
       </Link>
       <header className="mt-4 mb-8">
         {data && <p className={`${kicker} mb-2`}>{data.hackathon.name}</p>}
-        <h1 className={adminTitle}>
-          Judging
-        </h1>
+        <h1 className={adminTitle}>Judging</h1>
         {data ? (
           <p
             className={`mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 ${meta}`}
           >
-            <span className={status(STATE[data.config.state].tone)}>
-              Judging {STATE[data.config.state].label.toLowerCase()}
+            <span
+              className={status(STATE[data.config.state]?.tone ?? "neutral")}
+            >
+              Judging{" "}
+              {(
+                STATE[data.config.state]?.label ?? data.config.state
+              ).toLowerCase()}
             </span>
             <span>
               {plural(
@@ -177,7 +186,8 @@ export default function AdminEditionJudgingPage() {
       ) : overview.isError || !data ? (
         <div className="space-y-4">
           <p className={body}>
-            {trpcErrorMessage(overview.error, "Could not load this edition.")}
+            {(overview.error ? errorText(overview.error) : "") ||
+              "Could not load this edition."}
           </p>
           <div className="flex flex-wrap gap-3">
             <button
@@ -243,14 +253,18 @@ export default function AdminEditionJudgingPage() {
             {section === "rooms" && (
               <RoomsSection hackathonId={hackathonId} overview={data} />
             )}
-            {section === "rubric" && <RubricSection hackathonId={hackathonId} />}
+            {section === "rubric" && (
+              <RubricSection hackathonId={hackathonId} />
+            )}
             {section === "launch" && (
               <LaunchSection hackathonId={hackathonId} overview={data} />
             )}
             {section === "schedule" && (
               <JudgingSchedule hackathonId={hackathonId} />
             )}
-            {section === "claims" && <JudgingClaims hackathonId={hackathonId} />}
+            {section === "claims" && (
+              <JudgingClaims hackathonId={hackathonId} />
+            )}
             {section === "results" && (
               <JudgingResults hackathonId={hackathonId} />
             )}

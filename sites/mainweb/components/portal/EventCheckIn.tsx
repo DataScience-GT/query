@@ -2,9 +2,20 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { create } from "@bufbuild/protobuf";
+import { errorText } from "@/lib/rpc/errors";
 import { QRScannerModal } from "@/components/portal/QRScannerModal";
 import { ScanResultModal } from "@/components/portal/ScanResultModal";
-import { trpc } from "@/lib/trpc";
+import {
+  useMutation,
+  createConnectQueryKey,
+  useTransport,
+} from "@connectrpc/connect-query";
+import {
+  ClubEventService,
+  ClubEventServiceMyStatsResponseSchema,
+} from "@query/contract/gen/query/v1/club_event_pb";
+import { useQueryClient } from "@tanstack/react-query";
 
 // A hackathon event poster is a link to this site's own check-in page, not a
 // club event code. Returns where that page is, or null for anything else.
@@ -28,7 +39,8 @@ function hackathonCheckInPath(scanned: string): string | null {
  * Render `modals` somewhere in the page and call `openScanner` from a button.
  */
 export function useEventCheckIn() {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
+  const transport = useTransport();
   const router = useRouter();
 
   const [showScanner, setShowScanner] = useState(false);
@@ -41,7 +53,7 @@ export function useEventCheckIn() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [scannedCodes, setScannedCodes] = useState<Set<string>>(new Set());
 
-  const checkInMutation = trpc.events.checkIn.useMutation({
+  const checkInMutation = useMutation(ClubEventService.method.checkIn, {
     onSuccess: async (data) => {
       setScanResult({
         success: true,
@@ -51,18 +63,36 @@ export function useEventCheckIn() {
       setShowScanner(false);
       setIsProcessing(false);
 
-      utils.events.myStats.setData(undefined, (old) => {
-        if (!old) return { totalEvents: 1 };
-        return { totalEvents: old.totalEvents + 1 };
-      });
+      queryClient.setQueryData(
+        createConnectQueryKey({
+          schema: ClubEventService.method.myStats,
+          input: {},
+          transport,
+          cardinality: "finite",
+        }),
+        (old) =>
+          create(ClubEventServiceMyStatsResponseSchema, {
+            totalEvents: (old?.totalEvents ?? 0) + 1,
+          }),
+      );
 
-      utils.events.myEvents.invalidate();
-      utils.events.myStats.invalidate();
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: ClubEventService.method.myEvents,
+          cardinality: undefined,
+        }),
+      });
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: ClubEventService.method.myStats,
+          cardinality: undefined,
+        }),
+      });
     },
     onError: (error) => {
       setScanResult({
         success: false,
-        message: error.message || "We couldn't record your check-in.",
+        message: errorText(error) || "We couldn't record your check-in.",
       });
       setShowScanner(false);
       setIsProcessing(false);

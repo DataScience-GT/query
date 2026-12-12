@@ -1,4 +1,4 @@
-import type { ClubProjectStatus } from "@query/db";
+export type ClubProjectStatus = "active" | "revived" | "needs_lead" | "past";
 
 export interface ClubProjectCard {
   id: string;

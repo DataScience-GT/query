@@ -1,4 +1,8 @@
+import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
+import { MemberService } from "@query/contract/gen/query/v1/member_pb";
+import { UserService } from "@query/contract/gen/query/v1/user_pb";
 import { PrefetchedPage } from "@/components/portal/PrefetchedPage";
+import { prefetch } from "@/lib/rpc/server";
 import ClubPage from "./ClubPage";
 
 export const metadata = { title: "Club" };
@@ -6,14 +10,14 @@ export const metadata = { title: "Club" };
 export default function Page() {
   return (
     <PrefetchedPage
-      reads={(c) => [
-        ["user.me", undefined, c.user.me()],
-        ["member.checkStatus", undefined, c.member.checkStatus()],
-        ["events.myStats", undefined, c.events.myStats()],
-        ["events.myEvents", undefined, c.events.myEvents()],
-        ["events.list", undefined, c.events.list()],
-        ["member.myPass", undefined, c.member.myPass()],
-      ]}
+      reads={() => {
+        prefetch(UserService.method.me, {});
+        prefetch(MemberService.method.checkStatus, {});
+        prefetch(ClubEventService.method.myStats, {});
+        prefetch(ClubEventService.method.myEvents, {});
+        prefetch(ClubEventService.method.list, {});
+        prefetch(MemberService.method.myPass, {});
+      }}
     >
       <ClubPage />
     </PrefetchedPage>

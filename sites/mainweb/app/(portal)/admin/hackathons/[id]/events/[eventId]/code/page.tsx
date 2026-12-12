@@ -5,8 +5,6 @@ import { useParams } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import { Printer } from "lucide-react";
 import { SELF_CHECK_IN_LEAD_MS } from "@query/core";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { decodeHackathonParam } from "@/lib/hackathon-slug";
 import { useIsClient } from "@/lib/use-is-client";
 import { LoadingScreen } from "@/components/portal/LoadingScreen";
@@ -16,6 +14,11 @@ import {
   venueRange,
   venueTime,
 } from "@/components/hackathon/points/format";
+import { useQuery } from "@connectrpc/connect-query";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
 
 const first = (value: string | string[] | undefined) =>
   Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
@@ -41,8 +44,11 @@ export default function EventCodeDisplayPage() {
   const eventId = first(params?.eventId);
   const isClient = useIsClient();
 
-  const hackathon = trpc.hackathon.getById.useQuery({ id: hackathonParam });
-  const display = trpc.hackathon.getEventCheckInCode.useQuery(
+  const hackathon = useQuery(HackathonService.method.getById, {
+    id: hackathonParam,
+  });
+  const display = useQuery(
+    HackathonCheckInService.method.getEventCheckInCode,
     { hackathonId: hackathon.data?.id ?? "", eventId },
     { enabled: !!hackathon.data, refetchInterval: 10_000 },
   );
@@ -55,7 +61,7 @@ export default function EventCodeDisplayPage() {
   }
 
   const event = display.data;
-  if (!event) {
+  if (!event?.startTime || !event.endTime) {
     const error = hackathon.error ?? display.error;
     return (
       <div className="mx-auto max-w-md py-16">
@@ -63,7 +69,7 @@ export default function EventCodeDisplayPage() {
           Door screen unavailable
         </h1>
         <p className={`mt-3 ${body}`}>
-          {trpcErrorMessage(error, "This event could not be found.")}
+          {(error ? errorText(error) : "") || "This event could not be found."}
         </p>
         <Link href={backHref} className={`mt-6 ${textLink}`}>
           Back to the dashboard
@@ -75,11 +81,11 @@ export default function EventCodeDisplayPage() {
   // The last poll's time, not the render's: it moves every 10s with the poll
   // and keeps the render pure.
   const now = display.dataUpdatedAt;
-  const opensAt = new Date(event.startTime).getTime() - SELF_CHECK_IN_LEAD_MS;
+  const opensAt = toDate(event.startTime).getTime() - SELF_CHECK_IN_LEAD_MS;
   const phase =
     now < opensAt
       ? "early"
-      : now > new Date(event.endTime).getTime()
+      : now > toDate(event.endTime).getTime()
         ? "ended"
         : "open";
 
@@ -114,7 +120,8 @@ export default function EventCodeDisplayPage() {
 
         <main className="flex flex-1 flex-col items-center justify-center py-8 text-center">
           <p className="text-[clamp(1rem,2vw,1.75rem)] tabular-nums text-[var(--text-muted)]">
-            {venueRange(event.startTime, event.endTime)} · {event.location}
+            {venueRange(toDate(event.startTime), toDate(event.endTime))} ·{" "}
+            {event.location}
           </p>
           <h1 className="mt-2 max-w-5xl text-balance font-[family-name:var(--font-display)] text-[clamp(2.25rem,6vw,5rem)] font-semibold leading-[1.02] tracking-[-0.025em] text-[var(--text-primary)]">
             {event.name}
@@ -168,8 +175,8 @@ export default function EventCodeDisplayPage() {
             )}
             {!event.selfCheckIn ? (
               <span className={`${status("warning")} print:hidden`}>
-                Self check-in is off, so this code is refused. Turn it on in
-                the Events tab.
+                Self check-in is off, so this code is refused. Turn it on in the
+                Events tab.
               </span>
             ) : phase === "early" ? (
               <span className={status("neutral")}>
@@ -181,7 +188,7 @@ export default function EventCodeDisplayPage() {
               </span>
             ) : (
               <span className={`${status("success")} print:hidden`}>
-                Taking codes until {venueTime(event.endTime)}
+                Taking codes until {venueTime(toDate(event.endTime))}
               </span>
             )}
           </p>

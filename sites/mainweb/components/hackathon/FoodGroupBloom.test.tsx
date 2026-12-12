@@ -3,7 +3,7 @@ import * as React from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it } from "vitest";
-import { FOOD_GROUPS } from "@query/api/discord-config";
+import { FOOD_GROUPS } from "@/lib/discord-config";
 
 import { FoodGroupBloom } from "./FoodGroupBloom";
 

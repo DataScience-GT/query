@@ -12,8 +12,9 @@ import { loadStripe } from "@stripe/stripe-js";
 import type { StripeElementsOptions } from "@stripe/stripe-js";
 import { X, Shield, Lock } from "lucide-react";
 import { useTheme } from "next-themes";
-import { formatCents } from "@query/api/pricing";
+import { formatCents } from "@/lib/pricing";
 import { useIsClient } from "@/lib/use-is-client";
+import { errorText } from "@/lib/rpc/errors";
 import { Alert } from "@query/ui/Alert";
 import { Spinner } from "@query/ui/Spinner";
 import {
@@ -369,7 +370,7 @@ export function StripePaymentModal({
                 setProcessing(false);
                 setError(
                   err instanceof Error
-                    ? err.message
+                    ? errorText(err)
                     : "Mock payment failed to record.",
                 );
               }

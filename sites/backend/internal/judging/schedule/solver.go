@@ -13,7 +13,7 @@ import (
 // for constraint programming in general.
 //
 // Same rules and the same five goals as the CP-SAT model in
-// packages/api/scripts/judging-schedule/cpsat.py, solved a different way:
+// sites/cpsat/cpsat.py, solved a different way:
 //
 //	bounds     Before searching, every goal gets a lower bound from counting
 //	           alone (room capacity per challenge, each project's chain of

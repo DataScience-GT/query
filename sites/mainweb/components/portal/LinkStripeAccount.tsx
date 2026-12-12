@@ -2,16 +2,16 @@
 
 import { useState, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
-import { trpc } from "@/lib/trpc";
 import { useInvalidatePortalContext } from "@/lib/use-portal-context";
+import { errorText } from "@/lib/rpc/errors";
 import {
   MEMBERSHIP_CENTS,
   SEMESTER_MEMBERSHIP_CENTS,
   BOOTCAMP_ADDON_CENTS,
   priceForCents,
   formatCents,
-} from "@query/api/pricing";
-import type { MembershipPlan } from "@query/db/services/membership";
+} from "@/lib/pricing";
+import type { MembershipPlan } from "@/lib/pricing";
 import { Alert } from "@query/ui/Alert";
 import { Spinner } from "@query/ui/Spinner";
 import {
@@ -24,6 +24,10 @@ import {
   status,
   textLink,
 } from "@query/ui/classes";
+import { useMutation, createConnectQueryKey } from "@connectrpc/connect-query";
+import { StripeService } from "@query/contract/gen/query/v1/stripe_pb";
+import { MemberService } from "@query/contract/gen/query/v1/member_pb";
+import { useQueryClient } from "@tanstack/react-query";
 
 const StripePaymentModal = dynamic(
   () =>
@@ -55,16 +59,21 @@ export default function LinkStripeAccount() {
     mockPaymentIntentId?: string;
   } | null>(null);
 
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const invalidatePortalContext = useInvalidatePortalContext();
 
   // Auto-link on mount
-  const autoLinkMutation = trpc.stripe.attemptAutoLink.useMutation({
+  const autoLinkMutation = useMutation(StripeService.method.attemptAutoLink, {
     onSuccess: (data) => {
       setIsChecking(false);
       if (data.success) {
         setSuccess(true);
-        utils.member.checkStatus.invalidate();
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: MemberService.method.checkStatus,
+            cardinality: undefined,
+          }),
+        });
         invalidatePortalContext();
       }
     },
@@ -77,53 +86,70 @@ export default function LinkStripeAccount() {
    * Runs on load so the money reappears as a membership without anyone
    * having to contact support.
    */
-  const reconcileMutation = trpc.stripe.reconcileMyPayments.useMutation({
-    onSuccess: (data) => {
-      if (data.recovered > 0) {
-        setSuccess(true);
-        utils.member.checkStatus.invalidate();
-        invalidatePortalContext();
-      }
+  const reconcileMutation = useMutation(
+    StripeService.method.reconcileMyPayments,
+    {
+      onSuccess: (data) => {
+        if (data.recovered > 0) {
+          setSuccess(true);
+          queryClient.invalidateQueries({
+            queryKey: createConnectQueryKey({
+              schema: MemberService.method.checkStatus,
+              cardinality: undefined,
+            }),
+          });
+          invalidatePortalContext();
+        }
+      },
     },
-  });
+  );
 
   // Guard: only fire once even in React StrictMode double-invoke
   const autoLinkFired = useRef(false);
   useEffect(() => {
     if (autoLinkFired.current) return;
     autoLinkFired.current = true;
-    autoLinkMutation.mutate();
-    reconcileMutation.mutate();
+    autoLinkMutation.mutate({});
+    reconcileMutation.mutate({});
     // mutation refs are stable — intentionally omitted from deps
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Server-side confirm after payment
-  const confirmMutation =
-    trpc.stripe.confirmMembershipAfterPayment.useMutation();
+  const confirmMutation = useMutation(
+    StripeService.method.confirmMembershipAfterPayment,
+  );
 
-  const createIntentMutation = trpc.stripe.createPaymentIntent.useMutation({
-    onSuccess: (data) => {
-      setPaymentData(data);
-      setShowModal(true);
-      setError(null);
+  const createIntentMutation = useMutation(
+    StripeService.method.createPaymentIntent,
+    {
+      onSuccess: (data) => {
+        setPaymentData(data);
+        setShowModal(true);
+        setError(null);
+      },
+      onError: (err) => {
+        setError(errorText(err));
+      },
     },
-    onError: (err) => {
-      setError(err.message);
-    },
-  });
+  );
 
   // Link existing payment by email/name
-  const linkMutation = trpc.stripe.linkAccount.useMutation({
+  const linkMutation = useMutation(StripeService.method.linkAccount, {
     onSuccess: () => {
       setSuccess(true);
       setError(null);
-      utils.member.checkStatus.invalidate();
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: MemberService.method.checkStatus,
+          cardinality: undefined,
+        }),
+      });
       // Sidebar and dashboard gate on portal context, not checkStatus.
       invalidatePortalContext();
     },
     onError: (err) => {
-      setError(err.message);
+      setError(errorText(err));
     },
   });
 
@@ -137,7 +163,12 @@ export default function LinkStripeAccount() {
     setPaymentData(null);
     setSuccess(true);
     invalidatePortalContext();
-    utils.member.checkStatus.invalidate();
+    queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: MemberService.method.checkStatus,
+        cardinality: undefined,
+      }),
+    });
   };
 
   /**
@@ -146,7 +177,7 @@ export default function LinkStripeAccount() {
    * the message shown to the user promises the membership will just appear.
    */
   const handlePaymentUnconfirmed = () => {
-    reconcileMutation.mutate();
+    reconcileMutation.mutate({});
   };
 
   const handleLinkSubmit = (e: React.FormEvent) => {

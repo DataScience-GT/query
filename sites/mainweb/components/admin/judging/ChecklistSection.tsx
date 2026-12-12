@@ -1,9 +1,6 @@
 "use client";
 
 import { ChevronRight } from "lucide-react";
-import type { RouterOutputs } from "@query/api";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import {
   body,
   label,
@@ -20,9 +17,12 @@ import {
   shortTime,
 } from "@/components/admin/judging/shared";
 import type { Overview, SectionId } from "@/components/admin/judging/shared";
+import { useQuery } from "@connectrpc/connect-query";
+import { JudgingAdminService } from "@query/contract/gen/query/v1/judging_admin_pb";
+import type { JudgingAdminServiceChecklistResponse } from "@query/contract/gen/query/v1/judging_admin_pb";
+import { errorText } from "@/lib/rpc/errors";
 
-type ItemKey =
-  RouterOutputs["judging"]["admin"]["checklist"]["items"][number]["key"];
+type ItemKey = JudgingAdminServiceChecklistResponse["items"][number]["key"];
 
 const SECTION_FOR: Record<ItemKey, SectionId> = {
   projects: "projects",
@@ -42,7 +42,8 @@ export function ChecklistSection({
   hackathonId: string;
   overview: Overview;
 }) {
-  const checklist = trpc.judging.admin.checklist.useQuery(
+  const checklist = useQuery(
+    JudgingAdminService.method.checklist,
     { hackathonId },
     { refetchInterval: OFFICER_POLL_MS },
   );
@@ -103,7 +104,8 @@ export function ChecklistSection({
           <p className={`mt-4 ${body}`}>Loading the checklist…</p>
         ) : checklist.isError || !checklist.data ? (
           <p className={`mt-4 ${body}`}>
-            {trpcErrorMessage(checklist.error, "Could not load the checklist.")}{" "}
+            {(checklist.error ? errorText(checklist.error) : "") ||
+              "Could not load the checklist."}{" "}
             <button
               type="button"
               onClick={() => checklist.refetch()}

@@ -2,9 +2,6 @@
 
 import React from "react";
 import Link from "next/link";
-import type { RouterOutputs } from "@query/api";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import {
   body,
   btnPrimary,
@@ -24,11 +21,25 @@ import {
   signedPoints,
   venueDayTime,
 } from "./format";
+import { useQuery } from "@connectrpc/connect-query";
+import { PointsService } from "@query/contract/gen/query/v1/points_pb";
+import type {
+  PointsServiceMySummaryResponse,
+  PointsServiceMyLeaderboardResponse,
+  PointsServiceMyStoreResponse,
+} from "@query/contract/gen/query/v1/points_pb";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
+import { Code, ConnectError } from "@connectrpc/connect";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
 
 // Hacker screens poll every 30s; a check-in elsewhere shows up within that.
 const POLL = { refetchInterval: 30_000 } as const;
 
-type Summary = RouterOutputs["points"]["me"]["summary"];
+type Summary = PointsServiceMySummaryResponse;
+
+// Go always sets these; one that is absent sorts last.
+const dateOf = (at: Timestamp | undefined) => (at ? toDate(at) : new Date(0));
 
 type HistoryRow = {
   key: string;
@@ -44,9 +55,12 @@ function historyRows(summary: Summary): HistoryRow[] {
   const rows: HistoryRow[] = [
     ...summary.events.map((row) => ({
       key: `event-${row.id}`,
-      at: new Date(row.checkedInAt),
+      at: dateOf(row.checkedInAt),
       title: row.eventName,
-      detail: [venueDayTime(row.checkedInAt), attendanceMethodLabel(row.method)]
+      detail: [
+        venueDayTime(dateOf(row.checkedInAt)),
+        attendanceMethodLabel(row.method),
+      ]
         .filter(Boolean)
         .join(" · "),
       amount: row.points,
@@ -54,20 +68,20 @@ function historyRows(summary: Summary): HistoryRow[] {
     })),
     ...summary.adjustments.map((row) => ({
       key: `adjustment-${row.id}`,
-      at: new Date(row.createdAt),
+      at: dateOf(row.createdAt),
       title: row.reason,
-      detail: `${venueDayTime(row.createdAt)} · From the organizers`,
+      detail: `${venueDayTime(dateOf(row.createdAt))} · From the organizers`,
       amount: row.delta,
       voided: false,
     })),
     ...summary.purchases.map((row) => ({
       key: `purchase-${row.id}`,
-      at: new Date(row.createdAt),
+      at: dateOf(row.createdAt),
       title:
         row.quantity > 1 ? `${row.itemName} × ${row.quantity}` : row.itemName,
       detail: row.voidedAt
-        ? `${venueDayTime(row.createdAt)} · Voided, points returned`
-        : `${venueDayTime(row.createdAt)} · Store`,
+        ? `${venueDayTime(dateOf(row.createdAt))} · Voided, points returned`
+        : `${venueDayTime(dateOf(row.createdAt))} · Store`,
       amount: -row.total,
       voided: !!row.voidedAt,
     })),
@@ -81,28 +95,33 @@ function historyRows(summary: Summary): HistoryRow[] {
  * they stand, and the store.
  */
 export function PointsTab({ hackathonId }: { hackathonId: string }) {
-  const summary = trpc.points.me.summary.useQuery({ hackathonId }, POLL);
-  const board = trpc.points.me.leaderboard.useQuery(
+  const summary = useQuery(
+    PointsService.method.mySummary,
+    { hackathonId },
+    POLL,
+  );
+  const board = useQuery(
+    PointsService.method.myLeaderboard,
     { hackathonId, limit: 10 },
     POLL,
   );
-  const store = trpc.points.me.store.useQuery({ hackathonId }, POLL);
+  const store = useQuery(PointsService.method.myStore, { hackathonId }, POLL);
   // The newest rows first; the rest on request. The list grows all weekend.
   const [showAllHistory, setShowAllHistory] = React.useState(false);
 
   if (!summary.data) {
     if (summary.isError) {
-      const code = summary.error.data?.code;
+      const code = ConnectError.from(summary.error).code;
       return (
         <div className="max-w-xl space-y-4">
           <p className={body}>
-            {code === "NOT_FOUND"
+            {code === Code.NotFound
               ? "Points are for registered hackers. Register from the Overview tab."
-              : code === "FORBIDDEN"
-                ? summary.error.message
+              : code === Code.PermissionDenied
+                ? errorText(summary.error)
                 : "Couldn't load your points. Check your connection and try again."}
           </p>
-          {code !== "NOT_FOUND" && code !== "FORBIDDEN" && (
+          {code !== Code.NotFound && code !== Code.PermissionDenied && (
             <button
               type="button"
               onClick={() => void summary.refetch()}
@@ -117,12 +136,18 @@ export function PointsTab({ hackathonId }: { hackathonId: string }) {
     return <p className={`py-16 ${body}`}>Loading your points…</p>;
   }
 
-  const { balance, checkedIn } = summary.data;
+  const { checkedIn } = summary.data;
+  const { available, earned, spent } = {
+    available: 0,
+    earned: 0,
+    spent: 0,
+    ...summary.data.balance,
+  };
   const history = historyRows(summary.data);
   const shownHistory = showAllHistory ? history : history.slice(0, 6);
   // Nothing earned, nothing spent, not through the door: a row of zeros would
   // lead the screen, so the way in leads instead.
-  const fresh = !checkedIn && balance.earned === 0 && balance.spent === 0;
+  const fresh = !checkedIn && earned === 0 && spent === 0;
 
   return (
     <div className="grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-16">
@@ -134,19 +159,19 @@ export function PointsTab({ hackathonId }: { hackathonId: string }) {
             </p>
             <div className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-2">
               <p className="font-[family-name:var(--font-display)] text-[72px] md:text-[88px] font-semibold leading-[0.9] tracking-[-0.03em] tabular-nums text-[var(--text-primary)]">
-                {balance.available.toLocaleString("en-US")}
+                {available.toLocaleString("en-US")}
               </p>
               <dl className={`pb-1.5 tabular-nums ${meta}`}>
                 <div className="flex gap-1.5">
                   <dt>Earned</dt>
                   <dd className="text-[var(--text-secondary)]">
-                    {balance.earned.toLocaleString("en-US")}
+                    {earned.toLocaleString("en-US")}
                   </dd>
                 </div>
                 <div className="flex gap-1.5">
                   <dt>Spent</dt>
                   <dd className="text-[var(--text-secondary)]">
-                    {balance.spent.toLocaleString("en-US")}
+                    {spent.toLocaleString("en-US")}
                   </dd>
                 </div>
               </dl>
@@ -182,8 +207,9 @@ export function PointsTab({ hackathonId }: { hackathonId: string }) {
               <StoreView store={store.data} />
             ) : store.isError ? (
               <p className={`mt-2 ${body}`}>
-                {trpcErrorMessage(store.error, "Couldn't load the store.")} It
-                refreshes on its own.
+                {(store.error ? errorText(store.error) : "") ||
+                  "Couldn't load the store."}{" "}
+                It refreshes on its own.
               </p>
             ) : (
               <p className={`mt-2 ${meta}`}>Loading the store…</p>
@@ -251,7 +277,8 @@ export function PointsTab({ hackathonId }: { hackathonId: string }) {
             <Leaderboard board={board.data} />
           ) : board.isError ? (
             <p className={`mt-2 ${body}`}>
-              {trpcErrorMessage(board.error, "Couldn't load the leaderboard.")}{" "}
+              {(board.error ? errorText(board.error) : "") ||
+                "Couldn't load the leaderboard."}{" "}
               It refreshes on its own.
             </p>
           ) : (
@@ -263,11 +290,7 @@ export function PointsTab({ hackathonId }: { hackathonId: string }) {
   );
 }
 
-function Leaderboard({
-  board,
-}: {
-  board: RouterOutputs["points"]["me"]["leaderboard"];
-}) {
+function Leaderboard({ board }: { board: PointsServiceMyLeaderboardResponse }) {
   const last = board.entries[board.entries.length - 1];
   // Below the top of the board, the caller's own row follows a gap.
   const meBelow =
@@ -356,7 +379,7 @@ function LeaderboardRow({
   );
 }
 
-function StoreView({ store }: { store: RouterOutputs["points"]["me"]["store"] }) {
+function StoreView({ store }: { store: PointsServiceMyStoreResponse }) {
   return (
     <>
       <p className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -415,7 +438,7 @@ function StoreView({ store }: { store: RouterOutputs["points"]["me"]["store"] })
                     ) : (
                       <span className={status("success")}>You have enough</span>
                     )}
-                    {item.stock !== null && (
+                    {item.stock !== undefined && (
                       <span className={meta}>{item.stock} left</span>
                     )}
                   </>

@@ -1,6 +1,5 @@
 "use client";
 
-import { trpc } from "@/lib/trpc";
 import {
   itemTitle,
   label,
@@ -9,14 +8,19 @@ import {
 } from "@query/ui/classes";
 import { EmptyState } from "@query/ui/EmptyState";
 import { Skeleton } from "@query/ui/Skeleton";
+import { useQuery } from "@connectrpc/connect-query";
+import { HackathonAdminService } from "@query/contract/gen/query/v1/hackathon_admin_pb";
 
 const statValue =
   "mt-1 font-[family-name:var(--font-display)] text-[32px] md:text-[40px] font-semibold leading-tight tabular-nums text-[var(--text-primary)]";
 
 export function AnalyticsTab({ hackathonId }: { hackathonId: string }) {
-  const { data: analytics, isLoading } = trpc.hackathon.analytics.useQuery({
-    hackathonId,
-  });
+  const { data: analytics, isLoading } = useQuery(
+    HackathonAdminService.method.analytics,
+    {
+      hackathonId,
+    },
+  );
 
   if (isLoading)
     return (
@@ -32,6 +36,15 @@ export function AnalyticsTab({ hackathonId }: { hackathonId: string }) {
       </EmptyState>
     );
 
+  const breakdown = analytics.statusBreakdown;
+  const statusCounts = [
+    ["approved", breakdown?.approved ?? 0],
+    ["pending", breakdown?.pending ?? 0],
+    ["rejected", breakdown?.rejected ?? 0],
+    ["waitlisted", breakdown?.waitlisted ?? 0],
+    ["checked_in", breakdown?.checkedIn ?? 0],
+  ] as const;
+
   const row =
     "flex items-baseline justify-between gap-6 border-b border-[var(--border-subtle)] py-2.5 text-[15px]";
 
@@ -44,19 +57,17 @@ export function AnalyticsTab({ hackathonId }: { hackathonId: string }) {
             <dt className={label}>Total registrations</dt>
             <dd className={statValue}>{analytics.totalRegistrations}</dd>
           </div>
-          {Object.entries(analytics.statusBreakdown).map(
-            ([status, count]) => (
-              <div
-                key={status}
-                className="sm:border-l sm:border-[var(--border-subtle)] sm:px-8"
-              >
-                <dt className={`truncate first-letter:uppercase ${label}`}>
-                  {status.replace(/_/g, " ")}
-                </dt>
-                <dd className={statValue}>{count}</dd>
-              </div>
-            ),
-          )}
+          {statusCounts.map(([status, count]) => (
+            <div
+              key={status}
+              className="sm:border-l sm:border-[var(--border-subtle)] sm:px-8"
+            >
+              <dt className={`truncate first-letter:uppercase ${label}`}>
+                {status.replace(/_/g, " ")}
+              </dt>
+              <dd className={statValue}>{count}</dd>
+            </div>
+          ))}
         </dl>
       </section>
 

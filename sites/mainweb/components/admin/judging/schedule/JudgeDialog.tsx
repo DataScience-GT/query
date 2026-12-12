@@ -1,8 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import { Modal } from "@query/ui/Modal";
 import {
@@ -16,7 +14,15 @@ import {
   meta,
 } from "@query/ui/classes";
 import { ErrorLine, plural } from "@/components/admin/judging/shared";
-import { slotTime } from "./format";
+import { dateOf, slotTime } from "./format";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { JudgingScheduleService } from "@query/contract/gen/query/v1/judging_schedule_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
 
 /**
  * Who grades one appointment: a select of the judges who may grade it there,
@@ -33,16 +39,24 @@ export function JudgeDialog({
   windowStart: Date;
   onClose: () => void;
 }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const readOnly = useReadOnly();
   const [picked, setPicked] = useState<string | null>(null);
 
-  const query = trpc.judging.schedule.judgeChoices.useQuery(
+  const query = useQuery(
+    JudgingScheduleService.method.judgeChoices,
     { hackathonId, appointmentId },
     { retry: false },
   );
-  const refresh = () => utils.judging.schedule.get.invalidate({ hackathonId });
-  const save = trpc.judging.schedule.setAssignedJudge.useMutation({
+  const refresh = () =>
+    queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: JudgingScheduleService.method.get,
+        input: { hackathonId },
+        cardinality: undefined,
+      }),
+    });
+  const save = useMutation(JudgingScheduleService.method.setAssignedJudge, {
     onSuccess: async () => {
       await refresh();
       onClose();
@@ -56,7 +70,8 @@ export function JudgeDialog({
   });
 
   const data = query.data;
-  const current = data?.appointment.assignedJudgeId ?? "";
+  const appointment = data?.appointment;
+  const current = appointment?.assignedJudgeId ?? "";
   const selected = picked ?? current;
   const choices = data?.choices ?? [];
 
@@ -72,14 +87,14 @@ export function JudgeDialog({
         <div>
           <p className={label}>Choose a judge</p>
           <h2 className={`${itemTitle} mt-1 break-words`}>
-            {data?.appointment.entryTitle ?? "Appointment"}
+            {appointment?.entryTitle ?? "Appointment"}
           </h2>
-          {data && (
+          {appointment && (
             <p className={`mt-1 ${meta}`}>
               {[
-                data.appointment.challengeLabel,
-                data.appointment.roomName,
-                slotTime(data.appointment.startsAt, windowStart),
+                appointment.challengeLabel,
+                appointment.roomName,
+                slotTime(dateOf(appointment.startsAt), windowStart),
               ].join(" · ")}
             </p>
           )}
@@ -91,7 +106,8 @@ export function JudgeDialog({
           </p>
         ) : query.error ? (
           <ErrorLine>
-            {trpcErrorMessage(query.error, "Could not load the judges.")}
+            {(query.error ? errorText(query.error) : "") ||
+              "Could not load the judges."}
           </ErrorLine>
         ) : (
           <div>
@@ -101,7 +117,7 @@ export function JudgeDialog({
             <select
               id="judge-pick"
               value={selected}
-              disabled={save.isPending || !data?.appointment.canAssignJudge}
+              disabled={save.isPending || !appointment?.canAssignJudge}
               onChange={(e) => {
                 save.reset();
                 setPicked(e.target.value);
@@ -124,7 +140,7 @@ export function JudgeDialog({
                 </option>
               ))}
             </select>
-            {data && !data.appointment.canAssignJudge ? (
+            {appointment && !appointment.canAssignJudge ? (
               <p className={`mt-2 ${meta}`}>
                 This presentation has started, or a judge has begun on it, so
                 its judge stays.
@@ -140,7 +156,8 @@ export function JudgeDialog({
 
         {save.error && (
           <ErrorLine>
-            {trpcErrorMessage(save.error, "Could not set the judge.")}
+            {(save.error ? errorText(save.error) : "") ||
+              "Could not set the judge."}
           </ErrorLine>
         )}
 
@@ -151,13 +168,13 @@ export function JudgeDialog({
               save.mutate({
                 hackathonId,
                 appointmentId,
-                judgeId: selected === "" ? null : selected,
+                judgeId: selected === "" ? undefined : selected,
               })
             }
             disabled={
               readOnly ||
               save.isPending ||
-              !data?.appointment.canAssignJudge ||
+              !appointment?.canAssignJudge ||
               selected === current
             }
             title={readOnly ? READ_ONLY_TITLE : undefined}

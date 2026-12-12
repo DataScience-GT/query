@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { DialogLoading } from "@/components/portal/DialogLoading";
-import { trpc } from "@/lib/trpc";
 import { canViewAdmin, usePortalContext } from "@/lib/use-portal-context";
 import {
   adminTitle,
@@ -19,6 +18,8 @@ import { ScanAccess } from "@/components/portal/ScanAccess";
 import { ClubScannerTab } from "@/components/portal/ClubScannerTab";
 import { ClubAttendanceMetrics } from "@/components/portal/ClubAttendanceMetrics";
 import { EventOptions } from "@/components/portal/EventOptions";
+import { useQuery } from "@connectrpc/connect-query";
+import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
 
 // Only staff open the attendance list, from the metrics, so it loads then.
 const loadAttendanceModal = () => import("@/components/portal/EventAttendanceModal").then((m) => m.EventAttendanceModal);
@@ -51,9 +52,13 @@ export default function ClubScanPage() {
     return () => window.clearTimeout(id);
   }, [canViewMetrics]);
 
-  const { data: clubEvents } = trpc.events.list.useQuery(undefined, {
-    enabled: !!portalContext?.isScanner,
-  });
+  const { data: clubEvents } = useQuery(
+    ClubEventService.method.list,
+    undefined,
+    {
+      enabled: !!portalContext?.isScanner,
+    },
+  );
 
   const showScanner = () => {
     setScannerToggle(true);
@@ -85,7 +90,7 @@ export default function ClubScanPage() {
               className={`min-h-11 ${input}`}
             >
               <option value="">Select an event…</option>
-              <EventOptions events={clubEvents} />
+              <EventOptions events={clubEvents?.items} />
             </select>
           </div>
           <button

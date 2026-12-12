@@ -1,14 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import { btnSecondary, label, meta, body } from "@query/ui/classes";
 import { ErrorLine, plural } from "@/components/admin/judging/shared";
-import type { SolvedPreview } from "./format";
+import type { PreviewResult } from "./format";
+import { useMutation } from "@connectrpc/connect-query";
+import { JudgingAdminService } from "@query/contract/gen/query/v1/judging_admin_pb";
+import { errorText } from "@/lib/rpc/errors";
 
-type Advice = SolvedPreview["advice"][number];
+type Advice = PreviewResult["advice"][number];
 
 /**
  * What the organiser could change to improve a preview, each with a button
@@ -52,13 +53,13 @@ function AdviceItem({
   onChanged: () => void;
 }) {
   const readOnly = useReadOnly();
-  const archive = trpc.judging.admin.archiveRooms.useMutation({
+  const archive = useMutation(JudgingAdminService.method.archiveRooms, {
     onSuccess: onChanged,
   });
-  const addTables = trpc.judging.admin.createTables.useMutation({
+  const addTables = useMutation(JudgingAdminService.method.createTables, {
     onSuccess: onChanged,
   });
-  const addRoom = trpc.judging.admin.createRoom.useMutation();
+  const addRoom = useMutation(JudgingAdminService.method.createRoom);
   const [adding, setAdding] = useState(false);
   const pending = archive.isPending || addTables.isPending || adding;
   const error = archive.error ?? addTables.error ?? addRoom.error;
@@ -128,13 +129,15 @@ function AdviceItem({
       </div>
       {action?.type === "addRooms" && (
         <p className={meta}>
-          {action.rooms.length === 1 ? "It will be called " : "They will be called "}
+          {action.rooms.length === 1
+            ? "It will be called "
+            : "They will be called "}
           {action.rooms.map((r) => r.name).join(", ")}.
         </p>
       )}
       {error && (
         <ErrorLine>
-          {trpcErrorMessage(error, "Could not make that change.")}
+          {(error ? errorText(error) : "") || "Could not make that change."}
         </ErrorLine>
       )}
     </li>

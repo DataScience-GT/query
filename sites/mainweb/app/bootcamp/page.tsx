@@ -19,9 +19,8 @@ import {
   termLabel,
 } from "@/lib/public-events";
 
-import { startOfEasternDay } from "@query/api/eastern-time";
-import { BOOTCAMP_ADDON_CENTS, formatCents } from "@query/api/pricing";
-import { currentTerm } from "@query/db/services/membership";
+import { currentTerm, startOfEasternDay } from "@/lib/eastern-time";
+import { BOOTCAMP_ADDON_CENTS, formatCents } from "@/lib/pricing";
 
 export const metadata: Metadata = {
   title: "Bootcamp",

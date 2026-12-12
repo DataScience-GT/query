@@ -10,11 +10,12 @@ import {
   eventWhenWhere,
   splitByDay,
 } from "@/lib/public-events";
+import { publicClient, unreachable } from "@/lib/rpc/public";
+import { toDate } from "@/lib/rpc/time";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 
-import { withCheckInCounts } from "@query/api/derived-counts";
-import { startOfEasternDay } from "@query/api/eastern-time";
-import { db } from "@query/db";
-import { currentTerm } from "@query/db/services/membership";
+import { currentTerm, startOfEasternDay } from "@/lib/eastern-time";
+import { PublicSiteService } from "@query/contract/gen/query/v1/public_site_pb";
 
 export const metadata: Metadata = {
   title: "Events",
@@ -35,9 +36,8 @@ export const metadata: Metadata = {
  * database — `events.list` had no caller anywhere, so club events existed only
  * for whoever was standing in front of the QR code.
  *
- * Read on the server rather than through tRPC: the tRPC provider is mounted
- * only inside the (portal) route group, and this page's whole audience is
- * people who are not signed in.
+ * Read on the server from Go: this page's whole audience is people who are not
+ * signed in, so it carries no caller and stays prerendered.
  */
 // Bootcamp sessions share this table and are listed on /bootcamp, which is why
 // every query below filters on bootcamp_term being null.
@@ -45,66 +45,39 @@ export const metadata: Metadata = {
 // bought freshness nobody saw — proxy.ts already serves this max-age=3600.
 export const revalidate = 300;
 
-// qrCode is deliberately absent: publishing it would let anyone check
-// themselves in without being in the room.
-const listedColumns = {
-  id: true,
-  title: true,
-  description: true,
-  location: true,
-  eventDate: true,
-  maxCheckIns: true,
-} as const;
-
 // From the start of today, so an event running this afternoon counts as
 // upcoming until it is actually over rather than dropping off at lunchtime.
 // In Atlanta, not the server's UTC: midnight UTC is 8pm here, which dropped
 // an evening event while it was still running.
 const startOfToday = () => startOfEasternDay(new Date());
 
-async function loadUpcoming() {
-  if (!db) return [];
-
-  // Same as /projects: a database that is asleep or unreachable renders an
-  // empty list instead of failing the build or the revalidation.
-  try {
-    // Counted from the rows: events.current_check_ins is a retired counter.
-    const rows = await db.query.events.findMany({
-      where: { kind: "club", eventDate: { gte: startOfToday() } },
-      orderBy: (event, { asc }) => [asc(event.eventDate)],
-      limit: 20,
-      columns: listedColumns,
-    });
-    return await withCheckInCounts(db, rows);
-  } catch (error) {
-    console.error("Failed to load upcoming events", error);
-    return [];
-  }
-}
-
 /**
- * Past events, most recent first. Leaving the upcoming list used to mean leaving
- * the site, so nothing recorded that an event ran. Attendance stands in for the
+ * The next and the last 20 club events, counted from the check-in rows. Past
+ * events, most recent first: leaving the upcoming list used to mean leaving the
+ * site, so nothing recorded that an event ran. Attendance stands in for the
  * capacity badge, which means nothing once the room has emptied.
  */
-async function loadPast() {
-  if (!db) return [];
-
+async function loadEvents() {
   try {
-    const rows = await db.query.events.findMany({
-      where: { kind: "club", eventDate: { lt: startOfToday() } },
-      orderBy: (event, { desc }) => [desc(event.eventDate)],
-      limit: 20,
-      columns: listedColumns,
+    const { upcoming, past } = await publicClient(PublicSiteService).events({
+      since: timestampFromDate(startOfToday()),
     });
-    return await withCheckInCounts(db, rows);
+    const listed = (event: (typeof upcoming)[number]) => ({
+      id: event.id,
+      title: event.title,
+      description: event.description ?? null,
+      location: event.location ?? null,
+      eventDate: toDate(event.eventDate ?? 0),
+      maxCheckIns: event.maxCheckIns ?? null,
+      currentCheckIns: event.currentCheckIns,
+    });
+    return { upcoming: upcoming.map(listed), past: past.map(listed) };
   } catch (error) {
-    console.error("Failed to load past events", error);
-    return [];
+    return unreachable(error, "events", { upcoming: [], past: [] });
   }
 }
 
-type ListedEvent = Awaited<ReturnType<typeof loadUpcoming>>[number];
+type ListedEvent = Awaited<ReturnType<typeof loadEvents>>["upcoming"][number];
 
 function EventRow({ event, past }: { event: ListedEvent; past?: boolean }) {
   const { month, day } = eventDateParts(event.eventDate);
@@ -152,9 +125,8 @@ function EventRow({ event, past }: { event: ListedEvent; past?: boolean }) {
 
 export default async function EventsPage() {
   // Two independent reads; the slower one is the whole cost.
-  const [upcoming, past, sessions] = await Promise.all([
-    loadUpcoming(),
-    loadPast(),
+  const [{ upcoming, past }, sessions] = await Promise.all([
+    loadEvents(),
     loadBootcampSessions(currentTerm()),
   ]);
   const bootcamp = splitByDay(sessions, startOfToday());

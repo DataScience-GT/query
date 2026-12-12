@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { preload } from "react-dom";
-import { db } from "@query/db";
 import { ORG_NAME, SITE_ORIGIN } from "@query/core";
+import { loadUpcomingEdition } from "@/lib/upcoming-edition.server";
+import { toDate } from "@/lib/rpc/time";
 import { VENUE_TZ } from "@/lib/venue-time";
 import "./fonts.generated.css";
 import { FONT_PRELOADS } from "@/lib/fonts.generated";
@@ -13,41 +14,14 @@ import { firstParagraph } from "@/lib/first-paragraph";
 
 const URL = `${SITE_ORIGIN}/hacklytics`;
 
-/** Same editions the page itself renders from; a finished one only when none is ahead. */
-const AHEAD_STATUSES = ["announced", "open", "closed", "in_progress"] as const;
-
-const EDITION_COLUMNS = {
-  name: true,
-  description: true,
-  location: true,
-  startDate: true,
-  endDate: true,
-  status: true,
-  registrationDeadline: true,
-} as const;
-
 /**
  * The edition this page is about, read on the server so the title, the link
  * preview and the structured data below all describe the real row rather than
- * a copy that goes stale the moment an organiser edits it.
+ * a copy that goes stale the moment an organiser edits it. It is the same call
+ * the page makes, so one request to Go fills both. A failure reads as no edition.
  */
 async function currentEdition() {
-  if (!db) return null;
-  const ahead = await db.query.hackathons.findFirst({
-    where: {
-      status: { in: [...AHEAD_STATUSES] },
-      isPublic: true,
-    },
-    orderBy: { startDate: "asc" },
-    columns: EDITION_COLUMNS,
-  });
-  if (ahead) return ahead;
-
-  return db.query.hackathons.findFirst({
-    where: { status: "completed", isPublic: true },
-    orderBy: { startDate: "desc" },
-    columns: EDITION_COLUMNS,
-  });
+  return loadUpcomingEdition().catch(() => undefined);
 }
 
 // Read in Atlanta, not the server's UTC, or an evening start lands on the next
@@ -88,7 +62,7 @@ export async function generateMetadata(): Promise<Metadata> {
     };
   }
 
-  const dates = formatRange(edition.startDate, edition.endDate);
+  const dates = formatRange(toDate(edition.startDate), toDate(edition.endDate));
   const description =
     firstParagraph(edition.description) ??
     "Georgia Tech's data science hackathon, open to students nationwide.";
@@ -153,8 +127,8 @@ async function EventJsonLd() {
     "@context": "https://schema.org",
     "@type": "Event",
     name: edition.name,
-    startDate: edition.startDate.toISOString(),
-    endDate: edition.endDate.toISOString(),
+    startDate: toDate(edition.startDate).toISOString(),
+    endDate: toDate(edition.endDate).toISOString(),
     eventStatus: "https://schema.org/EventScheduled",
     eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
     description:
@@ -193,7 +167,7 @@ async function EventJsonLd() {
             priceCurrency: "USD",
             availability: "https://schema.org/InStock",
             ...(edition.registrationDeadline
-              ? { validThrough: edition.registrationDeadline.toISOString() }
+              ? { validThrough: toDate(edition.registrationDeadline).toISOString() }
               : {}),
           },
         }

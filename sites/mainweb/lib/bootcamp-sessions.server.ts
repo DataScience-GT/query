@@ -1,33 +1,31 @@
-import { db } from "@query/db";
+import { publicClient, unreachable } from "@/lib/rpc/public";
+import { toDate } from "@/lib/rpc/time";
 
-// qrCode is deliberately absent: publishing it would let anyone check
-// themselves in without being in the room.
-const listedColumns = {
-  id: true,
-  title: true,
-  location: true,
-  eventDate: true,
-  bootcampWeek: true,
-} as const;
+import { PublicSiteService } from "@query/contract/gen/query/v1/public_site_pb";
 
-export async function loadBootcampSessions(term: string) {
-  if (!db) return [];
+export type BootcampSession = {
+  id: string;
+  title: string;
+  location: string | null;
+  eventDate: Date;
+  bootcampWeek: number | null;
+};
 
-  // Same as /events: an unreachable database renders the empty state instead
-  // of failing the build or the revalidation.
+export async function loadBootcampSessions(
+  term: string,
+): Promise<BootcampSession[]> {
   try {
-    return await db.query.events.findMany({
-      where: { bootcampTerm: term, bootcampWeek: { isNotNull: true } },
-      orderBy: { eventDate: "asc" },
-      limit: 30,
-      columns: listedColumns,
+    const { items } = await publicClient(PublicSiteService).bootcampSessions({
+      term,
     });
+    return items.map((item) => ({
+      id: item.id,
+      title: item.title,
+      location: item.location ?? null,
+      eventDate: toDate(item.eventDate ?? 0),
+      bootcampWeek: item.bootcampWeek ?? null,
+    }));
   } catch (error) {
-    console.error("Failed to load bootcamp sessions", error);
-    return [];
+    return unreachable(error, "bootcamp sessions", []);
   }
 }
-
-export type BootcampSession = Awaited<
-  ReturnType<typeof loadBootcampSessions>
->[number];

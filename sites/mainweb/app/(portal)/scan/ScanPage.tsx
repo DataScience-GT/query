@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { trpc } from "@/lib/trpc";
 import { usePortalContext } from "@/lib/use-portal-context";
 import {
   body,
@@ -17,6 +16,8 @@ import {
 } from "@query/ui/classes";
 import { ScanAccess } from "@/components/portal/ScanAccess";
 import { DiscordCard } from "@/components/hackathon/DiscordCard";
+import { useQuery } from "@connectrpc/connect-query";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
 
 // Only scanners use the desk, so the page ships without it. It starts loading
 // as soon as the role is known, alongside the hackathon list it waits on.
@@ -52,10 +53,12 @@ export default function ScanPage() {
   // Hackers into an event, or judges and volunteers into the hackathon.
   const [desk, setDesk] = useState<"event" | "staff">("event");
 
-  const { data: hackathons, isLoading } = trpc.hackathon.list.useQuery(
+  const { data, isLoading } = useQuery(
+    HackathonService.method.list,
     {},
     { enabled: isScanner },
   );
+  const hackathons = data?.items;
 
   // The desk is for the edition running now. With exactly one, there is
   // nothing to choose.

@@ -1,6 +1,7 @@
 // Package auth tells the Go service who is calling. The Next server forwards the
-// Auth.js session token and Go reads the session row it names. Auth.js owns
-// sign-in and the session rows, and Go never writes them.
+// Auth.js session token and Go reads the session row it names. Auth.js runs
+// sign-in, and writes the session rows through rpc/authjs (AuthService, internal
+// only); this package only reads them.
 package auth
 
 // The headers the Next server sets on every call to Go. It drops any header with

@@ -1,10 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import type { RouterOutputs } from "@query/api";
 import { Plus } from "lucide-react";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import { Alert } from "@query/ui/Alert";
 import {
@@ -25,8 +22,18 @@ import { Checkbox } from "@query/ui/Checkbox";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
 import { EmptyState } from "@query/ui/EmptyState";
 import { Skeleton } from "@query/ui/Skeleton";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { PointsService } from "@query/contract/gen/query/v1/points_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import type { PointsServiceStoreItemsResponse } from "@query/contract/gen/query/v1/points_pb";
+import { errorText } from "@/lib/rpc/errors";
+import { Code } from "@connectrpc/connect";
 
-type Item = RouterOutputs["points"]["store"]["items"][number];
+type Item = PointsServiceStoreItemsResponse["items"][number];
 
 type ItemForm = {
   name: string;
@@ -51,7 +58,7 @@ function formFrom(item: Item): ItemForm {
     name: item.name,
     description: item.description ?? "",
     price: String(item.price),
-    stock: item.stock === null ? "" : String(item.stock),
+    stock: item.stock === undefined ? "" : String(item.stock),
     soldOut: item.soldOut,
     displayOrder: String(item.displayOrder),
   };
@@ -59,12 +66,13 @@ function formFrom(item: Item): ItemForm {
 
 /** Counted down to zero, or switched off by hand while nobody counts. */
 function soldOut(item: Item): boolean {
-  return item.stock === null ? item.soldOut : item.stock < 1;
+  return item.stock === undefined ? item.soldOut : item.stock < 1;
 }
 
 /** The store's polled catalog, shared with the sale station (same key). */
 export function useStoreItems(hackathonId: string) {
-  return trpc.points.store.items.useQuery(
+  return useQuery(
+    PointsService.method.storeItems,
     { hackathonId, includeArchived: true },
     { refetchInterval: 10_000 },
   );
@@ -77,7 +85,7 @@ export function useStoreItems(hackathonId: string) {
  */
 export function StoreItems({ hackathonId }: { hackathonId: string }) {
   const readOnly = useReadOnly();
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const items = useStoreItems(hackathonId);
 
   const [editing, setEditing] = useState<
@@ -85,46 +93,53 @@ export function StoreItems({ hackathonId }: { hackathonId: string }) {
   >(null);
   const [form, setForm] = useState<ItemForm>(emptyForm);
   const [rowError, setRowError] = useState<{
-    itemId: string;
+    itemId: string | undefined;
     message: string;
   } | null>(null);
 
-  const refresh = () => void utils.points.store.items.invalidate({ hackathonId });
+  const refresh = () =>
+    void queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: PointsService.method.storeItems,
+        input: { hackathonId },
+        cardinality: undefined,
+      }),
+    });
 
   const close = () => {
     setEditing(null);
     setForm(emptyForm);
   };
 
-  const create = trpc.points.store.createItem.useMutation({
+  const create = useMutation(PointsService.method.storeCreateItem, {
     onSuccess: () => {
       refresh();
       close();
     },
   });
-  const update = trpc.points.store.updateItem.useMutation({
+  const update = useMutation(PointsService.method.storeUpdateItem, {
     onSuccess: () => {
       refresh();
       close();
     },
   });
   // Archive, restore and the sold-out switch, from the row.
-  const quickUpdate = trpc.points.store.updateItem.useMutation({
+  const quickUpdate = useMutation(PointsService.method.storeUpdateItem, {
     onSuccess: refresh,
     onError: (error, variables) => {
       setRowError({
         itemId: variables.itemId,
-        message: trpcErrorMessage(error, "Couldn't change this item."),
+        message: errorText(error) || "Couldn't change this item.",
       });
       refresh();
     },
   });
-  const remove = trpc.points.store.deleteItem.useMutation({
+  const remove = useMutation(PointsService.method.storeDeleteItem, {
     onSuccess: refresh,
     onError: (error, variables) =>
       setRowError({
         itemId: variables.itemId,
-        message: trpcErrorMessage(error, "Couldn't delete this item."),
+        message: errorText(error) || "Couldn't delete this item.",
       }),
   });
 
@@ -147,18 +162,18 @@ export function StoreItems({ hackathonId }: { hackathonId: string }) {
   const reloadEditing = async () => {
     if (!editing?.itemId) return;
     const fresh = await items.refetch();
-    const item = fresh.data?.find((row) => row.id === editing.itemId);
+    const item = fresh.data?.items.find((row) => row.id === editing.itemId);
     if (item) openEdit(item);
     else close();
   };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    const stock = form.stock.trim() === "" ? undefined : Number(form.stock);
     const fields = {
       name: form.name,
       description: form.description,
       price: Number(form.price),
-      stock: form.stock.trim() === "" ? null : Number(form.stock),
       soldOut: form.soldOut,
       displayOrder: Number(form.displayOrder) || 0,
     };
@@ -168,13 +183,18 @@ export function StoreItems({ hackathonId }: { hackathonId: string }) {
         itemId: editing.itemId,
         revision: editing.revision,
         ...fields,
+        // Blank stops counting; a number counts down from it.
+        stock:
+          stock === undefined
+            ? { case: "stockUncounted", value: {} }
+            : { case: "stockCount", value: stock },
       });
     } else {
-      create.mutate({ hackathonId, ...fields });
+      create.mutate({ hackathonId, ...fields, stock });
     }
   };
 
-  const all = items.data ?? [];
+  const all = items.data?.items ?? [];
   const editedNow =
     editing?.itemId != null
       ? all.find((row) => row.id === editing.itemId)
@@ -185,7 +205,7 @@ export function StoreItems({ hackathonId }: { hackathonId: string }) {
     !!editedNow &&
     editedNow.revision !== editing.revision;
   const formError = create.error ?? update.error;
-  const conflict = update.error?.data?.code === "CONFLICT";
+  const conflict = update.error?.code === Code.AlreadyExists;
   const pending = create.isPending || update.isPending;
   const counted = form.stock.trim() !== "";
 
@@ -319,7 +339,8 @@ export function StoreItems({ hackathonId }: { hackathonId: string }) {
             {formError && (
               <div className="flex flex-wrap items-center gap-3 border-l-2 border-[var(--danger)] pl-3">
                 <Alert>
-                  {trpcErrorMessage(formError, "Couldn't save this item.")}
+                  {(formError ? errorText(formError) : "") ||
+                    "Couldn't save this item."}
                 </Alert>
                 {conflict && (
                   <button
@@ -367,8 +388,9 @@ export function StoreItems({ hackathonId }: { hackathonId: string }) {
         <Skeleton className="h-32" />
       ) : items.isError && !items.data ? (
         <Alert>
-          {trpcErrorMessage(items.error, "Couldn't load the catalog.")} It
-          retries every few seconds.
+          {(items.error ? errorText(items.error) : "") ||
+            "Couldn't load the catalog."}{" "}
+          It retries every few seconds.
         </Alert>
       ) : all.length === 0 ? (
         <EmptyState className="border-t border-[var(--border-subtle)] pt-5">
@@ -381,7 +403,9 @@ export function StoreItems({ hackathonId }: { hackathonId: string }) {
             <li
               key={item.id}
               className={`border-b border-[var(--border-subtle)] py-4 ${
-                editing?.itemId === item.id ? "border-l-2 border-l-accent pl-4" : ""
+                editing?.itemId === item.id
+                  ? "border-l-2 border-l-accent pl-4"
+                  : ""
               }`}
             >
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -402,7 +426,7 @@ export function StoreItems({ hackathonId }: { hackathonId: string }) {
                   </p>
                   <p className={`mt-0.5 tabular-nums ${meta}`}>
                     {pointsLabel(item.price)} ·{" "}
-                    {item.stock === null
+                    {item.stock === undefined
                       ? "Stock not counted"
                       : `${item.stock} left`}{" "}
                     · Position {item.displayOrder}
@@ -423,7 +447,7 @@ export function StoreItems({ hackathonId }: { hackathonId: string }) {
                   >
                     Edit
                   </button>
-                  {item.stock === null && !item.archived && (
+                  {item.stock === undefined && !item.archived && (
                     <button
                       type="button"
                       onClick={() => {
@@ -463,9 +487,9 @@ export function StoreItems({ hackathonId }: { hackathonId: string }) {
                     type="button"
                     onClick={async () => {
                       if (
-                        !await confirmDialog(
+                        !(await confirmDialog(
                           `Delete ${item.name}? This cannot be undone. Items that have sold can only be archived.`,
-                        )
+                        ))
                       )
                         return;
                       setRowError(null);

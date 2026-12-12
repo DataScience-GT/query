@@ -1,8 +1,9 @@
 "use client";
 
-import { trpc } from "@/lib/trpc";
 import { body } from "@query/ui/classes";
 import { clockTime, deskMeta, deskStatus } from "./desk";
+import { useQuery } from "@connectrpc/connect-query";
+import { JudgingDeskService } from "@query/contract/gen/query/v1/judging_desk_pb";
 
 /**
  * Messages from organisers: the edition-wide one and the judge's room's.
@@ -16,12 +17,13 @@ export function DeskAnnouncements({
   hackathonId: string;
   urgentOnly?: boolean;
 }) {
-  const { data } = trpc.judging.desk.announcements.useQuery(
+  const { data } = useQuery(
+    JudgingDeskService.method.announcements,
     { hackathonId },
     { refetchInterval: 30_000 },
   );
 
-  const shown = (data ?? [])
+  const shown = (data?.items ?? [])
     .filter((a) => !urgentOnly || a.isUrgent)
     .sort((a, b) => Number(b.isUrgent) - Number(a.isUrgent));
   if (shown.length === 0) return null;

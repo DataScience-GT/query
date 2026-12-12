@@ -2,14 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import type { PortalContext } from "@query/api";
-import { trpc } from "@/lib/trpc";
 import { portalContextQueryOptions } from "@/lib/query-client";
+import { useQuery, createConnectQueryKey } from "@connectrpc/connect-query";
+import { UserService } from "@query/contract/gen/query/v1/user_pb";
+import { useQueryClient } from "@tanstack/react-query";
 
 export function usePortalContext() {
   const { data: session, status } = useSession();
 
-  return trpc.user.getPortalContext.useQuery(undefined, {
+  return useQuery(UserService.method.getPortalContext, undefined, {
     ...portalContextQueryOptions,
     enabled: status === "authenticated" && !!session,
   });
@@ -21,11 +22,16 @@ export function usePortalContext() {
  * refreshes the route too.
  */
 export function useInvalidatePortalContext() {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const router = useRouter();
   return () => {
     router.refresh();
-    return utils.user.getPortalContext.invalidate();
+    return queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: UserService.method.getPortalContext,
+        cardinality: undefined,
+      }),
+    });
   };
 }
 
@@ -33,7 +39,9 @@ export function useInvalidatePortalContext() {
  * Who may open the admin pages: staff, plus read-only bug testers. Writes are
  * refused by the API for bug testers, so this only decides what renders.
  */
-export function canViewAdmin(ctx: PortalContext | undefined | null) {
+export function canViewAdmin(
+  ctx: { isAdmin?: boolean; isBugTester?: boolean } | undefined | null,
+) {
   return !!ctx?.isAdmin || !!ctx?.isBugTester;
 }
 

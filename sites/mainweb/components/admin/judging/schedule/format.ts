@@ -1,20 +1,67 @@
-import type { RouterInputs, RouterOutputs } from "@query/api";
 import type { Tone } from "@query/ui/classes";
 import { toInputDate } from "@/components/admin/hackathons/constants";
+import { toDate } from "@/lib/rpc/time";
+import type { MessageInitShape } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import type {
+  JudgingScheduleServiceTimingSchema,
+  JudgingScheduleServiceSuggestedTiming,
+  JudgingScheduleServiceGetResponse,
+  JudgingScheduleServicePreviewResponse,
+  JudgingScheduleServicePreviewCpsatResponse,
+  JudgingScheduleServiceSolveCpsatResponse,
+} from "@query/contract/gen/query/v1/judging_schedule_pb";
 
-export type Timing = RouterInputs["judging"]["schedule"]["preview"]["timing"];
-export type ScheduleBoard = RouterOutputs["judging"]["schedule"]["get"];
-export type PreviewResult = RouterOutputs["judging"]["schedule"]["preview"];
-export type SolvedPreview = Extract<PreviewResult, { ok: true }>;
-/** What preview says when the built-in solver found no schedule. */
-export type MissedPreview = Extract<PreviewResult, { ok: false }>;
+type TimingInit = MessageInitShape<typeof JudgingScheduleServiceTimingSchema>;
+/** The timing as the planner holds it, the window as Dates. Requests take `timingInit`. */
+export type Timing = Omit<
+  TimingInit,
+  "windowStart" | "windowEnd" | "$typeName" | "$unknown"
+> & {
+  windowStart: Date;
+  windowEnd: Date;
+};
+export type ScheduleBoard = JudgingScheduleServiceGetResponse;
+export type PreviewResult = JudgingScheduleServicePreviewResponse;
 /** A CP-SAT schedule the server checked, from its own run or an upload. */
-export type CpsatPreview = RouterOutputs["judging"]["schedule"]["previewCpsat"];
+export type CpsatPreview =
+  | JudgingScheduleServicePreviewCpsatResponse
+  | JudgingScheduleServiceSolveCpsatResponse;
 /** The schedule CP-SAT built as the backup, with the solution saveCpsat reads. */
-export type BackupPreview = RouterOutputs["judging"]["schedule"]["solveCpsat"];
+export type BackupPreview = JudgingScheduleServiceSolveCpsatResponse;
 /** What the in-app preview and a CP-SAT result both show. */
-export type PlanPreview = Omit<SolvedPreview, "proven" | "advice" | "solver">;
+export type PlanPreview = Pick<
+  PreviewResult,
+  | "slots"
+  | "slotMinutes"
+  | "presentations"
+  | "projects"
+  | "rooms"
+  | "tables"
+  | "roomsLeftOut"
+  | "relaxed"
+  | "summary"
+  | "appointments"
+  | "reducedBreaks"
+>;
 export type AppointmentStatus = ScheduleBoard["appointments"][number]["status"];
+
+/** CP-SAT built this schedule, as the backup: only its result carries the solution. */
+export const isBackup = (
+  result: PreviewResult | BackupPreview,
+): result is BackupPreview => result.solver === "cp-sat";
+
+/** Go always sets a timestamp the board shows; an absent one reads as the epoch. */
+export const dateOf = (timestamp: Timestamp | undefined) =>
+  timestamp ? toDate(timestamp) : new Date(0);
+
+/** The timing as a request carries it: the window as Timestamps. */
+export const timingInit = (timing: Timing): TimingInit => ({
+  ...timing,
+  windowStart: timestampFromDate(timing.windowStart),
+  windowEnd: timestampFromDate(timing.windowEnd),
+});
 
 /** The timing form as typed: datetime-local strings and minute counts. */
 export type TimingFields = {
@@ -39,10 +86,12 @@ export const DEFAULT_FIELDS: TimingFields = {
   crossBuildingBreakMinutes: "20",
 };
 
-export function fieldsFromTiming(timing: Required<Timing>): TimingFields {
+export function fieldsFromTiming(
+  timing: Omit<JudgingScheduleServiceSuggestedTiming, "$typeName" | "$unknown">,
+): TimingFields {
   return {
-    windowStart: toInputDate(timing.windowStart),
-    windowEnd: toInputDate(timing.windowEnd),
+    windowStart: toInputDate(dateOf(timing.windowStart)),
+    windowEnd: toInputDate(dateOf(timing.windowEnd)),
     setupMinutes: String(timing.setupMinutes),
     judgingMinutes: String(timing.judgingMinutes),
     teardownMinutes: String(timing.teardownMinutes),

@@ -1,66 +1,47 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type * as Throttle from "@query/db/services/auth-throttle";
+import { AuthIssueOutcome } from "@query/contract/gen/query/v1/authjs_pb";
 
 const state = vi.hoisted(() => ({
-  // Committed slot counts; a transaction works on a copy and commits on success.
-  committed: {} as Record<string, number>,
-  caps: {} as Record<string, number>,
-  inserts: 0,
-  dbCalls: 0,
+  // What the next IssueCode answers, as Go would.
+  outcome: 1 as number,
+  issued: [] as { identifier: string; code: string; clientIp?: string }[],
+  discarded: [] as { identifier: string; code: string }[],
   cleared: [] as string[],
+  claimed: [] as string[],
+  clearError: null as unknown,
+  claimError: null as unknown,
   // What the next send throws, when a test wants the provider to refuse.
   sendError: null as unknown,
   mail: [] as { subject: string; text: string; html: string }[],
 }));
 
+vi.stubEnv("BACKEND_URL", "http://localhost:8080");
 vi.mock("@query/core", () => ({ NOREPLY_EMAIL: "n@x.test", ORG_NAME_SPOKEN: "Org" }));
 vi.mock("@query/core/server", () => ({ siteOrigin: () => "https://query.example" }));
-vi.mock("@query/db/services/membership", () => ({
-  linkPaidPaymentByVerifiedEmail: async () => undefined,
-}));
-vi.mock("@query/db/services/auth-throttle", async (importOriginal) => ({
-  // The caps and how a request maps onto them are the real ones.
-  ...(await importOriginal<typeof Throttle>()),
-  CODES_PER_IDENTIFIER_PER_HOUR: 5,
-  GLOBAL_CODES_PER_HOUR: 300,
-  GLOBAL_THROTTLE_KEY: "*global*",
-  isLockedOut: async () => false,
-  clearFailures: async (_tx: unknown, identifier: string) => {
-    state.cleared.push(identifier);
-  },
-  takeCodeSlot: async (
-    tx: { slots: Record<string, number> },
-    key: string,
-    max: number,
-  ) => {
-    const used = tx.slots[key] ?? 0;
-    if (used >= max) return false;
-    tx.slots[key] = used + 1;
-    return true;
-  },
-}));
-vi.mock("@query/db", () => ({
-  db: {
-    transaction: async (fn: (tx: unknown) => Promise<boolean>) => {
-      state.dbCalls += 1;
-      const slots = { ...state.committed };
-      const tx = {
-        slots,
-        execute: async (query: unknown) => {
-          const text = JSON.stringify(query);
-          if (text.includes("INSERT INTO")) state.inserts += 1;
-          return { rows: [] };
-        },
-      };
-      const result = await fn(tx);
-      state.committed = slots;
-      return result;
+vi.mock("./backend", () => ({
+  authService: () => ({
+    issueCode: async (request: {
+      identifier: string;
+      code: string;
+      clientIp?: string;
+    }) => {
+      state.issued.push(request);
+      return { outcome: state.outcome };
     },
-    execute: async () => {
-      state.dbCalls += 1;
-      return { rows: [] };
+    discardCode: async (request: { identifier: string; code: string }) => {
+      state.discarded.push(request);
     },
-  },
+    clearFailures: async ({ email }: { email: string }) => {
+      if (state.clearError) throw state.clearError;
+      state.cleared.push(email);
+    },
+  }),
+  signInService: () => ({
+    claimPayments: async ({ userId }: { userId: string }) => {
+      if (state.claimError) throw state.claimError;
+      state.claimed.push(userId);
+    },
+  }),
 }));
 vi.mock("nodemailer", () => ({
   createTransport: () => ({
@@ -104,33 +85,79 @@ const send = (identifier: string) => {
   return fn({ identifier, provider: { server: {}, from: "n@x.test" } });
 };
 
-describe("email code send throttle", () => {
+describe("email code send, as Go answers it", () => {
   beforeEach(() => {
-    state.committed = {};
-    state.inserts = 0;
+    state.outcome = AuthIssueOutcome.CODE;
+    state.issued = [];
+    state.discarded = [];
+    state.mail.length = 0;
   });
 
-  it("does not spend global slots once an address is past its own cap", async () => {
-    for (let i = 0; i < 5; i += 1) await send("a@x.test");
-    expect(state.committed["*global*"]).toBe(5);
+  it("asks Go for a slot with the code it will mail and the client's address", async () => {
+    const result = await runCodeRequest("203.0.113.9", () => send("a@x.test"));
 
-    // Five codes sent; every further post for this address is refused.
-    for (let i = 0; i < 20; i += 1) await send("a@x.test");
-    expect(state.committed["*global*"]).toBe(5);
-    expect(state.committed["a@x.test"]).toBe(5);
-    expect(state.inserts).toBe(5);
+    const [issued] = state.issued;
+    expect(issued).toMatchObject({
+      identifier: "a@x.test",
+      clientIp: "203.0.113.9",
+    });
+    expect(issued?.code).toMatch(/^\d{6}$/);
+    expect(state.mail[0]?.text).toContain(`code is: ${issued?.code}`);
+    expect(result).toMatchObject({ busy: false, linkOnly: false });
   });
 
-  it("rolls back the address slot when the global cap refuses", async () => {
-    state.committed = { "*global*": 300 };
-    await send("b@x.test");
-    expect(state.committed["b@x.test"]).toBeUndefined();
+  it("sends nothing and says codes are busy when a cap refuses", async () => {
+    state.outcome = AuthIssueOutcome.BUSY;
+
+    const result = await runCodeRequest("203.0.113.9", () => send("b@x.test"));
+
+    expect(state.mail).toHaveLength(0);
+    expect(result).toMatchObject({ busy: true, linkOnly: false });
+  });
+
+  it("sends nothing, and nothing is wrong, for a repeat inside the minute", async () => {
+    state.outcome = AuthIssueOutcome.RECENT;
+
+    const result = await runCodeRequest("203.0.113.9", () => send("c@x.test"));
+
+    expect(state.mail).toHaveLength(0);
+    expect(result).toMatchObject({ busy: false, linkOnly: false });
+  });
+
+  it("emails a link, and no code, to an address locked out of codes", async () => {
+    state.outcome = AuthIssueOutcome.LINK;
+
+    const result = await runCodeRequest("203.0.113.9", () => send("d@x.test"));
+
+    const [message] = state.mail;
+    expect(message?.text).toMatch(/Use this link to sign in/);
+    expect(message?.text).not.toMatch(/\b\d{6}\b/);
+    expect(message?.subject).not.toMatch(/\b\d{6}\b/);
+    expect(result).toMatchObject({ linkOnly: true });
+  });
+
+  it("takes the code back when it could not be sent, but not a link", async () => {
+    state.sendError = new Error("down");
+    await expect(
+      runCodeRequest("203.0.113.9", () => send("e@x.test")),
+    ).rejects.toThrow("Failed to send verification email");
+    expect(state.discarded).toEqual([
+      { identifier: "e@x.test", code: state.issued[0]?.code },
+    ]);
+
+    state.discarded = [];
+    state.outcome = AuthIssueOutcome.LINK;
+    await expect(
+      runCodeRequest("203.0.113.9", () => send("e@x.test")),
+    ).rejects.toThrow("Failed to send verification email");
+    expect(state.discarded).toEqual([]);
+    state.sendError = null;
   });
 });
 
 describe("the sign-in code email", () => {
   beforeEach(() => {
-    state.committed = {};
+    state.outcome = AuthIssueOutcome.CODE;
     state.mail.length = 0;
   });
 
@@ -152,7 +179,7 @@ describe("the sign-in code email", () => {
 
 describe("email code send when the mail account refuses", () => {
   beforeEach(() => {
-    state.committed = {};
+    state.outcome = AuthIssueOutcome.CODE;
   });
   afterEach(() => {
     state.sendError = null;
@@ -200,6 +227,9 @@ describe("email code send when the mail account refuses", () => {
 describe("a successful sign-in", () => {
   beforeEach(() => {
     state.cleared = [];
+    state.claimed = [];
+    state.clearError = null;
+    state.claimError = null;
   });
 
   it("lifts the address's lock on code guesses, whichever way it signed in", async () => {
@@ -210,13 +240,34 @@ describe("a successful sign-in", () => {
       });
     }
 
-    expect(state.cleared).toEqual(["mixed.case@x.test", "mixed.case@x.test"]);
+    // Go folds the spelling, the way the code route keys its rows.
+    expect(state.cleared).toEqual([" Mixed.Case@X.test ", " Mixed.Case@X.test "]);
   });
 
-  it("clears nothing for a sign-in that carries no address", async () => {
+  it("claims a paid payment for the user", async () => {
+    await onSignIn({ user: { id: "u1", email: "m@x.test" }, account: {} });
+
+    expect(state.claimed).toEqual(["u1"]);
+  });
+
+  it("never lets either step break the sign-in, or stop the other", async () => {
+    state.clearError = new Error("down");
+    await expect(
+      onSignIn({ user: { id: "u1", email: "m@x.test" }, account: {} }),
+    ).resolves.toBeUndefined();
+    expect(state.claimed).toEqual(["u1"]);
+
+    state.claimError = new Error("down");
+    await expect(
+      onSignIn({ user: { id: "u1", email: "m@x.test" }, account: {} }),
+    ).resolves.toBeUndefined();
+  });
+
+  it("does nothing for a sign-in that carries no address", async () => {
     await onSignIn({ user: { id: "u1", email: undefined }, account: {} });
 
     expect(state.cleared).toEqual([]);
+    expect(state.claimed).toEqual([]);
   });
 });
 
@@ -224,7 +275,8 @@ describe("Discord sign-in", () => {
   const discord = { provider: "discord", access_token: "t" };
 
   beforeEach(() => {
-    state.dbCalls = 0;
+    state.cleared = [];
+    state.claimed = [];
   });
 
   it("accepts a profile whose email Discord has verified", async () => {
@@ -257,21 +309,17 @@ describe("Discord sign-in", () => {
 
   // Roles come only from /api/discord/connect after acceptance. A login holds an
   // `identify email` token, so the sign-in path may not call Discord or touch
-  // the database itself; Auth.js's adapter does the account row afterwards.
-  it("calls no Discord API and writes nothing of its own", async () => {
+  // the backend itself; Auth.js's adapter does the account row afterwards.
+  it("calls no Discord API and, in the sign-in callback, writes nothing", async () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
     try {
       await signInCallback(discord, { verified: true, email: "m@x.test" });
-      await onSignIn({
-        user: { id: "u1", email: "m@x.test", name: "M" },
-        account: discord,
-        isNewUser: true,
-      });
     } finally {
       vi.unstubAllGlobals();
     }
     expect(fetchSpy).not.toHaveBeenCalled();
-    expect(state.dbCalls).toBe(0);
+    expect(state.cleared).toEqual([]);
+    expect(state.claimed).toEqual([]);
   });
 });

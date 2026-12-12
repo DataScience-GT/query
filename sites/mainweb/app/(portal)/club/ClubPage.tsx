@@ -1,6 +1,8 @@
 "use client";
 
 import { venueFormat } from "@/lib/venue-time";
+import { toDate } from "@/lib/rpc/time";
+import type { DateLike } from "@/lib/rpc/time";
 import { useEffect, useState } from "react";
 import { loginHref } from "@/lib/safe-callback";
 import Image from "next/image";
@@ -9,7 +11,6 @@ import { useRouter } from "next/navigation";
 import { LoadingScreen } from "@/components/portal/LoadingScreen";
 import { MemberPassCard } from "@/components/portal/MemberPassCard";
 import { useEventCheckIn } from "@/components/portal/EventCheckIn";
-import { trpc } from "@/lib/trpc";
 import { useSession } from "next-auth/react";
 import { QrCode } from "lucide-react";
 import {
@@ -29,17 +30,26 @@ import {
   textLink,
 } from "@query/ui/classes";
 import { EmptyState } from "@query/ui/EmptyState";
+import { useQuery } from "@connectrpc/connect-query";
+import { UserService } from "@query/contract/gen/query/v1/user_pb";
+import { MemberService } from "@query/contract/gen/query/v1/member_pb";
+import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
 
 type Tab = "general" | "history" | "status";
 
-const eventWhen = (date: Date | string) =>
-  venueFormat(date, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+const eventWhen = (date?: DateLike) =>
+  date
+    ? venueFormat(date, {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      })
+    : "";
+
+const eventTime = (event: { eventDate?: DateLike }) =>
+  event.eventDate ? toDate(event.eventDate).getTime() : 0;
 
 const statusRow =
   "grid grid-cols-1 gap-1 border-b border-[var(--border-subtle)] py-3.5 sm:grid-cols-[200px_1fr] sm:gap-6";
@@ -49,33 +59,46 @@ export default function ClubPage() {
   const router = useRouter();
   const checkIn = useEventCheckIn();
 
-  const { data: userData } = trpc.user.me.useQuery(undefined, {
+  const { data: userData } = useQuery(UserService.method.me, undefined, {
     enabled: !!session,
   });
-  const { data: memberStatus } = trpc.member.checkStatus.useQuery(undefined, {
-    enabled: !!session,
-  });
-  const { data: myStats } = trpc.events.myStats.useQuery(undefined, {
-    enabled: !!session,
-  });
-  const { data: myEvents } = trpc.events.myEvents.useQuery(undefined, {
-    enabled: !!session,
-  });
+  const { data: memberStatus } = useQuery(
+    MemberService.method.checkStatus,
+    undefined,
+    {
+      enabled: !!session,
+    },
+  );
+  const { data: myStats } = useQuery(
+    ClubEventService.method.myStats,
+    undefined,
+    {
+      enabled: !!session,
+    },
+  );
+  const { data: myEvents } = useQuery(
+    ClubEventService.method.myEvents,
+    undefined,
+    {
+      enabled: !!session,
+    },
+  );
   // Members could see what they had already attended but never what was
   // coming, so the portal gave no reason to open it between meetings.
-  const { data: allEvents } = trpc.events.list.useQuery(undefined, {
-    enabled: !!session,
-  });
+  const { data: allEvents } = useQuery(
+    ClubEventService.method.list,
+    undefined,
+    {
+      enabled: !!session,
+    },
+  );
 
   // Sessions are for enrolled members and are listed on /club/bootcamp.
-  const upcomingEvents = (allEvents ?? [])
+  const upcomingEvents = (allEvents?.items ?? [])
     .filter((event) => event.kind === "club")
     // oxlint-disable-next-line react/purity
-    .filter((event) => new Date(event.eventDate) >= new Date())
-    .sort(
-      (a, b) =>
-        new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime(),
-    )
+    .filter((event) => eventTime(event) >= new Date().getTime())
+    .sort((a, b) => eventTime(a) - eventTime(b))
     .slice(0, 5);
 
   const [activeTab, setActiveTab] = useState<Tab>("general");
@@ -282,7 +305,7 @@ export default function ClubPage() {
           {activeTab === "history" && (
             <section className="max-w-3xl">
               <h2 className={sectionTitle}>Attendance history</h2>
-              {!myEvents || myEvents.length === 0 ? (
+              {!myEvents || myEvents.items.length === 0 ? (
                 <div className="mt-3">
                   <p className={body}>
                     You haven&apos;t checked into any events yet. When you do,
@@ -298,21 +321,23 @@ export default function ClubPage() {
                 </div>
               ) : (
                 <ul className="mt-3 border-t border-[var(--border-subtle)]">
-                  {myEvents.map((checkIn) => (
+                  {myEvents.items.map((checkIn) => (
                     <li
                       key={checkIn.id}
                       className="flex flex-col gap-2 border-b border-[var(--border-subtle)] py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
                     >
                       <div className="min-w-0">
                         <p className="text-[15px] font-semibold text-[var(--text-primary)]">
-                          {checkIn.event.title}
+                          {checkIn.event?.title}
                         </p>
                         <p className={`${meta} mt-0.5`}>
-                          {checkIn.event.kind === "bootcamp"
+                          {checkIn.event?.kind === "bootcamp"
                             ? "Bootcamp · "
                             : ""}
-                          {venueFormat(checkIn.checkedInAt)}
-                          {checkIn.event.location
+                          {checkIn.checkedInAt
+                            ? venueFormat(checkIn.checkedInAt)
+                            : ""}
+                          {checkIn.event?.location
                             ? ` · ${checkIn.event.location}`
                             : ""}
                         </p>

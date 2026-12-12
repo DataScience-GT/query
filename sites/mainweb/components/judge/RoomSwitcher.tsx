@@ -1,8 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { Alert } from "@query/ui/Alert";
 import { btnSecondary, sectionRule, textLink } from "@query/ui/classes";
 import {
@@ -12,6 +10,14 @@ import {
   roomPlace,
   stationGroups,
 } from "./desk";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { JudgingDeskService } from "@query/contract/gen/query/v1/judging_desk_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
 
 /**
  * Where a member judge says they are sitting. Organisers schedule by room, so
@@ -26,36 +32,66 @@ export function RoomSwitcher({
   /** After a move, with whether the judge changed rooms at all. */
   onDone: (moved: boolean) => void;
 }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   // Shown beside the control that failed: Leave sits below a long list.
   const [error, setError] = useState<{
     from: "join" | "leave";
     text: string;
   } | null>(null);
-  const rooms = trpc.judging.desk.rooms.useQuery({ hackathonId });
+  const rooms = useQuery(JudgingDeskService.method.rooms, { hackathonId });
 
   const settle = async () => {
     await Promise.all([
-      utils.judging.desk.context.invalidate({ hackathonId }),
-      utils.judging.desk.rooms.invalidate({ hackathonId }),
-      utils.judging.desk.projects.invalidate({ hackathonId }),
-      utils.judging.desk.itinerary.invalidate({ hackathonId }),
-      utils.judging.desk.announcements.invalidate({ hackathonId }),
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: JudgingDeskService.method.context,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: JudgingDeskService.method.rooms,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: JudgingDeskService.method.projects,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: JudgingDeskService.method.itinerary,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: JudgingDeskService.method.announcements,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      }),
     ]);
     onDone(true);
   };
-  const onError =
-    (from: "join" | "leave") => (e: Parameters<typeof trpcErrorMessage>[0]) =>
-      setError({
-        from,
-        text: trpcErrorMessage(e, "The move did not go through. Try again."),
-      });
+  const onError = (from: "join" | "leave") => (e: unknown) =>
+    setError({
+      from,
+      text:
+        (e ? errorText(e) : "") || "The move did not go through. Try again.",
+    });
 
-  const join = trpc.judging.desk.joinRoom.useMutation({
+  const join = useMutation(JudgingDeskService.method.joinRoom, {
     onSuccess: settle,
     onError: onError("join"),
   });
-  const leave = trpc.judging.desk.leaveRoom.useMutation({
+  const leave = useMutation(JudgingDeskService.method.leaveRoom, {
     onSuccess: settle,
     onError: onError("leave"),
   });
@@ -94,7 +130,8 @@ export function RoomSwitcher({
         </p>
       ) : rooms.error ? (
         <Alert size={13} className="mt-3">
-          {trpcErrorMessage(rooms.error, "Rooms and tables did not load.")}{" "}
+          {(rooms.error ? errorText(rooms.error) : "") ||
+            "Rooms and tables did not load."}{" "}
           Close this and try again.
         </Alert>
       ) : rooms.data.rooms.length === 0 ? (

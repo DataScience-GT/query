@@ -82,8 +82,12 @@ func TestMigrateOnADrizzleDatabase(t *testing.T) {
 	if err := run(t.Context(), []string{"migrate", "adopt"}, &out); err != nil {
 		t.Fatalf("migrate adopt: %v", err)
 	}
+	// Adopt records only the baseline: the first up applies what came after it.
+	if err := run(t.Context(), []string{"migrate", "up"}, &out); err != nil {
+		t.Fatalf("migrate up after adopt: %v", err)
+	}
 	out.Reset()
 	if err := run(t.Context(), []string{"migrate", "up"}, &out); err != nil || !strings.Contains(out.String(), "no pending migrations") {
-		t.Fatalf("migrate up after adopt = %v, %q, want nothing to apply", err, out.String())
+		t.Fatalf("second migrate up = %v, %q, want nothing to apply", err, out.String())
 	}
 }

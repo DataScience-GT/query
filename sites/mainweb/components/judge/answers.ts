@@ -5,10 +5,10 @@ export type Answer = { value: string; isPublic: boolean };
 
 export type RubricLine = {
   id: string;
-  kind: "rating" | "response";
+  kind: string;
   label: string;
   required: boolean;
-  visibility: "public" | "optional" | "private" | null;
+  visibility?: string | null;
 };
 
 /** The answers that belong to the rubric as it stands now. */

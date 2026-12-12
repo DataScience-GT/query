@@ -16,7 +16,7 @@ export function GET() {
       version: process.env.NEXT_PUBLIC_APP_VERSION,
       commit: process.env.NEXT_PUBLIC_APP_COMMIT,
       // Whether shared Redis is configured, read from env: no network call, and
-      // not an import of @query/api, which would pull the database in here.
+      // not a backend call.
       // Mirrors redisStartsAt: before UPSTASH_REDIS_FROM, still memory.
       cache:
         process.env.UPSTASH_REDIS_REST_URL &&

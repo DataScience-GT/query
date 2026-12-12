@@ -1,0 +1,409 @@
+syntax = "proto3";
+
+package query.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "query/v1/options.proto";
+
+// JudgingHackerService is a hacker's side of judging: claiming a place on a
+// project's team, the project's itinerary and the feedback judges shared, plus the
+// organiser's view of claims and the emails that send them (tRPC judging.hacker.*).
+//
+// The hacker methods are ACCESS_SIGNED_IN, and all but MyClaim need a hacker the
+// event has checked in. ClaimByEmail, ClaimByToken and Invite also refuse a caller
+// whose email is banned from hackathons, as the tRPC notHackathonBanned procedures
+// did, and take the edition's config lock first, so claims and invites run one at a
+// time. The organiser methods are ACCESS_ADMIN. Every write sweeps the judging
+// cache namespace, as the tRPC fallback did.
+service JudgingHackerService {
+  // MyClaim is where the caller stands: checked in or not, the project they hold a
+  // place on (with its team, unless organisers switched to emergency mode), and,
+  // until they hold one, the places listed under their own email that they can
+  // claim in one click (judging.hacker.myClaim).
+  rpc MyClaim(JudgingHackerServiceMyClaimRequest) returns (JudgingHackerServiceMyClaimResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // ClaimByEmail is the one-click path: a place listed under the caller's own email
+  // (judging.hacker.claimByEmail).
+  rpc ClaimByEmail(JudgingHackerServiceClaimByEmailRequest) returns (JudgingHackerServiceClaimByEmailResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // PreviewClaim is what a claim link would claim, shown before the hacker confirms
+  // (judging.hacker.previewClaim). Names only: a forwarded link must not hand out
+  // the team's email addresses. refusal is the sentence the confirm would fail with,
+  // if it would.
+  rpc PreviewClaim(JudgingHackerServicePreviewClaimRequest) returns (JudgingHackerServicePreviewClaimResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // ClaimByToken claims the place a claim link names (judging.hacker.claimByToken).
+  rpc ClaimByToken(JudgingHackerServiceClaimByTokenRequest) returns (JudgingHackerServiceClaimByTokenResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // Invite adds a checked-in teammate by the email they sign in with
+  // (judging.hacker.invite). The teammate gets a place on the team list and a claim
+  // link; the place is theirs once they open it, or claim it from their Judging tab,
+  // since the email matches. Ten invitations a minute per user.
+  rpc Invite(JudgingHackerServiceInviteRequest) returns (JudgingHackerServiceInviteResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // Itinerary is the project's challenges always, and its rooms, times and statuses
+  // once organisers publish the itinerary (judging.hacker.itinerary). In emergency
+  // mode, with the itinerary published, any checked-in hacker can look up any
+  // project, found through SearchProjects, because claims may be what broke.
+  rpc Itinerary(JudgingHackerServiceItineraryRequest) returns (JudgingHackerServiceItineraryResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // Feedback is the written feedback on the caller's project (judging.hacker.feedback):
+  // public responses that exist, from evaluations that hold every rating, the ones
+  // placings count. No judge names and no scores. Hidden in emergency mode.
+  rpc Feedback(JudgingHackerServiceFeedbackRequest) returns (JudgingHackerServiceFeedbackResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // SearchProjects is the emergency-mode lookup by title, so a hacker whose claim is
+  // missing can still find where their project presents (judging.hacker.searchProjects).
+  rpc SearchProjects(JudgingHackerServiceSearchProjectsRequest) returns (JudgingHackerServiceSearchProjectsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // ClaimOverview is the officer view of claims: every project's team list with who
+  // has claimed, their Devpost email, and whether a claim email went out
+  // (judging.hacker.claimOverview). Open to bug testers.
+  rpc ClaimOverview(JudgingHackerServiceClaimOverviewRequest) returns (JudgingHackerServiceClaimOverviewResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // ClaimLink is the member's claim link, issued if they have none, for an organiser
+  // to copy into a message (judging.hacker.claimLink). Audited: it is a credential
+  // for someone's place.
+  rpc ClaimLink(JudgingHackerServiceClaimLinkRequest) returns (JudgingHackerServiceClaimLinkResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // SendClaimEmails emails claim links to unclaimed team members who have not had
+  // one, five per call; pass back next_cursor until it is absent
+  // (judging.hacker.sendClaimEmails). With member_id, it resends to that one person.
+  // The first send marks claims as started, which stops a Devpost import from
+  // replacing the projects those emails point at.
+  rpc SendClaimEmails(JudgingHackerServiceSendClaimEmailsRequest) returns (JudgingHackerServiceSendClaimEmailsResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+}
+
+message JudgingHackerServiceMyClaimRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingHackerServiceMyClaimResponse {
+  bool checked_in = 1;
+  // The organisers published the itinerary.
+  bool published = 2;
+  bool emergency = 3;
+  bool claims_started = 4;
+  // The place the caller holds, absent until they hold one.
+  optional JudgingHackerServiceHeldClaim claim = 5;
+  // Places listed under the caller's own email, empty once they hold one.
+  repeated JudgingHackerServiceOffer offers = 6;
+}
+
+message JudgingHackerServiceHeldClaim {
+  string entry_id = 1;
+  string title = 2;
+  string member_id = 3;
+  // Absent in emergency mode: the list may be what is broken.
+  optional JudgingHackerServiceTeam team = 4;
+  bool can_invite = 5;
+}
+
+message JudgingHackerServiceTeam {
+  repeated JudgingHackerServiceTeamMember members = 1;
+}
+
+message JudgingHackerServiceTeamMember {
+  string id = 1;
+  string name = 2;
+  bool claimed = 3;
+  bool is_you = 4;
+  // A teammate added them, rather than the Devpost export.
+  bool added_by_teammate = 5;
+}
+
+message JudgingHackerServiceOffer {
+  string member_id = 1;
+  string name = 2;
+  string entry_id = 3;
+  string title = 4;
+  bool team_too_large = 5;
+}
+
+message JudgingHackerServiceClaimByEmailRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string member_id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingHackerServiceClaimByEmailResponse {
+  string entry_id = 1;
+  string title = 2;
+}
+
+message JudgingHackerServicePreviewClaimRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // Trimmed, then 20 to 128 characters. Checked in the handler.
+  string token = 2;
+}
+
+message JudgingHackerServicePreviewClaimResponse {
+  string entry_id = 1;
+  string title = 2;
+  string hackathon_name = 3;
+  JudgingHackerServicePlace place = 4;
+  repeated JudgingHackerServicePreviewMember members = 5;
+  // Why the confirm would fail, absent when it would not.
+  optional string refusal = 6;
+}
+
+message JudgingHackerServicePlace {
+  string member_id = 1;
+  string name = 2;
+}
+
+message JudgingHackerServicePreviewMember {
+  string id = 1;
+  string name = 2;
+  bool claimed = 3;
+}
+
+message JudgingHackerServiceClaimByTokenRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // Trimmed, then 20 to 128 characters. Checked in the handler.
+  string token = 2;
+}
+
+message JudgingHackerServiceClaimByTokenResponse {
+  string entry_id = 1;
+  string title = 2;
+}
+
+message JudgingHackerServiceInviteRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // Trimmed and lower-cased, then an email of at most 255 characters. Checked in
+  // the handler.
+  string email = 2;
+}
+
+message JudgingHackerServiceInviteResponse {
+  // A place was made for them, rather than an existing one resent.
+  bool added = 1;
+  // The claim email went out.
+  bool emailed = 2;
+  string message = 3;
+}
+
+message JudgingHackerServiceItineraryRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // The project to look up. Absent is the caller's own.
+  optional string entry_id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingHackerServiceItineraryResponse {
+  bool published = 1;
+  bool emergency = 2;
+  google.protobuf.Timestamp server_now = 3;
+  // Absent when there is no project to show.
+  optional JudgingHackerServiceItineraryEntry entry = 4;
+  repeated JudgingHackerServiceVisibleChallenge challenges = 5;
+  // Empty until the itinerary is published.
+  repeated JudgingHackerServiceAppointment appointments = 6;
+  repeated JudgingHackerServiceUnscheduled unscheduled = 7;
+  // Grading closed on some appointment with nobody judging the project.
+  bool missed = 8;
+  // When grading next closes on an appointment, absent when none will. An unjudged
+  // one turns missed then, so the client refetches at that moment.
+  optional google.protobuf.Timestamp next_ends_at = 9;
+}
+
+message JudgingHackerServiceItineraryEntry {
+  string id = 1;
+  string title = 2;
+}
+
+// JudgingHackerServiceVisibleChallenge is a top-level challenge the project is
+// judged in.
+message JudgingHackerServiceVisibleChallenge {
+  string id = 1;
+  string label = 2;
+  // scheduled or unscheduled: a remote challenge is never shown.
+  string mode = 3;
+  // Labels of the challenges under it that the project is in.
+  repeated string children = 4;
+}
+
+message JudgingHackerServiceAppointment {
+  string id = 1;
+  string challenge_id = 2;
+  string challenge = 3;
+  repeated string children = 4;
+  optional string room = 5;
+  optional string building = 6;
+  google.protobuf.Timestamp starts_at = 7;
+  google.protobuf.Timestamp ends_at = 8;
+  // complete, incomplete, missed, pending or future.
+  string status = 9;
+}
+
+// JudgingHackerServiceUnscheduled is a challenge judged without a time slot.
+message JudgingHackerServiceUnscheduled {
+  string challenge_id = 1;
+  string challenge = 2;
+  repeated string children = 3;
+  repeated JudgingHackerServiceTable rooms = 4;
+  // A judge has rated the project in this challenge, every rating in.
+  bool judged = 5;
+}
+
+message JudgingHackerServiceTable {
+  string name = 1;
+  string kind = 2;
+  optional string building = 3;
+}
+
+message JudgingHackerServiceFeedbackRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingHackerServiceFeedbackResponse {
+  // False in emergency mode.
+  bool available = 1;
+  repeated JudgingHackerServiceFeedbackItem items = 2;
+}
+
+message JudgingHackerServiceFeedbackItem {
+  string challenge = 1;
+  repeated JudgingHackerServiceFeedbackAnswer responses = 2;
+}
+
+message JudgingHackerServiceFeedbackAnswer {
+  string label = 1;
+  string value = 2;
+}
+
+message JudgingHackerServiceSearchProjectsRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // Trimmed, then 2 to 100 characters. Checked in the handler.
+  string query = 2;
+}
+
+message JudgingHackerServiceSearchProjectsResponse {
+  // At most 25, by title.
+  repeated JudgingHackerServiceProject items = 1;
+}
+
+message JudgingHackerServiceProject {
+  string id = 1;
+  string title = 2;
+}
+
+message JudgingHackerServiceClaimOverviewRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // Trimmed, at most 200 characters. Checked in the handler.
+  optional string search = 2;
+}
+
+message JudgingHackerServiceClaimOverviewResponse {
+  optional google.protobuf.Timestamp claims_started_at = 1;
+  // When claim links stop working: the event's end.
+  google.protobuf.Timestamp links_expire_at = 2;
+  JudgingHackerServiceClaimSummary summary = 3;
+  repeated JudgingHackerServiceClaimEntry entries = 4;
+}
+
+message JudgingHackerServiceClaimSummary {
+  int32 projects = 1;
+  int32 members = 2;
+  int32 claimed = 3;
+  int32 unclaimed = 4;
+  int32 emailed = 5;
+  // What SendClaimEmails can still send; a team over four is skipped until it is
+  // cut, and counted under teams_too_large instead.
+  int32 unsent = 6;
+  int32 teams_too_large = 7;
+}
+
+message JudgingHackerServiceClaimEntry {
+  string entry_id = 1;
+  string title = 2;
+  // devpost or portal.
+  string source = 3;
+  int32 team_size = 4;
+  bool team_too_large = 5;
+  repeated JudgingHackerServiceClaimMember members = 6;
+}
+
+message JudgingHackerServiceClaimMember {
+  string member_id = 1;
+  string name = 2;
+  string email = 3;
+  bool claimed = 4;
+  optional google.protobuf.Timestamp claimed_at = 5;
+  optional JudgingHackerServiceClaimedBy claimed_by = 6;
+  bool added_by_teammate = 7;
+  optional google.protobuf.Timestamp emailed_at = 8;
+  optional google.protobuf.Timestamp link_used_at = 9;
+}
+
+message JudgingHackerServiceClaimedBy {
+  optional string name = 1;
+  string email = 2;
+}
+
+message JudgingHackerServiceClaimLinkRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string member_id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingHackerServiceClaimLinkResponse {
+  string url = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}
+
+message JudgingHackerServiceSendClaimEmailsRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // Where the last call stopped: its next_cursor.
+  optional string cursor = 2 [(buf.validate.field).string.uuid = true];
+  // Resend to this one person, whether or not they had an email.
+  optional string member_id = 3 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingHackerServiceSendClaimEmailsResponse {
+  int32 sent = 1;
+  // The addresses the provider rejected.
+  repeated string failed = 2;
+  repeated JudgingHackerServiceSkipped skipped = 3;
+  // The mail account is out of quota: the sends after that were not tried.
+  bool limited = 4;
+  // Absent when there is nothing left to send. Back to the start when limited.
+  optional string next_cursor = 5;
+}
+
+message JudgingHackerServiceSkipped {
+  string member_id = 1;
+  string reason = 2;
+}

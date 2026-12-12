@@ -1,9 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { skipToken } from "@tanstack/react-query";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
+import { skipToken, useQueryClient } from "@tanstack/react-query";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import { Modal } from "@query/ui/Modal";
 import {
@@ -17,7 +15,17 @@ import {
   textLink,
 } from "@query/ui/classes";
 import { ErrorLine, plural } from "@/components/admin/judging/shared";
-import { clock, slotTime } from "./format";
+import { clock, dateOf, slotTime } from "./format";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { JudgingScheduleService } from "@query/contract/gen/query/v1/judging_schedule_pb";
+import { errorText } from "@/lib/rpc/errors";
+import { Code } from "@connectrpc/connect";
+import type { ConnectError } from "@connectrpc/connect";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
 
 /** What the dialog places: a booked appointment, or a presentation with none. */
 export type ChoiceTarget =
@@ -49,20 +57,22 @@ export function ChoiceDialog({
   sameBuildingBreakMinutes: number;
   onClose: () => void;
 }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const readOnly = useReadOnly();
   const [picked, setPicked] = useState<string | null>(null);
   const [acknowledgedFor, setAcknowledgedFor] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
 
   const moving = target.kind === "move";
-  const moveChoices = trpc.judging.schedule.moveChoices.useQuery(
+  const moveChoices = useQuery(
+    JudgingScheduleService.method.moveChoices,
     target.kind === "move"
       ? { hackathonId, appointmentId: target.appointmentId }
       : skipToken,
     { retry: false },
   );
-  const assignChoices = trpc.judging.schedule.assignChoices.useQuery(
+  const assignChoices = useQuery(
+    JudgingScheduleService.method.assignChoices,
     target.kind === "assign"
       ? {
           hackathonId,
@@ -75,22 +85,34 @@ export function ChoiceDialog({
   const choicesQuery = moving ? moveChoices : assignChoices;
 
   const done = async () => {
-    await utils.judging.schedule.get.invalidate({ hackathonId });
+    await queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: JudgingScheduleService.method.get,
+        input: { hackathonId },
+        cardinality: undefined,
+      }),
+    });
     onClose();
   };
   // A refusal over a slot that just filled, or a stale revision: the board
   // and the choices are out of date, so both reload under the message.
-  const reloadOnConflict = (error: { data?: { code?: string } | null }) => {
-    if (error.data?.code !== "CONFLICT") return;
+  const reloadOnConflict = (error: ConnectError) => {
+    if (error.code !== Code.AlreadyExists) return;
     setPicked(null);
-    void utils.judging.schedule.get.invalidate({ hackathonId });
+    void queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: JudgingScheduleService.method.get,
+        input: { hackathonId },
+        cardinality: undefined,
+      }),
+    });
     void choicesQuery.refetch();
   };
-  const move = trpc.judging.schedule.move.useMutation({
+  const move = useMutation(JudgingScheduleService.method.move, {
     onSuccess: done,
     onError: reloadOnConflict,
   });
-  const assign = trpc.judging.schedule.assign.useMutation({
+  const assign = useMutation(JudgingScheduleService.method.assign, {
     onSuccess: done,
     onError: reloadOnConflict,
   });
@@ -98,18 +120,18 @@ export function ChoiceDialog({
   const saveError = move.error ?? assign.error;
 
   const choices = choicesQuery.data?.choices ?? [];
-  const keyOf = (c: { roomId: string; startsAt: Date }) =>
-    `${c.roomId}@${c.startsAt.toISOString()}`;
+  const keyOf = (c: { roomId: string; startsAt?: Timestamp }) =>
+    `${c.roomId}@${dateOf(c.startsAt).toISOString()}`;
   const selectedKey = picked ?? (choices[0] ? keyOf(choices[0]) : null);
   const selected = choices.find((c) => keyOf(c) === selectedKey) ?? null;
   const acknowledged = !!selected && acknowledgedFor === selectedKey;
   const visible = showAll ? choices : choices.slice(0, SHOWN_AT_FIRST);
 
   const title =
-    moveChoices.data?.appointment.entryTitle ??
+    moveChoices.data?.appointment?.entryTitle ??
     (target.kind === "assign" ? target.entryTitle : "Appointment");
   const challengeLabel =
-    moveChoices.data?.appointment.challengeLabel ??
+    moveChoices.data?.appointment?.challengeLabel ??
     (target.kind === "assign" ? target.challengeLabel : "");
   const current = moveChoices.data?.appointment;
 
@@ -154,7 +176,7 @@ export function ChoiceDialog({
             {[
               challengeLabel,
               current
-                ? `now ${current.roomName}, ${slotTime(current.startsAt, windowStart)}`
+                ? `now ${current.roomName}, ${slotTime(dateOf(current.startsAt), windowStart)}`
                 : null,
             ]
               .filter(Boolean)
@@ -168,7 +190,8 @@ export function ChoiceDialog({
           </p>
         ) : choicesQuery.error ? (
           <ErrorLine>
-            {trpcErrorMessage(choicesQuery.error, "Could not load open slots.")}
+            {(choicesQuery.error ? errorText(choicesQuery.error) : "") ||
+              "Could not load open slots."}
           </ErrorLine>
         ) : choices.length === 0 ? (
           <p className={body}>
@@ -205,8 +228,8 @@ export function ChoiceDialog({
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-baseline gap-x-3">
                           <span className="text-[15px] font-semibold tabular-nums text-[var(--text-primary)]">
-                            {slotTime(choice.startsAt, windowStart)} to{" "}
-                            {clock(choice.endsAt)}
+                            {slotTime(dateOf(choice.startsAt), windowStart)} to{" "}
+                            {clock(dateOf(choice.endsAt))}
                           </span>
                           {i === 0 && (
                             <span className="text-[13px] font-semibold text-accent">
@@ -260,7 +283,8 @@ export function ChoiceDialog({
 
         {saveError && (
           <ErrorLine>
-            {trpcErrorMessage(saveError, "Could not book that slot.")}
+            {(saveError ? errorText(saveError) : "") ||
+              "Could not book that slot."}
           </ErrorLine>
         )}
 

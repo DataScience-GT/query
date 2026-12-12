@@ -6,8 +6,8 @@ export {
   REFERRAL_SOURCES,
   TRAVEL_DISTANCES,
   TRAVEL_METHODS,
-} from "@query/db/constants";
-export type { ShirtSize, LevelOfStudy } from "@query/db/constants";
+} from "@/lib/db-constants";
+export type { ShirtSize, LevelOfStudy } from "@/lib/db-constants";
 
 export const DIETARY_OPTIONS = [
   "Vegetarian",

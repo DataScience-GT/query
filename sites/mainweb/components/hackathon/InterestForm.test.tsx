@@ -2,8 +2,10 @@ import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { InterestForm } from "./InterestForm";
+import type * as ConnectQuery from "@connectrpc/connect-query";
+import type * as ReactQuery from "@tanstack/react-query";
 
-// Rendered to markup with the session and tRPC hooks stubbed. The first render
+// Rendered to markup with the session and Connect hooks stubbed. The first render
 // is what a server-rendered page puts in the HTML, so it is the one that has to
 // be the final state when the page already knows who is looking.
 
@@ -35,23 +37,27 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-vi.mock("@/lib/trpc", () => {
-  const mutation = () => ({
+vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof ConnectQuery>()),
+  useQuery: (
+    method: { localName: string },
+    input: unknown,
+    options: unknown,
+  ) =>
+    method.localName === "myInterest"
+      ? mocks.myInterest(input, options)
+      : { data: undefined },
+  useMutation: () => ({
     isPending: false,
     error: null,
     mutate: () => undefined,
-  });
-  return {
-    trpc: {
-      useUtils: () => ({ hackathon: {} }),
-      hackathon: {
-        myInterest: { useQuery: mocks.myInterest },
-        registerInterest: { useMutation: mutation },
-        withdrawInterest: { useMutation: mutation },
-      },
-    },
-  };
-});
+  }),
+}));
+
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof ReactQuery>()),
+  useQueryClient: () => ({ invalidateQueries: () => Promise.resolve() }),
+}));
 
 const render = (serverSession?: { user?: { email?: string | null } } | null) =>
   renderToStaticMarkup(

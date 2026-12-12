@@ -1,6 +1,7 @@
+import { JudgingDeskService } from "@query/contract/gen/query/v1/judging_desk_pb";
 import { PrefetchedPage } from "@/components/portal/PrefetchedPage";
 import { JudgeDesk } from "@/components/judge/JudgeDesk";
-import type { Prefetch } from "@/lib/portal-bootstrap.server";
+import { load, prefetch } from "@/lib/rpc/server";
 
 export const metadata = { title: "Judging" };
 
@@ -13,36 +14,22 @@ export default async function JudgeDeskPage({
   const { hackathonId } = await params;
   return (
     <PrefetchedPage
-      reads={async (c) => {
-        const context = c.judging.desk.context({ hackathonId });
-        const entries: Prefetch[] = [
-          ["judging.desk.context", { hackathonId }, context],
-        ];
+      reads={async () => {
         // The desk's panels wait on the context, so a member who has a desk
         // to open gets theirs now instead of after the page loads.
-        const desk = await context.catch(() => null);
-        if (!desk || desk.kind !== "member" || desk.needsName) return entries;
-        entries.push(
-          [
-            "judging.desk.announcements",
-            { hackathonId },
-            c.judging.desk.announcements({ hackathonId }),
-          ],
-          [
-            "judging.desk.itinerary",
-            { hackathonId },
-            c.judging.desk.itinerary({ hackathonId }),
-          ],
-        );
+        const desk = await load(JudgingDeskService.method.context, {
+          hackathonId,
+        });
+        if (desk.kind !== "member" || desk.needsName) return;
+        prefetch(JudgingDeskService.method.announcements, { hackathonId });
+        prefetch(JudgingDeskService.method.itinerary, { hackathonId });
         if (desk.challenges.length > 0) {
-          const input = { hackathonId, hideJudged: true, inMyRoomOnly: true };
-          entries.push([
-            "judging.desk.projects",
-            input,
-            c.judging.desk.projects(input),
-          ]);
+          prefetch(JudgingDeskService.method.projects, {
+            hackathonId,
+            hideJudged: true,
+            inMyRoomOnly: true,
+          });
         }
-        return entries;
       }}
     >
       <JudgeDesk hackathonId={hackathonId} opened="member" />

@@ -1,50 +1,36 @@
-import { nextStepQueries } from "@/lib/hackathon-next-step";
 import type { NextStepHackathon } from "@/lib/hackathon-next-step";
-import type { PortalCaller, Prefetch } from "@/lib/portal-bootstrap.server";
+import type { DateLike } from "@/lib/rpc/time";
+import { nextStepQueries } from "@/lib/hackathon-next-step";
+import { prefetch } from "@/lib/rpc/server";
+
+import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
+import { JudgingHackerService } from "@query/contract/gen/query/v1/judging_hacker_pb";
+import { TeamService } from "@query/contract/gen/query/v1/team_pb";
 
 /**
- * The next-step strip's extra reads for one registration: the ones
- * `nextStepQueries` enables, with the input the client passes.
+ * Starts the next-step strip's extra reads for one registration: the ones
+ * `nextStepQueries` enables, with the input `useNextStep` passes.
  */
 export function nextStepReads(
-  c: PortalCaller,
-  hackathon: NextStepHackathon,
+  hackathon: Omit<NextStepHackathon, "startDate" | "endDate"> & {
+    // Optional because a protobuf message field is; Go always sets them.
+    startDate?: DateLike;
+    endDate?: DateLike;
+  },
   registrationStatus: string | null | undefined,
-): Prefetch[] {
+) {
+  const { startDate, endDate } = hackathon;
+  if (!startDate || !endDate) return;
   const needs = nextStepQueries({
     now: new Date(),
-    hackathon,
+    hackathon: { ...hackathon, startDate, endDate },
     registrationStatus,
   });
-  const hackathonId = hackathon.id;
-  const entries: Prefetch[] = [];
+  const input = { hackathonId: hackathon.id };
   if (needs.submission) {
-    entries.push(
-      [
-        "team.submissionWindow",
-        { hackathonId },
-        c.team.submissionWindow({ hackathonId }),
-      ],
-      [
-        "team.mySubmission",
-        { hackathonId },
-        c.team.mySubmission({ hackathonId }),
-      ],
-    );
+    prefetch(TeamService.method.submissionWindow, input);
+    prefetch(TeamService.method.mySubmission, input);
   }
-  if (needs.judging) {
-    entries.push([
-      "judging.hacker.itinerary",
-      { hackathonId },
-      c.judging.hacker.itinerary({ hackathonId }),
-    ]);
-  }
-  if (needs.results) {
-    entries.push([
-      "hackathon.getResults",
-      { hackathonId },
-      c.hackathon.getResults({ hackathonId }),
-    ]);
-  }
-  return entries;
+  if (needs.judging) prefetch(JudgingHackerService.method.itinerary, input);
+  if (needs.results) prefetch(HackathonContentService.method.getResults, input);
 }

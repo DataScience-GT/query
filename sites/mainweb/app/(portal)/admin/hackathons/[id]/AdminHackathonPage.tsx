@@ -1,7 +1,6 @@
 "use client";
 
 import { useSession } from "next-auth/react";
-import { trpc } from "@/lib/trpc";
 import {
   READ_ONLY_TITLE,
   canViewAdmin,
@@ -14,6 +13,8 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { adminHackathonPath, decodeHackathonParam } from "@/lib/hackathon-slug";
 import { LoadingScreen } from "@/components/portal/LoadingScreen";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
 import { AttendeesTab } from "@/components/admin/hackathons/AttendeesTab";
 import {
   body,
@@ -35,6 +36,14 @@ import {
   UserCheck,
   Users,
 } from "lucide-react";
+import {
+  useQuery,
+  createConnectQueryKey,
+  createQueryOptions,
+  useTransport,
+} from "@connectrpc/connect-query";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { useQueryClient } from "@tanstack/react-query";
 
 // Applications is the default tab, so it ships with the page. The rest load
 // when opened, and the browser fetches them once idle so a click finds them
@@ -99,7 +108,8 @@ export default function AdminHackathonDashboard() {
   const { status } = useSession();
   const params = useParams();
   const router = useRouter();
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
+  const transport = useTransport();
   const readOnly = useReadOnly();
   const rawId = params?.id;
   const hackathonId = decodeHackathonParam(
@@ -119,7 +129,8 @@ export default function AdminHackathonDashboard() {
     isLoading,
     error,
     refetch,
-  } = trpc.hackathon.getById.useQuery(
+  } = useQuery(
+    HackathonService.method.getById,
     { id: hackathonId },
     { enabled: !!hackathonId && canViewAdmin(portalContext) },
   );
@@ -148,7 +159,7 @@ export default function AdminHackathonDashboard() {
   if (!hackathon) {
     return (
       <DashboardUnavailable
-        message={error?.message ?? "Hackathon not found"}
+        message={(error ? errorText(error) : "") || "Hackathon not found"}
         onRetry={() => refetch()}
       />
     );
@@ -159,12 +170,21 @@ export default function AdminHackathonDashboard() {
   // "Hackathon not found" the moment the save succeeds.
   const finishEdit = async () => {
     setEditing(false);
-    utils.hackathon.listAll.invalidate();
+    queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: HackathonService.method.listAll,
+        cardinality: undefined,
+      }),
+    });
     try {
-      const fresh = await utils.hackathon.getById.fetch(
-        { id: hackathon.id },
-        { staleTime: 0 },
-      );
+      const fresh = await queryClient.fetchQuery({
+        ...createQueryOptions(
+          HackathonService.method.getById,
+          { id: hackathon.id },
+          { transport },
+        ),
+        ...{ staleTime: 0 },
+      });
       const next = adminHackathonPath(fresh.name, fresh.id);
       if (next !== window.location.pathname) {
         router.replace(`${next}${window.location.hash}`);
@@ -173,7 +193,12 @@ export default function AdminHackathonDashboard() {
     } catch {
       // Fall through: the invalidation below surfaces the failure on the page.
     }
-    utils.hackathon.getById.invalidate();
+    queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: HackathonService.method.getById,
+        cardinality: undefined,
+      }),
+    });
   };
 
   const icon = { className: "w-4 h-4", strokeWidth: 1.75, "aria-hidden": true } as const;
@@ -236,7 +261,11 @@ export default function AdminHackathonDashboard() {
                 // ScannerTab is rendered on this page; there is no
                 // /admin/hackathons/[id]/scanner route to link to.
                 <a href="#scanner" className={btnSecondary}>
-                  <ScanLine className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <ScanLine
+                    className="w-4 h-4 shrink-0"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
                   Scan
                 </a>
               )}
@@ -244,7 +273,11 @@ export default function AdminHackathonDashboard() {
                 href={`/admin/judging/${hackathon.id}`}
                 className={btnSecondary}
               >
-                <Gavel className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <Gavel
+                  className="w-4 h-4 shrink-0"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
                 Judging
               </Link>
               <button
@@ -294,11 +327,11 @@ export default function AdminHackathonDashboard() {
             <AnalyticsTab hackathonId={hackathon.id} />
           )}
           {activeTab === "judges" && <JudgesTab hackathonId={hackathon.id} />}
-          {activeTab === "volunteers" && (
+          {activeTab === "volunteers" && hackathon.startDate && (
             <VolunteersTab
               hackathonId={hackathon.id}
               hackathonName={hackathon.name}
-              startDate={hackathon.startDate}
+              startDate={toDate(hackathon.startDate)}
             />
           )}
           {activeTab === "points" && (

@@ -8,8 +8,6 @@ import { Check, LogOut } from "lucide-react";
 import { MembershipTab } from "@/components/portal/MembershipTab";
 import { ResumeSection } from "@/components/portal/ResumeSection";
 import Image from "next/image";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { useIsClient } from "@/lib/use-is-client";
 import { LoadingScreen } from "@/components/portal/LoadingScreen";
 import { Alert } from "@query/ui/Alert";
@@ -32,6 +30,14 @@ import {
 } from "@query/ui/classes";
 import { FormInput } from "@query/ui/FormInput";
 import { FormTextarea } from "@query/ui/FormTextarea";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { UserService } from "@query/contract/gen/query/v1/user_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
 
 const AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
@@ -51,10 +57,12 @@ export default function SettingsPage() {
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
 
-  const { data: userData } = trpc.user.me.useQuery(undefined, { enabled: !!session });
-  const updateProfile = trpc.user.updateProfile.useMutation();
-  const updateProfileImage = trpc.user.updateProfileImage.useMutation();
-  const utils = trpc.useUtils();
+  const { data: userData } = useQuery(UserService.method.me, undefined, {
+    enabled: !!session,
+  });
+  const updateProfile = useMutation(UserService.method.updateProfile);
+  const updateProfileImage = useMutation(UserService.method.updateProfileImage);
+  const queryClient = useQueryClient();
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -116,7 +124,12 @@ export default function SettingsPage() {
 
           // 3. Upload the tiny payload
           await updateProfileImage.mutateAsync({ base64Image: compressedBase64 });
-          await utils.user.me.invalidate();
+          await queryClient.invalidateQueries({
+            queryKey: createConnectQueryKey({
+              schema: UserService.method.me,
+              cardinality: undefined,
+            }),
+          });
         } catch (err) {
           console.error("Failed to process and upload image:", err);
           setAvatarError("Couldn't upload that photo. Try again.");
@@ -176,7 +189,12 @@ export default function SettingsPage() {
         location: form.location,
         gtEmail: form.gtEmail.trim(),
       });
-      await utils.user.me.invalidate();
+      await queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: UserService.method.me,
+          cardinality: undefined,
+        }),
+      });
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
     } catch (e) {
@@ -386,10 +404,10 @@ export default function SettingsPage() {
 
               {updateProfile.error && (
                 <Alert size={13}>
-                  {trpcErrorMessage(
-                    updateProfile.error,
-                    "Could not save your profile. Check your connection and try again.",
-                  )}
+                  {(updateProfile.error
+                    ? errorText(updateProfile.error)
+                    : "") ||
+                    "Could not save your profile. Check your connection and try again."}
                 </Alert>
               )}
 

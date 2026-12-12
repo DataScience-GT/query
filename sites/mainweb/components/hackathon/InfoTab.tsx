@@ -9,7 +9,6 @@ import { DiscordCard } from "@/components/hackathon/DiscordCard";
 import { InterestForm } from "@/components/hackathon/InterestForm";
 import { hackathonSlug, isHacklyticsName } from "@/lib/hackathon-slug";
 import { isAdmitted } from "@/lib/hackathon-next-step";
-import { trpc } from "@/lib/trpc";
 import { venueDate } from "@/lib/venue-time";
 
 import { Alert } from "@query/ui/Alert";
@@ -25,6 +24,19 @@ import {
   status,
   textLink,
 } from "@query/ui/classes";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+  createQueryOptions,
+  useTransport,
+} from "@connectrpc/connect-query";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
+import type { DateLike } from "@/lib/rpc/time";
 
 // The form and what only it needs (the school and major lists, the resume
 // upload, the field components) stay out of the first load. The load starts
@@ -59,9 +71,9 @@ export function InfoTab({
     description?: string | null;
     prizes?: { place: string; amount: number; description?: string }[] | null;
     rules?: string | null;
-    startDate: string | Date;
-    endDate: string | Date;
-    registrationDeadline?: string | Date | null;
+    startDate: DateLike;
+    endDate: DateLike;
+    registrationDeadline?: DateLike | null;
     websiteUrl?: string | null;
     status: string;
     maxParticipants?: number | null;
@@ -72,7 +84,7 @@ export function InfoTab({
   myReg?: {
     registrationStatus: string;
     teamId?: string | null;
-    attendanceConfirmedAt?: string | Date | null;
+    attendanceConfirmedAt?: DateLike | null;
   } | null;
 }) {
   // The form stands in for the overview while open: a new registration, or
@@ -86,43 +98,84 @@ export function InfoTab({
   const [withdrawError, setWithdrawError] = useState("");
 
   // What they told the interest list, for the form to offer.
-  const interest = trpc.hackathon.myInterest.useQuery(
+  const interest = useQuery(
+    HackathonService.method.myInterest,
     { hackathonId: hackathon.id },
     { enabled: hackathon.status === "open" && !isRegistered },
   );
 
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
+  const transport = useTransport();
   const router = useRouter();
 
-  const withdrawMutation = trpc.hackathon.withdrawRegistration.useMutation({
-    onSuccess: () => {
-      setConfirmWithdraw(false);
-      setWithdrawError("");
-      // success would otherwise keep the registered view up after this
-      // session's own registration is withdrawn.
-      setSuccess(false);
-      setUpdated(false);
-      utils.hackathon.myRegistrations.invalidate();
-      utils.hackathon.myParticipantRecord.invalidate({
-        hackathonId: hackathon.id,
-      });
-      utils.hackathon.list.invalidate();
-      utils.hackathon.getById.invalidate({ id: hackathon.id });
-      // An accepted hacker has "My <edition>" in the sidebar, which the portal
-      // layout draws on the server from these registrations.
-      router.refresh();
+  const withdrawMutation = useMutation(
+    HackathonService.method.withdrawRegistration,
+    {
+      onSuccess: () => {
+        setConfirmWithdraw(false);
+        setWithdrawError("");
+        // success would otherwise keep the registered view up after this
+        // session's own registration is withdrawn.
+        setSuccess(false);
+        setUpdated(false);
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: HackathonService.method.myRegistrations,
+            cardinality: undefined,
+          }),
+        });
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: HackathonContentService.method.myParticipantRecord,
+            input: {
+              hackathonId: hackathon.id,
+            },
+            cardinality: undefined,
+          }),
+        });
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: HackathonService.method.list,
+            cardinality: undefined,
+          }),
+        });
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: HackathonService.method.getById,
+            input: { id: hackathon.id },
+            cardinality: undefined,
+          }),
+        });
+        // An accepted hacker has "My <edition>" in the sidebar, which the portal
+        // layout draws on the server from these registrations.
+        router.refresh();
+      },
+      onError: (e) => setWithdrawError(errorText(e)),
     },
-    onError: (e) => setWithdrawError(e.message),
-  });
+  );
 
-  const confirmMutation = trpc.hackathon.confirmAttendance.useMutation({
-    onSuccess: () => {
-      utils.hackathon.myRegistrations.invalidate();
-      utils.hackathon.myParticipantRecord.invalidate({
-        hackathonId: hackathon.id,
-      });
+  const confirmMutation = useMutation(
+    HackathonService.method.confirmAttendance,
+    {
+      onSuccess: () => {
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: HackathonService.method.myRegistrations,
+            cardinality: undefined,
+          }),
+        });
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: HackathonContentService.method.myParticipantRecord,
+            input: {
+              hackathonId: hackathon.id,
+            },
+            cardinality: undefined,
+          }),
+        });
+      },
     },
-  });
+  );
 
   // Opens the form on what was submitted. Read fresh rather than from cache:
   // the answers being edited must be the saved ones, not an older copy.
@@ -131,20 +184,22 @@ export function InfoTab({
     setLoadingEdit(true);
     void loadRegistrationForm();
     try {
-      const record = await utils.hackathon.myParticipantRecord.fetch(
-        { hackathonId: hackathon.id },
-        { staleTime: 0 },
-      );
-      if (!record) {
+      const record = await queryClient.fetchQuery({
+        ...createQueryOptions(
+          HackathonContentService.method.myParticipantRecord,
+          { hackathonId: hackathon.id },
+          { transport },
+        ),
+        staleTime: 0,
+      });
+      if (!record.value) {
         setEditError("Couldn't find your application. Refresh the page.");
         return;
       }
       setUpdated(false);
-      setForm({ saved: record });
+      setForm({ saved: record.value });
     } catch (e) {
-      setEditError(
-        e instanceof Error ? e.message : "Couldn't load your application.",
-      );
+      setEditError(errorText(e) || "Couldn't load your application.");
     } finally {
       setLoadingEdit(false);
     }
@@ -157,7 +212,7 @@ export function InfoTab({
   const deadlinePassed = !!(
     hackathon.registrationDeadline &&
     // oxlint-disable-next-line react/purity
-    new Date(hackathon.registrationDeadline) < new Date()
+    toDate(hackathon.registrationDeadline) < new Date()
   );
   // Full no longer blocks applying: capacity counts accepted people only, and
   // organisers waitlist anyone past it.
@@ -227,7 +282,7 @@ export function InfoTab({
                       Let organizers know you&apos;ll be there.
                     </p>
                     {confirmMutation.isError && (
-                      <Alert>{confirmMutation.error.message}</Alert>
+                      <Alert>{errorText(confirmMutation.error)}</Alert>
                     )}
                   </div>
                 ))}
@@ -458,7 +513,7 @@ export function InfoTab({
           startDate={hackathon.startDate}
           endDate={hackathon.endDate}
           tracks={hackathon.tracks}
-          interest={interest.data}
+          interest={interest.data?.value}
           saved={form.saved}
           onRegistered={() => {
             setSuccess(true);

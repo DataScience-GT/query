@@ -2,9 +2,7 @@
 
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { skipToken } from "@tanstack/react-query";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
+import { skipToken, useQueryClient } from "@tanstack/react-query";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import {
   body,
@@ -30,9 +28,11 @@ import {
 import {
   clock,
   fieldsFromTiming,
+  isBackup,
   sameTiming,
   stationWord,
   timingFromFields,
+  timingInit,
   windowLabel,
 } from "./format";
 import type {
@@ -46,6 +46,19 @@ import { CpsatPanel, judgesLine } from "./CpsatPanel";
 import { PlanAdvice } from "./PlanAdvice";
 import { RoomBoard } from "./RoomBoard";
 import type { BoardRoom } from "./RoomBoard";
+import {
+  useQuery,
+  useMutation,
+  createQueryOptions,
+  createConnectQueryKey,
+  useTransport,
+} from "@connectrpc/connect-query";
+import { JudgingScheduleService } from "@query/contract/gen/query/v1/judging_schedule_pb";
+import { JudgingAdminService } from "@query/contract/gen/query/v1/judging_admin_pb";
+import { errorText } from "@/lib/rpc/errors";
+import { Code } from "@connectrpc/connect";
+import type { ConnectError } from "@connectrpc/connect";
+import { toDate } from "@/lib/rpc/time";
 
 const minuteFields = {
   setupMinutes: { label: "Setup", min: 0, max: 120 },
@@ -74,7 +87,8 @@ export function SchedulePlanner({
   rooms: ScheduleBoard["rooms"];
   initial: TimingFields;
 }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
+  const transport = useTransport();
   const readOnly = useReadOnly();
   const [fields, setFields] = useState(initial);
   const [submitted, setSubmitted] = useState<Required<Timing> | null>(null);
@@ -84,22 +98,23 @@ export function SchedulePlanner({
   // Each call runs the solver for up to a few seconds, so it runs when the
   // organiser presses Preview (build below) and never by itself: this only
   // reads what that fetched.
-  const preview = trpc.judging.schedule.preview.useQuery(
-    submitted ? { hackathonId, timing: submitted } : skipToken,
+  const preview = useQuery(
+    JudgingScheduleService.method.preview,
+    submitted ? { hackathonId, timing: timingInit(submitted) } : skipToken,
     { enabled: false, retry: false },
   );
   // CP-SAT as the backup, for a timing the built-in solver missed.
-  const backup = trpc.judging.schedule.solveCpsat.useMutation();
+  const backup = useMutation(JudgingScheduleService.method.solveCpsat);
 
   // A window sized to what is entered, to start from. Asked once; the
   // organiser's own edits are never overwritten by it.
-  const suggestion = trpc.judging.schedule.suggestTiming.useQuery(
+  const suggestion = useQuery(
+    JudgingScheduleService.method.suggestTiming,
     { hackathonId },
     { retry: false, staleTime: Infinity, refetchOnWindowFocus: false },
   );
-  const suggested = suggestion.data
-    ? fieldsFromTiming(suggestion.data.timing)
-    : null;
+  const advised = suggestion.data?.value;
+  const suggested = advised?.timing ? fieldsFromTiming(advised.timing) : null;
   // Fills an empty window once, when the suggestion first arrives.
   const [prefilled, setPrefilled] = useState(false);
   if (suggested && !prefilled) {
@@ -122,39 +137,77 @@ export function SchedulePlanner({
     backup.reset();
     setSubmitted(timing);
     // A failure is on `preview.error`.
-    const first = await utils.judging.schedule.preview
-      .fetch({ hackathonId, timing }, { staleTime: 0 })
+    const first = await queryClient
+      .fetchQuery({
+        ...createQueryOptions(
+          JudgingScheduleService.method.preview,
+          { hackathonId, timing: timingInit(timing) },
+          { transport },
+        ),
+        ...{ staleTime: 0 },
+      })
       .catch(() => null);
     if (first && !first.ok && first.backupPossible && !readOnly) {
-      backup.mutate({ hackathonId, timing });
+      backup.mutate({ hackathonId, timing: timingInit(timing) });
     }
   }
 
   // New rooms or tables change what the solver can do: solve again.
   async function onRoomsChanged() {
     await Promise.all([
-      utils.judging.admin.invalidate(),
-      utils.judging.schedule.get.invalidate({ hackathonId }),
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: JudgingAdminService,
+          cardinality: undefined,
+        }),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: JudgingScheduleService.method.get,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      }),
     ]);
     if (submitted) void build(submitted);
   }
 
   const saved = {
     onSuccess: async () => {
-      void utils.judging.admin.invalidate();
-      await utils.judging.schedule.get.invalidate({ hackathonId });
+      void queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: JudgingAdminService,
+          cardinality: undefined,
+        }),
+      });
+      await queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: JudgingScheduleService.method.get,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      });
     },
-    onError: (error: { data?: { code?: string } | null }) => {
+    onError: (error: ConnectError) => {
       // Another organiser saved one first; the board replaces this form.
-      if (error.data?.code === "CONFLICT") {
-        void utils.judging.schedule.get.invalidate({ hackathonId });
+      if (error.code === Code.AlreadyExists) {
+        void queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: JudgingScheduleService.method.get,
+            input: { hackathonId },
+            cardinality: undefined,
+          }),
+        });
       }
     },
   };
   // The built-in solver's schedule is solved again on save; CP-SAT's cannot
   // be, so what it printed goes back for the server to check and write.
-  const save = trpc.judging.schedule.save.useMutation(saved);
-  const saveBackup = trpc.judging.schedule.saveCpsat.useMutation(saved);
+  const save = useMutation(JudgingScheduleService.method.save, saved);
+  const saveBackup = useMutation(
+    JudgingScheduleService.method.saveCpsat,
+    saved,
+  );
 
   const set = (name: keyof TimingFields, value: string) =>
     setFields((current) => ({ ...current, [name]: value }));
@@ -246,18 +299,18 @@ export function SchedulePlanner({
             </div>
           </div>
           <p className={fieldHint}>Times are in {localTimeZone()}.</p>
-          {suggestion.data && suggested && (
+          {advised?.basis && suggested && (
             <p className={fieldHint}>
-              Suggested from {plural(suggestion.data.basis.projects, "project")},{" "}
-              {suggestion.data.basis.rooms}{" "}
+              Suggested from {plural(advised.basis.projects, "project")},{" "}
+              {advised.basis.rooms}{" "}
               {stationWord(
                 scheduledRooms.length,
                 scheduledTables,
-                suggestion.data.basis.rooms !== 1,
+                advised.basis.rooms !== 1,
               )}{" "}
-              and {plural(suggestion.data.basis.memberJudges, "judge")}
-              {suggestion.data.spareMinutes > 0
-                ? `, with about ${suggestion.data.spareMinutes} min spare.`
+              and {plural(advised.basis.memberJudges, "judge")}
+              {advised.spareMinutes > 0
+                ? `, with about ${advised.spareMinutes} min spare.`
                 : "."}{" "}
               {JSON.stringify(suggested) !== JSON.stringify(fields) && (
                 <button
@@ -328,10 +381,8 @@ export function SchedulePlanner({
             </p>
           ) : preview.error ? (
             <ErrorLine>
-              {trpcErrorMessage(
-                preview.error,
-                "Could not preview this timing.",
-              )}
+              {(preview.error ? errorText(preview.error) : "") ||
+                "Could not preview this timing."}
             </ErrorLine>
           ) : !result ? null : !result.ok ? (
             <div className="space-y-4">
@@ -357,10 +408,11 @@ export function SchedulePlanner({
                   <li
                     className={`border-b border-[var(--border-subtle)] py-3 ${body}`}
                   >
-                    {backup.error.data?.code === "TOO_MANY_REQUESTS"
+                    {backup.error.code === Code.ResourceExhausted
                       ? ""
                       : "The backup solver, CP-SAT, found no schedule either. "}
-                    {trpcErrorMessage(backup.error, "It could not run.")}
+                    {(backup.error ? errorText(backup.error) : "") ||
+                      "It could not run."}
                   </li>
                 )}
               </ul>
@@ -372,9 +424,7 @@ export function SchedulePlanner({
             </div>
           ) : (
             <>
-              {result.solver === "cp-sat" && (
-                <BackupNote result={result} />
-              )}
+              {isBackup(result) && <BackupNote result={result} />}
 
               <PreviewFigures result={result} timing={submitted} />
 
@@ -390,7 +440,9 @@ export function SchedulePlanner({
                   timing={submitted}
                   acknowledged={acknowledged}
                   onAcknowledge={(yes) =>
-                    setAcknowledgedKey(yes ? result.candidateKey : null)
+                    setAcknowledgedKey(
+                      yes ? (result.candidateKey ?? null) : null,
+                    )
                   }
                 />
               )}
@@ -408,11 +460,11 @@ export function SchedulePlanner({
                     onClick={() => {
                       const booking = {
                         hackathonId,
-                        timing: submitted,
+                        timing: timingInit(submitted),
                         candidateKey: result.candidateKey,
                         acknowledgeReducedBreaks: acknowledged,
                       };
-                      if (result.solver === "cp-sat") {
+                      if (isBackup(result)) {
                         saveBackup.mutate({
                           ...booking,
                           solution: result.solution,
@@ -439,10 +491,8 @@ export function SchedulePlanner({
                 </div>
                 {saveError && (
                   <ErrorLine>
-                    {trpcErrorMessage(
-                      saveError,
-                      "Could not save the schedule.",
-                    )}
+                    {(saveError ? errorText(saveError) : "") ||
+                      "Could not save the schedule."}
                   </ErrorLine>
                 )}
               </div>
@@ -506,26 +556,27 @@ export function PreviewFigures({
   timing: Required<Timing>;
 }) {
   const { summary } = result;
-  const spareMinutes = summary.allDoneAt
-    ? Math.round(
-        (timing.windowEnd.getTime() - summary.allDoneAt.getTime()) / 60_000,
-      )
+  const allDoneAt = summary?.allDoneAt && toDate(summary.allDoneAt);
+  const sponsorsDoneAt =
+    summary?.sponsorsDoneAt && toDate(summary.sponsorsDoneAt);
+  const spareMinutes = allDoneAt
+    ? Math.round((timing.windowEnd.getTime() - allDoneAt.getTime()) / 60_000)
     : null;
 
   const stations = stationWord(result.rooms, result.tables, true);
   const figures = [
     {
       term: "Sponsor challenges done",
-      value: summary.sponsorsDoneAt ? clock(summary.sponsorsDoneAt) : "None",
-      note: !summary.sponsorsDoneAt
+      value: sponsorsDoneAt ? clock(sponsorsDoneAt) : "None",
+      note: !sponsorsDoneAt
         ? "No sponsor challenge is scheduled"
-        : summary.sponsorRoomIdleMinutes === 0
+        : summary?.sponsorRoomIdleMinutes === 0
           ? `Their ${stations} run back to back`
-          : `Their ${stations} sit idle ${summary.sponsorRoomIdleMinutes} min in all`,
+          : `Their ${stations} sit idle ${summary?.sponsorRoomIdleMinutes} min in all`,
     },
     {
       term: "Everything done",
-      value: summary.allDoneAt ? clock(summary.allDoneAt) : "None",
+      value: allDoneAt ? clock(allDoneAt) : "None",
       note:
         spareMinutes === null
           ? ""
@@ -535,7 +586,7 @@ export function PreviewFigures({
     },
     {
       term: "Building changes",
-      value: String(summary.buildingChanges),
+      value: String(summary?.buildingChanges ?? 0),
       note: "Times a team walks to another building",
     },
     {

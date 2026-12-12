@@ -717,7 +717,7 @@ func exampleProblem(t *testing.T) (Problem, PlanInputs) {
 //	JUDGING_CPSAT_PYTHON=/path/to/python go test ./internal/judging/schedule -run RealCPSAT
 //
 // JUDGING_CPSAT_URL=http://127.0.0.1:8080 runs the example on a running server.py
-// instead (python -I packages/api/scripts/judging-schedule/server.py, PORT=8080).
+// instead (python -I sites/cpsat/server.py, PORT=8080).
 func realRunner(t *testing.T) *Runner {
 	t.Helper()
 	r := NewRunner(os.Getenv)

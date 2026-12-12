@@ -5,6 +5,8 @@ import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 
 import { DiscordCard, linkedRolesHint, requiredLine } from "./DiscordCard";
+import type * as ConnectQuery from "@connectrpc/connect-query";
+import type * as ReactQuery from "@tanstack/react-query";
 
 Object.assign(globalThis, { React, IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -13,17 +15,18 @@ const FLOWER = { key: "lily", number: 4, name: "Lily" };
 
 const mock = vi.hoisted(() => ({ data: {} as Record<string, unknown> }));
 
-vi.mock("@/lib/trpc", () => ({
-  trpc: {
-    useUtils: () => ({ hackathon: { myDiscord: { invalidate: vi.fn() } } }),
-    hackathon: {
-      myDiscord: { useQuery: () => ({ data: mock.data }) },
-      unlinkDiscord: { useMutation: () => ({ isPending: false, mutate: vi.fn() }) },
-    },
-  },
+vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof ConnectQuery>()),
+  useQuery: () => ({ data: mock.data }),
+  useMutation: () => ({ isPending: false, mutate: vi.fn() }),
 }));
 
-/** What `hackathon.myDiscord` answers, with the parts a test cares about set. */
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof ReactQuery>()),
+  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+}));
+
+/** What `DiscordService.myDiscord` answers, with the parts a test cares about set. */
 function answer(over: Record<string, unknown> = {}) {
   mock.data = {
     hackathon: { id: "h1", name: "Hacklytics 2027" },
@@ -31,7 +34,7 @@ function answer(over: Record<string, unknown> = {}) {
     eligible: true,
     roles: { ...NO_ROLES, hacker: true },
     linked: false,
-    username: null,
+    username: undefined,
     foodGroup: FLOWER,
     fasting: false,
     ramadanOptIn: false,
@@ -90,7 +93,7 @@ describe("DiscordCard roles", () => {
   });
 
   it("tells a judge joining is required and why", () => {
-    answer({ roles: { ...NO_ROLES, judge: true }, foodGroup: null });
+    answer({ roles: { ...NO_ROLES, judge: true }, foodGroup: undefined });
     const view = render();
     expect(view.textContent).toContain(
       "Join the Hacklytics Discord. It's required for judges: schedules and room changes are posted there.",
@@ -100,7 +103,7 @@ describe("DiscordCard roles", () => {
   });
 
   it("tells a volunteer joining is required", () => {
-    answer({ roles: { ...NO_ROLES, volunteer: true }, foodGroup: null });
+    answer({ roles: { ...NO_ROLES, volunteer: true }, foodGroup: undefined });
     const view = render();
     expect(view.textContent).toContain(
       "It's required for volunteers: shifts and desk changes are posted there.",
@@ -108,7 +111,7 @@ describe("DiscordCard roles", () => {
   });
 
   it("finds the edition itself when the page names none", () => {
-    answer({ roles: { ...NO_ROLES, volunteer: true }, foodGroup: null });
+    answer({ roles: { ...NO_ROLES, volunteer: true }, foodGroup: undefined });
     const view = render({ hackathonId: undefined });
     expect(joinLink(view)?.getAttribute("href")).toContain("hackathon=h1");
   });
@@ -116,7 +119,7 @@ describe("DiscordCard roles", () => {
   it("shows a linked judge their account and the way to update it", () => {
     answer({
       roles: { ...NO_ROLES, judge: true },
-      foodGroup: null,
+      foodGroup: undefined,
       linked: true,
       username: "ada",
     });
@@ -141,13 +144,13 @@ describe("DiscordCard roles", () => {
 
   it("draws nothing for someone with no role, or when it has no edition", () => {
     answer({
-      hackathon: null,
+      hackathon: undefined,
       eligible: false,
       roles: NO_ROLES,
-      foodGroup: null,
+      foodGroup: undefined,
     });
     expect(render({ hackathonId: undefined }).innerHTML).toBe("");
-    answer({ eligible: false, roles: NO_ROLES, foodGroup: null });
+    answer({ eligible: false, roles: NO_ROLES, foodGroup: undefined });
     expect(render().innerHTML).toBe("");
   });
 });

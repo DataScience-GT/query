@@ -1,4 +1,4 @@
-import { VOLUNTEER_BLOCKS, VOLUNTEER_ONLINE_BLOCKS } from "@query/db/constants";
+import { VOLUNTEER_BLOCKS, VOLUNTEER_ONLINE_BLOCKS } from "@/lib/db-constants";
 import { venueParts } from "@/lib/venue-time";
 
 /**

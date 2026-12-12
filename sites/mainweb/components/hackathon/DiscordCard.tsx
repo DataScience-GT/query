@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { trpc } from "@/lib/trpc";
 import { Alert } from "@query/ui/Alert";
 import { FlowerSprite } from "@/components/hackathon/FoodGroupBloom";
 import {
@@ -11,6 +10,18 @@ import {
   meta,
   textLink,
 } from "@query/ui/classes";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { DiscordService } from "@query/contract/gen/query/v1/discord_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
+import { BLOOM_FLOWERS } from "@/components/hackathon/bloom-flowers";
+
+const isFlowerKey = (key: string): key is keyof typeof BLOOM_FLOWERS =>
+  Object.hasOwn(BLOOM_FLOWERS, key);
 
 const REASONS: Record<string, string> = {
   not_accepted: "Discord opens for accepted hackers, judges and volunteers.",
@@ -71,8 +82,8 @@ export function DiscordCard({
   /** A Hacklytics edition: the flower gets its sprite. */
   bloom?: boolean;
 }) {
-  const utils = trpc.useUtils();
-  const query = trpc.hackathon.myDiscord.useQuery({ hackathonId });
+  const queryClient = useQueryClient();
+  const query = useQuery(DiscordService.method.myDiscord, { hackathonId });
   const [ramadan, setRamadan] = useState<boolean | null>(null);
   // The callback sends them back here with ?discord=linked or ?discord=error.
   const [outcome] = useState<{ ok: boolean; text: string } | null>(() => {
@@ -92,10 +103,15 @@ export function DiscordCard({
   });
   const [unlinked, setUnlinked] = useState(false);
 
-  const unlink = trpc.hackathon.unlinkDiscord.useMutation({
+  const unlink = useMutation(DiscordService.method.unlinkDiscord, {
     onSuccess: () => {
       setUnlinked(true);
-      void utils.hackathon.myDiscord.invalidate();
+      void queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: DiscordService.method.myDiscord,
+          cardinality: undefined,
+        }),
+      });
     },
   });
 
@@ -109,7 +125,7 @@ export function DiscordCard({
   const base = `/api/discord/connect?hackathon=${editionId}`;
   const ramadanParam = data.fasting ? `&ramadan=${optIn ? 1 : 0}` : "";
   const groupName = data.foodGroup?.name;
-  const flower = bloom && data.foodGroup && (
+  const flower = bloom && data.foodGroup && isFlowerKey(data.foodGroup.key) && (
     <FlowerSprite
       groupKey={data.foodGroup.key}
       scale={2}
@@ -147,7 +163,13 @@ export function DiscordCard({
     </label>
   );
 
-  const required = requiredLine(data.roles);
+  const roles = {
+    hacker: false,
+    judge: false,
+    volunteer: false,
+    ...data.roles,
+  };
+  const required = requiredLine(roles);
 
   return (
     <div className="flex flex-col items-start gap-2" data-testid="discord-card">
@@ -165,7 +187,9 @@ export function DiscordCard({
       ) : !data.eligible ? (
         <>
           {data.linked && (
-            <p className={`${body} font-semibold`}>Linked as @{data.username}</p>
+            <p className={`${body} font-semibold`}>
+              Linked as @{data.username}
+            </p>
           )}
           {bloomLine}
           {data.linked && unlinkButton}
@@ -188,7 +212,7 @@ export function DiscordCard({
             </a>
             {unlinkButton}
           </div>
-          <p className={meta}>{linkedRolesHint(data.roles)}</p>
+          <p className={meta}>{linkedRolesHint(roles)}</p>
         </>
       ) : (
         <>
@@ -199,20 +223,17 @@ export function DiscordCard({
           </p>
           {bloomLine}
           {ramadanBox}
-          <a
-            href={`${base}${ramadanParam}&then=invite`}
-            className={btnPrimary}
-          >
+          <a href={`${base}${ramadanParam}&then=invite`} className={btnPrimary}>
             Join the Hacklytics Discord
           </a>
           <a href={`${base}${ramadanParam}`} className={`${meta} ${textLink}`}>
             Already in the server? Update my roles
           </a>
-          <p className={meta}>{linkedRolesHint(data.roles)}</p>
+          <p className={meta}>{linkedRolesHint(roles)}</p>
         </>
       )}
 
-      {unlink.isError && <Alert>{unlink.error.message}</Alert>}
+      {unlink.isError && <Alert>{errorText(unlink.error)}</Alert>}
 
       {unlinked && !data.linked && (
         <p className={meta}>

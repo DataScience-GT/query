@@ -2,8 +2,6 @@
 
 import { useState } from "react";
 import { Search } from "lucide-react";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import {
   body,
@@ -20,6 +18,7 @@ import {
 import { ErrorLine, plural } from "@/components/admin/judging/shared";
 import {
   clock,
+  dateOf,
   fieldsFromTiming,
   JUDGE_PROGRESS,
   STATUS,
@@ -33,6 +32,11 @@ import { ChoiceDialog } from "./ChoiceDialog";
 import type { ChoiceTarget } from "./ChoiceDialog";
 import { JudgeDialog } from "./JudgeDialog";
 import { JudgesPanel } from "./JudgesPanel";
+import { useMutation, createConnectQueryKey } from "@connectrpc/connect-query";
+import { JudgingScheduleService } from "@query/contract/gen/query/v1/judging_schedule_pb";
+import { JudgingAdminService } from "@query/contract/gen/query/v1/judging_admin_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorText } from "@/lib/rpc/errors";
 
 type Saved = ScheduleBoard & {
   schedule: NonNullable<ScheduleBoard["schedule"]>;
@@ -58,20 +62,32 @@ export function LiveBoard({
   refreshError: string | null;
   onDropped: (timing: TimingFields) => void;
 }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const readOnly = useReadOnly();
   const { schedule } = board;
+  const windowStart = dateOf(schedule.windowStart);
   const [filter, setFilter] = useState<AppointmentStatus | "all">("all");
   const [search, setSearch] = useState("");
   const [target, setTarget] = useState<ChoiceTarget | null>(null);
   const [judgeFor, setJudgeFor] = useState<string | null>(null);
   const [confirmingDrop, setConfirmingDrop] = useState(false);
 
-  const drop = trpc.judging.schedule.drop.useMutation({
+  const drop = useMutation(JudgingScheduleService.method.drop, {
     onSuccess: async () => {
       onDropped(fieldsFromTiming(schedule));
-      void utils.judging.admin.invalidate();
-      await utils.judging.schedule.get.invalidate({ hackathonId });
+      void queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: JudgingAdminService,
+          cardinality: undefined,
+        }),
+      });
+      await queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: JudgingScheduleService.method.get,
+          input: { hackathonId },
+          cardinality: undefined,
+        }),
+      });
     },
     onError: () => setConfirmingDrop(false),
   });
@@ -123,7 +139,7 @@ export function LiveBoard({
         <div className="min-w-0">
           <h2 className={sectionTitle}>Schedule</h2>
           <p className={`mt-2 ${body}`}>
-            {windowLabel(schedule.windowStart, schedule.windowEnd)} ·{" "}
+            {windowLabel(windowStart, dateOf(schedule.windowEnd))} ·{" "}
             {schedule.slotMinutes}-minute slots ({schedule.setupMinutes} setup,{" "}
             {schedule.judgingMinutes} judging, {schedule.teardownMinutes}{" "}
             teardown)
@@ -189,7 +205,8 @@ export function LiveBoard({
 
       {drop.error && (
         <ErrorLine>
-          {trpcErrorMessage(drop.error, "Could not drop the schedule.")}
+          {(drop.error ? errorText(drop.error) : "") ||
+            "Could not drop the schedule."}
         </ErrorLine>
       )}
       {refreshError && (
@@ -203,7 +220,7 @@ export function LiveBoard({
         <JudgesPanel
           hackathonId={hackathonId}
           judging={board.judging}
-          windowStart={schedule.windowStart}
+          windowStart={windowStart}
         />
       )}
 
@@ -324,7 +341,7 @@ export function LiveBoard({
             <RoomBoard
               rooms={rooms}
               rows={shown.map((a) => ({ ...a, key: a.id }))}
-              windowStart={schedule.windowStart}
+              windowStart={windowStart}
               hideEmpty={filter !== "all" || !!needle}
               roomDetail={(room) => {
                 const staffed = staffedById.get(room.id);
@@ -341,8 +358,8 @@ export function LiveBoard({
               }}
               rowDetail={(a) => (
                 <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
-                  <span className={status(STATUS[a.status].tone)}>
-                    {STATUS[a.status].label}
+                  <span className={status(STATUS[a.status]?.tone ?? "neutral")}>
+                    {STATUS[a.status]?.label ?? a.status}
                   </span>
                   {a.evaluationCount > 0 && (
                     <span className={meta}>
@@ -355,9 +372,12 @@ export function LiveBoard({
                   </span>
                   {a.judgeProgress && (
                     <span
-                      className={status(JUDGE_PROGRESS[a.judgeProgress].tone)}
+                      className={status(
+                        JUDGE_PROGRESS[a.judgeProgress]?.tone ?? "neutral",
+                      )}
                     >
-                      {JUDGE_PROGRESS[a.judgeProgress].label}
+                      {JUDGE_PROGRESS[a.judgeProgress]?.label ??
+                        a.judgeProgress}
                     </span>
                   )}
                   {a.canAssignJudge && (
@@ -392,7 +412,7 @@ export function LiveBoard({
           key={judgeFor}
           hackathonId={hackathonId}
           appointmentId={judgeFor}
-          windowStart={schedule.windowStart}
+          windowStart={windowStart}
           onClose={() => setJudgeFor(null)}
         />
       )}
@@ -406,7 +426,7 @@ export function LiveBoard({
           }
           hackathonId={hackathonId}
           target={target}
-          windowStart={schedule.windowStart}
+          windowStart={windowStart}
           sameBuildingBreakMinutes={schedule.sameBuildingBreakMinutes}
           onClose={() => setTarget(null)}
         />

@@ -1,10 +1,11 @@
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RegistrationControls } from "./RegistrationControls";
 
-// Rendered to markup with the tRPC hooks stubbed, as in DangerZone.test.tsx:
+// Rendered to markup with the Connect hooks stubbed, as in DangerZone.test.tsx:
 // this is what the server sends, and the browser has to print the same text.
 
 Object.assign(globalThis, { React });
@@ -14,34 +15,31 @@ vi.mock("@/lib/use-portal-context", () => ({
   useReadOnly: () => false,
 }));
 
-vi.mock("@/lib/trpc", () => {
-  const query = (data?: unknown) => ({
-    useQuery: () => ({ data, refetch: () => undefined }),
-  });
-  const mutation = {
-    useMutation: () => ({
-      isPending: false,
-      mutate: () => undefined,
-      reset: () => undefined,
-    }),
-  };
-  const none = { invalidate: () => undefined };
-  return {
-    trpc: {
-      useUtils: () => ({ hackathon: { getById: none, listAll: none } }),
-      hackathon: {
-        getById: query({
-          status: "closed",
-          registrationDeadline: "2026-11-06T02:00:00.000Z",
-        }),
-        update: mutation,
-        notifyRegistrationOpen: mutation,
-        registrationOpenEmailStatus: query(),
-        interestCount: query(),
-      },
-    },
-  };
-});
+vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useQuery: (method: { localName: string }) => ({
+    data:
+      method.localName === "getById"
+        ? {
+            status: "closed",
+            registrationDeadline: timestampFromDate(
+              new Date("2026-11-06T02:00:00.000Z"),
+            ),
+          }
+        : undefined,
+    refetch: () => undefined,
+  }),
+  useMutation: () => ({
+    isPending: false,
+    mutate: () => undefined,
+    reset: () => undefined,
+  }),
+}));
+
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useQueryClient: () => ({ invalidateQueries: () => undefined }),
+}));
 
 beforeEach(() => {
   // Cloud Run renders in UTC and an organiser's browser in their own zone.

@@ -1,16 +1,17 @@
 "use client";
 
 import { useId, useState } from "react";
-import type { RouterOutputs } from "@query/api";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { Alert } from "@query/ui/Alert";
 import { body, fieldLabel, input, meta } from "@query/ui/classes";
 import { StatusBadge } from "@/components/hackathon/StatusBadge";
 import { useDebounced } from "./use-debounced";
+import { useQuery } from "@connectrpc/connect-query";
+import { PointsService } from "@query/contract/gen/query/v1/points_pb";
+import type { PointsServiceStoreSearchParticipantsResponse } from "@query/contract/gen/query/v1/points_pb";
+import { errorText } from "@/lib/rpc/errors";
 
 type ParticipantMatch =
-  RouterOutputs["points"]["store"]["searchParticipants"][number];
+  PointsServiceStoreSearchParticipantsResponse["items"][number];
 
 /**
  * Find an accepted hacker by name or email and pick one. Shared by the sale
@@ -30,7 +31,8 @@ export function ParticipantSearch({
   const term = useDebounced(query.trim(), 300);
   const searching = term.length >= 2;
 
-  const results = trpc.points.store.searchParticipants.useQuery(
+  const results = useQuery(
+    PointsService.method.storeSearchParticipants,
     { hackathonId, query: term },
     { enabled: searching },
   );
@@ -57,16 +59,17 @@ export function ParticipantSearch({
             <p className={`py-2 ${meta}`}>Searching…</p>
           ) : results.isError ? (
             <Alert className="py-2">
-              {trpcErrorMessage(results.error, "Search failed. Try again.")}
+              {(results.error ? errorText(results.error) : "") ||
+                "Search failed. Try again."}
             </Alert>
-          ) : (results.data?.length ?? 0) === 0 ? (
+          ) : (results.data?.items.length ?? 0) === 0 ? (
             <p className={`py-2 ${body}`}>
               Nobody accepted matches &ldquo;{term}&rdquo;. Try part of their
               email.
             </p>
           ) : (
             <ul className="border-t border-[var(--border-subtle)]">
-              {results.data?.map((match) => (
+              {results.data?.items.map((match) => (
                 <li key={match.id}>
                   <button
                     type="button"
@@ -86,7 +89,7 @@ export function ParticipantSearch({
                       </span>
                     </span>
                     <span className="shrink-0 text-[15px] tabular-nums text-[var(--text-primary)]">
-                      {match.balance.available.toLocaleString("en-US")}
+                      {(match.balance?.available ?? 0).toLocaleString("en-US")}
                       <span className={`ml-1 ${meta}`}>pts</span>
                     </span>
                   </button>

@@ -1,10 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
-import type { RouterOutputs } from "@query/api";
 import { Alert } from "@query/ui/Alert";
 import {
   body,
@@ -38,6 +35,19 @@ import {
 import type { CalibrationChallenge } from "@/components/admin/judging/results/calibration";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
 import { EmptyState } from "@query/ui/EmptyState";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { JudgingResultsService } from "@query/contract/gen/query/v1/judging_results_pb";
+import { JudgingAdminService } from "@query/contract/gen/query/v1/judging_admin_pb";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import type { JudgingResultsServiceEvaluationAuditResponse } from "@query/contract/gen/query/v1/judging_results_pb";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
 
 // A line above the lists that asks the organiser to look before they publish.
 const WARNING_BANNER =
@@ -46,17 +56,14 @@ const WARNING_BANNER =
 const PLACINGS_SHOWN = 10;
 const AUDIT_PAGE = 50;
 
-type AuditRow = RouterOutputs["judging"]["results"]["evaluationAudit"][number];
+type AuditRow = JudgingResultsServiceEvaluationAuditResponse["items"][number];
 
-const score = (value: number | null) =>
-  value === null ? "No score" : value.toFixed(2);
+const score = (value: number | undefined) =>
+  value === undefined ? "No score" : value.toFixed(2);
 
 // An evaluation counts toward the placings once every rating is in, so one
 // submitted at the deadline with a response left empty still does.
-const gradeBadge = (
-  state: "complete" | "incomplete" | "drafting",
-  counted: boolean,
-) =>
+const gradeBadge = (state: string, counted: boolean) =>
   state === "complete"
     ? { tone: "success" as const, text: "Complete" }
     : state === "drafting"
@@ -71,7 +78,7 @@ const gradeBadge = (
  * number at who scored what, and reopen a grade for another judge.
  */
 export function ResultsTab({ hackathonId }: { hackathonId: string }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const readOnly = useReadOnly();
   const refreshJudging = useRefreshJudging();
   const auditRef = useRef<HTMLElement>(null);
@@ -86,47 +93,75 @@ export function ResultsTab({ hackathonId }: { hackathonId: string }) {
     title: string;
   } | null>(null);
 
-  const list = trpc.judging.results.list.useQuery(
+  const list = useQuery(
+    JudgingResultsService.method.list,
     { hackathonId },
     { refetchInterval: OFFICER_POLL_MS },
   );
 
   const refresh = () => {
     setError(null);
-    void utils.judging.results.list.invalidate({ hackathonId });
+    void queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: JudgingResultsService.method.list,
+        input: { hackathonId },
+        cardinality: undefined,
+      }),
+    });
     // The public tab reads published placings; drop its copy too.
-    void utils.hackathon.getResults.invalidate();
+    void queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: HackathonContentService.method.getResults,
+        cardinality: undefined,
+      }),
+    });
   };
-  const onError = (e: Parameters<typeof trpcErrorMessage>[0]) =>
-    setError(trpcErrorMessage(e, "That did not go through. Try again."));
+  const onError = (e: unknown) =>
+    setError((e ? errorText(e) : "") || "That did not go through. Try again.");
 
-  const compute = trpc.judging.results.compute.useMutation({
+  const compute = useMutation(JudgingResultsService.method.compute, {
     onSuccess: refresh,
     onError,
   });
-  const publish = trpc.judging.results.publish.useMutation({
+  const publish = useMutation(JudgingResultsService.method.publish, {
     onSuccess: refresh,
     onError,
   });
-  const unpublish = trpc.judging.results.unpublish.useMutation({
+  const unpublish = useMutation(JudgingResultsService.method.unpublish, {
     onSuccess: refresh,
     onError,
   });
   // The decision changes the Projects list and the public tab as well as this
   // one, so refresh all of judging, then the public copy.
-  const setEligibility = trpc.judging.admin.setPrizeEligibility.useMutation({
-    onSuccess: () => {
-      setError(null);
-      void refreshJudging();
-      void utils.hackathon.getResults.invalidate();
+  const setEligibility = useMutation(
+    JudgingAdminService.method.setPrizeEligibility,
+    {
+      onSuccess: () => {
+        setError(null);
+        void refreshJudging();
+        void queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: HackathonContentService.method.getResults,
+            cardinality: undefined,
+          }),
+        });
+      },
+      onError,
     },
-    onError,
-  });
+  );
   // Once placings are out the edition is over; offer to close it here rather
   // than send organisers back to the hackathon dashboard for one click.
-  const edition = trpc.hackathon.getById.useQuery({ id: hackathonId });
-  const complete = trpc.hackathon.update.useMutation({
-    onSuccess: () => void utils.hackathon.getById.invalidate(),
+  const edition = useQuery(HackathonService.method.getById, {
+    id: hackathonId,
+  });
+  const complete = useMutation(HackathonService.method.update, {
+    onSuccess: () =>
+      void queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: HackathonService.method.getById,
+          cardinality: undefined,
+        }),
+      }),
     onError,
   });
   const busy =
@@ -144,7 +179,7 @@ export function ResultsTab({ hackathonId }: { hackathonId: string }) {
     return (
       <div className="flex flex-col items-start gap-4">
         <p className={body}>
-          {trpcErrorMessage(list.error, "Results did not load.")}
+          {(list.error ? errorText(list.error) : "") || "Results did not load."}
         </p>
         <button
           type="button"
@@ -189,10 +224,10 @@ export function ResultsTab({ hackathonId }: { hackathonId: string }) {
           <p className={`mt-2 ${meta}`}>
             {published && publishedAt ? (
               <span className={status("success")}>
-                Published {eventMoment(publishedAt)}
+                Published {eventMoment(toDate(publishedAt))}
               </span>
             ) : computedAt ? (
-              `Draft computed ${eventMoment(computedAt)}. Not public yet.`
+              `Draft computed ${eventMoment(toDate(computedAt))}. Not public yet.`
             ) : (
               "Not computed yet. Nothing is public until you publish."
             )}
@@ -226,9 +261,9 @@ export function ResultsTab({ hackathonId }: { hackathonId: string }) {
               type="button"
               onClick={async () => {
                 if (
-                  !await confirmDialog(
+                  !(await confirmDialog(
                     "Take the placings off the hackathon's public Results tab?",
-                  )
+                  ))
                 )
                   return;
                 setError(null);
@@ -246,9 +281,9 @@ export function ResultsTab({ hackathonId }: { hackathonId: string }) {
                 type="button"
                 onClick={async () => {
                   if (
-                    !await confirmDialog(
+                    !(await confirmDialog(
                       "Publish these placings? Everyone can see them on the hackathon's Results tab.",
-                    )
+                    ))
                   )
                     return;
                   setError(null);
@@ -262,28 +297,22 @@ export function ResultsTab({ hackathonId }: { hackathonId: string }) {
               </button>
             )
           )}
-          {published &&
-            edition.data &&
-            edition.data.status !== "completed" && (
-              <button
-                type="button"
-                onClick={async () => {
-                  if (
-                    !await confirmDialog(
-                      "Mark this edition completed?",
-                    )
-                  )
-                    return;
-                  setError(null);
-                  complete.mutate({ id: hackathonId, status: "completed" });
-                }}
-                disabled={readOnly || busy}
-                title={readOnly ? READ_ONLY_TITLE : undefined}
-                className={btnSecondary}
-              >
-                {complete.isPending ? "Saving…" : "Mark edition completed"}
-              </button>
-            )}
+          {published && edition.data && edition.data.status !== "completed" && (
+            <button
+              type="button"
+              onClick={async () => {
+                if (!(await confirmDialog("Mark this edition completed?")))
+                  return;
+                setError(null);
+                complete.mutate({ id: hackathonId, status: "completed" });
+              }}
+              disabled={readOnly || busy}
+              title={readOnly ? READ_ONLY_TITLE : undefined}
+              className={btnSecondary}
+            >
+              {complete.isPending ? "Saving…" : "Mark edition completed"}
+            </button>
+          )}
         </div>
       </section>
 
@@ -310,9 +339,7 @@ export function ResultsTab({ hackathonId }: { hackathonId: string }) {
         </p>
       )}
 
-      {error && (
-        <Alert rule>{error}</Alert>
-      )}
+      {error && <Alert rule>{error}</Alert>}
 
       <section className={sectionRule}>
         {scopes.length === 0 ? (
@@ -331,7 +358,7 @@ export function ResultsTab({ hackathonId }: { hackathonId: string }) {
               // Rows computed before calibration existed have no raw score,
               // and their score is the plain mean.
               const calibrated = scope.placements.some(
-                (row) => row.rawScore !== null,
+                (row) => row.rawScore !== undefined,
               );
               return (
                 <div key={scope.scope}>
@@ -401,9 +428,9 @@ export function ResultsTab({ hackathonId }: { hackathonId: string }) {
                                 onClick={async () => {
                                   if (
                                     !row.prizeIneligible &&
-                                    !await confirmDialog(
+                                    !(await confirmDialog(
                                       `Pull ${row.title} from prizes? Judges still score it. It leaves the public Results tab at once and the placings when you compute again.`,
-                                    )
+                                    ))
                                   )
                                     return;
                                   setError(null);
@@ -434,7 +461,7 @@ export function ResultsTab({ hackathonId }: { hackathonId: string }) {
                           <span className="text-[15px] font-semibold text-[var(--text-primary)]">
                             {score(row.score)}
                           </span>{" "}
-                          {row.rawScore !== null && (
+                          {row.rawScore !== undefined && (
                             <span title="The plain mean, before the adjustment">
                               raw {row.rawScore.toFixed(2)}{" "}
                             </span>
@@ -579,14 +606,18 @@ function EvaluationAudit({
     view: "appointment" | "history";
   } | null>(null);
 
-  const audit = trpc.judging.results.evaluationAudit.useQuery(
+  const audit = useQuery(
+    JudgingResultsService.method.evaluationAudit,
     { hackathonId, entryId: entryFilter?.id },
-    { refetchInterval: OFFICER_POLL_MS, placeholderData: (previous) => previous },
+    {
+      refetchInterval: OFFICER_POLL_MS,
+      placeholderData: (previous) => previous,
+    },
   );
 
   // Deleting the grade changes the project list and the judges' queues as
   // well as this one, so refresh all of judging.
-  const reopen = trpc.judging.admin.reopenGrade.useMutation({
+  const reopen = useMutation(JudgingAdminService.method.reopenGrade, {
     onSuccess: (result) => {
       setError(null);
       setNotice(
@@ -598,7 +629,7 @@ function EvaluationAudit({
     },
     onError: (e) => {
       setNotice(null);
-      setError(trpcErrorMessage(e, "That did not go through. Try again."));
+      setError(errorText(e) || "That did not go through. Try again.");
     },
   });
 
@@ -607,7 +638,7 @@ function EvaluationAudit({
       current?.id === id && current.view === view ? null : { id, view },
     );
 
-  const rows = audit.data ?? [];
+  const rows = audit.data?.items ?? [];
 
   return (
     <div>
@@ -645,7 +676,8 @@ function EvaluationAudit({
       ) : audit.isError ? (
         <div className="mt-4 flex flex-col items-start gap-4">
           <p className={body}>
-            {trpcErrorMessage(audit.error, "Evaluations did not load.")}
+            {(audit.error ? errorText(audit.error) : "") ||
+              "Evaluations did not load."}
           </p>
           <button
             type="button"
@@ -683,9 +715,9 @@ function EvaluationAudit({
                 }
                 onReopen={async () => {
                   if (
-                    !await confirmDialog(
+                    !(await confirmDialog(
                       `Reopen ${row.title} for grading? ${row.judgeName}'s grade is deleted, with its ratings, responses and history, and another judge can grade the project. The draft placings are cleared until you compute results again. This cannot be undone.`,
-                    )
+                    ))
                   )
                     return;
                   setError(null);
@@ -744,7 +776,7 @@ function AuditItem({
           <p className={meta}>
             {row.judgeName}
             {row.kind === "guest" ? " (guest)" : ""} · saved{" "}
-            {eventMoment(row.updatedAt)}
+            {row.updatedAt && eventMoment(toDate(row.updatedAt))}
             {row.autoSubmitted ? " · submitted at the deadline" : ""}
           </p>
         </div>
@@ -802,7 +834,8 @@ function AppointmentDetail({
   hackathonId: string;
   appointmentId: string;
 }) {
-  const detail = trpc.judging.results.appointmentResults.useQuery(
+  const detail = useQuery(
+    JudgingResultsService.method.appointmentResults,
     { hackathonId, appointmentId },
     { refetchInterval: OFFICER_POLL_MS },
   );
@@ -810,16 +843,17 @@ function AppointmentDetail({
   if (detail.isLoading) {
     return <p className={`mt-3 ${meta}`}>Loading the appointment…</p>;
   }
-  if (detail.isError || !detail.data) {
+  if (detail.isError || !detail.data?.appointment) {
     return (
       <p className="mt-3 text-[15px] text-[var(--danger)]">
-        {trpcErrorMessage(detail.error, "The appointment did not load.")}
+        {(detail.error ? errorText(detail.error) : "") ||
+          "The appointment did not load."}
       </p>
     );
   }
 
-  const { appointment, average, countedCount, hasResultsElsewhere, judges } =
-    detail.data;
+  const { average, countedCount, hasResultsElsewhere, judges } = detail.data;
+  const appointment = detail.data.appointment;
   const where = [appointment.building, appointment.room]
     .filter(Boolean)
     .join(" · ");
@@ -827,8 +861,9 @@ function AppointmentDetail({
   return (
     <div className="mt-3 border-l-2 border-[var(--border-medium)] pl-4">
       <p className={meta}>
-        {appointment.challenge} · {where} · {eventMoment(appointment.startsAt)}{" "}
-        to {eventClock(appointment.endsAt)}
+        {appointment.challenge} · {where} ·{" "}
+        {appointment.startsAt && eventMoment(toDate(appointment.startsAt))} to{" "}
+        {appointment.endsAt && eventClock(toDate(appointment.endsAt))}
       </p>
       <p className={`mt-1 ${body}`}>
         Average{" "}
@@ -864,7 +899,7 @@ function AppointmentDetail({
                 >
                   {gradeBadge(judge.status, judge.counted).text}
                 </span>
-                {judge.score !== null && (
+                {judge.score !== undefined && (
                   <span className="text-[15px] tabular-nums text-[var(--text-primary)]">
                     {score(judge.score)}
                   </span>
@@ -910,7 +945,7 @@ function RevisionHistory({
   hackathonId: string;
   evaluationId: string;
 }) {
-  const history = trpc.judging.results.revisions.useQuery({
+  const history = useQuery(JudgingResultsService.method.revisions, {
     hackathonId,
     evaluationId,
   });
@@ -921,7 +956,8 @@ function RevisionHistory({
   if (history.isError || !history.data) {
     return (
       <p className="mt-3 text-[15px] text-[var(--danger)]">
-        {trpcErrorMessage(history.error, "The history did not load.")}
+        {(history.error ? errorText(history.error) : "") ||
+          "The history did not load."}
       </p>
     );
   }
@@ -938,6 +974,7 @@ function RevisionHistory({
       ) : (
         <ol className="space-y-3">
           {revisions.map((revision) => {
+            if (!revision.snapshot) return null;
             const { ratings, responses, isComplete, auto } = revision.snapshot;
             const written = Object.entries(responses).filter(
               ([, response]) => response.value.trim() !== "",
@@ -950,8 +987,10 @@ function RevisionHistory({
                   </span>
                   <span className={meta}>
                     {" "}
-                    · {eventMoment(revision.createdAt)} ·{" "}
-                    {isComplete ? "complete" : "incomplete"}
+                    ·{" "}
+                    {revision.createdAt &&
+                      eventMoment(toDate(revision.createdAt))}{" "}
+                    · {isComplete ? "complete" : "incomplete"}
                     {auto ? " · submitted at the deadline" : ""}
                   </span>
                 </p>

@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { errorText } from "@/lib/rpc/errors";
 import { clearMirror, writeMirror } from "./draft-mirror";
 
 // A draft saves a quarter second after the judge stops typing, and once a
@@ -17,12 +19,12 @@ const QUIET_MS = 250;
 const SWEEP_MS = 1000;
 const BACKOFF_MS = [1000, 2000, 4000, 8000, 15_000];
 const FINAL = new Set([
-  "BAD_REQUEST",
-  "CONFLICT",
-  "FORBIDDEN",
-  "NOT_FOUND",
-  "PRECONDITION_FAILED",
-  "UNAUTHORIZED",
+  Code.InvalidArgument,
+  Code.AlreadyExists,
+  Code.PermissionDenied,
+  Code.NotFound,
+  Code.FailedPrecondition,
+  Code.Unauthenticated,
 ]);
 
 export type SaveStatus =
@@ -34,8 +36,7 @@ export type SaveStatus =
 
 /** Whether the server refused the save in a way that a second try cannot fix. */
 function isFinal(error: unknown) {
-  const code = (error as { data?: { code?: unknown } } | null)?.data?.code;
-  return typeof code === "string" && FINAL.has(code);
+  return FINAL.has(ConnectError.from(error).code);
 }
 
 export function useDraftAutosave({
@@ -119,10 +120,7 @@ export function useDraftAutosave({
         },
         (error: unknown) => {
           failures.current += 1;
-          const message =
-            error instanceof Error && error.message
-              ? error.message
-              : "The connection dropped.";
+          const message = errorText(error) || "The connection dropped.";
           if (isFinal(error)) {
             stopped.current = true;
             setStatus({ kind: "stopped", message });

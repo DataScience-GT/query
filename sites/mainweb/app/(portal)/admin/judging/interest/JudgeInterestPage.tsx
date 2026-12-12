@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { Download } from "lucide-react";
-import { trpc } from "@/lib/trpc";
 import { csvCell } from "@/lib/csv";
 import { downloadBlob } from "@/components/admin/download-blob";
+import { toDate } from "@/lib/rpc/time";
 import {
   adminPage,
   adminTitle,
@@ -15,6 +15,8 @@ import {
   sectionRule,
   textLink,
 } from "@query/ui/classes";
+import { useQuery } from "@connectrpc/connect-query";
+import { JudgeService } from "@query/contract/gen/query/v1/judge_pb";
 
 const th = "px-4 py-3 text-[13px] font-medium text-[var(--text-subtle)]";
 const td = "px-4 py-3 align-top";
@@ -22,8 +24,9 @@ const td = "px-4 py-3 align-top";
 // Leads from the public form on the Hacklytics site. AdminLayout gates this
 // page to staff; the procedure is gated on the server.
 export default function JudgeInterestPage() {
-  const { data, isLoading, isError, refetch } =
-    trpc.judge.interestList.useQuery();
+  const { data, isLoading, isError, refetch } = useQuery(
+    JudgeService.method.interestList,
+  );
 
   const downloadCsv = () => {
     if (!data || data.rows.length === 0) return;
@@ -40,7 +43,7 @@ export default function JudgeInterestPage() {
     ];
     const lines = data.rows.map((r) =>
       [
-        new Date(r.createdAt).toISOString(),
+        r.createdAt ? toDate(r.createdAt).toISOString() : "",
         r.edition,
         r.name,
         r.email,
@@ -61,9 +64,7 @@ export default function JudgeInterestPage() {
   return (
     <div className={adminPage}>
       <header className="mb-8">
-        <h1 className={adminTitle}>
-          Judge interest
-        </h1>
+        <h1 className={adminTitle}>Judge interest</h1>
         <p className={pageDek}>
           People who filled in the short form on the Hacklytics site. They have
           no account yet: invite them to apply on the portal. Back to{" "}
@@ -80,7 +81,11 @@ export default function JudgeInterestPage() {
         ) : isError || !data ? (
           <p className={body}>
             Could not load the list.{" "}
-            <button type="button" onClick={() => refetch()} className={textLink}>
+            <button
+              type="button"
+              onClick={() => refetch()}
+              className={textLink}
+            >
               Try again
             </button>
           </p>
@@ -119,10 +124,18 @@ export default function JudgeInterestPage() {
                 <table className="w-full min-w-[720px] text-left text-[15px]">
                   <thead className="border-b border-[var(--border-subtle)]">
                     <tr>
-                      <th scope="col" className={th}>Name</th>
-                      <th scope="col" className={th}>Company</th>
-                      <th scope="col" className={th}>Expertise</th>
-                      <th scope="col" className={th}>Submitted</th>
+                      <th scope="col" className={th}>
+                        Name
+                      </th>
+                      <th scope="col" className={th}>
+                        Company
+                      </th>
+                      <th scope="col" className={th}>
+                        Expertise
+                      </th>
+                      <th scope="col" className={th}>
+                        Submitted
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -154,7 +167,9 @@ export default function JudgeInterestPage() {
                         </td>
                         <td className={`${td} text-[var(--text-muted)]`}>
                           {r.company}
-                          {r.title ? <span className="block">{r.title}</span> : null}
+                          {r.title ? (
+                            <span className="block">{r.title}</span>
+                          ) : null}
                         </td>
                         <td className={`${td} text-[var(--text-muted)]`}>
                           {r.expertise ?? "—"}
@@ -167,7 +182,9 @@ export default function JudgeInterestPage() {
                         <td
                           className={`${td} whitespace-nowrap tabular-nums text-[var(--text-muted)]`}
                         >
-                          {new Date(r.createdAt).toLocaleString()}
+                          {r.createdAt
+                            ? toDate(r.createdAt).toLocaleString()
+                            : ""}
                         </td>
                       </tr>
                     ))}

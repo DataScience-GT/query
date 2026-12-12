@@ -8,6 +8,7 @@ import "@query/ui/portal.css";
 import "./liquid-glass.css";
 import PortalWrapper from "@/components/portal/PortalWrapper";
 import { portalSidebarSections } from "@/components/portal/portal-sidebar-sections";
+import { HydrateClient } from "@/components/rpc/HydrateClient";
 import { RetryPortalNav } from "@/components/portal/RetryPortalNav";
 
 export default async function PortalLayout({
@@ -15,17 +16,21 @@ export default async function PortalLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { session, state, portal, registrations, navFailed } =
+  const { session, portal, registrations, navFailed } =
     await loadPortalBootstrap();
 
   return (
-    <Providers session={session} state={state}>
-      <div className="portal-type">
-        {navFailed && <RetryPortalNav />}
-        <PortalWrapper sections={portalSidebarSections(portal, registrations)}>
-          {children}
-        </PortalWrapper>
-      </div>
+    <Providers session={session}>
+      <HydrateClient>
+        <div className="portal-type">
+          {navFailed && <RetryPortalNav />}
+          <PortalWrapper
+            sections={portalSidebarSections(portal, registrations)}
+          >
+            {children}
+          </PortalWrapper>
+        </div>
+      </HydrateClient>
     </Providers>
   );
 }

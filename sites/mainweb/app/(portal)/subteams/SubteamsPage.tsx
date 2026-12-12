@@ -24,12 +24,23 @@ import {
   pageTitle,
   sectionTitle,
 } from "@query/ui/classes";
-import { trpc } from "@/lib/trpc";
 import { useLoginRedirect } from "@/lib/use-login-redirect";
-import type { RouterOutputs } from "@query/api";
+import { errorText as errorMessage } from "@/lib/rpc/errors";
+import {
+  useMutation,
+  useQuery,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { SubteamService } from "@query/contract/gen/query/v1/subteam_pb";
+import { MemberService } from "@query/contract/gen/query/v1/member_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import type {
+  SubteamServiceListResponse,
+  SubteamServiceMyApplicationsResponse,
+} from "@query/contract/gen/query/v1/subteam_pb";
 
-type OpenSubteam = RouterOutputs["subteam"]["list"][number];
-type MyApplication = RouterOutputs["subteam"]["myApplications"][number];
+type OpenSubteam = SubteamServiceListResponse["items"][number];
+type MyApplication = SubteamServiceMyApplicationsResponse["items"][number];
 
 const errorText = "text-sm text-[var(--danger)]";
 const quietAction =
@@ -51,18 +62,28 @@ function ApplyForm({
   subteam: OpenSubteam;
   onDone: () => void;
 }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [note, setNote] = useState("");
 
-  const join = trpc.subteam.requestToJoin.useMutation({
+  const join = useMutation(SubteamService.method.requestToJoin, {
     onSuccess: async () => {
       onDone();
       // Applying moves a subteam from one list to the other; refreshing one
       // alone renders it twice.
       await Promise.all([
-        utils.subteam.list.invalidate(),
-        utils.subteam.myApplications.invalidate(),
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: SubteamService.method.list,
+            cardinality: undefined,
+          }),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: SubteamService.method.myApplications,
+            cardinality: undefined,
+          }),
+        }),
       ]);
     },
   });
@@ -156,7 +177,7 @@ function ApplyForm({
 
       {join.error && (
         <p aria-live="polite" className={errorText}>
-          {join.error.message}
+          {errorMessage(join.error)}
         </p>
       )}
     </form>
@@ -217,14 +238,24 @@ function SubteamCard({
 }
 
 function ApplicationRow({ application }: { application: MyApplication }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const [confirm, setConfirm] = useState(false);
 
-  const withdraw = trpc.subteam.withdraw.useMutation({
+  const withdraw = useMutation(SubteamService.method.withdraw, {
     onSuccess: async () => {
       await Promise.all([
-        utils.subteam.list.invalidate(),
-        utils.subteam.myApplications.invalidate(),
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: SubteamService.method.list,
+            cardinality: undefined,
+          }),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: SubteamService.method.myApplications,
+            cardinality: undefined,
+          }),
+        }),
       ]);
     },
   });
@@ -241,7 +272,7 @@ function ApplicationRow({ application }: { application: MyApplication }) {
           </div>
           <p className={`${meta} mt-1`}>
             Applied {shortDate(application.appliedAt)}
-            {application.subteamArchivedAt !== null ? " · archived" : ""}
+            {application.subteamArchivedAt ? " · archived" : ""}
           </p>
           {application.decisionNote && (
             <p className={`${quote} mt-3`}>{application.decisionNote}</p>
@@ -303,7 +334,7 @@ function ApplicationRow({ application }: { application: MyApplication }) {
       </div>
 
       {withdraw.error && (
-        <p className={`${errorText} mt-3`}>{withdraw.error.message}</p>
+        <p className={`${errorText} mt-3`}>{errorMessage(withdraw.error)}</p>
       )}
     </li>
   );
@@ -315,11 +346,13 @@ export default function SubteamsPage() {
   // the loading screen forever.
   useLoginRedirect(status);
 
-  const open = trpc.subteam.list.useQuery(undefined, { enabled: !!session });
-  const mine = trpc.subteam.myApplications.useQuery(undefined, {
+  const open = useQuery(SubteamService.method.list, undefined, {
     enabled: !!session,
   });
-  const memberStatus = trpc.member.checkStatus.useQuery(undefined, {
+  const mine = useQuery(SubteamService.method.myApplications, undefined, {
+    enabled: !!session,
+  });
+  const memberStatus = useQuery(MemberService.method.checkStatus, undefined, {
     enabled: !!session,
   });
 
@@ -327,8 +360,8 @@ export default function SubteamsPage() {
     return <LoadingScreen />;
   }
 
-  const subteams = open.data ?? [];
-  const applications = mine.data ?? [];
+  const subteams = open.data?.items ?? [];
+  const applications = mine.data?.items ?? [];
   const canApply = !!memberStatus.data?.isActive;
   const loadError = open.error ?? mine.error;
 
@@ -351,7 +384,7 @@ export default function SubteamsPage() {
 
       {loadError && (
         <div className="mt-6 flex flex-wrap items-center gap-3">
-          <Alert size={14}>{loadError.message}</Alert>
+          <Alert size={14}>{errorMessage(loadError)}</Alert>
           <button
             type="button"
             onClick={() => {

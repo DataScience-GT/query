@@ -1,4 +1,4 @@
-import type { FoodGroup } from "@query/api/discord-config";
+import type { FoodGroup } from "@/lib/discord-config";
 import { BLOOM_TINTS } from "@query/core";
 
 /**

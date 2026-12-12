@@ -58,10 +58,7 @@ type DeclKind =
   | "const"
   | "type"
   | "interface"
-  | "enum"
-  | "router"
-  | "procedure"
-  | "table";
+  | "enum";
 
 interface Decl {
   name: string;
@@ -186,11 +183,6 @@ function kindOfInit(name: string, init: Node | null, jsx: boolean): DeclKind {
     return jsx && isPascal(name) ? "component" : "function";
   if (node.type === "CallExpression") {
     const { root, direct } = callRoot(node);
-    if (direct === "createTRPCRouter" || direct === "mergeRouters")
-      return "router";
-    if (direct === "pgTable") return "table";
-    if (direct === "pgEnum") return "enum";
-    if (root && /Procedure$/.test(root)) return "procedure";
     if (
       jsx &&
       isPascal(name) &&

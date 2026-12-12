@@ -3,7 +3,6 @@
 import React, { useEffect, useState } from "react";
 import { useLoginRedirect } from "@/lib/use-login-redirect";
 import { useSession } from "next-auth/react";
-import { trpc } from "@/lib/trpc";
 import { hackathonSlug } from "@/lib/hackathon-slug";
 import { LoadingScreen } from "@/components/portal/LoadingScreen";
 import Link from "next/link";
@@ -28,10 +27,15 @@ import {
   textLink,
 } from "@query/ui/classes";
 import { EmptyState } from "@query/ui/EmptyState";
+import { useQuery } from "@connectrpc/connect-query";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { TeamService } from "@query/contract/gen/query/v1/team_pb";
+import type { DateLike } from "@/lib/rpc/time";
 
 type Tab = "browse" | "registrations" | "projects";
 
-function formatDateRange(start: Date | string, end: Date | string) {
+function formatDateRange(start?: DateLike, end?: DateLike) {
+  if (!start || !end) return "TBA";
   const s = venueParts(start);
   const e = venueParts(end);
   const short = { month: "short", day: "numeric" } as const;
@@ -52,16 +56,27 @@ export default function HackathonsPage() {
     "all" | "open" | "live" | "completed"
   >("all");
 
-  const { data: hackathons, isLoading } = trpc.hackathon.list.useQuery({});
-  const { data: myRegs } = trpc.hackathon.myRegistrations.useQuery(undefined, {
-    enabled: !!session,
-  });
+  const { data: hackathons, isLoading } = useQuery(
+    HackathonService.method.list,
+    {},
+  );
+  const { data: myRegs } = useQuery(
+    HackathonService.method.myRegistrations,
+    undefined,
+    {
+      enabled: !!session,
+    },
+  );
 
   // Covers solo submissions too, which have no team to read them off.
-  const { data: myProjects } = trpc.team.myProjects.useQuery(undefined, {
-    enabled: !!session,
-  });
-  const projects = myProjects ?? [];
+  const { data: myProjects } = useQuery(
+    TeamService.method.myProjects,
+    undefined,
+    {
+      enabled: !!session,
+    },
+  );
+  const projects = myProjects?.items ?? [];
 
   useEffect(() => {
     const handleHashChange = () => {
@@ -82,7 +97,7 @@ export default function HackathonsPage() {
   if (!session) return null;
 
   const regStatusById = new Map(
-    myRegs?.map((r) => [r.hackathonId, r.registrationStatus]) ?? [],
+    myRegs?.items.map((r) => [r.hackathonId, r.registrationStatus]) ?? [],
   );
 
   const tabs = [
@@ -98,7 +113,7 @@ export default function HackathonsPage() {
     { key: "completed", label: "Past" },
   ] as const;
 
-  const filtered = (hackathons ?? []).filter((h) => {
+  const filtered = (hackathons?.items ?? []).filter((h) => {
     if (statusFilter === "all") return true;
     if (statusFilter === "open") return h.status === "open";
     if (statusFilter === "live") return h.status === "in_progress";
@@ -155,7 +170,7 @@ export default function HackathonsPage() {
             ))}
           </div>
 
-          {!hackathons || hackathons.length === 0 ? (
+          {!hackathons || hackathons.items.length === 0 ? (
             <EmptyState className="mt-8">
               No hackathons are listed yet. New events show up here when
               they&apos;re announced.
@@ -237,42 +252,45 @@ export default function HackathonsPage() {
       {/* My registrations */}
       {activeTab === "registrations" && (
         <div className="mt-6">
-          {myRegs && myRegs.length > 0 ? (
+          {myRegs && myRegs.items.length > 0 ? (
             <ul className="border-b border-[var(--border-subtle)]">
-              {myRegs.map((reg) => (
-                <li
-                  key={reg.id}
-                  className="border-t border-[var(--border-subtle)] first:border-t-0"
-                >
-                  <Link
-                    href={`/hackathons/${hackathonSlug(reg.hackathon.name)}?tab=INFO`}
-                    className="flex flex-col gap-3 py-5 sm:flex-row sm:items-start sm:justify-between sm:gap-8"
-                  >
-                    <div className="min-w-0">
-                      <StatusBadge status={reg.registrationStatus} />
-                      <h3 className={`mt-1 ${itemTitle}`}>
-                        {reg.hackathon.name}
-                      </h3>
-                      {reg.hackathon.theme && (
-                        <p className={`mt-0.5 ${meta}`}>
-                          Theme: {reg.hackathon.theme}
-                        </p>
-                      )}
-                      <p className={`mt-2 line-clamp-3 max-w-2xl ${body}`}>
-                        {reg.hackathon.description}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-6 sm:flex-col sm:items-end sm:gap-2">
-                      <span className={meta}>
-                        {reg.hackathon.startDate
-                          ? venueFormat(reg.hackathon.startDate)
-                          : "TBA"}
-                      </span>
-                      <span className={textLink}>View</span>
-                    </div>
-                  </Link>
-                </li>
-              ))}
+              {myRegs.items.map(
+                (reg) =>
+                  reg.hackathon && (
+                    <li
+                      key={reg.id}
+                      className="border-t border-[var(--border-subtle)] first:border-t-0"
+                    >
+                      <Link
+                        href={`/hackathons/${hackathonSlug(reg.hackathon.name)}?tab=INFO`}
+                        className="flex flex-col gap-3 py-5 sm:flex-row sm:items-start sm:justify-between sm:gap-8"
+                      >
+                        <div className="min-w-0">
+                          <StatusBadge status={reg.registrationStatus} />
+                          <h3 className={`mt-1 ${itemTitle}`}>
+                            {reg.hackathon.name}
+                          </h3>
+                          {reg.hackathon.theme && (
+                            <p className={`mt-0.5 ${meta}`}>
+                              Theme: {reg.hackathon.theme}
+                            </p>
+                          )}
+                          <p className={`mt-2 line-clamp-3 max-w-2xl ${body}`}>
+                            {reg.hackathon.description}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-6 sm:flex-col sm:items-end sm:gap-2">
+                          <span className={meta}>
+                            {reg.hackathon.startDate
+                              ? venueFormat(reg.hackathon.startDate)
+                              : "TBA"}
+                          </span>
+                          <span className={textLink}>View</span>
+                        </div>
+                      </Link>
+                    </li>
+                  ),
+              )}
             </ul>
           ) : (
             <div className="mt-8 space-y-3">

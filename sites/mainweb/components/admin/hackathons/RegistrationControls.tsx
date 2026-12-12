@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import { trpc } from "@/lib/trpc";
 import { venueFormat } from "@/lib/venue-time";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import { Alert } from "@query/ui/Alert";
@@ -23,7 +22,16 @@ import {
   STATUS_PILL,
   toInputDate,
 } from "@/components/admin/hackathons/constants";
-import type { HackathonStatus } from "@query/db/constants";
+import {
+  useQuery,
+  useMutation,
+  createConnectQueryKey,
+} from "@connectrpc/connect-query";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { useQueryClient } from "@tanstack/react-query";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
 
 // What toLocaleString() prints for en-US, on the venue's clock so the server
 // and the browser agree on it.
@@ -45,18 +53,29 @@ export function RegistrationControls({
   status,
 }: {
   hackathonId: string;
-  status: HackathonStatus;
+  status: string;
 }) {
-  const utils = trpc.useUtils();
+  const queryClient = useQueryClient();
   const readOnly = useReadOnly();
-  const { data: hackathon } = trpc.hackathon.getById.useQuery({
+  const { data: hackathon } = useQuery(HackathonService.method.getById, {
     id: hackathonId,
   });
   const editionStatus = hackathon?.status ?? status;
 
   const refresh = () => {
-    utils.hackathon.getById.invalidate({ id: hackathonId });
-    utils.hackathon.listAll.invalidate();
+    queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: HackathonService.method.getById,
+        input: { id: hackathonId },
+        cardinality: undefined,
+      }),
+    });
+    queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: HackathonService.method.listAll,
+        cardinality: undefined,
+      }),
+    });
   };
 
   // Which of Open / Close is waiting on its inline "are you sure".
@@ -64,7 +83,7 @@ export function RegistrationControls({
     null,
   );
 
-  const updateHackathon = trpc.hackathon.update.useMutation({
+  const updateHackathon = useMutation(HackathonService.method.update, {
     onSuccess: () => {
       setConfirming(null);
       refresh();
@@ -72,12 +91,12 @@ export function RegistrationControls({
   });
   // The deadline saves on its own as a field is left, so it gets its own
   // saving / saved / error state apart from the Open and Close buttons.
-  const saveDeadline = trpc.hackathon.update.useMutation({
+  const saveDeadline = useMutation(HackathonService.method.update, {
     onSuccess: refresh,
   });
 
   const regDeadline = hackathon?.registrationDeadline
-    ? new Date(hackathon.registrationDeadline)
+    ? toDate(hackathon.registrationDeadline)
     : null;
   // oxlint-disable-next-line react/purity
   const deadlinePassed = !!regDeadline && regDeadline < new Date();
@@ -99,7 +118,8 @@ export function RegistrationControls({
    * messages through a consumer Gmail account, and an organiser should choose
    * when it starts.
    */
-  const interestStatus = trpc.hackathon.registrationOpenEmailStatus.useQuery(
+  const interestStatus = useQuery(
+    HackathonService.method.registrationOpenEmailStatus,
     { hackathonId },
     {
       enabled:
@@ -108,28 +128,33 @@ export function RegistrationControls({
         editionStatus === "in_progress",
     },
   );
-  const { data: interestCount } = trpc.hackathon.interestCount.useQuery(
+  const { data: interestCountData } = useQuery(
+    HackathonService.method.interestCount,
     { hackathonId },
     { enabled: editionStatus === "announced" },
   );
+  const interestCount = interestCountData?.value;
 
   const [notifyError, setNotifyError] = React.useState<string | null>(null);
   const emailLimit = useEmailLimitDialog();
 
-  const notifyInterest = trpc.hackathon.notifyRegistrationOpen.useMutation({
-    onSuccess: (result) => {
-      // The list above says how many are still waiting; pressing the button
-      // again after the hour sends only them.
-      if (result.limited) emailLimit.show();
-      setNotifyError(
-        result.failed.length > 0
-          ? `The mail provider rejected ${result.failed.length} ${result.failed.length === 1 ? "address" : "addresses"}: ${result.failed.slice(0, 5).join(", ")}`
-          : null,
-      );
-      interestStatus.refetch();
+  const notifyInterest = useMutation(
+    HackathonService.method.notifyRegistrationOpen,
+    {
+      onSuccess: (result) => {
+        // The list above says how many are still waiting; pressing the button
+        // again after the hour sends only them.
+        if (result.limited) emailLimit.show();
+        setNotifyError(
+          result.failed.length > 0
+            ? `The mail provider rejected ${result.failed.length} ${result.failed.length === 1 ? "address" : "addresses"}: ${result.failed.slice(0, 5).join(", ")}`
+            : null,
+        );
+        interestStatus.refetch();
+      },
+      onError: (error) => setNotifyError(errorText(error)),
     },
-    onError: (error) => setNotifyError(error.message),
-  });
+  );
 
   const pill = STATUS_PILL[editionStatus] ?? STATUS_PILL.draft;
 
@@ -151,7 +176,9 @@ export function RegistrationControls({
               <dd
                 className={`mt-1 text-[15px] tabular-nums ${deadlinePassed ? "text-[var(--danger)]" : "text-[var(--text-primary)]"}`}
               >
-                {regDeadline ? venueFormat(regDeadline, DEADLINE_FORMAT) : "No deadline set"}
+                {regDeadline
+                  ? venueFormat(regDeadline, DEADLINE_FORMAT)
+                  : "No deadline set"}
                 {deadlinePassed ? " (passed)" : ""}
               </dd>
             </div>
@@ -159,7 +186,10 @@ export function RegistrationControls({
         </div>
         <div className="flex items-end gap-3 flex-wrap">
           <div>
-            <label htmlFor={`reg-deadline-${hackathonId}`} className={fieldLabel}>
+            <label
+              htmlFor={`reg-deadline-${hackathonId}`}
+              className={fieldLabel}
+            >
               Registration deadline ({localTimeZone()})
               <span
                 role="status"
@@ -194,7 +224,10 @@ export function RegistrationControls({
                 }
                 saveDeadline.mutate({
                   id: hackathonId,
-                  registrationDeadline: value ? new Date(value) : null,
+                  registrationDeadline: value
+                    ? timestampFromDate(new Date(value))
+                    : undefined,
+                  clearRegistrationDeadline: !value,
                 });
               }}
               disabled={readOnly}
@@ -220,11 +253,7 @@ export function RegistrationControls({
                         // A passed deadline blocks signups even when status is
                         // open, so reopening must also push the deadline out.
                         ...(deadlinePassed && hackathon?.endDate
-                          ? {
-                              registrationDeadline: new Date(
-                                hackathon.endDate,
-                              ),
-                            }
+                          ? { registrationDeadline: hackathon.endDate }
                           : {}),
                       })
                     }
@@ -310,8 +339,8 @@ export function RegistrationControls({
       {(updateHackathon.isError || saveDeadline.isError) && (
         <Alert size={13} rule className="mt-4">
           {updateHackathon.isError
-            ? updateHackathon.error.message
-            : `The deadline was not saved: ${saveDeadline.error?.message}`}
+            ? errorText(updateHackathon.error)
+            : `The deadline was not saved: ${errorText(saveDeadline.error)}`}
         </Alert>
       )}
 
@@ -368,7 +397,9 @@ export function RegistrationControls({
       )}
 
       {notifyError && (
-        <Alert size={13} rule className="mt-4">{notifyError}</Alert>
+        <Alert size={13} rule className="mt-4">
+          {notifyError}
+        </Alert>
       )}
     </section>
   );

@@ -2,10 +2,13 @@
 import * as React from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { createConnectQueryKey } from "@connectrpc/connect-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StaffCheckInTab } from "./StaffCheckInTab";
 import { judgePassPayload, volunteerPassPayload } from "./points/pass";
+import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
 
 Object.assign(globalThis, { React, IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -39,48 +42,41 @@ vi.mock("@/components/admin/hackathons/points/use-debounced", () => ({
   useDebounced: <T,>(value: T) => value,
 }));
 
-vi.mock("@/lib/trpc", () => ({
-  trpc: {
-    useUtils: () => ({
-      hackathon: { searchStaffCheckIn: { invalidate: state.invalidate } },
-    }),
-    hackathon: {
-      myShift: {
-        useQuery: () => ({
-          data: state.shift,
-          isPending: state.shift === undefined,
-        }),
-      },
-      searchStaffCheckIn: {
-        useQuery: (input: unknown, options: { enabled?: boolean }) => {
-          state.search(input, options);
-          return {
-            data: options.enabled === false ? undefined : state.matches,
-            isLoading: false,
-            isError: false,
-            error: null,
-          };
-        },
-      },
-      scanJudgePass: {
-        useMutation: () => ({
-          mutateAsync: (input: unknown) => state.scanJudge(input),
-        }),
-      },
-      scanVolunteerPass: {
-        useMutation: () => ({
-          mutateAsync: (input: unknown) => state.scanVolunteer(input),
-        }),
-      },
-    },
-    volunteer: {
-      checkInByUser: {
-        useMutation: () => ({
-          mutateAsync: (input: unknown) => state.checkInByUser(input),
-        }),
-      },
-    },
+vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useQuery: (
+    method: { localName: string },
+    input: unknown,
+    options: { enabled?: boolean },
+  ) => {
+    if (method.localName === "myShift") {
+      return { data: state.shift, isPending: state.shift === undefined };
+    }
+    state.search(input, options);
+    return {
+      data: options.enabled === false ? undefined : { items: state.matches },
+      isLoading: false,
+      isError: false,
+      error: null,
+    };
   },
+  useMutation: (method: { localName: string }) => ({
+    mutateAsync: (input: unknown) => {
+      switch (method.localName) {
+        case "scanJudgePass":
+          return state.scanJudge(input);
+        case "scanVolunteerPass":
+          return state.scanVolunteer(input);
+        default:
+          return state.checkInByUser(input);
+      }
+    },
+  }),
+}));
+
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useQueryClient: () => ({ invalidateQueries: state.invalidate }),
 }));
 
 // The camera is a stand-in with one button: pressing it reads `state.raw`.
@@ -103,14 +99,13 @@ vi.mock("@/components/portal/ScanResultModal", () => ({
 
 const checkedInShift = {
   gated: false,
-  applicationId: null,
   approved: false,
   checkedIn: true,
 };
 
 /** What the server throws for a second check-in of the same person. */
 const conflict = (message: string) =>
-  Object.assign(new Error(message), { data: { code: "CONFLICT" } });
+  new ConnectError(message, Code.AlreadyExists);
 
 let mounted: { root: ReturnType<typeof createRoot>; el: HTMLElement }[] = [];
 function render() {
@@ -231,7 +226,10 @@ describe("StaffCheckInTab scanning", () => {
 
   it("shows any other refusal in the dialog", async () => {
     state.scanJudge.mockRejectedValue(
-      new Error("Ada Judge is not an approved judge for this hackathon."),
+      new ConnectError(
+        "Ada Judge is not an approved judge for this hackathon.",
+        Code.FailedPrecondition,
+      ),
     );
     const { scan, alert } = render();
     await scan(judgePassPayload(HACKATHON, JUDGE));
@@ -319,7 +317,13 @@ describe("StaffCheckInTab finding by name", () => {
       method: "manual",
     });
     expect(el.textContent).toContain("Ada Judge is checked in.");
-    expect(state.invalidate).toHaveBeenCalled();
+    expect(state.invalidate).toHaveBeenCalledWith({
+      queryKey: createConnectQueryKey({
+        schema: HackathonCheckInService.method.searchStaffCheckIn,
+        input: { hackathonId: HACKATHON },
+        cardinality: undefined,
+      }),
+    });
 
     await tap("Avi Volunteer");
     expect(state.scanVolunteer).toHaveBeenCalledWith({
@@ -372,7 +376,12 @@ describe("StaffCheckInTab finding by name", () => {
     state.matches = [
       { id: "j1", kind: "judge", name: "Ada Judge", checkedIn: false },
     ];
-    state.scanJudge.mockRejectedValue(new Error("Ada Judge is already checked in."));
+    state.scanJudge.mockRejectedValue(
+      new ConnectError(
+        "Ada Judge is already checked in.",
+        Code.FailedPrecondition,
+      ),
+    );
     const { el } = await search("ada");
     await act(async () =>
       el.querySelector<HTMLButtonElement>("li button")?.click(),

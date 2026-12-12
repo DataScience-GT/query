@@ -4,9 +4,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
 import { ChevronDown, ChevronUp, Copy, Plus, Printer } from "lucide-react";
-import type { RouterOutputs } from "@query/api";
-import { trpc } from "@/lib/trpc";
-import { trpcErrorMessage } from "@/lib/trpc-error";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import {
   body,
@@ -28,7 +25,7 @@ import {
 } from "@query/ui/classes";
 import {
   ErrorLine,
-  MODE_LABEL,
+  modeLabel,
   NoticeLine,
   OFFICER_POLL_MS,
   TypedConfirm,
@@ -41,8 +38,12 @@ import {
 } from "@/components/admin/judging/shared";
 import type { Challenge, Overview } from "@/components/admin/judging/shared";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
+import { useQuery, useMutation } from "@connectrpc/connect-query";
+import { JudgingAdminService } from "@query/contract/gen/query/v1/judging_admin_pb";
+import type { JudgingAdminServiceListRoomsResponse } from "@query/contract/gen/query/v1/judging_admin_pb";
+import { errorText } from "@/lib/rpc/errors";
 
-type RoomList = RouterOutputs["judging"]["admin"]["listRooms"];
+type RoomList = JudgingAdminServiceListRoomsResponse;
 type Room = RoomList["rooms"][number];
 type Building = RoomList["buildings"][number];
 type WaitingGuest = RoomList["guestsWaiting"][number];
@@ -68,29 +69,32 @@ export function RoomsSection({
   const readOnly = useReadOnly();
   const refresh = useRefreshJudging();
   // Seated judges and guest sessions move during judging.
-  const rooms = trpc.judging.admin.listRooms.useQuery(
+  const rooms = useQuery(
+    JudgingAdminService.method.listRooms,
     { hackathonId },
     { refetchInterval: OFFICER_POLL_MS },
   );
-  const challenges = trpc.judging.admin.listChallenges.useQuery({ hackathonId });
+  const challenges = useQuery(JudgingAdminService.method.listChallenges, {
+    hackathonId,
+  });
   const [creating, setCreating] = useState<"room" | "tables" | null>(null);
   const [added, setAdded] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
 
-  const create = trpc.judging.admin.createRoom.useMutation({
+  const create = useMutation(JudgingAdminService.method.createRoom, {
     onSuccess: () => {
       setCreating(null);
       void refresh();
     },
   });
-  const createTables = trpc.judging.admin.createTables.useMutation({
+  const createTables = useMutation(JudgingAdminService.method.createTables, {
     onSuccess: (result, input) => {
       setCreating(null);
-      setAdded(addedLine(result.numbers, input.count));
+      setAdded(addedLine(result.numbers, input.count ?? 0));
       void refresh();
     },
   });
-  const reorder = trpc.judging.admin.reorderRooms.useMutation({
+  const reorder = useMutation(JudgingAdminService.method.reorderRooms, {
     onSuccess: () => void refresh(),
   });
 
@@ -180,7 +184,8 @@ export function RoomsSection({
             pending={create.isPending}
             error={
               create.error
-                ? trpcErrorMessage(create.error, "Could not create the room.")
+                ? (create.error ? errorText(create.error) : "") ||
+                  "Could not create the room."
                 : null
             }
             readOnly={readOnly}
@@ -190,7 +195,7 @@ export function RoomsSection({
                 hackathonId,
                 name: draft.name.trim(),
                 challengeId: draft.challengeId,
-                buildingId: draft.buildingId || null,
+                buildingId: draft.buildingId || undefined,
               })
             }
           />
@@ -206,23 +211,21 @@ export function RoomsSection({
             pending={createTables.isPending}
             error={
               createTables.error
-                ? trpcErrorMessage(
-                    createTables.error,
-                    "Could not add the tables.",
-                  )
+                ? (createTables.error ? errorText(createTables.error) : "") ||
+                  "Could not add the tables."
                 : null
             }
             readOnly={readOnly}
             onCancel={() => setCreating(null)}
-            onSubmit={(tables) => createTables.mutate({ hackathonId, ...tables })}
+            onSubmit={(tables) =>
+              createTables.mutate({ hackathonId, ...tables })
+            }
           />
         </section>
       )}
 
       <section className={sectionRule}>
-        <h3 className={label}>
-          {plural(activeRooms.length, "active room")}
-        </h3>
+        <h3 className={label}>{plural(activeRooms.length, "active room")}</h3>
         {!overview.config.inventoryLockedAt && (
           <p className={`mt-1 ${meta}`}>
             The first QR link locks the project list: from then on, Devpost
@@ -232,7 +235,8 @@ export function RoomsSection({
         {reorder.error && (
           <div className="mt-3">
             <ErrorLine>
-              {trpcErrorMessage(reorder.error, "Could not reorder the rooms.")}
+              {(reorder.error ? errorText(reorder.error) : "") ||
+                "Could not reorder the rooms."}
             </ErrorLine>
           </div>
         )}
@@ -241,10 +245,8 @@ export function RoomsSection({
             <p className={body}>Loading rooms and tables…</p>
           ) : rooms.isError ? (
             <p className={body}>
-              {trpcErrorMessage(
-                rooms.error,
-                "Could not load the rooms and tables.",
-              )}{" "}
+              {(rooms.error ? errorText(rooms.error) : "") ||
+                "Could not load the rooms and tables."}{" "}
               <button
                 type="button"
                 onClick={() => rooms.refetch()}
@@ -254,7 +256,9 @@ export function RoomsSection({
               </button>
             </p>
           ) : activeRooms.length === 0 ? (
-            <p className={`border-t border-[var(--border-subtle)] pt-6 ${body}`}>
+            <p
+              className={`border-t border-[var(--border-subtle)] pt-6 ${body}`}
+            >
               {activeTables.length === 0
                 ? "No rooms or tables yet. Add a building, then a room for each sponsor challenge and tables in a hall for general judging."
                 : "No rooms yet."}
@@ -337,12 +341,12 @@ function WaitingGuests({ guests }: { guests: WaitingGuest[] }) {
   const readOnly = useReadOnly();
   const refresh = useRefreshJudging();
   const [error, setError] = useState<string | null>(null);
-  const admit = trpc.judging.admin.admitGuest.useMutation({
+  const admit = useMutation(JudgingAdminService.method.admitGuest, {
     onSuccess: () => {
       setError(null);
       void refresh();
     },
-    onError: (e) => setError(trpcErrorMessage(e, "Could not let the guest in.")),
+    onError: (e) => setError(errorText(e) || "Could not let the guest in."),
   });
 
   return (
@@ -425,9 +429,9 @@ function Buildings({
   );
   const [error, setError] = useState<string | null>(null);
 
-  const onError = (fallback: string) => (e: Parameters<typeof trpcErrorMessage>[0]) =>
-    setError(trpcErrorMessage(e, fallback));
-  const create = trpc.judging.admin.createBuilding.useMutation({
+  const onError = (fallback: string) => (e: unknown) =>
+    setError((e ? errorText(e) : "") || fallback);
+  const create = useMutation(JudgingAdminService.method.createBuilding, {
     onSuccess: () => {
       setName("");
       setError(null);
@@ -435,7 +439,7 @@ function Buildings({
     },
     onError: onError("Could not add the building."),
   });
-  const rename = trpc.judging.admin.renameBuilding.useMutation({
+  const rename = useMutation(JudgingAdminService.method.renameBuilding, {
     onSuccess: () => {
       setRenaming(null);
       setError(null);
@@ -443,7 +447,7 @@ function Buildings({
     },
     onError: onError("Could not rename the building."),
   });
-  const remove = trpc.judging.admin.deleteBuilding.useMutation({
+  const remove = useMutation(JudgingAdminService.method.deleteBuilding, {
     onSuccess: () => {
       setError(null);
       void refresh();
@@ -702,7 +706,7 @@ function RoomForm({
             )}
             {roots.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.label} ({MODE_LABEL[c.mode].toLowerCase()})
+                {c.label} ({modeLabel(c.mode).toLowerCase()})
               </option>
             ))}
           </select>
@@ -862,7 +866,7 @@ function TablesForm({
             )}
             {roots.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.label} ({MODE_LABEL[c.mode].toLowerCase()})
+                {c.label} ({modeLabel(c.mode).toLowerCase()})
               </option>
             ))}
           </select>
@@ -993,7 +997,7 @@ function TableGroups({
   const [openId, setOpenId] = useState<string | null>(null);
   // The group whose links are being issued, for its pending label and error.
   const [issuing, setIssuing] = useState<string | null>(null);
-  const generate = trpc.judging.admin.generateRoomLinks.useMutation({
+  const generate = useMutation(JudgingAdminService.method.generateRoomLinks, {
     onSuccess: () => void refresh(),
   });
 
@@ -1037,7 +1041,7 @@ function TableGroups({
               {SEP}
               {head.challengeLabel}
               {head.challengeMode !== "scheduled" &&
-                `${SEP}${MODE_LABEL[head.challengeMode].toLowerCase()}`}
+                `${SEP}${modeLabel(head.challengeMode).toLowerCase()}`}
             </p>
             <p className={`mt-0.5 ${data}`}>
               {groups.size > 1 && (
@@ -1062,7 +1066,9 @@ function TableGroups({
             </p>
             {unlinked.length > 0 && (
               <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
-                <p className={status(presentations > 0 ? "warning" : "neutral")}>
+                <p
+                  className={status(presentations > 0 ? "warning" : "neutral")}
+                >
                   No QR link: {unlinked.map(chipLabel).join(", ")}
                 </p>
                 <button
@@ -1087,10 +1093,8 @@ function TableGroups({
             {generate.error && issuing === key && (
               <div className="mt-3">
                 <ErrorLine>
-                  {trpcErrorMessage(
-                    generate.error,
-                    "Could not issue the QR links.",
-                  )}
+                  {(generate.error ? errorText(generate.error) : "") ||
+                    "Could not issue the QR links."}
                 </ErrorLine>
               </div>
             )}
@@ -1160,31 +1164,31 @@ function RoomRow({
     setError(null);
     void refresh();
   };
-  const fail = (fallback: string) => (e: Parameters<typeof trpcErrorMessage>[0]) =>
-    setError(trpcErrorMessage(e, fallback));
+  const fail = (fallback: string) => (e: unknown) =>
+    setError((e ? errorText(e) : "") || fallback);
 
-  const update = trpc.judging.admin.updateRoom.useMutation({
+  const update = useMutation(JudgingAdminService.method.updateRoom, {
     onSuccess: () => {
       setEditing(false);
       done();
     },
   });
-  const archive = trpc.judging.admin.setRoomArchived.useMutation({
+  const archive = useMutation(JudgingAdminService.method.setRoomArchived, {
     onSuccess: done,
     onError: fail(`Could not archive the ${room.kind}.`),
   });
-  const remove = trpc.judging.admin.deleteRoom.useMutation({
+  const remove = useMutation(JudgingAdminService.method.deleteRoom, {
     onSuccess: done,
     onError: fail(`Could not delete the ${room.kind}.`),
   });
-  const generate = trpc.judging.admin.generateRoomLink.useMutation({
+  const generate = useMutation(JudgingAdminService.method.generateRoomLink, {
     onSuccess: () => {
       setQrOpen(true);
       done();
     },
     onError: fail("Could not issue a QR link."),
   });
-  const revoke = trpc.judging.admin.revokeRoomLink.useMutation({
+  const revoke = useMutation(JudgingAdminService.method.revokeRoomLink, {
     onSuccess: () => {
       setQrOpen(false);
       done();
@@ -1233,7 +1237,7 @@ function RoomRow({
             {SEP}
             {room.challengeLabel}
             {room.challengeMode !== "scheduled" &&
-              `${SEP}${MODE_LABEL[room.challengeMode].toLowerCase()}`}
+              `${SEP}${modeLabel(room.challengeMode).toLowerCase()}`}
           </p>
           <p className={`mt-0.5 ${data}`}>
             <span
@@ -1310,7 +1314,11 @@ function RoomRow({
                 disabled={readOnly || first || reordering}
                 className={iconButton}
               >
-                <ChevronUp className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                <ChevronUp
+                  className="h-4 w-4"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
               </button>
               <button
                 type="button"
@@ -1319,7 +1327,11 @@ function RoomRow({
                 disabled={readOnly || last || reordering}
                 className={iconButton}
               >
-                <ChevronDown className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                <ChevronDown
+                  className="h-4 w-4"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
               </button>
             </span>
           )}
@@ -1340,7 +1352,8 @@ function RoomRow({
           pending={update.isPending}
           error={
             update.error
-              ? trpcErrorMessage(update.error, `Could not save the ${room.kind}.`)
+              ? (update.error ? errorText(update.error) : "") ||
+                `Could not save the ${room.kind}.`
               : null
           }
           readOnly={readOnly}
@@ -1348,16 +1361,19 @@ function RoomRow({
           onSubmit={(draft, confirmation) =>
             update.mutate({
               roomId: room.id,
-              name: draft.name.trim() !== room.name ? draft.name.trim() : undefined,
+              name:
+                draft.name.trim() !== room.name ? draft.name.trim() : undefined,
               kind: draft.kind !== room.kind ? draft.kind : undefined,
               challengeId:
                 draft.challengeId !== room.challengeId
                   ? draft.challengeId
                   : undefined,
-              buildingId:
-                (draft.buildingId || null) !== room.buildingId
-                  ? draft.buildingId || null
-                  : undefined,
+              building:
+                draft.buildingId === (room.buildingId ?? "")
+                  ? undefined
+                  : draft.buildingId
+                    ? { case: "buildingId", value: draft.buildingId }
+                    : { case: "noBuilding", value: {} },
               confirmation: confirmation || undefined,
             })
           }
@@ -1368,9 +1384,9 @@ function RoomRow({
                   type="button"
                   onClick={async () => {
                     if (
-                      !await confirmDialog(
+                      !(await confirmDialog(
                         `Archive ${room.name}? Its QR link is retired, judges ${inOrAt(room.kind)} it are stood up and its message is cleared.${guests}`,
-                      )
+                      ))
                     )
                       return;
                     archive.mutate({ roomId: room.id, archived: true });
@@ -1384,7 +1400,11 @@ function RoomRow({
                 <button
                   type="button"
                   onClick={async () => {
-                    if (!await confirmDialog(`Delete ${room.name}? This cannot be undone.`))
+                    if (
+                      !(await confirmDialog(
+                        `Delete ${room.name}? This cannot be undone.`,
+                      ))
+                    )
                       return;
                     remove.mutate({ roomId: room.id });
                   }}
@@ -1401,7 +1421,9 @@ function RoomRow({
       )}
 
       {qrOpen && room.link && (
-        <div className={`${object} mt-4 flex flex-col sm:flex-row sm:items-start gap-6 p-5`}>
+        <div
+          className={`${object} mt-4 flex flex-col sm:flex-row sm:items-start gap-6 p-5`}
+        >
           {/* literal white: must match the QR bgColor below in both themes */}
           <div className="w-fit shrink-0 rounded-[var(--radius-sm)] bg-[#ffffff] p-3">
             <QRCodeSVG
@@ -1439,9 +1461,9 @@ function RoomRow({
                 type="button"
                 onClick={async () => {
                   if (
-                    !await confirmDialog(
+                    !(await confirmDialog(
                       `Retire ${room.name}'s QR link? The printed code stops working.${guests}`,
-                    )
+                    ))
                   )
                     return;
                   revoke.mutate({ roomId: room.id });
@@ -1464,21 +1486,21 @@ function ArchivedRoomRow({ room }: { room: Room }) {
   const readOnly = useReadOnly();
   const refresh = useRefreshJudging();
   const [error, setError] = useState<string | null>(null);
-  const restore = trpc.judging.admin.setRoomArchived.useMutation({
+  const restore = useMutation(JudgingAdminService.method.setRoomArchived, {
     onSuccess: () => {
       setError(null);
       void refresh();
     },
     onError: (e) =>
-      setError(trpcErrorMessage(e, `Could not unarchive the ${room.kind}.`)),
+      setError(errorText(e) || `Could not unarchive the ${room.kind}.`),
   });
-  const remove = trpc.judging.admin.deleteRoom.useMutation({
+  const remove = useMutation(JudgingAdminService.method.deleteRoom, {
     onSuccess: () => {
       setError(null);
       void refresh();
     },
     onError: (e) =>
-      setError(trpcErrorMessage(e, `Could not delete the ${room.kind}.`)),
+      setError(errorText(e) || `Could not delete the ${room.kind}.`),
   });
 
   return (

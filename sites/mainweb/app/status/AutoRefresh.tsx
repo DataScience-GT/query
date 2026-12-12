@@ -6,8 +6,8 @@ import { useEffect } from "react";
 const REFRESH_MS = 300_000;
 
 /**
- * revalidate = 300 only refreshes the server's saved page. This asks an open
- * tab to fetch it again, every five minutes (one sample bucket) while visible,
+ * The page renders per request, but an open tab never asks again on its own.
+ * This asks it to fetch the page again, every five minutes (one sample bucket) while visible,
  * and on return to the tab if the last refresh was that long ago.
  */
 export default function AutoRefresh() {
