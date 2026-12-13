@@ -258,15 +258,18 @@ func TestPruningRunsAtMostOnceADayToANinetyDayCutoff(t *testing.T) {
 		t.Fatalf("pruned again within a day: %v", h.prunes)
 	}
 
+	// Settle before the clock moves again: the flush this record starts prunes
+	// at whatever time it reads, so the cutoff is only fixed once it has run.
 	h.advance(24 * time.Hour)
 	h.r.Record(ms(1), false)
+	h.settle()
 	h.advance(bucketLen)
 	h.r.Record(ms(1), false)
 	h.settle()
 	if len(h.prunes) != 2 {
 		t.Fatalf("prunes = %v", h.prunes)
 	}
-	if want := t0.Add(time.Second + 2*bucketLen + 24*time.Hour + bucketLen - retention); !h.prunes[1].Equal(want) {
+	if want := t0.Add(time.Second + 2*bucketLen + 24*time.Hour - retention); !h.prunes[1].Equal(want) {
 		t.Errorf("second cutoff %v, want %v", h.prunes[1], want)
 	}
 }
