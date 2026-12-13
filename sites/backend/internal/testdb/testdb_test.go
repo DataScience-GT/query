@@ -129,8 +129,9 @@ func TestDrizzleHasTheSchemaAndNoLedger(t *testing.T) {
 		count(*) FILTER (WHERE tablename <> 'goose_db_version'),
 		count(*) FILTER (WHERE tablename = 'goose_db_version')
 		FROM pg_tables WHERE schemaname = 'public'`).Scan(&tables, &ledger)
-	if err != nil || tables != 73 || ledger != 0 {
-		t.Fatalf("tables %d, ledger %d, %v; want 73 and none", tables, ledger, err)
+	// The Drizzle database is the baseline: 72 tables, before any later migration.
+	if err != nil || tables != 72 || ledger != 0 {
+		t.Fatalf("tables %d, ledger %d, %v; want 72 and none", tables, ledger, err)
 	}
 }
 
