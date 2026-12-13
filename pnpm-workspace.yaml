@@ -26,7 +26,7 @@ catalog:
   next: 16.5.0
   next-auth: 5.0.0-beta.32
   oxlint: 1.97.0
-  oxlint-tsgolint: 7.0.2005
+  oxlint-tsgolint: 7.0.2009
   postcss: 8.5.34
   prettier: 3.9.10
   react: 19.3.1

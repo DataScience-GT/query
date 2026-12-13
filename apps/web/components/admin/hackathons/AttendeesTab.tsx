@@ -771,6 +771,7 @@ export function AttendeesTab({
   const renderApplicant = (attendee: Attendee) => (
     <div className="flex items-center gap-3">
       <Image
+        unoptimized
         src={attendee.user?.image || "/avatars/default.svg"}
         alt="Avatar"
         width={32}

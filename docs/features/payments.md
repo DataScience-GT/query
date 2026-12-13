@@ -87,7 +87,7 @@ The payment row is committed before the grant, in separate statements. If the gr
 | Table | Purpose |
 | --- | --- |
 | `stripe_payment` | One row per Stripe charge: ids, `customer_email` (lowercased), `amount_total` in cents, `payment_status` (`paid`, `unpaid`, `no_payment_required`), `linked_user_id`, `metadata` (JSON string of the Stripe metadata) |
-| `payment_grant` | One row per payment whose membership grant has run (`00003_payment_grant.sql`). The insert is the claim: a conflict means that payment already bought a term |
+| `payment_grant` | One row per PaymentIntent payment whose membership grant has run (`00003_payment_grant.sql`), written by the webhook, the confirm call and reconcile. The insert is the claim: a conflict means that payment already bought a term. Checkout-session and linking grants write no row, and payments granted before the migration have none, so a missing row is not proof a payment was never granted |
 | `user_account_link` | Which user claimed which payment, plus the name and email they typed |
 
 `EntitlementForPayment` (in `apps/api/internal/membership/pricing.go`) reads `metadata` and checks it against the amount charged. Metadata that names a plan must match that plan's catalog price exactly; metadata that names none falls back to the price table. Anything else buys nothing and is left for staff.
