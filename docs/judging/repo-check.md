@@ -2,7 +2,7 @@
 
 A late-push check for judging. When an organiser turns it on for an edition, the app looks at each project's GitHub repo and flags the ones that were pushed to after the submission deadline. An organiser then confirms (disqualifies) or clears each flag. Nothing is disqualified automatically. Back to the [judging overview](./README.md).
 
-The code is `sites/backend/internal/judging/intake/repocheck.go` and `repochecker.go` (the check), `sites/backend/internal/rpc/judgingadmin/repocheck.go` (the switch and the decisions: `GetRepoCheck`, `SetRepoCheck`, `RunRepoCheckNow`, `DecideRepoCheck`, `ReinstateRepoCheck` on `JudgingAdminService`) and `RepoCheckSection.tsx` in `sites/mainweb/components/admin/judging/` (the console's Repo check section).
+The code is `apps/api/internal/judging/intake/repocheck.go` and `repochecker.go` (the check), `apps/api/internal/rpc/judgingadmin/repocheck.go` (the switch and the decisions: `GetRepoCheck`, `SetRepoCheck`, `RunRepoCheckNow`, `DecideRepoCheck`, `ReinstateRepoCheck` on `JudgingAdminService`) and `RepoCheckSection.tsx` in `apps/web/components/admin/judging/` (the console's Repo check section).
 
 ## The signal
 
@@ -67,7 +67,7 @@ There is no background worker, matching the lazy re-balance. `JudgingAdminServic
 
 ## GitHub token and rate limits
 
-Set `GITHUB_TOKEN` (optional, any token that can read public repos) for 5000 requests an hour. The console warns while it is missing. The Go backend reads it through `NewRepoChecker` in `sites/backend/internal/rpc/judgingadmin/judgingadmin.go`, and the `deploy-backend` job in `.github/workflows/ci.yml` leaves it out until the secret exists (see [deployment](../operations/deployment.md)). Without it GitHub allows 60 an hour, enough for a small edition. When GitHub answers with its rate limit, or the last response says no requests remain, the run stops: projects not yet checked are recorded as `error` (a decided project keeps its decision) and the next run, 15 minutes later, picks them up.
+Set `GITHUB_TOKEN` (optional, any token that can read public repos) for 5000 requests an hour. The console warns while it is missing. The Go backend reads it through `NewRepoChecker` in `apps/api/internal/rpc/judgingadmin/judgingadmin.go`, and the `deploy-backend` job in `.github/workflows/ci.yml` leaves it out until the secret exists (see [deployment](../operations/deployment.md)). Without it GitHub allows 60 an hour, enough for a small edition. When GitHub answers with its rate limit, or the last response says no requests remain, the run stops: projects not yet checked are recorded as `error` (a decided project keeps its decision) and the next run, 15 minutes later, picks them up.
 
 ## Limits
 

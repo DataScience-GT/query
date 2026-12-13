@@ -56,10 +56,10 @@ next-env.d.ts
 *.db-journal
 migrations/
 # The Go backend's goose migrations are source.
-!sites/backend/db/migrations/
+!apps/api/db/migrations/
 
 # Go builds of one package write the binary into bin/.
-sites/backend/bin/
+apps/api/bin/
 
 # Editor
 .vscode/*
@@ -143,4 +143,4 @@ id_ed25519
 .firebaserc.local
 
 # Test fixtures are source.
-!sites/backend/**/testdata/**
+!apps/api/**/testdata/**

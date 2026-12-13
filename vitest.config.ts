@@ -5,12 +5,12 @@ import { resolve } from "path";
 // Agent worktrees live under .claude/worktrees inside the repo, and the path
 // filters in `pnpm test` would otherwise match their copies too. `next build`
 // copies the tests into .next/standalone, where they fail on every import.
-// sites/hacklytics2026 is archived: kept in the repo, not tested by CI.
+// apps/hacklytics-2026 is archived: kept in the repo, not tested by CI.
 const SKIPPED = [
   ...configDefaults.exclude,
   ".claude/**",
   "**/.next/**",
-  "sites/hacklytics2026/**",
+  "apps/hacklytics-2026/**",
 ];
 
 // A test file that swaps a module or the environment leaves that behind for
@@ -38,7 +38,7 @@ const leaky = globSync(
 export default defineConfig({
   resolve: {
     alias: {
-      "@": resolve(__dirname, "sites/mainweb"),
+      "@": resolve(__dirname, "apps/web"),
     },
   },
   test: {

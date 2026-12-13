@@ -10,7 +10,7 @@ Aamogh Sawant ([@aamoghS](https://github.com/aamoghS)), club President, owns and
 
 The public website visitors see, and the signed-in portal members use to join the club, pay dues, check in at events, follow bootcamp, apply to club projects, and handle Hacklytics interest and registration.
 
-The public pages and the portal are one Next.js app (`sites/mainweb`). Signing in does not take you to a different hostname.
+The public pages and the portal are one Next.js app (`apps/web`). Signing in does not take you to a different hostname.
 
 ## Live URLs
 
@@ -50,7 +50,7 @@ Public pages (no login):
 | `/history`  | Club history       |
 | `/bootcamp` | Bootcamp marketing |
 
-Route-level detail: [Main website](./sites/mainweb.md). Club vs hackathon vocabulary: [Glossary](./glossary.md).
+Route-level detail: [Main website](./apps/web.md). Club vs hackathon vocabulary: [Glossary](./glossary.md).
 
 ## Club projects (the roster on the site)
 
@@ -66,13 +66,13 @@ Route-level detail: [Main website](./sites/mainweb.md). Club vs hackathon vocabu
 
 Applying happens in the portal. A card with an `initiative_id` links to `/initiatives`, where a signed-in member says why they want to join and may attach a PDF resume; the leader reads both and accepts or declines from `/lead`. A card with no initiative falls back to `join_url`, then to the shared interest form.
 
-To load the checked-in Fall 2026 list into a local database (run from `sites/backend`; `queryctl seed` refuses any database that is not local, and the roster is part of its fake data):
+To load the checked-in Fall 2026 list into a local database (run from `apps/api`; `queryctl seed` refuses any database that is not local, and the roster is part of its fake data):
 
 ```bash
 go run ./cmd/queryctl seed
 ```
 
-The roster seed (`sites/backend/internal/seed/roster.go`) upserts on `slug` and never deletes, so re-running it republishes the roster without duplicating cards. It also creates the initiatives behind the cards, led by the seeded admin. Removing a project from the site is `is_published = false`, not a deleted row.
+The roster seed (`apps/api/internal/seed/roster.go`) upserts on `slug` and never deletes, so re-running it republishes the roster without duplicating cards. It also creates the initiatives behind the cards, led by the seeded admin. Removing a project from the site is `is_published = false`, not a deleted row.
 
 ## Current status (Fall 2026)
 
@@ -92,9 +92,9 @@ High level only. Details live in the linked docs.
 
 | Path                   | What it is                                           |
 | ---------------------- | ---------------------------------------------------- |
-| `sites/mainweb`        | Public club site **and** the authenticated portal    |
-| `sites/hacklytics2027` | Hacklytics 2027 marketing site (static; no database) |
-| `sites/backend`        | Go service: API, pricing, membership rules, schema   |
+| `apps/web`        | Public club site **and** the authenticated portal    |
+| `apps/hacklytics-2027` | Hacklytics 2027 marketing site (static; no database) |
+| `apps/api`        | Go service: API, pricing, membership rules, schema   |
 | `packages/auth`        | Sign-in (NextAuth)                                   |
 | `packages/contract`    | Protobuf API definitions and generated clients       |
 | `packages/ui`          | Shared React components                              |

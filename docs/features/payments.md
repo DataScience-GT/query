@@ -6,7 +6,7 @@ What a grant does to a member row is in [Membership](./membership.md). Alerts on
 
 ## Prices
 
-All in `sites/backend/internal/membership/pricing.go`, in cents. The UI quotes the same numbers from `sites/mainweb/lib/pricing.ts`, a display-only copy of the three prices; Go checks every amount on the claim paths.
+All in `apps/api/internal/membership/pricing.go`, in cents. The UI quotes the same numbers from `apps/web/lib/pricing.ts`, a display-only copy of the three prices; Go checks every amount on the claim paths.
 
 | Item | Cents | Notes |
 | --- | --- | --- |
@@ -30,7 +30,7 @@ The confirm call and the webhook write the same session id, `pi_<intent id>`. `s
 
 ### Hosted Checkout
 
-`StripeService.CreateCheckoutSession` builds a hosted Stripe Checkout page (mode `payment`, same prices, `customer_email` set to the account). No page in `sites/mainweb` calls it today; it is exercised by tests (`sites/backend/internal/rpc/stripe/checkout_test.go`). The webhook still handles `checkout.session.completed` for it, and for payment links.
+`StripeService.CreateCheckoutSession` builds a hosted Stripe Checkout page (mode `payment`, same prices, `customer_email` set to the account). No page in `apps/web` calls it today; it is exercised by tests (`apps/api/internal/rpc/stripe/checkout_test.go`). The webhook still handles `checkout.session.completed` for it, and for payment links.
 
 ### Mock mode
 
@@ -67,11 +67,11 @@ flowchart TD
 | `AttemptAutoLink` | Dashboard load | Account email equals `customer_email`. Rate limited to one call per 10 seconds per user (`resource_exhausted`) |
 | `LinkAccount` | User types first name, last name, email | Email on the payment equals the signed-in account's email. The typed email and name only find the payment and prove nothing; a payment made under another address is linked by an officer (`LinkPaymentToUser`). Failure messages match "no payment" so the form cannot probe which emails have unclaimed payments |
 
-Every claim path (the sign-in hook, the verify-email route, confirm, reconcile, `AttemptAutoLink` and `LinkAccount`) updates through `ClaimPayment` (`sites/backend/db/queries/membership.sql`), which has `linked_user_id IS NULL` in the `WHERE`, so two racers cannot both claim a payment. `LinkAccount` also locks the payment row first. The `unique_link_per_user` and `unique_link_per_payment` unique constraints on `user_account_link` (`user_id`, `stripe_payment_id`) back this up: one payment per user, one user per payment.
+Every claim path (the sign-in hook, the verify-email route, confirm, reconcile, `AttemptAutoLink` and `LinkAccount`) updates through `ClaimPayment` (`apps/api/db/queries/membership.sql`), which has `linked_user_id IS NULL` in the `WHERE`, so two racers cannot both claim a payment. `LinkAccount` also locks the payment row first. The `unique_link_per_user` and `unique_link_per_payment` unique constraints on `user_account_link` (`user_id`, `stripe_payment_id`) back this up: one payment per user, one user per payment.
 
 ## Webhook
 
-`POST /webhooks/stripe` in the Go service (`sites/backend/internal/rpc/stripe/webhook.go`, mounted in `sites/backend/cmd/server/routes_webhooks.go`). Stripe still calls the mainweb URL, `sites/mainweb/app/(portal)/api/webhooks/stripe/route.ts`, which forwards the raw body and the `stripe-signature` header to Go and returns Go's answer. Needs `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` on the Go service. Handles:
+`POST /webhooks/stripe` in the Go service (`apps/api/internal/rpc/stripe/webhook.go`, mounted in `apps/api/cmd/server/routes_webhooks.go`). Stripe still calls the mainweb URL, `apps/web/app/(portal)/api/webhooks/stripe/route.ts`, which forwards the raw body and the `stripe-signature` header to Go and returns Go's answer. Needs `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` on the Go service. Handles:
 
 | Event | Behaviour |
 | --- | --- |
@@ -82,18 +82,18 @@ The payment row is committed before the grant, in separate statements. If the gr
 
 ## Data
 
-Defined in the baseline goose migration, `sites/backend/db/migrations/00001_baseline.sql`; queries are in `sites/backend/db/queries/stripe.sql` and `membership.sql`.
+Defined in the baseline goose migration, `apps/api/db/migrations/00001_baseline.sql`; queries are in `apps/api/db/queries/stripe.sql` and `membership.sql`.
 
 | Table | Purpose |
 | --- | --- |
 | `stripe_payment` | One row per Stripe charge: ids, `customer_email` (lowercased), `amount_total` in cents, `payment_status` (`paid`, `unpaid`, `no_payment_required`), `linked_user_id`, `metadata` (JSON string of the Stripe metadata) |
 | `user_account_link` | Which user claimed which payment, plus the name and email they typed |
 
-`PlanFromMetadata`, `PaidForBootcamp` and `IsBootcampAddOnOnly` (in `sites/backend/internal/membership/terms.go`) read `metadata`. Anything unreadable falls back to an annual plan with no bootcamp, because older rows predate the fields.
+`PlanFromMetadata`, `PaidForBootcamp` and `IsBootcampAddOnOnly` (in `apps/api/internal/membership/terms.go`) read `metadata`. Anything unreadable falls back to an annual plan with no bootcamp, because older rows predate the fields.
 
 ## Methods
 
-`StripeService` (`packages/contract/proto/query/v1/stripe.proto`, handlers in `sites/backend/internal/rpc/stripe`). All need a signed-in caller, and the last two staff methods need an officer; none is public. The webhook is a plain route, not a method.
+`StripeService` (`packages/contract/proto/query/v1/stripe.proto`, handlers in `apps/api/internal/rpc/stripe`). All need a signed-in caller, and the last two staff methods need an officer; none is public. The webhook is a plain route, not a method.
 
 | Method | Purpose |
 | --- | --- |
@@ -114,18 +114,18 @@ Defined in the baseline goose migration, `sites/backend/db/migrations/00001_base
 - Stripe's search index lags writes by up to about a minute, so `ReconcileMyPayments` is a backstop, not the fast path. If search is unavailable it returns `recovered: 0`.
 - A $10 add-on paid by someone with no member row records the payment and does nothing else. Staff can see it as an unlinked or ungranted payment.
 - The ceiling means a large invoice on the same Stripe account is never read as a membership.
-- Counters, declared in `sites/backend/internal/metrics/metrics.go`: `dsgt_payment_intents_total`, `dsgt_membership_grants_total{source,plan}`, `dsgt_membership_grant_failures_total{source}`, `dsgt_payments_recovered_total`, and the `dsgt_payments_unlinked` gauge (set in `gauges.go`). Sources are `confirm`, `webhook_intent`, `webhook_checkout`, `reconcile`, `autolink` and `link`; `reconcile` counts its grants under plan `unknown`. A grant failure is counted for `confirm`, `webhook_intent` and `webhook_checkout` only.
+- Counters, declared in `apps/api/internal/metrics/metrics.go`: `dsgt_payment_intents_total`, `dsgt_membership_grants_total{source,plan}`, `dsgt_membership_grant_failures_total{source}`, `dsgt_payments_recovered_total`, and the `dsgt_payments_unlinked` gauge (set in `gauges.go`). Sources are `confirm`, `webhook_intent`, `webhook_checkout`, `reconcile`, `autolink` and `link`; `reconcile` counts its grants under plan `unknown`. A grant failure is counted for `confirm`, `webhook_intent` and `webhook_checkout` only.
 
 ## Code and tests
 
 | What | Where |
 | --- | --- |
-| Service | `packages/contract/proto/query/v1/stripe.proto`, `sites/backend/internal/rpc/stripe/` (`checkout.go`, `linking.go`, `reconcile.go`) |
-| Prices | `sites/backend/internal/membership/pricing.go`, `sites/mainweb/lib/pricing.ts` (display) |
-| Webhook | `sites/backend/internal/rpc/stripe/webhook.go`, forwarded by `sites/mainweb/app/(portal)/api/webhooks/stripe/route.ts` |
-| Grant and link rules | `sites/backend/internal/membership/` (`grant.go`, `pricing.go`, `terms.go`) |
-| SQL | `sites/backend/db/queries/stripe.sql`, `membership.sql` |
+| Service | `packages/contract/proto/query/v1/stripe.proto`, `apps/api/internal/rpc/stripe/` (`checkout.go`, `linking.go`, `reconcile.go`) |
+| Prices | `apps/api/internal/membership/pricing.go`, `apps/web/lib/pricing.ts` (display) |
+| Webhook | `apps/api/internal/rpc/stripe/webhook.go`, forwarded by `apps/web/app/(portal)/api/webhooks/stripe/route.ts` |
+| Grant and link rules | `apps/api/internal/membership/` (`grant.go`, `pricing.go`, `terms.go`) |
+| SQL | `apps/api/db/queries/stripe.sql`, `membership.sql` |
 | UI | `components/portal/StripePaymentModal.tsx`, `LinkStripeAccount.tsx`, `BootcampAddOn.tsx` |
-| Tests | `sites/backend/internal/rpc/stripe/` (`checkout_test.go`, `linking_test.go`, `reconcile_test.go`, `race_test.go`, `webhook_test.go`), `sites/backend/internal/membership/` (`grant_test.go`, `link_test.go`, `pricing_test.go`, `terms_test.go`), `sites/mainweb/components/portal/StripePaymentModal.test.tsx` |
+| Tests | `apps/api/internal/rpc/stripe/` (`checkout_test.go`, `linking_test.go`, `reconcile_test.go`, `race_test.go`, `webhook_test.go`), `apps/api/internal/membership/` (`grant_test.go`, `link_test.go`, `pricing_test.go`, `terms_test.go`), `apps/web/components/portal/StripePaymentModal.test.tsx` |
 
 Payment-affecting changes need executive review; see [Club project](../club-project.md).

@@ -6,16 +6,16 @@ Root script:
 pnpm test
 ```
 
-That is `query-guard-local && vitest run`: every `*.test.ts` and `*.test.tsx` file in the repo, from the root `vitest.config.ts` (the archived `sites/hacklytics2026` is skipped). It first runs `tooling/scripts/src/guard-local.ts`, which refuses a non-local `DATABASE_URL` or a Stripe live key. The TypeScript suites need no database, because mainweb never connects to one. The Go suites, below, do.
+That is `query-guard-local && vitest run`: every `*.test.ts` and `*.test.tsx` file in the repo, from the root `vitest.config.ts` (the archived `apps/hacklytics-2026` is skipped). It first runs `tooling/scripts/src/guard-local.ts`, which refuses a non-local `DATABASE_URL` or a Stripe live key. The TypeScript suites need no database, because mainweb never connects to one. The Go suites, below, do.
 
 Files run in parallel in two groups, set up in the root `vitest.config.ts`. A file that calls `vi.mock`, `vi.doMock`, `vi.stubEnv` or `vi.stubGlobal`, or assigns to `process.env`, gets a fresh worker, because that state would leak into the next file. Every other file shares workers, so it does not reload the app. The grouping is read from the source, so a new test needs no config. Tests inside one file still run one at a time: they share their file's mocks.
 
 CI: the `verify` job in `.github/workflows/ci.yml` on pushes to `main`/`dev` and on pull requests.
 
-## Go service (`sites/backend`)
+## Go service (`apps/api`)
 
 ```bash
-cd sites/backend
+cd apps/api
 TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5434/neondb go test ./...
 ```
 
@@ -38,11 +38,11 @@ Some suites count database round trips (`testdb.CountQueries`) to pin a batched 
 
 ## Mainweb
 
-`sites/mainweb/lib/*.test.ts` and the tests beside the route handlers under `app/` — phone formatting, hackathon slugs, `safe-callback`, pricing labels, the next-step and nav helpers, and the routes that only forward to Go (`bootcamp-routes.test.ts`, `discord-route.test.ts`, `nextauth-route.test.ts`: what the request carries and where it goes). The rules behind those routes (who may upload, the ZIP checks, the bucket) are Go's and are tested in `sites/backend`. The root script globs all of them.
+`apps/web/lib/*.test.ts` and the tests beside the route handlers under `app/` — phone formatting, hackathon slugs, `safe-callback`, pricing labels, the next-step and nav helpers, and the routes that only forward to Go (`bootcamp-routes.test.ts`, `discord-route.test.ts`, `nextauth-route.test.ts`: what the request carries and where it goes). The rules behind those routes (who may upload, the ZIP checks, the bucket) are Go's and are tested in `apps/api`. The root script globs all of them.
 
 ## Hacklytics
 
-No automated tests. CI lints and builds the site in the `verify` job. `scripts/capture-vision.mts` lets people and agents drive the site in a browser; see [the site reference](../sites/hacklytics2027.md#driving-the-site-from-an-agent). It is not a CI job.
+No automated tests. CI lints and builds the site in the `verify` job. `scripts/capture-vision.mts` lets people and agents drive the site in a browser; see [the site reference](../apps/hacklytics-2027.md#driving-the-site-from-an-agent). It is not a CI job.
 
 ## What “green” means
 

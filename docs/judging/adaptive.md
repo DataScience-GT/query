@@ -6,7 +6,7 @@ Background is in [scheduler.md](./scheduler.md): the slot model, the solver, `Ma
 
 ## 1. Setup advice
 
-`AdviceFor` in `sites/backend/internal/judging/schedule/advice.go` looks at a solved preview and says, in plain words, what the organiser could change. It is pure: the handler (`inventory.advice` in `sites/backend/internal/rpc/judgingschedule/inventory.go`) reads the edition, `AdviceFor` only counts. `Preview` returns it as `advice`, also when the solve failed. At most `maxAdvice` (4) items come back, in the order below, so the later kinds are the first cut when four fire.
+`AdviceFor` in `apps/api/internal/judging/schedule/advice.go` looks at a solved preview and says, in plain words, what the organiser could change. It is pure: the handler (`inventory.advice` in `apps/api/internal/rpc/judgingschedule/inventory.go`) reads the edition, `AdviceFor` only counts. `Preview` returns it as `advice`, also when the solve failed. At most `maxAdvice` (4) items come back, in the order below, so the later kinds are the first cut when four fire.
 
 | Kind | Fires when | Button |
 | --- | --- | --- |
@@ -45,13 +45,13 @@ Buttons are disabled in read-only portal mode.
 
 ## 2. Auto-sized rooms
 
-The organiser can enter every table they have. The scheduler does not use them all: `RoomsJudgesCanStaff` leaves out the tables the judges cannot sit at once (60 member judges give 48 seats, so about 15 of 63 tables are left out; the full math is in [scheduler.md](./scheduler.md#seat-capacity)). `solve` (in `sites/backend/internal/rpc/judgingschedule/inventory.go`) retries with up to 3 more tables dropped when staffing every seat still leaves presentations with no judge. The preview shows `roomsLeftOut`.
+The organiser can enter every table they have. The scheduler does not use them all: `RoomsJudgesCanStaff` leaves out the tables the judges cannot sit at once (60 member judges give 48 seats, so about 15 of 63 tables are left out; the full math is in [scheduler.md](./scheduler.md#seat-capacity)). `solve` (in `apps/api/internal/rpc/judgingschedule/inventory.go`) retries with up to 3 more tables dropped when staffing every seat still leaves presentations with no judge. The preview shows `roomsLeftOut`.
 
 Left-out tables are not archived automatically; they still exist and still show in the room list. That is what the `unusedTables` advice is for, and its button runs the archive flow:
 
 1. `JudgingAdminService.ArchiveRooms` takes the room ids (1 to 500) and runs in one transaction under the edition lock.
 2. It loads the rooms and fails with "not found" if any id is missing or belongs to another hackathon.
-3. For each room that is not already archived (`ArchiveLockedRoom` in `sites/backend/internal/judging/intake/rooms.go`): refuse if any presentation is scheduled in it; revoke the room's guest access and sign guests out; stand up everyone still seated (`EmptyRoom` sets `left_at` on open presence rows); clear its open announcements; set `archived_at`.
+3. For each room that is not already archived (`ArchiveLockedRoom` in `apps/api/internal/judging/intake/rooms.go`): refuse if any presentation is scheduled in it; revoke the room's guest access and sign guests out; stand up everyone still seated (`EmptyRoom` sets `left_at` on open presence rows); clear its open announcements; set `archived_at`.
 4. All or nothing: one room that has presentations scheduled, or belongs to another edition, refuses the whole batch.
 5. After the transaction it writes one `judging.archiveRoom` audit entry per room (severity `warn`, with `guestsSignedOut`), and returns `{ archived }`.
 
@@ -98,7 +98,7 @@ flowchart TD
 
 ### There is no background worker
 
-Nothing runs on a timer. `RebalanceIfDue(ctx, hackathonID, now)` in `sites/backend/internal/rpc/judgingschedule/judges.go` is called lazily from two reads:
+Nothing runs on a timer. `RebalanceIfDue(ctx, hackathonID, now)` in `apps/api/internal/rpc/judgingschedule/judges.go` is called lazily from two reads:
 
 - `JudgingScheduleService.Get`, the organiser's live board (polled while judging runs).
 - `JudgingDeskService.Itinerary`, a judge's own list of upcoming presentations.
@@ -107,7 +107,7 @@ It is throttled by an in-memory map (`throttle`, held as `rebalanced` on the ser
 
 ### Who counts as absent
 
-`AbsentJudgeIDs` in `sites/backend/internal/judging/schedule/rebalance.go` decides, from presence rows and appointments. Only member judges can be absent; guests are pinned to their room and always count as here. A guest whose 8-hour session has lapsed is no longer on the roster: `readRoster` keeps only guest sessions that are not revoked, have been let in by an organiser and have `expires_at` in the future, so they neither hold nor receive work. A member is absent when any of these holds:
+`AbsentJudgeIDs` in `apps/api/internal/judging/schedule/rebalance.go` decides, from presence rows and appointments. Only member judges can be absent; guests are pinned to their room and always count as here. A guest whose 8-hour session has lapsed is no longer on the roster: `readRoster` keeps only guest sessions that are not revoked, have been let in by an organiser and have `expires_at` in the future, so they neither hold nor receive work. A member is absent when any of these holds:
 
 | Rule | Condition | Constant |
 | --- | --- | --- |
@@ -143,7 +143,7 @@ Safety:
 - The board is read, the plan made, then the board is read again inside a transaction with the schedule row locked. If the saved appointments or the roster changed in between (`judgingState.stale`), the run does nothing and the next read tries again.
 - Under the same lock the absent and receiver sets are recomputed (`attendance.movedPresence`). If anyone moved in or out of either set between the two reads, the run also gives up quietly, with no write and no audit entry.
 - If the plan changes no judge, nothing is written.
-- Writes are one update per receiving judge (`applyJudgeChanges`, over `ScheduleAppointmentsJudge` in `sites/backend/db/queries/judging_schedule.sql`). Presentations freed when nobody is free form one more group and are written as unassigned (`assigned_judge_id` null).
+- Writes are one update per receiving judge (`applyJudgeChanges`, over `ScheduleAppointmentsJudge` in `apps/api/db/queries/judging_schedule.sql`). Presentations freed when nobody is free form one more group and are written as unassigned (`assigned_judge_id` null).
 
 ### Switch and record
 
@@ -153,7 +153,7 @@ Safety:
 | `last_rebalanced_at`, `last_rebalance_changed` | `judging_schedule`. Set in the same transaction as the move. |
 | Audit action `judging.schedule.rebalance` | Written after the transaction with no user (`userId: null`) and metadata `{ changed, kept }`. |
 
-`JudgesPanel.tsx` shows the "Re-balance automatically" checkbox with the rule text ("When a judge leaves for 5 minutes, goes quiet for 10, or misses a presentation..."), and a line "Last re-balanced <time>: N presentations moved" when `last_rebalance_changed` is above zero. N is the number of changed presentations, which includes presentations that lost their judge and got none, so it is not only moves. The "Assign judges" button beside it is the manual version: it re-picks every not-yet-started presentation, uses CP-SAT when the server has it, and audits `judging.schedule.assignJudges`. It respects presence once judging is under way (`attendanceAt` in `sites/backend/internal/rpc/judgingschedule/board.go`): judging is under way once the earliest open appointment is within `LateWithin` (10 minutes) of starting. From then `withoutAbsent` removes absent members from the roster and only receivers keep their challenges, so absent and never-arrived members are given nothing new. Before judging is under way nobody has checked in, so every judge on the roster may be assigned. The write is refused with `already_exists` if the absent or receiver sets changed while it ran.
+`JudgesPanel.tsx` shows the "Re-balance automatically" checkbox with the rule text ("When a judge leaves for 5 minutes, goes quiet for 10, or misses a presentation..."), and a line "Last re-balanced <time>: N presentations moved" when `last_rebalance_changed` is above zero. N is the number of changed presentations, which includes presentations that lost their judge and got none, so it is not only moves. The "Assign judges" button beside it is the manual version: it re-picks every not-yet-started presentation, uses CP-SAT when the server has it, and audits `judging.schedule.assignJudges`. It respects presence once judging is under way (`attendanceAt` in `apps/api/internal/rpc/judgingschedule/board.go`): judging is under way once the earliest open appointment is within `LateWithin` (10 minutes) of starting. From then `withoutAbsent` removes absent members from the roster and only receivers keep their challenges, so absent and never-arrived members are given nothing new. Before judging is under way nobody has checked in, so every judge on the roster may be assigned. The write is refused with `already_exists` if the absent or receiver sets changed while it ran.
 
 ### Limits
 
@@ -165,10 +165,10 @@ Safety:
 
 | Piece | Path |
 | --- | --- |
-| Advice | `sites/backend/internal/judging/schedule/advice.go` (`advice_test.go`) |
-| Absent judges, plan | `sites/backend/internal/judging/schedule/rebalance.go` (`rebalance_test.go`) |
-| Handlers: `Preview`, `SuggestTiming`, `RebalanceIfDue`, `SetAutoRebalance`, `AssignJudges` | `sites/backend/internal/rpc/judgingschedule/` (`plan.go`, `judges.go`) |
-| Handlers: `ArchiveRooms`, `CreateTables`, `CreateRoom` | `sites/backend/internal/rpc/judgingadmin/rooms.go` |
-| Columns | `sites/backend/db/migrations/00001_baseline.sql` (`judging_config.auto_rebalance`, `judging_schedule.last_rebalanced_at`, `last_rebalance_changed`) |
-| UI | `sites/mainweb/components/admin/judging/schedule/PlanAdvice.tsx`, `SchedulePlanner.tsx`, `JudgesPanel.tsx` |
-| Handler tests | `sites/backend/internal/rpc/judgingschedule/` (`advice_test.go`, `rebalance_test.go`, `judges_test.go`), `sites/backend/internal/judging/intake/rooms_test.go` (`TestArchiveRooms`) |
+| Advice | `apps/api/internal/judging/schedule/advice.go` (`advice_test.go`) |
+| Absent judges, plan | `apps/api/internal/judging/schedule/rebalance.go` (`rebalance_test.go`) |
+| Handlers: `Preview`, `SuggestTiming`, `RebalanceIfDue`, `SetAutoRebalance`, `AssignJudges` | `apps/api/internal/rpc/judgingschedule/` (`plan.go`, `judges.go`) |
+| Handlers: `ArchiveRooms`, `CreateTables`, `CreateRoom` | `apps/api/internal/rpc/judgingadmin/rooms.go` |
+| Columns | `apps/api/db/migrations/00001_baseline.sql` (`judging_config.auto_rebalance`, `judging_schedule.last_rebalanced_at`, `last_rebalance_changed`) |
+| UI | `apps/web/components/admin/judging/schedule/PlanAdvice.tsx`, `SchedulePlanner.tsx`, `JudgesPanel.tsx` |
+| Handler tests | `apps/api/internal/rpc/judgingschedule/` (`advice_test.go`, `rebalance_test.go`, `judges_test.go`), `apps/api/internal/judging/intake/rooms_test.go` (`TestArchiveRooms`) |

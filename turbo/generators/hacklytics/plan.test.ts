@@ -15,7 +15,7 @@ const ZONE = "America/New_York";
 
 const latest: Edition = {
   year: 2027,
-  dir: "sites/hacklytics2027",
+  dir: "apps/hacklytics-2027",
   timeZone: ZONE,
   core: {
     brand: "Series",

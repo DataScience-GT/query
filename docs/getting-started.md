@@ -7,7 +7,7 @@ This guide gets a local copy of **query** running: Postgres, schema, env, and bo
 - **Node.js** `>=24.11.0 <25` (`.nvmrc` pins `24`; CI uses it too)
 - **pnpm** `12.18.0` (see `packageManager` in the root `package.json`)
 - **Docker** (for local Postgres)
-- **Go** (the version in `sites/backend/go.mod`): the backend, the migrations and the seed run with it
+- **Go** (the version in `apps/api/go.mod`): the backend, the migrations and the seed run with it
 - Optional: **gcloud** and **Firebase CLI** if you need production secrets or deploys
 
 Enable Corepack so the repo’s pnpm version is used:
@@ -23,7 +23,7 @@ corepack prepare pnpm@12.18.0 --activate
 pnpm install
 ```
 
-Workspaces are defined in `pnpm-workspace.yaml`: `sites/*`, `packages/*`, and `tooling/*`. Dependency versions shared by two or more workspaces live once in the `catalog:` block of that file; packages reference them as `"catalog:"`.
+Workspaces are defined in `pnpm-workspace.yaml`: `apps/*`, `packages/*`, and `tooling/*`. Dependency versions shared by two or more workspaces live once in the `catalog:` block of that file; packages reference them as `"catalog:"`.
 
 ## Local test environment (one command)
 
@@ -32,15 +32,15 @@ pnpm local:up
 pnpm dev
 ```
 
-`local:up` copies `.env.example` to `.env` and `sites/mainweb/.env.local` (never overwriting), starts `docker/compose.local.yml` (Postgres on **5434** and [Mailpit](https://mailpit.axllent.org)), applies the goose migrations and seeds fake data (`queryctl migrate up` and `queryctl seed`, which need Go). Nothing in it reaches an outside service. `pnpm local:down` stops the containers and keeps the data; `pnpm local:reset` also deletes it.
+`local:up` copies `.env.example` to `.env` and `apps/web/.env.local` (never overwriting), starts `docker/compose.local.yml` (Postgres on **5434** and [Mailpit](https://mailpit.axllent.org)), applies the goose migrations and seeds fake data (`queryctl migrate up` and `queryctl seed`, which need Go). Nothing in it reaches an outside service. `pnpm local:down` stops the containers and keeps the data; `pnpm local:reset` also deletes it.
 
 **Signing in.** Google and Discord need real OAuth apps, so use the email code instead. Enter `admin@example.test` (super admin) on `/login`, open Mailpit at [http://localhost:8025](http://localhost:8025) and type the 6-digit code from the message. Any address works; it is delivered to Mailpit and nowhere else. Other seeded accounts, all at `example.test`: `member-new`, `member-cont`, `member-lapsed`, `visitor-1`, `visitor-2`, `hacker-1` to `hacker-8` and `judge`.
 
-**What the seed holds.** An admin, three members (one with the current bootcamp, one lapsed) and non-members; club events and four bootcamp sessions for the current term with workshops and check-ins; an in-progress hackathon edition with eight registrations in every status, two teams and submitted projects; an open judging setup (challenges, rooms, rubric, judges, entries); 144 `status_sample` rows for `/status`; and the club project roster. `go run ./cmd/queryctl seed` (from `sites/backend`; `--scale N` adds more people) is safe to re-run.
+**What the seed holds.** An admin, three members (one with the current bootcamp, one lapsed) and non-members; club events and four bootcamp sessions for the current term with workshops and check-ins; an in-progress hackathon edition with eight registrations in every status, two teams and submitted projects; an open judging setup (challenges, rooms, rubric, judges, entries); 144 `status_sample` rows for `/status`; and the club project roster. `go run ./cmd/queryctl seed` (from `apps/api`; `--scale N` adds more people) is safe to re-run.
 
 **Payments.** `STRIPE_MOCK_MODE=true` (the default in `.env.example`) records a paid membership with no network call. To try real Checkout, switch it off and set **test-mode** keys (`sk_test_`, `pk_test_`); see [Stripe test cards](https://docs.stripe.com/testing), e.g. `4242 4242 4242 4242`.
 
-**Guardrails.** `tooling/scripts/src/guard-local.ts` runs before `pnpm test`, `pnpm local:up` and the mainweb `dev` script (which checks only Stripe keys and the SMTP host). `queryctl seed` applies the same local-database check itself (`sites/backend/internal/seed/guard.go`), and `local:up` also checks it first. It refuses a `DATABASE_URL` that is not `localhost`, `127.0.0.1`, `::1`, `db` or `postgres`, and an SMTP host that is not local, unless `ALLOW_NON_LOCAL_SERVICES=1` is set. It refuses Stripe live keys (`sk_live_`, `rk_live_`, `pk_live_`) whenever `NODE_ENV` is not `production`, with no override. An unset `DATABASE_URL` passes, which is how CI runs. Deploys run `queryctl migrate up` directly and are unaffected. The resume and bootcamp buckets are unset locally, so uploads return 503 rather than touching Cloud Storage.
+**Guardrails.** `tooling/scripts/src/guard-local.ts` runs before `pnpm test`, `pnpm local:up` and the mainweb `dev` script (which checks only Stripe keys and the SMTP host). `queryctl seed` applies the same local-database check itself (`apps/api/internal/seed/guard.go`), and `local:up` also checks it first. It refuses a `DATABASE_URL` that is not `localhost`, `127.0.0.1`, `::1`, `db` or `postgres`, and an SMTP host that is not local, unless `ALLOW_NON_LOCAL_SERVICES=1` is set. It refuses Stripe live keys (`sk_live_`, `rk_live_`, `pk_live_`) whenever `NODE_ENV` is not `production`, with no override. An unset `DATABASE_URL` passes, which is how CI runs. Deploys run `queryctl migrate up` directly and are unaffected. The resume and bootcamp buckets are unset locally, so uploads return 503 rather than touching Cloud Storage.
 
 ## Local database
 
@@ -53,16 +53,16 @@ docker compose -f docker/compose.yml up -d
 It listens on host port **5433** so it does not collide with a system Postgres on 5432. Wait for the healthcheck (`pg_isready`) before migrating.
 
 ```bash
-cd sites/backend
+cd apps/api
 DATABASE_URL=postgresql://postgres:postgres@localhost:5433/neondb \
   go run ./cmd/queryctl migrate up
 ```
 
-The schema is the goose migrations in `sites/backend/db/migrations`; `migrate status` lists them and `migrate up` applies what is pending. To change it, see [Contributing](./contributing.md#schema-changes).
+The schema is the goose migrations in `apps/api/db/migrations`; `migrate status` lists them and `migrate up` applies what is pending. To change it, see [Contributing](./contributing.md#schema-changes).
 
 ## Environment
 
-Copy the names from [Environment variables](./operations/environment.md) into a root `.env` (and `sites/mainweb/.env.local` if you prefer Next’s local loader). The minimum to boot the portal against local Postgres (`DATABASE_URL` is read by the Go service; mainweb never connects to the database):
+Copy the names from [Environment variables](./operations/environment.md) into a root `.env` (and `apps/web/.env.local` if you prefer Next’s local loader). The minimum to boot the portal against local Postgres (`DATABASE_URL` is read by the Go service; mainweb never connects to the database):
 
 ```
 DATABASE_URL=postgresql://postgres:postgres@localhost:5433/neondb
@@ -85,7 +85,7 @@ From the repo root:
 pnpm dev
 ```
 
-Turbo runs every workspace `dev` task, including the Go service (`sites/backend`, `go run ./cmd/server`). The sites and the service:
+Turbo runs every workspace `dev` task, including the Go service (`apps/api`, `go run ./cmd/server`). The sites and the service:
 
 | Site | URL | Notes |
 | --- | --- | --- |
@@ -98,7 +98,7 @@ Useful filters:
 ```bash
 pnpm --filter web dev                 # main site only
 pnpm --filter hacklytics2027 dev      # event site only
-(cd sites/backend && go run ./cmd/server)  # Go service only
+(cd apps/api && go run ./cmd/server)  # Go service only
 ```
 
 ## Common scripts
@@ -110,10 +110,10 @@ pnpm --filter hacklytics2027 dev      # event site only
 | `pnpm lint` | oxlint across workspaces, warnings fail |
 | `pnpm typecheck` | `tsrs --noEmit` via Turbo |
 | `pnpm test` | Vitest across the TypeScript workspaces (the root `vitest.config.ts`) |
-| `go test ./...` | The Go suites, from `sites/backend`; they need `TEST_DATABASE_URL` (see [Testing](./operations/testing.md)) |
+| `go test ./...` | The Go suites, from `apps/api`; they need `TEST_DATABASE_URL` (see [Testing](./operations/testing.md)) |
 | `pnpm format` | Prettier write |
 
-Database commands are `queryctl` subcommands, run from `sites/backend`:
+Database commands are `queryctl` subcommands, run from `apps/api`:
 
 ```bash
 go run ./cmd/queryctl migrate up

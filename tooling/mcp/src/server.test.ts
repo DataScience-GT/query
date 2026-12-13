@@ -73,25 +73,25 @@ describe("query MCP server over stdio", () => {
     const call = async (name: string, args: Record<string, unknown>) =>
       text(await client.callTool({ name, arguments: args }));
     expect(await call("code_symbol", { name: "RpcProvider" })).toContain(
-      "sites/mainweb/lib/rpc/client.tsx",
+      "apps/web/lib/rpc/client.tsx",
     );
     expect(
-      await call("code_outline", { path: "sites/mainweb/lib/rpc/client.tsx" }),
+      await call("code_outline", { path: "apps/web/lib/rpc/client.tsx" }),
     ).toContain("export function RpcProvider");
     expect(
       await call("code_deps", {
-        path: "sites/mainweb/lib/rpc/client.tsx",
+        path: "apps/web/lib/rpc/client.tsx",
         direction: "importers",
       }),
-    ).toContain("<- sites/mainweb/app/(portal)/providers.tsx");
+    ).toContain("<- apps/web/app/(portal)/providers.tsx");
     expect(
       await call("code_impact", {
-        target: "sites/mainweb/components/portal/EventCheckIn.tsx",
+        target: "apps/web/components/portal/EventCheckIn.tsx",
       }),
     ).toContain("/checkin");
     const bad = await client.callTool({
       name: "code_deps",
-      arguments: { path: "sites/mainweb/lib/rpc/client.tsx", depth: 9 },
+      arguments: { path: "apps/web/lib/rpc/client.tsx", depth: 9 },
     });
     expect(bad.isError).toBe(true);
   }, 60_000);

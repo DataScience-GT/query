@@ -9,7 +9,7 @@ This page is the deep dive. For the surrounding judging lifecycle see [the judgi
 1. **Placement.** `AamoghCPSolver` puts each presentation in one room at one slot.
 2. **Judges.** `AssignJudges` gives each placed presentation one judge.
 
-Both stages are pure functions in `sites/backend/internal/judging/schedule/`. They read no database and no clock, and they are deterministic: the same inputs give the same answer. That property is what makes the preview/save handshake below work.
+Both stages are pure functions in `apps/api/internal/judging/schedule/`. They read no database and no clock, and they are deterministic: the same inputs give the same answer. That property is what makes the preview/save handshake below work.
 
 A presentation (a "task") is one project presenting for one top-level challenge. A project entered in three scheduled challenges has three presentations, and the scheduler keeps them apart in time with breaks between them.
 
@@ -33,7 +33,7 @@ A presentation (a "task") is one project presenting for one top-level challenge.
 | `sameBuildingBreakMinutes` | Rest between a project's presentations in one building | 0 to 720, default 10 |
 | `crossBuildingBreakMinutes` | Rest when the project walks to another building | 0 to 720, default 20 |
 
-The limits are the `buf.validate` rules on `JudgingScheduleServiceTiming` in `packages/contract/proto/query/v1/judging_schedule.proto`, and the defaults are in `sites/backend/internal/rpc/judgingschedule/inventory.go` (`requestTiming`). The window must start on a whole minute, end after it starts, hold at least one slot, hold at most `MaxSlots` (1440) slots, and the cross-building break cannot be shorter than the same-building one (`Timing.Problems`).
+The limits are the `buf.validate` rules on `JudgingScheduleServiceTiming` in `packages/contract/proto/query/v1/judging_schedule.proto`, and the defaults are in `apps/api/internal/rpc/judgingschedule/inventory.go` (`requestTiming`). The window must start on a whole minute, end after it starts, hold at least one slot, hold at most `MaxSlots` (1440) slots, and the cross-building break cannot be shorter than the same-building one (`Timing.Problems`).
 
 Each saved appointment stores three times (`AppointmentTimes`):
 
@@ -92,7 +92,7 @@ Budgets count work, never time, and the only randomness is a generator seeded fr
 
 ## CP-SAT: bridge and runner
 
-CP-SAT is Google OR-Tools' constraint solver, driven by a Python script at `sites/cpsat/cpsat.py` (with `example-problem.json` and `test_cpsat.py`). It is the backup for `AamoghCPSolver`: the planner runs it by itself when the built-in solver does not work (below), and it is an optional second opinion. Save does not call it, and neither does live re-balance.
+CP-SAT is Google OR-Tools' constraint solver, driven by a Python script at `apps/cpsat/cpsat.py` (with `example-problem.json` and `test_cpsat.py`). It is the backup for `AamoghCPSolver`: the planner runs it by itself when the built-in solver does not work (below), and it is an optional second opinion. Save does not call it, and neither does live re-balance.
 
 | Piece | File | Job |
 | --- | --- | --- |
@@ -127,7 +127,7 @@ Each run is limited, whoever asks. `runBackup` allows one run per edition at a t
 
 ## Deploy the CP-SAT service
 
-The Go backend image (`sites/backend/Dockerfile`) is distroless and holds no Python, so the backend cannot run `cpsat.py` in production. There the backup runs as its own private Cloud Run service, `sites/cpsat/server.py`, built by the `Dockerfile` beside it. It is the same `cpsat.py` the laptop route runs, not a copy. `NewRunner` in `cpsat_runner.go` posts the problem to it when `JUDGING_CPSAT_URL` is set and reads the answer like a local run.
+The Go backend image (`apps/api/Dockerfile`) is distroless and holds no Python, so the backend cannot run `cpsat.py` in production. There the backup runs as its own private Cloud Run service, `apps/cpsat/server.py`, built by the `Dockerfile` beside it. It is the same `cpsat.py` the laptop route runs, not a copy. `NewRunner` in `cpsat_runner.go` posts the problem to it when `JUDGING_CPSAT_URL` is set and reads the answer like a local run.
 
 | Piece | Detail |
 | --- | --- |
@@ -137,7 +137,7 @@ The Go backend image (`sites/backend/Dockerfile`) is distroless and holds no Pyt
 | Waiting | The backend waits as long as a local run may last (the time limit times its attempts, plus 60) and 30 seconds more for a cold start. The service stops the script at its worst case, three time limits plus 60 seconds, or as soon as the caller hangs up (a closed tab, the backend giving up). |
 | One at a time | A solve uses every CPU the service has. `server.py` holds a one-slot semaphore, so a second solve on the same instance gets 429 whatever `--concurrency` says. `--concurrency 1` stays in the deploy command: Cloud Run then sends the second request to another instance (up to `--max-instances`) and this is the backstop. |
 | Image | The `Dockerfile` pins the `python:3.12-slim` base by digest, so a rebuild cannot pick up a changed image. To move it, run `docker buildx imagetools inspect python:3.12-slim` and paste the new `Digest`. `ortools` is pinned by version; its dependencies are not pinned by hash. |
-| Local | `PORT=8080 python -I sites/cpsat/server.py`, then `JUDGING_CPSAT_URL=http://127.0.0.1:8080`. A local address gets no token. |
+| Local | `PORT=8080 python -I apps/cpsat/server.py`, then `JUDGING_CPSAT_URL=http://127.0.0.1:8080`. A local address gets no token. |
 
 The commands the owner runs, from the repo root. The project, region and runtime service account come from the `deploy-backend` job in `.github/workflows/ci.yml` (`dsgt-website`, `us-east4`, `query-backend@dsgt-website.iam.gserviceaccount.com`).
 
@@ -146,7 +146,7 @@ The commands the owner runs, from the repo root. The project, region and runtime
 #    cloud-run-source-deploy Artifact Registry repository: answer yes.
 gcloud run deploy cpsat \
   --project dsgt-website --region us-east4 \
-  --source sites/cpsat \
+  --source apps/cpsat \
   --no-allow-unauthenticated \
   --cpu 4 --memory 2Gi --concurrency 1 \
   --min-instances 0 --max-instances 3 --timeout 300
@@ -169,7 +169,7 @@ echo "$URL"
 TOKEN=$(gcloud auth print-identity-token)
 curl -s -H "Authorization: Bearer $TOKEN" "$URL/healthz"
 curl -s -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  --data-binary @sites/cpsat/example-problem.json \
+  --data-binary @apps/cpsat/example-problem.json \
   "$URL/solve?seconds=10" | head -c 300
 curl -s -o /dev/null -w '%{http_code}\n' "$URL/healthz"
 ```
@@ -223,7 +223,7 @@ With the default of 4, that is `floor(members x 0.8)`. Worked example: **60 memb
 
 `RoomsJudgesCanStaff(in, judges, keepFirst, extraDrop)` decides which rooms to schedule in.
 
-The judges it counts are the edition's roster: its `judging_judge` rows (`readRoster` in `sites/backend/internal/rpc/judgingschedule/inventory.go`). A member row is created only when someone first opens the desk (`sites/backend/internal/judging/principal.go`). Approved judges who have not opened the desk therefore do not count as seats, and any active staff admin who has opened the edition's desk does. Previewing before judges have visited means no trimming.
+The judges it counts are the edition's roster: its `judging_judge` rows (`readRoster` in `apps/api/internal/rpc/judgingschedule/inventory.go`). A member row is created only when someone first opens the desk (`apps/api/internal/judging/principal.go`). Approved judges who have not opened the desk therefore do not count as seats, and any active staff admin who has opened the edition's desk does. Previewing before judges have visited means no trimming.
 
 With no member judges, every room stays. Otherwise:
 
@@ -233,7 +233,7 @@ With no member judges, every room stays. Otherwise:
 
 Continuing the example with the 63 general tables from the [simulations](./simulations.md) and 60 member judges, and no sponsor rooms or guests: `excess = 63 - 48 = 15`, so the 15 highest-numbered tables are left out and 48 are scheduled. With 25 slots, the challenge needs at least `ceil(300 / 25)` = 12 tables, so the floor does not bite. Sponsor rooms without a guest judge count in `unstaffed` too, so each one raises `excess` by one, and the extra tables are still taken from the general challenge. The full-event test in the repo (63 general tables plus 8 sponsor rooms, 60 judges) therefore starts at `excess = 71 - 48 = 23`.
 
-Filling every seat exactly can still leave a few presentations without a judge, because judges also need rests and walking time. So `solve` in `sites/backend/internal/rpc/judgingschedule/inventory.go` loops:
+Filling every seat exactly can still leave a few presentations without a judge, because judges also need rests and walking time. So `solve` in `apps/api/internal/rpc/judgingschedule/inventory.go` loops:
 
 ```mermaid
 flowchart TD
@@ -290,14 +290,14 @@ Rules around the handshake:
 - The preview is a read and is not cached; each press of Preview runs the solver.
 - `Save` solves before opening its transaction, so no lock is held while it computes. If the new key differs from the one the browser holds, it returns `already_exists` ("Projects, rooms, tables, judges or timing changed since this preview..."). The UI in `SchedulePlanner.tsx` reloads the board on a conflict, and ties the reduced-breaks confirmation to one candidate key, so a new preview needs a new yes.
 - `writeSchedule` takes the edition's config row lock, re-reads the inventory and recomputes the fingerprint inside the lock. If projects, rooms or tables moved meanwhile it returns `already_exists`.
-- Appointments are inserted in one statement (`ScheduleAppointmentsInsert` in `sites/backend/db/queries/judging_schedule.sql`, from arrays). Each gets the judge `AssignJudges` chose, if that judge still exists.
+- Appointments are inserted in one statement (`ScheduleAppointmentsInsert` in `apps/api/db/queries/judging_schedule.sql`, from arrays). Each gets the judge `AssignJudges` chose, if that judge still exists.
 - The audit action is `judging.schedule.save` (severity `warn`).
 
 After save, judges that join later are picked up by "Assign judges" or by [live re-balance](./adaptive.md). Re-balance gives work only to receivers (a joined member counts as long as their heartbeat is fresh; see [Who can receive work](./adaptive.md#who-can-receive-work)). "Assign judges" ignores presence and uses the full roster.
 
 ## Methods
 
-All on `JudgingScheduleService` (`packages/contract/proto/query/v1/judging_schedule.proto`, handlers in `sites/backend/internal/rpc/judgingschedule/`), all `ACCESS_ADMIN`; the ones marked `NO_SIDE_EFFECTS` are the reads a bug tester may call.
+All on `JudgingScheduleService` (`packages/contract/proto/query/v1/judging_schedule.proto`, handlers in `apps/api/internal/rpc/judgingschedule/`), all `ACCESS_ADMIN`; the ones marked `NO_SIDE_EFFECTS` are the reads a bug tester may call.
 
 | Method | Purpose |
 | --- | --- |
@@ -318,14 +318,14 @@ All on `JudgingScheduleService` (`packages/contract/proto/query/v1/judging_sched
 
 | Piece | Path |
 | --- | --- |
-| Slots | `sites/backend/internal/judging/schedule/slots.go` |
+| Slots | `apps/api/internal/judging/schedule/slots.go` |
 | Inputs, fingerprint, candidate key | `.../schedule/inputs.go` |
 | Rules and score | `.../schedule/rules.go` |
 | Solver | `.../schedule/solver.go` (with `solver_board.go`, `solver_improve.go`, `solver_polish.go`, `solver_repair.go`), `.../schedule/solve.go` |
-| CP-SAT | `.../schedule/cpsat.go`, `.../schedule/cpsat_runner.go`, `sites/cpsat/cpsat.py` |
+| CP-SAT | `.../schedule/cpsat.go`, `.../schedule/cpsat_runner.go`, `apps/cpsat/cpsat.py` |
 | Judges | `.../schedule/judges.go`, `.../schedule/plan.go` |
 | Board, moves | `.../schedule/board.go`, `.../schedule/moves.go`, `.../schedule/progress.go` |
-| Handlers | `sites/backend/internal/rpc/judgingschedule/` |
-| UI | `sites/mainweb/components/admin/judging/schedule/SchedulePlanner.tsx`, `PlanAdvice.tsx`, `JudgesPanel.tsx`, `CpsatPanel.tsx` |
+| Handlers | `apps/api/internal/rpc/judgingschedule/` |
+| UI | `apps/web/components/admin/judging/schedule/SchedulePlanner.tsx`, `PlanAdvice.tsx`, `JudgesPanel.tsx`, `CpsatPanel.tsx` |
 
-The Go tests sit beside the code in `_test.go` files, and `golden_test.go` and `plan_golden_test.go` replay recorded runs from `testdata/`. Handler-level tests are in `sites/backend/internal/rpc/judgingschedule/`, including `fullevent_test.go`, the full-event case "63 tables, 4 sponsors, 60 table judges" (420 presentations: 300 general plus 120 sponsor), which previews, saves the same schedule, and expects every one of the 420 appointments to have a judge. The Python script has `test_cpsat.py`, and the service `test_server.py`.
+The Go tests sit beside the code in `_test.go` files, and `golden_test.go` and `plan_golden_test.go` replay recorded runs from `testdata/`. Handler-level tests are in `apps/api/internal/rpc/judgingschedule/`, including `fullevent_test.go`, the full-event case "63 tables, 4 sponsors, 60 table judges" (420 presentations: 300 general plus 120 sponsor), which previews, saves the same schedule, and expects every one of the 420 appointments to have a judge. The Python script has `test_cpsat.py`, and the service `test_server.py`.

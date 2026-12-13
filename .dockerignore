@@ -24,7 +24,7 @@ node_modules
 .env
 .env.*
 !.env.example
-sites/**/.env*
+apps/**/.env*
 
 # Logs and temp files
 *.log
@@ -62,7 +62,7 @@ Thumbs.db
 # !pnpm-lock.yaml
 
 # Other sites we don't need (still copied for workspace resolution, but not used)
-# sites/mainweb
+# apps/web
 
 # Build artifacts
 build_*.log

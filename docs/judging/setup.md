@@ -2,13 +2,13 @@
 
 Everything an organiser does before judging day: get projects in, sort them into challenges, build rooms and tables, fix a rubric, line up judges, and open judging. Used by staff admins in the judging console at `/admin/judging/[hackathonId]`. Back to the [judging overview](./README.md).
 
-The console is one page with sections kept in the URL hash (`SECTIONS` in `sites/mainweb/components/admin/judging/shared.tsx`): Checklist, Projects, Challenges, Rooms, Rubric, State and launch, Schedule, Claims, Results, Announcements, Danger zone. Officer screens poll every 10 seconds (`OFFICER_POLL_MS`).
+The console is one page with sections kept in the URL hash (`SECTIONS` in `apps/web/components/admin/judging/shared.tsx`): Checklist, Projects, Challenges, Rooms, Rubric, State and launch, Schedule, Claims, Results, Announcements, Danger zone. Officer screens poll every 10 seconds (`OFFICER_POLL_MS`).
 
-All organiser methods are `ACCESS_ADMIN` and live in `JudgingAdminService` (`packages/contract/proto/query/v1/judging_admin.proto`, handlers in `sites/backend/internal/rpc/judgingadmin/`) unless noted. Writes that change the shape of an edition first take a row lock on `judging_config` (`LockEdition` in `sites/backend/internal/judging/intake/challenges.go`), so two organiser screens cannot race each other.
+All organiser methods are `ACCESS_ADMIN` and live in `JudgingAdminService` (`packages/contract/proto/query/v1/judging_admin.proto`, handlers in `apps/api/internal/rpc/judgingadmin/`) unless noted. Writes that change the shape of an edition first take a row lock on `judging_config` (`LockEdition` in `apps/api/internal/judging/intake/challenges.go`), so two organiser screens cannot race each other.
 
 ## Config and state
 
-`judging_config` has one row per edition, created on first use by `EnsureConfig` (`sites/backend/internal/judging/config.go`).
+`judging_config` has one row per edition, created on first use by `EnsureConfig` (`apps/api/internal/judging/config.go`).
 
 | Column | Meaning |
 | --- | --- |
@@ -21,7 +21,7 @@ All organiser methods are `ACCESS_ADMIN` and live in `JudgingAdminService` (`pac
 | `claims_started_at` | The first claim |
 | `auto_rebalance` | Move presentations off judges who left or went quiet. Default on. See [adaptive](./adaptive.md). |
 
-State changes go through `SetState`, checked by `StateChangeProblem` (`sites/backend/internal/judging/checklist.go`):
+State changes go through `SetState`, checked by `StateChangeProblem` (`apps/api/internal/judging/checklist.go`):
 
 - `draft` to `open` needs at least one rating question in the rubric.
 - `open` and `closed` swap freely. `closed` cannot be reached from `draft`.
@@ -37,7 +37,7 @@ Two sources, both landing in `judging_entry` with a `source` of `devpost` or `po
 
 ### Devpost import
 
-`ImportDevpost` (`ACCESS_ADMIN`, with `INPUT_TEXT_UPLOAD`) takes the CSV text from the client. Parsing is pure and lives in `sites/backend/internal/judging/intake/devpost.go`; applying it is `intake/import.go` in the same folder.
+`ImportDevpost` (`ACCESS_ADMIN`, with `INPUT_TEXT_UPLOAD`) takes the CSV text from the client. Parsing is pure and lives in `apps/api/internal/judging/intake/devpost.go`; applying it is `intake/import.go` in the same folder.
 
 - The export has one row per project and opt-in prize. Rows are grouped by `Submission Url`; copies must agree on submitter and content or the project is held back rather than guessed at.
 - Required columns include `Project Title`, `Submission Url`, `Project Status`, `Submitter Email` and `Additional Team Member Count`. A missing column, a non-CSV file or an unclosed quote fails the whole file (`FileError`). The size cap is `DevpostMaxBytes` (10 MB).
@@ -52,7 +52,7 @@ Two sources, both landing in `judging_entry` with a `source` of `devpost` or `po
 
 ### Managing entries
 
-`ListEntries` searches and filters (source, live or removed). `RemoveEntry` is a soft delete (`deleted_at`): evaluations keep pointing at it. It is refused while the project is on the saved schedule. `RestoreEntry` brings it back. A portal submission the team withdrew cannot be restored. `SetPrizeEligibility` pulls a project from prizes without touching judging: judges still score it, the schedule is unchanged, only placements and public results leave it out. `DismissCheckInFlag` clears a check-in rule flag that judges see on a project (flags come from `sites/backend/internal/checkin/flags.go`).
+`ListEntries` searches and filters (source, live or removed). `RemoveEntry` is a soft delete (`deleted_at`): evaluations keep pointing at it. It is refused while the project is on the saved schedule. `RestoreEntry` brings it back. A portal submission the team withdrew cannot be restored. `SetPrizeEligibility` pulls a project from prizes without touching judging: judges still score it, the schedule is unchanged, only placements and public results leave it out. `DismissCheckInFlag` clears a check-in rule flag that judges see on a project (flags come from `apps/api/internal/checkin/flags.go`).
 
 ## Challenges
 
@@ -89,11 +89,11 @@ Moving a room to another challenge or building is refused while presentations ar
 
 ### QR links
 
-A room has at most one live link (`judging_room_link`). `GenerateRoomLink` retires the old link and revokes every unrevoked guest session in the room, whichever link those guests used; `GenerateRoomLinks` only fills rooms with none, so printed codes keep working. The first link anywhere calls `LockInventory` (`sites/backend/internal/judging/config.go`). The printable sheet is `/admin/judging/[hackathonId]/qr`.
+A room has at most one live link (`judging_room_link`). `GenerateRoomLink` retires the old link and revokes every unrevoked guest session in the room, whichever link those guests used; `GenerateRoomLinks` only fills rooms with none, so printed codes keep working. The first link anywhere calls `LockInventory` (`apps/api/internal/judging/config.go`). The printable sheet is `/admin/judging/[hackathonId]/qr`.
 
-The QR encodes `/judge/activate/<linkId>?sig=...` (`Signer` in `sites/backend/internal/judging/roomlink.go`). The signature is an HMAC of the link id keyed from `AUTH_SECRET`, with a domain prefix. It proves the link came from "generate link"; revoking the row is what ends it. `AUTH_SECRET` unset makes generation fail. The origin comes from `NEXTAUTH_URL` or `AUTH_URL` so a printed code does not depend on the host the organiser used.
+The QR encodes `/judge/activate/<linkId>?sig=...` (`Signer` in `apps/api/internal/judging/roomlink.go`). The signature is an HMAC of the link id keyed from `AUTH_SECRET`, with a domain prefix. It proves the link came from "generate link"; revoking the row is what ends it. `AUTH_SECRET` unset makes generation fail. The origin comes from `NEXTAUTH_URL` or `AUTH_URL` so a printed code does not depend on the host the organiser used.
 
-Scanning is handled by `JudgingDeskService.ActivateRoomLink` (`ActivateRoomLink` in `sites/backend/internal/judging/principal.go`):
+Scanning is handled by `JudgingDeskService.ActivateRoomLink` (`ActivateRoomLink` in `apps/api/internal/judging/principal.go`):
 
 - A signed-in member judge is seated in the room and sent to `/judge/<hackathonId>`.
 - Anyone else gets a guest session. The cookie `query_judging_guest` holds 32 random bytes; only the sha256 is stored in `judging_guest_session`. The session lasts 8 hours (`GuestSession`), and the cookie outlives it by 4 hours so a named guest scanning another room's code stays the same judge.
@@ -105,7 +105,7 @@ Scanning is handled by `JudgingDeskService.ActivateRoomLink` (`ActivateRoomLink`
 
 Judges are tracked per edition in `judging_judge` with a `kind`.
 
-- Member judges apply and are approved in the judge portal; the roster lives in the `judge` and `judge_assignment` tables (see [judge-portal](../features/judge-portal.md)). The desk accepts a user with an active `judge` row for the edition, or any active staff admin (`ResolveMemberJudge` in `sites/backend/internal/judging/principal.go`). The `judging_judge` row is created the first time they reach the desk. A judge's preferred track from their application is used to highlight matching rooms in the room list.
+- Member judges apply and are approved in the judge portal; the roster lives in the `judge` and `judge_assignment` tables (see [judge-portal](../features/judge-portal.md)). The desk accepts a user with an active `judge` row for the edition, or any active staff admin (`ResolveMemberJudge` in `apps/api/internal/judging/principal.go`). The `judging_judge` row is created the first time they reach the desk. A judge's preferred track from their application is used to highlight matching rooms in the room list.
 - Guest judges need no setup beyond a room QR link. An organizer lets each one in on the Rooms tab.
 
 Who grades which presentation is the scheduler's job: `AssignJudges` and `SetAssignedJudge` on `JudgingScheduleService`. See [scheduler](./scheduler.md).
@@ -124,24 +124,24 @@ Who grades which presentation is the scheduler's job: `AssignJudges` and `SetAss
 ## Launch switches and announcements
 
 - `SetState` opens judging.
-- `SetLaunch` sets `itinerary_published` and `emergency_mode`. Turning the itinerary on emails the teams once per off-to-on change (`Notifier.ItineraryPosted`, `sites/backend/internal/judging/notify.go`), decided by the row update (guarded by `itinerary_published = false`) so two clicks send once. Turning it off and on again sends again. It runs without being awaited and logs failures rather than returning them.
+- `SetLaunch` sets `itinerary_published` and `emergency_mode`. Turning the itinerary on emails the teams once per off-to-on change (`Notifier.ItineraryPosted`, `apps/api/internal/judging/notify.go`), decided by the row update (guarded by `itinerary_published = false`) so two clicks send once. Turning it off and on again sends again. It runs without being awaited and logs failures rather than returning them.
 - `SetShowAllScores` and `SetAutoRebalance` (the latter on `JudgingScheduleService`).
 - `SetAnnouncement` / `ClearAnnouncement` pin one message to all judges, or one room, with `includeGuests` and `isUrgent` flags. One current message globally and one per room.
 
 ## Claims
 
-Hackers need a place on a project to see its itinerary. Portal submissions are linked already. Devpost projects list teammates by Devpost email (`sites/backend/internal/judging/claims.go`):
+Hackers need a place on a project to see its itinerary. Portal submissions are linked already. Devpost projects list teammates by Devpost email (`apps/api/internal/judging/claims.go`):
 
 - `JudgingHackerService.MyClaim` and `ClaimByEmail`: a checked-in hacker whose portal email matches a listed teammate claims in one click.
 - `SendClaimEmails` (admin, batches of 5): emails a one-time link to the Devpost address for people whose portal email differs. `ClaimByToken` consumes it. `ClaimLink` (admin) issues one for an organiser to copy into a message (audited, since it is a credential for someone's place). Links expire at the event end date.
 - `Invite`: a claimed teammate adds another person, up to `MaxTeamSize` (4), counted as the larger of Devpost's number and the roster.
 - `ClaimOverview` shows the organiser progress. The Claims section of the console is `components/admin/judging/claims/ClaimsPanel.tsx`.
 
-Claim and itinerary calls require the hacker to be checked in to the hackathon. Claiming and inviting also refuse banned hackers (`RequireNotBanned` in `sites/backend/internal/rpc/access.go`).
+Claim and itinerary calls require the hacker to be checked in to the hackathon. Claiming and inviting also refuse banned hackers (`RequireNotBanned` in `apps/api/internal/rpc/access.go`).
 
 ## Launch checklist
 
-`JudgingAdminService.Checklist` (`BuildChecklist` in `sites/backend/internal/judging/checklist.go`) returns these, in order:
+`JudgingAdminService.Checklist` (`BuildChecklist` in `apps/api/internal/judging/checklist.go`) returns these, in order:
 
 | Item | Done when |
 | --- | --- |
@@ -155,8 +155,8 @@ Claim and itinerary calls require the hacker to be checked in to the hackathon. 
 
 ## Resets
 
-The danger zone methods each need the hackathon's exact name typed and run in one transaction (`sites/backend/internal/judging/intake/resets.go`): `DropEvaluations`, `ResetProjects`, `DropRooms`, `ResetSetup`, `ResetLaunch`, `ResetAll`. Each is audit logged at `critical`. Entries are deleted outright, not soft-deleted.
+The danger zone methods each need the hackathon's exact name typed and run in one transaction (`apps/api/internal/judging/intake/resets.go`): `DropEvaluations`, `ResetProjects`, `DropRooms`, `ResetSetup`, `ResetLaunch`, `ResetAll`. Each is audit logged at `critical`. Entries are deleted outright, not soft-deleted.
 
 ## Tests
 
-Go tests sit next to the code in `sites/backend/internal/judging/` and `sites/backend/internal/judging/intake/` (`devpost_test.go`, `import_test.go`, `challenges_test.go`, `rooms_test.go`, `resets_test.go`, `roomlink_test.go`, `checklist_test.go`, `claims_test.go`, `config_test.go`, `principal_test.go`); the handlers are tested in `sites/backend/internal/rpc/judgingadmin/` and `sites/backend/internal/rpc/judginghacker/`. They build their database from the goose migrations through `internal/testdb`. Console tests: `sites/mainweb/components/admin/judging/DangerZone.test.tsx` and `EntriesList.test.tsx`.
+Go tests sit next to the code in `apps/api/internal/judging/` and `apps/api/internal/judging/intake/` (`devpost_test.go`, `import_test.go`, `challenges_test.go`, `rooms_test.go`, `resets_test.go`, `roomlink_test.go`, `checklist_test.go`, `claims_test.go`, `config_test.go`, `principal_test.go`); the handlers are tested in `apps/api/internal/rpc/judgingadmin/` and `apps/api/internal/rpc/judginghacker/`. They build their database from the goose migrations through `internal/testdb`. Console tests: `apps/web/components/admin/judging/DangerZone.test.tsx` and `EntriesList.test.tsx`.

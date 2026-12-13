@@ -17,10 +17,10 @@ Code owners: `.github/CODEOWNERS` assigns `*` to `@aamoghS`.
 
 1. Branch from `dev` unless you are fixing production.
 2. Keep club and hackathon concerns separate. Do not add `hackathon_id` to club tables.
-3. Put shared rules in the package that every caller can import. Membership grant/link logic belongs in `sites/backend/internal/membership`, not copied into the auth, Stripe and sign-in handlers.
+3. Put shared rules in the package that every caller can import. Membership grant/link logic belongs in `apps/api/internal/membership`, not copied into the auth, Stripe and sign-in handlers.
 4. Every RPC method sets its `access` option in the proto (`ACCESS_ADMIN`, `ACCESS_SCANNER`, `ACCESS_PROJECT_LEADER`, `ACCESS_SUPER_ADMIN`, ...), and the server refuses to start with a method that has none. Do not give a role-gated method `ACCESS_SIGNED_IN`.
 5. Dangerous HTML in RPC input is **rejected**, not stripped. See [Security](./operations/security.md).
-6. Prices live in `sites/backend/internal/membership/pricing.go`. Do not hard-code dollar amounts in UI or Stripe calls.
+6. Prices live in `apps/api/internal/membership/pricing.go`. Do not hard-code dollar amounts in UI or Stripe calls.
 
 ## Scripts
 
@@ -43,7 +43,7 @@ pnpm format
 
 ## Tests
 
-See [Testing](./operations/testing.md). At minimum, run `pnpm test` before opening a PR. The Go suites live next to the code in `sites/backend` (`go test ./...`, with `TEST_DATABASE_URL` set to a disposable local server).
+See [Testing](./operations/testing.md). At minimum, run `pnpm test` before opening a PR. The Go suites live next to the code in `apps/api` (`go test ./...`, with `TEST_DATABASE_URL` set to a disposable local server).
 
 Hacklytics end-to-end:
 
@@ -84,11 +84,11 @@ refuses generated attribution lines, and `.gitignore` keeps both out of
 
 ## Schema changes
 
-The schema belongs to goose migrations in `sites/backend/db/migrations`. The Drizzle schema that used to be in `packages/db` is gone, and no deploy runs `drizzle-kit push`.
+The schema belongs to goose migrations in `apps/api/db/migrations`. The Drizzle schema that used to be in `packages/db` is gone, and no deploy runs `drizzle-kit push`.
 
-1. Add the next numbered file to `sites/backend/db/migrations/` (`00003_<what>.sql`) with `-- +goose Up` and `-- +goose Down` sections. Never edit one that has merged: production has already run it.
-2. From `sites/backend`, apply it with `DATABASE_URL=<a database you are allowed to change> go run ./cmd/queryctl migrate up`. `migrate status` lists what is pending. The Go tests build each test database from these files (set `TEST_DATABASE_URL` to a disposable local server), so `go test ./...` runs your migration too.
-3. Write or change the queries that use it in `sites/backend/db/queries/*.sql`, then regenerate `internal/dbq` with `CGO_ENABLED=0 go tool -modfile=tools/go.mod sqlc generate`. sqlc reads the migrations as its schema, and the `Go lint` job fails if the generated code is stale.
+1. Add the next numbered file to `apps/api/db/migrations/` (`00003_<what>.sql`) with `-- +goose Up` and `-- +goose Down` sections. Never edit one that has merged: production has already run it.
+2. From `apps/api`, apply it with `DATABASE_URL=<a database you are allowed to change> go run ./cmd/queryctl migrate up`. `migrate status` lists what is pending. The Go tests build each test database from these files (set `TEST_DATABASE_URL` to a disposable local server), so `go test ./...` runs your migration too.
+3. Write or change the queries that use it in `apps/api/db/queries/*.sql`, then regenerate `internal/dbq` with `CGO_ENABLED=0 go tool -modfile=tools/go.mod sqlc generate`. sqlc reads the migrations as its schema, and the `Go lint` job fails if the generated code is stale.
 
 `deploy-backend` runs `queryctl migrate up` before the new Go revision starts, while the old one is still serving. So expand, then contract: add the column or table and ship the code that uses it in one release, and drop or rename the old one in a later release. A migration that removes something live code still reads breaks production until the deploy finishes.
 

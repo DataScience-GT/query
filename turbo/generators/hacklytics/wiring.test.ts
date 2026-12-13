@@ -17,14 +17,14 @@ const handover = { prev: 2027, next: 2028 };
 const FIREBASE = `${JSON.stringify(
   {
     hosting: [
-      { site: "main-site", public: "sites/mainweb/out" },
+      { site: "main-site", public: "apps/web/out" },
       {
         target: "live",
-        public: "sites/hacklytics2027/out",
+        public: "apps/hacklytics-2027/out",
         cleanUrls: true,
         headers: [{ source: "**", headers: [{ key: "X", value: "1" }] }],
       },
-      { target: "live2026", public: "sites/hacklytics2026/out" },
+      { target: "live2026", public: "apps/hacklytics-2026/out" },
     ],
   },
   null,
@@ -51,7 +51,7 @@ const job = (year: number | "", head: string) => `  ${head}-live${year}:
       - uses: actions/download-artifact@v8
         with:
           name: live${year}-out
-          path: sites/hacklytics${year || 2027}/out
+          path: apps/hacklytics-${year || 2027}/out
 
       - uses: deploy@v0
         with:
@@ -70,13 +70,13 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: live-out
-          path: sites/hacklytics2027/out
+          path: apps/hacklytics-2027/out
 
       - name: Upload live 2026 build
         uses: actions/upload-artifact@v7
         with:
           name: live2026-out
-          path: sites/hacklytics2026/out
+          path: apps/hacklytics-2026/out
 
 ${job("", "preview")}
 ${job("", "deploy")}
@@ -99,7 +99,7 @@ describe("firebase.json", () => {
     ).toEqual([undefined, "live", "live2027", "live2026"]);
     expect(wired.hosting[1]).toEqual({
       ...before.hosting[1],
-      public: "sites/hacklytics2028/out",
+      public: "apps/hacklytics-2028/out",
     });
     expect(wired.hosting[2]).toEqual({
       ...before.hosting[1],
@@ -115,7 +115,7 @@ describe("firebase.json", () => {
   it("says so when it cannot find the live edition", () => {
     expect(() =>
       wireFirebaseJson(FIREBASE, { prev: 2030, next: 2031 }),
-    ).toThrow(/sites\/hacklytics2030\//);
+    ).toThrow(/apps\/hacklytics-2030\//);
   });
 });
 
@@ -143,19 +143,19 @@ describe("ci.yml", () => {
   const wired = wireCi(CI, handover, "live");
 
   it("builds the new edition on the live jobs and keeps the archives where they were", () => {
-    expect(wired).toContain("path: sites/hacklytics2028/out");
+    expect(wired).toContain("path: apps/hacklytics-2028/out");
     expect(wired).not.toContain(
-      "name: live-out\n          path: sites/hacklytics2027/out",
+      "name: live-out\n          path: apps/hacklytics-2027/out",
     );
     expect(wired).toContain(
-      "name: live2026-out\n          path: sites/hacklytics2026/out",
+      "name: live2026-out\n          path: apps/hacklytics-2026/out",
     );
   });
 
   it("gives the old edition an upload step and preview and deploy jobs of its own", () => {
     expect(wired).toContain("      - name: Upload live 2027 build");
     expect(wired).toContain(
-      "name: live2027-out\n          path: sites/hacklytics2027/out",
+      "name: live2027-out\n          path: apps/hacklytics-2027/out",
     );
     for (const head of ["preview", "deploy"]) {
       expect(wired).toContain(
@@ -219,7 +219,7 @@ describe("the repo's own deploy files", () => {
       files[".github/workflows/ci.yml"],
     );
     expect(files[".github/workflows/ci.yml"]).toContain(
-      `hacklytics${next.next}/out`,
+      `hacklytics-${next.next}/out`,
     );
   });
 });

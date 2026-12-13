@@ -50,11 +50,11 @@ export default function register(plop: PlopTypes.NodePlopAPI): void {
       (rawAnswers) => {
         const answers = rawAnswers as Answers;
         answers.name = sanitizeName(answers.name);
-        // Every package carries the version of sites/mainweb.
+        // Every package carries the version of apps/web.
         answers.version = (
           JSON.parse(
             readFileSync(
-              join(plop.getDestBasePath(), "sites/mainweb/package.json"),
+              join(plop.getDestBasePath(), "apps/web/package.json"),
               "utf8",
             ),
           ) as { version: string }

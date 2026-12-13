@@ -1,8 +1,8 @@
-# Monorepo — the deployed app is sites/mainweb (workspace name: web).
-# There is no sites/portal; the portal is a route group inside mainweb.
+# Monorepo — the deployed app is apps/web (workspace name: web).
+# There is no apps/portal; the portal is a route group inside apps/web.
 
 # This build only builds the app; it does not touch the database. The schema
-# belongs to the goose migrations in sites/backend/db/migrations, which the
+# belongs to the goose migrations in apps/api/db/migrations, which the
 # deploy-backend job in .github/workflows/ci.yml applies with
 # `queryctl migrate up` before each Go deploy (docs/operations/deployment.md,
 # "Go backend — Cloud Run"). This app never connects to the database: every
@@ -10,8 +10,8 @@
 # only Go reads (database, Stripe keys, buckets, flood limits, metrics and
 # cron secrets) live on that service, set by deploy-backend.
 scripts:
-  buildCommand: pnpm install && pnpm turbo run build --filter=web && mkdir -p sites/mainweb/.next/standalone/sites/mainweb/.next && cp -r sites/mainweb/.next/static sites/mainweb/.next/standalone/sites/mainweb/.next/static && (cp -r sites/mainweb/public sites/mainweb/.next/standalone/sites/mainweb/public || true)
-  runCommand: node sites/mainweb/.next/standalone/sites/mainweb/server.js
+  buildCommand: pnpm install && pnpm turbo run build --filter=web && mkdir -p apps/web/.next/standalone/apps/web/.next && cp -r apps/web/.next/static apps/web/.next/standalone/apps/web/.next/static && (cp -r apps/web/public apps/web/.next/standalone/apps/web/public || true)
+  runCommand: node apps/web/.next/standalone/apps/web/server.js
 
 runConfig:
   runtime: nodejs24
@@ -72,7 +72,7 @@ env:
     value: https://datasciencegt.org
   - variable: NEXTAUTH_URL
     value: https://datasciencegt.org
-  # The Go service (sites/backend), a private Cloud Run service in this project
+  # The Go service (apps/api), a private Cloud Run service in this project
   # named query-backend. Every database read and write goes to it: /api/rpc,
   # the server-rendered pages, Auth.js, and the routes that forward to it. This backend's
   # runtime service account holds roles/run.invoker on it, and each call carries

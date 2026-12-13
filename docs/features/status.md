@@ -6,11 +6,11 @@ Running the monitoring stack locally and scraping production is in the repo's `m
 
 ## The `/status` page
 
-`/status` shows whether the site is up, how fast it is, and 90 days of uptime history. The traffic numbers are read from Postgres by the Go service; an external probe adds an outside view (see [The external probe](#the-external-probe)). The page renders on every request (`export const dynamic = "force-dynamic"`), not from a saved copy: a prerender at build cannot reach the private Go service and would ship a Down page. Each render makes one call, `StatusService.Summary` (`packages/contract/proto/query/v1/status.proto`, handler `sites/backend/internal/rpc/status`, reads in `sites/backend/internal/status/summary.go`). Go runs the live `select 1`, reads the last 24 hours, and folds today's bar from those rows. The 90 days of finished UTC days come from a second query whose answer Go keeps for 6 hours (keyed on the current UTC day, so it rolls over at midnight); a failed query is not kept. Go also reuses a whole summary, a failed one too, for 15 seconds, so a busy page is not a database read per visitor (the method is public, and each uncached read would wake a sleeping Neon compute). The kept days can miss a bucket that is flushed after they were read, up to about 6 hours.
+`/status` shows whether the site is up, how fast it is, and 90 days of uptime history. The traffic numbers are read from Postgres by the Go service; an external probe adds an outside view (see [The external probe](#the-external-probe)). The page renders on every request (`export const dynamic = "force-dynamic"`), not from a saved copy: a prerender at build cannot reach the private Go service and would ship a Down page. Each render makes one call, `StatusService.Summary` (`packages/contract/proto/query/v1/status.proto`, handler `apps/api/internal/rpc/status`, reads in `apps/api/internal/status/summary.go`). Go runs the live `select 1`, reads the last 24 hours, and folds today's bar from those rows. The 90 days of finished UTC days come from a second query whose answer Go keeps for 6 hours (keyed on the current UTC day, so it rolls over at midnight); a failed query is not kept. Go also reuses a whole summary, a failed one too, for 15 seconds, so a busy page is not a database read per visitor (the method is public, and each uncached read would wake a sleeping Neon compute). The kept days can miss a bucket that is flushed after they were read, up to about 6 hours.
 
 ### Where the numbers come from
 
-There is no background worker in the app. Every API call to the Go service is already timed by `metrics.Interceptor` (`sites/backend/internal/metrics/observe.go`); it also hands each call to the recorder in `sites/backend/internal/status/recorder.go`, which counts it into an in-process five-minute bucket (requests, server errors, a bounded sample of durations for p50, p95 and p99).
+There is no background worker in the app. Every API call to the Go service is already timed by `metrics.Interceptor` (`apps/api/internal/metrics/observe.go`); it also hands each call to the recorder in `apps/api/internal/status/recorder.go`, which counts it into an in-process five-minute bucket (requests, server errors, a bounded sample of durations for p50, p95 and p99).
 
 The first call that lands in a later bucket writes the finished bucket to `status_sample` and returns without waiting. The write is an upsert keyed on bucket and instance; a retry replaces the row, so a write that landed but lost its reply is not counted twice. It runs `select 1` and stores whether it answered and how long it took. A failed write is retried with the next flush (up to 12 buckets, then dropped) and counted in `dsgt_status_sample_write_failures_total`. The first flush after a process starts, and then once a day, the same code deletes rows older than 90 days.
 
@@ -40,7 +40,7 @@ The sampled numbers have a blind spot: no traffic means no data, and the app can
 | `days` | Up to 90 UTC days of probes older than 24 hours: `{ day, probes, up, worstMs }` |
 | `deploy` | `{ sha, committedAt, rollout }` for the newest `main` commit |
 
-Rolling `recent` into `days` is the pure function `applyProbe` in the script, tested in `tooling/scripts/src/uptime-probe.test.ts`. The read side (windows, stale and down rules) is `sites/mainweb/lib/uptime.ts`, tested in `lib/uptime.test.ts`.
+Rolling `recent` into `days` is the pure function `applyProbe` in the script, tested in `tooling/scripts/src/uptime-probe.test.ts`. The read side (windows, stale and down rules) is `apps/web/lib/uptime.ts`, tested in `lib/uptime.test.ts`.
 
 How the headline uses it:
 
@@ -56,7 +56,7 @@ After merge the maintainers must: allow the workflow to write (Settings, Actions
 
 ### Table
 
-`status_sample`, made by the goose migrations in `sites/backend/db/migrations`. One row per five-minute bucket per instance; primary key `(bucket_start, instance_id)`; `instance_id` is random per process.
+`status_sample`, made by the goose migrations in `apps/api/db/migrations`. One row per five-minute bucket per instance; primary key `(bucket_start, instance_id)`; `instance_id` is random per process.
 
 | Column             | Meaning                                             |
 | ------------------ | --------------------------------------------------- |
@@ -77,7 +77,7 @@ Calls that ended in the Connect codes `unknown`, `internal`, `data_loss`, `unimp
 
 ### Uptime rule
 
-Instances are summed per bucket first. A five-minute bucket is **up** when every instance's `db_ok` is true and `errors / requests` is under 5%. Uptime % is up minutes divided by minutes with data. The rule is written twice, and the two must agree. Go applies it to each day (`isUp` and the `buckets_up` count in `StatusDays`, with `errorRateLimit`, in `sites/backend/internal/status/summary.go` and `db/queries/status.sql`), which gives the `minutes_up` behind the uptime percentages and the 90 day strip. The site applies it to the 24 hour buckets for the headline (`isUp` and `ERROR_RATE_LIMIT` in `sites/mainweb/lib/status.ts`). Tests: `internal/status/summary_test.go` and `lib/status.test.ts`.
+Instances are summed per bucket first. A five-minute bucket is **up** when every instance's `db_ok` is true and `errors / requests` is under 5%. Uptime % is up minutes divided by minutes with data. The rule is written twice, and the two must agree. Go applies it to each day (`isUp` and the `buckets_up` count in `StatusDays`, with `errorRateLimit`, in `apps/api/internal/status/summary.go` and `db/queries/status.sql`), which gives the `minutes_up` behind the uptime percentages and the 90 day strip. The site applies it to the 24 hour buckets for the headline (`isUp` and `ERROR_RATE_LIMIT` in `apps/web/lib/status.ts`). Tests: `internal/status/summary_test.go` and `lib/status.test.ts`.
 
 ### Current status
 
@@ -91,11 +91,11 @@ The first two Down causes read alike. When the call to Go fails, the loader buil
 
 ### What the page shows
 
-The status headline with the reason, 90 day and 30 day uptime, a 90 day strip with one bar per UTC day (colour by uptime: 99% or better, 95 to 99%, under 95%, gray for no data, with a tooltip and a table view), a 24 hour p95 latency chart (slowest instance per bucket; the tooltip and the table also give the worst p99, and the 90 day tooltip and table give each day's worst p99, shown as "n/a" for days recorded before p99 existed) and a 24 hour requests and errors chart. Times are Eastern. The loader is `sites/mainweb/app/status/load.ts`: one `StatusService.Summary` call through `publicClient` (no caller headers; it times out after 10 seconds, `PUBLIC_TIMEOUT_MS` in `lib/rpc/public.ts`), mapped to `Bucket` and `Day` rows, then `deriveStatus`, `fillBuckets` (a gap for each five-minute slot with no traffic) and `fillDays` (an empty entry for each day with no rows) from `lib/status.ts`. Go gives each read a 3 second deadline. If the database is asleep or stalled, the summary comes back with a failed live check and no history, not as an error. If the call itself fails, the loader renders the same Down page with empty charts. Either way the page does not fail. Unlike the other public pages (see [Public routes](../sites/mainweb.md#public-routes)) it does not rethrow, because showing Down is what the page is for. Nothing saves the Down page: it renders per request, so the next view asks Go again, and a build ships no Down copy. An open tab refreshes itself every 5 minutes while visible, and on return to the tab if the last refresh was 5 minutes ago or more (`AutoRefresh.tsx`).
+The status headline with the reason, 90 day and 30 day uptime, a 90 day strip with one bar per UTC day (colour by uptime: 99% or better, 95 to 99%, under 95%, gray for no data, with a tooltip and a table view), a 24 hour p95 latency chart (slowest instance per bucket; the tooltip and the table also give the worst p99, and the 90 day tooltip and table give each day's worst p99, shown as "n/a" for days recorded before p99 existed) and a 24 hour requests and errors chart. Times are Eastern. The loader is `apps/web/app/status/load.ts`: one `StatusService.Summary` call through `publicClient` (no caller headers; it times out after 10 seconds, `PUBLIC_TIMEOUT_MS` in `lib/rpc/public.ts`), mapped to `Bucket` and `Day` rows, then `deriveStatus`, `fillBuckets` (a gap for each five-minute slot with no traffic) and `fillDays` (an empty entry for each day with no rows) from `lib/status.ts`. Go gives each read a 3 second deadline. If the database is asleep or stalled, the summary comes back with a failed live check and no history, not as an error. If the call itself fails, the loader renders the same Down page with empty charts. Either way the page does not fail. Unlike the other public pages (see [Public routes](../apps/web.md#public-routes)) it does not rethrow, because showing Down is what the page is for. Nothing saves the Down page: it renders per request, so the next view asks Go again, and a build ships no Down copy. An open tab refreshes itself every 5 minutes while visible, and on return to the tab if the last refresh was 5 minutes ago or more (`AutoRefresh.tsx`).
 
 ## Metrics endpoint
 
-`GET /api/metrics` on the site forwards to `GET /metrics` on the Go service (`sites/backend/cmd/server/routes_metrics.go`). The Next route, `sites/mainweb/app/(portal)/api/metrics/route.ts`, passes only the `Authorization` header on (Node runtime, never cached: `force-dynamic`). Go checks it. The Go service is private, so Prometheus scrapes the site and never Cloud Run.
+`GET /api/metrics` on the site forwards to `GET /metrics` on the Go service (`apps/api/cmd/server/routes_metrics.go`). The Next route, `apps/web/app/(portal)/api/metrics/route.ts`, passes only the `Authorization` header on (Node runtime, never cached: `force-dynamic`). Go checks it. The Go service is private, so Prometheus scrapes the site and never Cloud Run.
 
 | Environment | Auth |
 | --- | --- |
@@ -120,7 +120,7 @@ flowchart LR
 
 ## Two kinds of number
 
-Production runs several instances that autoscale and get discarded. That splits the metrics in two. All names are prefixed `dsgt_` (`sites/backend/internal/metrics/`).
+Production runs several instances that autoscale and get discarded. That splits the metrics in two. All names are prefixed `dsgt_` (`apps/api/internal/metrics/`).
 
 **Recomputed from the database on each refresh. Correct on any instance.** `Refresher.Refresh` (`gauges.go`) runs a handful of `count` queries at most once every 60 seconds per instance (`gaugeTTL`); a scrape that arrives mid-refresh waits for it. A failure leaves the previous values in place and only increments `dsgt_metrics_refresh_failures_total`.
 
@@ -151,7 +151,7 @@ A local `go run ./cmd/server` is one process, so these are exact there.
 
 ## Latency
 
-`metrics.Interceptor` (`sites/backend/internal/metrics/observe.go`) is the outermost interceptor on every Connect service. It times the call and labels it with the procedure and the Connect code (`ok` when there is none). It is outermost on purpose: a request the rate limiter rejects is still a request, and a spike of cheap rejections is what an incident looks like. The procedures are a fixed set, so label cardinality is bounded.
+`metrics.Interceptor` (`apps/api/internal/metrics/observe.go`) is the outermost interceptor on every Connect service. It times the call and labels it with the procedure and the Connect code (`ok` when there is none). It is outermost on purpose: a request the rate limiter rejects is still a request, and a spike of cheap rejections is what an incident looks like. The procedures are a fixed set, so label cardinality is bounded.
 
 Buckets (seconds): 0.01, 0.05, 0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 5, 10. A p95 or p99 is interpolated inside whichever bucket it lands in, so a threshold with no bucket edge near it is a straight line across a range. Between 5 and 10 seconds the figure is an estimate, not a measurement, and nothing above 10 is reported at all. `internal/metrics/latency_test.go` holds three things together: the bucket edges, the quantile arithmetic, and the rules in `monitoring/rules/payments.yml`. It fails if an alerted threshold has no edge or if a rule reads a recording that does not exist. `observe_test.go` covers the interceptor itself.
 
@@ -173,7 +173,7 @@ Two recording rules, `job:dsgt_rpc_duration_seconds:p99` and `procedure:dsgt_rpc
 
 ## Admin analytics (inside the portal)
 
-`/admin/analytics` does not need Prometheus. It uses three `AdminService` methods (`packages/contract/proto/query/v1/admin.proto`, handlers in `sites/backend/internal/rpc/admin/admin.go`), each behind a short cache so open tabs do not multiply the load. `AnalyticsOverview` and `HackathonLive` poll every 15 seconds; `Growth` is fetched once:
+`/admin/analytics` does not need Prometheus. It uses three `AdminService` methods (`packages/contract/proto/query/v1/admin.proto`, handlers in `apps/api/internal/rpc/admin/admin.go`), each behind a short cache so open tabs do not multiply the load. `AnalyticsOverview` and `HackathonLive` poll every 15 seconds; `Growth` is fetched once:
 
 | Method | Shows | Cache |
 | --- | --- | --- |
@@ -185,7 +185,7 @@ See [Admin tools](./admin.md).
 
 ## Adding a metric
 
-1. Counters and histograms: create them in `sites/backend/internal/metrics/metrics.go` with `promauto.With(Registry)` and increment where the thing happens. Remember they are a sample in production.
+1. Counters and histograms: create them in `apps/api/internal/metrics/metrics.go` with `promauto.With(Registry)` and increment where the thing happens. Remember they are a sample in production.
 2. Anything that must be right in production: make it a gauge set inside `Refresher.run` (`gauges.go`), from a count query in `db/queries/metrics.sql`. Keep the query read-only and cheap; the database is a 0.5 GB Neon instance.
 3. If you alert on it, add the rule under `monitoring/rules/` and, for latency, make sure a bucket edge sits on the threshold. The tests will say if not.
 4. Edit the dashboard in `monitoring/grafana/dashboards/dsgt-portal.json`. Changes made in the Grafana UI are overwritten.
@@ -194,12 +194,12 @@ See [Admin tools](./admin.md).
 
 | What | Where |
 | --- | --- |
-| Registry, counters, gauges | `sites/backend/internal/metrics/` (`metrics.go`, `gauges.go`) |
-| Timing interceptor | `sites/backend/internal/metrics/observe.go` (`Interceptor`) |
-| Endpoint | `sites/backend/cmd/server/routes_metrics.go` (Go `/metrics`), forwarded by `sites/mainweb/app/(portal)/api/metrics/route.ts` |
-| Status page | `sites/mainweb/app/status/` (`page.tsx`, `load.ts`, `uptime.ts`, `AutoRefresh.tsx`), headline and gap-filling in `sites/mainweb/lib/status.ts`, outside check in `lib/uptime.ts` |
-| Status summary | `packages/contract/proto/query/v1/status.proto`, `sites/backend/internal/rpc/status/`, `sites/backend/internal/status/summary.go`, `db/queries/status.sql` |
-| External probe | `.github/workflows/uptime.yml`, `tooling/scripts/src/uptime-probe.ts`, `sites/mainweb/app/api/ping/route.ts` |
-| Status samples | `sites/backend/internal/status/recorder.go`, `db/queries/status.sql`, table from the goose migrations |
+| Registry, counters, gauges | `apps/api/internal/metrics/` (`metrics.go`, `gauges.go`) |
+| Timing interceptor | `apps/api/internal/metrics/observe.go` (`Interceptor`) |
+| Endpoint | `apps/api/cmd/server/routes_metrics.go` (Go `/metrics`), forwarded by `apps/web/app/(portal)/api/metrics/route.ts` |
+| Status page | `apps/web/app/status/` (`page.tsx`, `load.ts`, `uptime.ts`, `AutoRefresh.tsx`), headline and gap-filling in `apps/web/lib/status.ts`, outside check in `lib/uptime.ts` |
+| Status summary | `packages/contract/proto/query/v1/status.proto`, `apps/api/internal/rpc/status/`, `apps/api/internal/status/summary.go`, `db/queries/status.sql` |
+| External probe | `.github/workflows/uptime.yml`, `tooling/scripts/src/uptime-probe.ts`, `apps/web/app/api/ping/route.ts` |
+| Status samples | `apps/api/internal/status/recorder.go`, `db/queries/status.sql`, table from the goose migrations |
 | Stack and rules | `monitoring/` (`prometheus.yml`, `rules/payments.yml`, `rules/hackathon.yml`, `grafana/dashboards/dsgt-portal.json`, `README.md`) |
-| Tests | `sites/backend/internal/metrics/` (`latency_test.go`, `gauges_test.go`, `observe_test.go`), `cmd/server/routes_metrics_test.go`, `sites/backend/internal/status/` (`recorder_test.go`, `summary_test.go`), `internal/rpc/status/status_test.go`, `lib/status.test.ts`, `lib/uptime.test.ts`, `app/status/load.test.ts`, `app/status/uptime.test.ts`, `tooling/scripts/src/uptime-probe.test.ts` |
+| Tests | `apps/api/internal/metrics/` (`latency_test.go`, `gauges_test.go`, `observe_test.go`), `cmd/server/routes_metrics_test.go`, `apps/api/internal/status/` (`recorder_test.go`, `summary_test.go`), `internal/rpc/status/status_test.go`, `lib/status.test.ts`, `lib/uptime.test.ts`, `app/status/load.test.ts`, `app/status/uptime.test.ts`, `tooling/scripts/src/uptime-probe.test.ts` |

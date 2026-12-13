@@ -5,19 +5,19 @@ managed:
   enabled: true
   override:
     - file_option: go_package_prefix
-      value: github.com/DataScience-GT/query/sites/backend/internal/gen
+      value: github.com/DataScience-GT/query/apps/api/internal/gen
   # protovalidate's Go package is the module's own (buf.build/gen/go/...), so
   # its go_package stays as published.
   disable:
     - module: buf.build/bufbuild/protovalidate
 plugins:
-  # The Go generators are `tool` directives in sites/backend/go.mod, so they
+  # The Go generators are `tool` directives in apps/api/go.mod, so they
   # share the runtime's pinned versions.
-  - local: [go, -C, ../../sites/backend, tool, protoc-gen-go]
-    out: ../../sites/backend/internal/gen
+  - local: [go, -C, ../../apps/api, tool, protoc-gen-go]
+    out: ../../apps/api/internal/gen
     opt: paths=source_relative
-  - local: [go, -C, ../../sites/backend, tool, protoc-gen-connect-go]
-    out: ../../sites/backend/internal/gen
+  - local: [go, -C, ../../apps/api, tool, protoc-gen-connect-go]
+    out: ../../apps/api/internal/gen
     opt: paths=source_relative
   - local: protoc-gen-es
     out: src/gen

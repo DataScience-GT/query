@@ -23,7 +23,7 @@ updates:
 
   # The Go backend. A new release waits a week before it is offered.
   - package-ecosystem: "gomod"
-    directory: "/sites/backend"
+    directory: "/apps/api"
     target-branch: "dev"
     schedule:
       interval: "weekly"
@@ -44,7 +44,7 @@ updates:
   # Only the three tools in tools/go.mod: the modules below them are pinned by
   # their own go.sum, so offering each one would be hundreds of pull requests.
   - package-ecosystem: "gomod"
-    directory: "/sites/backend/tools"
+    directory: "/apps/api/tools"
     target-branch: "dev"
     schedule:
       interval: "weekly"
@@ -60,9 +60,9 @@ updates:
       - dependency-name: "golang.org/x/vuln"
         dependency-type: "all"
 
-  # The golang and distroless base images in sites/backend/Dockerfile.
+  # The golang and distroless base images in apps/api/Dockerfile.
   - package-ecosystem: "docker"
-    directory: "/sites/backend"
+    directory: "/apps/api"
     target-branch: "dev"
     schedule:
       interval: "weekly"

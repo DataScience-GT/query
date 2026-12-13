@@ -5,7 +5,7 @@
 # only a DATABASE_URL change, not a schema-qualified rewrite.
 #
 #   docker compose -f docker/compose.yml up -d
-#   cd sites/backend && DATABASE_URL=postgresql://postgres:postgres@localhost:5433/neondb go run ./cmd/queryctl migrate up
+#   cd apps/api && DATABASE_URL=postgresql://postgres:postgres@localhost:5433/neondb go run ./cmd/queryctl migrate up
 #
 # Port 5433 on the host so this does not collide with a system Postgres on 5432.
 

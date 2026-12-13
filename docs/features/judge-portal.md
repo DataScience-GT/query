@@ -1,6 +1,6 @@
 # Judge portal
 
-`JudgeService` (`packages/contract/proto/query/v1/judge.proto`, handlers in `sites/backend/internal/rpc/judge`) is the judge roster: people apply to judge an edition, organizers approve them (or add them directly), and the portal shows approved judges a Judge tab. It is small. Everything a judge does after approval (rooms, schedule, desk, scoring, results) lives in the judging services (`judging_*.proto`, handlers in `sites/backend/internal/rpc/judging*`), covered in [Judging](../judging/README.md).
+`JudgeService` (`packages/contract/proto/query/v1/judge.proto`, handlers in `apps/api/internal/rpc/judge`) is the judge roster: people apply to judge an edition, organizers approve them (or add them directly), and the portal shows approved judges a Judge tab. It is small. Everything a judge does after approval (rooms, schedule, desk, scoring, results) lives in the judging services (`judging_*.proto`, handlers in `apps/api/internal/rpc/judging*`), covered in [Judging](../judging/README.md).
 
 ## How it works
 
@@ -25,7 +25,7 @@ flowchart TD
 
 ## Methods
 
-All on `JudgeService`, handled in `sites/backend/internal/rpc/judge/judge.go`.
+All on `JudgeService`, handled in `apps/api/internal/rpc/judge/judge.go`.
 
 | Method | Who | Purpose |
 | --- | --- | --- |
@@ -35,7 +35,7 @@ All on `JudgeService`, handled in `sites/backend/internal/rpc/judge/judge.go`.
 | `List` | admin | Judges, optionally for one edition, with user and assignments. |
 | `Create` | admin | Add a judge by email or user id. |
 | `SetActive` | admin | Approve or revoke. |
-| `SetCheckedIn` | admin | Check an approved judge in, or undo it. The check-in desk (`sites/backend/internal/checkin/desk.go`) audits both: `judge.checkIn` (with `method`) and `judge.undoCheckIn` (with `previousCheckedInById` and `previousCheckedInAt`, since the undo clears the stamp). |
+| `SetCheckedIn` | admin | Check an approved judge in, or undo it. The check-in desk (`apps/api/internal/checkin/desk.go`) audits both: `judge.checkIn` (with `method`) and `judge.undoCheckIn` (with `previousCheckedInById` and `previousCheckedInAt`, since the undo clears the stamp). |
 | `Remove` | super admin | Delete a judge. |
 
 ## Rules and edge cases
@@ -52,7 +52,7 @@ All on `JudgeService`, handled in `sites/backend/internal/rpc/judge/judge.go`.
 
 ## How it connects to judging
 
-The roster is what judging reads: `judge.is_active` gates the judging methods, and `judge_assignment.track` is read by the judging desk (`JudgingDeskService.Rooms`, `sites/backend/internal/rpc/judgingdesk/seating.go`). Organizers see the preferred track when seating judges. See [Judging setup](../judging/setup.md) for judges and scope, and [Judging day](../judging/judging-day.md) for what a judge sees at the event.
+The roster is what judging reads: `judge.is_active` gates the judging methods, and `judge_assignment.track` is read by the judging desk (`JudgingDeskService.Rooms`, `apps/api/internal/rpc/judgingdesk/seating.go`). Organizers see the preferred track when seating judges. See [Judging setup](../judging/setup.md) for judges and scope, and [Judging day](../judging/judging-day.md) for what a judge sees at the event.
 
 Guest judges (invite links) are a judging feature, not part of `JudgeService`. `/judge/guest/[hackathonId]` renders JudgeDesk (`JudgingDeskService`); the route handler `/judge/activate/[linkId]` activates the room link and sets the guest cookie. Another page, `/hackathons/[id]/claim`, also uses `JudgingHackerService`.
 
@@ -60,15 +60,15 @@ Guest judges (invite links) are a judging feature, not part of `JudgeService`. `
 
 A short public form on the Hacklytics site collects people who might judge before they make an account. It is a lead list, separate from the roster above: nothing here gates judging.
 
-- **Endpoint.** `POST /api/judge-interest` (`sites/mainweb/app/(portal)/api/judge-interest/route.ts`), JSON body `name`, `email`, `company` (required), `title`, `expertise`, `linkedinUrl`, `message` (optional), `website` (honeypot). The route only forwards to the Go service's `POST /forms/judge-interest`; the validation, the insert and the origin list are in `sites/backend/cmd/server/routes_forms.go`. Responses: `200 {ok:true}`, `400 {error, fields}`, `403` wrong origin, `413` body over 8 KB, `429` with `Retry-After`, `500`.
+- **Endpoint.** `POST /api/judge-interest` (`apps/web/app/(portal)/api/judge-interest/route.ts`), JSON body `name`, `email`, `company` (required), `title`, `expertise`, `linkedinUrl`, `message` (optional), `website` (honeypot). The route only forwards to the Go service's `POST /forms/judge-interest`; the validation, the insert and the origin list are in `apps/api/cmd/server/routes_forms.go`. Responses: `200 {ok:true}`, `400 {error, fields}`, `403` wrong origin, `413` body over 8 KB, `429` with `Retry-After`, `500`.
 - **Protection.** CORS allows `hacklytics.io`, `www.hacklytics.io`, `hacklytics2027.web.app`, `hacklytics2027.firebaseapp.com` and the local dev ports; any other origin gets `403`. Rate limit is `ratelimit.TenPerHour` per client IP, plus one shared budget of 200 an hour across all addresses; it is shared across instances when Redis is configured and per instance otherwise. A filled honeypot gets `200` and stores nothing. Nothing from the body is logged.
 - **Table.** `judge_interest`, unique on `(edition, email)` with the email lowercased; the first submission for an address wins and a resubmission changes nothing. `edition` is a slug (`hacklytics-2027`), not a foreign key, because the edition row may not exist yet.
 - **Admin.** `JudgeService.InterestList` (admin) powers `/admin/judging/interest`: newest first, total count, Export CSV (cells that start with `=`, `+`, `-` or `@` are prefixed with `'`). It is linked from the Judging page. To bring someone in, send them the portal judge application.
-- **Tests.** `sites/mainweb/lib/judge-interest-route.test.ts`, `sites/backend/cmd/server/routes_forms_test.go`.
+- **Tests.** `apps/web/lib/judge-interest-route.test.ts`, `apps/api/cmd/server/routes_forms_test.go`.
 
 ## Data
 
-Schema: `sites/backend/db/migrations/00001_baseline.sql`; queries in `sites/backend/db/queries/judge.sql`.
+Schema: `apps/api/db/migrations/00001_baseline.sql`; queries in `apps/api/db/queries/judge.sql`.
 
 | Table | Holds |
 | --- | --- |
@@ -76,11 +76,11 @@ Schema: `sites/backend/db/migrations/00001_baseline.sql`; queries in `sites/back
 | `judge_assignment` | The application: edition, `track`, `status` (`pending`, `approved`, `rejected`), `is_lead`. |
 | `judge_interest` | Public interest leads from the Hacklytics site (above). |
 
-The same migration also declares `judging_project`, `judge_vote` and `hackathon_result` from the retired pool-dispatch judging. Nothing writes them now, but past editions' data stays, and `HackathonContentService.GetResults` still reads `hackathon_result` (`sites/backend/db/queries/hackathon_content.sql`).
+The same migration also declares `judging_project`, `judge_vote` and `hackathon_result` from the retired pool-dispatch judging. Nothing writes them now, but past editions' data stays, and `HackathonContentService.GetResults` still reads `hackathon_result` (`apps/api/db/queries/hackathon_content.sql`).
 
 ## Code and tests
 
-- Service: `packages/contract/proto/query/v1/judge.proto`, `sites/backend/internal/rpc/judge/judge.go`, queries in `sites/backend/db/queries/judge.sql`.
-- Portal pages under `sites/mainweb/app/(portal)/judge/`: `page.tsx` (status and applications), `register/page.tsx` (form), `[hackathonId]/page.tsx` (renders the `JudgeDesk` component from judging), plus the guest pages above.
-- Tests in `sites/backend/internal/rpc/judge/`: `application_test.go`, `create_test.go`, `portal_test.go`, `roster_test.go`; the judge check-in is also covered in `sites/backend/internal/rpc/judgingdesk/judgecheckin_test.go` and `sites/backend/internal/checkin/desk_test.go`.
-- The Hacklytics site footer has a Judge link that signs in and returns to `/judge`; see [Hacklytics 2027](../sites/hacklytics2027.md).
+- Service: `packages/contract/proto/query/v1/judge.proto`, `apps/api/internal/rpc/judge/judge.go`, queries in `apps/api/db/queries/judge.sql`.
+- Portal pages under `apps/web/app/(portal)/judge/`: `page.tsx` (status and applications), `register/page.tsx` (form), `[hackathonId]/page.tsx` (renders the `JudgeDesk` component from judging), plus the guest pages above.
+- Tests in `apps/api/internal/rpc/judge/`: `application_test.go`, `create_test.go`, `portal_test.go`, `roster_test.go`; the judge check-in is also covered in `apps/api/internal/rpc/judgingdesk/judgecheckin_test.go` and `apps/api/internal/checkin/desk_test.go`.
+- The Hacklytics site footer has a Judge link that signs in and returns to `/judge`; see [Hacklytics 2027](../apps/hacklytics-2027.md).

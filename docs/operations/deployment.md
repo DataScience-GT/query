@@ -8,9 +8,9 @@ Config: [`apphosting.yaml`](../../apphosting.yaml) at the repo root.
 
 | | |
 | --- | --- |
-| App | `sites/mainweb` (workspace `web`) |
+| App | `apps/web` (workspace `web`) |
 | Runtime | Node 24 |
-| Output | Next standalone (`sites/mainweb/.next/standalone/sites/mainweb/server.js`) |
+| Output | Next standalone (`apps/web/.next/standalone/apps/web/server.js`) |
 | Concurrency | 80 |
 | CPU / memory | 2 / 1024 MiB |
 | Instances | 0–10 |
@@ -22,9 +22,9 @@ Build command (abbreviated):
 2. `pnpm turbo run build --filter=web`
 3. Copy `.next/static` (and `public` if present) into the standalone tree
 
-The build does not touch the database schema. The goose migrations in `sites/backend/db/migrations` own it, and the `deploy-backend` job applies them before each Go deploy ([Go backend — Cloud Run](#go-backend--cloud-run)). It needs no database: mainweb never connects to one, and `apphosting.yaml` gives it no `DATABASE_URL`. The public pages that prerender (the home page, `/events`, `/projects`, `/bootcamp`) call the Go service, which `next build` cannot reach (a build has no identity token for it), so they render their empty state at build and fill in at their first revalidation ([Public routes](../sites/mainweb.md#public-routes)).
+The build does not touch the database schema. The goose migrations in `apps/api/db/migrations` own it, and the `deploy-backend` job applies them before each Go deploy ([Go backend — Cloud Run](#go-backend--cloud-run)). It needs no database: mainweb never connects to one, and `apphosting.yaml` gives it no `DATABASE_URL`. The public pages that prerender (the home page, `/events`, `/projects`, `/bootcamp`) call the Go service, which `next build` cannot reach (a build has no identity token for it), so they render their empty state at build and fill in at their first revalidation ([Public routes](../apps/web.md#public-routes)).
 
-Run: `node sites/mainweb/.next/standalone/sites/mainweb/server.js`
+Run: `node apps/web/.next/standalone/apps/web/server.js`
 
 Secrets are GCP Secret Manager. Grant the App Hosting backend access once per secret, e.g. `firebase apphosting:secrets:grantaccess AUTH_SECRET --backend query`.
 
@@ -32,7 +32,7 @@ Env mapping (names only) is in `apphosting.yaml`: `AUTH_SECRET` (also copied to 
 
 ## Go backend — Cloud Run
 
-Code: `sites/backend`. Config: the `deploy-backend` job in [`ci.yml`](../../.github/workflows/ci.yml).
+Code: `apps/api`. Config: the `deploy-backend` job in [`ci.yml`](../../.github/workflows/ci.yml).
 
 | | |
 | --- | --- |
@@ -41,7 +41,7 @@ Code: `sites/backend`. Config: the `deploy-backend` job in [`ci.yml`](../../.git
 | Access | Private (`--no-allow-unauthenticated`). Go trusts the identity headers mainweb sets (session, judge guest, client IP), so a public service would let anyone set them. Only the App Hosting runtime service account (`firebase-app-hosting-compute@`, the account mainweb runs as) holds `roles/run.invoker`; mainweb sends a Google identity token in `X-Serverless-Authorization`. Project-level `roles/owner` and `roles/editor` (and the default compute account) still carry `run.routes.invoke`, so Cloud Run admits them; Go refuses them with 403 because the token's `sub` (the account's unique ID) is not `BACKEND_ALLOWED_CALLER` (`docs/operations/security.md`, Caller check). Set that variable on the service before or with the first deploy that has this code: unset, Go refuses everything but `/healthz*` |
 | Runs as | `query-backend@dsgt-website.iam.gserviceaccount.com`, an account of its own (created and switched to on 2026-12-12 with `gcloud run services update --service-account`; live from revision `query-backend-00004`). It has `roles/secretmanager.secretAccessor` on the nine secrets listed under Environment below (`AUTH_SECRET`, `CRON_SECRET`, `DATABASE_URL`, `discord-client-secret`, `EMAIL_SERVER_PASSWORD`, `METRICS_TOKEN`, `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`) and `roles/storage.objectAdmin` on `gs://dsgt-resumes` and `gs://dsgt-bootcamp`, and nothing else. It is deliberately not an invoker of the service: the account Go runs as must not be able to mint a token that Go accepts, so a bug in Go cannot call itself as mainweb. `ci.yml` `RUNTIME_SA` names it, so every deploy keeps it |
 | Size | 1 CPU, 512 MiB, concurrency 80, 0 to 10 instances, 300 s request timeout |
-| Image | `us-east4-docker.pkg.dev/dsgt-website/query/backend:<commit sha>`, built from `sites/backend/Dockerfile`. It holds `/server` (the entrypoint) and `/queryctl` |
+| Image | `us-east4-docker.pkg.dev/dsgt-website/query/backend:<commit sha>`, built from `apps/api/Dockerfile`. It holds `/server` (the entrypoint) and `/queryctl` |
 | Database | Neon (`DATABASE_URL`). Only this service connects to it: mainweb holds no database credential |
 
 ### What deploys it, and when
@@ -54,7 +54,7 @@ A push to `main` runs `deploy-backend` once `verify` passes. Pull requests and `
 
 Migrations run before the service, so new code never starts on the old schema. The old revision keeps serving while a migration runs, so write each migration to be safe for the code that is still live: add a column, ship the code, drop the old one in a later release. Two pushes to `main` never deploy at once; the second waits.
 
-The schema now belongs to the goose migrations in `sites/backend/db/migrations` (`queryctl migrate status` lists them), not to `drizzle-kit push`. A schema change is a new migration there.
+The schema now belongs to the goose migrations in `apps/api/db/migrations` (`queryctl migrate status` lists them), not to `drizzle-kit push`. A schema change is a new migration there.
 
 `00002_indexes.sql` is the first one after the baseline: it adds two indexes the Go queries need and drops three the baseline carried that they do not use, all `CONCURRENTLY`, so it takes no lock that blocks the app. It raises `lock_timeout` to 2 minutes for its own run (a concurrent build waits for older transactions, and the 3s default cancels it) and restores 3s at the end. A cancelled build leaves an invalid index that a rerun would skip: `SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid;`, `DROP INDEX CONCURRENTLY` it, then `queryctl migrate up` again. The Drizzle schema in `packages/db` does not declare these indexes, so a `drizzle-kit push` would drop them again; `db:check` does not compare plain indexes and will not notice.
 
@@ -174,7 +174,7 @@ Production's schema was built by `drizzle-kit push`, so goose has not recorded i
 ```bash
 # A copy of production's data and schema, from the Neon console or CLI.
 neonctl branches create --project-id <project> --name adopt-test
-cd sites/backend
+cd apps/api
 export DATABASE_URL=$(neonctl connection-string adopt-test --project-id <project>)
 go run ./cmd/queryctl migrate adopt
 go run ./cmd/queryctl migrate status
@@ -212,12 +212,12 @@ Config: [`firebase.json`](../../firebase.json), [`.firebaserc`](../../.firebaser
 
 | Hosting site / target | Public directory |
 | --- | --- |
-| `dsgt-website` | `sites/mainweb/out` (legacy static path; **production mainweb is App Hosting**, not this) |
-| target `hacklytics` | `sites/hacklytics2027/out` |
+| `dsgt-website` | `apps/web/out` (legacy static path; **production mainweb is App Hosting**, not this) |
+| target `hacklytics` | `apps/hacklytics-2027/out` |
 
 Live deploys of Hacklytics: push to `main` runs `pnpm turbo run build --filter=hacklytics2027` then `FirebaseExtended/action-hosting-deploy` with `channelId: live` and `target: hacklytics`. Pull requests get preview channels `pr-<number>`.
 
-Hacklytics 2026 is an archived site kept in the repo. Nothing here deploys it: `ci.yml` has no job for it and `firebase.json` has no target for it. The `verify` job does not build it either. See [Hacklytics 2026](../sites/hacklytics2026.md#deploy).
+Hacklytics 2026 is an archived site kept in the repo. Nothing here deploys it: `ci.yml` has no job for it and `firebase.json` has no target for it. The `verify` job does not build it either. See [Hacklytics 2026](../apps/hacklytics-2026.md#deploy).
 
 Service account secret: `FIREBASE_SERVICE_ACCOUNT_DSGT_WEBSITE`.
 
@@ -237,7 +237,7 @@ firebase use dsgt-website
 
 ## Docker
 
-`.dockerignore` excludes git, `node_modules`, env files, markdown (except README), and Firebase metadata from an image build context. There is no root `Dockerfile` in the current tree; App Hosting builds from `apphosting.yaml`. The Go backend has its own, `sites/backend/Dockerfile`, built with `sites/backend` as the context (see [Go backend — Cloud Run](#go-backend--cloud-run)).
+`.dockerignore` excludes git, `node_modules`, env files, markdown (except README), and Firebase metadata from an image build context. There is no root `Dockerfile` in the current tree; App Hosting builds from `apphosting.yaml`. The Go backend has its own, `apps/api/Dockerfile`, built with `apps/api` as the context (see [Go backend — Cloud Run](#go-backend--cloud-run)).
 
 ## First production admin
 

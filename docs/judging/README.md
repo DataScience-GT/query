@@ -2,7 +2,7 @@
 
 Room-based project judging for a hackathon edition. Organisers bring projects in, sort them into prize challenges, set up rooms and a schedule, and open judging. Judges grade at a phone-friendly desk on the day, and organisers compute, review and publish the results. Hackers look up where and when they present and read the feedback they were given.
 
-The code is five Connect services in the Go backend, `JudgingAdminService`, `JudgingScheduleService`, `JudgingDeskService`, `JudgingHackerService` and `JudgingResultsService` (protos in `packages/contract/proto/query/v1/judging_*.proto`, handlers in `sites/backend/internal/rpc/judging*/`), plus the domain code under `sites/backend/internal/judging/`. Every table is prefixed `judging_`. Most carry a `hackathon_id`; `judging_evaluation_rating`, `judging_evaluation_response`, `judging_evaluation_revision`, `judging_deliberation_section` and `judging_deliberation_entry` have none and hang off an evaluation, a judge or a section (`sites/backend/db/migrations/00001_baseline.sql`).
+The code is five Connect services in the Go backend, `JudgingAdminService`, `JudgingScheduleService`, `JudgingDeskService`, `JudgingHackerService` and `JudgingResultsService` (protos in `packages/contract/proto/query/v1/judging_*.proto`, handlers in `apps/api/internal/rpc/judging*/`), plus the domain code under `apps/api/internal/judging/`. Every table is prefixed `judging_`. Most carry a `hackathon_id`; `judging_evaluation_rating`, `judging_evaluation_response`, `judging_evaluation_revision`, `judging_deliberation_section` and `judging_deliberation_entry` have none and hang off an evaluation, a judge or a section (`apps/api/db/migrations/00001_baseline.sql`).
 
 ## Pages in this section
 
@@ -18,7 +18,7 @@ The code is five Connect services in the Go backend, `JudgingAdminService`, `Jud
 
 ## Two judging styles
 
-A challenge has a `mode` (`judging_challenge.mode`). A child challenge is judged the way its root is (`EffectiveMode` in `sites/backend/internal/judging/scope.go`), and rooms serve a root challenge or group.
+A challenge has a `mode` (`judging_challenge.mode`). A child challenge is judged the way its root is (`EffectiveMode` in `apps/api/internal/judging/scope.go`), and rooms serve a root challenge or group.
 
 | Mode | How it is judged | Who sees it |
 | --- | --- | --- |
@@ -28,8 +28,8 @@ A challenge has a `mode` (`judging_challenge.mode`). A child challenge is judged
 
 The two behaviours that differ in code:
 
-- **Timed (scheduled).** `CheckTiming` in `sites/backend/internal/judging/timing.go` checks the judge is seated in a room for the challenge, the presentation has started, and the deadline has not passed. A draft still open at the deadline is submitted for the judge. These checks apply only once a schedule is saved; before that, a `scheduled` challenge is untimed and is judged from the queue with no seat check.
-- **Queue (unscheduled, remote).** `Window` in `sites/backend/internal/judging/grade/queue.go` (the order comes from `QueueOrder`) hashes `judgeId:entryId:challengeId`, so each judge walks the same projects in a different but stable order. Only the first `QueueWindowSize` (3) open projects are offered, so a judge can skip a team that is away but cannot pick projects. Random samples are what make [calibration](./scoring-and-results.md#calibration) valid for queue-judged challenges. Scheduled challenges, including the default General, are graded by the judges the deterministic assigner picks (greedy plus local search, with a preference to stay in one room), not by a hashed sample; calibration still runs on those grades.
+- **Timed (scheduled).** `CheckTiming` in `apps/api/internal/judging/timing.go` checks the judge is seated in a room for the challenge, the presentation has started, and the deadline has not passed. A draft still open at the deadline is submitted for the judge. These checks apply only once a schedule is saved; before that, a `scheduled` challenge is untimed and is judged from the queue with no seat check.
+- **Queue (unscheduled, remote).** `Window` in `apps/api/internal/judging/grade/queue.go` (the order comes from `QueueOrder`) hashes `judgeId:entryId:challengeId`, so each judge walks the same projects in a different but stable order. Only the first `QueueWindowSize` (3) open projects are offered, so a judge can skip a team that is away but cannot pick projects. Random samples are what make [calibration](./scoring-and-results.md#calibration) valid for queue-judged challenges. Scheduled challenges, including the default General, are graded by the judges the deterministic assigner picks (greedy plus local search, with a preference to stay in one room), not by a hashed sample; calibration still runs on those grades.
 
 The default for a new challenge is `scheduled`. The starter groups made by `InitializeGroups` are "General" (scheduled, every project belongs) and "MLH Challenges" (unscheduled, collects imported labels containing "MLH").
 
@@ -94,15 +94,15 @@ The older `judging_project`, `judge_vote` and `hackathon_result` tables are reti
 | Piece | Path |
 | --- | --- |
 | Contract | `packages/contract/proto/query/v1/` (`judging_admin.proto`, `judging_schedule.proto`, `judging_desk.proto`, `judging_hacker.proto`, `judging_results.proto`) |
-| Handlers | `sites/backend/internal/rpc/` (`judgingadmin`, `judgingschedule`, `judgingdesk`, `judginghacker`, `judgingresults`) |
-| Domain code and tests | `sites/backend/internal/judging/` (`grade` for evaluations and placements, `intake` for import, challenges, rooms and repo check; tests sit beside the code in `*_test.go`) |
-| Scheduler | `sites/backend/internal/judging/schedule/` |
-| Queries | `sites/backend/db/queries/judging_*.sql`, compiled by sqlc into `sites/backend/internal/dbq` |
-| Schema | `sites/backend/db/migrations` (`00001_baseline.sql`) |
-| Organiser console | `sites/mainweb/app/(portal)/admin/judging/[hackathonId]/page.tsx`, sections in `sites/mainweb/components/admin/judging/` |
-| Room QR print sheet | `sites/mainweb/app/(portal)/admin/judging/[hackathonId]/qr/page.tsx` |
-| Judge desk | `sites/mainweb/app/(portal)/judge/`, components in `sites/mainweb/components/judge/` |
-| QR landing route | `sites/mainweb/app/(portal)/judge/activate/[linkId]/route.ts` |
-| Hacker tab | `sites/mainweb/components/hackathon/judging/` |
+| Handlers | `apps/api/internal/rpc/` (`judgingadmin`, `judgingschedule`, `judgingdesk`, `judginghacker`, `judgingresults`) |
+| Domain code and tests | `apps/api/internal/judging/` (`grade` for evaluations and placements, `intake` for import, challenges, rooms and repo check; tests sit beside the code in `*_test.go`) |
+| Scheduler | `apps/api/internal/judging/schedule/` |
+| Queries | `apps/api/db/queries/judging_*.sql`, compiled by sqlc into `apps/api/internal/dbq` |
+| Schema | `apps/api/db/migrations` (`00001_baseline.sql`) |
+| Organiser console | `apps/web/app/(portal)/admin/judging/[hackathonId]/page.tsx`, sections in `apps/web/components/admin/judging/` |
+| Room QR print sheet | `apps/web/app/(portal)/admin/judging/[hackathonId]/qr/page.tsx` |
+| Judge desk | `apps/web/app/(portal)/judge/`, components in `apps/web/components/judge/` |
+| QR landing route | `apps/web/app/(portal)/judge/activate/[linkId]/route.ts` |
+| Hacker tab | `apps/web/components/hackathon/judging/` |
 
-For the whole-system picture see [architecture](../architecture.md). The mainweb pages call these services through the generated clients in `sites/mainweb/lib/rpc/`.
+For the whole-system picture see [architecture](../architecture.md). The mainweb pages call these services through the generated clients in `apps/web/lib/rpc/`.

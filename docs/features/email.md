@@ -12,7 +12,7 @@ Switching to a bulk provider is a config change. Point `EMAIL_SERVER_*` and `EMA
 
 ## How a message is sent
 
-`sites/backend/internal/mail/` (`mail.go`, `smtp.go`, `templates.go`, `shell.go`).
+`apps/api/internal/mail/` (`mail.go`, `smtp.go`, `templates.go`, `shell.go`).
 
 - `Mailer` owns one process-wide pool of SMTP connections (`mail.FromEnv`), opened on first send and reused. `EMAIL_MAX_CONNECTIONS` (default 5) caps the sends in flight and `EMAIL_MAX_MESSAGES` (default 100) is how many messages a connection carries before it is closed. A connection per message paid a full connect and login for every recipient.
 - Every template builds a `mail.Email` (`To`, `Subject`, `Heading`, `Paragraphs`, optional `CTALabel` and `CTAURL`, and `Hacklytics`) and hands it to `Mailer.Send`. That method renders the shared HTML shell (`shell.go`: a white card on a light ground, everything left-aligned, tables and inline styles only; the sign-in code and link emails use the same look from the TypeScript copy, `packages/auth/src/email-shell.ts`) and a plain-text alternative. The Hacklytics shell (`Email.Hacklytics`, set for editions whose name starts with "Hacklytics") is the only other look. Paragraphs are escaped and wrapped, so a name or an organiser's text cannot become markup. A link is only ever added through `CTAURL`.
@@ -45,7 +45,7 @@ Guessing is bounded per address, in the same table. A code survives 5 wrong gues
 
 Gmail answers a spent daily quota with `550 5.4.5 Daily user sending quota exceeded`, and a login burst with `454 4.7.0 Too many login attempts`. Every send after that fails the same way until the account recovers, so none of them is a bad address.
 
-`mail.Limited` (`sites/backend/internal/mail/limit.go`) reads an SMTP failure (the reply code, its text and the step it failed at) and answers true or false. True is the account: the enhanced status `5.4.5`, wording about the sending quota, limit or rate, "too many login attempts", any `421`, or a `450`, `451`, `452` or `454` at a step other than `RCPT TO`. A refusal at `RCPT TO` is about one recipient (a full mailbox is `452 4.2.2`), so only the wording about our own quota counts there. Everything else, including a wrong password and a refused connection, is false. The tests run it on errors the SMTP client builds from a scripted server (`sites/backend/internal/mail/limit_test.go`). The sign-in code hook uses the TypeScript twin, `classifyMailError` in `packages/auth/src/mail-limit.ts` (exported as `@query/auth/mail-limit`).
+`mail.Limited` (`apps/api/internal/mail/limit.go`) reads an SMTP failure (the reply code, its text and the step it failed at) and answers true or false. True is the account: the enhanced status `5.4.5`, wording about the sending quota, limit or rate, "too many login attempts", any `421`, or a `450`, `451`, `452` or `454` at a step other than `RCPT TO`. A refusal at `RCPT TO` is about one recipient (a full mailbox is `452 4.2.2`), so only the wording about our own quota counts there. Everything else, including a wrong password and a refused connection, is false. The tests run it on errors the SMTP client builds from a scripted server (`apps/api/internal/mail/limit_test.go`). The sign-in code hook uses the TypeScript twin, `classifyMailError` in `packages/auth/src/mail-limit.ts` (exported as `@query/auth/mail-limit`).
 
 What each caller does with a limited send:
 
@@ -55,11 +55,11 @@ What each caller does with a limited send:
 
 The admin pages and the login and verify pages show `EmailLimitDialog` (`packages/ui`): "Hey!", "We've hit our email limit for now. Come back in an hour, please.", and a "Let's roll" button. `useEmailLimitDialog` keeps its state locally, so it needs no host. The admin sends show "Sending X of Y" while they run and end with a summary that says who was not mailed and how to finish.
 
-The judging itinerary and results notices and the application reminders (`sites/backend/internal/reminders`) do not stop early. They run after a commit with nobody watching, so there is no one to tell, and they log each failure.
+The judging itinerary and results notices and the application reminders (`apps/api/internal/reminders`) do not stop early. They run after a commit with nobody watching, so there is no one to tell, and they log each failure.
 
 ## Fan-out
 
-`sites/backend/internal/fanout/fanout.go`.
+`apps/api/internal/fanout/fanout.go`.
 
 - `fanout.ForEach(items, limit, work, stop)` runs a bounded number of workers at once. `work` must handle its own failures: a panic in it is re-raised in the caller once the other workers finish. `stop` (nil never stops) is asked before each item starts; running items finish.
 - `fanout.EmailConcurrency(getenv)` returns `EMAIL_MAX_CONNECTIONS` (default 5, minimum 1), matching the pool. More would only queue inside nodemailer.
@@ -70,16 +70,16 @@ Sequential sends outran 300 seconds at a few hundred recipients; the pool width 
 
 | Limit | Value | Where |
 | --- | --- | --- |
-| Recipients per acceptance request | 200 (`MassEmailBatch`) | `max_items` of `participant_ids` in `HackathonAdminService.SendMassAcceptanceEmails` (`hackathon_admin.proto`), `MassEmailBatch` in `sites/backend/internal/mail/limit.go`, and `MASS_EMAIL_BATCH` in `sites/mainweb/lib/email-limits.ts`, used by the attendees table, which sends in chunks of this size |
-| Recipients per announcement request | 500 | `MaxRecipientsPerCall` in `sites/backend/internal/mail/limit.go`, the batch of `HackathonContentService.SendBatch`. `HackathonService.NotifyRegistrationOpen` claims the same number for the registration-open mail |
+| Recipients per acceptance request | 200 (`MassEmailBatch`) | `max_items` of `participant_ids` in `HackathonAdminService.SendMassAcceptanceEmails` (`hackathon_admin.proto`), `MassEmailBatch` in `apps/api/internal/mail/limit.go`, and `MASS_EMAIL_BATCH` in `apps/web/lib/email-limits.ts`, used by the attendees table, which sends in chunks of this size |
+| Recipients per announcement request | 500 | `MaxRecipientsPerCall` in `apps/api/internal/mail/limit.go`, the batch of `HackathonContentService.SendBatch`. `HackathonService.NotifyRegistrationOpen` claims the same number for the registration-open mail |
 | Acceptance wave size | 1 to 500 | `size` of `HackathonAdminService.AcceptWave` (`hackathon_admin.proto`). The admin UI limits a wave to 200 (`MASS_EMAIL_BATCH`); the proto comment calling a wave one mailable batch is wrong for the same reason |
 | Claim timeout | 15 minutes (`ClaimTimeout`) | A claimed but unsent recipient can be claimed again after this, so a killed request does not strand rows |
 | Announcement test sends | 3 burst, then 1 per 10s per admin | `HackathonContentService.SendTestToMe` |
-| Subject, heading, body | 200, 200, 5000 characters | `checkMessage` in `sites/backend/internal/rpc/hackathoncontent/announce.go` |
+| Subject, heading, body | 200, 200, 5000 characters | `checkMessage` in `apps/api/internal/rpc/hackathoncontent/announce.go` |
 | Button label | 60 characters. A button needs both a label and an http(s) link, or neither | `checkMessage` and `requireCompleteCta` in `announce.go` |
 | SMTP pool | 5 connections, 100 messages each | `EMAIL_MAX_CONNECTIONS`, `EMAIL_MAX_MESSAGES` |
 
-`MASS_EMAIL_BATCH` (`sites/mainweb/lib/email-limits.ts`) mirrors the Go cap so the browser and the method agree. If the chunk were larger than the method accepts, every send would fail validation.
+`MASS_EMAIL_BATCH` (`apps/web/lib/email-limits.ts`) mirrors the Go cap so the browser and the method agree. If the chunk were larger than the method accepts, every send would fail validation.
 
 ## Resumable sends
 
@@ -102,7 +102,7 @@ flowchart LR
   H -- no --> I["done"]
 ```
 
-Composing and sending are two steps (`sites/backend/internal/rpc/hackathoncontent/announce.go`). `CreateAnnouncement` freezes the message and the audience. `SendBatch` (admin) claims the next batch of unsent rows, sends them, and returns `{ sent, failed, limited, remaining, done }`. The client calls it until `done`. The claim is one atomic UPDATE, so two overlapping requests get different rows rather than the same ones. A failed address is stamped and not retried on every batch, which would stall the loop on a permanent bounce.
+Composing and sending are two steps (`apps/api/internal/rpc/hackathoncontent/announce.go`). `CreateAnnouncement` freezes the message and the audience. `SendBatch` (admin) claims the next batch of unsent rows, sends them, and returns `{ sent, failed, limited, remaining, done }`. The client calls it until `done`. The claim is one atomic UPDATE, so two overlapping requests get different rows rather than the same ones. A failed address is stamped and not retried on every batch, which would stall the loop on a permanent bounce.
 
 Audiences: `interested`, `registered`, `approved`, `checked_in`, `not_accepted`, `waitlisted`, `rejected`, `judges` and `judges_in_person_unanswered` (judges of the edition who are waiting or approved, and of those the ones who have not answered the in-person question). Rejected and waitlisted participants are left out of `registered` (pending, approved, checked in), `approved` and `checked_in`, so "see you this weekend" never reaches someone turned down. `interested` is the interest list as is. An announcement can be in-app only, which writes recipient rows already marked delivered. Hackers see the latest three announcements on their event page.
 
@@ -110,12 +110,12 @@ Audiences: `interested`, `registered`, `approved`, `checked_in`, `not_accepted`,
 
 `SendMassAcceptanceEmails` stamps `acceptance_email_sent_at` on each participant immediately after their message. A rerun skips stamped people unless `resend` is set, which is how a killed batch is resumed. `NotifyRegistrationOpen` (interest list, admin) claims and stamps per recipient the same way and refuses to send unless the edition is `open` or `in_progress`.
 
-Judging notices (`sites/backend/internal/judging/notify.go`, sent after `JudgingAdminService.SetLaunch` and `JudgingResultsService.Publish`) send one message per unique address (`UniqueAddresses`), using the account email for linked people and the Devpost email otherwise. They run after the publish commits, log failures, and never fail the publish. Claim emails stamp `sent_at` per message.
+Judging notices (`apps/api/internal/judging/notify.go`, sent after `JudgingAdminService.SetLaunch` and `JudgingResultsService.Publish`) send one message per unique address (`UniqueAddresses`), using the account email for linked people and the Devpost email otherwise. They run after the publish commits, log failures, and never fail the publish. Claim emails stamp `sent_at` per message.
 
 ## Rules for any new send
 
-1. Build the message as a `mail.Email` through a new template next to the others in `sites/backend/internal/mail/templates.go`. Do not write HTML in a handler.
-2. Send after the database write commits, never inside the transaction, and catch the error. Club decision emails (`sites/backend/internal/rpc/subteam`, `sites/backend/internal/rpc/initiative`) log a failure and keep the decision.
+1. Build the message as a `mail.Email` through a new template next to the others in `apps/api/internal/mail/templates.go`. Do not write HTML in a handler.
+2. Send after the database write commits, never inside the transaction, and catch the error. Club decision emails (`apps/api/internal/rpc/subteam`, `apps/api/internal/rpc/initiative`) log a failure and keep the decision.
 3. For more than a few recipients, use `fanout.ForEach(items, fanout.EmailConcurrency(os.Getenv), work, stop)` and a per-recipient marker written right after each send. On a failed send, check `mail.Limited(err)` first: set a flag, stop starting sends, leave the recipient unmarked, and return `limited` to the page.
 4. Cap the request size and say where the cap is documented.
 
@@ -123,12 +123,12 @@ Judging notices (`sites/backend/internal/judging/notify.go`, sent after `Judging
 
 | What | Where |
 | --- | --- |
-| Mailer and templates | `sites/backend/internal/mail/mail.go`, `smtp.go`, `templates.go` |
-| Shared HTML shell | `sites/backend/internal/mail/shell.go` (TypeScript copy for sign-in codes: `packages/auth/src/email-shell.ts`) |
-| Quota classifier | `sites/backend/internal/mail/limit.go` (TypeScript twin: `packages/auth/src/mail-limit.ts`) |
+| Mailer and templates | `apps/api/internal/mail/mail.go`, `smtp.go`, `templates.go` |
+| Shared HTML shell | `apps/api/internal/mail/shell.go` (TypeScript copy for sign-in codes: `packages/auth/src/email-shell.ts`) |
+| Quota classifier | `apps/api/internal/mail/limit.go` (TypeScript twin: `packages/auth/src/mail-limit.ts`) |
 | Popup | `packages/ui/src/EmailLimitDialog.tsx` |
 | Sign-in code | `packages/auth/src/config.ts` |
-| Fan-out | `sites/backend/internal/fanout/fanout.go` |
-| Batch size | `sites/backend/internal/mail/limit.go`, `sites/mainweb/lib/email-limits.ts` |
-| Bulk sends | `sites/backend/internal/rpc/hackathoncontent/announce.go`, `sites/backend/internal/rpc/hackathonadmin/status.go`, `sites/backend/internal/rpc/hackathon/interest.go`, `sites/backend/internal/rpc/judginghacker/admin.go`, `sites/backend/internal/judging/notify.go` |
-| Tests | `sites/backend/internal/fanout/fanout_test.go`, `sites/backend/internal/mail/` (`limit_test.go`, `smtp_test.go`, `shell_test.go`), `sites/backend/internal/rpc/hackathoncontent/announce_test.go`, `sites/backend/internal/rpc/hackathon/interest_test.go`, `sites/backend/internal/rpc/hackathonadmin/` (`mass_test.go`, `wave_test.go`, `edge_test.go`), `packages/auth/src/mail-limit.test.ts`, `email-shell.test.ts` |
+| Fan-out | `apps/api/internal/fanout/fanout.go` |
+| Batch size | `apps/api/internal/mail/limit.go`, `apps/web/lib/email-limits.ts` |
+| Bulk sends | `apps/api/internal/rpc/hackathoncontent/announce.go`, `apps/api/internal/rpc/hackathonadmin/status.go`, `apps/api/internal/rpc/hackathon/interest.go`, `apps/api/internal/rpc/judginghacker/admin.go`, `apps/api/internal/judging/notify.go` |
+| Tests | `apps/api/internal/fanout/fanout_test.go`, `apps/api/internal/mail/` (`limit_test.go`, `smtp_test.go`, `shell_test.go`), `apps/api/internal/rpc/hackathoncontent/announce_test.go`, `apps/api/internal/rpc/hackathon/interest_test.go`, `apps/api/internal/rpc/hackathonadmin/` (`mass_test.go`, `wave_test.go`, `edge_test.go`), `packages/auth/src/mail-limit.test.ts`, `email-shell.test.ts` |

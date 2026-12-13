@@ -5,8 +5,8 @@
 | **query** | This monorepo (`package.json` name). Not a search engine. |
 | **Club** | Year-round DSGT operations: membership, club events, bootcamp, club projects. Not keyed by hackathon. |
 | **Hackathon / edition** | One `hackathon` row (e.g. Hacklytics 2027) and everything that cascades from it. |
-| **Hacklytics** | DSGT’s annual data-science hackathon. Marketing site is `sites/hacklytics2027`; operations are the portal. |
-| **Portal** | Authenticated product UI inside `sites/mainweb` route group `(portal)`. |
+| **Hacklytics** | DSGT’s annual data-science hackathon. Marketing site is `apps/hacklytics-2027`; operations are the portal. |
+| **Portal** | Authenticated product UI inside `apps/web` route group `(portal)`. |
 | **Member** | A `member` row with a **paid, unexpired** year. A lapsed row still exists but `isMember` is false. |
 | **Pass** | `member.pass_code` — rotatable QR for club check-in. Independent of membership dates. |
 | **Volunteer** | Weakest `admin.role`. Can scan badges (`isScanner`) once organizers have checked them in for the edition. Cannot pass `isAdmin`. |

@@ -8,14 +8,14 @@ Sized for **5000+ resumes, growing indefinitely**. That number drives every deci
 
 | Piece | Path |
 | --- | --- |
-| Table (metadata only) | `member_resume`, made by the goose migrations in `sites/backend/db/migrations` |
-| Queries | `sites/backend/db/queries/resume.sql`: the page (`ResumeAdminList`), its count and the ZIP (`ResumeBook`) take the same filters in the same order |
-| Metadata API | `query.v1.ResumeService` (`Me`, `AdminList`) in `sites/backend/internal/rpc/resume/resume.go`; contract in `packages/contract/proto/query/v1/resume.proto` |
-| Upload / remove / serve one PDF / ZIP | Go, in `sites/backend/internal/resumefiles/` (`files.go`, `book.go`), mounted at `/files/resume`, `/files/resume/:userId` and `/files/resume-book` by `sites/backend/cmd/server/routes_resume.go` |
-| Bucket client | `sites/backend/internal/resumefiles/store.go` (`NewGCS`) |
-| Next routes | `sites/mainweb/app/(portal)/api/resume/route.ts`, `.../resume/[userId]/route.ts` and `.../resume-book/route.ts`: check the origin, then forward to Go with `lib/rpc/forward.ts` |
-| Member UI | `sites/mainweb/components/portal/ResumeSection.tsx` (Settings → Profile) |
-| Staff UI | `sites/mainweb/app/(portal)/admin/resumes/page.tsx` (`/admin/resumes`) |
+| Table (metadata only) | `member_resume`, made by the goose migrations in `apps/api/db/migrations` |
+| Queries | `apps/api/db/queries/resume.sql`: the page (`ResumeAdminList`), its count and the ZIP (`ResumeBook`) take the same filters in the same order |
+| Metadata API | `query.v1.ResumeService` (`Me`, `AdminList`) in `apps/api/internal/rpc/resume/resume.go`; contract in `packages/contract/proto/query/v1/resume.proto` |
+| Upload / remove / serve one PDF / ZIP | Go, in `apps/api/internal/resumefiles/` (`files.go`, `book.go`), mounted at `/files/resume`, `/files/resume/:userId` and `/files/resume-book` by `apps/api/cmd/server/routes_resume.go` |
+| Bucket client | `apps/api/internal/resumefiles/store.go` (`NewGCS`) |
+| Next routes | `apps/web/app/(portal)/api/resume/route.ts`, `.../resume/[userId]/route.ts` and `.../resume-book/route.ts`: check the origin, then forward to Go with `lib/rpc/forward.ts` |
+| Member UI | `apps/web/components/portal/ResumeSection.tsx` (Settings → Profile) |
+| Staff UI | `apps/web/app/(portal)/admin/resumes/page.tsx` (`/admin/resumes`) |
 
 ## Storage
 
@@ -87,7 +87,7 @@ The file is stored as uploaded. The earlier pdf-lib re-save (5-15% off a text re
 
 ## CSP
 
-Previews are same-origin `<iframe>`s, which needs `'self'` in `frame-src` (`sites/mainweb/next.config.mjs`). It was missing before this feature — the policy is now enforced in production (`CSP_ENFORCE=true`), so a missing `frame-src` entry blanks every same-origin frame.
+Previews are same-origin `<iframe>`s, which needs `'self'` in `frame-src` (`apps/web/next.config.mjs`). It was missing before this feature — the policy is now enforced in production (`CSP_ENFORCE=true`), so a missing `frame-src` entry blanks every same-origin frame.
 
 ## Known ceiling
 

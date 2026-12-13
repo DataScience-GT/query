@@ -2,13 +2,13 @@
 
 What happens once judging is open: judges sit in rooms and grade from the judge desk, the system tracks who is where, and organisers watch the board and step in. Used by member and guest judges, organisers, and the hackers waiting to present. Back to the [judging overview](./README.md); setup is in [setup](./setup.md); scores are in [scoring and results](./scoring-and-results.md).
 
-Desk methods are in `JudgingDeskService` (`packages/contract/proto/query/v1/judging_desk.proto`, handlers in `sites/backend/internal/rpc/judgingdesk/`). Every desk call names its edition. A member's access is per edition, and a guest's cookie only opens the edition its room belongs to. Reads are polled (desk 15 s, announcements 30 s, heartbeat 60 s), so nothing here is cached, and each read first submits any drafts whose time ran out. There is no background worker.
+Desk methods are in `JudgingDeskService` (`packages/contract/proto/query/v1/judging_desk.proto`, handlers in `apps/api/internal/rpc/judgingdesk/`). Every desk call names its edition. A member's access is per edition, and a guest's cookie only opens the edition its room belongs to. Reads are polled (desk 15 s, announcements 30 s, heartbeat 60 s), so nothing here is cached, and each read first submits any drafts whose time ran out. There is no background worker.
 
 ## Entering the desk
 
 1. A member judge signs in and opens `/judge/<hackathonId>`, or scans a room QR code. A guest scans the QR code and lands on `/judge/guest/<hackathonId>`, where `GuestNameGate` asks for a name (`SetGuestName`, which calls `NameGuest`). Until an organizer lets them in (`AdmitGuest`), `GuestWaiting` shows and every judging call returns `permission_denied`. A guest takes their seat in the room (`SeatJudge`) when they are let in, not when they give a name, so a room whose only guest is waiting does not count as staffed. See [QR links](./setup.md#qr-links).
 2. `Context` says who the judge is and whether a name is needed. Every desk call resolves the principal (`desk` in `judgingdesk.go`, over `ResolveDeskPrincipal`); `judge` additionally requires a member, or a named guest an organizer has let in. `Context` reports `admitted`.
-3. A member judge must be checked in before any write at the desk. Staff scan the judge's pass on the Staff check-in desk (the Staff check-in tab of the hackathon admin page, or the same tab at `/scan`; `HackathonCheckInService.ScanJudgePass`), find them by name there (`HackathonCheckInService.SearchStaffCheckIn`), or press Check in on the Judges tab (`JudgeService.SetCheckedIn`); all stamp `judge.checked_in_at` and `checked_in_by_id` once, and a second scan answers "already checked in". Every check-in is audited as `judge.checkIn` with `method` `scan` or `manual` (a tapped name is manual), and an undo as `judge.undoCheckIn` with the previous actor and time, since the undo clears the stamp. Until then `Context` reports `checkIn: { checkedIn: false, passId }` and `JudgeCheckIn` shows the pass instead of the desk. Reads stay open. The gate is one rule, `AssertCheckedIn` in `sites/backend/internal/judging/principal.go`: the `judge` helper in `judgingdesk.go` takes a `checkedIn` flag, and every write passes true, so the call is refused with `permission_denied` "Check in at the registration desk before you start judging." unless the principal is a guest (an organizer already let them in, which is their check-in) or has `checked_in_at`. Reads pass false, and so do the writes that let go of what the judge holds (`LeaveRoom`, `Heartbeat`, `ReleaseGrading`). `TestEveryDeskWriteIsRefusedBeforeCheckIn` in `judgecheckin_test.go` walks every desk write to prove it. An organizer or admin who grades as a member gets no bypass; one with no `judge` row for the edition is told they are not on the roster. Undoing a check-in (or taking the judge's approval away with `JudgeService.SetActive`) refuses the next write but keeps drafts and holds, and closes the judge's open presence rows, so they stop showing in a room. A QR scan seats a member only once checked in (`ActivateRoomLink`).
+3. A member judge must be checked in before any write at the desk. Staff scan the judge's pass on the Staff check-in desk (the Staff check-in tab of the hackathon admin page, or the same tab at `/scan`; `HackathonCheckInService.ScanJudgePass`), find them by name there (`HackathonCheckInService.SearchStaffCheckIn`), or press Check in on the Judges tab (`JudgeService.SetCheckedIn`); all stamp `judge.checked_in_at` and `checked_in_by_id` once, and a second scan answers "already checked in". Every check-in is audited as `judge.checkIn` with `method` `scan` or `manual` (a tapped name is manual), and an undo as `judge.undoCheckIn` with the previous actor and time, since the undo clears the stamp. Until then `Context` reports `checkIn: { checkedIn: false, passId }` and `JudgeCheckIn` shows the pass instead of the desk. Reads stay open. The gate is one rule, `AssertCheckedIn` in `apps/api/internal/judging/principal.go`: the `judge` helper in `judgingdesk.go` takes a `checkedIn` flag, and every write passes true, so the call is refused with `permission_denied` "Check in at the registration desk before you start judging." unless the principal is a guest (an organizer already let them in, which is their check-in) or has `checked_in_at`. Reads pass false, and so do the writes that let go of what the judge holds (`LeaveRoom`, `Heartbeat`, `ReleaseGrading`). `TestEveryDeskWriteIsRefusedBeforeCheckIn` in `judgecheckin_test.go` walks every desk write to prove it. An organizer or admin who grades as a member gets no bypass; one with no `judge` row for the edition is told they are not on the roster. Undoing a check-in (or taking the judge's approval away with `JudgeService.SetActive`) refuses the next write but keeps drafts and holds, and closes the judge's open presence rows, so they stop showing in a room. A QR scan seats a member only once checked in (`ActivateRoomLink`).
 4. A member picks a room with `Rooms` and `JoinRoom`. A guest is already seated in the room their link opened and cannot move (`JoinRoom` and `LeaveRoom` return `permission_denied` for guests).
 
 The desk has three views (`JudgeDesk.tsx`): `projects`, `submitted` and `shortlist`. Scheduled judges also get an itinerary of their assigned presentations (`Itinerary`).
@@ -19,7 +19,7 @@ A judge's seat is a row in `judging_presence`: `judge_id`, `room_id`, `joined_at
 
 | Event | Effect on the row |
 | --- | --- |
-| Scan a QR code, `JoinRoom`, or a guest naming themselves | `SeatJudge` (`sites/backend/internal/judging/principal.go`) locks the judge row, then: same room, refresh `last_seen_at`; different room, close the old row with `left_at` and insert a new one |
+| Scan a QR code, `JoinRoom`, or a guest naming themselves | `SeatJudge` (`apps/api/internal/judging/principal.go`) locks the judge row, then: same room, refresh `last_seen_at`; different room, close the old row with `left_at` and insert a new one |
 | Desk heartbeat | `Heartbeat` sets `last_seen_at` on the open row. The desk calls it every 60 seconds through `useHeartbeat`, and not at all while the judge is not checked in (`useHeartbeat(hackathonId, enabled)`). It returns the room id, or null when the judge has no open seat. For a member who is not checked in it closes the open seat (sets `left_at`) instead of refreshing it and returns null, so a stale heartbeat cannot keep them in a room. |
 | `LeaveRoom` | Sets `left_at` on the open row (members only) |
 | Room archived | `EmptyRoom` closes every open row in the room, members included |
@@ -29,14 +29,14 @@ A judge's seat is a row in `judging_presence`: `judge_id`, `room_id`, `joined_at
 
 Several places read the heartbeat. The first three use the same window of 15 minutes:
 
-- `StaffedRoomIDs` (`sites/backend/internal/judging/schedule/board.go`, `staffedWithin`): a room is staffed when a presence row has no `left_at` and `last_seen_at` is within 15 minutes. The schedule board shows it per room, and the "where could this presentation move" choices only offer staffed rooms of the right challenge, since a slot in an empty room is a presentation nobody sees.
-- `JudgingAdminService.Overview` (`seatedWindow` in `sites/backend/internal/rpc/judgingadmin/console.go`): `judgesSeated` counts open rows seen in the last 15 minutes. Older rows are treated as a closed laptop, not a judge in the room.
+- `StaffedRoomIDs` (`apps/api/internal/judging/schedule/board.go`, `staffedWithin`): a room is staffed when a presence row has no `left_at` and `last_seen_at` is within 15 minutes. The schedule board shows it per room, and the "where could this presentation move" choices only offer staffed rooms of the right challenge, since a slot in an empty room is a presentation nobody sees.
+- `JudgingAdminService.Overview` (`seatedWindow` in `apps/api/internal/rpc/judgingadmin/console.go`): `judgesSeated` counts open rows seen in the last 15 minutes. Older rows are treated as a closed laptop, not a judge in the room.
 - `JudgingAdminService.ListRooms` (`seatedWindow`): the per-room live state in the admin room list.
 - Live re-balance (`schedule/rebalance.go`): its own thresholds, below.
 
 Seated is not the same as present for re-balancing. The live re-balance uses stricter and different thresholds (a short grace after leaving a room, a quiet period after a missed heartbeat, and lateness for judges who never joined) and is described on [adaptive](./adaptive.md#4-live-re-balance).
 
-A seat also gates grading. `SeatOf` returns the room only if the presence is open and the room is not archived. At a scheduled challenge a judge who leaves their room is told to join a room that serves the challenge before they can start (see below). A sponsor (non-general) challenge can only be graded by a member from a seat in the room that serves it (`MemberScope`, `memberMayGrade` in `sites/backend/internal/judging/grade/store.go`); general challenges can be graded from anywhere unless they are scheduled and a schedule is saved.
+A seat also gates grading. `SeatOf` returns the room only if the presence is open and the room is not archived. At a scheduled challenge a judge who leaves their room is told to join a room that serves the challenge before they can start (see below). A sponsor (non-general) challenge can only be graded by a member from a seat in the room that serves it (`MemberScope`, `memberMayGrade` in `apps/api/internal/judging/grade/store.go`); general challenges can be graded from anywhere unless they are scheduled and a schedule is saved.
 
 ### Leaving a room
 
@@ -58,7 +58,7 @@ Guests never leave: their seat ends when the link is revoked or the room is arch
 
 Before a schedule is saved, a `scheduled` challenge such as the default General is queue-judged with the same `QueueWindowSize` of 3 and no seat check; seat, start and deadline checks apply only once a schedule is saved (`LoadQueue` sets `Timed` from the saved schedule and the mode).
 
-`LoadQueue` in `sites/backend/internal/judging/grade/queuestore.go` is shared by `NextProject` and the check on a judge's first claim of a project (`AssertQueueOffers`), so the two never disagree about what is on offer. A scheduled challenge with a saved schedule and no seat returns `needsRoom`.
+`LoadQueue` in `apps/api/internal/judging/grade/queuestore.go` is shared by `NextProject` and the check on a judge's first claim of a project (`AssertQueueOffers`), so the two never disagree about what is on offer. A scheduled challenge with a saved schedule and no seat returns `needsRoom`.
 
 ## Itinerary and appointment status
 
@@ -66,7 +66,7 @@ Before a schedule is saved, a `scheduled` challenge such as the default General 
 
 ### How status is derived
 
-`AppointmentStatus` (`sites/backend/internal/judging/appointment.go`) is a pure function. The organiser board (`WithStatus` in `sites/backend/internal/judging/schedule/board.go`) and the hacker itinerary both use it. Evaluations decide once any exist, and the clock decides before that.
+`AppointmentStatus` (`apps/api/internal/judging/appointment.go`) is a pure function. The organiser board (`WithStatus` in `apps/api/internal/judging/schedule/board.go`) and the hacker itinerary both use it. Evaluations decide once any exist, and the clock decides before that.
 
 ```mermaid
 stateDiagram-v2
@@ -99,7 +99,7 @@ Notes:
 
 ## Grading hold
 
-Each project is graded once per root challenge, by one judge (`sites/backend/internal/judging/grade/hold.go`). The state of a project for one judge:
+Each project is graded once per root challenge, by one judge (`apps/api/internal/judging/grade/hold.go`). The state of a project for one judge:
 
 | State | Meaning |
 | --- | --- |
@@ -115,13 +115,13 @@ A draft holds the project for `GradingHold` (10 minutes) after its last save. A 
 
 ## Takeover
 
-A presentation can have one assigned judge (`judging_appointment.assignedJudgeId`). Rules in `sites/backend/internal/judging/timing.go`:
+A presentation can have one assigned judge (`judging_appointment.assignedJudgeId`). Rules in `apps/api/internal/judging/timing.go`:
 
 - From `startsAt` until the takeover time (`TakeoverAt(startsAt, slot)`), only the assigned judge may start grading it. Others see it as `reserved` with an `opensAt` time, and the message never names the assigned judge.
 - The takeover time is `startsAt + min(TakeoverAfter, setup + judging / 2)`. `TakeoverAfter` is 5 minutes. With the defaults (2 + 6) the half-slot rule gives 5 minutes, so nothing changes; in a shorter slot the takeover opens halfway through judging, before the deadline. Without slot minutes it is a flat 5 minutes.
 - After that, any judge who may grade it there can take it, as long as the assigned judge has not started. The assigned judge's draft holds the project, so a takeover cannot take one the assigned judge already opened.
 - The assignment is never rewritten to hand the project over. A takeover is simply a different judge's evaluation. The assigned judge's itinerary then shows `takenOver: true` (displayed as "Being graded") while the other judge's draft is live (`in_progress`). Once that judge submits, it shows `graded: true` and `takenOver: false`. The flag does not check the takeover time.
-- The organiser's board shows the assigned judge's progress per started presentation (`JudgeProgress`, from `sites/backend/internal/judging/schedule/progress.go`): "Grading", "Graded", "Taken over" (another judge has a draft or an evaluation), or "Assigned judge has not started" once the takeover time has passed with no draft or evaluation.
+- The organiser's board shows the assigned judge's progress per started presentation (`JudgeProgress`, from `apps/api/internal/judging/schedule/progress.go`): "Grading", "Graded", "Taken over" (another judge has a draft or an evaluation), or "Assigned judge has not started" once the takeover time has passed with no draft or evaluation.
 
 The reason for the delay is that the assigned judge may be walking over from another room.
 
@@ -133,7 +133,7 @@ Other timing rules for scheduled challenges (`CheckTiming`): to write a first ev
 
 ## What hackers see
 
-`JudgingHackerService.Itinerary` returns the project's challenges always, and rooms, times and statuses only once `itineraryPublished` is on. It reconciles due drafts first, then builds the itinerary with `BuildItinerary` (`sites/backend/internal/judging/itinerary.go`), using the same `AppointmentStatus`. Remote challenges never appear. In emergency mode, with the itinerary published, any checked-in hacker can look up any project through `SearchProjects`, and the team roster and `Feedback` are hidden. See [claims](./setup.md#claims).
+`JudgingHackerService.Itinerary` returns the project's challenges always, and rooms, times and statuses only once `itineraryPublished` is on. It reconciles due drafts first, then builds the itinerary with `BuildItinerary` (`apps/api/internal/judging/itinerary.go`), using the same `AppointmentStatus`. Remote challenges never appear. In emergency mode, with the itinerary published, any checked-in hacker can look up any project through `SearchProjects`, and the team roster and `Feedback` are hidden. See [claims](./setup.md#claims).
 
 ## Live re-balance
 
@@ -141,4 +141,4 @@ If a judge walks out, stops sending heartbeats or never arrives, their open pres
 
 ## Tests
 
-`appointment_test.go`, `timing_test.go`, `claims_test.go`, `itinerary_test.go` and `principal_test.go` in `sites/backend/internal/judging/`; `grade/hold_test.go`, `grade/queue_test.go` and `grade/queuestore_test.go`; `schedule/board_test.go` and `schedule/rebalance_test.go` for staffing and absence. The desk handlers are tested in `sites/backend/internal/rpc/judgingdesk/` (`judgecheckin_test.go` for the check-in gate, `seating_test.go`, `queuewindow_test.go`, `record_test.go`). Desk helpers: `sites/mainweb/components/judge/desk.test.ts`, `answers.test.ts`, `draft-mirror.test.ts`.
+`appointment_test.go`, `timing_test.go`, `claims_test.go`, `itinerary_test.go` and `principal_test.go` in `apps/api/internal/judging/`; `grade/hold_test.go`, `grade/queue_test.go` and `grade/queuestore_test.go`; `schedule/board_test.go` and `schedule/rebalance_test.go` for staffing and absence. The desk handlers are tested in `apps/api/internal/rpc/judgingdesk/` (`judgecheckin_test.go` for the check-in gate, `seating_test.go`, `queuewindow_test.go`, `record_test.go`). Desk helpers: `apps/web/components/judge/desk.test.ts`, `answers.test.ts`, `draft-mirror.test.ts`.

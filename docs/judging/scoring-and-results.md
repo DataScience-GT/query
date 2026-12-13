@@ -10,7 +10,7 @@ Answers follow the rubric, set in [setup](./setup.md#rubric):
 
 - Ratings are whole numbers 1 to 5 and always required.
 - Responses are short text (up to 2000 characters), required or not per item.
-- Who may read a response depends on the judge. A member judge's responses are always public. A guest's follow the item's `guest_visibility`: public, private, or optional (the guest ticks `is_public`). An item with no guest setting is treated as private. See `ResponseVisibility` in `sites/backend/internal/judging/grade/answers.go`. This sets the `is_public` flag stored on the row, which `JudgingHackerService.Feedback` reads (see [Feedback to hackers](#feedback-to-hackers)).
+- Who may read a response depends on the judge. A member judge's responses are always public. A guest's follow the item's `guest_visibility`: public, private, or optional (the guest ticks `is_public`). An item with no guest setting is treated as private. See `ResponseVisibility` in `apps/api/internal/judging/grade/answers.go`. This sets the `is_public` flag stored on the row, which `JudgingHackerService.Feedback` reads (see [Feedback to hackers](#feedback-to-hackers)).
 
 ### Draft, submit, revise
 
@@ -23,7 +23,7 @@ Answers follow the rubric, set in [setup](./setup.md#rubric):
 | `MyEvaluations` | The judge's own submitted evaluations |
 | `Project` | The editor payload: project, rubric, the judge's draft or evaluation, whether they can write and against what deadline, and scores once visible |
 
-`Submit` and `SaveDraft` run in a transaction that checks judging is open, the guest session is live, the project is in the judge's scope, and the timing rules. `WriteEvaluation` (`sites/backend/internal/judging/grade/store.go`) writes the evaluation row, its ratings and responses, and a revision snapshot in `judging_evaluation_revision`, so every save is recoverable. The first result for a scheduled presentation stamps `judging_schedule.first_result_at`.
+`Submit` and `SaveDraft` run in a transaction that checks judging is open, the guest session is live, the project is in the judge's scope, and the timing rules. `WriteEvaluation` (`apps/api/internal/judging/grade/store.go`) writes the evaluation row, its ratings and responses, and a revision snapshot in `judging_evaluation_revision`, so every save is recoverable. The first result for a scheduled presentation stamps `judging_schedule.first_result_at`.
 
 ### Submitted for the judge
 
@@ -35,19 +35,19 @@ A draft that still holds a deadline when the deadline passes is submitted automa
 
 ## Scoring
 
-`sites/backend/internal/judging/grade/scoring.go` is pure.
+`apps/api/internal/judging/grade/scoring.go` is pure.
 
 - An evaluation's score is the mean of its 1 to 5 ratings.
 - A project's score in a scope is the mean of its counted evaluation scores. An evaluation counts when it holds every rating item of the rubric (`HasEveryRating`), whether or not an optional or empty written response was left out.
 - Every evaluation weighs the same, whoever wrote it.
 - The overall score is the mean across all counted evaluations in any challenge. A challenge score uses only that challenge's evaluations.
-- `HoldsEveryRating` (`sites/backend/internal/judging/grade/ratingssql.go`) is the SQL form of the same rule, used for counts and for the shortlist.
+- `HoldsEveryRating` (`apps/api/internal/judging/grade/ratingssql.go`) is the SQL form of the same rule, used for counts and for the shortlist.
 
 The judge desk shows these raw means. Placements use calibrated scores instead.
 
 ## Calibration
 
-Each project is graded by one judge, so a strict or lenient judge decides the score of every project they happened to grade. `Calibrate` (`sites/backend/internal/judging/grade/calibration.go`) takes the judge out of the score. The premise is that the [queue](./README.md#two-judging-styles) gives each judge a random sample of projects, which holds for queue-judged challenges: a random sample is as good as the pool, so a judge whose mean or spread differs from the pool's is showing their own habits. Scheduled challenges, including the default General, are graded by judges chosen by the deterministic assigner, not by a hashed sample. Calibration still runs on those grades (`placements.go`).
+Each project is graded by one judge, so a strict or lenient judge decides the score of every project they happened to grade. `Calibrate` (`apps/api/internal/judging/grade/calibration.go`) takes the judge out of the score. The premise is that the [queue](./README.md#two-judging-styles) gives each judge a random sample of projects, which holds for queue-judged challenges: a random sample is as good as the pool, so a judge whose mean or spread differs from the pool's is showing their own habits. Scheduled challenges, including the default General, are graded by judges chosen by the deterministic assigner, not by a hashed sample. Calibration still runs on those grades (`placements.go`).
 
 - A pool is one root challenge. Judges are compared only with other judges of the same challenge, and a judge in two challenges gets separate parameters in each.
 - Only evaluations that hold every rating count.
@@ -55,7 +55,7 @@ Each project is graded by one judge, so a strict or lenient judge decides the sc
 - The adjusted score is `clamp(mu + (s' - mu - offset) / spread, 1, 5)` where `s'` is the drift-corrected score.
 - The result does not depend on the order evaluations are listed in.
 
-Organisers see how each judge is being adjusted in the results list: grades, offset, spread and drift per judge per challenge (`judgeCalibrations` in `sites/backend/internal/rpc/judgingresults/list.go`, cached for 60 seconds with a fingerprint of evaluation counts and last update times). Judges and hackers never see it. The summary is formatted in `sites/mainweb/components/admin/judging/results/calibration.ts`.
+Organisers see how each judge is being adjusted in the results list: grades, offset, spread and drift per judge per challenge (`judgeCalibrations` in `apps/api/internal/rpc/judgingresults/list.go`, cached for 60 seconds with a fingerprint of evaluation counts and last update times). Judges and hackers never see it. The summary is formatted in `apps/web/components/admin/judging/results/calibration.ts`.
 
 ## Placements
 
@@ -71,7 +71,7 @@ flowchart LR
   E --> C --> S --> R --> P --> U --> G
 ```
 
-`ComputePlacements` (`sites/backend/internal/judging/grade/placements.go`) makes one ranking per root challenge plus one `overall`. The scope is stored as text (`"overall"` or a challenge id) so the unique index holds for the overall ranking.
+`ComputePlacements` (`apps/api/internal/judging/grade/placements.go`) makes one ranking per root challenge plus one `overall`. The scope is stored as text (`"overall"` or a challenge id) so the unique index holds for the overall ranking.
 
 - Child challenges get placings too. Evaluations are always stored against the root challenge (`EvaluatedChallenge` returns the root, and `Submit` writes that id). For each challenge, `ComputePlacements` finds its root (`RootOf`) and ranks from the root's evaluations, among only the entries entered in that child challenge. An individual prize under a group such as "MLH Challenges" is therefore ranked on the group's grades.
 - Calibration runs once over every counted evaluation of a live entry, not once per scope, so a judge's habits are learned from all of their grades.
@@ -82,21 +82,21 @@ flowchart LR
 
 ### Methods
 
-All `ACCESS_ADMIN`, in `JudgingResultsService` (`packages/contract/proto/query/v1/judging_results.proto`, handlers in `sites/backend/internal/rpc/judgingresults/`).
+All `ACCESS_ADMIN`, in `JudgingResultsService` (`packages/contract/proto/query/v1/judging_results.proto`, handlers in `apps/api/internal/rpc/judgingresults/`).
 
 | Method | Does |
 | --- | --- |
 | `Compute` | Reconciles due drafts, then replaces the draft placings with a fresh ranking, in one transaction under the config lock. Refused while any placing is published ("Unpublish them first"). |
 | `List` | Placings grouped by scope with Overall first, how many evaluations were saved since the last compute (a stale ranking), withdrawn and ineligible flags, open check-in flag counts, and the calibration summary |
-| `Publish` | Sets `published_at` on every unpublished placing. Refused if nothing is computed. Like `Compute` and `Unpublish`, it evicts the results cache (`hackathon:*:results`, declared on the method in the proto). The first publish ever notifies accepted hackers and every member of a judged project (`Notifier.ResultsPublished`, `sites/backend/internal/judging/notify.go`); later republishes do not. |
+| `Publish` | Sets `published_at` on every unpublished placing. Refused if nothing is computed. Like `Compute` and `Unpublish`, it evicts the results cache (`hackathon:*:results`, declared on the method in the proto). The first publish ever notifies accepted hackers and every member of a judged project (`Notifier.ResultsPublished`, `apps/api/internal/judging/notify.go`); later republishes do not. |
 | `Unpublish` | Clears `published_at`, which takes the results back down, and evicts the results cache. |
 | `AppointmentResults` | One presentation's results: each judge who wrote or started an evaluation, their ratings and responses once every rating is in, and the mean |
 | `EvaluationAudit` | Every evaluation, newest first (up to 500), with judge, score, whether it was auto-submitted and whether placings count it |
 | `Revisions` | Every saved version of one evaluation with the rubric for labelling |
 
-Public read: `HackathonContentService.GetResults` (`sites/backend/internal/rpc/hackathoncontent/content.go`) returns only published rows, Overall first, merged with frozen rows from the retired pool-dispatch judging for past editions. It is cached for 60 seconds per hackathon under `hackathon:<id>:results`. Every write that changes what it shows evicts that key: `Compute`, `Publish` and `Unpublish`, and on `JudgingAdminService` `SetPrizeEligibility`, `RemoveEntry` and `RestoreEntry`.
+Public read: `HackathonContentService.GetResults` (`apps/api/internal/rpc/hackathoncontent/content.go`) returns only published rows, Overall first, merged with frozen rows from the retired pool-dispatch judging for past editions. It is cached for 60 seconds per hackathon under `hackathon:<id>:results`. Every write that changes what it shows evicts that key: `Compute`, `Publish` and `Unpublish`, and on `JudgingAdminService` `SetPrizeEligibility`, `RemoveEntry` and `RestoreEntry`.
 
-Console tab: `sites/mainweb/components/admin/judging/results/ResultsTab.tsx`.
+Console tab: `apps/web/components/admin/judging/results/ResultsTab.tsx`.
 
 ### Reopening a grade
 
@@ -110,8 +110,8 @@ A judge's private shortlist is separate from scoring. It never feeds placements.
 
 - A project can be added only after the judge has an evaluation that holds every rating: "Finish judging this project before you add it to your shortlist."
 - Writes need judging open and, for a guest, a live session.
-- A project can sit in a section once. Reordering with a list that does not match the current rows (a stale tab) is refused (`IsReordering` in `sites/backend/internal/judging/grade/deliberation.go`).
-- Tables: `judging_deliberation_section` (per judge) and `judging_deliberation_entry` (section, entry, note, order). UI: `sites/mainweb/components/judge/Shortlist.tsx`.
+- A project can sit in a section once. Reordering with a list that does not match the current rows (a stale tab) is refused (`IsReordering` in `apps/api/internal/judging/grade/deliberation.go`).
+- Tables: `judging_deliberation_section` (per judge) and `judging_deliberation_entry` (section, entry, note, order). UI: `apps/web/components/judge/Shortlist.tsx`.
 
 ## Feedback to hackers
 
@@ -127,4 +127,4 @@ A judge's private shortlist is separate from scoring. It never feeds placements.
 
 ## Tests
 
-In `sites/backend/internal/judging/grade/`: `scoring_test.go`, `ratingssql_test.go`, `calibration_test.go` (including simulated judges), `placements_test.go`, `answers_test.go`, `access_test.go`, `claim_test.go`, `reconcile_test.go`, `scope_test.go` (what `WriteEvaluation` and its callers enforce), `deliberation_test.go`, `hold_test.go`; `notify_test.go` in `sites/backend/internal/judging/`; the handlers are tested in `sites/backend/internal/rpc/judgingresults/` and `sites/backend/internal/rpc/judgingdesk/`. Front end: `sites/mainweb/components/admin/judging/results/calibration.test.ts` and `ResultsTab.test.tsx`; judge-side helpers `sites/mainweb/components/judge/answers.test.ts` and `draft-mirror.test.ts`.
+In `apps/api/internal/judging/grade/`: `scoring_test.go`, `ratingssql_test.go`, `calibration_test.go` (including simulated judges), `placements_test.go`, `answers_test.go`, `access_test.go`, `claim_test.go`, `reconcile_test.go`, `scope_test.go` (what `WriteEvaluation` and its callers enforce), `deliberation_test.go`, `hold_test.go`; `notify_test.go` in `apps/api/internal/judging/`; the handlers are tested in `apps/api/internal/rpc/judgingresults/` and `apps/api/internal/rpc/judgingdesk/`. Front end: `apps/web/components/admin/judging/results/calibration.test.ts` and `ResultsTab.test.tsx`; judge-side helpers `apps/web/components/judge/answers.test.ts` and `draft-mirror.test.ts`.

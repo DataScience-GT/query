@@ -13,7 +13,7 @@ Turbo `globalEnv` lists the ones that must invalidate the build cache when they 
 
 | Variable | Used by | Notes |
 | --- | --- | --- |
-| `DATABASE_URL` | Go service (`sites/backend/internal/db`, `queryctl`) | Neon pooled URL in prod; local `postgresql://postgres:postgres@localhost:5433/neondb`. mainweb never reads it |
+| `DATABASE_URL` | Go service (`apps/api/internal/db`, `queryctl`) | Neon pooled URL in prod; local `postgresql://postgres:postgres@localhost:5433/neondb`. mainweb never reads it |
 | `AUTH_SECRET` / `NEXTAUTH_SECRET` | NextAuth in mainweb; the Go service derives the Discord token key from it | App Hosting and `deploy-backend` both set both from secret `AUTH_SECRET` |
 | `AUTH_URL` / `NEXTAUTH_URL` | NextAuth | Public origin. Must match the host users open |
 
@@ -23,7 +23,7 @@ Without `DATABASE_URL` the Go service starts but refuses every call that needs t
 
 | Variable | Notes |
 | --- | --- |
-| `BACKEND_URL` | Address of the Go service in `sites/backend`, no path: `https://query-backend-672446353769.us-east4.run.app` in `apphosting.yaml`, RUNTIME only. mainweb forwards the Stripe webhook, cron, judge activation and interest, Discord, bootcamp materials and `/api/rpc` to it, and the prerendered public pages (`/`, `/events`, `/projects`, `/bootcamp`) call it as they regenerate, while `/status` calls it on every request; `next build` has no identity token for it, so the prerendered pages render their empty state there ([Public routes](../sites/mainweb.md#public-routes)). The service is private, so each call carries a Google identity token for this address, fetched from the metadata server (the host needs one, and its service account needs `roles/run.invoker` on the service). Unset or not an `http(s)` address, those routes answer 503 "Backend unavailable". A local `http://` address gets no token. See [Go backend — Cloud Run](./deployment.md#go-backend--cloud-run), which also lists what the Go service itself reads |
+| `BACKEND_URL` | Address of the Go service in `apps/api`, no path: `https://query-backend-672446353769.us-east4.run.app` in `apphosting.yaml`, RUNTIME only. mainweb forwards the Stripe webhook, cron, judge activation and interest, Discord, bootcamp materials and `/api/rpc` to it, and the prerendered public pages (`/`, `/events`, `/projects`, `/bootcamp`) call it as they regenerate, while `/status` calls it on every request; `next build` has no identity token for it, so the prerendered pages render their empty state there ([Public routes](../apps/web.md#public-routes)). The service is private, so each call carries a Google identity token for this address, fetched from the metadata server (the host needs one, and its service account needs `roles/run.invoker` on the service). Unset or not an `http(s)` address, those routes answer 503 "Backend unavailable". A local `http://` address gets no token. See [Go backend — Cloud Run](./deployment.md#go-backend--cloud-run), which also lists what the Go service itself reads |
 | `RESUME_BUCKET` | Read by the Go service, not by mainweb: the Cloud Storage bucket for resume PDFs, `dsgt-resumes` in the deploy step. Unset, the resume upload, download and ZIP routes answer 503. Details under [Resume book](#resume-book) |
 
 ## OAuth
@@ -60,7 +60,7 @@ Without `DATABASE_URL` the Go service starts but refuses every call that needs t
 
 ## Database pool
 
-Read by the Go service (`sites/backend/internal/db`).
+Read by the Go service (`apps/api/internal/db`).
 
 | Variable | Default |
 | --- | --- |
@@ -78,7 +78,7 @@ Read by the Go service (`sites/backend/internal/db`).
 
 | Variable | Default / notes |
 | --- | --- |
-| `JUDGING_CPSAT_URL` | Optional Go service setting, not set today (add it to the `Deploy the service` step of `ci.yml`). Address of the CP-SAT service (`sites/cpsat/server.py` on Cloud Run, no path), for hosts with no Python of their own. Set, the runner posts the problem there with a Google identity token for that address (so the host needs a Google metadata server, and its service account needs `roles/run.invoker` on the service) and the three uses below work through it. It wins over `JUDGING_CPSAT_PYTHON` when both are set. Must be `https`, or `http` on localhost, which gets no token; anything else is ignored. Left commented out in `apphosting.yaml` until the service is deployed (see [Deploy the CP-SAT service](../judging/scheduler.md#deploy-the-cp-sat-service)): a URL that points nowhere makes every fallback wait out its timeout |
+| `JUDGING_CPSAT_URL` | Optional Go service setting, not set today (add it to the `Deploy the service` step of `ci.yml`). Address of the CP-SAT service (`apps/cpsat/server.py` on Cloud Run, no path), for hosts with no Python of their own. Set, the runner posts the problem there with a Google identity token for that address (so the host needs a Google metadata server, and its service account needs `roles/run.invoker` on the service) and the three uses below work through it. It wins over `JUDGING_CPSAT_PYTHON` when both are set. Must be `https`, or `http` on localhost, which gets no token; anything else is ignored. Left commented out in `apphosting.yaml` until the service is deployed (see [Deploy the CP-SAT service](../judging/scheduler.md#deploy-the-cp-sat-service)): a URL that points nowhere makes every fallback wait out its timeout |
 | `JUDGING_CPSAT_PYTHON` | A Python with OR-Tools (`python3` or a path), to run `cpsat.py` on this server itself. Set (or `JUDGING_CPSAT_URL` is), the planner runs CP-SAT as the backup (`JudgingScheduleService.SolveCpsat`, one request after `Preview` finds no schedule), the schedule section can run it longer, and `AssignJudges` uses it to pick judges. Neither set means preview has no backup, CP-SAT is download, run on a laptop, upload, and the app assigns judges itself. Production does not set this: App Hosting installs no Python or OR-Tools, so it uses `JUDGING_CPSAT_URL` |
 | `JUDGING_CPSAT_SCRIPT` | Path to `cpsat.py`. Default: found by walking up from the working directory |
 
@@ -99,7 +99,7 @@ Read by the Go service (`sites/backend/internal/db`).
 
 ## Shared Redis
 
-Optional, and read by the Go service (`sites/backend/internal/upstash`), which holds the cache and the cross-instance rate limits. Both of the first two unset (local dev, tests, CI, previews) keeps the in-memory behaviour; the client never fails the service.
+Optional, and read by the Go service (`apps/api/internal/upstash`), which holds the cache and the cross-instance rate limits. Both of the first two unset (local dev, tests, CI, previews) keeps the in-memory behaviour; the client never fails the service.
 
 | Variable | Notes |
 | --- | --- |
@@ -130,6 +130,6 @@ See [Architecture: Caching](../architecture.md#caching) for what is shared and w
 
 ## Local files
 
-`.env.example` lists every variable with local defaults (Postgres and Mailpit from `docker/compose.local.yml`, Stripe mock mode, no buckets). `pnpm local:up` copies it to `.env` and `sites/mainweb/.env.local`. `ALLOW_NON_LOCAL_SERVICES` and `LOCAL_DB_PORT` / `LOCAL_SMTP_PORT` / `LOCAL_MAILPIT_PORT` are read only by the local tooling; see [Getting started](../getting-started.md).
+`.env.example` lists every variable with local defaults (Postgres and Mailpit from `docker/compose.local.yml`, Stripe mock mode, no buckets). `pnpm local:up` copies it to `.env` and `apps/web/.env.local`. `ALLOW_NON_LOCAL_SERVICES` and `LOCAL_DB_PORT` / `LOCAL_SMTP_PORT` / `LOCAL_MAILPIT_PORT` are read only by the local tooling; see [Getting started](../getting-started.md).
 
-`queryctl` reads the process environment only, so `pnpm local:up` loads the root `.env` into it before running `queryctl`; when you run `go run ./cmd/queryctl` or `./cmd/server` yourself, export the variables first. Next.js loads `sites/mainweb/.env.local`.
+`queryctl` reads the process environment only, so `pnpm local:up` loads the root `.env` into it before running `queryctl`; when you run `go run ./cmd/queryctl` or `./cmd/server` yourself, export the variables first. Next.js loads `apps/web/.env.local`.

@@ -17,7 +17,7 @@ The default entry, `@query/core`, is pure data. It touches no Node API, so a bro
 
 ## What stays in mainweb
 
-Values that describe a database column live in `sites/mainweb/lib/db-constants.ts`: the hackathon and participant status, shirt size, level of study and volunteer lists that the portal's forms and filters are built from. The Go service checks the same values in the `buf.validate` `in:` lists of the protos (for example `packages/contract/proto/query/v1/hackathon.proto` and `hackathon_admin.proto`), so a list changes in both places.
+Values that describe a database column live in `apps/web/lib/db-constants.ts`: the hackathon and participant status, shirt size, level of study and volunteer lists that the portal's forms and filters are built from. The Go service checks the same values in the `buf.validate` `in:` lists of the protos (for example `packages/contract/proto/query/v1/hackathon.proto` and `hackathon_admin.proto`), so a list changes in both places.
 
 ## Adding a value
 

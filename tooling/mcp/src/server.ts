@@ -79,7 +79,7 @@ function createServer(): McpServer {
     "routes",
     {
       description:
-        "sites/mainweb App Router routes: URL, route group, page and route-handler files (with methods), layouts, and whether a page is a client component.",
+        "apps/web App Router routes: URL, route group, page and route-handler files (with methods), layouts, and whether a page is a client component.",
       annotations: readOnly,
     },
     async () => reply(() => formatRoutes(routes())),
@@ -89,7 +89,7 @@ function createServer(): McpServer {
     "code_symbol",
     {
       description:
-        "Where a symbol is defined across sites, packages and tooling: exported functions, components, consts, types. Exact, then prefix, then substring match. Returns kind, file:line and signature.",
+        "Where a symbol is defined across apps, packages and tooling: exported functions, components, consts, types. Exact, then prefix, then substring match. Returns kind, file:line and signature.",
       inputSchema: {
         name: z
           .string()
@@ -107,7 +107,7 @@ function createServer(): McpServer {
       description:
         "A file's imports (resolved to repo files) and top-level declarations with line ranges and one-line signatures, instead of its body. Path is repo-relative, or a unique path suffix.",
       inputSchema: {
-        path: z.string().min(1).describe("e.g. sites/mainweb/lib/rpc/client.tsx"),
+        path: z.string().min(1).describe("e.g. apps/web/lib/rpc/client.tsx"),
       },
       annotations: readOnly,
     },

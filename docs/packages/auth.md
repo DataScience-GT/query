@@ -53,25 +53,25 @@ https://<public-origin>/api/auth/callback/discord
 
 ### Email code
 
-Nodemailer SMTP. Not a magic link: a 6-digit code from `crypto.randomInt`, stored as `custom:<code>` in `verificationToken`, 10-minute expiry. The store step is `AuthService.IssueCode` (`sites/backend/internal/rpc/authjs/code.go`): outstanding `custom:%` tokens for that identifier are deleted first so spamming sign-in cannot stack valid codes.
+Nodemailer SMTP. Not a magic link: a 6-digit code from `crypto.randomInt`, stored as `custom:<code>` in `verificationToken`, 10-minute expiry. The store step is `AuthService.IssueCode` (`apps/api/internal/rpc/authjs/code.go`): outstanding `custom:%` tokens for that identifier are deleted first so spamming sign-in cannot stack valid codes.
 
 HTML template is inline in `config.ts` (DSGT branding). SMTP host/user/password come from env (see [Environment](../operations/environment.md)).
 
 Sign-in codes do not go through the pooled `Mailer`. `sendVerificationRequest` builds its own transport on every request with `createTransport(provider.server)` (same `EMAIL_SERVER_*` and `EMAIL_FROM`, no pool).
 
 - One code email per address per minute. A repeat inside the minute sends nothing and keeps the live code.
-- `IssueCode` runs in a transaction that takes `pg_advisory_xact_lock(hashtext(identifier))` (query `AuthLockIdentifier` in `sites/backend/db/queries/authjs.sql`), which serialises parallel requests for the same address.
+- `IssueCode` runs in a transaction that takes `pg_advisory_xact_lock(hashtext(identifier))` (query `AuthLockIdentifier` in `apps/api/db/queries/authjs.sql`), which serialises parallel requests for the same address.
 - On a send failure the new token row is deleted (`AuthService.DiscardCode`), so a retry can send.
 
 Production currently uses consumer Gmail (~500 recipients/day, shared with acceptance and announcement mail). Acceptance waves are capped at 500 for that reason (server bound; the admin UI limits a wave to 200, `MASS_EMAIL_BATCH`). Switching providers is env-only: host, user, password secret, and a verified `EMAIL_FROM`.
 
 ## Adapter
 
-`src/adapter.ts` is an Auth.js adapter over the Go `AuthService` (`packages/contract/proto/query/v1/authjs.proto`, handlers in `sites/backend/internal/rpc/authjs/`), which reads and writes `user` / `account` / `session` / `verificationToken`. The calls go through `src/backend.ts` on the internal transport (`INTERNAL_PREFIX`, the service identity, never a browser's). `useVerificationToken` deletes and returns the row in one statement, so a link works once. Without `BACKEND_URL` the adapter is `undefined` and `src/auth.ts` falls back to JWT sessions.
+`src/adapter.ts` is an Auth.js adapter over the Go `AuthService` (`packages/contract/proto/query/v1/authjs.proto`, handlers in `apps/api/internal/rpc/authjs/`), which reads and writes `user` / `account` / `session` / `verificationToken`. The calls go through `src/backend.ts` on the internal transport (`INTERNAL_PREFIX`, the service identity, never a browser's). `useVerificationToken` deletes and returns the row in one statement, so a link works once. Without `BACKEND_URL` the adapter is `undefined` and `src/auth.ts` falls back to JWT sessions.
 
 ## Sign-in event
 
-`events.signIn` calls `SignInService.ClaimPayments` (`sites/backend/internal/rpc/signin/signin.go`), which runs `membership.LinkPaidPaymentByVerifiedEmail` (`sites/backend/internal/membership/grant.go`). The address is provider-verified, which is enough proof to claim a paid Stripe row. Errors are swallowed so membership never blocks login. The same event calls `AuthService.ClearFailures`, which ends the address's code lockout.
+`events.signIn` calls `SignInService.ClaimPayments` (`apps/api/internal/rpc/signin/signin.go`), which runs `membership.LinkPaidPaymentByVerifiedEmail` (`apps/api/internal/membership/grant.go`). The address is provider-verified, which is enough proof to claim a paid Stripe row. Errors are swallowed so membership never blocks login. The same event calls `AuthService.ClearFailures`, which ends the address's code lockout.
 
 ## Mailer (`src/email.ts`)
 

@@ -2,13 +2,13 @@
   "hosting": [
     {
       "site": "dsgt-website",
-      "public": "sites/mainweb/out",
+      "public": "apps/web/out",
       "cleanUrls": true,
       "trailingSlash": true
     },
     {
       "target": "hacklytics",
-      "public": "sites/hacklytics2027/out",
+      "public": "apps/hacklytics-2027/out",
       "cleanUrls": true,
       "trailingSlash": true,
       "headers": [

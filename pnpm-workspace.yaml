@@ -1,5 +1,5 @@
 packages:
-  - sites/*
+  - apps/*
   - packages/*
   - tooling/*
 

@@ -14,7 +14,7 @@ flowchart LR
 ```
 
 - **Postgres in Docker.** A throwaway database, so a run can be wiped and repeated.
-- **The Next dev server.** The real `sites/mainweb` app on the real judging backend (at the time of the runs the tRPC routers, now the Go service in `sites/backend`), so the scheduler, desk and re-balance code are the ones that ship.
+- **The Next dev server.** The real `apps/web` app on the real judging backend (at the time of the runs the tRPC routers, now the Go service in `apps/api`), so the scheduler, desk and re-balance code are the ones that ship.
 - **A Playwright driver** acting as the organiser (import projects, create rooms and tables, preview and save the schedule, watch the board) and as judges signing in and scanning into rooms.
 - **Judge bots** that behave like phones in a hall: they poll the judge desk, send heartbeats, grade, walk out of a room, and sometimes do not show up at all. These exercise the presence rules behind [live re-balance](./adaptive.md#4-live-re-balance), and "no-show" is the case where a judge never joins.
 
@@ -71,6 +71,6 @@ Re-balance does not yet move unjudged presentations to later free slots. It chan
 
 | Check | Path |
 | --- | --- |
-| Full event: 63 tables, 4 sponsors, 60 table judges, 420 presentations; previews, saves the same schedule, expects every appointment judged | `sites/backend/internal/rpc/judgingschedule/fullevent_test.go` |
-| Re-balance on reads, throttle, absent-judge rules | `sites/backend/internal/rpc/judgingschedule/rebalance_test.go`, `sites/backend/internal/judging/schedule/rebalance_test.go` |
-| Solver, judge assigner, advice | `solver_test.go`, `judges_test.go`, `advice_test.go` in `sites/backend/internal/judging/schedule/` |
+| Full event: 63 tables, 4 sponsors, 60 table judges, 420 presentations; previews, saves the same schedule, expects every appointment judged | `apps/api/internal/rpc/judgingschedule/fullevent_test.go` |
+| Re-balance on reads, throttle, absent-judge rules | `apps/api/internal/rpc/judgingschedule/rebalance_test.go`, `apps/api/internal/judging/schedule/rebalance_test.go` |
+| Solver, judge assigner, advice | `solver_test.go`, `judges_test.go`, `advice_test.go` in `apps/api/internal/judging/schedule/` |

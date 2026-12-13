@@ -60,16 +60,16 @@ Room-based judging, from setup to results.
 | [Core](./packages/core.md) | `@query/core` | Org, site and time constants shared by every workspace |
 | [UI](./packages/ui.md) | `@query/ui` | Design tokens, class strings and React primitives |
 | [Publishing](./packages/publishing.md) | `@datascience-gt/*` | Releasing `@query/core` and `@query/event-kit` to GitHub Packages |
-| [Event kit](./sites/event-kit.md) | `@query/event-kit` | Shared shell, sections and config for the Hacklytics event sites |
+| [Event kit](./apps/event-kit.md) | `@query/event-kit` | Shared shell, sections and config for the Hacklytics event sites |
 
 ## Sites
 
 | Document | Workspace | Role |
 | --- | --- | --- |
-| [Main website](./sites/mainweb.md) | `web` | Public club site plus the authenticated portal |
-| [Hacklytics 2027](./sites/hacklytics2027.md) | `hacklytics2027` | Static event marketing site |
-| [Hacklytics 2026](./sites/hacklytics2026.md) | `hacklytics2026` | Archived 2026 event site, Astro static output |
-| [New edition](./sites/new-edition.md) | `pnpm turbo gen hacklytics` | Start a Hacklytics year: the generator, its prompts, the deploy wiring |
+| [Main website](./apps/web.md) | `web` | Public club site plus the authenticated portal |
+| [Hacklytics 2027](./apps/hacklytics-2027.md) | `hacklytics2027` | Static event marketing site |
+| [Hacklytics 2026](./apps/hacklytics-2026.md) | `hacklytics2026` | Archived 2026 event site, Astro static output |
+| [New edition](./apps/new-edition.md) | `pnpm turbo gen hacklytics` | Start a Hacklytics year: the generator, its prompts, the deploy wiring |
 
 ## Tooling
 

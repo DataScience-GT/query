@@ -14,7 +14,7 @@ import {
 const repo = path.resolve(import.meta.dirname, "../../..");
 
 describe("repo versions", () => {
-  it("covers the root, packages, tooling and sites", () => {
+  it("covers the root, apps, packages and tooling", () => {
     const files = packageFiles(repo);
     expect(files).toContain("package.json");
     expect(files).toContain(SITE_PACKAGE);
@@ -22,7 +22,7 @@ describe("repo versions", () => {
     expect(files).toContain("tooling/scripts/package.json");
   });
 
-  it("gives every package the version of sites/mainweb", () => {
+  it("gives every package the version of apps/web", () => {
     const expected = readVersion(repo, SITE_PACKAGE);
     expect(
       drifted(repo).map((p) => `${p.name} is ${p.version}, not ${expected}`),
@@ -36,11 +36,11 @@ describe("setVersion", () => {
     const root = mkdtempSync(path.join(tmpdir(), "versions-"));
     writeFileSync(
       path.join(root, "pnpm-workspace.yaml"),
-      'packages:\n  - sites/*\n  - tooling/*\n\ncatalog:\n  a: "1.0.0"\n',
+      'packages:\n  - apps/*\n  - tooling/*\n\ncatalog:\n  a: "1.0.0"\n',
     );
     for (const [dir, version] of [
       ["", "1.0.0"],
-      ["sites/mainweb", "3.6.0"],
+      ["apps/web", "3.6.0"],
       ["tooling/x", "0.0.0"],
     ] as const) {
       mkdirSync(path.join(root, dir), { recursive: true });

@@ -14,7 +14,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-const backend = resolve(root, "sites/backend");
+const backend = resolve(root, "apps/api");
 // CI adds a faster, non-durable Postgres (docker/compose.ci.yml). Every compose
 // call must use the same files, or compose sees a config change and recreates
 // the container.
@@ -37,13 +37,13 @@ function run(command: string[], cwd = root) {
   if (status !== 0) process.exit(status ?? 1);
 }
 
-// Next.js reads sites/mainweb/.env.local, queryctl reads the root .env through
+// Next.js reads apps/web/.env.local, queryctl reads the root .env through
 // the environment (see up below). Existing files are never overwritten. CI sets
 // what it needs per step, and a generated .env.local would point its build at
 // the test database.
 function ensureEnvFiles() {
   if (process.env.CI) return;
-  for (const target of [".env", "sites/mainweb/.env.local"]) {
+  for (const target of [".env", "apps/web/.env.local"]) {
     if (existsSync(resolve(root, target))) continue;
     copyFileSync(resolve(root, ".env.example"), resolve(root, target));
     console.log(`Created ${target} from .env.example`);

@@ -82,7 +82,7 @@ export class Mailer {
 export const mailer = new Mailer();
 
 // The Hacklytics look, for mail about a Hacklytics edition: the event site's
-// dark ground, bloom pink button and pixel wordmark (sites/hacklytics2027
+// dark ground, bloom pink button and pixel wordmark (apps/hacklytics-2027
 // globals.css tokens). Email clients load almost no web fonts, so the
 // wordmark is an image and the text faces fall back to system ones. Tables
 // and inline styles only; the ground is set on every cell so a client that

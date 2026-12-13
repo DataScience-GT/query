@@ -137,9 +137,9 @@ export { hidden as shown };
 describe("graph over this repo", () => {
   const graph = getGraph();
 
-  it("covers sites, packages and tooling and skips build output", () => {
+  it("covers apps, packages and tooling and skips build output", () => {
     const files = [...graph.files.keys()];
-    expect(files).toContain("sites/mainweb/lib/rpc/client.tsx");
+    expect(files).toContain("apps/web/lib/rpc/client.tsx");
     expect(files).toContain("packages/auth/src/backend.ts");
     expect(files).toContain("tooling/mcp/src/graph.ts");
     expect(
@@ -155,19 +155,19 @@ describe("graph over this repo", () => {
 
   it("resolves @/ aliases through the mainweb tsconfig", () => {
     const edge = graph.out
-      .get("sites/mainweb/app/(auth)/layout.tsx")
+      .get("apps/web/app/(auth)/layout.tsx")
       ?.find((e) => e.spec === "@/components/portal/AppThemeProvider");
     expect(edge?.to).toBe(
-      "sites/mainweb/components/portal/AppThemeProvider.tsx",
+      "apps/web/components/portal/AppThemeProvider.tsx",
     );
   });
 
   it("resolves workspace package names through package.json exports", () => {
-    const edges = graph.out.get("sites/mainweb/lib/rpc/client.tsx") ?? [];
+    const edges = graph.out.get("apps/web/lib/rpc/client.tsx") ?? [];
     expect(edges.find((e) => e.spec === "@connectrpc/connect-web")).toMatchObject({
       external: "@connectrpc/connect-web",
     });
-    const auth = graph.out.get("sites/mainweb/app/(portal)/api/auth/[...nextauth]/route.ts") ?? [];
+    const auth = graph.out.get("apps/web/app/(portal)/api/auth/[...nextauth]/route.ts") ?? [];
     expect(auth.find((e) => e.spec === "@query/auth/backend")?.to).toBe(
       "packages/auth/src/backend.ts",
     );
@@ -181,11 +181,11 @@ describe("graph over this repo", () => {
     ).toBe("tooling/mcp/src/docs.ts");
     expect(
       graph.out
-        .get("sites/mainweb/lib/rpc/client.tsx")
+        .get("apps/web/lib/rpc/client.tsx")
         ?.find((e) => e.spec === "./shared")?.to,
-    ).toBe("sites/mainweb/lib/rpc/shared.ts");
+    ).toBe("apps/web/lib/rpc/shared.ts");
     const astro =
-      graph.out.get("sites/hacklytics2027/src/components/Hero.astro") ?? [];
+      graph.out.get("apps/hacklytics-2027/src/components/Hero.astro") ?? [];
     expect(astro.find((e) => e.spec.endsWith("MlhBadge.astro"))?.to).toMatch(
       /packages\/event-kit\/.*MlhBadge\.astro$/,
     );
@@ -197,7 +197,7 @@ describe("graph over this repo", () => {
   });
 
   it("does not index gitignored files, such as the next-env.d.ts Next generates", () => {
-    const generated = resolve(ROOT, "sites/mainweb/next-env.d.ts");
+    const generated = resolve(ROOT, "apps/web/next-env.d.ts");
     // Exclusive create: a file Next already wrote is left as it is.
     let created = false;
     try {
@@ -212,8 +212,8 @@ describe("graph over this repo", () => {
     }
     try {
       const files = [...getGraph().files.keys()];
-      expect(files).not.toContain("sites/mainweb/next-env.d.ts");
-      expect(files).toContain("sites/mainweb/lib/rpc/client.tsx");
+      expect(files).not.toContain("apps/web/next-env.d.ts");
+      expect(files).toContain("apps/web/lib/rpc/client.tsx");
     } finally {
       if (created) rmSync(generated, { force: true });
     }
@@ -256,7 +256,7 @@ describe("code_symbol", () => {
   it("ranks an exact name ahead of longer names that contain it", () => {
     const first = codeSymbol("RpcProvider").split("\n")[0];
     expect(first).toMatch(
-      /^sites\/mainweb\/lib\/rpc\/client\.tsx:\d+ {2}component {2}export function RpcProvider/,
+      /^apps\/web\/lib\/rpc\/client\.tsx:\d+ {2}component {2}export function RpcProvider/,
     );
   });
 
@@ -270,7 +270,7 @@ describe("code_symbol", () => {
 
 describe("code_outline", () => {
   it("shows imports and declarations of a known file, not its body", () => {
-    const out = codeOutline("sites/mainweb/lib/rpc/client.tsx");
+    const out = codeOutline("apps/web/lib/rpc/client.tsx");
     expect(out).toContain("[client]");
     expect(out).toContain("@connectrpc/connect-web");
     expect(out).toMatch(/component {2}export function RpcProvider/);
@@ -278,12 +278,12 @@ describe("code_outline", () => {
 
   it("accepts a unique path suffix and rejects outside paths", () => {
     expect(codeOutline("rpc/client.tsx")).toContain(
-      "sites/mainweb/lib/rpc/client.tsx",
+      "apps/web/lib/rpc/client.tsx",
     );
     expect(() => codeOutline("../package.json")).toThrow(
       /outside the repository/,
     );
-    expect(() => codeOutline("sites/mainweb/nope.ts")).toThrow(
+    expect(() => codeOutline("apps/web/nope.ts")).toThrow(
       /Not in the code graph/,
     );
   });
@@ -291,18 +291,18 @@ describe("code_outline", () => {
 
 describe("code_deps", () => {
   it("lists importers of the Connect provider", () => {
-    const out = codeDeps("sites/mainweb/lib/rpc/client.tsx", "importers", 1);
-    expect(out).toContain("<- sites/mainweb/app/(portal)/providers.tsx");
+    const out = codeDeps("apps/web/lib/rpc/client.tsx", "importers", 1);
+    expect(out).toContain("<- apps/web/app/(portal)/providers.tsx");
   });
 
   it("walks imports to depth 2 and marks types, dynamics, repeats and externals", () => {
     const out = codeDeps(
-      "sites/mainweb/app/(portal)/dashboard/DashboardPage.tsx",
+      "apps/web/app/(portal)/dashboard/DashboardPage.tsx",
       "imports",
       2,
     );
     expect(out).toContain(
-      "-> sites/mainweb/components/portal/LinkStripeAccount.tsx",
+      "-> apps/web/components/portal/LinkStripeAccount.tsx",
     );
     expect(out).toContain("[dynamic]");
     expect(out).toContain("[type-only]");
@@ -318,15 +318,15 @@ describe("code_deps", () => {
 
 describe("code_impact", () => {
   it("reaches the portal pages that use a portal component, with client flags", () => {
-    const out = codeImpact("sites/mainweb/components/portal/EventCheckIn.tsx");
+    const out = codeImpact("apps/web/components/portal/EventCheckIn.tsx");
     expect(out).toContain(
-      "/checkin  (portal)  page [server] sites/mainweb/app/(portal)/checkin/page.tsx",
+      "/checkin  (portal)  page [server] apps/web/app/(portal)/checkin/page.tsx",
     );
     expect(out).toContain("web: ");
   });
 
   it("reaches client route files and groups by workspace from a package file", () => {
-    const out = codeImpact("sites/mainweb/lib/rpc/client.tsx");
+    const out = codeImpact("apps/web/lib/rpc/client.tsx");
     expect(out).toMatch(/\(portal\) {2}page \[(client|server)\]/);
     const fromAuth = codeImpact("packages/auth/src/backend.ts");
     expect(fromAuth).toMatch(/by workspace: .*web \d+/);
@@ -335,14 +335,14 @@ describe("code_impact", () => {
   it("accepts an exported symbol name and says it is file-level", () => {
     const out = codeImpact("AppThemeProvider");
     expect(out).toContain(
-      "symbol AppThemeProvider, declared in sites/mainweb/components/portal/AppThemeProvider.tsx",
+      "symbol AppThemeProvider, declared in apps/web/components/portal/AppThemeProvider.tsx",
     );
     expect(out).toContain("(auth)");
   });
 
   it("reaches routes through a layout", () => {
     expect(
-      codeImpact("sites/mainweb/components/portal/AppThemeProvider.tsx"),
+      codeImpact("apps/web/components/portal/AppThemeProvider.tsx"),
     ).toContain("via layout");
   });
 });

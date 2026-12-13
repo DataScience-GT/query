@@ -2,7 +2,7 @@
 
 Every person who signs in gets an account. Members are the subset who paid dues and still have time left on them. Signed-in users manage their profile in Settings. Staff grant or revoke memberships by hand when someone pays another way. The portal reads one cached payload, the portal context, to decide what each person sees.
 
-Sign-in itself (Google, Discord, email code, sessions) is in [`@query/auth`](../packages/auth.md). Paying for dues is in [Payments](./payments.md). Tables are in the goose migrations in `sites/backend/db/migrations` (`00001_baseline.sql`).
+Sign-in itself (Google, Discord, email code, sessions) is in [`@query/auth`](../packages/auth.md). Paying for dues is in [Payments](./payments.md). Tables are in the goose migrations in `apps/api/db/migrations` (`00001_baseline.sql`).
 
 ## Three separate things
 
@@ -14,7 +14,7 @@ Sign-in itself (Google, Discord, email code, sessions) is in [`@query/auth`](../
 
 `MemberService.Register` writes a member row with `isActive: false` and no end date. It is a profile, not a membership. Only `membership.CreateOrUpdateMembership` (called after a payment) or a staff grant sets a term. A free `renew` method once let any signed-in user extend themselves, so there is none.
 
-A person is a member when `isActive` is true and `membershipEndDate` is in the future. At least five places compute this and must agree: `portalctx.Fetch` (`sites/backend/internal/portalctx/portalctx.go`), `MemberService.CheckStatus`, `MemberService.AdminSearch`, `ClubEventService.ScanMemberPass` and `ClubEventService.AttendanceMetrics`. A row whose date has passed is `hasLapsed`. A row switched off with a future date is a staff action, not a lapse.
+A person is a member when `isActive` is true and `membershipEndDate` is in the future. At least five places compute this and must agree: `portalctx.Fetch` (`apps/api/internal/portalctx/portalctx.go`), `MemberService.CheckStatus`, `MemberService.AdminSearch`, `ClubEventService.ScanMemberPass` and `ClubEventService.AttendanceMetrics`. A row whose date has passed is `hasLapsed`. A row switched off with a future date is a staff action, not a lapse.
 
 Hackathon participation does not need membership. See [Hackathons](./hackathons.md).
 
@@ -41,7 +41,7 @@ The confirm call and the webhook race on purpose. Both write the same synthetic 
 
 ### What a payment grants
 
-`membership.CreateOrUpdateMembership` in `sites/backend/internal/membership/grant.go` is the one place a payment sets a term; staff grant/revoke (`MemberService.AdminGrant`, `MemberService.AdminRevoke`) are the only other writers. The sign-in claim (`SignInService.ClaimPayments`, through `LinkPaidPaymentByVerifiedEmail`), the email-code sign-in (`sites/backend/internal/rpc/authjs/code.go`), `StripeService` and the Stripe webhook all reach it.
+`membership.CreateOrUpdateMembership` in `apps/api/internal/membership/grant.go` is the one place a payment sets a term; staff grant/revoke (`MemberService.AdminGrant`, `MemberService.AdminRevoke`) are the only other writers. The sign-in claim (`SignInService.ClaimPayments`, through `LinkPaidPaymentByVerifiedEmail`), the email-code sign-in (`apps/api/internal/rpc/authjs/code.go`), `StripeService` and the Stripe webhook all reach it.
 
 | Rule | Behaviour |
 | --- | --- |
@@ -55,11 +55,11 @@ The confirm call and the webhook race on purpose. Both write the same synthetic 
 
 A membership is keyed on the person, not on a hackathon edition. An older design tied it to an edition and every member read as lapsed the day a new edition opened. `membership_history` is the only record of which years someone was a member, because renewals overwrite `membershipEndDate`.
 
-Bootcamp access is per semester. `membership.CurrentTerm` (`sites/backend/internal/membership/terms.go`) returns `YYYY-spring` for January to May and `YYYY-fall` for June to December, in Eastern time. Bootcamp check-in compares `bootcampTerm` against the session's own term (`event.BootcampTerm`, else `CurrentTerm`, in `ClubEventService.CheckIn`), not the current term. See [Bootcamp materials](../bootcamp-materials.md).
+Bootcamp access is per semester. `membership.CurrentTerm` (`apps/api/internal/membership/terms.go`) returns `YYYY-spring` for January to May and `YYYY-fall` for June to December, in Eastern time. Bootcamp check-in compares `bootcampTerm` against the session's own term (`event.BootcampTerm`, else `CurrentTerm`, in `ClubEventService.CheckIn`), not the current term. See [Bootcamp materials](../bootcamp-materials.md).
 
 ## Portal context
 
-`UserService.GetPortalContext` returns what the sidebar, dashboard and admin layout gate on. `portalctx.Fetch` reads the `admin` row, the `judge` row, the `project_leader` row and the `member` row in one query (`PortalContextRows` in `sites/backend/db/queries/user.sql`).
+`UserService.GetPortalContext` returns what the sidebar, dashboard and admin layout gate on. `portalctx.Fetch` reads the `admin` row, the `judge` row, the `project_leader` row and the `member` row in one query (`PortalContextRows` in `apps/api/db/queries/user.sql`).
 
 | Field | Source |
 | --- | --- |
@@ -76,9 +76,9 @@ It is cached 300 seconds per user under `portalctx.Key` (`user:<id>:portal`). Ev
 
 ## Methods
 
-Gates are the `ACCESS_*` values of the `(query.v1.access)` option on each method (`packages/contract/proto/query/v1/options.proto`), enforced in `sites/backend/internal/rpc/access.go`. In the tables, "signed in" is `ACCESS_SIGNED_IN` and "admin" is `ACCESS_ADMIN`.
+Gates are the `ACCESS_*` values of the `(query.v1.access)` option on each method (`packages/contract/proto/query/v1/options.proto`), enforced in `apps/api/internal/rpc/access.go`. In the tables, "signed in" is `ACCESS_SIGNED_IN` and "admin" is `ACCESS_ADMIN`.
 
-### `UserService` (`sites/backend/internal/rpc/user/`)
+### `UserService` (`apps/api/internal/rpc/user/`)
 
 | Method | Gate | Notes |
 | --- | --- | --- |
@@ -89,7 +89,7 @@ Gates are the `ACCESS_*` values of the `(query.v1.access)` option on each method
 
 Text limits: name 100, bio 500, website 500, location 200.
 
-### `MemberService` (`sites/backend/internal/rpc/member/`)
+### `MemberService` (`apps/api/internal/rpc/member/`)
 
 | Method | Gate | Notes |
 | --- | --- | --- |
@@ -132,8 +132,8 @@ Resume upload and the resume book are in [Resume book](../resume-book.md).
 
 | What | Where |
 | --- | --- |
-| Protos and handlers | `packages/contract/proto/query/v1/user.proto` and `member.proto`; `sites/backend/internal/rpc/user/` and `sites/backend/internal/rpc/member/` |
-| Portal context | `sites/backend/internal/portalctx/portalctx.go`, query `PortalContextRows` in `sites/backend/db/queries/user.sql` |
-| Membership rules | `sites/backend/internal/membership/` (`grant.go`, `terms.go`, `hackathon.go`), queries in `sites/backend/db/queries/membership.sql` and `member.sql` |
-| Schema | `sites/backend/db/migrations/00001_baseline.sql` (`user`, `member`, `membership_history` and the rest) |
-| Tests | Go tests next to the code under `sites/backend/internal/`: `portalctx/portalctx_test.go`, `rpc/user/portal_test.go`, `membership/` (`grant_test.go`, `terms_test.go`, `link_test.go`), `rpc/member/` (`status_test.go`, `admin_test.go`, `profile_test.go`, `pass_test.go`, `directory_test.go`), `rpc/stripe/` (`webhook_test.go`, `reconcile_test.go`, `linking_test.go`, `race_test.go`) |
+| Protos and handlers | `packages/contract/proto/query/v1/user.proto` and `member.proto`; `apps/api/internal/rpc/user/` and `apps/api/internal/rpc/member/` |
+| Portal context | `apps/api/internal/portalctx/portalctx.go`, query `PortalContextRows` in `apps/api/db/queries/user.sql` |
+| Membership rules | `apps/api/internal/membership/` (`grant.go`, `terms.go`, `hackathon.go`), queries in `apps/api/db/queries/membership.sql` and `member.sql` |
+| Schema | `apps/api/db/migrations/00001_baseline.sql` (`user`, `member`, `membership_history` and the rest) |
+| Tests | Go tests next to the code under `apps/api/internal/`: `portalctx/portalctx_test.go`, `rpc/user/portal_test.go`, `membership/` (`grant_test.go`, `terms_test.go`, `link_test.go`), `rpc/member/` (`status_test.go`, `admin_test.go`, `profile_test.go`, `pass_test.go`, `directory_test.go`), `rpc/stripe/` (`webhook_test.go`, `reconcile_test.go`, `linking_test.go`, `race_test.go`) |

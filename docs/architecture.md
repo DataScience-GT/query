@@ -1,16 +1,16 @@
 # Architecture
 
-**query** is a pnpm + Turborepo monorepo. Two sites (the Next.js portal and an Astro marketing site) and a Go backend (`sites/backend`) sit beside five internal packages. Club operations and hackathon operations share one Postgres database, which only the Go backend connects to, but are modeled as separate domains.
+**query** is a pnpm + Turborepo monorepo. Two sites (the Next.js portal and an Astro marketing site) and a Go backend (`apps/api`) sit beside five internal packages. Club operations and hackathon operations share one Postgres database, which only the Go backend connects to, but are modeled as separate domains.
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                     sites/hacklytics2027                    │
+│                     apps/hacklytics-2027                    │
 │              Static marketing site (Firebase Hosting)       │
 │         Interest CTA → portal /login?callbackUrl=/hacklytics│
 └────────────────────────────┬────────────────────────────────┘
                              │ absolute URL
 ┌────────────────────────────▼────────────────────────────────┐
-│                       sites/mainweb  (web)                  │
+│                       apps/web  (web)                  │
 │  Public pages          Portal route group `(portal)`        │
 │  / /team /events       /login /dashboard /admin /judge …    │
 │                             │                               │
@@ -18,7 +18,7 @@
 └──────────┬──────────────────┴───────────────┬───────────────┘
            │                                  │
     ┌──────▼──────┐                    ┌──────▼──────┐
-    │sites/backend│◄── AuthService ────│ @query/auth │
+    │apps/api│◄── AuthService ────│ @query/auth │
     │ Go, Connect │                    │  NextAuth   │
     └──────┬──────┘                    └─────────────┘
            │
@@ -29,7 +29,7 @@
 
 `@query/ui` is the shared design system: class strings, CSS tokens and React primitives. Source-only (no build step); mainweb transpiles it. It is not on the request path.
 
-`@query/event-kit` is the shared kit for the Hacklytics event sites: the page shell, navbar, footer and content sections, driven by one `defineEvent` config per edition. Source-only; each Astro site compiles it. See [Event kit](./sites/event-kit.md).
+`@query/event-kit` is the shared kit for the Hacklytics event sites: the page shell, navbar, footer and content sections, driven by one `defineEvent` config per edition. Source-only; each Astro site compiles it. See [Event kit](./apps/event-kit.md).
 
 ## Monorepo map
 
@@ -37,8 +37,8 @@ How the workspaces depend on each other. Solid lines are runtime dependencies, d
 
 ```mermaid
 flowchart TD
-  web["web (sites/mainweb)"]
-  hack["hacklytics2027 (sites/hacklytics2027)"]
+  web["web (apps/web)"]
+  hack["hacklytics2027 (apps/hacklytics-2027)"]
   contract["@query/contract"]
   auth["@query/auth"]
   core["@query/core"]
@@ -79,7 +79,7 @@ Each workspace's `turbo.json` gives it a layer tag. The root `turbo.json` says w
 | Tag | Workspaces | May depend on |
 | --- | --- | --- |
 | `core` | `packages/core` | nothing in the workspace: no `app`, `service`, `data`, `ui` or `static` dependency. Every other layer may depend on it |
-| `app` | `sites/mainweb`, `sites/hacklytics2026`, `sites/hacklytics2027` | anything; nothing may depend on an app |
+| `app` | `apps/web`, `apps/hacklytics-2026`, `apps/hacklytics-2027` | anything; nothing may depend on an app |
 | `static` | the two Astro sites, on top of `app` | not `data` or `service`: the event sites ship with no database or server code |
 | `service` | `packages/auth`, `packages/contract` | `data`, not `ui` or `app` |
 | `data` | none today (`packages/db` went with the move to Go; the tag stays in the root `turbo.json`) | not `service`, `ui` or `app` |
@@ -113,22 +113,22 @@ Edition-scoped event operations. Everything hangs off `hackathon`.
 - Editions, interest list, registration, teams, project submission
 - Weekend schedule (`hackathon_event`) and badge scans
 - Judge roster (`judge`, `judge_assignment`): applications and approval
-- Judging: room-based judging with Devpost import — `judging_*` tables (`sites/backend/db/migrations`). The older pool-dispatch tables (`judging_project`, `judge_vote`, `hackathon_result`) are retired and kept for past editions' results
-- Points: `hackathon_event` points, staff adjustments and the point store (`sites/backend/internal/points`)
-- Event check-in rules: nobody is checked into two events that run at the same time, or into two less than 30 minutes apart (meals are exempt). `points.RecordEventAttendance` (`sites/backend/internal/points/attendance.go`) enforces this for pass scans, event codes and manual check-in
-- Check-in rule-break flags: each refused attempt is recorded (`hackathon_check_in_flag`, `sites/backend/internal/checkin/flags.go`) and shown in judging on the hacker's team, in full to organisers and as a bare marker to judges. Organisers decide whether to pull the team from prizes (`judging_entry.prize_ineligible_at`). A flag outlives the events it names (deleting one clears its id and the organiser view shows "A deleted event"). Hackers never see flags, and they stay out of public and cached payloads
+- Judging: room-based judging with Devpost import — `judging_*` tables (`apps/api/db/migrations`). The older pool-dispatch tables (`judging_project`, `judge_vote`, `hackathon_result`) are retired and kept for past editions' results
+- Points: `hackathon_event` points, staff adjustments and the point store (`apps/api/internal/points`)
+- Event check-in rules: nobody is checked into two events that run at the same time, or into two less than 30 minutes apart (meals are exempt). `points.RecordEventAttendance` (`apps/api/internal/points/attendance.go`) enforces this for pass scans, event codes and manual check-in
+- Check-in rule-break flags: each refused attempt is recorded (`hackathon_check_in_flag`, `apps/api/internal/checkin/flags.go`) and shown in judging on the hacker's team, in full to organisers and as a bare marker to judges. Organisers decide whether to pull the team from prizes (`judging_entry.prize_ineligible_at`). A flag outlives the events it names (deleting one clears its id and the organiser view shows "A deleted event"). Hackers never see flags, and they stay out of public and cached payloads
 - Announcements and acceptance waves
 
 Hackathon participation is **open to non-members**. Membership is not a registration requirement.
 
-`membership.CurrentHackathonID` (`sites/backend/internal/membership/hackathon.go`) is the single definition of “the current edition”: an in-progress event if one exists, otherwise the newest edition whose status is not `draft` or `announced`. Drafting next year must not retarget memberships, portal gates, or club check-in.
+`membership.CurrentHackathonID` (`apps/api/internal/membership/hackathon.go`) is the single definition of “the current edition”: an in-progress event if one exists, otherwise the newest edition whose status is not `draft` or `announced`. Drafting next year must not retarget memberships, portal gates, or club check-in.
 
 ## Request path (mainweb)
 
-1. Next.js App Router in `sites/mainweb`.
+1. Next.js App Router in `apps/web`.
 2. `proxy.ts` sets Cache-Control (private `no-store` on authenticated prefixes). It does not mint ETags.
 3. The browser calls `/api/rpc/*` with generated Connect clients (`lib/rpc/client.tsx`). The Next route (`lib/rpc/forward.ts`) forwards the call to the private Go service under `/rpc` and nothing else, with the identity headers (`x-query-*`: the Auth.js session token, the judging guest cookie, the client IP resolved from `X-Forwarded-For`) that only the Next server sets. Server components call Go the same way (`lib/rpc/server.ts`; `lib/rpc/public.ts` for prerendered pages).
-4. In Go (`sites/backend/internal/rpc`), the interceptors run outermost first: metrics, failures, authenticate (reads the session row the header names), the guards (flood and rate limits, input size cap and markup scrub, cache eviction after a write), then authorize and request validation (protovalidate).
+4. In Go (`apps/api/internal/rpc`), the interceptors run outermost first: metrics, failures, authenticate (reads the session row the header names), the guards (flood and rate limits, input size cap and markup scrub, cache eviction after a write), then authorize and request validation (protovalidate).
 5. Every method carries an access option in `packages/contract/proto/query/v1/options.proto`. The server refuses to start when one does not.
 6. The access levels are `ACCESS_PUBLIC`, `ACCESS_SIGNED_IN`, `ACCESS_SCANNER`, `ACCESS_PROJECT_LEADER`, `ACCESS_ADMIN`, `ACCESS_SUPER_ADMIN` and `ACCESS_INTERNAL` (served under `/internal`, to the Next server only). `ACCESS_SCANNER`, `ACCESS_PROJECT_LEADER`, `ACCESS_ADMIN` and `ACCESS_SUPER_ADMIN` are the role gates. There is no access level that skips a role check.
 
@@ -138,7 +138,7 @@ The same path as a sequence. Public methods run the flood guard and the public r
 sequenceDiagram
   autonumber
   participant B as Browser
-  participant N as Next.js (sites/mainweb)
+  participant N as Next.js (apps/web)
   participant F as /api/rpc (lib/rpc/forward.ts)
   participant G as Go interceptors
   participant H as Service handler
@@ -161,7 +161,7 @@ sequenceDiagram
 
 ## Auth
 
-NextAuth v5 (`next-auth@5` beta) with a **database session** strategy: its adapter (`packages/auth/src/adapter.ts`) stores users, accounts, sessions and verification tokens through the Go `AuthService` (`packages/contract/proto/query/v1/authjs.proto`, `sites/backend/internal/rpc/authjs`). With no `BACKEND_URL` it falls back to JWT.
+NextAuth v5 (`next-auth@5` beta) with a **database session** strategy: its adapter (`packages/auth/src/adapter.ts`) stores users, accounts, sessions and verification tokens through the Go `AuthService` (`packages/contract/proto/query/v1/authjs.proto`, `apps/api/internal/rpc/authjs`). With no `BACKEND_URL` it falls back to JWT.
 
 Providers:
 
@@ -169,11 +169,11 @@ Providers:
 - Discord (only if both client id and secret are set; `identify email` scope, verified email only, no roles)
 - Email 6-digit code via nodemailer (CSPRNG, 10-minute TTL, previous codes deleted)
 
-On every successful sign-in, `membership.LinkPaidPaymentByVerifiedEmail` (`sites/backend/internal/membership/grant.go`) claims a paid-but-unlinked Stripe payment for that verified address and grants membership. Failures are swallowed so a membership glitch cannot block login.
+On every successful sign-in, `membership.LinkPaidPaymentByVerifiedEmail` (`apps/api/internal/membership/grant.go`) claims a paid-but-unlinked Stripe payment for that verified address and grants membership. Failures are swallowed so a membership glitch cannot block login.
 
 ## Payments
 
-Stripe Checkout and Payment Intents both exist. Amounts are defined in Go (`sites/backend/internal/membership/pricing.go`), which checks them on the claim paths; `sites/mainweb/lib/pricing.ts` only labels them in the UI:
+Stripe Checkout and Payment Intents both exist. Amounts are defined in Go (`apps/api/internal/membership/pricing.go`), which checks them on the claim paths; `apps/web/lib/pricing.ts` only labels them in the UI:
 
 | Product | Cents |
 | --- | --- |
@@ -181,18 +181,18 @@ Stripe Checkout and Payment Intents both exist. Amounts are defined in Go (`site
 | Bootcamp add-on (on top of membership) | `1000` ($10) |
 | Max charge treated as membership | `10000` |
 
-The webhook is `sites/mainweb/app/(portal)/api/webhooks/stripe/route.ts`. Linking can also happen from the portal (`StripeService.LinkAccount`, `StripeService.AttemptAutoLink`) and at sign-in.
+The webhook is `apps/web/app/(portal)/api/webhooks/stripe/route.ts`. Linking can also happen from the portal (`StripeService.LinkAccount`, `StripeService.AttemptAutoLink`) and at sign-in.
 
 ## Caching
 
-`sites/backend/internal/cache` is an **in-memory TTL cache** per Go process. Role and ban lookups are cached for a minute (`internal/auth/store.go`). A write method names the key patterns it evicts in its `evicts` option (`options.proto`), and a successful call deletes them; a write with none evicts nothing. Cloud Run concurrency 80 shares one cache within an instance.
+`apps/api/internal/cache` is an **in-memory TTL cache** per Go process. Role and ban lookups are cached for a minute (`internal/auth/store.go`). A write method names the key patterns it evicts in its `evicts` option (`options.proto`), and a successful call deletes them; a write with none evicts nothing. Cloud Run concurrency 80 shares one cache within an instance.
 
 ### Shared Redis (optional)
 
-With `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` set on the Go service (`sites/backend/internal/upstash`), two things become shared across its Cloud Run instances. Unset, nothing below applies and behaviour is the in-memory one above.
+With `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` set on the Go service (`apps/api/internal/upstash`), two things become shared across its Cloud Run instances. Unset, nothing below applies and behaviour is the in-memory one above.
 
-- **Cache invalidation.** Values stay in each instance's memory (they hold Dates and are read synchronously in ~60 places, so they are not stored in Redis). A `delete` or `deletePattern` is also appended to a Redis stream (`query:<prefix>:cache:inv`); every instance polls it every 2 seconds and applies the same delete. A write on one instance is visible on all within about 2 seconds, and async reads (`getOrSet`) catch up first if an instance has not polled lately. TTLs still bound everything else. Code: `sites/backend/internal/cache/bus.go`.
-- **Rate limits.** `ratelimit.Shared` (`sites/backend/internal/ratelimit/shared.go`) counts in Redis (fixed window, key `query:<prefix>:rl:<id>:<window>`) instead of per instance. It guards the low-volume abuse-prone endpoints (interest, draft saves, points code, judging invite, announcement test send, the sign-in code limits, and the resume and bootcamp file routes). The per-call limiter and flood guard stay in memory. `<prefix>` is `CACHE_PREFIX`, else the Cloud Run service name.
+- **Cache invalidation.** Values stay in each instance's memory (they hold Dates and are read synchronously in ~60 places, so they are not stored in Redis). A `delete` or `deletePattern` is also appended to a Redis stream (`query:<prefix>:cache:inv`); every instance polls it every 2 seconds and applies the same delete. A write on one instance is visible on all within about 2 seconds, and async reads (`getOrSet`) catch up first if an instance has not polled lately. TTLs still bound everything else. Code: `apps/api/internal/cache/bus.go`.
+- **Rate limits.** `ratelimit.Shared` (`apps/api/internal/ratelimit/shared.go`) counts in Redis (fixed window, key `query:<prefix>:rl:<id>:<window>`) instead of per instance. It guards the low-volume abuse-prone endpoints (interest, draft saves, points code, judging invite, announcement test send, the sign-in code limits, and the resume and bootcamp file routes). The per-call limiter and flood guard stay in memory. `<prefix>` is `CACHE_PREFIX`, else the Cloud Run service name.
 - **Not in Redis:** sessions, tokens, secrets, cached rows. The role cache is in the process cache, so it gains cross-instance invalidation once a role change deletes its key.
 
 **Failure mode.** Every Redis call has a 250 ms timeout and no retries. On error or timeout, rate limits fall back to the in-memory limiter (fail open) and the cache keeps working per instance; after a failed poll the instance drops its whole cache once Redis returns, since it may have missed deletes. One `[Redis] ... falling back to in-memory` line is logged per minute at most. The site never depends on Redis being up.
@@ -203,10 +203,10 @@ With `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` set on the Go servi
 
 | Surface | Where it runs | Output |
 | --- | --- | --- |
-| `sites/mainweb` | Firebase App Hosting / Cloud Run (`apphosting.yaml`) | Next `standalone` |
-| `sites/backend` | Cloud Run service `query-backend`, private: only mainweb's runtime service account may call it (`deploy-backend` job in `.github/workflows/ci.yml`; see [Deployment](./operations/deployment.md#go-backend--cloud-run)) | Go container image (`sites/backend/Dockerfile`: `/server`, `/queryctl`) |
-| `sites/hacklytics2027` | Firebase Hosting target `hacklytics` | Astro static build (`astro build` writes `out/`) |
-| `sites/hacklytics2026` | Not built or deployed by CI (archived, kept in the repo) | Astro static output (`astro build` writes `out/`) |
+| `apps/web` | Firebase App Hosting / Cloud Run (`apphosting.yaml`) | Next `standalone` |
+| `apps/api` | Cloud Run service `query-backend`, private: only mainweb's runtime service account may call it (`deploy-backend` job in `.github/workflows/ci.yml`; see [Deployment](./operations/deployment.md#go-backend--cloud-run)) | Go container image (`apps/api/Dockerfile`: `/server`, `/queryctl`) |
+| `apps/hacklytics-2027` | Firebase Hosting target `hacklytics` | Astro static build (`astro build` writes `out/`) |
+| `apps/hacklytics-2026` | Not built or deployed by CI (archived, kept in the repo) | Astro static output (`astro build` writes `out/`) |
 
 The event site does not talk to the database. Interest and registration live on the portal; the marketing site links to `/login?callbackUrl=/hacklytics`.
 

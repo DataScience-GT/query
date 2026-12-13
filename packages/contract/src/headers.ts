@@ -1,5 +1,5 @@
 // Names the Next server and the Go service agree on. Go's copy of the header
-// names is sites/backend/internal/auth/headers.go, and a Go test fails when the
+// names is apps/api/internal/auth/headers.go, and a Go test fails when the
 // two differ.
 
 /** The Auth.js session token. Go reads the session row it names. */

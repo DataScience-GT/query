@@ -8,15 +8,15 @@ Sessions themselves are `event` rows with `kind` set to `bootcamp`, carrying `bo
 
 | Piece | Path |
 | --- | --- |
-| Table (metadata only) | `sites/backend/db/migrations/00001_baseline.sql` (`bootcamp_workshop`) |
-| API | `BootcampService` in `packages/contract/proto/query/v1/bootcamp.proto`, handler `sites/backend/internal/rpc/bootcamp/bootcamp.go`, SQL `sites/backend/db/queries/bootcamp.sql` (`Workshops`, `AdminWorkshops`, `CreateWorkshop`, `UpdateWorkshop`, `UpsertSession`, `SetPublished`) |
-| Upload / serve / clear one ZIP | `sites/mainweb/app/(portal)/api/bootcamp/materials/[workshopId]/[kind]/route.ts`, which forwards to Go's `/files/bootcamp/:workshopId/:kind` (`Files.Upload`, `Download` and `Clear` in `sites/backend/internal/rpc/bootcamp/files.go`, mounted in `sites/backend/cmd/server/routes_bootcamp.go`) |
-| Delete a workshop | `sites/mainweb/app/(portal)/api/bootcamp/materials/[workshopId]/route.ts`, forwarded to `Files.DeleteWorkshop` |
+| Table (metadata only) | `apps/api/db/migrations/00001_baseline.sql` (`bootcamp_workshop`) |
+| API | `BootcampService` in `packages/contract/proto/query/v1/bootcamp.proto`, handler `apps/api/internal/rpc/bootcamp/bootcamp.go`, SQL `apps/api/db/queries/bootcamp.sql` (`Workshops`, `AdminWorkshops`, `CreateWorkshop`, `UpdateWorkshop`, `UpsertSession`, `SetPublished`) |
+| Upload / serve / clear one ZIP | `apps/web/app/(portal)/api/bootcamp/materials/[workshopId]/[kind]/route.ts`, which forwards to Go's `/files/bootcamp/:workshopId/:kind` (`Files.Upload`, `Download` and `Clear` in `apps/api/internal/rpc/bootcamp/files.go`, mounted in `apps/api/cmd/server/routes_bootcamp.go`) |
+| Delete a workshop | `apps/web/app/(portal)/api/bootcamp/materials/[workshopId]/route.ts`, forwarded to `Files.DeleteWorkshop` |
 | ZIP rules (signature, cap, names) | `zipBody`, `uploadedFileName` and `downloadName` in `files.go` |
 | Download rule | `canDownload` in `files.go` |
 | Caller lookup | `Files.caller` in `files.go` (the session through `auth.Store`) |
-| Bucket client | `sites/backend/internal/rpc/bootcamp/gcs.go` |
-| Member table / staff modal | `sites/mainweb/components/portal/BootcampMaterialsTable.tsx`, `BootcampWorkshopModal.tsx` |
+| Bucket client | `apps/api/internal/rpc/bootcamp/gcs.go` |
+| Member table / staff modal | `apps/web/components/portal/BootcampMaterialsTable.tsx`, `BootcampWorkshopModal.tsx` |
 
 ## Who can download a file
 
@@ -50,4 +50,4 @@ An upload and a removal of the same file can race, because the object write and 
 
 ## Legacy table
 
-`bootcamp_material` (#390's per-event handouts) was dropped in November 2026 and is not in the goose baseline (`sites/backend/db/migrations/00001_baseline.sql`); nothing had read or written it since `bootcamp_workshop` replaced it.
+`bootcamp_material` (#390's per-event handouts) was dropped in November 2026 and is not in the goose baseline (`apps/api/db/migrations/00001_baseline.sql`); nothing had read or written it since `bootcamp_workshop` replaced it.

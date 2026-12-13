@@ -15,7 +15,7 @@ Both are rows in the `event` table, told apart by `kind`, which is `club` or `bo
 | `/scan/club` and `/admin/attendees` pickers | Both, in separate groups, because officers work the door at both |
 | `/club` history and `MyStats` | Both. History labels bootcamp sessions |
 
-- `/bootcamp` (`sites/mainweb/app/bootcamp/page.tsx`) lists the current term's sessions (`currentTerm()`), up to 30, split into upcoming and past. It is a server page revalidated every 300 seconds, reading the sessions from Go (`PublicSiteService.BootcampSessions`, through `lib/bootcamp-sessions.server.ts`; [what happens when Go does not answer](../sites/mainweb.md#public-routes)). The summary row comes from `bootcampSummary` in `lib/public-events.ts`: next session, time and room; or the last session once all have passed; or the planned start date and room before any are posted.
+- `/bootcamp` (`apps/web/app/bootcamp/page.tsx`) lists the current term's sessions (`currentTerm()`), up to 30, split into upcoming and past. It is a server page revalidated every 300 seconds, reading the sessions from Go (`PublicSiteService.BootcampSessions`, through `lib/bootcamp-sessions.server.ts`; [what happens when Go does not answer](../apps/web.md#public-routes)). The summary row comes from `bootcampSummary` in `lib/public-events.ts`: next session, time and room; or the last session once all have passed; or the planned start date and room before any are posted.
 - `/bootcamp` shows the syllabus only when the term has no sessions, and always shows a "Join in the portal" link to `/club/bootcamp` for the $10 add-on.
 - Sessions from earlier terms do not appear on either public page.
 
@@ -101,7 +101,7 @@ Every write that changes an event or a check-in clears `event*` cache keys.
 
 | Route | What |
 | --- | --- |
-| `/events` | Public. Server-rendered from Go (`PublicSiteService.Events`), revalidated every 300 seconds; [what happens when Go does not answer](../sites/mainweb.md#public-routes). Club events only (no bootcamp sessions). The next 20 events from the start of today in Eastern time, then the last 20 with their attendance. The QR code is never sent. Shows "Full" when the cap is reached |
+| `/events` | Public. Server-rendered from Go (`PublicSiteService.Events`), revalidated every 300 seconds; [what happens when Go does not answer](../apps/web.md#public-routes). Club events only (no bootcamp sessions). The next 20 events from the start of today in Eastern time, then the last 20 with their attendance. The QR code is never sent. Shows "Full" when the cap is reached |
 | `/checkin` | Any signed-in user. Opens the camera scanner and shows their count. Signed-out visitors are sent to `/login` and back |
 | `/club` | Member hub with the same scanner and the member's own pass QR |
 | `/admin` | Staff event list: create, edit, toggle, QR modal, attendance modal |
@@ -112,7 +112,7 @@ The scanner hook (`components/portal/EventCheckIn.tsx`) also recognises a hackat
 
 ## Data
 
-Tables `event` and `event_check_in`, defined in `sites/backend/db/migrations/00001_baseline.sql`; queries in `sites/backend/db/queries/club_event.sql`.
+Tables `event` and `event_check_in`, defined in `apps/api/db/migrations/00001_baseline.sql`; queries in `apps/api/db/queries/club_event.sql`.
 
 | Table | Key columns |
 | --- | --- |
@@ -125,8 +125,8 @@ The check-in count is `count(*)` of `event_check_in` rows, taken under the event
 
 | What | Where |
 | --- | --- |
-| Service | `packages/contract/proto/query/v1/club_event.proto`, `sites/backend/internal/rpc/clubevent/` (`clubevent.go`, `read.go`, `metrics.go`), queries in `sites/backend/db/queries/club_event.sql` |
-| Eastern day helper | `StartOfEasternDay` in `sites/backend/internal/jstime/eastern.go` (the site's copy is `startOfEasternDay` in `sites/mainweb/lib/eastern-time.ts`) |
-| Public page | `sites/mainweb/app/events/page.tsx`, `sites/mainweb/lib/rpc/public.ts`; Go side `packages/contract/proto/query/v1/public_site.proto`, `sites/backend/internal/rpc/publicsite/` |
-| Components | `sites/mainweb/components/portal/EventCheckIn.tsx`, `EventQR.tsx`, `EventFormModal.tsx`, `EventAttendanceModal.tsx`, `EventOptions.tsx`, `ClubScannerTab.tsx`, `ClubAttendanceMetrics.tsx` |
-| Tests | `sites/backend/internal/rpc/clubevent/` (`door_test.go`, `events_test.go`, `metrics_test.go`, `access_test.go`), `sites/backend/internal/jstime/eastern_test.go` |
+| Service | `packages/contract/proto/query/v1/club_event.proto`, `apps/api/internal/rpc/clubevent/` (`clubevent.go`, `read.go`, `metrics.go`), queries in `apps/api/db/queries/club_event.sql` |
+| Eastern day helper | `StartOfEasternDay` in `apps/api/internal/jstime/eastern.go` (the site's copy is `startOfEasternDay` in `apps/web/lib/eastern-time.ts`) |
+| Public page | `apps/web/app/events/page.tsx`, `apps/web/lib/rpc/public.ts`; Go side `packages/contract/proto/query/v1/public_site.proto`, `apps/api/internal/rpc/publicsite/` |
+| Components | `apps/web/components/portal/EventCheckIn.tsx`, `EventQR.tsx`, `EventFormModal.tsx`, `EventAttendanceModal.tsx`, `EventOptions.tsx`, `ClubScannerTab.tsx`, `ClubAttendanceMetrics.tsx` |
+| Tests | `apps/api/internal/rpc/clubevent/` (`door_test.go`, `events_test.go`, `metrics_test.go`, `access_test.go`), `apps/api/internal/jstime/eastern_test.go` |

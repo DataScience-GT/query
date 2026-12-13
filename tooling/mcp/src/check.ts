@@ -50,7 +50,7 @@ const GUARD = resolve(ROOT, "tooling/scripts/src/guard-local.ts");
 
 /**
  * Runs the repo's own guard, the one `pnpm test` runs first. It also reads the
- * root .env, sites/mainweb/.env and .env.local, which Next and the Go tools load,
+ * root .env, apps/web/.env and .env.local, which Next and the Go tools load,
  * so a remote URL in a file is caught as well as one in the environment.
  * `guardFile` is a parameter so a test can run a copy rooted in a temp folder.
  */

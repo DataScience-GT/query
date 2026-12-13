@@ -1,6 +1,6 @@
 /**
  * The theme CSS of a new edition: the token blocks of the latest edition's
- * theme. The kit's theme contract (docs/sites/event-kit.md) is the set of
+ * theme. The kit's theme contract (docs/apps/event-kit.md) is the set of
  * custom properties those blocks define, once for night and once for day, so
  * a new edition starts with every one the kit asks for.
  */

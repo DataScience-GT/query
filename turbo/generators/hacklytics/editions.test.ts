@@ -10,7 +10,7 @@ const years = listEditions(root);
 const latestYear = Math.max(...years);
 
 describe("the latest edition, loaded through the kit", () => {
-  it("lists the editions in sites/, oldest first", () => {
+  it("lists the editions in apps/, oldest first", () => {
     expect(years).toEqual([...years].sort((a, b) => a - b));
     expect(years.length).toBeGreaterThan(0);
   });
@@ -44,7 +44,7 @@ describe("the latest edition, loaded through the kit", () => {
         packageJson: readFileSync(`${root}${edition.dir}/package.json`, "utf8"),
       },
     );
-    expect(plan.siteName).toBe(`hacklytics${next}`);
+    expect(plan.siteName).toBe(`hacklytics-${next}`);
     expect(plan.core).toContain(`"year": ${next}`);
     expect(plan.core).not.toContain(edition.timeZone);
     expect(plan.imports).toContain("@query/core");

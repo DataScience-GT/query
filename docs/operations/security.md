@@ -20,18 +20,18 @@ Roles are rows, not JWT claims.
 | Access level (`options.proto`) | Who |
 | --- | --- |
 | `ACCESS_SIGNED_IN` | Any `user` |
-| `ACCESS_SCANNER` | Any active `admin` including `volunteer`. Hackathon-scoped methods also call `Desk.RequireHackathonScanner` (`sites/backend/internal/checkin/desk.go`), which refuses a `volunteer` who is not checked in for that edition |
+| `ACCESS_SCANNER` | Any active `admin` including `volunteer`. Hackathon-scoped methods also call `Desk.RequireHackathonScanner` (`apps/api/internal/checkin/desk.go`), which refuses a `volunteer` who is not checked in for that edition |
 | `ACCESS_ADMIN` | Active admin whose role is **not** `volunteer` |
 | `ACCESS_SUPER_ADMIN` | `super_admin` |
 | `ACCESS_PROJECT_LEADER` | Active `project_leader` or staff |
 
 Volunteers can staff check-in desks. They cannot delete editions, grant memberships, or pass `ACCESS_ADMIN`. A volunteer cannot check in a judge row or a hacker pass that is their own (`checkin.AssertNotSelfCheckIn`), and every judge and volunteer check-in is audited with its method (`scan` or `manual`); an undo logs the previous actor and time, because it clears the stamp.
 
-Draft hackathons are staff-only. Public child reads (events, projects, results) call `hackathoncontent.RequireVisible` (`sites/backend/internal/rpc/hackathoncontent`) and answer `not_found` (not `permission_denied`) so existence is not leaked.
+Draft hackathons are staff-only. Public child reads (events, projects, results) call `hackathoncontent.RequireVisible` (`apps/api/internal/rpc/hackathoncontent`) and answer `not_found` (not `permission_denied`) so existence is not leaked.
 
 ## Input
 
-`guard.Scrub` (`sites/backend/internal/guard/scrub.go`), run by the guards interceptor on every method whose input is not an upload:
+`guard.Scrub` (`apps/api/internal/guard/scrub.go`), run by the guards interceptor on every method whose input is not an upload:
 
 - Rejects dangerous tags, inline handlers, `javascript:` URIs
 - Does **not** rewrite HTML (rewriting ate prose like `loss<threshold`)
@@ -41,11 +41,11 @@ Draft hackathons are staff-only. Public child reads (events, projects, results) 
 
 Uploads use a 2MB cap and skip recursive scrub so base64 images survive.
 
-SQL is parameterized: every query is a sqlc-generated function over pgx in `sites/backend/db/queries`. Do not concatenate SQL.
+SQL is parameterized: every query is a sqlc-generated function over pgx in `apps/api/db/queries`. Do not concatenate SQL.
 
 ## Rate limits and DDoS
 
-In-process token buckets (`sites/backend/internal/ratelimit`, applied by the guards interceptor in `internal/rpc/guards.go`):
+In-process token buckets (`apps/api/internal/ratelimit`, applied by the guards interceptor in `internal/rpc/guards.go`):
 
 - Public vs authenticated configs (`ratelimit.Public`, `ratelimit.Authenticated`)
 - Signed-in callers are keyed by **user id**, not NAT IP (a 2000-person venue shares one address)
@@ -53,7 +53,7 @@ In-process token buckets (`sites/backend/internal/ratelimit`, applied by the gua
 - Violation backoff decays after 10 minutes of good behavior so one bad afternoon does not lock someone for the event
 - Stores are capped and swept so they cannot grow without bound
 
-`TRUSTED_PROXY_HOPS` (read by `sites/mainweb/lib/rpc/client-ip.ts`, which hands Go the resolved address) must match the number of proxies that append `X-Forwarded-For`. Wrong hops = spoofable IP or everyone sharing the load balancer’s address.
+`TRUSTED_PROXY_HOPS` (read by `apps/web/lib/rpc/client-ip.ts`, which hands Go the resolved address) must match the number of proxies that append `X-Forwarded-For`. Wrong hops = spoofable IP or everyone sharing the load balancer’s address.
 
 ## HTTP
 
@@ -73,14 +73,14 @@ Cloud Run admits any identity with `run.routes.invoke`, which includes every pro
 
 ## Payments
 
-- Amounts come from `sites/backend/internal/membership/pricing.go`, not the client
+- Amounts come from `apps/api/internal/membership/pricing.go`, not the client
 - Webhook and reconcile ignore charges above `MaxMembershipChargeCents`
 - One `user_account_link` per user and per payment (unique indexes) so double-tab linking cannot double-renew
 - Membership grant is server-side after a verified email or a verified Stripe customer email
 
 ## Audit
 
-`audit_logs` stores `action`, optional `userId`, `resourceId`, JSON metadata, and `security_severity` (`info` / `warn` / `critical`). The Go service only writes them (`sites/backend/internal/audit` for admin actions, `internal/guard` for rate-limit and oversized-input events; routine rows are pruned, critical ones kept longer). No RPC or page lists them, so read the table directly. The guards append the security events.
+`audit_logs` stores `action`, optional `userId`, `resourceId`, JSON metadata, and `security_severity` (`info` / `warn` / `critical`). The Go service only writes them (`apps/api/internal/audit` for admin actions, `internal/guard` for rate-limit and oversized-input events; routine rows are pruned, critical ones kept longer). No RPC or page lists them, so read the table directly. The guards append the security events.
 
 ## Secrets
 

@@ -184,8 +184,8 @@ describe("run_check local-services guard", () => {
   it("refuses a remote URL that only an env file holds", () => {
     for (const file of [
       ".env",
-      "sites/mainweb/.env",
-      "sites/mainweb/.env.local",
+      "apps/web/.env",
+      "apps/web/.env.local",
     ]) {
       const { dir, guard } = sandbox({ [file]: remote });
       try {

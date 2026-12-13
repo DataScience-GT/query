@@ -6,7 +6,7 @@ Club event attendance is separate and carries no points: see [Club events](./eve
 
 ## There is no balance column
 
-A balance is always computed from rows that explain it (tables in `sites/backend/db/migrations/00001_baseline.sql`, sums in `sites/backend/internal/points/balances.go` and `points.go`):
+A balance is always computed from rows that explain it (tables in `apps/api/db/migrations/00001_baseline.sql`, sums in `apps/api/internal/points/balances.go` and `points.go`):
 
 ```
 earned    = sum(hackathon_event_attendee.points_awarded) + sum(hackathon_point_adjustment.delta)
@@ -42,7 +42,7 @@ flowchart TD
 
 | Rule | Value | Where |
 | --- | --- | --- |
-| Code alphabet | `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (no 0, 1, I, L, O) | `CodeAlphabet` in `sites/backend/internal/points/codes.go` |
+| Code alphabet | `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (no 0, 1, I, L, O) | `CodeAlphabet` in `apps/api/internal/points/codes.go` |
 | Code length | 6. Input is uppercased and spaces and dashes are stripped | `NormalizeCode` |
 | Window | Opens 15 minutes before start, closes at end time | `selfCheckInLead`, `SelfCheckInWindow` |
 | Gap between events | 30 minutes | `GapBetweenEvents` in `attendance.go` |
@@ -51,21 +51,21 @@ flowchart TD
 
 Meals are exempt from the overlap and gap rules, and a meal does not block other events either. The rest of the rule: an event that overlaps one the person already attended in time is refused (`overlap`); any other event within 30 minutes of their last check-in is refused (`too_soon`) with a message that says how many minutes remain. Staff are told to remove the earlier check-in first if it was a mistake.
 
-Codes are issued by staff through `HackathonCheckInService` (`sites/backend/internal/rpc/hackathoncheckin/events.go`): `CreateEvent` and `UpdateEvent` assign one automatically when `selfCheckIn` is on, `GenerateEventCheckInCode` and `ClearEventCheckInCode` (admin) rotate or remove it, and `GetEventCheckInCode` (scanner) reads it. `AssignCode` (`internal/points/codes.go`) retries up to 5 times on a collision, since codes are unique per hackathon among non-null values.
+Codes are issued by staff through `HackathonCheckInService` (`apps/api/internal/rpc/hackathoncheckin/events.go`): `CreateEvent` and `UpdateEvent` assign one automatically when `selfCheckIn` is on, `GenerateEventCheckInCode` and `ClearEventCheckInCode` (admin) rotate or remove it, and `GetEventCheckInCode` (scanner) reads it. `AssignCode` (`internal/points/codes.go`) retries up to 5 times on a collision, since codes are unique per hackathon among non-null values.
 
 ### Other ways to be checked in
 
-Staff check people in without a code through the scanner-gated methods of `HackathonCheckInService` (`sites/backend/internal/rpc/hackathoncheckin/hackathoncheckin.go`). `ScanParticipantPass` records method `scan`. `Admit` and `ManualEventCheckIn` record `manual`. All call the same `RecordEventAttendance`, so the overlap and gap rules apply to them too. All three refuse an event that has already ended; `ManualEventCheckIn`'s message says to credit the person with a points adjustment instead.
+Staff check people in without a code through the scanner-gated methods of `HackathonCheckInService` (`apps/api/internal/rpc/hackathoncheckin/hackathoncheckin.go`). `ScanParticipantPass` records method `scan`. `Admit` and `ManualEventCheckIn` record `manual`. All call the same `RecordEventAttendance`, so the overlap and gap rules apply to them too. All three refuse an event that has already ended; `ManualEventCheckIn`'s message says to credit the person with a points adjustment instead.
 
 A pass scan and `Admit` also do the registration-desk job: the first scan moves an `approved` participant to `checked_in` in the same transaction as the attendance row. That status is what later unlocks codes, the store and project submission. Each attendee row stores the `method` and `checked_in_by_id`.
 
 ### Rule-break flags
 
-A refused check-in rolls its transaction back, so the attempt is written afterwards, outside it, by `checkin.FlaggingRuleBreaks` (`sites/backend/internal/checkin/flags.go`). Rows go to `hackathon_check_in_flag`, deduplicated on `(participant, event, conflict event)` with an `attempts` counter. A dismissed flag stays dismissed but keeps counting. Flags are for organisers and judging: they reach staff through `JudgingAdminService.ListEntries` and `JudgingResultsService.List`, judges see only a boolean, and hackers never see them. Writing the flag is best effort; a failure is logged and the person at the door still gets the normal refusal. Admins clear flags with `JudgingAdminService.DismissCheckInFlag`. See [Judging setup](../judging/setup.md) and [Judging day](../judging/judging-day.md).
+A refused check-in rolls its transaction back, so the attempt is written afterwards, outside it, by `checkin.FlaggingRuleBreaks` (`apps/api/internal/checkin/flags.go`). Rows go to `hackathon_check_in_flag`, deduplicated on `(participant, event, conflict event)` with an `attempts` counter. A dismissed flag stays dismissed but keeps counting. Flags are for organisers and judging: they reach staff through `JudgingAdminService.ListEntries` and `JudgingResultsService.List`, judges see only a boolean, and hackers never see them. Writing the flag is best effort; a failure is logged and the person at the door still gets the normal refusal. Admins clear flags with `JudgingAdminService.DismissCheckInFlag`. See [Judging setup](../judging/setup.md) and [Judging day](../judging/judging-day.md).
 
 ## Methods
 
-`PointsService` (`packages/contract/proto/query/v1/points.proto`, handlers in `sites/backend/internal/rpc/points/`). The method name carries the group: `My*`, `Admin*` and `Store*`.
+`PointsService` (`packages/contract/proto/query/v1/points.proto`, handlers in `apps/api/internal/rpc/points/`). The method name carries the group: `My*`, `Admin*` and `Store*`.
 
 ### Hacker (`My*`, `me.go`)
 
@@ -139,9 +139,9 @@ Store visibility lives on the edition: `hackathon.store_catalog_visible`, `store
 
 | What | Where |
 | --- | --- |
-| Service | `packages/contract/proto/query/v1/points.proto`, `sites/backend/internal/rpc/points/` |
-| Rules and math | `sites/backend/internal/points/` (`attendance.go`, `balances.go`, `codes.go`, `points.go`) |
-| Flags | `sites/backend/internal/checkin/flags.go` |
-| SQL | `sites/backend/db/queries/points.sql`, `points_rpc.sql`, `checkin.sql` |
-| Schema | `sites/backend/db/migrations/00001_baseline.sql` |
-| Tests | `sites/backend/internal/points/` (`points_test.go`, `attendance_test.go`, `balances_test.go`), `sites/backend/internal/rpc/points/` (`me_test.go`, `sale_test.go`, `catalog_test.go`, `admin_test.go`), `sites/backend/internal/checkin/` (`flags_test.go`, `flags_read_test.go`), `sites/mainweb/components/admin/hackathons/points/pass.test.ts`, `components/hackathon/points/format.test.ts` |
+| Service | `packages/contract/proto/query/v1/points.proto`, `apps/api/internal/rpc/points/` |
+| Rules and math | `apps/api/internal/points/` (`attendance.go`, `balances.go`, `codes.go`, `points.go`) |
+| Flags | `apps/api/internal/checkin/flags.go` |
+| SQL | `apps/api/db/queries/points.sql`, `points_rpc.sql`, `checkin.sql` |
+| Schema | `apps/api/db/migrations/00001_baseline.sql` |
+| Tests | `apps/api/internal/points/` (`points_test.go`, `attendance_test.go`, `balances_test.go`), `apps/api/internal/rpc/points/` (`me_test.go`, `sale_test.go`, `catalog_test.go`, `admin_test.go`), `apps/api/internal/checkin/` (`flags_test.go`, `flags_read_test.go`), `apps/web/components/admin/hackathons/points/pass.test.ts`, `components/hackathon/points/format.test.ts` |

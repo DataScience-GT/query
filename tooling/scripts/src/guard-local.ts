@@ -112,7 +112,7 @@ if (import.meta.main) {
   // Each env file is checked on its own, never merged: queryctl and the seeds
   // read the root .env while Next.js reads the web app's files, so a local
   // value in one must not hide a hosted one in another.
-  const web = resolve(root, "sites/mainweb");
+  const web = resolve(root, "apps/web");
   const sources = [
     resolve(root, ".env"),
     resolve(web, ".env"),

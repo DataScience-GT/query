@@ -16,10 +16,10 @@ Member-facing overview — what it is, what members use, current status, and how
 
 | Path | Workspace | Role |
 | --- | --- | --- |
-| `sites/mainweb` | `web` | Public club site + authenticated portal (App Hosting) |
-| `sites/hacklytics2027` | `hacklytics2027` | Hacklytics 2027 marketing site, Astro static build (Firebase Hosting) |
-| `sites/hacklytics2026` | `hacklytics2026` | Archived Hacklytics 2026 site, Astro static output (kept in the repo; CI does not build or deploy it) |
-| `sites/backend` | `@query/backend` | Go service: Connect RPC, file routes, migrations and queries (Cloud Run, private) |
+| `apps/web` | `web` | Public club site + authenticated portal (App Hosting) |
+| `apps/hacklytics-2027` | `hacklytics2027` | Hacklytics 2027 marketing site, Astro static build (Firebase Hosting) |
+| `apps/hacklytics-2026` | `hacklytics2026` | Archived Hacklytics 2026 site, Astro static output (kept in the repo; CI does not build or deploy it) |
+| `apps/api` | `@query/backend` | Go service: Connect RPC, file routes, migrations and queries (Cloud Run, private) |
 | `packages/auth` | `@query/auth` | NextAuth (Google, Discord, email codes) |
 | `packages/core` | `@query/core` | Org, site and time constants shared by every workspace |
 | `packages/contract` | `@query/contract` | Protos and the generated Connect clients mainweb calls Go with |
@@ -39,15 +39,15 @@ flowchart LR
   visitor["Visitors and members (browser)"]
   staff["Admins, scanners, judges (browser)"]
 
-  subgraph web["sites/mainweb (workspace web)"]
+  subgraph web["apps/web (workspace web)"]
     pub["Public pages: / /team /events /projects /history /bootcamp"]
     portal["Portal: /login /dashboard /club /hacklytics /hackathons /judge /submit"]
     admin["Admin: /admin/*"]
     routes["Route handlers: /api/rpc /api/auth /api/webhooks/stripe /api/resume /api/bootcamp/materials"]
   end
 
-  hack["sites/hacklytics2027 (Astro static build)"]
-  go["sites/backend (Go, Connect RPC)"]
+  hack["apps/hacklytics-2027 (Astro static build)"]
+  go["apps/api (Go, Connect RPC)"]
   auth["@query/auth (NextAuth)"]
   pg[("Postgres: Neon or local")]
 
@@ -143,7 +143,7 @@ flowchart TD
 corepack enable
 pnpm install
 docker compose -f docker/compose.yml up -d
-(cd sites/backend && DATABASE_URL=postgresql://postgres:postgres@localhost:5433/neondb \
+(cd apps/api && DATABASE_URL=postgresql://postgres:postgres@localhost:5433/neondb \
   go run ./cmd/queryctl migrate up)
 pnpm dev   # also starts the Go service
 ```
@@ -167,12 +167,12 @@ pnpm build
 ```
 hacklytics2027 (static) ──interest CTA──► mainweb portal
                                               │
-                      sites/backend (Go)  ◄──AuthService──  @query/auth
+                      apps/api (Go)  ◄──AuthService──  @query/auth
                                               │
                                          Neon / local Postgres
 ```
 
-The portal is a route group inside `sites/mainweb`, not a separate app. The event site does not query the database.
+The portal is a route group inside `apps/web`, not a separate app. The event site does not query the database.
 
 Details: [docs/architecture.md](./docs/architecture.md). The club/hackathon split: [docs/architecture.md](./docs/architecture.md#two-products-one-database).
 
