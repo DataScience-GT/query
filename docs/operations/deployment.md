@@ -56,7 +56,9 @@ Migrations run before the service, so new code never starts on the old schema. T
 
 The schema now belongs to the goose migrations in `apps/api/db/migrations` (`queryctl migrate status` lists them), not to `drizzle-kit push`. A schema change is a new migration there.
 
-`00002_indexes.sql` is the first one after the baseline: it adds two indexes the Go queries need and drops three the baseline carried that they do not use, all `CONCURRENTLY`, so it takes no lock that blocks the app. It raises `lock_timeout` to 2 minutes for its own run (a concurrent build waits for older transactions, and the 3s default cancels it) and restores 3s at the end. A cancelled build leaves an invalid index that a rerun would skip: `SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid;`, `DROP INDEX CONCURRENTLY` it, then `queryctl migrate up` again. The Drizzle schema in `packages/db` does not declare these indexes, so a `drizzle-kit push` would drop them again; `db:check` does not compare plain indexes and will not notice.
+`00002_indexes.sql` is the first one after the baseline: it adds two indexes the Go queries need and drops three the baseline carried that they do not use, all `CONCURRENTLY`, so it takes no lock that blocks the app. It raises `lock_timeout` to 2 minutes for its own run (a concurrent build waits for older transactions, and the 3s default cancels it) and restores 3s at the end. A cancelled build leaves an invalid index that a rerun would skip: `SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid;`, `DROP INDEX CONCURRENTLY` it, then `queryctl migrate up` again. Goose is the only thing that creates or drops indexes.
+
+`00003_payment_grant.sql` adds `payment_grant`, one row per Stripe payment whose membership grant has run. The webhook, the confirm call and reconcile each try the insert, and the primary key lets only one succeed. It is expand-only: a new table, no backfill. Payments granted before it have no row.
 
 Google credentials come from Workload Identity Federation: GitHub's OIDC token for the run is traded for the deploy service account's short-lived credential, so no JSON key exists. The job reads two repository variables, `GCP_WORKLOAD_IDENTITY_PROVIDER` and `GCP_DEPLOY_SERVICE_ACCOUNT`. The provider accepts only the `main` branch of `DataScience-GT/query`, so a pull request or a feature branch cannot deploy.
 
@@ -191,15 +193,17 @@ DATABASE_URL=$(gcloud secrets versions access latest --secret DATABASE_URL --pro
 
 Tested on 2026-12-13 against a schema-only dump of production restored on a local Postgres 18 (`pg_dump --schema-only --schema=public`, with Neon's internal `pg_attver` column options stripped). The first run refused on names only: production's constraints carry the `_fk`, `_unique` and `_pk` names of the older `drizzle-kit push` that built it, where the baseline had export's `_fkey`, `_key` and `_pkey`. Every definition matched. The baseline now uses production's names, and adopt, status and up then passed. An image built before that fix, such as `backend:151abc1e`, refuses production.
 
-Adopt last, right before the release: until the merge to main, every App Hosting build of main still runs `drizzle-kit push`, which does not know `goose_db_version`.
+App Hosting builds of `main` do not touch the schema. They have no `DATABASE_URL` and do not run `drizzle-kit`. Run adopt once, before the first `deploy-backend` that expects goose to own the database. After `goose_db_version` records the baseline, a later push applies whatever is pending (`00002_indexes.sql`, `00003_payment_grant.sql`) and leaves the service alone if that migration fails.
 
 ### Release order
 
-1. Go live first: the first deploy, the invoker grant and the adopted database above, plus the one-time setup so the pipeline can run.
-2. Merge `feat/go-backend` into `dev`.
-3. Merge `dev` into `main`. That push starts two things at once: `deploy-backend` (it migrates, which applies `00002_indexes.sql`, and redeploys Go) and the App Hosting build of mainweb, which now has `BACKEND_URL`. Either order is safe because Go was already serving.
+The Go backend is on `main` (it landed through `dev`). What is left is operational, not a merge:
 
-Go first because mainweb with `BACKEND_URL` set forwards the Stripe webhook, cron, judge activation and interest, Discord, bootcamp materials and `/api/rpc` to it. Before Go is reachable and its schema adopted, those answer "Backend unavailable".
+1. The one-time setup so `deploy-backend` can authenticate, plus the invoker grant, if those are not already in place.
+2. `queryctl migrate adopt` on production if `goose_db_version` does not yet record the baseline. Until then `migrate up` refuses the database and the job stops before it touches the service.
+3. A push to `main` then runs `deploy-backend` (migrate, then redeploy Go) and the App Hosting build of mainweb, which has `BACKEND_URL`.
+
+mainweb with `BACKEND_URL` set forwards the Stripe webhook, cron, judge activation and interest, Discord, bootcamp materials and `/api/rpc` to Go. Before Go is reachable and its schema adopted, those answer "Backend unavailable".
 
 To roll Go back, send its traffic to the previous revision: `gcloud run services update-traffic query-backend --project dsgt-website --region us-east4 --to-revisions <revision>=100`. That does not undo a migration. A revision before `query-backend-00004` ran as the App Hosting account, so it keeps working only while that account still has the secret and bucket access it had then.
 

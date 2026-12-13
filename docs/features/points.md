@@ -144,4 +144,4 @@ Store visibility lives on the edition: `hackathon.store_catalog_visible`, `store
 | Flags | `apps/api/internal/checkin/flags.go` |
 | SQL | `apps/api/db/queries/points.sql`, `points_rpc.sql`, `checkin.sql` |
 | Schema | `apps/api/db/migrations/00001_baseline.sql` |
-| Tests | `apps/api/internal/points/` (`points_test.go`, `attendance_test.go`, `balances_test.go`), `apps/api/internal/rpc/points/` (`me_test.go`, `sale_test.go`, `catalog_test.go`, `admin_test.go`), `apps/api/internal/checkin/` (`flags_test.go`, `flags_read_test.go`), `apps/web/components/admin/hackathons/points/pass.test.ts`, `components/hackathon/points/format.test.ts` |
+| Tests | `apps/api/internal/points/` (`points_test.go`, `attendance_test.go`, `balances_test.go`), `apps/api/internal/rpc/points/` (`me_test.go`, `sale_test.go`, `catalog_test.go`, `admin_test.go`), `apps/api/internal/checkin/` (`flags_test.go`, `flags_read_test.go`), `apps/web/components/admin/hackathons/points/__tests__/pass.test.ts`, `apps/web/components/hackathon/points/__tests__/format.test.ts` |

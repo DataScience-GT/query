@@ -196,7 +196,6 @@ SELECT
 FROM admin a
 JOIN "user" u ON u.id = a.user_id
 ORDER BY a.created_at DESC, a.id
-LIMIT 100
 `
 
 type AdminListRow struct {

@@ -115,13 +115,23 @@ export const PACKAGES: Row[] = [
     body: "Small shared component library. Not on the request path.",
     href: "docs/packages/ui.md",
   },
+  {
+    term: "@query/core",
+    body: "Club identity and shared constants, with no dependencies.",
+    href: "docs/packages/core.md",
+  },
+  {
+    term: "@query/event-kit",
+    body: "Typed event config and components for the Hacklytics sites.",
+    href: "docs/apps/event-kit.md",
+  },
 ];
 
 export const REQUEST_PATH: string[] = [
   "The browser calls `/api/rpc/*`. The Next route checks the origin and session, then forwards the call to Go.",
   "Server pages call the Go backend directly with the session attached.",
-  "Go middleware runs in order: input scrubbing, then rate limit and DDoS checks.",
-  "A role gate runs when the service has one. Successful mutations evict cache entries.",
+  "Go runs metrics, then authentication, then the guards (flood, rate limit, input size and markup scrub), then the role check, then protovalidate.",
+  "A write that succeeds evicts the cache keys its method names.",
   "The service queries Postgres through sqlc and returns a typed result.",
 ];
 
@@ -223,6 +233,11 @@ export const HOSTING: Row[] = [
     href: "docs/operations/deployment.md",
   },
   {
+    term: "query-backend",
+    body: "The Go service on Cloud Run. `deploy-backend` in `ci.yml` runs on a push to `main` and applies goose migrations before the new revision starts.",
+    href: "docs/operations/deployment.md",
+  },
+  {
     term: "hacklytics2027",
     body: "Static export on Firebase Hosting. It never talks to the database.",
     href: "docs/apps/hacklytics-2027.md",
@@ -236,8 +251,8 @@ export const HOSTING: Row[] = [
 
 export const BUILD_STEPS: string[] = [
   "`pnpm install`.",
-  "`deploy-backend` runs the goose migrations before the new Go revision starts.",
-  "`pnpm turbo run build --filter=web`, then the static assets are copied into the standalone output.",
+  "`pnpm turbo run build --filter=web`.",
+  "Copy `.next/static` (and `public` if present) into the standalone tree. The build does not touch the database.",
 ];
 
 export const CI: Row[] = [
@@ -249,6 +264,10 @@ export const CI: Row[] = [
   {
     term: "mainweb deploy",
     body: "Not part of `ci.yml`. App Hosting builds from the repo itself, so require the CI check on `main`.",
+  },
+  {
+    term: "Go backend",
+    body: "Go test, Go lint, the contract check and the Docker image are jobs in `ci.yml`. Deploy backend runs only on a push to `main`, after those pass.",
   },
 ];
 
