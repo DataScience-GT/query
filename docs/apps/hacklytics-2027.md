@@ -61,7 +61,7 @@ Everything renders to HTML at build time. Only what needs the browser ships code
 
 The beds are the one place React stays, besides the judge interest form. A click plants a flower, and a bed opens when it scrolls into view, neither of which the static HTML can do. Every plant in a bed opens, in a tint of its own: there are no grey, dormant or unopened plants anywhere on the site.
 
-Flowers open in the portal’s eight flower tints, which `@query/core` exports as `BLOOM_TINTS` (the portal’s bloom pass reads the same table). Only flowers use them: buttons, links and focus stay the one pink. The site uses seven of the eight: the daisy's white has no hue to tell it from grey. Neighbours in a bed are never the same colour at any width, and a flower you plant takes a random one. `src/components/pixel/__tests__/palettes.test.ts` fails if any petal or head colour is grey (HSL saturation under 0.15) or near-black (relative luminance under 0.02), in either theme.
+Flowers open in the portal’s eight flower tints, which `@query/core` exports as `BLOOM_TINTS` (the portal’s bloom pass reads the same table). Only flowers use them: buttons, links and focus stay the one pink. The site uses seven of the eight: the daisy's white has no hue to tell it from grey. Neighbours in a bed are never the same colour at any width, and a flower you plant takes a random one. `apps/hacklytics-2027/src/components/pixel/__tests__/palettes.test.ts` fails if any petal or head colour is grey (HSL saturation under 0.15) or near-black (relative luminance under 0.02), in either theme.
 
 The beds take no props. They do not import `event.config.ts`: an island that imports it bundles all the page copy into the browser.
 
