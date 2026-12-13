@@ -40,7 +40,7 @@ The sampled numbers have a blind spot: no traffic means no data, and the app can
 | `days` | Up to 90 UTC days of probes older than 24 hours: `{ day, probes, up, worstMs }` |
 | `deploy` | `{ sha, committedAt, rollout }` for the newest `main` commit |
 
-Rolling `recent` into `days` is the pure function `applyProbe` in the script, tested in `tooling/scripts/src/uptime-probe.test.ts`. The read side (windows, stale and down rules) is `apps/web/lib/uptime.ts`, tested in `lib/uptime.test.ts`.
+Rolling `recent` into `days` is the pure function `applyProbe` in the script, tested in `tooling/scripts/src/__tests__/uptime-probe.test.ts`. The read side (windows, stale and down rules) is `apps/web/lib/uptime.ts`, tested in `lib/__tests__/uptime.test.ts`.
 
 How the headline uses it:
 
@@ -77,7 +77,7 @@ Calls that ended in the Connect codes `unknown`, `internal`, `data_loss`, `unimp
 
 ### Uptime rule
 
-Instances are summed per bucket first. A five-minute bucket is **up** when every instance's `db_ok` is true and `errors / requests` is under 5%. Uptime % is up minutes divided by minutes with data. The rule is written twice, and the two must agree. Go applies it to each day (`isUp` and the `buckets_up` count in `StatusDays`, with `errorRateLimit`, in `apps/api/internal/status/summary.go` and `db/queries/status.sql`), which gives the `minutes_up` behind the uptime percentages and the 90 day strip. The site applies it to the 24 hour buckets for the headline (`isUp` and `ERROR_RATE_LIMIT` in `apps/web/lib/status.ts`). Tests: `internal/status/summary_test.go` and `lib/status.test.ts`.
+Instances are summed per bucket first. A five-minute bucket is **up** when every instance's `db_ok` is true and `errors / requests` is under 5%. Uptime % is up minutes divided by minutes with data. The rule is written twice, and the two must agree. Go applies it to each day (`isUp` and the `buckets_up` count in `StatusDays`, with `errorRateLimit`, in `apps/api/internal/status/summary.go` and `db/queries/status.sql`), which gives the `minutes_up` behind the uptime percentages and the 90 day strip. The site applies it to the 24 hour buckets for the headline (`isUp` and `ERROR_RATE_LIMIT` in `apps/web/lib/status.ts`). Tests: `internal/status/summary_test.go` and `lib/__tests__/status.test.ts`.
 
 ### Current status
 
@@ -202,4 +202,4 @@ See [Admin tools](./admin.md).
 | External probe | `.github/workflows/uptime.yml`, `tooling/scripts/src/uptime-probe.ts`, `apps/web/app/api/ping/route.ts` |
 | Status samples | `apps/api/internal/status/recorder.go`, `db/queries/status.sql`, table from the goose migrations |
 | Stack and rules | `monitoring/` (`prometheus.yml`, `rules/payments.yml`, `rules/hackathon.yml`, `grafana/dashboards/dsgt-portal.json`, `README.md`) |
-| Tests | `apps/api/internal/metrics/` (`latency_test.go`, `gauges_test.go`, `observe_test.go`), `cmd/server/routes_metrics_test.go`, `apps/api/internal/status/` (`recorder_test.go`, `summary_test.go`), `internal/rpc/status/status_test.go`, `lib/status.test.ts`, `lib/uptime.test.ts`, `app/status/load.test.ts`, `app/status/uptime.test.ts`, `tooling/scripts/src/uptime-probe.test.ts` |
+| Tests | `apps/api/internal/metrics/` (`latency_test.go`, `gauges_test.go`, `observe_test.go`), `cmd/server/routes_metrics_test.go`, `apps/api/internal/status/` (`recorder_test.go`, `summary_test.go`), `internal/rpc/status/status_test.go`, `lib/__tests__/status.test.ts`, `lib/__tests__/uptime.test.ts`, `app/status/__tests__/load.test.ts`, `app/status/__tests__/uptime.test.ts`, `tooling/scripts/src/__tests__/uptime-probe.test.ts` |

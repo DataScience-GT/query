@@ -58,7 +58,7 @@ To ship a release worth naming, run `pnpm version:set 4.2.0` in a PR. The patch 
 There is one version for everything. Every `package.json` in the repo (the root, `packages/*`, `tooling/*` and `apps/*`, the published `@query/core` and `@query/event-kit` included) carries the same `version` as `apps/web`, written `MAJOR.MINOR.0`. Only the site's `PATCH` is different: it is computed at build time, as above, and never written to a file.
 
 - Change it in all files at once with `pnpm version:set 3.7.0`. It rewrites only the `version` field of each `package.json`, so nothing else in the files moves.
-- `tooling/scripts/src/versions.test.ts` fails `pnpm test` and names each package whose `version` differs from `apps/web`, so they cannot drift. A new package starts at the current version.
+- `tooling/scripts/src/__tests__/versions.test.ts` fails `pnpm test` and names each package whose `version` differs from `apps/web`, so they cannot drift. A new package starts at the current version.
 - `next.config.mjs` counts merges since the last change to `apps/web/package.json` only, so the other files change in the same commit without affecting the count.
 - A release of `@query/core` or `@query/event-kit` publishes whatever the shared version is, see [Publishing shared packages](./packages/publishing.md).
 

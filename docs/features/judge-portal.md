@@ -64,7 +64,7 @@ A short public form on the Hacklytics site collects people who might judge befor
 - **Protection.** CORS allows `hacklytics.io`, `www.hacklytics.io`, `hacklytics2027.web.app`, `hacklytics2027.firebaseapp.com` and the local dev ports; any other origin gets `403`. Rate limit is `ratelimit.TenPerHour` per client IP, plus one shared budget of 200 an hour across all addresses; it is shared across instances when Redis is configured and per instance otherwise. A filled honeypot gets `200` and stores nothing. Nothing from the body is logged.
 - **Table.** `judge_interest`, unique on `(edition, email)` with the email lowercased; the first submission for an address wins and a resubmission changes nothing. `edition` is a slug (`hacklytics-2027`), not a foreign key, because the edition row may not exist yet.
 - **Admin.** `JudgeService.InterestList` (admin) powers `/admin/judging/interest`: newest first, total count, Export CSV (cells that start with `=`, `+`, `-` or `@` are prefixed with `'`). It is linked from the Judging page. To bring someone in, send them the portal judge application.
-- **Tests.** `apps/web/lib/judge-interest-route.test.ts`, `apps/api/cmd/server/routes_forms_test.go`.
+- **Tests.** `apps/web/lib/__tests__/judge-interest-route.test.ts`, `apps/api/cmd/server/routes_forms_test.go`.
 
 ## Data
 
