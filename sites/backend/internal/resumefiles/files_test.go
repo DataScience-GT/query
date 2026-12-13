@@ -310,36 +310,51 @@ func TestNames(t *testing.T) {
 	}
 }
 
-// inflatingPDF is a small PDF whose object stream is 40 MiB once inflated. The
-// catalog refers to an object inside it, through a cross-reference stream, so a
-// parse has to inflate it.
-func inflatingPDF(t *testing.T) []byte {
+// inflatingPDF is a small PDF with `streams` object streams, each mib MiB once
+// inflated. The catalog refers to one object inside each, through a
+// cross-reference stream, so a parse has to inflate them all.
+func inflatingPDF(t *testing.T, streams, mib int) []byte {
 	t.Helper()
-	var z bytes.Buffer
-	zw := zlib.NewWriter(&z)
-	if _, err := zw.Write([]byte("4 0 << >>")); err != nil {
-		t.Fatal(err)
-	}
-	block := bytes.Repeat([]byte(" "), 1<<20)
-	for range 40 {
-		if _, err := zw.Write(block); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := zw.Close(); err != nil {
-		t.Fatal(err)
-	}
+	// Object numbers: 1 catalog, 2 pages, 3..2+streams object streams, then one
+	// compressed object per stream, then the cross-reference stream.
+	first, last := 3+streams, 2+2*streams
+	xrefNum := last + 1
 	var b bytes.Buffer
 	b.WriteString("%PDF-1.5\n")
-	off := make([]int, 4)
+	off := make([]int, xrefNum+1)
+	var refs strings.Builder
+	for i := first; i <= last; i++ {
+		fmt.Fprintf(&refs, "%d 0 R ", i)
+	}
+	action := fmt.Sprintf("[%s]", refs.String())
+	if streams == 1 {
+		action = refs.String() // a dictionary the validator has to open
+	}
 	off[1] = b.Len()
-	b.WriteString("1 0 obj\n<< /Type /Catalog /Pages 2 0 R /OpenAction 4 0 R >>\nendobj\n")
+	fmt.Fprintf(&b, "1 0 obj\n<< /Type /Catalog /Pages 2 0 R /OpenAction %s >>\nendobj\n", action)
 	off[2] = b.Len()
 	b.WriteString("2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n")
-	off[3] = b.Len()
-	fmt.Fprintf(&b, "3 0 obj\n<< /Type /ObjStm /N 1 /First 4 /Filter /FlateDecode /Length %d >>\nstream\n", z.Len())
-	b.Write(z.Bytes())
-	b.WriteString("\nendstream\nendobj\n")
+	block := bytes.Repeat([]byte(" "), 1<<20)
+	for k := range streams {
+		head := fmt.Sprintf("%d 0 ", first+k)
+		var z bytes.Buffer
+		zw := zlib.NewWriter(&z)
+		if _, err := zw.Write([]byte(head + "<< >>")); err != nil {
+			t.Fatal(err)
+		}
+		for range mib {
+			if _, err := zw.Write(block); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := zw.Close(); err != nil {
+			t.Fatal(err)
+		}
+		off[3+k] = b.Len()
+		fmt.Fprintf(&b, "%d 0 obj\n<< /Type /ObjStm /N 1 /First %d /Filter /FlateDecode /Length %d >>\nstream\n", 3+k, len(head), z.Len())
+		b.Write(z.Bytes())
+		b.WriteString("\nendstream\nendobj\n")
+	}
 	xref := b.Len()
 	// One cross-reference row: type (1 byte), field 2 (4 bytes), field 3 (2 bytes).
 	var table []byte
@@ -351,19 +366,31 @@ func inflatingPDF(t *testing.T) []byte {
 		table = append(table, row...)
 	}
 	entry(0, 0, 0xffff)
-	for i := 1; i <= 3; i++ {
+	for i := 1; i < first; i++ {
 		entry(1, off[i], 0)
 	}
-	entry(2, 3, 0)
+	for k := range streams {
+		entry(2, 3+k, 0)
+	}
 	entry(1, xref, 0)
-	fmt.Fprintf(&b, "5 0 obj\n<< /Type /XRef /Size 6 /W [1 4 2] /Root 1 0 R /Length %d >>\nstream\n", len(table))
+	fmt.Fprintf(&b, "%d 0 obj\n<< /Type /XRef /Size %d /W [1 4 2] /Root 1 0 R /Length %d >>\nstream\n", xrefNum, xrefNum+1, len(table))
 	b.Write(table)
 	fmt.Fprintf(&b, "\nendstream\nendobj\nstartxref\n%d\n%%%%EOF\n", xref)
 	return b.Bytes()
 }
 
 func TestReadableBoundsWhatAStreamMayInflateTo(t *testing.T) {
-	pdf := inflatingPDF(t)
+	// 40 MiB in one stream: over the per-stream limit.
+	assertRejectedWithBoundedHeap(t, inflatingPDF(t, 1, 40))
+}
+
+func TestReadableBoundsWhatAllStreamsMayInflateTo(t *testing.T) {
+	// 40 streams of 4 MiB: each under the per-stream limit, 160 MiB together.
+	assertRejectedWithBoundedHeap(t, inflatingPDF(t, 40, 4))
+}
+
+func assertRejectedWithBoundedHeap(t *testing.T, pdf []byte) {
+	t.Helper()
 	if len(pdf) > MaxResumeBytes {
 		t.Fatalf("fixture is %d bytes", len(pdf))
 	}
@@ -417,5 +444,64 @@ func TestReadableGivesUpWhileWaitingForASlot(t *testing.T) {
 	cancel()
 	if readable(ctx, validPDF) {
 		t.Error("parsed without a slot")
+	}
+}
+
+// Each `stream` keyword starts an inflater that runs to the end of its Flate
+// data, and stored blocks that hold the next keyword chain them: without a bound
+// on input the pass reads gigabytes from 2 MiB.
+func TestWithinBudgetStopsANestedStreamBomb(t *testing.T) {
+	var b bytes.Buffer
+	b.WriteString("%PDF-1.5\nstream\n\x78\x01")
+	for b.Len() < MaxResumeBytes-32 {
+		b.Write([]byte{0x00, 0x08, 0x00, 0xf7, 0xff})
+		b.WriteString("stream\x78\x01")
+	}
+	start := time.Now()
+	if withinBudget(t.Context(), b.Bytes()) {
+		t.Error("a stream bomb passed")
+	}
+	if d := time.Since(start); d > 5*time.Second {
+		t.Errorf("took %v", d)
+	}
+}
+
+func TestWithinBudgetStopsWhenTheRequestIsOver(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	var z bytes.Buffer
+	zw := zlib.NewWriter(&z)
+	_, _ = zw.Write(bytes.Repeat([]byte("a"), 1<<20))
+	_ = zw.Close()
+	if withinBudget(ctx, append([]byte("stream\n"), z.Bytes()...)) {
+		t.Error("a cancelled request passed")
+	}
+}
+
+func TestWithinBudgetRefusesWhatItCannotCount(t *testing.T) {
+	for name, c := range map[string]struct {
+		pdf string
+		ok  bool
+	}{
+		"encrypted":                  {"trailer << /Encrypt 9 0 R >>", false},
+		"encrypted by escape":        {"trailer << /Encr#79pt 9 0 R >>", false},
+		"flate":                      {"<< /Filter /FlateDecode >>", true},
+		"flate by escape":            {"<< /Filter /#46lateDecode >>", true},
+		"filter key by escape":       {"<< /Fil#74er /LZWDecode >>", false},
+		"flate then image":           {"<< /Filter [/FlateDecode /DCTDecode] >>", true},
+		"image":                      {"<< /Filter /DCTDecode >>", true},
+		"lzw":                        {"<< /Filter /LZWDecode >>", false},
+		"lzw by escape":              {"<< /Filter /LZW#44ecode >>", false},
+		"run length":                 {"<< /Filter /RunLengthDecode >>", false},
+		"ascii85 then flate":         {"<< /Filter [/ASCII85Decode /FlateDecode] >>", false},
+		"flate then lzw":             {"<< /Filter [ /FlateDecode /LZWDecode ] >>", false},
+		"flate twice":                {"<< /Filter [/FlateDecode /FlateDecode] >>", false},
+		"filter held elsewhere":      {"<< /Filter 7 0 R >>", false},
+		"crypt":                      {"<< /Filter /Crypt >>", false},
+		"a longer name is not Flate": {"<< /Filter /FlateDecodeX >>", false},
+	} {
+		if got := filtersAreMeterable([]byte(c.pdf)); got != c.ok {
+			t.Errorf("%s: %v, want %v", name, got, c.ok)
+		}
 	}
 }

@@ -6,7 +6,7 @@ query.v1.JudgingDeskService.LeaveRoom ACCESS_PUBLIC write INPUT_UNSPECIFIED evic
 query.v1.JudgingDeskService.Heartbeat ACCESS_PUBLIC write INPUT_UNSPECIFIED evicts=
 query.v1.JudgingDeskService.Announcements ACCESS_PUBLIC read INPUT_UNSPECIFIED evicts=
 query.v1.JudgingDeskService.Projects ACCESS_PUBLIC read INPUT_UNSPECIFIED evicts=
-query.v1.JudgingDeskService.Itinerary ACCESS_PUBLIC read INPUT_UNSPECIFIED evicts=
+query.v1.JudgingDeskService.Itinerary ACCESS_PUBLIC write INPUT_UNSPECIFIED evicts=
 query.v1.JudgingDeskService.Project ACCESS_PUBLIC read INPUT_UNSPECIFIED evicts=
 query.v1.JudgingDeskService.NextProject ACCESS_PUBLIC read INPUT_UNSPECIFIED evicts=
 query.v1.JudgingDeskService.StartGrading ACCESS_PUBLIC write INPUT_UNSPECIFIED evicts=

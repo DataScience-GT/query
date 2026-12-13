@@ -217,15 +217,19 @@ func TestRegisteringHoldsTheLinksAndTheSizeOfTheFields(t *testing.T) {
 			t.Errorf("%s: %v, %v", name, err, violations(err))
 		}
 	}
-	// Any scheme that parses is a link, as z.string().url() allowed; a blank one is none.
+	// Only a web link is kept; a blank one is none.
+	err := r.register(t, u, form(h, func(m *queryv1.JudgeServiceRegisterRequest) { m.LinkedinUrl = ptr("ftp://x.test/ada") }))
+	if code(err) != connect.CodeInvalidArgument || !slices.Contains(violations(err), "Invalid URL") {
+		t.Errorf("a non-web link: %v", err)
+	}
 	if err := r.register(t, u, form(h, func(m *queryv1.JudgeServiceRegisterRequest) {
-		m.LinkedinUrl, m.GithubUrl = ptr("ftp://x.test/ada"), ptr("")
+		m.LinkedinUrl, m.GithubUrl = ptr("http://x.test/ada"), ptr("")
 	})); err != nil {
 		t.Fatal(err)
 	}
 	var linkedin, github *string
 	r.scan(t, `SELECT linkedin_url, github_url FROM judge WHERE user_id = $1`, u)(&linkedin, &github)
-	if linkedin == nil || *linkedin != "ftp://x.test/ada" || github != nil {
+	if linkedin == nil || *linkedin != "http://x.test/ada" || github != nil {
 		t.Errorf("linkedin %v, github %v", linkedin, github)
 	}
 }

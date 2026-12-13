@@ -461,3 +461,10 @@ func TestSearchFindsAcceptedPeopleWithWhatTheyCanSpend(t *testing.T) {
 		t.Errorf("long query: %v", got)
 	}
 }
+
+func TestStoreSearchIsNotForABugTester(t *testing.T) {
+	t.Parallel()
+	s := newShop(t)
+	_, err := s.as(s.staff("tester", "bug_tester")).StoreSearchParticipants(t.Context(), connect.NewRequest(&queryv1.PointsServiceStoreSearchParticipantsRequest{HackathonId: s.hackathon, Query: "buyer"}))
+	rpctest.Refused(t, "bug tester", err, connect.CodePermissionDenied, "Event staff access required")
+}

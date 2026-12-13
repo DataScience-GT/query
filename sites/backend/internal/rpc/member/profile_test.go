@@ -170,16 +170,27 @@ func TestRegisteringChecksThePhoneAndTheLinks(t *testing.T) {
 	})
 	invalid(t, "long", err, "Too big: expected string to have <=500 characters")
 
-	// Any scheme the URL parser takes is a URL to z.string().url(), and it is kept
-	// trimmed and without its tabs and newlines.
+	// Only a web link is kept: the page renders it for everyone. It is kept trimmed
+	// and without its tabs and newlines.
+	_, err = r.register(t, "u", func(m *queryv1.MemberServiceRegisterRequest) {
+		m.PhoneNumber, m.GithubUrl = str("+14045550123"), str("mailto:ada@gatech.edu")
+	})
+	invalid(t, "mailto", err, "Invalid URL")
+	// The markup guard answers a scheme with a tab in it before the form does.
+	_, err = r.register(t, "u", func(m *queryv1.MemberServiceRegisterRequest) {
+		m.PhoneNumber, m.PortfolioUrl = str("+14045550123"), str("java\tscript:alert(1)")
+	})
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("java<tab>script: got %v", err)
+	}
 	got, err := r.register(t, "u", func(m *queryv1.MemberServiceRegisterRequest) {
-		m.PhoneNumber, m.LinkedinUrl, m.GithubUrl = str("+14045550123"), str("  https://linkedin.com/in/ada\n"), str("mailto:ada@gatech.edu")
+		m.PhoneNumber, m.LinkedinUrl, m.GithubUrl = str("+14045550123"), str("  https://linkedin.com/in/ada\n"), str("http://github.com/ada")
 		m.PortfolioUrl = str("https://exa\tmple.com")
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if *got.LinkedinUrl != "https://linkedin.com/in/ada" || *got.GithubUrl != "mailto:ada@gatech.edu" || *got.PortfolioUrl != "https://example.com" {
+	if *got.LinkedinUrl != "https://linkedin.com/in/ada" || *got.GithubUrl != "http://github.com/ada" || *got.PortfolioUrl != "https://example.com" {
 		t.Errorf("links = %q %q %q", *got.LinkedinUrl, *got.GithubUrl, *got.PortfolioUrl)
 	}
 }

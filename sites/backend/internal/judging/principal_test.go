@@ -4,7 +4,9 @@ package judging_test
 
 import (
 	"context"
+	"fmt"
 	"reflect"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -247,8 +249,22 @@ func newDeskWorld(t *testing.T) *deskWorld {
 
 type scanOpts struct{ user, token string }
 
+var scanners atomic.Int32
+
 func (d *deskWorld) scan(link string, o scanOpts) judging.Activation {
 	d.t.Helper()
+	// Judges are accounts: a fresh scan with no account is somebody new who is signed in.
+	if o.user == "" && o.token == "" {
+		o.user = d.user(fmt.Sprintf("scanner%d", scanners.Add(1)))
+	}
+	// A browser that holds a session scans as the account it is bound to.
+	if o.user == "" {
+		var u *string
+		_ = d.pool.QueryRow(d.t.Context(), `SELECT user_id FROM judging_guest_session WHERE token_hash = $1`, judging.HashGuestToken(o.token)).Scan(&u)
+		if u != nil {
+			o.user = *u
+		}
+	}
 	got, err := judging.ActivateRoomLink(d.t.Context(), d.pool, d.signer, judging.ActivateInput{
 		LinkID: link, Sig: d.signer.Sign(link), UserID: o.user, GuestToken: o.token,
 	}, time.Now())
@@ -326,11 +342,12 @@ func TestResolveDeskPrincipal(t *testing.T) {
 
 	t.Run("is the guest the cookie belongs to", func(t *testing.T) {
 		d := newDeskWorld(t)
-		token := d.guestScan(d.linkA, scanOpts{})
+		scanner := d.user("scanned")
+		token := d.guestScan(d.linkA, scanOpts{user: scanner})
 		got := d.resolve(token, "")
 		want := &judging.Principal{
 			Kind: judging.KindGuest, HackathonID: d.hackathon, SessionID: d.sessionOf(token).ID, LinkID: d.linkA, RoomID: d.roomA,
-			RoomChallengeID: d.challenge, AccountIDs: []string{},
+			RoomChallengeID: d.challenge, AccountIDs: []string{scanner},
 		}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("an unadmitted guest:\n got %+v\nwant %+v", got, want)
@@ -374,10 +391,10 @@ func TestResolveDeskPrincipal(t *testing.T) {
 
 	t.Run("falls back to the guest cookie for a signed-in non-judge", func(t *testing.T) {
 		d := newDeskWorld(t)
-		u9 := d.user("u9")
-		token := d.guestScan(d.linkA, scanOpts{})
+		u9, scanner := d.user("u9"), d.user("scan9")
+		token := d.guestScan(d.linkA, scanOpts{user: scanner})
 		got, err := judging.ResolveDeskPrincipal(t.Context(), d.pool, judging.DeskInput{HackathonID: d.hackathon, UserID: u9, GuestToken: token}, now())
-		if err != nil || got == nil || got.Kind != judging.KindGuest || got.SessionID != d.sessionOf(token).ID || !reflect.DeepEqual(got.AccountIDs, []string{u9}) {
+		if err != nil || got == nil || got.Kind != judging.KindGuest || got.SessionID != d.sessionOf(token).ID || !reflect.DeepEqual(got.AccountIDs, []string{scanner, u9}) {
 			t.Errorf("got %+v, %v", got, err)
 		}
 	})

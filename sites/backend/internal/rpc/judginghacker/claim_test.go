@@ -478,6 +478,21 @@ func TestInvite(t *testing.T) {
 		}
 	})
 
+	t.Run("stops resending to one teammate after three, so the mail quota is not spent on one inbox", func(t *testing.T) {
+		r, entry := setup(t)
+		r.member(entry, "Grace", "grace@gatech.edu", nil)
+		for range 3 {
+			if _, err := r.invite("ada", "grace@gatech.edu"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		_, err := r.invite("ada", "grace@gatech.edu")
+		refused(t, "fourth resend", err, connect.CodeResourceExhausted, "They were emailed a moment ago. Check their inbox, or wait a few minutes before resending.")
+		if len(r.outbox.Sent()) != 3 {
+			t.Errorf("%d mails", len(r.outbox.Sent()))
+		}
+	})
+
 	t.Run("keeps the place when the mail does not go out, says so, and resends on the next try", func(t *testing.T) {
 		r, entry := setup(t)
 		r.outbox.Fail = func(mail.Email) error { return errors.New("smtp down") }

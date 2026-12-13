@@ -76,7 +76,7 @@ service JudgingDeskService {
   // Itinerary is the presentations assigned to the judge that have not ended,
   // soonest first (judging.desk.itinerary).
   rpc Itinerary(JudgingDeskServiceItineraryRequest) returns (JudgingDeskServiceItineraryResponse) {
-    option idempotency_level = NO_SIDE_EFFECTS;
+    // Not NO_SIDE_EFFECTS: it settles due drafts and rebalances the schedule.
     option (query.v1.access) = ACCESS_PUBLIC;
   }
 

@@ -185,6 +185,11 @@ func resolveGuestSession(ctx context.Context, db dbq.DBTX, token string, now tim
 	if err != nil {
 		return nil, err
 	}
+	// A session from before judges had to sign in has no account to check against the
+	// teams, so it no longer judges: the guest scans again, signed in.
+	if row.UserID == nil {
+		return nil, nil
+	}
 	p := &Principal{
 		Kind: KindGuest, HackathonID: row.HackathonID,
 		SessionID: row.SessionID, LinkID: row.LinkID, RoomID: row.RoomID, RoomChallengeID: row.RoomChallengeID,
@@ -196,9 +201,7 @@ func resolveGuestSession(ctx context.Context, db dbq.DBTX, token string, now tim
 	if row.DisplayName != nil {
 		p.DisplayName = *row.DisplayName
 	}
-	if row.UserID != nil {
-		p.AccountIDs = append(p.AccountIDs, *row.UserID)
-	}
+	p.AccountIDs = append(p.AccountIDs, *row.UserID)
 	return p, nil
 }
 
@@ -343,9 +346,9 @@ type carriedGuest struct {
 	admittedByID       *string
 }
 
-// carried is nil for an unnamed session, another edition's session, one an
+// carried is nil for an unnamed session, one bound to another account, another edition's session, one an
 // organiser revoked, or one that lapsed longer ago.
-func carried(ctx context.Context, db dbq.DBTX, token, hackathonID string, now time.Time) (*carriedGuest, error) {
+func carried(ctx context.Context, db dbq.DBTX, token, hackathonID, userID string, now time.Time) (*carriedGuest, error) {
 	row, err := dbq.New(db).JudgingGuestSessionByToken(ctx, HashGuestToken(token))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -353,7 +356,7 @@ func carried(ctx context.Context, db dbq.DBTX, token, hackathonID string, now ti
 	if err != nil {
 		return nil, err
 	}
-	if row.JudgeID == nil || row.RevokedAt != nil || row.HackathonID != hackathonID || now.Sub(row.ExpiresAt) > GuestCarryOver {
+	if row.JudgeID == nil || row.UserID == nil || *row.UserID != userID || row.RevokedAt != nil || row.HackathonID != hackathonID || now.Sub(row.ExpiresAt) > GuestCarryOver {
 		return nil, nil
 	}
 	return &carriedGuest{row.ID, *row.JudgeID, row.UserID, row.AdmittedAt, row.AdmittedByID}, nil
@@ -404,13 +407,15 @@ func ActivateRoomLink(ctx context.Context, db DB, signer *Signer, in ActivateInp
 		if err != nil {
 			return invalid, err
 		}
-		if current != nil && current.LinkID == in.LinkID {
+		// Only for the account the session is bound to: on a shared browser the next
+		// person must not inherit the last one's admission or teams.
+		if current != nil && current.LinkID == in.LinkID && slices.Contains(current.AccountIDs, in.UserID) {
 			return Activation{Kind: ActivationGuest, HackathonID: link.HackathonID, RoomID: link.RoomID}, nil
 		}
 		// A named guest scanning another room's code is the same judge: the new
 		// session keeps their judge row, so they skip the name gate and their scores
 		// stay under one name.
-		if moved, err = carried(ctx, db, in.GuestToken, link.HackathonID, now); err != nil {
+		if moved, err = carried(ctx, db, in.GuestToken, link.HackathonID, in.UserID, now); err != nil {
 			return invalid, err
 		}
 	}

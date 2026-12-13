@@ -101,6 +101,15 @@ func (s *Service) IssueCode(ctx context.Context, req *connect.Request[queryv1.Au
 				return errBusy
 			}
 		}
+		// The new addresses' share of the day goes before the shared one, so a
+		// refusal here spends nothing from it.
+		if !existing {
+			if ok, err := take(newDailyKey, newAddressCodesPerDay, true); err != nil {
+				return err
+			} else if !ok {
+				return errBusy
+			}
+		}
 		// And the day's: the mailbox's quota is shared with every other mail the club sends.
 		if ok, err := take(dailyKey, dailyCodesPerDay, true); err != nil {
 			return err
@@ -276,9 +285,12 @@ var (
 	verifyIPLimit    = ratelimit.Limit{Max: 20, Refill: 0.2}
 )
 
-// CheckRate spends from the limits of the sign-in routes. Both limits of a code
-// guess are spent whatever the first said: the address's is what bounds the
-// guess rate, the client's slows a single host down.
+// CheckRate spends from the limits of the sign-in routes. A code guess spends the
+// client's limit first and the address's only when the client's allowed it: the
+// address's is what bounds the guess rate, and a client already refused must not
+// be able to keep someone else's bucket empty. A refusal by the address's limit
+// counts as a failure against an address with a live code, so a bucket someone keeps empty ends
+// in the lock that sends its owner the sign-in link.
 func (s *Service) CheckRate(ctx context.Context, req *connect.Request[queryv1.AuthServiceCheckRateRequest]) (*connect.Response[queryv1.AuthServiceCheckRateResponse], error) {
 	shared := rpc.SharedFrom(ctx)
 	if shared == nil {
@@ -291,9 +303,28 @@ func (s *Service) CheckRate(ctx context.Context, req *connect.Request[queryv1.Au
 	case queryv1.AuthRateKind_AUTH_RATE_KIND_SIGNIN_EMAIL:
 		allowed = shared.Consume(ctx, "signin-email:"+ip, signInEmailLimit, 1).Allowed
 	case queryv1.AuthRateKind_AUTH_RATE_KIND_VERIFY_EMAIL:
-		perEmail := shared.Consume(ctx, "verify-email:"+identifierOf(email), verifyEmailLimit, 1).Allowed
-		perIP := shared.Consume(ctx, "verify-ip:"+ip, verifyIPLimit, 1).Allowed
-		allowed = perEmail && perIP
+		identifier := identifierOf(email)
+		if allowed = shared.Consume(ctx, "verify-ip:"+ip, verifyIPLimit, 1).Allowed; allowed {
+			allowed = shared.Consume(ctx, "verify-email:"+identifier, verifyEmailLimit, 1).Allowed
+			// Empty or overlong is no address, and is not charged, as in VerifyCode.
+			if !allowed && identifier != "" && len(req.Msg.Email) <= maxEmail {
+				err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+					q := dbq.New(tx)
+					// Charged only while a code is live, as VerifyCode does: with
+					// none, nothing is being guessed at, and anyone could otherwise
+					// lock any address or fill the table with made-up ones.
+					if _, err := q.AuthLiveCode(ctx, identifier); errors.Is(err, pgx.ErrNoRows) {
+						return nil
+					} else if err != nil {
+						return err
+					}
+					return recordFailure(ctx, q, identifier)
+				})
+				if err != nil {
+					return nil, err
+				}
+			}
+		}
 	}
 	return connect.NewResponse(&queryv1.AuthServiceCheckRateResponse{Allowed: allowed}), nil
 }

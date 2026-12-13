@@ -53,7 +53,7 @@ var exits = map[string]bool{"LeaveRoom": true, "Heartbeat": true, "ReleaseGradin
 
 // Not a judge's write: the guest name gate, which refuses a member itself. And the
 // room link scan, which is nobody's desk call.
-var notAJudgeWrite = map[string]bool{"SetGuestName": true, "ActivateRoomLink": true}
+var notAJudgeWrite = map[string]bool{"SetGuestName": true, "ActivateRoomLink": true, "Itinerary": true}
 
 // body is a valid request for each write, as the JSON a browser sends.
 func (w *checkInWorld) body(method string) string {

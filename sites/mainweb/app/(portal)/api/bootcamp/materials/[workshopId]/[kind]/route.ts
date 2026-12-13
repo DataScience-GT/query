@@ -24,6 +24,7 @@ async function toGo(request: NextRequest, { params }: Context) {
     {
       headers: ["content-type", "x-bootcamp-filename"],
       maxBodyBytes: MAX_BOOTCAMP_ZIP_BYTES,
+      requireSessionAbove: 0,
     },
   );
 }

@@ -52,6 +52,7 @@ const (
 	resultsTTL        = 60 * time.Second
 	projectsTTL       = 120 * time.Second
 	publicProjectsTTL = 60 * time.Second
+	publicProjectsMax = 2000
 )
 
 func projectsKey(hackathonID string) string { return "hackathon:" + hackathonID + ":projects" }
@@ -98,7 +99,7 @@ func (s *Service) AdminUpdateProject(ctx context.Context, req *connect.Request[q
 		url   *string
 	}{{"github_url", m.GithubUrl}, {"demo_url", m.DemoUrl}, {"video_url", m.VideoUrl}} {
 		if l.url != nil && *l.url != "" {
-			if _, ok := jstext.URLProtocol(*l.url); !ok {
+			if !jstext.IsWebURL(*l.url) {
 				bad = append(bad, rpc.Violation{Field: l.field, Message: "Invalid URL"})
 			}
 		}
@@ -354,10 +355,12 @@ func (s *Service) GetPublicProjects(ctx context.Context, req *connect.Request[qu
 	if err := RequireVisible(ctx, s.q, m.HackathonId); err != nil {
 		return nil, err
 	}
-	limit, offset := cmp.Or(m.GetLimit(), 100), m.GetOffset()
-	key := fmt.Sprintf("hackathon:%s:public-projects:%d:%d", m.HackathonId, limit, offset)
-	items, err := cache.GetOrSet(ctx, rpc.CacheFrom(ctx), key, publicProjectsTTL, func(ctx context.Context) ([]*queryv1.HackathonContentServiceProject, error) {
-		rows, err := s.q.ContentPublicProjects(ctx, dbq.ContentPublicProjectsParams{HackathonID: m.HackathonId, Statuses: publicStatuses, Lim: limit, Off: offset})
+	limit, offset := int(cmp.Or(m.GetLimit(), 100)), int(m.GetOffset())
+	// One cache entry per edition, paged here: a key per caller-chosen page let an anonymous
+	// caller fill the cache. shortcut: past publicProjectsMax projects are not served, split the cache by page then.
+	key := fmt.Sprintf("hackathon:%s:public-projects", m.HackathonId)
+	all, err := cache.GetOrSet(ctx, rpc.CacheFrom(ctx), key, publicProjectsTTL, func(ctx context.Context) ([]*queryv1.HackathonContentServiceProject, error) {
+		rows, err := s.q.ContentPublicProjects(ctx, dbq.ContentPublicProjectsParams{HackathonID: m.HackathonId, Statuses: publicStatuses, Lim: publicProjectsMax, Off: 0})
 		if err != nil {
 			return nil, err
 		}
@@ -373,6 +376,8 @@ func (s *Service) GetPublicProjects(ctx context.Context, req *connect.Request[qu
 	if err != nil {
 		return nil, err
 	}
+	items := all[min(offset, len(all)):]
+	items = items[:min(limit, len(items))]
 	return connect.NewResponse(&queryv1.HackathonContentServiceGetPublicProjectsResponse{Items: items}), nil
 }
 

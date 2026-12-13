@@ -492,10 +492,12 @@ func (h *Webhook) settleIntent(ctx context.Context, pi paymentIntent) error {
 		now := h.stamp()
 		row.CustomerName, row.LinkedUserID, row.LinkedAt = target.Name, &target.ID, &now
 	}
-	if _, err := h.q.StripeRecordIntent(ctx, row); errors.Is(err, pgx.ErrNoRows) {
+	paymentID, err := h.q.StripeRecordIntent(ctx, row)
+	if errors.Is(err, pgx.ErrNoRows) {
 		// Another writer got there first and has already granted the membership.
 		return nil
-	} else if err != nil {
+	}
+	if err != nil {
 		return err
 	}
 	if target == nil {
@@ -510,7 +512,8 @@ func (h *Webhook) settleIntent(ctx context.Context, pi paymentIntent) error {
 		// Where an unconfirmed add-on lands. $10 must not buy a year.
 		AddOnOnly: kind == membership.BootcampAddonType,
 		// Nor may $25: the plan comes off the charged intent, not a client.
-		Plan: plan,
+		Plan:      plan,
+		PaymentID: paymentID,
 	}, h.now())
 	if err != nil {
 		// The payment is recorded, so a failed grant is not a failed delivery.

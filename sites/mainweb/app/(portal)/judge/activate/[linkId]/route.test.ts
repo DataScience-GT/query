@@ -147,6 +147,17 @@ describe("GET /judge/activate/[linkId]", () => {
     expect(set).not.toHaveBeenCalled();
   });
 
+  it("sends a visitor with no session to sign in and back to this same link", async () => {
+    answer = () =>
+      json({ code: "unauthenticated", message: "Sign in to judge." }, 401);
+
+    expect(await landed()).toBe(
+      `/login?callbackUrl=${encodeURIComponent(`/judge/activate/${LINK}?sig=${SIG}`)}`,
+    );
+
+    expect(set).not.toHaveBeenCalled();
+  });
+
   it("sends a dead link to the page that says so, with no cookie", async () => {
     answer = () => json({ kind: "invalid", cookieMaxAgeSeconds: 43200 });
 

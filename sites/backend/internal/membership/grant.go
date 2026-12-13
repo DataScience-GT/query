@@ -3,6 +3,7 @@ package membership
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -35,6 +36,10 @@ type Grant struct {
 	AddOnOnly bool
 	// Plan is how long this payment bought. The zero value is the year.
 	Plan Plan
+	// PaymentID is the stripe_payment row being granted, when there is one. The
+	// grant claims it first, so a payment buys a term once however the webhook, the
+	// confirm call and reconcile race.
+	PaymentID string
 }
 
 // CreateOrUpdateMembership gives the person a paid term, as of now. It is keyed on
@@ -53,6 +58,22 @@ func CreateOrUpdateMembership(ctx context.Context, db DB, g Grant, now time.Time
 }
 
 func grant(ctx context.Context, q *dbq.Queries, g Grant, now time.Time) error {
+	// claim takes the payment's one grant: false means it was granted already.
+	claim := func() (bool, error) {
+		if g.PaymentID == "" {
+			return true, nil
+		}
+		n, err := q.PaymentGrantClaim(ctx, g.PaymentID)
+		return n > 0, err
+	}
+	// Claimed ahead of the member lock, so two grants of one payment settle on the
+	// claim even when there is no member row to lock. An add-on claims later, once
+	// it is known to grant something.
+	if !g.AddOnOnly {
+		if ok, err := claim(); err != nil || !ok {
+			return err
+		}
+	}
 	existing, err := q.MemberForUpdate(ctx, g.UserID)
 	missing := errors.Is(err, pgx.ErrNoRows)
 	if err != nil && !missing {
@@ -62,9 +83,17 @@ func grant(ctx context.Context, q *dbq.Queries, g Grant, now time.Time) error {
 	// $10 buys the semester and nothing else: no extra year, no renewal, no
 	// history row. With no member row there is nothing to stamp, and doing
 	// nothing leaves the paid row for staff rather than minting a year for $10.
+	// The same goes for a lapsed member: the add-on price was set while the year
+	// was running, an intent can be paid long after, and stamping the current term
+	// would sell next semester's bootcamp for $10.
 	if g.AddOnOnly {
-		if missing {
+		if missing || !existing.IsActive || existing.MembershipEndDate == nil || !jstime.Millis(*existing.MembershipEndDate).After(now) {
+			// Not claimed, so the payment stays visible to reconcile and to staff.
+			slog.Warn("membership: bootcamp add-on paid with no running membership, nothing granted", "payment", g.PaymentID, "user", g.UserID)
 			return nil
+		}
+		if ok, err := claim(); err != nil || !ok {
+			return err
 		}
 		return q.StampBootcamp(ctx, dbq.StampBootcampParams{ID: existing.ID, BootcampTerm: ptr(CurrentTerm(now)), UpdatedAt: now})
 	}
@@ -236,6 +265,7 @@ func LinkPaidPaymentByVerifiedEmail(ctx context.Context, db DB, userID, email st
 		err = grant(ctx, q, Grant{
 			UserID: userID, FirstName: first, LastName: last,
 			BootcampMember: entitlement.Bootcamp, AddOnOnly: entitlement.AddOnOnly, Plan: entitlement.Plan,
+			PaymentID: payment.ID,
 		}, now)
 		if err != nil {
 			return err

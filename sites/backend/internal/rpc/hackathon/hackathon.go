@@ -560,7 +560,17 @@ func (s *Service) Delete(ctx context.Context, req *connect.Request[queryv1.Hacka
 	}
 	// Every child table cascades off this row, so reporting success for an id that
 	// matched nothing hides a delete that never happened.
-	n, err := s.q.DeleteHackathon(ctx, in.HackathonId)
+	// Everyone linked who held a role for it is marked pending in the delete's
+	// own transaction, so Discord loses the roles even if this request cannot reach it.
+	var n int64
+	var owed []string
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) (err error) {
+		if owed, err = discord.MarkEditionRolesPending(ctx, tx, in.HackathonId); err != nil {
+			return err
+		}
+		n, err = dbq.New(tx).DeleteHackathon(ctx, in.HackathonId)
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -573,6 +583,7 @@ func (s *Service) Delete(ctx context.Context, req *connect.Request[queryv1.Hacka
 		// The name is recorded because the row it came from no longer exists.
 		Metadata: map[string]any{"name": existing.Name},
 	})
+	s.d.SyncRolesFor(ctx, owed, 0)
 	c := rpc.CacheFrom(ctx)
 	c.Delete("hackathon:" + in.HackathonId)
 	c.DeletePattern("hackathons:*")

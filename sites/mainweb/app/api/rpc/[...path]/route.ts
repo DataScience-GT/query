@@ -41,5 +41,7 @@ export async function POST(
   }
   return forward(req, `${RPC_PREFIX}/${service}/${method}`, {
     headers: ["content-type", "connect-protocol-version", "connect-timeout-ms"],
+    // Only file uploads are this large, and they need a signed-in caller.
+    requireSessionAbove: 1 << 20,
   });
 }

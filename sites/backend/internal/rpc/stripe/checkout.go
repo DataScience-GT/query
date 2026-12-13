@@ -406,17 +406,19 @@ func (s *Service) recordAndGrant(ctx context.Context, userID string, u user, pi 
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := dbq.New(tx)
 		now := s.stamp()
+		g := g
 		if missing {
 			// The webhook records the same intent under the same session id. If it
 			// lands between the read above and this insert, it has already granted:
 			// skip rather than surface the unique violation as a 500.
-			_, err := q.StripeRecordIntent(ctx, recordIntent(pi, userID, u, now))
+			id, err := q.StripeRecordIntent(ctx, recordIntent(pi, userID, u, now))
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil
 			}
 			if err != nil {
 				return err
 			}
+			g.PaymentID = id
 		} else {
 			// The link is the claim: a double submit must not grant twice, and every
 			// grant extends from the current end date, so a second one is a free year.
@@ -427,6 +429,7 @@ func (s *Service) recordAndGrant(ctx context.Context, userID string, u user, pi 
 			if claimed == 0 {
 				return nil
 			}
+			g.PaymentID = existing.ID
 		}
 		did = true
 		return s.grant(ctx, tx, g)

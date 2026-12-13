@@ -270,7 +270,6 @@ func NewJudgingDeskServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			httpClient,
 			baseURL+JudgingDeskServiceItineraryProcedure,
 			connect.WithSchema(judgingDeskServiceMethods.ByName("Itinerary")),
-			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		project: connect.NewClient[v1.JudgingDeskServiceProjectRequest, v1.JudgingDeskServiceProjectResponse](
@@ -704,7 +703,6 @@ func NewJudgingDeskServiceHandler(svc JudgingDeskServiceHandler, opts ...connect
 		JudgingDeskServiceItineraryProcedure,
 		svc.Itinerary,
 		connect.WithSchema(judgingDeskServiceMethods.ByName("Itinerary")),
-		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	judgingDeskServiceProjectHandler := connect.NewUnaryHandler(

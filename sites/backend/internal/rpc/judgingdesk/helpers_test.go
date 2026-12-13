@@ -297,6 +297,8 @@ type guestSession struct {
 	user string
 }
 
+var scanners atomic.Int32
+
 type scanOption func(*judging.ActivateInput)
 
 // signedInAs scans as the user, and the guest calls as them afterwards.
@@ -319,6 +321,18 @@ func (r *rig) scan(link string, opts ...scanOption) guestSession {
 	in := judging.ActivateInput{LinkID: link, Sig: signer.Sign(link)}
 	for _, opt := range opts {
 		opt(&in)
+	}
+	// Judges are accounts: a fresh scan with no account is somebody new who is signed in.
+	if in.UserID == "" && in.GuestToken == "" {
+		in.UserID = r.user(fmt.Sprintf("scanner%d", scanners.Add(1)))
+	}
+	// A browser that holds a session scans as the account it is bound to.
+	if in.UserID == "" {
+		var u *string
+		_ = r.pool.QueryRow(r.t.Context(), `SELECT user_id FROM judging_guest_session WHERE token_hash = $1`, judging.HashGuestToken(in.GuestToken)).Scan(&u)
+		if u != nil {
+			in.UserID = *u
+		}
 	}
 	got, err := judging.ActivateRoomLink(r.t.Context(), r.pool, signer, in, time.Now())
 	if err != nil {

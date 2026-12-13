@@ -571,3 +571,26 @@ func TestStaffChangesEvictWhatReportsTheMembership(t *testing.T) {
 		t.Error("a refused revoke evicted the cache")
 	}
 }
+
+// A refund honoured on this page takes the paid bootcamp add-on with it: the term
+// alone gates every bootcamp read.
+func TestStaffReversalTakesTheBootcampAddOnAway(t *testing.T) {
+	t.Parallel()
+	for name, reverse := range map[string]func(r *rig, t *testing.T){
+		"revoke":                   func(r *rig, t *testing.T) { _ = r.revoke(t, "ada", "Refunded") },
+		"grant of negative months": func(r *rig, t *testing.T) { _, _ = r.grant(t, "ada", -24, "Refunded") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newRig(t)
+			r.staff(t, "staff", "admin")
+			r.users(t, "ada")
+			r.member(t, "ada", true, in(100*day))
+			r.exec(t, `UPDATE member SET bootcamp_member = true, bootcamp_term = '2026-fall' WHERE user_id = 'ada'`)
+			reverse(r, t)
+			if n := r.count(t, `SELECT count(*) FROM member WHERE user_id = 'ada' AND bootcamp_term IS NULL AND NOT bootcamp_member`); n != 1 {
+				t.Error("the bootcamp add-on survived the reversal")
+			}
+		})
+	}
+}

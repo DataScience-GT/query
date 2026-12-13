@@ -946,6 +946,11 @@ type MembershipHistory struct {
 	CreatedAt time.Time
 }
 
+type PaymentGrant struct {
+	StripePaymentID string
+	GrantedAt       time.Time
+}
+
 type ProjectLeader struct {
 	ID          string
 	UserID      string

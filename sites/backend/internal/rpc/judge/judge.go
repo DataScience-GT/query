@@ -19,6 +19,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/DataScience-GT/query/sites/backend/internal/audit"
+	"github.com/DataScience-GT/query/sites/backend/internal/auth"
 	"github.com/DataScience-GT/query/sites/backend/internal/cache"
 	"github.com/DataScience-GT/query/sites/backend/internal/checkin"
 	"github.com/DataScience-GT/query/sites/backend/internal/dbq"
@@ -229,7 +230,7 @@ func (a *application) check() error {
 		if value == nil || *value == "" {
 			return
 		}
-		if _, ok := jstext.URLProtocol(*value); !ok {
+		if protocol, ok := jstext.URLProtocol(*value); !ok || (protocol != "http:" && protocol != "https:") {
 			bad = append(bad, rpc.Violation{Field: field, Message: "Invalid URL"})
 		}
 		if utf8.RuneCountInString(*value) > 500 {
@@ -444,8 +445,11 @@ func (s *Service) SetMyAttendance(ctx context.Context, req *connect.Request[quer
 }
 
 // List is the judges, newest first, optionally of one edition. A judges row belongs
-// to exactly one edition.
+// to exactly one edition. Rows carry phones and dietary answers, so a bug tester is turned away.
 func (s *Service) List(ctx context.Context, req *connect.Request[queryv1.JudgeServiceListRequest]) (*connect.Response[queryv1.JudgeServiceListResponse], error) {
+	if c := rpc.CallerFrom(ctx); c != nil && c.Admin != nil && auth.IsBugTester(c.Admin.Role) {
+		return nil, rpc.Refuse(connect.CodePermissionDenied, "Admin access required")
+	}
 	q := dbq.New(s.db)
 	rows, err := q.JudgeRoster(ctx, req.Msg.HackathonId)
 	if err != nil {
@@ -677,6 +681,9 @@ func (s *Service) Remove(ctx context.Context, req *connect.Request[queryv1.Judge
 // first. Nobody there has an account: this is the list to invite to the full judge
 // application from. `total` is the real count, `rows` is capped.
 func (s *Service) InterestList(ctx context.Context, _ *connect.Request[queryv1.JudgeServiceInterestListRequest]) (*connect.Response[queryv1.JudgeServiceInterestListResponse], error) {
+	if c := rpc.CallerFrom(ctx); c != nil && c.Admin != nil && auth.IsBugTester(c.Admin.Role) {
+		return nil, rpc.Refuse(connect.CodePermissionDenied, "Admin access required")
+	}
 	q := dbq.New(s.db)
 	rows, err := q.JudgeInterestRows(ctx)
 	if err != nil {

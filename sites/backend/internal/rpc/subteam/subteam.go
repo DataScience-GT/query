@@ -21,6 +21,7 @@ import (
 	queryv1 "github.com/DataScience-GT/query/sites/backend/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/sites/backend/internal/jstime"
 	"github.com/DataScience-GT/query/sites/backend/internal/mail"
+	"github.com/DataScience-GT/query/sites/backend/internal/ratelimit"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc"
 	"github.com/DataScience-GT/query/sites/backend/internal/rpc/initiative"
 )
@@ -80,6 +81,11 @@ func (s *Service) send(ctx context.Context, e mail.Email) {
 		slog.Error("subteam: notice not sent", "subject", e.Subject, "err", err)
 	}
 }
+
+// receiptLimit is three receipts, then one an hour. Apply and withdraw can
+// repeat without end, and each receipt spends the mail account's daily quota,
+// which sign-in codes share.
+var receiptLimit = ratelimit.Limit{Max: 3, Refill: 1.0 / 3600}
 
 // blankIsNil is what `value || null` made of an optional string.
 func blankIsNil(s *string) *string {
@@ -248,7 +254,8 @@ func (s *Service) RequestToJoin(ctx context.Context, req *connect.Request[queryv
 	if err != nil {
 		return nil, err
 	}
-	if applicant != "" {
+	// Past the limit the application stands and only the receipt is skipped.
+	if shared := rpc.SharedFrom(ctx); applicant != "" && (shared == nil || shared.Consume(ctx, "subteam-receipt:"+c.ID, receiptLimit, 1).Allowed) {
 		s.send(ctx, mail.SubteamApplication(mail.SubteamApplicationParams{To: applicant, SubteamName: subteamName, Outcome: "received"}))
 	}
 	return connect.NewResponse(&queryv1.SubteamServiceRequestToJoinResponse{Status: "pending"}), nil

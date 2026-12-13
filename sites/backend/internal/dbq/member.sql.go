@@ -11,7 +11,7 @@ import (
 )
 
 const memberAdminEnd = `-- name: MemberAdminEnd :exec
-UPDATE member SET is_active = false, membership_end_date = $1::pg_catalog.timestamptz, updated_at = $1::pg_catalog.timestamptz WHERE id = $2
+UPDATE member SET is_active = false, bootcamp_term = NULL, bootcamp_member = false, membership_end_date = $1::pg_catalog.timestamptz, updated_at = $1::pg_catalog.timestamptz WHERE id = $2
 `
 
 type MemberAdminEndParams struct {
@@ -19,7 +19,8 @@ type MemberAdminEndParams struct {
 	ID string
 }
 
-// Ends a membership at the given instant and keeps the row.
+// Ends a membership at the given instant and keeps the row. The bootcamp add-on
+// went with the payment, so it goes too.
 func (q *Queries) MemberAdminEnd(ctx context.Context, arg MemberAdminEndParams) error {
 	_, err := q.db.Exec(ctx, memberAdminEnd, arg.At, arg.ID)
 	return err

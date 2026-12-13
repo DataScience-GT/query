@@ -294,6 +294,21 @@ func TestTheDeploymentWideCapHoldsForPeopleWithAnAccountToo(t *testing.T) {
 	}
 }
 
+func TestMadeUpAddressesCannotSpendTheDaysShareOfPeopleWithAnAccount(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	r.exec(t, `INSERT INTO auth_code_throttle (identifier, issue_window_start, codes_issued) VALUES ('*daily-new*', now(), 200)`)
+	if !r.busy(t, "100.70.1.1", "made-up@daily.test") {
+		t.Error("a made-up address was sent a code past its share of the day")
+	}
+	if !r.sent(t, "100.70.2.1", r.withAccount(t, "member", "school.test")) {
+		t.Error("a person with an account was refused while only made-up addresses spent the day")
+	}
+	if n := r.issued(t, "*daily*"); n != 1 {
+		t.Errorf("the day counted %d, want 1: the refused request must spend nothing", n)
+	}
+}
+
 func TestADaysMail(t *testing.T) {
 	t.Parallel()
 	setDaily := func(r *rig, t *testing.T, issued int, hoursAgo int) {
@@ -736,6 +751,58 @@ func TestTheSignInRoutesAreLimitedByClient(t *testing.T) {
 	}
 	if check(queryv1.AuthRateKind_AUTH_RATE_KIND_VERIFY_EMAIL, "198.51.100.9", "guessed@X.test") {
 		t.Error("the 6th guess at one address was allowed")
+	}
+}
+
+func (r *rig) verifyRate(t *testing.T, ip, email string) bool {
+	t.Helper()
+	res, err := r.c.CheckRate(t.Context(), connect.NewRequest(&queryv1.AuthServiceCheckRateRequest{Kind: queryv1.AuthRateKind_AUTH_RATE_KIND_VERIFY_EMAIL, ClientIp: ip, Email: email}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res.Msg.Allowed
+}
+
+func TestAClientAlreadyRefusedCannotKeepAnotherAddressesGuessBucketEmpty(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	for i := range 20 {
+		r.verifyRate(t, "203.0.113.50", fmt.Sprintf("own%d@x.test", i))
+	}
+	for range 10 {
+		if r.verifyRate(t, "203.0.113.50", "owner@x.test") {
+			t.Fatal("an emptied client was allowed")
+		}
+	}
+	if !r.verifyRate(t, "198.51.100.5", "owner@x.test") {
+		t.Error("the owner was refused by a bucket the attacker drained from a refused client")
+	}
+}
+
+func TestAnEmptiedGuessBucketLocksTheAddressSoItsOwnerIsSentTheLink(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	victim := "owner@x.test"
+	r.exec(t, `INSERT INTO "verificationToken" (identifier, token, expires) VALUES ($1, 'custom:246810', now() + interval '10 minutes')`, victim)
+	for i := range 30 {
+		r.verifyRate(t, fmt.Sprintf("192.0.2.%d", i+1), victim)
+	}
+	if m := r.minutesLeft(t, victim); m == nil || *m <= 0 {
+		t.Fatalf("not locked: %v", m)
+	}
+	if got := r.issue(t, "198.51.100.5", victim); got != queryv1.AuthIssueOutcome_AUTH_ISSUE_OUTCOME_LINK {
+		t.Errorf("the owner was sent %v, want the link", got)
+	}
+}
+
+func TestGuessBucketRefusalsForAnAddressWithNoLiveCodeAreNotCharged(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	for i := range 40 {
+		r.verifyRate(t, fmt.Sprintf("192.0.2.%d", i+1), "nobody@x.test")
+	}
+	if n := r.count(t, `SELECT count(*) FROM auth_code_throttle`); n != 0 {
+		t.Errorf("%d throttle rows made for an address with no code", n)
 	}
 }
 

@@ -90,10 +90,6 @@ func (f *Files) Upload(w http.ResponseWriter, r *http.Request) {
 		refuse(w, http.StatusServiceUnavailable, "Resume uploads are unavailable right now. Try again later.")
 		return
 	}
-	if !f.allow(w, r, "resume-upload-"+userID, uploadLimit, "Too many uploads. Try again in %d seconds.") {
-		return
-	}
-
 	// A claim, so it only saves reading an oversized body; required, so a missing
 	// length cannot turn into an unbounded read.
 	switch declared := r.ContentLength; {
@@ -102,6 +98,10 @@ func (f *Files) Upload(w http.ResponseWriter, r *http.Request) {
 		return
 	case declared > MaxResumeBytes:
 		refuse(w, http.StatusRequestEntityTooLarge, "Resume must be 2MB or smaller.")
+		return
+	}
+	// After the length checks, so a request refused for its size spends no token.
+	if !f.allow(w, r, "resume-upload-"+userID, uploadLimit, "Too many uploads. Try again in %d seconds.") {
 		return
 	}
 	pdf, err := io.ReadAll(io.LimitReader(r.Body, MaxResumeBytes+1))

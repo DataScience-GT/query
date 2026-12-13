@@ -109,3 +109,13 @@ SELECT hackathon_id AS id, count(*)::int AS n
 FROM hackathon_participant
 WHERE hackathon_id = ANY($1::uuid[]) AND registration_status IN ('approved', 'checked_in')
 GROUP BY hackathon_id;
+
+-- name: PaymentGrantClaim :execrows
+-- Claims a payment's one grant. No row back means it was granted already.
+INSERT INTO payment_grant (stripe_payment_id)
+VALUES ($1)
+ON CONFLICT (stripe_payment_id) DO NOTHING;
+
+-- name: MemberClearBootcamp :exec
+-- Takes the bootcamp add-on back: the term gates every bootcamp read. Staff reversals use it.
+UPDATE member SET bootcamp_term = NULL, bootcamp_member = false, updated_at = $2 WHERE id = $1;

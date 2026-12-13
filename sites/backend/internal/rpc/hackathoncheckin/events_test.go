@@ -518,3 +518,11 @@ func TestGenerateAndClearTheEventCheckInCode(t *testing.T) {
 	_, err = generate(admin, r.other)
 	refused(t, "other edition", err, connect.CodeNotFound, "Event not found.")
 }
+
+func TestSearchEventCheckInIsNotForABugTester(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	ev := r.live(t, r.hackathon, "Workshop", 10)
+	_, err := r.as(r.staff(t, "bug_tester")).SearchEventCheckIn(t.Context(), connect.NewRequest(&queryv1.HackathonCheckInServiceSearchEventCheckInRequest{HackathonId: r.hackathon, EventId: ev, Query: "ada"}))
+	refused(t, "bug tester", err, connect.CodePermissionDenied, "Event staff access required")
+}

@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"net/http"
 	"slices"
 	"sync"
 	"time"
@@ -137,7 +136,7 @@ func (c *RepoChecker) run(ctx context.Context, hackathonID string, now time.Time
 		return cmp.Compare(before[a.ID].CheckedAt.UnixMilli(), before[b.ID].CheckedAt.UnixMilli())
 	})
 
-	client := &githubClient{http: http.DefaultClient, base: c.api, token: c.token}
+	client := &githubClient{http: githubHTTP, base: c.api, token: c.token}
 	group, gctx := errgroup.WithContext(ctx)
 	group.SetLimit(c.parallel)
 	for _, entry := range todo {

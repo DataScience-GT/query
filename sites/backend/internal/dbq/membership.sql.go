@@ -227,6 +227,21 @@ func (q *Queries) InsertMembershipHistory(ctx context.Context, arg InsertMembers
 	return err
 }
 
+const memberClearBootcamp = `-- name: MemberClearBootcamp :exec
+UPDATE member SET bootcamp_term = NULL, bootcamp_member = false, updated_at = $2 WHERE id = $1
+`
+
+type MemberClearBootcampParams struct {
+	ID        string
+	UpdatedAt time.Time
+}
+
+// Takes the bootcamp add-on back: the term gates every bootcamp read. Staff reversals use it.
+func (q *Queries) MemberClearBootcamp(ctx context.Context, arg MemberClearBootcampParams) error {
+	_, err := q.db.Exec(ctx, memberClearBootcamp, arg.ID, arg.UpdatedAt)
+	return err
+}
+
 const memberForUpdate = `-- name: MemberForUpdate :one
 SELECT id, user_id, member_type, pass_code, first_name, last_name, phone_number, school, major, graduation_year, is_active, bootcamp_member, bootcamp_term, joined_at, membership_start_date, membership_end_date, renewal_count, skills, interests, linkedin_url, github_url, portfolio_url, created_at, updated_at FROM member WHERE user_id = $1 FOR UPDATE
 `
@@ -263,6 +278,21 @@ func (q *Queries) MemberForUpdate(ctx context.Context, userID string) (Member, e
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const paymentGrantClaim = `-- name: PaymentGrantClaim :execrows
+INSERT INTO payment_grant (stripe_payment_id)
+VALUES ($1)
+ON CONFLICT (stripe_payment_id) DO NOTHING
+`
+
+// Claims a payment's one grant. No row back means it was granted already.
+func (q *Queries) PaymentGrantClaim(ctx context.Context, stripePaymentID string) (int64, error) {
+	result, err := q.db.Exec(ctx, paymentGrantClaim, stripePaymentID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const seatedCounts = `-- name: SeatedCounts :many

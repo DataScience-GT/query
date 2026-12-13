@@ -9,6 +9,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/DataScience-GT/query/sites/backend/internal/auth"
 	"github.com/DataScience-GT/query/sites/backend/internal/cache"
 	"github.com/DataScience-GT/query/sites/backend/internal/checkin"
 	"github.com/DataScience-GT/query/sites/backend/internal/dbq"
@@ -33,7 +34,10 @@ func overviewKey(hackathonID string) string { return "judging:" + hackathonID + 
 // shows on the refetch that follows it.
 func (s *Service) Overview(ctx context.Context, req *connect.Request[queryv1.JudgingAdminServiceOverviewRequest]) (*connect.Response[queryv1.JudgingAdminServiceOverviewResponse], error) {
 	id := req.Msg.HackathonId
-	s.checker.IfDue(ctx, id, s.now())
+	// A bug tester only reads: the check is a write, so they do not start it.
+	if !auth.IsBugTester(rpc.CallerFrom(ctx).Admin.Role) {
+		s.checker.IfDue(ctx, id, s.now())
+	}
 	res, err := cache.GetOrSet(ctx, rpc.CacheFrom(ctx), overviewKey(id), overviewTTL, func(ctx context.Context) (*queryv1.JudgingAdminServiceOverviewResponse, error) {
 		return s.overview(ctx, id)
 	})

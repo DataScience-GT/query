@@ -93,7 +93,10 @@ func getHead(routes gin.IRoutes, path string, handlers ...gin.HandlerFunc) {
 
 // run serves h on ln until ctx is cancelled, then drains in-flight requests.
 func run(ctx context.Context, ln net.Listener, h http.Handler) error {
-	srv := &http.Server{Handler: h, ReadHeaderTimeout: 5 * time.Second}
+	// No ReadTimeout or WriteTimeout: they would cut a slow 20 MB upload, the
+	// resume-book ZIP stream and long RPCs mid-flight, and Cloud Run's own 300 s
+	// request timeout already bounds every request.
+	srv := &http.Server{Handler: h, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 2 * time.Minute}
 	failed := make(chan error, 1)
 	go func() { failed <- srv.Serve(ln) }()
 	select {

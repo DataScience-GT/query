@@ -21,6 +21,15 @@ const DefaultAPI = "https://discord.com/api/v10"
 // click or the lock one person's changes take turns on.
 const callTimeout = 8 * time.Second
 
+// client never follows a redirect to another host: Discord has no reason to send
+// one, and the request carries a client secret or a user's token.
+var client = &http.Client{Timeout: callTimeout, CheckRedirect: func(req *http.Request, via []*http.Request) error {
+	if req.URL.Host != via[0].URL.Host {
+		return http.ErrUseLastResponse
+	}
+	return nil
+}}
+
 // LinkError is why a link did not go through. The route turns it into the
 // ?discord=error&reason= the page reads.
 type LinkError string
@@ -95,7 +104,7 @@ func (a api) do(ctx context.Context, method, path string, header http.Header, bo
 		return reply{}, err
 	}
 	req.Header = header
-	res, err := http.DefaultClient.Do(req)
+	res, err := client.Do(req)
 	if err != nil {
 		return reply{}, err
 	}

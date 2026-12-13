@@ -32,13 +32,14 @@ type reconcile struct {
 }
 
 // grant gives the membership a succeeded intent paid for.
-func (r *reconcile) grant(ctx context.Context, db membership.DB, pi intent) error {
+func (r *reconcile) grant(ctx context.Context, db membership.DB, pi intent, paymentID string) error {
 	first, last := membership.SplitName(nameOrMember(r.user))
 	return r.s.grant(ctx, db, membership.Grant{
 		UserID: r.userID, FirstName: first, LastName: last,
 		BootcampMember: pi.metadata["bootcamp"] == "true",
 		AddOnOnly:      pi.metadata["type"] == membership.BootcampAddonType,
 		Plan:           membership.ReadPlan(pi.metadata["plan"]),
+		PaymentID:      paymentID,
 	})
 }
 
@@ -201,7 +202,7 @@ func (r *reconcile) regrantUnhonoured(ctx context.Context, stored dbq.StripePaym
 			}
 		}
 		did = true
-		return r.grant(ctx, tx, pi)
+		return r.grant(ctx, tx, pi, stored.ID)
 	})
 	// With no member row there is nothing to lock, and the other tab's insert wins
 	// unique_member_per_user. It granted; this one has not.
@@ -222,7 +223,7 @@ func (r *reconcile) claimUnlinked(ctx context.Context, stored dbq.StripePayment,
 			return err
 		}
 		did = true
-		return r.grant(ctx, tx, pi)
+		return r.grant(ctx, tx, pi, stored.ID)
 	})
 	return did && err == nil, err
 }
@@ -235,7 +236,7 @@ func (r *reconcile) recordMissing(ctx context.Context, pi intent) bool {
 	err := pgx.BeginFunc(ctx, r.s.pool, func(tx pgx.Tx) error {
 		// Same synthetic session id the confirm path and the webhook use, so the
 		// unique on stripe_session_id settles any race between the three.
-		_, err := dbq.New(tx).StripeRecordIntent(ctx, recordIntent(pi, r.userID, r.user, r.s.stamp()))
+		id, err := dbq.New(tx).StripeRecordIntent(ctx, recordIntent(pi, r.userID, r.user, r.s.stamp()))
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -243,7 +244,7 @@ func (r *reconcile) recordMissing(ctx context.Context, pi intent) bool {
 			return err
 		}
 		did = true
-		return r.grant(ctx, tx, pi)
+		return r.grant(ctx, tx, pi, id)
 	})
 	if err != nil {
 		securityEvent(ctx, r.userID, fmt.Sprintf("Payment reconcile failed: %v", err))

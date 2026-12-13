@@ -35,7 +35,8 @@ func checkSubmission(m *queryv1.TeamServiceSubmitProjectRequest) (string, error)
 		url   *string
 	}{{"github_url", m.GithubUrl}, {"demo_url", m.DemoUrl}, {"video_url", m.VideoUrl}} {
 		if l.url != nil && *l.url != "" {
-			if _, ok := jstext.URLProtocol(*l.url); !ok {
+			// Shown to everyone as a link, so only a web link may be stored.
+			if protocol, ok := jstext.URLProtocol(*l.url); !ok || (protocol != "http:" && protocol != "https:") {
 				bad = append(bad, rpc.Violation{Field: l.field, Message: "Must be a valid URL"})
 			}
 		}

@@ -398,6 +398,28 @@ func TestDeleteRemovesTheEditionAndWhatHangsOffIt(t *testing.T) {
 
 // Every child table cascades off this row, so reporting success for an id that
 // matched nothing hides a delete that never happened.
+// Deleting an edition takes its Discord roles with it, even when Discord cannot
+// be reached: the delete marks everyone who held one pending, and the sweep pays.
+func TestDeletingAnEditionRevokesItsDiscordRoles(t *testing.T) {
+	r := newRig(t)
+	h := r.edition("gonerole", "open", day)
+	people := r.editionPeople(h, "gonerole")
+	r.world.Set(func(w *discordtest.World) { w.PutStatus = 500 })
+	call(t, r.as(r.staff("super", "super_admin")).Delete, &queryv1.HackathonServiceDeleteRequest{HackathonId: h, ConfirmName: "HC gonerole"})
+	r.world.Set(func(w *discordtest.World) { w.PutStatus = 0 })
+	for u := range people {
+		if n := r.count(`SELECT count(*) FROM discord_link WHERE user_id = $1 AND roles_sig IS NULL`, u); n != 1 {
+			t.Errorf("%s is not marked pending", u)
+		}
+	}
+	r.d.SweepExpired(t.Context(), domain.SweepOptions{})
+	for _, account := range people {
+		if got := r.roles(account); got != (domain.Metadata{}) {
+			t.Errorf("%s still holds %v", account, got)
+		}
+	}
+}
+
 func TestDeleteRefusesAnEditionThatDoesNotExist(t *testing.T) {
 	r := newRig(t)
 	refused(t, "delete", r.as(r.staff("super", "super_admin")).Delete, &queryv1.HackathonServiceDeleteRequest{HackathonId: unknown, ConfirmName: "Hacklytics 2027"}, connect.CodeNotFound, "Hackathon not found")

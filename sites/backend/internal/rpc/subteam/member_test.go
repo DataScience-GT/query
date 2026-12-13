@@ -83,6 +83,27 @@ func TestApplyingStoresEachAnswerWithItsPromptAndSendsTheReceipt(t *testing.T) {
 	}
 }
 
+func TestApplyAndWithdrawInALoopStopsMailingReceipts(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	r.users(t, "m")
+	r.member(t, "m", time.Now().Add(30*day))
+	id := r.subteam(t, true)
+	for range 6 {
+		if err := r.join(t, "m", id, nil, answer("q_why", why)); err != nil {
+			t.Fatal(err)
+		}
+		var app string
+		r.scan(t, `SELECT id FROM subteam_application WHERE user_id = 'm' AND status = 'pending'`)(&app)
+		if _, err := r.as("m").Withdraw(t.Context(), connect.NewRequest(&queryv1.SubteamServiceWithdrawRequest{ApplicationId: app})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := len(r.out.Sent()); n != 3 {
+		t.Errorf("%d receipts for six applications", n)
+	}
+}
+
 func TestApplyingTwiceTellsTheApplicantWhereTheyStand(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)

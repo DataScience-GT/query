@@ -485,6 +485,9 @@ func TestTheInterestListIsForStaffAndCarriesTheRealCount(t *testing.T) {
 	if _, err := list(plain); code(err) != connect.CodePermissionDenied {
 		t.Errorf("non-admin: %v", err)
 	}
+	if _, err := list(r.user(t, "interest-bug", "bug_tester")); code(err) != connect.CodePermissionDenied {
+		t.Errorf("bug tester: %v", err)
+	}
 	if got, err := list(admin); err != nil || got.Total != 0 || len(got.Rows) != 0 {
 		t.Errorf("empty: %v, %v", got, err)
 	}
@@ -500,5 +503,15 @@ func TestTheInterestListIsForStaffAndCarriesTheRealCount(t *testing.T) {
 	got, err = list(admin)
 	if err != nil || got.Total != 2102 || len(got.Rows) != 2000 {
 		t.Errorf("capped: total %d, %d rows, %v", got.GetTotal(), len(got.GetRows()), err)
+	}
+}
+
+func TestABugTesterCannotReadTheRosterWhosePhonesAndDietsItHolds(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	bug := r.user(t, "roster-bug", "bug_tester")
+	_, err := r.as(bug).List(t.Context(), connect.NewRequest(&queryv1.JudgeServiceListRequest{}))
+	if code(err) != connect.CodePermissionDenied {
+		t.Errorf("bug tester list: %v", err)
 	}
 }

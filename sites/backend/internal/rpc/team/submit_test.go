@@ -311,11 +311,16 @@ func TestSubmitProjectChecksTheForm(t *testing.T) {
 			t.Errorf("%s: got %v, want invalid_argument", name, err)
 		}
 	}
-	// A web link, a link of any other scheme that parses, and an empty one are all links.
+	// A web link and an empty one are links; a link of any other scheme is not.
 	if err := with(func(r *queryv1.TeamServiceSubmitProjectRequest) {
-		r.GithubUrl, r.DemoUrl, r.VideoUrl = ptr("https://github.com/a/b"), ptr("ftp://files.example/x"), ptr("")
+		r.GithubUrl, r.DemoUrl, r.VideoUrl = ptr("https://github.com/a/b"), ptr("http://demo.example/x"), ptr("")
 	}); err != nil {
 		t.Error(err)
+	}
+	for _, bad := range []string{"ftp://files.example/x", "javascript:alert(1)"} {
+		if err := with(func(r *queryv1.TeamServiceSubmitProjectRequest) { r.DemoUrl = ptr(bad) }); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("%s: got %v, want invalid_argument", bad, err)
+		}
 	}
 	if n := query[int](t, h.rig, `SELECT count(*) FROM hackathon_project WHERE name = ''`); n != 0 {
 		t.Error("a nameless project was filed")

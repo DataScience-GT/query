@@ -95,8 +95,10 @@ func isKind(kind string) bool { return kind == "materials" || kind == "solution"
 
 // storageKey is keyed by the immutable workshop id, never (term, week): a week can
 // be edited, and a deterministic week key lets one row's upload overwrite another's.
+// The id is lowercased: Postgres reads a UUID in any case, so a request's casing
+// must not pick which object a write, a read or a delete reaches.
 func storageKey(workshopID, kind string) string {
-	return "bootcamp/" + workshopID + "/" + kind + ".zip"
+	return "bootcamp/" + strings.ToLower(workshopID) + "/" + kind + ".zip"
 }
 
 // zipError is a body that is not an acceptable ZIP. These are client errors;

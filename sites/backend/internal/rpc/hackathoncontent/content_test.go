@@ -636,3 +636,18 @@ func TestGetPublicProjectsAndProjectsCostOneRoundTripBeyondTheVisibilityCheck(t 
 		t.Errorf("a cached page took %d round trips, want 1", n)
 	}
 }
+
+// Every page is a slice of one cached list, so a caller cannot mint cache keys by
+// choosing offsets.
+func TestGetPublicProjectsPagesShareOneCacheEntry(t *testing.T) {
+	t.Parallel()
+	g := newGallery(t)
+	g.user(t, "viewer")
+	items, err := g.publicProjects(t, "viewer", g.open, ptr(int32(1)), ptr(int32(1)))
+	if err != nil || !slices.Equal(names(items), []string{"t2"}) {
+		t.Fatalf("page = %q, %v", names(items), err)
+	}
+	if items, err = g.publicProjects(t, "viewer", g.open, nil, ptr(int32(9999))); err != nil || len(items) != 0 {
+		t.Errorf("past the end = %d items, %v", len(items), err)
+	}
+}

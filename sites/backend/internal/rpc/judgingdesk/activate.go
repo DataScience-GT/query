@@ -13,19 +13,23 @@ import (
 
 // ActivateRoomLink is what scanning a room's QR code does, for the Next route
 // /judge/activate/<link>. A signed-in member judge is seated in the room and goes to
-// their desk; anyone else gets a guest session for the room, unless the browser
-// already holds a live one from the same link, and the route sets the cookie.
+// their desk; anyone else signed in gets a guest session bound to their account, so
+// the own-team rule can see who they are, unless the browser already holds a live
+// one from the same link, and the route sets the cookie. There are no signed-out
+// judges: with no session the route sends the visitor to sign in first.
 func (s *Service) ActivateRoomLink(ctx context.Context, req *connect.Request[queryv1.JudgingDeskServiceActivateRoomLinkRequest]) (*connect.Response[queryv1.JudgingDeskServiceActivateRoomLinkResponse], error) {
+	caller := rpc.CallerFrom(ctx)
+	if caller == nil {
+		return nil, rpc.Refuse(connect.CodeUnauthenticated, "Sign in to judge.")
+	}
 	signer, err := judging.NewSigner(s.secret)
 	if err != nil {
 		return nil, err
 	}
 	in := judging.ActivateInput{LinkID: req.Msg.LinkId, Sig: req.Msg.Sig, GuestToken: req.Header().Get(auth.JudgeGuestHeader)}
-	if c := rpc.CallerFrom(ctx); c != nil {
-		in.UserID = c.ID
-		if c.Name != nil {
-			in.UserName = *c.Name
-		}
+	in.UserID = caller.ID
+	if caller.Name != nil {
+		in.UserName = *caller.Name
 	}
 	activation, err := judging.ActivateRoomLink(ctx, s.db, signer, in, now())
 	if err != nil {

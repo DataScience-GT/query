@@ -181,11 +181,11 @@ export const authConfig: NextAuthConfig = {
   callbacks: {
     // allowDangerousEmailAccountLinking trusts the address to be the user's own.
     // Auth.js's Google provider never checks email_verified, so an unverified
-    // Google address could be linked into the member who owns it. Discord's
-    // profile has the same hole, so it must say `verified: true` and carry an
-    // email; anything else is refused before an account is created or linked.
+    // Google address could be linked into the member who owns it. Google must
+    // say `email_verified: true`, and Discord's profile has the same hole, so it
+    // must say `verified: true` and carry an email; anything else is refused before an account is created or linked.
     async signIn({ account, profile }) {
-      if (account?.provider === "google" && profile?.email_verified === false) {
+      if (account?.provider === "google" && profile?.email_verified !== true) {
         return false;
       }
       if (account?.provider === "discord" && !hasVerifiedDiscordEmail(profile)) {

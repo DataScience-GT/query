@@ -54,7 +54,7 @@ services:
     profiles: ["monitoring"]
     restart: unless-stopped
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
       # 15 days at a 30s interval is a few hundred MB at most for this many
@@ -78,7 +78,7 @@ services:
     restart: unless-stopped
     ports:
       # 3002, not 3001: mainweb's `next dev` already binds 3001.
-      - "3002:3000"
+      - "127.0.0.1:3002:3000"
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: admin
@@ -100,8 +100,8 @@ services:
     profiles: ["monitoring"]
     restart: unless-stopped
     ports:
-      - "8123:8123" # HTTP interface — what the export script and Grafana use
-      - "9000:9000" # native protocol
+      - "127.0.0.1:8123:8123" # HTTP interface — what the export script and Grafana use
+      - "127.0.0.1:9000:9000" # native protocol
     environment:
       CLICKHOUSE_DB: dsgt
       CLICKHOUSE_USER: dsgt

@@ -138,7 +138,7 @@ func TestAnAdmittedGuestOnTheirOwnTeam(t *testing.T) {
 
 	t.Run("is refused their own team's project, as the account signed in now", func(t *testing.T) {
 		w := newGuestWorld(t)
-		// Scanned signed out, so the session knows nobody, then signed in.
+		// The account signed in now counts too, beside the one that scanned.
 		g := w.arrive(w.linkA, "Hana B")
 		w.admit(g, w.organizer)
 		refusedOwn(t, w, who{user: w.hacker, guest: g.token})
@@ -195,7 +195,7 @@ func TestAGuestGradesAProjectOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	scanned, err := w.desk(who{}).ActivateRoomLink(t.Context(), connect.NewRequest(&queryv1.JudgingDeskServiceActivateRoomLinkRequest{LinkId: w.linkA, Sig: signer.Sign(w.linkA)}))
+	scanned, err := w.desk(who{user: w.outsider}).ActivateRoomLink(t.Context(), connect.NewRequest(&queryv1.JudgingDeskServiceActivateRoomLinkRequest{LinkId: w.linkA, Sig: signer.Sign(w.linkA)}))
 	if err != nil || scanned.Msg.Kind != judging.ActivationGuest || scanned.Msg.GetToken() == "" || scanned.Msg.GetHackathonId() != w.hack {
 		t.Fatalf("scan: %v, %v", scanned, err)
 	}

@@ -262,6 +262,16 @@ type githubClient struct {
 	exhausted atomic.Bool
 }
 
+// githubHTTP times out each call and never follows a redirect to another host:
+// the request carries the token, and the API answers a renamed repository from
+// its own host.
+var githubHTTP = &http.Client{Timeout: requestTimeout, CheckRedirect: func(req *http.Request, via []*http.Request) error {
+	if req.URL.Host != via[0].URL.Host {
+		return http.ErrUseLastResponse
+	}
+	return nil
+}}
+
 func (g *githubClient) get(ctx context.Context, path string) (githubReply, error) {
 	if g.exhausted.Load() {
 		return githubReply{}, errRateLimited

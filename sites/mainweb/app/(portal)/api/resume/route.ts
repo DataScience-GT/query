@@ -18,6 +18,7 @@ const toGo = (request: NextRequest) =>
   forward(request, "/files/resume", {
     headers: ["content-type", "x-resume-filename"],
     maxBodyBytes: MAX_RESUME_BYTES,
+    requireSessionAbove: 0,
   });
 
 export async function POST(request: NextRequest) {

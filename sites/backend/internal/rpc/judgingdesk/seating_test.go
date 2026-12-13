@@ -884,6 +884,17 @@ func TestSeatActivateRoomLink(t *testing.T) {
 		t.Fatal(err)
 	}
 	sessions := func() int { return w.count(`SELECT count(*)::int FROM judging_guest_session`) }
+	scanner := w.user("scanner")
+
+	t.Run("is refused with no session, and starts nothing", func(t *testing.T) {
+		got := w.activate(who{}, link, signer.Sign(link))
+		if got.err == nil || connect.CodeOf(got.err) != connect.CodeUnauthenticated {
+			t.Errorf("got %+v", got)
+		}
+		if sessions() != 0 {
+			t.Error("a signed-out scan started a session")
+		}
+	})
 
 	t.Run("is invalid for a bad signature and for a link that is dead", func(t *testing.T) {
 		revoked := w.link(w.seatRoom(seatRoomRow{challenge: w.general, name: "Gone"}))
@@ -896,7 +907,7 @@ func TestSeatActivateRoomLink(t *testing.T) {
 			{"a revoked link", revoked, signer.Sign(revoked)},
 			{"an archived room's link", archived, signer.Sign(archived)},
 		} {
-			got := w.activate(who{}, c.link, c.sig).ok(t)
+			got := w.activate(who{user: scanner}, c.link, c.sig).ok(t)
 			if got.Kind != "invalid" || got.HackathonId != nil || got.Token != nil {
 				t.Errorf("%s: %v", c.name, got)
 			}
@@ -924,7 +935,7 @@ func TestSeatActivateRoomLink(t *testing.T) {
 	})
 
 	t.Run("gives a guest a token the first time and keeps their session on a second scan", func(t *testing.T) {
-		first := w.activate(who{}, link, signer.Sign(link)).ok(t)
+		first := w.activate(who{user: scanner}, link, signer.Sign(link)).ok(t)
 		token := first.GetToken()
 		if first.Kind != "guest" || first.GetHackathonId() != w.hack || token == "" || first.CookieMaxAgeSeconds != 12*60*60 {
 			t.Fatalf("first scan: %v", first)
@@ -936,7 +947,7 @@ func TestSeatActivateRoomLink(t *testing.T) {
 			t.Error("the session row does not hold the hash of the token")
 		}
 
-		again := w.activate(who{guest: token}, link, signer.Sign(link)).ok(t)
+		again := w.activate(who{user: scanner, guest: token}, link, signer.Sign(link)).ok(t)
 		if again.Kind != "guest" || again.GetHackathonId() != w.hack || again.Token != nil || again.CookieMaxAgeSeconds != 12*60*60 {
 			t.Errorf("second scan: %v", again)
 		}

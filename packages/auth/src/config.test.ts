@@ -301,6 +301,13 @@ describe("Discord sign-in", () => {
     await expect(signInCallback(discord, undefined)).resolves.toBe(false);
   });
 
+  it("refuses a Google profile unless it says email_verified is true", async () => {
+    const google = { provider: "google" };
+    await expect(signInCallback(google, { email_verified: false })).resolves.toBe(false);
+    await expect(signInCallback(google, { email: "victim@gatech.edu" })).resolves.toBe(false);
+    await expect(signInCallback(google, undefined)).resolves.toBe(false);
+  });
+
   it("leaves other providers alone", async () => {
     await expect(
       signInCallback({ provider: "google" }, { email_verified: true }),

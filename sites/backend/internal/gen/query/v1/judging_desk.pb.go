@@ -5612,7 +5612,7 @@ const file_query_v1_judging_desk_proto_rawDesc = "" +
 	"\x05token\x18\x03 \x01(\tH\x01R\x05token\x88\x01\x01\x123\n" +
 	"\x16cookie_max_age_seconds\x18\x04 \x01(\x05R\x13cookieMaxAgeSecondsB\x0f\n" +
 	"\r_hackathon_idB\b\n" +
-	"\x06_token2\x87\x1b\n" +
+	"\x06_token2\x84\x1b\n" +
 	"\x12JudgingDeskService\x12k\n" +
 	"\aContext\x12*.query.v1.JudgingDeskServiceContextRequest\x1a+.query.v1.JudgingDeskServiceContextResponse\"\a\x88\xb5\x18\x01\x90\x02\x01\x12w\n" +
 	"\fSetGuestName\x12/.query.v1.JudgingDeskServiceSetGuestNameRequest\x1a0.query.v1.JudgingDeskServiceSetGuestNameResponse\"\x04\x88\xb5\x18\x01\x12e\n" +
@@ -5621,8 +5621,8 @@ const file_query_v1_judging_desk_proto_rawDesc = "" +
 	"\tLeaveRoom\x12,.query.v1.JudgingDeskServiceLeaveRoomRequest\x1a-.query.v1.JudgingDeskServiceLeaveRoomResponse\"\x04\x88\xb5\x18\x01\x12n\n" +
 	"\tHeartbeat\x12,.query.v1.JudgingDeskServiceHeartbeatRequest\x1a-.query.v1.JudgingDeskServiceHeartbeatResponse\"\x04\x88\xb5\x18\x01\x12}\n" +
 	"\rAnnouncements\x120.query.v1.JudgingDeskServiceAnnouncementsRequest\x1a1.query.v1.JudgingDeskServiceAnnouncementsResponse\"\a\x88\xb5\x18\x01\x90\x02\x01\x12n\n" +
-	"\bProjects\x12+.query.v1.JudgingDeskServiceProjectsRequest\x1a,.query.v1.JudgingDeskServiceProjectsResponse\"\a\x88\xb5\x18\x01\x90\x02\x01\x12q\n" +
-	"\tItinerary\x12,.query.v1.JudgingDeskServiceItineraryRequest\x1a-.query.v1.JudgingDeskServiceItineraryResponse\"\a\x88\xb5\x18\x01\x90\x02\x01\x12k\n" +
+	"\bProjects\x12+.query.v1.JudgingDeskServiceProjectsRequest\x1a,.query.v1.JudgingDeskServiceProjectsResponse\"\a\x88\xb5\x18\x01\x90\x02\x01\x12n\n" +
+	"\tItinerary\x12,.query.v1.JudgingDeskServiceItineraryRequest\x1a-.query.v1.JudgingDeskServiceItineraryResponse\"\x04\x88\xb5\x18\x01\x12k\n" +
 	"\aProject\x12*.query.v1.JudgingDeskServiceProjectRequest\x1a+.query.v1.JudgingDeskServiceProjectResponse\"\a\x88\xb5\x18\x01\x90\x02\x01\x12w\n" +
 	"\vNextProject\x12..query.v1.JudgingDeskServiceNextProjectRequest\x1a/.query.v1.JudgingDeskServiceNextProjectResponse\"\a\x88\xb5\x18\x01\x90\x02\x01\x12w\n" +
 	"\fStartGrading\x12/.query.v1.JudgingDeskServiceStartGradingRequest\x1a0.query.v1.JudgingDeskServiceStartGradingResponse\"\x04\x88\xb5\x18\x01\x12}\n" +

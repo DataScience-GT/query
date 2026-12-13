@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { isUuid } from "@/lib/is-uuid";
 import { callerOf } from "@/lib/rpc/forward";
 import { CALL_TIMEOUT_MS } from "@/lib/rpc/shared";
+import { safeCallback } from "@/lib/safe-callback";
 import { Code, ConnectError, createClient } from "@connectrpc/connect";
 
 import {
@@ -16,8 +17,9 @@ import { JUDGE_GUEST_COOKIE } from "@query/contract/headers";
 
 /**
  * Where a judging room's QR code lands. A signed-in judge is seated in the room
- * and goes to their desk; anyone else gets a guest session for that room and goes
- * to the guest desk to give a name. Go decides which, as the person who scanned;
+ * and goes to their desk; any other signed-in person gets a guest session for that
+ * room and goes to the guest desk to give a name. Nobody judges signed out: with no
+ * session this sends them to sign in and back here. Go decides which, as the person who scanned;
  * this sets the cookie and redirects. The redirects are relative so they keep
  * whatever host the proxy in front of us answered on.
  */
@@ -50,6 +52,15 @@ export async function GET(
   } catch (error) {
     // Go is not there, or has no database.
     const { code } = ConnectError.from(error);
+    // Judges are accounts: sign in, then come back to this same link.
+    if (code === Code.Unauthenticated) {
+      const here = safeCallback(
+        request.nextUrl.pathname + request.nextUrl.search,
+      );
+      redirect(
+        here ? `/login?callbackUrl=${encodeURIComponent(here)}` : "/login",
+      );
+    }
     if (code !== Code.Unavailable && code !== Code.FailedPrecondition)
       throw error;
     return new Response(

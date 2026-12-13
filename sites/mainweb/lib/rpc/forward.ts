@@ -135,6 +135,12 @@ type ForwardOptions = {
   headers?: readonly string[];
   /** The most body bytes Go gets. Defaults to `MAX_BODY_BYTES`. */
   maxBodyBytes?: number;
+  /**
+   * A request that declares a body over this many bytes, or none, and carries no
+   * session (or judging guest) cookie is refused before its body is read. Go still makes
+   * the real check. Anonymous requests under it are not touched.
+   */
+  requireSessionAbove?: number;
 };
 
 /**
@@ -149,6 +155,7 @@ export async function forward(
   {
     headers = ["content-type"],
     maxBodyBytes = MAX_BODY_BYTES,
+    requireSessionAbove,
   }: ForwardOptions = {},
 ): Promise<Response> {
   const baseUrl = backendUrl();
@@ -156,6 +163,16 @@ export async function forward(
 
   try {
     const hasBody = req.method !== "GET" && req.method !== "HEAD";
+    if (hasBody && requireSessionAbove !== undefined) {
+      const { session, judgeGuest } = callerOf(req.headers);
+      // Cookie presence only: sessions are in the database, so Go is the real check.
+      // A body with no declared length (chunked) counts as over the line.
+      const length = req.headers.get("content-length");
+      const over = length === null || !(Number(length) <= requireSessionAbove);
+      if (!session && !judgeGuest && over) {
+        return refuse(401, "unauthenticated", "Sign in to upload.");
+      }
+    }
     const body = hasBody ? await readCapped(req, maxBodyBytes) : null;
     if (body === undefined) {
       return refuse(413, "resource_exhausted", "Request too large.");

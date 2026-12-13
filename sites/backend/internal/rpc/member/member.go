@@ -150,7 +150,7 @@ func link(f *initiative.Form, field string, v *string) column {
 		return clearable(v)
 	}
 	value := tabsAndNewlines.Replace(jstext.Trim(*v))
-	if _, ok := jstext.URLProtocol(value); !ok {
+	if protocol, ok := jstext.URLProtocol(value); !ok || (protocol != "http:" && protocol != "https:") {
 		f.Violate(field, "Invalid URL")
 	}
 	if jsLen(value) > 500 {
@@ -515,6 +515,12 @@ func (s *Service) AdminGrant(ctx context.Context, req *connect.Request[queryv1.M
 			err := q.MemberAdminTermSet(ctx, dbq.MemberAdminTermSetParams{ID: locked.ID, IsActive: active, MembershipEndDate: termEnd, UpdatedAt: at})
 			if err != nil {
 				return err
+			}
+			// A term cut short to nothing takes the bootcamp add-on with it.
+			if !active {
+				if err := q.MemberClearBootcamp(ctx, dbq.MemberClearBootcampParams{ID: locked.ID, UpdatedAt: at}); err != nil {
+					return err
+				}
 			}
 			return q.MemberAdminHistoryInsert(ctx, dbq.MemberAdminHistoryInsertParams{MemberID: locked.ID, Action: action, StartDate: base, EndDate: &termEnd, Notes: &notes})
 		}

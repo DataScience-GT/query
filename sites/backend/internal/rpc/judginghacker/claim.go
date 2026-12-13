@@ -239,6 +239,10 @@ func (s *Service) ClaimByToken(ctx context.Context, req *connect.Request[queryv1
 // inviteLimit is ten invitations in a row, then one every six seconds.
 var inviteLimit = ratelimit.Limit{Max: 10, Refill: 10.0 / 60}
 
+// resendLimit is three claim emails to one teammate, then one every twenty
+// minutes: every send spends the mail account's daily quota, which sign-in codes share.
+var resendLimit = ratelimit.Limit{Max: 3, Refill: 3.0 / 3600}
+
 // Invite is a claimed hacker adding a checked-in teammate by the email they sign in
 // with. The teammate gets a place on the team list and a claim link; the place is
 // theirs once they open it, or claim it from their Judging tab, since the email
@@ -342,6 +346,9 @@ func (s *Service) Invite(ctx context.Context, req *connect.Request[queryv1.Judgi
 		})
 		if err != nil {
 			return err
+		}
+		if shared := rpc.SharedFrom(ctx); action == judging.InviteResend && shared != nil && !shared.Consume(ctx, "judging-resend:"+listed.ID, resendLimit, 1).Allowed {
+			return rpc.Refuse(connect.CodeResourceExhausted, "They were emailed a moment ago. Check their inbox, or wait a few minutes before resending.")
 		}
 
 		q := dbq.New(tx)

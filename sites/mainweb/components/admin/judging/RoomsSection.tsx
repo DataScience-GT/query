@@ -376,7 +376,7 @@ function WaitingGuests({ guests }: { guests: WaitingGuest[] }) {
                 {guest.roomName}
                 {SEP}
                 {shortTime(guest.since)}
-                {guest.account ? `${SEP}${guest.account}` : `${SEP}Not signed in`}
+                {guest.account ? `${SEP}${guest.account}` : ""}
               </p>
             </div>
             <button

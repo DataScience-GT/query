@@ -41,6 +41,9 @@ func readable(ctx context.Context, b []byte) bool {
 	case <-ctx.Done():
 		return false
 	}
+	if !withinBudget(ctx, b) {
+		return false
+	}
 	conf := model.NewStatelessConfiguration()
 	conf.ValidationMode = model.ValidationRelaxed
 	conf.Limits.MaxInputBytes = MaxResumeBytes

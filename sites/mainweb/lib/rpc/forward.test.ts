@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { JUDGE_GUEST_COOKIE } from "@query/contract/headers";
+
 import { callerOf, forward, isForeignOrigin, MAX_BODY_BYTES } from "./forward";
 
 const METADATA = "http://metadata.google.internal/";
@@ -330,6 +332,48 @@ describe("forward", () => {
     expect(ok.status).toBe(200);
     expect(tooBig.status).toBe(413);
     expect(sent).toHaveLength(1);
+  });
+
+  it("refuses a large upload with no session before reading its body, and leaves small and signed-in ones alone", async () => {
+    const big = (headers: Record<string, string> = {}) =>
+      request({
+        body: new Uint8Array(2 << 20),
+        headers: { "content-length": String(2 << 20), ...headers },
+      });
+    const opts = { requireSessionAbove: 1 << 20 };
+
+    const anonymous = big();
+    const refused = await forward(anonymous, "/rpc/x", opts);
+    expect(refused.status).toBe(401);
+    expect(anonymous.bodyUsed).toBe(false);
+    expect(sent).toEqual([]);
+
+    // No declared length: a chunked body.
+    const chunked = await forward(
+      request({ body: new Uint8Array(10) }),
+      "/rpc/x",
+      opts,
+    );
+    expect(chunked.status).toBe(401);
+
+    const small = await forward(
+      request({ headers: { "content-length": "2" } }),
+      "/rpc/x",
+      opts,
+    );
+    const signedIn = await forward(
+      big({ cookie: "__Secure-authjs.session-token=tok" }),
+      "/rpc/x",
+      opts,
+    );
+    const guest = await forward(
+      big({ cookie: `${JUDGE_GUEST_COOKIE}=g` }),
+      "/rpc/x",
+      opts,
+    );
+    expect([small.status, signedIn.status, guest.status]).toEqual([
+      200, 200, 200,
+    ]);
   });
 
   it("never follows a redirect with the credentials on the request", async () => {

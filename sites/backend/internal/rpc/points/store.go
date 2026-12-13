@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/DataScience-GT/query/sites/backend/internal/audit"
+	"github.com/DataScience-GT/query/sites/backend/internal/auth"
 	"github.com/DataScience-GT/query/sites/backend/internal/db"
 	"github.com/DataScience-GT/query/sites/backend/internal/dbq"
 	queryv1 "github.com/DataScience-GT/query/sites/backend/internal/gen/query/v1"
@@ -250,6 +251,10 @@ func (s *Service) StoreSearchParticipants(ctx context.Context, req *connect.Requ
 	m := req.Msg
 	if err := s.desk.RequireHackathonScanner(ctx, m.HackathonId); err != nil {
 		return nil, err
+	}
+	// Searching by email confirms that an account exists; a read-only QA account has no need.
+	if auth.IsBugTester(rpc.CallerFrom(ctx).Admin.Role) {
+		return nil, rpc.Refuse(connect.CodePermissionDenied, "Event staff access required")
 	}
 	var form initiative.Form
 	query := form.Text("query", m.Query, 1, 120, "")

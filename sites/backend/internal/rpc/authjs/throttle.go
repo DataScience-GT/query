@@ -17,6 +17,10 @@ const (
 	// newAddressCodesPerHour is what addresses with no account may use of the
 	// deployment's hour, so the rest stays for people who have signed in before.
 	newAddressCodesPerHour = 200
+	// newAddressCodesPerDay is the same share of the day: made-up addresses cost
+	// an attacker nothing, so they cannot spend the half kept for people who
+	// have an account.
+	newAddressCodesPerDay = dailyCodesPerDay / 2
 	// codesPerNetworkPerHour is for addresses with no account: one /24 or /48.
 	codesPerNetworkPerHour = 40
 	// codesPerKnownNetworkPerHour is for addresses that have an account, so a
@@ -28,6 +32,8 @@ const (
 	globalKey     = "*global*"
 	dailyKey      = "*daily*"
 	newAddressKey = "*global-new*"
+	// newDailyKey is the day's share of addresses with no account.
+	newDailyKey = "*daily-new*"
 )
 
 // largeMailDomains are the providers most of the world's addresses sit behind.

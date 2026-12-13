@@ -379,6 +379,10 @@ func (s *Service) SearchEventCheckIn(ctx context.Context, req *connect.Request[q
 	if err := s.desk.RequireHackathonScanner(ctx, m.HackathonId); err != nil {
 		return nil, err
 	}
+	// Searching by email confirms that an account exists; a read-only QA account has no need.
+	if auth.IsBugTester(rpc.CallerFrom(ctx).Admin.Role) {
+		return nil, forbidden("Event staff access required")
+	}
 	query, err := text("query", m.Query, 1)
 	if err != nil {
 		return nil, err

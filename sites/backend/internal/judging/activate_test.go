@@ -4,6 +4,7 @@ package judging_test
 
 import (
 	"context"
+	"fmt"
 	"reflect"
 	"testing"
 	"time"
@@ -135,9 +136,10 @@ func TestActivateRoomLinkForAGuest(t *testing.T) {
 		if o.revoked {
 			revokedAt = time.Now()
 		}
-		sessionID = d.id(`INSERT INTO judging_guest_session (token_hash, link_id, room_id, hackathon_id, judge_id, admitted_at, admitted_by_id, revoked_at, expires_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
-			judging.HashGuestToken(token), d.linkA, d.roomA, host, judgeID, admittedAt, admittedBy, revokedAt, time.Now().Add(o.expiresIn))
+		guest := d.user(fmt.Sprintf("guest%d", scanners.Add(1)))
+		sessionID = d.id(`INSERT INTO judging_guest_session (token_hash, link_id, room_id, hackathon_id, judge_id, admitted_at, admitted_by_id, revoked_at, expires_at, user_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+			judging.HashGuestToken(token), d.linkA, d.roomA, host, judgeID, admittedAt, admittedBy, revokedAt, time.Now().Add(o.expiresIn), guest)
 		if o.seatedInA {
 			d.exec(`INSERT INTO judging_presence (judge_id, room_id, hackathon_id) VALUES ($1, $2, $3)`, judge, d.roomA, host)
 		}
@@ -232,14 +234,6 @@ func TestGuestAdmission(t *testing.T) {
 		hacker := d.user("hacker")
 		s := d.sessionOf(d.arrive(d.linkA, "Hana", scanOpts{user: hacker}))
 		if s.UserID == nil || *s.UserID != hacker || s.AdmittedAt != nil {
-			t.Errorf("got %+v", s)
-		}
-	})
-
-	t.Run("starts a signed-out guest with no account and no admission", func(t *testing.T) {
-		d := newDeskWorld(t)
-		s := d.sessionOf(d.arrive(d.linkA, "Sol", scanOpts{}))
-		if s.UserID != nil || s.AdmittedAt != nil {
 			t.Errorf("got %+v", s)
 		}
 	})
@@ -503,4 +497,40 @@ func TestRevokeWhileAGuestMovesRooms(t *testing.T) {
 			t.Errorf("seats in the next room: %d", n)
 		}
 	})
+}
+
+// A session from before judges had to sign in has no account to check against the
+// teams, so it no longer judges and nothing carries over from it.
+func TestAGuestSessionWithNoAccountIsRefused(t *testing.T) {
+	d := newDeskWorld(t)
+	token := judging.NewGuestToken()
+	d.exec(`INSERT INTO judging_guest_session (token_hash, link_id, room_id, hackathon_id, admitted_at, admitted_by_id, expires_at)
+		VALUES ($1, $2, $3, $4, now(), $5, now() + interval '1 hour')`,
+		judging.HashGuestToken(token), d.linkA, d.roomA, d.hackathon, d.organizer)
+	p, err := judging.ResolveDeskPrincipal(t.Context(), d.pool, judging.DeskInput{HackathonID: d.hackathon, GuestToken: token}, time.Now())
+	if err != nil || p != nil {
+		t.Errorf("principal = %+v, %v", p, err)
+	}
+}
+
+// A cookie left in a shared browser belongs to the account that scanned: the next
+// person to scan the same link gets a session of their own, not the last one's.
+func TestASecondAccountDoesNotInheritTheFirstsSession(t *testing.T) {
+	d := newDeskWorld(t)
+	a, b := d.user("sharea"), d.user("shareb")
+	token := d.arrive(d.linkA, "Ada", scanOpts{user: a})
+	d.admit(token)
+
+	got := d.scan(d.linkA, scanOpts{user: b, token: token})
+	if got.Token == "" {
+		t.Fatal("the second account reused the first one's session")
+	}
+	s := d.sessionOf(got.Token)
+	if s.UserID == nil || *s.UserID != b || s.AdmittedAt != nil || s.JudgeID != nil {
+		t.Errorf("the new session: %+v", s)
+	}
+	// The same account scanning again keeps theirs.
+	if again := d.scan(d.linkA, scanOpts{user: a, token: token}); again.Token != "" {
+		t.Errorf("the same account got a new session: %+v", again)
+	}
 }

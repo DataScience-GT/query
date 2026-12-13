@@ -2,7 +2,10 @@
 // records what it refused.
 package guard
 
-import "strings"
+import (
+	"html"
+	"strings"
+)
 
 // dangerousTags are the tag names that could execute if they reached an HTML
 // sink, by their first letter.
@@ -52,14 +55,15 @@ func dangerous(s string) bool {
 	return false
 }
 
-// hasAny reports whether s has a `<` or a `:`, which nothing below can fire
+// hasAny reports whether s has a `<`, a `:` or a `&` (a character reference can
+// spell the colon), which nothing below can fire
 // without. Most of every payload has neither. It looks for both in each chunk
 // before the next, so that a large string is read from memory once.
 func hasAny(s string) bool {
 	const chunk = 32 << 10
 	for len(s) > 0 {
 		c := s[:min(chunk, len(s))]
-		if strings.IndexByte(c, '<') >= 0 || strings.IndexByte(c, ':') >= 0 {
+		if strings.IndexByte(c, '<') >= 0 || strings.IndexByte(c, ':') >= 0 || strings.IndexByte(c, '&') >= 0 {
 			return true
 		}
 		s = s[len(c):]
@@ -69,6 +73,11 @@ func hasAny(s string) bool {
 
 // hasScheme reports whether s has "javascript:" in any case.
 func hasScheme(s string) bool {
+	// A URL parser drops tabs and newlines, so "java\tscript:" is javascript:, and
+	// an HTML parser reads "javascript&#58;" as javascript: before it does.
+	if strings.ContainsAny(s, "&\t\n\r") {
+		s = strings.NewReplacer("\t", "", "\n", "", "\r", "").Replace(html.UnescapeString(s))
+	}
 	for i := 0; i < len(s); {
 		colon := strings.IndexByte(s[i:], ':')
 		if colon < 0 {
