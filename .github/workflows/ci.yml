@@ -177,7 +177,23 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: apps/api/go.mod
-          cache-dependency-path: apps/api/go.sum
+          cache: false
+
+      # Each shard saves its build and test cache under its own sha and restores
+      # its newest, so a package whose code, test files and env did not change
+      # since the last run reports "(cached)" instead of running again.
+      # setup-go's own cache saves once per go.sum and would never update the
+      # test results.
+      - name: Restore Go build and test cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-test-${{ matrix.shard }}-${{ runner.os }}-${{ hashFiles('apps/api/go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-test-${{ matrix.shard }}-${{ runner.os }}-${{ hashFiles('apps/api/go.sum') }}-
+            go-test-${{ matrix.shard }}-${{ runner.os }}-
 
       # A service container takes no command line, so the same settings as
       # docker/compose.ci.yml go in through the server. Nothing here has to
