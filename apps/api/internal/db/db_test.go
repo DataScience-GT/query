@@ -48,6 +48,12 @@ func TestPoolConfigReadsTheEnvironment(t *testing.T) {
 		t.Errorf("pool = max %d, min %d, connect %v; want 7, 2, 1.5s", cfg.MaxConns, cfg.MinConns, cfg.ConnConfig.ConnectTimeout)
 	}
 
+	// DB_CONNECTION_TIMEOUT_MS=0 is no limit, not a wait that fails at once.
+	cfg, err = db.PoolConfig("postgres://u:p@localhost:1/query", env(map[string]string{"DB_CONNECTION_TIMEOUT_MS": "0"}))
+	if err != nil || cfg.ConnConfig.ConnectTimeout != 0 || cfg.ConnConfig.Tracer != nil {
+		t.Errorf("DB_CONNECTION_TIMEOUT_MS=0: connect %v, tracer %v, %v; want no timeout and no wait bound", cfg.ConnConfig.ConnectTimeout, cfg.ConnConfig.Tracer, err)
+	}
+
 	// A variable that is set and empty is as good as unset.
 	cfg, err = db.PoolConfig("postgres://u:p@localhost:1/query", env(map[string]string{"DB_POOL_MAX": ""}))
 	if err != nil || cfg.MaxConns != 20 {

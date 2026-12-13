@@ -110,7 +110,11 @@ func PoolConfig(rawURL string, getenv func(string) string) (*pgxpool.Config, err
 	cfg.MinConns = int32(minConns) //nolint:gosec // G115: see above.
 	cfg.MaxConnIdleTime = 60 * time.Second
 	cfg.ConnConfig.ConnectTimeout = time.Duration(timeoutMS) * time.Millisecond
-	cfg.ConnConfig.Tracer = acquireWait(cfg.ConnConfig.ConnectTimeout)
+	// 0 is no limit, as it was in node-postgres and is for pgx's ConnectTimeout,
+	// not a wait that fails at once.
+	if timeoutMS > 0 {
+		cfg.ConnConfig.Tracer = acquireWait(cfg.ConnConfig.ConnectTimeout)
+	}
 	// Neon's -pooler endpoint is PgBouncer in transaction mode, which hands each
 	// transaction a different server connection, so a named prepared statement
 	// made by the default exec mode can be missing on the next one. This mode
