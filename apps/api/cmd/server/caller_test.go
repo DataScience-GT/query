@@ -22,15 +22,17 @@ func fakeVerify(_ context.Context, token, audience string) (*idtoken.Payload, er
 	}
 	switch token {
 	case "good-1234":
-		return &idtoken.Payload{Subject: "1234"}, nil
+		return &idtoken.Payload{Issuer: "https://accounts.google.com", Subject: "1234"}, nil
 	case "good-999":
-		return &idtoken.Payload{Subject: "999"}, nil
+		return &idtoken.Payload{Issuer: "https://accounts.google.com", Subject: "999"}, nil
 	case "good-":
-		return &idtoken.Payload{Subject: ""}, nil
+		return &idtoken.Payload{Issuer: "https://accounts.google.com", Subject: ""}, nil
 	case "email-verified":
-		return &idtoken.Payload{Subject: "5", Claims: map[string]any{"email": testCaller, "email_verified": true}}, nil
+		return &idtoken.Payload{Issuer: "https://accounts.google.com", Subject: "5", Claims: map[string]any{"email": testCaller, "email_verified": true}}, nil
+	case "other-issuer":
+		return &idtoken.Payload{Issuer: "https://cloud.google.com/iap", Subject: "1234"}, nil
 	case "email-unverified":
-		return &idtoken.Payload{Subject: "5", Claims: map[string]any{"email": testCaller}}, nil
+		return &idtoken.Payload{Issuer: "https://accounts.google.com", Subject: "5", Claims: map[string]any{"email": testCaller}}, nil
 	}
 	return nil, errors.New("signature")
 }
@@ -65,6 +67,7 @@ func TestCallerGate(t *testing.T) {
 		{"wrong sub", bySub, host, []string{"Bearer good-999"}, 403},
 		{"empty sub never matches", map[string]string{"AUTH_URL": "https://x.org", "BACKEND_ALLOWED_CALLER": " "}, host, []string{"Bearer good-"}, 403},
 		{"unverified email", byEmail, host, []string{"Bearer email-unverified"}, 403},
+		{"another issuer", bySub, host, []string{"Bearer other-issuer"}, 403},
 		{"bad signature", bySub, host, []string{"Bearer forged"}, 403},
 		{"token for another service", bySub, "other.test", []string{"Bearer good-1234"}, 403},
 		{"missing token", bySub, host, nil, 403},

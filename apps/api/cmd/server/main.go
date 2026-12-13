@@ -17,6 +17,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/api/idtoken"
+	"google.golang.org/api/option"
 
 	"github.com/DataScience-GT/query/apps/api/internal/db"
 )
@@ -145,7 +146,14 @@ func main() {
 		gin.SetMode(gin.ReleaseMode)
 	}
 	engine := newEngine(checkDB)
-	engine.Use(callerGate(os.Getenv, idtoken.Validate))
+	// A hung fetch of Google's signing keys fails fast instead of holding every
+	// gated request until its own deadline.
+	keys, err := idtoken.NewValidator(context.Background(), option.WithHTTPClient(&http.Client{Timeout: 5 * time.Second}))
+	if err != nil {
+		slog.Error("token validator setup failed", "err", err)
+		os.Exit(1)
+	}
+	engine.Use(callerGate(os.Getenv, keys.Validate))
 	rpcCache, err := mountRPC(engine, pool)
 	if err != nil {
 		slog.Error("rpc setup failed", "err", err)
