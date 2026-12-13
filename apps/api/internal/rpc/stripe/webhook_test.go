@@ -320,7 +320,8 @@ func TestACheckoutIsLinkedToTheAccountItNames(t *testing.T) {
 // A paid session whose amount buys nothing is recorded but left unlinked, so it
 // cannot use up the account's one link ahead of a real payment.
 func TestAPaidSessionThatBuysNothingIsRecordedButNotLinked(t *testing.T) {
-	t.Parallel()
+	// Not parallel: it checks the exact change in a process-wide counter that
+	// other payment tests also move.
 	// Not parallel: it reads a process counter.
 	w := newHook(t)
 	w.user(t, "u1", "u1@example.test", "User u1")
@@ -400,7 +401,8 @@ func TestSettlingGrantsOnceHoweverManyDeliveriesRace(t *testing.T) {
 // ports: stripe-webhook-settle.test.ts "does not grant when the amount does not match
 // the stated plan".
 func TestSettlingAnAmountThatMatchesNoPriceGrantsNothing(t *testing.T) {
-	t.Parallel()
+	// Not parallel: it checks the exact change in a process-wide counter that
+	// other payment tests also move.
 	// Not parallel: it reads a process counter.
 	w := newHook(t)
 	w.user(t, "u1", "u1@example.test", "User u1")
