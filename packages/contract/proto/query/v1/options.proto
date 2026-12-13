@@ -1,0 +1,43 @@
+syntax = "proto3";
+
+package query.v1;
+
+import "google/protobuf/descriptor.proto";
+
+// Access is who may call a method. The server refuses to start when a method
+// leaves it unset (ACCESS_UNSPECIFIED).
+enum Access {
+  ACCESS_UNSPECIFIED = 0;
+  // Session optional.
+  ACCESS_PUBLIC = 1;
+  // Any signed-in user (protectedProcedure).
+  ACCESS_SIGNED_IN = 2;
+  // Staff or volunteer role (isScanner).
+  ACCESS_SCANNER = 3;
+  // Runs club initiatives, or is staff (isProjectLeader).
+  ACCESS_PROJECT_LEADER = 4;
+  // Staff role, not expired (isAdmin). A bug tester may call reads only.
+  ACCESS_ADMIN = 5;
+  // Super admin (isSuperAdmin).
+  ACCESS_SUPER_ADMIN = 6;
+  // Served under /internal only, to the Next server. Never to a browser.
+  ACCESS_INTERNAL = 7;
+}
+
+// Input says how a method's request is checked before it runs.
+enum Input {
+  // Strings are scrubbed of markup and the body has the default size cap.
+  INPUT_UNSPECIFIED = 0;
+  // A base64 image: 2 MiB, not scrubbed.
+  INPUT_UPLOAD = 1;
+  // An uploaded text file: 12 MiB, not scrubbed.
+  INPUT_TEXT_UPLOAD = 2;
+}
+
+extend google.protobuf.MethodOptions {
+  Access access = 50001;
+  // Cache key patterns a successful write evicts. A write with none evicts
+  // nothing, so a write that clears its whole namespace spells out "<namespace>:*".
+  repeated string evicts = 50002;
+  Input input = 50003;
+}

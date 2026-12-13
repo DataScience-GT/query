@@ -1,0 +1,33 @@
+{
+  "name": "@query/contract",
+  "version": "4.4.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    "./gen/*": "./src/gen/*.ts",
+    "./headers": "./src/headers.ts",
+    "./backend": "./src/backend.ts"
+  },
+  "scripts": {
+    "generate": "buf generate",
+    "lint": "buf lint && oxlint .",
+    "breaking": "buf breaking --against ../../.git#branch=origin/dev,subdir=packages/contract",
+    "typecheck": "tsrs --noEmit"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "catalog:",
+    "@connectrpc/connect": "catalog:",
+    "@connectrpc/connect-web": "catalog:"
+  },
+  "devDependencies": {
+    "@bufbuild/buf": "catalog:",
+    "@bufbuild/protoc-gen-es": "catalog:",
+    "@query/oxlint-config": "workspace:*",
+    "@query/tsconfig": "workspace:*",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
+    "tsrs": "catalog:",
+    "typescript": "catalog:"
+  }
+}

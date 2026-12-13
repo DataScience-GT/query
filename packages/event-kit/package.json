@@ -3,7 +3,7 @@
   "version": "4.4.0",
   "license": "Apache-2.0",
   "description": "Shared page shell, sections and config for the Hacklytics event sites. Astro, React and Tailwind source.",
-  "homepage": "https://github.com/DataScience-GT/query/blob/main/docs/sites/event-kit.md",
+  "homepage": "https://github.com/DataScience-GT/query/blob/main/docs/apps/event-kit.md",
   "repository": {
     "type": "git",
     "url": "https://github.com/DataScience-GT/query.git",
@@ -12,7 +12,7 @@
   "type": "module",
   "files": [
     "src",
-    "!src/**/*.test.ts",
+    "!src/**/__tests__",
     "README.md",
     "LICENSE"
   ],

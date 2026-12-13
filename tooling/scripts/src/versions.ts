@@ -1,12 +1,12 @@
 /**
- * Every workspace package carries the same `version` as `sites/mainweb`.
+ * Every workspace package carries the same `version` as `apps/web`.
  * These helpers find the package.json files from the globs in
  * `pnpm-workspace.yaml` and read or rewrite that one field.
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-export const SITE_PACKAGE = "sites/mainweb/package.json";
+export const SITE_PACKAGE = "apps/web/package.json";
 
 const VERSION_FIELD = /^( {2}"version": ")([^"]*)(")/m;
 

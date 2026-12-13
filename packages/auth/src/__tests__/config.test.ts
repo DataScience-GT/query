@@ -1,0 +1,332 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AuthIssueOutcome } from "@query/contract/gen/query/v1/authjs_pb";
+
+const state = vi.hoisted(() => ({
+  // What the next IssueCode answers, as Go would.
+  outcome: 1 as number,
+  issued: [] as { identifier: string; code: string; clientIp?: string }[],
+  discarded: [] as { identifier: string; code: string }[],
+  cleared: [] as string[],
+  claimed: [] as string[],
+  clearError: null as unknown,
+  claimError: null as unknown,
+  // What the next send throws, when a test wants the provider to refuse.
+  sendError: null as unknown,
+  mail: [] as { subject: string; text: string; html: string }[],
+}));
+
+vi.stubEnv("BACKEND_URL", "http://localhost:8080");
+vi.mock("@query/core", () => ({ NOREPLY_EMAIL: "n@x.test", ORG_NAME_SPOKEN: "Org" }));
+vi.mock("@query/core/server", () => ({ siteOrigin: () => "https://query.example" }));
+vi.mock("../backend", () => ({
+  authService: () => ({
+    issueCode: async (request: {
+      identifier: string;
+      code: string;
+      clientIp?: string;
+    }) => {
+      state.issued.push(request);
+      return { outcome: state.outcome };
+    },
+    discardCode: async (request: { identifier: string; code: string }) => {
+      state.discarded.push(request);
+    },
+    clearFailures: async ({ email }: { email: string }) => {
+      if (state.clearError) throw state.clearError;
+      state.cleared.push(email);
+    },
+  }),
+  signInService: () => ({
+    claimPayments: async ({ userId }: { userId: string }) => {
+      if (state.claimError) throw state.claimError;
+      state.claimed.push(userId);
+    },
+  }),
+}));
+vi.mock("nodemailer", () => ({
+  createTransport: () => ({
+    sendMail: async (message: { subject: string; text: string; html: string }) => {
+      if (state.sendError) throw state.sendError;
+      state.mail.push(message);
+      return { rejected: [], pending: [] };
+    },
+  }),
+}));
+
+import { authConfig } from "../config";
+import { runCodeRequest } from "../sign-in-attempt";
+
+const authorize = authConfig.callbacks?.signIn as (params: {
+  user: unknown;
+  account: unknown;
+  profile: unknown;
+}) => Promise<unknown>;
+const onSignIn = authConfig.events?.signIn as (
+  message: unknown,
+) => Promise<void>;
+
+const signInCallback = (account: unknown, profile: unknown) =>
+  authorize({ user: { id: "u1", email: "m@x.test" }, account, profile });
+
+type Provider = {
+  id: string;
+  sendVerificationRequest?: (p: unknown) => Promise<void>;
+  options?: { sendVerificationRequest?: (p: unknown) => Promise<void> };
+};
+
+const send = (identifier: string) => {
+  const provider = (authConfig.providers as Provider[]).find(
+    (p) => p.id === "nodemailer",
+  );
+  const fn =
+    provider?.options?.sendVerificationRequest ??
+    provider?.sendVerificationRequest;
+  if (!fn) throw new Error("nodemailer provider not found");
+  return fn({ identifier, provider: { server: {}, from: "n@x.test" } });
+};
+
+describe("email code send, as Go answers it", () => {
+  beforeEach(() => {
+    state.outcome = AuthIssueOutcome.CODE;
+    state.issued = [];
+    state.discarded = [];
+    state.mail.length = 0;
+  });
+
+  it("asks Go for a slot with the code it will mail and the client's address", async () => {
+    const result = await runCodeRequest("203.0.113.9", () => send("a@x.test"));
+
+    const [issued] = state.issued;
+    expect(issued).toMatchObject({
+      identifier: "a@x.test",
+      clientIp: "203.0.113.9",
+    });
+    expect(issued?.code).toMatch(/^\d{6}$/);
+    expect(state.mail[0]?.text).toContain(`code is: ${issued?.code}`);
+    expect(result).toMatchObject({ busy: false, linkOnly: false });
+  });
+
+  it("sends nothing and says codes are busy when a cap refuses", async () => {
+    state.outcome = AuthIssueOutcome.BUSY;
+
+    const result = await runCodeRequest("203.0.113.9", () => send("b@x.test"));
+
+    expect(state.mail).toHaveLength(0);
+    expect(result).toMatchObject({ busy: true, linkOnly: false });
+  });
+
+  it("sends nothing, and nothing is wrong, for a repeat inside the minute", async () => {
+    state.outcome = AuthIssueOutcome.RECENT;
+
+    const result = await runCodeRequest("203.0.113.9", () => send("c@x.test"));
+
+    expect(state.mail).toHaveLength(0);
+    expect(result).toMatchObject({ busy: false, linkOnly: false });
+  });
+
+  it("emails a link, and no code, to an address locked out of codes", async () => {
+    state.outcome = AuthIssueOutcome.LINK;
+
+    const result = await runCodeRequest("203.0.113.9", () => send("d@x.test"));
+
+    const [message] = state.mail;
+    expect(message?.text).toMatch(/Use this link to sign in/);
+    expect(message?.text).not.toMatch(/\b\d{6}\b/);
+    expect(message?.subject).not.toMatch(/\b\d{6}\b/);
+    expect(result).toMatchObject({ linkOnly: true });
+  });
+
+  it("takes the code back when it could not be sent, but not a link", async () => {
+    state.sendError = new Error("down");
+    await expect(
+      runCodeRequest("203.0.113.9", () => send("e@x.test")),
+    ).rejects.toThrow("Failed to send verification email");
+    expect(state.discarded).toEqual([
+      { identifier: "e@x.test", code: state.issued[0]?.code },
+    ]);
+
+    state.discarded = [];
+    state.outcome = AuthIssueOutcome.LINK;
+    await expect(
+      runCodeRequest("203.0.113.9", () => send("e@x.test")),
+    ).rejects.toThrow("Failed to send verification email");
+    expect(state.discarded).toEqual([]);
+    state.sendError = null;
+  });
+});
+
+describe("the sign-in code email", () => {
+  beforeEach(() => {
+    state.outcome = AuthIssueOutcome.CODE;
+    state.mail.length = 0;
+  });
+
+  it("puts the code, and the same words as before, in the shared calm shell", async () => {
+    await send("code@x.test");
+
+    const [message] = state.mail;
+    const code = /sign-in code is: (\d{6})/.exec(message?.text ?? "")?.[1];
+    expect(code).toBeDefined();
+    expect(message?.html).toContain(`>${code}</p>`);
+    expect(message?.html).toContain("Your Verification Code");
+    expect(message?.html).toContain("Enter this code on <strong>query.example</strong> to sign in.");
+    expect(message?.html).toContain("It expires in 10 minutes.");
+    expect(message?.html).toContain("If you didn&#039;t request this email, you can safely ignore it.");
+    expect(message?.html).not.toContain("gradient");
+    expect(message?.html).not.toContain("text-align: center");
+  });
+});
+
+describe("email code send when the mail account refuses", () => {
+  beforeEach(() => {
+    state.outcome = AuthIssueOutcome.CODE;
+  });
+  afterEach(() => {
+    state.sendError = null;
+  });
+
+  // Auth.js reduces anything thrown here to `error=Configuration`, so a quota
+  // error has to leave through the request, not through a throw.
+  it("answers the request as limited, instead of failing it, when the account is out of quota", async () => {
+    state.sendError = Object.assign(new Error("Mail command failed"), {
+      code: "EENVELOPE",
+      command: "MAIL FROM",
+      responseCode: 550,
+      response: "550-5.4.5 Daily user sending quota exceeded.",
+    });
+
+    const result = await runCodeRequest("203.0.113.9", () =>
+      send("quota@x.test"),
+    );
+
+    expect(result).toMatchObject({ limited: true, busy: false, linkOnly: false });
+  });
+
+  it("still fails the request for a refusal the address caused", async () => {
+    state.sendError = Object.assign(new Error("Recipient command failed"), {
+      code: "EENVELOPE",
+      command: "RCPT TO",
+      responseCode: 550,
+      response: "550 5.1.1 The email account does not exist",
+    });
+
+    await expect(
+      runCodeRequest("203.0.113.9", () => send("nobody@x.test")),
+    ).rejects.toThrow("Failed to send verification email");
+  });
+
+  it("does not say limited when the send went out", async () => {
+    const result = await runCodeRequest("203.0.113.9", () =>
+      send("fine@x.test"),
+    );
+
+    expect(result).toMatchObject({ limited: false, busy: false });
+  });
+});
+
+describe("a successful sign-in", () => {
+  beforeEach(() => {
+    state.cleared = [];
+    state.claimed = [];
+    state.clearError = null;
+    state.claimError = null;
+  });
+
+  it("lifts the address's lock on code guesses, whichever way it signed in", async () => {
+    for (const provider of ["google", "discord"]) {
+      await onSignIn({
+        user: { id: "u1", email: " Mixed.Case@X.test ", name: "M" },
+        account: { provider },
+      });
+    }
+
+    // Go folds the spelling, the way the code route keys its rows.
+    expect(state.cleared).toEqual([" Mixed.Case@X.test ", " Mixed.Case@X.test "]);
+  });
+
+  it("claims a paid payment for the user", async () => {
+    await onSignIn({ user: { id: "u1", email: "m@x.test" }, account: {} });
+
+    expect(state.claimed).toEqual(["u1"]);
+  });
+
+  it("never lets either step break the sign-in, or stop the other", async () => {
+    state.clearError = new Error("down");
+    await expect(
+      onSignIn({ user: { id: "u1", email: "m@x.test" }, account: {} }),
+    ).resolves.toBeUndefined();
+    expect(state.claimed).toEqual(["u1"]);
+
+    state.claimError = new Error("down");
+    await expect(
+      onSignIn({ user: { id: "u1", email: "m@x.test" }, account: {} }),
+    ).resolves.toBeUndefined();
+  });
+
+  it("does nothing for a sign-in that carries no address", async () => {
+    await onSignIn({ user: { id: "u1", email: undefined }, account: {} });
+
+    expect(state.cleared).toEqual([]);
+    expect(state.claimed).toEqual([]);
+  });
+});
+
+describe("Discord sign-in", () => {
+  const discord = { provider: "discord", access_token: "t" };
+
+  beforeEach(() => {
+    state.cleared = [];
+    state.claimed = [];
+  });
+
+  it("accepts a profile whose email Discord has verified", async () => {
+    await expect(
+      signInCallback(discord, { verified: true, email: "m@x.test" }),
+    ).resolves.toBe(true);
+  });
+
+  it("refuses an unverified email", async () => {
+    await expect(
+      signInCallback(discord, { verified: false, email: "victim@gatech.edu" }),
+    ).resolves.toBe(false);
+  });
+
+  it("refuses a profile with no verified flag or no email", async () => {
+    await expect(
+      signInCallback(discord, { email: "victim@gatech.edu" }),
+    ).resolves.toBe(false);
+    await expect(
+      signInCallback(discord, { verified: true, email: null }),
+    ).resolves.toBe(false);
+    await expect(signInCallback(discord, undefined)).resolves.toBe(false);
+  });
+
+  it("refuses a Google profile unless it says email_verified is true", async () => {
+    const google = { provider: "google" };
+    await expect(signInCallback(google, { email_verified: false })).resolves.toBe(false);
+    await expect(signInCallback(google, { email: "victim@gatech.edu" })).resolves.toBe(false);
+    await expect(signInCallback(google, undefined)).resolves.toBe(false);
+  });
+
+  it("leaves other providers alone", async () => {
+    await expect(
+      signInCallback({ provider: "google" }, { email_verified: true }),
+    ).resolves.toBe(true);
+  });
+
+  // Roles come only from /api/discord/connect after acceptance. A login holds an
+  // `identify email` token, so the sign-in path may not call Discord or touch
+  // the backend itself; Auth.js's adapter does the account row afterwards.
+  it("calls no Discord API and, in the sign-in callback, writes nothing", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    try {
+      await signInCallback(discord, { verified: true, email: "m@x.test" });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(state.cleared).toEqual([]);
+    expect(state.claimed).toEqual([]);
+  });
+});

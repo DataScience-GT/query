@@ -1,12 +1,12 @@
 # Agent notes
 
-## ui-sdk (sites/mainweb)
+## ui-sdk (apps/web)
 
-Before using ui-sdk (`@ui-sdk/react`, `@ui-sdk/core`), follow the `ui-sdk` skill if it is installed, and read `sites/mainweb/node_modules/@ui-sdk/react/docs/llms.txt`. To build a new component, also search `sites/mainweb/node_modules/@ui-sdk/react/docs/core.md` by heading, and read `rendering.md` next to it.
+Before using ui-sdk (`@ui-sdk/react`, `@ui-sdk/core`), follow the `ui-sdk` skill if it is installed, and read `apps/web/node_modules/@ui-sdk/react/docs/llms.txt`. To build a new component, also search `apps/web/node_modules/@ui-sdk/react/docs/core.md` by heading, and read `rendering.md` next to it.
 
-Its styles load in `sites/mainweb/app/globals.css`: `@layer ui-sdk;` comes first, and `@ui-sdk/core/web.css` is imported into the `components` layer right after Tailwind, so Tailwind's base styles do not reset them.
+Its styles load in `apps/web/app/globals.css`: `@layer ui-sdk;` comes first, and `@ui-sdk/core/web.css` is imported into the `components` layer right after Tailwind, so Tailwind's base styles do not reset them.
 
-The skill installs per machine and is not committed: from `sites/mainweb`, run `npx skills@latest add vercel-labs/ui --skill ui-sdk`.
+The skill installs per machine and is not committed: from `apps/web`, run `npx skills@latest add vercel-labs/ui --skill ui-sdk`.
 
 ## Knowledge graph
 
@@ -33,19 +33,19 @@ Run from the repo root.
 
 | Question | Command |
 | --- | --- |
-| What is this symbol, and what touches it? | `graphify explain "warmPool"` |
-| What breaks if I change it? | `graphify affected "protectedProcedure" --depth 3` |
-| How do two things connect? | `graphify path "trpc.tsx" "trpc.ts"` |
+| What is this symbol, and what touches it? | `graphify explain "prefetch"` |
+| What breaks if I change it? | `graphify affected "callerOf" --depth 3` |
+| How do two things connect? | `graphify path "forward.ts" "backend.ts"` |
 | Where is anything about a topic? | `graphify query "stripe payments" --budget 1500` |
 
 - `explain` and `affected` are the most reliable. They take a name exactly as it appears in the code.
-- `query` matches node labels by keyword, so it favours doc headings; phrase it with names from the code (`checkin`, `reconcileMyPayments`), not prose.
+- `query` matches node labels by keyword, so it favours doc headings; phrase it with names from the code (`checkin`, `forward`), not prose.
 - A warning that a match was ambiguous means several nodes share the name. Use a more specific one, such as the file name.
 
 ### Limits
 
-- Edges come from static imports. Dynamic `import()`, tRPC calls from the client (`api.x.y.useQuery`), and Next.js route conventions do not show up as edges. "No path found" does not mean two things are unrelated.
-- Aliases like `export const createTRPCRouter = t.router` and procedures defined as object properties inside a router (`reconcileMyPayments`) are not nodes. Use grep for those, or `explain` a top-level symbol in the same file (`graphify explain "stripeClients"` for `routers/stripe/client.ts`).
+- Edges come from static imports. Dynamic `import()`, Connect calls from the client (`useQuery(method)`), and Next.js route conventions do not show up as edges. "No path found" does not mean two things are unrelated.
+- Aliases (`export const x = y`) and functions defined as object properties are not nodes. Use grep for those, or `explain` a top-level symbol in the same file.
 - `explain` finds symbols, not files. File names work with `affected` and `path`.
 - Communities are numbered, not named. Naming them needs an LLM backend (`graphify label .`).
 - Treat a graph answer as a pointer. Confirm with `grep` and by reading the file before editing.

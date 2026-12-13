@@ -1,0 +1,122 @@
+{
+  "secret": "whsec_golden",
+  "timestamp": 1780000000,
+  "signed": [
+    {
+      "name": "a signed event",
+      "payload": "{\"id\":\"evt_1\",\"object\":\"event\",\"type\":\"checkout.session.completed\",\"data\":{\"object\":{\"id\":\"cs_1\",\"payment_status\":\"paid\",\"amount_total\":2500}}}",
+      "header": "t=1780000000,v1=0e64d54fa9062fb1968a7fa1be530f743abdff63f81de356f4c7e15d8ffe885d",
+      "secret": "whsec_golden",
+      "valid": true
+    },
+    {
+      "name": "a unicode body with a newline",
+      "payload": "{\"id\":\"evt_2\",\"object\":\"event\",\"type\":\"x\",\"note\":\"café ☃ 😀\\nline two\"}",
+      "header": "t=1780000000,v1=2ca6a4ebaadfe5bdce8ae1d3d764045687edb4484412ccc0e0fd9965b23d7342",
+      "secret": "whsec_golden",
+      "valid": true
+    },
+    {
+      "name": "an empty body",
+      "payload": "",
+      "header": "t=1780000000,v1=3fb1475cc84e7a414633ca4228f14f0a6ed8a4bacc4a708c6837715a10031f36",
+      "secret": "whsec_golden",
+      "valid": false
+    },
+    {
+      "name": "two v1 signatures, the first of a rolled-out secret",
+      "payload": "{\"id\":\"evt_1\",\"object\":\"event\",\"type\":\"checkout.session.completed\",\"data\":{\"object\":{\"id\":\"cs_1\",\"payment_status\":\"paid\",\"amount_total\":2500}}}",
+      "header": "t=1780000000,v1=0000000000000000000000000000000000000000000000000000000000000000,v1=0e64d54fa9062fb1968a7fa1be530f743abdff63f81de356f4c7e15d8ffe885d",
+      "secret": "whsec_golden",
+      "valid": true
+    },
+    {
+      "name": "a v0 signature only",
+      "payload": "{\"id\":\"evt_1\",\"object\":\"event\",\"type\":\"checkout.session.completed\",\"data\":{\"object\":{\"id\":\"cs_1\",\"payment_status\":\"paid\",\"amount_total\":2500}}}",
+      "header": "t=1780000000,v0=0e64d54fa9062fb1968a7fa1be530f743abdff63f81de356f4c7e15d8ffe885d",
+      "secret": "whsec_golden",
+      "valid": false
+    },
+    {
+      "name": "a body changed after signing",
+      "payload": "{\"id\":\"evt_1\",\"object\":\"event\",\"type\":\"checkout.session.completed\",\"data\":{\"object\":{\"id\":\"cs_1\",\"payment_status\":\"paid\",\"amount_total\":100}}}",
+      "header": "t=1780000000,v1=0e64d54fa9062fb1968a7fa1be530f743abdff63f81de356f4c7e15d8ffe885d",
+      "secret": "whsec_golden",
+      "valid": false
+    },
+    {
+      "name": "another secret",
+      "payload": "{\"id\":\"evt_1\",\"object\":\"event\",\"type\":\"checkout.session.completed\",\"data\":{\"object\":{\"id\":\"cs_1\",\"payment_status\":\"paid\",\"amount_total\":2500}}}",
+      "header": "t=1780000000,v1=5bd91b9b372bf251e862f7b1d1372a25606ee2a3e66f97697b60304445b0e76c",
+      "secret": "whsec_golden",
+      "valid": false
+    },
+    {
+      "name": "a blank secret",
+      "payload": "{\"id\":\"evt_1\",\"object\":\"event\",\"type\":\"checkout.session.completed\",\"data\":{\"object\":{\"id\":\"cs_1\",\"payment_status\":\"paid\",\"amount_total\":2500}}}",
+      "header": "t=1780000000,v1=a0ff7edf5e720f3a7f0d97cad56cd7564ccda8a0e71b6223320ef96a77bbfaae",
+      "secret": " ",
+      "valid": false
+    },
+    {
+      "name": "a header with no timestamp",
+      "payload": "{\"id\":\"evt_1\",\"object\":\"event\",\"type\":\"checkout.session.completed\",\"data\":{\"object\":{\"id\":\"cs_1\",\"payment_status\":\"paid\",\"amount_total\":2500}}}",
+      "header": "v1=0e64d54fa9062fb1968a7fa1be530f743abdff63f81de356f4c7e15d8ffe885d",
+      "secret": "whsec_golden",
+      "valid": false
+    },
+    {
+      "name": "a header that is not key=value pairs",
+      "payload": "{\"id\":\"evt_1\",\"object\":\"event\",\"type\":\"checkout.session.completed\",\"data\":{\"object\":{\"id\":\"cs_1\",\"payment_status\":\"paid\",\"amount_total\":2500}}}",
+      "header": "garbage",
+      "secret": "whsec_golden",
+      "valid": false
+    },
+    {
+      "name": "an empty header",
+      "payload": "{\"id\":\"evt_1\",\"object\":\"event\",\"type\":\"checkout.session.completed\",\"data\":{\"object\":{\"id\":\"cs_1\",\"payment_status\":\"paid\",\"amount_total\":2500}}}",
+      "header": "",
+      "secret": "whsec_golden",
+      "valid": false
+    },
+    {
+      "name": "a signature that is not hex",
+      "payload": "{\"id\":\"evt_1\",\"object\":\"event\",\"type\":\"checkout.session.completed\",\"data\":{\"object\":{\"id\":\"cs_1\",\"payment_status\":\"paid\",\"amount_total\":2500}}}",
+      "header": "t=1780000000,v1=zz",
+      "secret": "whsec_golden",
+      "valid": false
+    }
+  ],
+  "aged": [
+    {
+      "age": 0,
+      "payload": "{\"id\":\"evt_1\",\"object\":\"event\",\"type\":\"checkout.session.completed\",\"data\":{\"object\":{\"id\":\"cs_1\",\"payment_status\":\"paid\",\"amount_total\":2500}}}",
+      "secret": "whsec_golden",
+      "valid": true
+    },
+    {
+      "age": 299,
+      "payload": "{\"id\":\"evt_1\",\"object\":\"event\",\"type\":\"checkout.session.completed\",\"data\":{\"object\":{\"id\":\"cs_1\",\"payment_status\":\"paid\",\"amount_total\":2500}}}",
+      "secret": "whsec_golden",
+      "valid": true
+    },
+    {
+      "age": 301,
+      "payload": "{\"id\":\"evt_1\",\"object\":\"event\",\"type\":\"checkout.session.completed\",\"data\":{\"object\":{\"id\":\"cs_1\",\"payment_status\":\"paid\",\"amount_total\":2500}}}",
+      "secret": "whsec_golden",
+      "valid": false
+    },
+    {
+      "age": 3600,
+      "payload": "{\"id\":\"evt_1\",\"object\":\"event\",\"type\":\"checkout.session.completed\",\"data\":{\"object\":{\"id\":\"cs_1\",\"payment_status\":\"paid\",\"amount_total\":2500}}}",
+      "secret": "whsec_golden",
+      "valid": false
+    },
+    {
+      "age": -3600,
+      "payload": "{\"id\":\"evt_1\",\"object\":\"event\",\"type\":\"checkout.session.completed\",\"data\":{\"object\":{\"id\":\"cs_1\",\"payment_status\":\"paid\",\"amount_total\":2500}}}",
+      "secret": "whsec_golden",
+      "valid": true
+    }
+  ]
+}

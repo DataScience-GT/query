@@ -60,7 +60,7 @@ reads one arbitrary instance, and a scale-down throws its numbers away:
 
 - `dsgt_payment_intents_total`, `dsgt_membership_grants_total`
 - `dsgt_membership_grant_failures_total`, `dsgt_payments_recovered_total`
-- `dsgt_trpc_duration_seconds`, and everything `dsgt_process_*` / `dsgt_nodejs_*`
+- `dsgt_rpc_duration_seconds`, and everything `dsgt_process_*` / `dsgt_go_*`
 
 Locally, where one `next dev` process serves everything, they are exact. In
 production read them as "this happened at least this often" — a non-zero grant

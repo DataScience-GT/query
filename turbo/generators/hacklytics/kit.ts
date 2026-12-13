@@ -11,9 +11,9 @@ const ROOT_FILE = /["'`](\/[\w.-]+\.[a-z0-9]+)["'`]/g;
 function* sourceFiles(dir: string): Generator<string> {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) yield* sourceFiles(path);
-    else if (/\.(astro|tsx?)$/.test(entry.name) && !/\.test\./.test(entry.name))
-      yield path;
+    if (entry.isDirectory()) {
+      if (entry.name !== "__tests__") yield* sourceFiles(path);
+    } else if (/\.(astro|tsx?)$/.test(entry.name)) yield path;
   }
 }
 

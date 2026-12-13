@@ -1,4 +1,4 @@
-// A code graph of sites/*, packages/* and tooling/*, built from source when a
+// A code graph of apps/*, packages/* and tooling/*, built from source when a
 // tool asks for it: each file is parsed once with @babel/parser (TypeScript's
 // own JS API is gone in 7.x) into its imports and top-level declarations, then
 // import specifiers are resolved to files. The result is cached in memory and
@@ -12,7 +12,7 @@ import { parse } from "@babel/parser";
 import { readIfChanged, rel, ROOT, stripComments } from "./source.ts";
 import { workspaces } from "./workspace.ts";
 
-const ROOTS = ["sites", "packages", "tooling"];
+const ROOTS = ["apps", "packages", "tooling"];
 const SKIP_DIRS = new Set([
   "node_modules",
   ".next",
@@ -58,10 +58,7 @@ type DeclKind =
   | "const"
   | "type"
   | "interface"
-  | "enum"
-  | "router"
-  | "procedure"
-  | "table";
+  | "enum";
 
 interface Decl {
   name: string;
@@ -186,11 +183,6 @@ function kindOfInit(name: string, init: Node | null, jsx: boolean): DeclKind {
     return jsx && isPascal(name) ? "component" : "function";
   if (node.type === "CallExpression") {
     const { root, direct } = callRoot(node);
-    if (direct === "createTRPCRouter" || direct === "mergeRouters")
-      return "router";
-    if (direct === "pgTable") return "table";
-    if (direct === "pgEnum") return "enum";
-    if (root && /Procedure$/.test(root)) return "procedure";
     if (
       jsx &&
       isPascal(name) &&

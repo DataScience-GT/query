@@ -5,17 +5,17 @@ import { resolve } from "path";
 // Agent worktrees live under .claude/worktrees inside the repo, and the path
 // filters in `pnpm test` would otherwise match their copies too. `next build`
 // copies the tests into .next/standalone, where they fail on every import.
-// sites/hacklytics2026 is archived: kept in the repo, not tested by CI.
+// apps/hacklytics-2026 is archived: kept in the repo, not tested by CI.
 const SKIPPED = [
   ...configDefaults.exclude,
   ".claude/**",
   "**/.next/**",
-  "sites/hacklytics2026/**",
+  "apps/hacklytics-2026/**",
 ];
 
 // A test file that swaps a module or the environment leaves that behind for
-// whatever runs next in its worker: a mocked @query/db made the next file fail
-// with `No "subteams" export`. Those files keep a worker to themselves, and
+// whatever runs next in its worker: a mocked module made the next file fail
+// with a missing export. Those files keep a worker to themselves, and
 // the rest share workers rather than reloading the app for each file. Decided
 // from the source so a new test lands in the right group by itself.
 const LEAKS_STATE =
@@ -38,7 +38,7 @@ const leaky = globSync(
 export default defineConfig({
   resolve: {
     alias: {
-      "@": resolve(__dirname, "sites/mainweb"),
+      "@": resolve(__dirname, "apps/web"),
     },
   },
   test: {

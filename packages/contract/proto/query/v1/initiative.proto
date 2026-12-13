@@ -1,0 +1,551 @@
+syntax = "proto3";
+
+package query.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+import "query/v1/options.proto";
+
+// InitiativeService is club projects: a leader runs one, members apply, and a
+// member may propose a new one for an admin to approve.
+//
+// A request's text fields are trimmed before the length rules apply, and the
+// lengths are counted in UTF-16 code units, as zod did. The schema cannot say
+// that, so the handler checks those fields and answers with the same violation
+// detail as protovalidate.
+service InitiativeService {
+  // ListMine is the initiatives the caller leads, or every one for staff, with
+  // how many applications wait and how many are accepted (tRPC
+  // initiative.listMine). Proposals and declines are not listed.
+  rpc ListMine(InitiativeServiceListMineRequest) returns (InitiativeServiceListMineResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_PROJECT_LEADER;
+  }
+
+  // GetById is one initiative with its applicants, oldest first (tRPC
+  // initiative.getById). Another leader's initiative is NOT_FOUND, so guessing
+  // ids reveals nothing.
+  rpc GetById(InitiativeServiceGetByIdRequest) returns (InitiativeServiceGetByIdResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_PROJECT_LEADER;
+  }
+
+  // Create makes a draft that nothing shows members until the leader opens it
+  // (tRPC initiative.create). Staff name the leader it belongs to.
+  rpc Create(InitiativeServiceCreateRequest) returns (InitiativeServiceCreateResponse) {
+    option (query.v1.access) = ACCESS_PROJECT_LEADER;
+    option (query.v1.evicts) = "initiative:*";
+  }
+
+  // Update replaces the fields of an initiative (tRPC initiative.update). A field
+  // the request leaves out is cleared, and a cap it leaves out is the default.
+  rpc Update(InitiativeServiceUpdateRequest) returns (InitiativeServiceUpdateResponse) {
+    option (query.v1.access) = ACCESS_PROJECT_LEADER;
+    option (query.v1.evicts) = "initiative:*";
+  }
+
+  // SetStatus opens, closes or drafts an initiative (tRPC initiative.setStatus).
+  rpc SetStatus(InitiativeServiceSetStatusRequest) returns (InitiativeServiceSetStatusResponse) {
+    option (query.v1.access) = ACCESS_PROJECT_LEADER;
+    option (query.v1.evicts) = "initiative:*";
+  }
+
+  // SetArchived hides an initiative, closing it, or restores it (tRPC
+  // initiative.setArchived).
+  rpc SetArchived(InitiativeServiceSetArchivedRequest) returns (InitiativeServiceSetArchivedResponse) {
+    option (query.v1.access) = ACCESS_PROJECT_LEADER;
+    option (query.v1.evicts) = "initiative:*";
+  }
+
+  // ApplicantResume is the resume an applicant attached (tRPC
+  // initiative.applicantResume). It is apart from GetById so a queue of thirty
+  // applicants does not ship thirty PDFs.
+  rpc ApplicantResume(InitiativeServiceApplicantResumeRequest) returns (InitiativeServiceApplicantResumeResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_PROJECT_LEADER;
+  }
+
+  // Decide accepts or rejects an application and tells the applicant by email
+  // (tRPC initiative.decide). Deciding the same way twice does nothing.
+  rpc Decide(InitiativeServiceDecideRequest) returns (InitiativeServiceDecideResponse) {
+    option (query.v1.access) = ACCESS_PROJECT_LEADER;
+    option (query.v1.evicts) = "initiative:*";
+  }
+
+  // List is the open initiatives, for any signed-in user (tRPC initiative.list).
+  rpc List(InitiativeServiceListRequest) returns (InitiativeServiceListResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // MyApplications is the caller's applications, but not withdrawn ones (tRPC
+  // initiative.myApplications). The leader's email is there once accepted.
+  rpc MyApplications(InitiativeServiceMyApplicationsRequest) returns (InitiativeServiceMyApplicationsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // RequestToJoin applies to an open initiative, or applies again after a
+  // withdrawal (tRPC initiative.requestToJoin). It needs an unlapsed membership.
+  rpc RequestToJoin(InitiativeServiceRequestToJoinRequest) returns (InitiativeServiceRequestToJoinResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.input) = INPUT_UPLOAD;
+    option (query.v1.evicts) = "initiative:*";
+  }
+
+  // Withdraw takes the caller's application back (tRPC initiative.withdraw).
+  rpc Withdraw(InitiativeServiceWithdrawRequest) returns (InitiativeServiceWithdrawResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "initiative:*";
+  }
+
+  // Propose asks to run an initiative (tRPC initiative.propose). The proposal is
+  // the row itself, waiting for an admin; a member may have three waiting.
+  rpc Propose(InitiativeServiceProposeRequest) returns (InitiativeServiceProposeResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "initiative:*";
+  }
+
+  // MyProposals is everything the caller proposed, in any state (tRPC
+  // initiative.myProposals).
+  rpc MyProposals(InitiativeServiceMyProposalsRequest) returns (InitiativeServiceMyProposalsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // WithdrawProposal deletes a proposal nobody has reviewed (tRPC
+  // initiative.withdrawProposal).
+  rpc WithdrawProposal(InitiativeServiceWithdrawProposalRequest) returns (InitiativeServiceWithdrawProposalResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "initiative:*";
+  }
+
+  // ListProposals is the review queue, oldest first (tRPC
+  // initiative.listProposals).
+  rpc ListProposals(InitiativeServiceListProposalsRequest) returns (InitiativeServiceListProposalsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // ReviewProposal approves or declines a proposal and tells the proposer by
+  // email (tRPC initiative.reviewProposal). Approving makes the proposer a
+  // project leader.
+  rpc ReviewProposal(InitiativeServiceReviewProposalRequest) returns (InitiativeServiceReviewProposalResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "initiative:*";
+  }
+
+  // ListLeaders is every project leader, active or revoked (tRPC
+  // initiative.listLeaders).
+  rpc ListLeaders(InitiativeServiceListLeadersRequest) returns (InitiativeServiceListLeadersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // SetLeader appoints or revokes a project leader (tRPC initiative.setLeader).
+  // A revoked appointment stays on the record.
+  rpc SetLeader(InitiativeServiceSetLeaderRequest) returns (InitiativeServiceSetLeaderResponse) {
+    option (query.v1.access) = ACCESS_SUPER_ADMIN;
+    option (query.v1.evicts) = "initiative:*";
+  }
+}
+
+message InitiativeServiceListMineRequest {}
+
+message InitiativeServiceListMineResponse {
+  repeated InitiativeServiceLeaderInitiative items = 1;
+}
+
+message InitiativeServiceLeaderInitiative {
+  string id = 1;
+  string title = 2;
+  optional string summary = 3;
+  optional string description = 4;
+  optional string commitment = 5;
+  // draft, open or closed.
+  string status = 6;
+  // Absent means no cap.
+  optional int32 max_members = 7;
+  optional google.protobuf.Timestamp archived_at = 8;
+  string leader_user_id = 9;
+  optional string leader_name = 10;
+  google.protobuf.Timestamp created_at = 11;
+  int32 pending = 12;
+  int32 accepted = 13;
+  // The caller is the leader, not staff covering for one.
+  bool is_mine = 14;
+}
+
+message InitiativeServiceGetByIdRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message InitiativeServiceGetByIdResponse {
+  InitiativeServiceInitiative initiative = 1;
+  repeated InitiativeServiceApplicant applicants = 2;
+  int32 accepted = 3;
+}
+
+// InitiativeServiceInitiative is a whole initiative row.
+message InitiativeServiceInitiative {
+  string id = 1;
+  string leader_user_id = 2;
+  string title = 3;
+  optional string summary = 4;
+  optional string description = 5;
+  optional string commitment = 6;
+  // proposed, declined, draft, open or closed.
+  string status = 7;
+  optional int32 max_members = 8;
+  optional google.protobuf.Timestamp archived_at = 9;
+  optional google.protobuf.Timestamp reviewed_at = 10;
+  optional string reviewed_by_id = 11;
+  optional string review_note = 12;
+  google.protobuf.Timestamp created_at = 13;
+  google.protobuf.Timestamp updated_at = 14;
+}
+
+message InitiativeServiceApplicant {
+  string user_id = 1;
+  optional string name = 2;
+  string email = 3;
+  optional string image = 4;
+  // pending, accepted, rejected or withdrawn.
+  string status = 5;
+  optional string pitch = 6;
+  optional string resume_file_name = 7;
+  google.protobuf.Timestamp applied_at = 8;
+  optional google.protobuf.Timestamp decided_at = 9;
+}
+
+message InitiativeServiceCreateRequest {
+  // 1 to 200 characters once trimmed.
+  string title = 1;
+  // At most 300 once trimmed.
+  optional string summary = 2;
+  // At most 4000 once trimmed.
+  optional string description = 3;
+  // At most 120 once trimmed.
+  optional string commitment = 4;
+  // How many accepted members the project takes. Neither set is the default of
+  // three, a team of four with the leader.
+  oneof cap {
+    int32 max_members = 5 [(buf.validate.field).int32 = {
+      gt: 0
+      lte: 500
+    }];
+    // No cap.
+    google.protobuf.Empty uncapped = 6;
+  }
+  // Who leads it. Only staff may name somebody else, and staff who name nobody
+  // are refused, so a project is never stored with the admin as its leader.
+  optional string leader_user_id = 7;
+}
+
+// The new row.
+message InitiativeServiceCreateResponse {
+  string id = 1;
+  string leader_user_id = 2;
+  string title = 3;
+  optional string summary = 4;
+  optional string description = 5;
+  optional string commitment = 6;
+  string status = 7;
+  optional int32 max_members = 8;
+  optional google.protobuf.Timestamp archived_at = 9;
+  optional google.protobuf.Timestamp reviewed_at = 10;
+  optional string reviewed_by_id = 11;
+  optional string review_note = 12;
+  google.protobuf.Timestamp created_at = 13;
+  google.protobuf.Timestamp updated_at = 14;
+}
+
+message InitiativeServiceUpdateRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+  // 1 to 200 characters once trimmed.
+  string title = 2;
+  // At most 300 once trimmed.
+  optional string summary = 3;
+  // At most 4000 once trimmed.
+  optional string description = 4;
+  // At most 120 once trimmed.
+  optional string commitment = 5;
+  oneof cap {
+    int32 max_members = 6 [(buf.validate.field).int32 = {
+      gt: 0
+      lte: 500
+    }];
+    // No cap.
+    google.protobuf.Empty uncapped = 7;
+  }
+}
+
+// The updated row.
+message InitiativeServiceUpdateResponse {
+  string id = 1;
+  string leader_user_id = 2;
+  string title = 3;
+  optional string summary = 4;
+  optional string description = 5;
+  optional string commitment = 6;
+  string status = 7;
+  optional int32 max_members = 8;
+  optional google.protobuf.Timestamp archived_at = 9;
+  optional google.protobuf.Timestamp reviewed_at = 10;
+  optional string reviewed_by_id = 11;
+  optional string review_note = 12;
+  google.protobuf.Timestamp created_at = 13;
+  google.protobuf.Timestamp updated_at = 14;
+}
+
+message InitiativeServiceSetStatusRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+  string status = 2 [(buf.validate.field).string = {
+    in: ["draft", "open", "closed"]
+  }];
+}
+
+message InitiativeServiceSetStatusResponse {
+  string id = 1;
+  string status = 2;
+}
+
+message InitiativeServiceSetArchivedRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+  bool archived = 2;
+}
+
+message InitiativeServiceSetArchivedResponse {
+  string id = 1;
+  // Absent once restored.
+  optional google.protobuf.Timestamp archived_at = 2;
+}
+
+message InitiativeServiceApplicantResumeRequest {
+  string initiative_id = 1 [(buf.validate.field).string.uuid = true];
+  string user_id = 2 [(buf.validate.field).string.min_len = 1];
+}
+
+message InitiativeServiceApplicantResumeResponse {
+  string file_name = 1;
+  // A data URI of a PDF.
+  string data_url = 2;
+}
+
+message InitiativeServiceDecideRequest {
+  string initiative_id = 1 [(buf.validate.field).string.uuid = true];
+  string user_id = 2;
+  string decision = 3 [(buf.validate.field).string = {
+    in: ["accepted", "rejected"]
+  }];
+}
+
+message InitiativeServiceDecideResponse {
+  string status = 1;
+}
+
+message InitiativeServiceListRequest {}
+
+message InitiativeServiceListResponse {
+  repeated InitiativeServiceOpenInitiative items = 1;
+}
+
+message InitiativeServiceOpenInitiative {
+  string id = 1;
+  string title = 2;
+  optional string summary = 3;
+  optional string description = 4;
+  optional string commitment = 5;
+  string status = 6;
+  optional int32 max_members = 7;
+  optional google.protobuf.Timestamp archived_at = 8;
+  optional string leader_name = 9;
+  optional string leader_image = 10;
+  int32 accepted = 11;
+  // The caller's application: pending, accepted or rejected. A withdrawn one
+  // reads as none, because applying again is allowed.
+  optional string my_status = 12;
+  bool is_full = 13;
+}
+
+message InitiativeServiceMyApplicationsRequest {}
+
+message InitiativeServiceMyApplicationsResponse {
+  repeated InitiativeServiceApplication items = 1;
+}
+
+message InitiativeServiceApplication {
+  string id = 1;
+  string title = 2;
+  optional string summary = 3;
+  string status = 4;
+  optional int32 max_members = 5;
+  optional google.protobuf.Timestamp archived_at = 6;
+  optional string leader_name = 7;
+  // Only once the caller is accepted.
+  optional string leader_email = 8;
+  string my_status = 9;
+  google.protobuf.Timestamp applied_at = 10;
+  optional google.protobuf.Timestamp decided_at = 11;
+}
+
+message InitiativeServiceRequestToJoinRequest {
+  string initiative_id = 1 [(buf.validate.field).string.uuid = true];
+  // 1 to 1000 characters once trimmed: "Tell the leader why you want to join."
+  string pitch = 2;
+  // Left out, the resume already on file stays.
+  optional InitiativeServiceResume resume = 3;
+}
+
+// InitiativeServiceResume is a PDF small enough to sit in a row.
+message InitiativeServiceResume {
+  // 1 to 200 characters once trimmed.
+  string file_name = 1;
+  string data_url = 2 [
+    (buf.validate.field).string.max_len = 2097152,
+    (buf.validate.field).cel = {
+      id: "initiative.resume_format"
+      message: "Your resume must be a PDF."
+      expression: "this.matches('^data:application/pdf;base64,[A-Za-z0-9+/]+={0,2}$')"
+    }
+  ];
+}
+
+message InitiativeServiceRequestToJoinResponse {
+  string status = 1;
+}
+
+message InitiativeServiceWithdrawRequest {
+  string initiative_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message InitiativeServiceWithdrawResponse {
+  // False when there was nothing to withdraw.
+  bool withdrawn = 1;
+}
+
+message InitiativeServiceProposeRequest {
+  // 1 to 200 characters once trimmed.
+  string title = 1;
+  // At most 300 once trimmed.
+  optional string summary = 2;
+  // At most 4000 once trimmed.
+  optional string description = 3;
+  // At most 120 once trimmed.
+  optional string commitment = 4;
+  oneof cap {
+    int32 max_members = 5 [(buf.validate.field).int32 = {
+      gt: 0
+      lte: 500
+    }];
+    // No cap.
+    google.protobuf.Empty uncapped = 6;
+  }
+}
+
+// The new row.
+message InitiativeServiceProposeResponse {
+  string id = 1;
+  string leader_user_id = 2;
+  string title = 3;
+  optional string summary = 4;
+  optional string description = 5;
+  optional string commitment = 6;
+  string status = 7;
+  optional int32 max_members = 8;
+  optional google.protobuf.Timestamp archived_at = 9;
+  optional google.protobuf.Timestamp reviewed_at = 10;
+  optional string reviewed_by_id = 11;
+  optional string review_note = 12;
+  google.protobuf.Timestamp created_at = 13;
+  google.protobuf.Timestamp updated_at = 14;
+}
+
+message InitiativeServiceMyProposalsRequest {}
+
+message InitiativeServiceMyProposalsResponse {
+  repeated InitiativeServiceProposal items = 1;
+}
+
+message InitiativeServiceProposal {
+  string id = 1;
+  string title = 2;
+  optional string summary = 3;
+  optional string description = 4;
+  optional string commitment = 5;
+  string status = 6;
+  optional int32 max_members = 7;
+  optional google.protobuf.Timestamp archived_at = 8;
+  optional google.protobuf.Timestamp reviewed_at = 9;
+  optional string review_note = 10;
+  google.protobuf.Timestamp created_at = 11;
+}
+
+message InitiativeServiceWithdrawProposalRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message InitiativeServiceWithdrawProposalResponse {
+  bool withdrawn = 1;
+}
+
+message InitiativeServiceListProposalsRequest {}
+
+message InitiativeServiceListProposalsResponse {
+  repeated InitiativeServiceQueuedProposal items = 1;
+}
+
+message InitiativeServiceQueuedProposal {
+  string id = 1;
+  string title = 2;
+  optional string summary = 3;
+  optional string description = 4;
+  optional string commitment = 5;
+  optional int32 max_members = 6;
+  string status = 7;
+  google.protobuf.Timestamp created_at = 8;
+  string proposer_id = 9;
+  optional string proposer_name = 10;
+  string proposer_email = 11;
+}
+
+message InitiativeServiceReviewProposalRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+  string decision = 2 [(buf.validate.field).string = {
+    in: ["approve", "decline"]
+  }];
+  // At most 1000 characters once trimmed. It goes in the email.
+  optional string note = 3;
+}
+
+message InitiativeServiceReviewProposalResponse {
+  string id = 1;
+  string decision = 2;
+}
+
+message InitiativeServiceListLeadersRequest {}
+
+message InitiativeServiceListLeadersResponse {
+  repeated InitiativeServiceLeader items = 1;
+}
+
+message InitiativeServiceLeader {
+  string id = 1;
+  string user_id = 2;
+  optional string name = 3;
+  string email = 4;
+  optional string image = 5;
+  bool is_active = 6;
+  google.protobuf.Timestamp created_at = 7;
+}
+
+message InitiativeServiceSetLeaderRequest {
+  string user_id = 1;
+  bool is_leader = 2;
+}
+
+message InitiativeServiceSetLeaderResponse {
+  string user_id = 1;
+  bool is_leader = 2;
+}

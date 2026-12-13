@@ -47,7 +47,7 @@ export type EventCore = Record<string, unknown> & {
 
 export interface Edition {
   year: number;
-  /** Repo-relative, with forward slashes: `sites/hacklytics2027`. */
+  /** Repo-relative, with forward slashes: `apps/hacklytics-2027`. */
   dir: string;
   core: EventCore;
   /** The fields of the built `EventConfig` this generator reads. */

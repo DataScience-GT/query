@@ -1,0 +1,312 @@
+syntax = "proto3";
+
+package query.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "query/v1/options.proto";
+
+// JudgingResultsService is how organisers compute and publish the placings of room
+// judging, and read what each judge submitted (tRPC judging.results.*). Reads are open
+// to bug testers. Compute, publish and unpublish evict the public results of the
+// edition, which is all they change that is cached.
+service JudgingResultsService {
+  // Compute replaces the draft placings with a fresh ranking from every evaluation
+  // that holds every rating. Refused while results are published (tRPC
+  // judging.results.compute).
+  rpc Compute(JudgingResultsServiceComputeRequest) returns (JudgingResultsServiceComputeResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "hackathon:*:results";
+  }
+
+  // Publish makes the draft placings public through the hackathon results. The first
+  // publish of an edition tells its hackers (tRPC judging.results.publish).
+  rpc Publish(JudgingResultsServicePublishRequest) returns (JudgingResultsServicePublishResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "hackathon:*:results";
+  }
+
+  // Unpublish takes every published placing back to a draft (tRPC
+  // judging.results.unpublish).
+  rpc Unpublish(JudgingResultsServiceUnpublishRequest) returns (JudgingResultsServiceUnpublishResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "hackathon:*:results";
+  }
+
+  // List is the placings as computed, grouped by scope with Overall first, and how
+  // many evaluations were saved after the last compute (tRPC judging.results.list).
+  rpc List(JudgingResultsServiceListRequest) returns (JudgingResultsServiceListResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // AppointmentResults is one presentation's results: each judge who wrote or started
+  // an evaluation, and the mean (tRPC judging.results.appointmentResults).
+  rpc AppointmentResults(JudgingResultsServiceAppointmentResultsRequest) returns (JudgingResultsServiceAppointmentResultsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // EvaluationAudit is every evaluation of the edition, newest first, up to 500
+  // (tRPC judging.results.evaluationAudit).
+  rpc EvaluationAudit(JudgingResultsServiceEvaluationAuditRequest) returns (JudgingResultsServiceEvaluationAuditResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // Revisions is every saved version of one evaluation, newest first, with the rubric
+  // that labels their items (tRPC judging.results.revisions).
+  rpc Revisions(JudgingResultsServiceRevisionsRequest) returns (JudgingResultsServiceRevisionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Compute, publish, unpublish
+
+message JudgingResultsServiceComputeRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingResultsServiceComputeResponse {
+  // Placings written, across every scope.
+  int32 placements = 1;
+  // How many scopes (Overall and each challenge) got at least one placing.
+  int32 scopes = 2;
+  // Evaluations that held every rating, which is what the ranking was made from.
+  int32 evaluations = 3;
+  google.protobuf.Timestamp computed_at = 4;
+}
+
+message JudgingResultsServicePublishRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingResultsServicePublishResponse {
+  // Placings that went public now; those already public are not counted.
+  int32 published = 1;
+  google.protobuf.Timestamp published_at = 2;
+}
+
+message JudgingResultsServiceUnpublishRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingResultsServiceUnpublishResponse {
+  int32 unpublished = 1;
+}
+
+// ---------------------------------------------------------------------------
+// List
+
+message JudgingResultsServiceListRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingResultsServiceListResponse {
+  // Absent until results are computed.
+  optional google.protobuf.Timestamp computed_at = 1;
+  // Absent while no placing is public.
+  optional google.protobuf.Timestamp published_at = 2;
+  // Evaluations saved after the last compute: the ranking is stale by that many.
+  int32 evaluations_since_compute = 3;
+  // How each judge's scores are being adjusted, by challenge. Empty until computed.
+  repeated JudgingResultsServiceCalibrationChallenge calibration = 4;
+  // Overall first, then the challenges by label.
+  repeated JudgingResultsServiceScope scopes = 5;
+}
+
+message JudgingResultsServiceCalibrationChallenge {
+  string challenge_id = 1;
+  string challenge = 2;
+  repeated JudgingResultsServiceCalibrationJudge judges = 3;
+}
+
+message JudgingResultsServiceCalibrationJudge {
+  string judge_id = 1;
+  string judge_name = 2;
+  string kind = 3;
+  // Counted evaluations the judge has in the challenge.
+  int32 grades = 4;
+  // Rating points taken off the judge's scores. Positive: more lenient than the pool.
+  double offset = 5;
+  // What the judge's spread was divided by. Below 1: bunched. Above 1: wider.
+  double spread = 6;
+  // Points gained (positive) or lost (negative) from the judge's first grade to the last.
+  double drift = 7;
+}
+
+message JudgingResultsServiceScope {
+  // "overall" or a challenge id.
+  string scope = 1;
+  string scope_label = 2;
+  repeated JudgingResultsServicePlacement placements = 3;
+}
+
+message JudgingResultsServicePlacement {
+  string id = 1;
+  string entry_id = 2;
+  string title = 3;
+  int32 placement = 4;
+  // Adjusted for judge bias; this is what the placing ranks on.
+  optional double score = 5;
+  // The plain mean of the same evaluations. Absent on older rows.
+  optional double raw_score = 6;
+  int32 evaluation_count = 7;
+  // Pulled from judging since; the public results already hide it.
+  bool withdrawn = 8;
+  // Check-in flags nobody has dismissed. Only the count leaves here.
+  int32 open_check_in_flags = 9;
+  // Pulled from prizes; the public results hide it and a recompute drops it.
+  bool prize_ineligible = 10;
+}
+
+// ---------------------------------------------------------------------------
+// Appointment results
+
+message JudgingResultsServiceAppointmentResultsRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string appointment_id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingResultsServiceAppointmentResultsResponse {
+  JudgingResultsServiceAppointment appointment = 1;
+  // Mean of the counted judges' scores. Absent when none counts.
+  optional double average = 2;
+  int32 counted_count = 3;
+  // Evaluations of the same project and challenge outside this slot: an untimed
+  // visit, or a slot it was moved from.
+  bool has_results_elsewhere = 4;
+  // By name.
+  repeated JudgingResultsServiceAppointmentJudge judges = 5;
+}
+
+message JudgingResultsServiceAppointment {
+  string id = 1;
+  string entry_id = 2;
+  string challenge_id = 3;
+  google.protobuf.Timestamp starts_at = 4;
+  google.protobuf.Timestamp ends_at = 5;
+  string title = 6;
+  string challenge = 7;
+  string room = 8;
+  optional string building = 9;
+}
+
+message JudgingResultsServiceAppointmentJudge {
+  string judge_id = 1;
+  string judge_name = 2;
+  string kind = 3;
+  // Absent for a judge still typing, who has submitted nothing.
+  optional string evaluation_id = 4;
+  // "complete", "incomplete" or "drafting".
+  string status = 5;
+  bool auto_submitted = 6;
+  // Holds every rating, so placings count it.
+  bool counted = 7;
+  google.protobuf.Timestamp updated_at = 8;
+  optional double score = 9;
+  // Only a counted evaluation shows its ratings and responses.
+  repeated JudgingResultsServiceRating ratings = 10;
+  repeated JudgingResultsServiceAnswer responses = 11;
+}
+
+message JudgingResultsServiceRating {
+  string item_id = 1;
+  string label = 2;
+  int32 value = 3;
+}
+
+message JudgingResultsServiceAnswer {
+  string item_id = 1;
+  string label = 2;
+  string value = 3;
+  bool is_public = 4;
+}
+
+// ---------------------------------------------------------------------------
+// Evaluation audit
+
+message JudgingResultsServiceEvaluationAuditRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  optional string entry_id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingResultsServiceEvaluationAuditResponse {
+  repeated JudgingResultsServiceAuditedEvaluation items = 1;
+}
+
+message JudgingResultsServiceAuditedEvaluation {
+  string id = 1;
+  string entry_id = 2;
+  string title = 3;
+  string challenge_id = 4;
+  string challenge = 5;
+  string judge_id = 6;
+  string judge_name = 7;
+  string kind = 8;
+  optional string appointment_id = 9;
+  bool is_complete = 10;
+  int32 revision = 11;
+  google.protobuf.Timestamp submitted_at = 12;
+  optional google.protobuf.Timestamp auto_submitted_at = 13;
+  google.protobuf.Timestamp updated_at = 14;
+  bool auto_submitted = 15;
+  optional double score = 16;
+  // Holds every rating, so placings count it.
+  bool counted = 17;
+}
+
+// ---------------------------------------------------------------------------
+// Revisions
+
+message JudgingResultsServiceRevisionsRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string evaluation_id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingResultsServiceRevisionsResponse {
+  JudgingResultsServiceRevisedEvaluation evaluation = 1;
+  repeated JudgingResultsServiceRevision revisions = 2;
+  repeated JudgingResultsServiceRubricItem rubric = 3;
+}
+
+message JudgingResultsServiceRevisedEvaluation {
+  string id = 1;
+  string title = 2;
+  string challenge = 3;
+  string judge_name = 4;
+  string kind = 5;
+  int32 revision = 6;
+  bool is_complete = 7;
+  optional google.protobuf.Timestamp auto_submitted_at = 8;
+  google.protobuf.Timestamp updated_at = 9;
+}
+
+message JudgingResultsServiceRevision {
+  string id = 1;
+  int32 revision = 2;
+  JudgingResultsServiceSnapshot snapshot = 3;
+  google.protobuf.Timestamp created_at = 4;
+}
+
+// Snapshot is the answers of one saved version, by rubric item id.
+message JudgingResultsServiceSnapshot {
+  map<string, int32> ratings = 1;
+  map<string, JudgingResultsServiceSnapshotAnswer> responses = 2;
+  bool is_complete = 3;
+  // Submitted at the deadline, not by the judge.
+  bool auto = 4;
+}
+
+message JudgingResultsServiceSnapshotAnswer {
+  string value = 1;
+  bool is_public = 2;
+}
+
+message JudgingResultsServiceRubricItem {
+  string id = 1;
+  string kind = 2;
+  string label = 3;
+}

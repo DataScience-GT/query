@@ -3,7 +3,6 @@
 import { isAbsolute, relative } from "node:path";
 
 import type { Edge, FileInfo, Graph } from "./graph.ts";
-import { procedures } from "./api.ts";
 import { getGraph } from "./graph.ts";
 import { routes } from "./routes.ts";
 import { ROOT } from "./source.ts";
@@ -82,15 +81,6 @@ export function codeSymbol(name: string): string {
       a.file.localeCompare(b.file),
   );
   const lines: string[] = [];
-  // A dotted name is a tRPC path such as `admin.list`.
-  if (query.includes(".")) {
-    for (const p of procedures().filter(
-      (p) => p.path === query || p.path.startsWith(`${query}.`),
-    ))
-      lines.push(
-        `${p.file}:${p.line}  procedure ${p.path}  ${p.type}  ${p.kind.join(" > ")}`,
-      );
-  }
   lines.push(...hits.map((h) => h.text));
   if (!lines.length) return `No symbol matching "${query}".`;
   return capped(lines, MAX_SYMBOLS).join("\n");

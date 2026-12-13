@@ -32,7 +32,7 @@ The site also needs Astro's React integration (`@astrojs/react`) for the `.tsx` 
 @import "@datascience-gt/event-kit/styles.css";
 ```
 
-The site defines the palette custom properties and the two font families the components read. The full contract, the `EventConfig` fields and how an edition is set up are in the [event kit docs](https://github.com/DataScience-GT/query/blob/main/docs/sites/event-kit.md).
+The site defines the palette custom properties and the two font families the components read. The full contract, the `EventConfig` fields and how an edition is set up are in the [event kit docs](https://github.com/DataScience-GT/query/blob/main/docs/apps/event-kit.md).
 
 ## License
 

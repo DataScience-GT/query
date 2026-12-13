@@ -1,25 +1,10 @@
 import type { NextAuthConfig } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
 import EmailProvider from "next-auth/providers/nodemailer";
-import { db } from "@query/db";
+import { backendUrl } from "@query/contract/backend";
+import { AuthIssueOutcome } from "@query/contract/gen/query/v1/authjs_pb";
 import { NOREPLY_EMAIL } from "@query/core";
 import { siteOrigin } from "@query/core/server";
-import { linkPaidPaymentByVerifiedEmail } from "@query/db/services/membership";
-import {
-  CODES_PER_IDENTIFIER_PER_HOUR,
-  GLOBAL_CODES_PER_HOUR,
-  DAILY_CODES_PER_DAY,
-  DAILY_THROTTLE_KEY,
-  GLOBAL_THROTTLE_KEY,
-  NEW_ADDRESS_CODES_PER_HOUR,
-  NEW_ADDRESS_THROTTLE_KEY,
-  clearFailures,
-  hasAccount,
-  isLockedOut,
-  requesterCodeCaps,
-  takeCodeSlot,
-} from "@query/db/services/auth-throttle";
-import { sql } from "drizzle-orm";
 import { randomInt } from "node:crypto";
 import { discordProviders, hasVerifiedDiscordEmail } from "./discord";
 import {
@@ -30,6 +15,7 @@ import {
 } from "./sign-in-attempt";
 import { isMailLimited } from "./mail-limit";
 import { escapeHtml, renderShell } from "./email-shell";
+import { authService, signInService } from "./backend";
 
 // The sign-in code in the shared shell (email-shell.ts), so it looks like the
 // rest of the club's mail. The code is one run of text, not a box per digit:
@@ -57,8 +43,6 @@ function linkHtml(params: { url: string; host: string }) {
     note: "If you didn't request this email, you can safely ignore it.",
   });
 }
-
-class CodeCapReached extends Error {}
 
 export const authConfig: NextAuthConfig = {
   trustHost: true,
@@ -106,118 +90,30 @@ export const authConfig: NextAuthConfig = {
         // This 6-digit code is the sole factor for email sign-in, so it must come
         // from a CSPRNG — Math.random() is predictable from observed outputs.
         const code = randomInt(100000, 1000000).toString();
-        const customToken = `custom:${code}`;
-        const expires = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
         // Set below when the address is locked out of codes.
         let linkOnly = false;
 
-        // Outstanding codes for this identifier are dropped first: leaving them live
-        // lets anyone spam sign-in requests to stack up valid codes, and every extra
-        // one multiplies the odds of a blind guess against a 6-digit secret.
-        if (db) {
-          // One code email per address per minute, whatever instance takes the
-          // request: the live code's expiry says when it was issued. A repeat
-          // inside that minute sends nothing and keeps the code already in the
-          // inbox, so hammering sign-in cannot flood somebody's mail or burn
-          // the shared sending quota one address at a time.
-          const issuedWithinMinute = new Date(
-            Date.now() + 9 * 60 * 1000,
-          ).toISOString();
-          const expiresISO = expires.toISOString();
-          // Check, drop and insert as one step per address: the advisory lock
-          // serialises concurrent requests for the same identifier across
-          // instances, so parallel sign-ins cannot all see "no recent code"
-          // and each send one.
-          const issued = await db.transaction(async (tx) => {
-            await tx.execute(
-              sql`SELECT pg_advisory_xact_lock(hashtext(${identifier}))`,
-            );
-            // Wrong guesses lock an address out of codes, and anyone can make
-            // them for any address, so a lock must not keep its owner out. A
-            // locked address is sent the link instead of a code.
-            const locked = await isLockedOut(tx, identifier);
-            const recent = await tx.execute<Record<string, unknown>>(sql`
-              SELECT 1 FROM "verificationToken"
-              WHERE "identifier" = ${identifier} AND "token" LIKE 'custom:%'
-                AND "expires" > ${issuedWithinMinute}::timestamptz
-              LIMIT 1
-            `);
-            if (!locked && recent.rows.length > 0) return null;
-
-            // Database-backed caps (see auth-throttle). Beyond any of them
-            // nothing is sent, and the sign-in route is told, so the page says
-            // codes are busy instead of reporting one sent. They hold for a
-            // link as for a code: it is mail from the same shared account.
-            // Whoever is asking goes first (their network, the address's
-            // domain), then the address, then the deployment: one client
-            // reaches its own limit before it can spend what everyone else
-            // needs. A refused cap throws so the transaction rolls back any
-            // slot already taken: otherwise a request past one cap would
-            // still spend the others, and posted repeatedly would shut sign-in
-            // off for everyone.
-            // Whether the address has an account decides which caps it meets:
-            // a made-up address costs an attacker nothing, so it answers to
-            // its network's and its domain's caps and to a share of the
-            // deployment's hour, and a person who has signed in before does
-            // not, however full those are. (A venue shares one network.) They
-            // have a larger network bucket of their own, and keep their own
-            // address cap, the lock and the deployment's cap.
-            const existingUser = await hasAccount(tx, identifier);
-            for (const cap of requesterCodeCaps(identifier, currentClientIp(), {
-              existingUser,
-            })) {
-              if (!(await takeCodeSlot(tx, cap.key, cap.max)))
-                throw new CodeCapReached();
-            }
-            if (
-              !(await takeCodeSlot(tx, identifier, CODES_PER_IDENTIFIER_PER_HOUR))
-            )
-              throw new CodeCapReached();
-            if (
-              !existingUser &&
-              !(await takeCodeSlot(
-                tx,
-                NEW_ADDRESS_THROTTLE_KEY,
-                NEW_ADDRESS_CODES_PER_HOUR,
-              ))
-            )
-              throw new CodeCapReached();
-            if (!(await takeCodeSlot(tx, GLOBAL_THROTTLE_KEY, GLOBAL_CODES_PER_HOUR)))
-              throw new CodeCapReached();
-            // And the day's: the mailbox's quota is shared with every other
-            // mail the club sends, whoever is asking.
-            if (
-              !(await takeCodeSlot(
-                tx,
-                DAILY_THROTTLE_KEY,
-                DAILY_CODES_PER_DAY,
-                "utc-day",
-              ))
-            )
-              throw new CodeCapReached();
-
-            // No code for a locked address: nothing to guess at, and the
-            // code route is shut to it until the lock ends.
-            if (locked) return "link" as const;
-
-            await tx.execute(sql`
-              DELETE FROM "verificationToken"
-              WHERE "identifier" = ${identifier} AND "token" LIKE 'custom:%'
-            `);
-            await tx.execute(sql`
-              INSERT INTO "verificationToken" ("identifier", "token", "expires")
-              VALUES (${identifier}, ${customToken}, ${expiresISO}::timestamptz)
-            `);
-            return "code" as const;
-          }).catch((error: unknown) => {
-            if (error instanceof CodeCapReached) {
-              markCodesBusy();
-              return null;
-            }
-            throw error;
+        // The caps, the lockout, the one-a-minute rule and the code's row are one
+        // step in Go (AuthService.IssueCode): outstanding codes for this
+        // identifier are dropped, so no one can stack up live codes to guess at,
+        // and a refused cap spends nothing. Beyond a cap nothing is sent, and
+        // the sign-in route is told, so the page says codes are busy instead of
+        // reporting one sent. A locked address is sent the link instead of a
+        // code, so a lock must not keep its owner out.
+        if (backendUrl()) {
+          const { outcome } = await authService().issueCode({
+            identifier,
+            code,
+            clientIp: currentClientIp() ?? undefined,
           });
-          if (!issued) return;
-          if (issued === "link") linkOnly = true;
+          if (outcome === AuthIssueOutcome.BUSY) {
+            markCodesBusy();
+            return;
+          }
+          // A repeat inside the minute sends nothing and keeps the code
+          // already in the inbox.
+          if (outcome === AuthIssueOutcome.RECENT) return;
+          if (outcome === AuthIssueOutcome.LINK) linkOnly = true;
         }
 
         const { createTransport } = await import("nodemailer");
@@ -253,14 +149,9 @@ export const authConfig: NextAuthConfig = {
           // The row above now looks freshly issued; left in place it would make
           // the retry inside the next minute send nothing and report success.
           // (A link has no row of its own to take back.)
-          if (db && !linkOnly) {
-            await db
-              .execute(
-                sql`
-                  DELETE FROM "verificationToken"
-                  WHERE "identifier" = ${identifier} AND "token" = ${customToken}
-                `,
-              )
+          if (backendUrl() && !linkOnly) {
+            await authService()
+              .discardCode({ identifier, code })
               .catch(() => undefined);
           }
           // Out of quota is not this address's fault. Whatever is thrown here
@@ -290,11 +181,11 @@ export const authConfig: NextAuthConfig = {
   callbacks: {
     // allowDangerousEmailAccountLinking trusts the address to be the user's own.
     // Auth.js's Google provider never checks email_verified, so an unverified
-    // Google address could be linked into the member who owns it. Discord's
-    // profile has the same hole, so it must say `verified: true` and carry an
-    // email; anything else is refused before an account is created or linked.
+    // Google address could be linked into the member who owns it. Google must
+    // say `email_verified: true`, and Discord's profile has the same hole, so it
+    // must say `verified: true` and carry an email; anything else is refused before an account is created or linked.
     async signIn({ account, profile }) {
-      if (account?.provider === "google" && profile?.email_verified === false) {
+      if (account?.provider === "google" && profile?.email_verified !== true) {
         return false;
       }
       if (account?.provider === "discord" && !hasVerifiedDiscordEmail(profile)) {
@@ -329,21 +220,17 @@ export const authConfig: NextAuthConfig = {
     // is provider-verified. Failures are swallowed: a membership that cannot be
     // granted must never block the sign-in.
     async signIn({ user }) {
-      if (!db || !user?.id || !user.email) return;
+      if (!backendUrl() || !user?.id || !user.email) return;
       // Someone who got in this way owns the address, so guesses at its code
-      // by anyone else stop counting against them. Same spelling the code
-      // route keys its rows on.
+      // by anyone else stop counting against them. Go folds the spelling the
+      // way the code route keys its rows.
       try {
-        await clearFailures(db, user.email.normalize("NFKC").toLowerCase().trim());
+        await authService().clearFailures({ email: user.email });
       } catch {
         // Nothing here may break sign-in either.
       }
       try {
-        await linkPaidPaymentByVerifiedEmail(db, {
-          userId: user.id,
-          email: user.email,
-          name: user.name,
-        });
+        await signInService().claimPayments({ userId: user.id });
       } catch {
         // Swallowed deliberately — see above. Nothing here may break sign-in.
       }

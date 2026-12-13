@@ -35,7 +35,7 @@ One page per feature of the site.
 | [Hackathons](./features/hackathons.md) | Editions, registration, interest, bans, announcements, content, visibility, hackathon events |
 | [Discord link](./features/discord.md) | Linking Discord, Linked Roles, flowers |
 | [Judge portal](./features/judge-portal.md) | Judge accounts, applications and the judge portal |
-| [Resume book](./resume-book.md) | Member uploads, the two staff views, limits, and why files skip tRPC |
+| [Resume book](./resume-book.md) | Member uploads, the two staff views, limits, and why files skip the RPC services |
 | [Bootcamp materials](./bootcamp-materials.md) | Weekly workshop ZIPs: who can download one, publishing, session dates, storage |
 
 ## Hackathon judging
@@ -56,22 +56,20 @@ Room-based judging, from setup to results.
 
 | Document | Workspace | Role |
 | --- | --- | --- |
-| [API](./packages/api.md) | `@query/api` | tRPC routers, middleware, pricing |
 | [Auth](./packages/auth.md) | `@query/auth` | NextAuth, providers, mailer |
 | [Core](./packages/core.md) | `@query/core` | Org, site and time constants shared by every workspace |
-| [Database](./packages/db.md) | `@query/db` | Drizzle schema, client, membership rules |
 | [UI](./packages/ui.md) | `@query/ui` | Design tokens, class strings and React primitives |
 | [Publishing](./packages/publishing.md) | `@datascience-gt/*` | Releasing `@query/core` and `@query/event-kit` to GitHub Packages |
-| [Event kit](./sites/event-kit.md) | `@query/event-kit` | Shared shell, sections and config for the Hacklytics event sites |
+| [Event kit](./apps/event-kit.md) | `@query/event-kit` | Shared shell, sections and config for the Hacklytics event sites |
 
 ## Sites
 
 | Document | Workspace | Role |
 | --- | --- | --- |
-| [Main website](./sites/mainweb.md) | `web` | Public club site plus the authenticated portal |
-| [Hacklytics 2027](./sites/hacklytics2027.md) | `hacklytics2027` | Static event marketing site |
-| [Hacklytics 2026](./sites/hacklytics2026.md) | `hacklytics2026` | Archived 2026 event site, Astro static output |
-| [New edition](./sites/new-edition.md) | `pnpm turbo gen hacklytics` | Start a Hacklytics year: the generator, its prompts, the deploy wiring |
+| [Main website](./apps/web.md) | `web` | Public club site plus the authenticated portal |
+| [Hacklytics 2027](./apps/hacklytics-2027.md) | `hacklytics2027` | Static event marketing site |
+| [Hacklytics 2026](./apps/hacklytics-2026.md) | `hacklytics2026` | Archived 2026 event site, Astro static output |
+| [New edition](./apps/new-edition.md) | `pnpm turbo gen hacklytics` | Start a Hacklytics year: the generator, its prompts, the deploy wiring |
 
 ## Tooling
 

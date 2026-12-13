@@ -1,0 +1,415 @@
+syntax = "proto3";
+
+package query.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "query/v1/options.proto";
+
+// MemberService is a person's club membership: their profile and pass, and what
+// staff can do to a membership without a payment.
+//
+// A profile is not a membership. Registering writes a profile with no term, and
+// only a completed payment, or staff granting one, gives it a term.
+//
+// A request's names, phone number and links are checked in the handler, with the
+// rules zod had. A text field a request may leave out is cleared by sending it
+// empty.
+service MemberService {
+  // Me is the caller's member row, or none before they register (tRPC
+  // member.me).
+  rpc Me(MemberServiceMeRequest) returns (MemberServiceMeResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // Register creates the caller's profile, with no membership term (tRPC
+  // member.register).
+  rpc Register(MemberServiceRegisterRequest) returns (MemberServiceRegisterResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "member:*";
+  }
+
+  // Update changes the profile fields it names (tRPC member.update).
+  rpc Update(MemberServiceUpdateRequest) returns (MemberServiceUpdateResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "member:*";
+    option (query.v1.evicts) = "user:*:profile";
+  }
+
+  // List is the active members, as the staff directory shows them (tRPC
+  // member.list).
+  rpc List(MemberServiceListRequest) returns (MemberServiceListResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // GetById is one member's directory entry (tRPC member.getById).
+  rpc GetById(MemberServiceGetByIdRequest) returns (MemberServiceGetByIdResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // History is the caller's last 50 membership changes, newest first (tRPC
+  // member.history).
+  rpc History(MemberServiceHistoryRequest) returns (MemberServiceHistoryResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // MyPass is the caller's pass, for the QR an officer scans at the door (tRPC
+  // member.myPass).
+  rpc MyPass(MemberServiceMyPassRequest) returns (MemberServiceMyPassResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // RotatePass replaces the caller's pass, which kills one that was photographed
+  // or shared (tRPC member.rotatePass).
+  rpc RotatePass(MemberServiceRotatePassRequest) returns (MemberServiceRotatePassResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "member:*";
+  }
+
+  // CheckStatus is whether the caller's membership is paid and unexpired, and
+  // when it runs out (tRPC member.checkStatus).
+  rpc CheckStatus(MemberServiceCheckStatusRequest) returns (MemberServiceCheckStatusResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // AdminSearch finds people by name or email, with their membership. A bug
+  // tester may not call it: searching by address confirms an account exists (tRPC
+  // member.adminSearch).
+  rpc AdminSearch(MemberServiceAdminSearchRequest) returns (MemberServiceAdminSearchResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // AdminHistory is one person's last 100 membership changes, newest first, for
+  // staff resolving a dispute (tRPC member.adminHistory).
+  rpc AdminHistory(MemberServiceAdminHistoryRequest) returns (MemberServiceAdminHistoryResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // AdminGrant adds months to a membership without a payment, or takes them off,
+  // and records why (tRPC member.adminGrant).
+  rpc AdminGrant(MemberServiceAdminGrantRequest) returns (MemberServiceAdminGrantResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "member:*";
+  }
+
+  // AdminRevoke ends a membership now and keeps the row and its history (tRPC
+  // member.adminRevoke).
+  rpc AdminRevoke(MemberServiceAdminRevokeRequest) returns (MemberServiceAdminRevokeResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "member:*";
+  }
+}
+
+// MemberServiceMember is the caller's own member row, pass included. A list the
+// row holds as NULL reads as empty.
+message MemberServiceMember {
+  string id = 1;
+  string user_id = 2;
+  string member_type = 3;
+  string pass_code = 4;
+  string first_name = 5;
+  string last_name = 6;
+  optional string phone_number = 7;
+  optional string school = 8;
+  optional string major = 9;
+  optional int32 graduation_year = 10;
+  bool is_active = 11;
+  bool bootcamp_member = 12;
+  optional string bootcamp_term = 13;
+  google.protobuf.Timestamp joined_at = 14;
+  google.protobuf.Timestamp membership_start_date = 15;
+  optional google.protobuf.Timestamp membership_end_date = 16;
+  int32 renewal_count = 17;
+  repeated string skills = 18;
+  repeated string interests = 19;
+  optional string linkedin_url = 20;
+  optional string github_url = 21;
+  optional string portfolio_url = 22;
+  google.protobuf.Timestamp created_at = 23;
+  google.protobuf.Timestamp updated_at = 24;
+}
+
+// MemberServiceTextList is a list a request may leave out, set or empty. A
+// repeated field cannot tell empty from absent; this message can.
+message MemberServiceTextList {
+  repeated string items = 1 [(buf.validate.field).repeated = {
+    max_items: 20
+    items: { string: { max_len: 50 } }
+  }];
+}
+
+message MemberServiceMeRequest {}
+
+message MemberServiceMeResponse {
+  // Absent until the caller has registered.
+  optional MemberServiceMember member = 1;
+}
+
+message MemberServiceRegisterRequest {
+  // 1 to 100 characters of letters, marks, white space, apostrophes and hyphens.
+  string first_name = 1;
+  string last_name = 2;
+  // A plus sign and then 2 to 15 digits, the first not 0. Empty is none.
+  optional string phone_number = 3;
+  // Empty is none.
+  optional string school = 4 [(buf.validate.field).string.max_len = 200];
+  // Empty is none.
+  optional string major = 5 [(buf.validate.field).string.max_len = 200];
+  optional int32 graduation_year = 6 [(buf.validate.field).int32 = {
+    gte: 2024
+    lte: 2035
+  }];
+  repeated string skills = 7 [(buf.validate.field).repeated = {
+    max_items: 20
+    items: { string: { max_len: 50 } }
+  }];
+  repeated string interests = 8 [(buf.validate.field).repeated = {
+    max_items: 20
+    items: { string: { max_len: 50 } }
+  }];
+  // A URL of at most 500 characters once trimmed. Empty is none.
+  optional string linkedin_url = 9;
+  optional string github_url = 10;
+  optional string portfolio_url = 11;
+}
+
+// The new profile.
+message MemberServiceRegisterResponse {
+  MemberServiceMember member = 1;
+}
+
+message MemberServiceUpdateRequest {
+  option (buf.validate.message).cel = {
+    id: "member.graduation_year_or_clear"
+    message: "Name a graduation year or clear it, not both"
+    expression: "!(has(this.graduation_year) && this.clear_graduation_year)"
+  };
+  // As on register. Left out, unchanged.
+  optional string first_name = 1;
+  optional string last_name = 2;
+  // Left out, unchanged. Empty clears it.
+  optional string phone_number = 3;
+  // Left out, unchanged. Empty clears it.
+  optional string school = 4 [(buf.validate.field).string.max_len = 200];
+  // Left out, unchanged. Empty clears it.
+  optional string major = 5 [(buf.validate.field).string.max_len = 200];
+  // Left out, unchanged. A switch sits beside it: absent leaves the field alone,
+  // the switch clears it.
+  optional int32 graduation_year = 6 [(buf.validate.field).int32 = {
+    gte: 2024
+    lte: 2035
+  }];
+  bool clear_graduation_year = 7;
+  // Left out, unchanged. An empty list empties it.
+  optional MemberServiceTextList skills = 8;
+  optional MemberServiceTextList interests = 9;
+  // A URL of at most 500 characters once trimmed. Left out, unchanged. Empty
+  // clears it.
+  optional string linkedin_url = 10;
+  optional string github_url = 11;
+  optional string portfolio_url = 12;
+}
+
+// The updated profile.
+message MemberServiceUpdateResponse {
+  MemberServiceMember member = 1;
+}
+
+message MemberServiceListRequest {
+  optional string member_type = 1 [(buf.validate.field).string = {
+    in: [
+      "new",
+      "continuous"
+    ]
+  }];
+  // 1 to 100. Left out, 50.
+  optional int32 limit = 2 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 100
+  }];
+  // 0 to 10000. Left out, 0.
+  optional int32 offset = 3 [(buf.validate.field).int32 = {
+    gte: 0
+    lte: 10000
+  }];
+}
+
+message MemberServiceListResponse {
+  repeated MemberServiceDirectoryEntry items = 1;
+}
+
+// MemberServiceDirectoryEntry is what the staff directory shows of a member. The
+// phone number stays out.
+message MemberServiceDirectoryEntry {
+  string id = 1;
+  string first_name = 2;
+  string last_name = 3;
+  optional string school = 4;
+  optional string major = 5;
+  repeated string skills = 6;
+  repeated string interests = 7;
+  google.protobuf.Timestamp joined_at = 8;
+  string member_type = 9;
+  MemberServiceDirectoryUser user = 10;
+}
+
+message MemberServiceDirectoryUser {
+  string id = 1;
+  optional string name = 2;
+  optional string image = 3;
+}
+
+message MemberServiceGetByIdRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message MemberServiceGetByIdResponse {
+  MemberServiceDirectoryEntry member = 1;
+}
+
+message MemberServiceHistoryRequest {}
+
+message MemberServiceHistoryResponse {
+  repeated MemberServiceHistoryEntry items = 1;
+}
+
+// MemberServiceHistoryEntry is one change to a membership: joined, renewed,
+// expired or cancelled.
+message MemberServiceHistoryEntry {
+  string id = 1;
+  string member_id = 2;
+  string action = 3;
+  google.protobuf.Timestamp start_date = 4;
+  optional google.protobuf.Timestamp end_date = 5;
+  optional string notes = 6;
+  google.protobuf.Timestamp created_at = 7;
+}
+
+message MemberServiceMyPassRequest {}
+
+message MemberServiceMyPassResponse {
+  // Absent until the caller has registered.
+  optional MemberServicePass pass = 1;
+}
+
+message MemberServicePass {
+  string pass_code = 1;
+  string first_name = 2;
+  string last_name = 3;
+}
+
+message MemberServiceRotatePassRequest {}
+
+message MemberServiceRotatePassResponse {
+  // The new pass. The old one no longer scans.
+  string pass_code = 1;
+}
+
+message MemberServiceCheckStatusRequest {}
+
+message MemberServiceCheckStatusResponse {
+  // Paid and unexpired. A profile with no payment and a row whose year ran out
+  // both answer false.
+  bool is_member = 1;
+  bool is_active = 2;
+  // The year ran out, as opposed to staff ending it.
+  bool has_lapsed = 3;
+  optional google.protobuf.Timestamp expires_at = 4;
+  // Negative once the term has run out.
+  optional int32 days_remaining = 5;
+  optional string member_type = 6;
+  int32 renewal_count = 7;
+}
+
+message MemberServiceAdminSearchRequest {
+  // Matched literally against the name and the email, ignoring case. 1 to 200
+  // characters once trimmed.
+  string query = 1;
+  // 1 to 50. Left out, 20.
+  optional int32 limit = 2 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 50
+  }];
+}
+
+message MemberServiceAdminSearchResponse {
+  repeated MemberServiceSearchResult items = 1;
+}
+
+// MemberServiceSearchResult is a user, with their member row when they have one.
+message MemberServiceSearchResult {
+  string user_id = 1;
+  optional string name = 2;
+  string email = 3;
+  optional string member_id = 4;
+  optional string first_name = 5;
+  optional string last_name = 6;
+  optional bool is_active = 7;
+  optional google.protobuf.Timestamp membership_end_date = 8;
+  optional string member_type = 9;
+  optional int32 renewal_count = 10;
+  optional bool bootcamp_member = 11;
+  // Paid and unexpired, the same rule as check_status.
+  bool is_current_member = 12;
+}
+
+message MemberServiceAdminHistoryRequest {
+  string user_id = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 255
+  }];
+}
+
+// Empty when the person has no member row.
+message MemberServiceAdminHistoryResponse {
+  repeated MemberServiceHistoryEntry items = 1;
+}
+
+message MemberServiceAdminGrantRequest {
+  string user_id = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 255
+  }];
+  // Added to whatever term is left, so comping mid-term shortens nobody. A
+  // negative number walks back a refund or a mistake.
+  int32 months = 2 [
+    (buf.validate.field).int32 = {
+      gte: -24
+      lte: 24
+    },
+    (buf.validate.field).cel = {
+      id: "member.months_not_zero"
+      message: "Choose a number of months to add or remove."
+      expression: "this != 0"
+    }
+  ];
+  // Recorded on the history row, so the reason survives the person. 1 to 500
+  // characters once trimmed.
+  string note = 3;
+}
+
+message MemberServiceAdminGrantResponse {
+  google.protobuf.Timestamp membership_end_date = 1;
+  bool is_active = 2;
+}
+
+message MemberServiceAdminRevokeRequest {
+  string user_id = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 255
+  }];
+  // 1 to 500 characters once trimmed.
+  string note = 2;
+}
+
+message MemberServiceAdminRevokeResponse {
+  bool success = 1;
+}

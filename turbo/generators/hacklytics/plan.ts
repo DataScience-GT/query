@@ -17,7 +17,7 @@ import {
   sameMomentInYear,
   yearOfIso,
 } from "./dates";
-import { editionDirName } from "./paths";
+import { editionDirName, editionPackageName } from "./paths";
 import { importLines, propertiesOf, referencesOf } from "./source";
 import { extractTheme } from "./theme";
 
@@ -261,7 +261,7 @@ export function buildPlan(answers: Answers, inputs: Inputs): Plan {
     carried: carriedKeys.join(", "),
     seo: seoSource,
     board,
-    packageJson: carryPackageJson(inputs.packageJson, siteName),
+    packageJson: carryPackageJson(inputs.packageJson, editionPackageName(year)),
     themeCss: `${themeHeader(themeName, latest.dir)}\n\n${extractTheme(inputs.themeCss)}\n`,
     copies,
   };
@@ -270,7 +270,7 @@ export function buildPlan(answers: Answers, inputs: Inputs): Plan {
 function themeHeader(themeName: string, from: string): string {
   const safe = themeName.replaceAll("*/", "* /");
   return `/* styles/globals.css, ${safe}. The palette and fonts the event kit's
-   components read (docs/sites/event-kit.md lists them), copied from ${from}.
+   components read (docs/apps/event-kit.md lists them), copied from ${from}.
    TODO: choose this edition's palette. --ground must equal theme.ground in
    src/event.config.ts for each scheme, and each text and UI pair should clear
    WCAG AA on its ground. */`;

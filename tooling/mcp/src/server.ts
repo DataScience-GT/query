@@ -13,10 +13,8 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 
-import { apiProcedures } from "./api.ts";
 import { runCheck, TASKS } from "./check.ts";
 import { codeDeps, codeImpact, codeOutline, codeSymbol } from "./code.ts";
-import { dbSchema } from "./db.ts";
 import { docsRead, docsSearch } from "./docs.ts";
 import { formatRoutes, routes } from "./routes.ts";
 import { read, ROOT } from "./source.ts";
@@ -78,42 +76,10 @@ function createServer(): McpServer {
   );
 
   server.registerTool(
-    "api_procedures",
-    {
-      description:
-        "tRPC procedures in packages/api: dotted name, query or mutation, the procedure kind and its parents (protectedProcedure, isAdmin, ...), extra .use() middleware, and file:line. Optionally limit to one router such as `judging.admin`.",
-      inputSchema: {
-        router: z
-          .string()
-          .optional()
-          .describe("Router path prefix, e.g. hackathon"),
-      },
-      annotations: readOnly,
-    },
-    async ({ router }) => reply(() => apiProcedures(router)),
-  );
-
-  server.registerTool(
-    "db_schema",
-    {
-      description:
-        "Drizzle tables in packages/db: table, columns with type, nullability, defaults and references, constraints, and file:line. With no argument lists every table. `table` matches the exported name or the SQL name.",
-      inputSchema: {
-        table: z
-          .string()
-          .optional()
-          .describe("e.g. hackathons or hackathon_team"),
-      },
-      annotations: readOnly,
-    },
-    async ({ table }) => reply(() => dbSchema(table)),
-  );
-
-  server.registerTool(
     "routes",
     {
       description:
-        "sites/mainweb App Router routes: URL, route group, page and route-handler files (with methods), layouts, and whether a page is a client component.",
+        "apps/web App Router routes: URL, route group, page and route-handler files (with methods), layouts, and whether a page is a client component.",
       annotations: readOnly,
     },
     async () => reply(() => formatRoutes(routes())),
@@ -123,12 +89,12 @@ function createServer(): McpServer {
     "code_symbol",
     {
       description:
-        "Where a symbol is defined across sites, packages and tooling: exported functions, components, consts, types, tRPC routers. Exact, then prefix, then substring match. Returns kind, file:line and signature. A dotted tRPC path such as admin.list also works.",
+        "Where a symbol is defined across apps, packages and tooling: exported functions, components, consts, types. Exact, then prefix, then substring match. Returns kind, file:line and signature.",
       inputSchema: {
         name: z
           .string()
           .min(1)
-          .describe("e.g. userRouter, AdminLayout, protectedProcedure"),
+          .describe("e.g. AdminLayout, startOfEasternDay"),
       },
       annotations: readOnly,
     },
@@ -141,7 +107,7 @@ function createServer(): McpServer {
       description:
         "A file's imports (resolved to repo files) and top-level declarations with line ranges and one-line signatures, instead of its body. Path is repo-relative, or a unique path suffix.",
       inputSchema: {
-        path: z.string().min(1).describe("e.g. sites/mainweb/lib/trpc.tsx"),
+        path: z.string().min(1).describe("e.g. apps/web/lib/rpc/client.tsx"),
       },
       annotations: readOnly,
     },
@@ -199,7 +165,7 @@ function createServer(): McpServer {
         filter: z
           .string()
           .optional()
-          .describe("Workspace name, e.g. @query/api"),
+          .describe("Workspace name, e.g. @query/auth"),
       },
       annotations: {
         readOnlyHint: false,

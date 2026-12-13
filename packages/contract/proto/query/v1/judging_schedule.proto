@@ -1,0 +1,744 @@
+syntax = "proto3";
+
+package query.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "query/v1/options.proto";
+
+// JudgingScheduleService is the presentation schedule of room judging: building
+// it from the projects and rooms of an edition, saving it, moving single
+// appointments about on the day, and handing the presentations to judges (tRPC
+// judging.schedule.*). Everything is for organisers. None of the reads is cached,
+// because the board is polled while judging runs. Every write sweeps the judging
+// cache namespace, as the tRPC fallback did.
+//
+// Preview, SolveCpsat and PreviewCpsat answer with the same plan fields. A plan
+// the built-in solver could not build has ok false, a candidate key of none and
+// diagnostics in words. A request's timing is checked as a whole, so the problems
+// it has (a window that does not start on a minute, one shorter than a
+// presentation, a cross-building break shorter than the same-building one) come
+// back together.
+service JudgingScheduleService {
+  // Preview solves the edition for a timing with the built-in solver, without
+  // saving anything (tRPC judging.schedule.preview). It never starts CP-SAT:
+  // when the solver misses without a proof, or fails, and this server can run
+  // CP-SAT, backup_possible says so and the planner follows with SolveCpsat.
+  rpc Preview(JudgingScheduleServicePreviewRequest) returns (JudgingScheduleServicePreviewResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // SuggestTiming is a window to start the planner with, or none when there is
+  // nothing to schedule or a schedule is saved already (tRPC
+  // judging.schedule.suggestTiming).
+  rpc SuggestTiming(JudgingScheduleServiceSuggestTimingRequest) returns (JudgingScheduleServiceSuggestTimingResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // Save saves the schedule that was previewed. It solves again rather than
+  // trusting the client, refuses when that gives a different schedule or the
+  // inventory moved before the write, and needs a yes to shortened breaks (tRPC
+  // judging.schedule.save).
+  rpc Save(JudgingScheduleServiceSaveRequest) returns (JudgingScheduleServiceSaveResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // Drop deletes the saved schedule and its appointments, until the first result
+  // is in (tRPC judging.schedule.drop).
+  rpc Drop(JudgingScheduleServiceDropRequest) returns (JudgingScheduleServiceDropResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // CpsatProblem is the problem file for the CP-SAT fallback, to run on a laptop
+  // when the built-in solver finds no schedule or to look for a better one
+  // (tRPC judging.schedule.cpsatProblem).
+  rpc CpsatProblem(JudgingScheduleServiceCpsatProblemRequest) returns (JudgingScheduleServiceCpsatProblemResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // PreviewCpsat checks an uploaded CP-SAT solution and shows it the way Preview
+  // does. It is a write as far as bug testers go (tRPC
+  // judging.schedule.previewCpsat).
+  rpc PreviewCpsat(JudgingScheduleServicePreviewCpsatRequest) returns (JudgingScheduleServicePreviewCpsatResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.input) = INPUT_TEXT_UPLOAD;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // SaveCpsat saves a checked CP-SAT solution, the one PreviewCpsat showed (tRPC
+  // judging.schedule.saveCpsat).
+  rpc SaveCpsat(JudgingScheduleServiceSaveCpsatRequest) returns (JudgingScheduleServiceSaveCpsatResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.input) = INPUT_TEXT_UPLOAD;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // CpsatAvailability is whether this server can run CP-SAT itself, on the
+  // service or with a local Python. Without it CP-SAT is download, run, upload
+  // (tRPC judging.schedule.cpsatAvailability).
+  rpc CpsatAvailability(JudgingScheduleServiceCpsatAvailabilityRequest) returns (JudgingScheduleServiceCpsatAvailabilityResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // SolveCpsat runs CP-SAT here on the problem CpsatProblem would download and
+  // shows the result the way PreviewCpsat does. The run stops if the request is
+  // abandoned. Each person is held to a few runs a minute and each edition to one
+  // at a time (tRPC judging.schedule.solveCpsat).
+  rpc SolveCpsat(JudgingScheduleServiceSolveCpsatRequest) returns (JudgingScheduleServiceSolveCpsatResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // Get is the board: every appointment with its status, the rooms and whether a
+  // judge is in each, and the presentations that have no appointment. It submits
+  // drafts past their deadline and re-balances judges who left first, because no
+  // worker does (tRPC judging.schedule.get).
+  rpc Get(JudgingScheduleServiceGetRequest) returns (JudgingScheduleServiceGetResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // MoveChoices is where an appointment could go instead, best first (tRPC
+  // judging.schedule.moveChoices).
+  rpc MoveChoices(JudgingScheduleServiceMoveChoicesRequest) returns (JudgingScheduleServiceMoveChoicesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // Move moves an appointment to one of its choices. The revision is the one the
+  // organiser saw: when somebody moved it since, nothing changes (tRPC
+  // judging.schedule.move).
+  rpc Move(JudgingScheduleServiceMoveRequest) returns (JudgingScheduleServiceMoveResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // JudgeChoices is who could grade an appointment instead, least loaded first
+  // (tRPC judging.schedule.judgeChoices).
+  rpc JudgeChoices(JudgingScheduleServiceJudgeChoicesRequest) returns (JudgingScheduleServiceJudgeChoicesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // SetAssignedJudge sets, or with no judge clears, the judge of one appointment
+  // until it starts (tRPC judging.schedule.setAssignedJudge).
+  rpc SetAssignedJudge(JudgingScheduleServiceSetAssignedJudgeRequest) returns (JudgingScheduleServiceSetAssignedJudgeResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // AssignJudges gives every appointment that has not started, and that no judge
+  // has begun on, a judge again. CP-SAT does it when this server runs it, the
+  // in-app assigner otherwise (tRPC judging.schedule.assignJudges).
+  rpc AssignJudges(JudgingScheduleServiceAssignJudgesRequest) returns (JudgingScheduleServiceAssignJudgesResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // SetAutoRebalance turns on or off moving presentations off judges who left or
+  // went quiet (tRPC judging.schedule.setAutoRebalance).
+  rpc SetAutoRebalance(JudgingScheduleServiceSetAutoRebalanceRequest) returns (JudgingScheduleServiceSetAutoRebalanceResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+
+  // AssignChoices is where a presentation with no appointment yet could go, best
+  // first (tRPC judging.schedule.assignChoices).
+  rpc AssignChoices(JudgingScheduleServiceAssignChoicesRequest) returns (JudgingScheduleServiceAssignChoicesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // Assign books a presentation that has no appointment into one of its choices
+  // (tRPC judging.schedule.assign).
+  rpc Assign(JudgingScheduleServiceAssignRequest) returns (JudgingScheduleServiceAssignResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judging:*";
+  }
+}
+
+// Timing is the judging window and the minutes of each presentation. Left out,
+// the minutes are 2 for setup, 6 judging, 2 teardown, 10 between presentations of
+// one project in a building and 20 when it changes building.
+message JudgingScheduleServiceTiming {
+  google.protobuf.Timestamp window_start = 1 [(buf.validate.field).required = true];
+  google.protobuf.Timestamp window_end = 2 [(buf.validate.field).required = true];
+  optional int32 setup_minutes = 3 [(buf.validate.field).int32 = {
+    gte: 0
+    lte: 120
+  }];
+  optional int32 judging_minutes = 4 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 240
+  }];
+  optional int32 teardown_minutes = 5 [(buf.validate.field).int32 = {
+    gte: 0
+    lte: 120
+  }];
+  optional int32 same_building_break_minutes = 6 [(buf.validate.field).int32 = {
+    gte: 0
+    lte: 720
+  }];
+  optional int32 cross_building_break_minutes = 7 [(buf.validate.field).int32 = {
+    gte: 0
+    lte: 720
+  }];
+}
+
+// Advice is what an organiser could change to get a better schedule. kind is one
+// of judges, sponsorRoom, unusedTables, moreTables or window.
+message JudgingScheduleServiceAdvice {
+  string kind = 1;
+  string message = 2;
+  // What one button can do about it.
+  optional JudgingScheduleServiceAdviceAction action = 3;
+}
+
+// AdviceAction is the button's work. type is archiveTables (room_ids), addTables
+// (challenge_id, building_id and count) or addRooms (rooms).
+message JudgingScheduleServiceAdviceAction {
+  string type = 1;
+  repeated string room_ids = 2;
+  string challenge_id = 3;
+  string building_id = 4;
+  int32 count = 5;
+  repeated JudgingScheduleServiceAdviceRoom rooms = 6;
+}
+
+message JudgingScheduleServiceAdviceRoom {
+  string challenge_id = 1;
+  string building_id = 2;
+  string name = 3;
+}
+
+// Summary is how good a schedule is, in time.
+message JudgingScheduleServiceSummary {
+  // When the last sponsor presentation ends, absent with none.
+  optional google.protobuf.Timestamp sponsors_done_at = 1;
+  optional google.protobuf.Timestamp all_done_at = 2;
+  int32 sponsor_room_idle_minutes = 3;
+  int32 building_changes = 4;
+  int32 break_minutes = 5;
+}
+
+// Proven says which goals no schedule can beat, from the solver's counting bounds.
+message JudgingScheduleServiceProven {
+  bool sponsors_done = 1;
+  bool sponsor_room_idle = 2;
+  bool all_done = 3;
+  bool building_changes = 4;
+}
+
+// PlannedAppointment is one presentation of a schedule that is not saved.
+message JudgingScheduleServicePlannedAppointment {
+  string entry_id = 1;
+  string entry_title = 2;
+  string challenge_id = 3;
+  string challenge_label = 4;
+  string room_id = 5;
+  string room_name = 6;
+  optional string building_name = 7;
+  int32 slot = 8;
+  google.protobuf.Timestamp starts_at = 9;
+  google.protobuf.Timestamp deadline_at = 10;
+  google.protobuf.Timestamp ends_at = 11;
+}
+
+// ReducedBreak is a change of building that leaves less than the cross-building
+// break, which saving needs a yes to.
+message JudgingScheduleServiceReducedBreak {
+  string entry_id = 1;
+  string entry_title = 2;
+  string from_room_name = 3;
+  string to_room_name = 4;
+  int32 break_minutes = 5;
+}
+
+// PlanJudging is what a CP-SAT schedule says about the judges.
+message JudgingScheduleServicePlanJudging {
+  int32 judges = 1;
+  int32 presentations = 2;
+  int32 unassigned = 3;
+  // Who worked the assignment out: cp-sat or in-app.
+  string source = 4;
+}
+
+message JudgingScheduleServicePreviewRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  JudgingScheduleServiceTiming timing = 2 [(buf.validate.field).required = true];
+}
+
+message JudgingScheduleServicePreviewResponse {
+  int32 slots = 1;
+  int32 slot_minutes = 2;
+  int32 presentations = 3;
+  int32 projects = 4;
+  int32 rooms = 5;
+  int32 tables = 6;
+  // Tables left out because the judges cannot staff them all at once.
+  int32 rooms_left_out = 7;
+  bool ok = 8;
+  bool relaxed = 9;
+  // Names this schedule for Save. Absent when ok is false.
+  optional string candidate_key = 10;
+  repeated string diagnostics = 11;
+  // Set when ok is false: CP-SAT may find a schedule the built-in solver missed.
+  bool backup_possible = 12;
+  repeated JudgingScheduleServiceAdvice advice = 13;
+  optional JudgingScheduleServiceSummary summary = 14;
+  optional JudgingScheduleServiceProven proven = 15;
+  repeated JudgingScheduleServicePlannedAppointment appointments = 16;
+  repeated JudgingScheduleServiceReducedBreak reduced_breaks = 17;
+  // ts when ok.
+  string solver = 18;
+}
+
+message JudgingScheduleServiceSuggestTimingRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingScheduleServiceSuggestedTiming {
+  google.protobuf.Timestamp window_start = 1;
+  google.protobuf.Timestamp window_end = 2;
+  int32 setup_minutes = 3;
+  int32 judging_minutes = 4;
+  int32 teardown_minutes = 5;
+  int32 same_building_break_minutes = 6;
+  int32 cross_building_break_minutes = 7;
+}
+
+message JudgingScheduleServiceSuggestion {
+  JudgingScheduleServiceSuggestedTiming timing = 1;
+  JudgingScheduleServiceSuggestionBasis basis = 2;
+  int32 spare_minutes = 3;
+}
+
+message JudgingScheduleServiceSuggestionBasis {
+  int32 projects = 1;
+  int32 presentations = 2;
+  int32 rooms = 3;
+  int32 member_judges = 4;
+}
+
+message JudgingScheduleServiceSuggestTimingResponse {
+  // Absent when there is nothing to schedule or a schedule is saved.
+  optional JudgingScheduleServiceSuggestion value = 1;
+}
+
+message JudgingScheduleServiceSaveRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  JudgingScheduleServiceTiming timing = 2 [(buf.validate.field).required = true];
+  // The candidate key of the preview.
+  string candidate_key = 3 [(buf.validate.field).string.pattern = "^[0-9a-f]{64}$"];
+  bool acknowledge_reduced_breaks = 4;
+}
+
+message JudgingScheduleServiceSaveResponse {
+  string schedule_id = 1;
+  int32 appointments = 2;
+  // How many have a judge.
+  int32 judged = 3;
+  bool relaxed = 4;
+  int32 reduced_breaks = 5;
+  string solver = 6;
+}
+
+message JudgingScheduleServiceDropRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingScheduleServiceDropResponse {
+  string schedule_id = 1;
+  int32 appointments = 2;
+}
+
+message JudgingScheduleServiceCpsatProblemRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  JudgingScheduleServiceTiming timing = 2 [(buf.validate.field).required = true];
+}
+
+message JudgingScheduleServiceCpsatProblemResponse {
+  string file_name = 1;
+  string contents = 2;
+  string command = 3;
+  int32 presentations = 4;
+  // The built-in schedule went along as the hint.
+  bool hinted = 5;
+  int32 judges = 6;
+}
+
+message JudgingScheduleServicePreviewCpsatRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  JudgingScheduleServiceTiming timing = 2 [(buf.validate.field).required = true];
+  // What cpsat.py printed, up to 10 MiB.
+  string solution = 3 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 10485760
+  }];
+}
+
+message JudgingScheduleServicePreviewCpsatResponse {
+  int32 slots = 1;
+  int32 slot_minutes = 2;
+  int32 presentations = 3;
+  int32 projects = 4;
+  int32 rooms = 5;
+  int32 tables = 6;
+  int32 rooms_left_out = 7;
+  bool ok = 8;
+  bool relaxed = 9;
+  string candidate_key = 10;
+  repeated string diagnostics = 11;
+  optional JudgingScheduleServiceSummary summary = 14;
+  repeated JudgingScheduleServicePlannedAppointment appointments = 16;
+  repeated JudgingScheduleServiceReducedBreak reduced_breaks = 17;
+  // CP-SAT's own word: optimal means it proved nothing beats the schedule.
+  string solver_status = 19;
+  JudgingScheduleServicePlanJudging judging = 20;
+}
+
+message JudgingScheduleServiceSaveCpsatRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  JudgingScheduleServiceTiming timing = 2 [(buf.validate.field).required = true];
+  string solution = 3 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 10485760
+  }];
+  string candidate_key = 4 [(buf.validate.field).string.pattern = "^[0-9a-f]{64}$"];
+  bool acknowledge_reduced_breaks = 5;
+}
+
+message JudgingScheduleServiceSaveCpsatResponse {
+  string schedule_id = 1;
+  int32 appointments = 2;
+  int32 judged = 3;
+  bool relaxed = 4;
+  int32 reduced_breaks = 5;
+  string solver = 6;
+  // Who assigned the judges: cp-sat or in-app.
+  string judges = 7;
+}
+
+message JudgingScheduleServiceCpsatAvailabilityRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingScheduleServiceCpsatAvailabilityResponse {
+  bool available = 1;
+}
+
+message JudgingScheduleServiceSolveCpsatRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  JudgingScheduleServiceTiming timing = 2 [(buf.validate.field).required = true];
+  // The time limit of each attempt. Left out, 20.
+  optional int32 seconds = 3 [(buf.validate.field).int32 = {
+    gte: 5
+    lte: 60
+  }];
+}
+
+message JudgingScheduleServiceSolveCpsatResponse {
+  int32 slots = 1;
+  int32 slot_minutes = 2;
+  int32 presentations = 3;
+  int32 projects = 4;
+  int32 rooms = 5;
+  int32 tables = 6;
+  int32 rooms_left_out = 7;
+  bool ok = 8;
+  bool relaxed = 9;
+  string candidate_key = 10;
+  repeated string diagnostics = 11;
+  repeated JudgingScheduleServiceAdvice advice = 13;
+  optional JudgingScheduleServiceSummary summary = 14;
+  repeated JudgingScheduleServicePlannedAppointment appointments = 16;
+  repeated JudgingScheduleServiceReducedBreak reduced_breaks = 17;
+  string solver = 18;
+  string solver_status = 19;
+  JudgingScheduleServicePlanJudging judging = 20;
+  // What cpsat.py printed. SaveCpsat reads it again before it writes.
+  string solution = 21;
+}
+
+message JudgingScheduleServiceGetRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingScheduleServiceSchedule {
+  string id = 1;
+  google.protobuf.Timestamp window_start = 2;
+  google.protobuf.Timestamp window_end = 3;
+  int32 setup_minutes = 4;
+  int32 judging_minutes = 5;
+  int32 teardown_minutes = 6;
+  int32 same_building_break_minutes = 7;
+  int32 cross_building_break_minutes = 8;
+  int32 slot_minutes = 9;
+  optional google.protobuf.Timestamp reduced_breaks_acknowledged_at = 10;
+  optional google.protobuf.Timestamp first_result_at = 11;
+  google.protobuf.Timestamp created_at = 12;
+  bool can_drop = 13;
+}
+
+message JudgingScheduleServiceRoom {
+  string id = 1;
+  string name = 2;
+  string kind = 3;
+  optional string building_id = 4;
+  optional string building_name = 5;
+  string challenge_id = 6;
+  string challenge_label = 7;
+  // Takes appointments: in a building, serving a scheduled challenge.
+  bool scheduled = 8;
+  // A judge was seen in it in the last 15 minutes.
+  bool staffed = 9;
+}
+
+message JudgingScheduleServiceAppointment {
+  string id = 1;
+  string entry_id = 2;
+  string entry_title = 3;
+  // The project was deleted, or left the challenge, since the schedule was saved.
+  bool removed = 4;
+  string challenge_id = 5;
+  string challenge_label = 6;
+  string room_id = 7;
+  string room_name = 8;
+  optional string building_name = 9;
+  google.protobuf.Timestamp starts_at = 10;
+  google.protobuf.Timestamp deadline_at = 11;
+  google.protobuf.Timestamp ends_at = 12;
+  int32 revision = 13;
+  // future, pending, missed, incomplete or complete.
+  string status = 14;
+  bool can_move = 15;
+  int32 evaluation_count = 16;
+  optional string assigned_judge_id = 17;
+  optional string assigned_judge_name = 18;
+  // Its judge can be chosen anew: it has not started and nobody has begun on it.
+  bool can_assign_judge = 19;
+  // grading, graded, taken_over or not_started, once the presentation started.
+  optional string judge_progress = 20;
+}
+
+message JudgingScheduleServiceJudgeLoad {
+  string judge_id = 1;
+  string name = 2;
+  // member or guest. Absent for a judge who is no longer on the edition.
+  optional string kind = 3;
+  optional string room_name = 4;
+  // False for a judge who holds appointments but can take no more, such as a guest
+  // with no room.
+  bool available = 5;
+  int32 load = 6;
+}
+
+message JudgingScheduleServiceWarning {
+  int32 slot = 1;
+  google.protobuf.Timestamp starts_at = 2;
+  string challenge_id = 3;
+  string challenge_label = 4;
+  int32 presentations = 5;
+  int32 judges_free = 6;
+  string message = 7;
+}
+
+message JudgingScheduleServiceBoardJudging {
+  int32 judges = 1;
+  int32 assigned = 2;
+  // Still waiting for a judge. Started or finished presentations cannot be given one.
+  int32 unassigned = 3;
+  repeated JudgingScheduleServiceJudgeLoad loads = 4;
+  repeated JudgingScheduleServiceWarning warnings = 5;
+  bool auto_rebalance = 6;
+  optional google.protobuf.Timestamp last_rebalanced_at = 7;
+  int32 last_rebalance_changed = 8;
+}
+
+message JudgingScheduleServiceTask {
+  string entry_id = 1;
+  string entry_title = 2;
+  string challenge_id = 3;
+  string challenge_label = 4;
+}
+
+message JudgingScheduleServiceGetResponse {
+  google.protobuf.Timestamp server_now = 1;
+  // Absent until a schedule is saved.
+  optional JudgingScheduleServiceSchedule schedule = 2;
+  repeated JudgingScheduleServiceRoom rooms = 3;
+  repeated JudgingScheduleServiceAppointment appointments = 4;
+  // Absent until a schedule is saved.
+  optional JudgingScheduleServiceBoardJudging judging = 5;
+  // Presentations with no appointment, such as after a late import.
+  repeated JudgingScheduleServiceTask unscheduled = 6;
+}
+
+// Choice is a free slot a presentation can take.
+message JudgingScheduleServiceChoice {
+  string room_id = 1;
+  string room_name = 2;
+  optional string building_name = 3;
+  google.protobuf.Timestamp starts_at = 4;
+  google.protobuf.Timestamp deadline_at = 5;
+  google.protobuf.Timestamp ends_at = 6;
+  // Changes of building that leave less than the cross-building break.
+  int32 reduced_breaks = 7;
+}
+
+message JudgingScheduleServiceMoveChoicesRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string appointment_id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingScheduleServiceMovingAppointment {
+  string id = 1;
+  string entry_id = 2;
+  string entry_title = 3;
+  string challenge_id = 4;
+  string challenge_label = 5;
+  string room_id = 6;
+  string room_name = 7;
+  optional string building_name = 8;
+  google.protobuf.Timestamp starts_at = 9;
+  google.protobuf.Timestamp ends_at = 10;
+  int32 revision = 11;
+  string status = 12;
+}
+
+message JudgingScheduleServiceMoveChoicesResponse {
+  JudgingScheduleServiceMovingAppointment appointment = 1;
+  repeated JudgingScheduleServiceChoice choices = 2;
+  // The first choice, absent when there is none.
+  optional JudgingScheduleServiceChoice smart_choice = 3;
+}
+
+message JudgingScheduleServiceMoveRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string appointment_id = 2 [(buf.validate.field).string.uuid = true];
+  int32 revision = 3 [(buf.validate.field).int32.gte = 0];
+  string room_id = 4 [(buf.validate.field).string.uuid = true];
+  google.protobuf.Timestamp starts_at = 5 [(buf.validate.field).required = true];
+  bool acknowledge_reduced_breaks = 6;
+}
+
+message JudgingScheduleServiceMoveResponse {
+  string appointment_id = 1;
+  int32 revision = 2;
+  string from_room_id = 3;
+  google.protobuf.Timestamp from_starts_at = 4;
+  string to_room_id = 5;
+  google.protobuf.Timestamp to_starts_at = 6;
+  int32 reduced_breaks = 7;
+  // The judge the move took off the appointment, absent when it kept its judge.
+  optional string cleared_judge_id = 8;
+}
+
+message JudgingScheduleServiceJudgeChoicesRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string appointment_id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingScheduleServiceJudgedAppointment {
+  string id = 1;
+  string entry_title = 2;
+  string challenge_label = 3;
+  string room_name = 4;
+  optional string building_name = 5;
+  google.protobuf.Timestamp starts_at = 6;
+  optional string assigned_judge_id = 7;
+  bool can_assign_judge = 8;
+}
+
+message JudgingScheduleServiceJudgeChoice {
+  string judge_id = 1;
+  string name = 2;
+  string kind = 3;
+  int32 load = 4;
+  // The project the judge is already grading at that time.
+  optional string booked_with = 5;
+  bool booked = 6;
+}
+
+message JudgingScheduleServiceJudgeChoicesResponse {
+  JudgingScheduleServiceJudgedAppointment appointment = 1;
+  repeated JudgingScheduleServiceJudgeChoice choices = 2;
+}
+
+message JudgingScheduleServiceSetAssignedJudgeRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string appointment_id = 2 [(buf.validate.field).string.uuid = true];
+  // Absent clears the judge.
+  optional string judge_id = 3 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingScheduleServiceSetAssignedJudgeResponse {
+  string appointment_id = 1;
+  optional string from_judge_id = 2;
+  optional string to_judge_id = 3;
+}
+
+message JudgingScheduleServiceAssignJudgesRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // The time limit of CP-SAT's attempt. Left out, 20.
+  optional int32 seconds = 2 [(buf.validate.field).int32 = {
+    gte: 5
+    lte: 60
+  }];
+}
+
+message JudgingScheduleServiceAssignJudgesResponse {
+  // cp-sat or in-app.
+  string solver = 1;
+  int32 changed = 2;
+  // Appointments whose judge was left as it was, because a judge had begun.
+  int32 kept = 3;
+  int32 assigned = 4;
+  int32 unassigned = 5;
+  repeated JudgingScheduleServiceWarning warnings = 6;
+}
+
+message JudgingScheduleServiceSetAutoRebalanceRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  bool enabled = 2;
+}
+
+message JudgingScheduleServiceSetAutoRebalanceResponse {
+  bool enabled = 1;
+}
+
+message JudgingScheduleServiceAssignChoicesRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string entry_id = 2 [(buf.validate.field).string.uuid = true];
+  string challenge_id = 3 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgingScheduleServiceAssignChoicesResponse {
+  JudgingScheduleServiceTask task = 1;
+  repeated JudgingScheduleServiceChoice choices = 2;
+  optional JudgingScheduleServiceChoice smart_choice = 3;
+}
+
+message JudgingScheduleServiceAssignRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string entry_id = 2 [(buf.validate.field).string.uuid = true];
+  string challenge_id = 3 [(buf.validate.field).string.uuid = true];
+  string room_id = 4 [(buf.validate.field).string.uuid = true];
+  google.protobuf.Timestamp starts_at = 5 [(buf.validate.field).required = true];
+  bool acknowledge_reduced_breaks = 6;
+}
+
+message JudgingScheduleServiceAssignResponse {
+  string appointment_id = 1;
+  string entry_id = 2;
+  string challenge_id = 3;
+  string room_id = 4;
+  google.protobuf.Timestamp starts_at = 5;
+  int32 reduced_breaks = 6;
+}

@@ -1,0 +1,7 @@
+query.v1.JudgingResultsService.Compute ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=hackathon:*:results
+query.v1.JudgingResultsService.Publish ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=hackathon:*:results
+query.v1.JudgingResultsService.Unpublish ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=hackathon:*:results
+query.v1.JudgingResultsService.List ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
+query.v1.JudgingResultsService.AppointmentResults ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
+query.v1.JudgingResultsService.EvaluationAudit ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
+query.v1.JudgingResultsService.Revisions ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=

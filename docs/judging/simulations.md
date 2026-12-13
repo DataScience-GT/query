@@ -2,7 +2,7 @@
 
 The judging scheduler was tested against a full-size event with simulated organisers and judges. This page describes how those runs were done and what they found. The people who read it are organisers deciding how far to trust the scheduler, and developers changing it.
 
-**The harness is not in this repository.** It was an out-of-repo method run on a developer machine, and the numbers below come from local runs in October 2026. You cannot reproduce them from this checkout. What the repo does contain is the unit and router tests (listed at the end), including a full-event case with the same counts (63 tables, 60 judges, 4 sponsors with 2 rooms each) but different timing: the router test uses 10-minute slots from 16:00 to 19:00 (18 slots), where the simulation used 7-minute slots from 11:00 to 14:00 (25 slots). These tests check the behaviour but not the timing under load.
+**The harness is not in this repository.** It was an out-of-repo method run on a developer machine, and the numbers below come from local runs in October 2026. You cannot reproduce them from this checkout. What the repo does contain is the unit and handler tests (listed at the end), including a full-event case with the same counts (63 tables, 60 judges, 4 sponsors with 2 rooms each) but different timing: the handler test uses 10-minute slots from 16:00 to 19:00 (18 slots), where the simulation used 7-minute slots from 11:00 to 14:00 (25 slots). These tests check the behaviour but not the timing under load.
 
 ## The method
 
@@ -14,7 +14,7 @@ flowchart LR
 ```
 
 - **Postgres in Docker.** A throwaway database, so a run can be wiped and repeated.
-- **The Next dev server.** The real `sites/mainweb` app with the real tRPC routers, so the scheduler, desk and re-balance code are the ones that ship.
+- **The Next dev server.** The real `apps/web` app on the real judging backend (at the time of the runs the tRPC routers, now the Go service in `apps/api`), so the scheduler, desk and re-balance code are the ones that ship.
 - **A Playwright driver** acting as the organiser (import projects, create rooms and tables, preview and save the schedule, watch the board) and as judges signing in and scanning into rooms.
 - **Judge bots** that behave like phones in a hall: they poll the judge desk, send heartbeats, grade, walk out of a room, and sometimes do not show up at all. These exercise the presence rules behind [live re-balance](./adaptive.md#4-live-re-balance), and "no-show" is the case where a judge never joins.
 
@@ -26,7 +26,7 @@ flowchart LR
 
 ### Trimming tables to what judges can staff
 
-Before trimming, a run graded 360 presentations and 48 had no judge. The cause was the one described in [scheduler.md](./scheduler.md#seat-capacity): 63 tables running at once need 63 judges in their seats, and 60 judges can fill only about 48 at a time because each rests one slot in five. `roomsJudgesCanStaff` leaves out the tables the judges cannot staff.
+Before trimming, a run graded 360 presentations and 48 had no judge. The cause was the one described in [scheduler.md](./scheduler.md#seat-capacity): 63 tables running at once need 63 judges in their seats, and 60 judges can fill only about 48 at a time because each rests one slot in five. `RoomsJudgesCanStaff` leaves out the tables the judges cannot staff.
 
 After trimming, the same scenario at three sizes:
 
@@ -49,7 +49,7 @@ On real event data the preview used 44 rooms and left 27 out, and every presenta
 - The four sponsor challenges decide when judging ends, and one more room each would finish about 50 minutes sooner (`sponsorRoom`).
 - 27 tables would not be used with 60 judges (`unusedTables`).
 
-`suggestTiming` proposed a 180 minute window with 30 minutes spare.
+`SuggestTiming` proposed a 180 minute window with 30 minutes spare.
 
 ### Walkout run
 
@@ -71,6 +71,6 @@ Re-balance does not yet move unjudged presentations to later free slots. It chan
 
 | Check | Path |
 | --- | --- |
-| Full event: 63 tables, 4 sponsors, 60 table judges, 420 presentations; previews, saves the same schedule, expects every appointment judged | `packages/api/src/.internal-tests/schedule-judges.test.ts` |
-| Re-balance on reads, throttle, absent-judge rules | `packages/api/src/.internal-tests/schedule-judges.test.ts`, `packages/api/src/services/judging/schedule/rebalance.test.ts` |
-| Solver, judge assigner, advice | `aamogh-cp-solver.test.ts`, `judges.test.ts`, `advice.test.ts` in `packages/api/src/services/judging/schedule/` |
+| Full event: 63 tables, 4 sponsors, 60 table judges, 420 presentations; previews, saves the same schedule, expects every appointment judged | `apps/api/internal/rpc/judgingschedule/fullevent_test.go` |
+| Re-balance on reads, throttle, absent-judge rules | `apps/api/internal/rpc/judgingschedule/rebalance_test.go`, `apps/api/internal/judging/schedule/rebalance_test.go` |
+| Solver, judge assigner, advice | `solver_test.go`, `judges_test.go`, `advice_test.go` in `apps/api/internal/judging/schedule/` |

@@ -8,10 +8,8 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 const INTERNAL = new Set([
-  "@query/api",
   "@query/auth",
   "@query/core",
-  "@query/db",
   "@query/ui",
   "@query/oxlint-config",
   "@query/prettier-config",

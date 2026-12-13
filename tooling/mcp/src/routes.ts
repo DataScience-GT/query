@@ -1,11 +1,11 @@
-// App Router routes in sites/mainweb/app, from the folder tree: a folder with a
+// App Router routes in apps/web/app, from the folder tree: a folder with a
 // page or route file is a URL, `(group)` folders are not part of it, and
 // `@slot` folders are parallel routes that do not add a segment either.
 import { dirname, relative, resolve } from "node:path";
 
 import { read, rel, ROOT, walk } from "./source.ts";
 
-const APP = resolve(ROOT, "sites/mainweb/app");
+const APP = resolve(ROOT, "apps/web/app");
 const SPECIAL =
   /^(page|layout|route|loading|error|global-error|not-found|template|default)\.(tsx?|jsx?|mdx)$/;
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];

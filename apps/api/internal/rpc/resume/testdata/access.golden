@@ -1,0 +1,2 @@
+query.v1.ResumeService.Me ACCESS_SIGNED_IN read evicts=
+query.v1.ResumeService.AdminList ACCESS_ADMIN read evicts=

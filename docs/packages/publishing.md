@@ -17,7 +17,7 @@ They publish to GitHub Packages under the GitHub organization's scope, `@datasci
 
 ## Releasing
 
-The published packages do not have a version of their own. Every `package.json` in the repo carries the same version as `sites/mainweb` (see [Which versions mean something](../tooling.md#which-versions-mean-something)), so a release publishes whatever that shared version is, for example `@datascience-gt/core@3.6.0`. A registry refuses a version it already holds, so the shared version has to move (`pnpm version:set <version>`) before the next release of the same package.
+The published packages do not have a version of their own. Every `package.json` in the repo carries the same version as `apps/web` (see [Which versions mean something](../tooling.md#which-versions-mean-something)), so a release publishes whatever that shared version is, for example `@datascience-gt/core@3.6.0`. A registry refuses a version it already holds, so the shared version has to move (`pnpm version:set <version>`) before the next release of the same package.
 
 1. Set the shared version with `pnpm version:set <version>` in a normal PR and merge it.
 2. Publish, either way:
@@ -54,4 +54,4 @@ import { SITE_ORIGIN, SOCIAL_LINKS, DAY } from "@datascience-gt/core";
 import { siteOrigin } from "@datascience-gt/core/server"; // server only: reads NEXTAUTH_URL / AUTH_URL
 ```
 
-`@datascience-gt/event-kit` needs `astro`, `react`, `react-dom` and `tailwindcss` from the consuming site (peer dependencies). See [docs/sites/event-kit.md](../sites/event-kit.md) for the config it expects.
+`@datascience-gt/event-kit` needs `astro`, `react`, `react-dom` and `tailwindcss` from the consuming site (peer dependencies). See [docs/apps/event-kit.md](../apps/event-kit.md) for the config it expects.

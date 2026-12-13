@@ -1,0 +1,97 @@
+syntax = "proto3";
+
+package query.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "query/v1/options.proto";
+
+// ResumeService is the metadata of uploaded resumes. The bytes move over
+// /api/resume, never through here.
+service ResumeService {
+  // Me is the caller's resume, or none before they upload one (tRPC resume.me).
+  rpc Me(ResumeServiceMeRequest) returns (ResumeServiceMeResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // AdminList is one page of the staff resume book, with how many the filters
+  // match: the table shows a page, the ZIP takes everything (tRPC
+  // resume.adminList).
+  rpc AdminList(ResumeServiceAdminListRequest) returns (ResumeServiceAdminListResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+}
+
+message ResumeServiceMeRequest {}
+
+message ResumeServiceMeResponse {
+  // Absent until the caller uploads a resume.
+  optional ResumeServiceFile file = 1;
+}
+
+message ResumeServiceFile {
+  string file_name = 1;
+  int32 size_bytes = 2;
+  google.protobuf.Timestamp uploaded_at = 3;
+}
+
+message ResumeServiceAdminListRequest {
+  // members is a paid, unexpired membership; all is everyone who uploaded. Left
+  // out, members.
+  optional string scope = 1 [(buf.validate.field).string = {
+    in: [
+      "members",
+      "all"
+    ]
+  }];
+  // Matches the name, email, first and last name and major, ignoring case. At
+  // most 200 characters once trimmed. Percent signs, underscores and backslashes
+  // in it are dropped, not searched for.
+  optional string search = 2;
+  optional int32 grad_year = 3 [(buf.validate.field).int32 = {
+    gte: 2024
+    lte: 2035
+  }];
+  // 1 to 200. Left out, 100.
+  optional int32 limit = 4 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 200
+  }];
+  // 0 to 100000. Left out, 0.
+  optional int32 offset = 5 [(buf.validate.field).int32 = {
+    gte: 0
+    lte: 100000
+  }];
+}
+
+message ResumeServiceAdminListResponse {
+  repeated ResumeServiceRow rows = 1;
+  // How many the filters match, not how many the page holds.
+  int32 total = 2;
+}
+
+// ResumeServiceRow is one uploaded resume with who it belongs to. The member
+// fields are absent for somebody with no member row.
+message ResumeServiceRow {
+  string user_id = 1;
+  optional string name = 2;
+  string email = 3;
+  optional string first_name = 4;
+  optional string last_name = 5;
+  optional string school = 6;
+  optional string major = 7;
+  optional int32 graduation_year = 8;
+  optional bool is_member_active = 9;
+  optional google.protobuf.Timestamp membership_end_date = 10;
+  string storage_key = 11;
+  string file_name = 12;
+  int32 size_bytes = 13;
+  google.protobuf.Timestamp uploaded_at = 14;
+  // Paid and unexpired, the same rule as member check_status.
+  bool is_current_member = 15;
+  // First and last name when the member row has both, else the account's name or
+  // email.
+  string display_name = 16;
+}

@@ -64,7 +64,7 @@ export function registerHacklytics(plop: PlopTypes.NodePlopAPI): void {
   const latest = () => {
     const years = listEditions(root());
     if (years.length === 0)
-      throw new Error("There is no sites/hacklytics<year> to start from.");
+      throw new Error("There is no apps/hacklytics-<year> to start from.");
     loading ??= loadEdition(root(), Math.max(...years));
     return loading;
   };
