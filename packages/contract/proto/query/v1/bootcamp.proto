@@ -1,0 +1,237 @@
+syntax = "proto3";
+
+package query.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "query/v1/club_event.proto";
+import "query/v1/options.proto";
+
+// BootcampService is the bootcamp: a member's weeks, the workshop material
+// officers publish beside the sessions, and the admin grid of who came. The
+// sessions are club events and attendance is their check-ins; the ZIP files are
+// served under /files/bootcamp.
+service BootcampService {
+  // MyProgress is the caller's own weeks. Not being enrolled this term is
+  // enrolled = false, not an error (tRPC bootcamp.myProgress).
+  rpc MyProgress(BootcampServiceMyProgressRequest) returns (BootcampServiceMyProgressResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // Workshops is the published material of the caller's own cohort, which may
+  // not be the current one (tRPC bootcamp.workshops).
+  rpc Workshops(BootcampServiceWorkshopsRequest) returns (BootcampServiceWorkshopsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // AdminWorkshops is every workshop of a term, drafts included
+  // (tRPC bootcamp.adminWorkshops).
+  rpc AdminWorkshops(BootcampServiceAdminWorkshopsRequest) returns (BootcampServiceAdminWorkshopsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // CreateWorkshop files a workshop under a term in which a bootcamp ran
+  // (tRPC bootcamp.createWorkshop).
+  rpc CreateWorkshop(BootcampServiceCreateWorkshopRequest) returns (BootcampServiceCreateWorkshopResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "bootcamp:*";
+  }
+
+  // UpdateWorkshop renames a workshop or changes its recording
+  // (tRPC bootcamp.updateWorkshop).
+  rpc UpdateWorkshop(BootcampServiceUpdateWorkshopRequest) returns (BootcampServiceUpdateWorkshopResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "bootcamp:*";
+  }
+
+  // UpsertSession sets the date and room of a workshop's session, or clears the
+  // date (tRPC bootcamp.upsertSession).
+  rpc UpsertSession(BootcampServiceUpsertSessionRequest) returns (BootcampServiceUpsertSessionResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "event*";
+    option (query.v1.evicts) = "bootcamp:*";
+  }
+
+  // SetPublished shows or hides a workshop's material (tRPC bootcamp.setPublished).
+  rpc SetPublished(BootcampServiceSetPublishedRequest) returns (BootcampServiceSetPublishedResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "bootcamp:*";
+  }
+
+  // Attendance is everybody enrolled in a term against every session
+  // (tRPC bootcamp.attendance).
+  rpc Attendance(BootcampServiceAttendanceRequest) returns (BootcampServiceAttendanceResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+}
+
+message BootcampServiceMyProgressRequest {}
+
+message BootcampServiceMyProgressResponse {
+  bool enrolled = 1;
+  string term = 2;
+  // Empty when not enrolled.
+  repeated BootcampServiceProgressSession sessions = 3;
+  // Sessions the caller made.
+  int32 attended = 4;
+  // Sessions that have started.
+  int32 held = 5;
+}
+
+message BootcampServiceProgressSession {
+  string id = 1;
+  optional int32 week = 2;
+  string title = 3;
+  optional string description = 4;
+  optional string location = 5;
+  google.protobuf.Timestamp event_date = 6;
+  bool check_in_enabled = 7;
+  bool attended = 8;
+  // Started. Missed and not-yet-taught look the same in the data; only the
+  // clock separates them.
+  bool past = 9;
+}
+
+// BootcampServiceWorkshop is a workshop joined to its session by term and week.
+message BootcampServiceWorkshop {
+  string id = 1;
+  string term = 2;
+  int32 week = 3;
+  string title = 4;
+  optional string materials_key = 5;
+  optional string materials_file_name = 6;
+  optional int32 materials_size_bytes = 7;
+  optional string solution_key = 8;
+  optional string solution_file_name = 9;
+  optional int32 solution_size_bytes = 10;
+  optional string recording_url = 11;
+  bool is_published = 12;
+  google.protobuf.Timestamp created_at = 13;
+  google.protobuf.Timestamp updated_at = 14;
+  // The session's date and room. Absent for a workshop with no session, and for
+  // the row a write returns.
+  optional google.protobuf.Timestamp event_date = 15;
+  optional string location = 16;
+}
+
+message BootcampServiceWorkshopsRequest {}
+
+message BootcampServiceWorkshopsResponse {
+  repeated BootcampServiceWorkshop items = 1;
+}
+
+message BootcampServiceAdminWorkshopsRequest {
+  // A term such as 2026-fall. Empty or absent is the current one.
+  optional string term = 1;
+}
+
+message BootcampServiceAdminWorkshopsResponse {
+  repeated BootcampServiceWorkshop items = 1;
+}
+
+message BootcampServiceCreateWorkshopRequest {
+  int32 week = 1 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 52
+  }];
+  // Trimmed, then 1 to 200 characters.
+  string title = 2;
+  // An http or https URL of at most 2048 characters, after trimming.
+  optional string recording_url = 3;
+  // Defaults to the current term. A past one must be a term a bootcamp ran in.
+  optional string term = 4;
+}
+
+message BootcampServiceCreateWorkshopResponse {
+  BootcampServiceWorkshop workshop = 1;
+}
+
+message BootcampServiceUpdateWorkshopRequest {
+  string workshop_id = 1 [(buf.validate.field).string.uuid = true];
+  // Trimmed, then 1 to 200 characters. The week cannot change, because the
+  // session joins on it.
+  optional string title = 2;
+  // An http or https URL. Empty clears it.
+  optional string recording_url = 3;
+}
+
+message BootcampServiceUpdateWorkshopResponse {
+  BootcampServiceWorkshop workshop = 1;
+}
+
+message BootcampServiceUpsertSessionRequest {
+  string workshop_id = 1 [(buf.validate.field).string.uuid = true];
+  // Absent clears the date: the session keeps its QR code and check-ins and
+  // loses its week.
+  optional google.protobuf.Timestamp session_date = 2;
+  // Trimmed, at most 200 characters. Absent leaves the room alone and empty
+  // clears it.
+  optional string location = 3;
+}
+
+message BootcampServiceUpsertSessionResponse {
+  // Absent when clearing the date found no session.
+  optional ClubEventServiceEvent session = 1;
+}
+
+message BootcampServiceSetPublishedRequest {
+  string workshop_id = 1 [(buf.validate.field).string.uuid = true];
+  bool is_published = 2;
+}
+
+message BootcampServiceSetPublishedResponse {
+  BootcampServiceWorkshop workshop = 1;
+}
+
+message BootcampServiceAttendanceRequest {
+  // A term such as 2026-fall. Empty or absent is the current one.
+  optional string term = 1;
+}
+
+message BootcampServiceAttendanceResponse {
+  string term = 1;
+  // Every term with a session or a workshop, newest first.
+  repeated string terms = 2;
+  repeated BootcampServiceAttendanceSession sessions = 3;
+  repeated BootcampServiceAttendanceMember members = 4;
+  BootcampServiceAttendanceStats stats = 5;
+}
+
+message BootcampServiceAttendanceSession {
+  string id = 1;
+  optional int32 week = 2;
+  string title = 3;
+  optional string description = 4;
+  optional string location = 5;
+  google.protobuf.Timestamp event_date = 6;
+  bool check_in_enabled = 7;
+  // Blank for a bug tester: the code checks anyone in.
+  string qr_code = 8;
+  optional int32 max_check_ins = 9;
+  int32 current_check_ins = 10;
+  int32 attendance = 11;
+  bool past = 12;
+}
+
+message BootcampServiceAttendanceMember {
+  string user_id = 1;
+  string first_name = 2;
+  string last_name = 3;
+  string email = 4;
+  optional string school = 5;
+  string name = 6;
+  repeated string attended_event_ids = 7;
+  int32 attended_count = 8;
+}
+
+message BootcampServiceAttendanceStats {
+  int32 enrolled = 1;
+  int32 sessions_planned = 2;
+  int32 sessions_held = 3;
+  // Over the sessions held, to one decimal.
+  double average_attendance = 4;
+}

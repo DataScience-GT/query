@@ -54,14 +54,6 @@
     "clean": {
       "cache": false
     },
-    "push": {
-      "cache": false,
-      "interactive": true
-    },
-    "studio": {
-      "cache": false,
-      "persistent": true
-    },
     "ui-add": {
       "cache": false,
       "interactive": true
@@ -105,6 +97,7 @@
     "RESUME_BUCKET",
     "BOOTCAMP_BUCKET",
     "AUTH_URL",
+    "BACKEND_URL",
     "NEXTAUTH_URL",
     "STRIPE_WEBHOOK_SECRET",
     "TRUSTED_PROXY_HOPS",

@@ -1,0 +1,4 @@
+query.v1.DiscordService.MyDiscord ACCESS_SIGNED_IN read INPUT_UNSPECIFIED evicts=
+query.v1.DiscordService.UnlinkDiscord ACCESS_SIGNED_IN write INPUT_UNSPECIFIED evicts=hackathon:*
+query.v1.DiscordService.StartLink ACCESS_SIGNED_IN read INPUT_UNSPECIFIED evicts=
+query.v1.DiscordService.CompleteLink ACCESS_SIGNED_IN write INPUT_UNSPECIFIED evicts=

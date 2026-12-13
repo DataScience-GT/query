@@ -9,7 +9,11 @@
   },
   "scripts": {
     "lint": "oxlint .",
-    "typecheck": "tsrs --noEmit"
+    "typecheck": "tsrs --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@babel/parser": "catalog:"
   },
   "devDependencies": {
     "@query/oxlint-config": "workspace:*",

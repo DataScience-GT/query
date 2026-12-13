@@ -12,17 +12,16 @@ Mainweb mounts the handlers at `app/(portal)/api/auth/[...nextauth]/route.ts` (`
 | `authConfig` | `src/config.ts` |
 | `discordLoginEnabled` | `src/discord.ts`. The one answer to "is Discord registered", read by the provider list and by `/login` |
 | `adapter` | `src/adapter.ts` |
-| `sendAcceptanceEmail` and the other templates, plus the pooled `Mailer` (not used for sign-in codes) | `src/email.ts` |
 | `renderShell`, `escapeHtml`: the HTML card every DS@GT email uses, sign-in code and link included | `src/email-shell.ts` |
 | `classifyMailError`, `isMailLimited`: tells an out-of-quota or rate-limited send from one that failed on its own | `src/mail-limit.ts`, exported as `@query/auth/mail-limit` |
 
 ## Session strategy
 
-If `DATABASE_URL` is set and the Drizzle adapter constructs, sessions are **database** sessions (`maxAge` 30 days, `updateAge` 24 hours). Without a database, NextAuth falls back to JWT so the app can still boot.
+If `BACKEND_URL` is set, the adapter constructs and sessions are **database** sessions (`maxAge` 30 days, `updateAge` 24 hours), stored by the Go service. Without a backend, NextAuth falls back to JWT so the app can still boot.
 
 `trustHost: true` so App Hosting / Cloud Run can sit behind a proxy. `AUTH_URL` and `NEXTAUTH_URL` must still equal the public origin.
 
-The `session` callback only copies `user.id`. Judge/admin flags are **not** loaded here — that used to be a DB checkout on every request for every attendee. Consumers use `user.getPortalContext` or `judge.isJudge`.
+The `session` callback only copies `user.id`. Judge/admin flags are **not** loaded here — that used to be a DB checkout on every request for every attendee. Consumers use `UserService.GetPortalContext` or `JudgeService.IsJudge`.
 
 ## Providers
 
@@ -53,36 +52,29 @@ https://<public-origin>/api/auth/callback/discord
 
 ### Email code
 
-Nodemailer SMTP. Not a magic link: a 6-digit code from `crypto.randomInt`, stored as `custom:<code>` in `verificationToken`, 10-minute expiry. Outstanding `custom:%` tokens for that identifier are deleted first so spamming sign-in cannot stack valid codes.
+Nodemailer SMTP. Not a magic link: a 6-digit code from `crypto.randomInt`, stored as `custom:<code>` in `verificationToken`, 10-minute expiry. The store step is `AuthService.IssueCode` (`apps/api/internal/rpc/authjs/code.go`): outstanding `custom:%` tokens for that identifier are deleted first so spamming sign-in cannot stack valid codes.
 
 HTML template is inline in `config.ts` (DSGT branding). SMTP host/user/password come from env (see [Environment](../operations/environment.md)).
 
 Sign-in codes do not go through the pooled `Mailer`. `sendVerificationRequest` builds its own transport on every request with `createTransport(provider.server)` (same `EMAIL_SERVER_*` and `EMAIL_FROM`, no pool).
 
 - One code email per address per minute. A repeat inside the minute sends nothing and keeps the live code.
-- A `pg_advisory_xact_lock(hashtext(identifier))` transaction serialises parallel requests for the same address.
-- On a send failure the new token row is deleted, so a retry can send.
+- `IssueCode` runs in a transaction that takes `pg_advisory_xact_lock(hashtext(identifier))` (query `AuthLockIdentifier` in `apps/api/db/queries/authjs.sql`), which serialises parallel requests for the same address.
+- On a send failure the new token row is deleted (`AuthService.DiscardCode`), so a retry can send.
 
 Production currently uses consumer Gmail (~500 recipients/day, shared with acceptance and announcement mail). Acceptance waves are capped at 500 for that reason (server bound; the admin UI limits a wave to 200, `MASS_EMAIL_BATCH`). Switching providers is env-only: host, user, password secret, and a verified `EMAIL_FROM`.
 
 ## Adapter
 
-`@auth/drizzle-adapter` over `user` / `account` / `session` / `verificationToken`. `createVerificationToken` and `useVerificationToken` are raw SQL to avoid Drizzle `boolin` errors on the compound primary key in this deployment. `@auth/drizzle-adapter` 1.11.3 targets drizzle-orm 0.45 and imports `BaseSQLiteDatabase`, which 1.0 removed, so the bundle failed; `patches/@auth__drizzle-adapter@1.11.3.patch` drops its SQLite branch (this app only runs Postgres). Remove the patch when Auth.js ships a release for drizzle-orm 1.0.
+`src/adapter.ts` is an Auth.js adapter over the Go `AuthService` (`packages/contract/proto/query/v1/authjs.proto`, handlers in `apps/api/internal/rpc/authjs/`), which reads and writes `user` / `account` / `session` / `verificationToken`. The calls go through `src/backend.ts` on the internal transport (`INTERNAL_PREFIX`, the service identity, never a browser's). `useVerificationToken` deletes and returns the row in one statement, so a link works once. Without `BACKEND_URL` the adapter is `undefined` and `src/auth.ts` falls back to JWT sessions.
 
 ## Sign-in event
 
-`events.signIn` calls `linkPaidPaymentByVerifiedEmail` from `@query/db/services/membership`. The address is provider-verified, which is enough proof to claim a paid Stripe row. Errors are swallowed so membership never blocks login.
+`events.signIn` calls `SignInService.ClaimPayments` (`apps/api/internal/rpc/signin/signin.go`), which runs `membership.LinkPaidPaymentByVerifiedEmail` (`apps/api/internal/membership/grant.go`). The address is provider-verified, which is enough proof to claim a paid Stripe row. Errors are swallowed so membership never blocks login. The same event calls `AuthService.ClearFailures`, which ends the address's code lockout.
 
-## Mailer (`src/email.ts`)
+## Mail limits
 
-Process-wide pooled SMTP (`Mailer` class). `pool: true` only helps if the transporter outlives a single message — building one per send was a handshake storm on mass acceptance.
-
-Tunable:
-
-- `EMAIL_MAX_CONNECTIONS` (default 5)
-- `EMAIL_MAX_MESSAGES` (default 100)
-
-`sendAcceptanceEmail` and other transactional templates share this path so from-address and HTML/text cannot drift.
+Transactional mail (acceptances, announcements, judging notices) is sent by Go, `apps/api/internal/mail`; see [Email](../features/email.md). This package sends only the sign-in code and link.
 
 A send that fails because the account is out of quota or throttled is recognised by `isMailLimited`. Bulk sends stop on it and the sign-in hook reports it to the route instead of throwing. See [Email](../features/email.md#when-the-mail-account-is-out-of-quota).
 

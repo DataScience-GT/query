@@ -29,7 +29,7 @@ const KEEP_DAYS = 90;
 const MAX_RECENT = 400;
 
 /**
- * The shape of uptime.json. sites/mainweb/lib/uptime.ts declares the same
+ * The shape of uptime.json. apps/web/lib/uptime.ts declares the same
  * types for the read side; the probe must not import from the web app, so the
  * two are kept in sync by hand.
  */

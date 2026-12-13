@@ -14,7 +14,7 @@ function docFiles(): string[] {
   }
   for (const file of walk(resolve(ROOT, "docs"), (f) => f.endsWith(".md")))
     files.add(rel(file));
-  for (const top of ["sites", "packages", "tooling"])
+  for (const top of ["apps", "packages", "tooling"])
     for (const file of walk(resolve(ROOT, top), (f) =>
       /(?:^|[\\/])README\.md$/.test(f),
     ))

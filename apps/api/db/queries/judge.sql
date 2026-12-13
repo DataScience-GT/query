@@ -1,0 +1,149 @@
+-- name: JudgeApproved :one
+-- The caller's approved judge row for an edition.
+SELECT id, name FROM judge WHERE user_id = $1 AND hackathon_id = $2 AND is_active;
+
+-- name: JudgesOfUser :many
+SELECT id, hackathon_id, is_active, created_at, can_attend_in_person
+FROM judge
+WHERE user_id = $1
+ORDER BY created_at, id;
+
+-- name: JudgeAssignmentsOf :many
+SELECT judge_id, hackathon_id, track, assigned_at
+FROM judge_assignment
+WHERE judge_id = ANY(@judge_ids::uuid[])
+ORDER BY assigned_at, id;
+
+-- name: JudgeEdition :one
+-- What decides whether an edition takes judge applications and lets them be
+-- edited, and the labels a judge may name as the preferred track.
+SELECT is_public, status, end_date, tracks, challenges FROM hackathon WHERE id = $1;
+
+-- name: JudgeIsParticipant :one
+SELECT EXISTS (SELECT 1 FROM hackathon_participant WHERE hackathon_id = $1 AND user_id = $2);
+
+-- name: JudgeOfUser :one
+SELECT * FROM judge WHERE user_id = $1 AND hackathon_id = $2;
+
+-- name: JudgeApply :one
+INSERT INTO judge (user_id, hackathon_id, name, email, phone, company, title, specialty, linkedin_url, github_url,
+                   previous_experience, dietary_restrictions, shirt_size, can_attend_in_person, why_judge, is_active)
+VALUES (@user_id, @hackathon_id, @name, @email, @phone, @company, @title, @specialty, @linkedin_url, @github_url,
+        @previous_experience, @dietary_restrictions, @shirt_size, @can_attend_in_person, @why_judge, false)
+RETURNING id;
+
+-- name: JudgeReapply :exec
+-- Applying again on an existing row: a field the form left out stays as it was.
+UPDATE judge
+SET name = @name, email = @email,
+    phone = COALESCE(sqlc.narg(phone), phone),
+    company = COALESCE(sqlc.narg(company), company),
+    title = COALESCE(sqlc.narg(title), title),
+    specialty = COALESCE(sqlc.narg(specialty), specialty),
+    linkedin_url = COALESCE(sqlc.narg(linkedin_url), linkedin_url),
+    github_url = COALESCE(sqlc.narg(github_url), github_url),
+    previous_experience = @previous_experience, dietary_restrictions = @dietary_restrictions,
+    shirt_size = COALESCE(sqlc.narg(shirt_size), shirt_size),
+    can_attend_in_person = @can_attend_in_person, why_judge = @why_judge
+WHERE id = @id;
+
+-- name: JudgeAssignmentOf :one
+SELECT id FROM judge_assignment WHERE judge_id = $1 AND hackathon_id = $2;
+
+-- name: JudgeAssignmentInsert :exec
+INSERT INTO judge_assignment (judge_id, hackathon_id, track, status) VALUES ($1, $2, $3, 'pending');
+
+-- name: JudgeAssignmentTrack :one
+SELECT track FROM judge_assignment WHERE judge_id = $1 AND hackathon_id = $2;
+
+-- name: JudgeIDOfUser :one
+SELECT id FROM judge WHERE user_id = $1 AND hackathon_id = $2;
+
+-- name: JudgeEdit :exec
+-- The form resubmits every field, so a blank optional one clears it.
+UPDATE judge
+SET name = @name, email = @email, phone = @phone, company = @company, title = @title, specialty = @specialty,
+    linkedin_url = @linkedin_url, github_url = @github_url, previous_experience = @previous_experience,
+    dietary_restrictions = @dietary_restrictions, can_attend_in_person = @can_attend_in_person, why_judge = @why_judge
+WHERE id = @id;
+
+-- name: JudgeAssignmentSetTrack :exec
+UPDATE judge_assignment SET track = $3 WHERE judge_id = $1 AND hackathon_id = $2;
+
+-- name: JudgeSetOwnAttendance :one
+UPDATE judge SET can_attend_in_person = $3 WHERE user_id = $1 AND hackathon_id = $2
+RETURNING id;
+
+-- name: JudgeRoster :many
+-- The judges, newest first, optionally of one edition, with the account.
+SELECT j.id, j.user_id, j.hackathon_id, j.name, j.email, j.phone, j.company, j.title, j.specialty,
+       j.linkedin_url, j.github_url, j.previous_experience, j.dietary_restrictions, j.shirt_size,
+       j.can_attend_in_person, j.why_judge, j.is_active, j.checked_in_at, j.checked_in_by_id,
+       j.created_at, j.updated_at,
+       u.name AS user_name, u.email AS user_email, u.image AS user_image
+FROM judge j
+JOIN "user" u ON u.id = j.user_id
+WHERE sqlc.narg(hackathon_id)::uuid IS NULL OR j.hackathon_id = sqlc.narg(hackathon_id)::uuid
+ORDER BY j.created_at DESC, j.id;
+
+-- name: JudgeRosterAssignments :many
+SELECT a.id, a.judge_id, a.hackathon_id, a.assigned_at, a.status, a.is_lead, a.track, h.name AS hackathon_name
+FROM judge_assignment a
+JOIN hackathon h ON h.id = a.hackathon_id
+WHERE a.judge_id = ANY(@judge_ids::uuid[])
+ORDER BY a.assigned_at, a.id;
+
+-- name: JudgeAccountByID :one
+SELECT id, name, email FROM "user" WHERE id = $1;
+
+-- name: JudgeAccountByEmail :one
+SELECT id, name, email FROM "user" WHERE lower(email) = lower($1) LIMIT 1;
+
+-- name: JudgeExists :one
+SELECT EXISTS (SELECT 1 FROM judge WHERE user_id = $1 AND hackathon_id = $2);
+
+-- name: JudgeAdd :one
+-- A judge added by an organizer is active by default.
+INSERT INTO judge (user_id, hackathon_id, name, email, is_active) VALUES ($1, $2, $3, $4, true)
+RETURNING *;
+
+-- name: JudgeBefore :one
+SELECT is_active, checked_in_at, checked_in_by_id FROM judge WHERE id = $1;
+
+-- name: JudgeSetActive :one
+-- Taking approval away takes the check-in with it: a judge approved again later has
+-- to be seen at the desk again, and the stamp would otherwise wait to be inherited.
+UPDATE judge
+SET is_active = @active,
+    checked_in_at = CASE WHEN @active THEN checked_in_at ELSE NULL END,
+    checked_in_by_id = CASE WHEN @active THEN checked_in_by_id ELSE NULL END
+WHERE id = @id
+RETURNING user_id, hackathon_id, email;
+
+-- name: JudgeMirrorApproval :exec
+-- Keeps the application's own status column honest. judge.is_active is what every
+-- judging gate reads; this column only mirrors it.
+UPDATE judge_assignment SET status = @status WHERE judge_id = @judge_id AND hackathon_id = @hackathon_id;
+
+-- name: JudgeSetCanAttend :one
+UPDATE judge SET can_attend_in_person = $2 WHERE id = $1 RETURNING id;
+
+-- name: JudgeHasVotes :one
+SELECT EXISTS (SELECT 1 FROM judge_vote WHERE judge_id = $1);
+
+-- name: JudgeRemove :one
+DELETE FROM judge WHERE id = $1 RETURNING user_id;
+
+-- name: JudgeInterestRows :many
+SELECT * FROM judge_interest ORDER BY created_at DESC, id LIMIT 2000;
+
+-- name: JudgeInterestTotal :one
+SELECT count(*)::int FROM judge_interest;
+
+-- name: JudgeInterestRecord :exec
+-- The first submission for an email on an edition wins: the form is public and
+-- unauthenticated, so letting a later one overwrite the row would let anyone
+-- rewrite what somebody else's address submitted.
+INSERT INTO judge_interest (edition, name, email, company, title, expertise, linkedin_url, message)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+ON CONFLICT (edition, email) DO NOTHING;

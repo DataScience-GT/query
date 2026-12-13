@@ -1,6 +1,6 @@
 # Repo conventions
 
-What a coding agent needs on the first read. Each point links to the page that holds the detail. The repo MCP server (`tooling/mcp`, see [Tooling](./tooling.md#repo-mcp-server)) serves this page as its `conventions` tool, and answers the questions that change with the code (workspaces, tRPC procedures, tables, routes) from the source itself rather than from a copy.
+What a coding agent needs on the first read. Each point links to the page that holds the detail. The repo MCP server (`tooling/mcp`, see [Tooling](./tooling.md#repo-mcp-server)) serves this page as its `conventions` tool, and answers the questions that change with the code (workspaces, routes, code) from the source itself rather than from a copy.
 
 ## Branch flow
 
@@ -18,9 +18,9 @@ Run `git config core.hooksPath .githooks` once per clone. `pre-commit` refuses c
 
 ## Version
 
-`sites/mainweb/next.config.mjs` stamps each build `MAJOR.MINOR.PATCH` and shows it at `/api/ping`.
+`apps/web/next.config.mjs` stamps each build `MAJOR.MINOR.PATCH` and shows it at `/api/ping`.
 
-- `MAJOR.MINOR` is the `version` field in `sites/mainweb/package.json`. Every other `package.json` in the repo carries the same version, `MAJOR.MINOR.0`. Change them together with `pnpm version:set <version>` in a PR; a test fails if one differs.
+- `MAJOR.MINOR` is the `version` field in `apps/web/package.json`. Every other `package.json` in the repo carries the same version, `MAJOR.MINOR.0`. Change them together with `pnpm version:set <version>` in a PR; a test fails if one differs.
 - `PATCH` is the number of merges into `main` since that line last changed. At 100 it rolls into `MINOR`.
 - The history table (3.0 onward) is in [Tooling](./tooling.md#version-history). Add a row when a release is worth naming.
 
@@ -28,7 +28,7 @@ Run `git config core.hooksPath .githooks` once per clone. `pre-commit` refuses c
 
 pnpm `12.18.0` and Node `>=24.11.0 <25` (`.nvmrc` is `24`). All pnpm settings live in `pnpm-workspace.yaml`; pnpm 12 reads none from `.npmrc` or `package.json`.
 
-- Workspaces are `sites/*`, `packages/*` and `tooling/*`. Internal dependencies use `workspace:*`; `node tooling/scripts/src/restore-workspace.ts` repairs any a tool flattened to `"*"`.
+- Workspaces are `apps/*`, `packages/*` and `tooling/*`. Internal dependencies use `workspace:*`; `node tooling/scripts/src/restore-workspace.ts` repairs any a tool flattened to `"*"`.
 - A version that two or more workspaces use lives once in the `catalog:` block, and packages write `"catalog:"`. Add new shared dependencies there.
 - `overrides:` holds security pins. `allowBuilds:` records each dependency build script as allowed or not, because pnpm 11+ fails an install on an unreviewed one.
 - CI installs with `--frozen-lockfile`, so commit `pnpm-lock.yaml` with any dependency change.
@@ -38,14 +38,14 @@ pnpm `12.18.0` and Node `>=24.11.0 <25` (`.nvmrc` is `24`). All pnpm settings li
 From the root: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`. Lint, typecheck and build go through `turbo run`; `pnpm test` runs `vitest run` from the root `vitest.config.ts`, after the local-database guard. `turbo run test` runs each package's own `test` script.
 
 - `build`, `lint` and `typecheck` depend on `^build`, so a package builds after what it depends on.
-- Filter to one workspace with `--filter=<name>`, for example `pnpm turbo run typecheck --filter=@query/api`.
+- Filter to one workspace with `--filter=<name>`, for example `pnpm turbo run typecheck --filter=@query/auth`.
 - CI (`verify` in `ci.yml`) runs `turbo run lint typecheck`, then `pnpm test`, then `turbo run build`. `pnpm test` alone does not lint, typecheck or build.
 
 ## Tests and the database
 
-Tests that need Postgres use a disposable local database, never production or Neon. `pnpm local:up` starts the compose Postgres and Mailpit, pushes the schema and seeds fake data. Most suites mock the database and need none.
+Tests that need Postgres use a disposable local database, never production or Neon. `pnpm local:up` starts the compose Postgres and Mailpit, applies the goose migrations and seeds fake data. The TypeScript suites need no database. The Go suites in `apps/api` build their own databases from `TEST_DATABASE_URL`.
 
-`tooling/scripts/src/guard-local.ts` runs before `pnpm test`, `migrate:push`, the seed scripts and `pnpm local:up`. It refuses a `DATABASE_URL` that is not `localhost`, `127.0.0.1`, `::1`, `db` or `postgres`, refuses Stripe live keys outside production, and passes when `DATABASE_URL` is unset. `ALLOW_NON_LOCAL_SERVICES=1` waives the database and email checks; an agent should not set it.
+`tooling/scripts/src/guard-local.ts` runs before `pnpm test` and `pnpm local:up`; `queryctl seed` applies the same local-database check itself (`apps/api/internal/seed/guard.go`). It refuses a `DATABASE_URL` that is not `localhost`, `127.0.0.1`, `::1`, `db` or `postgres`, refuses Stripe live keys outside production, and passes when `DATABASE_URL` is unset. `ALLOW_NON_LOCAL_SERVICES=1` waives the database and email checks; an agent should not set it.
 
 Detail: [Testing](./operations/testing.md), [Getting started](./getting-started.md#local-test-environment-one-command).
 
@@ -57,32 +57,32 @@ Detail: [Testing](./operations/testing.md), [Getting started](./getting-started.
 
 ## Rules that have bitten before
 
-- Role checks go through `isAdmin`, `isScanner`, `isProjectLeader` or `isSuperAdmin`. Do not add an `adminProcedure` that is only `protectedProcedure`.
-- Dangerous HTML in tRPC input is rejected, not stripped. See [Security](./operations/security.md).
-- Prices live in `packages/api/src/services/pricing.ts`.
+- Every RPC method sets its `access` option in the proto (`ACCESS_ADMIN`, `ACCESS_SCANNER`, `ACCESS_PROJECT_LEADER`, `ACCESS_SUPER_ADMIN`, ...). Do not give a role-gated method `ACCESS_SIGNED_IN`.
+- Dangerous HTML in RPC input is rejected, not stripped. See [Security](./operations/security.md).
+- Prices live in `apps/api/internal/membership/pricing.go`.
 - Keep club and hackathon tables apart. Do not add `hackathon_id` to a club table.
-- Shared rules go in the package every caller can import, for example membership logic in `@query/db/services/membership`.
+- Shared rules go in the package every caller can import, for example membership logic in `apps/api/internal/membership`.
 - Package layers are enforced by `boundaries` in `turbo.json`. See [Architecture](./architecture.md).
 
 ## Schema changes
 
-Edit `packages/db/src/schemas/`, then `pnpm --filter @query/db migrate:push` against a database you may change, and `pnpm --filter @query/db db:check`. Destructive changes abort on App Hosting, so plan them separately. Read the comments on the table you touch. See [Contributing](./contributing.md#schema-changes).
+Add a numbered goose migration in `apps/api/db/migrations` and apply it from `apps/api` with `go run ./cmd/queryctl migrate up` against a database you may change. Queries live in `apps/api/db/queries`, and sqlc generates `internal/dbq`. Never edit a migration that has merged. Read the comments on the table you touch. See [Contributing](./contributing.md#schema-changes).
 
 ## Where things live
 
 | Looking for                                         | Look in                                                                                   |
 | --------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Public site and member portal pages, route handlers | `sites/mainweb/app` (Next.js App Router; `(portal)` and `(auth)` are route groups)        |
-| tRPC routers, middleware, pricing                   | `packages/api/src` (`root.ts` assembles `appRouter`; roles in `middleware/procedures.ts`) |
+| Public site and member portal pages, route handlers | `apps/web/app` (Next.js App Router; `(portal)` and `(auth)` are route groups)        |
+| RPC services, SQL, migrations, pricing, membership  | `apps/api` (`internal/rpc/<service>`, `db/queries`, `db/migrations`, `internal/membership`) |
 | Auth (NextAuth, email codes)                        | `packages/auth`                                                                           |
-| Drizzle schema, client, membership rules            | `packages/db/src`                                                                         |
+| RPC contract (protos, generated clients)            | `packages/contract` (`proto/query/v1`)                                                    |
 | Org, site and time constants                        | `packages/core`                                                                           |
 | Design system                                       | `packages/ui`                                                                             |
-| Hacklytics editions and the shared kit              | `sites/hacklytics2027`, `sites/hacklytics2026`, `packages/event-kit`                      |
+| Hacklytics editions and the shared kit              | `apps/hacklytics-2027`, `apps/hacklytics-2026`, `packages/event-kit`                      |
 | Shared lint, format and TypeScript configs          | `tooling/oxlint`, `tooling/prettier`, `tooling/typescript`                                |
 | Repo scripts (local stack, guard, uptime probe)     | `tooling/scripts/src`                                                                     |
 | Repo MCP server                                     | `tooling/mcp`                                                                             |
 | Workflows                                           | `.github/workflows`                                                                       |
 | Documentation                                       | `docs/`, indexed in [Documentation](./README.md)                                          |
 
-For the live lists, use the MCP tools: `workspace`, `api_procedures`, `db_schema` and `routes`. To find or follow code without reading whole files, use `code_symbol`, `code_outline`, `code_deps` and `code_impact`.
+For the live lists, use the MCP tools: `workspace` and `routes`. To find or follow code without reading whole files, use `code_symbol`, `code_outline`, `code_deps` and `code_impact`.

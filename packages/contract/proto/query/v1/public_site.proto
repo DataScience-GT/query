@@ -1,0 +1,97 @@
+syntax = "proto3";
+
+package query.v1;
+
+import "google/protobuf/timestamp.proto";
+import "query/v1/options.proto";
+
+// PublicSiteService is what the signed-out marketing pages read: the club's
+// events, the bootcamp sessions and the project roster. Nothing here names a
+// person, and no QR code is ever sent.
+service PublicSiteService {
+  // Events is the club's events on both sides of `since`: the next 20 and the
+  // last 20. Bootcamp sessions are listed by BootcampSessions instead.
+  rpc Events(PublicSiteServiceEventsRequest) returns (PublicSiteServiceEventsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // BootcampSessions is one term's bootcamp sessions, oldest first, at most 30.
+  rpc BootcampSessions(PublicSiteServiceBootcampSessionsRequest) returns (PublicSiteServiceBootcampSessionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // ClubProjects is the published project roster in display order.
+  rpc ClubProjects(PublicSiteServiceClubProjectsRequest) returns (PublicSiteServiceClubProjectsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+}
+
+message PublicSiteServiceEventsRequest {
+  // Where upcoming starts: the start of today in Atlanta, so an event running
+  // this afternoon is still upcoming.
+  google.protobuf.Timestamp since = 1;
+}
+
+message PublicSiteServiceEventsResponse {
+  // From `since` on, soonest first.
+  repeated PublicSiteServiceEvent upcoming = 1;
+  // Before `since`, most recent first.
+  repeated PublicSiteServiceEvent past = 2;
+}
+
+message PublicSiteServiceEvent {
+  string id = 1;
+  string title = 2;
+  optional string description = 3;
+  optional string location = 4;
+  google.protobuf.Timestamp event_date = 5;
+  optional int32 max_check_ins = 6;
+  // Counted from the check-in rows.
+  int32 current_check_ins = 7;
+}
+
+message PublicSiteServiceBootcampSessionsRequest {
+  // A term such as 2026-fall.
+  string term = 1;
+}
+
+message PublicSiteServiceBootcampSessionsResponse {
+  repeated PublicSiteServiceBootcampSession items = 1;
+}
+
+message PublicSiteServiceBootcampSession {
+  string id = 1;
+  string title = 2;
+  // No location: a bootcamp session is paid, and its room is for enrolled
+  // members, who read it in the portal.
+  reserved 3;
+  reserved "location";
+  google.protobuf.Timestamp event_date = 4;
+  optional int32 bootcamp_week = 5;
+}
+
+message PublicSiteServiceClubProjectsRequest {}
+
+message PublicSiteServiceClubProjectsResponse {
+  repeated PublicSiteServiceClubProject items = 1;
+}
+
+message PublicSiteServiceClubProject {
+  string id = 1;
+  string slug = 2;
+  string name = 3;
+  // active, revived, needs_lead or past.
+  string status = 4;
+  optional string lead_name = 5;
+  string summary = 6;
+  repeated string tech = 7;
+  optional string repo_url = 8;
+  optional string join_url = 9;
+  optional string capacity_note = 10;
+  optional string term = 11;
+  optional string initiative_id = 12;
+  int32 sort_order = 13;
+}

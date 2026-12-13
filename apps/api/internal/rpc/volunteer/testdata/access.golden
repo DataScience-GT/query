@@ -1,0 +1,9 @@
+query.v1.VolunteerService.MyApplication ACCESS_SIGNED_IN read INPUT_UNSPECIFIED evicts=
+query.v1.VolunteerService.Submit ACCESS_SIGNED_IN write INPUT_UNSPECIFIED evicts=volunteer:*
+query.v1.VolunteerService.Update ACCESS_SIGNED_IN write INPUT_UNSPECIFIED evicts=volunteer:*
+query.v1.VolunteerService.Withdraw ACCESS_SIGNED_IN write INPUT_UNSPECIFIED evicts=volunteer:*
+query.v1.VolunteerService.List ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
+query.v1.VolunteerService.ExportApplications ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
+query.v1.VolunteerService.Decide ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=volunteer:*
+query.v1.VolunteerService.SetCheckedIn ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=volunteer:*
+query.v1.VolunteerService.CheckInByUser ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=volunteer:*

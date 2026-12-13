@@ -1,0 +1,8 @@
+{
+  "name": "@query/backend",
+  "version": "4.4.0",
+  "private": true,
+  "scripts": {
+    "dev": "go run ./cmd/server"
+  }
+}

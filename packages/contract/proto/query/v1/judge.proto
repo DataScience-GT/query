@@ -1,0 +1,401 @@
+syntax = "proto3";
+
+package query.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "query/v1/options.proto";
+
+// JudgeService is the judge roster: a person applies to judge an edition, the
+// organizers approve, add or remove judges and check them in at the registration
+// desk, and the portal asks whether the caller is a judge. Judging itself (rooms,
+// schedule, desk, results) is the judging services.
+//
+// Every write evicts judge:*, which is what the tRPC namespace fallback did.
+service JudgeService {
+  // IsJudge says whether the caller is an approved judge of an edition (tRPC
+  // judge.isJudge). Without an id it is the current edition. The answer is kept for
+  // a minute per person and edition, and every write here evicts it.
+  rpc IsJudge(JudgeServiceIsJudgeRequest) returns (JudgeServiceIsJudgeResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // MyApplications is every judging application the caller has made, approved or
+  // not, so an applicant waiting on approval has a status to look at (tRPC
+  // judge.myApplications).
+  rpc MyApplications(JudgeServiceMyApplicationsRequest) returns (JudgeServiceMyApplicationsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // Register applies to judge an edition that people can see and that is not over
+  // (tRPC judge.register). It is refused for someone registered as a participant
+  // of that edition, and for someone banned from hackathons.
+  rpc Register(JudgeServiceRegisterRequest) returns (JudgeServiceRegisterResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "judge:*";
+  }
+
+  // MyApplication is the caller's saved application for one edition, to prefill
+  // the edit form (tRPC judge.myApplication). Its value is left out when there is
+  // none.
+  rpc MyApplication(JudgeServiceMyApplicationRequest) returns (JudgeServiceMyApplicationResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // UpdateMyApplication edits the caller's own application (tRPC
+  // judge.updateMyApplication). Approval is not touched: only an organizer moves
+  // it. A person banned from hackathons is refused.
+  rpc UpdateMyApplication(JudgeServiceUpdateMyApplicationRequest) returns (JudgeServiceUpdateMyApplicationResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "judge:*";
+  }
+
+  // SetMyAttendance saves just the in-person answer, for a judge who applied
+  // before it was asked (tRPC judge.setMyAttendance). A person banned from
+  // hackathons is refused.
+  rpc SetMyAttendance(JudgeServiceSetMyAttendanceRequest) returns (JudgeServiceSetMyAttendanceResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "judge:*";
+  }
+
+  // List is the judges, newest first, optionally of one edition, each with the
+  // account and the application's edition (tRPC judge.list).
+  rpc List(JudgeServiceListRequest) returns (JudgeServiceListResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // Create adds a judge directly, by email, who then needs no application (tRPC
+  // judge.create). The person needs an account, which signing in once makes, and
+  // is told by email.
+  rpc Create(JudgeServiceCreateRequest) returns (JudgeServiceCreateResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judge:*";
+  }
+
+  // SetActive approves a judge or takes the approval away (tRPC judge.setActive).
+  // Taking it away ends the check-in and the open seats. The approval email goes
+  // on the transition only.
+  rpc SetActive(JudgeServiceSetActiveRequest) returns (JudgeServiceSetActiveResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judge:*";
+  }
+
+  // SetCheckedIn is the registration desk by hand, for a judge with no phone
+  // (tRPC judge.setCheckedIn). Admin only: desk volunteers scan the pass.
+  rpc SetCheckedIn(JudgeServiceSetCheckedInRequest) returns (JudgeServiceSetCheckedInResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judge:*";
+  }
+
+  // SetCanAttendInPerson sets the in-person answer for a judge who replied by
+  // email (tRPC judge.setCanAttendInPerson). Leaving it out puts it back to not
+  // asked.
+  rpc SetCanAttendInPerson(JudgeServiceSetCanAttendInPersonRequest) returns (JudgeServiceSetCanAttendInPersonResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judge:*";
+  }
+
+  // Remove deletes a judge who has not submitted votes (tRPC judge.remove). Super
+  // admin only.
+  rpc Remove(JudgeServiceRemoveRequest) returns (JudgeServiceRemoveResponse) {
+    option (query.v1.access) = ACCESS_SUPER_ADMIN;
+    option (query.v1.evicts) = "judge:*";
+  }
+
+  // InterestList is the public "I might judge" leads from the Hacklytics site,
+  // newest first (tRPC judge.interestList). `total` is the real count and `rows`
+  // is capped at 2000.
+  rpc InterestList(JudgeServiceInterestListRequest) returns (JudgeServiceInterestListResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+}
+
+message JudgeServiceIsJudgeRequest {
+  // Left out is the current edition.
+  optional string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgeServiceIsJudgeResponse {
+  bool is_judge = 1;
+  optional string judge_id = 2;
+  optional string name = 3;
+  // The edition the answer is for, since the caller may not have named one. Left
+  // out when there is no edition.
+  optional string hackathon_id = 4;
+}
+
+message JudgeServiceMyApplicationsRequest {}
+
+message JudgeServiceMyApplicationsResponse {
+  repeated JudgeServiceApplicationStatus items = 1;
+}
+
+message JudgeServiceApplicationStatus {
+  string hackathon_id = 1;
+  optional string track = 2;
+  google.protobuf.Timestamp applied_at = 3;
+  // The judge row decides this, not the application's own status column.
+  bool approved = 4;
+  // Left out for a judge who applied before the question existed.
+  optional bool can_attend_in_person = 5;
+}
+
+// The application form, shared by Register and UpdateMyApplication so an edit is
+// held to the rules the first submission was. The two texts that zod trimmed first
+// are checked by the handler, at 1 to 2000 characters once trimmed.
+message JudgeServiceRegisterRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string name = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 200
+  }];
+  string email = 3 [(buf.validate.field).string = {
+    email: true
+    max_len: 200
+  }];
+  optional string phone = 4 [(buf.validate.field).string.max_len = 20];
+  optional string company = 5 [(buf.validate.field).string.max_len = 200];
+  optional string title = 6 [(buf.validate.field).string.max_len = 200];
+  optional string specialty = 7 [(buf.validate.field).string.max_len = 200];
+  // A web link of at most 500 characters, or empty. The handler checks it.
+  optional string linkedin_url = 8;
+  // A web link of at most 500 characters, or empty. The handler checks it.
+  optional string github_url = 9;
+  string previous_experience = 10;
+  repeated string dietary_restrictions = 11;
+  optional string shirt_size = 12;
+  optional bool can_attend_in_person = 13 [(buf.validate.field).required = true];
+  string why_judge = 14;
+  // One of the edition's tracks or challenges, or createX, in any case.
+  optional string preferred_track = 15;
+}
+
+message JudgeServiceRegisterResponse {
+  bool success = 1;
+}
+
+message JudgeServiceMyApplicationRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgeServiceMyApplicationResponse {
+  JudgeServiceApplication value = 1;
+}
+
+message JudgeServiceApplication {
+  optional string name = 1;
+  optional string email = 2;
+  optional string phone = 3;
+  optional string company = 4;
+  optional string title = 5;
+  optional string specialty = 6;
+  optional string linkedin_url = 7;
+  optional string github_url = 8;
+  optional string previous_experience = 9;
+  repeated string dietary_restrictions = 10;
+  optional string why_judge = 11;
+  optional bool can_attend_in_person = 12;
+  optional string preferred_track = 13;
+}
+
+message JudgeServiceUpdateMyApplicationRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string name = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 200
+  }];
+  string email = 3 [(buf.validate.field).string = {
+    email: true
+    max_len: 200
+  }];
+  optional string phone = 4 [(buf.validate.field).string.max_len = 20];
+  optional string company = 5 [(buf.validate.field).string.max_len = 200];
+  optional string title = 6 [(buf.validate.field).string.max_len = 200];
+  optional string specialty = 7 [(buf.validate.field).string.max_len = 200];
+  optional string linkedin_url = 8;
+  optional string github_url = 9;
+  string previous_experience = 10;
+  repeated string dietary_restrictions = 11;
+  optional string shirt_size = 12;
+  optional bool can_attend_in_person = 13 [(buf.validate.field).required = true];
+  string why_judge = 14;
+  optional string preferred_track = 15;
+}
+
+message JudgeServiceUpdateMyApplicationResponse {
+  bool success = 1;
+}
+
+message JudgeServiceSetMyAttendanceRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  optional bool can_attend_in_person = 2 [(buf.validate.field).required = true];
+}
+
+message JudgeServiceSetMyAttendanceResponse {
+  bool success = 1;
+}
+
+message JudgeServiceListRequest {
+  // Left out lists every edition's judges.
+  optional string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgeServiceListResponse {
+  repeated JudgeServiceListedJudge items = 1;
+}
+
+// JudgeServiceListedJudge is a judges row with the account and the application.
+message JudgeServiceListedJudge {
+  string id = 1;
+  string user_id = 2;
+  string hackathon_id = 3;
+  optional string name = 4;
+  optional string email = 5;
+  optional string phone = 6;
+  optional string company = 7;
+  optional string title = 8;
+  optional string specialty = 9;
+  optional string linkedin_url = 10;
+  optional string github_url = 11;
+  optional string previous_experience = 12;
+  repeated string dietary_restrictions = 13;
+  optional string shirt_size = 14;
+  optional bool can_attend_in_person = 15;
+  optional string why_judge = 16;
+  bool is_active = 17;
+  optional google.protobuf.Timestamp checked_in_at = 18;
+  optional string checked_in_by_id = 19;
+  google.protobuf.Timestamp created_at = 20;
+  google.protobuf.Timestamp updated_at = 21;
+  JudgeServiceUser user = 22;
+  repeated JudgeServiceAssignment assignments = 23;
+}
+
+message JudgeServiceUser {
+  string id = 1;
+  optional string name = 2;
+  string email = 3;
+  optional string image = 4;
+}
+
+message JudgeServiceAssignment {
+  string id = 1;
+  string judge_id = 2;
+  string hackathon_id = 3;
+  google.protobuf.Timestamp assigned_at = 4;
+  string status = 5;
+  bool is_lead = 6;
+  optional string track = 7;
+  JudgeServiceHackathon hackathon = 8;
+}
+
+message JudgeServiceHackathon {
+  string id = 1;
+  string name = 2;
+}
+
+message JudgeServiceCreateRequest {
+  // Either the user id or the email names the judge. An id wins.
+  optional string user_id = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 255
+  }];
+  // Trimmed, at most 255 characters. The handler checks it, with "Give the judge's
+  // email address." when neither is given.
+  optional string email = 2;
+  string hackathon_id = 3 [(buf.validate.field).string.uuid = true];
+  optional string name = 4 [(buf.validate.field).string.max_len = 255];
+}
+
+// The new judges row.
+message JudgeServiceCreateResponse {
+  string id = 1;
+  string user_id = 2;
+  string hackathon_id = 3;
+  optional string name = 4;
+  optional string email = 5;
+  optional string phone = 6;
+  optional string company = 7;
+  optional string title = 8;
+  optional string specialty = 9;
+  optional string linkedin_url = 10;
+  optional string github_url = 11;
+  optional string previous_experience = 12;
+  repeated string dietary_restrictions = 13;
+  optional string shirt_size = 14;
+  optional bool can_attend_in_person = 15;
+  optional string why_judge = 16;
+  bool is_active = 17;
+  optional google.protobuf.Timestamp checked_in_at = 18;
+  optional string checked_in_by_id = 19;
+  google.protobuf.Timestamp created_at = 20;
+  google.protobuf.Timestamp updated_at = 21;
+}
+
+message JudgeServiceSetActiveRequest {
+  string judge_id = 1 [(buf.validate.field).string.uuid = true];
+  bool is_active = 2;
+}
+
+message JudgeServiceSetActiveResponse {
+  bool success = 1;
+  bool is_active = 2;
+}
+
+message JudgeServiceSetCheckedInRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string judge_id = 2 [(buf.validate.field).string.uuid = true];
+  bool checked_in = 3;
+}
+
+message JudgeServiceSetCheckedInResponse {
+  bool success = 1;
+  // For the desk strip. Never the email.
+  string name = 2;
+  bool checked_in = 3;
+}
+
+message JudgeServiceSetCanAttendInPersonRequest {
+  string judge_id = 1 [(buf.validate.field).string.uuid = true];
+  // Left out puts the answer back to not asked.
+  optional bool can_attend_in_person = 2;
+}
+
+message JudgeServiceSetCanAttendInPersonResponse {
+  bool success = 1;
+  optional bool can_attend_in_person = 2;
+}
+
+message JudgeServiceRemoveRequest {
+  string judge_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message JudgeServiceRemoveResponse {
+  bool success = 1;
+}
+
+message JudgeServiceInterestListRequest {}
+
+message JudgeServiceInterestListResponse {
+  int32 total = 1;
+  repeated JudgeServiceInterest rows = 2;
+}
+
+message JudgeServiceInterest {
+  string id = 1;
+  string edition = 2;
+  string name = 3;
+  string email = 4;
+  string company = 5;
+  optional string title = 6;
+  optional string expertise = 7;
+  optional string linkedin_url = 8;
+  optional string message = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+}

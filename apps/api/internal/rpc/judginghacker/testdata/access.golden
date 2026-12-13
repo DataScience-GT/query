@@ -1,0 +1,11 @@
+query.v1.JudgingHackerService.MyClaim ACCESS_SIGNED_IN read INPUT_UNSPECIFIED evicts=
+query.v1.JudgingHackerService.ClaimByEmail ACCESS_SIGNED_IN write INPUT_UNSPECIFIED evicts=judging:*
+query.v1.JudgingHackerService.PreviewClaim ACCESS_SIGNED_IN read INPUT_UNSPECIFIED evicts=
+query.v1.JudgingHackerService.ClaimByToken ACCESS_SIGNED_IN write INPUT_UNSPECIFIED evicts=judging:*
+query.v1.JudgingHackerService.Invite ACCESS_SIGNED_IN write INPUT_UNSPECIFIED evicts=judging:*
+query.v1.JudgingHackerService.Itinerary ACCESS_SIGNED_IN read INPUT_UNSPECIFIED evicts=
+query.v1.JudgingHackerService.Feedback ACCESS_SIGNED_IN read INPUT_UNSPECIFIED evicts=
+query.v1.JudgingHackerService.SearchProjects ACCESS_SIGNED_IN read INPUT_UNSPECIFIED evicts=
+query.v1.JudgingHackerService.ClaimOverview ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
+query.v1.JudgingHackerService.ClaimLink ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=judging:*
+query.v1.JudgingHackerService.SendClaimEmails ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=judging:*

@@ -1,0 +1,3 @@
+query.v1.PublicSiteService.Events ACCESS_PUBLIC read INPUT_UNSPECIFIED evicts=
+query.v1.PublicSiteService.BootcampSessions ACCESS_PUBLIC read INPUT_UNSPECIFIED evicts=
+query.v1.PublicSiteService.ClubProjects ACCESS_PUBLIC read INPUT_UNSPECIFIED evicts=

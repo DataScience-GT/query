@@ -1,0 +1,12 @@
+query.v1.HackathonContentService.AdminUpdateProject ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=
+query.v1.HackathonContentService.AdminWithdrawProject ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=
+query.v1.HackathonContentService.GetResults ACCESS_PUBLIC read INPUT_UNSPECIFIED evicts=
+query.v1.HackathonContentService.Projects ACCESS_PUBLIC read INPUT_UNSPECIFIED evicts=
+query.v1.HackathonContentService.MyParticipantRecord ACCESS_SIGNED_IN read INPUT_UNSPECIFIED evicts=
+query.v1.HackathonContentService.GetPublicProjects ACCESS_PUBLIC read INPUT_UNSPECIFIED evicts=
+query.v1.HackathonContentService.AudienceCounts ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
+query.v1.HackathonContentService.ListAnnouncements ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
+query.v1.HackathonContentService.CreateAnnouncement ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=
+query.v1.HackathonContentService.SendTestToMe ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=
+query.v1.HackathonContentService.ListForMe ACCESS_SIGNED_IN read INPUT_UNSPECIFIED evicts=
+query.v1.HackathonContentService.SendBatch ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=

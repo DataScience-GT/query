@@ -1,6 +1,6 @@
 /**
  * Sets one version in every workspace package.json, so they stay in step with
- * `sites/mainweb`. Run from the repo root.
+ * `apps/web`. Run from the repo root.
  *
  *   pnpm version:set 3.7.0
  */

@@ -1,0 +1,452 @@
+syntax = "proto3";
+
+package query.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "query/v1/options.proto";
+
+// HackathonContentService is what an edition shows and what organisers say about
+// it: the project gallery and its repairs, the published results, the caller's own
+// registration record and the announcements (tRPC hackathon.*).
+service HackathonContentService {
+  // AdminUpdateProject fixes a project's name, description or links on a team's
+  // behalf, after the submission window has closed on the team. A link left out
+  // stays as it was, and an empty one clears it (tRPC hackathon.adminUpdateProject).
+  rpc AdminUpdateProject(HackathonContentServiceAdminUpdateProjectRequest) returns (HackathonContentServiceAdminUpdateProjectResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // AdminWithdrawProject pulls a submission out of the event, and out of judging
+  // when it is there and force is set (tRPC hackathon.adminWithdrawProject).
+  rpc AdminWithdrawProject(HackathonContentServiceAdminWithdrawProjectRequest) returns (HackathonContentServiceAdminWithdrawProjectResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // GetResults is the published placings of both judging systems, overall first
+  // (tRPC hackathon.getResults).
+  rpc GetResults(HackathonContentServiceGetResultsRequest) returns (HackathonContentServiceGetResultsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // Projects is every project of an edition with its team. Staff see drafts too
+  // (tRPC hackathon.projects).
+  rpc Projects(HackathonContentServiceProjectsRequest) returns (HackathonContentServiceProjectsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // MyParticipantRecord is the caller's own registration row with their team
+  // (tRPC hackathon.myParticipantRecord).
+  rpc MyParticipantRecord(HackathonContentServiceMyParticipantRecordRequest) returns (HackathonContentServiceMyParticipantRecordResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // GetPublicProjects is one page of the gallery: submitted, judging and winning
+  // projects, newest first (tRPC hackathon.getPublicProjects).
+  rpc GetPublicProjects(HackathonContentServiceGetPublicProjectsRequest) returns (HackathonContentServiceGetPublicProjectsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // AudienceCounts is how many people each audience would reach, so the compose
+  // screen can say so before anything is sent (tRPC hackathon.audienceCounts).
+  rpc AudienceCounts(HackathonContentServiceAudienceCountsRequest) returns (HackathonContentServiceAudienceCountsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // ListAnnouncements is the latest fifty of an edition and how far each got
+  // (tRPC hackathon.listAnnouncements).
+  rpc ListAnnouncements(HackathonContentServiceListAnnouncementsRequest) returns (HackathonContentServiceListAnnouncementsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // CreateAnnouncement freezes a message and its audience into recipient rows.
+  // It sends nothing (tRPC hackathon.createAnnouncement).
+  rpc CreateAnnouncement(HackathonContentServiceCreateAnnouncementRequest) returns (HackathonContentServiceCreateAnnouncementResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // SendTestToMe mails the composed message to the caller's own address and
+  // writes nothing (tRPC hackathon.sendTestToMe).
+  rpc SendTestToMe(HackathonContentServiceSendTestToMeRequest) returns (HackathonContentServiceSendTestToMeResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // ListForMe is the latest announcements addressed to the caller for one
+  // edition, off the recipient rows frozen at compose time (tRPC
+  // hackathon.listForMe).
+  rpc ListForMe(HackathonContentServiceListForMeRequest) returns (HackathonContentServiceListForMeResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // SendBatch mails the next batch of an announcement's unsent recipients. Call
+  // it until done (tRPC hackathon.sendBatch).
+  rpc SendBatch(HackathonContentServiceSendBatchRequest) returns (HackathonContentServiceSendBatchResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+}
+
+// A project of an edition, without the participant id of who filed it: that id
+// is the whole content of the participant's event pass QR.
+message HackathonContentServiceProject {
+  string id = 1;
+  string hackathon_id = 2;
+  optional string team_id = 3;
+  string name = 4;
+  string description = 5;
+  repeated string technologies = 6;
+  repeated string tracks = 7;
+  repeated string challenges = 8;
+  optional bool is_create_x = 9;
+  repeated string team_members = 10;
+  optional string github_url = 11;
+  optional string demo_url = 12;
+  optional string video_url = 13;
+  optional string slides = 14;
+  string status = 15;
+  optional int32 score = 16;
+  optional int32 ranking = 17;
+  optional google.protobuf.Timestamp submitted_at = 18;
+  optional google.protobuf.Timestamp withdrawn_by_admin_at = 19;
+  google.protobuf.Timestamp created_at = 20;
+  google.protobuf.Timestamp updated_at = 21;
+  // Set by Projects, with its roster, and by GetPublicProjects, with only id and name.
+  optional HackathonContentServiceProjectTeam team = 22;
+}
+
+// A project's team. Projects fills every field. GetPublicProjects fills only id
+// and name: it serves anonymous callers.
+message HackathonContentServiceProjectTeam {
+  string id = 1;
+  string name = 2;
+  optional string hackathon_id = 3;
+  optional string description = 4;
+  optional int32 max_members = 5;
+  optional string captain_id = 6;
+  optional bool is_open = 7;
+  optional google.protobuf.Timestamp created_at = 8;
+  optional google.protobuf.Timestamp updated_at = 9;
+  // Carries neither the registration status nor the participant id behind each
+  // pass QR: any caller reads it.
+  repeated HackathonContentServiceProjectMember participants = 10;
+}
+
+message HackathonContentServiceProjectMember {
+  string hackathon_id = 1;
+  string user_id = 2;
+  optional string team_id = 3;
+  optional string name = 4;
+  optional string image = 5;
+}
+
+message HackathonContentServiceAdminUpdateProjectRequest {
+  string project_id = 1 [(buf.validate.field).string.uuid = true];
+  optional string name = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 255
+  }];
+  optional string description = 3 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 5000
+  }];
+  // Empty clears it. Otherwise a URL.
+  optional string github_url = 4 [(buf.validate.field).string.max_len = 500];
+  optional string demo_url = 5 [(buf.validate.field).string.max_len = 500];
+  optional string video_url = 6 [(buf.validate.field).string.max_len = 500];
+}
+
+message HackathonContentServiceAdminUpdateProjectResponse {
+  HackathonContentServiceProject project = 1;
+}
+
+message HackathonContentServiceAdminWithdrawProjectRequest {
+  string project_id = 1 [(buf.validate.field).string.uuid = true];
+  // Withdraw although judges already scored it. Their votes stay on the record.
+  bool force = 2;
+}
+
+message HackathonContentServiceAdminWithdrawProjectResponse {
+  bool success = 1;
+}
+
+message HackathonContentServiceGetResultsRequest {
+  string hackathon_id = 1 [(buf.validate.field).cel = {
+    id: "hackathon.id"
+    message: "Invalid hackathon ID"
+    expression: "this.matches('(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')"
+  }];
+}
+
+// One published placing, from either judging system.
+message HackathonContentServiceResult {
+  string id = 1;
+  // "overall", a legacy track label, or a judging challenge id.
+  string scope = 2;
+  string scope_label = 3;
+  int32 placement = 4;
+  string project_name = 5;
+  // The judging entry, for room-judging placings; absent on legacy rows.
+  optional string entry_id = 6;
+  optional string team_name = 7;
+  optional string github_url = 8;
+  optional string demo_url = 9;
+  // The Devpost page, for projects imported from Devpost.
+  optional string submission_url = 10;
+  optional double score = 11;
+}
+
+message HackathonContentServiceGetResultsResponse {
+  repeated HackathonContentServiceResult items = 1;
+}
+
+message HackathonContentServiceProjectsRequest {
+  string hackathon_id = 1 [(buf.validate.field).cel = {
+    id: "hackathon.id"
+    message: "Invalid hackathon ID"
+    expression: "this.matches('(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')"
+  }];
+}
+
+message HackathonContentServiceProjectsResponse {
+  repeated HackathonContentServiceProject items = 1;
+}
+
+message HackathonContentServiceMyParticipantRecordRequest {
+  string hackathon_id = 1 [(buf.validate.field).cel = {
+    id: "hackathon.id"
+    message: "Invalid hackathon ID"
+    expression: "this.matches('(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')"
+  }];
+}
+
+// A registration row as the participant filled it in. bloom_role is the Discord
+// flower role the application maps to.
+message HackathonContentServiceParticipant {
+  string id = 1;
+  string hackathon_id = 2;
+  string user_id = 3;
+  optional string member_id = 4;
+  string registration_status = 5;
+  optional string team_id = 6;
+  optional string first_name = 7;
+  optional string last_name = 8;
+  optional string phone = 9;
+  optional int32 age = 10;
+  optional string gender = 11;
+  optional string pronouns = 12;
+  optional string race = 13;
+  optional bool underrepresented = 14;
+  optional string school = 15;
+  optional string major = 16;
+  optional bool first_generation = 17;
+  optional int32 graduation_year = 18;
+  optional string level_of_study = 19;
+  optional string country = 20;
+  optional int32 hackathons_attended = 21;
+  optional string resume_url = 22;
+  optional string linkedin_url = 23;
+  optional string github_url = 24;
+  optional string why_attend = 25;
+  optional string shirt_size = 26;
+  repeated string dietary_restrictions = 27;
+  optional string emergency_contact = 28;
+  optional string emergency_phone = 29;
+  optional bool needs_hardware = 30;
+  optional bool is_gt_student = 31;
+  optional bool is_dsgt_member = 32;
+  optional bool attended_hacklytics_before = 33;
+  optional string us_citizen = 34;
+  optional bool travel_reimbursement = 35;
+  optional string travel_from_city = 36;
+  optional string travel_from_state = 37;
+  optional string travel_from_country = 38;
+  optional string travel_distance = 39;
+  optional string travel_method = 40;
+  optional string tech_journey = 41;
+  optional string helpful_feedback = 42;
+  optional string track_interest = 43;
+  optional string dream_build = 44;
+  optional string referral_source = 45;
+  optional string ramadan_fasting = 46;
+  optional string anything_else = 47;
+  optional string favorite_flower = 48;
+  optional string favorite_snack = 49;
+  optional int32 excitement = 50;
+  optional bool agree_to_code_of_conduct = 51;
+  optional bool mlh_code_of_conduct = 52;
+  optional bool mlh_data_sharing = 53;
+  optional bool mlh_informational_emails = 54;
+  optional google.protobuf.Timestamp checked_in_at = 55;
+  optional google.protobuf.Timestamp attendance_confirmed_at = 56;
+  bool has_submitted_project = 57;
+  optional google.protobuf.Timestamp acceptance_email_sent_at = 58;
+  optional int32 acceptance_wave = 59;
+  optional string discord_user_id = 60;
+  optional string discord_username = 61;
+  optional google.protobuf.Timestamp discord_linked_at = 62;
+  optional string bloom_role = 63;
+  optional bool ramadan_role_opt_in = 64;
+  google.protobuf.Timestamp registered_at = 65;
+  google.protobuf.Timestamp updated_at = 66;
+  optional HackathonContentServiceTeam team = 67;
+}
+
+message HackathonContentServiceTeam {
+  string id = 1;
+  string hackathon_id = 2;
+  string name = 3;
+  optional string description = 4;
+  int32 max_members = 5;
+  string captain_id = 6;
+  bool is_open = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp updated_at = 9;
+}
+
+message HackathonContentServiceMyParticipantRecordResponse {
+  // Absent when the caller has not registered.
+  HackathonContentServiceParticipant value = 1;
+}
+
+message HackathonContentServiceGetPublicProjectsRequest {
+  string hackathon_id = 1 [(buf.validate.field).cel = {
+    id: "hackathon.id"
+    message: "Invalid hackathon ID"
+    expression: "this.matches('(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')"
+  }];
+  // Default 100.
+  optional int32 limit = 2 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 200
+  }];
+  // Default 0.
+  optional int32 offset = 3 [(buf.validate.field).int32.gte = 0];
+}
+
+message HackathonContentServiceGetPublicProjectsResponse {
+  repeated HackathonContentServiceProject items = 1;
+}
+
+message HackathonContentServiceAudienceCountsRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message HackathonContentServiceAudienceCountsResponse {
+  // By audience name: interested, registered, approved, checked_in,
+  // not_accepted, waitlisted, rejected, judges, judges_in_person_unanswered.
+  map<string, int32> counts = 1;
+}
+
+message HackathonContentServiceListAnnouncementsRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message HackathonContentServiceAnnouncementProgress {
+  string id = 1;
+  string subject = 2;
+  string audience = 3;
+  google.protobuf.Timestamp created_at = 4;
+  int32 total = 5;
+  // Emailed: stamped delivered and claimed by a send.
+  int32 sent = 6;
+  int32 failed = 7;
+  int32 pending = 8;
+  // Published to event pages and not emailed.
+  bool in_app_only = 9;
+}
+
+message HackathonContentServiceListAnnouncementsResponse {
+  repeated HackathonContentServiceAnnouncementProgress items = 1;
+}
+
+// The subject, heading and body are trimmed before their length is checked: 1 to
+// 200 characters, 1 to 5000 for the body. A button needs both a label (at most 60)
+// and a web link (at most 500), or neither.
+message HackathonContentServiceCreateAnnouncementRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string audience = 2 [(buf.validate.field).string = {
+    in: [
+      "interested",
+      "registered",
+      "approved",
+      "checked_in",
+      "not_accepted",
+      "waitlisted",
+      "rejected",
+      "judges",
+      "judges_in_person_unanswered"
+    ]
+  }];
+  string subject = 3;
+  string heading = 4;
+  string body = 5;
+  optional string cta_label = 6;
+  optional string cta_url = 7;
+  // Published to the recipients' event pages and not emailed.
+  optional bool in_app_only = 8;
+}
+
+message HackathonContentServiceCreateAnnouncementResponse {
+  string announcement_id = 1;
+  int32 total_recipients = 2;
+  bool in_app_only = 3;
+}
+
+// The message rules are CreateAnnouncement's.
+message HackathonContentServiceSendTestToMeRequest {
+  string subject = 1;
+  string heading = 2;
+  string body = 3;
+  optional string cta_label = 4;
+  optional string cta_url = 5;
+}
+
+message HackathonContentServiceSendTestToMeResponse {
+  // The mail account is out of quota: nothing is wrong with the message.
+  bool limited = 1;
+  optional string sent_to = 2;
+}
+
+message HackathonContentServiceListForMeRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message HackathonContentServiceMyAnnouncement {
+  string id = 1;
+  string subject = 2;
+  string heading = 3;
+  string body = 4;
+  optional HackathonContentServiceButton cta = 5;
+  // When it was emailed to the caller, or else when it was composed.
+  google.protobuf.Timestamp sent_at = 6;
+}
+
+message HackathonContentServiceButton {
+  string label = 1;
+  string url = 2;
+}
+
+message HackathonContentServiceListForMeResponse {
+  repeated HackathonContentServiceMyAnnouncement items = 1;
+}
+
+message HackathonContentServiceSendBatchRequest {
+  string announcement_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message HackathonContentServiceSendBatchResponse {
+  int32 sent = 1;
+  // The addresses the provider rejected.
+  repeated string failed = 2;
+  // The mail account ran out of quota: the batch stopped early, and a retry
+  // sends the people it did not reach.
+  bool limited = 3;
+  int32 remaining = 4;
+  bool done = 5;
+}

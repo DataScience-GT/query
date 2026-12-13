@@ -1,0 +1,372 @@
+syntax = "proto3";
+
+package query.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "query/v1/options.proto";
+
+// VolunteerService is the volunteer application: a person applies, corrects or
+// withdraws it, and the organizers read the roster, decide and check people in at
+// the registration desk. Judging has its own application in JudgeService.
+//
+// Every write evicts volunteer:*, which is what the tRPC namespace fallback did.
+service VolunteerService {
+  // MyApplication is the caller's application for one edition, if any, and what
+  // the edition still allows (tRPC volunteer.myApplication). The review columns
+  // stay off: who decided is the organizers' business.
+  rpc MyApplication(VolunteerServiceMyApplicationRequest) returns (VolunteerServiceMyApplicationResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // Submit applies, or applies again after withdrawing (tRPC volunteer.submit). A
+  // declined or approved application is not reopened here. A person banned from
+  // hackathons is refused.
+  rpc Submit(VolunteerServiceSubmitRequest) returns (VolunteerServiceSubmitResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "volunteer:*";
+  }
+
+  // Update corrects the answers of a pending application (tRPC volunteer.update).
+  // Its status is not touched. A person banned from hackathons is refused.
+  rpc Update(VolunteerServiceUpdateRequest) returns (VolunteerServiceUpdateResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "volunteer:*";
+  }
+
+  // Withdraw steps back from a pending or approved application (tRPC
+  // volunteer.withdraw). Not behind the ban check: a way out stays open.
+  rpc Withdraw(VolunteerServiceWithdrawRequest) returns (VolunteerServiceWithdrawResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "volunteer:*";
+  }
+
+  // List is the roster of an edition, filtered, with coverage over everyone so
+  // the counts do not move as the filters do (tRPC volunteer.list). Phones are in
+  // the answers, so a bug tester is refused.
+  rpc List(VolunteerServiceListRequest) returns (VolunteerServiceListResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // ExportApplications is the filtered roster again, for the CSV (tRPC
+  // volunteer.exportApplications). The call that hands over every volunteer's
+  // phone is audited. A bug tester is refused.
+  rpc ExportApplications(VolunteerServiceExportApplicationsRequest) returns (VolunteerServiceExportApplicationsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // Decide approves or declines (tRPC volunteer.decide). Either can follow the
+  // other; a withdrawn application is left alone. The email and the audit row
+  // happen on a change only.
+  rpc Decide(VolunteerServiceDecideRequest) returns (VolunteerServiceDecideResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "volunteer:*";
+  }
+
+  // SetCheckedIn is the registration desk by hand, for a volunteer with no phone
+  // (tRPC volunteer.setCheckedIn). Only an approved volunteer can be checked in.
+  rpc SetCheckedIn(VolunteerServiceSetCheckedInRequest) returns (VolunteerServiceSetCheckedInResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "volunteer:*";
+  }
+
+  // CheckInByUser checks in a person who holds the volunteer role but has no
+  // approved application for the edition (tRPC volunteer.checkInByUser). It
+  // approves theirs, or makes it.
+  rpc CheckInByUser(VolunteerServiceCheckInByUserRequest) returns (VolunteerServiceCheckInByUserResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "volunteer:*";
+  }
+}
+
+// VolunteerServiceAnswers is what an application holds. Which fields are asked
+// depends on `mode`: in_person needs availability, a shirt size and a phone; online
+// needs topics, online hours and a line of experience; both needs both sets. The
+// server drops every field the mode does not ask, and answers a broken one with
+// the message the form shows.
+message VolunteerServiceAnswers {
+  // in_person, online or both.
+  string mode = 1;
+  string affiliation = 2;
+  bool acknowledged = 3;
+  string phone = 4;
+  repeated string availability = 5;
+  repeated string roles = 6;
+  string experience = 7;
+  string shirt_size = 8;
+  repeated string dietary = 9;
+  repeated string topics = 10;
+  string topic_other = 11;
+  repeated string online_availability = 12;
+  string mentor_experience = 13;
+}
+
+message VolunteerServiceMyApplicationRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message VolunteerServiceMyApplicationResponse {
+  // Left out when the caller has not applied.
+  VolunteerServiceOwnApplication application = 1;
+  // The edition takes new applications.
+  bool accepting = 2;
+  // The edition still lets a pending application be corrected.
+  bool can_edit = 3;
+}
+
+message VolunteerServiceOwnApplication {
+  string id = 1;
+  string status = 2;
+  string mode = 3;
+  VolunteerServiceAnswers answers = 4;
+  optional google.protobuf.Timestamp reviewed_at = 5;
+  optional google.protobuf.Timestamp checked_in_at = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+}
+
+message VolunteerServiceSubmitRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  VolunteerServiceAnswers answers = 2;
+}
+
+message VolunteerServiceSubmitResponse {
+  // Always pending.
+  string status = 1;
+}
+
+message VolunteerServiceUpdateRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  VolunteerServiceAnswers answers = 2;
+}
+
+message VolunteerServiceUpdateResponse {
+  bool success = 1;
+}
+
+message VolunteerServiceWithdrawRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message VolunteerServiceWithdrawResponse {
+  bool success = 1;
+}
+
+// The filters are ids the form offers. A filter left out is not set.
+message VolunteerServiceListRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  optional string status = 2 [(buf.validate.field).string = {
+    in: ["pending", "approved", "declined", "withdrawn"]
+  }];
+  // How they want to help (the mode column).
+  optional string mode = 3 [(buf.validate.field).string = {
+    in: ["in_person", "online", "both"]
+  }];
+  // An in-person role.
+  optional string role = 4 [(buf.validate.field).string = {
+    in: ["check_in", "meals", "workshops", "help_desk", "setup", "judging", "photography"]
+  }];
+  // An in-person time block.
+  optional string block = 5 [(buf.validate.field).string = {
+    in: [
+      "fri_setup",
+      "fri_checkin",
+      "fri_overnight",
+      "sat_morning",
+      "sat_afternoon",
+      "sat_evening",
+      "sat_overnight",
+      "sun_morning",
+      "sun_closing"
+    ]
+  }];
+  // A topic an online mentor can help with.
+  optional string topic = 6 [(buf.validate.field).string = {
+    in: [
+      "python",
+      "data_analysis",
+      "machine_learning",
+      "llm_apps",
+      "web_frontend",
+      "backend_apis",
+      "databases_sql",
+      "data_viz",
+      "cloud_deploy",
+      "pitching",
+      "other"
+    ]
+  }];
+  // An online hour block, Eastern time.
+  optional string online_block = 7 [(buf.validate.field).string = {
+    in: [
+      "o_fri_evening",
+      "o_fri_late",
+      "o_sat_early",
+      "o_sat_morning",
+      "o_sat_afternoon",
+      "o_sat_evening",
+      "o_sat_late",
+      "o_sun_early",
+      "o_sun_morning"
+    ]
+  }];
+}
+
+message VolunteerServiceListResponse {
+  // Newest first.
+  repeated VolunteerServiceApplication applications = 1;
+  VolunteerServiceCoverage coverage = 2;
+}
+
+// The same filters as List.
+message VolunteerServiceExportApplicationsRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  optional string status = 2 [(buf.validate.field).string = {
+    in: ["pending", "approved", "declined", "withdrawn"]
+  }];
+  optional string mode = 3 [(buf.validate.field).string = {
+    in: ["in_person", "online", "both"]
+  }];
+  optional string role = 4 [(buf.validate.field).string = {
+    in: ["check_in", "meals", "workshops", "help_desk", "setup", "judging", "photography"]
+  }];
+  optional string block = 5 [(buf.validate.field).string = {
+    in: [
+      "fri_setup",
+      "fri_checkin",
+      "fri_overnight",
+      "sat_morning",
+      "sat_afternoon",
+      "sat_evening",
+      "sat_overnight",
+      "sun_morning",
+      "sun_closing"
+    ]
+  }];
+  optional string topic = 6 [(buf.validate.field).string = {
+    in: [
+      "python",
+      "data_analysis",
+      "machine_learning",
+      "llm_apps",
+      "web_frontend",
+      "backend_apis",
+      "databases_sql",
+      "data_viz",
+      "cloud_deploy",
+      "pitching",
+      "other"
+    ]
+  }];
+  optional string online_block = 7 [(buf.validate.field).string = {
+    in: [
+      "o_fri_evening",
+      "o_fri_late",
+      "o_sat_early",
+      "o_sat_morning",
+      "o_sat_afternoon",
+      "o_sat_evening",
+      "o_sat_late",
+      "o_sun_early",
+      "o_sun_morning"
+    ]
+  }];
+}
+
+message VolunteerServiceExportApplicationsResponse {
+  repeated VolunteerServiceApplication items = 1;
+}
+
+// VolunteerServiceApplication is an application as the organizers read it, with
+// the person.
+message VolunteerServiceApplication {
+  string id = 1;
+  string user_id = 2;
+  string hackathon_id = 3;
+  string status = 4;
+  string mode = 5;
+  VolunteerServiceAnswers answers = 6;
+  optional string reviewed_by_id = 7;
+  optional google.protobuf.Timestamp reviewed_at = 8;
+  optional google.protobuf.Timestamp checked_in_at = 9;
+  optional string checked_in_by_id = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+  VolunteerServiceUser user = 13;
+}
+
+message VolunteerServiceUser {
+  string id = 1;
+  optional string name = 2;
+  string email = 3;
+  optional string image = 4;
+}
+
+// VolunteerServiceCoverage is who could cover what, over every application of the
+// edition whatever the filter: counts per in-person time block and role, per online
+// hour block and mentor topic, and per way of helping, split by whether the person
+// is approved or still waiting. Declined and withdrawn people cover nothing. A person
+// who chose both counts in both halves. Every id the form offers is a key.
+message VolunteerServiceCoverage {
+  map<string, VolunteerServiceCount> blocks = 1;
+  map<string, VolunteerServiceCount> roles = 2;
+  map<string, VolunteerServiceCount> online_blocks = 3;
+  map<string, VolunteerServiceCount> topics = 4;
+  map<string, VolunteerServiceCount> by_mode = 5;
+  VolunteerServiceStatusCounts by_status = 6;
+}
+
+message VolunteerServiceCount {
+  int32 approved = 1;
+  int32 pending = 2;
+}
+
+message VolunteerServiceStatusCounts {
+  int32 pending = 1;
+  int32 approved = 2;
+  int32 declined = 3;
+  int32 withdrawn = 4;
+}
+
+message VolunteerServiceDecideRequest {
+  string application_id = 1 [(buf.validate.field).string.uuid = true];
+  string decision = 2 [(buf.validate.field).string = {
+    in: ["approved", "declined"]
+  }];
+}
+
+message VolunteerServiceDecideResponse {
+  bool success = 1;
+  string status = 2;
+  // False when the application already had that status.
+  bool changed = 3;
+}
+
+message VolunteerServiceSetCheckedInRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string application_id = 2 [(buf.validate.field).string.uuid = true];
+  bool checked_in = 3;
+}
+
+message VolunteerServiceSetCheckedInResponse {
+  bool success = 1;
+  // For the desk strip. Never the email.
+  string name = 2;
+  bool checked_in = 3;
+}
+
+message VolunteerServiceCheckInByUserRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  string user_id = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 255
+  }];
+}
+
+message VolunteerServiceCheckInByUserResponse {
+  bool success = 1;
+  string name = 2;
+}

@@ -15,9 +15,9 @@ It has no runtime dependencies and imports no other workspace, so any layer can 
 
 The default entry, `@query/core`, is pure data. It touches no Node API, so a browser bundle or an Astro build can import it. `@query/core/server` reads `process.env.NEXTAUTH_URL` and `AUTH_URL`, and only server code imports it.
 
-## What stays in `@query/db`
+## What stays in mainweb
 
-Values that describe a database column stay in `@query/db/constants`: the role, status, shirt size, level of study, judging state and check-in method lists that `pgEnum` and column `enum` options are built from. The API and the portal import them from there so a form can never offer a value the column rejects.
+Values that describe a database column live in `apps/web/lib/db-constants.ts`: the hackathon and participant status, shirt size, level of study and volunteer lists that the portal's forms and filters are built from. The Go service checks the same values in the `buf.validate` `in:` lists of the protos (for example `packages/contract/proto/query/v1/hackathon.proto` and `hackathon_admin.proto`), so a list changes in both places.
 
 ## Adding a value
 

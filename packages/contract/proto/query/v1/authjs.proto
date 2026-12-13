@@ -1,0 +1,318 @@
+syntax = "proto3";
+
+package query.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "query/v1/options.proto";
+
+// AuthService is every database touch Auth.js makes. The Next server runs the
+// OAuth and email flows and sets the cookies; this is where the rows live. All
+// of it is internal: a browser never reaches it.
+service AuthService {
+  // The Auth.js adapter. A missing row is an empty response, not an error.
+  rpc GetUser(AuthServiceGetUserRequest) returns (AuthServiceGetUserResponse) {
+    option (query.v1.access) = ACCESS_INTERNAL;
+  }
+  // GetUserByEmail is case-insensitive. The oldest verified row wins when
+  // duplicates already exist.
+  rpc GetUserByEmail(AuthServiceGetUserByEmailRequest) returns (AuthServiceGetUserByEmailResponse) {
+    option (query.v1.access) = ACCESS_INTERNAL;
+  }
+  rpc GetUserByAccount(AuthServiceGetUserByAccountRequest) returns (AuthServiceGetUserByAccountResponse) {
+    option (query.v1.access) = ACCESS_INTERNAL;
+  }
+  rpc CreateUser(AuthServiceCreateUserRequest) returns (AuthServiceCreateUserResponse) {
+    option (query.v1.access) = ACCESS_INTERNAL;
+  }
+  // UpdateUser leaves a field that is not sent as it was.
+  rpc UpdateUser(AuthServiceUpdateUserRequest) returns (AuthServiceUpdateUserResponse) {
+    option (query.v1.access) = ACCESS_INTERNAL;
+  }
+  rpc LinkAccount(AuthServiceLinkAccountRequest) returns (AuthServiceLinkAccountResponse) {
+    option (query.v1.access) = ACCESS_INTERNAL;
+  }
+  rpc UnlinkAccount(AuthServiceUnlinkAccountRequest) returns (AuthServiceUnlinkAccountResponse) {
+    option (query.v1.access) = ACCESS_INTERNAL;
+  }
+  rpc CreateSession(AuthServiceCreateSessionRequest) returns (AuthServiceCreateSessionResponse) {
+    option (query.v1.access) = ACCESS_INTERNAL;
+  }
+  // GetSessionAndUser does not judge expiry: Auth.js does, and deletes the row.
+  rpc GetSessionAndUser(AuthServiceGetSessionAndUserRequest) returns (AuthServiceGetSessionAndUserResponse) {
+    option (query.v1.access) = ACCESS_INTERNAL;
+  }
+  rpc UpdateSession(AuthServiceUpdateSessionRequest) returns (AuthServiceUpdateSessionResponse) {
+    option (query.v1.access) = ACCESS_INTERNAL;
+  }
+  rpc DeleteSession(AuthServiceDeleteSessionRequest) returns (AuthServiceDeleteSessionResponse) {
+    option (query.v1.access) = ACCESS_INTERNAL;
+  }
+  rpc CreateVerificationToken(AuthServiceCreateVerificationTokenRequest) returns (AuthServiceCreateVerificationTokenResponse) {
+    option (query.v1.access) = ACCESS_INTERNAL;
+  }
+  // UseVerificationToken deletes the token and returns it in one statement, so
+  // it works once however the calls race.
+  rpc UseVerificationToken(AuthServiceUseVerificationTokenRequest) returns (AuthServiceUseVerificationTokenResponse) {
+    option (query.v1.access) = ACCESS_INTERNAL;
+  }
+
+  // IssueCode is the check-cap-and-store step of sending a sign-in email: the
+  // lockout, the one-a-minute rule, every hourly and daily cap, and the code's
+  // row, as one transaction per address.
+  rpc IssueCode(AuthServiceIssueCodeRequest) returns (AuthServiceIssueCodeResponse) {
+    option (query.v1.access) = ACCESS_INTERNAL;
+  }
+  // DiscardCode takes back a code whose email could not be sent.
+  rpc DiscardCode(AuthServiceDiscardCodeRequest) returns (AuthServiceDiscardCodeResponse) {
+    option (query.v1.access) = ACCESS_INTERNAL;
+  }
+  // VerifyCode checks a typed code, and on a match signs the address in: finds
+  // or creates the user, links the email account, stores a session and claims a
+  // paid payment. A wrong guess is charged to the address.
+  rpc VerifyCode(AuthServiceVerifyCodeRequest) returns (AuthServiceVerifyCodeResponse) {
+    option (query.v1.access) = ACCESS_INTERNAL;
+  }
+  // ClearFailures forgets an address's wrong guesses and any lock, after it
+  // signed in some other way.
+  rpc ClearFailures(AuthServiceClearFailuresRequest) returns (AuthServiceClearFailuresResponse) {
+    option (query.v1.access) = ACCESS_INTERNAL;
+  }
+  // CheckRate spends from the limits of the sign-in routes, which hold across
+  // instances when Redis is on.
+  rpc CheckRate(AuthServiceCheckRateRequest) returns (AuthServiceCheckRateResponse) {
+    option (query.v1.access) = ACCESS_INTERNAL;
+  }
+}
+
+message AuthUser {
+  string id = 1;
+  optional string name = 2;
+  string email = 3;
+  optional google.protobuf.Timestamp email_verified = 4;
+  optional string image = 5;
+}
+
+message AuthSession {
+  string session_token = 1;
+  string user_id = 2;
+  google.protobuf.Timestamp expires = 3;
+}
+
+message AuthServiceGetUserResponse {
+  // Unset when there is no such user.
+  optional AuthUser user = 1;
+}
+
+message AuthServiceGetUserByEmailResponse {
+  // Unset when there is no such user.
+  optional AuthUser user = 1;
+}
+
+message AuthServiceGetUserByAccountResponse {
+  // Unset when there is no such user.
+  optional AuthUser user = 1;
+}
+
+message AuthServiceCreateUserResponse {
+  // Unset when there is no such user.
+  optional AuthUser user = 1;
+}
+
+message AuthServiceUpdateUserResponse {
+  // Unset when there is no such user.
+  optional AuthUser user = 1;
+}
+
+message AuthServiceGetUserRequest {
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message AuthServiceGetUserByEmailRequest {
+  string email = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message AuthServiceGetUserByAccountRequest {
+  string provider = 1 [(buf.validate.field).string.min_len = 1];
+  string provider_account_id = 2 [(buf.validate.field).string.min_len = 1];
+}
+
+message AuthServiceCreateUserRequest {
+  optional string name = 1;
+  string email = 2 [(buf.validate.field).string.min_len = 1];
+  optional google.protobuf.Timestamp email_verified = 3;
+  optional string image = 4;
+}
+
+message AuthServiceUpdateUserRequest {
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+  optional string name = 2;
+  optional string email = 3;
+  optional google.protobuf.Timestamp email_verified = 4;
+  optional string image = 5;
+}
+
+message AuthServiceLinkAccountRequest {
+  string user_id = 1 [(buf.validate.field).string.min_len = 1];
+  string type = 2 [(buf.validate.field).string.min_len = 1];
+  string provider = 3 [(buf.validate.field).string.min_len = 1];
+  string provider_account_id = 4 [(buf.validate.field).string.min_len = 1];
+  optional string refresh_token = 5;
+  optional string access_token = 6;
+  optional int32 expires_at = 7;
+  optional string token_type = 8;
+  optional string scope = 9;
+  optional string id_token = 10;
+  optional string session_state = 11;
+}
+
+message AuthServiceLinkAccountResponse {}
+
+message AuthServiceUnlinkAccountRequest {
+  string provider = 1 [(buf.validate.field).string.min_len = 1];
+  string provider_account_id = 2 [(buf.validate.field).string.min_len = 1];
+}
+
+message AuthServiceUnlinkAccountResponse {}
+
+message AuthServiceCreateSessionRequest {
+  AuthSession session = 1 [(buf.validate.field).required = true];
+}
+
+message AuthServiceCreateSessionResponse {}
+
+message AuthServiceGetSessionAndUserRequest {
+  string session_token = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message AuthServiceGetSessionAndUserResponse {
+  // Both are unset when there is no such session.
+  optional AuthSession session = 1;
+  optional AuthUser user = 2;
+}
+
+message AuthServiceUpdateSessionRequest {
+  string session_token = 1 [(buf.validate.field).string.min_len = 1];
+  optional google.protobuf.Timestamp expires = 2;
+}
+
+message AuthServiceUpdateSessionResponse {
+  // Unset when there is no such session.
+  optional AuthSession session = 1;
+}
+
+message AuthServiceDeleteSessionRequest {
+  string session_token = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message AuthServiceDeleteSessionResponse {}
+
+message AuthVerificationToken {
+  string identifier = 1;
+  string token = 2;
+  google.protobuf.Timestamp expires = 3;
+}
+
+message AuthServiceCreateVerificationTokenRequest {
+  AuthVerificationToken token = 1 [(buf.validate.field).required = true];
+}
+
+message AuthServiceCreateVerificationTokenResponse {}
+
+message AuthServiceUseVerificationTokenRequest {
+  string identifier = 1 [(buf.validate.field).string.min_len = 1];
+  string token = 2 [(buf.validate.field).string.min_len = 1];
+}
+
+message AuthServiceUseVerificationTokenResponse {
+  // Unset when there is no such token, or it was already used.
+  optional AuthVerificationToken token = 1;
+}
+
+enum AuthIssueOutcome {
+  AUTH_ISSUE_OUTCOME_UNSPECIFIED = 0;
+  // A code is stored: email it.
+  AUTH_ISSUE_OUTCOME_CODE = 1;
+  // The address is locked out of codes: email Auth.js's link, which has no code.
+  AUTH_ISSUE_OUTCOME_LINK = 2;
+  // A code was issued within the minute: send nothing.
+  AUTH_ISSUE_OUTCOME_RECENT = 3;
+  // A cap refused it, and spent nothing: send nothing and say codes are busy.
+  AUTH_ISSUE_OUTCOME_BUSY = 4;
+}
+
+message AuthServiceIssueCodeRequest {
+  // The address, as Auth.js lowercased it.
+  string identifier = 1 [(buf.validate.field).string.min_len = 1, (buf.validate.field).string.max_len = 320];
+  // The six digits that go in the email.
+  string code = 2 [(buf.validate.field).string.pattern = "^[0-9]{6}$"];
+  // Who is asking, when the route knew.
+  optional string client_ip = 3 [(buf.validate.field).string.max_len = 64];
+}
+
+message AuthServiceIssueCodeResponse {
+  AuthIssueOutcome outcome = 1;
+}
+
+message AuthServiceDiscardCodeRequest {
+  string identifier = 1 [(buf.validate.field).string.min_len = 1, (buf.validate.field).string.max_len = 320];
+  string code = 2 [(buf.validate.field).string.pattern = "^[0-9]{6}$"];
+}
+
+message AuthServiceDiscardCodeResponse {}
+
+enum AuthVerifyStatus {
+  AUTH_VERIFY_STATUS_UNSPECIFIED = 0;
+  // Signed in: the session token is set.
+  AUTH_VERIFY_STATUS_OK = 1;
+  // The address is locked out of codes.
+  AUTH_VERIFY_STATUS_PAUSED = 2;
+  // No live code for the address. Nothing is charged.
+  AUTH_VERIFY_STATUS_NO_LIVE_CODE = 3;
+  // A wrong code, or one out of tries. The guess is charged.
+  AUTH_VERIFY_STATUS_WRONG_CODE = 4;
+  // The right code, but past its time. It is used up.
+  AUTH_VERIFY_STATUS_EXPIRED = 5;
+}
+
+message AuthServiceVerifyCodeRequest {
+  // The address as typed. The service folds it to the form Auth.js stores. Not
+  // constrained here: an empty or overlong value is a wrong code, which the
+  // service answers with NO_LIVE_CODE like any other, not an error.
+  string email = 1;
+  string code = 2;
+}
+
+message AuthServiceVerifyCodeResponse {
+  AuthVerifyStatus status = 1;
+  // The Auth.js session cookie's value, for the Next server to set. Set only for OK.
+  string session_token = 2;
+  google.protobuf.Timestamp session_expires = 3;
+}
+
+message AuthServiceClearFailuresRequest {
+  // The address as Auth.js has it. The service folds it to the form the code route keys on.
+  string email = 1 [(buf.validate.field).string.min_len = 1, (buf.validate.field).string.max_len = 320];
+}
+
+message AuthServiceClearFailuresResponse {}
+
+enum AuthRateKind {
+  AUTH_RATE_KIND_UNSPECIFIED = 0;
+  // A request for a sign-in email: by client address.
+  AUTH_RATE_KIND_SIGNIN_EMAIL = 1;
+  // A guess at a code: by address and by client address.
+  AUTH_RATE_KIND_VERIFY_EMAIL = 2;
+}
+
+message AuthServiceCheckRateRequest {
+  AuthRateKind kind = 1 [(buf.validate.field).enum = {defined_only: true, not_in: [0]}];
+  // Not constrained: the service cuts both to a size a key can have.
+  string client_ip = 2;
+  // The address typed, for VERIFY_EMAIL.
+  string email = 3;
+}
+
+message AuthServiceCheckRateResponse {
+  bool allowed = 1;
+}

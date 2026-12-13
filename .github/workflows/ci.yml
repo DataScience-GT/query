@@ -2,12 +2,14 @@ name: CI/CD
 
 # One pipeline: every PR and every push to main/dev is linted, typechecked,
 # tested and built once. Hacklytics deploys only from that verified build —
-# a preview channel per PR, live on main. mainweb is not deployed here:
+# a preview channel per PR, live on main. The Go backend deploys from main too:
+# its migrations, then its Cloud Run service. mainweb is not deployed here:
 # Firebase App Hosting builds it from main itself (apphosting.yaml).
 #
 # The checks run as parallel jobs, each with its own checkout and install, so a
 # run takes as long as the slowest one rather than their sum. `verify` waits
-# for all of them.
+# for all of them. The Go backend in apps/api has its own four: go,
+# go-lint, contract and docker.
 on:
   push:
     branches: ["main", "dev"]
@@ -25,7 +27,7 @@ jobs:
     name: Boundaries, lint, typecheck
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       # No version pin: the one in packageManager is the one that reads
       # overrides and allowBuilds from pnpm-workspace.yaml. Pinning here
@@ -34,7 +36,7 @@ jobs:
 
       # No pnpm store cache: restoring 270 MB took longer than the install it
       # saves.
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: .nvmrc
 
@@ -46,7 +48,7 @@ jobs:
       # inputs did not change. Only lint, typecheck and the packages' build land
       # here, a few hundred KB.
       - name: Restore Turborepo cache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
           key: turbo-lint-${{ runner.os }}-${{ github.sha }}
@@ -80,7 +82,7 @@ jobs:
       matrix:
         shard: [1, 2]
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       # Start only the database now, in the background, so the image pull and
       # boot overlap install. Mailpit is not used by tests. The marker file
@@ -95,9 +97,17 @@ jobs:
       # Same setup as in check.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: .nvmrc
+
+      # local:up builds the schema with `go run ./cmd/queryctl migrate up`.
+      # No Go cache: the go job owns that key, and a shard saving a smaller
+      # cache first would shadow it.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/api/go.mod
+          cache: false
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -105,7 +115,8 @@ jobs:
       # The compose database with its schema and fake data. DATABASE_URL stays
       # on these steps: the build must not look for a database that is gone.
       # Waits for the background start, then local:up db is a no-op for the
-      # container (already healthy) and pushes the schema and seeds.
+      # container (already healthy) and applies the goose migrations and seeds
+      # with queryctl.
       - name: Start test database
         run: |
           for _ in $(seq 120); do
@@ -129,16 +140,187 @@ jobs:
           # CI database is ever set here.
           TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5434/neondb
 
+  # The Go service in apps/api. The tests make a database each from a
+  # template, so the server only has to be a throwaway one. Three shards, each
+  # with its own database, split the packages round-robin: -race makes the
+  # suite CPU-bound, and one runner took three minutes on it alone.
+  go:
+    name: Go test (${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    defaults:
+      run:
+        working-directory: apps/api
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+    services:
+      postgres:
+        image: postgres:18.6
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+
+      # A service container takes no command line, so the same settings as
+      # docker/compose.ci.yml go in through the server. Nothing here has to
+      # survive a crash. max_connections takes a restart: the tests run in
+      # parallel, each with a pool of its own, and 100 is too few.
+      - name: Postgres without fsync, with room for parallel tests
+        run: |
+          docker exec "$POSTGRES" psql -v ON_ERROR_STOP=1 -U postgres \
+            -c "ALTER SYSTEM SET fsync = off" \
+            -c "ALTER SYSTEM SET synchronous_commit = off" \
+            -c "ALTER SYSTEM SET full_page_writes = off" \
+            -c "ALTER SYSTEM SET max_connections = 400"
+          docker restart "$POSTGRES"
+          until docker exec "$POSTGRES" pg_isready -U postgres; do sleep 1; done
+          docker exec "$POSTGRES" psql -U postgres -tAc "SHOW max_connections"
+        env:
+          POSTGRES: ${{ job.services.postgres.id }}
+
+      # No vet or build step: golangci-lint in go-lint type-checks and vets
+      # every package, tests included. Packages with no test files are left
+      # out, since there is nothing to run in them.
+      - name: go test -race (this shard's packages)
+        run: |
+          mapfile -t packages < <(go list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./... | awk -v shard="${{ matrix.shard }}" 'NF && (n++ % 3) == shard - 1')
+          go test -race "${packages[@]}"
+
+  # The Go service's static checks, apart from the tests so that the two run at
+  # the same time. golangci-lint, govulncheck and sqlc are built from the module
+  # pinned in tools/go.mod.
+  go-lint:
+    name: Go lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      # Its own cache key: the go job saves -race builds under go.sum alone.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: |
+            apps/api/go.sum
+            apps/api/tools/go.sum
+
+      - run: go tool -modfile=tools/go.mod golangci-lint run
+      - run: go tool -modfile=tools/go.mod govulncheck ./...
+
+      # sqlc builds without cgo: its parser runs as WebAssembly.
+      - name: sqlc output is fresh
+        run: |
+          go tool -modfile=tools/go.mod sqlc generate
+          git add --intent-to-add -- internal/dbq
+          git diff --exit-code -- internal/dbq
+        env:
+          CGO_ENABLED: "0"
+
+  # The protobuf contract in packages/contract. `buf lint` already runs in
+  # check, as the package's lint task. This proves the Go and TypeScript code
+  # committed beside it is what its .proto files generate. buf and protoc-gen-es
+  # come from pnpm; protoc-gen-go and protoc-gen-connect-go from the `tool`
+  # lines of apps/api/go.mod, so they match the runtime the service links.
+  contract:
+    name: Contract is generated
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+
+      # Two small plugin builds. No cache, so the go job's key stays its own.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/api/go.mod
+          cache: false
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --filter @query/contract
+
+      - name: Generated code is fresh
+        run: |
+          pnpm --filter @query/contract generate
+          git status --short
+          test -z "$(git status --porcelain)"
+
+  # The image Cloud Run runs, built the way it will be, then started to prove it
+  # boots and answers. It needs no database: /healthz does not touch one.
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      # Layers cached in the Actions cache, so a run whose go.mod and go.sum did
+      # not change skips the module download. A cache entry is scoped to its
+      # branch, and a pull request reads the base branch's but cannot write it.
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: apps/api
+          tags: query-backend:ci
+          load: true
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,scope=backend,mode=max
+
+      - name: Serves /healthz
+        run: |
+          docker run --detach --name backend --publish 8080:8080 query-backend:ci
+          for _ in $(seq 30); do
+            if [ "$(curl -fs http://localhost:8080/healthz)" = "ok" ]; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs backend
+          exit 1
+
   build:
     name: Build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       # Same setup as in check.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: .nvmrc
 
@@ -151,26 +333,26 @@ jobs:
       # fresh below and a changed photo would ship stale.
       - name: Restore encoded photos
         id: photos
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: sites/mainweb/public/photos
-          key: photos-${{ hashFiles('sites/mainweb/assets/images/photos/*', 'sites/mainweb/image-sizes.mjs', 'sites/mainweb/scripts/build-photos.ts', 'pnpm-lock.yaml') }}
+          path: apps/web/public/photos
+          key: photos-${{ hashFiles('apps/web/assets/images/photos/*', 'apps/web/image-sizes.mjs', 'apps/web/scripts/build-photos.ts', 'pnpm-lock.yaml') }}
 
       # build-photos.ts skips a file that is newer than its source. The sources
       # were just checked out, so restored files would look older and be
       # encoded again.
       - name: Mark restored photos fresh
         if: steps.photos.outputs.cache-hit == 'true'
-        run: find sites/mainweb/public/photos -type f -exec touch {} +
+        run: find apps/web/public/photos -type f -exec touch {} +
 
       # Next 16 builds with Turbopack, which writes its cache to .next/cache and
       # reuses it on the next build, but only if that folder comes back first.
       # Each run saves under its own sha and restores the newest, preferring
       # one from the same lockfile. Turborepo does not keep this folder.
       - name: Restore Next.js build cache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: sites/mainweb/.next/cache
+          path: apps/web/.next/cache
           key: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
           restore-keys: |
             next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
@@ -184,10 +366,10 @@ jobs:
         run: pnpm turbo run build --filter=!hacklytics2026 --no-cache
 
       - name: Upload Hacklytics build
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: hacklytics-out
-          path: sites/hacklytics2027/out
+          path: apps/hacklytics-2027/out
           retention-days: 3
 
   # The one check the branch rulesets require. It fails unless every job above
@@ -196,7 +378,7 @@ jobs:
   # fully verified build.
   verify:
     name: Lint, typecheck, test, build
-    needs: [check, test, build]
+    needs: [check, test, go, go-lint, contract, docker, build]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -224,12 +406,12 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: hacklytics-out
-          path: sites/hacklytics2027/out
+          path: apps/hacklytics-2027/out
 
       - uses: FirebaseExtended/action-hosting-deploy@500ac625ca2dd40cbd15f7659af953801858032a # v0.11.0
         with:
@@ -251,12 +433,12 @@ jobs:
       checks: write
       contents: read
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: hacklytics-out
-          path: sites/hacklytics2027/out
+          path: apps/hacklytics-2027/out
 
       - uses: FirebaseExtended/action-hosting-deploy@500ac625ca2dd40cbd15f7659af953801858032a # v0.11.0
         with:
@@ -268,3 +450,137 @@ jobs:
           entryPoint: "."
           # 15.34.1 checks the Service Usage API, which is disabled on dsgt-website.
           firebaseToolsVersion: "15.34.0"
+
+  # The Go service, from the build that just passed: its migrations, then its
+  # Cloud Run service. The service is private (Cloud Run refuses a call with no
+  # Google identity token) because Go trusts the identity headers mainweb sets.
+  # Its only caller is mainweb, whose runtime service account holds
+  # roles/run.invoker on it. The owner's one-time setup and the first deploy are
+  # in docs/operations/deployment.md, "Go backend — Cloud Run".
+  #
+  # A second push waits for the first instead of cancelling it: cancelling stops
+  # gcloud from waiting on the migration job but not the job itself, so the
+  # service could be left on an older image than the schema.
+  deploy-backend:
+    name: Deploy backend
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: deploy-backend
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      # Lets this run ask GitHub for the OIDC token that the Google credential
+      # below is exchanged for.
+      id-token: write
+    env:
+      PROJECT: dsgt-website
+      REGION: us-east4
+      # Go's own runtime account: it reads the secrets below and writes both
+      # buckets. It is deliberately not the App Hosting account, which is the
+      # only invoker of this service, so nothing running as Go can call Go.
+      RUNTIME_SA: query-backend@dsgt-website.iam.gserviceaccount.com
+      IMAGE: us-east4-docker.pkg.dev/dsgt-website/query/backend:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      # Workload Identity Federation: GitHub's OIDC token for this run is traded
+      # for the deploy service account's short-lived credential, so no JSON key
+      # exists to leak or rotate. The provider accepts this repository's main
+      # branch only, so a pull request or a feature branch gets nothing. The two
+      # variables are repository variables, not secrets: neither is sensitive.
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      # Built again here rather than taken from the docker job: that image is
+      # tagged for a runner that is gone, and the base images are pinned by
+      # digest, so the rebuild is the same image.
+      - name: Build and push the image
+        run: |
+          gcloud auth configure-docker us-east4-docker.pkg.dev --quiet
+          docker build --tag "$IMAGE" apps/api
+          docker push "$IMAGE"
+
+      # The schema before the code, so the new service never starts on the old
+      # schema. A Cloud Run job rather than a step on this runner: it reads
+      # DATABASE_URL from Secret Manager as the runtime account, so the
+      # connection string never reaches GitHub. queryctl maps Neon's pooled host
+      # to the direct one itself. No retries: a migration that failed is for a
+      # person to read, not to run again. `execute --wait` returns the
+      # execution's result, so a failed migration stops this job here and the
+      # service below is never touched.
+      - name: Migrate the database
+        run: |
+          gcloud run jobs deploy query-migrate \
+            --project "$PROJECT" --region "$REGION" \
+            --image "$IMAGE" \
+            --service-account "$RUNTIME_SA" \
+            --command /queryctl --args migrate,up \
+            --set-secrets DATABASE_URL=DATABASE_URL:latest \
+            --max-retries 0 --task-timeout 15m
+          gcloud run jobs execute query-migrate \
+            --project "$PROJECT" --region "$REGION" --wait
+
+      # --set-env-vars and --set-secrets replace what the service has, so this
+      # step is the whole configuration and a variable removed here is removed
+      # there. This is Go's own list: apphosting.yaml holds only what mainweb
+      # reads, and a name both need (AUTH_URL, the email settings) must match in
+      # both. Left out on purpose until each exists: UPSTASH_REDIS_REST_URL and
+      # _TOKEN, GITHUB_TOKEN and JUDGING_CPSAT_URL (docs/operations/environment.md).
+      # BACKEND_ALLOWED_CALLER is the one service account Go answers: the unique ID
+      # of firebase-app-hosting-compute@, the account mainweb runs as, matched to
+      # the token's sub (always present, unlike email). Every other caller Cloud
+      # Run admits, project owners and editors included, gets a 403. Unset, Go
+      # refuses all.
+      # The size is the one the first, by-hand deploy used (revision 00001), so
+      # the first run of this job changes the code and nothing else.
+      - name: Deploy the service
+        run: |
+          env_vars=(
+            AUTH_URL=https://datasciencegt.org
+            BACKEND_ALLOWED_CALLER=111149117949457600139
+            NEXTAUTH_URL=https://datasciencegt.org
+            BOOTCAMP_BUCKET=dsgt-bootcamp
+            RESUME_BUCKET=dsgt-resumes
+            DISCORD_CLIENT_ID=1575184200972378302
+            DISCORD_INVITE_URL=https://discord.gg/PznvWxKHNS
+            EMAIL_SERVER_HOST=smtp.gmail.com
+            EMAIL_SERVER_PORT=587
+            EMAIL_SERVER_USER=datascience.gt@gmail.com
+            EMAIL_FROM=datascience.gt@gmail.com
+            UPSTASH_REDIS_FROM=2027-02-26T17:00:00-05:00
+            DDOS_BURST_THRESHOLD=3000
+            DDOS_MAX_REQUESTS_PER_MINUTE=20000
+            DDOS_SUSPICIOUS_THRESHOLD=14000
+            DDOS_BLOCK_DURATION_MS=30000
+          )
+          secrets=(
+            AUTH_SECRET=AUTH_SECRET:latest
+            NEXTAUTH_SECRET=AUTH_SECRET:latest
+            CRON_SECRET=CRON_SECRET:latest
+            DATABASE_URL=DATABASE_URL:latest
+            DISCORD_CLIENT_SECRET=discord-client-secret:latest
+            EMAIL_SERVER_PASSWORD=EMAIL_SERVER_PASSWORD:latest
+            METRICS_TOKEN=METRICS_TOKEN:latest
+            STRIPE_SECRET_KEY=STRIPE_SECRET_KEY:latest
+            NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:latest
+            STRIPE_WEBHOOK_SECRET=STRIPE_WEBHOOK_SECRET:latest
+          )
+          join() { local IFS=,; echo "$*"; }
+          gcloud run deploy query-backend \
+            --project "$PROJECT" --region "$REGION" \
+            --image "$IMAGE" \
+            --no-allow-unauthenticated \
+            --service-account "$RUNTIME_SA" \
+            --cpu 1 --memory 512Mi --concurrency 80 \
+            --min-instances 0 --max-instances 10 --timeout 300 \
+            --set-env-vars "$(join "${env_vars[@]}")" \
+            --set-secrets "$(join "${secrets[@]}")"

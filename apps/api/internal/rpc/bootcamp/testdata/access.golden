@@ -1,0 +1,8 @@
+query.v1.BootcampService.MyProgress ACCESS_SIGNED_IN read INPUT_UNSPECIFIED evicts=
+query.v1.BootcampService.Workshops ACCESS_SIGNED_IN read INPUT_UNSPECIFIED evicts=
+query.v1.BootcampService.AdminWorkshops ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
+query.v1.BootcampService.CreateWorkshop ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=bootcamp:*
+query.v1.BootcampService.UpdateWorkshop ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=bootcamp:*
+query.v1.BootcampService.UpsertSession ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=event*,bootcamp:*
+query.v1.BootcampService.SetPublished ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=bootcamp:*
+query.v1.BootcampService.Attendance ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=

@@ -1,0 +1,9 @@
+query.v1.AdminService.IsAdmin ACCESS_SIGNED_IN read INPUT_UNSPECIFIED evicts=
+query.v1.AdminService.AnalyticsOverview ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
+query.v1.AdminService.HackathonLive ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
+query.v1.AdminService.Growth ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
+query.v1.AdminService.List ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
+query.v1.AdminService.FindUserByEmail ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
+query.v1.AdminService.Create ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=admin:*
+query.v1.AdminService.Update ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=admin:*
+query.v1.AdminService.Remove ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=admin:*

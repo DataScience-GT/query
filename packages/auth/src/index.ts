@@ -3,4 +3,3 @@ export { authConfig } from "./config";
 export { adapter } from "./adapter";
 export { discordLoginEnabled } from "./discord";
 export { runCodeRequest } from "./sign-in-attempt";
-export { sendAcceptanceEmail } from "./email";

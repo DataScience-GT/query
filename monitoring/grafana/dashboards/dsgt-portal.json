@@ -315,8 +315,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (ok) (rate(dsgt_trpc_duration_seconds_count{env=~\"$env\"}[5m]))",
-          "legendFormat": "ok={{ok}}"
+          "expr": "sum by (code) (rate(dsgt_rpc_duration_seconds_count{env=~\"$env\"}[5m]))",
+          "legendFormat": "code={{code}}"
         }
       ]
     },
@@ -329,17 +329,17 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.5, sum by (le) (rate(dsgt_trpc_duration_seconds_bucket{env=~\"$env\"}[5m])))",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(dsgt_rpc_duration_seconds_bucket{env=~\"$env\"}[5m])))",
           "legendFormat": "p50"
         },
         {
           "refId": "B",
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(dsgt_trpc_duration_seconds_bucket{env=~\"$env\"}[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(dsgt_rpc_duration_seconds_bucket{env=~\"$env\"}[5m])))",
           "legendFormat": "p95"
         },
         {
           "refId": "C",
-          "expr": "histogram_quantile(0.99, sum by (le) (rate(dsgt_trpc_duration_seconds_bucket{env=~\"$env\"}[5m])))",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(dsgt_rpc_duration_seconds_bucket{env=~\"$env\"}[5m])))",
           "legendFormat": "p99"
         }
       ]
@@ -353,7 +353,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(5, histogram_quantile(0.99, sum by (le, procedure) (rate(dsgt_trpc_duration_seconds_bucket{env=~\"$env\"}[5m]))))",
+          "expr": "topk(5, histogram_quantile(0.99, sum by (le, procedure) (rate(dsgt_rpc_duration_seconds_bucket{env=~\"$env\"}[5m]))))",
           "legendFormat": "{{procedure}}"
         }
       ]
@@ -372,22 +372,22 @@
         },
         {
           "refId": "B",
-          "expr": "dsgt_nodejs_heap_size_used_bytes{env=~\"$env\"}",
-          "legendFormat": "heap used"
+          "expr": "dsgt_go_memstats_heap_inuse_bytes{env=~\"$env\"}",
+          "legendFormat": "heap in use"
         }
       ]
     },
     {
       "type": "timeseries",
-      "title": "Event loop lag (p99)",
+      "title": "Goroutines",
       "datasource": { "type": "prometheus", "uid": "dsgt-prometheus" },
       "gridPos": { "h": 6, "w": 12, "x": 12, "y": 28 },
-      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
       "targets": [
         {
           "refId": "A",
-          "expr": "dsgt_nodejs_eventloop_lag_p99_seconds{env=~\"$env\"}",
-          "legendFormat": "p99"
+          "expr": "dsgt_go_goroutines{env=~\"$env\"}",
+          "legendFormat": "goroutines"
         }
       ]
     }

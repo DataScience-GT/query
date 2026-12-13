@@ -1,0 +1,994 @@
+syntax = "proto3";
+
+package query.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "query/v1/options.proto";
+
+// HackathonService is the hackathon editions as the portal reads and edits
+// them, and a hacker's own registration and interest in one: the edition list
+// and detail, the admin create, edit and delete, the application and its
+// draft, attendance, and the interest list of an edition not yet open.
+service HackathonService {
+  // List is tRPC hackathon.list: the editions the caller may see, newest start
+  // first, with the seats taken. Staff also see drafts and hidden editions.
+  rpc List(HackathonServiceListRequest) returns (HackathonServiceListResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // ListAll is tRPC hackathon.listAll: every edition, for staff.
+  rpc ListAll(HackathonServiceListAllRequest) returns (HackathonServiceListAllResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // GetById is tRPC hackathon.getById: an edition by id, name or the slug the
+  // portal links with. A draft is not found for anyone but staff.
+  rpc GetById(HackathonServiceGetByIdRequest) returns (HackathonServiceGetByIdResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // Create is tRPC hackathon.create.
+  rpc Create(HackathonServiceCreateRequest) returns (HackathonServiceCreateResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "hackathons:list*";
+  }
+
+  // Update is tRPC hackathon.update: it changes the fields it names, and
+  // clears the ones its clear_ switches name.
+  rpc Update(HackathonServiceUpdateRequest) returns (HackathonServiceUpdateResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "hackathons:list*";
+    option (query.v1.evicts) = "hackathon:*";
+    option (query.v1.evicts) = "judging:*:overview";
+  }
+
+  // Delete is tRPC hackathon.delete. Everything that hangs off the edition goes
+  // with it, so only a super admin may, and only by typing its name.
+  rpc Delete(HackathonServiceDeleteRequest) returns (HackathonServiceDeleteResponse) {
+    option (query.v1.access) = ACCESS_SUPER_ADMIN;
+    option (query.v1.evicts) = "hackathons:list*";
+    option (query.v1.evicts) = "hackathon:*";
+    option (query.v1.evicts) = "judging:*:overview";
+  }
+
+  // Register is tRPC hackathon.register: the application, pending until staff
+  // decide. It takes no seat. Refused for a banned address.
+  rpc Register(HackathonServiceRegisterRequest) returns (HackathonServiceRegisterResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "hackathon:*:participants";
+    option (query.v1.evicts) = "hackathon:*:analytics";
+  }
+
+  // GetMyDraft is tRPC hackathon.getMyDraft: the application started and not
+  // yet submitted, for the form to reopen on.
+  rpc GetMyDraft(HackathonServiceGetMyDraftRequest) returns (HackathonServiceGetMyDraftResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // SaveMyDraft is tRPC hackathon.saveMyDraft: the autosave of the form, one
+  // row per person and edition, replaced whole.
+  rpc SaveMyDraft(HackathonServiceSaveMyDraftRequest) returns (HackathonServiceSaveMyDraftResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // WithdrawRegistration is tRPC hackathon.withdrawRegistration. The tRPC
+  // fallback evicted the whole hackathon namespace.
+  rpc WithdrawRegistration(HackathonServiceWithdrawRegistrationRequest) returns (HackathonServiceWithdrawRegistrationResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "hackathon:*";
+  }
+
+  // UpdateMyRegistration is tRPC hackathon.updateMyRegistration: fixes an
+  // application nobody has reviewed yet.
+  rpc UpdateMyRegistration(HackathonServiceUpdateMyRegistrationRequest) returns (HackathonServiceUpdateMyRegistrationResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // ConfirmAttendance is tRPC hackathon.confirmAttendance: an accepted hacker
+  // saying they are coming. Repeating it keeps the first answer.
+  rpc ConfirmAttendance(HackathonServiceConfirmAttendanceRequest) returns (HackathonServiceConfirmAttendanceResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // MyRegistrations is tRPC hackathon.myRegistrations: the caller's
+  // registrations, newest first, with their edition and team.
+  rpc MyRegistrations(HackathonServiceMyRegistrationsRequest) returns (HackathonServiceMyRegistrationsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // GetUpcoming is tRPC hackathon.getUpcoming: the edition the public landing
+  // page is about, or none.
+  rpc GetUpcoming(HackathonServiceGetUpcomingRequest) returns (HackathonServiceGetUpcomingResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // MyInterest is tRPC hackathon.myInterest: whether the caller is on the
+  // interest list of an edition, and what they told us.
+  rpc MyInterest(HackathonServiceMyInterestRequest) returns (HackathonServiceMyInterestResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // RegisterInterest is tRPC hackathon.registerInterest: joins the list, or
+  // edits the caller's entry. Refused for a banned address.
+  rpc RegisterInterest(HackathonServiceRegisterInterestRequest) returns (HackathonServiceRegisterInterestResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "hackathon:*:interest";
+  }
+
+  // WithdrawInterest is tRPC hackathon.withdrawInterest. Leaving twice is not
+  // an error.
+  rpc WithdrawInterest(HackathonServiceWithdrawInterestRequest) returns (HackathonServiceWithdrawInterestResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "hackathon:*:interest";
+  }
+
+  // RegistrationOpenEmailStatus is tRPC hackathon.registrationOpenEmailStatus:
+  // how many on the interest list were told registration opened.
+  rpc RegistrationOpenEmailStatus(HackathonServiceRegistrationOpenEmailStatusRequest) returns (HackathonServiceRegistrationOpenEmailStatusResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // NotifyRegistrationOpen is tRPC hackathon.notifyRegistrationOpen: tells the
+  // interest list, one claimed batch at a time.
+  rpc NotifyRegistrationOpen(HackathonServiceNotifyRegistrationOpenRequest) returns (HackathonServiceNotifyRegistrationOpenResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // ListInterest is tRPC hackathon.listInterest.
+  rpc ListInterest(HackathonServiceListInterestRequest) returns (HackathonServiceListInterestResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // InterestCount is tRPC hackathon.interestCount.
+  rpc InterestCount(HackathonServiceInterestCountRequest) returns (HackathonServiceInterestCountResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+}
+
+// HackathonServicePrize is one prize of an edition.
+message HackathonServicePrize {
+  string place = 1 [(buf.validate.field).string.max_len = 50];
+  double amount = 2 [(buf.validate.field).double.gte = 0];
+  optional string description = 3 [(buf.validate.field).string.max_len = 500];
+}
+
+// HackathonServicePrizes is a list a request may leave out, set or clear. A
+// repeated field cannot tell empty from absent; this message can.
+message HackathonServicePrizes {
+  repeated HackathonServicePrize items = 1 [(buf.validate.field).repeated.max_items = 20];
+}
+
+// HackathonServiceTextList is the same for tracks and challenges.
+message HackathonServiceTextList {
+  repeated string items = 1 [(buf.validate.field).repeated = {
+    max_items: 50
+    items: { string: { max_len: 100 } }
+  }];
+}
+
+// HackathonServiceHackathon is one edition with the seats taken: approved and
+// checked-in participants, counted from their rows.
+message HackathonServiceHackathon {
+  string id = 1;
+  string name = 2;
+  optional string description = 3;
+  optional string location = 4;
+  google.protobuf.Timestamp start_date = 5;
+  google.protobuf.Timestamp end_date = 6;
+  optional google.protobuf.Timestamp registration_deadline = 7;
+  optional google.protobuf.Timestamp hacking_start_time = 8;
+  optional int32 max_participants = 9;
+  string status = 10;
+  repeated HackathonServicePrize prizes = 11;
+  optional string rules = 12;
+  optional string theme = 13;
+  repeated string tracks = 14;
+  repeated string challenges = 15;
+  optional string website_url = 16;
+  bool is_public = 17;
+  bool judging_active = 18;
+  bool store_catalog_visible = 19;
+  bool store_open = 20;
+  optional string store_location = 21;
+  google.protobuf.Timestamp created_at = 22;
+  google.protobuf.Timestamp updated_at = 23;
+  int32 current_participants = 24;
+}
+
+message HackathonServiceListRequest {
+  optional string status = 1 [(buf.validate.field).string = {
+    in: [
+      "draft",
+      "announced",
+      "open",
+      "closed",
+      "in_progress",
+      "completed",
+      "cancelled"
+    ]
+  }];
+  // Only editions that have not started.
+  optional bool upcoming = 2;
+  // Absent is 20.
+  optional int32 limit = 3 [(buf.validate.field).int32 = { gte: 1 lte: 100 }];
+  // Absent is 0.
+  optional int32 offset = 4 [(buf.validate.field).int32.gte = 0];
+}
+
+message HackathonServiceListResponse {
+  repeated HackathonServiceHackathon items = 1;
+}
+
+message HackathonServiceListAllRequest {}
+
+message HackathonServiceListAllResponse {
+  repeated HackathonServiceHackathon items = 1;
+}
+
+message HackathonServiceGetByIdRequest {
+  // A uuid, an exact name (also percent-encoded), or the slug of a name.
+  string id = 1;
+}
+
+// HackathonServiceGetByIdResponse is HackathonServiceHackathon, field for field.
+message HackathonServiceGetByIdResponse {
+  string id = 1;
+  string name = 2;
+  optional string description = 3;
+  optional string location = 4;
+  google.protobuf.Timestamp start_date = 5;
+  google.protobuf.Timestamp end_date = 6;
+  optional google.protobuf.Timestamp registration_deadline = 7;
+  optional google.protobuf.Timestamp hacking_start_time = 8;
+  optional int32 max_participants = 9;
+  string status = 10;
+  repeated HackathonServicePrize prizes = 11;
+  optional string rules = 12;
+  optional string theme = 13;
+  repeated string tracks = 14;
+  repeated string challenges = 15;
+  optional string website_url = 16;
+  bool is_public = 17;
+  bool judging_active = 18;
+  bool store_catalog_visible = 19;
+  bool store_open = 20;
+  optional string store_location = 21;
+  google.protobuf.Timestamp created_at = 22;
+  google.protobuf.Timestamp updated_at = 23;
+  int32 current_participants = 24;
+}
+
+message HackathonServiceCreateRequest {
+  option (buf.validate.message).cel = {
+    id: "hackathon.end_after_start"
+    message: "End date must be after start date"
+    expression: "this.end_date > this.start_date"
+  };
+  option (buf.validate.message).cel = {
+    id: "hackathon.deadline_before_start"
+    message: "Registration deadline must be before or equal to the event start date"
+    expression: "!has(this.registration_deadline) || this.registration_deadline <= this.start_date"
+  };
+  option (buf.validate.message).cel = {
+    id: "hackathon.hacking_within_event"
+    message: "Hacking start time must be within the event window (between start date and end date)"
+    expression: "!has(this.hacking_start_time) || (this.hacking_start_time >= this.start_date && this.hacking_start_time <= this.end_date)"
+  };
+  string name = 1 [(buf.validate.field).string = { min_len: 1 max_len: 200 }];
+  optional string description = 2 [(buf.validate.field).string.max_len = 5000];
+  optional string location = 3 [(buf.validate.field).string.max_len = 500];
+  google.protobuf.Timestamp start_date = 4 [(buf.validate.field).required = true];
+  google.protobuf.Timestamp end_date = 5 [(buf.validate.field).required = true];
+  optional google.protobuf.Timestamp registration_deadline = 6;
+  optional google.protobuf.Timestamp hacking_start_time = 7;
+  optional int32 max_participants = 8 [(buf.validate.field).int32 = { gte: 1 lte: 10000 }];
+  optional HackathonServicePrizes prizes = 9;
+  optional string rules = 10 [(buf.validate.field).string.max_len = 10000];
+  optional string theme = 11 [(buf.validate.field).string.max_len = 200];
+  optional HackathonServiceTextList tracks = 12;
+  optional HackathonServiceTextList challenges = 13;
+  // An absolute URL, at most 500.
+  optional string website_url = 14 [(buf.validate.field).string.max_len = 500];
+  // Draft keeps the edition invisible to participants; announced puts its
+  // landing page and interest list live without opening registration; open lets
+  // them register at once. Absent is draft.
+  optional string status = 15 [(buf.validate.field).string = {
+    in: [
+      "draft",
+      "announced",
+      "open"
+    ]
+  }];
+}
+
+// HackathonServiceCreateResponse is the new edition, without the seat count,
+// which is zero.
+message HackathonServiceCreateResponse {
+  string id = 1;
+  string name = 2;
+  optional string description = 3;
+  optional string location = 4;
+  google.protobuf.Timestamp start_date = 5;
+  google.protobuf.Timestamp end_date = 6;
+  optional google.protobuf.Timestamp registration_deadline = 7;
+  optional google.protobuf.Timestamp hacking_start_time = 8;
+  optional int32 max_participants = 9;
+  string status = 10;
+  repeated HackathonServicePrize prizes = 11;
+  optional string rules = 12;
+  optional string theme = 13;
+  repeated string tracks = 14;
+  repeated string challenges = 15;
+  optional string website_url = 16;
+  bool is_public = 17;
+  bool judging_active = 18;
+  bool store_catalog_visible = 19;
+  bool store_open = 20;
+  optional string store_location = 21;
+  google.protobuf.Timestamp created_at = 22;
+  google.protobuf.Timestamp updated_at = 23;
+}
+
+message HackathonServiceUpdateRequest {
+  option (buf.validate.message).cel = {
+    id: "hackathon.set_and_clear"
+    message: "A field cannot be set and cleared in one update"
+    expression: "!(has(this.registration_deadline) && this.clear_registration_deadline) && !(has(this.hacking_start_time) && this.clear_hacking_start_time) && !(has(this.max_participants) && this.clear_max_participants) && !(has(this.prizes) && this.clear_prizes) && !(has(this.rules) && this.clear_rules) && !(has(this.tracks) && this.clear_tracks) && !(has(this.challenges) && this.clear_challenges) && !(has(this.website_url) && this.clear_website_url)"
+  };
+  string id = 1 [(buf.validate.field).cel = {
+    id: "hackathon.invalid_id"
+    message: "Invalid hackathon ID"
+    expression: "this.matches('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$')"
+  }];
+  optional string name = 2 [(buf.validate.field).string = { min_len: 1 max_len: 200 }];
+  optional string description = 3 [(buf.validate.field).string.max_len = 5000];
+  optional string location = 4 [(buf.validate.field).string.max_len = 500];
+  optional google.protobuf.Timestamp start_date = 5;
+  optional google.protobuf.Timestamp end_date = 6;
+  // A switch sits beside each field that can be emptied: absent leaves the
+  // field alone, the switch clears it. Naming both is refused.
+  optional google.protobuf.Timestamp registration_deadline = 7;
+  bool clear_registration_deadline = 8;
+  optional google.protobuf.Timestamp hacking_start_time = 9;
+  bool clear_hacking_start_time = 10;
+  optional int32 max_participants = 11 [(buf.validate.field).int32 = { gte: 1 lte: 10000 }];
+  bool clear_max_participants = 12;
+  optional string status = 13 [(buf.validate.field).string = {
+    in: [
+      "draft",
+      "announced",
+      "open",
+      "closed",
+      "in_progress",
+      "completed",
+      "cancelled"
+    ]
+  }];
+  optional HackathonServicePrizes prizes = 14;
+  bool clear_prizes = 15;
+  optional string rules = 16 [(buf.validate.field).string.max_len = 10000];
+  bool clear_rules = 17;
+  optional string theme = 18 [(buf.validate.field).string.max_len = 200];
+  optional HackathonServiceTextList tracks = 19;
+  bool clear_tracks = 20;
+  optional HackathonServiceTextList challenges = 21;
+  bool clear_challenges = 22;
+  // An absolute URL, at most 500.
+  optional string website_url = 23 [(buf.validate.field).string.max_len = 500];
+  bool clear_website_url = 24;
+  optional bool is_public = 25;
+}
+
+// HackathonServiceUpdateResponse is the edition as stored, without the seat count.
+message HackathonServiceUpdateResponse {
+  string id = 1;
+  string name = 2;
+  optional string description = 3;
+  optional string location = 4;
+  google.protobuf.Timestamp start_date = 5;
+  google.protobuf.Timestamp end_date = 6;
+  optional google.protobuf.Timestamp registration_deadline = 7;
+  optional google.protobuf.Timestamp hacking_start_time = 8;
+  optional int32 max_participants = 9;
+  string status = 10;
+  repeated HackathonServicePrize prizes = 11;
+  optional string rules = 12;
+  optional string theme = 13;
+  repeated string tracks = 14;
+  repeated string challenges = 15;
+  optional string website_url = 16;
+  bool is_public = 17;
+  bool judging_active = 18;
+  bool store_catalog_visible = 19;
+  bool store_open = 20;
+  optional string store_location = 21;
+  google.protobuf.Timestamp created_at = 22;
+  google.protobuf.Timestamp updated_at = 23;
+}
+
+message HackathonServiceDeleteRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // The edition's own name, typed by the caller.
+  string confirm_name = 2 [(buf.validate.field).string.min_len = 1];
+}
+
+message HackathonServiceDeleteResponse {
+  bool success = 1;
+}
+
+// HackathonServiceRegisterRequest is the application form, answered whole.
+message HackathonServiceRegisterRequest {
+  string hackathon_id = 1 [(buf.validate.field).cel = {
+    id: "hackathon.invalid_id"
+    message: "Invalid hackathon ID"
+    expression: "this.matches('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$')"
+  }];
+  // Personal
+  string first_name = 2 [(buf.validate.field).string = { min_len: 1 max_len: 100 }];
+  string last_name = 3 [(buf.validate.field).string = { min_len: 1 max_len: 100 }];
+  string phone = 4 [(buf.validate.field).string = { min_len: 1 max_len: 30 }];
+  int32 age = 5 [(buf.validate.field).int32 = { gte: 13 lte: 120 }];
+  optional string gender = 6 [(buf.validate.field).string.max_len = 50];
+  optional string pronouns = 7 [(buf.validate.field).string.max_len = 50];
+  optional string race = 8 [(buf.validate.field).string.max_len = 100];
+  optional bool underrepresented = 9;
+  // Academic
+  string school = 10 [(buf.validate.field).string = { min_len: 1 max_len: 300 }];
+  string major = 11 [(buf.validate.field).string = { min_len: 1 max_len: 300 }];
+  // Within a year before and eight years after the current one; checked in the handler.
+  int32 graduation_year = 12;
+  string level_of_study = 13 [(buf.validate.field).string = {
+    in: [
+      "Freshman",
+      "Sophomore",
+      "Junior",
+      "Senior",
+      "Graduate",
+      "PhD",
+      "Other"
+    ]
+  }];
+  string country = 14 [(buf.validate.field).string = { min_len: 1 max_len: 100 }];
+  optional bool first_generation = 15;
+  // Experience
+  optional int32 hackathons_attended = 16 [(buf.validate.field).int32 = { gte: 0 lte: 100 }];
+  // http or https, at most 500. Empty counts as none. Checked in the handler.
+  optional string resume_url = 17;
+  // As resume_url.
+  optional string linkedin_url = 18;
+  // As resume_url.
+  optional string github_url = 19;
+  // Essays are trimmed, then must be present and at most 2000. Checked in the handler.
+  string why_attend = 20;
+  string tech_journey = 21;
+  string helpful_feedback = 22;
+  string dream_build = 23;
+  // Trimmed, present, at most 100. Checked in the handler.
+  string track_interest = 24;
+  string referral_source = 25 [(buf.validate.field).string = {
+    in: [
+      "Instagram",
+      "LinkedIn",
+      "Discord",
+      "A friend",
+      "A professor or class",
+      "DS@GT",
+      "MLH",
+      "Email",
+      "Other"
+    ]
+  }];
+  // Trimmed, at most 2000. Checked in the handler.
+  optional string anything_else = 26;
+  // About you
+  optional bool is_gt_student = 27 [(buf.validate.field).required = true];
+  optional bool is_dsgt_member = 28 [(buf.validate.field).required = true];
+  optional bool attended_hacklytics_before = 29 [(buf.validate.field).required = true];
+  string us_citizen = 30 [(buf.validate.field).string = {
+    in: [
+      "Yes",
+      "No",
+      "Prefer not to say"
+    ]
+  }];
+  // Travel
+  optional bool travel_reimbursement = 31 [(buf.validate.field).required = true];
+  // Trimmed, present, at most 100. Checked in the handler.
+  string travel_from_city = 32;
+  // Trimmed, at most 100. Checked in the handler.
+  optional string travel_from_state = 33;
+  // Trimmed, present, at most 100. Checked in the handler.
+  string travel_from_country = 34;
+  string travel_distance = 35 [(buf.validate.field).string = {
+    in: [
+      "I'm already in Atlanta",
+      "Under 100 miles",
+      "100 to 500 miles",
+      "Over 500 miles",
+      "From outside the U.S."
+    ]
+  }];
+  string travel_method = 36 [(buf.validate.field).string = {
+    in: [
+      "Car",
+      "Bus",
+      "Train",
+      "Plane",
+      "Walk or transit",
+      "Other"
+    ]
+  }];
+  // Just for fun. Trimmed, at most 60. Checked in the handler.
+  optional string favorite_flower = 37;
+  // As favorite_flower.
+  optional string favorite_snack = 38;
+  int32 excitement = 39 [(buf.validate.field).int32 = { gte: 1 lte: 10 }];
+  // Logistics
+  optional string shirt_size = 40 [(buf.validate.field).string = {
+    in: [
+      "XS",
+      "S",
+      "M",
+      "L",
+      "XL",
+      "XXL"
+    ]
+  }];
+  repeated string dietary_restrictions = 41 [(buf.validate.field).repeated = {
+    max_items: 10
+    items: { string: { max_len: 100 } }
+  }];
+  optional string emergency_contact = 42 [(buf.validate.field).string.max_len = 200];
+  optional string emergency_phone = 43 [(buf.validate.field).string.max_len = 20];
+  optional bool needs_hardware = 44;
+  // Asked only for an edition that overlaps Ramadan, so a missing answer is valid.
+  optional string ramadan_fasting = 45 [(buf.validate.field).string = {
+    in: [
+      "Yes",
+      "No",
+      "Prefer not to say"
+    ]
+  }];
+  optional bool mlh_informational_emails = 46;
+  // Consent
+  bool agree_to_code_of_conduct = 47 [(buf.validate.field).cel = {
+    id: "hackathon.agree_to_code_of_conduct"
+    message: "You must agree to the Code of Conduct"
+    expression: "this == true"
+  }];
+  bool mlh_code_of_conduct = 48 [(buf.validate.field).cel = {
+    id: "hackathon.mlh_code_of_conduct"
+    message: "You must agree to the MLH Code of Conduct"
+    expression: "this == true"
+  }];
+  bool mlh_data_sharing = 49 [(buf.validate.field).cel = {
+    id: "hackathon.mlh_data_sharing"
+    message: "You must agree to share your registration with MLH"
+    expression: "this == true"
+  }];
+}
+
+// HackathonServiceUpdateMyRegistrationRequest is the same form without the three consents, which were given at submit and stay as given. Its field numbers are those of HackathonServiceRegisterRequest, and the handler relies on it.
+message HackathonServiceUpdateMyRegistrationRequest {
+  string hackathon_id = 1 [(buf.validate.field).cel = {
+    id: "hackathon.invalid_id"
+    message: "Invalid hackathon ID"
+    expression: "this.matches('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$')"
+  }];
+  // Personal
+  string first_name = 2 [(buf.validate.field).string = { min_len: 1 max_len: 100 }];
+  string last_name = 3 [(buf.validate.field).string = { min_len: 1 max_len: 100 }];
+  string phone = 4 [(buf.validate.field).string = { min_len: 1 max_len: 30 }];
+  int32 age = 5 [(buf.validate.field).int32 = { gte: 13 lte: 120 }];
+  optional string gender = 6 [(buf.validate.field).string.max_len = 50];
+  optional string pronouns = 7 [(buf.validate.field).string.max_len = 50];
+  optional string race = 8 [(buf.validate.field).string.max_len = 100];
+  optional bool underrepresented = 9;
+  // Academic
+  string school = 10 [(buf.validate.field).string = { min_len: 1 max_len: 300 }];
+  string major = 11 [(buf.validate.field).string = { min_len: 1 max_len: 300 }];
+  // Within a year before and eight years after the current one; checked in the handler.
+  int32 graduation_year = 12;
+  string level_of_study = 13 [(buf.validate.field).string = {
+    in: [
+      "Freshman",
+      "Sophomore",
+      "Junior",
+      "Senior",
+      "Graduate",
+      "PhD",
+      "Other"
+    ]
+  }];
+  string country = 14 [(buf.validate.field).string = { min_len: 1 max_len: 100 }];
+  optional bool first_generation = 15;
+  // Experience
+  optional int32 hackathons_attended = 16 [(buf.validate.field).int32 = { gte: 0 lte: 100 }];
+  // http or https, at most 500. Empty counts as none. Checked in the handler.
+  optional string resume_url = 17;
+  // As resume_url.
+  optional string linkedin_url = 18;
+  // As resume_url.
+  optional string github_url = 19;
+  // Essays are trimmed, then must be present and at most 2000. Checked in the handler.
+  string why_attend = 20;
+  string tech_journey = 21;
+  string helpful_feedback = 22;
+  string dream_build = 23;
+  // Trimmed, present, at most 100. Checked in the handler.
+  string track_interest = 24;
+  string referral_source = 25 [(buf.validate.field).string = {
+    in: [
+      "Instagram",
+      "LinkedIn",
+      "Discord",
+      "A friend",
+      "A professor or class",
+      "DS@GT",
+      "MLH",
+      "Email",
+      "Other"
+    ]
+  }];
+  // Trimmed, at most 2000. Checked in the handler.
+  optional string anything_else = 26;
+  // About you
+  optional bool is_gt_student = 27 [(buf.validate.field).required = true];
+  optional bool is_dsgt_member = 28 [(buf.validate.field).required = true];
+  optional bool attended_hacklytics_before = 29 [(buf.validate.field).required = true];
+  string us_citizen = 30 [(buf.validate.field).string = {
+    in: [
+      "Yes",
+      "No",
+      "Prefer not to say"
+    ]
+  }];
+  // Travel
+  optional bool travel_reimbursement = 31 [(buf.validate.field).required = true];
+  // Trimmed, present, at most 100. Checked in the handler.
+  string travel_from_city = 32;
+  // Trimmed, at most 100. Checked in the handler.
+  optional string travel_from_state = 33;
+  // Trimmed, present, at most 100. Checked in the handler.
+  string travel_from_country = 34;
+  string travel_distance = 35 [(buf.validate.field).string = {
+    in: [
+      "I'm already in Atlanta",
+      "Under 100 miles",
+      "100 to 500 miles",
+      "Over 500 miles",
+      "From outside the U.S."
+    ]
+  }];
+  string travel_method = 36 [(buf.validate.field).string = {
+    in: [
+      "Car",
+      "Bus",
+      "Train",
+      "Plane",
+      "Walk or transit",
+      "Other"
+    ]
+  }];
+  // Just for fun. Trimmed, at most 60. Checked in the handler.
+  optional string favorite_flower = 37;
+  // As favorite_flower.
+  optional string favorite_snack = 38;
+  int32 excitement = 39 [(buf.validate.field).int32 = { gte: 1 lte: 10 }];
+  // Logistics
+  optional string shirt_size = 40 [(buf.validate.field).string = {
+    in: [
+      "XS",
+      "S",
+      "M",
+      "L",
+      "XL",
+      "XXL"
+    ]
+  }];
+  repeated string dietary_restrictions = 41 [(buf.validate.field).repeated = {
+    max_items: 10
+    items: { string: { max_len: 100 } }
+  }];
+  optional string emergency_contact = 42 [(buf.validate.field).string.max_len = 200];
+  optional string emergency_phone = 43 [(buf.validate.field).string.max_len = 20];
+  optional bool needs_hardware = 44;
+  // Asked only for an edition that overlaps Ramadan, so a missing answer is valid.
+  optional string ramadan_fasting = 45 [(buf.validate.field).string = {
+    in: [
+      "Yes",
+      "No",
+      "Prefer not to say"
+    ]
+  }];
+  optional bool mlh_informational_emails = 46;
+}
+
+// HackathonServiceRegisterResponse is the new registration, identified.
+message HackathonServiceRegisterResponse {
+  string id = 1;
+  string hackathon_id = 2;
+  string registration_status = 3;
+  google.protobuf.Timestamp registered_at = 4;
+}
+
+// HackathonServiceDraftData is what a saved application may hold. These are
+// the form's own answers as typed, so numbers and yes/no answers are strings,
+// and every one is optional: a draft is whatever the person got to. Exactly the
+// fields the form keeps in its browser draft, and no more. Citizenship and
+// fasting, the three consents, the resume file, and phone, age, gender, race
+// and the emergency contact are left out on purpose: a request that carries
+// them has them dropped, not stored. A new field has to be added here and in
+// the form on purpose.
+message HackathonServiceDraftData {
+  optional string first_name = 1 [(buf.validate.field).string.max_len = 100];
+  optional string last_name = 2 [(buf.validate.field).string.max_len = 100];
+  optional string pronouns = 3 [(buf.validate.field).string.max_len = 50];
+  optional bool underrepresented = 4;
+  optional string school = 5 [(buf.validate.field).string.max_len = 300];
+  optional string major = 6 [(buf.validate.field).string.max_len = 300];
+  optional string graduation_year = 7 [(buf.validate.field).string.max_len = 10];
+  optional string level_of_study = 8 [(buf.validate.field).string.max_len = 100];
+  optional string country = 9 [(buf.validate.field).string.max_len = 100];
+  optional bool first_generation = 10;
+  optional string hackathons_attended = 11 [(buf.validate.field).string.max_len = 10];
+  optional string resume_url = 12 [(buf.validate.field).string.max_len = 500];
+  optional string linkedin_url = 13 [(buf.validate.field).string.max_len = 500];
+  optional string github_url = 14 [(buf.validate.field).string.max_len = 500];
+  optional string why_attend = 15 [(buf.validate.field).string.max_len = 2000];
+  optional string is_gt_student = 16 [(buf.validate.field).string.max_len = 20];
+  optional string is_dsgt_member = 17 [(buf.validate.field).string.max_len = 20];
+  optional string attended_hacklytics_before = 18 [(buf.validate.field).string.max_len = 20];
+  optional string travel_reimbursement = 19 [(buf.validate.field).string.max_len = 20];
+  optional string travel_from_city = 20 [(buf.validate.field).string.max_len = 100];
+  optional string travel_from_state = 21 [(buf.validate.field).string.max_len = 100];
+  optional string travel_from_country = 22 [(buf.validate.field).string.max_len = 100];
+  optional string travel_distance = 23 [(buf.validate.field).string.max_len = 100];
+  optional string travel_method = 24 [(buf.validate.field).string.max_len = 100];
+  optional string tech_journey = 25 [(buf.validate.field).string.max_len = 2000];
+  optional string helpful_feedback = 26 [(buf.validate.field).string.max_len = 2000];
+  optional string track_interest = 27 [(buf.validate.field).string.max_len = 100];
+  optional string dream_build = 28 [(buf.validate.field).string.max_len = 2000];
+  optional string referral_source = 29 [(buf.validate.field).string.max_len = 100];
+  optional string anything_else = 30 [(buf.validate.field).string.max_len = 2000];
+  optional string favorite_flower = 31 [(buf.validate.field).string.max_len = 60];
+  optional string favorite_snack = 32 [(buf.validate.field).string.max_len = 60];
+  optional string excitement = 33 [(buf.validate.field).string.max_len = 10];
+  optional string shirt_size = 34 [(buf.validate.field).string.max_len = 20];
+  // Stored under the key "dietary", as the form names it.
+  repeated string dietary = 35 [(buf.validate.field).repeated = {
+    max_items: 10
+    items: { string: { max_len: 100 } }
+  }];
+  optional bool needs_hardware = 36;
+}
+
+message HackathonServiceDraft {
+  HackathonServiceDraftData data = 1;
+  google.protobuf.Timestamp updated_at = 2;
+}
+
+message HackathonServiceGetMyDraftRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message HackathonServiceGetMyDraftResponse {
+  // Absent when there is none.
+  optional HackathonServiceDraft value = 1;
+}
+
+message HackathonServiceSaveMyDraftRequest {
+  string hackathon_id = 1 [(buf.validate.field).cel = {
+    id: "hackathon.invalid_id"
+    message: "Invalid hackathon ID"
+    expression: "this.matches('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$')"
+  }];
+  // At most 32 KiB as JSON.
+  HackathonServiceDraftData data = 2 [(buf.validate.field).required = true];
+}
+
+message HackathonServiceSaveMyDraftResponse {
+  google.protobuf.Timestamp saved_at = 1;
+}
+
+message HackathonServiceWithdrawRegistrationRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message HackathonServiceWithdrawRegistrationResponse {
+  bool success = 1;
+}
+
+message HackathonServiceUpdateMyRegistrationResponse {
+  bool success = 1;
+}
+
+message HackathonServiceConfirmAttendanceRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message HackathonServiceConfirmAttendanceResponse {
+  google.protobuf.Timestamp confirmed_at = 1;
+}
+
+message HackathonServiceMyRegistrationsRequest {}
+
+message HackathonServiceRegistrationHackathon {
+  string id = 1;
+  string name = 2;
+  optional string description = 3;
+  optional string theme = 4;
+  string status = 5;
+  google.protobuf.Timestamp start_date = 6;
+  google.protobuf.Timestamp end_date = 7;
+  optional google.protobuf.Timestamp registration_deadline = 8;
+}
+
+message HackathonServiceRegistrationTeam {
+  string id = 1;
+  string name = 2;
+  string captain_id = 3;
+  int32 max_members = 4;
+  // Counted from the participant rows.
+  int32 current_members = 5;
+}
+
+// HackathonServiceRegistration is what the portal reads of one registration:
+// the sidebar, dashboard, event pages and submit page. The application itself
+// is not in it.
+message HackathonServiceRegistration {
+  string id = 1;
+  string hackathon_id = 2;
+  string registration_status = 3;
+  optional string team_id = 4;
+  optional google.protobuf.Timestamp attendance_confirmed_at = 5;
+  bool has_submitted_project = 6;
+  HackathonServiceRegistrationHackathon hackathon = 7;
+  optional HackathonServiceRegistrationTeam team = 8;
+}
+
+message HackathonServiceMyRegistrationsResponse {
+  repeated HackathonServiceRegistration items = 1;
+}
+
+message HackathonServiceGetUpcomingRequest {}
+
+// HackathonServiceUpcoming is what the landing page reads.
+message HackathonServiceUpcoming {
+  string id = 1;
+  string name = 2;
+  optional string description = 3;
+  optional string location = 4;
+  google.protobuf.Timestamp start_date = 5;
+  google.protobuf.Timestamp end_date = 6;
+  optional string theme = 7;
+  optional string website_url = 8;
+  // The page shows an interest form or a register button off this.
+  string status = 9;
+  // Exactly what Register accepts: open, and before its deadline.
+  bool registration_open = 10;
+  optional google.protobuf.Timestamp registration_deadline = 11;
+}
+
+message HackathonServiceGetUpcomingResponse {
+  // Absent when nothing is announced.
+  optional HackathonServiceUpcoming value = 1;
+}
+
+message HackathonServiceMyInterestRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message HackathonServiceInterest {
+  string id = 1;
+  string hackathon_id = 2;
+  string user_id = 3;
+  optional string school = 4;
+  optional string country = 5;
+  optional int32 graduation_year = 6;
+  optional string experience = 7;
+  optional google.protobuf.Timestamp registration_open_email_sent_at = 8;
+  optional google.protobuf.Timestamp registration_open_email_claimed_at = 9;
+  optional google.protobuf.Timestamp registration_open_email_failed_at = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+}
+
+message HackathonServiceMyInterestResponse {
+  // Absent when the caller is not on the list.
+  optional HackathonServiceInterest value = 1;
+}
+
+message HackathonServiceRegisterInterestRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // Trimmed, at most 200. Checked in the handler.
+  optional string school = 2;
+  // Free text, not an enum: the hackathon is global. Trimmed, at most 100.
+  optional string country = 3;
+  optional int32 graduation_year = 4 [(buf.validate.field).int32 = { gte: 1900 lte: 2100 }];
+  optional string experience = 5 [(buf.validate.field).string = {
+    in: [
+      "first",
+      "one_or_two",
+      "three_plus"
+    ]
+  }];
+}
+
+message HackathonServiceRegisterInterestResponse {
+  bool on_list = 1;
+}
+
+message HackathonServiceWithdrawInterestRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message HackathonServiceWithdrawInterestResponse {
+  bool on_list = 1;
+}
+
+message HackathonServiceRegistrationOpenEmailStatusRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message HackathonServiceRegistrationOpenEmailStatusResponse {
+  int32 total = 1;
+  int32 sent = 2;
+  int32 failed = 3;
+  int32 pending = 4;
+}
+
+message HackathonServiceNotifyRegistrationOpenRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // Where the button points. Absent is the public funnel page. An http or https
+  // URL of at most 500. Checked in the handler.
+  optional string register_url = 2;
+}
+
+message HackathonServiceNotifyRegistrationOpenResponse {
+  int32 sent = 1;
+  // The addresses the provider rejected.
+  repeated string failed = 2;
+  // The mail account ran out of quota, and the send stopped.
+  bool limited = 3;
+  int32 remaining = 4;
+  bool done = 5;
+}
+
+message HackathonServiceListInterestRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message HackathonServiceInterestPerson {
+  string user_id = 1;
+  optional string name = 2;
+  string email = 3;
+  optional string school = 4;
+  optional string country = 5;
+  optional int32 graduation_year = 6;
+  optional string experience = 7;
+  google.protobuf.Timestamp created_at = 8;
+}
+
+message HackathonServiceListInterestResponse {
+  repeated HackathonServiceInterestPerson items = 1;
+}
+
+message HackathonServiceInterestCountRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message HackathonServiceInterestCountResponse {
+  int32 value = 1;
+}

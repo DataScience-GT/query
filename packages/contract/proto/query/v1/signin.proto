@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+package query.v1;
+
+import "buf/validate/validate.proto";
+import "query/v1/options.proto";
+
+service SignInService {
+  // ClaimPayments links the user's own paid, unlinked payment, found by the
+  // email stored on their account, and grants the membership it paid for. The
+  // Next server calls it after a sign-in, and a failure never blocks the
+  // sign-in.
+  rpc ClaimPayments(SignInServiceClaimPaymentsRequest) returns (SignInServiceClaimPaymentsResponse) {
+    option (query.v1.access) = ACCESS_INTERNAL;
+  }
+}
+
+message SignInServiceClaimPaymentsRequest {
+  string user_id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message SignInServiceClaimPaymentsResponse {
+  bool linked = 1;
+  // Why nothing was linked: no-email, already-linked or no-payment. Empty when
+  // a payment was linked.
+  string reason = 2;
+}

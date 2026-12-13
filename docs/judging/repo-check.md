@@ -2,7 +2,7 @@
 
 A late-push check for judging. When an organiser turns it on for an edition, the app looks at each project's GitHub repo and flags the ones that were pushed to after the submission deadline. An organiser then confirms (disqualifies) or clears each flag. Nothing is disqualified automatically. Back to the [judging overview](./README.md).
 
-The code is `services/judging/repo-check.ts` (the check), `routers/judging/admin/repo-check.ts` (the switch and the decisions) and `RepoCheckSection.tsx` in `sites/mainweb/components/admin/judging/` (the console's Repo check section).
+The code is `apps/api/internal/judging/intake/repocheck.go` and `repochecker.go` (the check), `apps/api/internal/rpc/judgingadmin/repocheck.go` (the switch and the decisions: `GetRepoCheck`, `SetRepoCheck`, `RunRepoCheckNow`, `DecideRepoCheck`, `ReinstateRepoCheck` on `JudgingAdminService`) and `RepoCheckSection.tsx` in `apps/web/components/admin/judging/` (the console's Repo check section).
 
 ## The signal
 
@@ -13,7 +13,7 @@ When `pushed_at` is later than the deadline plus the edition's grace, the projec
 - Commits since the deadline (`GET /repos/{owner}/{repo}/commits?since=...`), the latest 20: sha, first line of the message, author, commit date, link. The commit date is shown for context only. This lists the default branch.
 - Pushes since the deadline from the repo's events (`GET /repos/{owner}/{repo}/events`), the latest 20 PushEvents: time, ref and who pushed. GitHub keeps only recent events.
 
-The deadline is the submission close time, the same one the team submission window uses (`computeSubmissionWindow`: 36 hours after hacking starts). A push exactly on the deadline plus grace is on time.
+The deadline is the submission close time, the same one the team submission window uses (`submissionWindow`, 36 hours after hacking starts, read through `SubmissionDeadline` in `repochecker.go`). A push exactly on the deadline plus grace is on time.
 
 ## Which repo
 
@@ -46,15 +46,15 @@ A project that was decided is not looked at again unless its repo was pushed to 
 
 ## What disqualifying does
 
-It sets `deletedAt` on the judging entry, which is what removing a project does. Everything that already leaves a removed project out follows from that: placements and public results, the unscheduled queue, the judge itinerary, and judge assignment and re-balancing (its saved appointments count as removed, so no judge is assigned and nothing is moved for them). Its evaluations stay, pointing at it. A hacker on that team sees what they see for any removed project and no reason. A portal submission removed this way cannot be resubmitted by its team.
+It sets `deleted_at` on the judging entry, which is what removing a project does. Everything that already leaves a removed project out follows from that: placements and public results, the unscheduled queue, the judge itinerary, and judge assignment and re-balancing (its saved appointments count as removed, so no judge is assigned and nothing is moved for them). Its evaluations stay, pointing at it. A hacker on that team sees what they see for any removed project and no reason. A portal submission removed this way cannot be resubmitted by its team.
 
 Unlike Remove project, it does not require the saved schedule to be dropped first: the board already treats a removed project's appointments as removed.
 
-Reinstating restores only if the project is still deleted with the `deletedAt` the disqualification set (`removed_deleted_at`), so a manual restore followed by another removal is not undone. It clears `deletedAt` through `restoreLockedEntry`, which is also what Restore uses, and so refuses a portal submission whose team withdrew it. It only restores a project the disqualification itself removed (`removed_entry` on the check row); one an organiser had already removed stays removed.
+Reinstating restores only if the project is still deleted with the `deleted_at` the disqualification set (`removed_deleted_at`), so a manual restore followed by another removal is not undone. It clears `deleted_at` through `RestoreLockedEntry`, which is also what Restore uses, and so refuses a portal submission whose team withdrew it. It only restores a project the disqualification itself removed (`removed_entry` on the check row); one an organiser had already removed stays removed.
 
 ## How it runs
 
-There is no background worker, matching the lazy re-balance. `judging.admin.overview`, which the console polls every 10 seconds, calls `repoCheckIfDue` without waiting for it:
+There is no background worker, matching the lazy re-balance. `JudgingAdminService.Overview`, which the console polls every 10 seconds, calls `RepoChecker.IfDue` without waiting for it:
 
 - An in-process throttle allows one attempt per edition every 15 minutes.
 - The attempt claims the run in the database: one update of `judging_config.repo_check_last_run_at`, only if the switch is on, judging is `open` and the last run is older than 15 minutes. Only the instance that wins the claim starts a run, so several instances do not all call GitHub.
@@ -67,7 +67,7 @@ There is no background worker, matching the lazy re-balance. `judging.admin.over
 
 ## GitHub token and rate limits
 
-Set `GITHUB_TOKEN` (optional, any token that can read public repos) for 5000 requests an hour. The console warns while it is missing, and `apphosting.yaml` has the entry commented out until the secret exists. Without it GitHub allows 60 an hour, enough for a small edition. When GitHub answers with its rate limit, or the last response says no requests remain, the run stops: projects not yet checked are recorded as `error` (a decided project keeps its decision) and the next run, 15 minutes later, picks them up.
+Set `GITHUB_TOKEN` (optional, any token that can read public repos) for 5000 requests an hour. The console warns while it is missing. The Go backend reads it through `NewRepoChecker` in `apps/api/internal/rpc/judgingadmin/judgingadmin.go`, and the `deploy-backend` job in `.github/workflows/ci.yml` leaves it out until the secret exists (see [deployment](../operations/deployment.md)). Without it GitHub allows 60 an hour, enough for a small edition. When GitHub answers with its rate limit, or the last response says no requests remain, the run stops: projects not yet checked are recorded as `error` (a decided project keeps its decision) and the next run, 15 minutes later, picks them up.
 
 ## Limits
 

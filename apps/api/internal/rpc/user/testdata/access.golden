@@ -1,0 +1,4 @@
+query.v1.UserService.Me ACCESS_SIGNED_IN read INPUT_UNSPECIFIED evicts=
+query.v1.UserService.GetPortalContext ACCESS_SIGNED_IN read INPUT_UNSPECIFIED evicts=
+query.v1.UserService.UpdateProfile ACCESS_SIGNED_IN write INPUT_UNSPECIFIED evicts=user:*
+query.v1.UserService.UpdateProfileImage ACCESS_SIGNED_IN write INPUT_UPLOAD evicts=user:*

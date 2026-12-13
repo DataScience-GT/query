@@ -5,7 +5,7 @@
 # only a DATABASE_URL change, not a schema-qualified rewrite.
 #
 #   docker compose -f docker/compose.yml up -d
-#   DATABASE_URL=postgresql://postgres:postgres@localhost:5433/neondb pnpm --filter @query/db migrate:push
+#   cd apps/api && DATABASE_URL=postgresql://postgres:postgres@localhost:5433/neondb go run ./cmd/queryctl migrate up
 #
 # Port 5433 on the host so this does not collide with a system Postgres on 5432.
 
@@ -27,7 +27,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql
     healthcheck:
-      # drizzle-kit push against a container that is still booting fails with a
+      # A migration run against a container that is still booting fails with a
       # confusing connection error; wait for Postgres to actually accept queries.
       test: ["CMD-SHELL", "pg_isready -U postgres -d neondb"]
       interval: 5s
@@ -54,7 +54,7 @@ services:
     profiles: ["monitoring"]
     restart: unless-stopped
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
       # 15 days at a 30s interval is a few hundred MB at most for this many
@@ -78,7 +78,7 @@ services:
     restart: unless-stopped
     ports:
       # 3002, not 3001: mainweb's `next dev` already binds 3001.
-      - "3002:3000"
+      - "127.0.0.1:3002:3000"
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: admin
@@ -100,8 +100,8 @@ services:
     profiles: ["monitoring"]
     restart: unless-stopped
     ports:
-      - "8123:8123" # HTTP interface — what the export script and Grafana use
-      - "9000:9000" # native protocol
+      - "127.0.0.1:8123:8123" # HTTP interface — what the export script and Grafana use
+      - "127.0.0.1:9000:9000" # native protocol
     environment:
       CLICKHOUSE_DB: dsgt
       CLICKHOUSE_USER: dsgt

@@ -1,0 +1,182 @@
+/* styles/globals.css — Digital Bloom, redrawn from the globe key art: a flat
+   globe on black with a pale-pink ribbon of cherry blossoms across it.
+   Three colours come off that art (sampled from the PNG): ribbon pink
+   #ffbfcf, sage #96bf98 and the dark navy outline #262731.
+   Pink is the one UI accent and only means "act here"; sage is the soil under
+   the track plants and nothing else; navy is the hairline rule. Colour lives
+   in the flowers, which open in the portal's eight tints (pixel/tints.ts),
+   never in the chrome.
+   The ground is near-black with a cool cast. The light theme keeps the same
+   hues but deepens each one until it reads on a pale ground; the art's own
+   pastels do not.
+   Every text/UI pair below is checked at WCAG AA in both themes.
+
+   This is the site's theme file: the palette and fonts the event kit's
+   components read (docs/apps/event-kit.md lists them), and the pixel flora.
+   The kit owns the structure: the measure, buttons, links, section titles. */
+@import "tailwindcss";
+@import "@query/event-kit/styles.css";
+
+/* Laptop-height screens: the hero tightens so the soil stays in the first view. */
+@custom-variant short (@media (min-width: 1024px) and (max-height: 820px));
+
+@theme inline {
+  /* The font variables are defined in fonts.generated.css. */
+  --font-display: var(--font-silkscreen), ui-monospace, monospace;
+  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Night. On the ground #0e0f13: ink 17.5:1, body 9.8:1, meta 6.5:1 (6.0:1 on
+   raised), bloom pink 12.4:1, sage 9.3:1, UI line 3.3:1. The
+   pink button's label is 12.4:1 on the pink; its pressed state is white on
+   #b03a5f at 5.8:1. The rule (the art's navy) is a hairline, not a boundary
+   anything depends on. */
+:root {
+  --ground: #0e0f13;
+  --raised: #15171d;
+  --ink: #f3f5f8;
+  --ink-2: #b4bac6; /* body */
+  --ink-3: #8f96a5; /* meta: ≥4.5:1 on ground */
+  --rule: #262731;
+
+  --bloom: #ffbfcf;
+  --bloom-hover: #ffd3dd;
+  --bloom-deep: #b03a5f;
+  --on-bloom: #1a0a10;
+  --on-bloom-deep: #ffffff; /* the pressed button's label, in both themes */
+  --sage: #96bf98;
+  --line-border: #5f6577; /* ≥3:1 on ground */
+
+  --logo-tile: #ffffff; /* sponsor logos are drawn for white, in both themes */
+  --badge-edge: transparent;
+
+  --navbar-height: 72px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1); /* the one curve: ease-(--ease) */
+  color-scheme: dark;
+}
+
+/* Day: the same globe with the lights on. A cool paper ground (not cream),
+   near-black ink, and deeper versions of the three art colours, since the
+   art's pastels are too light to read as text on a pale ground. On the ground
+   #f1f4f6: ink 16.9:1, body 8.1:1, meta 5.5:1, bloom 5.7:1, sage 5.1:1,
+   UI line 3.3:1; all of them clear 4.5:1 on raised #fafbfc too.
+   The pink button is white on #b02a5b at 6.3:1. Used when the visitor picks
+   light, or has no choice saved and their system is light. */
+:root[data-theme="light"] {
+  --ground: #f1f4f6;
+  --raised: #fafbfc;
+  --ink: #101318;
+  --ink-2: #424a57;
+  --ink-3: #5b6371; /* meta: ≥4.5:1 on ground */
+  --rule: #d5dbe1;
+
+  --bloom: #b02a5b;
+  --bloom-hover: #98234f;
+  --bloom-deep: #7a1a40;
+  --on-bloom: #ffffff;
+  --sage: #3b7440;
+  --line-border: #7f8794; /* ≥3:1 on ground */
+  --badge-edge: #d5dbe1;
+
+  color-scheme: light;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --ground: #f1f4f6;
+    --raised: #fafbfc;
+    --ink: #101318;
+    --ink-2: #424a57;
+    --ink-3: #5b6371; /* meta: ≥4.5:1 on ground */
+    --rule: #d5dbe1;
+
+    --bloom: #b02a5b;
+    --bloom-hover: #98234f;
+    --bloom-deep: #7a1a40;
+    --on-bloom: #ffffff;
+    --sage: #3b7440;
+    --line-border: #7f8794; /* ≥3:1 on ground */
+    --badge-edge: #d5dbe1;
+
+    color-scheme: light;
+  }
+}
+
+/* ─── Pixel flora ─── */
+.pixelated { image-rendering: pixelated; }
+
+/* ─── The bloom ───────────────────────────────────────────────────────────
+   A blooming flower is two stacked copies of one sprite (see BloomSprite): its
+   stem, and its head in the flower's tint (never grey), which first shows as a
+   small closed bud and then pops open. All of it is hidden until
+   the bed's data-bloom flips to "on" (useBloomInView, or a click that plants
+   a flower), and then plays out once on per-flower delays set inline by
+   BloomSprite:
+
+     --d    stem starts growing (the 80ms left-to-right stagger)
+     --t1   stem done: the bud appears, small
+     --t2   the bud pops open
+
+   Everything steps; nothing fades, and nothing loops. */
+
+.flower-stem { clip-path: inset(100% 0 0 0); }
+.flower-head {
+  visibility: hidden;
+  transform-origin: 50% var(--top);
+}
+
+[data-bloom="on"] .flower-stem {
+  animation: flower-stem var(--grow) steps(var(--rows), end) var(--d) forwards;
+}
+[data-bloom="on"] .flower-head {
+  animation:
+    flower-bud var(--bud) steps(1, end) var(--t1),
+    flower-open 110ms steps(1, end) var(--t2) forwards;
+}
+
+@keyframes flower-stem {
+  from { clip-path: inset(100% 0 0 0); }
+  to   { clip-path: inset(var(--top) 0 0 0); }
+}
+/* The head as a small closed bud, until it opens. */
+@keyframes flower-bud {
+  from, to { visibility: visible; transform: scale(0.6); }
+}
+/* Opens one sprite pixel high, then settles: the "pop". */
+@keyframes flower-open {
+  from { visibility: visible; transform: translateY(calc(var(--px) * -1)); }
+  to   { visibility: visible; transform: none; }
+}
+
+/* Sprites bake their colours, so each plant is drawn twice (night, day) and
+   the theme picks one. Same selectors as the tokens above. Opacity rather than
+   display: display:none would restart the bloom animations on a theme change,
+   and the layers' own visibility keyframes cannot override a parent's
+   opacity. */
+.px-light { opacity: 0; }
+:root[data-theme="light"] .px-dark { opacity: 0; }
+:root[data-theme="light"] .px-light { opacity: 1; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .px-dark { opacity: 0; }
+  :root:not([data-theme="dark"]) .px-light { opacity: 1; }
+}
+
+/* A planted flower past the bed's cap sinks back into the soil, row by row. */
+.flower-wilt { animation: flower-wilt 320ms steps(8, end) forwards; }
+@keyframes flower-wilt {
+  from { clip-path: inset(0); }
+  to   { clip-path: inset(100% 0 0 0); }
+}
+
+/* Reduced motion: every flower is already grown and open.
+   No growth, no bud, no wilt. */
+@media (prefers-reduced-motion: reduce) {
+  .flower-stem,
+  [data-bloom="on"] .flower-stem { clip-path: none; animation: none; }
+  .flower-head,
+  [data-bloom="on"] .flower-head {
+    visibility: visible;
+    transform: none;
+    animation: none;
+  }
+  .flower-wilt { animation: none; }
+}

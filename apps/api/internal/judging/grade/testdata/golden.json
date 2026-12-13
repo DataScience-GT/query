@@ -1,0 +1,803 @@
+{
+ "calibrate": {
+  "strictLenient": {
+   "adjusted": {"general-lenient-0":3.0381657790976875,"general-lenient-1":3.8316411426073116,"general-lenient-10":2.9993430180764937,"general-lenient-11":3.555274815670954,"general-lenient-12":2.186736679020756,"general-lenient-13":2.2495699749982996,"general-lenient-14":2.648009183827316,"general-lenient-15":3.0201389795952363,"general-lenient-16":3.3531938813334023,"general-lenient-17":3.8907792623599295,"general-lenient-18":2.7316026766334587,"general-lenient-19":3.844792305275309,"general-lenient-2":3.8152725783989463,"general-lenient-20":3.3627176130165495,"general-lenient-21":3.235833267543993,"general-lenient-22":4.159577137203275,"general-lenient-23":2.265296402282676,"general-lenient-24":2.9839388040679466,"general-lenient-25":2.0893398219684762,"general-lenient-26":2.329720230659081,"general-lenient-27":2.2440125743065105,"general-lenient-28":3.7589294448758848,"general-lenient-29":3.712193663105908,"general-lenient-3":2.9272394357138927,"general-lenient-30":3.5958994547635044,"general-lenient-31":1.9389944601061782,"general-lenient-32":2.8714685519020513,"general-lenient-33":2.32470612197457,"general-lenient-34":3.2583456104520496,"general-lenient-35":1.915241517208716,"general-lenient-36":2.859268976882433,"general-lenient-37":3.438314528087572,"general-lenient-38":1.9608951307687996,"general-lenient-39":3.754143834322084,"general-lenient-4":3.2313893360194488,"general-lenient-5":2.6689881122092074,"general-lenient-6":3.361046733912902,"general-lenient-7":3.394273016958625,"general-lenient-8":2.02953062930679,"general-lenient-9":2.7791076107818538,"general-strict-0":2.209361836413879,"general-strict-1":2.4433755180272745,"general-strict-10":1.8067991932808898,"general-strict-11":2.599569260604662,"general-strict-12":3.7685061314945805,"general-strict-13":3.2493525145951154,"general-strict-14":2.8385766626213957,"general-strict-15":2.1850156281837165,"general-strict-16":2.6901138019778976,"general-strict-17":3.6535991398012326,"general-strict-18":3.5248096317744095,"general-strict-19":2.950516947354651,"general-strict-2":2.691726727911119,"general-strict-20":3.7240738430746334,"general-strict-21":2.0014990363126515,"general-strict-22":3.2891587528896156,"general-strict-23":1.9605374706314402,"general-strict-24":1.8429011643197004,"general-strict-25":3.6630719273426733,"general-strict-26":3.233981742212491,"general-strict-27":2.961665206303649,"general-strict-28":3.795110331138479,"general-strict-29":2.818686437770317,"general-strict-3":3.737665270597669,"general-strict-30":3.846622155286509,"general-strict-31":3.057512035839542,"general-strict-32":2.0659005492564093,"general-strict-33":3.04021285214788,"general-strict-34":3.0351516765638658,"general-strict-35":2.4091018908456663,"general-strict-36":2.228888176625736,"general-strict-37":3.24183721711536,"general-strict-38":4.026744204682827,"general-strict-39":2.8143386366323093,"general-strict-4":1.8407449058857075,"general-strict-5":3.303268719828795,"general-strict-6":3.349055772775632,"general-strict-7":2.269932626599908,"general-strict-8":2.980379086502295,"general-strict-9":2.037604326247009},
+   "judges": [
+    {
+     "judgeId": "lenient",
+     "challengeId": "general",
+     "evaluations": 40,
+     "offset": 0.7361860536888369,
+     "spread": 0.9596830729084656,
+     "drift": -0.09290265747461682
+    },
+    {
+     "judgeId": "strict",
+     "challengeId": "general",
+     "evaluations": 40,
+     "offset": -0.7361860536888369,
+     "spread": 1.038528724681035,
+     "drift": 0.11177905732263303
+    }
+   ]
+  },
+  "bunched": {
+   "adjusted": {"general-bunched-0":2.986368809985343,"general-bunched-1":3.358387306085165,"general-bunched-10":3.387251483096791,"general-bunched-11":2.5712628446974755,"general-bunched-12":3.876008677591771,"general-bunched-13":2.5907076575132297,"general-bunched-14":3.19443821671462,"general-bunched-15":3.109302262691574,"general-bunched-16":2.031679257697009,"general-bunched-17":3.8930093296759245,"general-bunched-18":2.776714275124456,"general-bunched-19":2.362518649185439,"general-bunched-2":4.00162177586676,"general-bunched-20":3.054223583046275,"general-bunched-21":2.804500620916075,"general-bunched-22":3.2642776010997028,"general-bunched-23":2.9391288611446433,"general-bunched-24":2.691647926095235,"general-bunched-25":2.9282323997012014,"general-bunched-26":3.2037047192462516,"general-bunched-27":2.011924636753353,"general-bunched-28":3.15665295688923,"general-bunched-29":3.1759684668356556,"general-bunched-3":2.4940315526993935,"general-bunched-30":3.511623558706659,"general-bunched-31":2.537596571033322,"general-bunched-32":4.023570783623603,"general-bunched-33":3.787590342138541,"general-bunched-34":3.0113807169336213,"general-bunched-35":3.356888800435646,"general-bunched-36":2.6157440339336167,"general-bunched-37":3.155840030303212,"general-bunched-38":3.0832076597383833,"general-bunched-39":3.162005446435183,"general-bunched-4":3.2898196929452985,"general-bunched-5":2.694697535912233,"general-bunched-6":2.7338934694876107,"general-bunched-7":2.6114199024708062,"general-bunched-8":2.3212696805732795,"general-bunched-9":3.7927778201073896,"general-normal-0":3.6503235153877838,"general-normal-1":3.6917292515166777,"general-normal-10":2.24375303986099,"general-normal-11":3.5947723085750067,"general-normal-12":3.4050783310831165,"general-normal-13":3.2457869193542943,"general-normal-14":3.4293607520662768,"general-normal-15":3.0183385588556924,"general-normal-16":3.4711710869044827,"general-normal-17":2.15362818075569,"general-normal-18":3.428038873202311,"general-normal-19":3.545719237087318,"general-normal-2":2.5335293680172244,"general-normal-20":2.110975425107717,"general-normal-21":3.5722485523428227,"general-normal-22":3.5015637013205985,"general-normal-23":3.042052893967219,"general-normal-24":3.6290594819748385,"general-normal-25":3.3130661650493822,"general-normal-26":1.8815226722173743,"general-normal-27":3.8778281084816872,"general-normal-28":3.5039975980767553,"general-normal-29":2.4075760119937364,"general-normal-3":2.098099977685358,"general-normal-30":2.8783227159876925,"general-normal-31":3.0958702014069766,"general-normal-32":3.127783039945457,"general-normal-33":3.0674683184813,"general-normal-34":3.648077840945095,"general-normal-35":3.0482045627102847,"general-normal-36":3.410354272952418,"general-normal-37":2.4091503805450616,"general-normal-38":3.788287416719084,"general-normal-39":3.153476371534406,"general-normal-4":2.1099157651708533,"general-normal-5":2.22063785155456,"general-normal-6":2.044811713849801,"general-normal-7":2.8378931066488655,"general-normal-8":3.3299295572887146,"general-normal-9":3.232950282794542},
+   "judges": [
+    {
+     "judgeId": "bunched",
+     "challengeId": "general",
+     "evaluations": 40,
+     "offset": -0.027123434117692344,
+     "spread": 0.6018408277863336,
+     "drift": 0.016682152393897975
+    },
+    {
+     "judgeId": "normal",
+     "challengeId": "general",
+     "evaluations": 40,
+     "offset": 0.027123434117692757,
+     "spread": 1.2662444828505766,
+     "drift": 0.14025559712152003
+    }
+   ]
+  },
+  "drifting": {
+   "adjusted": {"general-steady-0":3.4227169730225864,"general-steady-1":1.790569905167779,"general-steady-10":3.138716361159812,"general-steady-11":3.325876730210577,"general-steady-12":2.0998478191104906,"general-steady-13":3.256507879530731,"general-steady-14":2.9022722418874207,"general-steady-15":3.769683619009776,"general-steady-16":3.0230587811131087,"general-steady-17":1.7754325339344135,"general-steady-18":2.7377285478956472,"general-steady-19":3.4158894861743145,"general-steady-2":1.3177214476471257,"general-steady-20":3.7671699121235926,"general-steady-21":2.4534549186497085,"general-steady-22":3.3108701574826798,"general-steady-23":2.219378665462142,"general-steady-24":2.319901162165496,"general-steady-25":2.3955451708734605,"general-steady-26":2.5262450506312066,"general-steady-27":3.707356685859996,"general-steady-28":2.0477610698933653,"general-steady-29":2.6105953462474285,"general-steady-3":2.650826579402411,"general-steady-30":2.689029466536994,"general-steady-31":1.5593764753068273,"general-steady-32":2.628108754332972,"general-steady-33":3.5717096246751057,"general-steady-34":2.164490730524938,"general-steady-35":3.665644659720142,"general-steady-36":2.2365521979534675,"general-steady-37":2.9037083991807355,"general-steady-38":2.4705089632272212,"general-steady-39":3.267572181790863,"general-steady-4":1.3122804647590667,"general-steady-40":2.092180642701514,"general-steady-41":1.4761974033933416,"general-steady-42":3.282248605129693,"general-steady-43":2.263093234870875,"general-steady-44":2.407531071435759,"general-steady-5":2.628982271405635,"general-steady-6":3.2984369606445827,"general-steady-7":2.8890947899521824,"general-steady-8":1.1865457403381523,"general-steady-9":2.5678049193531938,"general-tiring-0":3.2087133946936666,"general-tiring-1":3.974974631951432,"general-tiring-10":3.5738434785079285,"general-tiring-11":1.7778909087135844,"general-tiring-12":2.0480178987393156,"general-tiring-13":2.9284739857868423,"general-tiring-14":3.6720873891950303,"general-tiring-15":3.079717559892596,"general-tiring-16":1.8218140362225315,"general-tiring-17":3.1505967688089895,"general-tiring-18":3.270100424134167,"general-tiring-19":3.3265407926470405,"general-tiring-2":2.9988759522292634,"general-tiring-20":1.5194507824759378,"general-tiring-21":2.580971445131565,"general-tiring-22":3.346216700424948,"general-tiring-23":2.775294902643302,"general-tiring-24":2.9478415885189695,"general-tiring-25":2.775887170528187,"general-tiring-26":2.0235098281262154,"general-tiring-27":2.5189237782154876,"general-tiring-28":1.9177376872818839,"general-tiring-29":3.244140970398796,"general-tiring-3":3.8815829014001952,"general-tiring-30":1.9857919622552793,"general-tiring-31":2.575490684901132,"general-tiring-32":2.5038502720589566,"general-tiring-33":1.6415563517414733,"general-tiring-34":2.079407478884592,"general-tiring-35":1.6603418239361711,"general-tiring-36":2.6261470170757386,"general-tiring-37":2.4092837656193415,"general-tiring-38":2.2828321951240422,"general-tiring-39":1.7310761459787982,"general-tiring-4":1.9896834807843353,"general-tiring-40":1.7073055044229153,"general-tiring-41":1.7166982405202642,"general-tiring-42":2.004320400678628,"general-tiring-43":2.0401229830596144,"general-tiring-44":1.744876448812311,"general-tiring-5":2.497862569481158,"general-tiring-6":4.183849929317681,"general-tiring-7":1.9956361203984556,"general-tiring-8":2.677241126681391,"general-tiring-9":3.5195778235856157},
+   "judges": [
+    {
+     "judgeId": "steady",
+     "challengeId": "general",
+     "evaluations": 45,
+     "offset": 0.4263567472022002,
+     "spread": 0.8804711937896713,
+     "drift": 0.020480002614366243
+    },
+    {
+     "judgeId": "tiring",
+     "challengeId": "general",
+     "evaluations": 45,
+     "offset": -0.4263567472022023,
+     "spread": 1.1051655471156188,
+     "drift": -0.45674324642932473
+    }
+   ]
+  },
+  "flat": {
+   "adjusted": {"general-flat-0":2.9995084664193534,"general-flat-1":2.9995084664193534,"general-flat-10":2.9995084664193534,"general-flat-11":2.9995084664193534,"general-flat-12":2.9995084664193534,"general-flat-13":2.9995084664193534,"general-flat-14":2.9995084664193534,"general-flat-15":2.9995084664193534,"general-flat-16":2.9995084664193534,"general-flat-17":2.9995084664193534,"general-flat-18":2.9995084664193534,"general-flat-19":2.9995084664193534,"general-flat-2":2.9995084664193534,"general-flat-3":2.9995084664193534,"general-flat-4":2.9995084664193534,"general-flat-5":2.9995084664193534,"general-flat-6":2.9995084664193534,"general-flat-7":2.9995084664193534,"general-flat-8":2.9995084664193534,"general-flat-9":2.9995084664193534,"general-varied-0":2.0339937839012805,"general-varied-1":2.727684456531744,"general-varied-10":2.48138712513963,"general-varied-11":3.246601038548381,"general-varied-12":2.95658393014561,"general-varied-13":3.6942472959244657,"general-varied-14":3.480249483425719,"general-varied-15":2.527068493447693,"general-varied-16":2.3700741625357304,"general-varied-17":3.4757682266721224,"general-varied-18":2.9242757752765622,"general-varied-19":2.2675656378352627,"general-varied-2":3.6118014979177526,"general-varied-3":3.904390846590972,"general-varied-4":2.4438834588226688,"general-varied-5":2.5284874074477313,"general-varied-6":3.2785373904960338,"general-varied-7":2.9418417793973384,"general-varied-8":3.8435907775287403,"general-varied-9":3.2473514814522586},
+   "judges": [
+    {
+     "judgeId": "flat",
+     "challengeId": "general",
+     "evaluations": 20,
+     "offset": 0.0005782748007608579,
+     "spread": 0.5,
+     "drift": 0
+    },
+    {
+     "judgeId": "varied",
+     "challengeId": "general",
+     "evaluations": 20,
+     "offset": -0.0005782748007608579,
+     "spread": 1.318625817210073,
+     "drift": -0.010797806702523925
+    }
+   ]
+  },
+  "twoPools": {
+   "adjusted": {"general-lenient-0":2.508582893697209,"general-lenient-1":2.665303209554454,"general-lenient-10":2.9593351919252697,"general-lenient-11":1.748792493850783,"general-lenient-12":3.7699202592625767,"general-lenient-13":3.7057128222509377,"general-lenient-14":3.1451527723633217,"general-lenient-15":2.6985842456134463,"general-lenient-16":2.649623524202033,"general-lenient-17":2.3201484841311744,"general-lenient-18":3.9959949297234716,"general-lenient-19":2.074676751810303,"general-lenient-2":2.5877902163778237,"general-lenient-3":2.2707102402491475,"general-lenient-4":2.3977869968030783,"general-lenient-5":3.5597113602720034,"general-lenient-6":3.390557370437733,"general-lenient-7":3.5515808950070675,"general-lenient-8":3.446876493150074,"general-lenient-9":3.0575427199290877,"general-plain-0":4.046930752217073,"general-plain-1":2.3352764488987505,"general-plain-10":1.8677247263120422,"general-plain-11":3.285092818693186,"general-plain-12":4.031100589834674,"general-plain-13":3.430938783454997,"general-plain-14":2.8132352074593685,"general-plain-15":3.1830653244695872,"general-plain-16":3.08099114779218,"general-plain-17":2.310624862440351,"general-plain-18":2.4534189563250677,"general-plain-19":1.6548924436867338,"general-plain-2":1.932653091773249,"general-plain-3":2.784613633516931,"general-plain-4":3.777930716376238,"general-plain-5":3.6357862488081256,"general-plain-6":2.693093708162425,"general-plain-7":2.904702494843351,"general-plain-8":1.893273555375993,"general-plain-9":1.9340705192480279,"general-strict-0":2.7138838897338666,"general-strict-1":1.8569496239824232,"general-strict-10":4.241353961209578,"general-strict-11":2.197260324512656,"general-strict-12":3.195626072529908,"general-strict-13":2.6017855751598007,"general-strict-14":2.7322079191574447,"general-strict-15":1.9170207529634098,"general-strict-16":3.285829843645307,"general-strict-17":1.8860633263268516,"general-strict-18":2.5154952456294826,"general-strict-19":1.8897025391199052,"general-strict-2":3.4040888687637936,"general-strict-3":1.9437366282149147,"general-strict-4":2.091878169337432,"general-strict-5":2.528128441691528,"general-strict-6":3.6066310298333057,"general-strict-7":3.0049491186495407,"general-strict-8":3.7192037130298066,"general-strict-9":1.8715064751546375,"sponsor-guest-0":1.8586798965932259,"sponsor-guest-1":1.9980904152899166,"sponsor-guest-2":4.044025147678212,"sponsor-guest-3":2.920545658848112,"sponsor-guest-4":3.037396239328838,"sponsor-guest-5":2.5797411279620626,"sponsor-guest-6":4.192435940866099,"sponsor-guest-7":3.1499513774760444,"sponsor-guest-8":2.2955745935597673,"sponsor-guest-9":3.565447465085432,"sponsor-plain-0":3.1552920806869884,"sponsor-plain-1":4.196652858715545,"sponsor-plain-2":3.8165747841603306,"sponsor-plain-3":2.437957211163512,"sponsor-plain-4":3.0196348781629054,"sponsor-plain-5":3.519831052454015,"sponsor-plain-6":2.9266647550454388,"sponsor-plain-7":2.805588920154292,"sponsor-plain-8":2.2544908862919106,"sponsor-plain-9":2.3034977542852033},
+   "judges": [
+    {
+     "judgeId": "lenient",
+     "challengeId": "general",
+     "evaluations": 20,
+     "offset": 0.6755687403632026,
+     "spread": 0.705814592851648,
+     "drift": 0.01743947824545969
+    },
+    {
+     "judgeId": "plain",
+     "challengeId": "general",
+     "evaluations": 20,
+     "offset": 0.1637722725085844,
+     "spread": 1.179703180255405,
+     "drift": -0.07405902801327176
+    },
+    {
+     "judgeId": "strict",
+     "challengeId": "general",
+     "evaluations": 20,
+     "offset": -0.8393410128717885,
+     "spread": 1.0363771952722138,
+     "drift": -0.03583017290090401
+    },
+    {
+     "judgeId": "guest",
+     "challengeId": "sponsor",
+     "evaluations": 10,
+     "offset": -0.12594780221329863,
+     "spread": 1.1411597239731595,
+     "drift": 0
+    },
+    {
+     "judgeId": "plain",
+     "challengeId": "sponsor",
+     "evaluations": 10,
+     "offset": 0.12594780221329932,
+     "spread": 0.815737197614828,
+     "drift": 0
+    }
+   ]
+  },
+  "longDay": {
+   "adjusted": {"general-j0-0":2.617589447658143,"general-j0-1":2.4106286621146564,"general-j0-10":3.219916785238069,"general-j0-11":4.042906227389567,"general-j0-12":2.2325502418408556,"general-j0-13":4.411568883992419,"general-j0-14":2.643030647565555,"general-j0-15":3.6341391836584016,"general-j0-16":3.438555894163528,"general-j0-17":4.027867592845505,"general-j0-18":3.92287979861392,"general-j0-19":3.773468778880237,"general-j0-2":4.2097996556572,"general-j0-20":1.9886523080252907,"general-j0-21":3.189524760730902,"general-j0-22":2.7731405464195236,"general-j0-23":3.438535900580295,"general-j0-24":3.7841695919988654,"general-j0-3":2.8259254296764507,"general-j0-4":3.3512139875852816,"general-j0-5":2.048825903813346,"general-j0-6":2.2904993257224793,"general-j0-7":3.243577574494182,"general-j0-8":3.9339727436739373,"general-j0-9":3.676084589893109,"general-j1-0":2.50448867045006,"general-j1-1":2.375400775123678,"general-j1-10":3.124778214880428,"general-j1-11":3.3133578059061115,"general-j1-12":3.987655443246922,"general-j1-13":2.760170615257204,"general-j1-14":2.4554512247532796,"general-j1-15":2.712135176006192,"general-j1-16":3.365163957316123,"general-j1-17":2.276676130150789,"general-j1-18":2.4181236924418985,"general-j1-19":4.481964938254002,"general-j1-2":2.6896735609829303,"general-j1-20":3.898042198884305,"general-j1-21":3.6013228666925095,"general-j1-22":4.457207945242849,"general-j1-23":4.2549370618246645,"general-j1-24":2.999485454253285,"general-j1-3":3.051332633254473,"general-j1-4":2.50213644864923,"general-j1-5":3.7920592168051304,"general-j1-6":3.7196383313656853,"general-j1-7":2.9797881603544347,"general-j1-8":4.539804992534009,"general-j1-9":2.755416218908459,"general-j10-0":3.0977490104945766,"general-j10-1":4.088779618306023,"general-j10-10":4.354439586916415,"general-j10-11":2.3942686174378234,"general-j10-12":3.0148168613804587,"general-j10-13":3.325909779835405,"general-j10-14":2.594173185105063,"general-j10-15":3.0237736206870824,"general-j10-16":3.9953727485045665,"general-j10-17":4.061804128111756,"general-j10-18":2.836147367590646,"general-j10-19":2.9937624108633076,"general-j10-2":4.426510127310802,"general-j10-20":3.5666717090016076,"general-j10-21":3.7951466624341537,"general-j10-22":4.115136432570656,"general-j10-23":3.4129545005278352,"general-j10-24":2.662896259357873,"general-j10-3":2.244345296757566,"general-j10-4":2.9120521326086366,"general-j10-5":4.029453183583543,"general-j10-6":3.066835070399908,"general-j10-7":1.975204567280393,"general-j10-8":3.38898580334935,"general-j10-9":1.9852939674696872,"general-j11-0":3.003637776543471,"general-j11-1":3.8047178542411424,"general-j11-10":4.668231272467728,"general-j11-11":4.002517914581662,"general-j11-12":2.884530158155355,"general-j11-13":2.1365063166977656,"general-j11-14":2.5998193799661653,"general-j11-15":2.9483278678674774,"general-j11-16":2.591711072025723,"general-j11-17":3.5720555794941453,"general-j11-18":2.860069379723766,"general-j11-19":2.4520961556078253,"general-j11-2":4.028689496153323,"general-j11-20":4.67901647674871,"general-j11-21":3.199640563127684,"general-j11-22":2.916909340654998,"general-j11-23":4.090825476803644,"general-j11-24":3.293495400271545,"general-j11-3":2.99471574591469,"general-j11-4":3.6221397538811244,"general-j11-5":2.391860964166645,"general-j11-6":3.520635394996753,"general-j11-7":3.244722987463467,"general-j11-8":2.3887001547483537,"general-j11-9":2.5902644290669286,"general-j2-0":2.5925611752861,"general-j2-1":4.111610281877668,"general-j2-10":2.5002018004522064,"general-j2-11":3.1398313324770877,"general-j2-12":2.9109692612887845,"general-j2-13":3.9708830020571932,"general-j2-14":2.4597718217820725,"general-j2-15":4.589773905035671,"general-j2-16":3.895534106304296,"general-j2-17":4.009967195087875,"general-j2-18":2.733144495033983,"general-j2-19":2.750504845688134,"general-j2-2":3.4227807940522434,"general-j2-20":2.898867704519694,"general-j2-21":2.1550069587193192,"general-j2-22":3.873123380228905,"general-j2-23":4.319431342497344,"general-j2-24":3.3221512357745766,"general-j2-3":3.1596623141800486,"general-j2-4":1.8590589242295519,"general-j2-5":3.6732640314865233,"general-j2-6":3.9826575875203414,"general-j2-7":3.0985405172833276,"general-j2-8":3.1484533891632553,"general-j2-9":2.6882920576695524,"general-j3-0":2.419040980678778,"general-j3-1":4.513362188896303,"general-j3-10":3.461252966650601,"general-j3-11":3.1988033398626627,"general-j3-12":4.293005947636082,"general-j3-13":2.6037920634016603,"general-j3-14":3.235159921545624,"general-j3-15":2.4849410350618113,"general-j3-16":2.2961865330551197,"general-j3-17":3.7937660631726775,"general-j3-18":3.539468988082145,"general-j3-19":3.9975818748618943,"general-j3-2":3.892555166158287,"general-j3-20":3.181464087989353,"general-j3-21":2.234258630113408,"general-j3-22":2.9759141344834585,"general-j3-23":3.3343619026139626,"general-j3-24":2.5992843425708485,"general-j3-3":2.966633655679703,"general-j3-4":2.594856029375321,"general-j3-5":4.209108377691963,"general-j3-6":3.756960492094854,"general-j3-7":2.996545212771861,"general-j3-8":2.780645775418669,"general-j3-9":3.9821383642443293,"general-j4-0":2.6170597241517313,"general-j4-1":3.1943888179889672,"general-j4-10":3.408471064276463,"general-j4-11":4.1919959169045065,"general-j4-12":2.13783245038875,"general-j4-13":4.361844225348605,"general-j4-14":3.9270625188226127,"general-j4-15":4.510892753613617,"general-j4-16":2.773444555269215,"general-j4-17":3.6978647724078484,"general-j4-18":2.128114538390709,"general-j4-19":2.5304938886303545,"general-j4-2":2.931323592062361,"general-j4-20":3.700676275987593,"general-j4-21":3.386457510028297,"general-j4-22":3.0528377187369236,"general-j4-23":3.536966315640945,"general-j4-24":2.452464041846902,"general-j4-3":4.184145599480876,"general-j4-4":3.2126028410288687,"general-j4-5":3.0750018385052433,"general-j4-6":3.4359836040181824,"general-j4-7":2.309413572769942,"general-j4-8":2.711011620056616,"general-j4-9":3.9367384757052486,"general-j5-0":3.93818168558749,"general-j5-1":2.133602399629476,"general-j5-10":4.135370352735695,"general-j5-11":3.5596707241804255,"general-j5-12":4.170959401076295,"general-j5-13":3.8934460140707383,"general-j5-14":3.614124329522727,"general-j5-15":3.3192105924903523,"general-j5-16":2.3946481727466744,"general-j5-17":3.1997363660534246,"general-j5-18":2.4531389626531555,"general-j5-19":3.939133410411653,"general-j5-2":3.4666776640180137,"general-j5-20":4.157845019024773,"general-j5-21":2.7517533925825806,"general-j5-22":3.796145214726625,"general-j5-23":3.8704127908343233,"general-j5-24":2.2513354238772765,"general-j5-3":1.9581561933721845,"general-j5-4":2.241463505088606,"general-j5-5":2.230693816361947,"general-j5-6":3.1463964901051433,"general-j5-7":3.336150616405069,"general-j5-8":3.7907984560073764,"general-j5-9":3.7368160077019845,"general-j6-0":4.406576562831345,"general-j6-1":4.270089585705276,"general-j6-10":3.4784218505446938,"general-j6-11":3.473304487900826,"general-j6-12":2.4375583557670346,"general-j6-13":2.7256278998608128,"general-j6-14":3.539603954574815,"general-j6-15":3.676665003457,"general-j6-16":2.4870603127260233,"general-j6-17":2.3267247300319607,"general-j6-18":2.612647104331225,"general-j6-19":3.991808832325285,"general-j6-2":2.7155424601115206,"general-j6-20":4.020702071031228,"general-j6-21":3.2655441764138473,"general-j6-22":4.0710144092193215,"general-j6-23":3.052362158340119,"general-j6-24":3.2860997248385226,"general-j6-3":3.91288110754228,"general-j6-4":3.940459921864655,"general-j6-5":2.225050501935379,"general-j6-6":3.063925840056565,"general-j6-7":1.8420951697441104,"general-j6-8":3.4745702336603754,"general-j6-9":3.1970863936381027,"general-j7-0":4.1938639452084585,"general-j7-1":2.5306993877967323,"general-j7-10":3.592595312803142,"general-j7-11":2.8172678672329226,"general-j7-12":4.514273822514805,"general-j7-13":3.2631289545433226,"general-j7-14":2.4075944193070153,"general-j7-15":2.877014615044532,"general-j7-16":2.442322180639425,"general-j7-17":3.9596550828467905,"general-j7-18":2.6798394682349445,"general-j7-19":2.869627143262875,"general-j7-2":2.2980292602125796,"general-j7-20":4.226583218198504,"general-j7-21":2.316589006377105,"general-j7-22":3.0601719150316473,"general-j7-23":4.195395263676581,"general-j7-24":3.3693794099732184,"general-j7-3":3.8518613076457906,"general-j7-4":3.8395237591384688,"general-j7-5":3.6944202841941802,"general-j7-6":2.40899240279562,"general-j7-7":4.203173486742714,"general-j7-8":2.4785613707714984,"general-j7-9":2.918716100793387,"general-j8-0":3.8338748669814935,"general-j8-1":2.588470287008612,"general-j8-10":3.5831489774548975,"general-j8-11":3.1589851843789725,"general-j8-12":4.405779980780723,"general-j8-13":3.089500030176016,"general-j8-14":1.709750937583222,"general-j8-15":4.413129676895935,"general-j8-16":3.196523370516992,"general-j8-17":2.2139201738671828,"general-j8-18":3.2583102350570163,"general-j8-19":3.760705601702861,"general-j8-2":3.7263479504129022,"general-j8-20":3.5492907303824035,"general-j8-21":3.921193441512004,"general-j8-22":3.0899675521935395,"general-j8-23":3.8760574330693713,"general-j8-24":2.9242372961296064,"general-j8-3":3.0707696544047316,"general-j8-4":3.5509578594964033,"general-j8-5":3.863145087248548,"general-j8-6":3.6483468087080477,"general-j8-7":2.7090573834995255,"general-j8-8":2.386818024838798,"general-j8-9":2.5238437461291054,"general-j9-0":2.2535626136536138,"general-j9-1":4.133616210822119,"general-j9-10":2.994558999147254,"general-j9-11":2.8373028592581013,"general-j9-12":3.928986353965551,"general-j9-13":3.662370187660963,"general-j9-14":3.531596450892262,"general-j9-15":3.5526625923694106,"general-j9-16":3.9688279989195756,"general-j9-17":2.2532901443237057,"general-j9-18":3.149729663807515,"general-j9-19":4.25769920486027,"general-j9-2":2.256828189336525,"general-j9-20":3.9976233050141063,"general-j9-21":3.205134273299727,"general-j9-22":2.2966858702994095,"general-j9-23":2.318918953725512,"general-j9-24":4.230406961410387,"general-j9-3":3.939203066016095,"general-j9-4":3.959964418073105,"general-j9-5":2.3024136954821075,"general-j9-6":3.858619617508406,"general-j9-7":3.705023728712951,"general-j9-8":2.6652368261278854,"general-j9-9":2.3911231102081922},
+   "judges": [
+    {
+     "judgeId": "j0",
+     "challengeId": "general",
+     "evaluations": 25,
+     "offset": -0.05770467060568179,
+     "spread": 1.0056039294763002,
+     "drift": 0.08108840639909615
+    },
+    {
+     "judgeId": "j1",
+     "challengeId": "general",
+     "evaluations": 25,
+     "offset": -0.10296573538854065,
+     "spread": 1.0839942723525346,
+     "drift": 0.15740199245154365
+    },
+    {
+     "judgeId": "j10",
+     "challengeId": "general",
+     "evaluations": 25,
+     "offset": 0.02171538712740308,
+     "spread": 1.0625892140689555,
+     "drift": 0.026742113838909995
+    },
+    {
+     "judgeId": "j11",
+     "challengeId": "general",
+     "evaluations": 25,
+     "offset": -0.25272406475572284,
+     "spread": 0.9298882960230517,
+     "drift": -0.0006142334878772152
+    },
+    {
+     "judgeId": "j2",
+     "challengeId": "general",
+     "evaluations": 25,
+     "offset": -0.011660655011157857,
+     "spread": 0.9957775259744309,
+     "drift": 0.0455447528488897
+    },
+    {
+     "judgeId": "j3",
+     "challengeId": "general",
+     "evaluations": 25,
+     "offset": 0.01052626289877615,
+     "spread": 0.7911645383096111,
+     "drift": -0.06852010843575737
+    },
+    {
+     "judgeId": "j4",
+     "challengeId": "general",
+     "evaluations": 25,
+     "offset": 0.031749763449061476,
+     "spread": 0.9166123817736882,
+     "drift": -0.005086629078746118
+    },
+    {
+     "judgeId": "j5",
+     "challengeId": "general",
+     "evaluations": 25,
+     "offset": 0.06947547912723927,
+     "spread": 1.1285006298351037,
+     "drift": 0.08403749109382465
+    },
+    {
+     "judgeId": "j6",
+     "challengeId": "general",
+     "evaluations": 25,
+     "offset": 0.05867997947153401,
+     "spread": 0.9156867333943972,
+     "drift": -0.026833655908788244
+    },
+    {
+     "judgeId": "j7",
+     "challengeId": "general",
+     "evaluations": 25,
+     "offset": -0.10531576012899296,
+     "spread": 1.0824012822120659,
+     "drift": -0.00746680972773778
+    },
+    {
+     "judgeId": "j8",
+     "challengeId": "general",
+     "evaluations": 25,
+     "offset": 0.20018700694062,
+     "spread": 0.799725947172331,
+     "drift": 0.01004430414340401
+    },
+    {
+     "judgeId": "j9",
+     "challengeId": "general",
+     "evaluations": 25,
+     "offset": 0.13803700687545892,
+     "spread": 1.1824596883813943,
+     "drift": 0.03866391192213786
+    }
+   ]
+  }
+ },
+ "placements": {
+  "twoJudges": [
+   {
+    "scope": "overall",
+    "scopeLabel": "Overall",
+    "entryId": "l6",
+    "placement": 1,
+    "score": 4.533333333333333,
+    "rawScore": 4.8,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "overall",
+    "scopeLabel": "Overall",
+    "entryId": "l5",
+    "placement": 2,
+    "score": 4.333333333333333,
+    "rawScore": 4.6,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "overall",
+    "scopeLabel": "Overall",
+    "entryId": "s6",
+    "placement": 3,
+    "score": 4.266666666666667,
+    "rawScore": 4,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "overall",
+    "scopeLabel": "Overall",
+    "entryId": "l4",
+    "placement": 4,
+    "score": 4.133333333333334,
+    "rawScore": 4.4,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "overall",
+    "scopeLabel": "Overall",
+    "entryId": "s5",
+    "placement": 5,
+    "score": 4.066666666666666,
+    "rawScore": 3.8,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "overall",
+    "scopeLabel": "Overall",
+    "entryId": "l3",
+    "placement": 6,
+    "score": 3.9333333333333336,
+    "rawScore": 4.2,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "overall",
+    "scopeLabel": "Overall",
+    "entryId": "s4",
+    "placement": 7,
+    "score": 3.8666666666666667,
+    "rawScore": 3.6,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "overall",
+    "scopeLabel": "Overall",
+    "entryId": "l2",
+    "placement": 8,
+    "score": 3.7333333333333334,
+    "rawScore": 4,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "overall",
+    "scopeLabel": "Overall",
+    "entryId": "s3",
+    "placement": 9,
+    "score": 3.6666666666666665,
+    "rawScore": 3.4,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "overall",
+    "scopeLabel": "Overall",
+    "entryId": "l1",
+    "placement": 10,
+    "score": 3.533333333333333,
+    "rawScore": 3.8,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "overall",
+    "scopeLabel": "Overall",
+    "entryId": "s2",
+    "placement": 11,
+    "score": 3.466666666666667,
+    "rawScore": 3.2,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "overall",
+    "scopeLabel": "Overall",
+    "entryId": "s1",
+    "placement": 12,
+    "score": 3.2666666666666666,
+    "rawScore": 3,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "general",
+    "scopeLabel": "General",
+    "entryId": "l6",
+    "placement": 1,
+    "score": 4.533333333333333,
+    "rawScore": 4.8,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "general",
+    "scopeLabel": "General",
+    "entryId": "l5",
+    "placement": 2,
+    "score": 4.333333333333333,
+    "rawScore": 4.6,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "general",
+    "scopeLabel": "General",
+    "entryId": "s6",
+    "placement": 3,
+    "score": 4.266666666666667,
+    "rawScore": 4,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "general",
+    "scopeLabel": "General",
+    "entryId": "l4",
+    "placement": 4,
+    "score": 4.133333333333334,
+    "rawScore": 4.4,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "general",
+    "scopeLabel": "General",
+    "entryId": "s5",
+    "placement": 5,
+    "score": 4.066666666666666,
+    "rawScore": 3.8,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "general",
+    "scopeLabel": "General",
+    "entryId": "l3",
+    "placement": 6,
+    "score": 3.9333333333333336,
+    "rawScore": 4.2,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "general",
+    "scopeLabel": "General",
+    "entryId": "s4",
+    "placement": 7,
+    "score": 3.8666666666666667,
+    "rawScore": 3.6,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "general",
+    "scopeLabel": "General",
+    "entryId": "l2",
+    "placement": 8,
+    "score": 3.7333333333333334,
+    "rawScore": 4,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "general",
+    "scopeLabel": "General",
+    "entryId": "s3",
+    "placement": 9,
+    "score": 3.6666666666666665,
+    "rawScore": 3.4,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "general",
+    "scopeLabel": "General",
+    "entryId": "l1",
+    "placement": 10,
+    "score": 3.533333333333333,
+    "rawScore": 3.8,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "general",
+    "scopeLabel": "General",
+    "entryId": "s2",
+    "placement": 11,
+    "score": 3.466666666666667,
+    "rawScore": 3.2,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "general",
+    "scopeLabel": "General",
+    "entryId": "s1",
+    "placement": 12,
+    "score": 3.2666666666666666,
+    "rawScore": 3,
+    "evaluationCount": 1
+   }
+  ],
+  "mixed": [
+   {
+    "scope": "overall",
+    "scopeLabel": "Overall",
+    "entryId": "e",
+    "placement": 1,
+    "score": 4.4375,
+    "rawScore": 4.5,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "overall",
+    "scopeLabel": "Overall",
+    "entryId": "c",
+    "placement": 2,
+    "score": 3.8010239852086904,
+    "rawScore": 3.8333333333333335,
+    "evaluationCount": 3
+   },
+   {
+    "scope": "overall",
+    "scopeLabel": "Overall",
+    "entryId": "a",
+    "placement": 3,
+    "score": 3.6029464221745204,
+    "rawScore": 3.75,
+    "evaluationCount": 2
+   },
+   {
+    "scope": "overall",
+    "scopeLabel": "Overall",
+    "entryId": "b",
+    "placement": 4,
+    "score": 3.5935790190235544,
+    "rawScore": 3.5,
+    "evaluationCount": 2
+   },
+   {
+    "scope": "overall",
+    "scopeLabel": "Overall",
+    "entryId": "d",
+    "placement": 5,
+    "score": 2.5352875260085392,
+    "rawScore": 2.5,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "general",
+    "scopeLabel": "General",
+    "entryId": "a",
+    "placement": 1,
+    "score": 4.233333333333333,
+    "rawScore": 4.5,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "general",
+    "scopeLabel": "General",
+    "entryId": "c",
+    "placement": 2,
+    "score": 3.2333333333333334,
+    "rawScore": 3.5,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "general",
+    "scopeLabel": "General",
+    "entryId": "b",
+    "placement": 3,
+    "score": 2.3333333333333335,
+    "rawScore": 2,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "mlh",
+    "scopeLabel": "MLH Challenges",
+    "entryId": "b",
+    "placement": 1,
+    "score": 4.853824704713775,
+    "rawScore": 5,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "mlh",
+    "scopeLabel": "MLH Challenges",
+    "entryId": "c",
+    "placement": 2,
+    "score": 4.107238622292738,
+    "rawScore": 4,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "mlh",
+    "scopeLabel": "MLH Challenges",
+    "entryId": "a",
+    "placement": 3,
+    "score": 2.9725595110157075,
+    "rawScore": 3,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "mlh",
+    "scopeLabel": "MLH Challenges",
+    "entryId": "d",
+    "placement": 4,
+    "score": 2.5352875260085392,
+    "rawScore": 2.5,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "mlh-hosting",
+    "scopeLabel": "Best Hosting",
+    "entryId": "c",
+    "placement": 1,
+    "score": 4.107238622292738,
+    "rawScore": 4,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "mlh-hosting",
+    "scopeLabel": "Best Hosting",
+    "entryId": "a",
+    "placement": 2,
+    "score": 2.9725595110157075,
+    "rawScore": 3,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "mlh-hosting",
+    "scopeLabel": "Best Hosting",
+    "entryId": "d",
+    "placement": 3,
+    "score": 2.5352875260085392,
+    "rawScore": 2.5,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "sponsor",
+    "scopeLabel": "Sponsor Prize",
+    "entryId": "e",
+    "placement": 1,
+    "score": 4.4375,
+    "rawScore": 4.5,
+    "evaluationCount": 1
+   },
+   {
+    "scope": "sponsor",
+    "scopeLabel": "Sponsor Prize",
+    "entryId": "c",
+    "placement": 2,
+    "score": 4.0625,
+    "rawScore": 4,
+    "evaluationCount": 1
+   }
+  ]
+ },
+ "queueOrder": {
+  "j0000000-0000-4000-8000-000000000000": [
+   "e0000019-0000-4000-8000-000000000000",
+   "e0000027-0000-4000-8000-000000000000",
+   "e0000018-0000-4000-8000-000000000000",
+   "e0000003-0000-4000-8000-000000000000",
+   "e0000024-0000-4000-8000-000000000000",
+   "e0000020-0000-4000-8000-000000000000",
+   "e0000023-0000-4000-8000-000000000000",
+   "e0000017-0000-4000-8000-000000000000",
+   "e0000026-0000-4000-8000-000000000000",
+   "e0000010-0000-4000-8000-000000000000",
+   "e0000001-0000-4000-8000-000000000000",
+   "e0000002-0000-4000-8000-000000000000",
+   "e0000011-0000-4000-8000-000000000000",
+   "e0000013-0000-4000-8000-000000000000",
+   "e0000000-0000-4000-8000-000000000000",
+   "e0000021-0000-4000-8000-000000000000",
+   "e0000008-0000-4000-8000-000000000000",
+   "e0000029-0000-4000-8000-000000000000",
+   "e0000028-0000-4000-8000-000000000000",
+   "e0000025-0000-4000-8000-000000000000",
+   "e0000016-0000-4000-8000-000000000000",
+   "e0000005-0000-4000-8000-000000000000",
+   "e0000009-0000-4000-8000-000000000000",
+   "e0000012-0000-4000-8000-000000000000",
+   "e0000007-0000-4000-8000-000000000000",
+   "e0000022-0000-4000-8000-000000000000",
+   "e0000014-0000-4000-8000-000000000000",
+   "e0000015-0000-4000-8000-000000000000",
+   "e0000004-0000-4000-8000-000000000000",
+   "e0000006-0000-4000-8000-000000000000"
+  ],
+  "j0000001-0000-4000-8000-000000000000": [
+   "e0000012-0000-4000-8000-000000000000",
+   "e0000021-0000-4000-8000-000000000000",
+   "e0000019-0000-4000-8000-000000000000",
+   "e0000005-0000-4000-8000-000000000000",
+   "e0000018-0000-4000-8000-000000000000",
+   "e0000028-0000-4000-8000-000000000000",
+   "e0000024-0000-4000-8000-000000000000",
+   "e0000015-0000-4000-8000-000000000000",
+   "e0000008-0000-4000-8000-000000000000",
+   "e0000013-0000-4000-8000-000000000000",
+   "e0000011-0000-4000-8000-000000000000",
+   "e0000007-0000-4000-8000-000000000000",
+   "e0000009-0000-4000-8000-000000000000",
+   "e0000001-0000-4000-8000-000000000000",
+   "e0000025-0000-4000-8000-000000000000",
+   "e0000004-0000-4000-8000-000000000000",
+   "e0000003-0000-4000-8000-000000000000",
+   "e0000010-0000-4000-8000-000000000000",
+   "e0000020-0000-4000-8000-000000000000",
+   "e0000026-0000-4000-8000-000000000000",
+   "e0000022-0000-4000-8000-000000000000",
+   "e0000014-0000-4000-8000-000000000000",
+   "e0000027-0000-4000-8000-000000000000",
+   "e0000023-0000-4000-8000-000000000000",
+   "e0000002-0000-4000-8000-000000000000",
+   "e0000029-0000-4000-8000-000000000000",
+   "e0000000-0000-4000-8000-000000000000",
+   "e0000017-0000-4000-8000-000000000000",
+   "e0000006-0000-4000-8000-000000000000",
+   "e0000016-0000-4000-8000-000000000000"
+  ],
+  "00000000-aaaa-4bbb-8ccc-dddddddddddd": [
+   "e0000003-0000-4000-8000-000000000000",
+   "e0000018-0000-4000-8000-000000000000",
+   "e0000025-0000-4000-8000-000000000000",
+   "e0000016-0000-4000-8000-000000000000",
+   "e0000023-0000-4000-8000-000000000000",
+   "e0000029-0000-4000-8000-000000000000",
+   "e0000021-0000-4000-8000-000000000000",
+   "e0000004-0000-4000-8000-000000000000",
+   "e0000020-0000-4000-8000-000000000000",
+   "e0000028-0000-4000-8000-000000000000",
+   "e0000015-0000-4000-8000-000000000000",
+   "e0000008-0000-4000-8000-000000000000",
+   "e0000014-0000-4000-8000-000000000000",
+   "e0000013-0000-4000-8000-000000000000",
+   "e0000000-0000-4000-8000-000000000000",
+   "e0000007-0000-4000-8000-000000000000",
+   "e0000005-0000-4000-8000-000000000000",
+   "e0000024-0000-4000-8000-000000000000",
+   "e0000017-0000-4000-8000-000000000000",
+   "e0000009-0000-4000-8000-000000000000",
+   "e0000027-0000-4000-8000-000000000000",
+   "e0000026-0000-4000-8000-000000000000",
+   "e0000006-0000-4000-8000-000000000000",
+   "e0000012-0000-4000-8000-000000000000",
+   "e0000002-0000-4000-8000-000000000000",
+   "e0000022-0000-4000-8000-000000000000",
+   "e0000001-0000-4000-8000-000000000000",
+   "e0000010-0000-4000-8000-000000000000",
+   "e0000019-0000-4000-8000-000000000000",
+   "e0000011-0000-4000-8000-000000000000"
+  ]
+ },
+ "formatScore": [
+  {
+   "score": 4,
+   "text": "4.00"
+  },
+  {
+   "score": 3.3333333333333335,
+   "text": "3.33"
+  },
+  {
+   "score": 3.125,
+   "text": "3.13"
+  },
+  {
+   "score": 3.375,
+   "text": "3.38"
+  },
+  {
+   "score": 2.675,
+   "text": "2.67"
+  },
+  {
+   "score": 4.995,
+   "text": "5.00"
+  },
+  {
+   "score": 1.005,
+   "text": "1.00"
+  },
+  {
+   "score": 3.5,
+   "text": "3.50"
+  },
+  {
+   "score": 4.833333333333333,
+   "text": "4.83"
+  },
+  {
+   "score": 2.5,
+   "text": "2.50"
+  },
+  {
+   "score": 0.625,
+   "text": "0.63"
+  },
+  {
+   "score": 4.875,
+   "text": "4.88"
+  },
+  {
+   "score": 3.1249999999999996,
+   "text": "3.12"
+  },
+  {
+   "score": 4.9999999,
+   "text": "5.00"
+  },
+  {
+   "score": 1,
+   "text": "1.00"
+  }
+ ],
+ "queueEntries": [
+  "e0000000-0000-4000-8000-000000000000",
+  "e0000001-0000-4000-8000-000000000000",
+  "e0000002-0000-4000-8000-000000000000",
+  "e0000003-0000-4000-8000-000000000000",
+  "e0000004-0000-4000-8000-000000000000",
+  "e0000005-0000-4000-8000-000000000000",
+  "e0000006-0000-4000-8000-000000000000",
+  "e0000007-0000-4000-8000-000000000000",
+  "e0000008-0000-4000-8000-000000000000",
+  "e0000009-0000-4000-8000-000000000000",
+  "e0000010-0000-4000-8000-000000000000",
+  "e0000011-0000-4000-8000-000000000000",
+  "e0000012-0000-4000-8000-000000000000",
+  "e0000013-0000-4000-8000-000000000000",
+  "e0000014-0000-4000-8000-000000000000",
+  "e0000015-0000-4000-8000-000000000000",
+  "e0000016-0000-4000-8000-000000000000",
+  "e0000017-0000-4000-8000-000000000000",
+  "e0000018-0000-4000-8000-000000000000",
+  "e0000019-0000-4000-8000-000000000000",
+  "e0000020-0000-4000-8000-000000000000",
+  "e0000021-0000-4000-8000-000000000000",
+  "e0000022-0000-4000-8000-000000000000",
+  "e0000023-0000-4000-8000-000000000000",
+  "e0000024-0000-4000-8000-000000000000",
+  "e0000025-0000-4000-8000-000000000000",
+  "e0000026-0000-4000-8000-000000000000",
+  "e0000027-0000-4000-8000-000000000000",
+  "e0000028-0000-4000-8000-000000000000",
+  "e0000029-0000-4000-8000-000000000000"
+ ],
+ "queueChallenge": "c0000000-0000-4000-8000-000000000001",
+ "note": "Outputs of packages/api/src/services/judging/{calibration,placements,queue}.ts (calibrate, computePlacements, queueOrder, formatScore) run under Node 24 on seeded pools (mulberry32, as calibration.test.ts) and fixed fixtures."
+}

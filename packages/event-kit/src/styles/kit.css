@@ -9,7 +9,7 @@
    color tokens; the site owns every value.
 
    Custom properties a site must define, once for night and once for day (see
-   docs/sites/event-kit.md):
+   docs/apps/event-kit.md):
 
      --ground --raised --ink --ink-2 --ink-3 --rule --line-border
      --bloom --bloom-hover --bloom-deep --on-bloom --on-bloom-deep --sage

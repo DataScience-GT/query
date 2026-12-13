@@ -1,0 +1,141 @@
+syntax = "proto3";
+
+package query.v1;
+
+import "buf/validate/validate.proto";
+import "query/v1/options.proto";
+
+// DiscordService is the Discord link as the signed-in person sees it: which
+// roles they hold, the link status, unlink, and the two steps of the OAuth
+// link that the Next routes /api/discord/connect and /api/discord/callback
+// call (they set the cookie and redirect; everything else is here).
+service DiscordService {
+  // MyDiscord is tRPC hackathon.myDiscord. With a hackathon id, that edition;
+  // without one, the newest live edition in which the person holds a role.
+  rpc MyDiscord(DiscordServiceMyDiscordRequest) returns (DiscordServiceMyDiscordResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // UnlinkDiscord is tRPC hackathon.unlinkDiscord: takes the roles back, then
+  // forgets the link. The tRPC fallback evicted the whole hackathon namespace.
+  rpc UnlinkDiscord(DiscordServiceUnlinkDiscordRequest) returns (DiscordServiceUnlinkDiscordResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "hackathon:*";
+  }
+
+  // StartLink is the connect route: it checks that the person holds a role and
+  // answers with the Discord authorize URL and the signed state, or with why
+  // not. It writes nothing.
+  rpc StartLink(DiscordServiceStartLinkRequest) returns (DiscordServiceStartLinkResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // CompleteLink is the callback route: it checks the state against the
+  // caller, exchanges the code, stores the link and publishes the roles.
+  rpc CompleteLink(DiscordServiceCompleteLinkRequest) returns (DiscordServiceCompleteLinkResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+}
+
+// DiscordServiceHackathon is the edition a Discord step is about.
+message DiscordServiceHackathon {
+  string id = 1;
+  string name = 2;
+}
+
+// DiscordServiceRoles are the three roles, held independently.
+message DiscordServiceRoles {
+  // Accepted: approved or checked in.
+  bool hacker = 1;
+  // An approved judge of the edition.
+  bool judge = 2;
+  // Event staff of the volunteer tier, or a volunteer approved for the edition.
+  bool volunteer = 3;
+}
+
+// DiscordServiceBloom is a hacker's flower. `key` is what the database stores,
+// `number` is what Discord's `food_group` metadata carries.
+message DiscordServiceBloom {
+  string key = 1;
+  int32 number = 2;
+  string name = 3;
+}
+
+message DiscordServiceMyDiscordRequest {
+  optional string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message DiscordServiceMyDiscordResponse {
+  // Absent when the person holds nothing the Discord step knows about.
+  optional DiscordServiceHackathon hackathon = 1;
+  // False when the site has no Discord settings, and the feature hides itself.
+  bool enabled = 2;
+  // A role applies and the person may link.
+  bool eligible = 3;
+  DiscordServiceRoles roles = 4;
+  bool linked = 5;
+  optional string username = 6;
+  // A hacker's flower, shown whether or not they link: it is also their meal wave.
+  optional DiscordServiceBloom food_group = 7;
+  bool fasting = 8;
+  bool ramadan_opt_in = 9;
+}
+
+message DiscordServiceUnlinkDiscordRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message DiscordServiceUnlinkDiscordResponse {
+  bool ok = 1;
+}
+
+message DiscordServiceStartLinkRequest {
+  // The edition to link for; absent from Discord's Linked Roles verification URL.
+  optional string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // The Ramadan choice; absent keeps the stored one.
+  optional bool ramadan = 2;
+  // Where to land after success: the server invite, or back in the portal.
+  string then = 3 [(buf.validate.field).string = {
+    in: [
+      "invite",
+      "portal"
+    ]
+  }];
+}
+
+message DiscordServiceStartLinkResponse {
+  // Where to send the browser. Absent when the link is refused.
+  optional string url = 1;
+  // The signed state in `url`, which the route keeps in a cookie.
+  optional string state = 2;
+  // Why the link is refused: rate_limited or not_accepted.
+  optional string reason = 3;
+}
+
+message DiscordServiceCompleteLinkRequest {
+  // The state Discord sent back. Empty counts as missing.
+  string state = 1;
+  string code = 2;
+  // Discord sent an `error` instead of a code: the person said no.
+  bool denied = 3;
+}
+
+message DiscordServiceCompleteLinkResponse {
+  bool ok = 1;
+  // Why the link failed: rate_limited, bad_state, cancelled, not_accepted,
+  // bad_code, discord_denied, discord_error or already_linked.
+  optional string reason = 2;
+  // The edition the person is sent back to; absent when none is known.
+  optional DiscordServiceHackathon hackathon = 3;
+  // The page the role's Discord card lives on: hackathon, judge, scan or volunteer.
+  optional string home = 4;
+  // Seconds Discord asked the person to wait.
+  optional int32 retry_after = 5;
+  // On success: invite or portal.
+  optional string then = 6;
+  optional string username = 7;
+  // On success with then = invite: where the invite goes.
+  optional string invite_url = 8;
+}

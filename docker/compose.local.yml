@@ -1,6 +1,6 @@
 # Self-contained local test environment: a throwaway Postgres and a mail catcher.
 #
-#   pnpm local:up      start both, push the schema, seed fake data
+#   pnpm local:up      start both, apply the migrations, seed fake data
 #   pnpm local:down    stop them (the data survives)
 #
 # Nothing here talks to an outside service. Every message the app sends lands in

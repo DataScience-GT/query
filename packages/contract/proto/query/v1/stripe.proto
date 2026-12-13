@@ -1,0 +1,208 @@
+syntax = "proto3";
+
+package query.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "query/v1/options.proto";
+
+// StripeService takes membership payments and ties a payment to an account. The
+// webhook Stripe calls is a plain route at /webhooks/stripe, not a method here.
+service StripeService {
+  // CreateCheckoutSession is tRPC stripe.createCheckoutSession: a hosted
+  // Checkout Session for a membership, or, in mock mode, a paid membership with
+  // no money moving and the URL to return to. The return URL must be on the
+  // site's own origin.
+  rpc CreateCheckoutSession(StripeServiceCreateCheckoutSessionRequest) returns (StripeServiceCreateCheckoutSessionResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "stripe:*";
+  }
+
+  // CreatePaymentIntent is tRPC stripe.createPaymentIntent: the intent behind
+  // the embedded payment form. A member with a year left buys the bootcamp
+  // alone, decided from their own row and never from the request.
+  rpc CreatePaymentIntent(StripeServiceCreatePaymentIntentRequest) returns (StripeServiceCreatePaymentIntentResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "stripe:*";
+  }
+
+  // ConfirmMembershipAfterPayment is tRPC stripe.confirmMembershipAfterPayment:
+  // checks with Stripe that the caller's own intent succeeded, records the
+  // payment and grants the membership. Safe to repeat.
+  rpc ConfirmMembershipAfterPayment(StripeServiceConfirmMembershipAfterPaymentRequest) returns (StripeServiceConfirmMembershipAfterPaymentResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "stripe:*";
+  }
+
+  // ReconcileMyPayments is tRPC stripe.reconcileMyPayments: asks Stripe for the
+  // caller's succeeded membership intents and records and grants any this app
+  // never saw. Keyed on the intent, so it is safe on every portal load.
+  rpc ReconcileMyPayments(StripeServiceReconcileMyPaymentsRequest) returns (StripeServiceReconcileMyPaymentsResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "stripe:*";
+  }
+
+  // AttemptAutoLink is tRPC stripe.attemptAutoLink: claims a paid payment whose
+  // email is the account's. Once every ten seconds per user.
+  rpc AttemptAutoLink(StripeServiceAttemptAutoLinkRequest) returns (StripeServiceAttemptAutoLinkResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "member:*";
+  }
+
+  // LinkAccount is tRPC stripe.linkAccount: claims a paid payment by the email
+  // used at checkout, which must be the signed-in account's own.
+  rpc LinkAccount(StripeServiceLinkAccountRequest) returns (StripeServiceLinkAccountResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "member:*";
+  }
+
+  // ListUnlinkedPayments is tRPC stripe.listUnlinkedPayments: paid payments
+  // nobody has claimed, newest first, for an officer to attach to an account.
+  rpc ListUnlinkedPayments(StripeServiceListUnlinkedPaymentsRequest) returns (StripeServiceListUnlinkedPaymentsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // LinkPaymentToUser is tRPC stripe.linkPaymentToUser: an officer attaches a
+  // payment to an account whose email differs from the payer's. It is audited.
+  rpc LinkPaymentToUser(StripeServiceLinkPaymentToUserRequest) returns (StripeServiceLinkPaymentToUserResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "stripe:*";
+  }
+
+  // GetLinkedPayment is tRPC stripe.getLinkedPayment: the payment the caller's
+  // account is linked to. The value is absent when there is none.
+  rpc GetLinkedPayment(StripeServiceGetLinkedPaymentRequest) returns (StripeServiceGetLinkedPaymentResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+}
+
+// StripeServiceEntitlement is what a payment bought.
+message StripeServiceEntitlement {
+  // annual or semester.
+  string plan = 1;
+  bool bootcamp = 2;
+  // The payment bought the bootcamp alone, so it must not extend the year.
+  bool add_on_only = 3;
+}
+
+message StripeServiceCreateCheckoutSessionRequest {
+  string return_url = 1 [(buf.validate.field).string.uri = true];
+  bool bootcamp = 2;
+  // Empty is annual.
+  string plan = 3 [(buf.validate.field).string = {
+    in: ["", "annual", "semester"]
+  }];
+}
+
+message StripeServiceCreateCheckoutSessionResponse {
+  // Where to send the buyer. Absent when Stripe gave no URL.
+  optional string url = 1;
+}
+
+message StripeServiceCreatePaymentIntentRequest {
+  bool bootcamp = 1;
+  // Empty is annual.
+  string plan = 2 [(buf.validate.field).string = {
+    in: ["", "annual", "semester"]
+  }];
+}
+
+message StripeServiceCreatePaymentIntentResponse {
+  string client_secret = 1;
+  // The id to confirm with in mock mode, where Stripe holds no intent.
+  optional string mock_payment_intent_id = 2;
+  string publishable_key = 3;
+  bool is_mock = 4;
+  // What was charged, in cents.
+  int32 amount = 5;
+  bool add_on_only = 6;
+}
+
+message StripeServiceConfirmMembershipAfterPaymentRequest {
+  string payment_intent_id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message StripeServiceConfirmMembershipAfterPaymentResponse {
+  bool success = 1;
+}
+
+message StripeServiceReconcileMyPaymentsRequest {}
+
+message StripeServiceReconcileMyPaymentsResponse {
+  // Charges recorded now that this app had never seen, or granted never.
+  int32 recovered = 1;
+}
+
+message StripeServiceAttemptAutoLinkRequest {}
+
+message StripeServiceAttemptAutoLinkResponse {
+  bool success = 1;
+}
+
+message StripeServiceLinkAccountRequest {
+  // Trimmed, then 1 to 100 characters.
+  string first_name = 1;
+  string last_name = 2;
+  string email = 3 [(buf.validate.field).string.max_len = 255];
+}
+
+message StripeServiceLinkAccountResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+message StripeServiceListUnlinkedPaymentsRequest {
+  // Matches the payer's email or name. Trimmed, then up to 200 characters.
+  string query = 1;
+  // 1 to 50, and 20 when absent.
+  optional int32 limit = 2 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 50
+  }];
+  optional int32 offset = 3 [(buf.validate.field).int32.gte = 0];
+}
+
+message StripeServiceListUnlinkedPaymentsResponse {
+  int32 total = 1;
+  repeated StripeServiceUnlinkedPayment items = 2;
+}
+
+message StripeServiceUnlinkedPayment {
+  string id = 1;
+  string customer_email = 2;
+  optional string customer_name = 3;
+  optional int32 amount_total = 4;
+  google.protobuf.Timestamp created_at = 5;
+  // Absent when the amount buys nothing.
+  StripeServiceEntitlement entitlement = 6;
+}
+
+message StripeServiceLinkPaymentToUserRequest {
+  string payment_id = 1 [(buf.validate.field).string.uuid = true];
+  // Exactly one of user_id and email.
+  optional string user_id = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 255
+  }];
+  optional string email = 3 [(buf.validate.field).string.max_len = 255];
+}
+
+message StripeServiceLinkPaymentToUserResponse {
+  bool success = 1;
+  string user_email = 2;
+  StripeServiceEntitlement entitlement = 3;
+}
+
+message StripeServiceGetLinkedPaymentRequest {}
+
+message StripeServiceGetLinkedPaymentResponse {
+  StripeServiceLinkedPayment value = 1;
+}
+
+message StripeServiceLinkedPayment {
+  google.protobuf.Timestamp linked_at = 1;
+  string stripe_email = 2;
+  google.protobuf.Timestamp payment_date = 3;
+}
