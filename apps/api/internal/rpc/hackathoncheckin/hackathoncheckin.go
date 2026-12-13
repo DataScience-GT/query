@@ -43,11 +43,6 @@ func New(db points.Conn, desk *checkin.Desk, rec *audit.Recorder) *Service {
 	return &Service{db: db, desk: desk, audit: rec}
 }
 
-func notFound(message string) *connect.Error { return rpc.Refuse(connect.CodeNotFound, message) }
-func forbidden(message string) *connect.Error {
-	return rpc.Refuse(connect.CodePermissionDenied, message)
-}
-
 func ts(t time.Time) *timestamppb.Timestamp { return timestamppb.New(jstime.Millis(t)) }
 
 // now is the instant a write stamps, as a JavaScript Date held it.
@@ -78,10 +73,10 @@ func text(field, query string, min int) (string, error) {
 }
 
 // event is the event a scoped request names, which another hackathon's event is not.
-func (s *Service) event(ctx context.Context, eventID, hackathonID, missing string) (dbq.HackathonEvent, error) {
+func (s *Service) event(ctx context.Context, eventID, hackathonID string) (dbq.HackathonEvent, error) {
 	e, err := dbq.New(s.db).CheckInEvent(ctx, dbq.CheckInEventParams{ID: eventID, HackathonID: hackathonID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return e, notFound(missing)
+		return e, rpc.NotFound("Event not found.")
 	}
 	return e, err
 }
@@ -90,7 +85,7 @@ func (s *Service) event(ctx context.Context, eventID, hackathonID, missing strin
 func (s *Service) assertEvent(ctx context.Context, eventID, hackathonID string) error {
 	_, err := dbq.New(s.db).CheckInEventInHackathon(ctx, dbq.CheckInEventInHackathonParams{ID: eventID, HackathonID: hackathonID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return notFound("Event not found.")
+		return rpc.NotFound("Event not found.")
 	}
 	return err
 }
@@ -104,7 +99,7 @@ func asEvent(e dbq.HackathonEvent) points.Event {
 // a station left on the wrong event would keep handing out its points.
 func ended(e dbq.HackathonEvent, suffix string) error {
 	if e.EndTime.Before(time.Now()) {
-		return forbidden(e.Name + " has already ended." + suffix)
+		return rpc.Forbidden(e.Name + " has already ended." + suffix)
 	}
 	return nil
 }
@@ -141,7 +136,7 @@ func (s *Service) checkIn(ctx context.Context, hackathonID, eventID, participant
 
 	p, err := q.CheckInParticipant(ctx, dbq.CheckInParticipantParams{ID: participantID, HackathonID: hackathonID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("Participant not found or not registered for this hackathon.")
+		return nil, rpc.NotFound("Participant not found or not registered for this hackathon.")
 	}
 	if err != nil {
 		return nil, err
@@ -154,7 +149,7 @@ func (s *Service) checkIn(ctx context.Context, hackathonID, eventID, participant
 
 	// Pending and waitlisted people are not yet admitted; rejected never are.
 	if p.RegistrationStatus != "approved" && p.RegistrationStatus != "checked_in" {
-		return nil, forbidden(fmt.Sprintf("%s is not accepted for this hackathon (status: %s).", name, p.RegistrationStatus))
+		return nil, rpc.Forbidden(fmt.Sprintf("%s is not accepted for this hackathon (status: %s).", name, p.RegistrationStatus))
 	}
 	// Banning rejects their application, so this only catches a row that predates the ban.
 	banned, err := q.IsHackathonBanned(ctx, strings.ToLower(jstext.Trim(p.Email)))
@@ -162,10 +157,10 @@ func (s *Service) checkIn(ctx context.Context, hackathonID, eventID, participant
 		return nil, err
 	}
 	if banned {
-		return nil, forbidden(name + " is banned from hackathons and can't be checked in.")
+		return nil, rpc.Forbidden(name + " is banned from hackathons and can't be checked in.")
 	}
 
-	e, err := s.event(ctx, eventID, hackathonID, "Event not found.")
+	e, err := s.event(ctx, eventID, hackathonID)
 	if err != nil {
 		return nil, err
 	}
@@ -261,12 +256,12 @@ func (s *Service) ManualEventCheckIn(ctx context.Context, req *connect.Request[q
 	caller := rpc.CallerFrom(ctx)
 	p, err := dbq.New(s.db).CheckInParticipant(ctx, dbq.CheckInParticipantParams{ID: m.ParticipantId, HackathonID: m.HackathonId})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("That person is not registered for this hackathon.")
+		return nil, rpc.NotFound("That person is not registered for this hackathon.")
 	}
 	if err != nil {
 		return nil, err
 	}
-	e, err := s.event(ctx, m.EventId, m.HackathonId, "Event not found.")
+	e, err := s.event(ctx, m.EventId, m.HackathonId)
 	if err != nil {
 		return nil, err
 	}
@@ -275,7 +270,7 @@ func (s *Service) ManualEventCheckIn(ctx context.Context, req *connect.Request[q
 	}
 	name := points.FullName(points.PersonName(p.FirstName, p.LastName, p.AccountName), p.Email)
 	if p.RegistrationStatus != "checked_in" {
-		return nil, forbidden(name + " has not checked in at the registration desk yet. Send them there first.")
+		return nil, rpc.Forbidden(name + " has not checked in at the registration desk yet. Send them there first.")
 	}
 	if err := ended(e, " Credit somebody who was there with a points adjustment."); err != nil {
 		return nil, err
@@ -322,7 +317,7 @@ func (s *Service) RemoveEventAttendance(ctx context.Context, req *connect.Reques
 		return nil, err
 	}
 	if len(deleted) == 0 {
-		return nil, notFound("That participant is not checked into this event.")
+		return nil, rpc.NotFound("That participant is not checked into this event.")
 	}
 
 	// Volunteers reach this, so it is the widest-held destructive action in the
@@ -381,7 +376,7 @@ func (s *Service) SearchEventCheckIn(ctx context.Context, req *connect.Request[q
 	}
 	// Searching by email confirms that an account exists; a read-only QA account has no need.
 	if auth.IsBugTester(rpc.CallerFrom(ctx).Admin.Role) {
-		return nil, forbidden("Event staff access required")
+		return nil, rpc.Forbidden("Event staff access required")
 	}
 	query, err := text("query", m.Query, 1)
 	if err != nil {

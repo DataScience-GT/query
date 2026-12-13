@@ -70,18 +70,12 @@ func badRequest(message string) *connect.Error {
 	return rpc.Refuse(connect.CodeInvalidArgument, message)
 }
 
-func notFound(message string) *connect.Error { return rpc.Refuse(connect.CodeNotFound, message) }
-
 func conflict(message string) *connect.Error {
 	return rpc.Refuse(connect.CodeAlreadyExists, message)
 }
 
 func preconditionFailed(message string) *connect.Error {
 	return rpc.Refuse(connect.CodeFailedPrecondition, message)
-}
-
-func forbidden(message string) *connect.Error {
-	return rpc.Refuse(connect.CodePermissionDenied, message)
 }
 
 // desk is who is at the desk of an edition: a member judge, or the guest the
@@ -122,7 +116,7 @@ func (s *Service) judge(ctx context.Context, h http.Header, hackathonID string, 
 		return nil, rpc.Refuse(connect.CodeUnauthenticated, needsName)
 	}
 	if principal.Kind == judging.KindGuest && !principal.Admitted {
-		return nil, forbidden(judging.GuestNotAdmitted)
+		return nil, rpc.Forbidden(judging.GuestNotAdmitted)
 	}
 	if checkedIn {
 		if err := principal.AssertCheckedIn(); err != nil {

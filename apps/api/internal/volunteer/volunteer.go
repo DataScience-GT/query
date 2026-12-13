@@ -61,12 +61,6 @@ func ApprovedEditions(ctx context.Context, q *dbq.Queries, userID, hackathonID s
 	return q.ApprovedVolunteerEditions(ctx, arg)
 }
 
-// IsApproved reports whether a person has been approved to volunteer at an edition.
-func IsApproved(ctx context.Context, q *dbq.Queries, userID, hackathonID string) (bool, error) {
-	editions, err := ApprovedEditions(ctx, q, userID, hackathonID)
-	return len(editions) > 0, err
-}
-
 // Edition is what decides whether an edition takes, or still allows corrections
 // to, volunteer applications.
 type Edition struct {

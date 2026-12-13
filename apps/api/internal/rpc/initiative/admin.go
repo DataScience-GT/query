@@ -48,7 +48,7 @@ func (s *Service) ReviewProposal(ctx context.Context, req *connect.Request[query
 		q := dbq.New(tx)
 		proposal, err := q.InitiativeByID(ctx, m.Id)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return notFound("Proposal not found.")
+			return rpc.NotFound("Proposal not found.")
 		}
 		if err != nil {
 			return err
@@ -139,7 +139,7 @@ func (s *Service) SetLeader(ctx context.Context, req *connect.Request[queryv1.In
 	m := req.Msg
 	q := dbq.New(s.db)
 	if _, err := q.UserEmailName(ctx, m.UserId); errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("User not found")
+		return nil, rpc.NotFound("User not found")
 	} else if err != nil {
 		return nil, err
 	}

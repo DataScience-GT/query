@@ -73,7 +73,7 @@ func (s *Service) Register(ctx context.Context, req *connect.Request[queryv1.Hac
 		q := dbq.New(tx)
 		h, err := q.GetHackathon(ctx, in.HackathonId)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return notFound("Hackathon not found")
+			return rpc.NotFound("Hackathon not found")
 		}
 		if err != nil {
 			return err
@@ -92,7 +92,7 @@ func (s *Service) Register(ctx context.Context, req *connect.Request[queryv1.Hac
 		// The mirror of a judge being refused when they registered: an approved
 		// judge who also competed could grade their own team.
 		if _, err := q.JudgeIDOf(ctx, dbq.JudgeIDOfParams{HackathonID: in.HackathonId, UserID: userID}); err == nil {
-			return forbidden("You are a judge for this hackathon, so you can't register as a hacker.")
+			return rpc.Forbidden("You are a judge for this hackathon, so you can't register as a hacker.")
 		} else if !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
@@ -178,7 +178,7 @@ func (s *Service) UpdateMyRegistration(ctx context.Context, req *connect.Request
 
 	h, err := s.q.GetHackathon(ctx, in.HackathonId)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("Hackathon not found")
+		return nil, rpc.NotFound("Hackathon not found")
 	}
 	if err != nil {
 		return nil, err
@@ -188,13 +188,13 @@ func (s *Service) UpdateMyRegistration(ctx context.Context, req *connect.Request
 	}
 	p, err := s.q.ParticipantOf(ctx, dbq.ParticipantOfParams{HackathonID: in.HackathonId, UserID: userID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound(msgNotRegistered)
+		return nil, rpc.NotFound(msgNotRegistered)
 	}
 	if err != nil {
 		return nil, err
 	}
 	if p.RegistrationStatus != "pending" {
-		return nil, forbidden("Your application has been reviewed, so it can't be edited.")
+		return nil, rpc.Forbidden("Your application has been reviewed, so it can't be edited.")
 	}
 
 	a.ID, a.UpdatedAt = p.ID, now
@@ -218,7 +218,7 @@ func (s *Service) WithdrawRegistration(ctx context.Context, req *connect.Request
 	hackathonID, userID := req.Msg.HackathonId, rpc.CallerFrom(ctx).ID
 	p, err := s.q.ParticipantOf(ctx, dbq.ParticipantOfParams{HackathonID: hackathonID, UserID: userID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound(msgNotRegistered)
+		return nil, rpc.NotFound(msgNotRegistered)
 	}
 	if err != nil {
 		return nil, err
@@ -230,22 +230,22 @@ func (s *Service) WithdrawRegistration(ctx context.Context, req *connect.Request
 		return nil, err
 	}
 	if discord.IsOverEdition(h.Status) {
-		return nil, forbidden("This hackathon is over, so registrations can't be withdrawn.")
+		return nil, rpc.Forbidden("This hackathon is over, so registrations can't be withdrawn.")
 	}
 	switch {
 	case p.RegistrationStatus == "checked_in":
-		return nil, forbidden("You have already checked in. Ask an organizer if you need to leave the event.")
+		return nil, rpc.Forbidden("You have already checked in. Ask an organizer if you need to leave the event.")
 	case p.RegistrationStatus == "rejected" || p.RegistrationStatus == "waitlisted":
 		// Withdrawing deletes the row, and registering again makes a fresh pending
 		// one that a wave would take. That is a way round a rejection or a
 		// waitlist, so those stay on record until staff act.
-		return nil, forbidden("Your application has been decided, so it can't be withdrawn. Email hello@hacklytics.io if you need help.")
+		return nil, rpc.Forbidden("Your application has been decided, so it can't be withdrawn. Email hello@hacklytics.io if you need help.")
 	case p.TeamID != nil:
-		return nil, forbidden("Leave your team first, then withdraw.")
+		return nil, rpc.Forbidden("Leave your team first, then withdraw.")
 	}
 	_, err = s.q.ProjectOfSubmitter(ctx, dbq.ProjectOfSubmitterParams{HackathonID: hackathonID, SubmittedByID: &p.ID})
 	if err == nil {
-		return nil, forbidden("Withdraw your project first, then your registration.")
+		return nil, rpc.Forbidden("Withdraw your project first, then your registration.")
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
@@ -289,7 +289,7 @@ func (s *Service) ConfirmAttendance(ctx context.Context, req *connect.Request[qu
 	userID := rpc.CallerFrom(ctx).ID
 	p, err := s.q.ParticipantOf(ctx, dbq.ParticipantOfParams{HackathonID: req.Msg.HackathonId, UserID: userID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound(msgNotRegistered)
+		return nil, rpc.NotFound(msgNotRegistered)
 	}
 	if err != nil {
 		return nil, err
@@ -297,7 +297,7 @@ func (s *Service) ConfirmAttendance(ctx context.Context, req *connect.Request[qu
 	// checked_in is accepted too: a door scan landing before a stale tab's click
 	// should not read as an error.
 	if !discord.IsAcceptedHacker(p.RegistrationStatus) {
-		return nil, forbidden("Only accepted hackers can confirm they are coming.")
+		return nil, rpc.Forbidden("Only accepted hackers can confirm they are coming.")
 	}
 	if p.AttendanceConfirmedAt != nil {
 		return connect.NewResponse(&queryv1.HackathonServiceConfirmAttendanceResponse{ConfirmedAt: ts(*p.AttendanceConfirmedAt)}), nil

@@ -76,13 +76,6 @@ export function walk(dir: string, keep: (file: string) => boolean): string[] {
   return out;
 }
 
-/** 1-based line of a character offset. */
-export const lineAt = (text: string, offset: number) => {
-  let line = 1;
-  for (let i = 0; i < offset; i++) if (text.charCodeAt(i) === 10) line++;
-  return line;
-};
-
 // A `/` starts a regex literal, not a division, after an operator or opening
 // bracket. A heuristic, and enough for this repo's source.
 function regexAllowedBefore(text: string, i: number): boolean {
@@ -97,7 +90,7 @@ function regexAllowedBefore(text: string, i: number): boolean {
 
 // Index just past the string, template or comment starting at `i`, or `i`
 // itself when none starts there.
-export function skipLiteral(text: string, i: number): number {
+function skipLiteral(text: string, i: number): number {
   const c = text[i];
   if (c === "/" && text[i + 1] === "/") {
     const end = text.indexOf("\n", i);

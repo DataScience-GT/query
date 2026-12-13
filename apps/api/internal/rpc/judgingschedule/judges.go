@@ -114,7 +114,7 @@ func (s *Service) rebalance(ctx context.Context, hackathonID string, now time.Ti
 			return err
 		}
 		changed = len(changes)
-		return dbq.New(tx).ScheduleRebalanced(ctx, dbq.ScheduleRebalancedParams{At: &now, Changed: n32(changed), ID: b.schedule.ID})
+		return dbq.New(tx).ScheduleRebalanced(ctx, dbq.ScheduleRebalancedParams{At: &now, Changed: rpc.N32(changed), ID: b.schedule.ID})
 	})
 	if err != nil || changed == 0 {
 		return err
@@ -226,7 +226,7 @@ func (s *Service) AssignJudges(ctx context.Context, req *connect.Request[queryv1
 		present.plan = b.judgePlan(present)
 		summary := present.boardJudging(b, now)
 		out = &queryv1.JudgingScheduleServiceAssignJudgesResponse{
-			Solver: solver, Changed: n32(len(changes)), Kept: n32(len(j.plan.Keep)),
+			Solver: solver, Changed: rpc.N32(len(changes)), Kept: rpc.N32(len(j.plan.Keep)),
 			Assigned: summary.Assigned, Unassigned: summary.Unassigned, Warnings: summary.Warnings,
 		}
 		return nil
@@ -289,7 +289,7 @@ func (s *Service) JudgeChoices(ctx context.Context, req *connect.Request[queryv1
 	}}
 	for _, c := range schedule.JudgeChoices(j.roster, *saved, j.saved) {
 		choice := &queryv1.JudgingScheduleServiceJudgeChoice{
-			JudgeId: c.JudgeID, Name: nameOf(j.roster, c.JudgeID), Kind: kinds[c.JudgeID], Load: n32(loads[c.JudgeID]), Booked: c.BookedWith != nil,
+			JudgeId: c.JudgeID, Name: nameOf(j.roster, c.JudgeID), Kind: kinds[c.JudgeID], Load: rpc.N32(loads[c.JudgeID]), Booked: c.BookedWith != nil,
 		}
 		if c.BookedWith != nil {
 			if title, ok := titles[*c.BookedWith]; ok {
@@ -351,7 +351,7 @@ func (s *Service) SetAssignedJudge(ctx context.Context, req *connect.Request[que
 		if m.JudgeId != nil {
 			i := slices.IndexFunc(j.roster.Judges, func(judge schedule.JudgeInput) bool { return judge.ID == *m.JudgeId })
 			if i < 0 {
-				return notFound("That judge cannot be assigned. A guest judge needs a room or table of their own.")
+				return rpc.NotFound("That judge cannot be assigned. A guest judge needs a room or table of their own.")
 			}
 			judge := j.roster.Judges[i]
 			name, ok := j.roster.Names[judge.ID]

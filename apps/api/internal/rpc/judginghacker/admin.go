@@ -15,6 +15,7 @@ import (
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/judging"
 	"github.com/DataScience-GT/query/apps/api/internal/mail"
+	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 )
 
 // ClaimOverview is the officer view of claims: every project's team list with who
@@ -66,10 +67,10 @@ func (s *Service) ClaimOverview(ctx context.Context, req *connect.Request[queryv
 		p.entry.Members = append(p.entry.Members, member)
 	}
 
-	summary := &queryv1.JudgingHackerServiceClaimSummary{Projects: n32(len(projects))}
+	summary := &queryv1.JudgingHackerServiceClaimSummary{Projects: rpc.N32(len(projects))}
 	res := &queryv1.JudgingHackerServiceClaimOverviewResponse{ClaimsStartedAt: tsp(config.ClaimsStartedAt), LinksExpireAt: ts(hackathon.EndDate), Summary: summary}
 	for _, p := range projects {
-		size := judging.TeamSize(p.participantCount, n32(len(p.entry.Members)))
+		size := judging.TeamSize(p.participantCount, rpc.N32(len(p.entry.Members)))
 		p.entry.TeamSize, p.entry.TeamTooLarge = size, size > judging.MaxTeamSize
 		if p.entry.TeamTooLarge {
 			summary.TeamsTooLarge++

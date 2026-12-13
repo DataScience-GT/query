@@ -123,7 +123,7 @@ const defaultAudience = (status: string): Audience =>
 
 /**
  * What the message will look like in an inbox, before anything is sent. The
- * email's own shell (packages/auth/src/email.ts) is not exported, so this
+ * email's own shell (apps/api/internal/mail/shell.go) is in Go, so this
  * mirrors it: same palette, the body split on blank lines into paragraphs,
  * single line breaks kept, and the button only when it has a label and a link.
  * React escapes the text the way the email does, so markup typed into the box

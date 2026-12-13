@@ -91,7 +91,7 @@ func (s *Service) List(ctx context.Context, req *connect.Request[queryv1.Judging
 		}
 		scope.Placements = append(scope.Placements, &queryv1.JudgingResultsServicePlacement{
 			Id: r.ID, EntryId: r.EntryID, Title: r.Title, Placement: r.Placement, Score: r.Score, RawScore: r.RawScore,
-			EvaluationCount: r.EvaluationCount, Withdrawn: r.DeletedAt != nil, OpenCheckInFlags: n32(open),
+			EvaluationCount: r.EvaluationCount, Withdrawn: r.DeletedAt != nil, OpenCheckInFlags: rpc.N32(open),
 			PrizeIneligible: r.PrizeIneligibleAt != nil,
 		})
 	}
@@ -196,7 +196,7 @@ func (s *Service) judgeCalibrations(ctx context.Context, hackathonID string) ([]
 				continue
 			}
 			row.Judges = append(row.Judges, &queryv1.JudgingResultsServiceCalibrationJudge{
-				JudgeId: c.JudgeID, JudgeName: judge.DisplayName, Kind: judge.Kind, Grades: n32(c.Evaluations),
+				JudgeId: c.JudgeID, JudgeName: judge.DisplayName, Kind: judge.Kind, Grades: rpc.N32(c.Evaluations),
 				Offset: round2(c.Offset), Spread: round2(c.Spread), Drift: round2(c.Drift),
 			})
 		}

@@ -37,8 +37,6 @@ type Service struct{ q *dbq.Queries }
 // New reads and writes through db.
 func New(db dbq.DBTX) *Service { return &Service{q: dbq.New(db)} }
 
-func notFound(message string) error { return rpc.Refuse(connect.CodeNotFound, message) }
-
 func workshopMessage(w dbq.BootcampWorkshop) *queryv1.BootcampServiceWorkshop {
 	return &queryv1.BootcampServiceWorkshop{
 		Id: w.ID, Term: w.Term, Week: w.Week, Title: w.Title,
@@ -285,7 +283,7 @@ func (s *Service) UpdateWorkshop(ctx context.Context, req *connect.Request[query
 		return nil, rpc.Refuse(connect.CodeAlreadyExists, "Another workshop row already uses that week.")
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("Workshop not found")
+		return nil, rpc.NotFound("Workshop not found")
 	}
 	if err != nil {
 		return nil, err
@@ -312,7 +310,7 @@ func (s *Service) UpsertSession(ctx context.Context, req *connect.Request[queryv
 	}
 	workshop, err := s.q.WorkshopByID(ctx, m.WorkshopId)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("Workshop not found")
+		return nil, rpc.NotFound("Workshop not found")
 	}
 	if err != nil {
 		return nil, err
@@ -349,7 +347,7 @@ func (s *Service) UpsertSession(ctx context.Context, req *connect.Request[queryv
 func (s *Service) SetPublished(ctx context.Context, req *connect.Request[queryv1.BootcampServiceSetPublishedRequest]) (*connect.Response[queryv1.BootcampServiceSetPublishedResponse], error) {
 	updated, err := s.q.SetPublished(ctx, dbq.SetPublishedParams{ID: req.Msg.WorkshopId, IsPublished: req.Msg.IsPublished, UpdatedAt: jstime.Millis(time.Now())})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("Workshop not found")
+		return nil, rpc.NotFound("Workshop not found")
 	}
 	if err != nil {
 		return nil, err

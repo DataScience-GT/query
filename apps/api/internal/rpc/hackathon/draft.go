@@ -86,7 +86,7 @@ func (s *Service) SaveMyDraft(ctx context.Context, req *connect.Request[queryv1.
 
 	h, err := s.q.GetHackathon(ctx, hackathonID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("Hackathon not found")
+		return nil, rpc.NotFound("Hackathon not found")
 	}
 	if err != nil {
 		return nil, err

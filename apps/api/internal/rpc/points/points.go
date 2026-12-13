@@ -34,17 +34,11 @@ func New(db initiative.DB, desk *checkin.Desk, rec *audit.Recorder) *Service {
 	return &Service{db: db, desk: desk, rec: rec}
 }
 
-func refuse(code connect.Code, message string) *connect.Error { return rpc.Refuse(code, message) }
-
-func notFound(message string) *connect.Error { return refuse(connect.CodeNotFound, message) }
-
-func conflict(message string) *connect.Error { return refuse(connect.CodeAlreadyExists, message) }
+func conflict(message string) *connect.Error { return rpc.Refuse(connect.CodeAlreadyExists, message) }
 
 func preconditionFailed(message string) *connect.Error {
-	return refuse(connect.CodeFailedPrecondition, message)
+	return rpc.Refuse(connect.CodeFailedPrecondition, message)
 }
-
-func forbidden(message string) *connect.Error { return refuse(connect.CodePermissionDenied, message) }
 
 func ts(t time.Time) *timestamppb.Timestamp { return timestamppb.New(jstime.Millis(t)) }
 

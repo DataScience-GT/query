@@ -30,7 +30,7 @@ type choice struct {
 func (c choice) message() *queryv1.JudgingScheduleServiceChoice {
 	return &queryv1.JudgingScheduleServiceChoice{
 		RoomId: c.roomID, RoomName: c.roomName, BuildingName: c.buildingName,
-		StartsAt: ts(c.StartsAt), DeadlineAt: ts(c.DeadlineAt), EndsAt: ts(c.EndsAt), ReducedBreaks: n32(c.reducedBreaks),
+		StartsAt: ts(c.StartsAt), DeadlineAt: ts(c.DeadlineAt), EndsAt: ts(c.EndsAt), ReducedBreaks: rpc.N32(c.reducedBreaks),
 	}
 }
 
@@ -188,7 +188,7 @@ func (s *Service) Move(ctx context.Context, req *connect.Request[queryv1.Judging
 		}
 		out = &queryv1.JudgingScheduleServiceMoveResponse{
 			AppointmentId: a.ID, Revision: revision, FromRoomId: a.RoomID, FromStartsAt: ts(a.StartsAt), ToRoomId: picked.roomID, ToStartsAt: ts(picked.StartsAt),
-			ReducedBreaks: n32(picked.reducedBreaks), ClearedJudgeId: cleared,
+			ReducedBreaks: rpc.N32(picked.reducedBreaks), ClearedJudgeId: cleared,
 		}
 		return nil
 	})
@@ -231,7 +231,7 @@ func (b *board) assertAssignable(task schedule.TaskRef) error {
 	}
 	key := schedule.TaskKey(task.EntryID, task.ChallengeID)
 	if !b.planned()[key] {
-		return notFound("That project is not entered in a scheduled challenge, so it has nothing to book.")
+		return rpc.NotFound("That project is not entered in a scheduled challenge, so it has nothing to book.")
 	}
 	for _, a := range b.appointments {
 		if schedule.TaskKey(a.EntryID, a.ChallengeID) == key {
@@ -285,7 +285,7 @@ func (s *Service) Assign(ctx context.Context, req *connect.Request[queryv1.Judgi
 			return err
 		}
 		out = &queryv1.JudgingScheduleServiceAssignResponse{
-			AppointmentId: id, EntryId: m.EntryId, ChallengeId: m.ChallengeId, RoomId: picked.roomID, StartsAt: ts(picked.StartsAt), ReducedBreaks: n32(picked.reducedBreaks),
+			AppointmentId: id, EntryId: m.EntryId, ChallengeId: m.ChallengeId, RoomId: picked.roomID, StartsAt: ts(picked.StartsAt), ReducedBreaks: rpc.N32(picked.reducedBreaks),
 		}
 		return nil
 	})

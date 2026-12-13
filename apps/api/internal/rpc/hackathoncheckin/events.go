@@ -34,7 +34,7 @@ const scheduleTTL = time.Minute
 func (s *Service) assertVisible(ctx context.Context, hackathonID string) error {
 	status, err := dbq.New(s.db).CheckInHackathonStatus(ctx, hackathonID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return notFound("Hackathon not found")
+		return rpc.NotFound("Hackathon not found")
 	}
 	if err != nil {
 		return err
@@ -47,7 +47,7 @@ func (s *Service) assertVisible(ctx context.Context, hackathonID string) error {
 		return err
 	}
 	if !staff {
-		return notFound("Hackathon not found")
+		return rpc.NotFound("Hackathon not found")
 	}
 	return nil
 }
@@ -129,7 +129,7 @@ func (s *Service) CreateEvent(ctx context.Context, req *connect.Request[queryv1.
 	m := req.Msg
 	q := dbq.New(s.db)
 	if _, err := q.CheckInHackathonStatus(ctx, m.HackathonId); errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("Hackathon not found")
+		return nil, rpc.NotFound("Hackathon not found")
 	} else if err != nil {
 		return nil, err
 	}
@@ -161,7 +161,7 @@ func (s *Service) UpdateEvent(ctx context.Context, req *connect.Request[queryv1.
 	q := dbq.New(s.db)
 	existing, err := q.CheckInEventByID(ctx, m.EventId)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("Event not found")
+		return nil, rpc.NotFound("Event not found")
 	}
 	if err != nil {
 		return nil, err
@@ -209,7 +209,7 @@ func (s *Service) DeleteEvent(ctx context.Context, req *connect.Request[queryv1.
 	q := dbq.New(s.db)
 	existing, err := q.CheckInEventByID(ctx, m.EventId)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("Event not found")
+		return nil, rpc.NotFound("Event not found")
 	}
 	if err != nil {
 		return nil, err
@@ -247,9 +247,9 @@ func (s *Service) GetEventCheckInCode(ctx context.Context, req *connect.Request[
 		return nil, err
 	}
 	if auth.IsBugTester(rpc.CallerFrom(ctx).Admin.Role) {
-		return nil, forbidden("Event staff access required")
+		return nil, rpc.Forbidden("Event staff access required")
 	}
-	e, err := s.event(ctx, m.EventId, m.HackathonId, "Event not found.")
+	e, err := s.event(ctx, m.EventId, m.HackathonId)
 	if err != nil {
 		return nil, err
 	}
@@ -262,7 +262,7 @@ func (s *Service) GetEventCheckInCode(ctx context.Context, req *connect.Request[
 // answer to a code that got posted in a group chat: the old one stops working at once.
 func (s *Service) GenerateEventCheckInCode(ctx context.Context, req *connect.Request[queryv1.HackathonCheckInServiceGenerateEventCheckInCodeRequest]) (*connect.Response[queryv1.HackathonCheckInServiceGenerateEventCheckInCodeResponse], error) {
 	m := req.Msg
-	e, err := s.event(ctx, m.EventId, m.HackathonId, "Event not found.")
+	e, err := s.event(ctx, m.EventId, m.HackathonId)
 	if err != nil {
 		return nil, err
 	}
@@ -282,7 +282,7 @@ func (s *Service) GenerateEventCheckInCode(ctx context.Context, req *connect.Req
 // was; with no code there is nothing to type, so it simply stops admitting anyone.
 func (s *Service) ClearEventCheckInCode(ctx context.Context, req *connect.Request[queryv1.HackathonCheckInServiceClearEventCheckInCodeRequest]) (*connect.Response[queryv1.HackathonCheckInServiceClearEventCheckInCodeResponse], error) {
 	m := req.Msg
-	e, err := s.event(ctx, m.EventId, m.HackathonId, "Event not found.")
+	e, err := s.event(ctx, m.EventId, m.HackathonId)
 	if err != nil {
 		return nil, err
 	}

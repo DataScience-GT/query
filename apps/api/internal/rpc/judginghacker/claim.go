@@ -49,7 +49,7 @@ func (s *Service) MyClaim(ctx context.Context, req *connect.Request[queryv1.Judg
 		}
 		res.Claim = &queryv1.JudgingHackerServiceHeldClaim{
 			EntryId: held.EntryID, Title: held.Title, MemberId: held.MemberID,
-			CanInvite: !config.EmergencyMode && judging.TeamSize(held.ParticipantCount, n32(len(roster))) < judging.MaxTeamSize,
+			CanInvite: !config.EmergencyMode && judging.TeamSize(held.ParticipantCount, rpc.N32(len(roster))) < judging.MaxTeamSize,
 		}
 		// Emergency mode hides the team: the list may be what is broken.
 		if !config.EmergencyMode {
@@ -120,7 +120,7 @@ func (s *Service) ClaimByEmail(ctx context.Context, req *connect.Request[queryv1
 		found := err == nil
 		// A missing place falls through to ClaimPlace's "no longer in judging".
 		if found && (!hasUser || !judging.SameEmail(listed, user.Email)) {
-			return forbidden("That place is listed under a different email. Open the claim link an organizer sent to that address instead.")
+			return rpc.Forbidden("That place is listed under a different email. Open the claim link an organizer sent to that address instead.")
 		}
 		claimed, err = judging.ClaimPlace(ctx, tx, judging.ClaimInput{HackathonID: m.HackathonId, MemberID: m.MemberId, UserID: caller, Now: now()})
 		return err
@@ -172,7 +172,7 @@ func (s *Service) PreviewClaim(ctx context.Context, req *connect.Request[queryv1
 		heldElsewhere = held.Title
 	}
 	_, refusal := judging.DecideClaim(&judging.ClaimTarget{
-		UserID: link.UserID, EntryDeleted: link.DeletedAt != nil, TeamSize: judging.TeamSize(link.ParticipantCount, n32(len(roster))),
+		UserID: link.UserID, EntryDeleted: link.DeletedAt != nil, TeamSize: judging.TeamSize(link.ParticipantCount, rpc.N32(len(roster))),
 	}, caller, heldElsewhere)
 
 	res := &queryv1.JudgingHackerServicePreviewClaimResponse{
@@ -299,7 +299,7 @@ func (s *Service) Invite(ctx context.Context, req *connect.Request[queryv1.Judgi
 			return err
 		}
 		if held == nil || held.DeletedAt != nil {
-			return forbidden("Claim your project before adding teammates.")
+			return rpc.Forbidden("Claim your project before adding teammates.")
 		}
 
 		roster, err := judging.LoadRoster(ctx, tx, held.EntryID)
@@ -340,7 +340,7 @@ func (s *Service) Invite(ctx context.Context, req *connect.Request[queryv1.Judgi
 		if i := slices.IndexFunc(roster, func(member dbq.JudgingRosterRow) bool { return judging.SameEmail(member.Email, email) }); i >= 0 {
 			listed = &roster[i]
 		}
-		size := judging.TeamSize(held.ParticipantCount, n32(len(roster)))
+		size := judging.TeamSize(held.ParticipantCount, rpc.N32(len(roster)))
 		action, err := judging.DecideInvite(judging.InviteInput{
 			TeamSize: size, Invitee: invitee, Listed: listed != nil, ListedClaimed: listed != nil && listed.UserID != nil,
 		})

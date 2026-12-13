@@ -12,7 +12,6 @@ Mainweb mounts the handlers at `app/(portal)/api/auth/[...nextauth]/route.ts` (`
 | `authConfig` | `src/config.ts` |
 | `discordLoginEnabled` | `src/discord.ts`. The one answer to "is Discord registered", read by the provider list and by `/login` |
 | `adapter` | `src/adapter.ts` |
-| `sendAcceptanceEmail` and the other templates, plus the pooled `Mailer` (not used for sign-in codes) | `src/email.ts` |
 | `renderShell`, `escapeHtml`: the HTML card every DS@GT email uses, sign-in code and link included | `src/email-shell.ts` |
 | `classifyMailError`, `isMailLimited`: tells an out-of-quota or rate-limited send from one that failed on its own | `src/mail-limit.ts`, exported as `@query/auth/mail-limit` |
 
@@ -73,16 +72,9 @@ Production currently uses consumer Gmail (~500 recipients/day, shared with accep
 
 `events.signIn` calls `SignInService.ClaimPayments` (`apps/api/internal/rpc/signin/signin.go`), which runs `membership.LinkPaidPaymentByVerifiedEmail` (`apps/api/internal/membership/grant.go`). The address is provider-verified, which is enough proof to claim a paid Stripe row. Errors are swallowed so membership never blocks login. The same event calls `AuthService.ClearFailures`, which ends the address's code lockout.
 
-## Mailer (`src/email.ts`)
+## Mail limits
 
-Process-wide pooled SMTP (`Mailer` class). `pool: true` only helps if the transporter outlives a single message — building one per send was a handshake storm on mass acceptance.
-
-Tunable:
-
-- `EMAIL_MAX_CONNECTIONS` (default 5)
-- `EMAIL_MAX_MESSAGES` (default 100)
-
-`sendAcceptanceEmail` and other transactional templates share this path so from-address and HTML/text cannot drift.
+Transactional mail (acceptances, announcements, judging notices) is sent by Go, `apps/api/internal/mail`; see [Email](../features/email.md). This package sends only the sign-in code and link.
 
 A send that fails because the account is out of quota or throttled is recognised by `isMailLimited`. Bulk sends stop on it and the sign-in hook reports it to the route instead of throwing. See [Email](../features/email.md#when-the-mail-account-is-out-of-quota).
 

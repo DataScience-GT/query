@@ -12,9 +12,7 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 )
 
-func forbidden(message string) error { return rpc.Refuse(connect.CodePermissionDenied, message) }
-func notFound(message string) error  { return rpc.Refuse(connect.CodeNotFound, message) }
-func conflict(message string) error  { return rpc.Refuse(connect.CodeAlreadyExists, message) }
+func conflict(message string) error { return rpc.Refuse(connect.CodeAlreadyExists, message) }
 
 // failed is what a transaction that broke for a reason the caller cannot act on
 // answers with. A refusal passes through untouched.
@@ -50,7 +48,7 @@ func ownProject(ctx context.Context, q *dbq.Queries, hackathonID string, teamID 
 func participant(ctx context.Context, q *dbq.Queries, hackathonID string) (dbq.HackathonParticipant, error) {
 	p, err := q.TeamParticipant(ctx, dbq.TeamParticipantParams{HackathonID: hackathonID, UserID: rpc.CallerFrom(ctx).ID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return p, notFound("You are not registered for this hackathon.")
+		return p, rpc.NotFound("You are not registered for this hackathon.")
 	}
 	return p, err
 }
@@ -65,9 +63,9 @@ func checkAdmitted(registrationStatus string) error {
 	case "approved", "checked_in":
 		return nil
 	case "pending":
-		return forbidden("Your registration is still being reviewed. You can form a team once you have been accepted.")
+		return rpc.Forbidden("Your registration is still being reviewed. You can form a team once you have been accepted.")
 	}
-	return forbidden("Your registration for this hackathon is " + registrationStatus + ".")
+	return rpc.Forbidden("Your registration for this hackathon is " + registrationStatus + ".")
 }
 
 // checkCheckedIn: submitting needs more than acceptance, because the person has to
@@ -81,7 +79,7 @@ func checkCheckedIn(registrationStatus string) error {
 	if err := checkAdmitted(registrationStatus); err != nil {
 		return err
 	}
-	return forbidden("You need to check in at the event before submitting. Find a volunteer and have your badge scanned.")
+	return rpc.Forbidden("You need to check in at the event before submitting. Find a volunteer and have your badge scanned.")
 }
 
 // requireNoLiveSoloSubmission: joining a team after submitting solo orphans the

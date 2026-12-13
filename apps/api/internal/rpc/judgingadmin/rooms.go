@@ -115,7 +115,7 @@ func (s *Service) ListRooms(ctx context.Context, req *connect.Request[queryv1.Ju
 			}
 		}
 		// Where "Add tables" starts when no first number is given.
-		view.NextTable = n32(judging.NextTableNumber(stations))
+		view.NextTable = rpc.N32(judging.NextTableNumber(stations))
 		res.Buildings = append(res.Buildings, view)
 	}
 	for _, r := range rooms {
@@ -194,7 +194,7 @@ func (s *Service) RenameBuilding(ctx context.Context, req *connect.Request[query
 	}
 	b, err := dbq.New(s.pool).JudgingAdminBuildingRename(ctx, dbq.JudgingAdminBuildingRenameParams{ID: req.Msg.BuildingId, Name: name})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("That building is gone. Refresh the Rooms tab.")
+		return nil, rpc.NotFound("That building is gone. Refresh the Rooms tab.")
 	}
 	if db.IsUniqueViolation(err) {
 		return nil, buildingTaken(name)
@@ -211,7 +211,7 @@ func (s *Service) DeleteBuilding(ctx context.Context, req *connect.Request[query
 		q := dbq.New(tx)
 		building, err := q.JudgingAdminBuilding(ctx, req.Msg.BuildingId)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return notFound("That building is gone. Refresh the Rooms tab.")
+			return rpc.NotFound("That building is gone. Refresh the Rooms tab.")
 		}
 		if err != nil {
 			return err
@@ -374,10 +374,10 @@ func (s *Service) CreateTables(ctx context.Context, req *connect.Request[queryv1
 		for index, st := range order {
 			switch {
 			case st.id == "":
-				names, places = append(names, judging.TableName(st.number)), append(places, n32(index))
-			case st.displayOrder != n32(index):
+				names, places = append(names, judging.TableName(st.number)), append(places, rpc.N32(index))
+			case st.displayOrder != rpc.N32(index):
 				// Stations after a table slotted in ahead of them move down.
-				if err := q.JudgingAdminRoomOrder(ctx, dbq.JudgingAdminRoomOrderParams{ID: st.id, DisplayOrder: n32(index)}); err != nil {
+				if err := q.JudgingAdminRoomOrder(ctx, dbq.JudgingAdminRoomOrderParams{ID: st.id, DisplayOrder: rpc.N32(index)}); err != nil {
 					return err
 				}
 			}
@@ -391,9 +391,9 @@ func (s *Service) CreateTables(ctx context.Context, req *connect.Request[queryv1
 	if err != nil {
 		return nil, err
 	}
-	res := &queryv1.JudgingAdminServiceCreateTablesResponse{Created: n32(len(numbers))}
+	res := &queryv1.JudgingAdminServiceCreateTablesResponse{Created: rpc.N32(len(numbers))}
 	for _, n := range numbers {
-		res.Numbers = append(res.Numbers, n32(n))
+		res.Numbers = append(res.Numbers, rpc.N32(n))
 	}
 	return connect.NewResponse(res), nil
 }
@@ -500,7 +500,7 @@ func (s *Service) UpdateRoom(ctx context.Context, req *connect.Request[queryv1.J
 			"hackathonId": room.HackathonID, "challengeId": room.ChallengeID, "guestsSignedOut": signedOut,
 		})
 	}
-	return connect.NewResponse(&queryv1.JudgingAdminServiceUpdateRoomResponse{Room: roomView(room), SignedOut: n32(signedOut), ChallengeChanges: challengeChanges}), nil
+	return connect.NewResponse(&queryv1.JudgingAdminServiceUpdateRoomResponse{Room: roomView(room), SignedOut: rpc.N32(signedOut), ChallengeChanges: challengeChanges}), nil
 }
 
 // ReorderRooms sets the order rooms are listed in, first to last. Only stations whose
@@ -522,10 +522,10 @@ func (s *Service) ReorderRooms(ctx context.Context, req *connect.Request[queryv1
 			orderOf[r.ID] = r.DisplayOrder
 		}
 		for index, roomID := range m.RoomIds {
-			if place, ok := orderOf[roomID]; ok && place == n32(index) {
+			if place, ok := orderOf[roomID]; ok && place == rpc.N32(index) {
 				continue
 			}
-			if err := q.JudgingAdminRoomOrderIn(ctx, dbq.JudgingAdminRoomOrderInParams{ID: roomID, HackathonID: m.HackathonId, DisplayOrder: n32(index)}); err != nil {
+			if err := q.JudgingAdminRoomOrderIn(ctx, dbq.JudgingAdminRoomOrderInParams{ID: roomID, HackathonID: m.HackathonId, DisplayOrder: rpc.N32(index)}); err != nil {
 				return err
 			}
 		}
@@ -534,7 +534,7 @@ func (s *Service) ReorderRooms(ctx context.Context, req *connect.Request[queryv1
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&queryv1.JudgingAdminServiceReorderRoomsResponse{Reordered: n32(len(m.RoomIds))}), nil
+	return connect.NewResponse(&queryv1.JudgingAdminServiceReorderRoomsResponse{Reordered: rpc.N32(len(m.RoomIds))}), nil
 }
 
 // SetRoomArchived archives a room (its link is retired and everyone in it stands up)
@@ -576,7 +576,7 @@ func (s *Service) SetRoomArchived(ctx context.Context, req *connect.Request[quer
 		}
 		s.record(ctx, action, room.ID, severity, map[string]any{"hackathonId": room.HackathonID, "guestsSignedOut": signedOut})
 	}
-	return connect.NewResponse(&queryv1.JudgingAdminServiceSetRoomArchivedResponse{Room: roomView(room), SignedOut: n32(signedOut)}), nil
+	return connect.NewResponse(&queryv1.JudgingAdminServiceSetRoomArchivedResponse{Room: roomView(room), SignedOut: rpc.N32(signedOut)}), nil
 }
 
 // ArchiveRooms archives many rooms at once, as SetRoomArchived does each. All or
@@ -590,7 +590,7 @@ func (s *Service) ArchiveRooms(ctx context.Context, req *connect.Request[queryv1
 	for _, a := range archived {
 		s.record(ctx, "judging.archiveRoom", a.Room.ID, dbq.SecuritySeverityWarn, map[string]any{"hackathonId": a.Room.HackathonID, "guestsSignedOut": a.SignedOut})
 	}
-	return connect.NewResponse(&queryv1.JudgingAdminServiceArchiveRoomsResponse{Archived: n32(len(archived))}), nil
+	return connect.NewResponse(&queryv1.JudgingAdminServiceArchiveRoomsResponse{Archived: rpc.N32(len(archived))}), nil
 }
 
 // DeleteRoom deletes a room that hosts no scheduled presentation.

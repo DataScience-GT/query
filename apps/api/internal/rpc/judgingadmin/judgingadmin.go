@@ -74,7 +74,6 @@ func evictResults(ctx context.Context, hackathonID string) {
 }
 
 // The refusals an organiser reads, by the tRPC code they carried.
-func notFound(message string) error   { return rpc.Refuse(connect.CodeNotFound, message) }
 func badRequest(message string) error { return rpc.Refuse(connect.CodeInvalidArgument, message) }
 func conflict(message string) error   { return rpc.Refuse(connect.CodeAlreadyExists, message) }
 func preconditionFailed(message string) error {
@@ -97,6 +96,3 @@ func plural(n int, one string) string {
 	}
 	return strconv.Itoa(n) + " " + one + "s"
 }
-
-// n32 is a count of rows of one edition, which fits int32 by a wide margin.
-func n32(n int) int32 { return int32(n) } //nolint:gosec // The rows of one edition fit int32 by a wide margin.

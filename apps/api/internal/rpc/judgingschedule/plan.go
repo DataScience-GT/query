@@ -94,8 +94,8 @@ func (s *Service) Preview(ctx context.Context, req *connect.Request[queryv1.Judg
 
 	if !made.result.OK {
 		return connect.NewResponse(&queryv1.JudgingScheduleServicePreviewResponse{
-			Slots: n32(made.inputs.Slots), SlotMinutes: n32(timing.SlotMinutes()), Presentations: n32(len(made.inputs.Tasks)),
-			Projects: n32(projectsOf(made.inputs)), Rooms: n32(len(made.inputs.Rooms)), Tables: n32(inv.names.tables(made.inputs.Rooms)),
+			Slots: rpc.N32(made.inputs.Slots), SlotMinutes: rpc.N32(timing.SlotMinutes()), Presentations: rpc.N32(len(made.inputs.Tasks)),
+			Projects: rpc.N32(projectsOf(made.inputs)), Rooms: rpc.N32(len(made.inputs.Rooms)), Tables: rpc.N32(inv.names.tables(made.inputs.Rooms)),
 			Diagnostics: diagnostics, BackupPossible: backupPossible, Advice: advice,
 		}), nil
 	}
@@ -175,8 +175,8 @@ func (s *Service) SuggestTiming(ctx context.Context, req *connect.Request[queryv
 			WindowStart: ts(timing.WindowStart), WindowEnd: ts(timing.WindowEnd), SetupMinutes: timing.SetupMinutes, JudgingMinutes: timing.JudgingMinutes,
 			TeardownMinutes: timing.TeardownMinutes, SameBuildingBreakMinutes: timing.SameBuildingBreakMinutes, CrossBuildingBreakMinutes: timing.CrossBuildingBreakMinutes,
 		},
-		Basis:        &queryv1.JudgingScheduleServiceSuggestionBasis{Projects: n32(projectsOf(made.inputs)), Presentations: n32(len(made.inputs.Tasks)), Rooms: n32(len(made.inputs.Rooms)), MemberJudges: n32(members)},
-		SpareMinutes: n32(spare),
+		Basis:        &queryv1.JudgingScheduleServiceSuggestionBasis{Projects: rpc.N32(projectsOf(made.inputs)), Presentations: rpc.N32(len(made.inputs.Tasks)), Rooms: rpc.N32(len(made.inputs.Rooms)), MemberJudges: rpc.N32(members)},
+		SpareMinutes: rpc.N32(spare),
 	}}), nil
 }
 
@@ -349,8 +349,8 @@ func (s *Service) Save(ctx context.Context, req *connect.Request[queryv1.Judging
 	w.relaxed, w.reducedBreaks, w.solver = made.result.Relaxed, len(made.result.ReducedBreaks), "ts"
 	s.recordSave(ctx, m.HackathonId, w)
 	return connect.NewResponse(&queryv1.JudgingScheduleServiceSaveResponse{
-		ScheduleId: w.scheduleID, Appointments: n32(w.appointments), Judged: n32(w.judged),
-		Relaxed: w.relaxed, ReducedBreaks: n32(w.reducedBreaks), Solver: w.solver,
+		ScheduleId: w.scheduleID, Appointments: rpc.N32(w.appointments), Judged: rpc.N32(w.judged),
+		Relaxed: w.relaxed, ReducedBreaks: rpc.N32(w.reducedBreaks), Solver: w.solver,
 	}), nil
 }
 
@@ -384,7 +384,7 @@ func (s *Service) Drop(ctx context.Context, req *connect.Request[queryv1.Judging
 		UserID: rpc.CallerFrom(ctx).ID, Action: "judging.schedule.drop", ResourceID: id, Severity: dbq.SecuritySeverityWarn,
 		Metadata: map[string]any{"scheduleId": scheduleID, "appointments": removed},
 	})
-	return connect.NewResponse(&queryv1.JudgingScheduleServiceDropResponse{ScheduleId: scheduleID, Appointments: n32(int(removed))}), nil
+	return connect.NewResponse(&queryv1.JudgingScheduleServiceDropResponse{ScheduleId: scheduleID, Appointments: rpc.N32(int(removed))}), nil
 }
 
 // CpsatProblem is the problem for the CP-SAT fallback. When the built-in solver did
@@ -424,7 +424,7 @@ func (s *Service) CpsatProblem(ctx context.Context, req *connect.Request[queryv1
 	}
 	return connect.NewResponse(&queryv1.JudgingScheduleServiceCpsatProblemResponse{
 		FileName: "problem.json", Contents: string(contents), Command: schedule.CPSATCommand,
-		Presentations: n32(len(made.inputs.Tasks)), Hinted: made.result.OK, Judges: n32(len(roster.Judges)),
+		Presentations: rpc.N32(len(made.inputs.Tasks)), Hinted: made.result.OK, Judges: rpc.N32(len(roster.Judges)),
 	}), nil
 }
 
@@ -504,8 +504,8 @@ func (s *Service) SaveCpsat(ctx context.Context, req *connect.Request[queryv1.Ju
 	w.relaxed, w.reducedBreaks, w.solver, w.judges = up.solution.Relaxed, len(up.solution.ReducedBreaks), "cp-sat", up.solution.Judging.Source
 	s.recordSave(ctx, m.HackathonId, w)
 	return connect.NewResponse(&queryv1.JudgingScheduleServiceSaveCpsatResponse{
-		ScheduleId: w.scheduleID, Appointments: n32(w.appointments), Judged: n32(w.judged),
-		Relaxed: w.relaxed, ReducedBreaks: n32(w.reducedBreaks), Solver: w.solver, Judges: w.judges,
+		ScheduleId: w.scheduleID, Appointments: rpc.N32(w.appointments), Judged: rpc.N32(w.judged),
+		Relaxed: w.relaxed, ReducedBreaks: rpc.N32(w.reducedBreaks), Solver: w.solver, Judges: w.judges,
 	}), nil
 }
 

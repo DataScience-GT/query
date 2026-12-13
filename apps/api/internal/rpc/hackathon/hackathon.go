@@ -66,13 +66,8 @@ func (s *Service) now() time.Time { return jstime.Millis(s.Now()) }
 func badRequest(message string) *connect.Error {
 	return rpc.Refuse(connect.CodeInvalidArgument, message)
 }
-func forbidden(message string) *connect.Error {
-	return rpc.Refuse(connect.CodePermissionDenied, message)
-}
 func conflict(message string) *connect.Error { return rpc.Refuse(connect.CodeAlreadyExists, message) }
-func notFound(message string) *connect.Error { return rpc.Refuse(connect.CodeNotFound, message) }
-
-func ts(t time.Time) *timestamppb.Timestamp { return timestamppb.New(jstime.Millis(t)) }
+func ts(t time.Time) *timestamppb.Timestamp  { return timestamppb.New(jstime.Millis(t)) }
 
 func tsPtr(t *time.Time) *timestamppb.Timestamp {
 	if t == nil {
@@ -331,7 +326,7 @@ func visible(ctx context.Context, status string) error {
 		return err
 	}
 	if !staff {
-		return notFound("Hackathon not found")
+		return rpc.NotFound("Hackathon not found")
 	}
 	return nil
 }
@@ -370,7 +365,7 @@ func (s *Service) GetById(ctx context.Context, req *connect.Request[queryv1.Hack
 		h, seated = row.Hackathon, row.CurrentParticipants
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("Hackathon not found")
+		return nil, rpc.NotFound("Hackathon not found")
 	}
 	if err != nil {
 		return nil, err
@@ -448,7 +443,7 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[queryv1.Hacka
 	}
 	existing, err := s.q.GetHackathon(ctx, in.Id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("Hackathon not found")
+		return nil, rpc.NotFound("Hackathon not found")
 	}
 	if err != nil {
 		return nil, err
@@ -515,7 +510,7 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[queryv1.Hacka
 	case db.IsUniqueViolation(err):
 		return nil, conflict(fmt.Sprintf("Another hackathon is already named \"%s\". Names are used in admin links, so they have to be distinct.", in.GetName()))
 	case errors.Is(err, pgx.ErrNoRows):
-		return nil, notFound("Hackathon not found")
+		return nil, rpc.NotFound("Hackathon not found")
 	case err != nil:
 		return nil, err
 	}
@@ -548,7 +543,7 @@ func (s *Service) Delete(ctx context.Context, req *connect.Request[queryv1.Hacka
 	in := req.Msg
 	existing, err := s.q.GetHackathon(ctx, in.HackathonId)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("Hackathon not found")
+		return nil, rpc.NotFound("Hackathon not found")
 	}
 	if err != nil {
 		return nil, err
@@ -575,7 +570,7 @@ func (s *Service) Delete(ctx context.Context, req *connect.Request[queryv1.Hacka
 		return nil, err
 	}
 	if n == 0 {
-		return nil, notFound("Hackathon not found")
+		return nil, rpc.NotFound("Hackathon not found")
 	}
 	s.audit.Record(ctx, audit.Entry{
 		UserID: rpc.CallerFrom(ctx).ID, Action: "hackathon.delete", ResourceID: in.HackathonId,

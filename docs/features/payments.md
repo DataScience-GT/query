@@ -89,7 +89,7 @@ Defined in the baseline goose migration, `apps/api/db/migrations/00001_baseline.
 | `stripe_payment` | One row per Stripe charge: ids, `customer_email` (lowercased), `amount_total` in cents, `payment_status` (`paid`, `unpaid`, `no_payment_required`), `linked_user_id`, `metadata` (JSON string of the Stripe metadata) |
 | `user_account_link` | Which user claimed which payment, plus the name and email they typed |
 
-`PlanFromMetadata`, `PaidForBootcamp` and `IsBootcampAddOnOnly` (in `apps/api/internal/membership/terms.go`) read `metadata`. Anything unreadable falls back to an annual plan with no bootcamp, because older rows predate the fields.
+`EntitlementForPayment` (in `apps/api/internal/membership/pricing.go`) reads `metadata` and checks it against the amount charged. Metadata that names a plan must match that plan's catalog price exactly; metadata that names none falls back to the price table. Anything else buys nothing and is left for staff.
 
 ## Methods
 

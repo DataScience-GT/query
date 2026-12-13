@@ -12,6 +12,7 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/judging"
 	"github.com/DataScience-GT/query/apps/api/internal/judging/grade"
 	"github.com/DataScience-GT/query/apps/api/internal/points"
+	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 )
 
 // Itinerary is the project's challenges always, and its rooms, times and statuses
@@ -38,7 +39,7 @@ func (s *Service) Itinerary(ctx context.Context, req *connect.Request[queryv1.Ju
 	}
 	lookupOpen := config.EmergencyMode && config.ItineraryPublished
 	if m.EntryId != nil && *m.EntryId != ownEntryID && !lookupOpen {
-		return nil, forbidden("You can only see your own project's judging schedule.")
+		return nil, rpc.Forbidden("You can only see your own project's judging schedule.")
 	}
 
 	res := &queryv1.JudgingHackerServiceItineraryResponse{Published: config.ItineraryPublished, Emergency: config.EmergencyMode, ServerNow: ts(at)}
@@ -53,7 +54,7 @@ func (s *Service) Itinerary(ctx context.Context, req *connect.Request[queryv1.Ju
 	q := dbq.New(s.pool)
 	entry, err := q.HackerLiveEntry(ctx, dbq.HackerLiveEntryParams{ID: entryID, HackathonID: m.HackathonId})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("That project is no longer in judging.")
+		return nil, rpc.NotFound("That project is no longer in judging.")
 	}
 	if err != nil {
 		return nil, err
@@ -203,7 +204,7 @@ func (s *Service) SearchProjects(ctx context.Context, req *connect.Request[query
 		return nil, err
 	}
 	if !config.EmergencyMode || !config.ItineraryPublished {
-		return nil, forbidden("Project search opens only if organizers switch judging to emergency mode.")
+		return nil, rpc.Forbidden("Project search opens only if organizers switch judging to emergency mode.")
 	}
 	found, err := dbq.New(s.pool).HackerSearchProjects(ctx, dbq.HackerSearchProjectsParams{HackathonID: m.HackathonId, Pattern: "%" + points.LikeEscape(query) + "%"})
 	if err != nil {

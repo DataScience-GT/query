@@ -14,6 +14,7 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/jstext"
 	"github.com/DataScience-GT/query/apps/api/internal/judging"
 	"github.com/DataScience-GT/query/apps/api/internal/judging/grade"
+	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 )
 
 // roomSummary is the room or table a guest was let into, or a member's current seat.
@@ -57,7 +58,7 @@ func (s *Service) Context(ctx context.Context, req *connect.Request[queryv1.Judg
 	q := dbq.New(s.db)
 	hackathon, err := q.DeskHackathon(ctx, hackathonID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("That hackathon does not exist. Open the desk from the judging page.")
+		return nil, rpc.NotFound("That hackathon does not exist. Open the desk from the judging page.")
 	}
 	if err != nil {
 		return nil, err
@@ -202,11 +203,11 @@ func (s *Service) JoinRoom(ctx context.Context, req *connect.Request[queryv1.Jud
 		return nil, err
 	}
 	if judge.Kind != judging.KindMember {
-		return nil, forbidden(guestsStay)
+		return nil, rpc.Forbidden(guestsStay)
 	}
 	roomID, err := dbq.New(s.db).DeskOpenRoom(ctx, dbq.DeskOpenRoomParams{ID: req.Msg.RoomId, HackathonID: hackathonID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("That room or table is not open for judging. Pick another from the list.")
+		return nil, rpc.NotFound("That room or table is not open for judging. Pick another from the list.")
 	}
 	if err != nil {
 		return nil, err
@@ -227,7 +228,7 @@ func (s *Service) LeaveRoom(ctx context.Context, req *connect.Request[queryv1.Ju
 		return nil, err
 	}
 	if judge.Kind != judging.KindMember {
-		return nil, forbidden(guestsStay)
+		return nil, rpc.Forbidden(guestsStay)
 	}
 	closed, err := dbq.New(s.db).DeskLeaveRoom(ctx, dbq.DeskLeaveRoomParams{JudgeID: judge.JudgeID, At: now()})
 	if err != nil {

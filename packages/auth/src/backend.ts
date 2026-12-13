@@ -10,6 +10,13 @@ import { SignInService } from "@query/contract/gen/query/v1/signin_pb";
 /** How long a call to Go waits. Sign-in is interactive, so a stuck call fails soon. */
 const TIMEOUT_MS = 15_000;
 
+const internalTransport = () =>
+  createBackendTransport({
+    baseUrl: backendUrl(),
+    prefix: INTERNAL_PREFIX,
+    timeoutMs: TIMEOUT_MS,
+  });
+
 let client: ReturnType<typeof createClient<typeof AuthService>> | undefined;
 
 /**
@@ -18,14 +25,7 @@ let client: ReturnType<typeof createClient<typeof AuthService>> | undefined;
  * Unavailable error when BACKEND_URL is not set.
  */
 export function authService() {
-  client ??= createClient(
-    AuthService,
-    createBackendTransport({
-      baseUrl: backendUrl(),
-      prefix: INTERNAL_PREFIX,
-      timeoutMs: TIMEOUT_MS,
-    }),
-  );
+  client ??= createClient(AuthService, internalTransport());
   return client;
 }
 
@@ -33,13 +33,6 @@ let signIn: ReturnType<typeof createClient<typeof SignInService>> | undefined;
 
 /** SignInService, on the same internal transport: claims a paid payment after a sign-in. */
 export function signInService() {
-  signIn ??= createClient(
-    SignInService,
-    createBackendTransport({
-      baseUrl: backendUrl(),
-      prefix: INTERNAL_PREFIX,
-      timeoutMs: TIMEOUT_MS,
-    }),
-  );
+  signIn ??= createClient(SignInService, internalTransport());
   return signIn;
 }

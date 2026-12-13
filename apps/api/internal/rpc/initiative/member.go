@@ -271,7 +271,7 @@ func (s *Service) WithdrawProposal(ctx context.Context, req *connect.Request[que
 		return nil, err
 	}
 	if n == 0 {
-		return nil, notFound("That proposal is no longer pending.")
+		return nil, rpc.NotFound("That proposal is no longer pending.")
 	}
 	return connect.NewResponse(&queryv1.InitiativeServiceWithdrawProposalResponse{Withdrawn: true}), nil
 }

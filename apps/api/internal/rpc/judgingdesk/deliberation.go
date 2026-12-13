@@ -13,6 +13,7 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/jstext"
 	"github.com/DataScience-GT/query/apps/api/internal/judging"
 	"github.com/DataScience-GT/query/apps/api/internal/judging/grade"
+	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 )
 
 // The judge's private shortlist: sections of projects with notes. Writes need judging
@@ -56,7 +57,7 @@ func titled(raw string, name *string) func() error {
 func ownedSection(ctx context.Context, q *dbq.Queries, judgeID, sectionID string) (string, error) {
 	id, err := q.DeskSectionOwned(ctx, dbq.DeskSectionOwnedParams{ID: sectionID, JudgeID: judgeID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", notFound("That section is gone. Reload your shortlist.")
+		return "", rpc.NotFound("That section is gone. Reload your shortlist.")
 	}
 	return id, err
 }
@@ -65,7 +66,7 @@ func ownedSection(ctx context.Context, q *dbq.Queries, judgeID, sectionID string
 func ownedRow(ctx context.Context, q *dbq.Queries, judgeID, rowID string) (dbq.DeskRowOwnedRow, error) {
 	row, err := q.DeskRowOwned(ctx, dbq.DeskRowOwnedParams{ID: rowID, JudgeID: judgeID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return row, notFound("That project is no longer on your shortlist. Reload it.")
+		return row, rpc.NotFound("That project is no longer on your shortlist. Reload it.")
 	}
 	return row, err
 }

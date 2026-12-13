@@ -23,7 +23,7 @@ import (
 func (s *Service) myParticipant(ctx context.Context, hackathonID string) (dbq.PointsParticipantOfUserRow, error) {
 	p, err := dbq.New(s.db).PointsParticipantOfUser(ctx, dbq.PointsParticipantOfUserParams{HackathonID: hackathonID, UserID: rpc.CallerFrom(ctx).ID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return p, notFound("You are not registered for this hackathon.")
+		return p, rpc.NotFound("You are not registered for this hackathon.")
 	}
 	return p, err
 }
@@ -32,7 +32,7 @@ func (s *Service) myParticipant(ctx context.Context, hackathonID string) (dbq.Po
 // nothing to show yet.
 func assertAccepted(p dbq.PointsParticipantOfUserRow) error {
 	if p.RegistrationStatus != "approved" && p.RegistrationStatus != "checked_in" {
-		return forbidden("Points open once your registration is accepted.")
+		return rpc.Forbidden("Points open once your registration is accepted.")
 	}
 	return nil
 }
@@ -121,7 +121,7 @@ func (s *Service) MyStore(ctx context.Context, req *connect.Request[queryv1.Poin
 	q := dbq.New(s.db)
 	settings, err := q.PointsStoreSettings(ctx, m.HackathonId)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound(hackathonNotFound)
+		return nil, rpc.NotFound(hackathonNotFound)
 	}
 	if err != nil {
 		return nil, err
@@ -167,13 +167,13 @@ func (s *Service) MyCheckIn(ctx context.Context, req *connect.Request[queryv1.Po
 	// because a whole venue shares one address.
 	if shared := rpc.SharedFrom(ctx); shared != nil {
 		if r := shared.Consume(ctx, "points-code:"+userID, ratelimit.Limit{Max: 10, Refill: 0.1}, 1); !r.Allowed {
-			return nil, refuse(connect.CodeResourceExhausted, fmt.Sprintf("Too many codes tried. Wait %d seconds, then check the code on the screen.", r.RetryAfter))
+			return nil, rpc.Refuse(connect.CodeResourceExhausted, fmt.Sprintf("Too many codes tried. Wait %d seconds, then check the code on the screen.", r.RetryAfter))
 		}
 	}
 
 	code := domain.NormalizeCode(m.Code)
 	if code == "" {
-		return nil, refuse(connect.CodeInvalidArgument, "Event codes are 6 letters and numbers. Check the code on the screen and try again.")
+		return nil, rpc.Refuse(connect.CodeInvalidArgument, "Event codes are 6 letters and numbers. Check the code on the screen and try again.")
 	}
 	p, err := s.myParticipant(ctx, m.HackathonId)
 	if err != nil {
@@ -183,27 +183,27 @@ func (s *Service) MyCheckIn(ctx context.Context, req *connect.Request[queryv1.Po
 	// which codes are live.
 	if p.RegistrationStatus != "checked_in" {
 		if p.RegistrationStatus == "approved" {
-			return nil, forbidden("Check in at the registration desk first. Event codes work once you have arrived.")
+			return nil, rpc.Forbidden("Check in at the registration desk first. Event codes work once you have arrived.")
 		}
-		return nil, forbidden("Only checked-in hackers can collect event points.")
+		return nil, rpc.Forbidden("Only checked-in hackers can collect event points.")
 	}
 
 	event, err := dbq.New(s.db).PointsEventByCode(ctx, dbq.PointsEventByCodeParams{HackathonID: m.HackathonId, CheckInCode: &code})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("No event here uses that code. Check the code on the screen and try again.")
+		return nil, rpc.NotFound("No event here uses that code. Check the code on the screen and try again.")
 	}
 	if err != nil {
 		return nil, err
 	}
 	if !event.SelfCheckIn {
-		return nil, forbidden(fmt.Sprintf("%s is not taking codes right now. Ask staff at the door to check you in.", event.Name))
+		return nil, rpc.Forbidden(fmt.Sprintf("%s is not taking codes right now. Ask staff at the door to check you in.", event.Name))
 	}
 	at := time.Now()
 	switch domain.SelfCheckInWindow(event.StartTime, event.EndTime, at) {
 	case domain.WindowEarly:
-		return nil, forbidden(fmt.Sprintf("Check-in for %s opens 15 minutes before it starts.", event.Name))
+		return nil, rpc.Forbidden(fmt.Sprintf("Check-in for %s opens 15 minutes before it starts.", event.Name))
 	case domain.WindowEnded:
-		return nil, forbidden(fmt.Sprintf("%s has ended, so its code no longer works.", event.Name))
+		return nil, rpc.Forbidden(fmt.Sprintf("%s has ended, so its code no longer works.", event.Name))
 	}
 
 	// A refusal for the check-in rules is recorded for organisers, on the pool and

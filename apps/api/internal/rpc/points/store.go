@@ -51,7 +51,7 @@ func settingsOf(r dbq.PointsStoreSettingsRow) (visible, open bool, location *str
 func (s *Service) StoreSettings(ctx context.Context, req *connect.Request[queryv1.PointsServiceStoreSettingsRequest]) (*connect.Response[queryv1.PointsServiceStoreSettingsResponse], error) {
 	r, err := dbq.New(s.db).PointsStoreSettings(ctx, req.Msg.HackathonId)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound(hackathonNotFound)
+		return nil, rpc.NotFound(hackathonNotFound)
 	}
 	if err != nil {
 		return nil, err
@@ -75,7 +75,7 @@ func (s *Service) StoreUpdateSettings(ctx context.Context, req *connect.Request[
 		SetLocation: m.Location != nil, Location: blankIsNil(location), UpdatedAt: now(),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound(hackathonNotFound)
+		return nil, rpc.NotFound(hackathonNotFound)
 	}
 	if err != nil {
 		return nil, err
@@ -128,7 +128,7 @@ func (s *Service) StoreCreateItem(ctx context.Context, req *connect.Request[quer
 	}
 	q := dbq.New(s.db)
 	if _, err := q.PointsHackathonExists(ctx, m.HackathonId); errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound(hackathonNotFound)
+		return nil, rpc.NotFound(hackathonNotFound)
 	} else if err != nil {
 		return nil, err
 	}
@@ -169,7 +169,7 @@ func (s *Service) StoreUpdateItem(ctx context.Context, req *connect.Request[quer
 	q := dbq.New(s.db)
 	current, err := q.PointsStoreItem(ctx, dbq.PointsStoreItemParams{ID: m.ItemId, HackathonID: m.HackathonId})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound(itemGone)
+		return nil, rpc.NotFound(itemGone)
 	}
 	if err != nil {
 		return nil, err
@@ -217,7 +217,7 @@ func (s *Service) StoreDeleteItem(ctx context.Context, req *connect.Request[quer
 		// Locked as a sale locks it, so a sale in flight finishes before the count.
 		locked, err := q.PointsLockStoreItem(ctx, dbq.PointsLockStoreItemParams{ID: m.ItemId, HackathonID: m.HackathonId})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return notFound(itemGone)
+			return rpc.NotFound(itemGone)
 		}
 		if err != nil {
 			return err
@@ -292,7 +292,7 @@ func (s *Service) StoreLookupParticipant(ctx context.Context, req *connect.Reque
 	}
 	p, err := dbq.New(s.db).PointsParticipant(ctx, dbq.PointsParticipantParams{ID: m.ParticipantId, HackathonID: m.HackathonId})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("That pass is not for this hackathon. Search for the person by name instead.")
+		return nil, rpc.NotFound("That pass is not for this hackathon. Search for the person by name instead.")
 	}
 	if err != nil {
 		return nil, err
@@ -334,7 +334,7 @@ func (s *Service) StorePurchase(ctx context.Context, req *connect.Request[queryv
 		// that is what stops two stations overspending it.
 		buyer, err := q.PointsBuyerForUpdate(ctx, dbq.PointsBuyerForUpdateParams{ID: m.ParticipantId, HackathonID: m.HackathonId})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return notFound(notRegistered)
+			return rpc.NotFound(notRegistered)
 		}
 		if err != nil {
 			return err
@@ -368,7 +368,7 @@ func (s *Service) StorePurchase(ctx context.Context, req *connect.Request[queryv
 			return err
 		}
 		if err != nil || item.Archived {
-			return notFound("That item is no longer in the store. Reload the catalog.")
+			return rpc.NotFound("That item is no longer in the store. Reload the catalog.")
 		}
 		if item.Price != m.UnitPrice {
 			return conflict(fmt.Sprintf("%s now costs %d points. Check the new total with the buyer and try again.", item.Name, item.Price))
@@ -437,7 +437,7 @@ func (s *Service) StoreVoidPurchase(ctx context.Context, req *connect.Request[qu
 		var err error
 		purchase, err = q.PointsPurchaseForUpdate(ctx, dbq.PointsPurchaseForUpdateParams{ID: m.PurchaseId, HackathonID: m.HackathonId})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return notFound("That sale does not exist.")
+			return rpc.NotFound("That sale does not exist.")
 		}
 		if err != nil {
 			return err

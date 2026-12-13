@@ -11,6 +11,7 @@ import (
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/judging"
 	"github.com/DataScience-GT/query/apps/api/internal/judging/intake"
+	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 )
 
 // GenerateRoomLink issues the room's QR link, retiring the old one and signing out the
@@ -45,7 +46,7 @@ func (s *Service) GenerateRoomLink(ctx context.Context, req *connect.Request[que
 	})
 	return connect.NewResponse(&queryv1.JudgingAdminServiceGenerateRoomLinkResponse{
 		LinkId: issued.ID, CreatedAt: ts(issued.CreatedAt), Url: signer.RoomLinkURL(issued.ID, judging.PortalOrigin(siteURL(s.getenv))),
-		Replaced: issued.Revoked.Links > 0, GuestsSignedOut: n32(issued.Revoked.Sessions),
+		Replaced: issued.Revoked.Links > 0, GuestsSignedOut: rpc.N32(issued.Revoked.Sessions),
 	}), nil
 }
 
@@ -78,7 +79,7 @@ func (s *Service) GenerateRoomLinks(ctx context.Context, req *connect.Request[qu
 	if issued > 0 {
 		s.record(ctx, "judging.generateRoomLinks", m.HackathonId, "", map[string]any{"issued": issued})
 	}
-	return connect.NewResponse(&queryv1.JudgingAdminServiceGenerateRoomLinksResponse{Issued: n32(issued)}), nil
+	return connect.NewResponse(&queryv1.JudgingAdminServiceGenerateRoomLinksResponse{Issued: rpc.N32(issued)}), nil
 }
 
 // AdmitGuest lets a guest judge in. The room's code is posted on its door, so anyone
@@ -90,7 +91,7 @@ func (s *Service) AdmitGuest(ctx context.Context, req *connect.Request[queryv1.J
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) (err error) {
 		admitted, err = dbq.New(tx).JudgingAdminGuestAdmit(ctx, dbq.JudgingAdminGuestAdmitParams{ID: req.Msg.SessionId, UserID: new(userID(ctx)), Now: now})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return notFound("That guest's session has ended. Ask them to scan the room's code again.")
+			return rpc.NotFound("That guest's session has ended. Ask them to scan the room's code again.")
 		}
 		// The seat a named guest was held back from. One not yet named takes theirs when
 		// they give a name.
@@ -127,5 +128,5 @@ func (s *Service) RevokeRoomLink(ctx context.Context, req *connect.Request[query
 			"hackathonId": room.HackathonID, "links": revoked.Links, "guestsSignedOut": revoked.Sessions,
 		})
 	}
-	return connect.NewResponse(&queryv1.JudgingAdminServiceRevokeRoomLinkResponse{Revoked: revoked.Links > 0, GuestsSignedOut: n32(revoked.Sessions)}), nil
+	return connect.NewResponse(&queryv1.JudgingAdminServiceRevokeRoomLinkResponse{Revoked: revoked.Links > 0, GuestsSignedOut: rpc.N32(revoked.Sessions)}), nil
 }

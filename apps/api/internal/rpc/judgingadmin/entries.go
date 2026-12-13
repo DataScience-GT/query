@@ -16,6 +16,7 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/judging/intake"
+	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/initiative"
 )
 
@@ -333,7 +334,7 @@ func (s *Service) DismissCheckInFlag(ctx context.Context, req *connect.Request[q
 	}
 	flagID, err := dbq.New(s.pool).JudgingAdminFlagDismiss(ctx, params)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("That flag is gone. Refresh the list.")
+		return nil, rpc.NotFound("That flag is gone. Refresh the list.")
 	}
 	if err != nil {
 		return nil, err
@@ -355,7 +356,7 @@ func (s *Service) SetPrizeEligibility(ctx context.Context, req *connect.Request[
 		q := dbq.New(tx)
 		pulledAt, err := q.JudgingAdminPrizeStanding(ctx, dbq.JudgingAdminPrizeStandingParams{ID: m.EntryId, HackathonID: m.HackathonId})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return notFound("That project is gone. Refresh the list.")
+			return rpc.NotFound("That project is gone. Refresh the list.")
 		}
 		if err != nil {
 			return err

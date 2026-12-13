@@ -157,3 +157,12 @@ func (s *shown) Error() string { return s.message }
 func Refuse(code connect.Code, message string) *connect.Error {
 	return connect.NewError(code, &shown{message})
 }
+
+// NotFound is Refuse for a missing thing the caller may be told about.
+func NotFound(message string) *connect.Error { return Refuse(connect.CodeNotFound, message) }
+
+// Forbidden is Refuse for an action the caller's role does not allow.
+func Forbidden(message string) *connect.Error { return Refuse(connect.CodePermissionDenied, message) }
+
+// N32 is a count of rows of one edition, which fits int32 by a wide margin.
+func N32(n int) int32 { return int32(n) } //nolint:gosec // The rows of one edition fit int32 by a wide margin.

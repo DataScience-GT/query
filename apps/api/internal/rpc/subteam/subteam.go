@@ -59,8 +59,6 @@ func badRequest(message string) *connect.Error {
 	return rpc.Refuse(connect.CodeInvalidArgument, message)
 }
 
-func notFound(message string) *connect.Error { return rpc.Refuse(connect.CodeNotFound, message) }
-
 func ts(t time.Time) *timestamppb.Timestamp { return timestamppb.New(jstime.Millis(t)) }
 
 func tsOpt(t *time.Time) *timestamppb.Timestamp {
@@ -196,7 +194,7 @@ func (s *Service) RequestToJoin(ctx context.Context, req *connect.Request[queryv
 		subteam, err := q.SubteamForUpdate(ctx, m.SubteamId)
 		// Archived is invisible to members, so it answers like a made-up id.
 		if errors.Is(err, pgx.ErrNoRows) || (err == nil && subteam.ArchivedAt != nil) {
-			return notFound("Subteam not found")
+			return rpc.NotFound("Subteam not found")
 		}
 		if err != nil {
 			return err
@@ -269,7 +267,7 @@ func (s *Service) Withdraw(ctx context.Context, req *connect.Request[queryv1.Sub
 		return nil, err
 	}
 	if n == 0 {
-		return nil, notFound("That application is no longer pending.")
+		return nil, rpc.NotFound("That application is no longer pending.")
 	}
 	return connect.NewResponse(&queryv1.SubteamServiceWithdrawResponse{Withdrawn: true}), nil
 }
@@ -374,7 +372,7 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[queryv1.Subte
 	q := dbq.New(s.db)
 	subteam, err := q.SubteamByID(ctx, m.Id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("Subteam not found")
+		return nil, rpc.NotFound("Subteam not found")
 	}
 	if err != nil {
 		return nil, err
@@ -386,7 +384,7 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[queryv1.Subte
 		ID: m.Id, Name: in.name, Summary: in.summary, Description: in.description, IsOpen: m.IsOpen, Questions: in.questions, UpdatedAt: now(),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("Subteam not found")
+		return nil, rpc.NotFound("Subteam not found")
 	}
 	if err != nil {
 		return nil, err
@@ -411,7 +409,7 @@ func (s *Service) SetArchived(ctx context.Context, req *connect.Request[queryv1.
 	}
 	r, err := dbq.New(s.db).SubteamSetArchived(ctx, dbq.SubteamSetArchivedParams{ID: req.Msg.Id, ArchivedAt: at, Archived: req.Msg.Archived, UpdatedAt: stamp})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("Subteam not found")
+		return nil, rpc.NotFound("Subteam not found")
 	}
 	if err != nil {
 		return nil, err
@@ -495,7 +493,7 @@ func (s *Service) Decide(ctx context.Context, req *connect.Request[queryv1.Subte
 	q := dbq.New(s.db)
 	application, err := q.SubteamApplicationForDecision(ctx, m.ApplicationId)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("Application not found.")
+		return nil, rpc.NotFound("Application not found.")
 	}
 	if err != nil {
 		return nil, err
@@ -550,7 +548,7 @@ func (s *Service) RemoveMember(ctx context.Context, req *connect.Request[queryv1
 		return nil, err
 	}
 	if n == 0 {
-		return nil, notFound("They are not on this subteam.")
+		return nil, rpc.NotFound("They are not on this subteam.")
 	}
 	return connect.NewResponse(&queryv1.SubteamServiceRemoveMemberResponse{Removed: true}), nil
 }

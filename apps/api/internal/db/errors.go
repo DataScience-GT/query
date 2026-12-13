@@ -15,7 +15,3 @@ func hasSQLState(err error, code string) bool {
 // leans on for idempotency and double taps. It ports isUniqueViolation in
 // packages/api/src/middleware/db-errors.ts.
 func IsUniqueViolation(err error) bool { return hasSQLState(err, "23505") }
-
-// IsForeignKeyViolation reports a foreign_key_violation (23503), raised when an
-// ON DELETE RESTRICT reference still points at the row being deleted.
-func IsForeignKeyViolation(err error) bool { return hasSQLState(err, "23503") }

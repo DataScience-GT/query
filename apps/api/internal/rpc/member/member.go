@@ -58,8 +58,6 @@ func badRequest(message string) *connect.Error {
 	return rpc.Refuse(connect.CodeInvalidArgument, message)
 }
 
-func notFound(message string) *connect.Error { return rpc.Refuse(connect.CodeNotFound, message) }
-
 func ts(t time.Time) *timestamppb.Timestamp { return timestamppb.New(jstime.Millis(t)) }
 
 func tsOpt(t *time.Time) *timestamppb.Timestamp {
@@ -276,7 +274,7 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[queryv1.Membe
 		Now: now(), UserID: c.ID,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("Member not found")
+		return nil, rpc.NotFound("Member not found")
 	}
 	if err != nil {
 		return nil, err
@@ -313,7 +311,7 @@ func (s *Service) List(ctx context.Context, req *connect.Request[queryv1.MemberS
 func (s *Service) GetById(ctx context.Context, req *connect.Request[queryv1.MemberServiceGetByIdRequest]) (*connect.Response[queryv1.MemberServiceGetByIdResponse], error) {
 	r, err := dbq.New(s.db).MemberDirectoryGet(ctx, req.Msg.Id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("Member not found")
+		return nil, rpc.NotFound("Member not found")
 	}
 	if err != nil {
 		return nil, err
@@ -349,7 +347,7 @@ func (s *Service) History(ctx context.Context, _ *connect.Request[queryv1.Member
 		return nil, err
 	}
 	if !h.found {
-		return nil, notFound("Member not found")
+		return nil, rpc.NotFound("Member not found")
 	}
 	return connect.NewResponse(&queryv1.MemberServiceHistoryResponse{Items: h.items}), nil
 }
@@ -373,7 +371,7 @@ func (s *Service) MyPass(ctx context.Context, _ *connect.Request[queryv1.MemberS
 func (s *Service) RotatePass(ctx context.Context, _ *connect.Request[queryv1.MemberServiceRotatePassRequest]) (*connect.Response[queryv1.MemberServiceRotatePassResponse], error) {
 	pass, err := dbq.New(s.db).MemberPassRotate(ctx, dbq.MemberPassRotateParams{UserID: rpc.CallerFrom(ctx).ID, UpdatedAt: now()})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("You do not have a member profile yet.")
+		return nil, rpc.NotFound("You do not have a member profile yet.")
 	}
 	if err != nil {
 		return nil, err
@@ -478,7 +476,7 @@ func (s *Service) AdminGrant(ctx context.Context, req *connect.Request[queryv1.M
 	}
 	user, err := dbq.New(s.db).UserEmailName(ctx, m.UserId)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("User not found")
+		return nil, rpc.NotFound("User not found")
 	}
 	if err != nil {
 		return nil, err
@@ -569,7 +567,7 @@ func (s *Service) AdminRevoke(ctx context.Context, req *connect.Request[queryv1.
 		q := dbq.New(tx)
 		locked, err := q.MemberForUpdate(ctx, m.UserId)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return notFound("That person has no membership.")
+			return rpc.NotFound("That person has no membership.")
 		}
 		if err != nil {
 			return err

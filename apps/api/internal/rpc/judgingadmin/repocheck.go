@@ -61,7 +61,7 @@ func (s *Service) GetRepoCheck(ctx context.Context, req *connect.Request[queryv1
 		Enabled: config.RepoCheckEnabled, GraceMinutes: config.RepoCheckGraceMinutes, LastRunAt: tsp(config.RepoCheckLastRunAt),
 		Running: s.checker.Running(id), JudgingOpen: config.State == judging.StateOpen,
 		// Unauthenticated GitHub allows 60 requests an hour: one small edition.
-		HasToken: s.checker.HasToken(), Deadline: ts(deadline), Checked: n32(len(checks)),
+		HasToken: s.checker.HasToken(), Deadline: ts(deadline), Checked: rpc.N32(len(checks)),
 		Flagged: []*queryv1.JudgingAdminServiceRepoFlag{},
 	}
 	for _, c := range checks {

@@ -88,7 +88,7 @@ func (s *Service) List(ctx context.Context, _ *connect.Request[queryv1.ClubEvent
 func (s *Service) GetById(ctx context.Context, req *connect.Request[queryv1.ClubEventServiceGetByIdRequest]) (*connect.Response[queryv1.ClubEventServiceGetByIdResponse], error) {
 	event, err := s.q.EventByID(ctx, req.Msg.Id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("Event not found")
+		return nil, rpc.NotFound("Event not found")
 	}
 	if err != nil {
 		return nil, err

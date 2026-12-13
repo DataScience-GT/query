@@ -17,6 +17,7 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/judging"
 	"github.com/DataScience-GT/query/apps/api/internal/judging/grade"
 	"github.com/DataScience-GT/query/apps/api/internal/judging/schedule"
+	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 )
 
 // appointment is a saved appointment with where it stands.
@@ -214,7 +215,7 @@ func (j *judgingState) boardJudging(b *board, now time.Time) *queryv1.JudgingSch
 			live = append(live, a)
 		}
 	}
-	out := &queryv1.JudgingScheduleServiceBoardJudging{Judges: n32(len(j.roster.Judges))}
+	out := &queryv1.JudgingScheduleServiceBoardJudging{Judges: rpc.N32(len(j.roster.Judges))}
 	loads := map[string]int{}
 	var loaded []string
 	unassigned := 0
@@ -231,7 +232,7 @@ func (j *judgingState) boardJudging(b *board, now time.Time) *queryv1.JudgingSch
 		}
 	}
 	// Still waiting for a judge: ones that have started or are over cannot be given one.
-	out.Unassigned = n32(unassigned)
+	out.Unassigned = rpc.N32(unassigned)
 
 	available := make(map[string]schedule.JudgeInput, len(j.roster.Judges))
 	var listed []string
@@ -246,7 +247,7 @@ func (j *judgingState) boardJudging(b *board, now time.Time) *queryv1.JudgingSch
 	}
 	for _, id := range listed {
 		judge, ok := available[id]
-		load := &queryv1.JudgingScheduleServiceJudgeLoad{JudgeId: id, Name: nameOf(j.roster, id), Available: ok, Load: n32(loads[id])}
+		load := &queryv1.JudgingScheduleServiceJudgeLoad{JudgeId: id, Name: nameOf(j.roster, id), Available: ok, Load: rpc.N32(loads[id])}
 		if ok {
 			load.Kind = &judge.Kind
 			if judge.RoomID != nil {
@@ -288,8 +289,8 @@ func nameOf(r schedule.Roster, id string) string {
 
 func warning(timing schedule.Timing, w schedule.JudgeShortfall, label string) *queryv1.JudgingScheduleServiceWarning {
 	return &queryv1.JudgingScheduleServiceWarning{
-		Slot: n32(w.Slot), StartsAt: ts(timing.SlotStartsAt(w.Slot)), ChallengeId: w.ChallengeID, ChallengeLabel: label,
-		Presentations: n32(w.Presentations), JudgesFree: n32(w.JudgesFree), Message: schedule.DescribeShortfall(w, label),
+		Slot: rpc.N32(w.Slot), StartsAt: ts(timing.SlotStartsAt(w.Slot)), ChallengeId: w.ChallengeID, ChallengeLabel: label,
+		Presentations: rpc.N32(w.Presentations), JudgesFree: rpc.N32(w.JudgesFree), Message: schedule.DescribeShortfall(w, label),
 	}
 }
 
@@ -438,7 +439,7 @@ func (s *Service) Get(ctx context.Context, req *connect.Request[queryv1.JudgingS
 		out.Schedule = &queryv1.JudgingScheduleServiceSchedule{
 			Id: row.ID, WindowStart: ts(row.WindowStart), WindowEnd: ts(row.WindowEnd), SetupMinutes: row.SetupMinutes, JudgingMinutes: row.JudgingMinutes,
 			TeardownMinutes: row.TeardownMinutes, SameBuildingBreakMinutes: row.SameBuildingBreakMinutes, CrossBuildingBreakMinutes: row.CrossBuildingBreakMinutes,
-			SlotMinutes: n32(timing.SlotMinutes()), ReducedBreaksAcknowledgedAt: optTS(row.ReducedBreaksAcknowledgedAt), FirstResultAt: optTS(row.FirstResultAt),
+			SlotMinutes: rpc.N32(timing.SlotMinutes()), ReducedBreaksAcknowledgedAt: optTS(row.ReducedBreaksAcknowledgedAt), FirstResultAt: optTS(row.FirstResultAt),
 			CreatedAt: ts(row.CreatedAt), CanDrop: row.FirstResultAt == nil,
 		}
 	}
@@ -459,7 +460,7 @@ func (s *Service) Get(ctx context.Context, req *connect.Request[queryv1.JudgingS
 		item := &queryv1.JudgingScheduleServiceAppointment{
 			Id: a.ID, EntryId: a.EntryID, EntryTitle: a.EntryTitle, Removed: a.removed(planned), ChallengeId: a.ChallengeID, ChallengeLabel: names.label(a.ChallengeID),
 			RoomId: a.RoomID, RoomName: roomName, BuildingName: building, StartsAt: ts(a.StartsAt), DeadlineAt: ts(a.DeadlineAt), EndsAt: ts(a.EndsAt),
-			Revision: a.Revision, Status: a.Status, CanMove: a.CanMove, EvaluationCount: n32(a.EvaluationCount),
+			Revision: a.Revision, Status: a.Status, CanMove: a.CanMove, EvaluationCount: rpc.N32(a.EvaluationCount),
 			AssignedJudgeId: a.AssignedJudgeID, CanAssignJudge: assignable[a.ID],
 		}
 		if a.AssignedJudgeID != nil {

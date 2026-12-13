@@ -12,6 +12,7 @@ import (
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/judging/grade"
 	"github.com/DataScience-GT/query/apps/api/internal/judging/intake"
+	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/initiative"
 )
 
@@ -133,7 +134,7 @@ func (s *Service) ReopenGrade(ctx context.Context, req *connect.Request[queryv1.
 		}
 		evaluation, err = q.JudgingAdminEvaluationToReopen(ctx, dbq.JudgingAdminEvaluationToReopenParams{ID: m.EvaluationId, HackathonID: m.HackathonId})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return notFound("That evaluation is gone. Refresh the list.")
+			return rpc.NotFound("That evaluation is gone. Refresh the list.")
 		}
 		if err != nil {
 			return err
@@ -169,5 +170,5 @@ func (s *Service) ReopenGrade(ctx context.Context, req *connect.Request[queryv1.
 		"judgeId": evaluation.JudgeID, "revision": evaluation.Revision, "wasComplete": evaluation.IsComplete,
 		"draftsDeleted": drafts, "placingsDeleted": placings,
 	})
-	return connect.NewResponse(&queryv1.JudgingAdminServiceReopenGradeResponse{Reopened: true, Drafts: n32(drafts), Placings: n32(placings)}), nil
+	return connect.NewResponse(&queryv1.JudgingAdminServiceReopenGradeResponse{Reopened: true, Drafts: rpc.N32(drafts), Placings: rpc.N32(placings)}), nil
 }

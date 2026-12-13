@@ -20,8 +20,6 @@ export const FOOD_GROUPS = [
 
 export type FoodGroup = (typeof FOOD_GROUPS)[number];
 
-export const FOOD_GROUP_KEYS: readonly string[] = FOOD_GROUPS.map((g) => g.key);
-
 export function foodGroupByKey(
   key: string | null | undefined,
 ): FoodGroup | null {

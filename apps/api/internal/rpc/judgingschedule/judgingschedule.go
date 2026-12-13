@@ -47,13 +47,12 @@ func badRequest(message string) *connect.Error {
 	return rpc.Refuse(connect.CodeInvalidArgument, message)
 }
 func conflict(message string) *connect.Error { return rpc.Refuse(connect.CodeAlreadyExists, message) }
-func notFound(message string) *connect.Error { return rpc.Refuse(connect.CodeNotFound, message) }
 func preconditionFailed(message string) *connect.Error {
 	return rpc.Refuse(connect.CodeFailedPrecondition, message)
 }
 
 func noSchedule() *connect.Error {
-	return notFound("No schedule is saved for this hackathon. Preview one and save it first.")
+	return rpc.NotFound("No schedule is saved for this hackathon. Preview one and save it first.")
 }
 
 func noJudgeNeeded() *connect.Error {
@@ -65,7 +64,7 @@ func scheduleExists() *connect.Error {
 }
 
 func noAppointment() *connect.Error {
-	return notFound("That appointment no longer exists. Reload the board.")
+	return rpc.NotFound("That appointment no longer exists. Reload the board.")
 }
 
 // record writes an audit row for a change that has committed. A person closing the
@@ -92,9 +91,6 @@ func plural(n int, one, many string) string {
 	}
 	return fmt.Sprintf("%d %s", n, many)
 }
-
-// n32 is a count of rooms, slots or minutes, which a day keeps far below 2^31.
-func n32(n int) int32 { return int32(n) } //nolint:gosec // G115: see above.
 
 // share copies to dst each field src has set that dst also has, by name. The plan a
 // preview, a CP-SAT preview and a CP-SAT run answer with is the same fields in three

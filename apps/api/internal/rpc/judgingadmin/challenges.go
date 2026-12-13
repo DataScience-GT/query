@@ -15,6 +15,7 @@ import (
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/judging"
 	"github.com/DataScience-GT/query/apps/api/internal/judging/intake"
+	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/initiative"
 )
 
@@ -142,7 +143,7 @@ func (s *Service) CreateChallenge(ctx context.Context, req *connect.Request[quer
 // lockChallenge finds the challenge's edition, takes the edition lock, then reads the
 // challenges again so the checks see them as they stand under the lock.
 func lockChallenge(ctx context.Context, tx pgx.Tx, challengeID string) (challenge dbq.JudgingChallenge, challenges []dbq.JudgingChallenge, err error) {
-	gone := notFound("That challenge is gone. Refresh the list.")
+	gone := rpc.NotFound("That challenge is gone. Refresh the list.")
 	hackathonID, err := dbq.New(tx).JudgingAdminChallengeScope(ctx, challengeID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return challenge, nil, gone
@@ -285,7 +286,7 @@ func (s *Service) DeleteChallenge(ctx context.Context, req *connect.Request[quer
 			one, many string
 		}{
 			{use.OptIns, "project opted in", "projects opted in"},
-			{n32(children), "challenge in the group", "challenges in the group"},
+			{rpc.N32(children), "challenge in the group", "challenges in the group"},
 			{use.Rooms, "room or table", "rooms and tables (archived ones too)"},
 			{use.Appointments, "presentation", "presentations"},
 			{use.Evaluations, "evaluation", "evaluations"},

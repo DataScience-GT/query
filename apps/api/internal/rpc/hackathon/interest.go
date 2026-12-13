@@ -118,7 +118,7 @@ func (s *Service) RegisterInterest(ctx context.Context, req *connect.Request[que
 	}
 	target, err := s.q.InterestTarget(ctx, in.HackathonId)
 	if errors.Is(err, pgx.ErrNoRows) || err == nil && (!target.IsPublic || target.Status == "draft") {
-		return nil, notFound("That hackathon is not accepting interest.")
+		return nil, rpc.NotFound("That hackathon is not accepting interest.")
 	}
 	if err != nil {
 		return nil, err
@@ -197,7 +197,7 @@ func (s *Service) NotifyRegistrationOpen(ctx context.Context, req *connect.Reque
 	}
 	h, err := s.q.GetHackathon(ctx, in.HackathonId)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("Hackathon not found")
+		return nil, rpc.NotFound("Hackathon not found")
 	}
 	if err != nil {
 		return nil, err

@@ -443,7 +443,7 @@ func newEdition(t *testing.T, pool *pgxpool.Pool, tag string, mod ...func(*editi
 	return id
 }
 
-func TestIsApprovedIsTrueOnlyForAnApprovedApplicationAtThatEdition(t *testing.T) {
+func TestApprovedEditionsIsOnlyAnApprovedApplicationAtThatEdition(t *testing.T) {
 	pool, _ := testdb.New(t)
 	ctx := context.Background()
 	q := dbq.New(pool)
@@ -456,11 +456,11 @@ func TestIsApprovedIsTrueOnlyForAnApprovedApplicationAtThatEdition(t *testing.T)
 	h, other := newEdition(t, pool, "helper"), newEdition(t, pool, "helper-other")
 	exec(`INSERT INTO "user" (id, email) VALUES ('helper', 'helper@example.test')`)
 	is := func(id string) bool {
-		ok, err := volunteer.IsApproved(ctx, q, "helper", id)
+		editions, err := volunteer.ApprovedEditions(ctx, q, "helper", id)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return ok
+		return len(editions) > 0
 	}
 	if is(h) {
 		t.Error("approved with no application")

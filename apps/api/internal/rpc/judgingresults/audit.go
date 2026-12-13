@@ -12,6 +12,7 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/judging/grade"
+	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 )
 
 // values are the rating values of one evaluation.
@@ -34,7 +35,7 @@ func (s *Service) AppointmentResults(ctx context.Context, req *connect.Request[q
 	q := dbq.New(s.pool)
 	appointment, err := q.JudgingResultsAppointment(ctx, dbq.JudgingResultsAppointmentParams{ID: m.AppointmentId, HackathonID: m.HackathonId})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("That appointment is not in the saved schedule any more.")
+		return nil, rpc.NotFound("That appointment is not in the saved schedule any more.")
 	}
 	if err != nil {
 		return nil, err
@@ -139,7 +140,7 @@ func (s *Service) AppointmentResults(ctx context.Context, req *connect.Request[q
 			StartsAt: ts(appointment.StartsAt), EndsAt: ts(appointment.EndsAt), Title: appointment.Title,
 			Challenge: appointment.Challenge, Room: appointment.Room, Building: appointment.Building,
 		},
-		Average: grade.MeanOrNil(scores), CountedCount: n32(countedCount), HasResultsElsewhere: elsewhere, Judges: judges,
+		Average: grade.MeanOrNil(scores), CountedCount: rpc.N32(countedCount), HasResultsElsewhere: elsewhere, Judges: judges,
 	}), nil
 }
 
@@ -194,7 +195,7 @@ func (s *Service) Revisions(ctx context.Context, req *connect.Request[queryv1.Ju
 	q := dbq.New(s.pool)
 	evaluation, err := q.JudgingResultsRevisedEvaluation(ctx, dbq.JudgingResultsRevisedEvaluationParams{ID: m.EvaluationId, HackathonID: m.HackathonId})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("That evaluation no longer exists.")
+		return nil, rpc.NotFound("That evaluation no longer exists.")
 	}
 	if err != nil {
 		return nil, err

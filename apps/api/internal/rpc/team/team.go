@@ -115,18 +115,18 @@ func (s *Service) JoinTeam(ctx context.Context, req *connect.Request[queryv1.Tea
 		// Locked, so two joiners cannot both count the last seat as free.
 		team, err := q.TeamLock(ctx, dbq.TeamLockParams{ID: m.TeamId, HackathonID: m.HackathonId})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return notFound("Team not found.")
+			return rpc.NotFound("Team not found.")
 		}
 		if err != nil {
 			return err
 		}
 		if !team.IsOpen {
-			return forbidden("This team is closed.")
+			return rpc.Forbidden("This team is closed.")
 		}
 		if n, err := q.TeamCountMembers(ctx, team.ID); err != nil {
 			return err
 		} else if n >= team.MaxMembers {
-			return forbidden("This team is full.")
+			return rpc.Forbidden("This team is full.")
 		}
 		// team_id IS NULL carries the check above into the write, so a racing join
 		// loses here instead of moving the user off the team it seated.
@@ -154,7 +154,7 @@ func (s *Service) LeaveTeam(ctx context.Context, req *connect.Request[queryv1.Te
 		return nil, err
 	}
 	if !w.canLeave {
-		return nil, forbidden("Teams are locked. You cannot leave a team within 12 hours of the project deadline.")
+		return nil, rpc.Forbidden("Teams are locked. You cannot leave a team within 12 hours of the project deadline.")
 	}
 	userID := rpc.CallerFrom(ctx).ID
 	p, err := s.q.TeamParticipant(ctx, dbq.TeamParticipantParams{HackathonID: m.HackathonId, UserID: userID})
@@ -162,7 +162,7 @@ func (s *Service) LeaveTeam(ctx context.Context, req *connect.Request[queryv1.Te
 		return nil, err
 	}
 	if errors.Is(err, pgx.ErrNoRows) || p.TeamID == nil {
-		return nil, notFound("You are not in a team.")
+		return nil, rpc.NotFound("You are not in a team.")
 	}
 
 	var message *string
@@ -173,7 +173,7 @@ func (s *Service) LeaveTeam(ctx context.Context, req *connect.Request[queryv1.Te
 		// that member silently.
 		team, err := q.TeamLock(ctx, dbq.TeamLockParams{ID: *p.TeamID, HackathonID: m.HackathonId})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return notFound("Team not found.")
+			return rpc.NotFound("Team not found.")
 		}
 		if err != nil {
 			return err
@@ -189,7 +189,7 @@ func (s *Service) LeaveTeam(ctx context.Context, req *connect.Request[queryv1.Te
 		if n > 1 {
 			// Names only what exists. There is no ownership transfer, and telling a
 			// stuck captain to do something the product cannot do leaves them no move.
-			return forbidden("The captain cannot leave a team that still has other members. Disband the team, or ask a teammate to leave first.")
+			return rpc.Forbidden("The captain cannot leave a team that still has other members. Disband the team, or ask a teammate to leave first.")
 		}
 		if err := requireWithdrawnTeamProject(ctx, q, team, "leave"); err != nil {
 			return err
@@ -215,7 +215,7 @@ func requireWithdrawnTeamProject(ctx context.Context, q *dbq.Queries, team dbq.H
 		return err
 	}
 	if project.Status != "draft" {
-		return forbidden("Your team has a submitted project. It must be withdrawn before you can " + action + ".")
+		return rpc.Forbidden("Your team has a submitted project. It must be withdrawn before you can " + action + ".")
 	}
 	return nil
 }
@@ -238,7 +238,7 @@ func (s *Service) DisbandTeam(ctx context.Context, req *connect.Request[queryv1.
 		return nil, err
 	}
 	if !w.canLeave {
-		return nil, forbidden("Teams are locked. You cannot disband a team within 12 hours of the project deadline.")
+		return nil, rpc.Forbidden("Teams are locked. You cannot disband a team within 12 hours of the project deadline.")
 	}
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := dbq.New(tx)
@@ -246,13 +246,13 @@ func (s *Service) DisbandTeam(ctx context.Context, req *connect.Request[queryv1.
 		// or finds no team, instead of landing on a deleted one.
 		team, err := q.TeamLock(ctx, dbq.TeamLockParams{ID: m.TeamId, HackathonID: m.HackathonId})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return notFound("Team not found.")
+			return rpc.NotFound("Team not found.")
 		}
 		if err != nil {
 			return err
 		}
 		if team.CaptainID != rpc.CallerFrom(ctx).ID {
-			return forbidden("Only the captain can disband the team.")
+			return rpc.Forbidden("Only the captain can disband the team.")
 		}
 		if err := requireWithdrawnTeamProject(ctx, q, team, "disband the team"); err != nil {
 			return err
@@ -274,13 +274,13 @@ func (s *Service) SetOpen(ctx context.Context, req *connect.Request[queryv1.Team
 	}
 	team, err := s.q.TeamInHackathon(ctx, dbq.TeamInHackathonParams{ID: m.TeamId, HackathonID: m.HackathonId})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("Team not found.")
+		return nil, rpc.NotFound("Team not found.")
 	}
 	if err != nil {
 		return nil, err
 	}
 	if team.CaptainID != rpc.CallerFrom(ctx).ID {
-		return nil, forbidden("Only the captain can open or close the team.")
+		return nil, rpc.Forbidden("Only the captain can open or close the team.")
 	}
 	if err := s.q.TeamSetOpen(ctx, dbq.TeamSetOpenParams{ID: team.ID, IsOpen: m.IsOpen, Now: jstime.Millis(s.now())}); err != nil {
 		return nil, err

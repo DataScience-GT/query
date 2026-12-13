@@ -53,8 +53,6 @@ func EventMessage(e dbq.Event) *queryv1.ClubEventServiceEvent {
 	}
 }
 
-func notFound(message string) error { return rpc.Refuse(connect.CodeNotFound, message) }
-
 func badRequest(message string) error { return rpc.Refuse(connect.CodeInvalidArgument, message) }
 
 func conflict(message string) error { return rpc.Refuse(connect.CodeAlreadyExists, message) }
@@ -93,7 +91,7 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[queryv1.ClubE
 	m := req.Msg
 	existing, err := s.q.EventByID(ctx, m.EventId)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("Event not found")
+		return nil, rpc.NotFound("Event not found")
 	}
 	if err != nil {
 		return nil, err
@@ -165,7 +163,7 @@ func zeroIsNil(n *int32) *int32 {
 func (s *Service) RegenerateQR(ctx context.Context, req *connect.Request[queryv1.ClubEventServiceRegenerateQRRequest]) (*connect.Response[queryv1.ClubEventServiceRegenerateQRResponse], error) {
 	event, err := s.q.RegenerateEventQR(ctx, dbq.RegenerateEventQRParams{ID: req.Msg.EventId, UpdatedAt: jstime.Millis(time.Now())})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("Event not found")
+		return nil, rpc.NotFound("Event not found")
 	}
 	if err != nil {
 		return nil, err
@@ -185,7 +183,7 @@ func (s *Service) RegenerateQR(ctx context.Context, req *connect.Request[queryv1
 func (s *Service) ToggleCheckIn(ctx context.Context, req *connect.Request[queryv1.ClubEventServiceToggleCheckInRequest]) (*connect.Response[queryv1.ClubEventServiceToggleCheckInResponse], error) {
 	event, err := s.q.ToggleEventCheckIn(ctx, dbq.ToggleEventCheckInParams{ID: req.Msg.EventId, CheckInEnabled: req.Msg.Enabled, UpdatedAt: jstime.Millis(time.Now())})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("Event not found")
+		return nil, rpc.NotFound("Event not found")
 	}
 	if err != nil {
 		return nil, err
@@ -241,7 +239,7 @@ func (s *Service) CheckIn(ctx context.Context, req *connect.Request[queryv1.Club
 		now := time.Now()
 		event, err := q.EventByQR(ctx, req.Msg.QrCode)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return notFound("Invalid QR code")
+			return rpc.NotFound("Invalid QR code")
 		}
 		if err != nil {
 			return err
@@ -303,7 +301,7 @@ func (s *Service) ManualCheckIn(ctx context.Context, req *connect.Request[queryv
 	err := s.door(ctx, func(q *dbq.Queries) error {
 		event, err := q.EventByID(ctx, req.Msg.EventId)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return notFound("Event not found")
+			return rpc.NotFound("Event not found")
 		}
 		if err != nil {
 			return err
@@ -311,7 +309,7 @@ func (s *Service) ManualCheckIn(ctx context.Context, req *connect.Request[queryv
 		// lower() on both sides: some older rows kept the casing they were typed in.
 		user, err := q.UserByLowerEmail(ctx, strings.ToLower(email))
 		if errors.Is(err, pgx.ErrNoRows) {
-			return notFound("Nobody has signed in with that email yet. They need an account first.")
+			return rpc.NotFound("Nobody has signed in with that email yet. They need an account first.")
 		}
 		if err != nil {
 			return err
@@ -347,14 +345,14 @@ func (s *Service) ScanMemberPass(ctx context.Context, req *connect.Request[query
 	err := s.door(ctx, func(q *dbq.Queries) error {
 		event, err := q.EventByID(ctx, req.Msg.EventId)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return notFound("Event not found")
+			return rpc.NotFound("Event not found")
 		}
 		if err != nil {
 			return err
 		}
 		member, err := q.MemberByPass(ctx, req.Msg.PassCode)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return notFound("Unrecognised pass. It may have been rotated.")
+			return rpc.NotFound("Unrecognised pass. It may have been rotated.")
 		}
 		if err != nil {
 			return err
@@ -376,7 +374,7 @@ func (s *Service) ScanMemberPass(ctx context.Context, req *connect.Request[query
 func (s *Service) RemoveAttendance(ctx context.Context, req *connect.Request[queryv1.ClubEventServiceRemoveAttendanceRequest]) (*connect.Response[queryv1.ClubEventServiceRemoveAttendanceResponse], error) {
 	_, err := s.q.RemoveEventCheckIn(ctx, dbq.RemoveEventCheckInParams{EventID: req.Msg.EventId, UserID: req.Msg.UserId})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("That person is not checked in to this event.")
+		return nil, rpc.NotFound("That person is not checked in to this event.")
 	}
 	if err != nil {
 		return nil, err

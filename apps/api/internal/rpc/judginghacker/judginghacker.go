@@ -67,17 +67,12 @@ func tsp(t *time.Time) *timestamppb.Timestamp {
 	return ts(*t)
 }
 
-// n32 is a count of rows of one edition, which fits int32 by a wide margin.
-func n32(n int) int32 { return int32(n) } //nolint:gosec // The rows of one edition fit int32 by a wide margin.
-
 // userID is who is calling. Every method needs a signed-in user.
 func userID(ctx context.Context) string { return rpc.CallerFrom(ctx).ID }
 
-func notFound(message string) error { return rpc.Refuse(connect.CodeNotFound, message) }
 func badRequest(message string) error {
 	return rpc.Refuse(connect.CodeInvalidArgument, message)
 }
-func forbidden(message string) error { return rpc.Refuse(connect.CodePermissionDenied, message) }
 func preconditionFailed(message string) error {
 	return rpc.Refuse(connect.CodeFailedPrecondition, message)
 }

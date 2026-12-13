@@ -60,7 +60,7 @@ func (s *Service) SaveRubric(ctx context.Context, req *connect.Request[queryv1.J
 	for i, item := range m.Items {
 		row := dbq.JudgingAdminRubricInsertParams{
 			HackathonID: m.HackathonId, Kind: item.Kind, Label: form.Text("items.label", item.Label, 1, 120, ""),
-			DisplayOrder: n32(i), Required: true,
+			DisplayOrder: rpc.N32(i), Required: true,
 		}
 		if d := form.Optional("items.description", item.Description, 500); d != nil && *d != "" {
 			row.Description = d

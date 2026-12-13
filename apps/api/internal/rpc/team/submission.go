@@ -97,15 +97,15 @@ func (s *Service) SubmitProject(ctx context.Context, req *connect.Request[queryv
 		return nil, err
 	}
 	if h.Status == "cancelled" {
-		return nil, forbidden("This hackathon has been cancelled.")
+		return nil, rpc.Forbidden("This hackathon has been cancelled.")
 	}
 	now := s.now()
 	w := newSubmissionWindow(baseTime(h), now)
 	switch {
 	case w.notYetOpen:
-		return nil, forbidden("Project submission is not open yet. It starts 12 hours after the hacking begins.")
+		return nil, rpc.Forbidden("Project submission is not open yet. It starts 12 hours after the hacking begins.")
 	case now.After(w.closesAt):
-		return nil, forbidden("Project submission closed. The submission window ended 36 hours after the hacking started.")
+		return nil, rpc.Forbidden("Project submission closed. The submission window ended 36 hours after the hacking started.")
 	}
 
 	technologies, tracks, challenges := orEmpty(m.Technologies), orEmpty(keepOffered(h.Tracks, m.Tracks)), orEmpty(keepOffered(h.Challenges, m.Challenges))
@@ -128,7 +128,7 @@ func (s *Service) SubmitProject(ctx context.Context, req *connect.Request[queryv
 		}
 		if found {
 			if now.After(w.editsCloseAt) {
-				return forbidden("Project edits are closed. Submissions must be final 34 hours after the hacking starts.")
+				return rpc.Forbidden("Project edits are closed. Submissions must be final 34 hours after the hacking starts.")
 			}
 			if err := requireNotPulled(ctx, q, existing); err != nil {
 				return err
@@ -181,7 +181,7 @@ func requireNotPulled(ctx context.Context, q *dbq.Queries, p dbq.HackathonProjec
 		}
 	}
 	if pulled {
-		return forbidden("An organizer withdrew this project, so it can no longer be resubmitted.")
+		return rpc.Forbidden("An organizer withdrew this project, so it can no longer be resubmitted.")
 	}
 	return nil
 }
@@ -190,13 +190,13 @@ func requireNotPulled(ctx context.Context, q *dbq.Queries, p dbq.HackathonProjec
 func requireCaptain(ctx context.Context, q *dbq.Queries, hackathonID, teamID, userID string) error {
 	team, err := q.TeamInHackathon(ctx, dbq.TeamInHackathonParams{ID: teamID, HackathonID: hackathonID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return notFound("Team not found for this hackathon.")
+		return rpc.NotFound("Team not found for this hackathon.")
 	}
 	if err != nil {
 		return err
 	}
 	if team.CaptainID != userID {
-		return forbidden("Only the team captain can submit the project.")
+		return rpc.Forbidden("Only the team captain can submit the project.")
 	}
 	return nil
 }
@@ -222,7 +222,7 @@ func (s *Service) WithdrawProject(ctx context.Context, req *connect.Request[quer
 			return err
 		}
 		if !found {
-			return notFound("You do not have a submitted project.")
+			return rpc.NotFound("You do not have a submitted project.")
 		}
 		// Only the captain files or withdraws on a team's behalf, matching the rule
 		// SubmitProject applies.
@@ -232,7 +232,7 @@ func (s *Service) WithdrawProject(ctx context.Context, req *connect.Request[quer
 				return err
 			}
 			if err == nil && team.CaptainID != userID {
-				return forbidden("Only the team captain can withdraw the project.")
+				return rpc.Forbidden("Only the team captain can withdraw the project.")
 			}
 		}
 		// Once judging has it, withdrawing would pull a project out from under scores
@@ -243,7 +243,7 @@ func (s *Service) WithdrawProject(ctx context.Context, req *connect.Request[quer
 			return err
 		}
 		if project.Status == "judging" || project.Status == "winner" || live {
-			return forbidden("Judging has started for this project. Ask an organizer if it needs to be pulled.")
+			return rpc.Forbidden("Judging has started for this project. Ask an organizer if it needs to be pulled.")
 		}
 		if err := q.TeamWithdrawProject(ctx, project.ID); err != nil {
 			return err

@@ -15,28 +15,24 @@ import (
 func TestSQLStateHelpers(t *testing.T) {
 	t.Parallel()
 	unique := &pgconn.PgError{Code: "23505"}
-	foreign := &pgconn.PgError{Code: "23503"}
 	for name, tc := range map[string]struct {
-		err            error
-		wantUnique, fk bool
+		err        error
+		wantUnique bool
 	}{
-		"a unique violation":         {unique, true, false},
-		"a wrapped unique violation": {fmt.Errorf("insert: %w", unique), true, false},
-		"a foreign key violation":    {foreign, false, true},
-		"another SQLSTATE":           {&pgconn.PgError{Code: "40001"}, false, false},
-		"not a Postgres error":       {errors.New("23505"), false, false},
-		"nil":                        {nil, false, false},
+		"a unique violation":         {unique, true},
+		"a wrapped unique violation": {fmt.Errorf("insert: %w", unique), true},
+		"a foreign key violation":    {&pgconn.PgError{Code: "23503"}, false},
+		"another SQLSTATE":           {&pgconn.PgError{Code: "40001"}, false},
+		"not a Postgres error":       {errors.New("23505"), false},
+		"nil":                        {nil, false},
 	} {
 		if got := db.IsUniqueViolation(tc.err); got != tc.wantUnique {
 			t.Errorf("%s: IsUniqueViolation = %v, want %v", name, got, tc.wantUnique)
 		}
-		if got := db.IsForeignKeyViolation(tc.err); got != tc.fk {
-			t.Errorf("%s: IsForeignKeyViolation = %v, want %v", name, got, tc.fk)
-		}
 	}
 }
 
-// What the pool returns is what the helpers read.
+// What the pool returns is what the helper reads.
 func TestSQLStateHelpersReadAPoolError(t *testing.T) {
 	t.Parallel()
 	pool, _ := testdb.New(t)
@@ -47,9 +43,5 @@ func TestSQLStateHelpersReadAPoolError(t *testing.T) {
 	}
 	if _, err := pool.Exec(ctx, insert); !db.IsUniqueViolation(err) {
 		t.Errorf("a duplicate id = %v, want a unique violation", err)
-	}
-	_, err := pool.Exec(ctx, `INSERT INTO account ("userId", type, provider, "providerAccountId") VALUES ('nobody', 'oauth', 'x', 'y')`)
-	if !db.IsForeignKeyViolation(err) {
-		t.Errorf("an account for no user = %v, want a foreign key violation", err)
 	}
 }

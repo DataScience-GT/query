@@ -35,7 +35,7 @@ func (s *Service) AdminAdjust(ctx context.Context, req *connect.Request[queryv1.
 		q := dbq.New(tx)
 		id, err := q.PointsLockParticipant(ctx, dbq.PointsLockParticipantParams{ID: m.ParticipantId, HackathonID: m.HackathonId})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return notFound(notRegistered)
+			return rpc.NotFound(notRegistered)
 		}
 		if err != nil {
 			return err
@@ -74,7 +74,7 @@ func (s *Service) AdminLedger(ctx context.Context, req *connect.Request[queryv1.
 	m := req.Msg
 	p, err := dbq.New(s.db).PointsParticipant(ctx, dbq.PointsParticipantParams{ID: m.ParticipantId, HackathonID: m.HackathonId})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound(notRegistered)
+		return nil, rpc.NotFound(notRegistered)
 	}
 	if err != nil {
 		return nil, err

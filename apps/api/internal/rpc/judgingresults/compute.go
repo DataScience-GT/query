@@ -10,6 +10,7 @@ import (
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/judging"
 	"github.com/DataScience-GT/query/apps/api/internal/judging/grade"
+	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 )
 
 // Compute replaces the draft placings with a fresh ranking from every evaluation that
@@ -94,10 +95,10 @@ func (s *Service) Compute(ctx context.Context, req *connect.Request[queryv1.Judg
 			insert.EntryIds = append(insert.EntryIds, p.EntryID)
 			insert.Scopes = append(insert.Scopes, p.Scope)
 			insert.ScopeLabels = append(insert.ScopeLabels, p.ScopeLabel)
-			insert.Placements = append(insert.Placements, n32(p.Placement))
+			insert.Placements = append(insert.Placements, rpc.N32(p.Placement))
 			insert.Scores = append(insert.Scores, grade.RoundScore(p.Score))
 			insert.RawScores = append(insert.RawScores, grade.RoundScore(p.RawScore))
-			insert.EvaluationCounts = append(insert.EvaluationCounts, n32(p.EvaluationCount))
+			insert.EvaluationCounts = append(insert.EvaluationCounts, rpc.N32(p.EvaluationCount))
 		}
 		return q.JudgingResultsPlacementsInsert(ctx, insert)
 	})
@@ -107,7 +108,7 @@ func (s *Service) Compute(ctx context.Context, req *connect.Request[queryv1.Judg
 
 	s.record(ctx, "judging.results.compute", id, "", map[string]any{"placements": placed, "scopes": scopes, "evaluations": counted})
 	return connect.NewResponse(&queryv1.JudgingResultsServiceComputeResponse{
-		Placements: n32(placed), Scopes: n32(scopes), Evaluations: n32(counted), ComputedAt: ts(now),
+		Placements: rpc.N32(placed), Scopes: rpc.N32(scopes), Evaluations: rpc.N32(counted), ComputedAt: ts(now),
 	}), nil
 }
 
@@ -156,7 +157,7 @@ func (s *Service) Publish(ctx context.Context, req *connect.Request[queryv1.Judg
 	if announce {
 		s.background.Go(func() { s.notice.ResultsPublished(context.WithoutCancel(ctx), id) })
 	}
-	return connect.NewResponse(&queryv1.JudgingResultsServicePublishResponse{Published: n32(published), PublishedAt: ts(now)}), nil
+	return connect.NewResponse(&queryv1.JudgingResultsServicePublishResponse{Published: rpc.N32(published), PublishedAt: ts(now)}), nil
 }
 
 // Unpublish takes every published placing back to a draft.
@@ -171,5 +172,5 @@ func (s *Service) Unpublish(ctx context.Context, req *connect.Request[queryv1.Ju
 	}
 	unpublished := int(rows)
 	s.record(ctx, "judging.results.unpublish", id, dbq.SecuritySeverityWarn, map[string]any{"placements": unpublished})
-	return connect.NewResponse(&queryv1.JudgingResultsServiceUnpublishResponse{Unpublished: n32(unpublished)}), nil
+	return connect.NewResponse(&queryv1.JudgingResultsServiceUnpublishResponse{Unpublished: rpc.N32(unpublished)}), nil
 }

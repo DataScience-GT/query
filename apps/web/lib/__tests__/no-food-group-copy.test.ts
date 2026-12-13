@@ -17,7 +17,6 @@ const HACKER_FACING = [
   "apps/web/app/(portal)/hacklytics",
   "apps/web/app/(portal)/dashboard",
   "apps/web/lib/hackathon-next-step.ts",
-  "packages/auth/src/email.ts",
   "tooling/scripts/src/discord-register-metadata.ts",
 ];
 // A space or hyphen between the words, so foodGroup and food_group pass.

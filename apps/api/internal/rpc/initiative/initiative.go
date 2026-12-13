@@ -47,11 +47,9 @@ func badRequest(message string) *connect.Error {
 	return rpc.Refuse(connect.CodeInvalidArgument, message)
 }
 
-func notFound(message string) *connect.Error { return rpc.Refuse(connect.CodeNotFound, message) }
-
 // errProject is what a project the caller may not manage answers, rather than a
 // refusal, so guessing another leader's id does not reveal that it exists.
-func errProject() *connect.Error { return notFound("Project not found") }
+func errProject() *connect.Error { return rpc.NotFound("Project not found") }
 
 func ts(t time.Time) *timestamppb.Timestamp { return timestamppb.New(jstime.Millis(t)) }
 
@@ -306,7 +304,7 @@ func (s *Service) ApplicantResume(ctx context.Context, req *connect.Request[quer
 	}
 	r, err := q.InitiativeApplicantResume(ctx, dbq.InitiativeApplicantResumeParams{InitiativeID: req.Msg.InitiativeId, UserID: req.Msg.UserId})
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && r.ResumeData == nil) {
-		return nil, notFound("No resume on this application.")
+		return nil, rpc.NotFound("No resume on this application.")
 	}
 	if err != nil {
 		return nil, err
@@ -335,7 +333,7 @@ func (s *Service) Decide(ctx context.Context, req *connect.Request[queryv1.Initi
 		title = initiative.Title
 		application, err := q.InitiativeApplicationFor(ctx, dbq.InitiativeApplicationForParams{InitiativeID: initiative.ID, UserID: m.UserId})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return notFound("That member has not applied.")
+			return rpc.NotFound("That member has not applied.")
 		}
 		if err != nil {
 			return err

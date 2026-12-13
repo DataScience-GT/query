@@ -94,7 +94,7 @@ func (s *Service) overview(ctx context.Context, id string) (*queryv1.JudgingAdmi
 			Rubric:        &queryv1.JudgingAdminServiceRubricCounts{Ratings: counts.RubricRatings, Responses: counts.RubricResponses},
 			Evaluations:   &queryv1.JudgingAdminServiceEvaluationCounts{Total: evaluations.Total, Complete: evaluations.Complete, Drafts: counts.Drafts},
 			Announcements: counts.Announcements, JudgesSeated: counts.JudgesSeated,
-			CheckInFlags: &queryv1.JudgingAdminServiceFlagCounts{Open: n32(flags)},
+			CheckInFlags: &queryv1.JudgingAdminServiceFlagCounts{Open: rpc.N32(flags)},
 		},
 		Locks: &queryv1.JudgingAdminServiceLocks{
 			Structure: saved || hasEvaluations,
@@ -135,7 +135,7 @@ func (s *Service) Checklist(ctx context.Context, req *connect.Request[queryv1.Ju
 			res.Done++
 		}
 	}
-	res.Total = n32(len(res.Items))
+	res.Total = rpc.N32(len(res.Items))
 	return connect.NewResponse(res), nil
 }
 
@@ -164,10 +164,10 @@ func (s *Service) ImportDevpost(ctx context.Context, req *connect.Request[queryv
 	})
 
 	res := &queryv1.JudgingAdminServiceImportDevpostResponse{
-		Mode: result.Mode, Imported: n32(result.Imported), Skipped: n32(result.Skipped), Removed: n32(result.Removed),
-		NewChallenges: n32(result.NewChallenges), LinksRevoked: n32(result.LinksRevoked),
-		GuestsSignedOut: n32(result.GuestsSignedOut), CollapsedRows: n32(result.CollapsedRows),
-		Drafts: n32(result.Drafts), FileTag: result.FileTag, Bytes: n32(result.Bytes),
+		Mode: result.Mode, Imported: rpc.N32(result.Imported), Skipped: rpc.N32(result.Skipped), Removed: rpc.N32(result.Removed),
+		NewChallenges: rpc.N32(result.NewChallenges), LinksRevoked: rpc.N32(result.LinksRevoked),
+		GuestsSignedOut: rpc.N32(result.GuestsSignedOut), CollapsedRows: rpc.N32(result.CollapsedRows),
+		Drafts: rpc.N32(result.Drafts), FileTag: result.FileTag, Bytes: rpc.N32(result.Bytes),
 	}
 	for _, r := range result.Rejected {
 		res.Rejected = append(res.Rejected, &queryv1.JudgingAdminServiceRejection{Project: r.Project, Reason: r.Reason})
@@ -187,8 +187,8 @@ func (s *Service) PromoteSubmissions(ctx context.Context, req *connect.Request[q
 		"unlinkedMembers": result.UnlinkedMembers, "newChallenges": result.NewChallenges,
 	})
 	return connect.NewResponse(&queryv1.JudgingAdminServicePromoteSubmissionsResponse{
-		Promoted: n32(result.Promoted), AlreadyPromoted: n32(result.AlreadyPromoted),
-		UnlinkedMembers: n32(result.UnlinkedMembers), NewChallenges: n32(result.NewChallenges),
+		Promoted: rpc.N32(result.Promoted), AlreadyPromoted: rpc.N32(result.AlreadyPromoted),
+		UnlinkedMembers: rpc.N32(result.UnlinkedMembers), NewChallenges: rpc.N32(result.NewChallenges),
 	}), nil
 }
 

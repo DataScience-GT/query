@@ -77,10 +77,9 @@ func tsOpt(t *time.Time) *timestamppb.Timestamp {
 }
 
 func badRequest(message string) error { return rpc.Refuse(connect.CodeInvalidArgument, message) }
-func notFound(message string) error   { return rpc.Refuse(connect.CodeNotFound, message) }
 
 // notApplied is what a change to an application the caller never made is answered with.
-func notApplied() error { return notFound("You have not applied to judge this hackathon.") }
+func notApplied() error { return rpc.NotFound("You have not applied to judge this hackathon.") }
 
 // nonEmpty is s, or nil when it is nil or blank: `value || null`.
 func nonEmpty(s *string) *string {
@@ -299,7 +298,7 @@ func (s *Service) Register(ctx context.Context, req *connect.Request[queryv1.Jud
 			return err
 		}
 		if err != nil || !edition.IsPublic || !slices.Contains(editable, edition.Status) {
-			return notFound("That hackathon is not taking judge applications.")
+			return rpc.NotFound("That hackathon is not taking judge applications.")
 		}
 		if participant, err := q.JudgeIsParticipant(ctx, dbq.JudgeIsParticipantParams{HackathonID: a.hackathonID, UserID: userID}); err != nil {
 			return err
@@ -527,9 +526,9 @@ func (s *Service) Create(ctx context.Context, req *connect.Request[queryv1.Judge
 	user, err := accountOf(ctx, q, m.GetUserId(), email)
 	if errors.Is(err, pgx.ErrNoRows) {
 		if m.GetUserId() != "" {
-			return nil, notFound("User not found")
+			return nil, rpc.NotFound("User not found")
 		}
-		return nil, notFound("No account uses that email. Ask them to sign in to the portal once, then add them.")
+		return nil, rpc.NotFound("No account uses that email. Ask them to sign in to the portal once, then add them.")
 	}
 	if err != nil {
 		return nil, err
@@ -580,7 +579,7 @@ func (s *Service) SetActive(ctx context.Context, req *connect.Request[queryv1.Ju
 
 	updated, err := q.JudgeSetActive(ctx, dbq.JudgeSetActiveParams{Active: m.IsActive, ID: m.JudgeId})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("Judge not found")
+		return nil, rpc.NotFound("Judge not found")
 	}
 	if err != nil {
 		return nil, err
@@ -648,7 +647,7 @@ func (s *Service) SetCanAttendInPerson(ctx context.Context, req *connect.Request
 	m := req.Msg
 	_, err := dbq.New(s.db).JudgeSetCanAttend(ctx, dbq.JudgeSetCanAttendParams{ID: m.JudgeId, CanAttendInPerson: m.CanAttendInPerson})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("Judge not found")
+		return nil, rpc.NotFound("Judge not found")
 	}
 	if err != nil {
 		return nil, err

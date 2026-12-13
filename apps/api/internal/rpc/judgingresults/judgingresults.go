@@ -56,7 +56,6 @@ func (s *Service) record(ctx context.Context, action, hackathonID string, severi
 	s.audit.Record(context.WithoutCancel(ctx), audit.Entry{UserID: rpc.CallerFrom(ctx).ID, Action: action, ResourceID: hackathonID, Severity: severity, Metadata: metadata})
 }
 
-func notFound(message string) error { return rpc.Refuse(connect.CodeNotFound, message) }
 func preconditionFailed(message string) error {
 	return rpc.Refuse(connect.CodeFailedPrecondition, message)
 }
@@ -69,9 +68,6 @@ func tsp(t *time.Time) *timestamppb.Timestamp {
 	}
 	return ts(*t)
 }
-
-// n32 is a count of rows of one edition, which fits int32 by a wide margin.
-func n32(n int) int32 { return int32(n) } //nolint:gosec // The rows of one edition fit int32 by a wide margin.
 
 // root is a.localeCompare(b): ICU's root collation at tertiary strength, the order
 // judges' names and scope labels were sorted by. A Collator keeps scratch buffers, so

@@ -56,15 +56,9 @@ const (
 // admin: namespace the writes sweep does not reach it.
 const staffListKey = "admins:list"
 
-func forbidden(message string) *connect.Error {
-	return rpc.Refuse(connect.CodePermissionDenied, message)
-}
-
 func badRequest(message string) *connect.Error {
 	return rpc.Refuse(connect.CodeInvalidArgument, message)
 }
-
-func notFound(message string) *connect.Error { return rpc.Refuse(connect.CodeNotFound, message) }
 
 func ts(t time.Time) *timestamppb.Timestamp { return timestamppb.New(jstime.Millis(t)) }
 
@@ -101,7 +95,7 @@ func mayManage(role string, namesPermissions bool, roles ...string) error {
 	if !namesPermissions && !slices.ContainsFunc(roles, func(r string) bool { return r != "" && r != "volunteer" }) {
 		return nil
 	}
-	return forbidden("Super admin access required")
+	return rpc.Forbidden("Super admin access required")
 }
 
 // permissionsOf is the list a request names: empty when it names an empty one and
@@ -351,7 +345,7 @@ func (s *Service) FindUserByEmail(ctx context.Context, req *connect.Request[quer
 	// ACCESS_ADMIN lets a bug tester through for reads; this one confirms that an
 	// address has an account, which they have no business doing.
 	if auth.IsBugTester(rpc.CallerFrom(ctx).Admin.Role) {
-		return nil, forbidden("Admin access required")
+		return nil, rpc.Forbidden("Admin access required")
 	}
 
 	q := dbq.New(s.db)
@@ -386,7 +380,7 @@ func (s *Service) Create(ctx context.Context, req *connect.Request[queryv1.Admin
 		return nil, err
 	}
 	if !checks.UserExists {
-		return nil, notFound("User not found")
+		return nil, rpc.NotFound("User not found")
 	}
 	if checks.AlreadyAdmin {
 		return nil, badRequest("User is already an admin")
@@ -419,7 +413,7 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[queryv1.Admin
 	q := dbq.New(s.db)
 	target, err := q.AdminByID(ctx, m.AdminId)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("Admin not found")
+		return nil, rpc.NotFound("Admin not found")
 	}
 	if err != nil {
 		return nil, err
@@ -476,7 +470,7 @@ func (s *Service) Remove(ctx context.Context, req *connect.Request[queryv1.Admin
 	q := dbq.New(s.db)
 	target, err := q.AdminByID(ctx, req.Msg.AdminId)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, notFound("Admin not found")
+		return nil, rpc.NotFound("Admin not found")
 	}
 	if err != nil {
 		return nil, err

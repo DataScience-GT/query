@@ -20,23 +20,6 @@ func ReadPlan(value string) Plan {
 	return Annual
 }
 
-// PlanFromMetadata is the plan a stored payment's JSON metadata bought.
-func PlanFromMetadata(metadata *string) Plan {
-	return ReadPlan(metaField(metadata, "plan"))
-}
-
-// PaidForBootcamp reports whether a stored payment's metadata says the bootcamp
-// add-on was bought. Anything unparseable is "no".
-func PaidForBootcamp(metadata *string) bool {
-	return metaField(metadata, "bootcamp") == "true"
-}
-
-// IsBootcampAddOnOnly reports whether a stored payment bought the bootcamp alone,
-// not a membership.
-func IsBootcampAddOnOnly(metadata *string) bool {
-	return metaField(metadata, "type") == BootcampAddonType
-}
-
 // SplitName is a first and last name from one string, split on white space. The
 // last name is every later word, and a missing part is "Member". Exported so no
 // caller hand-rolls it: a copy in the Stripe webhook once lost a backslash and

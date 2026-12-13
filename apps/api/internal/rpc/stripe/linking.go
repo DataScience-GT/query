@@ -35,7 +35,6 @@ func tooBig(max int) string {
 }
 
 func badRequest(message string) error { return rpc.Refuse(connect.CodeInvalidArgument, message) }
-func notFound(message string) error   { return rpc.Refuse(connect.CodeNotFound, message) }
 
 // entitlementOf is what a payment bought, as the message that carries it.
 func entitlementOf(e *membership.Entitlement) *queryv1.StripeServiceEntitlement {
@@ -180,7 +179,7 @@ func (s *Service) LinkAccount(ctx context.Context, req *connect.Request[queryv1.
 		// A payment whose amount buys nothing is not claimable (see autoLink).
 		payment, entitlement := claimable(candidates)
 		if entitlement == nil {
-			return notFound(msgNoPayment)
+			return rpc.NotFound(msgNoPayment)
 		}
 
 		account, err := s.user(ctx, q, userID)
@@ -192,7 +191,7 @@ func (s *Service) LinkAccount(ctx context.Context, req *connect.Request[queryv1.
 			securityEvent(ctx, userID, "Failed ownership check linking payment "+payment.ID)
 			// Same message as "no payment", so this cannot be used to discover which
 			// addresses have an unclaimed payment against them.
-			return notFound(msgNoPayment)
+			return rpc.NotFound(msgNoPayment)
 		}
 
 		linked, err := q.StripePaymentHasLink(ctx, payment.ID)
@@ -327,7 +326,7 @@ func (s *Service) LinkPaymentToUser(ctx context.Context, req *connect.Request[qu
 			target = dbq.StripeUserByIDRow(row)
 		}
 		if errors.Is(err, pgx.ErrNoRows) {
-			return notFound("No account has that email. They need to sign in to the portal once first.")
+			return rpc.NotFound("No account has that email. They need to sign in to the portal once first.")
 		}
 		if err != nil {
 			return err
@@ -335,7 +334,7 @@ func (s *Service) LinkPaymentToUser(ctx context.Context, req *connect.Request[qu
 
 		payment, err = q.StripePaymentForUpdate(ctx, in.paymentID)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return notFound("Payment not found.")
+			return rpc.NotFound("Payment not found.")
 		}
 		if err != nil {
 			return err

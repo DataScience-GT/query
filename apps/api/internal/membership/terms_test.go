@@ -52,7 +52,6 @@ func TestSplitName(t *testing.T) {
 
 func TestMetadataReaders(t *testing.T) {
 	t.Parallel()
-	json := func(s string) *string { return &s }
 	t.Run("readPlan reads the semester plan exactly", func(t *testing.T) {
 		t.Parallel()
 		for in, want := range map[string]Plan{
@@ -61,74 +60,6 @@ func TestMetadataReaders(t *testing.T) {
 		} {
 			if got := ReadPlan(in); got != want {
 				t.Errorf("ReadPlan(%q) = %s, want %s", in, got, want)
-			}
-		}
-	})
-	t.Run("PlanFromMetadata falls back to a year", func(t *testing.T) {
-		t.Parallel()
-		for _, c := range []struct {
-			metadata *string
-			want     Plan
-		}{
-			{json(`{"plan":"semester"}`), Semester},
-			{json(`{"bootcamp":"true"}`), Annual},
-			{json("not json"), Annual},
-			{json("{not json"), Annual},
-			{json(""), Annual},
-			{nil, Annual},
-			{json("[1,2,3]"), Annual},
-			{json(`"semester"`), Annual},
-			{json("null"), Annual},
-			{json(`{"plan":1}`), Annual},
-			{json(`{"meta":{"plan":"semester"}}`), Annual},
-			// Go's decoder matches keys without regard to case, and JavaScript's does not.
-			{json(`{"PLAN":"semester"}`), Annual},
-			// The last of two equal keys wins, as in JavaScript.
-			{json(`{"plan":"annual","plan":"semester"}`), Semester},
-		} {
-			if got := PlanFromMetadata(c.metadata); got != c.want {
-				t.Errorf("PlanFromMetadata(%v) = %s, want %s", deref(c.metadata), got, c.want)
-			}
-		}
-	})
-	t.Run("PaidForBootcamp wants the string true", func(t *testing.T) {
-		t.Parallel()
-		for _, c := range []struct {
-			metadata *string
-			want     bool
-		}{
-			{json(`{"bootcamp":"true"}`), true},
-			{json(`{"bootcamp":"false"}`), false},
-			// Stripe metadata values are always strings, so a real boolean was written by
-			// something other than the payment paths.
-			{json(`{"bootcamp":true}`), false},
-			{json(`{"bootcamp":"TRUE"}`), false},
-			{json(`{"plan":"annual"}`), false},
-			{json("{{{"), false},
-			{nil, false},
-			{json(""), false},
-		} {
-			if got := PaidForBootcamp(c.metadata); got != c.want {
-				t.Errorf("PaidForBootcamp(%v) = %v, want %v", deref(c.metadata), got, c.want)
-			}
-		}
-	})
-	t.Run("IsBootcampAddOnOnly reads the marker the add-on payment carries", func(t *testing.T) {
-		t.Parallel()
-		for _, c := range []struct {
-			metadata *string
-			want     bool
-		}{
-			{json(`{"type":"bootcamp_addon"}`), true},
-			{json(`{"type":"membership"}`), false},
-			{json(`{"type":"BOOTCAMP_ADDON"}`), false},
-			{json(`{"bootcamp":"true"}`), false},
-			{json("nope"), false},
-			{nil, false},
-			{json(""), false},
-		} {
-			if got := IsBootcampAddOnOnly(c.metadata); got != c.want {
-				t.Errorf("IsBootcampAddOnOnly(%v) = %v, want %v", deref(c.metadata), got, c.want)
 			}
 		}
 	})
