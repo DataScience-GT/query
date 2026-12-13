@@ -2,7 +2,7 @@
 
 The central monorepo for Data Science at Georgia Tech club operations and digital infrastructure.
 
-mainweb and five internal packages share one Postgres database; the Hacklytics site is a static export. Club membership, events, bootcamp, and initiatives are modeled separately from hackathon editions, registration, teams, and judging — they share a database and touch nowhere.
+mainweb, the Go service in `apps/api`, and five internal packages sit in one repo. Only the Go service connects to Postgres. The Hacklytics site is a static export. Club membership, events, bootcamp, and initiatives are modeled separately from hackathon editions, registration, teams, and judging — they share a database and touch nowhere.
 
 **Documentation:** start at [`docs/README.md`](./docs/README.md).
 

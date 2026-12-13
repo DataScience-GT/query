@@ -12,7 +12,7 @@ Members looking for a club-language overview should start at [Club project](./cl
 | [Contributing](./contributing.md) | Branches, scripts, tests, and review expectations |
 | [Conventions](./conventions.md) | The short version of how to work in this repo, for coding agents |
 | [Environment variables](./operations/environment.md) | Every env var the process actually reads |
-| [Deployment](./operations/deployment.md) | Firebase App Hosting, Firebase Hosting, GCP secrets |
+| [Deployment](./operations/deployment.md) | Firebase App Hosting, the Go service on Cloud Run, Firebase Hosting, GCP secrets |
 | [CI/CD](./operations/ci-cd.md) | GitHub Actions, Dependabot, branch automation |
 | [Security](./operations/security.md) | Auth gates, rate limits, CSP, input scrubbing |
 | [Testing](./operations/testing.md) | Vitest, Playwright, and what each suite protects |

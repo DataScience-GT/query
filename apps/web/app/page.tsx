@@ -47,7 +47,6 @@ export default async function HomePage() {
     loadClubProjects(),
     loadBootcampSessions(currentTerm()),
   ]);
-  // oxlint-disable-next-line react/purity
   const { upcoming, past } = splitByDay(sessions, startOfEasternDay(new Date()));
   const { current: currentProjects } = groupClubProjects(projects);
 

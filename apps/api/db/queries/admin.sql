@@ -20,8 +20,7 @@ SELECT
   u.name AS person_name, u.email AS person_email, u.image AS person_image
 FROM admin a
 JOIN "user" u ON u.id = a.user_id
-ORDER BY a.created_at DESC, a.id
-LIMIT 100;
+ORDER BY a.created_at DESC, a.id;
 
 -- name: AdminFindUserByEmail :one
 -- lower() on both sides: some older rows kept the casing they were typed in.

@@ -81,7 +81,6 @@ export default async function BootcampPage() {
   const sessions = await loadBootcampSessions(term);
   const { upcoming, past } = splitByDay(
     sessions,
-    // oxlint-disable-next-line react/purity
     startOfEasternDay(new Date()),
   );
   const facts = bootcampSummary(
