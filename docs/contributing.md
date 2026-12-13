@@ -86,7 +86,7 @@ refuses generated attribution lines, and `.gitignore` keeps both out of
 
 The schema belongs to goose migrations in `apps/api/db/migrations`. The Drizzle schema that used to be in `packages/db` is gone, and no deploy runs `drizzle-kit push`.
 
-1. Add the next numbered file to `apps/api/db/migrations/` (`00003_<what>.sql`) with `-- +goose Up` and `-- +goose Down` sections. Never edit one that has merged: production has already run it.
+1. Add the next numbered file to `apps/api/db/migrations/` (`00004_<what>.sql`; `00003_payment_grant.sql` is the latest) with `-- +goose Up` and `-- +goose Down` sections. Never edit one that has merged: production has already run it.
 2. From `apps/api`, apply it with `DATABASE_URL=<a database you are allowed to change> go run ./cmd/queryctl migrate up`. `migrate status` lists what is pending. The Go tests build each test database from these files (set `TEST_DATABASE_URL` to a disposable local server), so `go test ./...` runs your migration too.
 3. Write or change the queries that use it in `apps/api/db/queries/*.sql`, then regenerate `internal/dbq` with `CGO_ENABLED=0 go tool -modfile=tools/go.mod sqlc generate`. sqlc reads the migrations as its schema, and the `Go lint` job fails if the generated code is stale.
 
