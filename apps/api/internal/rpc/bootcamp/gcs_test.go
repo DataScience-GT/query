@@ -97,7 +97,7 @@ func (c *cloudStorage) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// The Cloud Storage Store streams an upload, reads it back, and treats a missing
+// The Cloud Storage Store writes an upload, reads it back, and treats a missing
 // object as ErrNotFound on the way out and as nothing on the way in.
 func TestGCSStore(t *testing.T) {
 	cloud := &cloudStorage{objects: map[string][]byte{}}

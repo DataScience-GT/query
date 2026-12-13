@@ -11,7 +11,7 @@ import (
 
 // Store is the bucket the workshop ZIPs live in.
 type Store interface {
-	// Put streams body to key. A body that fails midway leaves no object, and
+	// Put writes body to key. A body that fails midway leaves no object, and
 	// leaves the previous one in place: an object becomes visible when it is whole.
 	Put(ctx context.Context, key string, body io.Reader) error
 	// Get opens key. A missing object is ErrNotFound.
@@ -50,23 +50,27 @@ func (g *gcs) handle(ctx context.Context) (*storage.BucketHandle, error) {
 }
 
 func (g *gcs) Put(ctx context.Context, key string, body io.Reader) error {
+	// The whole body is read before a byte is sent, so a body that fails midway
+	// (a client that hangs up, a ZIP that zipBody refuses) never becomes an
+	// object. Streaming it and cancelling on failure still let the request finish
+	// with the half that was sent.
+	// shortcut: holds up to maxZipBytes (20 MB, zipBody's cap) per upload in
+	// memory, fine for staff uploads; stream to a temporary object and copy it
+	// into place if uploads grow.
+	data, err := io.ReadAll(body)
+	if err != nil {
+		return err
+	}
 	bucket, err := g.handle(ctx)
 	if err != nil {
 		return err
 	}
-	// Cancelling the context is how an upload is abandoned, so that a rejected
-	// body never becomes an object.
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
 	w := bucket.Object(key).NewWriter(ctx)
 	w.ContentType = "application/zip"
-	// One request, no resumable session: the body streams through, and nothing the
-	// size of the request is held in memory.
+	// One request, no resumable session.
 	w.ChunkSize = 0
-	if _, err := io.Copy(w, body); err != nil {
-		// No Close: it ends the body cleanly, and the request could then finish
-		// before the cancel reaches it, saving the half that was sent.
-		cancel()
+	if _, err := w.Write(data); err != nil {
+		_ = w.Close()
 		return err
 	}
 	return w.Close()
