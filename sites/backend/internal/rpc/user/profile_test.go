@@ -174,15 +174,17 @@ func TestUpdateProfileRefusesAnExecutableURLScheme(t *testing.T) {
 	r.signedUp(t, "user_a")
 	for _, url := range []string{
 		"data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==",
-		// The URL parser drops the embedded tab and newline, so these are javascript:,
-		// which the input scrub does not see.
-		"java\nscript:alert(1)",
-		"java\tscript:alert(1)",
 		"vbscript:msgbox(1)",
 		"file:///etc/passwd",
 	} {
 		invalid(t, "image "+url, r.update(t, "user_a", &queryv1.UserServiceUpdateProfileRequest{Image: &url}), "URL scheme is not allowed")
 		invalid(t, "website "+url, r.update(t, "user_a", &queryv1.UserServiceUpdateProfileRequest{Website: &url}), "URL scheme is not allowed")
+	}
+	// javascript: with an embedded tab or newline: the input scrub strips the
+	// whitespace and refuses it before the URL check runs.
+	for _, url := range []string{"java\nscript:alert(1)", "java\tscript:alert(1)"} {
+		invalid(t, "image "+url, r.update(t, "user_a", &queryv1.UserServiceUpdateProfileRequest{Image: &url}))
+		invalid(t, "website "+url, r.update(t, "user_a", &queryv1.UserServiceUpdateProfileRequest{Website: &url}))
 	}
 	if s := r.stored(t, "user_a"); s.image != nil || s.website != nil {
 		t.Errorf("stored %+v", s)

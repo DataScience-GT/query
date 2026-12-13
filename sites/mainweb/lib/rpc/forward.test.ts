@@ -348,13 +348,13 @@ describe("forward", () => {
     expect(anonymous.bodyUsed).toBe(false);
     expect(sent).toEqual([]);
 
-    // No declared length: a chunked body.
-    const chunked = await forward(
-      request({ body: new Uint8Array(10) }),
-      "/rpc/x",
-      opts,
-    );
-    expect(chunked.status).toBe(401);
+    // No declared length (chunked): refused only where every body needs a
+    // sign-in; elsewhere the read cap bounds it.
+    const chunked = () => request({ body: new Uint8Array(10) });
+    expect((await forward(chunked(), "/rpc/x", opts)).status).toBe(200);
+    expect(
+      (await forward(chunked(), "/rpc/x", { requireSessionAbove: 0 })).status,
+    ).toBe(401);
 
     const small = await forward(
       request({ headers: { "content-length": "2" } }),

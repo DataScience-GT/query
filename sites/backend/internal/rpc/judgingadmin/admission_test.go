@@ -2,6 +2,7 @@
 package judgingadmin_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -19,6 +20,7 @@ type door struct {
 	*rig
 	hackathon, challenge, roomA, roomB, linkA string
 	signer                                    *judging.Signer
+	scans                                     int
 }
 
 func newDoor(t *testing.T) *door {
@@ -37,19 +39,20 @@ func newDoor(t *testing.T) *door {
 	return d
 }
 
-// scan is a guest scanning Room A's code, as the signed-in user or signed out, and the
-// session they got. A name is given as a person at the door would.
+// scan is a guest scanning Room A's code, as the signed-in user (a fresh account
+// when user is empty: every judge signs in), and the session they got. A name is given as a person at the door would.
 func (d *door) scan(name, user string) string {
 	d.t.Helper()
 	now := time.Now()
-	got, err := judging.ActivateRoomLink(d.t.Context(), d.pool, d.signer, judging.ActivateInput{LinkID: d.linkA, Sig: d.signer.Sign(d.linkA)}, now)
+	if user == "" {
+		d.scans++
+		user = rpctest.User(d.t, d.pool, fmt.Sprintf("guest-%d", d.scans))
+	}
+	got, err := judging.ActivateRoomLink(d.t.Context(), d.pool, d.signer, judging.ActivateInput{LinkID: d.linkA, Sig: d.signer.Sign(d.linkA), UserID: user}, now)
 	if err != nil || got.Kind != judging.ActivationGuest {
 		d.t.Fatalf("scan: %+v, %v", got, err)
 	}
 	session := d.id(`SELECT id FROM judging_guest_session WHERE token_hash = $1`, judging.HashGuestToken(got.Token))
-	if user != "" {
-		d.exec(`UPDATE judging_guest_session SET user_id = $2 WHERE id = $1`, session, user)
-	}
 	if name != "" {
 		guest, err := judging.ResolveDeskPrincipal(d.t.Context(), d.pool, judging.DeskInput{HackathonID: d.hackathon, GuestToken: got.Token}, now)
 		if err != nil {
@@ -168,7 +171,7 @@ func TestTheWaitingListNamesTheGuestAndTheAccountTheyScannedWith(t *testing.T) {
 	}
 }
 
-func TestTheWaitingListIsOldestFirstAndKeepsASignedOutGuestWithoutAnAccount(t *testing.T) {
+func TestTheWaitingListIsOldestFirst(t *testing.T) {
 	d := newDoor(t)
 	admin := d.organiser("organizer")
 	first := d.scan("Ula", "")
@@ -178,9 +181,6 @@ func TestTheWaitingListIsOldestFirstAndKeepsASignedOutGuestWithoutAnAccount(t *t
 	list := d.listRooms(admin).GuestsWaiting
 	if len(list) != 2 || list[0].SessionId != second || list[1].SessionId != first {
 		t.Fatalf("waiting = %v", list)
-	}
-	if list[0].Account != nil {
-		t.Errorf("a signed-out guest has account %q", *list[0].Account)
 	}
 }
 

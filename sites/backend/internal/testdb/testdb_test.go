@@ -88,8 +88,8 @@ func TestNewClonesTheSchemaAndDropsItAfter(t *testing.T) {
 		var tables, version int
 		err := pool.QueryRow(t.Context(),
 			"SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'goose_db_version'").Scan(&tables)
-		if err != nil || tables != 72 {
-			t.Fatalf("tables in the clone: %d, %v; want 72", tables, err)
+		if err != nil || tables != 73 {
+			t.Fatalf("tables in the clone: %d, %v; want 73", tables, err)
 		}
 		if err := pool.QueryRow(t.Context(), "SELECT max(version_id) FROM goose_db_version").Scan(&version); err != nil || version != latestMigration(t) {
 			t.Fatalf("version in the clone: %d, %v; want %d", version, err, latestMigration(t))
@@ -129,8 +129,8 @@ func TestDrizzleHasTheSchemaAndNoLedger(t *testing.T) {
 		count(*) FILTER (WHERE tablename <> 'goose_db_version'),
 		count(*) FILTER (WHERE tablename = 'goose_db_version')
 		FROM pg_tables WHERE schemaname = 'public'`).Scan(&tables, &ledger)
-	if err != nil || tables != 72 || ledger != 0 {
-		t.Fatalf("tables %d, ledger %d, %v; want 72 and none", tables, ledger, err)
+	if err != nil || tables != 73 || ledger != 0 {
+		t.Fatalf("tables %d, ledger %d, %v; want 73 and none", tables, ledger, err)
 	}
 }
 

@@ -163,12 +163,17 @@ export async function forward(
 
   try {
     const hasBody = req.method !== "GET" && req.method !== "HEAD";
-    if (hasBody && requireSessionAbove !== undefined) {
+    if (req.body !== null && requireSessionAbove !== undefined) {
       const { session, judgeGuest } = callerOf(req.headers);
       // Cookie presence only: sessions are in the database, so Go is the real check.
-      // A body with no declared length (chunked) counts as over the line.
+      // A body with no declared length (chunked, or HTTP/2 without one) counts as
+      // over the line only where every body needs a sign-in; elsewhere the read cap
+      // still bounds it.
       const length = req.headers.get("content-length");
-      const over = length === null || !(Number(length) <= requireSessionAbove);
+      const over =
+        length === null
+          ? requireSessionAbove === 0
+          : !(Number(length) <= requireSessionAbove);
       if (!session && !judgeGuest && over) {
         return refuse(401, "unauthenticated", "Sign in to upload.");
       }

@@ -62,7 +62,11 @@ const request = (
   new Request(`https://query.example/api/bootcamp/materials/${ID}/materials`, {
     method,
     body,
-    headers: { origin: siteOrigin(), ...headers },
+    headers: {
+      origin: siteOrigin(),
+      cookie: "__Secure-authjs.session-token=sess-1",
+      ...headers,
+    },
     // Node requires duplex when a Request carries a streamed body; browsers do
     // not expose this field, so it is test-only construction detail.
     duplex: body ? "half" : undefined,

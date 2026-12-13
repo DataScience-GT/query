@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"strconv"
 )
 
 // maxInflatedBytes caps the Flate output of every stream in one file together.
@@ -164,8 +165,8 @@ func pdfName(b []byte, at int) (string, int) {
 			break
 		}
 		if c == '#' && at+2 < len(b) {
-			if hi, lo := unhex(b[at+1]), unhex(b[at+2]); hi >= 0 && lo >= 0 {
-				out = append(out, byte(hi<<4|lo))
+			if v, err := strconv.ParseUint(string(b[at+1:at+3]), 16, 8); err == nil {
+				out = append(out, byte(v))
 				at += 3
 				continue
 			}
@@ -174,16 +175,4 @@ func pdfName(b []byte, at int) (string, int) {
 		at++
 	}
 	return string(out), at
-}
-
-func unhex(c byte) int {
-	switch {
-	case c >= '0' && c <= '9':
-		return int(c - '0')
-	case c >= 'a' && c <= 'f':
-		return int(c-'a') + 10
-	case c >= 'A' && c <= 'F':
-		return int(c-'A') + 10
-	}
-	return -1
 }

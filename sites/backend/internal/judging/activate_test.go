@@ -366,7 +366,7 @@ func TestWhoCountsAsInARoom(t *testing.T) {
 		}
 	})
 
-	t.Run("leaves the old room and sits nowhere when they come back as someone else", func(t *testing.T) {
+	t.Run("leaves the first account's seat alone when someone else scans on the same browser", func(t *testing.T) {
 		d := newDeskWorld(t)
 		hacker, outsider := d.user("hacker"), d.user("outsider")
 		first := d.arrive(d.linkA, "Zara", scanOpts{user: hacker})
@@ -376,9 +376,12 @@ func TestWhoCountsAsInARoom(t *testing.T) {
 			t.Fatalf("seats: %v", seats)
 		}
 
-		// Signed in as someone else this time: an organizer has not seen them.
-		d.guestScan(d.linkB, scanOpts{token: first, user: outsider})
-		if seats := d.seatsOf(judge); len(seats) != 0 {
+		// Signed in as someone else this time: a new session of their own, which an
+		// organizer has not seen, and the first account's judge keeps its room.
+		if next := d.guestScan(d.linkB, scanOpts{token: first, user: outsider}); next == first {
+			t.Error("the second account took over the first one's session")
+		}
+		if seats := d.seatsOf(judge); !reflect.DeepEqual(seats, []string{d.roomA}) {
 			t.Errorf("seats: %v", seats)
 		}
 	})
