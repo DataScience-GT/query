@@ -83,8 +83,8 @@ func envInt(getenv func(string) string, key string, def int) (int, error) {
 // PoolConfig is the request path's pool for rawURL, with the settings of
 // packages/db/src/client.ts: DB_POOL_MAX (default 20), DB_POOL_MIN (0) and
 // DB_CONNECTION_TIMEOUT_MS (3000) from getenv, and idle connections kept 60 s.
-// pgxpool has no wait for a free connection of its own, so a caller that must
-// not queue past DB_CONNECTION_TIMEOUT_MS puts that deadline on its context.
+// DB_CONNECTION_TIMEOUT_MS bounds both opening a connection and waiting for a
+// free one, as node-postgres's connectionTimeoutMillis did.
 func PoolConfig(rawURL string, getenv func(string) string) (*pgxpool.Config, error) {
 	cfg, err := pgxpool.ParseConfig(rawURL)
 	if err != nil {
@@ -110,6 +110,7 @@ func PoolConfig(rawURL string, getenv func(string) string) (*pgxpool.Config, err
 	cfg.MinConns = int32(minConns) //nolint:gosec // G115: see above.
 	cfg.MaxConnIdleTime = 60 * time.Second
 	cfg.ConnConfig.ConnectTimeout = time.Duration(timeoutMS) * time.Millisecond
+	cfg.ConnConfig.Tracer = acquireWait(cfg.ConnConfig.ConnectTimeout)
 	// Neon's -pooler endpoint is PgBouncer in transaction mode, which hands each
 	// transaction a different server connection, so a named prepared statement
 	// made by the default exec mode can be missing on the next one. This mode
@@ -118,6 +119,33 @@ func PoolConfig(rawURL string, getenv func(string) string) (*pgxpool.Config, err
 	cfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeCacheDescribe
 	return cfg, nil
 }
+
+// acquireWait bounds the wait for a free connection, which pgxpool has no
+// setting for: with every connection busy, a request would otherwise queue until
+// its own deadline, and a cached load, which has none, for ever. pgxpool waits
+// under the context TraceAcquireStart returns and runs the query under the
+// caller's, so the deadline covers the wait and not the query.
+type acquireWait time.Duration
+
+type acquireCancel struct{}
+
+func (w acquireWait) TraceAcquireStart(ctx context.Context, _ *pgxpool.Pool, _ pgxpool.TraceAcquireStartData) context.Context {
+	ctx, cancel := context.WithTimeout(ctx, time.Duration(w))
+	return context.WithValue(ctx, acquireCancel{}, cancel)
+}
+
+func (acquireWait) TraceAcquireEnd(ctx context.Context, _ *pgxpool.Pool, _ pgxpool.TraceAcquireEndData) {
+	if cancel, ok := ctx.Value(acquireCancel{}).(context.CancelFunc); ok {
+		cancel()
+	}
+}
+
+// ConnConfig.Tracer must be a QueryTracer; acquireWait traces nothing else.
+func (acquireWait) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryStartData) context.Context {
+	return ctx
+}
+
+func (acquireWait) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
 
 // Connect opens the pool without dialling: the first query does, so a missing
 // or wrong database costs nothing until something uses it.

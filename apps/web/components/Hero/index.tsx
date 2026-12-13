@@ -21,7 +21,6 @@ function NextSession({ session }: { session: BootcampSession }) {
       <p className="text-lg font-semibold leading-snug text-white">{heading}</p>
       <p className="mt-1 text-sm text-[#E3EFEE] min-[1000px]:text-neutral-300">
         {weekday.slice(0, 3)}, {month} {day} · {time}
-        {session.location ? ` · ${session.location}` : ""}
       </p>
     </>
   );

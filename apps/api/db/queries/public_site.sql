@@ -18,7 +18,7 @@ ORDER BY e.event_date DESC, e.id DESC
 LIMIT 20;
 
 -- name: PublicBootcampSessions :many
-SELECT e.id, e.title, e.location, e.event_date, e.bootcamp_week
+SELECT e.id, e.title, e.event_date, e.bootcamp_week
 FROM event e
 WHERE e.bootcamp_term = $1 AND e.bootcamp_week IS NOT NULL
 ORDER BY e.event_date ASC, e.id ASC

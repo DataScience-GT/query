@@ -11,7 +11,7 @@ import (
 )
 
 const publicBootcampSessions = `-- name: PublicBootcampSessions :many
-SELECT e.id, e.title, e.location, e.event_date, e.bootcamp_week
+SELECT e.id, e.title, e.event_date, e.bootcamp_week
 FROM event e
 WHERE e.bootcamp_term = $1 AND e.bootcamp_week IS NOT NULL
 ORDER BY e.event_date ASC, e.id ASC
@@ -21,7 +21,6 @@ LIMIT 30
 type PublicBootcampSessionsRow struct {
 	ID           string
 	Title        string
-	Location     *string
 	EventDate    time.Time
 	BootcampWeek *int32
 }
@@ -38,7 +37,6 @@ func (q *Queries) PublicBootcampSessions(ctx context.Context, bootcampTerm *stri
 		if err := rows.Scan(
 			&i.ID,
 			&i.Title,
-			&i.Location,
 			&i.EventDate,
 			&i.BootcampWeek,
 		); err != nil {

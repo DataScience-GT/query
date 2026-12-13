@@ -65,7 +65,7 @@ Read by the Go service (`apps/api/internal/db`).
 | Variable | Default |
 | --- | --- |
 | `DB_POOL_MAX` | `20` |
-| `DB_CONNECTION_TIMEOUT_MS` | `3000` |
+| `DB_CONNECTION_TIMEOUT_MS` | `3000`. Bounds opening a connection and waiting for a free one when all `DB_POOL_MAX` are busy |
 
 ## Resume book
 

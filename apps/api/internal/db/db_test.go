@@ -2,12 +2,15 @@
 package db_test
 
 import (
+	"context"
+	"errors"
 	"maps"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/DataScience-GT/query/apps/api/internal/db"
 	"github.com/DataScience-GT/query/apps/api/internal/testdb"
@@ -227,6 +230,41 @@ func TestCheckStopsAtItsTimeout(t *testing.T) {
 	t.Cleanup(pool.Close)
 	if err := db.Check(t.Context(), pool, time.Nanosecond); err == nil {
 		t.Fatal("Check returned nil past its timeout")
+	}
+}
+
+// With every connection busy, a caller with no deadline of its own gives up
+// after DB_CONNECTION_TIMEOUT_MS instead of queueing for ever, and a query that
+// got a connection may run longer than that.
+func TestTheWaitForAFreeConnectionIsBounded(t *testing.T) {
+	t.Parallel()
+	_, dbURL := testdb.New(t)
+	cfg, err := db.PoolConfig(dbURL, env(map[string]string{"DB_POOL_MAX": "1", "DB_CONNECTION_TIMEOUT_MS": "2000"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool, err := pgxpool.NewWithConfig(t.Context(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+
+	held, err := pool.Acquire(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	_, err = pool.Exec(context.Background(), "SELECT 1")
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("Exec on a full pool = %v, want context.DeadlineExceeded", err)
+	}
+	if waited := time.Since(start); waited > 10*time.Second {
+		t.Errorf("waited %v for a connection, want about 2s", waited)
+	}
+	held.Release()
+
+	if _, err := pool.Exec(context.Background(), "SELECT pg_sleep(2.5)"); err != nil {
+		t.Errorf("a query longer than the wait: %v", err)
 	}
 }
 

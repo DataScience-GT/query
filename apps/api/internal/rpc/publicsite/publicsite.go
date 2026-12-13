@@ -57,7 +57,7 @@ func (s *Service) BootcampSessions(ctx context.Context, req *connect.Request[que
 	}
 	items := make([]*queryv1.PublicSiteServiceBootcampSession, len(rows))
 	for i, r := range rows {
-		items[i] = &queryv1.PublicSiteServiceBootcampSession{Id: r.ID, Title: r.Title, Location: r.Location, EventDate: timestamp(r.EventDate), BootcampWeek: r.BootcampWeek}
+		items[i] = &queryv1.PublicSiteServiceBootcampSession{Id: r.ID, Title: r.Title, EventDate: timestamp(r.EventDate), BootcampWeek: r.BootcampWeek}
 	}
 	return connect.NewResponse(&queryv1.PublicSiteServiceBootcampSessionsResponse{Items: items}), nil
 }

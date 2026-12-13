@@ -89,7 +89,7 @@ func TestBootcampSessionsAreOneTermsOldestFirst(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Msg.Items) != 2 || res.Msg.Items[0].Title != "A" || res.Msg.Items[1].Title != "B" || res.Msg.Items[0].GetBootcampWeek() != 2 || res.Msg.Items[0].GetLocation() != "Room 1" {
+	if len(res.Msg.Items) != 2 || res.Msg.Items[0].Title != "A" || res.Msg.Items[1].Title != "B" || res.Msg.Items[0].GetBootcampWeek() != 2 {
 		t.Fatalf("items = %v", res.Msg.Items)
 	}
 	other, err := c.BootcampSessions(t.Context(), connect.NewRequest(&queryv1.PublicSiteServiceBootcampSessionsRequest{Term: "2025-fall"}))

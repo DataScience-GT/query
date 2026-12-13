@@ -64,8 +64,9 @@ func (g *gcs) Put(ctx context.Context, key string, body io.Reader) error {
 	// size of the request is held in memory.
 	w.ChunkSize = 0
 	if _, err := io.Copy(w, body); err != nil {
+		// No Close: it ends the body cleanly, and the request could then finish
+		// before the cancel reaches it, saving the half that was sent.
 		cancel()
-		_ = w.Close()
 		return err
 	}
 	return w.Close()

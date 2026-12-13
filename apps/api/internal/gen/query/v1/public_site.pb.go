@@ -308,7 +308,6 @@ type PublicSiteServiceBootcampSession struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	Location      *string                `protobuf:"bytes,3,opt,name=location,proto3,oneof" json:"location,omitempty"`
 	EventDate     *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=event_date,json=eventDate,proto3" json:"event_date,omitempty"`
 	BootcampWeek  *int32                 `protobuf:"varint,5,opt,name=bootcamp_week,json=bootcampWeek,proto3,oneof" json:"bootcamp_week,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -355,13 +354,6 @@ func (x *PublicSiteServiceBootcampSession) GetId() string {
 func (x *PublicSiteServiceBootcampSession) GetTitle() string {
 	if x != nil {
 		return x.Title
-	}
-	return ""
-}
-
-func (x *PublicSiteServiceBootcampSession) GetLocation() string {
-	if x != nil && x.Location != nil {
-		return *x.Location
 	}
 	return ""
 }
@@ -626,16 +618,14 @@ const file_query_v1_public_site_proto_rawDesc = "" +
 	"(PublicSiteServiceBootcampSessionsRequest\x12\x12\n" +
 	"\x04term\x18\x01 \x01(\tR\x04term\"m\n" +
 	")PublicSiteServiceBootcampSessionsResponse\x12@\n" +
-	"\x05items\x18\x01 \x03(\v2*.query.v1.PublicSiteServiceBootcampSessionR\x05items\"\xed\x01\n" +
+	"\x05items\x18\x01 \x03(\v2*.query.v1.PublicSiteServiceBootcampSessionR\x05items\"\xcf\x01\n" +
 	" PublicSiteServiceBootcampSession\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
-	"\x05title\x18\x02 \x01(\tR\x05title\x12\x1f\n" +
-	"\blocation\x18\x03 \x01(\tH\x00R\blocation\x88\x01\x01\x129\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x129\n" +
 	"\n" +
 	"event_date\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\teventDate\x12(\n" +
-	"\rbootcamp_week\x18\x05 \x01(\x05H\x01R\fbootcampWeek\x88\x01\x01B\v\n" +
-	"\t_locationB\x10\n" +
-	"\x0e_bootcamp_week\"&\n" +
+	"\rbootcamp_week\x18\x05 \x01(\x05H\x00R\fbootcampWeek\x88\x01\x01B\x10\n" +
+	"\x0e_bootcamp_weekJ\x04\b\x03\x10\x04R\blocation\"&\n" +
 	"$PublicSiteServiceClubProjectsRequest\"e\n" +
 	"%PublicSiteServiceClubProjectsResponse\x12<\n" +
 	"\x05items\x18\x01 \x03(\v2&.query.v1.PublicSiteServiceClubProjectR\x05items\"\xdf\x03\n" +

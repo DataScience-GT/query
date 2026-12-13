@@ -65,7 +65,10 @@ message PublicSiteServiceBootcampSessionsResponse {
 message PublicSiteServiceBootcampSession {
   string id = 1;
   string title = 2;
-  optional string location = 3;
+  // No location: a bootcamp session is paid, and its room is for enrolled
+  // members, who read it in the portal.
+  reserved 3;
+  reserved "location";
   google.protobuf.Timestamp event_date = 4;
   optional int32 bootcamp_week = 5;
 }
