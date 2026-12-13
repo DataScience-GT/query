@@ -285,7 +285,8 @@ func growth(rows []dbq.AdminGrowthMembersRow, now time.Time) *queryv1.AdminServi
 	return &queryv1.AdminServiceGrowthResponse{Months: months, Terms: enrolled, Totals: totals}
 }
 
-// List is the staff roster, newest first, kept a minute.
+// List is the staff roster, newest first, kept a minute. Every row is returned:
+// a cap here hid older appointments from the only page that can revoke them.
 func (s *Service) List(ctx context.Context, _ *connect.Request[queryv1.AdminServiceListRequest]) (*connect.Response[queryv1.AdminServiceListResponse], error) {
 	res, err := cache.GetOrSet(ctx, rpc.CacheFrom(ctx), staffListKey, listTTL, func(ctx context.Context) (*queryv1.AdminServiceListResponse, error) {
 		rows, err := dbq.New(s.db).AdminList(ctx)

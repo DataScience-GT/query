@@ -42,7 +42,7 @@ Note that the role methods sit behind `ACCESS_ADMIN` plus this check (`mayManage
 | Method | Gate | Purpose |
 | --- | --- | --- |
 | `IsAdmin` | signed in | `{ isAdmin, role, permissions }` for the caller. Cached 60s. `isAdmin` is false for volunteers, bug testers and expired rows |
-| `List` | admin | Staff and volunteers with user details, newest first, max 100. Cached 60s |
+| `List` | admin | Staff and volunteers with user details, newest first. Cached 60s |
 | `FindUserByEmail` | admin (not bug tester) | Exact email match only, returns the user and any existing admin row. Not a search, so it cannot enumerate accounts |
 | `Create` | admin + `mayManage` | Grants a role to an existing user. Optional `permissions` (max 50, 100 chars each) and `expiresAt`. `invalid_argument` if they already have a row |
 | `Update` | admin + `mayManage` | Role, permissions, `isActive`, `expiresAt` (`null` makes it standing) |
