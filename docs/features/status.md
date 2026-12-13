@@ -77,7 +77,7 @@ Calls that ended in the Connect codes `unknown`, `internal`, `data_loss`, `unimp
 
 ### Uptime rule
 
-Instances are summed per bucket first. A five-minute bucket is **up** when every instance's `db_ok` is passing and `errors / requests` is under 5%. Uptime % is up minutes divided by minutes with data. The rule is written twice, and the two must agree. Go applies it to each day (`isUp` and the `buckets_up` count in `StatusDays`, with `errorRateLimit`, in `apps/api/internal/status/summary.go` and `apps/api/db/queries/status.sql`), which gives the `minutes_up` behind the uptime percentages and the 90 day strip. The site applies it to the 24 hour buckets for the headline (`isUp` and `ERROR_RATE_LIMIT` in `apps/web/lib/status.ts`). Tests: `apps/api/internal/status/summary_test.go` and `apps/web/lib/__tests__/status.test.ts`.
+Instances are summed per bucket first. A five-minute bucket is **up** when every instance's database check succeeded (`db_ok`) and `errors / requests` is under 5%. Uptime % is up minutes divided by minutes with data. The rule is written twice, and the two must agree. Go applies it to each day (`isUp` and the `buckets_up` count in `StatusDays`, with `errorRateLimit`, in `apps/api/internal/status/summary.go` and `apps/api/db/queries/status.sql`), which gives the `minutes_up` behind the uptime percentages and the 90 day strip. The site applies it to the 24 hour buckets for the headline (`isUp` and `ERROR_RATE_LIMIT` in `apps/web/lib/status.ts`). Tests: `apps/api/internal/status/summary_test.go` and `apps/web/lib/__tests__/status.test.ts`.
 
 ### Current status
 
