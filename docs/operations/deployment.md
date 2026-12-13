@@ -126,19 +126,21 @@ gcloud iam service-accounts add-iam-policy-binding $RUNTIME_SA --project $PROJEC
   --member serviceAccount:$DEPLOY_SA --role roles/iam.serviceAccountUser
 
 # 5. Workload Identity Federation: a pool, a GitHub OIDC provider that accepts
-#    only the main branch of this repository, and the right for that identity
-#    to act as the deploy account.
+#    only ci.yml running on the main branch of this repository, and the right
+#    for that identity to act as the deploy account. The repository is matched
+#    by its numeric ID (1078405045), not its name, so a deleted and re-created
+#    repository of the same name gets nothing. Applied 2026-12-13.
 gcloud iam workload-identity-pools create github --project $PROJECT \
   --location global --display-name "GitHub Actions"
 gcloud iam workload-identity-pools providers create-oidc query-repo \
   --project $PROJECT --location global --workload-identity-pool github \
   --display-name "DataScience-GT/query main" \
   --issuer-uri https://token.actions.githubusercontent.com \
-  --attribute-mapping "google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref" \
-  --attribute-condition "assertion.repository == '$REPO' && assertion.ref == 'refs/heads/main'"
+  --attribute-mapping "google.subject=assertion.sub,attribute.repository_id=assertion.repository_id,attribute.ref=assertion.ref,attribute.workflow_ref=assertion.job_workflow_ref" \
+  --attribute-condition "assertion.repository_id == '1078405045' && assertion.ref == 'refs/heads/main' && assertion.job_workflow_ref == '$REPO/.github/workflows/ci.yml@refs/heads/main'"
 gcloud iam service-accounts add-iam-policy-binding $DEPLOY_SA --project $PROJECT \
   --role roles/iam.workloadIdentityUser \
-  --member "principalSet://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github/attribute.repository/$REPO"
+  --member "principalSet://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github/attribute.repository_id/1078405045"
 
 # 6. The two repository variables the job reads (variables, not secrets).
 gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER --repo $REPO \
@@ -178,23 +180,18 @@ cd apps/api
 export DATABASE_URL=$(neonctl connection-string adopt-test --project-id <project>)
 go run ./cmd/queryctl migrate adopt
 go run ./cmd/queryctl migrate status
-go run ./cmd/queryctl migrate up       # applies 00002_indexes.sql, the only migration after the baseline
+go run ./cmd/queryctl migrate up       # applies the migrations after the baseline
 neonctl branches delete adopt-test --project-id <project>
 
-# Then production (PROJECT, REGION and RUNTIME_SA, now query-backend@, as in
-# the setup block). A
-# Cloud Run job reads the real DATABASE_URL from Secret Manager, so the
-# connection string stays out of your shell. Its output is in Cloud Logging
-# (Cloud Run, Jobs, query-migrate). The next pipeline run sets the job's
-# arguments back to `migrate,up`.
-IMAGE=us-east4-docker.pkg.dev/dsgt-website/query/backend:151abc1e
-gcloud run jobs deploy query-migrate --project $PROJECT --region $REGION \
-  --image $IMAGE --service-account $RUNTIME_SA \
-  --command /queryctl --args migrate,adopt \
-  --set-secrets DATABASE_URL=DATABASE_URL:latest \
-  --max-retries 0 --task-timeout 15m
-gcloud run jobs execute query-migrate --project $PROJECT --region $REGION --wait
+# Then production, from apps/api at a commit with the corrected baseline (below).
+# The URL goes from Secret Manager straight into the environment, never printed.
+DATABASE_URL=$(gcloud secrets versions access latest --secret DATABASE_URL --project dsgt-website) \
+  go run ./cmd/queryctl migrate adopt
 ```
+
+Tested on 2026-12-13 against a schema-only dump of production restored on a local Postgres 18 (`pg_dump --schema-only --schema=public`, with Neon's internal `pg_attver` column options stripped). The first run refused on names only: production's constraints carry the `_fk`, `_unique` and `_pk` names of the older `drizzle-kit push` that built it, where the baseline had export's `_fkey`, `_key` and `_pkey`. Every definition matched. The baseline now uses production's names, and adopt, status and up then passed. An image built before that fix, such as `backend:151abc1e`, refuses production.
+
+Adopt last, right before the release: until the merge to main, every App Hosting build of main still runs `drizzle-kit push`, which does not know `goose_db_version`.
 
 ### Release order
 

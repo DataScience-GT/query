@@ -5,7 +5,10 @@
 --
 --   DATABASE_URL=postgres://u:p@localhost:5432/x drizzle-kit export --sql > out.sql
 --
--- Everything below the blank line is that output, unedited. A database that
+-- Everything below the blank line is that output with one edit: the constraint
+-- names are production's. The older `drizzle-kit push` that built production
+-- named them `_fk`, `_unique` and `_pk`, where export prints `_fkey`, `_key` and
+-- `_pkey`, and nine inline UNIQUEs got explicit names to match. A database that
 -- `drizzle-kit push` built already has all of it: `queryctl migrate adopt` checks
 -- that and records this migration as applied without running it.
 
@@ -22,7 +25,7 @@ CREATE TABLE "account" (
 	"scope" text,
 	"id_token" text,
 	"session_state" text,
-	CONSTRAINT "account_pkey" PRIMARY KEY("provider","providerAccountId")
+	CONSTRAINT "account_provider_providerAccountId_pk" PRIMARY KEY("provider","providerAccountId")
 );
 
 CREATE TABLE "auth_code_throttle" (
@@ -54,14 +57,14 @@ CREATE TABLE "verificationToken" (
 	"token" text,
 	"expires" timestamp with time zone NOT NULL,
 	"attempts" integer DEFAULT 0 NOT NULL,
-	CONSTRAINT "verificationToken_pkey" PRIMARY KEY("identifier","token")
+	CONSTRAINT "verificationToken_identifier_token_pk" PRIMARY KEY("identifier","token")
 );
 
 CREATE TABLE "member" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
 	"user_id" text NOT NULL CONSTRAINT "unique_member_per_user" UNIQUE,
 	"member_type" text DEFAULT 'new' NOT NULL,
-	"pass_code" uuid DEFAULT gen_random_uuid() NOT NULL UNIQUE,
+	"pass_code" uuid DEFAULT gen_random_uuid() NOT NULL CONSTRAINT "member_pass_code_unique" UNIQUE,
 	"first_name" text NOT NULL,
 	"last_name" text NOT NULL,
 	"phone_number" text,
@@ -96,18 +99,18 @@ CREATE TABLE "membership_history" (
 
 CREATE TABLE "user_profile" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-	"user_id" text NOT NULL UNIQUE,
+	"user_id" text NOT NULL CONSTRAINT "user_profile_user_id_unique" UNIQUE,
 	"bio" text,
 	"website" text,
 	"location" text,
-	"gt_email" text UNIQUE,
+	"gt_email" text CONSTRAINT "user_profile_gt_email_unique" UNIQUE,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 
 CREATE TABLE "member_resume" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-	"user_id" text NOT NULL UNIQUE,
+	"user_id" text NOT NULL CONSTRAINT "member_resume_user_id_unique" UNIQUE,
 	"storage_key" text NOT NULL,
 	"file_name" text NOT NULL,
 	"size_bytes" integer NOT NULL,
@@ -364,7 +367,7 @@ CREATE TABLE "hackathon" (
 
 CREATE TABLE "admin" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-	"user_id" text NOT NULL UNIQUE,
+	"user_id" text NOT NULL CONSTRAINT "admin_user_id_unique" UNIQUE,
 	"role" text DEFAULT 'admin' NOT NULL,
 	"permissions" text[],
 	"is_active" boolean DEFAULT true NOT NULL,
@@ -388,7 +391,7 @@ CREATE TABLE "event" (
 	"description" text,
 	"location" text,
 	"event_date" timestamp with time zone NOT NULL,
-	"qr_code" text NOT NULL UNIQUE,
+	"qr_code" text NOT NULL CONSTRAINT "event_qr_code_unique" UNIQUE,
 	"check_in_enabled" boolean DEFAULT true NOT NULL,
 	"bootcamp_week" integer,
 	"bootcamp_term" text,
@@ -499,7 +502,7 @@ CREATE TABLE "judging_project" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
 	"hackathon_id" uuid NOT NULL,
 	"source_project_id" uuid,
-	"qr_code" uuid DEFAULT gen_random_uuid() NOT NULL UNIQUE,
+	"qr_code" uuid DEFAULT gen_random_uuid() NOT NULL CONSTRAINT "judging_project_qr_code_unique" UNIQUE,
 	"name" text NOT NULL,
 	"description" text,
 	"table_number" integer NOT NULL,
@@ -673,7 +676,7 @@ CREATE TABLE "judging_evaluation_rating" (
 	"evaluation_id" uuid,
 	"item_id" uuid,
 	"value" integer NOT NULL,
-	CONSTRAINT "judging_evaluation_rating_pkey" PRIMARY KEY("evaluation_id","item_id"),
+	CONSTRAINT "judging_evaluation_rating_evaluation_id_item_id_pk" PRIMARY KEY("evaluation_id","item_id"),
 	CONSTRAINT "judging_eval_rating_value_check" CHECK ("value" between 1 and 5)
 );
 
@@ -682,7 +685,7 @@ CREATE TABLE "judging_evaluation_response" (
 	"item_id" uuid,
 	"value" text NOT NULL,
 	"is_public" boolean DEFAULT false NOT NULL,
-	CONSTRAINT "judging_evaluation_response_pkey" PRIMARY KEY("evaluation_id","item_id")
+	CONSTRAINT "judging_evaluation_response_evaluation_id_item_id_pk" PRIMARY KEY("evaluation_id","item_id")
 );
 
 CREATE TABLE "judging_evaluation_revision" (
@@ -921,7 +924,7 @@ CREATE TABLE "project_leader" (
 
 CREATE TABLE "club_project" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-	"slug" text NOT NULL UNIQUE,
+	"slug" text NOT NULL CONSTRAINT "club_project_slug_unique" UNIQUE,
 	"name" text NOT NULL,
 	"status" text DEFAULT 'active' NOT NULL,
 	"lead_name" text,
@@ -966,7 +969,7 @@ CREATE TABLE "subteam" (
 
 CREATE TABLE "stripe_payment" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-	"stripe_session_id" text NOT NULL UNIQUE,
+	"stripe_session_id" text NOT NULL CONSTRAINT "stripe_payment_stripe_session_id_unique" UNIQUE,
 	"stripe_customer_id" text,
 	"stripe_payment_intent_id" text,
 	"customer_email" text NOT NULL,
@@ -1022,7 +1025,7 @@ CREATE TABLE "status_sample" (
 	"p99_ms" integer,
 	"db_ok" boolean DEFAULT true NOT NULL,
 	"db_ms" integer DEFAULT 0 NOT NULL,
-	CONSTRAINT "status_sample_pkey" PRIMARY KEY("bucket_start","instance_id")
+	CONSTRAINT "status_sample_bucket_start_instance_id_pk" PRIMARY KEY("bucket_start","instance_id")
 );
 
 CREATE TABLE "hackathon_volunteer_application" (
@@ -1157,92 +1160,92 @@ CREATE INDEX "audit_severity_idx" ON "audit_logs" ("severity");
 CREATE UNIQUE INDEX "hackathon_volunteer_application_user_hackathon_idx" ON "hackathon_volunteer_application" ("user_id","hackathon_id");
 CREATE INDEX "hackathon_volunteer_application_hackathon_status_idx" ON "hackathon_volunteer_application" ("hackathon_id","status");
 CREATE INDEX "hackathon_volunteer_application_hackathon_mode_idx" ON "hackathon_volunteer_application" ("hackathon_id","mode");
-ALTER TABLE "account" ADD CONSTRAINT "account_userId_user_id_fkey" FOREIGN KEY ("userId") REFERENCES "user"("id") ON DELETE CASCADE;
-ALTER TABLE "session" ADD CONSTRAINT "session_userId_user_id_fkey" FOREIGN KEY ("userId") REFERENCES "user"("id") ON DELETE CASCADE;
-ALTER TABLE "member" ADD CONSTRAINT "member_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
-ALTER TABLE "membership_history" ADD CONSTRAINT "membership_history_member_id_member_id_fkey" FOREIGN KEY ("member_id") REFERENCES "member"("id") ON DELETE CASCADE;
-ALTER TABLE "user_profile" ADD CONSTRAINT "user_profile_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
-ALTER TABLE "member_resume" ADD CONSTRAINT "member_resume_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
+ALTER TABLE "account" ADD CONSTRAINT "account_userId_user_id_fk" FOREIGN KEY ("userId") REFERENCES "user"("id") ON DELETE CASCADE;
+ALTER TABLE "session" ADD CONSTRAINT "session_userId_user_id_fk" FOREIGN KEY ("userId") REFERENCES "user"("id") ON DELETE CASCADE;
+ALTER TABLE "member" ADD CONSTRAINT "member_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
+ALTER TABLE "membership_history" ADD CONSTRAINT "membership_history_member_id_member_id_fk" FOREIGN KEY ("member_id") REFERENCES "member"("id") ON DELETE CASCADE;
+ALTER TABLE "user_profile" ADD CONSTRAINT "user_profile_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
+ALTER TABLE "member_resume" ADD CONSTRAINT "member_resume_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
 ALTER TABLE "discord_link" ADD CONSTRAINT "discord_link_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
-ALTER TABLE "hackathon_announcement_recipient" ADD CONSTRAINT "hackathon_announcement_recipient_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
+ALTER TABLE "hackathon_announcement_recipient" ADD CONSTRAINT "hackathon_announcement_recipient_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
 ALTER TABLE "hackathon_announcement_recipient" ADD CONSTRAINT "announcement_recipient_announcement_id_fk" FOREIGN KEY ("announcement_id") REFERENCES "hackathon_announcement"("id") ON DELETE CASCADE;
-ALTER TABLE "hackathon_announcement" ADD CONSTRAINT "hackathon_announcement_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
-ALTER TABLE "hackathon_announcement" ADD CONSTRAINT "hackathon_announcement_created_by_id_user_id_fkey" FOREIGN KEY ("created_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
+ALTER TABLE "hackathon_announcement" ADD CONSTRAINT "hackathon_announcement_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "hackathon_announcement" ADD CONSTRAINT "hackathon_announcement_created_by_id_user_id_fk" FOREIGN KEY ("created_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
 ALTER TABLE "hackathon_application_draft" ADD CONSTRAINT "hackathon_application_draft_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
 ALTER TABLE "hackathon_application_draft" ADD CONSTRAINT "hackathon_application_draft_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
-ALTER TABLE "hackathon_ban" ADD CONSTRAINT "hackathon_ban_banned_by_user_id_fkey" FOREIGN KEY ("banned_by") REFERENCES "user"("id") ON DELETE SET NULL;
-ALTER TABLE "hackathon_check_in_flag" ADD CONSTRAINT "hackathon_check_in_flag_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
-ALTER TABLE "hackathon_check_in_flag" ADD CONSTRAINT "hackathon_check_in_flag_attempted_by_id_user_id_fkey" FOREIGN KEY ("attempted_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
-ALTER TABLE "hackathon_check_in_flag" ADD CONSTRAINT "hackathon_check_in_flag_dismissed_by_id_user_id_fkey" FOREIGN KEY ("dismissed_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
+ALTER TABLE "hackathon_ban" ADD CONSTRAINT "hackathon_ban_banned_by_user_id_fk" FOREIGN KEY ("banned_by") REFERENCES "user"("id") ON DELETE SET NULL;
+ALTER TABLE "hackathon_check_in_flag" ADD CONSTRAINT "hackathon_check_in_flag_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "hackathon_check_in_flag" ADD CONSTRAINT "hackathon_check_in_flag_attempted_by_id_user_id_fk" FOREIGN KEY ("attempted_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
+ALTER TABLE "hackathon_check_in_flag" ADD CONSTRAINT "hackathon_check_in_flag_dismissed_by_id_user_id_fk" FOREIGN KEY ("dismissed_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
 ALTER TABLE "hackathon_check_in_flag" ADD CONSTRAINT "check_in_flag_participant_fk" FOREIGN KEY ("participant_id") REFERENCES "hackathon_participant"("id") ON DELETE CASCADE;
 ALTER TABLE "hackathon_check_in_flag" ADD CONSTRAINT "check_in_flag_event_fk" FOREIGN KEY ("event_id") REFERENCES "hackathon_event"("id") ON DELETE SET NULL;
 ALTER TABLE "hackathon_check_in_flag" ADD CONSTRAINT "check_in_flag_conflict_event_fk" FOREIGN KEY ("conflict_event_id") REFERENCES "hackathon_event"("id") ON DELETE SET NULL;
-ALTER TABLE "hackathon_event_attendee" ADD CONSTRAINT "hackathon_event_attendee_event_id_hackathon_event_id_fkey" FOREIGN KEY ("event_id") REFERENCES "hackathon_event"("id") ON DELETE CASCADE;
+ALTER TABLE "hackathon_event_attendee" ADD CONSTRAINT "hackathon_event_attendee_event_id_hackathon_event_id_fk" FOREIGN KEY ("event_id") REFERENCES "hackathon_event"("id") ON DELETE CASCADE;
 ALTER TABLE "hackathon_event_attendee" ADD CONSTRAINT "event_attendee_participant_id_fk" FOREIGN KEY ("participant_id") REFERENCES "hackathon_participant"("id") ON DELETE CASCADE;
 ALTER TABLE "hackathon_event_attendee" ADD CONSTRAINT "event_attendee_checked_in_by_fk" FOREIGN KEY ("checked_in_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
-ALTER TABLE "hackathon_event" ADD CONSTRAINT "hackathon_event_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
-ALTER TABLE "hackathon_interest" ADD CONSTRAINT "hackathon_interest_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
-ALTER TABLE "hackathon_interest" ADD CONSTRAINT "hackathon_interest_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
-ALTER TABLE "hackathon_participant" ADD CONSTRAINT "hackathon_participant_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
-ALTER TABLE "hackathon_participant" ADD CONSTRAINT "hackathon_participant_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
-ALTER TABLE "hackathon_participant" ADD CONSTRAINT "hackathon_participant_member_id_member_id_fkey" FOREIGN KEY ("member_id") REFERENCES "member"("id") ON DELETE SET NULL;
-ALTER TABLE "hackathon_participant" ADD CONSTRAINT "hackathon_participant_team_id_hackathon_team_id_fkey" FOREIGN KEY ("team_id") REFERENCES "hackathon_team"("id") ON DELETE SET NULL;
-ALTER TABLE "hackathon_project" ADD CONSTRAINT "hackathon_project_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
-ALTER TABLE "hackathon_project" ADD CONSTRAINT "hackathon_project_team_id_hackathon_team_id_fkey" FOREIGN KEY ("team_id") REFERENCES "hackathon_team"("id") ON DELETE CASCADE;
-ALTER TABLE "hackathon_project" ADD CONSTRAINT "hackathon_project_submitted_by_id_hackathon_participant_id_fkey" FOREIGN KEY ("submitted_by_id") REFERENCES "hackathon_participant"("id") ON DELETE SET NULL;
-ALTER TABLE "hackathon_team" ADD CONSTRAINT "hackathon_team_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
-ALTER TABLE "hackathon_team" ADD CONSTRAINT "hackathon_team_captain_id_user_id_fkey" FOREIGN KEY ("captain_id") REFERENCES "user"("id") ON DELETE CASCADE;
-ALTER TABLE "admin" ADD CONSTRAINT "admin_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
-ALTER TABLE "event_check_in" ADD CONSTRAINT "event_check_in_event_id_event_id_fkey" FOREIGN KEY ("event_id") REFERENCES "event"("id") ON DELETE CASCADE;
-ALTER TABLE "event_check_in" ADD CONSTRAINT "event_check_in_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
-ALTER TABLE "event_check_in" ADD CONSTRAINT "event_check_in_member_id_member_id_fkey" FOREIGN KEY ("member_id") REFERENCES "member"("id") ON DELETE SET NULL;
-ALTER TABLE "event" ADD CONSTRAINT "event_created_by_id_user_id_fkey" FOREIGN KEY ("created_by_id") REFERENCES "user"("id") ON DELETE CASCADE;
-ALTER TABLE "hackathon_result" ADD CONSTRAINT "hackathon_result_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
-ALTER TABLE "hackathon_result" ADD CONSTRAINT "hackathon_result_project_id_judging_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "judging_project"("id") ON DELETE CASCADE;
-ALTER TABLE "hackathon_result" ADD CONSTRAINT "hackathon_result_source_project_id_hackathon_project_id_fkey" FOREIGN KEY ("source_project_id") REFERENCES "hackathon_project"("id") ON DELETE SET NULL;
-ALTER TABLE "judge_assignment" ADD CONSTRAINT "judge_assignment_judge_id_judge_id_fkey" FOREIGN KEY ("judge_id") REFERENCES "judge"("id") ON DELETE CASCADE;
-ALTER TABLE "judge_assignment" ADD CONSTRAINT "judge_assignment_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
-ALTER TABLE "judge_vote" ADD CONSTRAINT "judge_vote_judge_id_judge_id_fkey" FOREIGN KEY ("judge_id") REFERENCES "judge"("id") ON DELETE CASCADE;
-ALTER TABLE "judge_vote" ADD CONSTRAINT "judge_vote_project_id_judging_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "judging_project"("id") ON DELETE CASCADE;
-ALTER TABLE "judge" ADD CONSTRAINT "judge_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
-ALTER TABLE "judge" ADD CONSTRAINT "judge_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "hackathon_event" ADD CONSTRAINT "hackathon_event_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "hackathon_interest" ADD CONSTRAINT "hackathon_interest_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "hackathon_interest" ADD CONSTRAINT "hackathon_interest_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
+ALTER TABLE "hackathon_participant" ADD CONSTRAINT "hackathon_participant_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "hackathon_participant" ADD CONSTRAINT "hackathon_participant_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
+ALTER TABLE "hackathon_participant" ADD CONSTRAINT "hackathon_participant_member_id_member_id_fk" FOREIGN KEY ("member_id") REFERENCES "member"("id") ON DELETE SET NULL;
+ALTER TABLE "hackathon_participant" ADD CONSTRAINT "hackathon_participant_team_id_hackathon_team_id_fk" FOREIGN KEY ("team_id") REFERENCES "hackathon_team"("id") ON DELETE SET NULL;
+ALTER TABLE "hackathon_project" ADD CONSTRAINT "hackathon_project_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "hackathon_project" ADD CONSTRAINT "hackathon_project_team_id_hackathon_team_id_fk" FOREIGN KEY ("team_id") REFERENCES "hackathon_team"("id") ON DELETE CASCADE;
+ALTER TABLE "hackathon_project" ADD CONSTRAINT "hackathon_project_submitted_by_id_hackathon_participant_id_fk" FOREIGN KEY ("submitted_by_id") REFERENCES "hackathon_participant"("id") ON DELETE SET NULL;
+ALTER TABLE "hackathon_team" ADD CONSTRAINT "hackathon_team_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "hackathon_team" ADD CONSTRAINT "hackathon_team_captain_id_user_id_fk" FOREIGN KEY ("captain_id") REFERENCES "user"("id") ON DELETE CASCADE;
+ALTER TABLE "admin" ADD CONSTRAINT "admin_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
+ALTER TABLE "event_check_in" ADD CONSTRAINT "event_check_in_event_id_event_id_fk" FOREIGN KEY ("event_id") REFERENCES "event"("id") ON DELETE CASCADE;
+ALTER TABLE "event_check_in" ADD CONSTRAINT "event_check_in_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
+ALTER TABLE "event_check_in" ADD CONSTRAINT "event_check_in_member_id_member_id_fk" FOREIGN KEY ("member_id") REFERENCES "member"("id") ON DELETE SET NULL;
+ALTER TABLE "event" ADD CONSTRAINT "event_created_by_id_user_id_fk" FOREIGN KEY ("created_by_id") REFERENCES "user"("id") ON DELETE CASCADE;
+ALTER TABLE "hackathon_result" ADD CONSTRAINT "hackathon_result_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "hackathon_result" ADD CONSTRAINT "hackathon_result_project_id_judging_project_id_fk" FOREIGN KEY ("project_id") REFERENCES "judging_project"("id") ON DELETE CASCADE;
+ALTER TABLE "hackathon_result" ADD CONSTRAINT "hackathon_result_source_project_id_hackathon_project_id_fk" FOREIGN KEY ("source_project_id") REFERENCES "hackathon_project"("id") ON DELETE SET NULL;
+ALTER TABLE "judge_assignment" ADD CONSTRAINT "judge_assignment_judge_id_judge_id_fk" FOREIGN KEY ("judge_id") REFERENCES "judge"("id") ON DELETE CASCADE;
+ALTER TABLE "judge_assignment" ADD CONSTRAINT "judge_assignment_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "judge_vote" ADD CONSTRAINT "judge_vote_judge_id_judge_id_fk" FOREIGN KEY ("judge_id") REFERENCES "judge"("id") ON DELETE CASCADE;
+ALTER TABLE "judge_vote" ADD CONSTRAINT "judge_vote_project_id_judging_project_id_fk" FOREIGN KEY ("project_id") REFERENCES "judging_project"("id") ON DELETE CASCADE;
+ALTER TABLE "judge" ADD CONSTRAINT "judge_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
+ALTER TABLE "judge" ADD CONSTRAINT "judge_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
 ALTER TABLE "judge" ADD CONSTRAINT "judge_checked_in_by_id_user_id_fkey" FOREIGN KEY ("checked_in_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
-ALTER TABLE "judging_project" ADD CONSTRAINT "judging_project_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_project" ADD CONSTRAINT "judging_project_source_project_id_hackathon_project_id_fkey" FOREIGN KEY ("source_project_id") REFERENCES "hackathon_project"("id") ON DELETE SET NULL;
-ALTER TABLE "judging_announcement" ADD CONSTRAINT "judging_announcement_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_announcement" ADD CONSTRAINT "judging_announcement_room_id_judging_room_id_fkey" FOREIGN KEY ("room_id") REFERENCES "judging_room"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_announcement" ADD CONSTRAINT "judging_announcement_created_by_id_user_id_fkey" FOREIGN KEY ("created_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
-ALTER TABLE "judging_appointment" ADD CONSTRAINT "judging_appointment_schedule_id_judging_schedule_id_fkey" FOREIGN KEY ("schedule_id") REFERENCES "judging_schedule"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_appointment" ADD CONSTRAINT "judging_appointment_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_appointment" ADD CONSTRAINT "judging_appointment_entry_id_judging_entry_id_fkey" FOREIGN KEY ("entry_id") REFERENCES "judging_entry"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_appointment" ADD CONSTRAINT "judging_appointment_room_id_judging_room_id_fkey" FOREIGN KEY ("room_id") REFERENCES "judging_room"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_appointment" ADD CONSTRAINT "judging_appointment_assigned_judge_id_judging_judge_id_fkey" FOREIGN KEY ("assigned_judge_id") REFERENCES "judging_judge"("id") ON DELETE SET NULL;
+ALTER TABLE "judging_project" ADD CONSTRAINT "judging_project_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_project" ADD CONSTRAINT "judging_project_source_project_id_hackathon_project_id_fk" FOREIGN KEY ("source_project_id") REFERENCES "hackathon_project"("id") ON DELETE SET NULL;
+ALTER TABLE "judging_announcement" ADD CONSTRAINT "judging_announcement_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_announcement" ADD CONSTRAINT "judging_announcement_room_id_judging_room_id_fk" FOREIGN KEY ("room_id") REFERENCES "judging_room"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_announcement" ADD CONSTRAINT "judging_announcement_created_by_id_user_id_fk" FOREIGN KEY ("created_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
+ALTER TABLE "judging_appointment" ADD CONSTRAINT "judging_appointment_schedule_id_judging_schedule_id_fk" FOREIGN KEY ("schedule_id") REFERENCES "judging_schedule"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_appointment" ADD CONSTRAINT "judging_appointment_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_appointment" ADD CONSTRAINT "judging_appointment_entry_id_judging_entry_id_fk" FOREIGN KEY ("entry_id") REFERENCES "judging_entry"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_appointment" ADD CONSTRAINT "judging_appointment_room_id_judging_room_id_fk" FOREIGN KEY ("room_id") REFERENCES "judging_room"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_appointment" ADD CONSTRAINT "judging_appointment_assigned_judge_id_judging_judge_id_fk" FOREIGN KEY ("assigned_judge_id") REFERENCES "judging_judge"("id") ON DELETE SET NULL;
 ALTER TABLE "judging_appointment" ADD CONSTRAINT "judging_appointment_challenge_fk" FOREIGN KEY ("challenge_id") REFERENCES "judging_challenge"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_building" ADD CONSTRAINT "judging_building_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_challenge" ADD CONSTRAINT "judging_challenge_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_building" ADD CONSTRAINT "judging_building_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_challenge" ADD CONSTRAINT "judging_challenge_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
 ALTER TABLE "judging_challenge" ADD CONSTRAINT "judging_challenge_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "judging_challenge"("id") ON DELETE SET NULL;
-ALTER TABLE "judging_claim_link" ADD CONSTRAINT "judging_claim_link_member_id_judging_entry_member_id_fkey" FOREIGN KEY ("member_id") REFERENCES "judging_entry_member"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_claim_link" ADD CONSTRAINT "judging_claim_link_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_claim_link" ADD CONSTRAINT "judging_claim_link_consumed_by_id_user_id_fkey" FOREIGN KEY ("consumed_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
-ALTER TABLE "judging_config" ADD CONSTRAINT "judging_config_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_config" ADD CONSTRAINT "judging_config_inventory_locked_by_id_user_id_fkey" FOREIGN KEY ("inventory_locked_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
-ALTER TABLE "judging_deliberation_entry" ADD CONSTRAINT "judging_deliberation_entry_entry_id_judging_entry_id_fkey" FOREIGN KEY ("entry_id") REFERENCES "judging_entry"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_claim_link" ADD CONSTRAINT "judging_claim_link_member_id_judging_entry_member_id_fk" FOREIGN KEY ("member_id") REFERENCES "judging_entry_member"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_claim_link" ADD CONSTRAINT "judging_claim_link_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_claim_link" ADD CONSTRAINT "judging_claim_link_consumed_by_id_user_id_fk" FOREIGN KEY ("consumed_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
+ALTER TABLE "judging_config" ADD CONSTRAINT "judging_config_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_config" ADD CONSTRAINT "judging_config_inventory_locked_by_id_user_id_fk" FOREIGN KEY ("inventory_locked_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
+ALTER TABLE "judging_deliberation_entry" ADD CONSTRAINT "judging_deliberation_entry_entry_id_judging_entry_id_fk" FOREIGN KEY ("entry_id") REFERENCES "judging_entry"("id") ON DELETE CASCADE;
 ALTER TABLE "judging_deliberation_entry" ADD CONSTRAINT "judging_deliberation_entry_section_fk" FOREIGN KEY ("section_id") REFERENCES "judging_deliberation_section"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_deliberation_section" ADD CONSTRAINT "judging_deliberation_section_judge_id_judging_judge_id_fkey" FOREIGN KEY ("judge_id") REFERENCES "judging_judge"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_entry" ADD CONSTRAINT "judging_entry_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_entry" ADD CONSTRAINT "judging_entry_deleted_by_id_user_id_fkey" FOREIGN KEY ("deleted_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
-ALTER TABLE "judging_entry" ADD CONSTRAINT "judging_entry_prize_ineligible_by_id_user_id_fkey" FOREIGN KEY ("prize_ineligible_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
+ALTER TABLE "judging_deliberation_section" ADD CONSTRAINT "judging_deliberation_section_judge_id_judging_judge_id_fk" FOREIGN KEY ("judge_id") REFERENCES "judging_judge"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_entry" ADD CONSTRAINT "judging_entry_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_entry" ADD CONSTRAINT "judging_entry_deleted_by_id_user_id_fk" FOREIGN KEY ("deleted_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
+ALTER TABLE "judging_entry" ADD CONSTRAINT "judging_entry_prize_ineligible_by_id_user_id_fk" FOREIGN KEY ("prize_ineligible_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
 ALTER TABLE "judging_entry" ADD CONSTRAINT "judging_entry_source_project_fk" FOREIGN KEY ("source_project_id") REFERENCES "hackathon_project"("id") ON DELETE SET NULL;
-ALTER TABLE "judging_entry_challenge" ADD CONSTRAINT "judging_entry_challenge_entry_id_judging_entry_id_fkey" FOREIGN KEY ("entry_id") REFERENCES "judging_entry"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_entry_challenge" ADD CONSTRAINT "judging_entry_challenge_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_entry_challenge" ADD CONSTRAINT "judging_entry_challenge_entry_id_judging_entry_id_fk" FOREIGN KEY ("entry_id") REFERENCES "judging_entry"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_entry_challenge" ADD CONSTRAINT "judging_entry_challenge_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
 ALTER TABLE "judging_entry_challenge" ADD CONSTRAINT "judging_entry_challenge_challenge_fk" FOREIGN KEY ("challenge_id") REFERENCES "judging_challenge"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_entry_member" ADD CONSTRAINT "judging_entry_member_entry_id_judging_entry_id_fkey" FOREIGN KEY ("entry_id") REFERENCES "judging_entry"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_entry_member" ADD CONSTRAINT "judging_entry_member_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_entry_member" ADD CONSTRAINT "judging_entry_member_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE SET NULL;
-ALTER TABLE "judging_entry_member" ADD CONSTRAINT "judging_entry_member_invited_by_id_user_id_fkey" FOREIGN KEY ("invited_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
-ALTER TABLE "judging_evaluation_draft" ADD CONSTRAINT "judging_evaluation_draft_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_evaluation_draft" ADD CONSTRAINT "judging_evaluation_draft_judge_id_judging_judge_id_fkey" FOREIGN KEY ("judge_id") REFERENCES "judging_judge"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_evaluation_draft" ADD CONSTRAINT "judging_evaluation_draft_entry_id_judging_entry_id_fkey" FOREIGN KEY ("entry_id") REFERENCES "judging_entry"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_entry_member" ADD CONSTRAINT "judging_entry_member_entry_id_judging_entry_id_fk" FOREIGN KEY ("entry_id") REFERENCES "judging_entry"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_entry_member" ADD CONSTRAINT "judging_entry_member_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_entry_member" ADD CONSTRAINT "judging_entry_member_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE SET NULL;
+ALTER TABLE "judging_entry_member" ADD CONSTRAINT "judging_entry_member_invited_by_id_user_id_fk" FOREIGN KEY ("invited_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
+ALTER TABLE "judging_evaluation_draft" ADD CONSTRAINT "judging_evaluation_draft_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_evaluation_draft" ADD CONSTRAINT "judging_evaluation_draft_judge_id_judging_judge_id_fk" FOREIGN KEY ("judge_id") REFERENCES "judging_judge"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_evaluation_draft" ADD CONSTRAINT "judging_evaluation_draft_entry_id_judging_entry_id_fk" FOREIGN KEY ("entry_id") REFERENCES "judging_entry"("id") ON DELETE CASCADE;
 ALTER TABLE "judging_evaluation_draft" ADD CONSTRAINT "judging_eval_draft_challenge_fk" FOREIGN KEY ("challenge_id") REFERENCES "judging_challenge"("id") ON DELETE CASCADE;
 ALTER TABLE "judging_evaluation_draft" ADD CONSTRAINT "judging_eval_draft_appointment_fk" FOREIGN KEY ("appointment_id") REFERENCES "judging_appointment"("id") ON DELETE SET NULL;
 ALTER TABLE "judging_evaluation_rating" ADD CONSTRAINT "judging_eval_rating_evaluation_fk" FOREIGN KEY ("evaluation_id") REFERENCES "judging_evaluation"("id") ON DELETE CASCADE;
@@ -1250,61 +1253,61 @@ ALTER TABLE "judging_evaluation_rating" ADD CONSTRAINT "judging_eval_rating_item
 ALTER TABLE "judging_evaluation_response" ADD CONSTRAINT "judging_eval_response_evaluation_fk" FOREIGN KEY ("evaluation_id") REFERENCES "judging_evaluation"("id") ON DELETE CASCADE;
 ALTER TABLE "judging_evaluation_response" ADD CONSTRAINT "judging_eval_response_item_fk" FOREIGN KEY ("item_id") REFERENCES "judging_rubric_item"("id") ON DELETE CASCADE;
 ALTER TABLE "judging_evaluation_revision" ADD CONSTRAINT "judging_eval_revision_evaluation_fk" FOREIGN KEY ("evaluation_id") REFERENCES "judging_evaluation"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_evaluation" ADD CONSTRAINT "judging_evaluation_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_evaluation" ADD CONSTRAINT "judging_evaluation_judge_id_judging_judge_id_fkey" FOREIGN KEY ("judge_id") REFERENCES "judging_judge"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_evaluation" ADD CONSTRAINT "judging_evaluation_entry_id_judging_entry_id_fkey" FOREIGN KEY ("entry_id") REFERENCES "judging_entry"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_evaluation" ADD CONSTRAINT "judging_evaluation_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_evaluation" ADD CONSTRAINT "judging_evaluation_judge_id_judging_judge_id_fk" FOREIGN KEY ("judge_id") REFERENCES "judging_judge"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_evaluation" ADD CONSTRAINT "judging_evaluation_entry_id_judging_entry_id_fk" FOREIGN KEY ("entry_id") REFERENCES "judging_entry"("id") ON DELETE CASCADE;
 ALTER TABLE "judging_evaluation" ADD CONSTRAINT "judging_evaluation_challenge_fk" FOREIGN KEY ("challenge_id") REFERENCES "judging_challenge"("id") ON DELETE CASCADE;
 ALTER TABLE "judging_evaluation" ADD CONSTRAINT "judging_evaluation_appointment_fk" FOREIGN KEY ("appointment_id") REFERENCES "judging_appointment"("id") ON DELETE SET NULL;
-ALTER TABLE "judging_guest_session" ADD CONSTRAINT "judging_guest_session_link_id_judging_room_link_id_fkey" FOREIGN KEY ("link_id") REFERENCES "judging_room_link"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_guest_session" ADD CONSTRAINT "judging_guest_session_room_id_judging_room_id_fkey" FOREIGN KEY ("room_id") REFERENCES "judging_room"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_guest_session" ADD CONSTRAINT "judging_guest_session_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_guest_session" ADD CONSTRAINT "judging_guest_session_judge_id_judging_judge_id_fkey" FOREIGN KEY ("judge_id") REFERENCES "judging_judge"("id") ON DELETE SET NULL;
+ALTER TABLE "judging_guest_session" ADD CONSTRAINT "judging_guest_session_link_id_judging_room_link_id_fk" FOREIGN KEY ("link_id") REFERENCES "judging_room_link"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_guest_session" ADD CONSTRAINT "judging_guest_session_room_id_judging_room_id_fk" FOREIGN KEY ("room_id") REFERENCES "judging_room"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_guest_session" ADD CONSTRAINT "judging_guest_session_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_guest_session" ADD CONSTRAINT "judging_guest_session_judge_id_judging_judge_id_fk" FOREIGN KEY ("judge_id") REFERENCES "judging_judge"("id") ON DELETE SET NULL;
 ALTER TABLE "judging_guest_session" ADD CONSTRAINT "judging_guest_session_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE SET NULL;
 ALTER TABLE "judging_guest_session" ADD CONSTRAINT "judging_guest_session_admitted_by_id_user_id_fkey" FOREIGN KEY ("admitted_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
-ALTER TABLE "judging_judge" ADD CONSTRAINT "judging_judge_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_judge" ADD CONSTRAINT "judging_judge_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_placement" ADD CONSTRAINT "judging_placement_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_placement" ADD CONSTRAINT "judging_placement_entry_id_judging_entry_id_fkey" FOREIGN KEY ("entry_id") REFERENCES "judging_entry"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_presence" ADD CONSTRAINT "judging_presence_judge_id_judging_judge_id_fkey" FOREIGN KEY ("judge_id") REFERENCES "judging_judge"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_presence" ADD CONSTRAINT "judging_presence_room_id_judging_room_id_fkey" FOREIGN KEY ("room_id") REFERENCES "judging_room"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_presence" ADD CONSTRAINT "judging_presence_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_repo_check" ADD CONSTRAINT "judging_repo_check_entry_id_judging_entry_id_fkey" FOREIGN KEY ("entry_id") REFERENCES "judging_entry"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_repo_check" ADD CONSTRAINT "judging_repo_check_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_repo_check" ADD CONSTRAINT "judging_repo_check_decided_by_id_user_id_fkey" FOREIGN KEY ("decided_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
-ALTER TABLE "judging_room_link" ADD CONSTRAINT "judging_room_link_room_id_judging_room_id_fkey" FOREIGN KEY ("room_id") REFERENCES "judging_room"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_room_link" ADD CONSTRAINT "judging_room_link_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_room_link" ADD CONSTRAINT "judging_room_link_created_by_id_user_id_fkey" FOREIGN KEY ("created_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
-ALTER TABLE "judging_room_link" ADD CONSTRAINT "judging_room_link_revoked_by_id_user_id_fkey" FOREIGN KEY ("revoked_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
-ALTER TABLE "judging_room" ADD CONSTRAINT "judging_room_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_room" ADD CONSTRAINT "judging_room_challenge_id_judging_challenge_id_fkey" FOREIGN KEY ("challenge_id") REFERENCES "judging_challenge"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_room" ADD CONSTRAINT "judging_room_building_id_judging_building_id_fkey" FOREIGN KEY ("building_id") REFERENCES "judging_building"("id") ON DELETE SET NULL;
-ALTER TABLE "judging_rubric_item" ADD CONSTRAINT "judging_rubric_item_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_schedule" ADD CONSTRAINT "judging_schedule_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
-ALTER TABLE "judging_schedule" ADD CONSTRAINT "judging_schedule_created_by_id_user_id_fkey" FOREIGN KEY ("created_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
-ALTER TABLE "hackathon_point_adjustment" ADD CONSTRAINT "hackathon_point_adjustment_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
-ALTER TABLE "hackathon_point_adjustment" ADD CONSTRAINT "hackathon_point_adjustment_actor_id_user_id_fkey" FOREIGN KEY ("actor_id") REFERENCES "user"("id") ON DELETE SET NULL;
+ALTER TABLE "judging_judge" ADD CONSTRAINT "judging_judge_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_judge" ADD CONSTRAINT "judging_judge_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_placement" ADD CONSTRAINT "judging_placement_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_placement" ADD CONSTRAINT "judging_placement_entry_id_judging_entry_id_fk" FOREIGN KEY ("entry_id") REFERENCES "judging_entry"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_presence" ADD CONSTRAINT "judging_presence_judge_id_judging_judge_id_fk" FOREIGN KEY ("judge_id") REFERENCES "judging_judge"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_presence" ADD CONSTRAINT "judging_presence_room_id_judging_room_id_fk" FOREIGN KEY ("room_id") REFERENCES "judging_room"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_presence" ADD CONSTRAINT "judging_presence_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_repo_check" ADD CONSTRAINT "judging_repo_check_entry_id_judging_entry_id_fk" FOREIGN KEY ("entry_id") REFERENCES "judging_entry"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_repo_check" ADD CONSTRAINT "judging_repo_check_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_repo_check" ADD CONSTRAINT "judging_repo_check_decided_by_id_user_id_fk" FOREIGN KEY ("decided_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
+ALTER TABLE "judging_room_link" ADD CONSTRAINT "judging_room_link_room_id_judging_room_id_fk" FOREIGN KEY ("room_id") REFERENCES "judging_room"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_room_link" ADD CONSTRAINT "judging_room_link_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_room_link" ADD CONSTRAINT "judging_room_link_created_by_id_user_id_fk" FOREIGN KEY ("created_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
+ALTER TABLE "judging_room_link" ADD CONSTRAINT "judging_room_link_revoked_by_id_user_id_fk" FOREIGN KEY ("revoked_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
+ALTER TABLE "judging_room" ADD CONSTRAINT "judging_room_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_room" ADD CONSTRAINT "judging_room_challenge_id_judging_challenge_id_fk" FOREIGN KEY ("challenge_id") REFERENCES "judging_challenge"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_room" ADD CONSTRAINT "judging_room_building_id_judging_building_id_fk" FOREIGN KEY ("building_id") REFERENCES "judging_building"("id") ON DELETE SET NULL;
+ALTER TABLE "judging_rubric_item" ADD CONSTRAINT "judging_rubric_item_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_schedule" ADD CONSTRAINT "judging_schedule_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "judging_schedule" ADD CONSTRAINT "judging_schedule_created_by_id_user_id_fk" FOREIGN KEY ("created_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
+ALTER TABLE "hackathon_point_adjustment" ADD CONSTRAINT "hackathon_point_adjustment_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "hackathon_point_adjustment" ADD CONSTRAINT "hackathon_point_adjustment_actor_id_user_id_fk" FOREIGN KEY ("actor_id") REFERENCES "user"("id") ON DELETE SET NULL;
 ALTER TABLE "hackathon_point_adjustment" ADD CONSTRAINT "point_adjustment_participant_fk" FOREIGN KEY ("participant_id") REFERENCES "hackathon_participant"("id") ON DELETE CASCADE;
-ALTER TABLE "hackathon_store_item" ADD CONSTRAINT "hackathon_store_item_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
-ALTER TABLE "hackathon_store_purchase" ADD CONSTRAINT "hackathon_store_purchase_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
-ALTER TABLE "hackathon_store_purchase" ADD CONSTRAINT "hackathon_store_purchase_actor_id_user_id_fkey" FOREIGN KEY ("actor_id") REFERENCES "user"("id") ON DELETE SET NULL;
-ALTER TABLE "hackathon_store_purchase" ADD CONSTRAINT "hackathon_store_purchase_voided_by_id_user_id_fkey" FOREIGN KEY ("voided_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
+ALTER TABLE "hackathon_store_item" ADD CONSTRAINT "hackathon_store_item_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "hackathon_store_purchase" ADD CONSTRAINT "hackathon_store_purchase_hackathon_id_hackathon_id_fk" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
+ALTER TABLE "hackathon_store_purchase" ADD CONSTRAINT "hackathon_store_purchase_actor_id_user_id_fk" FOREIGN KEY ("actor_id") REFERENCES "user"("id") ON DELETE SET NULL;
+ALTER TABLE "hackathon_store_purchase" ADD CONSTRAINT "hackathon_store_purchase_voided_by_id_user_id_fk" FOREIGN KEY ("voided_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
 ALTER TABLE "hackathon_store_purchase" ADD CONSTRAINT "store_purchase_participant_fk" FOREIGN KEY ("participant_id") REFERENCES "hackathon_participant"("id") ON DELETE SET NULL;
 ALTER TABLE "hackathon_store_purchase" ADD CONSTRAINT "store_purchase_item_fk" FOREIGN KEY ("item_id") REFERENCES "hackathon_store_item"("id") ON DELETE SET NULL;
-ALTER TABLE "initiative_application" ADD CONSTRAINT "initiative_application_initiative_id_initiative_id_fkey" FOREIGN KEY ("initiative_id") REFERENCES "initiative"("id") ON DELETE CASCADE;
-ALTER TABLE "initiative_application" ADD CONSTRAINT "initiative_application_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
-ALTER TABLE "initiative_application" ADD CONSTRAINT "initiative_application_decided_by_id_user_id_fkey" FOREIGN KEY ("decided_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
-ALTER TABLE "initiative" ADD CONSTRAINT "initiative_leader_user_id_user_id_fkey" FOREIGN KEY ("leader_user_id") REFERENCES "user"("id") ON DELETE CASCADE;
-ALTER TABLE "initiative" ADD CONSTRAINT "initiative_reviewed_by_id_user_id_fkey" FOREIGN KEY ("reviewed_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
-ALTER TABLE "project_leader" ADD CONSTRAINT "project_leader_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
-ALTER TABLE "project_leader" ADD CONSTRAINT "project_leader_appointed_by_user_id_fkey" FOREIGN KEY ("appointed_by") REFERENCES "user"("id") ON DELETE SET NULL;
-ALTER TABLE "club_project" ADD CONSTRAINT "club_project_initiative_id_initiative_id_fkey" FOREIGN KEY ("initiative_id") REFERENCES "initiative"("id") ON DELETE SET NULL;
-ALTER TABLE "subteam_application" ADD CONSTRAINT "subteam_application_subteam_id_subteam_id_fkey" FOREIGN KEY ("subteam_id") REFERENCES "subteam"("id") ON DELETE CASCADE;
-ALTER TABLE "subteam_application" ADD CONSTRAINT "subteam_application_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
-ALTER TABLE "subteam_application" ADD CONSTRAINT "subteam_application_decided_by_id_user_id_fkey" FOREIGN KEY ("decided_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
-ALTER TABLE "subteam" ADD CONSTRAINT "subteam_created_by_id_user_id_fkey" FOREIGN KEY ("created_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
-ALTER TABLE "stripe_payment" ADD CONSTRAINT "stripe_payment_linked_user_id_user_id_fkey" FOREIGN KEY ("linked_user_id") REFERENCES "user"("id") ON DELETE SET NULL;
-ALTER TABLE "user_account_link" ADD CONSTRAINT "user_account_link_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
-ALTER TABLE "user_account_link" ADD CONSTRAINT "user_account_link_stripe_payment_id_stripe_payment_id_fkey" FOREIGN KEY ("stripe_payment_id") REFERENCES "stripe_payment"("id") ON DELETE CASCADE;
+ALTER TABLE "initiative_application" ADD CONSTRAINT "initiative_application_initiative_id_initiative_id_fk" FOREIGN KEY ("initiative_id") REFERENCES "initiative"("id") ON DELETE CASCADE;
+ALTER TABLE "initiative_application" ADD CONSTRAINT "initiative_application_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
+ALTER TABLE "initiative_application" ADD CONSTRAINT "initiative_application_decided_by_id_user_id_fk" FOREIGN KEY ("decided_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
+ALTER TABLE "initiative" ADD CONSTRAINT "initiative_leader_user_id_user_id_fk" FOREIGN KEY ("leader_user_id") REFERENCES "user"("id") ON DELETE CASCADE;
+ALTER TABLE "initiative" ADD CONSTRAINT "initiative_reviewed_by_id_user_id_fk" FOREIGN KEY ("reviewed_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
+ALTER TABLE "project_leader" ADD CONSTRAINT "project_leader_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
+ALTER TABLE "project_leader" ADD CONSTRAINT "project_leader_appointed_by_user_id_fk" FOREIGN KEY ("appointed_by") REFERENCES "user"("id") ON DELETE SET NULL;
+ALTER TABLE "club_project" ADD CONSTRAINT "club_project_initiative_id_initiative_id_fk" FOREIGN KEY ("initiative_id") REFERENCES "initiative"("id") ON DELETE SET NULL;
+ALTER TABLE "subteam_application" ADD CONSTRAINT "subteam_application_subteam_id_subteam_id_fk" FOREIGN KEY ("subteam_id") REFERENCES "subteam"("id") ON DELETE CASCADE;
+ALTER TABLE "subteam_application" ADD CONSTRAINT "subteam_application_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
+ALTER TABLE "subteam_application" ADD CONSTRAINT "subteam_application_decided_by_id_user_id_fk" FOREIGN KEY ("decided_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
+ALTER TABLE "subteam" ADD CONSTRAINT "subteam_created_by_id_user_id_fk" FOREIGN KEY ("created_by_id") REFERENCES "user"("id") ON DELETE SET NULL;
+ALTER TABLE "stripe_payment" ADD CONSTRAINT "stripe_payment_linked_user_id_user_id_fk" FOREIGN KEY ("linked_user_id") REFERENCES "user"("id") ON DELETE SET NULL;
+ALTER TABLE "user_account_link" ADD CONSTRAINT "user_account_link_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
+ALTER TABLE "user_account_link" ADD CONSTRAINT "user_account_link_stripe_payment_id_stripe_payment_id_fk" FOREIGN KEY ("stripe_payment_id") REFERENCES "stripe_payment"("id") ON DELETE CASCADE;
 ALTER TABLE "hackathon_volunteer_application" ADD CONSTRAINT "hackathon_volunteer_application_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
 ALTER TABLE "hackathon_volunteer_application" ADD CONSTRAINT "hackathon_volunteer_application_hackathon_id_hackathon_id_fkey" FOREIGN KEY ("hackathon_id") REFERENCES "hackathon"("id") ON DELETE CASCADE;
 ALTER TABLE "hackathon_volunteer_application" ADD CONSTRAINT "hackathon_volunteer_application_reviewed_by_id_user_id_fkey" FOREIGN KEY ("reviewed_by_id") REFERENCES "user"("id") ON DELETE SET NULL;

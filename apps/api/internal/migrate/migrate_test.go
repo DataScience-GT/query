@@ -245,7 +245,8 @@ func TestAdoptRefusesAChangedSchema(t *testing.T) {
 		"a dropped index":      {`DROP INDEX user_name_idx`, "user_name_idx"},
 		"an added constraint":  {`ALTER TABLE event ADD CONSTRAINT event_title_len CHECK (length(title) < 100)`, "event_title_len"},
 		"an added enum label":  {`ALTER TYPE security_severity ADD VALUE 'fatal'`, "security_severity"},
-		"a dropped constraint": {`ALTER TABLE account DROP CONSTRAINT account_pkey`, "account_pkey"},
+		"a dropped constraint": {`ALTER TABLE account DROP CONSTRAINT "account_provider_providerAccountId_pk"`, "account_provider_providerAccountId_pk"},
+		"a renamed constraint": {`ALTER TABLE member RENAME CONSTRAINT member_pass_code_unique TO member_pass_code_key`, "member_pass_code_key"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			dbURL := testdb.Drizzle(t)
