@@ -94,16 +94,20 @@ function identityToken(audience: string): Promise<string> {
 /**
  * What Cloud Run needs to let a call in: an identity token in
  * `X-Serverless-Authorization`, so a forwarded `Authorization` header (cron,
- * metrics) reaches Go untouched. A local `http://` address has no Cloud Run in
- * front of it and gets none.
+ * metrics) reaches Go untouched. Cloud Run removes that header before Go sees
+ * it, so the same token also rides in `X-Query-Caller-Token` for Go's caller
+ * gate, which checks its signature itself. A local `http://` address has no
+ * Cloud Run in front of it and gets none.
  */
 export async function serviceHeaders(
   baseUrl: string,
 ): Promise<Record<string, string>> {
   const url = new URL(baseUrl);
   if (url.protocol !== "https:") return {};
+  const bearer = `Bearer ${await identityToken(url.origin)}`;
   return {
-    "x-serverless-authorization": `Bearer ${await identityToken(url.origin)}`,
+    "x-serverless-authorization": bearer,
+    "x-query-caller-token": bearer,
   };
 }
 

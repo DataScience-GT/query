@@ -1,25 +1,46 @@
 package main
 
 import (
-	"encoding/base64"
+	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/gin-gonic/gin"
+	"google.golang.org/api/idtoken"
 )
 
 const testCaller = "app@dsgt.iam.gserviceaccount.com"
 
-func jwt(payload string) string {
-	return "Bearer h." + base64.RawURLEncoding.EncodeToString([]byte(payload)) + ".s"
+// fakeVerify accepts the token "good-<sub>" or "email-<verified>" for audience
+// https://backend.test and refuses everything else, as idtoken.Validate would a
+// bad signature, an expired token or another audience.
+func fakeVerify(_ context.Context, token, audience string) (*idtoken.Payload, error) {
+	if audience != "https://backend.test" {
+		return nil, errors.New("audience")
+	}
+	switch token {
+	case "good-1234":
+		return &idtoken.Payload{Subject: "1234"}, nil
+	case "good-999":
+		return &idtoken.Payload{Subject: "999"}, nil
+	case "good-":
+		return &idtoken.Payload{Subject: ""}, nil
+	case "email-verified":
+		return &idtoken.Payload{Subject: "5", Claims: map[string]any{"email": testCaller, "email_verified": true}}, nil
+	case "email-unverified":
+		return &idtoken.Payload{Subject: "5", Claims: map[string]any{"email": testCaller}}, nil
+	}
+	return nil, errors.New("signature")
 }
 
-func gateStatus(t *testing.T, env map[string]string, header ...string) int {
+func gateStatus(t *testing.T, env map[string]string, host string, header ...string) int {
 	engine := gin.New()
-	engine.Use(callerGate(func(k string) string { return env[k] }))
+	engine.Use(callerGate(func(k string) string { return env[k] }, fakeVerify))
 	engine.GET("/x", func(c *gin.Context) { c.String(http.StatusOK, "ok") })
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/x", nil)
+	req.Host = host
 	for _, h := range header {
 		req.Header.Add(callerHeader, h)
 	}
@@ -29,32 +50,31 @@ func gateStatus(t *testing.T, env map[string]string, header ...string) int {
 }
 
 func TestCallerGate(t *testing.T) {
-	prod := map[string]string{"AUTH_URL": "https://x.org", "BACKEND_ALLOWED_CALLER": testCaller}
-	good := jwt(`{"email":"` + testCaller + `","email_verified":true}`)
+	bySub := map[string]string{"AUTH_URL": "https://x.org", "BACKEND_ALLOWED_CALLER": "1234"}
+	byEmail := map[string]string{"AUTH_URL": "https://x.org", "BACKEND_ALLOWED_CALLER": testCaller}
+	const host = "backend.test"
 	cases := []struct {
 		name   string
 		env    map[string]string
+		host   string
 		header []string
 		want   int
 	}{
-		{"allowed caller", prod, []string{good}, 200},
-		{"allowed by sub", map[string]string{"AUTH_URL": "https://x.org", "BACKEND_ALLOWED_CALLER": "1234"}, []string{jwt(`{"sub":"1234"}`)}, 200},
-		{"wrong sub", map[string]string{"AUTH_URL": "https://x.org", "BACKEND_ALLOWED_CALLER": "1234"}, []string{jwt(`{"sub":"999"}`)}, 403},
-		{"empty sub never matches", prod, []string{jwt(`{"sub":""}`)}, 403},
-		{"signature already stripped", prod, []string{"Bearer h." + base64.RawURLEncoding.EncodeToString([]byte(`{"email":"`+testCaller+`","email_verified":true}`)) + "."}, 200},
-		{"wrong caller", prod, []string{jwt(`{"email":"o@x.com","email_verified":true}`)}, 403},
-		{"unverified email", prod, []string{jwt(`{"email":"` + testCaller + `"}`)}, 403},
-		{"missing token", prod, nil, 403},
-		{"two tokens", prod, []string{good, good}, 403},
-		{"no bearer", prod, []string{"x"}, 403},
-		{"one segment", prod, []string{"Bearer abc"}, 403},
-		{"bad base64", prod, []string{"Bearer h.!!!.s"}, 403},
-		{"bad json", prod, []string{jwt("nope")}, 403},
-		{"local skips", map[string]string{"AUTH_URL": "http://localhost:3000"}, nil, 200},
-		{"prod unset env", map[string]string{"AUTH_URL": "https://x.org"}, []string{good}, 403},
+		{"allowed by sub", bySub, host, []string{"Bearer good-1234"}, 200},
+		{"allowed by verified email", byEmail, host, []string{"Bearer email-verified"}, 200},
+		{"wrong sub", bySub, host, []string{"Bearer good-999"}, 403},
+		{"empty sub never matches", map[string]string{"AUTH_URL": "https://x.org", "BACKEND_ALLOWED_CALLER": " "}, host, []string{"Bearer good-"}, 403},
+		{"unverified email", byEmail, host, []string{"Bearer email-unverified"}, 403},
+		{"bad signature", bySub, host, []string{"Bearer forged"}, 403},
+		{"token for another service", bySub, "other.test", []string{"Bearer good-1234"}, 403},
+		{"missing token", bySub, host, nil, 403},
+		{"two tokens", bySub, host, []string{"Bearer good-1234", "Bearer good-1234"}, 403},
+		{"no bearer", bySub, host, []string{"good-1234"}, 403},
+		{"local skips", map[string]string{"AUTH_URL": "http://localhost:3000"}, host, nil, 200},
+		{"prod unset env", map[string]string{"AUTH_URL": "https://x.org"}, host, []string{"Bearer good-1234"}, 403},
 	}
 	for _, c := range cases {
-		if got := gateStatus(t, c.env, c.header...); got != c.want {
+		if got := gateStatus(t, c.env, c.host, c.header...); got != c.want {
 			t.Errorf("%s: status %d, want %d", c.name, got, c.want)
 		}
 	}

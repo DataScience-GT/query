@@ -140,7 +140,7 @@ describe("identity token", () => {
 });
 
 describe("serviceHeaders", () => {
-  it("sends the token in X-Serverless-Authorization for an https address", async () => {
+  it("sends the token in X-Serverless-Authorization and X-Query-Caller-Token for an https address", async () => {
     const token = jwt(3_600_000);
     answer = () => new Response(token);
 
@@ -148,6 +148,7 @@ describe("serviceHeaders", () => {
       await serviceHeaders("https://query-backend.example.run.app"),
     ).toEqual({
       "x-serverless-authorization": `Bearer ${token}`,
+      "x-query-caller-token": `Bearer ${token}`,
     });
   });
 

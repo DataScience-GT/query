@@ -521,6 +521,18 @@ describe("forward", () => {
       );
     });
 
+    it("ignores an X-Query-Caller-Token the browser sent", async () => {
+      await forward(
+        request({ headers: { "x-query-caller-token": "Bearer forged" } }),
+        "/rpc/x",
+        { headers: ["content-type", "x-query-caller-token"] },
+      );
+
+      expect(sent[0]?.init.headers.get("x-query-caller-token")).toMatch(
+        /^Bearer h\./,
+      );
+    });
+
     it("answers 503 and calls nothing when the metadata server fails", async () => {
       vi.stubEnv("BACKEND_URL", "https://forward-no-metadata.example.run.app");
       vi.mocked(fetch).mockImplementationOnce(() =>

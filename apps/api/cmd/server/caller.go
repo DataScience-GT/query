@@ -1,22 +1,25 @@
 package main
 
 import (
-	"encoding/base64"
-	"encoding/json"
+	"context"
+	"log/slog"
 	"net/http"
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"google.golang.org/api/idtoken"
 )
 
 // callerHeader carries the Google identity token mainweb sends. Cloud Run checks
-// it before the request reaches the container and, per
-// https://docs.cloud.google.com/run/docs/authenticating/service-to-service,
-// "removes the signature before passing the token to the user container". The
-// signature cannot be checked again here, so the gate reads the payload only and
-// relies on Cloud Run having verified the rest: when both headers are sent, only
-// X-Serverless-Authorization is checked, so a forged payload never arrives here.
-const callerHeader = "X-Serverless-Authorization"
+// the copy in X-Serverless-Authorization and then removes that header before the
+// request reaches the container, so mainweb sends the same token here too, and
+// the gate checks its signature, expiry and audience itself: a value Cloud Run
+// did not check is still a token only the caller's service account could sign.
+const callerHeader = "X-Query-Caller-Token"
+
+// verifyToken checks a Google identity token's signature, expiry and audience.
+// idtoken.Validate in production; tests pass a fake.
+type verifyToken func(ctx context.Context, token, audience string) (*idtoken.Payload, error)
 
 // callerGate refuses every request not made by the service account named in
 // BACKEND_ALLOWED_CALLER (its numeric unique ID, which every Google identity
@@ -27,41 +30,40 @@ const callerHeader = "X-Serverless-Authorization"
 // is http://) has no Cloud Run in front of it and skips the gate. Anywhere else
 // an unset BACKEND_ALLOWED_CALLER refuses everything. Routes registered before
 // engine.Use(callerGate(...)), the health probes, stay open.
-func callerGate(getenv func(string) string) gin.HandlerFunc {
+func callerGate(getenv func(string) string, verify verifyToken) gin.HandlerFunc {
 	if strings.HasPrefix(getenv("AUTH_URL"), "http://") {
 		return func(*gin.Context) {}
 	}
 	allowed := strings.TrimSpace(getenv("BACKEND_ALLOWED_CALLER"))
 	return func(c *gin.Context) {
 		values := c.Request.Header.Values(callerHeader)
-		if allowed == "" || len(values) != 1 || !tokenFrom(values[0], allowed) {
+		if allowed == "" || len(values) != 1 {
+			slog.Warn("caller refused", "tokens", len(values))
+			c.AbortWithStatus(http.StatusForbidden)
+			return
+		}
+		token, ok := strings.CutPrefix(values[0], "Bearer ")
+		if !ok {
+			slog.Warn("caller refused", "reason", "no bearer")
+			c.AbortWithStatus(http.StatusForbidden)
+			return
+		}
+		// mainweb asks for a token whose audience is this service's origin.
+		payload, err := verify(c.Request.Context(), token, "https://"+c.Request.Host)
+		if err != nil || !names(payload, allowed) {
+			slog.Warn("caller refused", "err", err)
 			c.AbortWithStatus(http.StatusForbidden)
 		}
 	}
 }
 
-// tokenFrom reports whether a "Bearer <jwt>" value names the service account
-// allowed, by sub or by verified email. A malformed value names no one.
-func tokenFrom(value, allowed string) bool {
-	token, ok := strings.CutPrefix(value, "Bearer ")
-	if !ok {
-		return false
+// names reports whether a checked token names the service account allowed, by
+// sub or by verified email.
+func names(p *idtoken.Payload, allowed string) bool {
+	if p.Subject == allowed {
+		return true
 	}
-	parts := strings.Split(token, ".")
-	if len(parts) < 2 {
-		return false
-	}
-	raw, err := base64.RawURLEncoding.DecodeString(strings.TrimRight(parts[1], "="))
-	if err != nil {
-		return false
-	}
-	var claims struct {
-		Sub           string `json:"sub"`
-		Email         string `json:"email"`
-		EmailVerified bool   `json:"email_verified"`
-	}
-	if json.Unmarshal(raw, &claims) != nil {
-		return false
-	}
-	return claims.Sub == allowed || (claims.EmailVerified && claims.Email == allowed)
+	email, _ := p.Claims["email"].(string)
+	verified, _ := p.Claims["email_verified"].(bool)
+	return verified && email == allowed
 }

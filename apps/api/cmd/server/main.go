@@ -16,6 +16,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"google.golang.org/api/idtoken"
 
 	"github.com/DataScience-GT/query/apps/api/internal/db"
 )
@@ -144,7 +145,7 @@ func main() {
 		gin.SetMode(gin.ReleaseMode)
 	}
 	engine := newEngine(checkDB)
-	engine.Use(callerGate(os.Getenv))
+	engine.Use(callerGate(os.Getenv, idtoken.Validate))
 	rpcCache, err := mountRPC(engine, pool)
 	if err != nil {
 		slog.Error("rpc setup failed", "err", err)
