@@ -36,6 +36,7 @@ func (r *rig) update(t *testing.T, admin, hackathon, participant, status string)
 // pass every admin gate in the API, including the one that deletes the hackathon
 // and cascades every participant, team and vote with it.
 func TestAVolunteerIsRefusedEveryFullStaffAction(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	volunteer := r.staff("volunteer", "volunteer")
 	h := r.hackathon("volunteer")
@@ -59,6 +60,7 @@ func TestAVolunteerIsRefusedEveryFullStaffAction(t *testing.T) {
 
 // A bug tester may read, and every write is refused at the gate, for each of these.
 func TestABugTesterIsRefusedEveryMutation(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	tester := r.staff("tester", "bug_tester")
 	h := r.hackathon("tester")
@@ -83,6 +85,7 @@ func TestABugTesterIsRefusedEveryMutation(t *testing.T) {
 // maxParticipants caps acceptances. Two seats, both taken: accepting one more is
 // refused whole rather than going over.
 func TestAcceptanceIsRefusedPastCapacity(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("cap-admin", "admin")
 	h := r.hackathon("cap", capacity(2))
@@ -100,6 +103,7 @@ func TestAcceptanceIsRefusedPastCapacity(t *testing.T) {
 }
 
 func TestAcceptanceWorksWhileSeatsRemainAndNamesTheOneSeatLeft(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("seat-admin", "admin")
 	h := r.hackathon("seat", capacity(3))
@@ -120,6 +124,7 @@ func TestAcceptanceWorksWhileSeatsRemainAndNamesTheOneSeatLeft(t *testing.T) {
 }
 
 func TestAnEditionWithNoCapacityAcceptsEveryone(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("nocap-admin", "admin")
 	h := r.hackathon("nocap")
@@ -133,6 +138,7 @@ func TestAnEditionWithNoCapacityAcceptsEveryone(t *testing.T) {
 // changed. Each write is scoped by (id, hackathon), so foreign ids are no-ops, and
 // the caller is told how many rows really changed.
 func TestABatchUpdateReportsHowManyParticipantsItActuallyChanged(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("batch-admin", "admin")
 	h, other := r.hackathon("batch"), r.hackathon("batch-other")
@@ -151,6 +157,7 @@ func TestABatchUpdateReportsHowManyParticipantsItActuallyChanged(t *testing.T) {
 }
 
 func TestABatchOfTwoThousandFiveHundredPassesAndOneMoreDoesNot(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("big-admin", "admin")
 	h := r.hackathon("big")
@@ -175,6 +182,7 @@ func TestABatchOfTwoThousandFiveHundredPassesAndOneMoreDoesNot(t *testing.T) {
 // selection with a few unreviewed applicants still admits everybody else. The
 // arrival keeps the time of somebody who was already inside.
 func TestABatchCheckInReachesOnlyTheSeatedAndKeepsTheFirstArrival(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("in-admin", "admin")
 	h := r.hackathon("in")
@@ -200,6 +208,7 @@ func TestABatchCheckInReachesOnlyTheSeatedAndKeepsTheFirstArrival(t *testing.T) 
 }
 
 func TestUpdateRefusesAParticipantOfAnotherHackathon(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("other-admin", "admin")
 	h, other := r.hackathon("one"), r.hackathon("two")
@@ -214,6 +223,7 @@ func TestUpdateRefusesAParticipantOfAnotherHackathon(t *testing.T) {
 // rather than a note about who turned up. Setting it on somebody still pending
 // would hand them the whole event with no review having happened.
 func TestCheckingInAnApplicantWhoWasNotAcceptedIsRefusedAndNamesTheRemedy(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("rem-admin", "admin")
 	h := r.hackathon("rem")
@@ -228,6 +238,7 @@ func TestCheckingInAnApplicantWhoWasNotAcceptedIsRefusedAndNamesTheRemedy(t *tes
 }
 
 func TestCheckingInSomebodyAlreadyInsideIsOrdinaryAndKeepsTheirArrival(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("again-admin", "admin")
 	h := r.hackathon("again")
@@ -243,6 +254,7 @@ func TestCheckingInSomebodyAlreadyInsideIsOrdinaryAndKeepsTheirArrival(t *testin
 // BUG in the old code: checked_in_at was never written, so the attendees table
 // rendered a permanently blank column.
 func TestCheckingInRecordsWhenTheParticipantArrived(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("arrive-admin", "admin")
 	h := r.hackathon("arrive")
@@ -256,6 +268,7 @@ func TestCheckingInRecordsWhenTheParticipantArrived(t *testing.T) {
 // Seats are counted from the participant rows, so rejecting one frees the seat by
 // changing that row alone; no stored counter on the hackathon is written.
 func TestRejectingFreesASeatWithoutWritingACounter(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("free-admin", "admin")
 	h := r.hackathon("free", capacity(1))
@@ -303,6 +316,7 @@ func (r *rig) hold(t *testing.T, participant string) (release func(statement str
 // The seated-only WHERE is checked again when the write wakes: somebody waitlisted
 // them between the read and the write.
 func TestACheckInIsRefusedWhenAConcurrentChangeUnseatedTheParticipant(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("race-admin", "admin")
 	h := r.hackathon("race")
@@ -347,6 +361,7 @@ func (r *rig) bloomSizes(t *testing.T, ids []string) []int {
 func spread(sizes []int) int { return slices.Max(sizes) - slices.Min(sizes) }
 
 func TestAcceptingOneParticipantGivesThemAFlower(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("auto-one-admin", "admin")
 	h := r.hackathon("auto-one")
@@ -359,6 +374,7 @@ func TestAcceptingOneParticipantGivesThemAFlower(t *testing.T) {
 }
 
 func TestAWaveAndABulkStatusChangeGiveEveryoneAFlowerEvenly(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("auto-bulk-admin", "admin")
 	h := r.hackathon("auto-bulk")
@@ -392,6 +408,7 @@ func TestAWaveAndABulkStatusChangeGiveEveryoneAFlowerEvenly(t *testing.T) {
 }
 
 func TestMassAcceptanceWithEmailGivesEveryoneAFlowerEvenly(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("auto-mass-admin", "admin")
 	h := r.hackathon("auto-mass")
@@ -406,6 +423,7 @@ func TestMassAcceptanceWithEmailGivesEveryoneAFlowerEvenly(t *testing.T) {
 }
 
 func TestCheckingInSomebodyAlreadyAcceptedGivesThemAFlower(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("auto-status-admin", "admin")
 	h := r.hackathon("auto-status")
@@ -415,6 +433,7 @@ func TestCheckingInSomebodyAlreadyAcceptedGivesThemAFlower(t *testing.T) {
 }
 
 func TestAcceptingAnyoneBackfillsThoseAcceptedEarlierWithoutAFlower(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("backfill-admin", "admin")
 	h := r.hackathon("backfill")
@@ -439,6 +458,7 @@ func TestAcceptingAnyoneBackfillsThoseAcceptedEarlierWithoutAFlower(t *testing.T
 }
 
 func TestPendingWaitlistedAndRejectedPeopleNeverGetAFlower(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("never-admin", "admin")
 	h := r.hackathon("never")
@@ -461,6 +481,7 @@ func TestPendingWaitlistedAndRejectedPeopleNeverGetAFlower(t *testing.T) {
 }
 
 func TestAFlowerSomebodyHoldsIsNeverChanged(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("keep-admin", "admin")
 	h := r.hackathon("keep")
@@ -488,6 +509,7 @@ func TestAFlowerSomebodyHoldsIsNeverChanged(t *testing.T) {
 // eviction
 
 func TestAStatusChangeEvictsExactlyTheKeysItMoves(t *testing.T) {
+	t.Parallel()
 	c := cache.New(cache.Options{})
 	defer c.Close()
 	for _, key := range []string{"hackathon:H", "hackathon:H:participants", "hackathon:H:analytics", "hackathon:registrations:u1", "hackathon:registrations:u2"} {

@@ -38,6 +38,7 @@ func expectLast(k *kit, account string, want discord.Metadata) {
 }
 
 func TestTheTokensAreStoredEncryptedUnderThePersonAndNeverHandedBack(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("tok")
@@ -70,6 +71,7 @@ func TestTheTokensAreStoredEncryptedUnderThePersonAndNeverHandedBack(t *testing.
 }
 
 func TestDeactivatingAJudgeTakesTheJudgeRoleBackAndReactivatingGivesItAgain(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("deact")
@@ -88,6 +90,7 @@ func TestDeactivatingAJudgeTakesTheJudgeRoleBackAndReactivatingGivesItAgain(t *t
 }
 
 func TestRemovingAJudgeTakesTheRoleBack(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("rmjudge")
@@ -98,6 +101,7 @@ func TestRemovingAJudgeTakesTheRoleBack(t *testing.T) {
 }
 
 func TestRemovingSwitchingOffOrEndingAVolunteerTakesTheRoleBack(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("vol-rm")
@@ -117,6 +121,7 @@ func TestRemovingSwitchingOffOrEndingAVolunteerTakesTheRoleBack(t *testing.T) {
 }
 
 func TestTheDailySweepZeroesAVolunteerWhoseTermRanOutOnce(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("vol-sweep")
@@ -148,6 +153,7 @@ func TestTheDailySweepZeroesAVolunteerWhoseTermRanOutOnce(t *testing.T) {
 }
 
 func TestAnApprovedApplicantWithNoStaffTierIsEligibleLinksAndThePutCarriesVolunteer(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("va-approved")
@@ -165,6 +171,7 @@ func TestAnApprovedApplicantWithNoStaffTierIsEligibleLinksAndThePutCarriesVolunt
 }
 
 func TestAPendingApplicantIsNotEligibleAndCannotLink(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("va-pending")
@@ -182,6 +189,7 @@ func TestAPendingApplicantIsNotEligibleAndCannotLink(t *testing.T) {
 }
 
 func TestApprovingGivesTheRoleToSomeoneAlreadyLinkedAndDecliningTakesItBack(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("va-decide")
@@ -204,6 +212,7 @@ func TestApprovingGivesTheRoleToSomeoneAlreadyLinkedAndDecliningTakesItBack(t *t
 }
 
 func TestADeclinedOrWithdrawnApplicantGetsVolunteerZeroSoDecliningRevokesTheRole(t *testing.T) {
+	t.Parallel()
 	for _, status := range []string{"declined", "withdrawn"} {
 		k := newKit(t)
 		d := k.discord()
@@ -222,6 +231,7 @@ func TestADeclinedOrWithdrawnApplicantGetsVolunteerZeroSoDecliningRevokesTheRole
 }
 
 func TestSomeoneWhoIsAJudgeAndAnApprovedVolunteerGetsBothFlagsInOneLink(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("va-both")
@@ -235,6 +245,7 @@ func TestSomeoneWhoIsAJudgeAndAnApprovedVolunteerGetsBothFlagsInOneLink(t *testi
 }
 
 func TestAStaffTierVolunteerIsUnchangedADeclinedApplicationDoesNotTakeTheRole(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("va-staff")
@@ -254,6 +265,7 @@ func TestAStaffTierVolunteerIsUnchangedADeclinedApplicationDoesNotTakeTheRole(t 
 }
 
 func TestAnApprovedApplicationCountsFromTheAnnouncementUntilTheEditionIsOver(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	u := k.user("va-window")
@@ -279,6 +291,7 @@ func TestAnApprovedApplicationCountsFromTheAnnouncementUntilTheEditionIsOver(t *
 }
 
 func TestADecisionDiscordCannotTakeIsStillOwedAndNeverFailsTheDecision(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("va-down")
@@ -306,6 +319,7 @@ func TestADecisionDiscordCannotTakeIsStillOwedAndNeverFailsTheDecision(t *testin
 }
 
 func TestABanTakesTheHackerAndVolunteerRolesBackOnTheNextSync(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("va-ban")
@@ -327,6 +341,7 @@ func TestABanTakesTheHackerAndVolunteerRolesBackOnTheNextSync(t *testing.T) {
 }
 
 func TestAnEditionEndingTakesEveryRoleForItBackAtOnce(t *testing.T) {
+	t.Parallel()
 	for _, end := range []string{"completed", "cancelled"} {
 		t.Run(end, func(t *testing.T) {
 			k := newKit(t)
@@ -388,6 +403,7 @@ func (k *kit) endEdition(d *discord.Discord, h, status string) {
 }
 
 func TestReopeningAnEditionThatWasEndedByMistakeGivesTheRolesBack(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("va-end-undo")
@@ -405,6 +421,7 @@ func TestReopeningAnEditionThatWasEndedByMistakeGivesTheRolesBack(t *testing.T) 
 }
 
 func TestEndingAnEditionMarksEveryoneLinkedToItPendingInTheSameChangeAndTwoSweepsZeroThem(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("va-end-sweep")
@@ -442,6 +459,7 @@ func TestEndingAnEditionMarksEveryoneLinkedToItPendingInTheSameChangeAndTwoSweep
 }
 
 func TestAHackerMovedOutOfTheAcceptedStatusesBannedOrWhoWithdrawsLosesTheHackerRoles(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("hacker-out")
@@ -476,6 +494,7 @@ func TestAHackerMovedOutOfTheAcceptedStatusesBannedOrWhoWithdrawsLosesTheHackerR
 }
 
 func TestAHackerWhoIsAlsoAJudgeKeepsJudgeWhenTheHackerSideGoes(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("both-out")
@@ -492,6 +511,7 @@ func TestAHackerWhoIsAlsoAJudgeKeepsJudgeWhenTheHackerSideGoes(t *testing.T) {
 }
 
 func TestUnlinkClearsTheRolesWithTheStoredTokenThenDeletesTheLink(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("unlink")
@@ -513,6 +533,7 @@ func TestUnlinkClearsTheRolesWithTheStoredTokenThenDeletesTheLink(t *testing.T) 
 }
 
 func TestUnlinkKeepsTheLinkAndSaysSoWhenDiscordCannotBeReachedToClearTheRoles(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("unlink-fail")
@@ -534,6 +555,7 @@ func TestUnlinkKeepsTheLinkAndSaysSoWhenDiscordCannotBeReachedToClearTheRoles(t 
 }
 
 func TestUnlinkAlsoClearsTheCopyOnTheRegistration(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("unlink-copy")
@@ -554,6 +576,7 @@ func TestUnlinkAlsoClearsTheCopyOnTheRegistration(t *testing.T) {
 }
 
 func TestLinkingAnotherDiscordAccountFirstClearsTheRolesOnTheOldOne(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("relink")
@@ -577,6 +600,7 @@ func TestLinkingAnotherDiscordAccountFirstClearsTheRolesOnTheOldOne(t *testing.T
 }
 
 func TestTheLinkDoesNotMoveWhenTheOldAccountsRolesCannotBeCleared(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("relink-fail")
@@ -594,6 +618,7 @@ func TestTheLinkDoesNotMoveWhenTheOldAccountsRolesCannotBeCleared(t *testing.T) 
 }
 
 func TestLinkingTheSameAccountAgainClearsNothing(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("relink-same")
@@ -609,6 +634,7 @@ func TestLinkingTheSameAccountAgainClearsNothing(t *testing.T) {
 }
 
 func TestALinkMadeBeforeTokensWereKeptCannotBeClearedAndStillUnlinks(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("legacy-link")
@@ -641,6 +667,7 @@ func TestALinkMadeBeforeTokensWereKeptCannotBeClearedAndStillUnlinks(t *testing.
 }
 
 func TestAnExpiredAccessTokenIsRefreshedTheRotatedPairStoredAndTheNewOneUsed(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("refresh")
@@ -666,6 +693,7 @@ func TestAnExpiredAccessTokenIsRefreshedTheRotatedPairStoredAndTheNewOneUsed(t *
 }
 
 func TestTheLinkIsDroppedWhenDiscordSaysTheConnectionWasWithdrawn(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("revoked")
@@ -691,6 +719,7 @@ func TestTheLinkIsDroppedWhenDiscordSaysTheConnectionWasWithdrawn(t *testing.T) 
 }
 
 func TestTheLinkIsKeptWhenARefreshFailsForAnotherReasonAndWhenTheSyncIsANoOp(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("refresh-500")
@@ -717,6 +746,7 @@ func TestTheLinkIsKeptWhenARefreshFailsForAnotherReasonAndWhenTheSyncIsANoOp(t *
 }
 
 func TestAStatusChangeThatGivesARoleIsSyncedTooSingleOrInABatch(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("status-up")
@@ -746,6 +776,7 @@ func TestAStatusChangeThatGivesARoleIsSyncedTooSingleOrInABatch(t *testing.T) {
 }
 
 func TestAReturningHackerAcceptedForANewEditionIsSyncedAtOnce(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	old := k.hackathon("ret-old")
@@ -798,6 +829,7 @@ func TestASyncNeverFailsIntoTheChangeThatTriggeredItAndNeverLogsATokenOrAnything
 }
 
 func TestNothingHappensWhenDiscordIsNotConfigured(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("off")
@@ -816,6 +848,7 @@ func TestNothingHappensWhenDiscordIsNotConfigured(t *testing.T) {
 }
 
 func TestOnePersonsChangesTakeTurns(t *testing.T) {
+	t.Parallel()
 	t.Run("two syncs at once refresh the token once and neither drops the link", func(t *testing.T) {
 		k := newKit(t)
 		d := k.discord()

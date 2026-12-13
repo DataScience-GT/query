@@ -30,6 +30,7 @@ func (h hookDB) Begin(ctx context.Context) (pgx.Tx, error) {
 }
 
 func TestActivateRoomLinkRefusesABadSignatureWithoutTouchingTheDatabase(t *testing.T) {
+	t.Parallel()
 	got, err := judging.ActivateRoomLink(t.Context(), deadDB{t}, mustSigner(t), judging.ActivateInput{LinkID: link, Sig: "forged"}, time.Now())
 	if err != nil || got.Kind != judging.ActivationInvalid {
 		t.Errorf("got %+v, %v", got, err)
@@ -39,6 +40,7 @@ func TestActivateRoomLinkRefusesABadSignatureWithoutTouchingTheDatabase(t *testi
 func mustSigner(t *testing.T) *judging.Signer { return signer(t, "test-secret") }
 
 func TestActivateRoomLinkRefusesADeadLink(t *testing.T) {
+	t.Parallel()
 	d := newDeskWorld(t)
 	for name, kill := range map[string]string{
 		"a revoked link":   `UPDATE judging_room_link SET revoked_at = now()`,
@@ -58,6 +60,7 @@ func TestActivateRoomLinkRefusesADeadLink(t *testing.T) {
 }
 
 func TestActivateRoomLinkForAMemberJudge(t *testing.T) {
+	t.Parallel()
 	// The scan finds the link, the judge's roster row and desk row, and seats them.
 	scan := func(t *testing.T, checkedIn bool) (*deskWorld, judging.Activation, string) {
 		d := newDeskWorld(t)
@@ -90,6 +93,7 @@ func TestActivateRoomLinkForAMemberJudge(t *testing.T) {
 }
 
 func TestActivateRoomLinkForAGuest(t *testing.T) {
+	t.Parallel()
 	t.Run("starts a session that expires in eight hours and keeps it on a second scan of the same link", func(t *testing.T) {
 		d := newDeskWorld(t)
 		token := d.arrive(d.linkA, "Sol", scanOpts{})
@@ -229,6 +233,7 @@ func TestActivateRoomLinkForAGuest(t *testing.T) {
 }
 
 func TestGuestAdmission(t *testing.T) {
+	t.Parallel()
 	t.Run("remembers the signed-in account that scanned the code", func(t *testing.T) {
 		d := newDeskWorld(t)
 		hacker := d.user("hacker")
@@ -314,6 +319,7 @@ func TestGuestAdmission(t *testing.T) {
 }
 
 func TestWhoCountsAsInARoom(t *testing.T) {
+	t.Parallel()
 	judgeOf := func(d *deskWorld, token string) string {
 		s := d.sessionOf(token)
 		if s.JudgeID == nil {
@@ -388,6 +394,7 @@ func TestWhoCountsAsInARoom(t *testing.T) {
 }
 
 func TestNameGuest(t *testing.T) {
+	t.Parallel()
 	t.Run("a second call returns the judge the first one created", func(t *testing.T) {
 		d := newDeskWorld(t)
 		token := d.guestScan(d.linkA, scanOpts{})
@@ -422,6 +429,7 @@ func TestNameGuest(t *testing.T) {
 }
 
 func TestSeatJudge(t *testing.T) {
+	t.Parallel()
 	d := newDeskWorld(t)
 	judge := d.id(`INSERT INTO judging_judge (hackathon_id, kind, display_name) VALUES ($1, 'guest', 'Ada') RETURNING id`, d.hackathon)
 	seat := func(room string, now time.Time) {
@@ -451,6 +459,7 @@ func TestSeatJudge(t *testing.T) {
 }
 
 func TestRevokeWhileAGuestMovesRooms(t *testing.T) {
+	t.Parallel()
 	t.Run("starts no session in a room whose code was revoked after the scan was checked", func(t *testing.T) {
 		d := newDeskWorld(t)
 		room := d.room(d.hackathon, d.challenge, "Revoked")
@@ -505,6 +514,7 @@ func TestRevokeWhileAGuestMovesRooms(t *testing.T) {
 // A session from before judges had to sign in has no account to check against the
 // teams, so it no longer judges and nothing carries over from it.
 func TestAGuestSessionWithNoAccountIsRefused(t *testing.T) {
+	t.Parallel()
 	d := newDeskWorld(t)
 	token := judging.NewGuestToken()
 	d.exec(`INSERT INTO judging_guest_session (token_hash, link_id, room_id, hackathon_id, admitted_at, admitted_by_id, expires_at)
@@ -519,6 +529,7 @@ func TestAGuestSessionWithNoAccountIsRefused(t *testing.T) {
 // A cookie left in a shared browser belongs to the account that scanned: the next
 // person to scan the same link gets a session of their own, not the last one's.
 func TestASecondAccountDoesNotInheritTheFirstsSession(t *testing.T) {
+	t.Parallel()
 	d := newDeskWorld(t)
 	a, b := d.user("sharea"), d.user("shareb")
 	token := d.arrive(d.linkA, "Ada", scanOpts{user: a})

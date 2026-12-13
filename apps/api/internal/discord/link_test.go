@@ -22,6 +22,7 @@ func bloomNumber(k *kit, participant string) int {
 }
 
 func TestBloomsStayWithinOneUnderSequentialAndConcurrentAssignment(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	h := k.hackathon("balance")
 	var ids []string
@@ -57,6 +58,7 @@ func TestBloomsStayWithinOneUnderSequentialAndConcurrentAssignment(t *testing.T)
 }
 
 func TestAParticipantKeepsTheBloomTheyHave(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	h := k.hackathon("idem")
 	p := k.participant(h, k.user("idem"))
@@ -70,6 +72,7 @@ func TestAParticipantKeepsTheBloomTheyHave(t *testing.T) {
 }
 
 func TestTheCallbackPublishesRoleConnectionMetadataAndMakesNoGuildCalls(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	k.w.Set(func(w *discordtest.World) { w.Username, w.GlobalName = "ada", "Ada L" })
 	d := k.discord()
@@ -109,6 +112,7 @@ func TestTheCallbackPublishesRoleConnectionMetadataAndMakesNoGuildCalls(t *testi
 }
 
 func TestThePublishCarriesTheDisplayNameThenTheUsername(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	k.w.Set(func(w *discordtest.World) { w.Username, w.GlobalName = "ada", "Ada L" })
 	// A body is checked by what the world decoded: the platform name is fixed.
@@ -123,6 +127,7 @@ func TestThePublishCarriesTheDisplayNameThenTheUsername(t *testing.T) {
 }
 
 func TestRamadanIsZeroWhenNotOptedInOrNotFasting(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("ram")
@@ -146,6 +151,7 @@ func TestRamadanIsZeroWhenNotOptedInOrNotFasting(t *testing.T) {
 }
 
 func TestTheStoredOptInIsKeptWhenTheFlowGivesNone(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("keep")
@@ -159,6 +165,7 @@ func TestTheStoredOptInIsKeptWhenTheFlowGivesNone(t *testing.T) {
 }
 
 func TestParticipantsWhoAreNotAcceptedAreRefusedBeforeDiscordIsCalled(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("refuse")
@@ -188,6 +195,7 @@ func sent(k *kit, account string) discord.Metadata {
 }
 
 func TestAnAcceptedHackerLinksAndGetsTheInviteWithoutSayingTheyAreComing(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("rsvp")
@@ -215,6 +223,7 @@ func TestAnAcceptedHackerLinksAndGetsTheInviteWithoutSayingTheyAreComing(t *test
 }
 
 func TestSayingTheyAreComingChangesNothingAboutTheDiscordStep(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("rsvp-yes")
@@ -232,6 +241,7 @@ func TestSayingTheyAreComingChangesNothingAboutTheDiscordStep(t *testing.T) {
 }
 
 func TestAHackerAlreadyCheckedInCanLinkToo(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	h := k.hackathon("rsvp-door")
 	u := k.user("rsvp-door")
@@ -244,6 +254,7 @@ func TestAHackerAlreadyCheckedInCanLinkToo(t *testing.T) {
 // Acceptance can land after a ban (a status change does not check bans), so an
 // approved row alone must not earn a banned person the hacker role.
 func TestABannedPersonWithAnApprovedRowHoldsNoHackerRoleAndCannotLink(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("banned")
@@ -286,6 +297,7 @@ func TestABannedPersonWithAnApprovedRowHoldsNoHackerRoleAndCannotLink(t *testing
 }
 
 func TestABanTakesOnlyTheHackerRole(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("banned-judge")
@@ -306,6 +318,7 @@ func TestABanTakesOnlyTheHackerRole(t *testing.T) {
 }
 
 func TestAnApprovedJudgeWithNoRegistrationLinksAndGetsJudge(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	k.w.Set(func(w *discordtest.World) { w.Username = "ada" })
 	d := k.discord()
@@ -340,6 +353,7 @@ func TestAnApprovedJudgeWithNoRegistrationLinksAndGetsJudge(t *testing.T) {
 }
 
 func TestAJudgeWhoIsNotApprovedCannotLink(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("judge-no")
@@ -357,6 +371,7 @@ func TestAJudgeWhoIsNotApprovedCannotLink(t *testing.T) {
 }
 
 func TestAVolunteerLinksWhileAnEditionIsOpenOrLiveWithVolunteerSet(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("vol")
@@ -375,6 +390,7 @@ func TestAVolunteerLinksWhileAnEditionIsOpenOrLiveWithVolunteerSet(t *testing.T)
 }
 
 func TestAVolunteerHasNoStepOnAnEditionThatIsNotOpenOrLive(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	u := k.user("vol-status")
@@ -394,6 +410,7 @@ func TestAVolunteerHasNoStepOnAnEditionThatIsNotOpenOrLive(t *testing.T) {
 }
 
 func TestAnInactiveOrExpiredVolunteerAndFullStaffAreNotVolunteers(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("vol-no")
@@ -411,6 +428,7 @@ func TestAnInactiveOrExpiredVolunteerAndFullStaffAreNotVolunteers(t *testing.T) 
 }
 
 func TestTheDefaultEditionForAVolunteerIsTheNewestOneThatIsOpenOrLive(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	u := k.user("vol-default")
@@ -425,6 +443,7 @@ func TestTheDefaultEditionForAVolunteerIsTheNewestOneThatIsOpenOrLive(t *testing
 }
 
 func TestAJudgeWhoIsAnAcceptedHackerGetsBothAndBothStoresHoldTheLink(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("both")
@@ -445,6 +464,7 @@ func TestAJudgeWhoIsAnAcceptedHackerGetsBothAndBothStoresHoldTheLink(t *testing.
 }
 
 func TestAJudgeWhoIsAnAcceptedHackerGetsBothWithoutConfirming(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("judge-unconfirmed")
@@ -467,6 +487,7 @@ func TestAJudgeWhoIsAnAcceptedHackerGetsBothWithoutConfirming(t *testing.T) {
 }
 
 func TestAJudgeAndAVolunteerAtOnceGetBoth(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("jv")
@@ -482,6 +503,7 @@ func TestAJudgeAndAVolunteerAtOnceGetBoth(t *testing.T) {
 }
 
 func TestLosingTheAcceptedStatusOrTheRegistrationLeavesAnExistingLinkInPlace(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("keeplink")
@@ -506,6 +528,7 @@ func TestLosingTheAcceptedStatusOrTheRegistrationLeavesAnExistingLinkInPlace(t *
 }
 
 func TestAHackerLinkedBeforeJudgesAndVolunteersCouldKeepsTheLink(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("legacy")
@@ -520,6 +543,7 @@ func TestAHackerLinkedBeforeJudgesAndVolunteersCouldKeepsTheLink(t *testing.T) {
 }
 
 func TestADiscordAccountAnotherPersonAlreadyHoldsIsRefusedWhicheverStoreHoldsIt(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("held")
@@ -556,6 +580,7 @@ func TestADiscordAccountAnotherPersonAlreadyHoldsIsRefusedWhicheverStoreHoldsIt(
 }
 
 func TestAFirstLinkIsRolledBackAndASecondRestoredWhenDiscordRefusesTheRoles(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("rollback")
@@ -586,6 +611,7 @@ func TestAFirstLinkIsRolledBackAndASecondRestoredWhenDiscordRefusesTheRoles(t *t
 }
 
 func TestDiscordErrorsAreMappedAndLeaveNothingLinked(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("errors")
@@ -618,6 +644,7 @@ func TestDiscordErrorsAreMappedAndLeaveNothingLinked(t *testing.T) {
 }
 
 func TestOneDiscordAccountLinksToOneParticipantPerHackathon(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("unique")
@@ -636,6 +663,7 @@ func TestOneDiscordAccountLinksToOneParticipantPerHackathon(t *testing.T) {
 }
 
 func TestTheVerificationURLDefaultsToTheLiveEditionTheUserIsAcceptedTo(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	u := k.user("verify")
@@ -655,6 +683,7 @@ func TestTheVerificationURLDefaultsToTheLiveEditionTheUserIsAcceptedTo(t *testin
 }
 
 func TestAnUnknownEditionIsNotAContext(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	missing := "00000000-0000-4000-8000-000000000000"

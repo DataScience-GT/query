@@ -26,6 +26,7 @@ func deref(p *float64) any {
 }
 
 func TestMeanOrNil(t *testing.T) {
+	t.Parallel()
 	if grade.MeanOrNil(nil) != nil {
 		t.Error("nil for no values")
 	}
@@ -35,6 +36,7 @@ func TestMeanOrNil(t *testing.T) {
 }
 
 func TestHasEveryRating(t *testing.T) {
+	t.Parallel()
 	// Whether the evaluation rated every rating item.
 	for _, c := range []struct {
 		ratings, items int
@@ -47,6 +49,7 @@ func TestHasEveryRating(t *testing.T) {
 }
 
 func TestEvaluationScore(t *testing.T) {
+	t.Parallel()
 	if *grade.EvaluationScore([]float64{5, 4, 3}) != 4 || *grade.EvaluationScore([]float64{1, 2}) != 1.5 {
 		t.Error("the mean of the ratings")
 	}
@@ -68,6 +71,7 @@ var scoredEvals = []grade.Scored{
 }
 
 func TestScopedScore(t *testing.T) {
+	t.Parallel()
 	scoreIs(t, "general", grade.ScopedScore(scoredEvals, "general"), ptr(4.0), 2)
 	scoreIs(t, "mongo", grade.ScopedScore(scoredEvals, "mongo"), ptr(3.0), 1)
 	scoreIs(t, "other", grade.ScopedScore(scoredEvals, "other"), nil, 0)
@@ -75,12 +79,14 @@ func TestScopedScore(t *testing.T) {
 }
 
 func TestOverallScore(t *testing.T) {
+	t.Parallel()
 	// Weighs every counted evaluation the same, across challenges: (5 + 3 + 3) / 3.
 	scoreIs(t, "overall", grade.OverallScore(scoredEvals), ptr(11.0/3), 3)
 	scoreIs(t, "none", grade.OverallScore(nil), nil, 0)
 }
 
 func TestWhichEvaluationsCount(t *testing.T) {
+	t.Parallel()
 	// One with every rating counts, though a written response is missing: an
 	// auto-submit at the hard end is not complete in the database, but all its
 	// ratings are there.
@@ -90,6 +96,7 @@ func TestWhichEvaluationsCount(t *testing.T) {
 }
 
 func TestAnAdjustedScore(t *testing.T) {
+	t.Parallel()
 	adjusted := []grade.Scored{
 		{ChallengeID: "general", RatingsComplete: true, Ratings: []float64{5, 5}, Adjusted: ptr(4.0)},
 		{ChallengeID: "general", RatingsComplete: true, Ratings: []float64{3, 3}, Adjusted: ptr(3.5)},
@@ -122,6 +129,7 @@ func rankIDs(rows []row) [][2]any {
 }
 
 func TestRankByScore(t *testing.T) {
+	t.Parallel()
 	check := func(name string, rows []row, want [][2]any) {
 		t.Helper()
 		got := rankIDs(rows)
@@ -158,6 +166,7 @@ func TestRankByScore(t *testing.T) {
 }
 
 func TestRoundScore(t *testing.T) {
+	t.Parallel()
 	// Writes two decimal places for numeric(4,2), the way toFixed(2) did, including
 	// where it rounds an exact tie up.
 	for _, c := range golden.FormatScore {

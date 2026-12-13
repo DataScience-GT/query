@@ -14,6 +14,7 @@ import (
 // leaves. The judge's own "submitted whole" flag is the opposite here, so a count that
 // read it would be wrong.
 func TestEvaluationsCountOnceTheyHoldEveryRating(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	admin := r.organiser("admin_user")
 	h := r.hackathon("Hacklytics 2027")

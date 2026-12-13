@@ -189,6 +189,7 @@ func (s *nxtScheduled) slot(table, title string, startsAt, deadlineAt time.Time)
 }
 
 func TestNxtNextProject(t *testing.T) {
+	t.Parallel()
 	t.Run("sends the judge to the first open project in their own order", func(t *testing.T) {
 		w := newNxtWorld(t)
 		open, stale := w.crowd()
@@ -338,6 +339,7 @@ func newNxtGuest(t *testing.T) *nxtGuest {
 }
 
 func TestNxtWhoMayGradeWhichChallenge(t *testing.T) {
+	t.Parallel()
 	t.Run("keeps a sponsor's guest judge on their room's challenge when saving", func(t *testing.T) {
 		g := newNxtGuest(t)
 		g.rec.reset()
@@ -453,6 +455,7 @@ func newNxtSponsors(t *testing.T, seatedAt string) *nxtSponsors {
 }
 
 func TestNxtSponsorChallengesBelongToSponsorJudges(t *testing.T) {
+	t.Parallel()
 	t.Run("refuses a table judge who is not seated in the sponsor's room, on every call that picks or writes", func(t *testing.T) {
 		for _, seatedAt := range []string{"", "General", "MLH Challenges"} {
 			t.Run("seated at "+cmp.Or(seatedAt, "no table"), func(t *testing.T) {

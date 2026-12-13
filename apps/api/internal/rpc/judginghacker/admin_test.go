@@ -49,6 +49,7 @@ func organised(t *testing.T) *rig {
 }
 
 func TestClaimOverview(t *testing.T) {
+	t.Parallel()
 	r := organised(t)
 	r.hacker("ada")
 	tide := r.entry("Tide Pool", 3)
@@ -123,6 +124,7 @@ func TestClaimOverview(t *testing.T) {
 }
 
 func TestClaimLink(t *testing.T) {
+	t.Parallel()
 	setup := func(t *testing.T) (r *rig, entry, place string) {
 		t.Helper()
 		r = organised(t)
@@ -210,6 +212,7 @@ func (r *rig) sendAll() (sent int32, failed []string, skipped []*queryv1.Judging
 }
 
 func TestSendClaimEmails(t *testing.T) {
+	t.Parallel()
 	// seven unclaimed places on two teams, and a claimed one that is never mailed.
 	setup := func(t *testing.T) (r *rig, places []string) {
 		t.Helper()

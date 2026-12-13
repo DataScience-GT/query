@@ -49,6 +49,7 @@ func (w *challengeWorld) remove(id string) error {
 }
 
 func TestCreateChallengeAddsALabelCollapsedAndInOrder(t *testing.T) {
+	t.Parallel()
 	w := newChallengeWorld(t)
 	first, err := w.create(&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "  Best   Data  Story "})
 	if err != nil {
@@ -67,6 +68,7 @@ func TestCreateChallengeAddsALabelCollapsedAndInOrder(t *testing.T) {
 }
 
 func TestCreateChallengeRefusals(t *testing.T) {
+	t.Parallel()
 	w := newChallengeWorld(t)
 	group, err := w.create(&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "Sponsors", IsGroup: ptr(true)})
 	if err != nil {
@@ -97,6 +99,7 @@ func TestCreateChallengeRefusals(t *testing.T) {
 }
 
 func TestChallengesAreFrozenOnceAScheduleOrScoresDependOnThem(t *testing.T) {
+	t.Parallel()
 	w := newChallengeWorld(t)
 	w.config(w.h)
 	if _, err := w.create(&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "Best Hack"}); err != nil {
@@ -108,6 +111,7 @@ func TestChallengesAreFrozenOnceAScheduleOrScoresDependOnThem(t *testing.T) {
 }
 
 func TestUpdateChallenge(t *testing.T) {
+	t.Parallel()
 	w := newChallengeWorld(t)
 	w.config(w.h)
 	group, _ := w.create(&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "Sponsors", IsGroup: ptr(true), ImportLabelMatch: ptr("Sponsor")})
@@ -171,6 +175,7 @@ func TestUpdateChallenge(t *testing.T) {
 }
 
 func TestDeleteChallenge(t *testing.T) {
+	t.Parallel()
 	w := newChallengeWorld(t)
 	w.config(w.h)
 	group, _ := w.create(&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "Sponsors", IsGroup: ptr(true)})
@@ -202,6 +207,7 @@ func TestDeleteChallenge(t *testing.T) {
 }
 
 func TestListChallengesCountsWhatHangsOnEach(t *testing.T) {
+	t.Parallel()
 	w := newChallengeWorld(t)
 	w.config(w.h)
 	group, _ := w.create(&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "Sponsors", IsGroup: ptr(true), Mode: ptr("unscheduled")})
@@ -232,6 +238,7 @@ func TestListChallengesCountsWhatHangsOnEach(t *testing.T) {
 }
 
 func TestSetEntryChallenges(t *testing.T) {
+	t.Parallel()
 	w := newChallengeWorld(t)
 	w.config(w.h)
 	group, _ := w.create(&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "Sponsors", IsGroup: ptr(true)})

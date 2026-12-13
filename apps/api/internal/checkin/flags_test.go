@@ -74,6 +74,7 @@ func (f *floor) flags() []flagRow {
 }
 
 func TestFlagTable(t *testing.T) {
+	t.Parallel()
 	// Deleting an event must not delete the record that someone broke the rules at
 	// it: prize review reads these long after a session is cancelled.
 	t.Run("keeps the flag and clears the event when that event is deleted", func(t *testing.T) {
@@ -104,6 +105,7 @@ func TestFlagTable(t *testing.T) {
 }
 
 func TestRecordFlag(t *testing.T) {
+	t.Parallel()
 	t.Run("inserts one row for the person, the event tried and the event they were in", func(t *testing.T) {
 		f := newFloor(t)
 		if err := checkin.RecordFlag(t.Context(), f.pool, f.hackathon, f.breach()); err != nil {
@@ -165,6 +167,7 @@ func (f *floor) refusal() error {
 }
 
 func TestFlaggingRuleBreaks(t *testing.T) {
+	t.Parallel()
 	t.Run("returns what the write returned and records nothing", func(t *testing.T) {
 		f := newFloor(t)
 		if err := checkin.FlaggingRuleBreaks(t.Context(), f.pool, f.hackathon, func() error { return nil }); err != nil {
@@ -237,6 +240,7 @@ func TestFlaggingRuleBreaks(t *testing.T) {
 }
 
 func TestEntriesForFlags(t *testing.T) {
+	t.Parallel()
 	flag := func(id string, teamID *string) checkin.FlagTarget {
 		return checkin.FlagTarget{ID: id, ParticipantID: "part-" + id, UserID: "user-" + id, TeamID: teamID}
 	}

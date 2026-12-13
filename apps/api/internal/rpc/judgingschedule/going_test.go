@@ -15,6 +15,7 @@ type panickingContext struct{ context.Context }
 func (panickingContext) Err() error { panic("the run panicked") }
 
 func TestMakeAssignmentsReleasesTheEditionWhenTheRunPanics(t *testing.T) {
+	t.Parallel()
 	cpsat := schedule.NewRunner(func(name string) string {
 		if name == "JUDGING_CPSAT_URL" {
 			return "http://127.0.0.1:1"

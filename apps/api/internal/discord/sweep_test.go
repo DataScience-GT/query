@@ -52,6 +52,7 @@ func (k *kit) rejectAll(people []hacker) []string {
 }
 
 func TestABatchMarksEveryLinkedPersonPendingSoNothingIsLeftLookingSynced(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("batch-down")
@@ -87,6 +88,7 @@ func TestABatchMarksEveryLinkedPersonPendingSoNothingIsLeftLookingSynced(t *test
 }
 
 func TestABatchSyncsWhatOneRequestCanAndLeavesTheRestPendingForTheDailyJob(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("batch-up")
@@ -114,6 +116,7 @@ func TestABatchSyncsWhatOneRequestCanAndLeavesTheRestPendingForTheDailyJob(t *te
 }
 
 func TestABatchBudgetStopsTheRequestWhenItsTimeIsUp(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("batch-budget")
@@ -128,6 +131,7 @@ func TestABatchBudgetStopsTheRequestWhenItsTimeIsUp(t *testing.T) {
 }
 
 func TestABansPeopleAreMarkedPendingToo(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	h := k.hackathon("batch-ban")
@@ -142,6 +146,7 @@ func TestABansPeopleAreMarkedPendingToo(t *testing.T) {
 }
 
 func TestALinkWhoseTokensCannotBeOpenedLeavesTheSweepForGood(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	rotated := "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
@@ -168,6 +173,7 @@ func TestALinkWhoseTokensCannotBeOpenedLeavesTheSweepForGood(t *testing.T) {
 }
 
 func TestTheDailyJobTakesAtMost15ARunByDefaultAndStopsWhenItsTimeIsUp(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	if discord.SweepBatch != 15 {
@@ -207,6 +213,7 @@ func TestTheDailyJobTakesAtMost15ARunByDefaultAndStopsWhenItsTimeIsUp(t *testing
 }
 
 func TestThirtyLinksThatKeepFailingDoNotKeepARealExpiredVolunteerWaiting(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
 	k.w.Set(func(w *discordtest.World) { w.RefreshFails = "500" })
@@ -292,6 +299,7 @@ func spread(sizes []int) int {
 }
 
 func TestAcceptingOneParticipantGivesThemABloom(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	h := k.hackathon("auto-one")
 	ids := accepted(k, h, 1, "ao")
@@ -305,6 +313,7 @@ func TestAcceptingOneParticipantGivesThemABloom(t *testing.T) {
 }
 
 func TestAWaveAndABulkStatusChangeGiveEveryoneABloomEvenly(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	h := k.hackathon("auto-bulk")
 	ids := accepted(k, h, 21, "ab")
@@ -329,6 +338,7 @@ func TestAWaveAndABulkStatusChangeGiveEveryoneABloomEvenly(t *testing.T) {
 }
 
 func TestAcceptingAnyoneBackfillsThoseAcceptedEarlierWithoutABloom(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	h := k.hackathon("auto-backfill")
 	var earlier []string
@@ -349,6 +359,7 @@ func TestAcceptingAnyoneBackfillsThoseAcceptedEarlierWithoutABloom(t *testing.T)
 }
 
 func TestPendingWaitlistedAndRejectedPeopleNeverGetABloom(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	h := k.hackathon("auto-never")
 	var never []string
@@ -369,6 +380,7 @@ func TestPendingWaitlistedAndRejectedPeopleNeverGetABloom(t *testing.T) {
 }
 
 func TestABloomSomeoneAlreadyHasIsNeverChanged(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	h := k.hackathon("auto-keep")
 	// Piled onto one flower, far from balanced: a rebalance would move them.

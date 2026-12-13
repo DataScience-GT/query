@@ -48,6 +48,7 @@ func sameFlag(a, b checkin.FlagView) bool {
 }
 
 func TestFlagsForEntries(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 
 	// onTeam is a floor whose hacker is on a team with a portal entry.
@@ -247,6 +248,7 @@ func TestFlagsForEntries(t *testing.T) {
 }
 
 func TestFlaggedEntryIDs(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 
 	t.Run("asks nothing for an empty list of entries", func(t *testing.T) {
@@ -290,6 +292,7 @@ func TestFlaggedEntryIDs(t *testing.T) {
 }
 
 func TestOpenFlagCount(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 
 	t.Run("is zero without reading entries when nothing is open", func(t *testing.T) {

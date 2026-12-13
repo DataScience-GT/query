@@ -50,6 +50,7 @@ func withState(entries, order []string, states ...grade.GradingState) []grade.Ca
 }
 
 func TestQueueOrder(t *testing.T) {
+	t.Parallel()
 	judge := queueJudges[0]
 	order := grade.QueueOrder(judge, queueChallenge, queueEntries)
 
@@ -137,6 +138,7 @@ func TestQueueOrder(t *testing.T) {
 }
 
 func TestNextToGrade(t *testing.T) {
+	t.Parallel()
 	judge := queueJudges[0]
 	order := grade.QueueOrder(judge, queueChallenge, queueEntries)
 
@@ -182,6 +184,7 @@ func TestNextToGrade(t *testing.T) {
 }
 
 func TestWindow(t *testing.T) {
+	t.Parallel()
 	judge := queueJudges[0]
 	order := grade.QueueOrder(judge, queueChallenge, queueEntries)
 
@@ -224,6 +227,7 @@ func TestWindow(t *testing.T) {
 }
 
 func TestPresentationsAssignedToTheJudge(t *testing.T) {
+	t.Parallel()
 	judge := queueJudges[0]
 	order := grade.QueueOrder(judge, queueChallenge, queueEntries)
 	// The judge's own come first, whatever place their queue gives them.
@@ -275,6 +279,7 @@ func TestPresentationsAssignedToTheJudge(t *testing.T) {
 }
 
 func TestNextToGradeWithSkips(t *testing.T) {
+	t.Parallel()
 	judge := queueJudges[0]
 	order := grade.QueueOrder(judge, queueChallenge, queueEntries)
 	next := func(window int, skip ...string) string {

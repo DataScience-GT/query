@@ -22,6 +22,7 @@ var (
 )
 
 func TestTeamSize(t *testing.T) {
+	t.Parallel()
 	// Takes the larger of Devpost's count and the roster.
 	for _, c := range []struct{ participants, roster, want int32 }{{3, 2, 3}, {2, 4, 4}, {4, 4, judging.MaxTeamSize}} {
 		if got := judging.TeamSize(c.participants, c.roster); got != c.want {
@@ -31,12 +32,14 @@ func TestTeamSize(t *testing.T) {
 }
 
 func TestSameEmail(t *testing.T) {
+	t.Parallel()
 	if !judging.SameEmail(" Ada@Example.com", "ada@example.com ") || judging.SameEmail("ada@example.com", "ada@example.org") {
 		t.Error("ignores case and surrounding space")
 	}
 }
 
 func TestNewClaimToken(t *testing.T) {
+	t.Parallel()
 	token := judging.NewClaimToken()
 	if !regexp.MustCompile(`^[A-Za-z0-9_-]{43}$`).MatchString(token) || judging.NewClaimToken() == token {
 		t.Errorf("32 random bytes in URL-safe base64: %s", token)
@@ -44,6 +47,7 @@ func TestNewClaimToken(t *testing.T) {
 }
 
 func TestClaimLinkPath(t *testing.T) {
+	t.Parallel()
 	// Points at the edition's claim page and escapes the token.
 	if got, want := judging.ClaimLinkPath(hack, "abc"), "/hackathons/"+hack+"/claim?token=abc"; got != want {
 		t.Errorf("got %s, want %s", got, want)
@@ -54,6 +58,7 @@ func TestClaimLinkPath(t *testing.T) {
 }
 
 func TestClaimLinkUsable(t *testing.T) {
+	t.Parallel()
 	live := judging.ClaimLink{Token: ptr("t"), ExpiresAt: later}
 	if !judging.ClaimLinkUsable(live, later, claimNow) {
 		t.Error("accepts an unused link before the event ends")
@@ -83,6 +88,7 @@ func refusal(err error) (connect.Code, string) {
 }
 
 func TestDecideClaim(t *testing.T) {
+	t.Parallel()
 	open := func(edit func(*judging.ClaimTarget)) *judging.ClaimTarget {
 		target := &judging.ClaimTarget{TeamSize: 3}
 		if edit != nil {
@@ -125,6 +131,7 @@ func TestDecideClaim(t *testing.T) {
 }
 
 func TestDecideInvite(t *testing.T) {
+	t.Parallel()
 	ready := &judging.Invitee{CheckedIn: true}
 
 	if got, err := judging.DecideInvite(judging.InviteInput{TeamSize: 3, Invitee: ready}); got != judging.InviteAdd || err != nil {
@@ -199,6 +206,7 @@ func inTx(t *testing.T, w *world, f func(tx pgx.Tx) error) error {
 }
 
 func TestClaimPlace(t *testing.T) {
+	t.Parallel()
 	claim := func(c *claimWorld, member, user string) (judging.ClaimedProject, error) {
 		var got judging.ClaimedProject
 		err := inTx(t, c.world, func(tx pgx.Tx) error {
@@ -297,6 +305,7 @@ func TestClaimPlace(t *testing.T) {
 }
 
 func TestClaimLinks(t *testing.T) {
+	t.Parallel()
 	t.Run("locks an open place for a link, and refuses the rest", func(t *testing.T) {
 		c := newClaimWorld(t)
 		lock := func(member string) (string, error) {
@@ -370,6 +379,7 @@ func TestClaimLinks(t *testing.T) {
 }
 
 func TestClaimReads(t *testing.T) {
+	t.Parallel()
 	c := newClaimWorld(t)
 	ctx := t.Context()
 

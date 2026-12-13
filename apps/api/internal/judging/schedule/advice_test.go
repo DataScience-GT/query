@@ -73,6 +73,7 @@ func entries(prefix string, n int) []string {
 }
 
 func TestSlotsNeeded(t *testing.T) {
+	t.Parallel()
 	// is the larger of a challenge's crowding and a project's own presentations with breaks
 	in := PlanInputs{
 		Rooms:   []PlanRoom{room("r1", "gen", "ENG"), room("r2", "gen", "ENG")},
@@ -116,6 +117,7 @@ func sponsors(presentations ...int) (PlanInputs, []AdviceRoom, PlanResult) {
 }
 
 func TestAdviceFor(t *testing.T) {
+	t.Parallel()
 	t.Run("has nothing to say about a plan that fits", func(t *testing.T) {
 		rooms := []AdviceRoom{adviceRoom("g1", "gen", "Table 1", true)}
 		in := PlanInputs{Rooms: planRooms(rooms), Tasks: []PlanTask{adviceTask("a", "gen"), adviceTask("b", "gen")}, Slots: 10, SameGap: 1, CrossGap: 2}

@@ -11,6 +11,7 @@ import (
 )
 
 func TestPortalOrigin(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct{ authURL, want string }{
 		"the configured site URL, without its path": {"https://datasciencegt.org/some/path", "https://datasciencegt.org"},
 		"AUTH_URL as set":                     {"http://localhost:3000", "http://localhost:3000"},
@@ -24,6 +25,7 @@ func TestPortalOrigin(t *testing.T) {
 }
 
 func TestRoomLinkURL(t *testing.T) {
+	t.Parallel()
 	s := signer(t, "test-secret-for-room-links")
 	id := "0b6f1c1e-7f44-4b0e-9d1a-2f3c4d5e6f70"
 	got := s.RoomLinkURL(id, "https://datasciencegt.org")
@@ -34,6 +36,7 @@ func TestRoomLinkURL(t *testing.T) {
 }
 
 func TestRevokeRoomAccess(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t)
 	ctx := t.Context()
 	hackathon := w.hackathon()
@@ -113,6 +116,7 @@ func TestRevokeRoomAccess(t *testing.T) {
 }
 
 func TestIssueRoomLinkRetiresTheOldOneAndLocksTheInventory(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t)
 	ctx := t.Context()
 	hackathon := w.hackathon()
@@ -139,6 +143,7 @@ func TestIssueRoomLinkRetiresTheOldOneAndLocksTheInventory(t *testing.T) {
 }
 
 func TestEmptyRoomAndAppointmentCount(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t)
 	ctx := t.Context()
 	hackathon := w.hackathon()
@@ -179,6 +184,7 @@ var hall = []judging.Station{
 }
 
 func TestTableNumbering(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		in   string
 		want int
@@ -236,6 +242,7 @@ type station struct {
 }
 
 func TestSlotTables(t *testing.T) {
+	t.Parallel()
 	at := func(id string, number *int) station { return station{id, number} }
 	table := func(id string, number int) station { return station{id, &number} }
 	numberOf := func(s station) (int, bool) {

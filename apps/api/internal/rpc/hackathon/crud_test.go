@@ -22,6 +22,7 @@ func newEdition(name string) *queryv1.HackathonServiceCreateRequest {
 }
 
 func TestCreateMakesADraftByDefault(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	got := call(t, r.as(r.staff("admin", "admin")).Create, &queryv1.HackathonServiceCreateRequest{
 		Name: "Hacklytics 2027", Description: proto.String("Premier Data Science Hackathon"), StartDate: at(day), EndDate: at(2 * day),
@@ -32,6 +33,7 @@ func TestCreateMakesADraftByDefault(t *testing.T) {
 }
 
 func TestCreateStoresWhatItWasGivenAndNothingElse(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	in := newEdition("Everything")
 	in.Description, in.Location, in.Rules, in.Theme = proto.String("d"), proto.String("Atlanta"), proto.String("Be kind."), proto.String("Bloom")
@@ -61,6 +63,7 @@ func TestCreateStoresWhatItWasGivenAndNothingElse(t *testing.T) {
 }
 
 func TestCreateRefusesDatesThatDoNotAddUp(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	admin := r.as(r.staff("admin", "admin"))
 	for _, c := range []struct {
@@ -85,6 +88,7 @@ func TestCreateRefusesDatesThatDoNotAddUp(t *testing.T) {
 }
 
 func TestCreateSaysPlainlyWhenTheNameIsTaken(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	admin := r.as(r.staff("admin", "admin"))
 	call(t, admin.Create, newEdition("Twice"))
@@ -93,6 +97,7 @@ func TestCreateSaysPlainlyWhenTheNameIsTaken(t *testing.T) {
 }
 
 func TestCreateChecksTheLengthsAndTheWebsite(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	admin := r.as(r.staff("admin", "admin"))
 	for what, mod := range map[string]func(*queryv1.HackathonServiceCreateRequest){
@@ -138,6 +143,7 @@ func TestCreateChecksTheLengthsAndTheWebsite(t *testing.T) {
 }
 
 func TestCreateEvictsTheEditionLists(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	admin := r.as(r.staff("admin", "admin"))
 	r.edition("old", "open", day)
@@ -153,6 +159,7 @@ func TestCreateEvictsTheEditionLists(t *testing.T) {
 // Prose is not markup. An angle bracket in a description survives as written,
 // and executable markup is refused before the handler runs.
 func TestCreateStoresProseExactlyAsWrittenAndRefusesExecutableMarkup(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	admin := r.as(r.staff("admin", "admin"))
 	for _, description := range []string{
@@ -181,6 +188,7 @@ func TestCreateStoresProseExactlyAsWrittenAndRefusesExecutableMarkup(t *testing.
 }
 
 func TestUpdateChangesTheFieldsItNamesAndNoOthers(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.edition("upd", "draft", 3*day)
 	r.exec(`UPDATE hackathon SET theme = 'Keep me', description = 'Old' WHERE id = $1`, h)
@@ -191,6 +199,7 @@ func TestUpdateChangesTheFieldsItNamesAndNoOthers(t *testing.T) {
 }
 
 func TestUpdateRefusesAPartialUpdateThatWouldEndTheEditionBeforeItStarts(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.edition("dates", "open", 7*day)
 	admin := r.as(r.staff("admin", "admin"))
@@ -207,6 +216,7 @@ func TestUpdateRefusesAPartialUpdateThatWouldEndTheEditionBeforeItStarts(t *test
 // be able to push the deadline past the start date. create refuses it; update
 // deliberately does not, and this pins that.
 func TestUpdateLetsAnAdminReopenRegistrationAfterTheEventHasStarted(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.edition("walkins", "open", 7*day)
 	got := call(t, r.as(r.staff("admin", "admin")).Update, &queryv1.HackathonServiceUpdateRequest{Id: h, RegistrationDeadline: at(8 * day)})
@@ -218,6 +228,7 @@ func TestUpdateLetsAnAdminReopenRegistrationAfterTheEventHasStarted(t *testing.T
 // Absent leaves a field alone, and the clear switch empties it. Without the
 // distinction a track list that was once set could never be emptied.
 func TestUpdateClearsWhatItIsToldToAndLeavesWhatItIsNot(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.edition("clear", "open", 7*day)
 	r.exec(`UPDATE hackathon SET tracks = '{AI}', challenges = '{X}', rules = 'Be kind', theme = 'Bloom', website_url = 'https://a.test',
@@ -240,6 +251,7 @@ func TestUpdateClearsWhatItIsToldToAndLeavesWhatItIsNot(t *testing.T) {
 }
 
 func TestUpdateStoresTheTracksItWasGivenAndAnEmptyListAsEmpty(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.edition("tracks", "open", 7*day)
 	admin := r.as(r.staff("admin", "admin"))
@@ -254,6 +266,7 @@ func TestUpdateStoresTheTracksItWasGivenAndAnEmptyListAsEmpty(t *testing.T) {
 }
 
 func TestUpdateRefusesToSetAndClearOneField(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.edition("both", "open", 7*day)
 	_, err := r.as(r.staff("admin", "admin")).Update(t.Context(), connect.NewRequest(&queryv1.HackathonServiceUpdateRequest{Id: h, Rules: proto.String("x"), ClearRules: true}))
@@ -263,6 +276,7 @@ func TestUpdateRefusesToSetAndClearOneField(t *testing.T) {
 }
 
 func TestUpdateSaysPlainlyWhenTheNameIsTaken(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	r.edition("first", "open", day)
 	h := r.edition("second", "open", day)
@@ -271,6 +285,7 @@ func TestUpdateSaysPlainlyWhenTheNameIsTaken(t *testing.T) {
 }
 
 func TestUpdateEvictsTheEditionAndTheLists(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.edition("evict", "open", day)
 	call(t, r.as("").GetById, &queryv1.HackathonServiceGetByIdRequest{Id: h})
@@ -302,6 +317,7 @@ func (r *rig) editionPeople(h, tag string) map[string]string {
 }
 
 func TestAnEditionEndingTakesEveryRoleForItBackAtOnce(t *testing.T) {
+	t.Parallel()
 	for _, status := range []string{"completed", "cancelled"} {
 		t.Run(status, func(t *testing.T) {
 			r := newRig(t)
@@ -318,6 +334,7 @@ func TestAnEditionEndingTakesEveryRoleForItBackAtOnce(t *testing.T) {
 }
 
 func TestReopeningAnEditionThatWasEndedByMistakeGivesTheRolesBack(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.edition("undo", "open", day)
 	people := r.editionPeople(h, "undo")
@@ -337,6 +354,7 @@ func TestReopeningAnEditionThatWasEndedByMistakeGivesTheRolesBack(t *testing.T) 
 // Everyone linked who held a role is marked pending in the same change, so a
 // request that cannot reach Discord still leaves the debt, and the daily job pays it.
 func TestAnEditionEndingMarksEveryoneLinkedPendingInTheSameChangeAndTwoSweepsZeroThem(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.edition("sweep", "open", day)
 	people := r.editionPeople(h, "sweep")
@@ -380,6 +398,7 @@ func TestAnEditionEndingMarksEveryoneLinkedPendingInTheSameChangeAndTwoSweepsZer
 }
 
 func TestDeleteRemovesTheEditionAndWhatHangsOffIt(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.edition("gone", "open", day)
 	r.participant(h, r.user("p"), "approved")
@@ -401,6 +420,7 @@ func TestDeleteRemovesTheEditionAndWhatHangsOffIt(t *testing.T) {
 // Deleting an edition takes its Discord roles with it, even when Discord cannot
 // be reached: the delete marks everyone who held one pending, and the sweep pays.
 func TestDeletingAnEditionRevokesItsDiscordRoles(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.edition("gonerole", "open", day)
 	people := r.editionPeople(h, "gonerole")
@@ -421,6 +441,7 @@ func TestDeletingAnEditionRevokesItsDiscordRoles(t *testing.T) {
 }
 
 func TestDeleteRefusesAnEditionThatDoesNotExist(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	refused(t, "delete", r.as(r.staff("super", "super_admin")).Delete, &queryv1.HackathonServiceDeleteRequest{HackathonId: unknown, ConfirmName: "Hacklytics 2027"}, connect.CodeNotFound, "Hackathon not found")
 }
@@ -428,6 +449,7 @@ func TestDeleteRefusesAnEditionThatDoesNotExist(t *testing.T) {
 // Eleven tables cascade off this row. A click-through confirm is one stray
 // Enter key; the name has to be typed and has to match.
 func TestDeleteRefusesWhenTheTypedNameDoesNotMatch(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.edition("Hacklytics 2027", "open", day)
 	refused(t, "delete", r.as(r.staff("super", "super_admin")).Delete, &queryv1.HackathonServiceDeleteRequest{HackathonId: h, ConfirmName: "hacklytics 2026"},
@@ -439,6 +461,7 @@ func TestDeleteRefusesWhenTheTypedNameDoesNotMatch(t *testing.T) {
 
 // The audit trail must never be the reason an organiser's action fails.
 func TestDeleteStillDeletesWhenTheAuditWriteFails(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.edition("audit", "open", day)
 	r.exec(`DROP TABLE audit_logs`)
@@ -449,6 +472,7 @@ func TestDeleteStillDeletesWhenTheAuditWriteFails(t *testing.T) {
 }
 
 func TestDeleteIsRefusedToEveryoneBelowASuperAdmin(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.edition("guarded", "open", day)
 	req := &queryv1.HackathonServiceDeleteRequest{HackathonId: h, ConfirmName: "HC guarded"}
@@ -464,6 +488,7 @@ func TestDeleteIsRefusedToEveryoneBelowASuperAdmin(t *testing.T) {
 }
 
 func TestABugTesterReadsTheStaffListingsButChangesNothing(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.edition("qa", "draft", day)
 	tester := r.as(r.staff("tester", "bug_tester"))

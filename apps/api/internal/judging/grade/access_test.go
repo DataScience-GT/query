@@ -13,6 +13,7 @@ import (
 )
 
 func TestJudgingSwitchesAndAssertJudgingOpen(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t)
 	set := func(state string) {
 		w.exec(`UPDATE judging_config SET state = $1, show_all_scores = true WHERE hackathon_id = $2`, state, w.hack)
@@ -86,6 +87,7 @@ func TestJudgingSwitchesAndAssertJudgingOpen(t *testing.T) {
 }
 
 func TestAssertGuestSeated(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t)
 	challenge := w.challenge("General", "unscheduled", true, nil)
 	room := w.room(challenge, "Table 1")
@@ -136,6 +138,7 @@ func TestAssertGuestSeated(t *testing.T) {
 }
 
 func TestSeatOf(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t)
 	group := w.id(`INSERT INTO judging_challenge (hackathon_id, label, mode, is_group) VALUES ($1, 'MLH', 'unscheduled', true) RETURNING id`, w.hack)
 	prize := w.challenge("Mongo", "unscheduled", false, &group)
@@ -196,6 +199,7 @@ func (a *accessWorld) access(now time.Time) grade.Access {
 }
 
 func TestEvaluationAccess(t *testing.T) {
+	t.Parallel()
 	now := time.Now().Truncate(time.Millisecond)
 	// The judge sits in the room, and a presentation of the project started two minutes
 	// ago and ends in eight.
@@ -259,6 +263,7 @@ func TestEvaluationAccess(t *testing.T) {
 }
 
 func TestWriteEvaluation(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t)
 	challenge := w.challenge("General", "unscheduled", true, nil)
 	entry, judge := w.entry("Tidewater", challenge), w.judge("member", "Ada")

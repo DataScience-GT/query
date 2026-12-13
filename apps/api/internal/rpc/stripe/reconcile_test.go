@@ -274,6 +274,7 @@ func TestReconcileAnswersNothingWhenStripeCannotBeAsked(t *testing.T) {
 }
 
 func TestReconcileCountsWhatItRecovered(t *testing.T) {
+	t.Parallel()
 	// Not parallel: the counters are the process's, and a parallel test would move them.
 	r := newRig(t)
 	r.user(t, "u1", "member@gatech.edu", "Buzz Member")

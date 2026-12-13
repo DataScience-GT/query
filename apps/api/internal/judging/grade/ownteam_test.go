@@ -14,6 +14,7 @@ import (
 // The rule that a judge never grades a project they are on the team of, against real
 // entry members.
 func TestLoadEntryInChallenge(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t)
 	for _, id := range []string{"by-user", "by-email", "by-roster", "by-case", "outsider", "by-portal", "by-submit"} {
 		w.user(id)

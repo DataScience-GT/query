@@ -42,6 +42,7 @@ func entriesOf(res *connect.Response[queryv1.JudgingAdminServiceListEntriesRespo
 }
 
 func TestListEntriesPutsFlagsAndPrizeStatusOnTheProject(t *testing.T) {
+	t.Parallel()
 	w := newFlagWorld(t)
 	admin := w.organiser("admin_user")
 	w.exec(`UPDATE judging_entry SET prize_ineligible_at = now() WHERE id = $1`, w.entry1)
@@ -72,6 +73,7 @@ func TestListEntriesPutsFlagsAndPrizeStatusOnTheProject(t *testing.T) {
 }
 
 func TestListEntriesOfAnEmptyEdition(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.hackathon("Empty")
 	res, err := r.organiser("admin_user").ListEntries(t.Context(), connect.NewRequest(&queryv1.JudgingAdminServiceListEntriesRequest{HackathonId: h}))
@@ -84,6 +86,7 @@ func TestListEntriesOfAnEmptyEdition(t *testing.T) {
 }
 
 func TestListEntriesAppliesNoFlagConditionUnlessAsked(t *testing.T) {
+	t.Parallel()
 	w := newFlagWorld(t)
 	admin := w.organiser("admin_user")
 	for _, flagged := range []*bool{nil, ptr(false)} {
@@ -98,6 +101,7 @@ func TestListEntriesAppliesNoFlagConditionUnlessAsked(t *testing.T) {
 }
 
 func TestListEntriesNarrowsThePageAndTheTotalToOpenFlags(t *testing.T) {
+	t.Parallel()
 	w := newFlagWorld(t)
 	admin := w.organiser("admin_user")
 	req := &queryv1.JudgingAdminServiceListEntriesRequest{HackathonId: w.a, Flagged: ptr(true)}
@@ -123,6 +127,7 @@ func TestListEntriesNarrowsThePageAndTheTotalToOpenFlags(t *testing.T) {
 }
 
 func TestListEntriesCombinesTheFlagFilterWithTheOthers(t *testing.T) {
+	t.Parallel()
 	w := newFlagWorld(t)
 	admin := w.organiser("admin_user")
 	flagged := &queryv1.JudgingAdminServiceListEntriesRequest{HackathonId: w.a, Flagged: ptr(true)}
@@ -146,6 +151,7 @@ func TestListEntriesCombinesTheFlagFilterWithTheOthers(t *testing.T) {
 }
 
 func TestOverviewCountsTheOpenCheckInFlagsAndNothingAboutThem(t *testing.T) {
+	t.Parallel()
 	w := newFlagWorld(t)
 	res, err := w.organiser("admin_user").Overview(t.Context(), connect.NewRequest(&queryv1.JudgingAdminServiceOverviewRequest{HackathonId: w.a}))
 	if err != nil {
@@ -166,6 +172,7 @@ func TestOverviewCountsTheOpenCheckInFlagsAndNothingAboutThem(t *testing.T) {
 }
 
 func TestOverviewAnswersARepeatReadFromTheCache(t *testing.T) {
+	t.Parallel()
 	w := newFlagWorld(t)
 	admin := w.organiser("admin_user")
 	overview := func(h string) *queryv1.JudgingAdminServiceOverviewResponse {
@@ -193,6 +200,7 @@ func TestOverviewAnswersARepeatReadFromTheCache(t *testing.T) {
 }
 
 func TestOverviewReadsFreshAfterAnOrganisersOwnChange(t *testing.T) {
+	t.Parallel()
 	w := newFlagWorld(t)
 	admin := w.organiser("admin_user")
 	overview := func() int32 {
@@ -215,6 +223,7 @@ func TestOverviewReadsFreshAfterAnOrganisersOwnChange(t *testing.T) {
 }
 
 func TestOverviewDoesNotCacheAFailure(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	admin := r.organiser("admin_user")
 	missing := uuidOf(404)
@@ -225,6 +234,7 @@ func TestOverviewDoesNotCacheAFailure(t *testing.T) {
 }
 
 func TestDismissCheckInFlag(t *testing.T) {
+	t.Parallel()
 	w := newFlagWorld(t)
 	admin := w.organiser("admin_user")
 	dismiss := func(h, flag string, dismissed bool) error {
@@ -279,6 +289,7 @@ func TestDismissCheckInFlag(t *testing.T) {
 }
 
 func TestSetPrizeEligibility(t *testing.T) {
+	t.Parallel()
 	w := newFlagWorld(t)
 	admin := w.organiser("admin_user")
 	set := func(h, entry string, eligible bool) (bool, error) {
@@ -365,6 +376,7 @@ func TestSetPrizeEligibility(t *testing.T) {
 }
 
 func TestWhoMayUseThem(t *testing.T) {
+	t.Parallel()
 	w := newFlagWorld(t)
 	reads := func(c queryv1connect.JudgingAdminServiceClient) []func() error {
 		return []func() error{

@@ -15,6 +15,7 @@ import (
 // the other makes a college that lists as one option but filters into another, and
 // no database test sees it unless it uses that exact character.
 func TestEdgeWhitespaceIsExactlyWhatTrimStrips(t *testing.T) {
+	t.Parallel()
 	edge := regexp.MustCompile("^" + strings.TrimSuffix(edgeWhitespace, "+") + "$")
 	var disagree []string
 	for code := rune(0); code <= 0xFFFF; code++ {

@@ -10,6 +10,7 @@ import (
 )
 
 func TestEveryResetTakesTheHackathonsNameTypedOut(t *testing.T) {
+	t.Parallel()
 	w := newRoomWorld(t)
 	resets := map[string]func(confirmation string) error{
 		"dropEvaluations": func(c string) error {
@@ -56,6 +57,7 @@ func TestEveryResetTakesTheHackathonsNameTypedOut(t *testing.T) {
 }
 
 func TestAResetCountsWhatWentAuditsItCriticalAndEvictsTheResultsItChanges(t *testing.T) {
+	t.Parallel()
 	w := newRoomWorld(t)
 	w.exec(`INSERT INTO "user" (id, email) VALUES ('judge', 'judge@example.test')`)
 	entry := w.entry(w.h, "Tidewater")

@@ -46,6 +46,7 @@ func (r *rig) pending(tag string) (h, u, p string) {
 }
 
 func TestUpdateMyRegistrationReplacesTheAnswersOfAPendingApplication(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h, u, p := r.pending("edit")
 	in := edit(application(h))
@@ -65,6 +66,7 @@ func TestUpdateMyRegistrationReplacesTheAnswersOfAPendingApplication(t *testing.
 // The answers are replaced whole, as the form resubmits every field, so an
 // optional one left blank clears what was there.
 func TestUpdateMyRegistrationClearsAnOptionalAnswerThatWasLeftBlank(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h, u, p := r.pending("blank")
 	r.exec(`UPDATE hackathon_participant SET pronouns = 'she/her', resume_url = 'https://x.test/cv', shirt_size = 'M', ramadan_fasting = 'Yes', needs_hardware = true, first_generation = true WHERE id = $1`, p)
@@ -78,6 +80,7 @@ func TestUpdateMyRegistrationClearsAnOptionalAnswerThatWasLeftBlank(t *testing.T
 }
 
 func TestUpdateMyRegistrationRefusesAnApplicationWithNoResumeLinkAndNoUpload(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h, u, p := r.pending("noresume")
 	in := edit(application(h))
@@ -90,6 +93,7 @@ func TestUpdateMyRegistrationRefusesAnApplicationWithNoResumeLinkAndNoUpload(t *
 
 // The consents were needed to submit and stay as given.
 func TestUpdateMyRegistrationLeavesTheConsentsAndTheStatusAlone(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h, u, p := r.pending("consents")
 	r.exec(`UPDATE hackathon_participant SET agree_to_code_of_conduct = true, mlh_code_of_conduct = true, mlh_data_sharing = true WHERE id = $1`, p)
@@ -100,6 +104,7 @@ func TestUpdateMyRegistrationLeavesTheConsentsAndTheStatusAlone(t *testing.T) {
 }
 
 func TestUpdateMyRegistrationEvictsOnlyThisPersonsRegistrationList(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h, u, _ := r.pending("evict-edit")
 	r.cache.Set("hackathon:registrations:"+u, []string{"cached"}, time.Minute)
@@ -111,6 +116,7 @@ func TestUpdateMyRegistrationEvictsOnlyThisPersonsRegistrationList(t *testing.T)
 }
 
 func TestUpdateMyRegistrationHoldsTheNewAnswersToTheRulesTheFormHad(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h, u, p := r.pending("rules")
 	in := edit(application(h))
@@ -126,6 +132,7 @@ func TestUpdateMyRegistrationHoldsTheNewAnswersToTheRulesTheFormHad(t *testing.T
 
 // Once an organiser decides, the answers are what they decided on.
 func TestUpdateMyRegistrationRefusesOnceTheApplicationIsReviewed(t *testing.T) {
+	t.Parallel()
 	for _, st := range []string{"approved", "waitlisted", "rejected", "checked_in"} {
 		t.Run(st, func(t *testing.T) {
 			r := newRig(t)
@@ -137,6 +144,7 @@ func TestUpdateMyRegistrationRefusesOnceTheApplicationIsReviewed(t *testing.T) {
 }
 
 func TestUpdateMyRegistrationRefusesOnceRegistrationHasClosed(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h, u, _ := r.pending("closed-edit")
 	const message = "Registration has closed, so applications can't be edited."
@@ -149,6 +157,7 @@ func TestUpdateMyRegistrationRefusesOnceRegistrationHasClosed(t *testing.T) {
 // The registration is looked up by the caller's own user id, so somebody else's
 // application is simply not found.
 func TestUpdateMyRegistrationOnlyEverLooksAtTheCallersOwnRegistration(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h, _, p := r.pending("own")
 	refused(t, "stranger", r.as(r.user("b")).UpdateMyRegistration, edit(application(h)), connect.CodeNotFound, "You are not registered for this hackathon.")
@@ -161,6 +170,7 @@ func TestUpdateMyRegistrationOnlyEverLooksAtTheCallersOwnRegistration(t *testing
 // An organiser decided between the read and the write: the WHERE carries the
 // status, matches nothing, and the decision stands.
 func TestUpdateMyRegistrationRefusesWhenItWasReviewedAfterBeingRead(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h, u, p := r.pending("raced-edit")
 	var err error
@@ -174,6 +184,7 @@ func TestUpdateMyRegistrationRefusesWhenItWasReviewedAfterBeingRead(t *testing.T
 }
 
 func TestWithdrawRegistrationRemovesAPendingApplicantWhoHasNothingAttached(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h, u, _ := r.pending("withdraw")
 	r.cache.Set("hackathon:registrations:"+u, "mine", time.Minute)
@@ -193,6 +204,7 @@ func TestWithdrawRegistrationRemovesAPendingApplicantWhoHasNothingAttached(t *te
 // A badge scan or a team join can land between the read and the delete: the
 // conditions carried into the DELETE match nothing, and nothing is lost.
 func TestWithdrawRegistrationRefusesWhenTheRegistrationChangedAfterItWasRead(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h, u, p := r.pending("raced-withdraw")
 	r.exec(`UPDATE hackathon_participant SET registration_status = 'approved' WHERE id = $1`, p)
@@ -207,6 +219,7 @@ func TestWithdrawRegistrationRefusesWhenTheRegistrationChangedAfterItWasRead(t *
 }
 
 func TestWithdrawRegistrationRefusesOnceThePersonIsPartOfTheEvent(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.openEdition("part-of")
 	team := r.id(`INSERT INTO hackathon_team (hackathon_id, name, captain_id) VALUES ($1, 'T', $2) RETURNING id`, h, r.user("captain"))
@@ -235,6 +248,7 @@ func TestWithdrawRegistrationRefusesOnceThePersonIsPartOfTheEvent(t *testing.T) 
 }
 
 func TestWithdrawRegistrationRefusesWhileTheyHaveAProjectOrTheEventIsOver(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h, u, p := r.pending("project")
 	r.exec(`INSERT INTO hackathon_project (hackathon_id, submitted_by_id, name, description) VALUES ($1, $2, 'P', 'A project of mine')`, h, p)
@@ -248,6 +262,7 @@ func TestWithdrawRegistrationRefusesWhileTheyHaveAProjectOrTheEventIsOver(t *tes
 }
 
 func TestWithdrawRegistrationTakesTheHackerRolesBackAndOwesTheSyncWhenDiscordIsDown(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.openEdition("discord")
 	u := r.user("linked")
@@ -274,6 +289,7 @@ func TestWithdrawRegistrationTakesTheHackerRolesBackAndOwesTheSyncWhenDiscordIsD
 }
 
 func TestConfirmAttendanceStampsAnAcceptedHackersRegistration(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.openEdition("confirm")
 	for _, st := range []string{"approved", "checked_in"} {
@@ -287,6 +303,7 @@ func TestConfirmAttendanceStampsAnAcceptedHackersRegistration(t *testing.T) {
 }
 
 func TestConfirmAttendanceKeepsTheFirstAnswerAndWritesNothingTheSecondTime(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.openEdition("again")
 	u := r.user("a")
@@ -305,6 +322,7 @@ func TestConfirmAttendanceKeepsTheFirstAnswerAndWritesNothingTheSecondTime(t *te
 }
 
 func TestConfirmAttendanceEvictsOnlyThisPersonsRegistrationList(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.openEdition("evict-confirm")
 	u := r.user("a")
@@ -319,6 +337,7 @@ func TestConfirmAttendanceEvictsOnlyThisPersonsRegistrationList(t *testing.T) {
 }
 
 func TestConfirmAttendanceRefusesWhoIsNotAccepted(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.openEdition("not-accepted")
 	for _, st := range []string{"pending", "waitlisted", "rejected"} {
@@ -335,6 +354,7 @@ func TestConfirmAttendanceRefusesWhoIsNotAccepted(t *testing.T) {
 // Rejected between the read and the write: the WHERE matches nothing, and the
 // stamp must not be reported as taken.
 func TestConfirmAttendanceRefusesWhenTheRegistrationChangedAfterItWasRead(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.openEdition("raced-confirm")
 	u := r.user("a")
@@ -351,6 +371,7 @@ func TestConfirmAttendanceRefusesWhenTheRegistrationChangedAfterItWasRead(t *tes
 
 // The list and the team's size come in one read.
 func TestMyRegistrationsReadsTheListAndTheTeamCountsInOneRoundTrip(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.openEdition("mine")
 	captain, mate, solo, loner := r.user("captain"), r.user("mate"), r.user("solo"), r.user("loner")
@@ -377,6 +398,7 @@ func TestMyRegistrationsReadsTheListAndTheTeamCountsInOneRoundTrip(t *testing.T)
 }
 
 func TestMyRegistrationsListsTheNewestFirstAndOnlyTheCallers(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	u := r.user("a")
 	first, second := r.openEdition("first"), r.openEdition("second")
@@ -392,6 +414,7 @@ func TestMyRegistrationsListsTheNewestFirstAndOnlyTheCallers(t *testing.T) {
 // application: the phone, the essays and the emergency contact are the viewer's own
 // data, but no screen draws them from here.
 func TestMyRegistrationsCarriesNoneOfTheApplicationAnswers(t *testing.T) {
+	t.Parallel()
 	shown := map[string]bool{}
 	for _, m := range []*queryv1.HackathonServiceRegistration{{}} {
 		fields := m.ProtoReflect().Descriptor().Fields()

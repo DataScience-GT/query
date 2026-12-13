@@ -157,6 +157,7 @@ func (w *flgWorld) assertHackerUnread(t *testing.T) {
 }
 
 func TestFlgCheckInFlagsAtTheDesk(t *testing.T) {
+	t.Parallel()
 	for _, j := range flgJudges {
 		t.Run("check-in flags at the desk for a "+j.kind, func(t *testing.T) {
 			t.Run("desk.projects", func(t *testing.T) {

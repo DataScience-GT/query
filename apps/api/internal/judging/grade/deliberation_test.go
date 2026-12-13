@@ -10,6 +10,7 @@ import (
 )
 
 func TestIsReordering(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		current, requested []string
 		want               bool
@@ -28,6 +29,7 @@ func TestIsReordering(t *testing.T) {
 }
 
 func TestNextOrder(t *testing.T) {
+	t.Parallel()
 	// Starts at zero and goes one past the highest.
 	for _, c := range []struct {
 		orders []int32
@@ -64,6 +66,7 @@ func groupIDs(sections []section, entries []entryRow) []string {
 }
 
 func TestGroupSections(t *testing.T) {
+	t.Parallel()
 	t.Run("nests entries under their section, both in display order", func(t *testing.T) {
 		got := groupIDs(
 			[]section{{"maybe", 1}, {"top", 0}, {"empty", 2}},

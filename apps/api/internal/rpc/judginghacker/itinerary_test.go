@@ -65,6 +65,7 @@ func (r *rig) itinerary(user string, entry *string) (*queryv1.JudgingHackerServi
 }
 
 func TestItinerary(t *testing.T) {
+	t.Parallel()
 	t.Run("refuses a hacker who is not checked in", func(t *testing.T) {
 		r := newRig(t)
 		r.user("ada")
@@ -187,6 +188,7 @@ func TestItinerary(t *testing.T) {
 }
 
 func TestFeedback(t *testing.T) {
+	t.Parallel()
 	feedback := func(r *rig, user string) (*queryv1.JudgingHackerServiceFeedbackResponse, error) {
 		res, err := r.as(user).Feedback(r.t.Context(), connect.NewRequest(&queryv1.JudgingHackerServiceFeedbackRequest{HackathonId: r.hack}))
 		if err != nil {
@@ -252,6 +254,7 @@ func TestFeedback(t *testing.T) {
 }
 
 func TestSearchProjects(t *testing.T) {
+	t.Parallel()
 	search := func(r *rig, user, query string) (*queryv1.JudgingHackerServiceSearchProjectsResponse, error) {
 		res, err := r.as(user).SearchProjects(r.t.Context(), connect.NewRequest(&queryv1.JudgingHackerServiceSearchProjectsRequest{HackathonId: r.hack, Query: query}))
 		if err != nil {

@@ -11,6 +11,7 @@ import (
 )
 
 func TestGenerateRoomLink(t *testing.T) {
+	t.Parallel()
 	w := newRoomWorld(t)
 	room, _ := w.createRoom("Room 1")
 	generate := func(id string) (*queryv1.JudgingAdminServiceGenerateRoomLinkResponse, error) {
@@ -51,6 +52,7 @@ func TestGenerateRoomLink(t *testing.T) {
 }
 
 func TestGenerateRoomLinksIssuesOnlyToRoomsWithoutOne(t *testing.T) {
+	t.Parallel()
 	w := newRoomWorld(t)
 	linked, _ := w.createRoom("Linked")
 	bare, _ := w.createRoom("Bare")
@@ -83,6 +85,7 @@ func TestGenerateRoomLinksIssuesOnlyToRoomsWithoutOne(t *testing.T) {
 }
 
 func TestRevokeRoomLinkRetiresTheLinkAndSignsGuestsOut(t *testing.T) {
+	t.Parallel()
 	w := newRoomWorld(t)
 	room, _ := w.createRoom("Room 1")
 	revoke := func() *queryv1.JudgingAdminServiceRevokeRoomLinkResponse {

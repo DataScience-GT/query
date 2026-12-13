@@ -23,6 +23,7 @@ func draftOf(t *testing.T, r *rig, u, h string) *queryv1.HackathonServiceDraft {
 }
 
 func TestADraftIsOneRowPerPersonAndEditionAndReadsBack(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h, u := r.openEdition("upsert"), r.user("a")
 	if draftOf(t, r, u, h) != nil {
@@ -53,6 +54,7 @@ func TestADraftIsOneRowPerPersonAndEditionAndReadsBack(t *testing.T) {
 // What is stored is what the TypeScript stored, so a draft saved by either side
 // opens on the other, and the form's own key names are the keys.
 func TestADraftIsStoredUnderTheFormsOwnKeysAndReadsBackWhatTheTypeScriptStored(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h, u := r.openEdition("keys"), r.user("a")
 	save(t, r, u, h, &queryv1.HackathonServiceDraftData{FirstName: proto.String("Ada"), IsGtStudent: proto.String("true"), Dietary: []string{"Vegan"}, NeedsHardware: proto.Bool(true), Excitement: proto.String("8")})
@@ -71,6 +73,7 @@ func TestADraftIsStoredUnderTheFormsOwnKeysAndReadsBackWhatTheTypeScriptStored(t
 }
 
 func TestADraftIsKeptToTheirOwner(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.openEdition("private")
 	save(t, r, r.user("priv-a"), h, &queryv1.HackathonServiceDraftData{FirstName: proto.String("Ada")})
@@ -83,6 +86,7 @@ func TestADraftIsKeptToTheirOwner(t *testing.T) {
 // answers the form keeps off shared laptops are never kept, and a payload that
 // carries them has them dropped rather than stored.
 func TestADraftDropsUnknownKeysAndTheSensitiveAnswersItNeverHolds(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h, u := r.openEdition("strip"), r.user("a")
 	r.post("SaveMyDraft", u, `{"hackathonId":"`+h+`","data":{"firstName":"Ada","usCitizen":"Yes","ramadanFasting":"Yes","phone":"555-0100","age":"20","gender":"Woman","race":"x",
@@ -93,6 +97,7 @@ func TestADraftDropsUnknownKeysAndTheSensitiveAnswersItNeverHolds(t *testing.T) 
 }
 
 func TestADraftOverTheSizeCapIsRefused(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h, u := r.openEdition("size"), r.user("a")
 	// Every field inside its own length limit, in a character that costs three
@@ -111,6 +116,7 @@ func TestADraftOverTheSizeCapIsRefused(t *testing.T) {
 }
 
 func TestADraftFieldOverItsOwnLimitIsRefused(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h, u := r.openEdition("limit"), r.user("a")
 	_, err := r.as(u).SaveMyDraft(t.Context(), connect.NewRequest(&queryv1.HackathonServiceSaveMyDraftRequest{HackathonId: h,
@@ -122,6 +128,7 @@ func TestADraftFieldOverItsOwnLimitIsRefused(t *testing.T) {
 
 // Submitted, so there is nothing left to finish.
 func TestADraftIsRefusedOnceThePersonHasApplied(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h, u := r.openEdition("applied"), r.user("a")
 	save(t, r, u, h, &queryv1.HackathonServiceDraftData{FirstName: proto.String("Ada")})
@@ -137,6 +144,7 @@ func TestADraftIsRefusedOnceThePersonHasApplied(t *testing.T) {
 }
 
 func TestADraftIsRefusedWhenRegistrationIsNotOpen(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	u := r.user("a")
 	past := r.edition("past", "open", 7*day)
@@ -151,6 +159,7 @@ func TestADraftIsRefusedWhenRegistrationIsNotOpen(t *testing.T) {
 
 // The ban is by address, whatever its case.
 func TestADraftIsRefusedToABannedAddressWhateverItsCase(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h, u := r.openEdition("banned"), r.user("BanNed")
 	r.ban("hc-banned@gatech.edu")
@@ -162,6 +171,7 @@ func TestADraftIsRefusedToABannedAddressWhateverItsCase(t *testing.T) {
 // of saves. Per person, since the row is keyed that way and an address is shared
 // by a whole campus.
 func TestSavesAreLimitedPerPerson(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h, u := r.openEdition("rate"), r.user("a")
 	ok := 0
@@ -183,6 +193,7 @@ func TestSavesAreLimitedPerPerson(t *testing.T) {
 
 // A reminder is not earned twice: an edit after the reminder keeps its stamp.
 func TestSavingKeepsTheReminderStampOfTheDraft(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h, u := r.openEdition("stamp"), r.user("a")
 	save(t, r, u, h, &queryv1.HackathonServiceDraftData{FirstName: proto.String("Ada")})

@@ -69,6 +69,7 @@ func members(n int) []JudgeInput {
 }
 
 func TestMayGrade(t *testing.T) {
+	t.Parallel()
 	t.Run("lets a member grade the challenges they are given, in any room", func(t *testing.T) {
 		judge := member("m")
 		judge.ChallengeIDs = []string{"general"}
@@ -90,6 +91,7 @@ func TestMayGrade(t *testing.T) {
 }
 
 func TestValidateJudgeAssignment(t *testing.T) {
+	t.Parallel()
 	check := func(judges []JudgeInput, assignment []JudgeAssignment) JudgeValidation {
 		return ValidateJudgeAssignment(judgesPlan, judgesPlacements, judges, assignment)
 	}
@@ -210,6 +212,7 @@ func TestValidateJudgeAssignment(t *testing.T) {
 }
 
 func TestScoreJudgeAssignment(t *testing.T) {
+	t.Parallel()
 	// counts what is left out, the loads, the rooms and the parts of the day.
 	judges := []JudgeInput{member("m1"), member("m2"), guest("g", ptr("s1"))}
 	m := ScoreJudgeAssignment(judgesPlan, judgesPlacements, judges, []JudgeAssignment{
@@ -232,6 +235,7 @@ func TestScoreJudgeAssignment(t *testing.T) {
 }
 
 func TestAssignJudges(t *testing.T) {
+	t.Parallel()
 	valid := func(t *testing.T, in PlanInputs, spots []Placement, judges []JudgeInput, assignment []JudgeAssignment) {
 		t.Helper()
 		if result := ValidateJudgeAssignment(in, spots, judges, assignment); !result.Valid {
@@ -481,6 +485,7 @@ func fewestLeftOut(plan PlanInputs, spots []Placement, judges []JudgeInput) int 
 }
 
 func TestAssignJudgesAgainstEveryPossibility(t *testing.T) {
+	t.Parallel()
 	// keeps the rules and leaves out no more than it must
 	for seed := uint32(1); seed <= 40; seed++ {
 		plan, spots, judges := randomCase(seed)
@@ -495,6 +500,7 @@ func TestAssignJudgesAgainstEveryPossibility(t *testing.T) {
 }
 
 func TestRoomsJudgesCanStaff(t *testing.T) {
+	t.Parallel()
 	ids := func(rooms []PlanRoom) []string {
 		var out []string
 		for _, r := range rooms {

@@ -36,6 +36,7 @@ var judgeRows = []JudgeRow{
 }
 
 func TestRosterOf(t *testing.T) {
+	t.Parallel()
 	roster := func(over func(*RosterSource)) Roster {
 		source := RosterSource{
 			Judges:     judgeRows,
@@ -108,6 +109,7 @@ func saved(id string, over func(*SavedAppointment)) SavedAppointment {
 }
 
 func TestJudgePlanOf(t *testing.T) {
+	t.Parallel()
 	plan := func(appointments ...SavedAppointment) JudgePlan {
 		return JudgePlanOf(JudgePlanSource{
 			Rooms: []MoveRoom{
@@ -180,6 +182,7 @@ func TestJudgePlanOf(t *testing.T) {
 }
 
 func TestJudgeChanges(t *testing.T) {
+	t.Parallel()
 	// lists the open appointments whose judge differs, null where nobody is left
 	appointments := []SavedAppointment{
 		saved("same", func(a *SavedAppointment) { a.AssignedJudgeID = ptr("m1") }),
@@ -201,6 +204,7 @@ func TestJudgeChanges(t *testing.T) {
 }
 
 func TestJudgeChoices(t *testing.T) {
+	t.Parallel()
 	roster := RosterOf(RosterSource{
 		Judges:     judgeRows,
 		Seats:      []GuestSeat{{JudgeID: "gs", RoomID: "a1", CreatedAt: time.Now()}},

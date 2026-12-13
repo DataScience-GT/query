@@ -21,12 +21,14 @@ func draft(judgeID string, updatedAt time.Time, deadlineAt *time.Time) grade.Dra
 func fresh(judgeID string) grade.Draft { return draft(judgeID, now, nil) }
 
 func TestGradingHold(t *testing.T) {
+	t.Parallel()
 	if grade.GradingHold != 10*time.Minute {
 		t.Errorf("is %v, want ten minutes", grade.GradingHold)
 	}
 }
 
 func TestHolds(t *testing.T) {
+	t.Parallel()
 	t.Run("holds a project while its draft was saved inside the hold", func(t *testing.T) {
 		if !fresh("a").Holds(now) || !draft("a", ago(grade.GradingHold-time.Millisecond), nil).Holds(now) {
 			t.Error("should hold")
@@ -51,6 +53,7 @@ func TestHolds(t *testing.T) {
 }
 
 func TestStateOf(t *testing.T) {
+	t.Parallel()
 	staleBy := func(judgeID string) grade.Draft { return draft(judgeID, ago(grade.GradingHold+time.Millisecond), nil) }
 	for name, c := range map[string]struct {
 		judge      string
@@ -92,6 +95,7 @@ func TestStateOf(t *testing.T) {
 }
 
 func TestStates(t *testing.T) {
+	t.Parallel()
 	t.Run("reads each project from its own rows", func(t *testing.T) {
 		got := grade.States("me", []string{"mine", "theirs", "held", "free"},
 			[]grade.EntryEvaluation{{EntryID: "mine", JudgeID: "me"}, {EntryID: "theirs", JudgeID: "them"}},
@@ -121,6 +125,7 @@ func TestStates(t *testing.T) {
 }
 
 func TestRefusal(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		state grade.GradingState
 		want  string
@@ -138,6 +143,7 @@ func TestRefusal(t *testing.T) {
 }
 
 func TestLockKey(t *testing.T) {
+	t.Parallel()
 	// The same for the same pair and different for another.
 	same := grade.LockKey("e1", "c1")
 	if same != grade.LockKey("e1", "c1") ||

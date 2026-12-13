@@ -89,6 +89,7 @@ func samePlaced(t *testing.T, name string, got, want []placed) {
 
 // With every evaluation from one judge, calibration leaves each score as the raw mean.
 func TestComputePlacements(t *testing.T) {
+	t.Parallel()
 	t.Run("ranks overall and per challenge, ties sharing a placing", func(t *testing.T) {
 		b := &builder{}
 		placements := grade.ComputePlacements(grade.PlacementInput{
@@ -184,6 +185,7 @@ func TestComputePlacements(t *testing.T) {
 }
 
 func TestComputePlacementsWithJudgeCalibration(t *testing.T) {
+	t.Parallel()
 	// A strict judge and a lenient one each graded six projects, dealt out at random, so
 	// the two sets are alike in quality and the lenient judge's higher marks are the
 	// judge's, not the projects'.
@@ -303,6 +305,7 @@ func TestComputePlacementsWithJudgeCalibration(t *testing.T) {
 }
 
 func TestComputePlacementsMatchesTheTypeScript(t *testing.T) {
+	t.Parallel()
 	b := &builder{}
 	var evals []grade.Evaluation
 	for _, g := range []struct {

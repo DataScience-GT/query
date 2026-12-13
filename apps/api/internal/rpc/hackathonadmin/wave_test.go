@@ -21,6 +21,7 @@ func (r *rig) wave(t *testing.T, admin, hackathon string, size int32) *queryv1.H
 }
 
 func TestAWaveAcceptsTheOldestPendingApplicantsAndStampsThemAsOneWave(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("wave-admin", "admin")
 	h := r.hackathon("wave")
@@ -48,6 +49,7 @@ func TestAWaveAcceptsTheOldestPendingApplicantsAndStampsThemAsOneWave(t *testing
 }
 
 func TestTheNextWaveIsNumberedFromTheHighestAlreadyUsed(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("wave-admin", "admin")
 	h := r.hackathon("wave")
@@ -61,6 +63,7 @@ func TestTheNextWaveIsNumberedFromTheHighestAlreadyUsed(t *testing.T) {
 // Two organisers taking waves at once get disjoint applicants and their own
 // numbers: the edition is locked, and SKIP LOCKED keeps the picks apart.
 func TestTwoWavesAtOnceTakeDisjointApplicantsAndTheirOwnNumbers(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("wave-admin", "admin")
 	other := r.staff("wave-admin2", "admin")
@@ -88,6 +91,7 @@ func TestTwoWavesAtOnceTakeDisjointApplicantsAndTheirOwnNumbers(t *testing.T) {
 }
 
 func TestAWaveSaysSoPlainlyWhenNothingIsLeftToAcceptAndWritesNothing(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("wave-admin", "admin")
 	h := r.hackathon("wave")
@@ -103,6 +107,7 @@ func TestAWaveSaysSoPlainlyWhenNothingIsLeftToAcceptAndWritesNothing(t *testing.
 
 // Never past capacity: a wave fills what is left and no more.
 func TestAWaveNeverGoesPastCapacity(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("wave-admin", "admin")
 	h := r.hackathon("wave", capacity(3))
@@ -120,6 +125,7 @@ func TestAWaveNeverGoesPastCapacity(t *testing.T) {
 // A ban rejects existing applications, but one made before that shipped, or by
 // other means, must not be accepted.
 func TestAWaveKeepsBannedApplicantsOut(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("wave-admin", "admin")
 	h := r.hackathon("wave")
@@ -138,6 +144,7 @@ func TestAWaveKeepsBannedApplicantsOut(t *testing.T) {
 }
 
 func TestAWaveIsRefusedLargerThanOneMailableBatchAndForAnUnknownHackathon(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("wave-admin", "admin")
 	h := r.hackathon("wave")
@@ -154,6 +161,7 @@ func TestAWaveIsRefusedLargerThanOneMailableBatchAndForAnUnknownHackathon(t *tes
 }
 
 func TestAWaveIsForAdminsOnly(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	h := r.hackathon("wave")
 	member := r.user("member")
@@ -164,6 +172,7 @@ func TestAWaveIsForAdminsOnly(t *testing.T) {
 }
 
 func TestWaveStatusReportsWhatTheNextWaveWouldTakeAndWhatThePreviousOnesDid(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("wave-admin", "admin")
 	h := r.hackathon("wave")

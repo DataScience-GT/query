@@ -744,6 +744,7 @@ func TestKeysOfDifferentModesAreRefusedBeforeStripeIsCalled(t *testing.T) {
 }
 
 func TestPaymentIntentsAreCountedByWhatWasCharged(t *testing.T) {
+	t.Parallel()
 	// Not parallel: the counters are the process's, and a parallel test would move them.
 	r := newRig(t, mock)
 	r.user(t, "u1", "u1@example.test", "Buzz Member")

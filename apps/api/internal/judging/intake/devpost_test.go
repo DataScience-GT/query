@@ -13,6 +13,7 @@ import (
 )
 
 func TestParseCSV(t *testing.T) {
+	t.Parallel()
 	read := func(text string) [][]string {
 		t.Helper()
 		rows, err := parseCSV(text)
@@ -57,6 +58,7 @@ func TestParseCSV(t *testing.T) {
 }
 
 func TestHelpers(t *testing.T) {
+	t.Parallel()
 	t.Run("HTTPURL keeps http and https only, without the fragment", func(t *testing.T) {
 		for in, want := range map[string]string{
 			" https://tidewater.vercel.app/#demo ": "https://tidewater.vercel.app/",
@@ -92,6 +94,7 @@ func TestHelpers(t *testing.T) {
 }
 
 func TestParseDevpostDate(t *testing.T) {
+	t.Parallel()
 	want := time.Date(2027, 2, 8, 14, 3, 22, 0, time.UTC)
 	read := func(in string) *time.Time { return ParseDevpostDate(in) }
 
@@ -231,6 +234,7 @@ func titles(projects []Project) []string {
 }
 
 func TestReadDevpostExport(t *testing.T) {
+	t.Parallel()
 	t.Run("reads a clean export into projects", func(t *testing.T) {
 		got := read(t, tidewater, ledgerLens, courtVision)
 		if len(got.Rejected) != 0 || got.Drafts != 0 || got.CollapsedRows != 0 {

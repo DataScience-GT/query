@@ -41,6 +41,7 @@ func places(req MoveRequest) []string {
 }
 
 func TestOffersOnlyFreeFutureSlotsInRoomsOfTheSameChallenge(t *testing.T) {
+	t.Parallel()
 	all := places(baseMove())
 	for place, why := range map[string]string{
 		"m1@6": "another challenge's room",
@@ -58,6 +59,7 @@ func TestOffersOnlyFreeFutureSlotsInRoomsOfTheSameChallenge(t *testing.T) {
 }
 
 func TestKeepsAtLeastTheSameBuildingBreakFromTheProjectsOtherPresentations(t *testing.T) {
+	t.Parallel()
 	all := places(baseMove())
 	// Mongo is at slot 2: slots 1, 2 and 3 are too close in any room.
 	for _, room := range []string{"g1", "g2", "g3"} {
@@ -73,6 +75,7 @@ func TestKeepsAtLeastTheSameBuildingBreakFromTheProjectsOtherPresentations(t *te
 }
 
 func TestListsBreaksShortOfTheWalkBetweenBuildingsLastAndCountsThem(t *testing.T) {
+	t.Parallel()
 	choices := MoveChoices(baseMove())
 	find := func(room string, slot int) MoveChoice {
 		for _, c := range choices {
@@ -103,6 +106,7 @@ func TestListsBreaksShortOfTheWalkBetweenBuildingsLastAndCountsThem(t *testing.T
 }
 
 func TestRanksByTheWholeSchedulesScore(t *testing.T) {
+	t.Parallel()
 	smart := MoveChoices(baseMove())[0]
 	// Ties on finish times; staying in HEC with Mongo avoids a building change.
 	if smart.RoomID != "g3" || smart.ReducedBreaks != 0 || smart.Score[3] != 0 {
@@ -111,6 +115,7 @@ func TestRanksByTheWholeSchedulesScore(t *testing.T) {
 }
 
 func TestSkipsRoomsThatAreNotOpen(t *testing.T) {
+	t.Parallel()
 	req := baseMove()
 	req.OpenRoomIDs = []string{"g2"}
 	for _, place := range places(req) {
@@ -121,6 +126,7 @@ func TestSkipsRoomsThatAreNotOpen(t *testing.T) {
 }
 
 func TestPlacesAPresentationThatHasNoAppointmentYet(t *testing.T) {
+	t.Parallel()
 	req := baseMove()
 	req.Task = TaskRef{EntryID: "d", ChallengeID: "general"}
 	req.Current = nil
@@ -140,6 +146,7 @@ func TestPlacesAPresentationThatHasNoAppointmentYet(t *testing.T) {
 }
 
 func TestTreatsARoomWithoutABuildingAsItsOwnBuilding(t *testing.T) {
+	t.Parallel()
 	req := baseMove()
 	req.Rooms[2].BuildingID = nil
 	for _, c := range MoveChoices(req) {
@@ -154,6 +161,7 @@ func TestTreatsARoomWithoutABuildingAsItsOwnBuilding(t *testing.T) {
 }
 
 func TestOffersNothingWhenTheWindowIsFull(t *testing.T) {
+	t.Parallel()
 	req := baseMove()
 	req.FromSlot = 8
 	if got := MoveChoices(req); len(got) != 0 {

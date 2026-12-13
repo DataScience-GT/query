@@ -46,6 +46,7 @@ var (
 )
 
 func TestGroupForLabel(t *testing.T) {
+	t.Parallel()
 	tree := []dbq.JudgingChallenge{generalGroup, mlhGroup, sponsors, snowflake, mongo}
 	idOf := func(label string, tree []dbq.JudgingChallenge) string {
 		if g := groupForLabel(label, tree); g != nil {
@@ -85,6 +86,7 @@ func TestGroupForLabel(t *testing.T) {
 }
 
 func TestPlanLabels(t *testing.T) {
+	t.Parallel()
 	t.Run("reuses challenges by label, ignoring case and spacing, never groups", func(t *testing.T) {
 		plan := planLabels(
 			[]string{"best use of  snowflake", "MLH Challenges", "Best Overall", "best overall"},
@@ -113,6 +115,7 @@ func TestPlanLabels(t *testing.T) {
 }
 
 func TestDerivedMemberships(t *testing.T) {
+	t.Parallel()
 	tree := []dbq.JudgingChallenge{generalGroup, mlhGroup, snowflake, mongo}
 
 	t.Run("adds each opt-in's group and every general challenge", func(t *testing.T) {
@@ -141,6 +144,7 @@ func TestDerivedMemberships(t *testing.T) {
 }
 
 func TestGroupingProblem(t *testing.T) {
+	t.Parallel()
 	tree := []dbq.JudgingChallenge{generalGroup, mlhGroup, snowflake, mongo}
 	plain := Child{ID: "snowflake"}
 
@@ -189,6 +193,7 @@ func TestGroupingProblem(t *testing.T) {
 // run on the real tables.
 
 func TestInitializeGroups(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 
 	t.Run("does nothing once the edition has been seeded", func(t *testing.T) {
@@ -249,6 +254,7 @@ func TestInitializeGroups(t *testing.T) {
 }
 
 func TestResolveLabels(t *testing.T) {
+	t.Parallel()
 	t.Run("returns existing ids and inserts the rest once", func(t *testing.T) {
 		w := newWorld(t)
 		h := w.hackathon()
@@ -296,6 +302,7 @@ func TestResolveLabels(t *testing.T) {
 }
 
 func TestRebuildDerivedMemberships(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t)
 	h := w.hackathon()
 	if _, err := InitializeGroups(t.Context(), w.pool, h, nil, time.Now()); err != nil {
@@ -340,6 +347,7 @@ func TestRebuildDerivedMemberships(t *testing.T) {
 }
 
 func TestLockEditionRefusesAnEditionThatIsGone(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t)
 	_, err := LockEdition(t.Context(), w.pool, "00000000-0000-4000-8000-000000000000")
 	if ce := refusal(err); ce == nil || ce.Code() != connect.CodeNotFound {
@@ -348,6 +356,7 @@ func TestLockEditionRefusesAnEditionThatIsGone(t *testing.T) {
 }
 
 func TestAssertStructureEditable(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t)
 	h := w.hackathon()
 	if err := AssertStructureEditable(t.Context(), w.pool, h); err != nil {

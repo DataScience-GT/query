@@ -22,6 +22,7 @@ func (r *rig) upcoming() *queryv1.HackathonServiceUpcoming {
 
 // Somebody signed out is the whole audience of the coming-soon page.
 func TestUpcomingIsReadableWithoutSigningIn(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.edition("Example", "announced", 30*day)
 	r.exec(`UPDATE hackathon SET theme = 'Example Theme', website_url = 'https://example.com' WHERE id = $1`, h)
@@ -32,6 +33,7 @@ func TestUpcomingIsReadableWithoutSigningIn(t *testing.T) {
 }
 
 func TestUpcomingAnswersNothingWhenNothingIsAnnounced(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	if got := r.upcoming(); got != nil {
 		t.Errorf("got %v", got)
@@ -48,6 +50,7 @@ func TestUpcomingAnswersNothingWhenNothingIsAnnounced(t *testing.T) {
 // /hacklytics is the only public entrance to the hackathon: filtering to
 // announced alone made the page go blank the moment registration opened.
 func TestUpcomingStillRendersOnceRegistrationOpensAndSaysSo(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	r.edition("Example", "open", 30*day)
 	if got := r.upcoming(); got.GetName() != "HC Example" || !got.RegistrationOpen {
@@ -56,6 +59,7 @@ func TestUpcomingStillRendersOnceRegistrationOpensAndSaysSo(t *testing.T) {
 }
 
 func TestUpcomingReportsAnAnnouncedEditionAsNotYetOpen(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	r.edition("Example", "announced", 30*day)
 	if got := r.upcoming(); got.RegistrationOpen {
@@ -66,6 +70,7 @@ func TestUpcomingReportsAnAnnouncedEditionAsNotYetOpen(t *testing.T) {
 // Register refuses any status but open, so reporting a running event as open put a
 // Register button on the funnel that failed for everybody who pressed it.
 func TestUpcomingStopsAdvertisingOnceTheEventIsUnderWay(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	r.edition("Example", "in_progress", -day)
 	if got := r.upcoming(); got.GetName() != "HC Example" || got.RegistrationOpen {
@@ -75,6 +80,7 @@ func TestUpcomingStopsAdvertisingOnceTheEventIsUnderWay(t *testing.T) {
 
 // Register refuses a passed deadline too, so the button has to agree.
 func TestUpcomingStopsAdvertisingOnceTheDeadlineHasPassed(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.edition("Example", "open", 30*day)
 	r.exec(`UPDATE hackathon SET registration_deadline = now() - interval '1 minute' WHERE id = $1`, h)
@@ -84,6 +90,7 @@ func TestUpcomingStopsAdvertisingOnceTheDeadlineHasPassed(t *testing.T) {
 }
 
 func TestUpcomingStillAdvertisesWhileTheDeadlineIsInTheFuture(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.edition("Example", "open", 30*day)
 	r.exec(`UPDATE hackathon SET registration_deadline = now() + interval '1 minute' WHERE id = $1`, h)
@@ -96,6 +103,7 @@ func TestUpcomingStillAdvertisesWhileTheDeadlineIsInTheFuture(t *testing.T) {
 // something that points at their results instead of "Nothing announced yet". A
 // finished edition only stands in when none is ahead of it.
 func TestUpcomingFallsBackToTheFinishedEditionOnceNothingIsAheadOfIt(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	r.edition("old", "completed", -90*day)
 	r.edition("recent", "completed", -30*day)
@@ -106,6 +114,7 @@ func TestUpcomingFallsBackToTheFinishedEditionOnceNothingIsAheadOfIt(t *testing.
 }
 
 func TestUpcomingPrefersAnEditionThatIsAheadToAFinishedOne(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	r.edition("recent", "completed", -30*day)
 	r.edition("soon", "open", 10*day)
@@ -118,6 +127,7 @@ func TestUpcomingPrefersAnEditionThatIsAheadToAFinishedOne(t *testing.T) {
 
 // The answer is kept for a few seconds, the empty one too, and an edition write clears it.
 func TestUpcomingIsKeptForAFewSecondsAndAnEditionWriteClearsIt(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	if r.upcoming() != nil {
 		t.Fatal("something upcoming")
@@ -157,6 +167,7 @@ func sent(r *rig) []string {
 // Claimed with one atomic update before anything is sent: two overlapping
 // requests would otherwise both select the same pending rows and both mail them.
 func TestNotifyClaimsEmailsEveryonePendingAndMarksEachOneAsItGoes(t *testing.T) {
+	t.Parallel()
 	r, h, admin, _ := interestRig(t, nil)
 	got := call(t, r.as(admin).NotifyRegistrationOpen, &queryv1.HackathonServiceNotifyRegistrationOpenRequest{HackathonId: h})
 	if got.Sent != 2 || !got.Done || got.Remaining != 0 || got.Limited || len(got.Failed) != 0 {
@@ -181,6 +192,7 @@ func TestNotifyClaimsEmailsEveryonePendingAndMarksEachOneAsItGoes(t *testing.T) 
 }
 
 func TestNotifyPointsTheButtonWhereTheAdminSaid(t *testing.T) {
+	t.Parallel()
 	r, h, admin, _ := interestRig(t, nil)
 	call(t, r.as(admin).NotifyRegistrationOpen, &queryv1.HackathonServiceNotifyRegistrationOpenRequest{HackathonId: h, RegisterUrl: proto.String("https://datasciencegt.org/hackathons/x")})
 	if got := r.outbox.Sent()[0].CTAURL; got != "https://datasciencegt.org/hackathons/x" {
@@ -191,6 +203,7 @@ func TestNotifyPointsTheButtonWhereTheAdminSaid(t *testing.T) {
 // The URL becomes the email button's href, so a script or data scheme would ship a
 // clickable payload to every interested hacker.
 func TestNotifyRefusesARegisterURLThatIsNotAWebLinkBeforeSendingAnything(t *testing.T) {
+	t.Parallel()
 	r, h, admin, _ := interestRig(t, nil)
 	for _, link := range []string{"javascript:alert(1)", "javascript://x.test/%0Aalert(1)", "data:text/html,x", "mailto:a@b.test", "not a url"} {
 		_, err := r.as(admin).NotifyRegistrationOpen(t.Context(), connect.NewRequest(&queryv1.HackathonServiceNotifyRegistrationOpenRequest{HackathonId: h, RegisterUrl: proto.String(link)}))
@@ -209,6 +222,7 @@ func TestNotifyRefusesARegisterURLThatIsNotAWebLinkBeforeSendingAnything(t *test
 
 // Everyone who acts on the mail would land on a closed registration page.
 func TestNotifyRefusesWhileRegistrationIsStillClosed(t *testing.T) {
+	t.Parallel()
 	r, _, admin, _ := interestRig(t, nil)
 	announced := r.edition("announced", "announced", 30*day)
 	refused(t, "announced", r.as(admin).NotifyRegistrationOpen, &queryv1.HackathonServiceNotifyRegistrationOpenRequest{HackathonId: announced}, connect.CodeInvalidArgument,
@@ -222,6 +236,7 @@ func TestNotifyRefusesWhileRegistrationIsStillClosed(t *testing.T) {
 // Out of quota is the account, not the address: marking them failed would drop the
 // whole list from every later send.
 func TestNotifyStopsAtTheMailQuotaMarksNoOneFailedAndReleasesTheClaim(t *testing.T) {
+	t.Parallel()
 	r, h, admin, _ := interestRig(t, map[string]string{"EMAIL_MAX_CONNECTIONS": "1"})
 	r.outbox.Fail = func(mail.Email) error { return errors.New("550-5.4.5 Daily user sending quota exceeded.") }
 	got := call(t, r.as(admin).NotifyRegistrationOpen, &queryv1.HackathonServiceNotifyRegistrationOpenRequest{HackathonId: h})
@@ -242,6 +257,7 @@ func TestNotifyStopsAtTheMailQuotaMarksNoOneFailedAndReleasesTheClaim(t *testing
 // sent. It is marked failed rather than left pending: left pending it is retried on
 // every batch and the send can never report itself finished.
 func TestNotifyKeepsGoingWhenOneAddressIsRejectedAndRecordsTheFailure(t *testing.T) {
+	t.Parallel()
 	r, h, admin, people := interestRig(t, nil)
 	r.outbox.Fail = func(e mail.Email) error {
 		if e.To == "hc-ada@gatech.edu" {
@@ -264,6 +280,7 @@ func TestNotifyKeepsGoingWhenOneAddressIsRejectedAndRecordsTheFailure(t *testing
 // A claim is reclaimable once it is old, and not before: two overlapping sends do
 // not both take the same people.
 func TestNotifyDoesNotTakeWhatAnotherSendHasClaimedUntilTheClaimIsOld(t *testing.T) {
+	t.Parallel()
 	r, h, admin, people := interestRig(t, nil)
 	r.exec(`UPDATE hackathon_interest SET registration_open_email_claimed_at = now() - interval '1 minute' WHERE user_id = $1`, people[0])
 	r.exec(`UPDATE hackathon_interest SET registration_open_email_claimed_at = now() - interval '20 minutes' WHERE user_id = $1`, people[1])
@@ -274,11 +291,13 @@ func TestNotifyDoesNotTakeWhatAnotherSendHasClaimedUntilTheClaimIsOld(t *testing
 }
 
 func TestNotifyIsRefusedToACallerWhoIsNotAnAdmin(t *testing.T) {
+	t.Parallel()
 	r, h, _, _ := interestRig(t, nil)
 	refused(t, "notify", r.as(r.user("visitor")).NotifyRegistrationOpen, &queryv1.HackathonServiceNotifyRegistrationOpenRequest{HackathonId: h}, connect.CodePermissionDenied, "Admin access required")
 }
 
 func TestEmailStatusCountsWhoWasToldWhoFailedAndWhoIsPending(t *testing.T) {
+	t.Parallel()
 	r, h, admin, people := interestRig(t, nil)
 	r.exec(`INSERT INTO hackathon_interest (hackathon_id, user_id) VALUES ($1, $2)`, h, r.user("third"))
 	r.exec(`UPDATE hackathon_interest SET registration_open_email_sent_at = now() WHERE user_id = $1`, people[0])
@@ -292,6 +311,7 @@ func TestEmailStatusCountsWhoWasToldWhoFailedAndWhoIsPending(t *testing.T) {
 // Taking interest in a draft would confirm that staff are planning something, so a
 // draft answers the way a made-up id does.
 func TestInterestHidesADraftAndANonPublicEditionBehindNotFound(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	u := r.as(r.user("visitor"))
 	draft := r.edition("draft", "draft", 30*day)
@@ -308,6 +328,7 @@ func TestInterestHidesADraftAndANonPublicEditionBehindNotFound(t *testing.T) {
 // Taking interest here would collect a weaker signal from somebody who could have
 // had an actual place.
 func TestInterestSendsPeopleToRegisterOnceTheEditionIsOpenAndRefusesOnceItIsOver(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	u := r.as(r.user("visitor"))
 	refused(t, "open", u.RegisterInterest, &queryv1.HackathonServiceRegisterInterestRequest{HackathonId: r.edition("open", "open", 30*day)}, connect.CodeInvalidArgument,
@@ -321,6 +342,7 @@ func TestInterestSendsPeopleToRegisterOnceTheEditionIsOpenAndRefusesOnceItIsOver
 // Upserted, so a second submit edits one entry. The unique index is what makes a
 // double submit safe.
 func TestInterestUpsertsSoASecondSubmitEditsOneEntry(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h, u := r.edition("announced", "announced", 30*day), r.user("visitor")
 	call(t, r.as(u).RegisterInterest, &queryv1.HackathonServiceRegisterInterestRequest{
@@ -350,6 +372,7 @@ func TestInterestUpsertsSoASecondSubmitEditsOneEntry(t *testing.T) {
 }
 
 func TestInterestStoresABlankAnswerAsNullRatherThanAnEmptyString(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h, u := r.edition("announced", "announced", 30*day), r.user("visitor")
 	call(t, r.as(u).RegisterInterest, &queryv1.HackathonServiceRegisterInterestRequest{HackathonId: h, School: proto.String(""), Country: proto.String("   ")})
@@ -359,6 +382,7 @@ func TestInterestStoresABlankAnswerAsNullRatherThanAnEmptyString(t *testing.T) {
 }
 
 func TestInterestHoldsTheAnswersToTheirLimits(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h, u := r.edition("announced", "announced", 30*day), r.as(r.user("visitor"))
 	for what, in := range map[string]*queryv1.HackathonServiceRegisterInterestRequest{
@@ -378,6 +402,7 @@ func TestInterestHoldsTheAnswersToTheirLimits(t *testing.T) {
 
 // Editing your answers is normal; hammering the upsert is not. Per person.
 func TestInterestIsLimitedPerPerson(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h, u := r.edition("announced", "announced", 30*day), r.user("visitor")
 	ok := 0
@@ -395,6 +420,7 @@ func TestInterestIsLimitedPerPerson(t *testing.T) {
 }
 
 func TestInterestCanBeLeftAndLeavingTwiceIsNotAnError(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h, u := r.edition("announced", "announced", 30*day), r.user("visitor")
 	call(t, r.as(u).RegisterInterest, &queryv1.HackathonServiceRegisterInterestRequest{HackathonId: h})
@@ -412,6 +438,7 @@ func TestInterestCanBeLeftAndLeavingTwiceIsNotAnError(t *testing.T) {
 }
 
 func TestTheListIsRefusedToACallerWhoIsNotAnAdmin(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.edition("announced", "announced", 30*day)
 	refused(t, "list", r.as(r.user("visitor")).ListInterest, &queryv1.HackathonServiceListInterestRequest{HackathonId: h}, connect.CodePermissionDenied, "Admin access required")
@@ -421,6 +448,7 @@ func TestTheListIsRefusedToACallerWhoIsNotAnAdmin(t *testing.T) {
 // Read through the join rather than a stored copy, so somebody who changes their
 // address stays reachable.
 func TestTheListIsReturnedToAnAdminWithTheirCurrentAddress(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h, admin := r.edition("announced", "announced", 30*day), r.staff("admin", "admin")
 	u := r.user("visitor")
@@ -433,6 +461,7 @@ func TestTheListIsReturnedToAnAdminWithTheirCurrentAddress(t *testing.T) {
 }
 
 func TestTheListIsNewestFirst(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h, admin := r.edition("announced", "announced", 30*day), r.staff("admin", "admin")
 	for i, name := range []string{"a", "b", "c"} {
@@ -445,6 +474,7 @@ func TestTheListIsNewestFirst(t *testing.T) {
 }
 
 func TestTheCountIsThisEditionsInterestRows(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h, other, admin := r.edition("announced", "announced", 30*day), r.edition("other", "announced", 40*day), r.staff("admin", "admin")
 	for _, name := range []string{"a", "b", "c"} {

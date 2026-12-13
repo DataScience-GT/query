@@ -30,6 +30,7 @@ func draftOf(judgeID, at string, deadline *time.Time) Draft {
 }
 
 func TestJudgeProgress(t *testing.T) {
+	t.Parallel()
 	progress := func(in ProgressInput, now time.Time) string { return JudgeProgress(in, now) }
 	none := func(*ProgressInput) {}
 
@@ -153,6 +154,7 @@ func TestJudgeProgress(t *testing.T) {
 }
 
 func TestJudgeProgressByID(t *testing.T) {
+	t.Parallel()
 	appointment := func(over func(*ProgressAppointment)) ProgressAppointment {
 		a := ProgressAppointment{
 			Booked:          Booked{ID: "apt", EntryID: "e1", ChallengeID: "general", StartsAt: progressStart, DeadlineAt: progressDeadline},

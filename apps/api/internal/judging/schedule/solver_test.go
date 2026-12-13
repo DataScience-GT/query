@@ -144,6 +144,7 @@ func tightEvent(seed, projects, slots int) PlanInputs {
 }
 
 func TestFindsTheTrueOptimumOnEverySmallInstance(t *testing.T) {
+	t.Parallel()
 	for seed := 1; seed <= 40; seed++ {
 		in := smallInstance(seed)
 		strict, strictFound := bruteForce(in, false)
@@ -174,6 +175,7 @@ func TestFindsTheTrueOptimumOnEverySmallInstance(t *testing.T) {
 }
 
 func TestNeverClaimsALowerBoundAboveTheTrueOptimum(t *testing.T) {
+	t.Parallel()
 	for seed := 1; seed <= 40; seed++ {
 		in := smallInstance(seed)
 		optimum, found := bruteForce(in, false)
@@ -196,6 +198,7 @@ func TestNeverClaimsALowerBoundAboveTheTrueOptimum(t *testing.T) {
 }
 
 func TestMarksAGoalProvenOnlyWhenItSitsOnItsBound(t *testing.T) {
+	t.Parallel()
 	result := solved(t, largeEvent())
 	for goal, proven := range result.Stats.Proven {
 		bound := result.Stats.LowerBounds[goal]
@@ -210,6 +213,7 @@ func TestMarksAGoalProvenOnlyWhenItSitsOnItsBound(t *testing.T) {
 }
 
 func TestShortensCrossBuildingBreaksOnlyWhenNothingElseFitsAndSaysSo(t *testing.T) {
+	t.Parallel()
 	// "a" must present in ENG and HEC with a 3-slot walk, in a 3-slot window.
 	in := PlanInputs{
 		Rooms: []PlanRoom{room("g1", "general", "ENG"), room("s1", "sp1", "HEC")},
@@ -229,6 +233,7 @@ func TestShortensCrossBuildingBreaksOnlyWhenNothingElseFitsAndSaysSo(t *testing.
 }
 
 func TestReportsCapacityItCanCountInsteadOfSearching(t *testing.T) {
+	t.Parallel()
 	result, err := AamoghCPSolver(PlanInputs{
 		Rooms: []PlanRoom{room("g1", "general", "ENG")},
 		Tasks: []PlanTask{task("a", "general"), task("b", "general"), task("c", "general")},
@@ -243,6 +248,7 @@ func TestReportsCapacityItCanCountInsteadOfSearching(t *testing.T) {
 }
 
 func TestFinishesATightScheduleThatTheRepairAloneLeavesIncomplete(t *testing.T) {
+	t.Parallel()
 	// The sweep and the repair leave presentations unplaced here, even with relaxed
 	// breaks; the completion search finds a schedule that keeps the full
 	// cross-building break.
@@ -265,6 +271,7 @@ func TestFinishesATightScheduleThatTheRepairAloneLeavesIncomplete(t *testing.T) 
 }
 
 func TestPolishesTheBestScheduleAgainAfterTheKicks(t *testing.T) {
+	t.Parallel()
 	// The kicks keep the best schedule they settle on, which here still has a trade
 	// open that buys one more break.
 	result := solved(t, tightEvent(19, 10, 5))
@@ -274,6 +281,7 @@ func TestPolishesTheBestScheduleAgainAfterTheKicks(t *testing.T) {
 }
 
 func TestNamesWhatItCouldNotPlaceWhenNoScheduleExists(t *testing.T) {
+	t.Parallel()
 	// A project's two presentations need a slot between them, which in a three-slot
 	// day means slots 0 and 2: three projects cannot all fit.
 	var tasks []PlanTask
@@ -298,6 +306,7 @@ func TestNamesWhatItCouldNotPlaceWhenNoScheduleExists(t *testing.T) {
 }
 
 func TestGivesTheSameScheduleForTheSameInputs(t *testing.T) {
+	t.Parallel()
 	in := largeEvent()
 	if !slices.Equal(solved(t, in).Placements, solved(t, in).Placements) {
 		t.Error("two solves placed differently")

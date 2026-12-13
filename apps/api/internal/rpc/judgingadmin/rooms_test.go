@@ -57,6 +57,7 @@ func (w *roomWorld) roomNames() []string {
 }
 
 func TestBuildings(t *testing.T) {
+	t.Parallel()
 	w := newRoomWorld(t)
 	create := func(name string) error {
 		_, err := w.admin.CreateBuilding(t.Context(), connect.NewRequest(&queryv1.JudgingAdminServiceCreateBuildingRequest{HackathonId: w.h, Name: name}))
@@ -96,6 +97,7 @@ func TestBuildings(t *testing.T) {
 }
 
 func TestCreateRoom(t *testing.T) {
+	t.Parallel()
 	w := newRoomWorld(t)
 	first, err := w.createRoom(" Room 1 ")
 	if err != nil || first.Name != "Room 1" || first.DisplayOrder != 0 || first.Kind != "room" || first.BuildingId == nil {
@@ -127,6 +129,7 @@ func TestCreateRoom(t *testing.T) {
 }
 
 func TestCreateTablesNumbersAHallAndFillsGaps(t *testing.T) {
+	t.Parallel()
 	w := newRoomWorld(t)
 
 	res, err := w.tables(5, nil)
@@ -161,6 +164,7 @@ func TestCreateTablesNumbersAHallAndFillsGaps(t *testing.T) {
 }
 
 func TestUpdateRoom(t *testing.T) {
+	t.Parallel()
 	w := newRoomWorld(t)
 	room, _ := w.createRoom("Room 1")
 	other, _ := w.createRoom("Room 2")
@@ -227,6 +231,7 @@ func (w *roomWorld) challenge2() string { return w.challenge2Label("Second") }
 func (w *roomWorld) challenge2Label(label string) string { return w.rig.challenge(w.h, label) }
 
 func TestReorderRoomsWritesOnlyTheStationsThatMoved(t *testing.T) {
+	t.Parallel()
 	w := newRoomWorld(t)
 	var ids []string
 	for _, name := range []string{"A", "B", "C", "D"} {
@@ -256,6 +261,7 @@ func TestReorderRoomsWritesOnlyTheStationsThatMoved(t *testing.T) {
 }
 
 func TestArchivingRooms(t *testing.T) {
+	t.Parallel()
 	w := newRoomWorld(t)
 	room, _ := w.createRoom("Room 1")
 	other, _ := w.createRoom("Room 2")
@@ -309,6 +315,7 @@ func TestArchivingRooms(t *testing.T) {
 }
 
 func TestDeleteRoom(t *testing.T) {
+	t.Parallel()
 	w := newRoomWorld(t)
 	room, _ := w.createRoom("Room 1")
 	busy, _ := w.createRoom("Busy")
@@ -328,6 +335,7 @@ func TestDeleteRoom(t *testing.T) {
 }
 
 func TestListRoomsCarriesLiveStateAndTheNextTableNumber(t *testing.T) {
+	t.Parallel()
 	w := newRoomWorld(t)
 	if _, err := w.tables(3, nil); err != nil {
 		t.Fatal(err)

@@ -47,6 +47,7 @@ var planTiming = Timing{
 }
 
 func TestSchedulesOnlyTopLevelChallengesJudgedOnTheSchedule(t *testing.T) {
+	t.Parallel()
 	got := ScheduledChallengeIDs(challenges)
 	if want := map[string]bool{"general": true, "mongo": true}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
@@ -54,6 +55,7 @@ func TestSchedulesOnlyTopLevelChallengesJudgedOnTheSchedule(t *testing.T) {
 }
 
 func TestKeepsRoomsInServiceWithABuildingSortedByID(t *testing.T) {
+	t.Parallel()
 	want := []PlanRoom{{"r1", "general", "eng"}, {"r2", "general", "eng"}}
 	if got := SelectPlan(challenges, sourceRooms, memberships).Rooms; !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
@@ -61,6 +63,7 @@ func TestKeepsRoomsInServiceWithABuildingSortedByID(t *testing.T) {
 }
 
 func TestMakesOneTaskPerProjectAndScheduledChallengeSponsorsFlagged(t *testing.T) {
+	t.Parallel()
 	want := []PlanTask{
 		{EntryID: "a", ChallengeID: "general"},
 		{EntryID: "a", ChallengeID: "mongo", Sponsor: true},
@@ -72,6 +75,7 @@ func TestMakesOneTaskPerProjectAndScheduledChallengeSponsorsFlagged(t *testing.T
 }
 
 func TestCountsAChallengeWhoseParentLinkLoopsAsUnscheduled(t *testing.T) {
+	t.Parallel()
 	loop := []dbq.JudgingChallenge{
 		{ID: "x", ParentID: ptr("y"), Mode: "scheduled"},
 		{ID: "y", ParentID: ptr("x"), Mode: "scheduled"},
@@ -82,6 +86,7 @@ func TestCountsAChallengeWhoseParentLinkLoopsAsUnscheduled(t *testing.T) {
 }
 
 func TestSelectPlanDropsADuplicateMembership(t *testing.T) {
+	t.Parallel()
 	twice := append(slices.Clone(memberships), Membership{"a", "general"}, Membership{"a", "general"})
 	if got := SelectPlan(challenges, sourceRooms, twice).Tasks; len(got) != 3 {
 		t.Errorf("got %v", got)
@@ -89,6 +94,7 @@ func TestSelectPlanDropsADuplicateMembership(t *testing.T) {
 }
 
 func TestPutsTheTimingOnTheGrid(t *testing.T) {
+	t.Parallel()
 	plan := SelectPlan(challenges, sourceRooms, memberships)
 	got := plan.Inputs(planTiming)
 	if got.Slots != 12 || got.SameGap != 1 || got.CrossGap != 2 {
@@ -97,6 +103,7 @@ func TestPutsTheTimingOnTheGrid(t *testing.T) {
 }
 
 func TestFingerprintIgnoresInputOrderButNotContent(t *testing.T) {
+	t.Parallel()
 	plan := SelectPlan(challenges, sourceRooms, memberships)
 	shuffled := Plan{Rooms: slices.Clone(plan.Rooms), Tasks: slices.Clone(plan.Tasks)}
 	slices.Reverse(shuffled.Rooms)
@@ -116,6 +123,7 @@ func TestFingerprintIgnoresInputOrderButNotContent(t *testing.T) {
 }
 
 func TestCandidateKeyChangesWithAnyPlacementOrTheRelaxedFlag(t *testing.T) {
+	t.Parallel()
 	fingerprint := SelectPlan(challenges, sourceRooms, memberships).Fingerprint(planTiming)
 	placements := []Placement{
 		{EntryID: "a", ChallengeID: "general", RoomID: "r1", Slot: 3},
@@ -140,6 +148,7 @@ func TestCandidateKeyChangesWithAnyPlacementOrTheRelaxedFlag(t *testing.T) {
 
 // The strings JSON.stringify writes differently from encoding/json.
 func TestQuoteWritesStringsAsJSONStringifyDoes(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{
 		"plain":      `"plain"`,
 		`a"b\c`:      `"a\"b\\c"`,

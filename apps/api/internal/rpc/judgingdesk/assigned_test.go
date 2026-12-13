@@ -189,6 +189,7 @@ func asgFirst(statements []statement, parts ...string) int {
 }
 
 func TestAsgClaimingAPresentationAssignedToAJudge(t *testing.T) {
+	t.Parallel()
 	t.Run("lets the assigned judge claim it as it starts", func(t *testing.T) {
 		w := newAsgWorld(t)
 		// A second in: the desk's clock is cut to whole milliseconds, so one that starts this
@@ -322,6 +323,7 @@ func TestAsgClaimingAPresentationAssignedToAJudge(t *testing.T) {
 // The deadline passed five seconds ago, inside the write grace, so a write still lands.
 // The draft has to carry the deadline, or nothing ever submits it for the judge.
 func TestAsgAFirstSaveInTheWriteGraceWindow(t *testing.T) {
+	t.Parallel()
 	late := func(t *testing.T) (*asgWorld, time.Time, string) {
 		w := newAsgWorld(t)
 		deadline := asgAt(-5 * time.Second)
@@ -387,6 +389,7 @@ func TestAsgAFirstSaveInTheWriteGraceWindow(t *testing.T) {
 }
 
 func TestAsgDeskProjectForAPresentationAssignedToAJudge(t *testing.T) {
+	t.Parallel()
 	t.Run("is reserved for another judge, with when it opens and no name", func(t *testing.T) {
 		w := newAsgWorld(t)
 		startsAt := asgAt(-2 * time.Minute)
@@ -477,6 +480,7 @@ func asgItem(t *testing.T, list *queryv1.JudgingDeskServiceProjectsResponse, id 
 }
 
 func TestAsgDeskProjectsWithAssignedPresentations(t *testing.T) {
+	t.Parallel()
 	t.Run("puts the judge's assigned presentations first, in start order, marked", func(t *testing.T) {
 		w := newAsgWorld(t)
 		e := w.crowdAt([3]string{"", "me", "me"}, [3]time.Duration{10 * time.Minute, 40 * time.Minute, 20 * time.Minute})
@@ -544,6 +548,7 @@ func TestAsgDeskProjectsWithAssignedPresentations(t *testing.T) {
 }
 
 func TestAsgDeskNextProjectWithAssignedPresentations(t *testing.T) {
+	t.Parallel()
 	offered := func(t *testing.T, w *asgWorld, want string, skip ...string) {
 		t.Helper()
 		got, err := w.next(skip...)
@@ -601,6 +606,7 @@ func TestAsgDeskNextProjectWithAssignedPresentations(t *testing.T) {
 }
 
 func TestAsgDeskItinerary(t *testing.T) {
+	t.Parallel()
 	// seen is each presentation of the answer, as the tests compare it.
 	type seen struct {
 		entry             string
@@ -698,6 +704,7 @@ func TestAsgDeskItinerary(t *testing.T) {
 }
 
 func TestAsgDeskReleaseGrading(t *testing.T) {
+	t.Parallel()
 	// opened is a draft the judge opened and never saved to.
 	opened := func(w *asgWorld) string {
 		return w.draft(draftOf{judge: w.me, entry: w.project, challenge: w.sponsor})
@@ -815,6 +822,7 @@ func TestAsgDeskReleaseGrading(t *testing.T) {
 // The score of an evaluation counts once it rated every rating item, as placings count
 // it, whether or not a response was left empty.
 func TestAsgTheScoresTheDeskShowsCountWhatPlacingsCount(t *testing.T) {
+	t.Parallel()
 	// scored is the judge's evaluation of the project at General, which rated the first
 	// `rated` items of a rubric of `items` rating items.
 	scored := func(t *testing.T, items, rated int, complete bool) *asgWorld {

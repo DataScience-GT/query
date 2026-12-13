@@ -176,11 +176,13 @@ func (s spec) and(o spec) spec {
 }
 
 func TestTheRosterListsOneEditionNewestRegistrationFirstAndNobodyFromAnother(t *testing.T) {
+	t.Parallel()
 	f := newRosterFix(t)
 	f.same(t, f.open, spec{}, "frank", "eve", "dan", "carol", "bob", "alice")
 }
 
 func TestTheRosterFiltersByStatus(t *testing.T) {
+	t.Parallel()
 	f := newRosterFix(t)
 	f.same(t, f.open, status("approved"), "eve", "bob", "alice")
 	f.same(t, f.open, status("waitlisted"), "frank")
@@ -189,6 +191,7 @@ func TestTheRosterFiltersByStatus(t *testing.T) {
 // Accepted and silent: the people whose seats are worth chasing before the
 // event. Checked-in people are not unconfirmed, they are here.
 func TestUnconfirmedOnlyKeepsApprovedPeopleWithNoAnswer(t *testing.T) {
+	t.Parallel()
 	f := newRosterFix(t)
 	f.same(t, f.open, unconfirmed(), "eve", "alice")
 	f.same(t, f.open, unconfirmed().and(status("pending")))
@@ -199,6 +202,7 @@ func TestUnconfirmedOnlyKeepsApprovedPeopleWithNoAnswer(t *testing.T) {
 }
 
 func TestTheRosterSearchesTheApplicantAndTheAccountIgnoringCase(t *testing.T) {
+	t.Parallel()
 	f := newRosterFix(t)
 	f.same(t, f.open, search("alice"), "alice")
 	f.same(t, f.open, search("ANDERSON"), "alice")
@@ -213,6 +217,7 @@ func TestTheRosterSearchesTheApplicantAndTheAccountIgnoringCase(t *testing.T) {
 }
 
 func TestPercentAndUnderscoreInASearchAreTheCharactersThemselves(t *testing.T) {
+	t.Parallel()
 	f := newRosterFix(t)
 	f.same(t, f.open, search("%"), "carol")
 	f.same(t, f.open, search("_"), "dan")
@@ -223,6 +228,7 @@ func TestPercentAndUnderscoreInASearchAreTheCharactersThemselves(t *testing.T) {
 }
 
 func TestASearchCombinesWithStatusAndUnconfirmedOnly(t *testing.T) {
+	t.Parallel()
 	f := newRosterFix(t)
 	f.same(t, f.open, search("a").and(status("approved")), "eve", "bob", "alice")
 	f.same(t, f.open, search("evans").and(unconfirmed()), "eve")
@@ -230,6 +236,7 @@ func TestASearchCombinesWithStatusAndUnconfirmedOnly(t *testing.T) {
 }
 
 func TestTheRosterPagesAndStillReportsTheWholeMatchCount(t *testing.T) {
+	t.Parallel()
 	f := newRosterFix(t)
 	res := f.page(t, f.open, spec{}, func(r *queryv1.HackathonAdminServiceAdminGetAttendeesRequest) {
 		r.Limit, r.Offset = ptr(int32(2)), ptr(int32(1))
@@ -250,6 +257,7 @@ func TestTheRosterPagesAndStillReportsTheWholeMatchCount(t *testing.T) {
 }
 
 func TestTheRosterNestsTheAccountAndFlagsAStoredResume(t *testing.T) {
+	t.Parallel()
 	f := newRosterFix(t)
 	row := f.page(t, f.open, search("alice")).Attendees[0]
 	if u := row.User; u.Id != "ha-alice" || u.GetName() != "Alice Account" || u.Email != "alice@example.test" {
@@ -269,6 +277,7 @@ func TestTheRosterNestsTheAccountAndFlagsAStoredResume(t *testing.T) {
 }
 
 func TestTheRosterRefusesALengthTheFormNeverSends(t *testing.T) {
+	t.Parallel()
 	f := newRosterFix(t)
 	c := f.as(f.admin).AdminGetAttendees
 	for name, edit := range map[string]func(*queryv1.HackathonAdminServiceAdminGetAttendeesRequest){
@@ -319,6 +328,7 @@ func newCollegeFix(t *testing.T) *rosterFix {
 }
 
 func TestSpellingsThatDifferByCaseAndEdgeWhitespaceAreOneCollege(t *testing.T) {
+	t.Parallel()
 	f := newCollegeFix(t)
 	want := []string{"Georgia Tech:5", ":2", "Rice:1"}
 	if got := f.schools(t, f.other, spec{}); !slices.Equal(got, want) {
@@ -327,6 +337,7 @@ func TestSpellingsThatDifferByCaseAndEdgeWhitespaceAreOneCollege(t *testing.T) {
 }
 
 func TestCollegeCountsTrackTheOtherRosterFilters(t *testing.T) {
+	t.Parallel()
 	f := newCollegeFix(t)
 	if got, want := f.schools(t, f.other, status("approved")), []string{"Georgia Tech:3", ":1", "Rice:1"}; !slices.Equal(got, want) {
 		t.Errorf("approved: %v, want %v", got, want)
@@ -337,6 +348,7 @@ func TestCollegeCountsTrackTheOtherRosterFilters(t *testing.T) {
 }
 
 func TestEveryRosterEndpointFiltersByCollegeIgnoringCaseAndEdgeWhitespaceOnEitherSide(t *testing.T) {
+	t.Parallel()
 	f := newCollegeFix(t)
 	gt := []string{"c_dan", "c_carol", "c_bob", "c_ban", "c_admin"}
 	for _, s := range []string{"Georgia Tech", "georgia tech", "  GEORGIA TECH ", "Georgia Tech\t", " Georgia Tech "} {
@@ -347,12 +359,14 @@ func TestEveryRosterEndpointFiltersByCollegeIgnoringCaseAndEdgeWhitespaceOnEithe
 }
 
 func TestSchoolEmptyIsTheApplicantsWithNoSchoolWhateverTheBlankIsMadeOf(t *testing.T) {
+	t.Parallel()
 	f := newCollegeFix(t)
 	f.same(t, f.other, school(""), "alien", "c_frank")
 	f.same(t, f.other, school("  \t"), "alien", "c_frank")
 }
 
 func TestSchoolCombinesWithTheOtherFiltersAndStaysInsideItsEdition(t *testing.T) {
+	t.Parallel()
 	f := newCollegeFix(t)
 	f.same(t, f.other, school("Georgia Tech").and(status("approved")), "c_carol", "c_bob", "c_admin")
 	f.same(t, f.open, school("georgia tech"), "alice")
@@ -363,6 +377,7 @@ func TestSchoolCombinesWithTheOtherFiltersAndStaysInsideItsEdition(t *testing.T)
 // but school, so picking Rice does not make the other colleges disappear. A school
 // in the request is ignored, as zod's omit stripped it.
 func TestAllCollegesStayListedWhileOneIsPicked(t *testing.T) {
+	t.Parallel()
 	f := newCollegeFix(t)
 	all := f.schools(t, f.other, spec{})
 	reply := f.srv.Post(t, "/query.v1.HackathonAdminService/AdminApplicantSchools", f.admin, fmt.Sprintf(`{"hackathonId":%q,"school":"Rice"}`, f.other))
@@ -377,6 +392,7 @@ func TestAllCollegesStayListedWhileOneIsPicked(t *testing.T) {
 // and college counts let a search for one person confirm they applied, so bug
 // testers are turned away here rather than shown real people's data.
 func TestABugTesterIsRefusedTheRosterItsExportItsIdsAndItsCollegeList(t *testing.T) {
+	t.Parallel()
 	f := newRosterFix(t)
 	tester := f.staff("roster-tester", "bug_tester")
 	c := f.as(tester)
@@ -399,6 +415,7 @@ func TestABugTesterIsRefusedTheRosterItsExportItsIdsAndItsCollegeList(t *testing
 }
 
 func TestAnAdminExportsTheRosterAndItIsAudited(t *testing.T) {
+	t.Parallel()
 	f := newRosterFix(t)
 	res := call(t, f.as(f.admin).ExportAttendees, &queryv1.HackathonAdminServiceExportAttendeesRequest{HackathonId: f.open, Status: ptr("approved")})
 	if len(res.Items) != 3 {
@@ -427,6 +444,7 @@ func TestAnAdminExportsTheRosterAndItIsAudited(t *testing.T) {
 // The export is exactly what the CSV in the attendees tab writes, so a new column
 // on the table is not exported until the CSV asks for it.
 func TestTheExportCarriesOnlyTheColumnsTheCsvWrites(t *testing.T) {
+	t.Parallel()
 	fields := (&queryv1.HackathonAdminServiceExportRow{}).ProtoReflect().Descriptor().Fields()
 	for _, name := range []string{"first_name", "emergency_phone", "why_attend", "discord_username", "food_group", "ramadan_role_opt_in"} {
 		if fields.ByName(protoreflect.Name(name)) == nil {
@@ -443,6 +461,7 @@ func TestTheExportCarriesOnlyTheColumnsTheCsvWrites(t *testing.T) {
 // Roster and export carry the Discord columns: the linked username, the Ramadan
 // role choice and the hacker's flower.
 func TestRosterAndExportCarryTheDiscordColumns(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("dc-admin", "admin")
 	h := r.hackathon("dc")

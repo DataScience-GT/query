@@ -55,6 +55,7 @@ func (r *rig) invite(user, email string) (*queryv1.JudgingHackerServiceInviteRes
 }
 
 func TestMyClaim(t *testing.T) {
+	t.Parallel()
 	t.Run("a hacker who is not checked in holds nothing and is offered nothing", func(t *testing.T) {
 		r := newRig(t)
 		r.user("ada")
@@ -157,6 +158,7 @@ func TestMyClaim(t *testing.T) {
 }
 
 func TestClaimByEmail(t *testing.T) {
+	t.Parallel()
 	t.Run("takes the place listed under the caller's email, and everything that follows from it", func(t *testing.T) {
 		r := newRig(t)
 		r.hacker("ada")
@@ -240,6 +242,7 @@ func TestClaimByEmail(t *testing.T) {
 }
 
 func TestPreviewClaim(t *testing.T) {
+	t.Parallel()
 	setup := func(t *testing.T) (r *rig, entry, place string) {
 		t.Helper()
 		r = newRig(t)
@@ -326,6 +329,7 @@ func TestPreviewClaim(t *testing.T) {
 }
 
 func TestClaimByToken(t *testing.T) {
+	t.Parallel()
 	setup := func(t *testing.T) (r *rig, entry, place string) {
 		t.Helper()
 		r = newRig(t)
@@ -431,6 +435,7 @@ func TestClaimByToken(t *testing.T) {
 }
 
 func TestInvite(t *testing.T) {
+	t.Parallel()
 	// ada holds Tide Pool, with a teammate listed; grace is checked in with no project.
 	setup := func(t *testing.T) (r *rig, entry string) {
 		t.Helper()

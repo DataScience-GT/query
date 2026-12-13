@@ -46,6 +46,7 @@ func seatAt(challengeID string) *grade.Seat {
 func sorted(set map[string]bool) []string { return slices.Sorted(maps.Keys(set)) }
 
 func TestGuestScope(t *testing.T) {
+	t.Parallel()
 	t.Run("is the room's challenge and everything below it", func(t *testing.T) {
 		if got := sorted(grade.GuestScope(challenges, "mlh")); !slices.Equal(got, []string{"domain", "mlh", "mongo"}) {
 			t.Errorf("got %v", got)
@@ -60,6 +61,7 @@ func TestGuestScope(t *testing.T) {
 }
 
 func TestMemberScope(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		seat *grade.Seat
 		want []string
@@ -94,6 +96,7 @@ func refusedWith(t *testing.T, code connect.Code, message string, judge *judging
 }
 
 func TestEvaluatedChallenge(t *testing.T) {
+	t.Parallel()
 	t.Run("evaluates a child challenge under its root", func(t *testing.T) {
 		if got := evaluated(t, member, challenges, "mongo", seatAt("mlh")); got != "mlh" {
 			t.Errorf("got %s", got)

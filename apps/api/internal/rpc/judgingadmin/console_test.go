@@ -32,6 +32,7 @@ func fixture(t *testing.T) (csv string, projects int) {
 }
 
 func TestAnOrganizerImportsTheFixtureBuildsRoomsOpensJudgingAndReopensAGrade(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	admin := r.organiser("organizer")
 	h := r.hackathon("Hacklytics 2027")
@@ -104,6 +105,7 @@ func TestAnOrganizerImportsTheFixtureBuildsRoomsOpensJudgingAndReopensAGrade(t *
 }
 
 func TestInitializeGroupsMakesTheStarterGroupsOnce(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	admin := r.organiser("organizer")
 	h := r.hackathon("Groups")
@@ -127,6 +129,7 @@ func TestInitializeGroupsMakesTheStarterGroupsOnce(t *testing.T) {
 }
 
 func TestChecklistCountsWhatIsDone(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	admin := r.organiser("organizer")
 	h := r.hackathon("Checklist")
@@ -153,6 +156,7 @@ func TestChecklistCountsWhatIsDone(t *testing.T) {
 }
 
 func TestPromoteSubmissionsCopiesPortalSubmissionsAndAuditsTheCounts(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	admin := r.organiser("organizer")
 	h := r.hackathon("Promote")

@@ -77,6 +77,7 @@ func (d *decisionWorld) decide(entry, decision, note string) (Decided, error) {
 }
 
 func TestDecideRepoCheck(t *testing.T) {
+	t.Parallel()
 	t.Run("disqualifying removes the project from judging and records who and why", func(t *testing.T) {
 		d := newDecisionWorld(t)
 		got, err := d.decide(d.late, DecisionDisqualified, "  pushed 40 minutes after the deadline  ")
@@ -148,6 +149,7 @@ func TestDecideRepoCheck(t *testing.T) {
 }
 
 func TestReinstateRepoCheck(t *testing.T) {
+	t.Parallel()
 	reinstate := func(d *decisionWorld, entry, note string) error {
 		_, err := ReinstateRepoCheck(d.t.Context(), d.pool, d.h, entry, note, "admin_user", time.Now())
 		return err

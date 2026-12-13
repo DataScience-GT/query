@@ -261,6 +261,7 @@ func sortedKeys(set map[string]bool) []string {
 }
 
 func TestGoldenJudges(t *testing.T) {
+	t.Parallel()
 	g := loadPlanGolden(t)
 	failures := map[string]int{}
 	for n, c := range g.Assign {
@@ -286,6 +287,7 @@ func TestGoldenJudges(t *testing.T) {
 }
 
 func TestGoldenCPSAT(t *testing.T) {
+	t.Parallel()
 	g := loadPlanGolden(t)
 	failures := map[string]int{}
 	for n, c := range g.Problems {
@@ -336,6 +338,7 @@ func TestGoldenCPSAT(t *testing.T) {
 }
 
 func TestGoldenAdvice(t *testing.T) {
+	t.Parallel()
 	g := loadPlanGolden(t)
 	failures := map[string]int{}
 	for n, c := range g.Advice {
@@ -353,6 +356,7 @@ func TestGoldenAdvice(t *testing.T) {
 }
 
 func TestGoldenBoard(t *testing.T) {
+	t.Parallel()
 	g := loadPlanGolden(t)
 	failures := map[string]int{}
 	for n, c := range g.Board {
@@ -377,6 +381,7 @@ func TestGoldenBoard(t *testing.T) {
 }
 
 func TestGoldenPlans(t *testing.T) {
+	t.Parallel()
 	g := loadPlanGolden(t)
 	failures := map[string]int{}
 	for n, c := range g.Absent {

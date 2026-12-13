@@ -20,6 +20,7 @@ var update = flag.Bool("update", false, "rewrite testdata/access.golden")
 // someone reads. The coverage script holds the read and write marks to what tRPC
 // had, because a bug tester's write refusal depends on them.
 func TestAccessGolden(t *testing.T) {
+	t.Parallel()
 	var lines []string
 	methods := queryv1.File_query_v1_hackathon_admin_proto.Services().Get(0).Methods()
 	for i := range methods.Len() {

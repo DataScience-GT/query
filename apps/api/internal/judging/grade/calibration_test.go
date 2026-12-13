@@ -209,6 +209,7 @@ func findJudge(r grade.Calibration, judgeID, challengeID string) grade.JudgeCali
 }
 
 func TestCalibrate(t *testing.T) {
+	t.Parallel()
 	t.Run("uses the documented pseudo-evaluation counts", func(t *testing.T) {
 		if grade.KA != 3 || grade.KB != 6 || grade.KD != 150 || grade.MinDriftGrades != 20 {
 			t.Error("constants moved")
@@ -643,6 +644,7 @@ func simulatedDay(grades int, driftTotal float64) (reported, raw []float64) {
 }
 
 func TestDriftTuning(t *testing.T) {
+	t.Parallel()
 	// From the shortest day that is fitted to the longest there is.
 	for _, grades := range []int{grade.MinDriftGrades, 30, 45, 60, 100} {
 		t.Run(fmt.Sprintf("invents under 0.1 of a point of drift for a judge with none, at %d grades", grades), func(t *testing.T) {
@@ -723,6 +725,7 @@ func goldenPools() map[string][]grade.Evaluation {
 }
 
 func TestCalibrateMatchesTheTypeScript(t *testing.T) {
+	t.Parallel()
 	for name, evals := range goldenPools() {
 		t.Run(name, func(t *testing.T) {
 			want := golden.Calibrate[name]

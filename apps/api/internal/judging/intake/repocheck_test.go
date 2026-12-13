@@ -108,6 +108,7 @@ func at(s string) time.Time {
 }
 
 func TestParseRepoURL(t *testing.T) {
+	t.Parallel()
 	ok := func(in string, want repoRef) {
 		t.Helper()
 		if got, found := parseRepoURL(in); !found || got != want {
@@ -155,6 +156,7 @@ func TestParseRepoURL(t *testing.T) {
 
 // The links as the TypeScript parses them, over the WHATWG URL cases golden.json holds.
 func TestRepoURLsAsTheTypeScriptParsesThem(t *testing.T) {
+	t.Parallel()
 	for _, c := range golden.URLs {
 		ref, ok := parseRepoURL(c.Input)
 		if (c.Repo != nil) != ok || (ok && ref != repoRef(*c.Repo)) {
@@ -164,6 +166,7 @@ func TestRepoURLsAsTheTypeScriptParsesThem(t *testing.T) {
 }
 
 func TestReposOfEntry(t *testing.T) {
+	t.Parallel()
 	refs := func(githubURL string, links ...string) []repoRef {
 		var gh *string
 		if githubURL != "" {
@@ -219,6 +222,7 @@ func TestReposOfEntry(t *testing.T) {
 }
 
 func TestIsLate(t *testing.T) {
+	t.Parallel()
 	t.Run("flags only a push after the deadline", func(t *testing.T) {
 		for _, c := range []struct {
 			pushed time.Time
@@ -250,6 +254,7 @@ func pushEventBody(at, ref string) map[string]any {
 }
 
 func TestGitHubClientReadsAtMost4MBOfAnAnswer(t *testing.T) {
+	t.Parallel()
 	read := func(t *testing.T, padding int) githubReply {
 		t.Helper()
 		g := newFakeGitHub(t, answer("/repos/team/app", reply{body: map[string]any{"pad": strings.Repeat("x", padding)}}))
@@ -270,6 +275,7 @@ func TestGitHubClientReadsAtMost4MBOfAnAnswer(t *testing.T) {
 }
 
 func TestCheckRepo(t *testing.T) {
+	t.Parallel()
 	run := func(t *testing.T, grace int32, token string, rules ...rule) (*fakeGitHub, repoOne, error) {
 		t.Helper()
 		g := newFakeGitHub(t, rules...)
@@ -473,6 +479,7 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 func TestCheckEntry(t *testing.T) {
+	t.Parallel()
 	refs := []repoRef{{"t", "a"}, {"t", "b"}}
 	check := func(t *testing.T, list []repoRef, grace int32, rules ...rule) repoResult {
 		t.Helper()
@@ -566,6 +573,7 @@ func pending(edit func(*checkState)) *checkState {
 }
 
 func TestNextCheck(t *testing.T) {
+	t.Parallel()
 	checkedAt := at("2026-02-08T16:00:00Z")
 
 	t.Run("stores a first check as pending", func(t *testing.T) {

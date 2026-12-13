@@ -49,6 +49,7 @@ func absentIDs(presence []BoardPresence, appointments ...Booking) []string {
 }
 
 func TestAbsentJudgeIDs(t *testing.T) {
+	t.Parallel()
 	check := func(t *testing.T, got []string, want ...string) {
 		t.Helper()
 		if !slices.Equal(got, want) {
@@ -105,6 +106,7 @@ func TestAbsentJudgeIDs(t *testing.T) {
 }
 
 func TestReceiverIDs(t *testing.T) {
+	t.Parallel()
 	receivers := func(presence []BoardPresence, absent ...string) []string {
 		gone := map[string]bool{}
 		for _, id := range absent {
@@ -149,6 +151,7 @@ func savedAt5(id string, assignedJudgeID *string, over func(*SavedAppointment)) 
 }
 
 func TestRebalancePlan(t *testing.T) {
+	t.Parallel()
 	t.Run("frees open appointments of judges who are gone, and ones with no judge", func(t *testing.T) {
 		plan := RebalancePlan([]SavedAppointment{
 			savedAt5("a", ptr("m1"), nil), savedAt5("b", ptr("m2"), nil), savedAt5("c", nil, nil), savedAt5("d", ptr("lost"), nil),

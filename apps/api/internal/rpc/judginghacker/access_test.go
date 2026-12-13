@@ -20,6 +20,7 @@ var update = flag.Bool("update", false, "rewrite testdata/access.golden")
 // input kind and the cache keys it evicts, so a change to any of them is a diff
 // someone reads.
 func TestAccessGolden(t *testing.T) {
+	t.Parallel()
 	var lines []string
 	methods := queryv1.File_query_v1_judging_hacker_proto.Services().Get(0).Methods()
 	for i := range methods.Len() {
@@ -52,6 +53,7 @@ func TestAccessGolden(t *testing.T) {
 // Anonymous callers get nothing, a hacker gets nothing of the organisers', and a
 // bug tester reads the claims but changes none.
 func TestWhoMayCall(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	r.hacker("ada")
 	r.staff("owen", "admin")
@@ -110,6 +112,7 @@ func TestWhoMayCall(t *testing.T) {
 // Whoever takes part, takes part only when they are not banned from hackathons;
 // reading what they already hold stays open.
 func TestBannedHackerCannotTakePart(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	r.hacker("ada")
 	r.ban("ada@gatech.edu")

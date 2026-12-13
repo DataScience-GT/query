@@ -53,6 +53,7 @@ func shut(t *testing.T, got judging.EvaluationTiming, name string, ended bool, o
 }
 
 func TestEvaluationTiming(t *testing.T) {
+	t.Parallel()
 	check := judging.CheckTiming
 
 	untimed(t, check(scheduled(func(in *judging.TimingInput) {
@@ -122,6 +123,7 @@ func TestEvaluationTiming(t *testing.T) {
 }
 
 func TestTakeoverAfter(t *testing.T) {
+	t.Parallel()
 	if judging.TakeoverAfter != 5*time.Minute {
 		t.Errorf("TakeoverAfter is five minutes: %v", judging.TakeoverAfter)
 	}
@@ -145,6 +147,7 @@ func TestTakeoverAfter(t *testing.T) {
 }
 
 func TestReservedUntil(t *testing.T) {
+	t.Parallel()
 	assigned := &judging.TimingAppointment{StartsAt: startsAt, AssignedJudgeID: ptr("judge-b")}
 	takeover := judging.TakeoverAt(startsAt, nil)
 
@@ -180,6 +183,7 @@ func TestReservedUntil(t *testing.T) {
 }
 
 func TestEvaluationTimingForAnAssignedPresentation(t *testing.T) {
+	t.Parallel()
 	check := judging.CheckTiming
 	assign := func(judge *string) judging.TimingInput {
 		a := appt
@@ -240,6 +244,7 @@ func TestEvaluationTimingForAnAssignedPresentation(t *testing.T) {
 }
 
 func TestReservedReasonHalfMinute(t *testing.T) {
+	t.Parallel()
 	// A short slot's takeover can fall on a half minute; the reason prints it as
 	// JavaScript prints the number.
 	in := scheduled(func(in *judging.TimingInput) {

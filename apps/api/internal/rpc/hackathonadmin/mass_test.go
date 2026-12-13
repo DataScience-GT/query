@@ -35,6 +35,7 @@ func (r *rig) stamped(participants ...string) int {
 }
 
 func TestMassAcceptanceIntoAHackathonThatDoesNotExistIsRefused(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("mass-admin", "admin")
 	err := fails(t, r.as(admin).SendMassAcceptanceEmails, &massReq{HackathonId: "00000000-0000-4000-8000-000000000001", ParticipantIds: []string{"00000000-0000-4000-8000-000000000002"}})
@@ -45,6 +46,7 @@ func TestMassAcceptanceIntoAHackathonThatDoesNotExistIsRefused(t *testing.T) {
 // pasted from another one matches no row, and must not be mailed "you've been
 // accepted". The count is what really changed, not how many ids were pasted.
 func TestMassAcceptanceNeverMailsSomebodyRegisteredForAnotherHackathon(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("mass-admin", "admin")
 	h, other := r.hackathon("mass"), r.hackathon("mass-other")
@@ -67,6 +69,7 @@ func TestMassAcceptanceNeverMailsSomebodyRegisteredForAnotherHackathon(t *testin
 }
 
 func TestMassAcceptanceOfIdsNobodyHoldsSaysSoAndMailsNobody(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("mass-admin", "admin")
 	h, other := r.hackathon("mass"), r.hackathon("mass-other")
@@ -87,6 +90,7 @@ func TestMassAcceptanceOfIdsNobodyHoldsSaysSoAndMailsNobody(t *testing.T) {
 // without reading the marker it congratulates them all again. An acceptance email
 // cannot be unsent.
 func TestMassAcceptanceDoesNotEmailAnyoneWhoAlreadyReceivedTheirAcceptance(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("mass-admin", "admin")
 	h := r.hackathon("mass")
@@ -111,6 +115,7 @@ func TestMassAcceptanceDoesNotEmailAnyoneWhoAlreadyReceivedTheirAcceptance(t *te
 
 // Deliberately resending is still possible; it just is not the default.
 func TestMassAcceptanceResendsToEveryoneWhenAskedFor(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("mass-admin", "admin")
 	h := r.hackathon("mass")
@@ -124,6 +129,7 @@ func TestMassAcceptanceResendsToEveryoneWhenAskedFor(t *testing.T) {
 // A send that the provider rejected must not be reported as delivered: "sent to
 // 500" when 0 arrived gives the organiser no reason to look again.
 func TestMassAcceptanceCountsEmailsThatLeftSeparatelyFromApprovals(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, map[string]string{"EMAIL_MAX_CONNECTIONS": "1"})
 	admin := r.staff("mass-admin", "admin")
 	h := r.hackathon("mass")
@@ -150,6 +156,7 @@ func TestMassAcceptanceCountsEmailsThatLeftSeparatelyFromApprovals(t *testing.T)
 }
 
 func TestMassAcceptanceSaysWhoWasMailedAndWhatItWas(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("mass-admin", "admin")
 	h := r.hackathon("mass")
@@ -169,6 +176,7 @@ func TestMassAcceptanceSaysWhoWasMailedAndWhatItWas(t *testing.T) {
 // hundreds of good addresses as undeliverable. The run stops, says so, and stamps
 // nobody it did not reach, so a retry an hour later mails exactly them.
 func TestMassAcceptanceStopsWhenTheMailAccountIsOutOfQuota(t *testing.T) {
+	t.Parallel()
 	// One connection, so "the rest" is deterministic: with five, five sends are
 	// already in flight when the first one fails.
 	r := newRig(t, map[string]string{"EMAIL_MAX_CONNECTIONS": "1"})
@@ -206,6 +214,7 @@ func TestMassAcceptanceStopsWhenTheMailAccountIsOutOfQuota(t *testing.T) {
 }
 
 func TestAQuotaErrorIsNotCalledABadAddress(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("mass-admin", "admin")
 	h := r.hackathon("mass")
@@ -218,6 +227,7 @@ func TestAQuotaErrorIsNotCalledABadAddress(t *testing.T) {
 }
 
 func TestMassAcceptanceCarriesOnPastAnAddressTheServerRefusesForItself(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, map[string]string{"EMAIL_MAX_CONNECTIONS": "1"})
 	admin := r.staff("mass-admin", "admin")
 	h := r.hackathon("mass")
@@ -240,6 +250,7 @@ func TestMassAcceptanceCarriesOnPastAnAddressTheServerRefusesForItself(t *testin
 // A resend mid-event with "select all" includes people already in the room.
 // Accepting them again would undo check-in, which submitting needs.
 func TestMassAcceptanceLeavesCheckedInParticipantsAloneEvenOnResend(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("mass-admin", "admin")
 	h := r.hackathon("mass")
@@ -264,6 +275,7 @@ func TestMassAcceptanceLeavesCheckedInParticipantsAloneEvenOnResend(t *testing.T
 // The mass mail is accepted whole or not at all: capacity is checked first, in the
 // same transaction.
 func TestMassAcceptanceIsRefusedPastCapacityAndMailsNobody(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("mass-admin", "admin")
 	h := r.hackathon("mass", capacity(1))
@@ -277,6 +289,7 @@ func TestMassAcceptanceIsRefusedPastCapacityAndMailsNobody(t *testing.T) {
 
 // One mass call mails at most MassEmailBatch people, which is what the UI chunks to.
 func TestMassAcceptanceTakesNoMoreThanOneMailableBatch(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("mass-admin", "admin")
 	h := r.hackathon("mass")
@@ -301,6 +314,7 @@ func TestMassAcceptanceTakesNoMoreThanOneMailableBatch(t *testing.T) {
 }
 
 func TestMassAcceptanceIsAuditedAsAWarning(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("mass-admin", "admin")
 	h := r.hackathon("mass")

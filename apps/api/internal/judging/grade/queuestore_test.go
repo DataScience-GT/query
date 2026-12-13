@@ -76,6 +76,7 @@ func states(queue grade.Queue, entries []string) map[int]grade.GradingState {
 }
 
 func TestLoadQueue(t *testing.T) {
+	t.Parallel()
 	t.Run("says where each project stands for the judge", func(t *testing.T) {
 		q := newQueueWorld(t)
 		q.enterAll(q.general, q.entries[:5]...)
@@ -184,6 +185,7 @@ func ids(q *queueWorld, candidates []grade.Candidate) []int {
 }
 
 func TestLoadQueueAtAScheduledChallenge(t *testing.T) {
+	t.Parallel()
 	t.Run("is timed, and asks a judge seated elsewhere to join the room", func(t *testing.T) {
 		s := newScheduledWorld(t)
 		db := newRecordingDB(s.pool)
@@ -289,6 +291,7 @@ func TestLoadQueueAtAScheduledChallenge(t *testing.T) {
 }
 
 func TestAssertQueueOffers(t *testing.T) {
+	t.Parallel()
 	offered := func(q *queueWorld, entry string, challenge dbq.JudgingChallenge) error {
 		return grade.AssertQueueOffers(q.t.Context(), q.pool, grade.OfferInput{
 			HackathonID: q.hack, JudgeID: q.judge, EntryID: entry, Challenge: challenge, Challenges: q.challenges,

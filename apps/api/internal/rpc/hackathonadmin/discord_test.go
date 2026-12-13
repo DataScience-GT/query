@@ -36,6 +36,7 @@ func (r *rig) judge(h, user string) {
 }
 
 func TestAHackerMovedOutOfTheAcceptedStatusesOrBannedLosesTheHackerRoles(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("out-admin", "admin")
 	h := r.hackathon("out")
@@ -55,6 +56,7 @@ func TestAHackerMovedOutOfTheAcceptedStatusesOrBannedLosesTheHackerRoles(t *test
 }
 
 func TestAHackerWhoIsAlsoAJudgeKeepsJudgeWhenTheHackerSideGoes(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("both-admin", "admin")
 	h := r.hackathon("both")
@@ -71,6 +73,7 @@ func TestAHackerWhoIsAlsoAJudgeKeepsJudgeWhenTheHackerSideGoes(t *testing.T) {
 // A ban declines the person's open applications and takes the role back, and
 // leaves a finished edition alone.
 func TestABanDeclinesVolunteerApplicationsAndTakesTheRoleBack(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("va-admin", "admin")
 	h := r.hackathon("va-ban")
@@ -97,6 +100,7 @@ func TestABanDeclinesVolunteerApplicationsAndTakesTheRoleBack(t *testing.T) {
 
 // A status change that gives a role is synced too, single or in a batch.
 func TestAStatusChangeThatGivesARoleIsSyncedSingleOrInABatch(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("up-admin", "admin")
 	h := r.hackathon("up")
@@ -144,6 +148,7 @@ func (r *rig) sigs(users []string) map[string]string {
 // is marked pending in the same change, so nothing is left looking synced, and the
 // daily job clears whoever the request did not reach.
 func TestABatchThatRevokesMoreRolesThanOneRequestCanSync(t *testing.T) {
+	t.Parallel()
 	const people = 150
 	// people hackers, each with a stored link and tokens, as if linked a while ago.
 	setup := func(t *testing.T, tag string) (r *rig, admin, hackathon string, participants, users []string) {
@@ -226,6 +231,7 @@ func TestABatchThatRevokesMoreRolesThanOneRequestCanSync(t *testing.T) {
 }
 
 func TestABanMarksTheLinkOfEveryoneItTouchesPendingToo(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("batch-ban-admin", "admin")
 	h := r.hackathon("batch-ban")
@@ -259,6 +265,7 @@ func (r *rig) returning(tags ...string) (admin, hackathon string, users []string
 }
 
 func TestAnAcceptanceWaveAndAMassAcceptanceSyncAReturningHackerAtOnce(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin, h, users := r.returning("ret-wave", "ret-mass")
 
@@ -279,6 +286,7 @@ func TestAnAcceptanceWaveAndAMassAcceptanceSyncAReturningHackerAtOnce(t *testing
 // sync runs, as when the request is out of time, and only the debt the acceptance
 // itself recorded is left for the daily job.
 func TestAWaveAndAMassAcceptanceLeaveTheLinkOwingASyncWhenDiscordIsNotReached(t *testing.T) {
+	t.Parallel()
 	on := newRig(t, nil)
 	admin, h, users := on.returning("ret-off-wave", "ret-off-mass")
 	for user, sig := range on.sigs(users) {

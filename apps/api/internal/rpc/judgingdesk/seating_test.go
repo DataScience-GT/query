@@ -209,6 +209,7 @@ func seatPost(t *testing.T, r *rig, method, token, body string) rpctest.Reply {
 }
 
 func TestSeatDeskRefusesWhoIsNotAJudge(t *testing.T) {
+	t.Parallel()
 	w := newSeatWorld(t)
 	link := w.link(w.seatRoom(seatRoomRow{challenge: w.general, name: "Hall"}))
 	plain := w.user("plain")
@@ -265,6 +266,7 @@ func TestSeatDeskRefusesWhoIsNotAJudge(t *testing.T) {
 }
 
 func TestSeatContextForEachKindOfCaller(t *testing.T) {
+	t.Parallel()
 	w := newSeatWorld(t)
 	klaus := w.building("Klaus")
 	hall := w.seatRoom(seatRoomRow{challenge: w.general, name: "Hall", kind: "table", building: &klaus})
@@ -331,6 +333,7 @@ func TestSeatContextForEachKindOfCaller(t *testing.T) {
 }
 
 func TestSeatContextListsTheChallengesTheCallerMayPick(t *testing.T) {
+	t.Parallel()
 	w := newSeatWorld(t)
 	acmeRoom := w.seatRoom(seatRoomRow{challenge: w.acme, name: "Acme table"})
 	mlhRoom := w.seatRoom(seatRoomRow{challenge: w.mlh, name: "MLH table"})
@@ -374,6 +377,7 @@ func TestSeatContextListsTheChallengesTheCallerMayPick(t *testing.T) {
 }
 
 func TestSeatContextTellsWhereJudgingStands(t *testing.T) {
+	t.Parallel()
 	w := newSeatWorld(t)
 	ada, _ := w.checkedInJudge("ada")
 	guest := w.guestAt(w.seatRoom(seatRoomRow{challenge: w.general, name: "Hall"}), "gus")
@@ -402,6 +406,7 @@ func TestSeatContextTellsWhereJudgingStands(t *testing.T) {
 }
 
 func TestSeatContextSubmitsTheJudgesDueDraftsFirst(t *testing.T) {
+	t.Parallel()
 	w := newSeatWorld(t)
 	item := w.rubric("rating", "Impact", true, nil, 0)
 	hall := w.seatRoom(seatRoomRow{challenge: w.general, name: "Hall"})
@@ -442,6 +447,7 @@ func (d seatHookDB) QueryRow(ctx context.Context, sql string, args ...any) pgx.R
 // Nobody can reach the desk of an edition that never existed, and the judge rows of a
 // deleted one go with it, so the edition goes between the desk's reads.
 func TestSeatContextOfAHackathonDeletedMeanwhile(t *testing.T) {
+	t.Parallel()
 	pool, _ := testdb.New(t)
 	var hack string
 	r := newRigOn(t, pool, seatHookDB{DB: pool, before: func(sql string) {
@@ -459,6 +465,7 @@ func TestSeatContextOfAHackathonDeletedMeanwhile(t *testing.T) {
 }
 
 func TestSeatSetGuestName(t *testing.T) {
+	t.Parallel()
 	w := newSeatWorld(t)
 	hall := w.seatRoom(seatRoomRow{challenge: w.general, name: "Hall"})
 	link := w.link(hall)
@@ -537,6 +544,7 @@ func TestSeatSetGuestName(t *testing.T) {
 }
 
 func TestSeatRooms(t *testing.T) {
+	t.Parallel()
 	w := newSeatWorld(t)
 	klaus := w.building("Klaus")
 	zed := w.seatRoom(seatRoomRow{challenge: w.mlhAPI, name: "Zed"})
@@ -592,6 +600,7 @@ func TestSeatRooms(t *testing.T) {
 }
 
 func TestSeatJoinRoom(t *testing.T) {
+	t.Parallel()
 	w := newSeatWorld(t)
 	north := w.seatRoom(seatRoomRow{challenge: w.general, name: "North"})
 	south := w.seatRoom(seatRoomRow{challenge: w.general, name: "South"})
@@ -649,6 +658,7 @@ func TestSeatJoinRoom(t *testing.T) {
 }
 
 func TestSeatLeaveRoom(t *testing.T) {
+	t.Parallel()
 	w := newSeatWorld(t)
 	hall := w.seatRoom(seatRoomRow{challenge: w.general, name: "Hall"})
 
@@ -682,6 +692,7 @@ func TestSeatLeaveRoom(t *testing.T) {
 }
 
 func TestSeatHeartbeat(t *testing.T) {
+	t.Parallel()
 	w := newSeatWorld(t)
 	hall := w.seatRoom(seatRoomRow{challenge: w.general, name: "Hall"})
 	// stale ages the seat, so a fresh one after the call is the call's doing.
@@ -727,6 +738,7 @@ func TestSeatHeartbeat(t *testing.T) {
 }
 
 func TestSeatAnnouncements(t *testing.T) {
+	t.Parallel()
 	w := newSeatWorld(t)
 	roomA := w.seatRoom(seatRoomRow{challenge: w.general, name: "Room A"})
 	roomB := w.seatRoom(seatRoomRow{challenge: w.general, name: "Room B"})
@@ -813,6 +825,7 @@ func TestSeatAnnouncements(t *testing.T) {
 }
 
 func TestSeatItinerary(t *testing.T) {
+	t.Parallel()
 	t.Run("is empty before a schedule is saved, and still asks for a re-balance", func(t *testing.T) {
 		w := newSeatWorld(t)
 		ada, _ := w.checkedInJudge("ada")
@@ -876,6 +889,7 @@ func TestSeatItinerary(t *testing.T) {
 }
 
 func TestSeatActivateRoomLink(t *testing.T) {
+	t.Parallel()
 	w := newSeatWorld(t)
 	hall := w.seatRoom(seatRoomRow{challenge: w.general, name: "Hall"})
 	link := w.link(hall)

@@ -36,6 +36,7 @@ func item(t *testing.T, facts judging.ChecklistFacts, key string) judging.Checkl
 }
 
 func TestBuildChecklist(t *testing.T) {
+	t.Parallel()
 	t.Run("lists every step, in order, done when everything is in place", func(t *testing.T) {
 		items := judging.BuildChecklist(ready())
 		var keys []string
@@ -142,6 +143,7 @@ func TestBuildChecklist(t *testing.T) {
 }
 
 func TestStateChangeProblem(t *testing.T) {
+	t.Parallel()
 	problem := func(from, to string, ratings int32, evaluations bool) string {
 		return judging.StateChangeProblem(from, to, ratings, evaluations)
 	}
@@ -166,6 +168,7 @@ func TestStateChangeProblem(t *testing.T) {
 }
 
 func TestRubricLockReason(t *testing.T) {
+	t.Parallel()
 	if got := judging.RubricLockReason("draft", false, false); got != "" {
 		t.Errorf("editable in draft with nothing saved: %q", got)
 	}
@@ -181,6 +184,7 @@ func TestRubricLockReason(t *testing.T) {
 }
 
 func TestReadChecklistFacts(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t)
 	ctx := t.Context()
 	hackathon := w.hackathon()

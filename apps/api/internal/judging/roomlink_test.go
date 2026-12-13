@@ -35,6 +35,7 @@ func signer(t *testing.T, secret string) *judging.Signer {
 }
 
 func TestRoomLinks(t *testing.T) {
+	t.Parallel()
 	s := signer(t, "test-secret-for-room-links")
 
 	if !s.Verify(link, s.Sign(link)) {
@@ -70,6 +71,7 @@ func TestRoomLinks(t *testing.T) {
 }
 
 func TestGuestTokens(t *testing.T) {
+	t.Parallel()
 	token := judging.NewGuestToken()
 	if !regexp.MustCompile(`^[A-Za-z0-9_-]{43}$`).MatchString(token) {
 		t.Errorf("URL-safe, 43 characters: %s", token)

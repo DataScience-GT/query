@@ -50,6 +50,7 @@ func rated(judge, challenge string, appointment *string, complete bool) judging.
 }
 
 func TestVisibleChallenges(t *testing.T) {
+	t.Parallel()
 	got := judging.VisibleChallenges(itineraryChallenges, []string{"online", "mongo", "mlh", "general", "sponsor", "general"})
 	want := []judging.VisibleChallenge{
 		{ID: "general", Label: "General", Mode: "scheduled", Children: []string{}},
@@ -69,6 +70,7 @@ func TestVisibleChallenges(t *testing.T) {
 }
 
 func TestEvaluationsForAppointment(t *testing.T) {
+	t.Parallel()
 	evaluations := []judging.Evaluation{
 		rated("a", "general", ptr("s1"), true),
 		rated("b", "general", nil, true),
@@ -85,6 +87,7 @@ func TestEvaluationsForAppointment(t *testing.T) {
 }
 
 func TestBuildItinerary(t *testing.T) {
+	t.Parallel()
 	rooms := []judging.ItineraryRoom{
 		itineraryRoom("r1", func(r *judging.ItineraryRoom) { r.Name = "Room 1" }),
 		itineraryRoom("r2", func(r *judging.ItineraryRoom) { r.Name, r.ChallengeID, r.Building = "Room 2", "sponsor", ptr("CULC") }),
@@ -166,6 +169,7 @@ func TestBuildItinerary(t *testing.T) {
 }
 
 func TestGroupFeedback(t *testing.T) {
+	t.Parallel()
 	got := judging.GroupFeedback(
 		[]judging.FeedbackEvaluation{
 			{ID: "e2", ChallengeID: "sponsor", SubmittedAt: minute(40)},

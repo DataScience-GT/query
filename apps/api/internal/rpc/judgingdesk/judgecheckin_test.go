@@ -82,6 +82,7 @@ func (w *checkInWorld) body(method string) string {
 }
 
 func TestEveryDeskWriteIsRefusedBeforeCheckIn(t *testing.T) {
+	t.Parallel()
 	w := newCheckInWorld(t)
 	user, _ := w.member("grace", false)
 
@@ -147,6 +148,7 @@ func contains(list []string, want string) bool {
 }
 
 func TestSavingAGradeBeforeCheckIn(t *testing.T) {
+	t.Parallel()
 	t.Run("is refused for a member staff have not checked in, and writes nothing", func(t *testing.T) {
 		w := newCheckInWorld(t)
 		user, judge := w.member("grace", false)
@@ -176,6 +178,7 @@ func TestSavingAGradeBeforeCheckIn(t *testing.T) {
 }
 
 func TestTheDeskBeforeCheckIn(t *testing.T) {
+	t.Parallel()
 	context := func(w *checkInWorld, user string) *queryv1.JudgingDeskServiceContextResponse {
 		t.Helper()
 		got, err := w.as(user).Context(t.Context(), connect.NewRequest(&queryv1.JudgingDeskServiceContextRequest{HackathonId: w.hack}))
@@ -216,6 +219,7 @@ func TestTheDeskBeforeCheckIn(t *testing.T) {
 
 // A judge at the desk, as staff check them in and out.
 func TestAJudgeAtTheDesk(t *testing.T) {
+	t.Parallel()
 	w := newCheckInWorld(t)
 	user, judge := w.member("ada", false)
 	start := func() error {
@@ -254,6 +258,7 @@ func TestAJudgeAtTheDesk(t *testing.T) {
 
 // A judge who is no longer checked in keeps no seat by a heartbeat.
 func TestAHeartbeatAfterCheckOut(t *testing.T) {
+	t.Parallel()
 	setup := func(t *testing.T) (*checkInWorld, string, string, string) {
 		w := newCheckInWorld(t)
 		user, judge := w.member("ada", true)

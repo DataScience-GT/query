@@ -90,6 +90,7 @@ func newChecker(w *world, srv *httptest.Server) *RepoChecker {
 }
 
 func TestRunRepoCheck(t *testing.T) {
+	t.Parallel()
 	now := at("2026-02-09T00:00:00Z")
 
 	t.Run("records ok, late, no_repo and unreadable per project", func(t *testing.T) {
@@ -331,6 +332,7 @@ func TestRunRepoCheck(t *testing.T) {
 }
 
 func TestRepoCheckIfDue(t *testing.T) {
+	t.Parallel()
 	t0 := at("2026-02-08T20:00:00Z")
 	// enable switches the check on, with judging open.
 	enable := func(w *world, h string) {
@@ -484,6 +486,7 @@ func TestRepoCheckIfDue(t *testing.T) {
 }
 
 func TestConfigureRepoCheck(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t)
 	h := w.repoEdition(0)
 	other := w.repoEntry(h, "kept", "https://github.com/t/kept")
@@ -537,6 +540,7 @@ func TestConfigureRepoCheck(t *testing.T) {
 }
 
 func TestStartNow(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t)
 	h := w.repoEdition(0)
 	w.repoEntry(h, "a", "https://github.com/t/a")

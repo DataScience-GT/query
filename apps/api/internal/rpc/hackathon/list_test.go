@@ -61,6 +61,7 @@ func (e *editions) list(as string, req *queryv1.HackathonServiceListRequest) []*
 }
 
 func TestListShowsThePublicOnlyPublicEditionsThatAreNotStaffOnlyNewestStartFirst(t *testing.T) {
+	t.Parallel()
 	e := newEditions(t)
 	if got := e.names(e.list("", &queryv1.HackathonServiceListRequest{})); !slices.Equal(got, []string{"other", "announced", "open", "done"}) {
 		t.Errorf("got %v", got)
@@ -68,6 +69,7 @@ func TestListShowsThePublicOnlyPublicEditionsThatAreNotStaffOnlyNewestStartFirst
 }
 
 func TestListShowsStaffEveryEditionIncludingHiddenAndDraft(t *testing.T) {
+	t.Parallel()
 	e := newEditions(t)
 	admin := e.staff("admin", "admin")
 	if got := e.names(e.list(admin, &queryv1.HackathonServiceListRequest{})); !slices.Equal(got, []string{"other", "announced", "hidden", "open", "draft", "done"}) {
@@ -76,6 +78,7 @@ func TestListShowsStaffEveryEditionIncludingHiddenAndDraft(t *testing.T) {
 }
 
 func TestListFiltersByStatusForBothAudiences(t *testing.T) {
+	t.Parallel()
 	e := newEditions(t)
 	admin := e.staff("admin", "admin")
 	open, completed := proto.String("open"), proto.String("completed")
@@ -95,6 +98,7 @@ func TestListFiltersByStatusForBothAudiences(t *testing.T) {
 }
 
 func TestListNeverShowsAStaffOnlyStatusToThePublicEvenWhenAskedForIt(t *testing.T) {
+	t.Parallel()
 	e := newEditions(t)
 	admin := e.staff("admin", "admin")
 	draft := proto.String("draft")
@@ -110,6 +114,7 @@ func TestListNeverShowsAStaffOnlyStatusToThePublicEvenWhenAskedForIt(t *testing.
 }
 
 func TestListUpcomingDropsEditionsThatAlreadyStarted(t *testing.T) {
+	t.Parallel()
 	e := newEditions(t)
 	admin := e.staff("admin", "admin")
 	up := proto.Bool(true)
@@ -125,6 +130,7 @@ func TestListUpcomingDropsEditionsThatAlreadyStarted(t *testing.T) {
 }
 
 func TestListCountsOnlyApprovedAndCheckedInParticipantsAsSeatsOnTheSamePage(t *testing.T) {
+	t.Parallel()
 	e := newEditions(t)
 	items := e.list("", &queryv1.HackathonServiceListRequest{})
 	seats := map[string]int32{}
@@ -141,6 +147,7 @@ func TestListCountsOnlyApprovedAndCheckedInParticipantsAsSeatsOnTheSamePage(t *t
 }
 
 func TestListPagesWithoutSplittingEditionsThatShareAStart(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	start := time.Now().Add(500 * day).Truncate(time.Millisecond)
 	var ids []string
@@ -166,6 +173,7 @@ func TestListPagesWithoutSplittingEditionsThatShareAStart(t *testing.T) {
 }
 
 func TestListRefusesALimitOutsideOneToAHundred(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	for _, n := range []int32{0, 101} {
 		_, err := r.as("").List(t.Context(), connect.NewRequest(&queryv1.HackathonServiceListRequest{Limit: proto.Int32(n)}))
@@ -176,6 +184,7 @@ func TestListRefusesALimitOutsideOneToAHundred(t *testing.T) {
 }
 
 func TestListReadsTheRoleTheListAndTheSeatCountsInOneRoundTrip(t *testing.T) {
+	t.Parallel()
 	e := newEditions(t)
 	loner := e.user("loner")
 	items := call(t, e.counted(loner).List, &queryv1.HackathonServiceListRequest{}).Items
@@ -190,6 +199,7 @@ func TestListReadsTheRoleTheListAndTheSeatCountsInOneRoundTrip(t *testing.T) {
 }
 
 func TestListHidesADraftFromANonAdminAndShowsItToAnAdmin(t *testing.T) {
+	t.Parallel()
 	e := newEditions(t)
 	pub := e.list(e.user("loner"), &queryv1.HackathonServiceListRequest{})
 	adm := e.list(e.staff("admin", "admin"), &queryv1.HackathonServiceListRequest{})
@@ -204,6 +214,7 @@ func TestListHidesADraftFromANonAdminAndShowsItToAnAdmin(t *testing.T) {
 // The list is kept for a few seconds under a key per viewer, so one staff read
 // does not warm what the public is served.
 func TestListKeepsAStaffListingApartFromThePublicOne(t *testing.T) {
+	t.Parallel()
 	e := newEditions(t)
 	admin := e.staff("admin", "admin")
 	e.list(admin, &queryv1.HackathonServiceListRequest{})
@@ -213,6 +224,7 @@ func TestListKeepsAStaffListingApartFromThePublicOne(t *testing.T) {
 }
 
 func TestListAllIsEveryEditionWithItsSeatsForStaff(t *testing.T) {
+	t.Parallel()
 	e := newEditions(t)
 	items := call(t, e.as(e.staff("admin", "admin")).ListAll, &queryv1.HackathonServiceListAllRequest{}).Items
 	if got := e.names(items); !slices.Equal(got, []string{"other", "announced", "hidden", "open", "draft", "done"}) {
@@ -224,6 +236,7 @@ func TestListAllIsEveryEditionWithItsSeatsForStaff(t *testing.T) {
 }
 
 func TestGetByIdReturnsTheSeatsHeldByRows(t *testing.T) {
+	t.Parallel()
 	e := newEditions(t)
 	if got := call(t, e.as("").GetById, &queryv1.HackathonServiceGetByIdRequest{Id: e.ids["open"]}); got.CurrentParticipants != 4 || got.Name != "HC open" {
 		t.Errorf("got %v", got)
@@ -233,6 +246,7 @@ func TestGetByIdReturnsTheSeatsHeldByRows(t *testing.T) {
 // A deleted account cascades its registration away, which is the drift that
 // stored counters had. The count follows the rows.
 func TestADeletedUsersRowsLeaveTheSeatCountWithNothingToMaintain(t *testing.T) {
+	t.Parallel()
 	e := newEditions(t)
 	e.exec(`DELETE FROM "user" WHERE id = 'hc-alice'`)
 	if got := call(t, e.as("").GetById, &queryv1.HackathonServiceGetByIdRequest{Id: e.ids["open"]}); got.CurrentParticipants != 3 {
@@ -246,6 +260,7 @@ func TestADeletedUsersRowsLeaveTheSeatCountWithNothingToMaintain(t *testing.T) {
 }
 
 func TestGetByIdDoesNotServeADraftToAnAnonymousBrowser(t *testing.T) {
+	t.Parallel()
 	e := newEditions(t)
 	refused(t, "anonymous", e.as("").GetById, &queryv1.HackathonServiceGetByIdRequest{Id: e.ids["draft"]}, connect.CodeNotFound, "Hackathon not found")
 	refused(t, "signed in", e.as(e.user("plain")).GetById, &queryv1.HackathonServiceGetByIdRequest{Id: e.ids["draft"]}, connect.CodeNotFound, "Hackathon not found")
@@ -255,6 +270,7 @@ func TestGetByIdDoesNotServeADraftToAnAnonymousBrowser(t *testing.T) {
 
 // An edition that is only not public is invite-only: its participants still open the link.
 func TestGetByIdStillServesAnEditionThatIsNotPublic(t *testing.T) {
+	t.Parallel()
 	e := newEditions(t)
 	if got := call(t, e.as("").GetById, &queryv1.HackathonServiceGetByIdRequest{Id: e.ids["hidden"]}); got.Id != e.ids["hidden"] {
 		t.Errorf("got %v", got)
@@ -264,6 +280,7 @@ func TestGetByIdStillServesAnEditionThatIsNotPublic(t *testing.T) {
 // The entry is shared, so visibility is enforced on the way out: one staff
 // lookup must not warm it and serve the unannounced edition to everybody.
 func TestGetByIdDoesNotLetAStaffLookupWarmADraftForThePublic(t *testing.T) {
+	t.Parallel()
 	e := newEditions(t)
 	req := &queryv1.HackathonServiceGetByIdRequest{Id: e.ids["draft"]}
 	if got := call(t, e.as(e.staff("admin", "admin")).GetById, req); got.Status != "draft" {
@@ -273,6 +290,7 @@ func TestGetByIdDoesNotLetAStaffLookupWarmADraftForThePublic(t *testing.T) {
 }
 
 func TestGetByIdKeepsAnEditionForAFewSecondsAndAWriteEvictsIt(t *testing.T) {
+	t.Parallel()
 	e := newEditions(t)
 	req := &queryv1.HackathonServiceGetByIdRequest{Id: e.ids["open"]}
 	call(t, e.as("").GetById, req)
@@ -289,6 +307,7 @@ func TestGetByIdKeepsAnEditionForAFewSecondsAndAWriteEvictsIt(t *testing.T) {
 // The portal links with the slug of the name, and old admin links carried the
 // name percent-encoded.
 func TestGetByIdResolvesAnEditionFromWhatThePortalLinksWith(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	id := r.id(`INSERT INTO hackathon (name, start_date, end_date, status) VALUES ('Hacklytics: Digital Bloom', now(), now() + interval '1 day', 'announced') RETURNING id`)
 	for _, c := range []struct{ what, link string }{
@@ -309,6 +328,7 @@ func TestGetByIdResolvesAnEditionFromWhatThePortalLinksWith(t *testing.T) {
 
 // An exact name is one key lookup, never a scan of every name.
 func TestGetByIdAnswersAnExactNameWithoutScanning(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	r.id(`INSERT INTO hackathon (name, start_date, end_date, status) VALUES ('Hacklytics: Digital Bloom', now(), now() + interval '1 day', 'announced') RETURNING id`)
 	got := call(t, r.counted("").GetById, &queryv1.HackathonServiceGetByIdRequest{Id: "Hacklytics: Digital Bloom"})
@@ -320,6 +340,7 @@ func TestGetByIdAnswersAnExactNameWithoutScanning(t *testing.T) {
 // The name that looks like another edition's slug does not take it over: the
 // exact name wins, then the slug.
 func TestGetByIdPrefersTheExactNameToAnotherEditionsSlug(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	a := r.id(`INSERT INTO hackathon (name, start_date, end_date, status) VALUES ('hack-a', now(), now() + interval '1 day', 'open') RETURNING id`)
 	r.id(`INSERT INTO hackathon (name, start_date, end_date, status) VALUES ('Hack A', now(), now() + interval '1 day', 'open') RETURNING id`)

@@ -15,6 +15,7 @@ import (
 )
 
 func TestPlanImport(t *testing.T) {
+	t.Parallel()
 	quiet := ImportFacts{}
 	const name = "Hacklytics 2027"
 	refusalOf := func(mode string, facts ImportFacts, typed *string) *connect.Error {
@@ -87,6 +88,7 @@ func TestPlanImport(t *testing.T) {
 }
 
 func TestPortalLabels(t *testing.T) {
+	t.Parallel()
 	t.Run("joins tracks, challenges and CreateX, without NONE or repeats", func(t *testing.T) {
 		got := PortalLabels(PortalProject{
 			Tracks: []string{"Healthcare", "NONE", " Finance "}, Challenges: []string{"MLH_MONGODB", "healthcare", ""}, IsCreateX: ptr(true),
@@ -103,6 +105,7 @@ func TestPortalLabels(t *testing.T) {
 }
 
 func TestFileTag(t *testing.T) {
+	t.Parallel()
 	csv := "Project Title,Submitter Email\nTidewater,priya@gatech.edu\n"
 	tag := FileTag(csv)
 	if !regexp.MustCompile(`^[0-9a-f]{12}$`).MatchString(tag) {
@@ -121,6 +124,7 @@ func importOf(h, csv, mode string, typed *string) ImportInput {
 }
 
 func TestImportDevpostTheFixture(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t)
 	w.user("organiser")
 	h := w.hackathon()
@@ -197,6 +201,7 @@ const smallExport = "Project Title,Submission Url,Project Status,Project Created
 	"Tidewater,https://devpost.com/software/tidewater,Submitted,2027-02-07 20:15:00,2027-02-08 09:41:07,Priya,Raman,priya@gatech.edu,0,Best Use of Snowflake\n"
 
 func TestImportDevpostRefusals(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t)
 	w.user("organiser")
 	h := w.hackathon()
@@ -227,6 +232,7 @@ func TestImportDevpostRefusals(t *testing.T) {
 }
 
 func TestImportDevpostModes(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t)
 	w.user("organiser")
 	h := w.hackathon()
@@ -275,6 +281,7 @@ func TestImportDevpostModes(t *testing.T) {
 }
 
 func TestPromoteSubmissions(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t)
 	for _, id := range []string{"ada", "bo", "cy", "di"} {
 		w.user(id)

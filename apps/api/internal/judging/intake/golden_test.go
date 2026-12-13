@@ -50,6 +50,7 @@ var golden = func() (g struct {
 }()
 
 func TestURLsSpelledAsTheTypeScriptSpellsThem(t *testing.T) {
+	t.Parallel()
 	str := func(s *string) string {
 		if s == nil {
 			return "<none>"
@@ -70,6 +71,7 @@ func TestURLsSpelledAsTheTypeScriptSpellsThem(t *testing.T) {
 }
 
 func TestDevpostDatesAsTheTypeScriptReadsThem(t *testing.T) {
+	t.Parallel()
 	for _, c := range golden.Dates {
 		got := ParseDevpostDate(c.Input)
 		switch {
@@ -84,6 +86,7 @@ func TestDevpostDatesAsTheTypeScriptReadsThem(t *testing.T) {
 }
 
 func TestNumbersAsTheTypeScriptReadsThem(t *testing.T) {
+	t.Parallel()
 	for _, c := range golden.Numbers {
 		got := jsNumber(c.Input)
 		if finite := !math.IsInf(got, 0) && !math.IsNaN(got); finite != c.Finite || (finite && got != *c.Value) || isInteger(got) != c.Integer {
@@ -93,6 +96,7 @@ func TestNumbersAsTheTypeScriptReadsThem(t *testing.T) {
 }
 
 func TestCaseAndSpacingAsTheTypeScriptHasThem(t *testing.T) {
+	t.Parallel()
 	for _, c := range golden.Lowers {
 		if got := lower(c.Input); got != c.Lower {
 			t.Errorf("lower(%q) = %q; TypeScript gave %q", c.Input, got, c.Lower)
@@ -114,6 +118,7 @@ func TestCaseAndSpacingAsTheTypeScriptHasThem(t *testing.T) {
 }
 
 func TestFileTagIsTheTypeScriptsTag(t *testing.T) {
+	t.Parallel()
 	for _, c := range golden.Tags {
 		if got := FileTag(c.Input); got != c.Tag {
 			t.Errorf("FileTag(%.20q) = %s; TypeScript gave %s", c.Input, got, c.Tag)
@@ -124,6 +129,7 @@ func TestFileTagIsTheTypeScriptsTag(t *testing.T) {
 // The export the TypeScript read from devpost_fixture.csv, project by project: the
 // same projects, members, labels and rejections, with the same reasons.
 func TestFixtureReadsAsTheTypeScriptReadsIt(t *testing.T) {
+	t.Parallel()
 	csv, err := os.ReadFile("testdata/devpost_fixture.csv")
 	if err != nil {
 		t.Fatal(err)

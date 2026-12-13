@@ -71,6 +71,7 @@ func (w *reopenWorld) left() (evaluations, drafts, placings int) {
 }
 
 func TestReopenGradeDeletesTheEvaluationAndEveryDraftForTheProjectAndChallenge(t *testing.T) {
+	t.Parallel()
 	w := newReopenWorld(t)
 	w.organiser("admin_user")
 
@@ -91,6 +92,7 @@ func TestReopenGradeDeletesTheEvaluationAndEveryDraftForTheProjectAndChallenge(t
 }
 
 func TestReopenGradeDeletesAnEvaluationWithNoDraftBesideIt(t *testing.T) {
+	t.Parallel()
 	w := newReopenWorld(t)
 	w.organiser("admin_user")
 	w.exec(`DELETE FROM judging_evaluation_draft WHERE hackathon_id = $1`, w.a)
@@ -105,6 +107,7 @@ func TestReopenGradeDeletesAnEvaluationWithNoDraftBesideIt(t *testing.T) {
 }
 
 func TestReopenGradeTakesTheDraftsAndTheProjectsGradingLockBeforeItDeletes(t *testing.T) {
+	t.Parallel()
 	w := newReopenWorld(t)
 	w.organiser("admin_user")
 
@@ -140,6 +143,7 @@ func TestReopenGradeTakesTheDraftsAndTheProjectsGradingLockBeforeItDeletes(t *te
 }
 
 func TestReopenGradeWaitsForTheDraftsTheDeadlineSubmissionHolds(t *testing.T) {
+	t.Parallel()
 	w := newReopenWorld(t)
 	w.organiser("admin_user")
 
@@ -170,6 +174,7 @@ func TestReopenGradeWaitsForTheDraftsTheDeadlineSubmissionHolds(t *testing.T) {
 }
 
 func TestReopenGradeClearsTheEditionsDraftPlacingsAndNoOthers(t *testing.T) {
+	t.Parallel()
 	w := newReopenWorld(t)
 	w.organiser("admin_user")
 	if _, err := w.reopen(w.eval); err != nil {
@@ -185,6 +190,7 @@ func TestReopenGradeClearsTheEditionsDraftPlacingsAndNoOthers(t *testing.T) {
 }
 
 func TestReopenGradeReportsNoneClearedWhenResultsWereNeverComputed(t *testing.T) {
+	t.Parallel()
 	w := newReopenWorld(t)
 	w.organiser("admin_user")
 	w.exec(`DELETE FROM judging_placement`)
@@ -198,6 +204,7 @@ func TestReopenGradeReportsNoneClearedWhenResultsWereNeverComputed(t *testing.T)
 }
 
 func TestReopenGradeRefusesOnceResultsArePublishedAndDeletesNothing(t *testing.T) {
+	t.Parallel()
 	w := newReopenWorld(t)
 	w.organiser("admin_user")
 	w.exec(`UPDATE judging_placement SET published_at = now() WHERE hackathon_id = $1 AND scope = 'overall'`, w.a)
@@ -213,6 +220,7 @@ func TestReopenGradeRefusesOnceResultsArePublishedAndDeletesNothing(t *testing.T
 }
 
 func TestReopenGradeReadsPublishedFromThePlacingsOfThisEditionOnly(t *testing.T) {
+	t.Parallel()
 	w := newReopenWorld(t)
 	w.organiser("admin_user")
 	w.exec(`UPDATE judging_placement SET published_at = now() WHERE hackathon_id = $1`, w.b)
@@ -222,6 +230,7 @@ func TestReopenGradeReadsPublishedFromThePlacingsOfThisEditionOnly(t *testing.T)
 }
 
 func TestReopenGradeIsAllowedWhileJudgingIsClosed(t *testing.T) {
+	t.Parallel()
 	w := newReopenWorld(t)
 	w.organiser("admin_user")
 	w.exec(`UPDATE judging_config SET state = 'closed' WHERE hackathon_id = $1`, w.a)
@@ -231,6 +240,7 @@ func TestReopenGradeIsAllowedWhileJudgingIsClosed(t *testing.T) {
 }
 
 func TestReopenGradeDoesNotReachAnEvaluationOfAnotherEditionOrOneThatIsGone(t *testing.T) {
+	t.Parallel()
 	w := newReopenWorld(t)
 	w.organiser("admin_user")
 	const gone = "That evaluation is gone. Refresh the list."
@@ -245,6 +255,7 @@ func TestReopenGradeDoesNotReachAnEvaluationOfAnotherEditionOrOneThatIsGone(t *t
 }
 
 func TestReopenGradeIsAuditedAsACriticalActionWithWhatWasDeleted(t *testing.T) {
+	t.Parallel()
 	w := newReopenWorld(t)
 	w.organiser("admin_user")
 	if _, err := w.reopen(w.eval); err != nil {
@@ -266,6 +277,7 @@ func TestReopenGradeIsAuditedAsACriticalActionWithWhatWasDeleted(t *testing.T) {
 }
 
 func TestReopenGradeIsForAdminsOnly(t *testing.T) {
+	t.Parallel()
 	w := newReopenWorld(t)
 	rpctest.User(t, w.pool, "hacker_user")
 	for _, c := range []queryv1connect.JudgingAdminServiceClient{w.as("hacker_user"), w.staff("qa_user", "bug_tester")} {
@@ -280,6 +292,7 @@ func TestReopenGradeIsForAdminsOnly(t *testing.T) {
 }
 
 func TestReopenGradeRejectsIdsThatAreNotUUIDs(t *testing.T) {
+	t.Parallel()
 	w := newReopenWorld(t)
 	w.organiser("admin_user")
 	_, err := w.reopen("not-a-uuid")
@@ -290,6 +303,7 @@ func TestReopenGradeRejectsIdsThatAreNotUUIDs(t *testing.T) {
 
 // What goes with an evaluation: its ratings, responses and revisions, by cascade.
 func TestReopenGradeTakesTheRatingsResponsesAndRevisionsWithTheEvaluation(t *testing.T) {
+	t.Parallel()
 	w := newReopenWorld(t)
 	w.organiser("admin_user")
 	item := w.ratingItem(w.a, "Craft", 0)

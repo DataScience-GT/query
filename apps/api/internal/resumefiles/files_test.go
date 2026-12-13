@@ -81,6 +81,7 @@ var validPDF = minimalPDF()
 var framedGarbage = []byte("%PDF-1.4\n1 0 obj\n<< /Foo /Bar >>\nendobj\nstartxref\n9\n%%EOF\n")
 
 func TestReadableParsesTheFile(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct {
 		pdf  []byte
 		want bool
@@ -129,6 +130,7 @@ func call(t *testing.T, h func(http.ResponseWriter, *http.Request), method, toke
 }
 
 func TestUploadChecksWhoAndWhat(t *testing.T) {
+	t.Parallel()
 	f, store := setup(t, true)
 	if rec := call(t, f.Upload, http.MethodPost, "", validPDF); rec.Code != 401 {
 		t.Fatalf("anonymous: %d", rec.Code)
@@ -163,6 +165,7 @@ func TestUploadChecksWhoAndWhat(t *testing.T) {
 }
 
 func TestUploadIsRateLimited(t *testing.T) {
+	t.Parallel()
 	f, _ := setup(t, true)
 	var last int
 	for range 7 {
@@ -174,6 +177,7 @@ func TestUploadIsRateLimited(t *testing.T) {
 }
 
 func TestWithoutABucketUploadIs503(t *testing.T) {
+	t.Parallel()
 	f, _ := setup(t, false)
 	if rec := call(t, f.Upload, http.MethodPost, "ada-token", validPDF); rec.Code != 503 {
 		t.Fatalf("%d", rec.Code)
@@ -186,6 +190,7 @@ func download(t *testing.T, f *Files, token, id string) *httptest.ResponseRecord
 }
 
 func TestDownloadAuthorization(t *testing.T) {
+	t.Parallel()
 	f, _ := setup(t, true)
 	call(t, f.Upload, http.MethodPost, "ada-token", validPDF)
 
@@ -212,6 +217,7 @@ func TestDownloadAuthorization(t *testing.T) {
 }
 
 func TestDeleteRemovesRowAndObject(t *testing.T) {
+	t.Parallel()
 	f, store := setup(t, true)
 	call(t, f.Upload, http.MethodPost, "ada-token", validPDF)
 	if rec := call(t, f.Delete, http.MethodDelete, "", nil); rec.Code != 401 {
@@ -229,6 +235,7 @@ func TestDeleteRemovesRowAndObject(t *testing.T) {
 }
 
 func TestBookIsStaffOnlyAndCountsPeople(t *testing.T) {
+	t.Parallel()
 	f, _ := setup(t, true)
 	call(t, f.Upload, http.MethodPost, "ada-token", validPDF)
 	call(t, f.Upload, http.MethodPost, "bob-token", validPDF)
@@ -272,6 +279,7 @@ func TestBookIsStaffOnlyAndCountsPeople(t *testing.T) {
 }
 
 func TestBookIsRateLimited(t *testing.T) {
+	t.Parallel()
 	f, _ := setup(t, true)
 	var last int
 	for range 11 {
@@ -283,6 +291,7 @@ func TestBookIsRateLimited(t *testing.T) {
 }
 
 func TestNames(t *testing.T) {
+	t.Parallel()
 	if got := resumeFileName("  Ada/../Lovelace<>  "); got != "Ada..Lovelace.pdf" {
 		t.Errorf("sanitised: %q", got)
 	}
@@ -380,6 +389,7 @@ func inflatingPDF(t *testing.T, streams, mib int) []byte {
 }
 
 func TestReadableBoundsWhatAStreamMayInflateTo(t *testing.T) {
+	t.Parallel()
 	// 40 MiB in one stream: over the per-stream limit.
 	assertRejectedWithBoundedHeap(t, inflatingPDF(t, 1, 40))
 }
@@ -432,6 +442,7 @@ func assertRejectedWithBoundedHeap(t *testing.T, pdf []byte) {
 }
 
 func TestReadableGivesUpWhileWaitingForASlot(t *testing.T) {
+	t.Parallel()
 	for range cap(parseSlots) {
 		parseSlots <- struct{}{}
 	}
@@ -467,6 +478,7 @@ func TestWithinBudgetStopsANestedStreamBomb(t *testing.T) {
 }
 
 func TestWithinBudgetStopsWhenTheRequestIsOver(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	var z bytes.Buffer
@@ -479,6 +491,7 @@ func TestWithinBudgetStopsWhenTheRequestIsOver(t *testing.T) {
 }
 
 func TestWithinBudgetRefusesWhatItCannotCount(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		pdf string
 		ok  bool

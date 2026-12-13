@@ -95,6 +95,7 @@ func readSolution(value any, fingerprint string) (Solution, error) {
 }
 
 func TestCPSATProblem(t *testing.T) {
+	t.Parallel()
 	t.Run("writes the file cpsat.py reads, rooms marked by their challenge", func(t *testing.T) {
 		problem := CPSATProblem(bridgePlan, "fp-test", nil, nil)
 		if problem.Format != "query-judging-schedule-problem" || problem.Version != 1 || problem.Fingerprint != "fp-test" ||
@@ -126,6 +127,7 @@ func TestCPSATProblem(t *testing.T) {
 }
 
 func TestReadCPSATSolution(t *testing.T) {
+	t.Parallel()
 	t.Run("accepts what the script wrote and scores it by the portal's rules", func(t *testing.T) {
 		got, err := readSolution(bridgeSolution(), "fp-test")
 		if err != nil || got.Status != "optimal" || got.Relaxed || got.Score != (PlanScore{2, 0, 4, 0, -2}) {
@@ -236,6 +238,7 @@ func readJudged(value any, now []JudgeInput) (Solution, error) {
 }
 
 func TestCPSATProblemWithJudges(t *testing.T) {
+	t.Parallel()
 	t.Run("lists the judges with their run limit", func(t *testing.T) {
 		problem := CPSATProblem(bridgePlan, "fp-test", nil, bridgeJudges)
 		want := `[{"id":"m1","kind":"member","challengeIds":["general","sp1"],"roomId":null,"maxConsecutive":4},` +
@@ -273,6 +276,7 @@ func TestCPSATProblemWithJudges(t *testing.T) {
 }
 
 func TestReadCPSATSolutionWithJudges(t *testing.T) {
+	t.Parallel()
 	t.Run("takes the judges the script chose, once they pass the rules", func(t *testing.T) {
 		got, err := readJudged(judgedSolution(), bridgeJudges)
 		if err != nil || got.Judging.Source != SourceCPSAT || !slices.Equal(got.Judging.Assignments, judgedAssignments) {
@@ -327,6 +331,7 @@ func TestReadCPSATSolutionWithJudges(t *testing.T) {
 }
 
 func TestAssigningJudgesToAScheduleAlreadyMade(t *testing.T) {
+	t.Parallel()
 	keep := []JudgeAssignment{judgeRow("c", "general", "m1")}
 	problem := CPSATAssignmentProblem(bridgePlan, judgedPlacements, bridgeJudges, keep)
 	answer := func(over map[string]any) string {

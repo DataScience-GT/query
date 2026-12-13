@@ -14,6 +14,7 @@ import (
 )
 
 func TestUniqueAddresses(t *testing.T) {
+	t.Parallel()
 	got := judging.UniqueAddresses([]judging.MemberAddress{
 		{Listed: "ada@devpost.example", Account: ptr("ada@gatech.edu")},
 		{Listed: "grace@devpost.example"},
@@ -77,6 +78,7 @@ func recipients(o *mailtest.Outbox) []string {
 }
 
 func TestNotifyItineraryPosted(t *testing.T) {
+	t.Parallel()
 	_, hackathon, outbox, n := noticeWorld(t)
 	n.ItineraryPosted(t.Context(), hackathon)
 
@@ -92,6 +94,7 @@ func TestNotifyItineraryPosted(t *testing.T) {
 }
 
 func TestNotifyResultsPublished(t *testing.T) {
+	t.Parallel()
 	_, hackathon, outbox, n := noticeWorld(t)
 	n.ResultsPublished(t.Context(), hackathon)
 
@@ -112,6 +115,7 @@ func TestNotifyResultsPublished(t *testing.T) {
 }
 
 func TestNoticesGoOnPastABouncedAddress(t *testing.T) {
+	t.Parallel()
 	_, hackathon, outbox, n := noticeWorld(t)
 	outbox.Fail = func(e mail.Email) error {
 		if strings.HasPrefix(e.To, "ada@") {
@@ -126,6 +130,7 @@ func TestNoticesGoOnPastABouncedAddress(t *testing.T) {
 }
 
 func TestNoticesForAMissingEditionSendNothing(t *testing.T) {
+	t.Parallel()
 	_, _, outbox, n := noticeWorld(t)
 	n.ItineraryPosted(t.Context(), "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b")
 	n.ResultsPublished(t.Context(), "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b")
@@ -135,6 +140,7 @@ func TestNoticesForAMissingEditionSendNothing(t *testing.T) {
 }
 
 func TestResultsPublishedBefore(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t)
 	hackathon := w.hackathon()
 	if before, err := judging.ResultsPublishedBefore(t.Context(), w.pool, hackathon); err != nil || before {

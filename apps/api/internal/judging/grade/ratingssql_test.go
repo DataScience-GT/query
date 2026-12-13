@@ -14,6 +14,7 @@ import (
 // often leaves. The counts organisers and hackers read are this rule in SQL, and none reads
 // the judge's own "submitted whole" flag. These run it on real rows.
 func TestHoldsEveryRating(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t)
 	challenge := w.challenge("General", "unscheduled", true, nil)
 	entry := w.entry("Tidewater", challenge)

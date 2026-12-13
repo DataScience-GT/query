@@ -119,6 +119,7 @@ func onceAt(rec *recorder, texts ...string) int {
 }
 
 func TestOnceSaveDraftAProjectIsGradedOnce(t *testing.T) {
+	t.Parallel()
 	t.Run("saves a draft of a project nobody has, after taking the grading lock", func(t *testing.T) {
 		w, rec := newOnceRecordedWorld(t)
 		rec.reset()
@@ -201,6 +202,7 @@ func TestOnceSaveDraftAProjectIsGradedOnce(t *testing.T) {
 }
 
 func TestOnceSubmitAProjectIsGradedOnce(t *testing.T) {
+	t.Parallel()
 	t.Run("submits a project nobody has graded, after taking the grading lock", func(t *testing.T) {
 		w, rec := newOnceRecordedWorld(t)
 		rec.reset()
@@ -263,6 +265,7 @@ func TestOnceSubmitAProjectIsGradedOnce(t *testing.T) {
 }
 
 func TestOnceAJudgeOnAProjectsTeam(t *testing.T) {
+	t.Parallel()
 	refusedEverywhere := func(t *testing.T, w *onceWorld) {
 		t.Helper()
 		_, err := w.as(w.meUser).StartGrading(t.Context(), connect.NewRequest(&queryv1.JudgingDeskServiceStartGradingRequest{
@@ -321,6 +324,7 @@ func onceGradings(list *queryv1.JudgingDeskServiceProjectsResponse) []string {
 }
 
 func TestOnceProjectsEachProjectsGradingState(t *testing.T) {
+	t.Parallel()
 	// Beside the open project: Alpha another judge graded, Bravo another judge is
 	// grading, Charlie the judge graded, and Delta has a draft of another judge's left
 	// alone.
@@ -440,6 +444,7 @@ func TestOnceProjectsEachProjectsGradingState(t *testing.T) {
 }
 
 func TestOnceDeliberationAddWhatCanGoOnAShortlist(t *testing.T) {
+	t.Parallel()
 	w := newOnceWorld(t)
 	section := w.id(`INSERT INTO judging_deliberation_section (judge_id, title) VALUES ($1, 'Top') RETURNING id`, w.me)
 	add := func(entry string) error {
@@ -481,6 +486,7 @@ func TestOnceDeliberationAddWhatCanGoOnAShortlist(t *testing.T) {
 }
 
 func TestOnceProjectWhetherTheJudgeMayWrite(t *testing.T) {
+	t.Parallel()
 	t.Run("is open to write on a project nobody has", func(t *testing.T) {
 		sheet := newOnceWorld(t).sheet()
 		if sheet.Grading != "open" || !sheet.Access.CanEdit || sheet.Access.Reason != nil || sheet.Access.GradedElsewhere {

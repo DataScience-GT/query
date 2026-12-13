@@ -4,6 +4,7 @@ package judging
 import "testing"
 
 func TestRoomLinksMatchTheTypeScript(t *testing.T) {
+	t.Parallel()
 	for _, c := range golden.Links {
 		s, err := NewSigner(c.Secret)
 		if err != nil {
@@ -22,6 +23,7 @@ func TestRoomLinksMatchTheTypeScript(t *testing.T) {
 }
 
 func TestGuestTokenHashesMatchTheTypeScript(t *testing.T) {
+	t.Parallel()
 	for _, c := range golden.GuestTokens {
 		if got := HashGuestToken(c.Token); got != c.Hash {
 			t.Errorf("HashGuestToken(%q): got %s, want %s", c.Token, got, c.Hash)

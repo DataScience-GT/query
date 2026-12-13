@@ -260,6 +260,7 @@ func loadGolden(t testing.TB, file string) goldenFile {
 }
 
 func TestGoldenSolver(t *testing.T) {
+	t.Parallel()
 	for _, file := range goldenFiles(t) {
 		for i, c := range loadGolden(t, file).Solver {
 			result, err := AamoghCPSolver(c.Inputs.inputs())
@@ -290,6 +291,7 @@ func TestGoldenSolver(t *testing.T) {
 }
 
 func TestGoldenRules(t *testing.T) {
+	t.Parallel()
 	for _, file := range goldenFiles(t) {
 		for i, c := range loadGolden(t, file).Rules {
 			in, placements := c.Inputs.inputs(), placementsOf(c.Placements)
@@ -311,6 +313,7 @@ func TestGoldenRules(t *testing.T) {
 }
 
 func TestGoldenMoves(t *testing.T) {
+	t.Parallel()
 	for _, file := range goldenFiles(t) {
 		for i, c := range loadGolden(t, file).Moves {
 			req := MoveRequest{
@@ -346,6 +349,7 @@ func TestGoldenMoves(t *testing.T) {
 }
 
 func TestGoldenSlots(t *testing.T) {
+	t.Parallel()
 	for _, file := range goldenFiles(t) {
 		for i, c := range loadGolden(t, file).Slots {
 			timing := c.Timing.timing()
@@ -383,6 +387,7 @@ func TestGoldenSlots(t *testing.T) {
 }
 
 func TestGoldenInputs(t *testing.T) {
+	t.Parallel()
 	for _, file := range goldenFiles(t) {
 		for i, c := range loadGolden(t, file).Inputs {
 			var challenges []dbq.JudgingChallenge

@@ -168,6 +168,7 @@ func fakeRunner(t *testing.T, directives string, second time.Duration) (*Runner,
 }
 
 func TestRunnerAvailable(t *testing.T) {
+	t.Parallel()
 	t.Run("needs JUDGING_CPSAT_PYTHON", func(t *testing.T) {
 		script := filepath.Join(t.TempDir(), "fake.script")
 		if err := os.WriteFile(script, nil, 0o600); err != nil {
@@ -474,6 +475,7 @@ var printed = text(map[string]any{
 })
 
 func TestRunnerOnTheService(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	t.Run("is available with only the URL, and ignores one it cannot use", func(t *testing.T) {
@@ -728,6 +730,7 @@ func realRunner(t *testing.T) *Runner {
 }
 
 func TestRealCPSATSolvesTheBundledExample(t *testing.T) {
+	t.Parallel()
 	r := realRunner(t)
 	example, in := exampleProblem(t)
 	run := r.Run(context.Background(), example, 5)
@@ -740,6 +743,7 @@ func TestRealCPSATSolvesTheBundledExample(t *testing.T) {
 }
 
 func TestRealCPSATAssignsJudgesToTheBundledExample(t *testing.T) {
+	t.Parallel()
 	r := realRunner(t)
 	example, in := exampleProblem(t)
 	fingerprint := example.Fingerprint
@@ -779,6 +783,7 @@ func TestRealCPSATAssignsJudgesToTheBundledExample(t *testing.T) {
 }
 
 func TestOriginOf(t *testing.T) {
+	t.Parallel()
 	// is what URL.origin is: the scheme and host, without a default port or a path
 	for in, want := range map[string]string{
 		"https://cpsat-abc123-uk.a.run.app":       "https://cpsat-abc123-uk.a.run.app",

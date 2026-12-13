@@ -11,6 +11,7 @@ import (
 )
 
 func TestAnnouncements(t *testing.T) {
+	t.Parallel()
 	w := newRoomWorld(t)
 	room, _ := w.createRoom("Room 1")
 	set := func(req *queryv1.JudgingAdminServiceSetAnnouncementRequest) (*queryv1.JudgingAdminServiceSetAnnouncementResponse, error) {

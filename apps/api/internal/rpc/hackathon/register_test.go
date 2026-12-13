@@ -21,6 +21,7 @@ func (r *rig) openEdition(tag string) string {
 }
 
 func TestRegisterRefusesAnEditionThatIsNotOpen(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	u := r.user("a")
 	for _, st := range []string{"draft", "announced", "closed", "in_progress", "completed"} {
@@ -31,6 +32,7 @@ func TestRegisterRefusesAnEditionThatIsNotOpen(t *testing.T) {
 }
 
 func TestRegisterTakesAnApplicationAsPendingAndWritesTheAnswers(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.openEdition("open")
 	u := r.user("a")
@@ -62,6 +64,7 @@ func TestRegisterTakesAnApplicationAsPendingAndWritesTheAnswers(t *testing.T) {
 }
 
 func TestRegisterAcceptsAnApplicationWithNoRamadanAnswerAndStoresNone(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.openEdition("ramadan")
 	in := application(h)
@@ -73,6 +76,7 @@ func TestRegisterAcceptsAnApplicationWithNoRamadanAnswerAndStoresNone(t *testing
 }
 
 func TestRegisterRefusesARamadanAnswerOutsideTheOfferedChoices(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	in := application(r.openEdition("ramadan-bad"))
 	in.RamadanFasting = proto.String("Maybe")
@@ -84,6 +88,7 @@ func TestRegisterRefusesARamadanAnswerOutsideTheOfferedChoices(t *testing.T) {
 // An answer is trimmed before it is judged, so blanks are not an answer, and the
 // message is the one the form shows.
 func TestRegisterRequiresEachEssayAnswer(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.openEdition("essays")
 	u := r.as(r.user("a"))
@@ -106,6 +111,7 @@ func TestRegisterRequiresEachEssayAnswer(t *testing.T) {
 }
 
 func TestRegisterHoldsTheTrimmedAnswersToTheirLimits(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.openEdition("limits")
 	u := r.as(r.user("a"))
@@ -133,6 +139,7 @@ func TestRegisterHoldsTheTrimmedAnswersToTheirLimits(t *testing.T) {
 }
 
 func TestRegisterRefusesAnExcitementOutsideOneToTen(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.openEdition("excited")
 	u := r.as(r.user("a"))
@@ -148,6 +155,7 @@ func TestRegisterRefusesAnExcitementOutsideOneToTen(t *testing.T) {
 // The graduation year is relative to now: a fixed range would accept years
 // already past and start refusing real students later.
 func TestRegisterHoldsTheGraduationYearToTheYearsAroundNow(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	r.svc.Now = func() time.Time { return time.Date(2027, 1, 10, 15, 0, 0, 0, time.UTC) }
 	h := r.edition("grad", "open", 7*day)
@@ -171,6 +179,7 @@ func TestRegisterHoldsTheGraduationYearToTheYearsAroundNow(t *testing.T) {
 }
 
 func TestRegisterRefusesASecondRegistrationFromTheSameUser(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.openEdition("twice")
 	u := r.as(r.user("a"))
@@ -181,6 +190,7 @@ func TestRegisterRefusesASecondRegistrationFromTheSameUser(t *testing.T) {
 // The unlocked read cannot stop a form that is submitted twice at once; the
 // unique index does, and it is reported as the same refusal, not as a fault.
 func TestRegisterReportsADoubleSubmittedFormAsAlreadyRegistered(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.openEdition("race")
 	u := r.as(r.user("a"))
@@ -204,6 +214,7 @@ func TestRegisterReportsADoubleSubmittedFormAsAlreadyRegistered(t *testing.T) {
 }
 
 func TestRegisterRefusesAfterTheDeadline(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.openEdition("late")
 	r.exec(`UPDATE hackathon SET registration_deadline = now() - interval '1 day' WHERE id = $1`, h)
@@ -214,6 +225,7 @@ func TestRegisterRefusesAfterTheDeadline(t *testing.T) {
 // applications, and the seat is enforced when an organiser accepts. So two people
 // racing for the last seat both get in, and the seat count is untouched.
 func TestRegisterTakesAnApplicationWhenEverySeatIsTaken(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.openEdition("full")
 	r.exec(`UPDATE hackathon SET max_participants = 1 WHERE id = $1`, h)
@@ -240,6 +252,7 @@ func TestRegisterTakesAnApplicationWhenEverySeatIsTaken(t *testing.T) {
 // The mirror of a judge being refused who registered: an approved judge who also
 // competed could grade their own team.
 func TestRegisterRefusesSomeoneWhoIsAJudgeForTheEdition(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.openEdition("judge")
 	u := r.user("judge")
@@ -252,6 +265,7 @@ func TestRegisterRefusesSomeoneWhoIsAJudgeForTheEdition(t *testing.T) {
 
 // A membership is annual and edition-independent, so it is keyed on the person.
 func TestRegisterLinksTheMemberRowOfTheApplicant(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.openEdition("member")
 	u := r.user("member")
@@ -263,6 +277,7 @@ func TestRegisterLinksTheMemberRowOfTheApplicant(t *testing.T) {
 }
 
 func TestRegisterNeedsAResumeLinkOrAnUpload(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.openEdition("resume")
 	u := r.user("a")
@@ -282,6 +297,7 @@ func TestRegisterNeedsAResumeLinkOrAnUpload(t *testing.T) {
 
 // These links are rendered as hrefs for staff, and z.string().url() accepts any scheme.
 func TestRegisterRefusesLinksThatAreNotWebLinks(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.openEdition("links")
 	u := r.as(r.user("a"))
@@ -319,6 +335,7 @@ func TestRegisterRefusesLinksThatAreNotWebLinks(t *testing.T) {
 }
 
 func TestRegisterAcceptsWebLinksAndEmptyStrings(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.openEdition("weblinks")
 	in := application(h)
@@ -330,6 +347,7 @@ func TestRegisterAcceptsWebLinksAndEmptyStrings(t *testing.T) {
 }
 
 func TestRegisterRequiresTheThreeConsentsAndTheYesNoAnswers(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.openEdition("consent")
 	u := r.as(r.user("a"))
@@ -356,6 +374,7 @@ func TestRegisterRequiresTheThreeConsentsAndTheYesNoAnswers(t *testing.T) {
 }
 
 func TestRegisterNamesTheIdWhenItIsNotOne(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	in := application("not-a-uuid")
 	_, err := r.as(r.user("a")).Register(t.Context(), connect.NewRequest(in))
@@ -366,6 +385,7 @@ func TestRegisterNamesTheIdWhenItIsNotOne(t *testing.T) {
 
 // Submitted, so the draft has done its job.
 func TestRegisterClearsTheDraftInTheSameWrite(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.openEdition("draft")
 	u := r.user("a")
@@ -378,6 +398,7 @@ func TestRegisterClearsTheDraftInTheSameWrite(t *testing.T) {
 
 // Anything broader takes every other person's cached data down with it.
 func TestRegisterEvictsOnlyTheCachesItsOwnRegistrationChanged(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.openEdition("evict")
 	u := r.user("a")
@@ -399,6 +420,7 @@ func TestRegisterEvictsOnlyTheCachesItsOwnRegistrationChanged(t *testing.T) {
 
 // A ban holds across providers and accounts on the same address, whatever its case.
 func TestABannedPersonIsRefusedEveryWayOfTakingPart(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.openEdition("ban")
 	u := r.user("banned")
@@ -421,6 +443,7 @@ func TestABannedPersonIsRefusedEveryWayOfTakingPart(t *testing.T) {
 }
 
 func TestEveryoneElseGetsThroughTheBanGate(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.openEdition("noban")
 	r.ban("somebody-else@example.test")
@@ -431,6 +454,7 @@ func TestEveryoneElseGetsThroughTheBanGate(t *testing.T) {
 }
 
 func TestEverySubmittedFormCanBeReadBackFromMyRegistrations(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	h := r.openEdition("mine")
 	u := r.user("a")

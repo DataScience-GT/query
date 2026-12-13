@@ -29,6 +29,7 @@ func rootsOf(id string) string {
 }
 
 func TestStaffedRoomIDs(t *testing.T) {
+	t.Parallel()
 	// counts judges still in a room and heard from in the last 15 minutes
 	now := clock("15:20")
 	rooms := StaffedRoomIDs([]BoardPresence{
@@ -42,6 +43,7 @@ func TestStaffedRoomIDs(t *testing.T) {
 }
 
 func TestWithStatus(t *testing.T) {
+	t.Parallel()
 	standing := func(evaluations []BoardEvaluation, now time.Time) Standing {
 		return WithStatus([]Booked{boardAppointment}, evaluations, rootsOf, now)[0]
 	}

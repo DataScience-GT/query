@@ -49,6 +49,7 @@ func refusal(t *testing.T, err error, code connect.Code, message string) {
 }
 
 func TestClaimGrading(t *testing.T) {
+	t.Parallel()
 	t.Run("lets a judge take a project nobody has", func(t *testing.T) {
 		c := newClaimWorld(t)
 		db := newRecordingDB(c.pool)

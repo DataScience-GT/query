@@ -19,6 +19,7 @@ var update = flag.Bool("update", false, "rewrite testdata/access.golden")
 // input kind and the cache keys it evicts, so a change to any of them is a diff
 // someone reads.
 func TestAccessGolden(t *testing.T) {
+	t.Parallel()
 	var lines []string
 	methods := queryv1.File_query_v1_judging_desk_proto.Services().Get(0).Methods()
 	for i := range methods.Len() {

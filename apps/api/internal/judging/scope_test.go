@@ -39,6 +39,7 @@ func rootID(t *testing.T, challenges []dbq.JudgingChallenge, id string) string {
 }
 
 func TestRootOf(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct{ id, want string }{
 		"is the challenge itself when it has no parent": {"general", "general"},
 		"walks up to the top of the tree (child)":       {"mongo", "mlh"},
@@ -62,6 +63,7 @@ func TestRootOf(t *testing.T) {
 }
 
 func TestEffectiveMode(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct{ id, want string }{
 		"a root's own mode (scheduled)":                                        {"general", "scheduled"},
 		"a root's own mode (remote)":                                           {"online", "remote"},
@@ -77,6 +79,7 @@ func TestEffectiveMode(t *testing.T) {
 }
 
 func TestDescendantsOf(t *testing.T) {
+	t.Parallel()
 	ids := func(id string) []string {
 		var out []string
 		for _, c := range judging.DescendantsOf(tree, id) {
@@ -99,6 +102,7 @@ func TestDescendantsOf(t *testing.T) {
 }
 
 func TestLabels(t *testing.T) {
+	t.Parallel()
 	if got, want := judging.NormalizeLabel("  Best   Use of\tMongoDB \n"), "Best Use of MongoDB"; got != want {
 		t.Errorf("trims and collapses whitespace: got %q, want %q", got, want)
 	}
@@ -115,6 +119,7 @@ func TestLabels(t *testing.T) {
 }
 
 func TestIsSponsorChallenge(t *testing.T) {
+	t.Parallel()
 	if !judging.IsSponsorChallenge(dbq.JudgingChallenge{IsGeneral: false}) || judging.IsSponsorChallenge(dbq.JudgingChallenge{IsGeneral: true}) {
 		t.Error("every challenge but the general ones")
 	}

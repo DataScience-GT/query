@@ -181,14 +181,18 @@ jobs:
 
       # A service container takes no command line, so the same settings as
       # docker/compose.ci.yml go in through the server. Nothing here has to
-      # survive a crash.
-      - name: Postgres without fsync
+      # survive a crash. max_connections takes a restart: the tests run in
+      # parallel, each with a pool of its own, and 100 is too few.
+      - name: Postgres without fsync, with room for parallel tests
         run: |
           docker exec "$POSTGRES" psql -v ON_ERROR_STOP=1 -U postgres \
             -c "ALTER SYSTEM SET fsync = off" \
             -c "ALTER SYSTEM SET synchronous_commit = off" \
             -c "ALTER SYSTEM SET full_page_writes = off" \
-            -c "SELECT pg_reload_conf()"
+            -c "ALTER SYSTEM SET max_connections = 400"
+          docker restart "$POSTGRES"
+          until docker exec "$POSTGRES" pg_isready -U postgres; do sleep 1; done
+          docker exec "$POSTGRES" psql -U postgres -tAc "SHOW max_connections"
         env:
           POSTGRES: ${{ job.services.postgres.id }}
 

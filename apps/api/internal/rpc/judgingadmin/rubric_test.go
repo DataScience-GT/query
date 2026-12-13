@@ -42,6 +42,7 @@ func (w *rubricWorld) setState(state string) (*queryv1.JudgingAdminServiceSetSta
 }
 
 func TestSaveRubricStoresRatingsAndResponsesAsTheyAreMeant(t *testing.T) {
+	t.Parallel()
 	w := newRubricWorld(t)
 	saved, err := w.save(
 		&queryv1.JudgingAdminServiceRubricInput{Kind: "rating", Label: " Craft ", Description: ptr("  ")},
@@ -81,6 +82,7 @@ func TestSaveRubricStoresRatingsAndResponsesAsTheyAreMeant(t *testing.T) {
 }
 
 func TestSaveRubricRefusals(t *testing.T) {
+	t.Parallel()
 	w := newRubricWorld(t)
 	_, err := w.save(&queryv1.JudgingAdminServiceRubricInput{Kind: "response", Label: "No visibility"})
 	if code(err) != connect.CodeInvalidArgument {
@@ -115,6 +117,7 @@ func TestSaveRubricRefusals(t *testing.T) {
 }
 
 func TestSetStateMovesJudgingAndRemembersWhenItFirstOpened(t *testing.T) {
+	t.Parallel()
 	w := newRubricWorld(t)
 	_, err := w.setState("open")
 	refused(t, "open with no rating", err, connect.CodeFailedPrecondition, judging.StateChangeProblem("draft", "open", 0, false))
@@ -151,6 +154,7 @@ func TestSetStateMovesJudgingAndRemembersWhenItFirstOpened(t *testing.T) {
 }
 
 func TestSetShowAllScores(t *testing.T) {
+	t.Parallel()
 	w := newRubricWorld(t)
 	set := func(h string, on bool) error {
 		_, err := w.admin.SetShowAllScores(t.Context(), connect.NewRequest(&queryv1.JudgingAdminServiceSetShowAllScoresRequest{HackathonId: h, ShowAllScores: on}))
@@ -169,6 +173,7 @@ func TestSetShowAllScores(t *testing.T) {
 }
 
 func TestSetLaunch(t *testing.T) {
+	t.Parallel()
 	w := newRubricWorld(t)
 	entry := w.entry(w.h, "Tidewater")
 	w.member(w.h, entry, "team@example.test", nil)

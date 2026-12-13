@@ -52,6 +52,7 @@ func waiting(t *testing.T, err error) {
 }
 
 func TestAGuestWhoIsNotLetInYet(t *testing.T) {
+	t.Parallel()
 	t.Run("is told they are waiting, and gets nothing to judge", func(t *testing.T) {
 		w := newGuestWorld(t)
 		g := w.arrive(w.linkA, "Wren")
@@ -103,6 +104,7 @@ func TestAGuestWhoIsNotLetInYet(t *testing.T) {
 }
 
 func TestAnAdmittedGuestOnTheirOwnTeam(t *testing.T) {
+	t.Parallel()
 	ownTeam := regexp.MustCompile(`on this project's team`)
 	refusedOwn := func(t *testing.T, w *guestWorld, who who) {
 		t.Helper()
@@ -146,6 +148,7 @@ func TestAnAdmittedGuestOnTheirOwnTeam(t *testing.T) {
 }
 
 func TestAGuestMovingToAnotherRoom(t *testing.T) {
+	t.Parallel()
 	t.Run("carries admission and the scanning account to the next room's session", func(t *testing.T) {
 		w := newGuestWorld(t)
 		first := w.arrive(w.linkA, "Wilder", signedInAs(w.hacker))
@@ -163,6 +166,7 @@ func TestAGuestMovingToAnotherRoom(t *testing.T) {
 }
 
 func TestAGuestLetInBeforeTheyGaveAName(t *testing.T) {
+	t.Parallel()
 	w := newGuestWorld(t)
 	g := w.scan(w.linkA)
 	w.admit(g, w.organizer)
@@ -188,6 +192,7 @@ func TestAGuestLetInBeforeTheyGaveAName(t *testing.T) {
 
 // A guest scans a room link, an organizer admits them, and they grade one project once.
 func TestAGuestGradesAProjectOnce(t *testing.T) {
+	t.Parallel()
 	w := newGuestWorld(t)
 	item := w.rubric("rating", "Impact", true, nil, 0)
 	signer, err := judging.NewSigner(secret)

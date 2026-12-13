@@ -185,6 +185,7 @@ func qwinFirst(rec *recorder, text string) int {
 }
 
 func TestQwinAJudgesFirstClaimIsLimitedToTheirQueueWindow(t *testing.T) {
+	t.Parallel()
 	t.Run("saves a draft of any of the first projects the queue offers", func(t *testing.T) {
 		for i := range grade.QueueWindowSize {
 			w := newQwinWorld(t, 8)
@@ -293,6 +294,7 @@ func TestQwinAJudgesFirstClaimIsLimitedToTheirQueueWindow(t *testing.T) {
 }
 
 func TestQwinNextProjectTheQueueWindowAndSkips(t *testing.T) {
+	t.Parallel()
 	t.Run("offers the first project of the judge's queue", func(t *testing.T) {
 		w := newQwinWorld(t, 8)
 		w.offers(w.order[0], false)
@@ -449,6 +451,7 @@ func qwinOpen(items []*queryv1.JudgingDeskServiceProjectItem) []*queryv1.Judging
 }
 
 func TestQwinProjectsOpenProjectsInTheJudgesQueueOrder(t *testing.T) {
+	t.Parallel()
 	t.Run("lists the judge's own first, then open projects in their queue order", func(t *testing.T) {
 		l := newQwinListing(t)
 		l.seed(l.general)
@@ -510,6 +513,7 @@ func TestQwinProjectsOpenProjectsInTheJudgesQueueOrder(t *testing.T) {
 }
 
 func TestQwinStartGradingTheHoldStartsWhenAProjectIsOpened(t *testing.T) {
+	t.Parallel()
 	t.Run("creates an empty draft after taking the grading lock", func(t *testing.T) {
 		r, rec := newRecordedRig(t)
 		w := qwinWorldOn(r, 1)

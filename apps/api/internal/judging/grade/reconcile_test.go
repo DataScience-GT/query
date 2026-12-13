@@ -62,6 +62,7 @@ func (d *dueWorld) drafts(entry string) (total, withDeadline int) {
 }
 
 func TestReconcileDueDrafts(t *testing.T) {
+	t.Parallel()
 	t.Run("opens no transaction when nothing is due", func(t *testing.T) {
 		d := newDueWorld(t)
 		entry, judge := d.newEntry(), d.judge("member", "Ada")

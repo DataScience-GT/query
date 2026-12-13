@@ -43,6 +43,7 @@ func (d deadDB) Begin(context.Context) (pgx.Tx, error) {
 }
 
 func TestCanJudge(t *testing.T) {
+	t.Parallel()
 	guest := &judging.Principal{Kind: judging.KindGuest, SessionID: "s", LinkID: "l", RoomID: "r", RoomChallengeID: "c", Admitted: true}
 	if guest.CanJudge() {
 		t.Error("holds back a guest who has not given a name")
@@ -56,6 +57,7 @@ func TestCanJudge(t *testing.T) {
 }
 
 func TestAssertCheckedIn(t *testing.T) {
+	t.Parallel()
 	member := func(roster *string, checkedIn *time.Time) *judging.Principal {
 		return &judging.Principal{Kind: judging.KindMember, UserID: "u", JudgeID: "j", DisplayName: "Ada", RosterID: roster, CheckedInAt: checkedIn}
 	}
@@ -80,6 +82,7 @@ func TestAssertCheckedIn(t *testing.T) {
 }
 
 func TestResolveMemberJudge(t *testing.T) {
+	t.Parallel()
 	now := time.Now // the instant of the call, not of the test's start
 	in := func(w *world, hackathon, user string) judging.MemberInput {
 		return judging.MemberInput{UserID: user, HackathonID: hackathon}
@@ -321,6 +324,7 @@ func (d *deskWorld) admit(token string) {
 }
 
 func TestResolveDeskPrincipal(t *testing.T) {
+	t.Parallel()
 	now := time.Now // the instant of the call, not of the test's start
 
 	t.Run("is nobody without a judge account or a guest cookie", func(t *testing.T) {

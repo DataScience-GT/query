@@ -35,6 +35,7 @@ var full = grade.Answers{
 }
 
 func TestResponseVisibility(t *testing.T) {
+	t.Parallel()
 	t.Run("shows a member's responses to the team, always", func(t *testing.T) {
 		if got := grade.ResponseVisibility(item("x", "response", "x", false, ptr("private")), judging.KindMember); got != "public" {
 			t.Errorf("got %s", got)
@@ -62,6 +63,7 @@ func TestResponseVisibility(t *testing.T) {
 }
 
 func TestCheckAnswers(t *testing.T) {
+	t.Parallel()
 	t.Run("accepts a complete set, trimmed, in rubric order", func(t *testing.T) {
 		got, err := grade.CheckAnswers(rubric, full, judging.KindGuest, grade.Strict)
 		want := grade.CheckedAnswers{
@@ -146,6 +148,7 @@ func TestCheckAnswers(t *testing.T) {
 }
 
 func TestSnapshotOf(t *testing.T) {
+	t.Parallel()
 	// Keys the checked answers by item.
 	checked, err := grade.CheckAnswers(rubric, full, judging.KindGuest, grade.Strict)
 	if err != nil {
@@ -159,6 +162,7 @@ func TestSnapshotOf(t *testing.T) {
 }
 
 func TestDecodeAnswers(t *testing.T) {
+	t.Parallel()
 	// A draft is what a judge saved; what does not fit reads as nothing (0 is no
 	// rating), not as an error.
 	got := grade.DecodeAnswers(

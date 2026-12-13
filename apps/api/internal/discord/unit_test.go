@@ -26,6 +26,7 @@ var base = State{U: "user-1", H: "hack-1", R: ptr(1), T: "invite"}
 func ptr[T any](v T) *T { return &v }
 
 func TestStateRoundTrips(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	token, err := SignState(base, secret, now)
 	if err != nil {
@@ -38,6 +39,7 @@ func TestStateRoundTrips(t *testing.T) {
 }
 
 func TestStateRejectsATamperedBodyOrSignature(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	token, _ := SignState(base, secret, now)
 	body, sig, _ := strings.Cut(token, ".")
@@ -61,6 +63,7 @@ func TestStateRejectsATamperedBodyOrSignature(t *testing.T) {
 }
 
 func TestStateRejectsAnExpiredState(t *testing.T) {
+	t.Parallel()
 	now := time.UnixMilli(1_000_000)
 	token, _ := SignState(base, secret, now)
 	if VerifyState(token, secret, "", now.Add(StateTTL-time.Millisecond)) == nil {
@@ -73,6 +76,7 @@ func TestStateRejectsAnExpiredState(t *testing.T) {
 
 // The signed state stays bound to the user it was made for.
 func TestStateRejectsADifferentSignedInUser(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	token, _ := SignState(State{U: "judge-1", H: "hack-1", T: "portal"}, secret, now)
 	if got := VerifyState(token, secret, "judge-1", now); got == nil || got.U != "judge-1" {
@@ -84,6 +88,7 @@ func TestStateRejectsADifferentSignedInUser(t *testing.T) {
 }
 
 func TestStateNeedsItsUserAndHackathonAndExpiryToBeTheRightTypes(t *testing.T) {
+	t.Parallel()
 	now := time.UnixMilli(1_000_000)
 	for _, payload := range []string{
 		`{"h":"h","e":9999999}`,        // no user
@@ -101,6 +106,7 @@ func TestStateNeedsItsUserAndHackathonAndExpiryToBeTheRightTypes(t *testing.T) {
 }
 
 func TestPickBloomEndsAThousandSequentialAssignmentsWithinOneOfEachOther(t *testing.T) {
+	t.Parallel()
 	counts := map[string]int{}
 	for range 1000 {
 		counts[PickBloom(counts, func() float64 { return 0.5 })]++
@@ -115,6 +121,7 @@ func TestPickBloomEndsAThousandSequentialAssignmentsWithinOneOfEachOther(t *test
 }
 
 func TestPickBloomBreaksTiesWithTheRandomSource(t *testing.T) {
+	t.Parallel()
 	if got := PickBloom(map[string]int{}, func() float64 { return 0 }); got != "cherry_blossom" {
 		t.Errorf("got %s", got)
 	}
@@ -133,6 +140,7 @@ func TestPickBloomBreaksTiesWithTheRandomSource(t *testing.T) {
 }
 
 func TestBloomsHaveAStableNumberOneToEight(t *testing.T) {
+	t.Parallel()
 	var numbers []int32
 	for _, b := range Blooms {
 		numbers = append(numbers, b.Number)
@@ -153,10 +161,12 @@ type brokenConn struct{ conn }
 func (brokenConn) Begin(context.Context) (pgx.Tx, error) { return nil, errors.New("db down") }
 
 func TestAutoAssignBloomsReturnsWhenTheAssignmentFailsSoAnAcceptanceStillSucceeds(t *testing.T) {
+	t.Parallel()
 	AutoAssignBlooms(t.Context(), brokenConn{}, "hack-1")
 }
 
 func TestRamadanFlagIsOneOnlyWhenOptedInAndFastingYes(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		optIn   bool
 		fasting *string
@@ -169,6 +179,7 @@ func TestRamadanFlagIsOneOnlyWhenOptedInAndFastingYes(t *testing.T) {
 }
 
 func TestConfigIsNilUnlessTheThreeRequiredVariablesAreSet(t *testing.T) {
+	t.Parallel()
 	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
 	if ConfigFromEnv(env(nil)) != nil || ConfigFromEnv(env(map[string]string{"DISCORD_CLIENT_ID": "1", "DISCORD_CLIENT_SECRET": "s"})) != nil {
 		t.Error("an incomplete config was taken")
@@ -195,6 +206,7 @@ func accepted(status string) rolesInput {
 }
 
 func TestAHackerIsEligibleOnceAcceptedWithNoAnswerToImComingNeeded(t *testing.T) {
+	t.Parallel()
 	for status, want := range map[string]bool{"approved": true, "checked_in": true, "pending": false, "waitlisted": false, "rejected": false, "": false} {
 		if IsAcceptedHacker(status) != want {
 			t.Errorf("IsAcceptedHacker(%q) = %v", status, !want)
@@ -209,6 +221,7 @@ func TestAHackerIsEligibleOnceAcceptedWithNoAnswerToImComingNeeded(t *testing.T)
 }
 
 func TestEachRoleIsHeldIndependentlyAndInAnyCombination(t *testing.T) {
+	t.Parallel()
 	none := rolesInput{hackathonStatus: "open"}
 	with := func(f func(*rolesInput)) Roles { in := none; f(&in); return rolesFor(in) }
 	for name, c := range map[string]struct {
@@ -229,6 +242,7 @@ func TestEachRoleIsHeldIndependentlyAndInAnyCombination(t *testing.T) {
 }
 
 func TestABannedPersonLosesTheHackerRoleAndKeepsJudgeAndVolunteer(t *testing.T) {
+	t.Parallel()
 	got := rolesFor(rolesInput{registration: ptr("approved"), banned: true, judge: true, staff: true, hackathonStatus: "open"})
 	if got != (Roles{Judge: true, Volunteer: true}) {
 		t.Errorf("got %+v", got)
@@ -236,6 +250,7 @@ func TestABannedPersonLosesTheHackerRoleAndKeepsJudgeAndVolunteer(t *testing.T) 
 }
 
 func TestTheVolunteerStaffTierHoldsARoleOnlyWhileTheEditionIsOpenOrLive(t *testing.T) {
+	t.Parallel()
 	for status, want := range map[string]bool{"open": true, "closed": true, "in_progress": true, "draft": false, "announced": false, "completed": false, "cancelled": false} {
 		if got := rolesFor(rolesInput{staff: true, hackathonStatus: status}).Volunteer; got != want {
 			t.Errorf("%s: %v", status, got)
@@ -244,6 +259,7 @@ func TestTheVolunteerStaffTierHoldsARoleOnlyWhileTheEditionIsOpenOrLive(t *testi
 }
 
 func TestAnApprovedVolunteerHoldsARoleFromTheAnnouncementUntilTheEditionIsOver(t *testing.T) {
+	t.Parallel()
 	for status, want := range map[string]bool{"announced": true, "open": true, "closed": true, "in_progress": true, "draft": false, "completed": false, "cancelled": false} {
 		if got := rolesFor(rolesInput{approvedVolunteer: true, hackathonStatus: status}).Volunteer; got != want {
 			t.Errorf("%s: %v", status, got)
@@ -252,6 +268,7 @@ func TestAnApprovedVolunteerHoldsARoleFromTheAnnouncementUntilTheEditionIsOver(t
 }
 
 func TestNobodyHoldsARoleInAnEditionThatIsOver(t *testing.T) {
+	t.Parallel()
 	for _, status := range []string{"completed", "cancelled"} {
 		in := rolesInput{registration: ptr("approved"), judge: true, staff: true, approvedVolunteer: true, hackathonStatus: status}
 		if got := rolesFor(in); got != (Roles{}) {
@@ -261,12 +278,14 @@ func TestNobodyHoldsARoleInAnEditionThatIsOver(t *testing.T) {
 }
 
 func TestAnyReportsWhetherAnyoneHoldsARole(t *testing.T) {
+	t.Parallel()
 	if (Roles{}).Any() || !(Roles{Volunteer: true}).Any() {
 		t.Error("Any is wrong")
 	}
 }
 
 func TestMetadataAlwaysHasAllFiveFieldsWithTheHackersThreeAtZeroForAnyoneElse(t *testing.T) {
+	t.Parallel()
 	flower := &HackerPayload{Bloom: 4, Ramadan: 1}
 	for name, c := range map[string]struct {
 		roles  Roles
@@ -288,6 +307,7 @@ func TestMetadataAlwaysHasAllFiveFieldsWithTheHackersThreeAtZeroForAnyoneElse(t 
 
 // The five fields sent are the five registered in Discord, which is the most it allows.
 func TestRegisteredLinkedRolesMetadataIsExactlyWhatTheLinkSends(t *testing.T) {
+	t.Parallel()
 	script, err := os.ReadFile("../../../../tooling/scripts/src/discord-register-metadata.ts")
 	if err != nil {
 		t.Fatal(err)
@@ -311,6 +331,7 @@ func TestRegisteredLinkedRolesMetadataIsExactlyWhatTheLinkSends(t *testing.T) {
 }
 
 func TestSignatureChangesWithEveryFieldAndEndsInTheVolunteerFlag(t *testing.T) {
+	t.Parallel()
 	seen := map[string]bool{ZeroMetadata.Signature(): true}
 	for _, m := range []Metadata{{Accepted: 1}, {FoodGroup: 3}, {Ramadan: 1}, {Judge: 1}, {Volunteer: 1}} {
 		seen[m.Signature()] = true
@@ -327,6 +348,7 @@ func TestSignatureChangesWithEveryFieldAndEndsInTheVolunteerFlag(t *testing.T) {
 }
 
 func TestStoredTokensRoundTripAndNeverShowTheTokenInTheSealedValue(t *testing.T) {
+	t.Parallel()
 	key := strings.Repeat("k", 40)
 	sealed, err := SealToken("a-discord-access-token", key, "user-1")
 	if err != nil {
@@ -341,6 +363,7 @@ func TestStoredTokensRoundTripAndNeverShowTheTokenInTheSealedValue(t *testing.T)
 }
 
 func TestStoredTokensAreSealedDifferentlyEachTime(t *testing.T) {
+	t.Parallel()
 	a, _ := SealToken("same", secret, "user-1")
 	b, _ := SealToken("same", secret, "user-1")
 	if a == b {
@@ -349,6 +372,7 @@ func TestStoredTokensAreSealedDifferentlyEachTime(t *testing.T) {
 }
 
 func TestStoredTokensDoNotOpenForAnotherPersonAnotherSecretOrAMalformedValue(t *testing.T) {
+	t.Parallel()
 	key := strings.Repeat("k", 40)
 	sealed, _ := SealToken("tok", key, "user-1")
 	if _, ok := OpenToken(&sealed, key, "user-2"); ok {
@@ -368,6 +392,7 @@ func TestStoredTokensDoNotOpenForAnotherPersonAnotherSecretOrAMalformedValue(t *
 }
 
 func TestStoredTokensFailWhenAnyPartIsChangedOrTheTagIsCutShort(t *testing.T) {
+	t.Parallel()
 	key := strings.Repeat("k", 40)
 	sealed, _ := SealToken("tok-to-protect", key, "user-1")
 	parts := strings.Split(sealed, ".")
@@ -410,6 +435,7 @@ type goldenState struct {
 }
 
 func TestGoldenVectorsFromTheTypeScript(t *testing.T) {
+	t.Parallel()
 	raw, err := os.ReadFile("testdata/golden.json")
 	if err != nil {
 		t.Fatal(err)
@@ -465,6 +491,7 @@ func TestGoldenVectorsFromTheTypeScript(t *testing.T) {
 // -update writes what Go makes: sealed tokens and states with a fixed nonce, which
 // the TypeScript opened once, at the commit named above.
 func TestGoldenVectorsForTheTypeScriptToRead(t *testing.T) {
+	t.Parallel()
 	raw, err := os.ReadFile("testdata/golden.json")
 	if err != nil {
 		t.Fatal(err)

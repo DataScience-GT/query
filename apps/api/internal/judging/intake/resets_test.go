@@ -73,6 +73,7 @@ func (r *resetWorld) n(table string) int {
 }
 
 func TestResetsNeedTheEditionsName(t *testing.T) {
+	t.Parallel()
 	r := newResetWorld(t)
 	ctx, now := t.Context(), time.Now()
 	resets := map[string]func(confirmation string) error{
@@ -106,6 +107,7 @@ func TestResetsNeedTheEditionsName(t *testing.T) {
 }
 
 func TestDropEvaluations(t *testing.T) {
+	t.Parallel()
 	r := newResetWorld(t)
 	r.scored()
 	got, err := DropEvaluations(t.Context(), r.pool, r.h, r.name)
@@ -121,6 +123,7 @@ func TestDropEvaluations(t *testing.T) {
 }
 
 func TestResetProjects(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		why   string
 		setup func(r *resetWorld)
@@ -163,6 +166,7 @@ func TestResetProjects(t *testing.T) {
 }
 
 func TestDropRooms(t *testing.T) {
+	t.Parallel()
 	r := newResetWorld(t)
 	r.schedule(false)
 	_, err := DropRooms(t.Context(), r.pool, r.h, r.name)
@@ -180,6 +184,7 @@ func TestDropRooms(t *testing.T) {
 }
 
 func TestResetSetup(t *testing.T) {
+	t.Parallel()
 	r := newResetWorld(t)
 	_, err := ResetSetup(t.Context(), r.pool, r.h, r.name, time.Now())
 	if ce := refusal(err); ce == nil || ce.Message() != "Rooms are tied to these challenges. Drop rooms before resetting setup." {
@@ -221,6 +226,7 @@ func TestResetSetup(t *testing.T) {
 }
 
 func TestResetLaunch(t *testing.T) {
+	t.Parallel()
 	r := newResetWorld(t)
 	r.user("claimer2")
 	r.member(r.h, r.portal, "p@example.test", ptr("claimer2"))
@@ -240,6 +246,7 @@ func TestResetLaunch(t *testing.T) {
 }
 
 func TestResetAll(t *testing.T) {
+	t.Parallel()
 	r := newResetWorld(t)
 	r.scored()
 	r.id(`INSERT INTO judging_judge (hackathon_id, kind, display_name) VALUES ($1, 'guest', 'Another') RETURNING id`, r.h)

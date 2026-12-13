@@ -46,6 +46,7 @@ func (noRow) Scan(...any) error { return pgx.ErrNoRows }
 func code(err error) connect.Code { return connect.CodeOf(err) }
 
 func TestEnsureConfig(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t)
 	ctx := t.Context()
 
@@ -93,6 +94,7 @@ func TestEnsureConfig(t *testing.T) {
 }
 
 func TestLockInventory(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t)
 	ctx := t.Context()
 	now := time.Now()
@@ -140,6 +142,7 @@ func TestLockInventory(t *testing.T) {
 }
 
 func TestAssertHackathonExists(t *testing.T) {
+	t.Parallel()
 	w := newWorld(t)
 	ctx := t.Context()
 	hackathon := w.hackathon()

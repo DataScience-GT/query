@@ -94,6 +94,7 @@ func (d *door) admitted(session string) (at bool, by string) {
 }
 
 func TestAnOrganizerAdmitsAGuestAndTheGuestTakesTheirSeat(t *testing.T) {
+	t.Parallel()
 	d := newDoor(t)
 	admin := d.organiser("organizer")
 	session := d.scan("Remy", "")
@@ -118,6 +119,7 @@ func TestAnOrganizerAdmitsAGuestAndTheGuestTakesTheirSeat(t *testing.T) {
 }
 
 func TestAdmittingTwiceChangesNothing(t *testing.T) {
+	t.Parallel()
 	d := newDoor(t)
 	first, second := d.organiser("first"), d.organiser("second")
 	session := d.scan("Remy", "")
@@ -137,6 +139,7 @@ func TestAdmittingTwiceChangesNothing(t *testing.T) {
 }
 
 func TestAnOrganizerAdmitsAGuestWhoHasNotGivenANameYetWithoutASeat(t *testing.T) {
+	t.Parallel()
 	d := newDoor(t)
 	session := d.scan("", "")
 	if err := d.admit(d.organiser("organizer"), session); err != nil {
@@ -152,6 +155,7 @@ func TestAnOrganizerAdmitsAGuestWhoHasNotGivenANameYetWithoutASeat(t *testing.T)
 }
 
 func TestTheWaitingListNamesTheGuestAndTheAccountTheyScannedWith(t *testing.T) {
+	t.Parallel()
 	d := newDoor(t)
 	admin := d.organiser("organizer")
 	rpctest.User(t, d.pool, "hacker")
@@ -172,6 +176,7 @@ func TestTheWaitingListNamesTheGuestAndTheAccountTheyScannedWith(t *testing.T) {
 }
 
 func TestTheWaitingListIsOldestFirst(t *testing.T) {
+	t.Parallel()
 	d := newDoor(t)
 	admin := d.organiser("organizer")
 	first := d.scan("Ula", "")
@@ -185,6 +190,7 @@ func TestTheWaitingListIsOldestFirst(t *testing.T) {
 }
 
 func TestTheWaitingListLeavesOutAGuestWhoHasNotGivenANameYet(t *testing.T) {
+	t.Parallel()
 	d := newDoor(t)
 	session := d.scan("", "")
 	if d.waiting(d.organiser("organizer"), session) != nil {
@@ -193,6 +199,7 @@ func TestTheWaitingListLeavesOutAGuestWhoHasNotGivenANameYet(t *testing.T) {
 }
 
 func TestOnlyStaffAdmitAGuestAndNotABugTester(t *testing.T) {
+	t.Parallel()
 	d := newDoor(t)
 	session := d.scan("Ula", "")
 	rpctest.User(t, d.pool, "outsider")
@@ -207,6 +214,7 @@ func TestOnlyStaffAdmitAGuestAndNotABugTester(t *testing.T) {
 }
 
 func TestASignedOutSessionIsNotAdmitted(t *testing.T) {
+	t.Parallel()
 	d := newDoor(t)
 	session := d.scan("Vale", "")
 	d.exec(`UPDATE judging_guest_session SET revoked_at = now() WHERE id = $1`, session)
@@ -223,6 +231,7 @@ func TestASignedOutSessionIsNotAdmitted(t *testing.T) {
 }
 
 func TestListRoomsGivesAnAdminTheQRLinkAndABugTesterNotTheKey(t *testing.T) {
+	t.Parallel()
 	d := newDoor(t)
 	admin, tester := d.organiser("organizer"), d.staff("tester", "bug_tester")
 	find := func(c queryv1connect.JudgingAdminServiceClient) *queryv1.JudgingAdminServiceRoomLink {

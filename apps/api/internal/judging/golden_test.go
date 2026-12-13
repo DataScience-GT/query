@@ -30,6 +30,7 @@ var golden = func() (g struct {
 // Labels sort as localeCompare sorts them, which orders the challenges a hacker
 // sees and the rooms of an unscheduled challenge.
 func TestLocaleCompareMatchesTheTypeScript(t *testing.T) {
+	t.Parallel()
 	got := slices.Clone(golden.Labels)
 	slices.SortStableFunc(got, localeCompare)
 	if !slices.Equal(got, golden.Sorted) {

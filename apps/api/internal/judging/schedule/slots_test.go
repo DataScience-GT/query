@@ -18,6 +18,7 @@ var baseTiming = Timing{
 }
 
 func TestGridCutsTheWindowIntoWholeSlots(t *testing.T) {
+	t.Parallel()
 	// 125 minutes of 10-minute slots: the last 5 minutes go unused.
 	if got := baseTiming.SlotCount(); got != 12 {
 		t.Errorf("SlotCount = %d, want 12", got)
@@ -25,6 +26,7 @@ func TestGridCutsTheWindowIntoWholeSlots(t *testing.T) {
 }
 
 func TestGridRoundsBreaksUpToWholeSlots(t *testing.T) {
+	t.Parallel()
 	if got, want := baseTiming.Grid(), (Grid{Slots: 12, SameGap: 1, CrossGap: 2}); got != want {
 		t.Errorf("Grid = %+v, want %+v", got, want)
 	}
@@ -36,6 +38,7 @@ func TestGridRoundsBreaksUpToWholeSlots(t *testing.T) {
 }
 
 func TestGridIsEmptyForAWindowShorterThanASlot(t *testing.T) {
+	t.Parallel()
 	short := baseTiming
 	short.WindowEnd = at("2027-02-08T14:09:00Z")
 	if got := short.SlotCount(); got != 0 {
@@ -44,6 +47,7 @@ func TestGridIsEmptyForAWindowShorterThanASlot(t *testing.T) {
 }
 
 func TestGridOfATimingWithNoSlotLengthHasNoSlotsAndNoBreaks(t *testing.T) {
+	t.Parallel()
 	none := baseTiming
 	none.SetupMinutes, none.JudgingMinutes, none.TeardownMinutes = 0, 0, 0
 	if got := none.Grid(); got != (Grid{}) {
@@ -58,6 +62,7 @@ func TestGridOfATimingWithNoSlotLengthHasNoSlotsAndNoBreaks(t *testing.T) {
 }
 
 func TestStoresSetupStartSubmissionDeadlineAndEnd(t *testing.T) {
+	t.Parallel()
 	got := baseTiming.AppointmentTimes(3)
 	want := AppointmentTimes{StartsAt: at("2027-02-08T14:30:00Z"), DeadlineAt: at("2027-02-08T14:38:00Z"), EndsAt: at("2027-02-08T14:40:00Z")}
 	if !got.StartsAt.Equal(want.StartsAt) || !got.DeadlineAt.Equal(want.DeadlineAt) || !got.EndsAt.Equal(want.EndsAt) {
@@ -66,6 +71,7 @@ func TestStoresSetupStartSubmissionDeadlineAndEnd(t *testing.T) {
 }
 
 func TestMapsAStartTimeBackToItsSlot(t *testing.T) {
+	t.Parallel()
 	if slot, ok := baseTiming.SlotAt(baseTiming.SlotStartsAt(7)); !ok || slot != 7 {
 		t.Errorf("SlotAt = %d, %v, want 7", slot, ok)
 	}
@@ -81,6 +87,7 @@ func TestMapsAStartTimeBackToItsSlot(t *testing.T) {
 }
 
 func TestFindsTheFirstSlotThatHasNotStarted(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		now  string
 		want int
@@ -96,6 +103,7 @@ func TestFindsTheFirstSlotThatHasNotStarted(t *testing.T) {
 }
 
 func TestTimingProblems(t *testing.T) {
+	t.Parallel()
 	with := func(change func(*Timing)) []string {
 		timing := baseTiming
 		change(&timing)

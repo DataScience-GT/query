@@ -27,6 +27,7 @@ func (r *rig) banned(email string) bool {
 }
 
 func TestTheBanListIsNewestFirstAndResolvesNamesCaseInsensitively(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("ban-admin", "admin")
 	// The account kept mixed case; the ban is lower-case; they still match.
@@ -50,6 +51,7 @@ func TestTheBanListIsNewestFirstAndResolvesNamesCaseInsensitively(t *testing.T) 
 }
 
 func TestTheBanListNamesWhoBannedByNameAndElseByEmail(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("ban-admin", "admin")
 	r.exec(`INSERT INTO "user" (id, email) VALUES ('ha-nameless', 'nameless@example.test')`)
@@ -61,12 +63,14 @@ func TestTheBanListNamesWhoBannedByNameAndElseByEmail(t *testing.T) {
 }
 
 func TestOnlyStaffReadTheBanList(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	rpctest.Refused(t, "a member", fails(t, r.as(r.user("member")).ListBans, &queryv1.HackathonAdminServiceListBansRequest{}), connect.CodePermissionDenied, "Admin access required")
 	rpctest.Refused(t, "anonymous", fails(t, r.as("").ListBans, &queryv1.HackathonAdminServiceListBansRequest{}), connect.CodeUnauthenticated, "Not authenticated")
 }
 
 func TestBanningStoresTheLowercasedAddressTrimmedAndAuditsIt(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("ban-admin", "admin")
 	res := r.ban(t, admin, "  Banned.Person@Example.com ", "  Harassment at Hacklytics 2026  ")
@@ -84,6 +88,7 @@ func TestBanningStoresTheLowercasedAddressTrimmedAndAuditsIt(t *testing.T) {
 }
 
 func TestBanningAgainUpdatesTheReasonInsteadOfFailingOnTheUniqueEmail(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin, other := r.staff("ban-admin", "admin"), r.staff("ban-admin2", "admin")
 	first := r.ban(t, admin, "again@example.test", "first reason")
@@ -97,6 +102,7 @@ func TestBanningAgainUpdatesTheReasonInsteadOfFailingOnTheUniqueEmail(t *testing
 }
 
 func TestBanningChecksTheEmailAndTheReasonAfterTrimming(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("ban-admin", "admin")
 	long := make([]byte, 501)
@@ -128,6 +134,7 @@ func TestBanningChecksTheEmailAndTheReasonAfterTrimming(t *testing.T) {
 // mailed, or scanned in. The ban is by email and covers every hackathon that is
 // still running; finished ones stay as the record of who took part.
 func TestBanningRejectsTheirApplicationsInEveryRunningEditionAndLeavesFinishedOnes(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("ban-admin", "admin")
 	person := r.user("person")
@@ -153,6 +160,7 @@ func TestBanningRejectsTheirApplicationsInEveryRunningEditionAndLeavesFinishedOn
 }
 
 func TestBanningDeclinesTheirVolunteerApplicationsOrAnApprovedOneKeepsTheRole(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("ban-admin", "admin")
 	person := r.user("vol")
@@ -187,6 +195,7 @@ func TestBanningDeclinesTheirVolunteerApplicationsOrAnApprovedOneKeepsTheRole(t 
 }
 
 func TestLiftingABanRemovesItAndSaysWhetherThereWasOne(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("ban-admin", "admin")
 	r.ban(t, admin, "lift@example.test", "Testing the ban")
@@ -206,6 +215,7 @@ func TestLiftingABanRemovesItAndSaysWhetherThereWasOne(t *testing.T) {
 }
 
 func TestAnAnalyticsCallCountsByStatusShirtAndRestriction(t *testing.T) {
+	t.Parallel()
 	r := newRig(t, nil)
 	admin := r.staff("an-admin", "admin")
 	h, other := r.hackathon("an"), r.hackathon("an-other")

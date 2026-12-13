@@ -33,6 +33,7 @@ func replaced(i int, change func(*Placement)) []Placement {
 }
 
 func TestValidateAcceptsAScheduleThatKeepsEveryRule(t *testing.T) {
+	t.Parallel()
 	got := ValidateSchedule(rulesInputs, goodSchedule(), false)
 	if !got.Valid || len(got.Errors) != 0 || len(got.ReducedBreaks) != 0 {
 		t.Errorf("got %+v", got)
@@ -40,6 +41,7 @@ func TestValidateAcceptsAScheduleThatKeepsEveryRule(t *testing.T) {
 }
 
 func TestValidateCatchesADoubleBookedRoom(t *testing.T) {
+	t.Parallel()
 	got := ValidateSchedule(rulesInputs, replaced(2, func(p *Placement) { p.Slot = 3 }), false)
 	if !slices.Equal(got.Errors, []string{"Room g1 is double-booked."}) {
 		t.Errorf("errors = %q", got.Errors)
@@ -47,6 +49,7 @@ func TestValidateCatchesADoubleBookedRoom(t *testing.T) {
 }
 
 func TestValidateCatchesARoomThatJudgesAnotherChallenge(t *testing.T) {
+	t.Parallel()
 	got := ValidateSchedule(rulesInputs, replaced(1, func(p *Placement) { p.RoomID = "s1" }), false)
 	if !strings.Contains(strings.Join(got.Errors, " "), "another challenge") {
 		t.Errorf("errors = %q", got.Errors)
@@ -54,6 +57,7 @@ func TestValidateCatchesARoomThatJudgesAnotherChallenge(t *testing.T) {
 }
 
 func TestValidateCatchesAMissingDuplicatedOrUnknownPresentation(t *testing.T) {
+	t.Parallel()
 	if got := ValidateSchedule(rulesInputs, goodSchedule()[:2], false); !slices.Contains(got.Errors, "b:general has no appointment.") {
 		t.Errorf("missing: %q", got.Errors)
 	}
@@ -73,6 +77,7 @@ func TestValidateCatchesAMissingDuplicatedOrUnknownPresentation(t *testing.T) {
 }
 
 func TestValidateCatchesASlotOutsideTheWindow(t *testing.T) {
+	t.Parallel()
 	for _, slot := range []int{-1, 6} {
 		got := ValidateSchedule(rulesInputs, replaced(2, func(p *Placement) { p.Slot = slot }), false)
 		if !slices.Contains(got.Errors, "b:general is outside the judging window.") {
@@ -82,6 +87,7 @@ func TestValidateCatchesASlotOutsideTheWindow(t *testing.T) {
 }
 
 func TestValidateCatchesAProjectInTwoPlacesAtOnce(t *testing.T) {
+	t.Parallel()
 	got := ValidateSchedule(rulesInputs, []Placement{
 		{EntryID: "a", ChallengeID: "sponsor", RoomID: "s1", Slot: 2},
 		{EntryID: "a", ChallengeID: "general", RoomID: "g1", Slot: 2},
@@ -93,6 +99,7 @@ func TestValidateCatchesAProjectInTwoPlacesAtOnce(t *testing.T) {
 }
 
 func TestValidateNeedsTheSameBuildingBreakWithinABuilding(t *testing.T) {
+	t.Parallel()
 	tight := rulesInputs
 	tight.Rooms = nil
 	for _, r := range rulesInputs.Rooms {
@@ -108,6 +115,7 @@ func TestValidateNeedsTheSameBuildingBreakWithinABuilding(t *testing.T) {
 }
 
 func TestValidateNeedsTheCrossBuildingBreakWhenTheBuildingChanges(t *testing.T) {
+	t.Parallel()
 	short := replaced(1, func(p *Placement) { p.Slot = 2 })
 	if ValidateSchedule(rulesInputs, short, false).Valid {
 		t.Error("one empty slot between buildings should not do")
@@ -123,6 +131,7 @@ func TestValidateNeedsTheCrossBuildingBreakWhenTheBuildingChanges(t *testing.T) 
 }
 
 func TestScoreScoresFinishTimesSponsorIdleBuildingChangesAndBreaks(t *testing.T) {
+	t.Parallel()
 	// Sponsor ends after slot 0; everything after slot 3; "a" changes building once
 	// with two empty slots between.
 	if got, want := ScoreSchedule(rulesInputs, goodSchedule()), (PlanScore{1, 0, 4, 1, -2}); got != want {
@@ -131,6 +140,7 @@ func TestScoreScoresFinishTimesSponsorIdleBuildingChangesAndBreaks(t *testing.T)
 }
 
 func TestScoreCountsIdleSlotsInsideASponsorRoomsBusySpan(t *testing.T) {
+	t.Parallel()
 	sponsorOnly := PlanInputs{
 		Rooms: rulesInputs.Rooms,
 		Tasks: []PlanTask{{EntryID: "a", ChallengeID: "sponsor", Sponsor: true}, {EntryID: "b", ChallengeID: "sponsor", Sponsor: true}},
@@ -145,12 +155,14 @@ func TestScoreCountsIdleSlotsInsideASponsorRoomsBusySpan(t *testing.T) {
 }
 
 func TestScoreIsAllZerosForAnEmptySchedule(t *testing.T) {
+	t.Parallel()
 	if got := ScoreSchedule(rulesInputs, nil); got != (PlanScore{}) {
 		t.Errorf("score = %v", got)
 	}
 }
 
 func TestCompareScoresComparesLeftToRight(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		a, b PlanScore
 		sign int

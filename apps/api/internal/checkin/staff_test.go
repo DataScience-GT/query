@@ -11,6 +11,7 @@ import (
 )
 
 func TestSearchStaff(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	ctx := t.Context()
 	const word = "findxyz"
@@ -96,6 +97,7 @@ func TestSearchStaff(t *testing.T) {
 }
 
 func TestSearchStaffRoleHolders(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	ctx := t.Context()
 	word := "staffxyz"

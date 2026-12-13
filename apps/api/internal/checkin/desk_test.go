@@ -21,6 +21,7 @@ import (
 func isoOf(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000Z") }
 
 func TestCheckInJudge(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 
 	t.Run("is checked in by a pass scan, which stamps who and when", func(t *testing.T) {
@@ -215,6 +216,7 @@ func TestCheckInJudge(t *testing.T) {
 }
 
 func TestUndoJudgeCheckInClosesSeats(t *testing.T) {
+	t.Parallel()
 	k := newKit(t)
 	admin := scan(k.holder("admin", "admin"))
 	judge, userID := k.judge(k.hackathon, "j", "Ada Judge", "", true)
@@ -257,6 +259,7 @@ func (k *kit) hackathonOf(judgeID string) string {
 }
 
 func TestCheckInVolunteer(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 
 	t.Run("is checked in by a pass scan, once", func(t *testing.T) {
@@ -386,6 +389,7 @@ func TestCheckInVolunteer(t *testing.T) {
 }
 
 func TestVolunteerGate(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	const (
 		notCheckedIn = "Check in at the registration desk before you start your shift."
@@ -451,6 +455,7 @@ func TestVolunteerGate(t *testing.T) {
 }
 
 func TestAssertNotSelfCheckIn(t *testing.T) {
+	t.Parallel()
 	const message = "You can't check yourself in. Ask another staff member."
 	refused(t, checkin.AssertNotSelfCheckIn(checkin.Actor{ID: "u", Role: "volunteer"}, "u"), connect.CodePermissionDenied, message)
 	for name, c := range map[string]struct {
@@ -467,6 +472,7 @@ func TestAssertNotSelfCheckIn(t *testing.T) {
 }
 
 func TestCheckInVolunteerByUser(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	const answers = `{"mode":"in_person","affiliation":"","acknowledged":false,"availability":[],"roles":[],"shirtSize":"","dietary":[],"phone":""}`
 

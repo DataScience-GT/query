@@ -18,6 +18,7 @@ var small = PlanInputs{
 }
 
 func TestCapacityFlagsAChallengeWithMorePresentationsThanItsRoomsHold(t *testing.T) {
+	t.Parallel()
 	in := small
 	in.Slots = 1
 	in.Tasks = []PlanTask{{EntryID: "a", ChallengeID: "general"}, {EntryID: "b", ChallengeID: "general"}}
@@ -28,6 +29,7 @@ func TestCapacityFlagsAChallengeWithMorePresentationsThanItsRoomsHold(t *testing
 }
 
 func TestCapacityFlagsAChallengeWithNoRoomAtAll(t *testing.T) {
+	t.Parallel()
 	in := small
 	in.Tasks = []PlanTask{{EntryID: "a", ChallengeID: "mlh", Sponsor: true}}
 	got := CapacityProblems(in)
@@ -37,6 +39,7 @@ func TestCapacityFlagsAChallengeWithNoRoomAtAll(t *testing.T) {
 }
 
 func TestCapacityFlagsAProjectWhosePresentationsCannotFitWithBreaks(t *testing.T) {
+	t.Parallel()
 	in := PlanInputs{
 		Rooms: []PlanRoom{room("x", "x", "ENG"), room("y", "y", "ENG")},
 		Tasks: []PlanTask{{EntryID: "a", ChallengeID: "x", Sponsor: true}, {EntryID: "a", ChallengeID: "y", Sponsor: true}},

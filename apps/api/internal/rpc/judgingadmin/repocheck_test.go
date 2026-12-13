@@ -46,6 +46,7 @@ func (w *checkWorld) removed(entry string) bool {
 }
 
 func TestDecideRepoCheckDisqualifyingRemovesTheProjectAndRecordsWhoAndWhy(t *testing.T) {
+	t.Parallel()
 	w := newCheckWorld(t)
 	key := "hackathon:" + w.h + ":results"
 	w.cache.Set(key, "results", 60e9)
@@ -70,6 +71,7 @@ func TestDecideRepoCheckDisqualifyingRemovesTheProjectAndRecordsWhoAndWhy(t *tes
 }
 
 func TestDecideRepoCheckClearingOnlyClosesTheFlag(t *testing.T) {
+	t.Parallel()
 	w := newCheckWorld(t)
 	key := "hackathon:" + w.h + ":results"
 	w.cache.Set(key, "results", 60e9)
@@ -85,6 +87,7 @@ func TestDecideRepoCheckClearingOnlyClosesTheFlag(t *testing.T) {
 }
 
 func TestDecideRepoCheckRefusals(t *testing.T) {
+	t.Parallel()
 	w := newCheckWorld(t)
 	refused(t, "a project of another edition", w.decide(w.elsewhere, "cleared", nil), connect.CodeNotFound, "That project is gone. Refresh the list.")
 	refused(t, "a project with no check", w.decide(w.entry(w.h, "Fresh"), "cleared", nil), connect.CodeNotFound, "That project has not been checked yet.")
@@ -101,6 +104,7 @@ func TestDecideRepoCheckRefusals(t *testing.T) {
 }
 
 func TestDecideRepoCheckIsForAdminsOnly(t *testing.T) {
+	t.Parallel()
 	w := newCheckWorld(t)
 	rpctest.User(t, w.pool, "hacker")
 	for who, c := range map[string]queryv1connect.JudgingAdminServiceClient{"hacker": w.as("hacker"), "bug tester": w.staff("tester", "bug_tester")} {
@@ -115,6 +119,7 @@ func TestDecideRepoCheckIsForAdminsOnly(t *testing.T) {
 }
 
 func TestReinstateRepoCheck(t *testing.T) {
+	t.Parallel()
 	w := newCheckWorld(t)
 	reinstate := func(entry string, note *string) error {
 		_, err := w.admin.ReinstateRepoCheck(t.Context(), connect.NewRequest(&queryv1.JudgingAdminServiceReinstateRepoCheckRequest{HackathonId: w.h, EntryId: entry, Note: note}))
@@ -142,6 +147,7 @@ func TestReinstateRepoCheck(t *testing.T) {
 }
 
 func TestSetRepoCheck(t *testing.T) {
+	t.Parallel()
 	w := newCheckWorld(t)
 	set := func(enabled *bool, grace *int32) error {
 		_, err := w.admin.SetRepoCheck(t.Context(), connect.NewRequest(&queryv1.JudgingAdminServiceSetRepoCheckRequest{HackathonId: w.h, Enabled: enabled, GraceMinutes: grace}))
@@ -171,6 +177,7 @@ func TestSetRepoCheck(t *testing.T) {
 }
 
 func TestGetRepoCheckListsWhatItCouldNotClearUndecidedFirst(t *testing.T) {
+	t.Parallel()
 	w := newCheckWorld(t)
 	if err := w.decide(w.late, "cleared", nil); err != nil {
 		t.Fatal(err)
@@ -208,6 +215,7 @@ func TestGetRepoCheckListsWhatItCouldNotClearUndecidedFirst(t *testing.T) {
 }
 
 func TestRunRepoCheckNowRunsAnEditionWithNoProjectsToTheEnd(t *testing.T) {
+	t.Parallel()
 	r := newRig(t)
 	admin := r.organiser("organizer")
 	h := r.hackathon("Quiet")

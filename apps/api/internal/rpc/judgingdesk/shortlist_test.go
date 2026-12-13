@@ -180,6 +180,7 @@ func (w *shlWorld) shelf(t *testing.T, c shlClient) []string {
 }
 
 func TestShlDeliberationList(t *testing.T) {
+	t.Parallel()
 	t.Run("is empty for a judge with no sections", func(t *testing.T) {
 		w := newShlWorld(t)
 		shlWant(t, "shortlist", w.shelf(t, w.as(w.ada)), []string{})
@@ -255,6 +256,7 @@ var shlTitledCalls = []shlTitled{
 }
 
 func TestShlSectionTitles(t *testing.T) {
+	t.Parallel()
 	cases := []struct{ name, title, stored, refused string }{
 		{"is trimmed", "  Top three \n", "Top three", ""},
 		{"may be 80 characters", strings.Repeat("a", 80), strings.Repeat("a", 80), ""},
@@ -295,6 +297,7 @@ func TestShlSectionTitles(t *testing.T) {
 }
 
 func TestShlDeliberationAddSection(t *testing.T) {
+	t.Parallel()
 	t.Run("puts each section after the judge's last", func(t *testing.T) {
 		w := newShlWorld(t)
 		_, boJudge := w.checkedInJudge("bo")
@@ -318,6 +321,7 @@ func TestShlDeliberationAddSection(t *testing.T) {
 }
 
 func TestShlDeliberationRenameSection(t *testing.T) {
+	t.Parallel()
 	w := newShlWorld(t)
 	_, boJudge := w.checkedInJudge("bo")
 	mine, theirs := w.section(w.adaJudge, "Mine", 0), w.section(boJudge, "Theirs", 0)
@@ -338,6 +342,7 @@ func TestShlDeliberationRenameSection(t *testing.T) {
 }
 
 func TestShlDeliberationRemoveSection(t *testing.T) {
+	t.Parallel()
 	t.Run("takes the section's projects with it", func(t *testing.T) {
 		w := newShlWorld(t)
 		alpha, beta := w.entry("Alpha", w.general), w.entry("Beta", w.general)
@@ -365,6 +370,7 @@ func TestShlDeliberationRemoveSection(t *testing.T) {
 }
 
 func TestShlDeliberationReorderSections(t *testing.T) {
+	t.Parallel()
 	w := newShlWorld(t)
 	_, boJudge := w.checkedInJudge("bo")
 	a, b, c := w.section(w.adaJudge, "A", 3), w.section(w.adaJudge, "B", 7), w.section(w.adaJudge, "C", 9)
@@ -402,6 +408,7 @@ func TestShlDeliberationReorderSections(t *testing.T) {
 }
 
 func TestShlDeliberationAdd(t *testing.T) {
+	t.Parallel()
 	add := func(t *testing.T, w *shlWorld, c shlClient, section, entry string, note *string) (*queryv1.JudgingDeskServiceDeliberationAddResponse, error) {
 		return shlTry(t, c.DeliberationAdd, &queryv1.JudgingDeskServiceDeliberationAddRequest{HackathonId: w.hack, SectionId: section, EntryId: entry, Note: note})
 	}
@@ -485,6 +492,7 @@ func TestShlDeliberationAdd(t *testing.T) {
 }
 
 func TestShlDeliberationRemove(t *testing.T) {
+	t.Parallel()
 	w := newShlWorld(t)
 	_, boJudge := w.checkedInJudge("bo")
 	alpha, beta := w.entry("Alpha", w.general), w.entry("Beta", w.general)
@@ -514,6 +522,7 @@ func TestShlDeliberationRemove(t *testing.T) {
 }
 
 func TestShlDeliberationMove(t *testing.T) {
+	t.Parallel()
 	setup := func(t *testing.T) (w *shlWorld, row, top, maybe string) {
 		w = newShlWorld(t)
 		alpha, beta, gamma := w.entry("Alpha", w.general), w.entry("Beta", w.general), w.entry("Gamma", w.general)
@@ -573,6 +582,7 @@ func TestShlDeliberationMove(t *testing.T) {
 }
 
 func TestShlDeliberationReorder(t *testing.T) {
+	t.Parallel()
 	w := newShlWorld(t)
 	_, boJudge := w.checkedInJudge("bo")
 	alpha, beta, gamma := w.entry("Alpha", w.general), w.entry("Beta", w.general), w.entry("Gamma", w.general)
@@ -616,6 +626,7 @@ func TestShlDeliberationReorder(t *testing.T) {
 }
 
 func TestShlDeliberationSetNote(t *testing.T) {
+	t.Parallel()
 	w := newShlWorld(t)
 	_, boJudge := w.checkedInJudge("bo")
 	alpha := w.entry("Alpha", w.general)
@@ -712,6 +723,7 @@ var shlWrites = []shlWrite{
 }
 
 func TestShlWritesNeedJudgingOpen(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ state, message string }{
 		{"draft", "Judging has not opened yet. Your answers can be saved once organizers open it."},
 		{"closed", "Judging is closed. Your submitted evaluations are read-only now."},
@@ -747,6 +759,7 @@ func (d shlHookedDB) Begin(ctx context.Context) (pgx.Tx, error) {
 }
 
 func TestShlGuestWritesNeedALiveSession(t *testing.T) {
+	t.Parallel()
 	pool, _ := testdb.New(t)
 	var hook func()
 	w := shlWorldOn(newRigOn(t, pool, shlHookedDB{pool, &hook}))
@@ -809,6 +822,7 @@ func (g *shlGrading) submit(t *testing.T, c shlClient, entry string, expected in
 }
 
 func TestShlSaveDraft(t *testing.T) {
+	t.Parallel()
 	t.Run("makes a draft at revision 1 and then 2", func(t *testing.T) {
 		g := newShlGrading(t)
 		c := g.as(g.ada)
@@ -899,6 +913,7 @@ func TestShlSaveDraft(t *testing.T) {
 }
 
 func TestShlSubmit(t *testing.T) {
+	t.Parallel()
 	complete := func(g *shlGrading) (map[string]int32, map[string]*queryv1.JudgingDeskServiceAnswer) {
 		return map[string]int32{g.rating: 4, g.design: 5}, map[string]*queryv1.JudgingDeskServiceAnswer{
 			g.why: shlSay("  because  ", false), g.notes: shlSay("   ", true), g.demo: shlSay("show", false),
@@ -1053,6 +1068,7 @@ func shlSubmitted(i *queryv1.JudgingDeskServiceSubmitted) string {
 }
 
 func TestShlMyEvaluations(t *testing.T) {
+	t.Parallel()
 	w := newShlWorld(t)
 	design := w.rubric("rating", "Design", true, nil, 1)
 	why := w.rubric("response", "Why", false, ptr("private"), 2)
@@ -1184,6 +1200,7 @@ func shlScores(s *queryv1.JudgingDeskServiceScores) []string {
 }
 
 func TestShlProject(t *testing.T) {
+	t.Parallel()
 	t.Run("describes the rubric, with ratings always required and a visibility for responses only", func(t *testing.T) {
 		p := newShlProject(t)
 		p.rubric("response", "Why", true, ptr("optional"), 2)
@@ -1260,6 +1277,7 @@ func TestShlProject(t *testing.T) {
 }
 
 func TestShlProjectScores(t *testing.T) {
+	t.Parallel()
 	t.Run("gives none to a judge who has not judged the project", func(t *testing.T) {
 		p := newShlProject(t)
 		_, boJudge := p.checkedInJudge("bo")
@@ -1307,6 +1325,7 @@ func shlTitles(items []*queryv1.JudgingDeskServiceProjectItem) []string {
 }
 
 func TestShlProjectsSearch(t *testing.T) {
+	t.Parallel()
 	w := newShlWorld(t)
 	for _, title := range []string{"Alpha", "50% Done", "50 Done", "Under_score", "Under score", `Back\slash`} {
 		w.entry(title, w.general)
@@ -1335,6 +1354,7 @@ func TestShlProjectsSearch(t *testing.T) {
 }
 
 func TestShlProjectsJudged(t *testing.T) {
+	t.Parallel()
 	w := newShlWorld(t)
 	design := w.rubric("rating", "Design", true, nil, 1)
 	done, partial := w.entry("Judged", w.general), w.entry("Partial", w.general)
@@ -1395,6 +1415,7 @@ func newShlRooms(t *testing.T) *shlRooms {
 }
 
 func TestShlProjectsRooms(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name         string
 		seated       bool

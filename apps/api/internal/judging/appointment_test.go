@@ -37,6 +37,7 @@ func complete(ok ...bool) []judging.Evaluation {
 }
 
 func TestAppointmentStatus(t *testing.T) {
+	t.Parallel()
 	// Grading closes 15s after the deadline; teardown runs to endsAt.
 	for name, c := range map[string]struct {
 		now  time.Time

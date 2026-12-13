@@ -48,6 +48,7 @@ func sorted(ids ...string) []string {
 }
 
 func TestArchiveRooms(t *testing.T) {
+	t.Parallel()
 	t.Run("archives every room and retires its access", func(t *testing.T) {
 		a := newArchiveWorld(t)
 		for _, room := range []string{a.t1, a.t2, a.t3} {
@@ -121,6 +122,7 @@ func (w *world) link(hackathon, room string) string {
 }
 
 func TestArchiveLockedRoomCountsTheGuestsItSignsOut(t *testing.T) {
+	t.Parallel()
 	a := newArchiveWorld(t)
 	link := a.link(a.h, a.t1)
 	judge := a.id(`INSERT INTO judging_judge (hackathon_id, kind, display_name) VALUES ($1, 'guest', 'Guest') RETURNING id`, a.h)
