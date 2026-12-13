@@ -844,7 +844,7 @@ func TestSeatItinerary(t *testing.T) {
 		beta, betaAt := slot("Beta", table, betaStart, betaDeadline, &adaJudge)
 		slot("Ended", table, at(-15), at(-5), &adaJudge)
 		_, deltaAt := slot("Delta", hall, at(10), at(20), &boJudge)
-		slot("Unassigned", hall, at(10), at(20), nil)
+		slot("Unassigned", hall, at(12), at(22), nil) // Not at(10): Delta holds that slot in hall, and two clock reads can land in the same millisecond.
 		withdrawn, _ := slot("Withdrawn", hall, at(15), at(25), &adaJudge)
 		w.exec(`UPDATE judging_entry SET deleted_at = now() WHERE id = $1`, withdrawn)
 		// Alpha is graded, and another judge holds Beta.

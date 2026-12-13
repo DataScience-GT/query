@@ -19,7 +19,7 @@ cd apps/api
 TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5434/neondb go test ./...
 ```
 
-`TEST_DATABASE_URL` must point at a disposable local server (the compose one from `pnpm local:up` works). `internal/testdb` gives each test its own database, cloned from a template that the goose migrations built, so your new migration is exercised by every suite. The template is rebuilt when a migration file changes. A test that needs a database is skipped when the variable is unset or under `-short`, and `testdb` refuses to run against a host that is not local. CI runs `go vet`, `go build` and `go test -race ./...` in the `Go test` job, against a Postgres without fsync.
+`TEST_DATABASE_URL` must point at a disposable local server (the compose one from `pnpm local:up` works). `internal/testdb` gives each test its own database, cloned from a template that the goose migrations built, so your new migration is exercised by every suite. The template is rebuilt when a migration file changes. A test that needs a database is skipped when the variable is unset or under `-short`, and `testdb` refuses to run against a host that is not local. CI runs `go test -race` in the three `Go test` shards, each against a Postgres without fsync; golangci-lint in `Go lint` does the vetting.
 
 | Area | Where (indicative) |
 | --- | --- |

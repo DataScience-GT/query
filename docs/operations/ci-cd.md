@@ -10,10 +10,10 @@ All workflows live in `.github/workflows/`.
    - `check` — `turbo boundaries`, then `turbo run lint typecheck`.
    - `test` — `pnpm test` split in two with vitest `--shard`, each half on its own runner with its own database.
    - `build` — `turbo run build`, then uploads `apps/hacklytics-2027/out` (artifact `hacklytics-out`).
-   - `go` (Go test) — `go vet`, `go build` and `go test -race` in `apps/api`, against a `postgres:18.6` service container with fsync off. The tests make a database each from a template.
+   - `go` (Go test, three shards) — `go test -race` in `apps/api`, the packages split round-robin across three runners, each against its own `postgres:18.6` service container with fsync off. The tests make a database each from a template. Vet and type checks are `go-lint`'s (golangci-lint runs govet).
    - `go-lint` (Go lint) — `golangci-lint`, `govulncheck`, and a check that `sqlc generate` leaves `internal/dbq` unchanged.
    - `contract` (Contract is generated) — regenerating `packages/contract` leaves the working tree clean.
-   - `docker` (Docker image) — builds the `apps/api` image, starts it and waits for `/healthz` to answer `ok`.
+   - `docker` (Docker image) — builds the `apps/api` image with Buildx, layers cached in the Actions cache (scope `backend`), starts it and waits for `/healthz` to answer `ok`.
 
    The archived `apps/hacklytics-2026` is skipped: lint, typecheck and build run with `--filter=!hacklytics2026`, `vitest.config.ts` excludes its tests, and nothing uploads or deploys it.
 2. `verify` — named `Lint, typecheck, test, build`. It waits for every job above and fails unless every one succeeded, so a skipped or cancelled job cannot read as a pass. This is the check the branch rulesets require; keep the name.
