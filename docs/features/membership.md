@@ -37,7 +37,7 @@ flowchart TD
   M --> H
 ```
 
-The confirm call and the webhook race on purpose. Both write the same synthetic session id (`pi_<intent id>`), so the unique index lets one win and the other do nothing. Details of each path are in [Payments](./payments.md).
+The confirm call and the webhook race on purpose. Both write the same synthetic session id (`pi_<intent id>`), so the unique index lets one win and the other do nothing. `PaymentGrantClaim` then inserts one `payment_grant` row per payment (`00003_payment_grant.sql`) and does nothing on conflict, so only one of those paths extends the term. Payments granted before that table existed have no row; reconcile still refuses a second grant of those through the `membership_history` check. Details of each path are in [Payments](./payments.md).
 
 ### What a payment grants
 
