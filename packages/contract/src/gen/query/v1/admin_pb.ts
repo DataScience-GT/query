@@ -899,7 +899,9 @@ export const AdminService: GenService<{
     output: typeof AdminServiceGrowthResponseSchema;
   },
   /**
-   * List is the staff roster, newest first, at most 100 (tRPC admin.list).
+   * List is the full staff roster, newest first (tRPC admin.list). A bug tester
+   * is refused: they cannot manage appointments and /admin/staff is hidden from
+   * them.
    *
    * @generated from rpc query.v1.AdminService.List
    */

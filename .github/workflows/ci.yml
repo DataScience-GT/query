@@ -199,6 +199,10 @@ jobs:
       # docker/compose.ci.yml go in through the server. Nothing here has to
       # survive a crash. max_connections takes a restart: the tests run in
       # parallel, each with a pool of its own, and 100 is too few.
+      # Fold the live server version and non-default settings into
+      # TEST_DATABASE_URL (which testdb reads via os.Getenv) so Go's test cache
+      # invalidates DB-backed packages whenever the Postgres image or settings
+      # change while keeping build and non-DB test caches intact.
       - name: Postgres without fsync, with room for parallel tests
         run: |
           docker exec "$POSTGRES" psql -v ON_ERROR_STOP=1 -U postgres \
@@ -209,6 +213,11 @@ jobs:
           docker restart "$POSTGRES"
           until docker exec "$POSTGRES" pg_isready -U postgres; do sleep 1; done
           docker exec "$POSTGRES" psql -U postgres -tAc "SHOW max_connections"
+          fixture=$(docker exec "$POSTGRES" psql -v ON_ERROR_STOP=1 -U postgres -tA \
+            -c "SELECT version()" \
+            -c "SELECT name, setting FROM pg_settings WHERE source NOT IN ('default', 'session', 'client') ORDER BY name" \
+            | sha256sum | cut -c1-16)
+          echo "TEST_DATABASE_URL=${TEST_DATABASE_URL}?application_name=ci-${fixture}" >> "$GITHUB_ENV"
         env:
           POSTGRES: ${{ job.services.postgres.id }}
 
