@@ -2,3 +2,5 @@
 # invalidate the layer that copies the source.
 bin/
 tools/
+**/*_test.go
+**/testdata/

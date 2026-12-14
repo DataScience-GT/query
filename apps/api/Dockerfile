@@ -17,7 +17,10 @@ RUN go mod download
 
 COPY . .
 # queryctl rides along so the same image can run `migrate up` as a Cloud Run job.
-RUN go build -trimpath -ldflags="-s -w" -o /out/ ./cmd/server ./cmd/queryctl
+# BuildKit keeps the Go build cache out of the image layer (shrinking remote
+# layer exports) and lets CI inject/extract it across runs.
+RUN --mount=type=cache,id=query-go-build,target=/root/.cache/go-build \
+    go build -trimpath -ldflags="-s -w" -o /out/ ./cmd/server ./cmd/queryctl
 
 # static has CA certificates and zoneinfo, and nothing else: no shell, and the
 # nonroot tag runs as uid 65532.
