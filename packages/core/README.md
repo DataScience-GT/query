@@ -2,11 +2,7 @@
 
 The values every Data Science at Georgia Tech workspace shares: where the site lives, who the organisation is, and the time units and zone the portal reasons in. Zero runtime dependencies. ESM only.
 
-In the [query](https://github.com/DataScience-GT/query) monorepo this package is `@query/core`. It is published to GitHub Packages as `@datascience-gt/core`. See [publishing](https://github.com/DataScience-GT/query/blob/main/docs/packages/publishing.md) for how to install it from there.
-
-```sh
-pnpm add @datascience-gt/core
-```
+In the [query](https://github.com/DataScience-GT/query) monorepo this package is `@query/core`.
 
 ## Entries
 
