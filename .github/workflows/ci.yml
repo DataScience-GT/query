@@ -146,11 +146,8 @@ jobs:
       - name: Package boundaries
         run: pnpm turbo boundaries
 
-      # hacklytics2026 is archived: its code stays in the repo, but nothing
-      # lints, typechecks, tests or builds it here (vitest.config.ts skips its
-      # tests). Build it locally with pnpm --filter hacklytics2026 build.
       - name: Lint and typecheck
-        run: pnpm turbo run lint typecheck --filter=!hacklytics2026
+        run: pnpm turbo run lint typecheck
 
       # Turborepo never removes an entry, and each run restores the last cache
       # and saves it again, so the folder only grows. Drop what no run has
@@ -607,7 +604,7 @@ jobs:
       # shared cache by about 57 MB a run, to 3.6 GB, which took 34s to restore.
       # The two caches above hold the expensive parts instead.
       - name: Build
-        run: pnpm turbo run build --filter=!hacklytics2026 --no-cache
+        run: pnpm turbo run build --no-cache
 
       - name: Upload Hacklytics build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
