@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -203,5 +204,24 @@ func TestCountQueriesCountsRoundTrips(t *testing.T) {
 	}
 	if got := trips(); got != 0 {
 		t.Errorf("a query outside the count = %d round trips, want 0", got)
+	}
+
+	// CountQueriesWithDelay keeps fast parallel queries overlapping while
+	// still counting sequential ones apart.
+	ctx, trips = testdb.CountQueriesWithDelay(t.Context(), 25*time.Millisecond)
+	wg = sync.WaitGroup{}
+	for range 3 {
+		wg.Go(func() {
+			if _, err := pool.Exec(ctx, "SELECT 1"); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if _, err := pool.Exec(ctx, "SELECT 1"); err != nil {
+		t.Fatal(err)
+	}
+	if got := trips(); got != 2 {
+		t.Errorf("delayed wave of three then one = %d round trips, want 2", got)
 	}
 }
