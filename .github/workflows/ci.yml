@@ -23,8 +23,95 @@ permissions:
   contents: read
 
 jobs:
+  # Decides which job groups a PR touches so unrelated runners are skipped.
+  # Pushes to main/dev and edits to this workflow always run everything.
+  changes:
+    name: Changed areas
+    runs-on: ubuntu-latest
+    outputs:
+      web: ${{ steps.filter.outputs.web }}
+      test: ${{ steps.filter.outputs.test }}
+      go: ${{ steps.filter.outputs.go }}
+      docker: ${{ steps.filter.outputs.docker }}
+      contract: ${{ steps.filter.outputs.contract }}
+    steps:
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Detect changed areas
+        id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set_all() {
+            {
+              echo "web=true"
+              echo "test=true"
+              echo "go=true"
+              echo "docker=true"
+              echo "contract=true"
+            } >> "$GITHUB_OUTPUT"
+          }
+
+          if [ "$EVENT_NAME" != "pull_request" ] || ! git rev-parse --verify HEAD^1 >/dev/null 2>&1; then
+            set_all
+            exit 0
+          fi
+
+          web=false
+          test=false
+          go=false
+          docker=false
+          contract=false
+
+          while IFS= read -r file; do
+            [ -z "$file" ] && continue
+            case "$file" in
+              .github/workflows/ci.yml|packages/contract/*)
+                web=true; test=true; go=true; docker=true; contract=true ;;
+              apps/api/go.mod|apps/api/go.sum)
+                test=true; go=true; docker=true; contract=true ;;
+              apps/api/internal/gen/*)
+                go=true; docker=true; contract=true ;;
+              apps/api/db/*|apps/api/cmd/queryctl/*|apps/api/internal/migrate/*|apps/api/internal/seed/*)
+                test=true; go=true
+                case "$file" in
+                  *_test.go|*/testdata/*) ;;
+                  *) docker=true ;;
+                esac ;;
+              apps/api/tools/*)
+                go=true ;;
+              apps/api/*)
+                go=true
+                case "$file" in
+                  *_test.go|*/testdata/*) ;;
+                  *) docker=true ;;
+                esac ;;
+              docker/*)
+                test=true ;;
+              package.json|pnpm-lock.yaml|pnpm-workspace.yaml|.nvmrc)
+                web=true; test=true; contract=true ;;
+              apps/web/*|apps/hacklytics-2027/*|packages/*|tooling/*|turbo/*|vitest.config.ts|turbo.json|apphosting.yaml|firebase.json)
+                web=true; test=true ;;
+            esac
+          done < <(git diff --name-only HEAD^1 HEAD)
+
+          {
+            echo "web=$web"
+            echo "test=$test"
+            echo "go=$go"
+            echo "docker=$docker"
+            echo "contract=$contract"
+          } >> "$GITHUB_OUTPUT"
+          echo "areas: web=$web test=$test go=$go docker=$docker contract=$contract"
+
   check:
     name: Boundaries, lint, typecheck
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -76,6 +163,8 @@ jobs:
   # runners, as they never shared one across files.
   test:
     name: Test (${{ matrix.shard }}/2)
+    needs: changes
+    if: needs.changes.outputs.test == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -102,12 +191,26 @@ jobs:
           node-version-file: .nvmrc
 
       # local:up builds the schema with `go run ./cmd/queryctl migrate up`.
-      # No Go cache: the go job owns that key, and a shard saving a smaller
-      # cache first would shadow it.
+      # Read-only restore of the shared module cache (owned by the go job so a
+      # shard here never shadows it) plus a dedicated build cache for queryctl.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: apps/api/go.mod
           cache: false
+
+      - name: Restore Go module cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/go/pkg/mod
+          key: go-mod-${{ runner.os }}-${{ hashFiles('apps/api/go.sum') }}
+          restore-keys: go-mod-${{ runner.os }}-
+
+      - name: Restore queryctl build cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/go-build
+          key: go-queryctl-${{ runner.os }}-${{ hashFiles('apps/api/go.sum') }}
+          restore-keys: go-queryctl-${{ runner.os }}-
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -141,17 +244,19 @@ jobs:
           TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5434/neondb
 
   # The Go service in apps/api. The tests make a database each from a
-  # template, so the server only has to be a throwaway one. Three shards, each
+  # template, so the server only has to be a throwaway one. Four shards, each
   # with its own database, split the packages round-robin: -race makes the
-  # suite CPU-bound, and one runner took three minutes on it alone.
+  # suite CPU-bound, and splitting across four spreads the slowest DB packages.
   go:
-    name: Go test (${{ matrix.shard }}/3)
+    name: Go test (${{ matrix.shard }}/4)
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     defaults:
       run:
         working-directory: apps/api
@@ -179,6 +284,16 @@ jobs:
           go-version-file: apps/api/go.mod
           cache: false
 
+      # Keep ~/go/pkg/mod in its own go.sum-keyed entry shared across shards
+      # (and read-only by test/contract), so per-sha shard caches only upload
+      # ~/.cache/go-build instead of re-archiving unchanged modules every commit.
+      - name: Restore Go module cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/go/pkg/mod
+          key: go-mod-${{ runner.os }}-${{ hashFiles('apps/api/go.sum') }}
+          restore-keys: go-mod-${{ runner.os }}-
+
       # Each shard saves its build and test cache under its own sha and restores
       # its newest, so a package whose code, test files and env did not change
       # since the last run reports "(cached)" instead of running again.
@@ -187,13 +302,11 @@ jobs:
       - name: Restore Go build and test cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
-            ~/go/pkg/mod
-            ~/.cache/go-build
-          key: go-test-${{ matrix.shard }}-${{ runner.os }}-${{ hashFiles('apps/api/go.sum') }}-${{ github.sha }}
+          path: ~/.cache/go-build
+          key: go-test-v4-${{ matrix.shard }}-${{ runner.os }}-${{ hashFiles('apps/api/go.sum') }}-${{ github.sha }}
           restore-keys: |
-            go-test-${{ matrix.shard }}-${{ runner.os }}-${{ hashFiles('apps/api/go.sum') }}-
-            go-test-${{ matrix.shard }}-${{ runner.os }}-
+            go-test-v4-${{ matrix.shard }}-${{ runner.os }}-${{ hashFiles('apps/api/go.sum') }}-
+            go-test-v4-${{ matrix.shard }}-${{ runner.os }}-
 
       # A service container takes no command line, so the same settings as
       # docker/compose.ci.yml go in through the server. Nothing here has to
@@ -226,7 +339,7 @@ jobs:
       # out, since there is nothing to run in them.
       - name: go test -race (this shard's packages)
         run: |
-          mapfile -t packages < <(go list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./... | awk -v shard="${{ matrix.shard }}" 'NF && (n++ % 3) == shard - 1')
+          mapfile -t packages < <(go list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./... | awk -v shard="${{ matrix.shard }}" 'NF && (n++ % 4) == shard - 1')
           go test -race "${packages[@]}"
 
   # The Go service's static checks, apart from the tests so that the two run at
@@ -234,6 +347,8 @@ jobs:
   # pinned in tools/go.mod.
   go-lint:
     name: Go lint
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -244,13 +359,31 @@ jobs:
         with:
           persist-credentials: false
 
-      # Its own cache key: the go job saves -race builds under go.sum alone.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: apps/api/go.mod
-          cache-dependency-path: |
-            apps/api/go.sum
-            apps/api/tools/go.sum
+          cache: false
+
+      # Separate module cache with restore-keys fallback so a single dep bump in
+      # tools/go.sum does not miss every module, and cache ~/.cache/golangci-lint
+      # alongside ~/.cache/go-build so lint analysis is incremental per commit.
+      - name: Restore Go tools module cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/go/pkg/mod
+          key: go-mod-tools-${{ runner.os }}-${{ hashFiles('apps/api/go.sum', 'apps/api/tools/go.sum') }}
+          restore-keys: go-mod-tools-${{ runner.os }}-
+
+      - name: Restore Go lint and tool build cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/.cache/golangci-lint
+          key: go-lint-${{ runner.os }}-${{ hashFiles('apps/api/go.sum', 'apps/api/tools/go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-lint-${{ runner.os }}-${{ hashFiles('apps/api/go.sum', 'apps/api/tools/go.sum') }}-
+            go-lint-${{ runner.os }}-
 
       - run: go tool -modfile=tools/go.mod golangci-lint run
       - run: go tool -modfile=tools/go.mod govulncheck ./...
@@ -271,6 +404,8 @@ jobs:
   # lines of apps/api/go.mod, so they match the runtime the service links.
   contract:
     name: Contract is generated
+    needs: changes
+    if: needs.changes.outputs.contract == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -284,11 +419,26 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      # Two small plugin builds. No cache, so the go job's key stays its own.
+      # Read-only restore of the shared module cache plus a dedicated cache for
+      # the two protobuf plugin builds, so the go job's key stays its own.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: apps/api/go.mod
           cache: false
+
+      - name: Restore Go module cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/go/pkg/mod
+          key: go-mod-${{ runner.os }}-${{ hashFiles('apps/api/go.sum') }}
+          restore-keys: go-mod-${{ runner.os }}-
+
+      - name: Restore Go protobuf plugin build cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/go-build
+          key: go-contract-${{ runner.os }}-${{ hashFiles('apps/api/go.sum') }}
+          restore-keys: go-contract-${{ runner.os }}-
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --filter @query/contract
@@ -303,6 +453,8 @@ jobs:
   # boots and answers. It needs no database: /healthz does not touch one.
   docker:
     name: Docker image
+    needs: changes
+    if: needs.changes.outputs.docker == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -310,19 +462,84 @@ jobs:
         with:
           persist-credentials: false
 
+      # BuildKit's type=gha cache does not export RUN --mount=type=cache, so
+      # the Go compiler cache lives in actions/cache and is injected into the
+      # builder before the build. Keyed on go.sum + Dockerfile so unchanged deps
+      # hit directly without re-extracting or re-uploading on every commit.
+      - name: Restore Docker Go build cache
+        id: go-build-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/docker-go-build
+          key: docker-go-build-${{ runner.os }}-${{ hashFiles('apps/api/go.sum', 'apps/api/Dockerfile') }}
+          restore-keys: docker-go-build-${{ runner.os }}-
+
       # Layers cached in the Actions cache, so a run whose go.mod and go.sum did
       # not change skips the module download. A cache entry is scoped to its
       # branch, and a pull request reads the base branch's but cannot write it.
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Set up Docker Buildx
+        id: buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Inject Go build cache into BuildKit
+        env:
+          BUILDER: ${{ steps.buildx.outputs.name }}
+        run: |
+          if [ -z "$(ls -A "$HOME/.cache/docker-go-build" 2>/dev/null)" ]; then
+            exit 0
+          fi
+          base_image=$(awk '/^FROM golang:/ {print $2; exit}' apps/api/Dockerfile)
+          empty_ctx=$(mktemp -d)
+          docker buildx build \
+            --builder "$BUILDER" \
+            --output type=cacheonly \
+            --build-context "gocache=$HOME/.cache/docker-go-build" \
+            -f - "$empty_ctx" <<EOF
+          FROM ${base_image}
+          RUN --mount=type=bind,from=gocache,target=/tmp/gocache \
+              --mount=type=cache,id=query-go-build,target=/root/.cache/go-build \
+              cp -a /tmp/gocache/. /root/.cache/go-build/
+          EOF
+          rm -rf "$empty_ctx"
 
       - name: Build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
+          builder: ${{ steps.buildx.outputs.name }}
           context: apps/api
           tags: query-backend:ci
           load: true
           cache-from: type=gha,scope=backend
           cache-to: type=gha,scope=backend,mode=max
+
+      - name: Extract Go build cache from BuildKit
+        if: steps.go-build-cache.outputs.cache-hit != 'true'
+        env:
+          BUILDER: ${{ steps.buildx.outputs.name }}
+        run: |
+          base_image=$(awk '/^FROM golang:/ {print $2; exit}' apps/api/Dockerfile)
+          empty_ctx=$(mktemp -d)
+          extracted=$(mktemp -d)
+          docker buildx build \
+            --builder "$BUILDER" \
+            --target export \
+            --output "type=local,dest=$extracted" \
+            -f - "$empty_ctx" <<EOF
+          FROM ${base_image} AS copy
+          RUN --mount=type=cache,id=query-go-build,target=/root/.cache/go-build \
+              mkdir -p /export && cp -a /root/.cache/go-build/. /export/
+          FROM scratch AS export
+          COPY --from=copy /export/ /
+          EOF
+          if [ -n "$(ls -A "$extracted" 2>/dev/null)" ]; then
+            mkdir -p "$HOME/.cache"
+            rm -rf "$HOME/.cache/docker-go-build"
+            mv "$extracted" "$HOME/.cache/docker-go-build"
+            du -sh "$HOME/.cache/docker-go-build"
+          else
+            rm -rf "$extracted"
+          fi
+          rm -rf "$empty_ctx"
 
       - name: Serves /healthz
         run: |
@@ -338,6 +555,8 @@ jobs:
 
   build:
     name: Build
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -397,32 +616,59 @@ jobs:
           path: apps/hacklytics-2027/out
           retention-days: 3
 
-  # The one check the branch rulesets require. It fails unless every job above
-  # succeeded, so a skipped or cancelled job cannot read as a pass. The preview
-  # and deploy jobs wait on it, which keeps Hacklytics deploying only from a
-  # fully verified build.
+  # The one check the branch rulesets require. It fails unless every required
+  # job above succeeded, so a failed or cancelled job cannot read as a pass,
+  # while jobs intentionally skipped by `changes` are accepted only when their
+  # flag is false. The preview and deploy jobs wait on it, which keeps
+  # Hacklytics deploying only from a fully verified build.
   verify:
     name: Lint, typecheck, test, build
-    needs: [check, test, go, go-lint, contract, docker, build]
+    needs: [changes, check, test, go, go-lint, contract, docker, build]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Every job succeeded
+      - name: Every required job succeeded
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          WEB_RUN: ${{ needs.changes.outputs.web }}
+          TEST_RUN: ${{ needs.changes.outputs.test }}
+          GO_RUN: ${{ needs.changes.outputs.go }}
+          DOCKER_RUN: ${{ needs.changes.outputs.docker }}
+          CONTRACT_RUN: ${{ needs.changes.outputs.contract }}
+          CHECK_RESULT: ${{ needs.check.result }}
+          TEST_RESULT: ${{ needs.test.result }}
+          GO_RESULT: ${{ needs.go.result }}
+          GO_LINT_RESULT: ${{ needs.go-lint.result }}
+          CONTRACT_RESULT: ${{ needs.contract.result }}
+          DOCKER_RESULT: ${{ needs.docker.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
         run: |
-          echo "job results: $RESULTS"
-          for result in $RESULTS; do
-            [ "$result" = "success" ] || exit 1
-          done
+          [ "$CHANGES_RESULT" = "success" ] || { echo "changes: $CHANGES_RESULT"; exit 1; }
+          check_job() {
+            local name=$1 required=$2 result=$3
+            echo "$name: required=$required result=$result"
+            if [ "$required" = "true" ]; then
+              [ "$result" = "success" ] || exit 1
+            else
+              [ "$result" = "skipped" ] || exit 1
+            fi
+          }
+          check_job check "$WEB_RUN" "$CHECK_RESULT"
+          check_job test "$TEST_RUN" "$TEST_RESULT"
+          check_job go "$GO_RUN" "$GO_RESULT"
+          check_job go-lint "$GO_RUN" "$GO_LINT_RESULT"
+          check_job contract "$CONTRACT_RUN" "$CONTRACT_RESULT"
+          check_job docker "$DOCKER_RUN" "$DOCKER_RESULT"
+          check_job build "$WEB_RUN" "$BUILD_RESULT"
 
   preview-hacklytics:
     name: Preview Hacklytics
-    needs: verify
+    needs: [changes, verify]
     # Forks and Dependabot get no repo secrets, so the deploy would fail on a
     # missing service account. The verify job above still checks their build.
     if: >-
       github.event_name == 'pull_request' &&
+      needs.changes.outputs.web == 'true' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
