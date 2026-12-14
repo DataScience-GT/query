@@ -23,8 +23,95 @@ permissions:
   contents: read
 
 jobs:
+  # Decides which job groups a PR touches so unrelated runners are skipped.
+  # Pushes to main/dev and edits to this workflow always run everything.
+  changes:
+    name: Changed areas
+    runs-on: ubuntu-latest
+    outputs:
+      web: ${{ steps.filter.outputs.web }}
+      test: ${{ steps.filter.outputs.test }}
+      go: ${{ steps.filter.outputs.go }}
+      docker: ${{ steps.filter.outputs.docker }}
+      contract: ${{ steps.filter.outputs.contract }}
+    steps:
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Detect changed areas
+        id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set_all() {
+            {
+              echo "web=true"
+              echo "test=true"
+              echo "go=true"
+              echo "docker=true"
+              echo "contract=true"
+            } >> "$GITHUB_OUTPUT"
+          }
+
+          if [ "$EVENT_NAME" != "pull_request" ] || ! git rev-parse --verify HEAD^1 >/dev/null 2>&1; then
+            set_all
+            exit 0
+          fi
+
+          web=false
+          test=false
+          go=false
+          docker=false
+          contract=false
+
+          while IFS= read -r file; do
+            [ -z "$file" ] && continue
+            case "$file" in
+              .github/workflows/ci.yml|packages/contract/*)
+                web=true; test=true; go=true; docker=true; contract=true ;;
+              apps/api/go.mod|apps/api/go.sum)
+                test=true; go=true; docker=true; contract=true ;;
+              apps/api/internal/gen/*)
+                go=true; docker=true; contract=true ;;
+              apps/api/db/*|apps/api/cmd/queryctl/*|apps/api/internal/migrate/*|apps/api/internal/seed/*)
+                test=true; go=true
+                case "$file" in
+                  *_test.go|*/testdata/*) ;;
+                  *) docker=true ;;
+                esac ;;
+              apps/api/tools/*)
+                go=true ;;
+              apps/api/*)
+                go=true
+                case "$file" in
+                  *_test.go|*/testdata/*) ;;
+                  *) docker=true ;;
+                esac ;;
+              docker/*)
+                test=true ;;
+              package.json|pnpm-lock.yaml|pnpm-workspace.yaml|.nvmrc)
+                web=true; test=true; contract=true ;;
+              apps/web/*|apps/hacklytics-2027/*|packages/*|tooling/*|turbo/*|vitest.config.ts|turbo.json|apphosting.yaml|firebase.json)
+                web=true; test=true ;;
+            esac
+          done < <(git diff --name-only HEAD^1 HEAD)
+
+          {
+            echo "web=$web"
+            echo "test=$test"
+            echo "go=$go"
+            echo "docker=$docker"
+            echo "contract=$contract"
+          } >> "$GITHUB_OUTPUT"
+          echo "areas: web=$web test=$test go=$go docker=$docker contract=$contract"
+
   check:
     name: Boundaries, lint, typecheck
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -76,6 +163,8 @@ jobs:
   # runners, as they never shared one across files.
   test:
     name: Test (${{ matrix.shard }}/2)
+    needs: changes
+    if: needs.changes.outputs.test == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -160,6 +249,8 @@ jobs:
   # suite CPU-bound, and splitting across four spreads the slowest DB packages.
   go:
     name: Go test (${{ matrix.shard }}/4)
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -256,6 +347,8 @@ jobs:
   # pinned in tools/go.mod.
   go-lint:
     name: Go lint
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -311,6 +404,8 @@ jobs:
   # lines of apps/api/go.mod, so they match the runtime the service links.
   contract:
     name: Contract is generated
+    needs: changes
+    if: needs.changes.outputs.contract == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -358,6 +453,8 @@ jobs:
   # boots and answers. It needs no database: /healthz does not touch one.
   docker:
     name: Docker image
+    needs: changes
+    if: needs.changes.outputs.docker == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -395,7 +492,6 @@ jobs:
           empty_ctx=$(mktemp -d)
           docker buildx build \
             --builder "$BUILDER" \
-            --no-cache \
             --output type=cacheonly \
             --build-context "gocache=$HOME/.cache/docker-go-build" \
             -f - "$empty_ctx" <<EOF
@@ -426,7 +522,6 @@ jobs:
           extracted=$(mktemp -d)
           docker buildx build \
             --builder "$BUILDER" \
-            --no-cache \
             --target export \
             --output "type=local,dest=$extracted" \
             -f - "$empty_ctx" <<EOF
@@ -440,6 +535,7 @@ jobs:
             mkdir -p "$HOME/.cache"
             rm -rf "$HOME/.cache/docker-go-build"
             mv "$extracted" "$HOME/.cache/docker-go-build"
+            du -sh "$HOME/.cache/docker-go-build"
           else
             rm -rf "$extracted"
           fi
@@ -459,6 +555,8 @@ jobs:
 
   build:
     name: Build
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -518,32 +616,59 @@ jobs:
           path: apps/hacklytics-2027/out
           retention-days: 3
 
-  # The one check the branch rulesets require. It fails unless every job above
-  # succeeded, so a skipped or cancelled job cannot read as a pass. The preview
-  # and deploy jobs wait on it, which keeps Hacklytics deploying only from a
-  # fully verified build.
+  # The one check the branch rulesets require. It fails unless every required
+  # job above succeeded, so a failed or cancelled job cannot read as a pass,
+  # while jobs intentionally skipped by `changes` are accepted only when their
+  # flag is false. The preview and deploy jobs wait on it, which keeps
+  # Hacklytics deploying only from a fully verified build.
   verify:
     name: Lint, typecheck, test, build
-    needs: [check, test, go, go-lint, contract, docker, build]
+    needs: [changes, check, test, go, go-lint, contract, docker, build]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Every job succeeded
+      - name: Every required job succeeded
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          WEB_RUN: ${{ needs.changes.outputs.web }}
+          TEST_RUN: ${{ needs.changes.outputs.test }}
+          GO_RUN: ${{ needs.changes.outputs.go }}
+          DOCKER_RUN: ${{ needs.changes.outputs.docker }}
+          CONTRACT_RUN: ${{ needs.changes.outputs.contract }}
+          CHECK_RESULT: ${{ needs.check.result }}
+          TEST_RESULT: ${{ needs.test.result }}
+          GO_RESULT: ${{ needs.go.result }}
+          GO_LINT_RESULT: ${{ needs.go-lint.result }}
+          CONTRACT_RESULT: ${{ needs.contract.result }}
+          DOCKER_RESULT: ${{ needs.docker.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
         run: |
-          echo "job results: $RESULTS"
-          for result in $RESULTS; do
-            [ "$result" = "success" ] || exit 1
-          done
+          [ "$CHANGES_RESULT" = "success" ] || { echo "changes: $CHANGES_RESULT"; exit 1; }
+          check_job() {
+            local name=$1 required=$2 result=$3
+            echo "$name: required=$required result=$result"
+            if [ "$required" = "true" ]; then
+              [ "$result" = "success" ] || exit 1
+            else
+              [ "$result" = "skipped" ] || exit 1
+            fi
+          }
+          check_job check "$WEB_RUN" "$CHECK_RESULT"
+          check_job test "$TEST_RUN" "$TEST_RESULT"
+          check_job go "$GO_RUN" "$GO_RESULT"
+          check_job go-lint "$GO_RUN" "$GO_LINT_RESULT"
+          check_job contract "$CONTRACT_RUN" "$CONTRACT_RESULT"
+          check_job docker "$DOCKER_RUN" "$DOCKER_RESULT"
+          check_job build "$WEB_RUN" "$BUILD_RESULT"
 
   preview-hacklytics:
     name: Preview Hacklytics
-    needs: verify
+    needs: [changes, verify]
     # Forks and Dependabot get no repo secrets, so the deploy would fail on a
     # missing service account. The verify job above still checks their build.
     if: >-
       github.event_name == 'pull_request' &&
+      needs.changes.outputs.web == 'true' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
