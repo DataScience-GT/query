@@ -2,6 +2,7 @@
 package admin_test
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
@@ -460,5 +461,68 @@ func TestAPlainAdminRemovesAVolunteerAndNoOneElse(t *testing.T) {
 	}
 	if r.count(t, `SELECT count(*) FROM admin`) != 2 {
 		t.Error("the roster is not the plain admin and the moderator")
+	}
+}
+
+// A non-super-admin passes the initial read while the target is a volunteer; if
+// a super admin promotes that row before the write lands, Update and Remove
+// must refuse it rather than overwriting or deleting the privileged row.
+func TestConcurrentPromotionStopsAPlainAdminWrite(t *testing.T) {
+	t.Parallel()
+	pool := newRig(t).pool
+	var promoteID string
+	r := newRigOn(t, pool, beforeWrite{Pool: pool, hook: func(ctx context.Context, sql string) {
+		if promoteID != "" && (strings.HasPrefix(sql, "-- name: AdminUpdate") || strings.HasPrefix(sql, "-- name: AdminDelete")) {
+			if _, err := pool.Exec(ctx, `UPDATE admin SET role = 'super_admin' WHERE id = $1`, promoteID); err != nil {
+				t.Error(err)
+			}
+		}
+	}})
+	r.user(t, "plain", "admin")
+	r.user(t, "mod", "moderator")
+	r.user(t, "u-update", "volunteer")
+	r.user(t, "u-remove", "volunteer")
+
+	promoteID = r.row(t, "u-update")
+	_, err := r.update(t, "plain", &queryv1.AdminServiceUpdateRequest{AdminId: promoteID, Role: new("volunteer"), IsActive: new(false)})
+	rpctest.Refused(t, "updating promoted row", err, connect.CodePermissionDenied, needSuper)
+	if r.count(t, `SELECT count(*) FROM admin WHERE id = $1 AND role = 'super_admin' AND is_active`, promoteID) != 1 {
+		t.Fatal("the concurrent promotion was overwritten or deactivated")
+	}
+
+	promoteID = r.row(t, "u-remove")
+	rpctest.Refused(t, "removing promoted row", r.remove(t, "mod", promoteID), connect.CodePermissionDenied, needSuper)
+	if r.count(t, `SELECT count(*) FROM admin WHERE id = $1 AND role = 'super_admin' AND is_active`, promoteID) != 1 {
+		t.Fatal("the promoted row was deleted")
+	}
+	if r.count(t, `SELECT count(*) FROM audit_logs WHERE action IN ('admin.update', 'admin.remove')`) != 0 {
+		t.Error("a refused race wrote an audit entry")
+	}
+}
+
+func TestConcurrentRemovalTurnsALostWriteIntoNotFound(t *testing.T) {
+	t.Parallel()
+	pool := newRig(t).pool
+	var deleteID string
+	r := newRigOn(t, pool, beforeWrite{Pool: pool, hook: func(ctx context.Context, sql string) {
+		if deleteID != "" && (strings.HasPrefix(sql, "-- name: AdminUpdate") || strings.HasPrefix(sql, "-- name: AdminDelete")) {
+			if _, err := pool.Exec(ctx, `DELETE FROM admin WHERE id = $1`, deleteID); err != nil {
+				t.Error(err)
+			}
+		}
+	}})
+	r.user(t, "plain", "admin")
+	r.user(t, "super", "super_admin")
+	r.user(t, "u-update", "volunteer")
+	r.user(t, "u-remove", "volunteer")
+
+	deleteID = r.row(t, "u-update")
+	_, err := r.update(t, "plain", &queryv1.AdminServiceUpdateRequest{AdminId: deleteID, IsActive: new(false)})
+	rpctest.Refused(t, "updating deleted row", err, connect.CodeNotFound, "Admin not found")
+
+	deleteID = r.row(t, "u-remove")
+	rpctest.Refused(t, "removing deleted row", r.remove(t, "super", deleteID), connect.CodeNotFound, "Admin not found")
+	if r.count(t, `SELECT count(*) FROM audit_logs WHERE action IN ('admin.update', 'admin.remove')`) != 0 {
+		t.Error("a lost write wrote an audit entry")
 	}
 }
