@@ -285,9 +285,14 @@ func growth(rows []dbq.AdminGrowthMembersRow, now time.Time) *queryv1.AdminServi
 	return &queryv1.AdminServiceGrowthResponse{Months: months, Terms: enrolled, Totals: totals}
 }
 
-// List is the staff roster, newest first, kept a minute. Every row is returned:
-// a cap here hid older appointments from the only page that can revoke them.
+// List is the full staff roster, newest first, kept a minute. Every row is
+// returned: a cap here hid older appointments from the only page that can
+// revoke them. A bug tester is refused: they cannot manage roles and
+// /admin/staff is hidden from them.
 func (s *Service) List(ctx context.Context, _ *connect.Request[queryv1.AdminServiceListRequest]) (*connect.Response[queryv1.AdminServiceListResponse], error) {
+	if auth.IsBugTester(rpc.CallerFrom(ctx).Admin.Role) {
+		return nil, rpc.Forbidden("Admin access required")
+	}
 	res, err := cache.GetOrSet(ctx, rpc.CacheFrom(ctx), staffListKey, listTTL, func(ctx context.Context) (*queryv1.AdminServiceListResponse, error) {
 		rows, err := dbq.New(s.db).AdminList(ctx)
 		if err != nil {

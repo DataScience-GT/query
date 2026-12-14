@@ -21,7 +21,7 @@ Details that matter:
 - `expires_at` is a fixed-term appointment. `NULL` is standing. An expired row counts as no admin row everywhere, including inside the role cache (the gates keep the row 5 seconds), because the check runs after the cache read (`auth.Expired`). The staff page still lists it so the term can be renewed.
 - `staffRoles` is an allow-list on purpose (mirrored for the browser in `apps/web/lib/staff-role.ts`). A role added later is not full staff by default.
 - `permissions` is a text array stored on the row and returned by `AdminService.IsAdmin` and the portal context. No method reads it to allow or deny anything today.
-- Bug testers are held read-only by the access check on a method's idempotency level (`isRead` in `apps/api/internal/rpc/access.go`: only a method marked `NO_SIDE_EFFECTS` passes), so a new write behind `ACCESS_ADMIN` is covered without its author remembering. They also cannot call `AdminService.FindUserByEmail`, since confirming an account exists is not a read-only QA need.
+- Bug testers are held read-only by the access check on a method's idempotency level (`isRead` in `apps/api/internal/rpc/access.go`: only a method marked `NO_SIDE_EFFECTS` passes), so a new write behind `ACCESS_ADMIN` is covered without its author remembering. They also cannot call `AdminService.List` or `AdminService.FindUserByEmail`, since `/admin/staff` is hidden from them and they cannot manage appointments or confirm accounts exist.
 
 ### Who may change roles (`mayManage`)
 
@@ -42,7 +42,7 @@ Note that the role methods sit behind `ACCESS_ADMIN` plus this check (`mayManage
 | Method | Gate | Purpose |
 | --- | --- | --- |
 | `IsAdmin` | signed in | `{ isAdmin, role, permissions }` for the caller. Cached 60s. `isAdmin` is false for volunteers, bug testers and expired rows |
-| `List` | admin | Staff and volunteers with user details, newest first. Cached 60s |
+| `List` | admin (not bug tester) | Full staff and volunteer roster with user details, newest first. Cached 60s |
 | `FindUserByEmail` | admin (not bug tester) | Exact email match only, returns the user and any existing admin row. Not a search, so it cannot enumerate accounts |
 | `Create` | admin + `mayManage` | Grants a role to an existing user. Optional `permissions` (max 50, 100 chars each) and `expiresAt`. `invalid_argument` if they already have a row |
 | `Update` | admin + `mayManage` | Role, permissions, `isActive`, `expiresAt` (`null` makes it standing) |
