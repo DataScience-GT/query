@@ -10,13 +10,11 @@ All workflows live in `.github/workflows/`.
    - `check` — `turbo boundaries`, then `turbo run lint typecheck`.
    - `test` — `pnpm test` split in two with vitest `--shard`, each half on its own runner with its own database.
    - `build` — `turbo run build`, then uploads `apps/hacklytics-2027/out` (artifact `hacklytics-out`).
-   - `go` (Go test, three shards) — `go test -race` in `apps/api`, the packages split round-robin across three runners, each against its own `postgres:18.6` service container with fsync off. The tests make a database each from a template. Vet and type checks are `go-lint`'s (golangci-lint runs govet).
+   - `go` (Go test, four shards) — `go test -race` in `apps/api`, the packages split round-robin across four runners, each against its own `postgres:18.6` service container with fsync off. The tests make a database each from a template. Vet and type checks are `go-lint`'s (golangci-lint runs govet).
    - `go-lint` (Go lint) — `golangci-lint`, `govulncheck`, and a check that `sqlc generate` leaves `internal/dbq` unchanged.
    - `contract` (Contract is generated) — regenerating `packages/contract` leaves the working tree clean.
    - `docker` (Docker image) — builds the `apps/api` image with Buildx, layers cached in the Actions cache (scope `backend`), starts it and waits for `/healthz` to answer `ok`.
-
-   The archived `apps/hacklytics-2026` is skipped: lint, typecheck and build run with `--filter=!hacklytics2026`, `vitest.config.ts` excludes its tests, and nothing uploads or deploys it.
-2. `verify` — named `Lint, typecheck, test, build`. It waits for every job above and fails unless every one succeeded, so a skipped or cancelled job cannot read as a pass. This is the check the branch rulesets require; keep the name.
+2. `verify` — named `Lint, typecheck, test, build`. It waits for every job above and fails unless every required job succeeded, so a failed or cancelled job cannot read as a pass (jobs intentionally skipped by `changes` on a PR are accepted only when their flag is `false`). This is the check the branch rulesets require; keep the name.
 3. `preview-hacklytics` — PRs from this repo (not forks, not Dependabot): deploys that build to Firebase Hosting channel `pr-N`.
 4. `deploy-hacklytics` — push to `main` only: deploys the same build to the live `hacklytics` target.
 5. `deploy-backend` — push to `main` only: ships the Go service to Cloud Run (project `dsgt-website`, region `us-east4`). A second push waits for the first rather than cancelling it (`concurrency: deploy-backend`), because cancelling would leave the service on an older image than the schema. In order:
@@ -51,7 +49,7 @@ The preview and all deploy jobs `need` `verify`, so nothing ships that failed li
 | --- | --- | --- |
 | `codeql.yml` | Push/PR `main`/`dev`, daily 02:00 UTC | CodeQL `security-extended,security-and-quality`; PRs also run dependency review (`fail-on-severity: high`) |
 
-Third-party actions (`pnpm/action-setup`, `FirebaseExtended/action-hosting-deploy`, `google-github-actions/auth`, `google-github-actions/setup-gcloud`, `dependabot/fetch-metadata`) are pinned to a full commit SHA with the version in a trailing comment, because a tag can be moved to different code after review. Dependabot's GitHub Actions updates bump the SHA and the comment together. Actions owned by GitHub (`actions/*`, `github/*`) stay on major tags.
+Third-party actions (`pnpm/action-setup`, `FirebaseExtended/action-hosting-deploy`, `google-github-actions/auth`, `google-github-actions/setup-gcloud`) are pinned to a full commit SHA with the version in a trailing comment, because a tag can be moved to different code after review. Dependabot's GitHub Actions updates bump the SHA and the comment together.
 
 ## Mainweb deploy
 
@@ -61,11 +59,7 @@ Mainweb production is **Firebase App Hosting**, not `ci.yml`. App Hosting builds
 
 | Workflow | Behavior |
 | --- | --- |
-| `feature-to-dev-pr.yml` | Push to any branch except `main`/`dev`/`dependabot/**` → open PR into `dev` (reviewer/assignee `aamoghS`) |
-| `dev-to-main-pr.yml` | Push to `dev` → open PR into `main` |
-| `sync-main-to-branches.yml` | Push to `main` (or manual) → merge `main` into `feature/*`, `fix/*`, `rework/*`, `refactor/*`, `hackaton/*` when fast-forwardable; skip conflicts |
-
-`|| true` on `gh pr create` means a duplicate PR is not a failing job.
+| `dev-to-main-pr.yml` | Push to `dev` (or daily schedule) → open or update PR into `main` |
 
 ## Uptime probe
 
@@ -73,17 +67,13 @@ Mainweb production is **Firebase App Hosting**, not `ci.yml`. App Hosting builds
 | --- | --- |
 | `uptime.yml` | Every 5 minutes (and manual): probes `/api/ping` from outside, then force-pushes a single orphan commit holding `uptime.json` to the `status-data` branch, which `/status` reads. One run at a time (`concurrency: uptime`). Scheduled runs can lag 5 to 15 minutes. See [Status page](../features/status.md#the-external-probe) |
 
-`status-data` is excluded from `feature-to-dev-pr.yml` so the data branch never gets a PR.
-
 ## Housekeeping
 
 | Workflow / config | Behavior |
 | --- | --- |
-| `label.yml` | `pull_request_target` + `actions/labeler@v6` using `.github/labeler.yml` (branch prefixes + lockfile paths) |
-| `dependabot.yml` | Weekly npm (root) and GitHub Actions |
-| `dependabot-auto-merge.yml` | Comments `@dependabot merge` on non-major Dependabot PRs |
-| `.github/pull.yml` | Additional pull-request automation config |
+| `dependabot.yml` | Weekly updates for npm (root), Go modules (`apps/api`, `apps/api/tools`), Docker (`apps/api`), and GitHub Actions |
+| `prune-preview-channels.yml` | Deletes closed-PR Firebase Hosting preview channels |
 
 ## Permissions
 
-Deploy jobs need `contents: read` plus Hosting’s `pull-requests: write` / `checks: write` for preview comments. `deploy-backend` needs `id-token: write` for the OIDC exchange. Branch-sync and the uptime probe need `contents: write`. CodeQL needs `security-events: write`.
+Deploy jobs need `contents: read` plus Hosting’s `pull-requests: write` / `checks: write` for preview comments. `deploy-backend` needs `id-token: write` for the OIDC exchange. The uptime probe needs `contents: write`. CodeQL needs `security-events: write`.

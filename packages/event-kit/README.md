@@ -2,7 +2,7 @@
 
 The page shell, navbar, footer, content sections and structural CSS that every Hacklytics event site shares. An edition supplies one config, one theme and its own art.
 
-In the [query](https://github.com/DataScience-GT/query) monorepo this package is `@query/event-kit`. It is published to GitHub Packages as `@datascience-gt/event-kit`. See [publishing](https://github.com/DataScience-GT/query/blob/main/docs/packages/publishing.md) for how to install it from there.
+In the [query](https://github.com/DataScience-GT/query) monorepo this package is `@query/event-kit`.
 
 It ships source, not a build. The components are `.astro` and `.tsx` files and the styles are Tailwind CSS 4, so the consuming Astro site compiles them.
 

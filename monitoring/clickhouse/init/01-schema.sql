@@ -5,8 +5,8 @@
 -- aggregate queries over. This holds the copy you can query freely without
 -- putting load on, or bytes into, the database the site runs on.
 --
--- Nothing writes here from the request path. `pnpm --filter @query/db
--- export:clickhouse` copies rows across; see monitoring/README.md.
+-- Nothing writes here from the request path. `go run ./cmd/queryctl
+-- export-clickhouse` (in `apps/api`) copies rows across; see monitoring/README.md.
 
 CREATE DATABASE IF NOT EXISTS dsgt;
 

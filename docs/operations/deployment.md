@@ -213,12 +213,9 @@ Config: [`firebase.json`](../../firebase.json), [`.firebaserc`](../../.firebaser
 
 | Hosting site / target | Public directory |
 | --- | --- |
-| `dsgt-website` | `apps/web/out` (legacy static path; **production mainweb is App Hosting**, not this) |
 | target `hacklytics` | `apps/hacklytics-2027/out` |
 
 Live deploys of Hacklytics: push to `main` runs `pnpm turbo run build --filter=hacklytics2027` then `FirebaseExtended/action-hosting-deploy` with `channelId: live` and `target: hacklytics`. Pull requests get preview channels `pr-<number>`.
-
-Hacklytics 2026 is an archived site kept in the repo. Nothing here deploys it: `ci.yml` has no job for it and `firebase.json` has no target for it. The `verify` job does not build it either. See [Hacklytics 2026](../apps/hacklytics-2026.md#deploy).
 
 Service account secret: `FIREBASE_SERVICE_ACCOUNT_DSGT_WEBSITE`.
 
