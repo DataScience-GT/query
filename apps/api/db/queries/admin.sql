@@ -51,6 +51,8 @@ SELECT * FROM admin WHERE role = 'super_admin' AND is_active;
 -- name: AdminUpdate :one
 -- A field left NULL is left as it was. clear_expires_at is how a term is made
 -- standing again: NULL is also how it is cleared.
+-- only_volunteer guards the write itself for non-super-admin callers so a
+-- concurrent promotion past volunteer cannot be overwritten or demoted.
 UPDATE admin SET
   role = COALESCE(sqlc.narg('role'), role),
   permissions = COALESCE(sqlc.narg('permissions')::text[], permissions),
@@ -58,7 +60,12 @@ UPDATE admin SET
   expires_at = CASE WHEN @clear_expires_at::bool THEN NULL ELSE COALESCE(sqlc.narg('expires_at'), expires_at) END,
   updated_at = @updated_at
 WHERE id = @id
+  AND (NOT @only_volunteer::bool OR role = 'volunteer')
 RETURNING *;
 
--- name: AdminDelete :exec
-DELETE FROM admin WHERE id = $1;
+-- name: AdminDelete :execrows
+-- only_volunteer guards the delete itself for non-super-admin callers so a
+-- concurrent promotion past volunteer cannot be removed.
+DELETE FROM admin
+WHERE id = @id
+  AND (NOT @only_volunteer::bool OR role = 'volunteer');
