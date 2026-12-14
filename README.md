@@ -18,7 +18,6 @@ Member-facing overview — what it is, what members use, current status, and how
 | --- | --- | --- |
 | `apps/web` | `web` | Public club site + authenticated portal (App Hosting) |
 | `apps/hacklytics-2027` | `hacklytics2027` | Hacklytics 2027 marketing site, Astro static build (Firebase Hosting) |
-| `apps/hacklytics-2026` | `hacklytics2026` | Archived Hacklytics 2026 site, Astro static output (kept in the repo; CI does not build or deploy it) |
 | `apps/api` | `@query/backend` | Go service: Connect RPC, file routes, migrations and queries (Cloud Run, private) |
 | `packages/auth` | `@query/auth` | NextAuth (Google, Discord, email codes) |
 | `packages/core` | `@query/core` | Org, site and time constants shared by every workspace |

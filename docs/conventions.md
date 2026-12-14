@@ -1,13 +1,12 @@
 # Repo conventions
 
-What a coding agent needs on the first read. Each point links to the page that holds the detail. The repo MCP server (`tooling/mcp`, see [Tooling](./tooling.md#repo-mcp-server)) serves this page as its `conventions` tool, and answers the questions that change with the code (workspaces, routes, code) from the source itself rather than from a copy.
+What a coding agent needs on the first read. Each point links to the page that holds the detail.
 
 ## Branch flow
 
 - `main` is production. Firebase App Hosting builds and deploys mainweb from it, and a push to `main` deploys the Hacklytics sites to Firebase Hosting.
 - `dev` is integration. A push to `dev` opens or refreshes an automated PR into `main`.
-- Any other branch except `dependabot/**` gets an automated PR into `dev`. Branch from `dev` unless fixing production, and name the branch `feature/…`, `fix/…`, `docs/…` or `chore/…` so the labeler tags the PR.
-- After `main` moves, `sync-main-to-branches.yml` merges it into `feature/*`, `fix/*`, `rework/*`, `refactor/*` and `hackaton/*` when there is no conflict.
+- Branch from `dev` unless fixing production.
 - App Hosting does not wait for CI. The gate is the `main` ruleset requiring the `Lint, typecheck, test, build` check.
 
 Detail: [Contributing](./contributing.md#branching), [CI/CD](./operations/ci-cd.md), [Deployment](./operations/deployment.md).
@@ -78,11 +77,8 @@ Add a numbered goose migration in `apps/api/db/migrations` and apply it from `ap
 | RPC contract (protos, generated clients)            | `packages/contract` (`proto/query/v1`)                                                    |
 | Org, site and time constants                        | `packages/core`                                                                           |
 | Design system                                       | `packages/ui`                                                                             |
-| Hacklytics editions and the shared kit              | `apps/hacklytics-2027`, `apps/hacklytics-2026`, `packages/event-kit`                      |
+| Hacklytics editions and the shared kit              | `apps/hacklytics-2027`, `packages/event-kit`                                              |
 | Shared lint, format and TypeScript configs          | `tooling/oxlint`, `tooling/prettier`, `tooling/typescript`                                |
 | Repo scripts (local stack, guard, uptime probe)     | `tooling/scripts/src`                                                                     |
-| Repo MCP server                                     | `tooling/mcp`                                                                             |
 | Workflows                                           | `.github/workflows`                                                                       |
 | Documentation                                       | `docs/`, indexed in [Documentation](./README.md)                                          |
-
-For the live lists, use the MCP tools: `workspace` and `routes`. To find or follow code without reading whole files, use `code_symbol`, `code_outline`, `code_deps` and `code_impact`.

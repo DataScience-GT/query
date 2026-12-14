@@ -78,14 +78,13 @@ Each workspace's `turbo.json` gives it a layer tag. The root `turbo.json` says w
 
 | Tag | Workspaces | May depend on |
 | --- | --- | --- |
-| `core` | `packages/core` | nothing in the workspace: no `app`, `service`, `data`, `ui` or `static` dependency. Every other layer may depend on it |
-| `app` | `apps/web`, `apps/hacklytics-2026`, `apps/hacklytics-2027` | anything; nothing may depend on an app |
-| `static` | the two Astro sites, on top of `app` | not `data` or `service`: the event sites ship with no database or server code |
-| `service` | `packages/auth`, `packages/contract` | `data`, not `ui` or `app` |
-| `data` | none today (`packages/db` went with the move to Go; the tag stays in the root `turbo.json`) | not `service`, `ui` or `app` |
-| `ui` | `packages/ui`, `packages/event-kit` | not `data`, `service` or `app` |
+| `core` | `packages/core` | nothing in the workspace: no `app`, `service`, `ui` or `static` dependency. Every other layer may depend on it |
+| `app` | `apps/web`, `apps/hacklytics-2027` | anything; nothing may depend on an app |
+| `static` | the Hacklytics Astro site, on top of `app` | not `service`: the event site ships with no database or server code |
+| `service` | `packages/auth`, `packages/contract` | not `ui` or `app` |
+| `ui` | `packages/ui`, `packages/event-kit` | not `service` or `app` |
 
-`@query/core` is the one place for values that more than one workspace needs, such as the site origin, the social links and the time units. It has no runtime dependencies, so the event sites can import it where they cannot import `data` or `service`.
+`@query/core` is the one place for values that more than one workspace needs, such as the site origin, the social links and the time units. It has no runtime dependencies, so the event sites can import it where they cannot import `service`.
 
 `tooling/*` is untagged, so it is unrestricted. A new package needs a `turbo.json` with `"extends": ["//"]` and one of these tags. Without a tag, no layer rule applies to it.
 
@@ -206,7 +205,6 @@ With `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` set on the Go servi
 | `apps/web` | Firebase App Hosting / Cloud Run (`apphosting.yaml`) | Next `standalone` |
 | `apps/api` | Cloud Run service `query-backend`, private: only mainweb's runtime service account may call it (`deploy-backend` job in `.github/workflows/ci.yml`; see [Deployment](./operations/deployment.md#go-backend--cloud-run)) | Go container image (`apps/api/Dockerfile`: `/server`, `/queryctl`) |
 | `apps/hacklytics-2027` | Firebase Hosting target `hacklytics` | Astro static build (`astro build` writes `out/`) |
-| `apps/hacklytics-2026` | Not built or deployed by CI (archived, kept in the repo) | Astro static output (`astro build` writes `out/`) |
 
 The event site does not talk to the database. Interest and registration live on the portal; the marketing site links to `/login?callbackUrl=/hacklytics`.
 
