@@ -26,7 +26,7 @@ The modal (`components/portal/StripePaymentModal.tsx`, opened from `LinkStripeAc
 3. The browser calls `StripeService.ConfirmMembershipAfterPayment`. The server fetches the intent from Stripe, requires `status === "succeeded"`, `metadata.userId` equal to the caller, a known `type`, and an amount within the ceiling. A non-succeeded intent is refused with `invalid_argument`, "Payment not yet complete (status: ...)"; a wrong user, unknown type or amount over the ceiling with `permission_denied`, "Payment mismatch." Plan and bootcamp flags come from the charged intent, never from the client. It inserts a `stripe_payment` row and calls `membership.CreateOrUpdateMembership` in one transaction.
 4. Independently, Stripe sends `payment_intent.succeeded` to the webhook, which does the same work for intents this app minted.
 
-The confirm call and the webhook write the same session id, `pi_<intent id>`. `stripe_payment.stripe_session_id` is unique, so whichever lands second inserts nothing.
+The confirm call and the webhook write the same session id, `pi_<intent id>`. `stripe_payment.stripe_session_id` is unique, so whichever lands second inserts nothing. The membership itself is claimed once: `PaymentGrantClaim` inserts `payment_grant` (`apps/api/db/migrations/00003_payment_grant.sql`) for that payment and does nothing on conflict, so a second path cannot extend the term again.
 
 ### Hosted Checkout
 
@@ -82,11 +82,12 @@ The payment row is committed before the grant, in separate statements. If the gr
 
 ## Data
 
-Defined in the baseline goose migration, `apps/api/db/migrations/00001_baseline.sql`; queries are in `apps/api/db/queries/stripe.sql` and `membership.sql`.
+`stripe_payment` and `user_account_link` are in the baseline goose migration, `apps/api/db/migrations/00001_baseline.sql`. `payment_grant` is `00003_payment_grant.sql`. Queries are in `apps/api/db/queries/stripe.sql` and `membership.sql`.
 
 | Table | Purpose |
 | --- | --- |
 | `stripe_payment` | One row per Stripe charge: ids, `customer_email` (lowercased), `amount_total` in cents, `payment_status` (`paid`, `unpaid`, `no_payment_required`), `linked_user_id`, `metadata` (JSON string of the Stripe metadata) |
+| `payment_grant` | One row per payment whose grant passed a `PaymentID` (`00003_payment_grant.sql`): written by the PaymentIntent webhook, the confirm call, reconcile, and verified-email linking (`LinkPaidPaymentByVerifiedEmail`: sign-in hook, verify-email route and `queryctl link-payments`). The insert is the claim: a conflict means that payment was already granted. A successful bootcamp add-on also claims a row on an active member without buying a membership term. Checkout-session webhook grants, mock checkout and the other linking RPCs (`AttemptAutoLink`, `LinkAccount`, `LinkPaymentToUser`) write no row, and payments granted before the migration have none, so a missing row is not proof a payment was never granted |
 | `user_account_link` | Which user claimed which payment, plus the name and email they typed |
 
 `EntitlementForPayment` (in `apps/api/internal/membership/pricing.go`) reads `metadata` and checks it against the amount charged. Metadata that names a plan must match that plan's catalog price exactly; metadata that names none falls back to the price table. Anything else buys nothing and is left for staff.
@@ -124,8 +125,9 @@ Defined in the baseline goose migration, `apps/api/db/migrations/00001_baseline.
 | Prices | `apps/api/internal/membership/pricing.go`, `apps/web/lib/pricing.ts` (display) |
 | Webhook | `apps/api/internal/rpc/stripe/webhook.go`, forwarded by `apps/web/app/(portal)/api/webhooks/stripe/route.ts` |
 | Grant and link rules | `apps/api/internal/membership/` (`grant.go`, `pricing.go`, `terms.go`) |
-| SQL | `apps/api/db/queries/stripe.sql`, `membership.sql` |
-| UI | `components/portal/StripePaymentModal.tsx`, `LinkStripeAccount.tsx`, `BootcampAddOn.tsx` |
-| Tests | `apps/api/internal/rpc/stripe/` (`checkout_test.go`, `linking_test.go`, `reconcile_test.go`, `race_test.go`, `webhook_test.go`), `apps/api/internal/membership/` (`grant_test.go`, `link_test.go`, `pricing_test.go`, `terms_test.go`), `apps/web/components/portal/StripePaymentModal.test.tsx` |
+| SQL | `apps/api/db/queries/stripe.sql`, `apps/api/db/queries/membership.sql` (`PaymentGrantClaim`) |
+| Schema | `apps/api/db/migrations/00001_baseline.sql`, `00003_payment_grant.sql` |
+| UI | `apps/web/components/portal/StripePaymentModal.tsx`, `LinkStripeAccount.tsx`, `BootcampAddOn.tsx` |
+| Tests | `apps/api/internal/rpc/stripe/` (`checkout_test.go`, `linking_test.go`, `reconcile_test.go`, `race_test.go`, `webhook_test.go`), `apps/api/internal/membership/` (`grant_test.go`, `link_test.go`, `pricing_test.go`, `terms_test.go`), `apps/web/components/portal/__tests__/StripePaymentModal.test.tsx` |
 
 Payment-affecting changes need executive review; see [Club project](../club-project.md).

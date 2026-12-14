@@ -81,13 +81,25 @@ func (q *Queries) AdminCreateChecks(ctx context.Context, id string) (AdminCreate
 	return i, err
 }
 
-const adminDelete = `-- name: AdminDelete :exec
-DELETE FROM admin WHERE id = $1
+const adminDelete = `-- name: AdminDelete :execrows
+DELETE FROM admin
+WHERE id = $1
+  AND (NOT $2::bool OR role = 'volunteer')
 `
 
-func (q *Queries) AdminDelete(ctx context.Context, id string) error {
-	_, err := q.db.Exec(ctx, adminDelete, id)
-	return err
+type AdminDeleteParams struct {
+	ID            string
+	OnlyVolunteer bool
+}
+
+// only_volunteer guards the delete itself for non-super-admin callers so a
+// concurrent promotion past volunteer cannot be removed.
+func (q *Queries) AdminDelete(ctx context.Context, arg AdminDeleteParams) (int64, error) {
+	result, err := q.db.Exec(ctx, adminDelete, arg.ID, arg.OnlyVolunteer)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const adminFindUserByEmail = `-- name: AdminFindUserByEmail :one
@@ -196,7 +208,6 @@ SELECT
 FROM admin a
 JOIN "user" u ON u.id = a.user_id
 ORDER BY a.created_at DESC, a.id
-LIMIT 100
 `
 
 type AdminListRow struct {
@@ -311,6 +322,7 @@ UPDATE admin SET
   expires_at = CASE WHEN $4::bool THEN NULL ELSE COALESCE($5, expires_at) END,
   updated_at = $6
 WHERE id = $7
+  AND (NOT $8::bool OR role = 'volunteer')
 RETURNING id, user_id, role, permissions, is_active, expires_at, created_at, updated_at
 `
 
@@ -322,10 +334,13 @@ type AdminUpdateParams struct {
 	ExpiresAt      *time.Time
 	UpdatedAt      time.Time
 	ID             string
+	OnlyVolunteer  bool
 }
 
 // A field left NULL is left as it was. clear_expires_at is how a term is made
 // standing again: NULL is also how it is cleared.
+// only_volunteer guards the write itself for non-super-admin callers so a
+// concurrent promotion past volunteer cannot be overwritten or demoted.
 func (q *Queries) AdminUpdate(ctx context.Context, arg AdminUpdateParams) (Admin, error) {
 	row := q.db.QueryRow(ctx, adminUpdate,
 		arg.Role,
@@ -335,6 +350,7 @@ func (q *Queries) AdminUpdate(ctx context.Context, arg AdminUpdateParams) (Admin
 		arg.ExpiresAt,
 		arg.UpdatedAt,
 		arg.ID,
+		arg.OnlyVolunteer,
 	)
 	var i Admin
 	err := row.Scan(

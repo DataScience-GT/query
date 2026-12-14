@@ -153,8 +153,10 @@ function Overview() {
     <>
       <Prose>
         Query is the monorepo behind datasciencegt.org: the public club site,
-        the member portal and the hackathon tools. Two Next.js sites share the
-        internal packages, and one Go backend owns the Postgres database.
+        the member portal and the hackathon tools. The Next.js app in{" "}
+        <C>apps/web</C> and the Go service in <C>apps/api</C> sit with five
+        internal packages. Hacklytics is a static Astro site. Only the Go
+        service connects to Postgres.
       </Prose>
       <Heading>Stack</Heading>
       <Rows rows={STACK} mono={false} />
@@ -176,8 +178,9 @@ function Architecture() {
   return (
     <>
       <Prose>
-        A pnpm and Turborepo monorepo. Two Next.js sites sit on the internal
-        packages. Only the Go backend talks to the database.
+        A pnpm and Turborepo monorepo. The Next.js app, the static Hacklytics
+        sites and the Go backend sit together. Only the Go backend talks to
+        the database.
       </Prose>
       <CodeBlock label="layout" code={TREE} />
       <Heading>Two products, one database</Heading>

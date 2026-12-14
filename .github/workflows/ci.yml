@@ -27,7 +27,7 @@ jobs:
     name: Boundaries, lint, typecheck
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # No version pin: the one in packageManager is the one that reads
       # overrides and allowBuilds from pnpm-workspace.yaml. Pinning here
@@ -36,7 +36,7 @@ jobs:
 
       # No pnpm store cache: restoring 270 MB took longer than the install it
       # saves.
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
 
@@ -82,7 +82,7 @@ jobs:
       matrix:
         shard: [1, 2]
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Start only the database now, in the background, so the image pull and
       # boot overlap install. Mailpit is not used by tests. The marker file
@@ -97,7 +97,7 @@ jobs:
       # Same setup as in check.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
 
@@ -170,19 +170,39 @@ jobs:
           --health-timeout 5s
           --health-retries 30
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: apps/api/go.mod
-          cache-dependency-path: apps/api/go.sum
+          cache: false
+
+      # Each shard saves its build and test cache under its own sha and restores
+      # its newest, so a package whose code, test files and env did not change
+      # since the last run reports "(cached)" instead of running again.
+      # setup-go's own cache saves once per go.sum and would never update the
+      # test results.
+      - name: Restore Go build and test cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-test-${{ matrix.shard }}-${{ runner.os }}-${{ hashFiles('apps/api/go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-test-${{ matrix.shard }}-${{ runner.os }}-${{ hashFiles('apps/api/go.sum') }}-
+            go-test-${{ matrix.shard }}-${{ runner.os }}-
 
       # A service container takes no command line, so the same settings as
       # docker/compose.ci.yml go in through the server. Nothing here has to
       # survive a crash. max_connections takes a restart: the tests run in
       # parallel, each with a pool of its own, and 100 is too few.
+      # Fold the live server version and non-default settings into
+      # TEST_DATABASE_URL (which testdb reads via os.Getenv) so Go's test cache
+      # invalidates DB-backed packages whenever the Postgres image or settings
+      # change while keeping build and non-DB test caches intact.
       - name: Postgres without fsync, with room for parallel tests
         run: |
           docker exec "$POSTGRES" psql -v ON_ERROR_STOP=1 -U postgres \
@@ -193,6 +213,11 @@ jobs:
           docker restart "$POSTGRES"
           until docker exec "$POSTGRES" pg_isready -U postgres; do sleep 1; done
           docker exec "$POSTGRES" psql -U postgres -tAc "SHOW max_connections"
+          fixture=$(docker exec "$POSTGRES" psql -v ON_ERROR_STOP=1 -U postgres -tA \
+            -c "SELECT version()" \
+            -c "SELECT name, setting FROM pg_settings WHERE source NOT IN ('default', 'session', 'client') ORDER BY name" \
+            | sha256sum | cut -c1-16)
+          echo "TEST_DATABASE_URL=${TEST_DATABASE_URL}?application_name=ci-${fixture}" >> "$GITHUB_ENV"
         env:
           POSTGRES: ${{ job.services.postgres.id }}
 
@@ -215,7 +240,7 @@ jobs:
       run:
         working-directory: apps/api
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -249,13 +274,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
 
@@ -281,7 +306,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -315,12 +340,12 @@ jobs:
     name: Build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Same setup as in check.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
 
@@ -406,7 +431,7 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -433,7 +458,7 @@ jobs:
       checks: write
       contents: read
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -484,7 +509,7 @@ jobs:
       RUNTIME_SA: query-backend@dsgt-website.iam.gserviceaccount.com
       IMAGE: us-east4-docker.pkg.dev/dsgt-website/query/backend:${{ github.sha }}
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 

@@ -250,3 +250,70 @@ describe("AttendeesTab interest list", () => {
     expect(second?.children[5]?.textContent).toBe("—");
   });
 });
+
+describe("AttendeesTab avatars", () => {
+  it("proxies trusted OAuth avatars through /_next/image instead of requesting them directly", () => {
+    const google = "https://lh3.googleusercontent.com/a/ACg8ocK123=s96-c";
+    state.attendees = [
+      applicant({
+        user: { name: "Ada", email: "ada@example.com", image: google },
+      }),
+    ];
+    const host = mount();
+    const img = rows(host)[0]?.querySelector<HTMLImageElement>("img");
+    expect(img?.getAttribute("src")).toMatch(/^\/_next\/image\?/);
+    expect(img?.getAttribute("src")).toContain(encodeURIComponent(google));
+  });
+
+  it("replaces untrusted external and same-origin action URLs with the default avatar", () => {
+    state.attendees = [
+      applicant({
+        id: "p1",
+        user: {
+          name: "Tracker",
+          email: "t@example.com",
+          image: "https://attacker.example/pixel.png",
+        },
+      }),
+      applicant({
+        id: "p2",
+        user: {
+          name: "Csrf",
+          email: "c@example.com",
+          image:
+            "https://dsgt.org/judge/activate/00000000-0000-0000-0000-000000000001?sig=abc",
+        },
+      }),
+      applicant({
+        id: "p3",
+        user: {
+          name: "RelativeCsrf",
+          email: "r@example.com",
+          image:
+            "/judge/activate/00000000-0000-0000-0000-000000000001?sig=abc",
+        },
+      }),
+    ];
+    const host = mount();
+    const srcs = rows(host).map((row) =>
+      row.querySelector("img")?.getAttribute("src"),
+    );
+    expect(srcs).toEqual([
+      "/avatars/default.svg",
+      "/avatars/default.svg",
+      "/avatars/default.svg",
+    ]);
+  });
+
+  it("keeps uploaded raster data URIs inline", () => {
+    const dataUri = "data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=";
+    state.attendees = [
+      applicant({
+        user: { name: "Ada", email: "ada@example.com", image: dataUri },
+      }),
+    ];
+    const host = mount();
+    const img = rows(host)[0]?.querySelector<HTMLImageElement>("img");
+    expect(img?.getAttribute("src")).toBe(dataUri);
+  });
+});

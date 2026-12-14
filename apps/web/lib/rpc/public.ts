@@ -38,6 +38,9 @@ export function unreachable<T>(error: unknown, what: string, empty: T): T {
   ) {
     throw error;
   }
-  console.error(`Failed to load ${what}`, error);
+  // One line, not the stack: every public page hits this at each build.
+  console.warn(
+    `Failed to load ${what}: ${error instanceof Error ? error.message : String(error)}`,
+  );
   return empty;
 }

@@ -96,7 +96,6 @@ export default function ClubPage() {
   // Sessions are for enrolled members and are listed on /club/bootcamp.
   const upcomingEvents = (allEvents?.items ?? [])
     .filter((event) => event.kind === "club")
-    // oxlint-disable-next-line react/purity
     .filter((event) => eventTime(event) >= new Date().getTime())
     .sort((a, b) => eventTime(a) - eventTime(b))
     .slice(0, 5);

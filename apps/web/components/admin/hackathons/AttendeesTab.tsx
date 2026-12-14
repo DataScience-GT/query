@@ -72,6 +72,7 @@ import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
 import { useQueryClient } from "@tanstack/react-query";
 import { errorText } from "@/lib/rpc/errors";
 import { toDate } from "@/lib/rpc/time";
+import { isTrustedRemoteAvatar, safeAvatarSrc } from "@/lib/avatar";
 
 // What toLocaleString() prints in en-US, on the venue's clock.
 const DATE_TIME = { year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" } as const;
@@ -768,25 +769,29 @@ export function AttendeesTab({
 
   type Attendee = (typeof filteredAttendees)[number];
 
-  const renderApplicant = (attendee: Attendee) => (
-    <div className="flex items-center gap-3">
-      <Image
-        src={attendee.user?.image || "/avatars/default.svg"}
-        alt="Avatar"
-        width={32}
-        height={32}
-        className="rounded-full bg-[var(--bg-secondary)] shrink-0"
-      />
-      <div className="min-w-0 break-words">
-        <p className="text-[15px] font-semibold text-[var(--text-primary)]">
-          {attendee.firstName && attendee.lastName
-            ? `${attendee.firstName} ${attendee.lastName}`
-            : attendee.user?.name || "Unknown user"}
-        </p>
-        <p className={meta}>{attendee.user?.email || "No email"}</p>
+  const renderApplicant = (attendee: Attendee) => {
+    const avatarSrc = safeAvatarSrc(attendee.user?.image);
+    return (
+      <div className="flex items-center gap-3">
+        <Image
+          unoptimized={!isTrustedRemoteAvatar(avatarSrc)}
+          src={avatarSrc}
+          alt="Avatar"
+          width={32}
+          height={32}
+          className="rounded-full bg-[var(--bg-secondary)] shrink-0"
+        />
+        <div className="min-w-0 break-words">
+          <p className="text-[15px] font-semibold text-[var(--text-primary)]">
+            {attendee.firstName && attendee.lastName
+              ? `${attendee.firstName} ${attendee.lastName}`
+              : attendee.user?.name || "Unknown user"}
+          </p>
+          <p className={meta}>{attendee.user?.email || "No email"}</p>
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   const renderStatus = (attendee: Attendee) => (
     <>

@@ -11,4 +11,4 @@ pnpm --filter web lint
 pnpm --filter web typecheck
 ```
 
-The portal is the `(portal)` route group in this app, not a separate workspace. tRPC, NextAuth, and the Stripe webhook all live here.
+The portal is the `(portal)` route group in this app, not a separate workspace. Connect RPC (`/api/rpc`, forwarded to the Go service), NextAuth, and the Stripe webhook (forwarded to Go) all live here.

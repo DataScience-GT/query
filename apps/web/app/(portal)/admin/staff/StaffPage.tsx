@@ -92,14 +92,16 @@ export default function StaffPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const { data: staff, isLoading: staffLoading } = useQuery(
-    AdminService.method.list,
-  );
-
   const isSuperAdmin = portalContext?.role === "super_admin";
   // Any full staff member may add and remove volunteers, so check-in desks can
   // be staffed without a super admin; every other role stays theirs alone.
   const canManage = isStaffRole(portalContext?.role);
+
+  const { data: staff, isLoading: staffLoading } = useQuery(
+    AdminService.method.list,
+    undefined,
+    { enabled: canManage },
+  );
   const roleOptions = isSuperAdmin
     ? ROLES
     : ROLES.filter((option) => option.id === "volunteer");
@@ -360,7 +362,6 @@ export default function StaffPage() {
                   <p className={meta}>
                     {roleLabel(row.role)}
                     {row.expiresAt
-                      // oxlint-disable-next-line react/purity
                       ? toDate(row.expiresAt) < new Date()
                         ? ` · expired ${termDate(row.expiresAt)}`
                         : ` · until ${termDate(row.expiresAt)}`

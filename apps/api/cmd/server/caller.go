@@ -60,6 +60,10 @@ func callerGate(getenv func(string) string, verify verifyToken) gin.HandlerFunc 
 // names reports whether a checked token names the service account allowed, by
 // sub or by verified email.
 func names(p *idtoken.Payload, allowed string) bool {
+	// idtoken.Validate checks no issuer; a service account's token is Google's.
+	if p.Issuer != "https://accounts.google.com" && p.Issuer != "accounts.google.com" {
+		return false
+	}
 	if p.Subject == allowed {
 		return true
 	}

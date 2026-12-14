@@ -70,7 +70,9 @@ type AdminServiceClient interface {
 	// Growth is twelve months of membership joins and the bootcamp terms, for the
 	// Insights page (tRPC admin.growth).
 	Growth(context.Context, *connect.Request[v1.AdminServiceGrowthRequest]) (*connect.Response[v1.AdminServiceGrowthResponse], error)
-	// List is the staff roster, newest first, at most 100 (tRPC admin.list).
+	// List is the full staff roster, newest first (tRPC admin.list). A bug tester
+	// is refused: they cannot manage appointments and /admin/staff is hidden from
+	// them.
 	List(context.Context, *connect.Request[v1.AdminServiceListRequest]) (*connect.Response[v1.AdminServiceListResponse], error)
 	// FindUserByEmail finds the person a role is about to be granted to, by their
 	// exact sign-in address (tRPC admin.findUserByEmail). A bug tester is refused:
@@ -234,7 +236,9 @@ type AdminServiceHandler interface {
 	// Growth is twelve months of membership joins and the bootcamp terms, for the
 	// Insights page (tRPC admin.growth).
 	Growth(context.Context, *connect.Request[v1.AdminServiceGrowthRequest]) (*connect.Response[v1.AdminServiceGrowthResponse], error)
-	// List is the staff roster, newest first, at most 100 (tRPC admin.list).
+	// List is the full staff roster, newest first (tRPC admin.list). A bug tester
+	// is refused: they cannot manage appointments and /admin/staff is hidden from
+	// them.
 	List(context.Context, *connect.Request[v1.AdminServiceListRequest]) (*connect.Response[v1.AdminServiceListResponse], error)
 	// FindUserByEmail finds the person a role is about to be granted to, by their
 	// exact sign-in address (tRPC admin.findUserByEmail). A bug tester is refused:

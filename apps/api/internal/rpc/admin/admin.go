@@ -285,8 +285,14 @@ func growth(rows []dbq.AdminGrowthMembersRow, now time.Time) *queryv1.AdminServi
 	return &queryv1.AdminServiceGrowthResponse{Months: months, Terms: enrolled, Totals: totals}
 }
 
-// List is the staff roster, newest first, kept a minute.
+// List is the full staff roster, newest first, kept a minute. Every row is
+// returned: a cap here hid older appointments from the only page that can
+// revoke them. A bug tester is refused: they cannot manage roles and
+// /admin/staff is hidden from them.
 func (s *Service) List(ctx context.Context, _ *connect.Request[queryv1.AdminServiceListRequest]) (*connect.Response[queryv1.AdminServiceListResponse], error) {
+	if auth.IsBugTester(rpc.CallerFrom(ctx).Admin.Role) {
+		return nil, rpc.Forbidden("Admin access required")
+	}
 	res, err := cache.GetOrSet(ctx, rpc.CacheFrom(ctx), staffListKey, listTTL, func(ctx context.Context) (*queryv1.AdminServiceListResponse, error) {
 		rows, err := dbq.New(s.db).AdminList(ctx)
 		if err != nil {
@@ -401,6 +407,21 @@ func (s *Service) Create(ctx context.Context, req *connect.Request[queryv1.Admin
 	}), nil
 }
 
+// refusedWrite translates a guarded write that matched no row: either the row
+// disappeared first, or a non-super-admin lost a race with a promotion past the
+// volunteer tier.
+func (s *Service) refusedWrite(ctx context.Context, adminID string, onlyVolunteer bool) error {
+	if !onlyVolunteer {
+		return rpc.NotFound("Admin not found")
+	}
+	if _, err := dbq.New(s.db).AdminByID(ctx, adminID); errors.Is(err, pgx.ErrNoRows) {
+		return rpc.NotFound("Admin not found")
+	} else if err != nil {
+		return err
+	}
+	return rpc.Forbidden("Super admin access required")
+}
+
 // Update changes a row. Both ends of the change count: the role being set, and the
 // role being held. Without that a plain admin could "grant volunteer" to a super
 // admin and demote them.
@@ -446,10 +467,14 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[queryv1.Admin
 		}
 	}
 
+	onlyVolunteer := c.Admin.Role != "super_admin"
 	updated, err := q.AdminUpdate(ctx, dbq.AdminUpdateParams{
-		ID: m.AdminId, Role: m.Role, Permissions: permissionsOf(m.Permissions), IsActive: m.IsActive,
+		ID: m.AdminId, OnlyVolunteer: onlyVolunteer, Role: m.Role, Permissions: permissionsOf(m.Permissions), IsActive: m.IsActive,
 		ClearExpiresAt: m.ClearExpiresAt, ExpiresAt: timePtr(m.ExpiresAt), UpdatedAt: now(),
 	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, s.refusedWrite(ctx, m.AdminId, onlyVolunteer)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -481,8 +506,13 @@ func (s *Service) Remove(ctx context.Context, req *connect.Request[queryv1.Admin
 	if target.UserID == c.ID {
 		return nil, badRequest("Cannot remove your own admin account")
 	}
-	if err := q.AdminDelete(ctx, target.ID); err != nil {
+	onlyVolunteer := c.Admin.Role != "super_admin"
+	n, err := q.AdminDelete(ctx, dbq.AdminDeleteParams{ID: target.ID, OnlyVolunteer: onlyVolunteer})
+	if err != nil {
 		return nil, err
+	}
+	if n == 0 {
+		return nil, s.refusedWrite(ctx, target.ID, onlyVolunteer)
 	}
 	s.settle(ctx, target.UserID, target.Role == "volunteer", audit.Entry{
 		Action: "admin.remove", Metadata: map[string]any{"role": target.Role, "removedBy": c.Admin.Role},

@@ -147,6 +147,17 @@ const nextConfig = {
     formats: ["image/avif", "image/webp"],
     deviceSizes,
     imageSizes,
+    // Trusted OAuth avatar hosts proxied through /_next/image so staff
+    // browsers never fetch remote avatars directly. Kept in step with
+    // apps/web/lib/avatar.ts.
+    remotePatterns: [
+      ...["lh1", "lh2", "lh3", "lh4", "lh5", "lh6"].map((sub) => ({
+        protocol: "https",
+        hostname: `${sub}.googleusercontent.com`,
+      })),
+      { protocol: "https", hostname: "cdn.discordapp.com" },
+      { protocol: "https", hostname: "avatars.githubusercontent.com" },
+    ],
   },
   env: {
     NEXT_PUBLIC_APP_VERSION: build.version,

@@ -11,10 +11,13 @@ import (
 
 	validate "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/DataScience-GT/query/apps/api/internal/auth"
 	"github.com/DataScience-GT/query/apps/api/internal/cache"
+	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	"github.com/DataScience-GT/query/apps/api/internal/discord"
 	"github.com/DataScience-GT/query/apps/api/internal/discord/discordtest"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
@@ -48,6 +51,11 @@ type rig struct {
 func newRig(t *testing.T) *rig {
 	t.Helper()
 	pool, _ := testdb.New(t)
+	return newRigOn(t, pool, pool)
+}
+
+func newRigOn(t *testing.T, pool *pgxpool.Pool, db dbq.DBTX) *rig {
+	t.Helper()
 	world := discordtest.New(t)
 	d := discord.New(pool, discord.Options{Config: &discordApp, Secret: tokenSecret, API: world.URL(), Origin: origin})
 	c := cache.New(cache.Options{})
@@ -63,13 +71,30 @@ func newRig(t *testing.T) *rig {
 		},
 	})
 	if err := m.Register(func(opts ...connect.HandlerOption) (string, http.Handler) {
-		return queryv1connect.NewAdminServiceHandler(admin.New(pool, d), opts...)
+		return queryv1connect.NewAdminServiceHandler(admin.New(db, d), opts...)
 	}); err != nil {
 		t.Fatal(err)
 	}
 	srv := httptest.NewServer(m)
 	t.Cleanup(srv.Close)
 	return &rig{pool: pool, cache: c, url: srv.URL + rpc.Prefix, world: world, discord: d}
+}
+
+// beforeWrite runs hook ahead of every query the service sends to Postgres, as
+// if another request committed between the authorization read and the write.
+type beforeWrite struct {
+	*pgxpool.Pool
+	hook func(ctx context.Context, sql string)
+}
+
+func (b beforeWrite) Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
+	b.hook(ctx, sql)
+	return b.Pool.Exec(ctx, sql, args...)
+}
+
+func (b beforeWrite) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
+	b.hook(ctx, sql)
+	return b.Pool.QueryRow(ctx, sql, args...)
 }
 
 // as is a client that calls as the user id, or anonymously when it is empty.

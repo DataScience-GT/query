@@ -85,7 +85,7 @@ func TestOnlyIsAdminAnswersAMemberOrAVolunteer(t *testing.T) {
 	}
 }
 
-// A bug tester reads what staff read, except who has an account, and writes nothing.
+// A bug tester reads what staff read, except staff-management reads, and writes nothing.
 func TestABugTesterReadsAndNeverWrites(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
@@ -95,7 +95,7 @@ func TestABugTesterReadsAndNeverWrites(t *testing.T) {
 	for name, call := range r.methods(t, r.row(t, "target")) {
 		err := call("tester")
 		switch name {
-		case "FindUserByEmail":
+		case "List", "FindUserByEmail":
 			rpctest.Refused(t, name, err, connect.CodePermissionDenied, notAdmin)
 		case "Create", "Update", "Remove":
 			rpctest.Refused(t, name, err, connect.CodePermissionDenied, readOnly)

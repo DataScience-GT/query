@@ -111,9 +111,14 @@ func linkPayments(ctx context.Context, pool *pgxpool.Pool, apply bool, now time.
 	p("Skipped (already linked / nothing to claim): %d", skipped)
 	if len(failures) > 0 {
 		p("Failed: %d", len(failures))
-		for _, f := range failures[:min(len(failures), 20)] {
+		shown := failures[:min(len(failures), 20)]
+		for _, f := range shown {
 			p("  %s", f)
 		}
+		if left := len(failures) - len(shown); left > 0 {
+			p("  ...and %d more", left)
+		}
+		return fmt.Errorf("link-payments: %d grant(s) failed", len(failures))
 	}
 	return nil
 }
