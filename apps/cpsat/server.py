@@ -1,10 +1,10 @@
 """HTTP front for cpsat.py, so production can run the CP-SAT backup.
 
-Firebase App Hosting builds a Node-only container, so the portal cannot run
-cpsat.py itself there. This file wraps the same script in a small web server
-that is deployed as its own private Cloud Run service (see "Deploy the CP-SAT
-service" in docs/judging/scheduler.md). The portal's runner
-(packages/api/src/services/judging/schedule/cpsat-runner.ts) posts the
+The Go backend image (apps/api/Dockerfile) is distroless and holds no Python,
+so the backend cannot run cpsat.py itself there. This file wraps the same
+script in a small web server that is deployed as its own private Cloud Run
+service (see "Deploy the CP-SAT service" in docs/judging/scheduler.md). The
+backend's runner (apps/api/internal/judging/schedule/cpsat_runner.go) posts the
 problem and reads the result the way it reads a local run.
 
     POST /solve?seconds=20    body: the problem.json the portal builds

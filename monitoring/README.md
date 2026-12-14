@@ -114,7 +114,7 @@ For history you want to aggregate without paying for it in Neon. Schema in
 `clickhouse/init/01-schema.sql`, applied on first boot of an empty volume.
 
 ```bash
-CLICKHOUSE_URL=http://localhost:8123 pnpm --filter @query/db export:clickhouse
+cd apps/api && CLICKHOUSE_URL=http://localhost:8123 go run ./cmd/queryctl export-clickhouse
 ```
 
 Reads Postgres, writes ClickHouse, and is safe against production `DATABASE_URL`

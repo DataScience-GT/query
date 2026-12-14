@@ -29,8 +29,7 @@
     "@query/scripts": "workspace:*",
     "turbo": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:",
-    "zod": "catalog:"
+    "vitest": "catalog:"
   },
   "prettier": "@query/prettier-config"
 }
