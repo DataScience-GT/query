@@ -3,6 +3,7 @@ package testdb
 import (
 	"context"
 	"sync"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -13,6 +14,7 @@ type counter struct {
 	mu    sync.Mutex
 	tick  int
 	trips []trip
+	delay time.Duration
 }
 
 type trip struct{ start, end int }
@@ -32,7 +34,14 @@ type (
 // overlap share a trip, as the TS tests of the hot paths count them. A call made
 // with another context is not counted.
 func CountQueries(ctx context.Context) (context.Context, func() int) {
-	c := &counter{}
+	return CountQueriesWithDelay(ctx, 0)
+}
+
+// CountQueriesWithDelay is CountQueries with a simulated round-trip delay on
+// each query. Fast localhost queries can otherwise finish before sibling
+// goroutines launched in the same parallel wave get scheduled under -race.
+func CountQueriesWithDelay(ctx context.Context, delay time.Duration) (context.Context, func() int) {
+	c := &counter{delay: delay}
 	return context.WithValue(ctx, counterKey{}, c), c.roundTrips
 }
 
@@ -65,10 +74,20 @@ func (tracer) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQuery
 		return ctx
 	}
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	c.tick++
+	i := len(c.trips)
 	c.trips = append(c.trips, trip{start: c.tick, end: 1 << 62}) // open until it ends
-	return context.WithValue(ctx, tripKey{}, openTrip{c, len(c.trips) - 1})
+	delay := c.delay
+	c.mu.Unlock()
+	if delay > 0 {
+		timer := time.NewTimer(delay)
+		select {
+		case <-timer.C:
+		case <-ctx.Done():
+			timer.Stop()
+		}
+	}
+	return context.WithValue(ctx, tripKey{}, openTrip{c, i})
 }
 
 func (tracer) TraceQueryEnd(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryEndData) {
