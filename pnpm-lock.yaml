@@ -229,8 +229,8 @@ catalogs:
       specifier: 7.0.2009
       version: 7.0.2009
     prettier:
-      specifier: 3.9.10
-      version: 3.9.10
+      specifier: 3.10.3
+      version: 3.10.3
     react:
       specifier: 19.3.1
       version: 19.3.1
@@ -710,19 +710,19 @@ importers:
         version: 2.11.14(turbo@2.11.14)
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
 
   tooling/prettier:
     dependencies:
       '@ianvs/prettier-plugin-sort-imports':
         specifier: ^4.3.1
-        version: 4.7.1(prettier@3.9.10)
+        version: 4.7.1(prettier@3.10.3)
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.3
       prettier-plugin-tailwindcss:
         specifier: ^0.8.1
-        version: 0.8.1(@ianvs/prettier-plugin-sort-imports@4.7.1(prettier@3.9.10))(prettier@3.9.10)
+        version: 0.8.1(@ianvs/prettier-plugin-sort-imports@4.7.1(prettier@3.10.3))(prettier@3.10.3)
     devDependencies:
       '@query/tsconfig':
         specifier: workspace:*
@@ -3567,8 +3567,8 @@ packages:
       prettier-plugin-svelte:
         optional: true
 
-  prettier@3.9.10:
-    resolution: {integrity: sha512-skGHTH1Yb9QvaTC4hWnRTzEYtCpApF0UMBPz+t/0ZPzP8ihefo/btKd+QA7pUE0fEwA1SbS/NmhyEcstdXOIdA==}
+  prettier@3.10.3:
+    resolution: {integrity: sha512-BTnIlluKDaNehpeqxmLdnGWzqQymkp9A7bk0oPcKBeXaTGreVa0Kc/Wmu/T1baKNCbxvDPBVCaRP4ZGCfL16QA==}
     engines: {node: '>=14'}
     hasBin: true
 
@@ -4713,13 +4713,13 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@ianvs/prettier-plugin-sort-imports@4.7.1(prettier@3.9.10)':
+  '@ianvs/prettier-plugin-sort-imports@4.7.1(prettier@3.10.3)':
     dependencies:
       '@babel/generator': 7.29.1
       '@babel/parser': 7.29.13
       '@babel/traverse': 7.29.0
       '@babel/types': 7.29.11
-      prettier: 3.9.10
+      prettier: 3.10.3
       semver: 7.8.5
     transitivePeerDependencies:
       - supports-color
@@ -6540,13 +6540,13 @@ snapshots:
 
   preact@10.24.3: {}
 
-  prettier-plugin-tailwindcss@0.8.1(@ianvs/prettier-plugin-sort-imports@4.7.1(prettier@3.9.10))(prettier@3.9.10):
+  prettier-plugin-tailwindcss@0.8.1(@ianvs/prettier-plugin-sort-imports@4.7.1(prettier@3.10.3))(prettier@3.10.3):
     dependencies:
-      prettier: 3.9.10
+      prettier: 3.10.3
     optionalDependencies:
-      '@ianvs/prettier-plugin-sort-imports': 4.7.1(prettier@3.9.10)
+      '@ianvs/prettier-plugin-sort-imports': 4.7.1(prettier@3.10.3)
 
-  prettier@3.9.10: {}
+  prettier@3.10.3: {}
 
   pretty-format@27.5.1:
     dependencies:
