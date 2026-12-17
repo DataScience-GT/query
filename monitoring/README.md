@@ -114,12 +114,15 @@ For history you want to aggregate without paying for it in Neon. Schema in
 `clickhouse/init/01-schema.sql`, applied on first boot of an empty volume.
 
 ```bash
+export DATABASE_URL=postgresql://…   # queryctl reads the environment, not the root .env
 cd apps/api && CLICKHOUSE_URL=http://localhost:8123 go run ./cmd/queryctl export-clickhouse
 ```
 
 Reads Postgres, writes ClickHouse, and is safe against production `DATABASE_URL`
 — it only SELECTs. Both tables are `ReplacingMergeTree` keyed on row id, so
-re-running replaces rather than duplicates; put it on a daily cron if you want.
+re-running replaces rather than duplicates once ClickHouse merges; the views
+read with `FINAL`, so their totals are right before that. Put it on a daily
+cron if you want.
 
 `dsgt.plan_mix_monthly` answers the question the $15 plan was added to test:
 

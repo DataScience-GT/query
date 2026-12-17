@@ -61,6 +61,14 @@ jobs:
             exit 0
           fi
 
+          # --no-renames lists both ends of a move, so a file leaving a tree
+          # still selects that tree's checks. If the list cannot be read, run
+          # everything rather than pass on a partial one.
+          if ! changed=$(git diff --no-renames --name-only HEAD^1 HEAD); then
+            set_all
+            exit 0
+          fi
+
           web=false
           test=false
           go=false
@@ -76,7 +84,7 @@ jobs:
                 test=true; go=true; docker=true; contract=true ;;
               apps/api/internal/gen/*)
                 go=true; docker=true; contract=true ;;
-              apps/api/db/*|apps/api/cmd/queryctl/*|apps/api/internal/migrate/*|apps/api/internal/seed/*)
+              apps/api/db/*|apps/api/cmd/queryctl/*|apps/api/internal/dbq/*|apps/api/internal/migrate/*|apps/api/internal/seed/*)
                 test=true; go=true
                 case "$file" in
                   *_test.go|*/testdata/*) ;;
@@ -84,6 +92,8 @@ jobs:
                 esac ;;
               apps/api/tools/*)
                 go=true ;;
+              apps/api/package.json)
+                web=true; test=true; contract=true ;;
               apps/api/*)
                 go=true
                 case "$file" in
@@ -92,12 +102,17 @@ jobs:
                 esac ;;
               docker/*)
                 test=true ;;
+              # Go tests read these files.
+              monitoring/rules/*|monitoring/clickhouse/*)
+                go=true ;;
+              tooling/scripts/src/discord-register-metadata.ts)
+                web=true; test=true; go=true ;;
               package.json|pnpm-lock.yaml|pnpm-workspace.yaml|.nvmrc)
                 web=true; test=true; contract=true ;;
-              apps/web/*|apps/hacklytics-2027/*|packages/*|tooling/*|turbo/*|vitest.config.ts|turbo.json|apphosting.yaml|firebase.json)
+              apps/web/*|apps/hacklytics-2027/*|packages/*|tooling/*|turbo/*|vitest.config.ts|turbo.json|apphosting.yaml|firebase.json|.firebaserc)
                 web=true; test=true ;;
             esac
-          done < <(git diff --name-only HEAD^1 HEAD)
+          done <<< "$changed"
 
           {
             echo "web=$web"

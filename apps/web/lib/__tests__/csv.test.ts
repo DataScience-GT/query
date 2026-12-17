@@ -2,7 +2,17 @@ import { describe, expect, it } from "vitest";
 import { csvCell } from "@/lib/csv";
 
 describe("csvCell", () => {
-  it.each(["=SUM(A1)", "+1", "-1", "@cmd", "\tx", "\rx"])(
+  it.each([
+    "=SUM(A1)",
+    "+1",
+    "-1",
+    "@cmd",
+    "\tx",
+    "\rx",
+    "\nx",
+    "\n=1+1",
+    " =1+1",
+  ])(
     "keeps %j from being read as a formula",
     (value) => {
       expect(csvCell(value).replace(/^"/, "").startsWith("'")).toBe(true);
