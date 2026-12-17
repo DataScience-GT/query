@@ -31,9 +31,9 @@ catalog:
   stripe: 23.1.0
   superjson: 2.2.7
   tailwindcss: 4.3.3
-  tsrs: 0.20.1-ts7.1.0-beta
+  tsrs: 7.1.0-rc.5
   turbo: 2.11.14
-  typescript: 7.0.2
+  typescript: 7.1.2
   vite: 7.3.8
   vitest: 5.1.1
   zod: 4.6.7
@@ -82,3 +82,25 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - "@ui-sdk/core@0.1.0-beta.16"
   - "@ui-sdk/react@0.1.0-beta.16"
+  - "@typescript/typescript-aix-ppc64@7.1.2"
+  - "@typescript/typescript-android-arm64@7.1.2"
+  - "@typescript/typescript-darwin-arm64@7.1.2"
+  - "@typescript/typescript-darwin-x64@7.1.2"
+  - "@typescript/typescript-freebsd-arm64@7.1.2"
+  - "@typescript/typescript-freebsd-x64@7.1.2"
+  - "@typescript/typescript-linux-arm64@7.1.2"
+  - "@typescript/typescript-linux-arm@7.1.2"
+  - "@typescript/typescript-linux-loong64@7.1.2"
+  - "@typescript/typescript-linux-mips64el@7.1.2"
+  - "@typescript/typescript-linux-ppc64@7.1.2"
+  - "@typescript/typescript-linux-riscv64@7.1.2"
+  - "@typescript/typescript-linux-s390x@7.1.2"
+  - "@typescript/typescript-linux-x64@7.1.2"
+  - "@typescript/typescript-netbsd-arm64@7.1.2"
+  - "@typescript/typescript-netbsd-x64@7.1.2"
+  - "@typescript/typescript-openbsd-arm64@7.1.2"
+  - "@typescript/typescript-openbsd-x64@7.1.2"
+  - "@typescript/typescript-sunos-x64@7.1.2"
+  - "@typescript/typescript-win32-arm64@7.1.2"
+  - "@typescript/typescript-win32-x64@7.1.2"
+  - typescript@7.1.2
