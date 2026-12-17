@@ -118,8 +118,5 @@ func (w *world) count(sql string, args ...any) int {
 	return n
 }
 
-// ptr is &v.
-func ptr[T any](v T) *T { return &v }
-
 // asConnect is errors.As for a *connect.Error.
 func asConnect(err error, target **connect.Error) bool { return errors.As(err, target) }

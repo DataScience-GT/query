@@ -50,7 +50,7 @@ func TestCanJudge(t *testing.T) {
 	}
 	named := *guest
 	named.JudgeID, named.DisplayName = "j", "Ada"
-	member := &judging.Principal{Kind: judging.KindMember, UserID: "u", JudgeID: "j", DisplayName: "Ada", RosterID: ptr("r")}
+	member := &judging.Principal{Kind: judging.KindMember, UserID: "u", JudgeID: "j", DisplayName: "Ada", RosterID: new("r")}
 	if !named.CanJudge() || !member.CanJudge() {
 		t.Error("lets a named guest and any member judge")
 	}
@@ -66,10 +66,10 @@ func TestAssertCheckedIn(t *testing.T) {
 		return err != nil && connect.CodeOf(err) == connect.CodePermissionDenied && asConnect(err, &ce) && ce.Message() == message
 	}
 
-	if err := member(ptr("r"), nil).AssertCheckedIn(); !refusal(err, judging.JudgeNotCheckedIn) {
+	if err := member(new("r"), nil).AssertCheckedIn(); !refusal(err, judging.JudgeNotCheckedIn) {
 		t.Errorf("refuses a member staff have not checked in: %v", err)
 	}
-	if err := member(ptr("r"), ptr(time.Now())).AssertCheckedIn(); err != nil {
+	if err := member(new("r"), new(time.Now())).AssertCheckedIn(); err != nil {
 		t.Errorf("lets a checked-in member through: %v", err)
 	}
 	if err := member(nil, nil).AssertCheckedIn(); !refusal(err, judging.JudgeNotOnRoster) {

@@ -33,7 +33,7 @@ func newResetWorld(t *testing.T) *resetWorld {
 	r.entry = w.entry(r.h, "Devpost project")
 	r.portal = w.id(`INSERT INTO judging_entry (hackathon_id, source, title, demo_links, technologies, universities, prize_categories, participant_count)
 		VALUES ($1, 'portal', 'Portal project', '{}', '{}', '{}', '{}', 1) RETURNING id`, r.h)
-	r.claimed = w.member(r.h, r.entry, "claimer@example.test", ptr("claimer"))
+	r.claimed = w.member(r.h, r.entry, "claimer@example.test", new("claimer"))
 	w.exec(`UPDATE judging_entry_member SET claimed_at = now() WHERE id = $1`, r.claimed)
 	w.exec(`INSERT INTO judging_entry_challenge (entry_id, challenge_id, hackathon_id, is_opt_in) VALUES ($1, $2, $3, true)`, r.entry, r.snow, r.h)
 	if err := RebuildDerivedMemberships(t.Context(), w.pool, r.h, nil); err != nil {
@@ -229,7 +229,7 @@ func TestResetLaunch(t *testing.T) {
 	t.Parallel()
 	r := newResetWorld(t)
 	r.user("claimer2")
-	r.member(r.h, r.portal, "p@example.test", ptr("claimer2"))
+	r.member(r.h, r.portal, "p@example.test", new("claimer2"))
 	got, err := ResetLaunch(t.Context(), r.pool, r.h, r.name, time.Now())
 	if err != nil || got != (LaunchReset{ClaimLinks: 1, UnclaimedMembers: 1}) {
 		t.Fatalf("got %+v, %v", got, err)

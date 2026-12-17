@@ -45,9 +45,11 @@ func (r *rig) me(t *testing.T, id string) *queryv1.MemberServiceMember {
 	return res.Msg.Member
 }
 
-func str(s string) *string { return &s }
+//go:fix inline
+func str(s string) *string { return new(s) }
 
-func year(y int32) *int32 { return &y }
+//go:fix inline
+func year(y int32) *int32 { return new(y) }
 
 // Registering writes a profile and no membership: it has no term, is not active,
 // and nothing was joined, so no history row either. A profile that came with a term
@@ -57,10 +59,10 @@ func TestRegisteringGrantsNoMembershipTerm(t *testing.T) {
 	r := newRig(t)
 	r.users(t, "u")
 	got, err := r.register(t, "u", func(m *queryv1.MemberServiceRegisterRequest) {
-		m.PhoneNumber = str("+14045550123")
-		m.School, m.Major, m.GraduationYear = str("Georgia Tech"), str("CS"), year(2027)
+		m.PhoneNumber = new("+14045550123")
+		m.School, m.Major, m.GraduationYear = new("Georgia Tech"), new("CS"), new(int32(2027))
 		m.Skills = []string{"go"}
-		m.LinkedinUrl = str("https://linkedin.com/in/ada")
+		m.LinkedinUrl = new("https://linkedin.com/in/ada")
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -98,7 +100,7 @@ func TestRegisteringStoresEmptyListsAndNullFields(t *testing.T) {
 	}
 	// A blank is none, as null was.
 	r.exec(t, `DELETE FROM member`)
-	if _, err := r.register(t, "u", func(m *queryv1.MemberServiceRegisterRequest) { m.School, m.PhoneNumber = str(""), str("") }); err != nil {
+	if _, err := r.register(t, "u", func(m *queryv1.MemberServiceRegisterRequest) { m.School, m.PhoneNumber = new(""), new("") }); err != nil {
 		t.Fatal(err)
 	}
 	r.scan(t, `SELECT school, phone_number FROM member WHERE user_id = 'u'`)(&school, &phone)
@@ -160,32 +162,32 @@ func TestRegisteringChecksThePhoneAndTheLinks(t *testing.T) {
 		invalid(t, phone, err, "Invalid phone number")
 	}
 	_, err := r.register(t, "u", func(m *queryv1.MemberServiceRegisterRequest) {
-		m.LinkedinUrl, m.GithubUrl, m.PortfolioUrl = str("not a url"), str("github.com/ada"), str(" ")
+		m.LinkedinUrl, m.GithubUrl, m.PortfolioUrl = new("not a url"), new("github.com/ada"), new(" ")
 	})
 	for _, field := range []string{"linkedin_url", "github_url", "portfolio_url"} {
 		invalid(t, field, err, "Invalid URL")
 	}
 	_, err = r.register(t, "u", func(m *queryv1.MemberServiceRegisterRequest) {
-		m.PortfolioUrl = str("https://example.com/" + strings.Repeat("a", 500))
+		m.PortfolioUrl = new("https://example.com/" + strings.Repeat("a", 500))
 	})
 	invalid(t, "long", err, "Too big: expected string to have <=500 characters")
 
 	// Only a web link is kept: the page renders it for everyone. It is kept trimmed
 	// and without its tabs and newlines.
 	_, err = r.register(t, "u", func(m *queryv1.MemberServiceRegisterRequest) {
-		m.PhoneNumber, m.GithubUrl = str("+14045550123"), str("mailto:ada@gatech.edu")
+		m.PhoneNumber, m.GithubUrl = new("+14045550123"), new("mailto:ada@gatech.edu")
 	})
 	invalid(t, "mailto", err, "Invalid URL")
 	// The markup guard answers a scheme with a tab in it before the form does.
 	_, err = r.register(t, "u", func(m *queryv1.MemberServiceRegisterRequest) {
-		m.PhoneNumber, m.PortfolioUrl = str("+14045550123"), str("java\tscript:alert(1)")
+		m.PhoneNumber, m.PortfolioUrl = new("+14045550123"), new("java\tscript:alert(1)")
 	})
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("java<tab>script: got %v", err)
 	}
 	got, err := r.register(t, "u", func(m *queryv1.MemberServiceRegisterRequest) {
-		m.PhoneNumber, m.LinkedinUrl, m.GithubUrl = str("+14045550123"), str("  https://linkedin.com/in/ada\n"), str("http://github.com/ada")
-		m.PortfolioUrl = str("https://exa\tmple.com")
+		m.PhoneNumber, m.LinkedinUrl, m.GithubUrl = new("+14045550123"), new("  https://linkedin.com/in/ada\n"), new("http://github.com/ada")
+		m.PortfolioUrl = new("https://exa\tmple.com")
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -201,10 +203,10 @@ func TestRegisteringKeepsToTheLimitsOfTheForm(t *testing.T) {
 	r := newRig(t)
 	r.users(t, "u")
 	for name, mutate := range map[string]func(*queryv1.MemberServiceRegisterRequest){
-		"year low":     func(m *queryv1.MemberServiceRegisterRequest) { m.GraduationYear = year(2023) },
-		"year high":    func(m *queryv1.MemberServiceRegisterRequest) { m.GraduationYear = year(2036) },
-		"school":       func(m *queryv1.MemberServiceRegisterRequest) { m.School = str(strings.Repeat("s", 201)) },
-		"major":        func(m *queryv1.MemberServiceRegisterRequest) { m.Major = str(strings.Repeat("m", 201)) },
+		"year low":     func(m *queryv1.MemberServiceRegisterRequest) { m.GraduationYear = new(int32(2023)) },
+		"year high":    func(m *queryv1.MemberServiceRegisterRequest) { m.GraduationYear = new(int32(2036)) },
+		"school":       func(m *queryv1.MemberServiceRegisterRequest) { m.School = new(strings.Repeat("s", 201)) },
+		"major":        func(m *queryv1.MemberServiceRegisterRequest) { m.Major = new(strings.Repeat("m", 201)) },
 		"skills":       func(m *queryv1.MemberServiceRegisterRequest) { m.Skills = make([]string, 21) },
 		"skill length": func(m *queryv1.MemberServiceRegisterRequest) { m.Interests = []string{strings.Repeat("i", 51)} },
 	} {
@@ -212,7 +214,7 @@ func TestRegisteringKeepsToTheLimitsOfTheForm(t *testing.T) {
 		rejected(t, name, err)
 	}
 	if _, err := r.register(t, "u", func(m *queryv1.MemberServiceRegisterRequest) {
-		m.GraduationYear, m.Skills = year(2024), make([]string, 20)
+		m.GraduationYear, m.Skills = new(int32(2024)), make([]string, 20)
 	}); err != nil {
 		t.Errorf("at the limits: %v", err)
 	}
@@ -257,14 +259,14 @@ func TestUpdateChangesWhatItNamesAndClearsWhatItEmpties(t *testing.T) {
 	r := newRig(t)
 	r.users(t, "u")
 	if _, err := r.register(t, "u", func(m *queryv1.MemberServiceRegisterRequest) {
-		m.PhoneNumber, m.School, m.Major, m.GraduationYear = str("+14045550123"), str("Georgia Tech"), str("CS"), year(2027)
+		m.PhoneNumber, m.School, m.Major, m.GraduationYear = new("+14045550123"), new("Georgia Tech"), new("CS"), new(int32(2027))
 		m.Skills, m.Interests = []string{"go", "sql"}, []string{"music"}
-		m.LinkedinUrl, m.GithubUrl, m.PortfolioUrl = str("https://linkedin.com/in/ada"), str("https://github.com/ada"), str("https://ada.dev")
+		m.LinkedinUrl, m.GithubUrl, m.PortfolioUrl = new("https://linkedin.com/in/ada"), new("https://github.com/ada"), new("https://ada.dev")
 	}); err != nil {
 		t.Fatal(err)
 	}
 
-	got, err := r.update(t, "u", &queryv1.MemberServiceUpdateRequest{FirstName: str("Grace"), Major: str("Math")})
+	got, err := r.update(t, "u", &queryv1.MemberServiceUpdateRequest{FirstName: new("Grace"), Major: new("Math")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -275,8 +277,8 @@ func TestUpdateChangesWhatItNamesAndClearsWhatItEmpties(t *testing.T) {
 	}
 
 	got, err = r.update(t, "u", &queryv1.MemberServiceUpdateRequest{
-		School: str(""), PhoneNumber: str(""), LinkedinUrl: str(""), ClearGraduationYear: true,
-		Skills: &queryv1.MemberServiceTextList{}, GithubUrl: str(" https://github.com/grace "),
+		School: new(""), PhoneNumber: new(""), LinkedinUrl: new(""), ClearGraduationYear: true,
+		Skills: &queryv1.MemberServiceTextList{}, GithubUrl: new(" https://github.com/grace "),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -304,18 +306,18 @@ func TestUpdateRefusesWhatRegisterDoes(t *testing.T) {
 	if _, err := r.register(t, "u", nil); err != nil {
 		t.Fatal(err)
 	}
-	_, err := r.update(t, "u", &queryv1.MemberServiceUpdateRequest{FirstName: str("R2D2"), PhoneNumber: str("+0"), LinkedinUrl: str("nope")})
+	_, err := r.update(t, "u", &queryv1.MemberServiceUpdateRequest{FirstName: new("R2D2"), PhoneNumber: new("+0"), LinkedinUrl: new("nope")})
 	invalid(t, "name", err, "Invalid name format")
 	invalid(t, "phone", err, "Invalid phone number")
 	invalid(t, "url", err, "Invalid URL")
-	_, err = r.update(t, "u", &queryv1.MemberServiceUpdateRequest{GraduationYear: year(2030), ClearGraduationYear: true})
+	_, err = r.update(t, "u", &queryv1.MemberServiceUpdateRequest{GraduationYear: new(int32(2030)), ClearGraduationYear: true})
 	invalid(t, "both", err, "Name a graduation year or clear it, not both")
-	_, err = r.update(t, "u", &queryv1.MemberServiceUpdateRequest{GraduationYear: year(1999)})
+	_, err = r.update(t, "u", &queryv1.MemberServiceUpdateRequest{GraduationYear: new(int32(1999))})
 	rejected(t, "year", err)
 	_, err = r.update(t, "u", &queryv1.MemberServiceUpdateRequest{Skills: &queryv1.MemberServiceTextList{Items: make([]string, 21)}})
 	rejected(t, "skills", err)
 
-	_, err = r.update(t, "nobody", &queryv1.MemberServiceUpdateRequest{School: str("MIT")})
+	_, err = r.update(t, "nobody", &queryv1.MemberServiceUpdateRequest{School: new("MIT")})
 	rpctest.Refused(t, "no profile", err, connect.CodeNotFound, "Member not found")
 }
 
@@ -337,7 +339,7 @@ func TestUpdateEvictsWhatReportsTheMember(t *testing.T) {
 	r.cache.Set("member:me:other", "stale", time.Minute)
 	r.cache.Set("hackathon:current-id", "kept", time.Minute)
 
-	if _, err := r.update(t, "u", &queryv1.MemberServiceUpdateRequest{School: str("MIT")}); err != nil {
+	if _, err := r.update(t, "u", &queryv1.MemberServiceUpdateRequest{School: new("MIT")}); err != nil {
 		t.Fatal(err)
 	}
 	if got := r.me(t, "u"); got.GetSchool() != "MIT" {

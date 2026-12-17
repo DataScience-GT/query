@@ -69,8 +69,7 @@ func RecordFlag(ctx context.Context, d dbq.DBTX, hackathonID string, rb *points.
 // original error still goes out.
 func FlaggingRuleBreaks(ctx context.Context, d dbq.DBTX, hackathonID string, run func() error) error {
 	err := run()
-	var rb *points.RuleBreak
-	if errors.As(err, &rb) {
+	if rb, ok := errors.AsType[*points.RuleBreak](err); ok {
 		// The refusal is already decided, and a person closing the tab must not lose the flag.
 		wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), flagTimeout)
 		defer cancel()

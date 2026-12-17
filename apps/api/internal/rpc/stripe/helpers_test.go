@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -142,9 +143,7 @@ func (f *fakeStripe) setIntent(id string, status string, amount int, metadata ma
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	pi := map[string]any{"id": id, "object": "payment_intent", "status": status, "amount": amount, "currency": "usd", "metadata": metadata}
-	for k, v := range more {
-		pi[k] = v
-	}
+	maps.Copy(pi, more)
 	f.intents[id] = pi
 }
 

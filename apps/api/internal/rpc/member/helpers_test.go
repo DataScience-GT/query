@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
@@ -161,10 +162,8 @@ func invalid(t *testing.T, what string, err error, want string) {
 		t.Errorf("%s: got %v, want invalid argument", what, err)
 		return
 	}
-	for _, got := range violations(err) {
-		if got == want {
-			return
-		}
+	if slices.Contains(violations(err), want) {
+		return
 	}
 	t.Errorf("%s: violations %q, want %q", what, violations(err), want)
 }

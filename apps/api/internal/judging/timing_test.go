@@ -17,7 +17,7 @@ var (
 func scheduled(edit func(*judging.TimingInput)) judging.TimingInput {
 	in := judging.TimingInput{
 		JudgeID: "judge-a", HasSchedule: true, Mode: judging.ModeScheduled, ChallengeID: "general",
-		Appointment: &appt, PresenceChallengeID: ptr("general"),
+		Appointment: &appt, PresenceChallengeID: new("general"),
 	}
 	if edit != nil {
 		edit(&in)
@@ -68,13 +68,13 @@ func TestEvaluationTiming(t *testing.T) {
 
 	for name, now := range map[string]time.Time{"before": before, "during": during} {
 		editable(t, check(scheduled(func(in *judging.TimingInput) {
-			in.Evaluation, in.PresenceChallengeID = evaluationOf(ptr("appt-1")), nil
+			in.Evaluation, in.PresenceChallengeID = evaluationOf(new("appt-1")), nil
 		}), now), "keeps a submitted evaluation editable until the deadline, "+name)
 	}
 
 	inGrace := deadlineAt.Add(judging.DeadlineGrace - time.Millisecond)
 	pastGrace := deadlineAt.Add(judging.DeadlineGrace)
-	for name, evaluation := range map[string]*judging.TimingEvaluation{"first": nil, "edit": evaluationOf(ptr("appt-1"))} {
+	for name, evaluation := range map[string]*judging.TimingEvaluation{"first": nil, "edit": evaluationOf(new("appt-1"))} {
 		write := scheduled(func(in *judging.TimingInput) { in.Evaluation, in.Grace = evaluation, judging.DeadlineGrace })
 		if got := check(write, inGrace); !got.CanEdit {
 			t.Errorf("a write gets DeadlineGrace past the deadline, %s: got %+v", name, got)
@@ -88,7 +88,7 @@ func TestEvaluationTiming(t *testing.T) {
 	}
 
 	for _, now := range []time.Time{deadlineAt, afterDeadline} {
-		got := check(scheduled(func(in *judging.TimingInput) { in.Evaluation = evaluationOf(ptr("appt-1")) }), now)
+		got := check(scheduled(func(in *judging.TimingInput) { in.Evaluation = evaluationOf(new("appt-1")) }), now)
 		shut(t, got, "locks a submitted evaluation once the deadline passes", true, nil)
 		if !strings.Contains(got.Reason, "final") {
 			t.Errorf("reason: %q", got.Reason)
@@ -112,7 +112,7 @@ func TestEvaluationTiming(t *testing.T) {
 
 	shut(t, check(scheduled(nil), before), "waits for the presentation to start", false, &startsAt)
 
-	for name, presence := range map[string]*string{"no room": nil, "another challenge's room": ptr("mlh")} {
+	for name, presence := range map[string]*string{"no room": nil, "another challenge's room": new("mlh")} {
 		shut(t, check(scheduled(func(in *judging.TimingInput) { in.PresenceChallengeID = presence }), during), "needs the judge in a room serving the challenge, "+name, false, nil)
 	}
 
@@ -140,7 +140,7 @@ func TestTakeoverAfter(t *testing.T) {
 	if got, want := judging.TakeoverAt(startsAt, short), at("2027-02-08T15:03:30Z"); !got.Equal(want) {
 		t.Errorf("short slot: got %v, want %v", got, want)
 	}
-	assigned := &judging.TimingAppointment{StartsAt: startsAt, AssignedJudgeID: ptr("judge-b"), Slot: short}
+	assigned := &judging.TimingAppointment{StartsAt: startsAt, AssignedJudgeID: new("judge-b"), Slot: short}
 	if got := judging.ReservedUntil(assigned, "judge-a", at("2027-02-08T15:03:30Z")); got != nil {
 		t.Errorf("a short slot opens at its takeover time: got %v", got)
 	}
@@ -148,7 +148,7 @@ func TestTakeoverAfter(t *testing.T) {
 
 func TestReservedUntil(t *testing.T) {
 	t.Parallel()
-	assigned := &judging.TimingAppointment{StartsAt: startsAt, AssignedJudgeID: ptr("judge-b")}
+	assigned := &judging.TimingAppointment{StartsAt: startsAt, AssignedJudgeID: new("judge-b")}
 	takeover := judging.TakeoverAt(startsAt, nil)
 
 	for name, now := range map[string]time.Time{"before": before, "start": startsAt, "during": during} {
@@ -190,7 +190,7 @@ func TestEvaluationTimingForAnAssignedPresentation(t *testing.T) {
 		a.AssignedJudgeID = judge
 		return scheduled(func(in *judging.TimingInput) { in.Appointment = &a })
 	}
-	mine, theirs := assign(ptr("judge-a")), assign(ptr("judge-b"))
+	mine, theirs := assign(new("judge-a")), assign(new("judge-b"))
 	takeover := judging.TakeoverAt(startsAt, nil)
 
 	editable(t, check(mine, startsAt), "is the assigned judge's from the start")
@@ -212,7 +212,7 @@ func TestEvaluationTimingForAnAssignedPresentation(t *testing.T) {
 	shut(t, check(theirs, takeover.Add(-time.Millisecond)), "1 ms before takeover", false, &takeover)
 
 	other := theirs
-	other.PresenceChallengeID = ptr("mlh")
+	other.PresenceChallengeID = new("mlh")
 	shut(t, check(other, takeover), "still needs the judge who takes over in a room serving the challenge", false, nil)
 
 	noRoom := theirs
@@ -223,11 +223,11 @@ func TestEvaluationTimingForAnAssignedPresentation(t *testing.T) {
 		t.Errorf("a first-come presentation when nobody is assigned: got %+v", got)
 	}
 
-	shortAppt := judging.TimingAppointment{ID: "appt-1", StartsAt: startsAt, DeadlineAt: at("2027-02-08T15:03:00Z"), AssignedJudgeID: ptr("judge-b")}
+	shortAppt := judging.TimingAppointment{ID: "appt-1", StartsAt: startsAt, DeadlineAt: at("2027-02-08T15:03:00Z"), AssignedJudgeID: new("judge-b")}
 	shut(t, check(scheduled(func(in *judging.TimingInput) { in.Appointment = &shortAppt }), at("2027-02-08T15:04:00Z")), "lets the end win over the reservation", true, nil)
 
 	own := theirs
-	own.Evaluation = evaluationOf(ptr("appt-1"))
+	own.Evaluation = evaluationOf(new("appt-1"))
 	editable(t, check(own, during), "leaves a judge's own evaluation theirs, whoever it was assigned to")
 
 	for name, edit := range map[string]func(*judging.TimingInput){
@@ -249,7 +249,7 @@ func TestReservedReasonHalfMinute(t *testing.T) {
 	// JavaScript prints the number.
 	in := scheduled(func(in *judging.TimingInput) {
 		a := appt
-		a.AssignedJudgeID = ptr("judge-b")
+		a.AssignedJudgeID = new("judge-b")
 		a.Slot = &judging.SlotMinutes{SetupMinutes: 2, JudgingMinutes: 3}
 		in.Appointment = &a
 	})

@@ -19,7 +19,7 @@ var (
 )
 
 func progressInput(over func(*ProgressInput)) ProgressInput {
-	in := ProgressInput{StartsAt: progressStart, DeadlineAt: progressDeadline, AssignedJudgeID: ptr(ada)}
+	in := ProgressInput{StartsAt: progressStart, DeadlineAt: progressDeadline, AssignedJudgeID: new(ada)}
 	over(&in)
 	return in
 }
@@ -157,14 +157,14 @@ func TestJudgeProgressByID(t *testing.T) {
 	t.Parallel()
 	appointment := func(over func(*ProgressAppointment)) ProgressAppointment {
 		a := ProgressAppointment{
-			Booked:          Booked{ID: "apt", EntryID: "e1", ChallengeID: "general", StartsAt: progressStart, DeadlineAt: progressDeadline},
-			AssignedJudgeID: ptr(ada),
+			ID: "apt", EntryID: "e1", ChallengeID: "general", StartsAt: progressStart, DeadlineAt: progressDeadline,
+			AssignedJudgeID: new(ada),
 		}
 		over(&a)
 		return a
 	}
 	evaluation := func(over func(*BoardEvaluation)) BoardEvaluation {
-		e := BoardEvaluation{Evaluation: judging.Evaluation{JudgeID: ada, ChallengeID: "general"}, EntryID: "e1"}
+		e := BoardEvaluation{JudgeID: ada, ChallengeID: "general", EntryID: "e1"}
 		over(&e)
 		return e
 	}
@@ -185,7 +185,7 @@ func TestJudgeProgressByID(t *testing.T) {
 
 		// Written against another appointment, another project, another root.
 		unrelated := run([]ProgressAppointment{appointment(func(*ProgressAppointment) {})}, []BoardEvaluation{
-			evaluation(func(e *BoardEvaluation) { e.AppointmentID = ptr("other") }),
+			evaluation(func(e *BoardEvaluation) { e.AppointmentID = new("other") }),
 			evaluation(func(e *BoardEvaluation) { e.EntryID = "e2" }),
 			evaluation(func(e *BoardEvaluation) { e.ChallengeID = "acme" }),
 		}, nil)
@@ -194,7 +194,7 @@ func TestJudgeProgressByID(t *testing.T) {
 		}
 
 		named := run([]ProgressAppointment{appointment(func(*ProgressAppointment) {})},
-			[]BoardEvaluation{evaluation(func(e *BoardEvaluation) { e.AppointmentID, e.ChallengeID = ptr("apt"), "acme" })}, nil)
+			[]BoardEvaluation{evaluation(func(e *BoardEvaluation) { e.AppointmentID, e.ChallengeID = new("apt"), "acme" })}, nil)
 		if named["apt"] != ProgressGraded {
 			t.Errorf("got %v", named)
 		}
@@ -203,11 +203,11 @@ func TestJudgeProgressByID(t *testing.T) {
 	t.Run("reads each appointment on its own rows, and leaves out the ones with nothing to say", func(t *testing.T) {
 		got := run([]ProgressAppointment{
 			appointment(func(a *ProgressAppointment) { a.ID, a.EntryID = "a1", "e1" }),
-			appointment(func(a *ProgressAppointment) { a.ID, a.EntryID, a.AssignedJudgeID = "a2", "e2", ptr(bea) }),
+			appointment(func(a *ProgressAppointment) { a.ID, a.EntryID, a.AssignedJudgeID = "a2", "e2", new(bea) }),
 			appointment(func(a *ProgressAppointment) { a.ID, a.EntryID, a.AssignedJudgeID = "a3", "e3", nil }),
 			appointment(func(a *ProgressAppointment) { a.ID, a.EntryID, a.StartsAt = "a4", "e4", clock("16:00") }),
 		}, []BoardEvaluation{evaluation(func(e *BoardEvaluation) { e.EntryID = "e1" })}, []ProgressDraft{
-			{EntryID: "e2", ChallengeID: "general", Draft: Draft{JudgeID: bea, UpdatedAt: clock("15:10"), DeadlineAt: &progressDeadline}},
+			{EntryID: "e2", ChallengeID: "general", JudgeID: bea, UpdatedAt: clock("15:10"), DeadlineAt: &progressDeadline},
 		})
 		if len(got) != 2 || got["a1"] != ProgressGraded || got["a2"] != ProgressGrading {
 			t.Errorf("got %v", got)

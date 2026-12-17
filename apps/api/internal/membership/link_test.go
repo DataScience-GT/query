@@ -10,7 +10,8 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/membership"
 )
 
-func str(s string) *string { return &s }
+//go:fix inline
+func str(s string) *string { return new(s) }
 
 // payment inserts a paid, unlinked payment and returns its id.
 func payment(t *testing.T, pool *pgxpool.Pool, tag, email string, amount int, metadata *string) string {
@@ -52,10 +53,10 @@ func TestLinkGrantsNothingForAnAmountThatBuysNothing(t *testing.T) {
 		metadata *string
 	}{
 		{"one dollar, no metadata", 100, nil},
-		{"one dollar, empty object", 100, str("{}")},
-		{"ten dollars stamped annual", 1000, str(`{"plan":"annual"}`)},
-		{"fifteen dollars stamped annual", 1500, str(`{"plan":"annual"}`)},
-		{"twenty-five dollars stamped semester", 2500, str(`{"plan":"semester"}`)},
+		{"one dollar, empty object", 100, new("{}")},
+		{"ten dollars stamped annual", 1000, new(`{"plan":"annual"}`)},
+		{"fifteen dollars stamped annual", 1500, new(`{"plan":"annual"}`)},
+		{"twenty-five dollars stamped semester", 2500, new(`{"plan":"semester"}`)},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -140,7 +141,7 @@ func TestLinkMatchesTheEmailWithoutRegardToCaseAndNamesTheMemberFromTheAccount(t
 	payment(t, pool, "p1", "grace.hopper@example.test", 2500, nil)
 	payment(t, pool, "p2", "u2@example.test", 2500, nil)
 
-	out := link(t, pool, "u1", " Grace.Hopper@Example.test ", str("Grace Brewster Murray Hopper"))
+	out := link(t, pool, "u1", " Grace.Hopper@Example.test ", new("Grace Brewster Murray Hopper"))
 	if !out.Linked {
 		t.Fatalf("outcome = %+v", out)
 	}
@@ -159,7 +160,7 @@ func TestLinkOfABootcampAddOnStampsTheTermAndNeverMintsAYear(t *testing.T) {
 	t.Parallel()
 	pool, q := newDB(t)
 	user(t, pool, "u1", "u1@example.test")
-	payment(t, pool, "addon", "u1@example.test", 1000, str(`{"type":"bootcamp_addon"}`))
+	payment(t, pool, "addon", "u1@example.test", 1000, new(`{"type":"bootcamp_addon"}`))
 	if out := link(t, pool, "u1", "u1@example.test", nil); !out.Linked {
 		t.Fatalf("outcome = %+v", out)
 	}

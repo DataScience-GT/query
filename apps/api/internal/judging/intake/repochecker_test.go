@@ -55,7 +55,7 @@ func (w *world) putCheck(h, entry string, c storedCheck) {
 
 // cleared is a check an organiser cleared at 15:00 on Feb 8, after a late push.
 func cleared() storedCheck {
-	return storedCheck{outcome: OutcomeLate, decision: DecisionCleared, checkedAt: at("2026-02-08T14:00:00Z"), decidedAt: ptr(at("2026-02-08T15:00:00Z")), pushedAt: ptr(at("2026-02-08T13:00:00Z"))}
+	return storedCheck{outcome: OutcomeLate, decision: DecisionCleared, checkedAt: at("2026-02-08T14:00:00Z"), decidedAt: new(at("2026-02-08T15:00:00Z")), pushedAt: new(at("2026-02-08T13:00:00Z"))}
 }
 
 type checkOf struct {
@@ -247,7 +247,7 @@ func TestRunRepoCheck(t *testing.T) {
 		g := newFakeGitHub(t, rule{"/repos/t/a", func() reply {
 			once.Do(func() {
 				c := cleared()
-				c.decision, c.removedEntry, c.decidedAt = DecisionDisqualified, true, ptr(at("2026-02-09T00:00:00Z"))
+				c.decision, c.removedEntry, c.decidedAt = DecisionDisqualified, true, new(at("2026-02-09T00:00:00Z"))
 				sql, args := c.insert()
 				if _, err := w.pool.Exec(t.Context(), sql, append([]any{e1, h}, args...)...); err != nil {
 					t.Error(err)
@@ -499,7 +499,7 @@ func TestConfigureRepoCheck(t *testing.T) {
 
 	c := NewRepoChecker(w.pool, "")
 	c.throttle[h] = time.Now()
-	if err := c.Configure(t.Context(), h, ptr(true), ptr(int32(15)), time.Now()); err != nil {
+	if err := c.Configure(t.Context(), h, new(true), new(int32(15)), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -528,7 +528,7 @@ func TestConfigureRepoCheck(t *testing.T) {
 	}
 
 	// Only the switch: the grace stays and so do the flags.
-	if err := c.Configure(t.Context(), h, ptr(false), nil, time.Now()); err != nil {
+	if err := c.Configure(t.Context(), h, new(false), nil, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if err := w.pool.QueryRow(t.Context(), `SELECT repo_check_enabled, repo_check_grace_minutes FROM judging_config WHERE hackathon_id = $1`, h).Scan(&enabled, &grace); err != nil {

@@ -59,17 +59,17 @@ func TestClaimLinkPath(t *testing.T) {
 
 func TestClaimLinkUsable(t *testing.T) {
 	t.Parallel()
-	live := judging.ClaimLink{Token: ptr("t"), ExpiresAt: later}
+	live := judging.ClaimLink{Token: new("t"), ExpiresAt: later}
 	if !judging.ClaimLinkUsable(live, later, claimNow) {
 		t.Error("accepts an unused link before the event ends")
 	}
 	if judging.ClaimLinkUsable(judging.ClaimLink{ExpiresAt: later}, later, claimNow) {
 		t.Error("refuses a link with no token")
 	}
-	if judging.ClaimLinkUsable(judging.ClaimLink{Token: ptr("t"), ConsumedAt: &earlier, ExpiresAt: later}, later, claimNow) {
+	if judging.ClaimLinkUsable(judging.ClaimLink{Token: new("t"), ConsumedAt: &earlier, ExpiresAt: later}, later, claimNow) {
 		t.Error("refuses a used link")
 	}
-	if judging.ClaimLinkUsable(judging.ClaimLink{Token: ptr("t"), ExpiresAt: claimNow}, later, claimNow) {
+	if judging.ClaimLinkUsable(judging.ClaimLink{Token: new("t"), ExpiresAt: claimNow}, later, claimNow) {
 		t.Error("refuses once the link has ended")
 	}
 	// The end date was moved earlier after the link went out.
@@ -100,7 +100,7 @@ func TestDecideClaim(t *testing.T) {
 	if already, err := judging.DecideClaim(open(nil), "u1", ""); already || err != nil {
 		t.Errorf("lets a hacker take an open place: %v, %v", already, err)
 	}
-	if already, err := judging.DecideClaim(open(func(c *judging.ClaimTarget) { c.UserID = ptr("u1") }), "u1", ""); !already || err != nil {
+	if already, err := judging.DecideClaim(open(func(c *judging.ClaimTarget) { c.UserID = new("u1") }), "u1", ""); !already || err != nil {
 		t.Errorf("treats a repeat claim of the same place as done: %v, %v", already, err)
 	}
 
@@ -113,7 +113,7 @@ func TestDecideClaim(t *testing.T) {
 		}
 	}
 
-	if _, err := judging.DecideClaim(open(func(c *judging.ClaimTarget) { c.UserID = ptr("u2") }), "u1", ""); connect.CodeOf(err) != connect.CodeAlreadyExists {
+	if _, err := judging.DecideClaim(open(func(c *judging.ClaimTarget) { c.UserID = new("u2") }), "u1", ""); connect.CodeOf(err) != connect.CodeAlreadyExists {
 		t.Errorf("refuses a place someone else holds: %v", err)
 	}
 

@@ -187,7 +187,7 @@ func killAfterOf(seconds int, problem Runnable) int {
 // lastLines is the last lines of a script's log, for error messages.
 func lastLines(text string) []string {
 	var lines []string
-	for _, line := range strings.Split(text, "\n") {
+	for line := range strings.SplitSeq(text, "\n") {
 		line = strings.TrimSuffix(line, "\r")
 		if jstext.Trim(line) != "" {
 			lines = append(lines, line)
@@ -284,8 +284,7 @@ func (r *Runner) runRemote(ctx context.Context, problem Runnable, seconds int) R
 		case stop.Err() != nil:
 			return failed(fmt.Sprintf("CP-SAT was still running after %d seconds, so this server stopped waiting. Download the problem and run the script instead.", waitSeconds), nil)
 		}
-		var urlErr *url.Error
-		if errors.As(err, &urlErr) {
+		if urlErr, ok := errors.AsType[*url.Error](err); ok {
 			err = urlErr.Err
 		}
 		return failed("The CP-SAT service could not be reached: "+err.Error(), nil)

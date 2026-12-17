@@ -11,7 +11,8 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/rpctest"
 )
 
-func str(s string) *string { return &s }
+//go:fix inline
+func str(s string) *string { return new(s) }
 
 // stored is the user and profile columns UpdateProfile writes.
 type stored struct {
@@ -47,7 +48,7 @@ func TestUpdateProfileAllowsAUserToUpdateProfileDetails(t *testing.T) {
 	r := newRig(t)
 	r.signedUp(t, "user_100")
 	res, err := r.as("user_100").UpdateProfile(t.Context(), connect.NewRequest(&queryv1.UserServiceUpdateProfileRequest{
-		Name: str("Updated Name"), Bio: str("New Bio"), Location: str("Atlanta, GA"),
+		Name: new("Updated Name"), Bio: new("New Bio"), Location: new("Atlanta, GA"),
 	}))
 	if err != nil || !res.Msg.Success {
 		t.Fatalf("got %v, %v", res, err)
@@ -65,24 +66,24 @@ func TestUpdateProfileChangesOnlyWhatItNames(t *testing.T) {
 	r := newRig(t)
 	r.signedUp(t, "u1")
 	if err := r.update(t, "u1", &queryv1.UserServiceUpdateProfileRequest{
-		Name: str("Ada"), Bio: str("Mathematician"), Website: str("https://ada.example"), Location: str("London"),
+		Name: new("Ada"), Bio: new("Mathematician"), Website: new("https://ada.example"), Location: new("London"),
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.update(t, "u1", &queryv1.UserServiceUpdateProfileRequest{Bio: str("")}); err != nil {
+	if err := r.update(t, "u1", &queryv1.UserServiceUpdateProfileRequest{Bio: new("")}); err != nil {
 		t.Fatal(err)
 	}
 	if s := r.stored(t, "u1"); *s.name != "Ada" || *s.bio != "" || *s.website != "https://ada.example" || *s.location != "London" {
 		t.Errorf("after clearing the bio: %+v", s)
 	}
-	if err := r.update(t, "u1", &queryv1.UserServiceUpdateProfileRequest{Website: str("")}); err != nil {
+	if err := r.update(t, "u1", &queryv1.UserServiceUpdateProfileRequest{Website: new("")}); err != nil {
 		t.Fatal(err)
 	}
 	if s := r.stored(t, "u1"); *s.website != "" || *s.bio != "" {
 		t.Errorf("after clearing the website: %+v", s)
 	}
 	// A name alone does not touch the profile row.
-	if err := r.update(t, "u1", &queryv1.UserServiceUpdateProfileRequest{Name: str("Augusta")}); err != nil {
+	if err := r.update(t, "u1", &queryv1.UserServiceUpdateProfileRequest{Name: new("Augusta")}); err != nil {
 		t.Fatal(err)
 	}
 	if s := r.stored(t, "u1"); *s.name != "Augusta" || *s.location != "London" {
@@ -140,12 +141,12 @@ func TestUpdateProfileClearsTheAddressToNullRatherThanAnEmptyString(t *testing.T
 	r := newRig(t)
 	r.signedUp(t, "user_100", "user_200")
 	for _, id := range []string{"user_100", "user_200"} {
-		if err := r.update(t, id, &queryv1.UserServiceUpdateProfileRequest{GtEmail: str(id + "@gatech.edu")}); err != nil {
+		if err := r.update(t, id, &queryv1.UserServiceUpdateProfileRequest{GtEmail: new(id + "@gatech.edu")}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for _, id := range []string{"user_100", "user_200"} {
-		if err := r.update(t, id, &queryv1.UserServiceUpdateProfileRequest{GtEmail: str("")}); err != nil {
+		if err := r.update(t, id, &queryv1.UserServiceUpdateProfileRequest{GtEmail: new("")}); err != nil {
 			t.Fatalf("%s: %v", id, err)
 		}
 		if s := r.stored(t, id); s.gtEmail != nil {
@@ -158,11 +159,11 @@ func TestUpdateProfileReportsAConflictWhenTheAddressIsOnAnotherAccount(t *testin
 	t.Parallel()
 	r := newRig(t)
 	r.signedUp(t, "user_100", "user_200")
-	if err := r.update(t, "user_200", &queryv1.UserServiceUpdateProfileRequest{GtEmail: str("taken@gatech.edu")}); err != nil {
+	if err := r.update(t, "user_200", &queryv1.UserServiceUpdateProfileRequest{GtEmail: new("taken@gatech.edu")}); err != nil {
 		t.Fatal(err)
 	}
 	// The same address in another case is the same address.
-	err := r.update(t, "user_100", &queryv1.UserServiceUpdateProfileRequest{GtEmail: str("TAKEN@gatech.edu")})
+	err := r.update(t, "user_100", &queryv1.UserServiceUpdateProfileRequest{GtEmail: new("TAKEN@gatech.edu")})
 	rpctest.Refused(t, "taken address", err, connect.CodeAlreadyExists, "That Georgia Tech email is already on another account.")
 }
 
@@ -218,7 +219,7 @@ func TestUpdateProfileKeepsAnyOtherSchemeAndStoresTheURLTrimmed(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	r.signedUp(t, "user_a")
-	if err := r.update(t, "user_a", &queryv1.UserServiceUpdateProfileRequest{Website: str("mailto:ada@example.com"), Image: str(" \thttps://example.com/a\nb.png \n")}); err != nil {
+	if err := r.update(t, "user_a", &queryv1.UserServiceUpdateProfileRequest{Website: new("mailto:ada@example.com"), Image: new(" \thttps://example.com/a\nb.png \n")}); err != nil {
 		t.Fatal(err)
 	}
 	if s := r.stored(t, "user_a"); *s.website != "mailto:ada@example.com" || *s.image != "https://example.com/ab.png" {
@@ -243,16 +244,16 @@ func TestUpdateProfileChecksLengths(t *testing.T) {
 		req  *queryv1.UserServiceUpdateProfileRequest
 		ok   bool
 	}{
-		{"an empty name", &queryv1.UserServiceUpdateProfileRequest{Name: str("")}, false},
-		{"a name of 100", &queryv1.UserServiceUpdateProfileRequest{Name: str(strings.Repeat("a", 100))}, true},
-		{"a name of 101", &queryv1.UserServiceUpdateProfileRequest{Name: str(strings.Repeat("a", 101))}, false},
+		{"an empty name", &queryv1.UserServiceUpdateProfileRequest{Name: new("")}, false},
+		{"a name of 100", &queryv1.UserServiceUpdateProfileRequest{Name: new(strings.Repeat("a", 100))}, true},
+		{"a name of 101", &queryv1.UserServiceUpdateProfileRequest{Name: new(strings.Repeat("a", 101))}, false},
 		// zod counts code points, not UTF-16 units.
-		{"a name of 100 emoji", &queryv1.UserServiceUpdateProfileRequest{Name: str(strings.Repeat("🎉", 100))}, true},
-		{"a name of 101 emoji", &queryv1.UserServiceUpdateProfileRequest{Name: str(strings.Repeat("🎉", 101))}, false},
-		{"a bio of 500", &queryv1.UserServiceUpdateProfileRequest{Bio: str(strings.Repeat("a", 500))}, true},
-		{"a bio of 501", &queryv1.UserServiceUpdateProfileRequest{Bio: str(strings.Repeat("a", 501))}, false},
-		{"a location of 201", &queryv1.UserServiceUpdateProfileRequest{Location: str(strings.Repeat("a", 201))}, false},
-		{"a website of 501", &queryv1.UserServiceUpdateProfileRequest{Website: str("https://e.co/" + strings.Repeat("a", 488))}, false},
+		{"a name of 100 emoji", &queryv1.UserServiceUpdateProfileRequest{Name: new(strings.Repeat("🎉", 100))}, true},
+		{"a name of 101 emoji", &queryv1.UserServiceUpdateProfileRequest{Name: new(strings.Repeat("🎉", 101))}, false},
+		{"a bio of 500", &queryv1.UserServiceUpdateProfileRequest{Bio: new(strings.Repeat("a", 500))}, true},
+		{"a bio of 501", &queryv1.UserServiceUpdateProfileRequest{Bio: new(strings.Repeat("a", 501))}, false},
+		{"a location of 201", &queryv1.UserServiceUpdateProfileRequest{Location: new(strings.Repeat("a", 201))}, false},
+		{"a website of 501", &queryv1.UserServiceUpdateProfileRequest{Website: new("https://e.co/" + strings.Repeat("a", 488))}, false},
 	} {
 		err := r.update(t, "user_a", c.req)
 		if (err == nil) != c.ok || (!c.ok && connect.CodeOf(err) != connect.CodeInvalidArgument) {
@@ -264,5 +265,5 @@ func TestUpdateProfileChecksLengths(t *testing.T) {
 func TestUpdateProfileRefusesAnAnonymousCaller(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
-	rpctest.Refused(t, "anonymous", r.update(t, "", &queryv1.UserServiceUpdateProfileRequest{Name: str("x")}), connect.CodeUnauthenticated, "Not authenticated")
+	rpctest.Refused(t, "anonymous", r.update(t, "", &queryv1.UserServiceUpdateProfileRequest{Name: new("x")}), connect.CodeUnauthenticated, "Not authenticated")
 }

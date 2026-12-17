@@ -373,8 +373,6 @@ func refusal(t *testing.T, err error, code connect.Code, message string) {
 	rpctest.Refused(t, "call", err, code, message)
 }
 
-func ptr[T any](v T) *T { return &v }
-
 func minutesAgo(m int) time.Time   { return time.Now().Add(-time.Duration(m) * time.Minute) }
 func minutesAhead(m int) time.Time { return time.Now().Add(time.Duration(m) * time.Minute) }
 

@@ -134,8 +134,8 @@ func TestCreateAndUpdateCheckTheForm(t *testing.T) {
 	}{
 		{"blank name", &queryv1.SubteamServiceCreateRequest{Name: " "}, "Give the subteam a name."},
 		{"long name", &queryv1.SubteamServiceCreateRequest{Name: strings.Repeat("n", 121)}, "value length must be at most 120 characters"},
-		{"long summary", &queryv1.SubteamServiceCreateRequest{Name: "n", Summary: ptr(strings.Repeat("s", 301))}, "value length must be at most 300 characters"},
-		{"long description", &queryv1.SubteamServiceCreateRequest{Name: "n", Description: ptr(strings.Repeat("d", 4001))}, "value length must be at most 4000 characters"},
+		{"long summary", &queryv1.SubteamServiceCreateRequest{Name: "n", Summary: new(strings.Repeat("s", 301))}, "value length must be at most 300 characters"},
+		{"long description", &queryv1.SubteamServiceCreateRequest{Name: "n", Description: new(strings.Repeat("d", 4001))}, "value length must be at most 4000 characters"},
 		{"blank prompt", &queryv1.SubteamServiceCreateRequest{Name: "n", Questions: []*queryv1.SubteamServiceQuestionInput{{Prompt: " "}}}, "Every question needs a prompt."},
 		{"long prompt", &queryv1.SubteamServiceCreateRequest{Name: "n", Questions: []*queryv1.SubteamServiceQuestionInput{{Prompt: strings.Repeat("p", 301)}}}, "value length must be at most 300 characters"},
 		{"blank id", &queryv1.SubteamServiceCreateRequest{Name: "n", Questions: []*queryv1.SubteamServiceQuestionInput{{Id: &blankID, Prompt: "p"}}}, "value length must be at least 1 characters"},
@@ -157,8 +157,6 @@ func TestCreateAndUpdateCheckTheForm(t *testing.T) {
 		t.Errorf("ten questions: %v", err)
 	}
 }
-
-func ptr[T any](v T) *T { return &v }
 
 func TestUpdateKeepsAQuestionsIdAndRefusesOpeningAnArchivedSubteam(t *testing.T) {
 	t.Parallel()
@@ -415,10 +413,10 @@ func TestApplicantsFilterAndCount(t *testing.T) {
 	}
 	// The counts are unfiltered, so the filter chips can say how many each holds.
 	want := &queryv1.SubteamServiceCounts{Pending: 1, Accepted: 1, Rejected: 1, Withdrawn: 1}
-	if c := applicants(ptr("accepted"), nil).Counts; c.Pending != want.Pending || c.Accepted != 1 || c.Rejected != 1 || c.Withdrawn != 1 || c.Removed != 0 {
+	if c := applicants(new("accepted"), nil).Counts; c.Pending != want.Pending || c.Accepted != 1 || c.Rejected != 1 || c.Withdrawn != 1 || c.Removed != 0 {
 		t.Errorf("counts = %v", c)
 	}
-	if got := ids(applicants(ptr("accepted"), nil)); got != "bob" {
+	if got := ids(applicants(new("accepted"), nil)); got != "bob" {
 		t.Errorf("status filter: %s", got)
 	}
 	for search, want := range map[string]string{
@@ -430,15 +428,15 @@ func TestApplicantsFilterAndCount(t *testing.T) {
 		"   ":      "ada,bob,c_d,cxd",
 		"nobody":   "",
 	} {
-		if got := ids(applicants(nil, ptr(search))); got != want {
+		if got := ids(applicants(nil, new(search))); got != want {
 			t.Errorf("search %q: %s, want %s", search, got, want)
 		}
 	}
-	_, err := r.as("admin").Applicants(t.Context(), connect.NewRequest(&queryv1.SubteamServiceApplicantsRequest{SubteamId: id, Search: ptr(strings.Repeat("s", 101))}))
+	_, err := r.as("admin").Applicants(t.Context(), connect.NewRequest(&queryv1.SubteamServiceApplicantsRequest{SubteamId: id, Search: new(strings.Repeat("s", 101))}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("long search: %v", err)
 	}
-	_, err = r.as("admin").Applicants(t.Context(), connect.NewRequest(&queryv1.SubteamServiceApplicantsRequest{SubteamId: id, Status: ptr("on-hold")}))
+	_, err = r.as("admin").Applicants(t.Context(), connect.NewRequest(&queryv1.SubteamServiceApplicantsRequest{SubteamId: id, Status: new("on-hold")}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("unknown status: %v", err)
 	}
@@ -476,7 +474,7 @@ func TestBugTestersReadAndNeverWrite(t *testing.T) {
 	if res, err := caller.AdminList(ctx, connect.NewRequest(&queryv1.SubteamServiceAdminListRequest{})); err != nil || len(res.Msg.Items) != 1 {
 		t.Errorf("AdminList: %v, %v", res, err)
 	}
-	if res, err := caller.Applicants(ctx, connect.NewRequest(&queryv1.SubteamServiceApplicantsRequest{SubteamId: id, Status: ptr("pending")})); err != nil || len(res.Msg.Applicants) != 1 {
+	if res, err := caller.Applicants(ctx, connect.NewRequest(&queryv1.SubteamServiceApplicantsRequest{SubteamId: id, Status: new("pending")})); err != nil || len(res.Msg.Applicants) != 1 {
 		t.Errorf("Applicants: %v, %v", res, err)
 	}
 	if res, err := caller.Roster(ctx, connect.NewRequest(&queryv1.SubteamServiceRosterRequest{SubteamId: id})); err != nil || len(res.Msg.Items) != 0 {

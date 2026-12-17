@@ -33,7 +33,7 @@ func TestCreateTeamTakesItsSizeAndDescriptionFromTheRequest(t *testing.T) {
 	h := newHacking(t, 20*hour)
 	h.register(t, h.edition, "ada", "approved")
 	res, err := h.as("ada").CreateTeam(t.Context(), connect.NewRequest(&queryv1.TeamServiceCreateTeamRequest{
-		HackathonId: h.edition, Name: "Pair", Description: ptr("Two of us"), MaxMembers: ptr(int32(2)),
+		HackathonId: h.edition, Name: "Pair", Description: new("Two of us"), MaxMembers: new(int32(2)),
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -55,11 +55,11 @@ func TestCreateTeamChecksItsInput(t *testing.T) {
 	if connect.CodeOf(create(&queryv1.TeamServiceCreateTeamRequest{HackathonId: h.edition, Name: strings.Repeat("n", 101)})) != connect.CodeInvalidArgument {
 		t.Error("a 101 character name was accepted")
 	}
-	if connect.CodeOf(create(&queryv1.TeamServiceCreateTeamRequest{HackathonId: h.edition, Name: "x", Description: ptr(strings.Repeat("d", 501))})) != connect.CodeInvalidArgument {
+	if connect.CodeOf(create(&queryv1.TeamServiceCreateTeamRequest{HackathonId: h.edition, Name: "x", Description: new(strings.Repeat("d", 501))})) != connect.CodeInvalidArgument {
 		t.Error("a 501 character description was accepted")
 	}
 	for _, size := range []int32{5, 1, 0} {
-		if connect.CodeOf(create(&queryv1.TeamServiceCreateTeamRequest{HackathonId: h.edition, Name: "x", MaxMembers: ptr(size)})) != connect.CodeInvalidArgument {
+		if connect.CodeOf(create(&queryv1.TeamServiceCreateTeamRequest{HackathonId: h.edition, Name: "x", MaxMembers: new(size)})) != connect.CodeInvalidArgument {
 			t.Errorf("a team of %d was accepted", size)
 		}
 	}

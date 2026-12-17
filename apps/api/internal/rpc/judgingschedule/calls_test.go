@@ -58,7 +58,7 @@ func TestARequestsTimingIsRefusedWithEveryProblemItHas(t *testing.T) {
 	t.Parallel()
 	r := backupRig(t)
 	bad := timing("16:00", "15:30")
-	bad.SameBuildingBreakMinutes, bad.CrossBuildingBreakMinutes = ptr(int32(30)), ptr(int32(10))
+	bad.SameBuildingBreakMinutes, bad.CrossBuildingBreakMinutes = new(int32(30)), new(int32(10))
 
 	_, err := r.preview(t, r.admin, bad)
 

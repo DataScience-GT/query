@@ -79,7 +79,7 @@ func (w *onceWorld) evaluations(judge string) int {
 func (w *onceWorld) projects(caller who, hideJudged bool) *queryv1.JudgingDeskServiceProjectsResponse {
 	w.t.Helper()
 	got, err := w.desk(caller).Projects(w.t.Context(), connect.NewRequest(&queryv1.JudgingDeskServiceProjectsRequest{
-		HackathonId: w.hack, InMyRoomOnly: ptr(false), HideJudged: ptr(hideJudged),
+		HackathonId: w.hack, InMyRoomOnly: new(false), HideJudged: new(hideJudged),
 	}))
 	if err != nil {
 		w.t.Fatal(err)
@@ -165,7 +165,7 @@ func TestOnceSaveDraftAProjectIsGradedOnce(t *testing.T) {
 
 	t.Run("refuses while another judge's presentation draft is before its deadline", func(t *testing.T) {
 		w := newOnceWorld(t)
-		w.draft(draftOf{judge: w.other, entry: w.project, challenge: w.general, updatedAt: minutesAgo(60), deadline: ptr(minutesAhead(3))})
+		w.draft(draftOf{judge: w.other, entry: w.project, challenge: w.general, updatedAt: minutesAgo(60), deadline: new(minutesAhead(3))})
 		_, err := w.save(0)
 		refusal(t, err, connect.CodeAlreadyExists, onceBeingGraded)
 	})
@@ -269,7 +269,7 @@ func TestOnceAJudgeOnAProjectsTeam(t *testing.T) {
 	refusedEverywhere := func(t *testing.T, w *onceWorld) {
 		t.Helper()
 		_, err := w.as(w.meUser).StartGrading(t.Context(), connect.NewRequest(&queryv1.JudgingDeskServiceStartGradingRequest{
-			HackathonId: w.hack, EntryId: w.project, ChallengeId: ptr(w.general),
+			HackathonId: w.hack, EntryId: w.project, ChallengeId: new(w.general),
 		}))
 		refusal(t, err, connect.CodePermissionDenied, onceOnTheTeam)
 		_, err = w.save(0)

@@ -89,7 +89,7 @@ func TestListEntriesAppliesNoFlagConditionUnlessAsked(t *testing.T) {
 	t.Parallel()
 	w := newFlagWorld(t)
 	admin := w.organiser("admin_user")
-	for _, flagged := range []*bool{nil, ptr(false)} {
+	for _, flagged := range []*bool{nil, new(false)} {
 		res, err := admin.ListEntries(t.Context(), connect.NewRequest(&queryv1.JudgingAdminServiceListEntriesRequest{HackathonId: w.a, Flagged: flagged}))
 		if err != nil {
 			t.Fatal(err)
@@ -104,7 +104,7 @@ func TestListEntriesNarrowsThePageAndTheTotalToOpenFlags(t *testing.T) {
 	t.Parallel()
 	w := newFlagWorld(t)
 	admin := w.organiser("admin_user")
-	req := &queryv1.JudgingAdminServiceListEntriesRequest{HackathonId: w.a, Flagged: ptr(true)}
+	req := &queryv1.JudgingAdminServiceListEntriesRequest{HackathonId: w.a, Flagged: new(true)}
 
 	res, err := admin.ListEntries(t.Context(), connect.NewRequest(req))
 	if err != nil {
@@ -130,9 +130,9 @@ func TestListEntriesCombinesTheFlagFilterWithTheOthers(t *testing.T) {
 	t.Parallel()
 	w := newFlagWorld(t)
 	admin := w.organiser("admin_user")
-	flagged := &queryv1.JudgingAdminServiceListEntriesRequest{HackathonId: w.a, Flagged: ptr(true)}
+	flagged := &queryv1.JudgingAdminServiceListEntriesRequest{HackathonId: w.a, Flagged: new(true)}
 
-	flagged.Source = ptr("portal")
+	flagged.Source = new("portal")
 	res, err := admin.ListEntries(t.Context(), connect.NewRequest(flagged))
 	if err != nil {
 		t.Fatal(err)
@@ -141,7 +141,7 @@ func TestListEntriesCombinesTheFlagFilterWithTheOthers(t *testing.T) {
 		t.Errorf("a portal-only list of devpost projects has total %d", res.Msg.Total)
 	}
 
-	flagged.Source, flagged.Status = ptr("devpost"), ptr("live")
+	flagged.Source, flagged.Status = new("devpost"), new("live")
 	if res, err = admin.ListEntries(t.Context(), connect.NewRequest(flagged)); err != nil {
 		t.Fatal(err)
 	}

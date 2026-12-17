@@ -95,14 +95,14 @@ func TestPlanLabels(t *testing.T) {
 		if want := map[string]string{"best use of snowflake": "snowflake"}; !reflect.DeepEqual(plan.Reuse, want) {
 			t.Errorf("reuse = %v, want %v", plan.Reuse, want)
 		}
-		want := []newLabel{{"MLH Challenges", ptr("mlh")}, {"Best Overall", nil}}
+		want := []newLabel{{"MLH Challenges", new("mlh")}, {"Best Overall", nil}}
 		if !reflect.DeepEqual(plan.Create, want) {
 			t.Errorf("create = %+v, want %+v", plan.Create, want)
 		}
 	})
 	t.Run("files new labels under matching groups", func(t *testing.T) {
 		plan := planLabels([]string{"[MLH] Best Use of Gemini API", "Best Use of Databricks"}, []dbq.JudgingChallenge{generalGroup, mlhGroup, sponsors})
-		want := []newLabel{{"[MLH] Best Use of Gemini API", ptr("mlh")}, {"Best Use of Databricks", ptr("sponsors")}}
+		want := []newLabel{{"[MLH] Best Use of Gemini API", new("mlh")}, {"Best Use of Databricks", new("sponsors")}}
 		if !reflect.DeepEqual(plan.Create, want) {
 			t.Errorf("create = %+v, want %+v", plan.Create, want)
 		}
@@ -152,7 +152,7 @@ func TestGroupingProblem(t *testing.T) {
 		for _, c := range []struct {
 			child  Child
 			parent *string
-		}{{plain, nil}, {plain, ptr("mlh")}, {Child{}, ptr("general")}} {
+		}{{plain, nil}, {plain, new("mlh")}, {Child{}, new("general")}} {
 			if got := GroupingProblem(tree, c.child, c.parent); got != "" {
 				t.Errorf("GroupingProblem(%+v, %v) = %q, want none", c.child, c.parent, got)
 			}
@@ -174,16 +174,16 @@ func TestGroupingProblem(t *testing.T) {
 		}
 	})
 	t.Run("refuses nesting groups and moving a general challenge down", func(t *testing.T) {
-		if got := GroupingProblem(tree, Child{ID: "sponsors", IsGroup: true}, ptr("mlh")); got != "A group cannot sit inside another group." {
+		if got := GroupingProblem(tree, Child{ID: "sponsors", IsGroup: true}, new("mlh")); got != "A group cannot sit inside another group." {
 			t.Errorf("got %q", got)
 		}
-		if got := GroupingProblem(tree, Child{ID: "snowflake", General: true}, ptr("mlh")); got != "A general challenge covers every project, so it stays at the top level." {
+		if got := GroupingProblem(tree, Child{ID: "snowflake", General: true}, new("mlh")); got != "A general challenge covers every project, so it stays at the top level." {
 			t.Errorf("got %q", got)
 		}
 	})
 	t.Run("refuses a group that is itself nested", func(t *testing.T) {
 		nested := challenge("nested", group, parent("mlh"))
-		if got := GroupingProblem(append(slices.Clone(tree), nested), plain, ptr("nested")); got != "Groups sit at the top level; pick a top-level group." {
+		if got := GroupingProblem(append(slices.Clone(tree), nested), plain, new("nested")); got != "Groups sit at the top level; pick a top-level group." {
 			t.Errorf("got %q", got)
 		}
 	})

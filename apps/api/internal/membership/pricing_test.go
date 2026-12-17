@@ -13,7 +13,8 @@ func pay(amount *int32, metadata string) *Entitlement {
 	return EntitlementForPayment(meta, amount)
 }
 
-func cents(n int32) *int32 { return &n }
+//go:fix inline
+func cents(n int32) *int32 { return new(n) }
 
 func TestEntitlementForPaymentBuysNothing(t *testing.T) {
 	t.Parallel()
@@ -22,15 +23,15 @@ func TestEntitlementForPaymentBuysNothing(t *testing.T) {
 		amount   *int32
 		metadata string
 	}{
-		{"one dollar, no metadata", cents(100), ""},
-		{"one dollar, empty object", cents(100), `{}`},
-		{"one dollar stamped annual", cents(100), `{"plan":"annual"}`},
-		{"ten dollars stamped annual", cents(1000), `{"plan":"annual"}`},
-		{"fifteen dollars stamped annual", cents(1500), `{"plan":"annual"}`},
-		{"twenty-five dollars stamped semester", cents(2500), `{"plan":"semester"}`},
-		{"twenty-five dollars with bootcamp stamped annual", cents(2500), `{"plan":"annual","bootcamp":"true"}`},
-		{"fifteen dollars with bootcamp stamped semester", cents(1500), `{"plan":"semester","bootcamp":"true"}`},
-		{"an amount in no catalog row", cents(1700), ""},
+		{"one dollar, no metadata", new(int32(100)), ""},
+		{"one dollar, empty object", new(int32(100)), `{}`},
+		{"one dollar stamped annual", new(int32(100)), `{"plan":"annual"}`},
+		{"ten dollars stamped annual", new(int32(1000)), `{"plan":"annual"}`},
+		{"fifteen dollars stamped annual", new(int32(1500)), `{"plan":"annual"}`},
+		{"twenty-five dollars stamped semester", new(int32(2500)), `{"plan":"semester"}`},
+		{"twenty-five dollars with bootcamp stamped annual", new(int32(2500)), `{"plan":"annual","bootcamp":"true"}`},
+		{"fifteen dollars with bootcamp stamped semester", new(int32(1500)), `{"plan":"semester","bootcamp":"true"}`},
+		{"an amount in no catalog row", new(int32(1700)), ""},
 		{"no amount", nil, `{"plan":"annual"}`},
 	} {
 		if got := pay(c.amount, c.metadata); got != nil {
@@ -41,46 +42,46 @@ func TestEntitlementForPaymentBuysNothing(t *testing.T) {
 
 func TestEntitlementForPaymentHonoursStatedPlansAtTheExactCatalogPrice(t *testing.T) {
 	t.Parallel()
-	if got := pay(cents(2500), `{"plan":"annual"}`); got == nil || *got != (Entitlement{Plan: Annual}) {
+	if got := pay(new(int32(2500)), `{"plan":"annual"}`); got == nil || *got != (Entitlement{Plan: Annual}) {
 		t.Errorf("annual = %+v", got)
 	}
-	if got := pay(cents(1500), `{"plan":"semester"}`); got == nil || got.Plan != Semester {
+	if got := pay(new(int32(1500)), `{"plan":"semester"}`); got == nil || got.Plan != Semester {
 		t.Errorf("semester = %+v", got)
 	}
-	if got := pay(cents(3500), `{"plan":"annual","bootcamp":"true"}`); got == nil || !got.Bootcamp {
+	if got := pay(new(int32(3500)), `{"plan":"annual","bootcamp":"true"}`); got == nil || !got.Bootcamp {
 		t.Errorf("annual with bootcamp = %+v", got)
 	}
-	if got := pay(cents(2500), `{"plan":"semester","bootcamp":"true"}`); got == nil || got.Plan != Semester {
+	if got := pay(new(int32(2500)), `{"plan":"semester","bootcamp":"true"}`); got == nil || got.Plan != Semester {
 		t.Errorf("semester with bootcamp = %+v", got)
 	}
 }
 
 func TestEntitlementForPaymentReadsAnUnlabelledPaymentByItsAmountAlone(t *testing.T) {
 	t.Parallel()
-	if got := pay(cents(2500), ""); got == nil || got.Plan != Annual {
+	if got := pay(new(int32(2500)), ""); got == nil || got.Plan != Annual {
 		t.Errorf("$25 = %+v", got)
 	}
-	if got := pay(cents(1500), ""); got == nil || got.Plan != Semester {
+	if got := pay(new(int32(1500)), ""); got == nil || got.Plan != Semester {
 		t.Errorf("$15 = %+v", got)
 	}
-	if got := pay(cents(1000), ""); got == nil || !got.AddOnOnly {
+	if got := pay(new(int32(1000)), ""); got == nil || !got.AddOnOnly {
 		t.Errorf("$10 = %+v", got)
 	}
 }
 
 func TestEntitlementForPaymentAcceptsTheAddOnMarkerOnlyAtTheAddOnPrice(t *testing.T) {
 	t.Parallel()
-	if got := pay(cents(1000), `{"type":"bootcamp_addon"}`); got == nil || !got.AddOnOnly {
+	if got := pay(new(int32(1000)), `{"type":"bootcamp_addon"}`); got == nil || !got.AddOnOnly {
 		t.Errorf("$10 add-on = %+v", got)
 	}
-	if got := pay(cents(2500), `{"type":"bootcamp_addon"}`); got != nil {
+	if got := pay(new(int32(2500)), `{"type":"bootcamp_addon"}`); got != nil {
 		t.Errorf("$25 add-on = %+v, want nothing", *got)
 	}
 }
 
 func TestEntitlementForPaymentTreatsUnreadableMetadataAsAbsent(t *testing.T) {
 	t.Parallel()
-	if got := pay(cents(2500), "{nope"); got == nil || got.Plan != Annual {
+	if got := pay(new(int32(2500)), "{nope"); got == nil || got.Plan != Annual {
 		t.Errorf("got %+v", got)
 	}
 }

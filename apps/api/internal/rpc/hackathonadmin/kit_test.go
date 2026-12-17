@@ -167,8 +167,6 @@ func fails[Q, R any](t *testing.T, method func(context.Context, *connect.Request
 	return err
 }
 
-func ptr[T any](v T) *T { return &v }
-
 // link completes the Discord link of the user at the edition as the Discord account
 // d-<tag>, which is what the callback route does with the code Discord sent back.
 func (r *rig) link(user, hackathon, tag string, ramadan *int) {

@@ -125,7 +125,8 @@ func refusal(err error) *connect.Error {
 	return nil
 }
 
-func ptr[T any](v T) *T { return &v }
+//go:fix inline
+func ptr[T any](v T) *T { return new(v) }
 
 // asConnect is errors.As for a *connect.Error.
 func asConnect(err error, target **connect.Error) bool { return errors.As(err, target) }

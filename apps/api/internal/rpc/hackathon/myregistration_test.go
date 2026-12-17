@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/proto"
 
 	domain "github.com/DataScience-GT/query/apps/api/internal/discord"
 	"github.com/DataScience-GT/query/apps/api/internal/discord/discordtest"
@@ -72,7 +71,7 @@ func TestUpdateMyRegistrationClearsAnOptionalAnswerThatWasLeftBlank(t *testing.T
 	r.exec(`UPDATE hackathon_participant SET pronouns = 'she/her', resume_url = 'https://x.test/cv', shirt_size = 'M', ramadan_fasting = 'Yes', needs_hardware = true, first_generation = true WHERE id = $1`, p)
 	r.exec(`INSERT INTO member_resume (user_id, storage_key, file_name, size_bytes) VALUES ($1, 'k', 'cv.pdf', 10)`, u)
 	in := edit(application(h))
-	in.Pronouns, in.ResumeUrl, in.ShirtSize, in.RamadanFasting = nil, proto.String(""), nil, nil
+	in.Pronouns, in.ResumeUrl, in.ShirtSize, in.RamadanFasting = nil, new(""), nil, nil
 	call(t, r.as(u).UpdateMyRegistration, in)
 	if n := r.count(`SELECT count(*) FROM hackathon_participant WHERE id = $1 AND pronouns IS NULL AND resume_url IS NULL AND shirt_size IS NULL AND ramadan_fasting IS NULL AND needs_hardware = false AND first_generation = false`, p); n != 1 {
 		t.Errorf("not cleared")
@@ -84,7 +83,7 @@ func TestUpdateMyRegistrationRefusesAnApplicationWithNoResumeLinkAndNoUpload(t *
 	r := newRig(t)
 	h, u, p := r.pending("noresume")
 	in := edit(application(h))
-	in.ResumeUrl = proto.String("")
+	in.ResumeUrl = new("")
 	refused(t, "no resume", r.as(u).UpdateMyRegistration, in, connect.CodeInvalidArgument, "Upload your resume or paste a link to it.")
 	if n := r.count(`SELECT count(*) FROM hackathon_participant WHERE id = $1 AND first_name IS NULL`, p); n != 1 {
 		t.Errorf("written anyway")

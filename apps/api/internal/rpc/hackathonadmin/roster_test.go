@@ -82,7 +82,7 @@ type spec struct {
 
 func (f *rosterFix) page(t *testing.T, h string, s spec, edit ...func(*queryv1.HackathonAdminServiceAdminGetAttendeesRequest)) *queryv1.HackathonAdminServiceAdminGetAttendeesResponse {
 	t.Helper()
-	req := &queryv1.HackathonAdminServiceAdminGetAttendeesRequest{HackathonId: h, Search: s.search, Status: s.status, School: s.school, UnconfirmedOnly: s.unconfirmed, Limit: ptr(int32(50))}
+	req := &queryv1.HackathonAdminServiceAdminGetAttendeesRequest{HackathonId: h, Search: s.search, Status: s.status, School: s.school, UnconfirmedOnly: s.unconfirmed, Limit: new(int32(50))}
 	for _, e := range edit {
 		e(req)
 	}
@@ -158,7 +158,7 @@ func (f *rosterFix) names(ids []string) []string {
 func search(s string) spec { return spec{search: &s} }
 func status(s string) spec { return spec{status: &s} }
 func school(s string) spec { return spec{school: &s} }
-func unconfirmed() spec    { return spec{unconfirmed: ptr(true)} }
+func unconfirmed() spec    { return spec{unconfirmed: new(true)} }
 func (s spec) and(o spec) spec {
 	if o.search != nil {
 		s.search = o.search
@@ -196,7 +196,7 @@ func TestUnconfirmedOnlyKeepsApprovedPeopleWithNoAnswer(t *testing.T) {
 	f.same(t, f.open, unconfirmed(), "eve", "alice")
 	f.same(t, f.open, unconfirmed().and(status("pending")))
 	// Not narrowed unless asked: the plain roster has everyone.
-	if got := f.page(t, f.open, spec{unconfirmed: ptr(false)}).Matching; got != 6 {
+	if got := f.page(t, f.open, spec{unconfirmed: new(false)}).Matching; got != 6 {
 		t.Errorf("unconfirmed_only false matches %d", got)
 	}
 }
@@ -239,13 +239,13 @@ func TestTheRosterPagesAndStillReportsTheWholeMatchCount(t *testing.T) {
 	t.Parallel()
 	f := newRosterFix(t)
 	res := f.page(t, f.open, spec{}, func(r *queryv1.HackathonAdminServiceAdminGetAttendeesRequest) {
-		r.Limit, r.Offset = ptr(int32(2)), ptr(int32(1))
+		r.Limit, r.Offset = new(int32(2)), new(int32(1))
 	})
 	if got := f.names([]string{res.Attendees[0].Id, res.Attendees[1].Id}); len(res.Attendees) != 2 || got[0] != "eve" || got[1] != "dan" || res.Matching != 6 || res.Limit != 2 || res.Offset != 1 {
 		t.Errorf("page %v matching %d limit %d offset %d", got, res.Matching, res.Limit, res.Offset)
 	}
 	// Past the end the page is empty and the pager still knows where the end is.
-	past := f.page(t, f.open, spec{}, func(r *queryv1.HackathonAdminServiceAdminGetAttendeesRequest) { r.Offset = ptr(int32(40)) })
+	past := f.page(t, f.open, spec{}, func(r *queryv1.HackathonAdminServiceAdminGetAttendeesRequest) { r.Offset = new(int32(40)) })
 	if len(past.Attendees) != 0 || past.Matching != 6 || past.Limit != 50 {
 		t.Errorf("past the end: %d rows, matching %d, limit %d", len(past.Attendees), past.Matching, past.Limit)
 	}
@@ -282,15 +282,15 @@ func TestTheRosterRefusesALengthTheFormNeverSends(t *testing.T) {
 	c := f.as(f.admin).AdminGetAttendees
 	for name, edit := range map[string]func(*queryv1.HackathonAdminServiceAdminGetAttendeesRequest){
 		"a search over 200": func(r *queryv1.HackathonAdminServiceAdminGetAttendeesRequest) {
-			r.Search = ptr(strings.Repeat("x", 201))
+			r.Search = new(strings.Repeat("x", 201))
 		},
 		"a school over 300": func(r *queryv1.HackathonAdminServiceAdminGetAttendeesRequest) {
-			r.School = ptr(strings.Repeat("x", 301))
+			r.School = new(strings.Repeat("x", 301))
 		},
-		"a limit of 0":         func(r *queryv1.HackathonAdminServiceAdminGetAttendeesRequest) { r.Limit = ptr(int32(0)) },
-		"a limit over 200":     func(r *queryv1.HackathonAdminServiceAdminGetAttendeesRequest) { r.Limit = ptr(int32(201)) },
-		"a negative offset":    func(r *queryv1.HackathonAdminServiceAdminGetAttendeesRequest) { r.Offset = ptr(int32(-1)) },
-		"an unknown status":    func(r *queryv1.HackathonAdminServiceAdminGetAttendeesRequest) { r.Status = ptr("maybe") },
+		"a limit of 0":         func(r *queryv1.HackathonAdminServiceAdminGetAttendeesRequest) { r.Limit = new(int32(0)) },
+		"a limit over 200":     func(r *queryv1.HackathonAdminServiceAdminGetAttendeesRequest) { r.Limit = new(int32(201)) },
+		"a negative offset":    func(r *queryv1.HackathonAdminServiceAdminGetAttendeesRequest) { r.Offset = new(int32(-1)) },
+		"an unknown status":    func(r *queryv1.HackathonAdminServiceAdminGetAttendeesRequest) { r.Status = new("maybe") },
 		"a hackathon not a id": func(r *queryv1.HackathonAdminServiceAdminGetAttendeesRequest) { r.HackathonId = "not-a-uuid" },
 	} {
 		req := &queryv1.HackathonAdminServiceAdminGetAttendeesRequest{HackathonId: f.open}
@@ -417,7 +417,7 @@ func TestABugTesterIsRefusedTheRosterItsExportItsIdsAndItsCollegeList(t *testing
 func TestAnAdminExportsTheRosterAndItIsAudited(t *testing.T) {
 	t.Parallel()
 	f := newRosterFix(t)
-	res := call(t, f.as(f.admin).ExportAttendees, &queryv1.HackathonAdminServiceExportAttendeesRequest{HackathonId: f.open, Status: ptr("approved")})
+	res := call(t, f.as(f.admin).ExportAttendees, &queryv1.HackathonAdminServiceExportAttendeesRequest{HackathonId: f.open, Status: new("approved")})
 	if len(res.Items) != 3 {
 		t.Fatalf("%d rows", len(res.Items))
 	}
@@ -468,7 +468,7 @@ func TestRosterAndExportCarryTheDiscordColumns(t *testing.T) {
 	u := r.user("dc")
 	r.exec(`INSERT INTO hackathon_participant (hackathon_id, user_id, registration_status, ramadan_fasting) VALUES ($1, $2, 'approved', 'Yes')`, h, u)
 	r.world.Set(func(w *discordtest.World) { w.Username = "ada" })
-	r.link(u, h, "dc", ptr(1))
+	r.link(u, h, "dc", new(1))
 
 	row := call(t, r.as(admin).AdminGetAttendees, &queryv1.HackathonAdminServiceAdminGetAttendeesRequest{HackathonId: h}).Attendees[0]
 	if row.GetDiscordUsername() != "ada" || !row.GetRamadanRoleOptIn() || row.GetFoodGroup() == "" {

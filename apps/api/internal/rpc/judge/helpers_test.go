@@ -158,7 +158,7 @@ func (r *rig) rostered(t *testing.T, user, hackathon string, active bool) string
 // form is the application of a judge, changed by each change.
 func form(hackathon string, change ...func(*queryv1.JudgeServiceRegisterRequest)) *queryv1.JudgeServiceRegisterRequest {
 	m := &queryv1.JudgeServiceRegisterRequest{
-		HackathonId: hackathon, Name: "Ada Lovelace", Email: "ada@example.com", CanAttendInPerson: ptr(true),
+		HackathonId: hackathon, Name: "Ada Lovelace", Email: "ada@example.com", CanAttendInPerson: new(true),
 		PreviousExperience: "Judged two hackathons", WhyJudge: "Love seeing student projects",
 	}
 	for _, c := range change {
@@ -216,14 +216,11 @@ func violations(err error) []string {
 
 // code is the Connect code of err, or Unknown for an error that is not one.
 func code(err error) connect.Code {
-	var ce *connect.Error
-	if errors.As(err, &ce) {
+	if ce, ok := errors.AsType[*connect.Error](err); ok {
 		return ce.Code()
 	}
 	return connect.CodeUnknown
 }
-
-func ptr[T any](v T) *T { return &v }
 
 func audits(t *testing.T, pool *pgxpool.Pool, action, resource string) []map[string]any {
 	t.Helper()

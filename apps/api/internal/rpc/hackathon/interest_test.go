@@ -136,7 +136,7 @@ func TestUpcomingIsKeptForAFewSecondsAndAnEditionWriteClearsIt(t *testing.T) {
 	if r.upcoming() != nil {
 		t.Error("the empty answer was not kept")
 	}
-	call(t, r.as(r.staff("admin", "admin")).Update, &queryv1.HackathonServiceUpdateRequest{Id: h, Location: proto.String("Atlanta")})
+	call(t, r.as(r.staff("admin", "admin")).Update, &queryv1.HackathonServiceUpdateRequest{Id: h, Location: new("Atlanta")})
 	if got := r.upcoming(); got.GetLocation() != "Atlanta" {
 		t.Errorf("not cleared: %v", got)
 	}
@@ -194,7 +194,7 @@ func TestNotifyClaimsEmailsEveryonePendingAndMarksEachOneAsItGoes(t *testing.T) 
 func TestNotifyPointsTheButtonWhereTheAdminSaid(t *testing.T) {
 	t.Parallel()
 	r, h, admin, _ := interestRig(t, nil)
-	call(t, r.as(admin).NotifyRegistrationOpen, &queryv1.HackathonServiceNotifyRegistrationOpenRequest{HackathonId: h, RegisterUrl: proto.String("https://datasciencegt.org/hackathons/x")})
+	call(t, r.as(admin).NotifyRegistrationOpen, &queryv1.HackathonServiceNotifyRegistrationOpenRequest{HackathonId: h, RegisterUrl: new("https://datasciencegt.org/hackathons/x")})
 	if got := r.outbox.Sent()[0].CTAURL; got != "https://datasciencegt.org/hackathons/x" {
 		t.Errorf("button %s", got)
 	}
@@ -206,12 +206,12 @@ func TestNotifyRefusesARegisterURLThatIsNotAWebLinkBeforeSendingAnything(t *test
 	t.Parallel()
 	r, h, admin, _ := interestRig(t, nil)
 	for _, link := range []string{"javascript:alert(1)", "javascript://x.test/%0Aalert(1)", "data:text/html,x", "mailto:a@b.test", "not a url"} {
-		_, err := r.as(admin).NotifyRegistrationOpen(t.Context(), connect.NewRequest(&queryv1.HackathonServiceNotifyRegistrationOpenRequest{HackathonId: h, RegisterUrl: proto.String(link)}))
+		_, err := r.as(admin).NotifyRegistrationOpen(t.Context(), connect.NewRequest(&queryv1.HackathonServiceNotifyRegistrationOpenRequest{HackathonId: h, RegisterUrl: new(link)}))
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s: %v", link, err)
 		}
 	}
-	_, err := r.as(admin).NotifyRegistrationOpen(t.Context(), connect.NewRequest(&queryv1.HackathonServiceNotifyRegistrationOpenRequest{HackathonId: h, RegisterUrl: proto.String("mailto:a@b.test")}))
+	_, err := r.as(admin).NotifyRegistrationOpen(t.Context(), connect.NewRequest(&queryv1.HackathonServiceNotifyRegistrationOpenRequest{HackathonId: h, RegisterUrl: new("mailto:a@b.test")}))
 	if got := violations(err); len(got) != 1 || got[0] != "The register link must start with http:// or https://" {
 		t.Errorf("got %v", got)
 	}
@@ -346,7 +346,7 @@ func TestInterestUpsertsSoASecondSubmitEditsOneEntry(t *testing.T) {
 	r := newRig(t)
 	h, u := r.edition("announced", "announced", 30*day), r.user("visitor")
 	call(t, r.as(u).RegisterInterest, &queryv1.HackathonServiceRegisterInterestRequest{
-		HackathonId: h, School: proto.String(" Georgia Institute of Technology "), Country: proto.String("United States"), GraduationYear: proto.Int32(2029), Experience: proto.String("first"),
+		HackathonId: h, School: new(" Georgia Institute of Technology "), Country: new("United States"), GraduationYear: proto.Int32(2029), Experience: new("first"),
 	})
 	var school, country, exp string
 	var year int32
@@ -359,7 +359,7 @@ func TestInterestUpsertsSoASecondSubmitEditsOneEntry(t *testing.T) {
 	if school != "Georgia Institute of Technology" || country != "United States" || year != 2029 || exp != "first" {
 		t.Errorf("stored %q %q %d %q", school, country, year, exp)
 	}
-	if got := call(t, r.as(u).RegisterInterest, &queryv1.HackathonServiceRegisterInterestRequest{HackathonId: h, School: proto.String("MIT"), GraduationYear: proto.Int32(2030), Experience: proto.String("three_plus")}); !got.OnList {
+	if got := call(t, r.as(u).RegisterInterest, &queryv1.HackathonServiceRegisterInterestRequest{HackathonId: h, School: new("MIT"), GraduationYear: proto.Int32(2030), Experience: new("three_plus")}); !got.OnList {
 		t.Errorf("got %v", got)
 	}
 	var country2 *string
@@ -375,7 +375,7 @@ func TestInterestStoresABlankAnswerAsNullRatherThanAnEmptyString(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	h, u := r.edition("announced", "announced", 30*day), r.user("visitor")
-	call(t, r.as(u).RegisterInterest, &queryv1.HackathonServiceRegisterInterestRequest{HackathonId: h, School: proto.String(""), Country: proto.String("   ")})
+	call(t, r.as(u).RegisterInterest, &queryv1.HackathonServiceRegisterInterestRequest{HackathonId: h, School: new(""), Country: new("   ")})
 	if n := r.count(`SELECT count(*) FROM hackathon_interest WHERE school IS NULL AND country IS NULL AND graduation_year IS NULL AND experience IS NULL`); n != 1 {
 		t.Errorf("not NULL")
 	}
@@ -386,18 +386,18 @@ func TestInterestHoldsTheAnswersToTheirLimits(t *testing.T) {
 	r := newRig(t)
 	h, u := r.edition("announced", "announced", 30*day), r.as(r.user("visitor"))
 	for what, in := range map[string]*queryv1.HackathonServiceRegisterInterestRequest{
-		"a school over 200":  {HackathonId: h, School: proto.String(strings.Repeat("s", 201))},
-		"a country over 100": {HackathonId: h, Country: proto.String(strings.Repeat("c", 101))},
+		"a school over 200":  {HackathonId: h, School: new(strings.Repeat("s", 201))},
+		"a country over 100": {HackathonId: h, Country: new(strings.Repeat("c", 101))},
 		"a year before 1900": {HackathonId: h, GraduationYear: proto.Int32(1899)},
 		"a year after 2100":  {HackathonId: h, GraduationYear: proto.Int32(2101)},
-		"an unknown level":   {HackathonId: h, Experience: proto.String("expert")},
+		"an unknown level":   {HackathonId: h, Experience: new("expert")},
 	} {
 		if _, err := u.RegisterInterest(t.Context(), connect.NewRequest(in)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s: %v", what, err)
 		}
 	}
 	// Padding is trimmed away before the limit is judged.
-	call(t, u.RegisterInterest, &queryv1.HackathonServiceRegisterInterestRequest{HackathonId: h, School: proto.String("  " + strings.Repeat("s", 200) + "  ")})
+	call(t, u.RegisterInterest, &queryv1.HackathonServiceRegisterInterestRequest{HackathonId: h, School: new("  " + strings.Repeat("s", 200) + "  ")})
 }
 
 // Editing your answers is normal; hammering the upsert is not. Per person.
@@ -452,7 +452,7 @@ func TestTheListIsReturnedToAnAdminWithTheirCurrentAddress(t *testing.T) {
 	r := newRig(t)
 	h, admin := r.edition("announced", "announced", 30*day), r.staff("admin", "admin")
 	u := r.user("visitor")
-	call(t, r.as(u).RegisterInterest, &queryv1.HackathonServiceRegisterInterestRequest{HackathonId: h, School: proto.String("GT")})
+	call(t, r.as(u).RegisterInterest, &queryv1.HackathonServiceRegisterInterestRequest{HackathonId: h, School: new("GT")})
 	r.exec(`UPDATE "user" SET email = 'new-address@example.test', name = 'Ada' WHERE id = $1`, u)
 	got := call(t, r.as(admin).ListInterest, &queryv1.HackathonServiceListInterestRequest{HackathonId: h}).Items
 	if len(got) != 1 || got[0].Email != "new-address@example.test" || got[0].GetName() != "Ada" || got[0].GetSchool() != "GT" || got[0].UserId != u || got[0].CreatedAt == nil {

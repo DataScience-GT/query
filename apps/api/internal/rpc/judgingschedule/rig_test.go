@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -36,8 +37,6 @@ func at(clock string) time.Time {
 	}
 	return t
 }
-
-func ptr[T any](v T) *T { return &v }
 
 func tsOf(t time.Time) *timestamppb.Timestamp { return timestamppb.New(t) }
 
@@ -255,7 +254,7 @@ func (r *rig) startAt(appointment string, start time.Time) {
 func (r *rig) sit(judge, room string, lastSeen time.Duration, left *time.Duration) {
 	var leftAt *time.Time
 	if left != nil {
-		leftAt = ptr(r.now.Add(-*left))
+		leftAt = new(r.now.Add(-*left))
 	}
 	r.exec(`INSERT INTO judging_presence (judge_id, room_id, hackathon_id, joined_at, last_seen_at, left_at) VALUES ($1, $2, $3, $4, $5, $6)`,
 		judge, room, r.hack, r.now.Add(-time.Hour), r.now.Add(-lastSeen), leftAt)
@@ -368,9 +367,7 @@ func solution(problem map[string]any, status string, placements any, extra map[s
 		"format": "query-judging-schedule-solution", "version": 1, "fingerprint": problem["fingerprint"],
 		"status": status, "relaxed": false, "placements": placements,
 	}
-	for k, v := range extra {
-		out[k] = v
-	}
+	maps.Copy(out, extra)
 	text, _ := json.Marshal(out)
 	return string(text)
 }

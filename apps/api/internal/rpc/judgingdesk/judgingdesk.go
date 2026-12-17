@@ -64,8 +64,6 @@ func tsOpt(t *time.Time) *timestamppb.Timestamp {
 	return ts(*t)
 }
 
-func ptr[T any](v T) *T { return &v }
-
 func badRequest(message string) *connect.Error {
 	return rpc.Refuse(connect.CodeInvalidArgument, message)
 }

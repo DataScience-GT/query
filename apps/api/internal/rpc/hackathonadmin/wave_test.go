@@ -34,7 +34,7 @@ func TestAWaveAcceptsTheOldestPendingApplicantsAndStampsThemAsOneWave(t *testing
 	for i, id := range ids {
 		want, wave := "pending", (*int)(nil)
 		if i < 2 {
-			want, wave = "approved", ptr(1)
+			want, wave = "approved", new(1)
 		}
 		if got := r.status(id); got != want {
 			t.Errorf("applicant %d is %s, want %s", i, got, want)

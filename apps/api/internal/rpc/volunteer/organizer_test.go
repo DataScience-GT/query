@@ -280,10 +280,10 @@ func TestTheRosterFiltersByStatusRoleAndBlockAndCountsCoverageOverEveryone(t *te
 		filter *queryv1.VolunteerServiceListRequest
 		want   []string
 	}{
-		"approved":                     {&queryv1.VolunteerServiceListRequest{HackathonId: h, Status: ptr("approved")}, []string{"ada"}},
-		"check_in":                     {&queryv1.VolunteerServiceListRequest{HackathonId: h, Role: ptr("check_in")}, []string{"ada", "bo"}},
-		"sat_morning":                  {&queryv1.VolunteerServiceListRequest{HackathonId: h, Block: ptr("sat_morning")}, []string{"ada", "bo", "di"}},
-		"sat_morning check_in pending": {&queryv1.VolunteerServiceListRequest{HackathonId: h, Block: ptr("sat_morning"), Role: ptr("check_in"), Status: ptr("pending")}, []string{"bo"}},
+		"approved":                     {&queryv1.VolunteerServiceListRequest{HackathonId: h, Status: new("approved")}, []string{"ada"}},
+		"check_in":                     {&queryv1.VolunteerServiceListRequest{HackathonId: h, Role: new("check_in")}, []string{"ada", "bo"}},
+		"sat_morning":                  {&queryv1.VolunteerServiceListRequest{HackathonId: h, Block: new("sat_morning")}, []string{"ada", "bo", "di"}},
+		"sat_morning check_in pending": {&queryv1.VolunteerServiceListRequest{HackathonId: h, Block: new("sat_morning"), Role: new("check_in"), Status: new("pending")}, []string{"bo"}},
 	} {
 		if got := names(r.list(t, admin, c.filter)); !slices.Equal(got, c.want) {
 			t.Errorf("%s: %v, want %v", name, got, c.want)
@@ -292,7 +292,7 @@ func TestTheRosterFiltersByStatusRoleAndBlockAndCountsCoverageOverEveryone(t *te
 
 	// Coverage ignores the filters, and counts only people who could still come:
 	// Cy was declined and Di withdrew.
-	cov := r.list(t, admin, &queryv1.VolunteerServiceListRequest{HackathonId: h, Status: ptr("declined")}).Coverage
+	cov := r.list(t, admin, &queryv1.VolunteerServiceListRequest{HackathonId: h, Status: new("declined")}).Coverage
 	if s := cov.ByStatus; s.Pending != 1 || s.Approved != 1 || s.Declined != 1 || s.Withdrawn != 1 {
 		t.Errorf("by status %+v", s)
 	}
@@ -350,17 +350,17 @@ func TestTheRosterFiltersByTypeAndCountsCoverageForTheVenueAndForMentoringApart(
 		want   []string
 	}{
 		// By how they want to help: the column.
-		"in person": {&queryv1.VolunteerServiceListRequest{Mode: ptr("in_person")}, []string{"venue"}},
-		"online":    {&queryv1.VolunteerServiceListRequest{Mode: ptr("online")}, []string{"gone", "mentor", "mentor2"}},
-		"both":      {&queryv1.VolunteerServiceListRequest{Mode: ptr("both")}, []string{"both"}},
+		"in person": {&queryv1.VolunteerServiceListRequest{Mode: new("in_person")}, []string{"venue"}},
+		"online":    {&queryv1.VolunteerServiceListRequest{Mode: new("online")}, []string{"gone", "mentor", "mentor2"}},
+		"both":      {&queryv1.VolunteerServiceListRequest{Mode: new("both")}, []string{"both"}},
 		// A role or block is a venue answer: a mentor is never in them, and someone who chose both is.
-		"role":  {&queryv1.VolunteerServiceListRequest{Role: ptr("check_in")}, []string{"both", "venue"}},
-		"block": {&queryv1.VolunteerServiceListRequest{Block: ptr("sat_morning")}, []string{"both", "venue"}},
+		"role":  {&queryv1.VolunteerServiceListRequest{Role: new("check_in")}, []string{"both", "venue"}},
+		"block": {&queryv1.VolunteerServiceListRequest{Block: new("sat_morning")}, []string{"both", "venue"}},
 		// A topic or online hour is a mentoring answer, and the both-person is in it.
-		"python":         {&queryv1.VolunteerServiceListRequest{Topic: ptr("python")}, []string{"both", "gone", "mentor", "mentor2"}},
-		"data_viz":       {&queryv1.VolunteerServiceListRequest{Topic: ptr("data_viz")}, []string{"mentor2"}},
-		"o_sat_evening":  {&queryv1.VolunteerServiceListRequest{OnlineBlock: ptr("o_sat_evening")}, []string{"both", "gone", "mentor", "mentor2"}},
-		"online pending": {&queryv1.VolunteerServiceListRequest{Mode: ptr("online"), Status: ptr("pending")}, []string{"mentor2"}},
+		"python":         {&queryv1.VolunteerServiceListRequest{Topic: new("python")}, []string{"both", "gone", "mentor", "mentor2"}},
+		"data_viz":       {&queryv1.VolunteerServiceListRequest{Topic: new("data_viz")}, []string{"mentor2"}},
+		"o_sat_evening":  {&queryv1.VolunteerServiceListRequest{OnlineBlock: new("o_sat_evening")}, []string{"both", "gone", "mentor", "mentor2"}},
+		"online pending": {&queryv1.VolunteerServiceListRequest{Mode: new("online"), Status: new("pending")}, []string{"mentor2"}},
 	} {
 		if got := who(c.filter); !slices.Equal(got, c.want) {
 			t.Errorf("%s: %v, want %v", name, got, c.want)
@@ -408,7 +408,7 @@ func TestTheExportCarriesTheTypeOfEachRow(t *testing.T) {
 	r.apply(t, u, h, mentor())
 
 	export := func(mode string) []*queryv1.VolunteerServiceApplication {
-		res, err := r.as(admin).ExportApplications(t.Context(), connect.NewRequest(&queryv1.VolunteerServiceExportApplicationsRequest{HackathonId: h, Mode: ptr(mode)}))
+		res, err := r.as(admin).ExportApplications(t.Context(), connect.NewRequest(&queryv1.VolunteerServiceExportApplicationsRequest{HackathonId: h, Mode: new(mode)}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -430,7 +430,7 @@ func TestTheExportIsTheFilteredRowsAndRecordsWhoTookThem(t *testing.T) {
 	r.apply(t, ada, h, venue(func(a *queryv1.VolunteerServiceAnswers) { a.Roles = []string{"meals"} }))
 	r.apply(t, bo, h, venue(func(a *queryv1.VolunteerServiceAnswers) { a.Roles = []string{"photography"} }))
 
-	res, err := r.as(admin).ExportApplications(t.Context(), connect.NewRequest(&queryv1.VolunteerServiceExportApplicationsRequest{HackathonId: h, Role: ptr("photography")}))
+	res, err := r.as(admin).ExportApplications(t.Context(), connect.NewRequest(&queryv1.VolunteerServiceExportApplicationsRequest{HackathonId: h, Role: new("photography")}))
 	if err != nil || len(res.Msg.Items) != 1 || res.Msg.Items[0].Answers.Phone != "(404) 555-0142" {
 		t.Fatalf("export: %v, %v", res, err)
 	}
@@ -442,7 +442,7 @@ func TestTheExportIsTheFilteredRowsAndRecordsWhoTookThem(t *testing.T) {
 	}
 
 	// An export of nothing is still a read of the roster, and is recorded.
-	if _, err := r.as(admin).ExportApplications(t.Context(), connect.NewRequest(&queryv1.VolunteerServiceExportApplicationsRequest{HackathonId: h, Role: ptr("judging")})); err != nil {
+	if _, err := r.as(admin).ExportApplications(t.Context(), connect.NewRequest(&queryv1.VolunteerServiceExportApplicationsRequest{HackathonId: h, Role: new("judging")})); err != nil {
 		t.Fatal(err)
 	}
 	if n := len(r.audits(t, "volunteer.export", h)); n != 2 {
@@ -455,8 +455,8 @@ func TestTheRosterRefusesAFilterTheFormDoesNotOffer(t *testing.T) {
 	r := newRig(t)
 	h, admin := r.edition(t, "filter"), r.user(t, "filter-admin", "admin")
 	for _, f := range []*queryv1.VolunteerServiceListRequest{
-		{HackathonId: h, Status: ptr("maybe")}, {HackathonId: h, Mode: ptr("")}, {HackathonId: h, Role: ptr("bouncer")},
-		{HackathonId: h, Block: ptr("sun_brunch")}, {HackathonId: h, Topic: ptr("cobol")}, {HackathonId: h, OnlineBlock: ptr("o_never")}, {HackathonId: "nope"},
+		{HackathonId: h, Status: new("maybe")}, {HackathonId: h, Mode: new("")}, {HackathonId: h, Role: new("bouncer")},
+		{HackathonId: h, Block: new("sun_brunch")}, {HackathonId: h, Topic: new("cobol")}, {HackathonId: h, OnlineBlock: new("o_never")}, {HackathonId: "nope"},
 	} {
 		_, err := r.as(admin).List(t.Context(), connect.NewRequest(f))
 		if code(err) != connect.CodeInvalidArgument {

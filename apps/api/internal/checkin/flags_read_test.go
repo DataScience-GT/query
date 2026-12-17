@@ -153,7 +153,7 @@ func TestFlagsForEntries(t *testing.T) {
 			tag       string
 			last      time.Time
 			dismissed *time.Time
-		}{{"old-open", minute(1), nil}, {"cleared", minute(30), ptr(minute(40))}, {"new-open", minute(20), nil}} {
+		}{{"old-open", minute(1), nil}, {"cleared", minute(30), new(minute(40))}, {"new-open", minute(20), nil}} {
 			userID := f.user(c.tag)
 			participant := f.registered(f.hackathon, userID, "Ada", c.tag)
 			f.member(f.hackathon, entry, &userID)

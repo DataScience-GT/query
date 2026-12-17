@@ -132,7 +132,7 @@ func TestEveryMethodRejectsAnIdThatIsNotAUUID(t *testing.T) {
 			t.Errorf("%s: code = %v, want invalid_argument", c.name, got)
 		}
 	}
-	_, err := admin.EvaluationAudit(t.Context(), connect.NewRequest(&queryv1.JudgingResultsServiceEvaluationAuditRequest{HackathonId: uuidOf(1), EntryId: ptr("nope")}))
+	_, err := admin.EvaluationAudit(t.Context(), connect.NewRequest(&queryv1.JudgingResultsServiceEvaluationAuditRequest{HackathonId: uuidOf(1), EntryId: new("nope")}))
 	if got := code(err); got != connect.CodeInvalidArgument {
 		t.Errorf("a malformed entry filter: code = %v, want invalid_argument", got)
 	}

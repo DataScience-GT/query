@@ -72,8 +72,8 @@ var scoredEvals = []grade.Scored{
 
 func TestScopedScore(t *testing.T) {
 	t.Parallel()
-	scoreIs(t, "general", grade.ScopedScore(scoredEvals, "general"), ptr(4.0), 2)
-	scoreIs(t, "mongo", grade.ScopedScore(scoredEvals, "mongo"), ptr(3.0), 1)
+	scoreIs(t, "general", grade.ScopedScore(scoredEvals, "general"), new(4.0), 2)
+	scoreIs(t, "mongo", grade.ScopedScore(scoredEvals, "mongo"), new(3.0), 1)
 	scoreIs(t, "other", grade.ScopedScore(scoredEvals, "other"), nil, 0)
 	scoreIs(t, "short of a rating", grade.ScopedScore([]grade.Scored{scored("general", false, 5)}, "general"), nil, 0)
 }
@@ -81,7 +81,7 @@ func TestScopedScore(t *testing.T) {
 func TestOverallScore(t *testing.T) {
 	t.Parallel()
 	// Weighs every counted evaluation the same, across challenges: (5 + 3 + 3) / 3.
-	scoreIs(t, "overall", grade.OverallScore(scoredEvals), ptr(11.0/3), 3)
+	scoreIs(t, "overall", grade.OverallScore(scoredEvals), new(11.0/3), 3)
 	scoreIs(t, "none", grade.OverallScore(nil), nil, 0)
 }
 
@@ -90,7 +90,7 @@ func TestWhichEvaluationsCount(t *testing.T) {
 	// One with every rating counts, though a written response is missing: an
 	// auto-submit at the hard end is not complete in the database, but all its
 	// ratings are there.
-	scoreIs(t, "every rating", grade.OverallScore([]grade.Scored{scored("general", true, 4, 2)}), ptr(3.0), 1)
+	scoreIs(t, "every rating", grade.OverallScore([]grade.Scored{scored("general", true, 4, 2)}), new(3.0), 1)
 	// One short of a rating is left out, even if it was submitted whole.
 	scoreIs(t, "short", grade.OverallScore([]grade.Scored{scored("general", false, 4, 2)}), nil, 0)
 }
@@ -98,20 +98,20 @@ func TestWhichEvaluationsCount(t *testing.T) {
 func TestAnAdjustedScore(t *testing.T) {
 	t.Parallel()
 	adjusted := []grade.Scored{
-		{ChallengeID: "general", RatingsComplete: true, Ratings: []float64{5, 5}, Adjusted: ptr(4.0)},
-		{ChallengeID: "general", RatingsComplete: true, Ratings: []float64{3, 3}, Adjusted: ptr(3.5)},
+		{ChallengeID: "general", RatingsComplete: true, Ratings: []float64{5, 5}, Adjusted: new(4.0)},
+		{ChallengeID: "general", RatingsComplete: true, Ratings: []float64{3, 3}, Adjusted: new(3.5)},
 		// No adjusted score: the mean of its ratings counts.
 		scored("general", true, 2, 4),
 		// Short of a rating is still left out, adjusted or not.
-		{ChallengeID: "general", RatingsComplete: false, Ratings: []float64{1}, Adjusted: ptr(1.0)},
+		{ChallengeID: "general", RatingsComplete: false, Ratings: []float64{1}, Adjusted: new(1.0)},
 	}
 	// Counts in place of the mean of the ratings: (4 + 3.5 + 3) / 3.
-	scoreIs(t, "scoped", grade.ScopedScore(adjusted, "general"), ptr(3.5), 3)
-	scoreIs(t, "overall", grade.OverallScore(adjusted), ptr(3.5), 3)
+	scoreIs(t, "scoped", grade.ScopedScore(adjusted, "general"), new(3.5), 3)
+	scoreIs(t, "overall", grade.OverallScore(adjusted), new(3.5), 3)
 
 	// Leaves evaluations without one on the raw mean: (5 + 3 + 3) / 3.
 	raw := []grade.Scored{scored("general", true, 5, 5), scored("general", true, 3, 3), scored("general", true, 2, 4), scored("general", false, 1)}
-	scoreIs(t, "raw", grade.OverallScore(raw), ptr(11.0/3), 3)
+	scoreIs(t, "raw", grade.OverallScore(raw), new(11.0/3), 3)
 }
 
 type row struct {
@@ -145,17 +145,17 @@ func TestRankByScore(t *testing.T) {
 		}
 	}
 
-	check("ranks highest first", []row{{"a", ptr(3.0), ""}, {"b", ptr(4.5), ""}, {"c", ptr(1.0), ""}},
+	check("ranks highest first", []row{{"a", new(3.0), ""}, {"b", new(4.5), ""}, {"c", new(1.0), ""}},
 		[][2]any{{"b", 1}, {"a", 2}, {"c", 3}})
-	check("gives ties the same rank and skips the next", []row{{"a", ptr(4.0), ""}, {"b", ptr(5.0), ""}, {"c", ptr(4.0), ""}, {"d", ptr(2.0), ""}},
+	check("gives ties the same rank and skips the next", []row{{"a", new(4.0), ""}, {"b", new(5.0), ""}, {"c", new(4.0), ""}, {"d", new(2.0), ""}},
 		[][2]any{{"b", 1}, {"a", 2}, {"c", 2}, {"d", 4}})
 	// Ties scores that round to the same hundredth.
-	check("ties scores that round to the same hundredth", []row{{"a", ptr(10.0 / 3), ""}, {"b", ptr((3+3+4)/3.0 + 1e-12), ""}},
+	check("ties scores that round to the same hundredth", []row{{"a", new(10.0 / 3), ""}, {"b", new((3+3+4)/3.0 + 1e-12), ""}},
 		[][2]any{{"a", 1}, {"b", 1}})
-	check("puts rows without a score last, sharing a rank", []row{{"a", nil, ""}, {"b", ptr(2.0), ""}, {"c", nil, ""}, {"d", ptr(3.0), ""}},
+	check("puts rows without a score last, sharing a rank", []row{{"a", nil, ""}, {"b", new(2.0), ""}, {"c", nil, ""}, {"d", new(3.0), ""}},
 		[][2]any{{"d", 1}, {"b", 2}, {"a", 3}, {"c", 3}})
 
-	rows := []row{{"a", ptr(1.0), "Alpha"}, {"b", ptr(2.0), "Beta"}}
+	rows := []row{{"a", new(1.0), "Alpha"}, {"b", new(2.0), "Beta"}}
 	ranked := grade.RankByScore(rows, func(r row) *float64 { return r.score })
 	if ranked[0].Row.title != "Beta" || ranked[0].Rank != 1 || rows[0].id != "a" {
 		t.Errorf("keeps the other fields and does not touch the input: %+v, %+v", ranked, rows)

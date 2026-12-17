@@ -51,7 +51,7 @@ func TestDecideRepoCheckDisqualifyingRemovesTheProjectAndRecordsWhoAndWhy(t *tes
 	key := "hackathon:" + w.h + ":results"
 	w.cache.Set(key, "results", 60e9)
 
-	if err := w.decide(w.late, "disqualified", ptr("  pushed after the deadline  ")); err != nil {
+	if err := w.decide(w.late, "disqualified", new("  pushed after the deadline  ")); err != nil {
 		t.Fatal(err)
 	}
 	if !w.removed(w.late) {
@@ -98,7 +98,7 @@ func TestDecideRepoCheckRefusals(t *testing.T) {
 	if code(w.decide(w.devpost, "banned", nil)) != connect.CodeInvalidArgument {
 		t.Error("an unknown decision should be refused")
 	}
-	if code(w.decide(w.devpost, "cleared", ptr(string(make([]byte, 501))))) != connect.CodeInvalidArgument {
+	if code(w.decide(w.devpost, "cleared", new(string(make([]byte, 501))))) != connect.CodeInvalidArgument {
 		t.Error("a note of 501 characters should be refused")
 	}
 }
@@ -132,7 +132,7 @@ func TestReinstateRepoCheck(t *testing.T) {
 	}
 	key := "hackathon:" + w.h + ":results"
 	w.cache.Set(key, "results", 60e9)
-	if err := reinstate(w.late, ptr("appealed")); err != nil {
+	if err := reinstate(w.late, new("appealed")); err != nil {
 		t.Fatal(err)
 	}
 	if w.removed(w.late) || held(w.cache, key) {
@@ -155,7 +155,7 @@ func TestSetRepoCheck(t *testing.T) {
 	}
 	w.exec(`UPDATE judging_config SET repo_check_last_run_at = now() WHERE hackathon_id = $1`, w.h)
 
-	if err := set(ptr(true), ptr(int32(15))); err != nil {
+	if err := set(new(true), new(int32(15))); err != nil {
 		t.Fatal(err)
 	}
 	// Due at once, and the flags not yet decided are worked out again with the new grace.
@@ -169,7 +169,7 @@ func TestSetRepoCheck(t *testing.T) {
 	if a := w.audits("judging.repoCheck.configure"); len(a) != 1 || a[0].metadata["enabled"] != true || a[0].metadata["graceMinutes"] != 15.0 {
 		t.Errorf("audit = %+v", a)
 	}
-	for name, err := range map[string]error{"an empty change": set(nil, nil), "a grace past a day": set(nil, ptr(int32(1441))), "a negative grace": set(nil, ptr(int32(-1)))} {
+	for name, err := range map[string]error{"an empty change": set(nil, nil), "a grace past a day": set(nil, new(int32(1441))), "a negative grace": set(nil, new(int32(-1)))} {
 		if code(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s: %v", name, err)
 		}

@@ -330,8 +330,8 @@ func TestCheckRepo(t *testing.T) {
 			t.Fatalf("got %+v, %v", one, err)
 		}
 		want := &Evidence{
-			Commits: []Commit{{SHA: "abc123", Message: "fix the demo", Author: ptr("Ada"), CommittedAt: ptr("1999-01-01T00:00:00Z"), URL: "https://github.com/team/app/commit/abc123"}},
-			Pushes:  []Push{{At: "2026-02-08T13:00:00Z", Ref: ptr("refs/heads/dev"), Pusher: ptr("ada")}},
+			Commits: []Commit{{SHA: "abc123", Message: "fix the demo", Author: new("Ada"), CommittedAt: new("1999-01-01T00:00:00Z"), URL: "https://github.com/team/app/commit/abc123"}},
+			Pushes:  []Push{{At: "2026-02-08T13:00:00Z", Ref: new("refs/heads/dev"), Pusher: new("ada")}},
 		}
 		if !reflect.DeepEqual(one.evidence, want) {
 			t.Errorf("evidence = %+v, want %+v", one.evidence, want)
@@ -543,7 +543,7 @@ func TestCheckEntry(t *testing.T) {
 }
 
 func result(edit func(*repoResult)) repoResult {
-	r := repoResult{repoOne: repoOne{outcome: OutcomeLate, ref: &teamApp, pushedAt: ptr(at("2026-02-08T13:00:00Z")), evidence: &Evidence{Commits: []Commit{}, Pushes: []Push{}}}, repos: []RepoPart{}}
+	r := repoResult{outcome: OutcomeLate, ref: &teamApp, pushedAt: new(at("2026-02-08T13:00:00Z")), evidence: &Evidence{Commits: []Commit{}, Pushes: []Push{}}, repos: []RepoPart{}}
 	if edit != nil {
 		edit(&r)
 	}
@@ -552,10 +552,10 @@ func result(edit func(*repoResult)) repoResult {
 
 func decided(edit func(*checkState)) *checkState {
 	s := &checkState{
-		RepoOwner: ptr("team"), RepoName: ptr("app"), Outcome: OutcomeLate, PushedAt: ptr(at("2026-02-08T13:00:00Z")),
+		RepoOwner: new("team"), RepoName: new("app"), Outcome: OutcomeLate, PushedAt: new(at("2026-02-08T13:00:00Z")),
 		Evidence: &Evidence{Commits: []Commit{}, Pushes: []Push{}}, CheckedAt: at("2026-02-08T14:00:00Z"), Decision: DecisionCleared,
-		DecidedByID: ptr("admin"), DecidedAt: ptr(at("2026-02-08T15:00:00Z")), Note: ptr("agreed with the team"),
-		Repos: []RepoPart{}, LastOutcome: ptr(OutcomeLate),
+		DecidedByID: new("admin"), DecidedAt: new(at("2026-02-08T15:00:00Z")), Note: new("agreed with the team"),
+		Repos: []RepoPart{}, LastOutcome: new(OutcomeLate),
 	}
 	if edit != nil {
 		edit(s)
@@ -600,8 +600,8 @@ func TestNextCheck(t *testing.T) {
 	})
 
 	t.Run("evidence of a pending late flag", func(t *testing.T) {
-		commit := func(sha string) Commit { return Commit{SHA: sha, Message: sha, Author: ptr("Ada"), URL: "u"} }
-		push := func(at string) Push { return Push{At: at, Ref: ptr("r"), Pusher: ptr("p")} }
+		commit := func(sha string) Commit { return Commit{SHA: sha, Message: sha, Author: new("Ada"), URL: "u"} }
+		push := func(at string) Push { return Push{At: at, Ref: new("r"), Pusher: new("p")} }
 		held := &Evidence{Commits: []Commit{commit("old")}, Pushes: []Push{push("2026-02-08T13:00:00Z")}}
 		part := func(e *Evidence, pushedAt string) RepoPart {
 			return RepoPart{Owner: "team", Repo: "app", Outcome: OutcomeLate, PushedAt: &pushedAt, Evidence: e}
@@ -670,7 +670,7 @@ func TestNextCheck(t *testing.T) {
 			got := nextCheck(decided(func(s *checkState) { s.Decision, s.RemovedEntry = decision, removed }),
 				result(func(r *repoResult) {
 					r.pushedAt = &pushedAt
-					r.evidence = &Evidence{Commits: []Commit{}, Pushes: []Push{{At: isoString(pushedAt), Ref: ptr("r"), Pusher: ptr("p")}}}
+					r.evidence = &Evidence{Commits: []Commit{}, Pushes: []Push{{At: isoString(pushedAt), Ref: new("r"), Pusher: new("p")}}}
 				}), checkedAt)
 			if got == nil || got.Decision != DecisionPending || got.DecidedByID != nil || got.DecidedAt != nil || got.Note != nil ||
 				!got.PushedAt.Equal(pushedAt) || got.RemovedEntry != removed || len(got.Evidence.Pushes) != 1 {
@@ -679,7 +679,7 @@ func TestNextCheck(t *testing.T) {
 		}
 	})
 	t.Run("does not reopen on a push exactly at the decision", func(t *testing.T) {
-		if got := nextCheck(decided(nil), result(func(r *repoResult) { r.pushedAt = ptr(at("2026-02-08T15:00:00Z")) }), checkedAt); got != nil {
+		if got := nextCheck(decided(nil), result(func(r *repoResult) { r.pushedAt = new(at("2026-02-08T15:00:00Z")) }), checkedAt); got != nil {
 			t.Errorf("got %+v", got)
 		}
 	})

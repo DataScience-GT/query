@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/proto"
 
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/gen/query/v1/queryv1connect"
@@ -37,9 +36,9 @@ func TestRegisterTakesAnApplicationAsPendingAndWritesTheAnswers(t *testing.T) {
 	h := r.openEdition("open")
 	u := r.user("a")
 	in := application(h)
-	in.AnythingElse, in.FavoriteFlower, in.FavoriteSnack = proto.String("  See you there.  "), proto.String("Cherry blossom"), proto.String("Pretzels")
+	in.AnythingElse, in.FavoriteFlower, in.FavoriteSnack = new("  See you there.  "), new("Cherry blossom"), new("Pretzels")
 	in.DietaryRestrictions = []string{"Vegan"}
-	in.Gender, in.NeedsHardware = proto.String("Woman"), proto.Bool(true)
+	in.Gender, in.NeedsHardware = new("Woman"), new(true)
 	got := call(t, r.as(u).Register, in)
 	if got.RegistrationStatus != "pending" || got.HackathonId != h || got.Id == "" || got.RegisteredAt == nil {
 		t.Errorf("got %v", got)
@@ -79,7 +78,7 @@ func TestRegisterRefusesARamadanAnswerOutsideTheOfferedChoices(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	in := application(r.openEdition("ramadan-bad"))
-	in.RamadanFasting = proto.String("Maybe")
+	in.RamadanFasting = new("Maybe")
 	if _, err := r.as(r.user("a")).Register(t.Context(), connect.NewRequest(in)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("got %v", err)
 	}
@@ -123,8 +122,8 @@ func TestRegisterHoldsTheTrimmedAnswersToTheirLimits(t *testing.T) {
 	}{
 		{"an essay over 2000", func(in *queryv1.HackathonServiceRegisterRequest) { in.WhyAttend = long(2001) }, "Too big: expected string to have <=2000 characters"},
 		{"a track over 100", func(in *queryv1.HackathonServiceRegisterRequest) { in.TrackInterest = long(101) }, "Too big: expected string to have <=100 characters"},
-		{"a note over 2000", func(in *queryv1.HackathonServiceRegisterRequest) { in.AnythingElse = proto.String(long(2001)) }, "Too big: expected string to have <=2000 characters"},
-		{"a flower over 60", func(in *queryv1.HackathonServiceRegisterRequest) { in.FavoriteFlower = proto.String(long(61)) }, "Too big: expected string to have <=60 characters"},
+		{"a note over 2000", func(in *queryv1.HackathonServiceRegisterRequest) { in.AnythingElse = new(long(2001)) }, "Too big: expected string to have <=2000 characters"},
+		{"a flower over 60", func(in *queryv1.HackathonServiceRegisterRequest) { in.FavoriteFlower = new(long(61)) }, "Too big: expected string to have <=60 characters"},
 	} {
 		in := application(h)
 		c.mod(in)
@@ -284,7 +283,7 @@ func TestRegisterNeedsAResumeLinkOrAnUpload(t *testing.T) {
 	in := application(h)
 	in.ResumeUrl = nil
 	refused(t, "none", r.as(u).Register, in, connect.CodeInvalidArgument, "Upload your resume or paste a link to it.")
-	in.ResumeUrl = proto.String("")
+	in.ResumeUrl = new("")
 	refused(t, "empty", r.as(u).Register, in, connect.CodeInvalidArgument, "Upload your resume or paste a link to it.")
 	r.exec(`INSERT INTO member_resume (user_id, storage_key, file_name, size_bytes) VALUES ($1, 'k', 'cv.pdf', 10)`, u)
 	if got := call(t, r.as(u).Register, in); got.Id == "" {
@@ -303,7 +302,7 @@ func TestRegisterRefusesLinksThatAreNotWebLinks(t *testing.T) {
 	u := r.as(r.user("a"))
 	for _, link := range []string{"javascript:alert(1)", "ftp://example.com/cv.pdf", "data:text/html,x"} {
 		in := application(h)
-		in.ResumeUrl = proto.String(link)
+		in.ResumeUrl = new(link)
 		if _, err := u.Register(t.Context(), connect.NewRequest(in)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s as a resume: %v", link, err)
 		}
@@ -317,17 +316,17 @@ func TestRegisterRefusesLinksThatAreNotWebLinks(t *testing.T) {
 	}
 	// Said in the form's words.
 	in := application(h)
-	in.ResumeUrl = proto.String("ftp://example.com/cv.pdf")
+	in.ResumeUrl = new("ftp://example.com/cv.pdf")
 	_, err := u.Register(t.Context(), connect.NewRequest(in))
 	if got := violations(err); len(got) != 1 || got[0] != "Must start with http:// or https://" {
 		t.Errorf("ftp: %v", got)
 	}
-	in.ResumeUrl = proto.String("not a url")
+	in.ResumeUrl = new("not a url")
 	_, err = u.Register(t.Context(), connect.NewRequest(in))
 	if got := violations(err); len(got) != 2 || got[0] != "Invalid URL" {
 		t.Errorf("not a url: %v", got)
 	}
-	in.ResumeUrl = proto.String("https://example.com/" + strings.Repeat("a", 500))
+	in.ResumeUrl = new("https://example.com/" + strings.Repeat("a", 500))
 	_, err = u.Register(t.Context(), connect.NewRequest(in))
 	if got := violations(err); len(got) != 1 || got[0] != "Too big: expected string to have <=500 characters" {
 		t.Errorf("long: %v", got)
@@ -339,7 +338,7 @@ func TestRegisterAcceptsWebLinksAndEmptyStrings(t *testing.T) {
 	r := newRig(t)
 	h := r.openEdition("weblinks")
 	in := application(h)
-	in.ResumeUrl, in.LinkedinUrl, in.GithubUrl = proto.String("https://example.com/cv.pdf"), proto.String(""), proto.String("http://github.com/ada")
+	in.ResumeUrl, in.LinkedinUrl, in.GithubUrl = new("https://example.com/cv.pdf"), new(""), new("http://github.com/ada")
 	got := call(t, r.as(r.user("a")).Register, in)
 	if n := r.count(`SELECT count(*) FROM hackathon_participant WHERE id = $1 AND linkedin_url IS NULL AND github_url = 'http://github.com/ada'`, got.Id); n != 1 {
 		t.Errorf("stored wrongly")
@@ -389,7 +388,7 @@ func TestRegisterClearsTheDraftInTheSameWrite(t *testing.T) {
 	r := newRig(t)
 	h := r.openEdition("draft")
 	u := r.user("a")
-	call(t, r.as(u).SaveMyDraft, &queryv1.HackathonServiceSaveMyDraftRequest{HackathonId: h, Data: &queryv1.HackathonServiceDraftData{FirstName: proto.String("Ada")}})
+	call(t, r.as(u).SaveMyDraft, &queryv1.HackathonServiceSaveMyDraftRequest{HackathonId: h, Data: &queryv1.HackathonServiceDraftData{FirstName: new("Ada")}})
 	call(t, r.as(u).Register, application(h))
 	if n := r.count(`SELECT count(*) FROM hackathon_application_draft WHERE user_id = $1`, u); n != 0 {
 		t.Errorf("%d drafts left", n)

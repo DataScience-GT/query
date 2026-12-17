@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -78,10 +79,10 @@ func guardedServices(t testing.TB) (sds [2]protoreflect.ServiceDescriptor, metho
 	t.Helper()
 	guardedOnce.Do(func() {
 		field := func(name string, n int32, label descriptorpb.FieldDescriptorProto_Label) *descriptorpb.FieldDescriptorProto {
-			return &descriptorpb.FieldDescriptorProto{Name: proto.String(name), Number: proto.Int32(n), JsonName: proto.String(name), Label: label.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum()}
+			return &descriptorpb.FieldDescriptorProto{Name: new(name), Number: new(n), JsonName: new(name), Label: label.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum()}
 		}
 		service := func(name string, list []guarded) *descriptorpb.ServiceDescriptorProto {
-			svc := &descriptorpb.ServiceDescriptorProto{Name: proto.String(name)}
+			svc := &descriptorpb.ServiceDescriptorProto{Name: new(name)}
 			for _, m := range list {
 				opts := &descriptorpb.MethodOptions{}
 				proto.SetExtension(opts, queryv1.E_Access, m.level)
@@ -95,15 +96,15 @@ func guardedServices(t testing.TB) (sds [2]protoreflect.ServiceDescriptor, metho
 					opts.IdempotencyLevel = descriptorpb.MethodOptions_NO_SIDE_EFFECTS.Enum()
 				}
 				svc.Method = append(svc.Method, &descriptorpb.MethodDescriptorProto{
-					Name: proto.String(m.name), InputType: proto.String(".test.v1.Probe"), OutputType: proto.String(".google.protobuf.Struct"), Options: opts,
+					Name: new(m.name), InputType: new(".test.v1.Probe"), OutputType: new(".google.protobuf.Struct"), Options: opts,
 				})
 			}
 			return svc
 		}
 		fd, err := protodesc.NewFile(&descriptorpb.FileDescriptorProto{
-			Name: proto.String("test/v1/guarded.proto"), Package: proto.String("test.v1"), Syntax: proto.String("proto3"),
+			Name: new("test/v1/guarded.proto"), Package: new("test.v1"), Syntax: new("proto3"),
 			Dependency: []string{"google/protobuf/struct.proto"},
-			MessageType: []*descriptorpb.DescriptorProto{{Name: proto.String("Probe"), Field: []*descriptorpb.FieldDescriptorProto{
+			MessageType: []*descriptorpb.DescriptorProto{{Name: new("Probe"), Field: []*descriptorpb.FieldDescriptorProto{
 				field("text", 1, descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL), field("items", 2, descriptorpb.FieldDescriptorProto_LABEL_REPEATED),
 			}}},
 			Service: []*descriptorpb.ServiceDescriptorProto{service("Guarded", guardedMethods()), service("GuardedInside", insideMethods())},
@@ -291,12 +292,7 @@ func TestInputIsCappedByItsKind(t *testing.T) {
 }
 
 func contains(list []string, want string) bool {
-	for _, s := range list {
-		if s == want {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(list, want)
 }
 
 // drain calls method until a call is refused, and returns how many went through,

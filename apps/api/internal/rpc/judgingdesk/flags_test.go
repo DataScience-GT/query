@@ -87,7 +87,7 @@ func (w *flgWorld) portalPair() (flagged, clean string) {
 func (w *flgWorld) list(t *testing.T) *queryv1.JudgingDeskServiceProjectsResponse {
 	t.Helper()
 	w.rec.reset()
-	res, err := w.judge.Projects(t.Context(), connect.NewRequest(&queryv1.JudgingDeskServiceProjectsRequest{HackathonId: w.hack, InMyRoomOnly: ptr(false)}))
+	res, err := w.judge.Projects(t.Context(), connect.NewRequest(&queryv1.JudgingDeskServiceProjectsRequest{HackathonId: w.hack, InMyRoomOnly: new(false)}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +177,7 @@ func TestFlgCheckInFlagsAtTheDesk(t *testing.T) {
 					w.flag()
 					notHers := w.entry("Tidewater", w.general)
 					hers := w.entry("Quiet Garden", w.general)
-					w.teamMember(hers, flgHackerName, flgHackerEmail, ptr(flgHackerID))
+					w.teamMember(hers, flgHackerName, flgHackerEmail, new(flgHackerID))
 
 					got := flgMarks(w.list(t))
 					if want := map[string]bool{hers: true, notHers: false}; !maps.Equal(got, want) {

@@ -2,8 +2,6 @@ package schedule
 
 import "time"
 
-func ptr[T any](v T) *T { return &v }
-
 func at(text string) time.Time {
 	instant, err := time.Parse(time.RFC3339, text)
 	if err != nil {

@@ -4,8 +4,6 @@ package schedule
 import (
 	"testing"
 	"time"
-
-	"github.com/DataScience-GT/query/apps/api/internal/judging"
 )
 
 func clock(hhmm string) time.Time { return at("2027-02-08T" + hhmm + ":00Z") }
@@ -19,7 +17,7 @@ func presence(over func(*BoardPresence)) BoardPresence {
 }
 
 func boardEvaluation(over func(*BoardEvaluation)) BoardEvaluation {
-	e := BoardEvaluation{Evaluation: judging.Evaluation{JudgeID: "j1", ChallengeID: "mlh", RatingsComplete: true}, EntryID: "a"}
+	e := BoardEvaluation{JudgeID: "j1", ChallengeID: "mlh", RatingsComplete: true, EntryID: "a"}
 	over(&e)
 	return e
 }
@@ -35,7 +33,7 @@ func TestStaffedRoomIDs(t *testing.T) {
 	rooms := StaffedRoomIDs([]BoardPresence{
 		presence(func(p *BoardPresence) { p.RoomID, p.LastSeenAt = "r1", clock("15:05") }),
 		presence(func(p *BoardPresence) { p.RoomID, p.LastSeenAt = "r2", clock("15:04") }),
-		presence(func(p *BoardPresence) { p.RoomID, p.LastSeenAt, p.LeftAt = "r3", clock("15:19"), ptr(clock("15:19")) }),
+		presence(func(p *BoardPresence) { p.RoomID, p.LastSeenAt, p.LeftAt = "r3", clock("15:19"), new(clock("15:19")) }),
 	}, now)
 	if len(rooms) != 1 || !rooms["r1"] {
 		t.Errorf("got %v", rooms)
@@ -63,8 +61,8 @@ func TestWithStatus(t *testing.T) {
 	t.Run("matches evaluations by appointment, or by project and challenge root", func(t *testing.T) {
 		evaluations := []BoardEvaluation{
 			boardEvaluation(func(e *BoardEvaluation) { e.JudgeID, e.ChallengeID = "j1", "mlh-ai" }),
-			boardEvaluation(func(e *BoardEvaluation) { e.JudgeID, e.AppointmentID, e.ChallengeID = "j2", ptr("apt"), "mlh" }),
-			boardEvaluation(func(e *BoardEvaluation) { e.JudgeID, e.AppointmentID = "j3", ptr("other") }),
+			boardEvaluation(func(e *BoardEvaluation) { e.JudgeID, e.AppointmentID, e.ChallengeID = "j2", new("apt"), "mlh" }),
+			boardEvaluation(func(e *BoardEvaluation) { e.JudgeID, e.AppointmentID = "j3", new("other") }),
 			boardEvaluation(func(e *BoardEvaluation) { e.JudgeID, e.ChallengeID = "j4", "general" }),
 			boardEvaluation(func(e *BoardEvaluation) { e.JudgeID, e.EntryID = "j5", "b" }),
 		}

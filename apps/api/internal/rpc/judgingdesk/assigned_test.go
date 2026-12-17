@@ -262,7 +262,7 @@ func TestAsgClaimingAPresentationAssignedToAJudge(t *testing.T) {
 			updatedAt time.Time
 			deadline  *time.Time
 		}{
-			{"held to its deadline", time.Now().Add(-judging.TakeoverAfter), ptr(minutesAhead(4))},
+			{"held to its deadline", time.Now().Add(-judging.TakeoverAfter), new(minutesAhead(4))},
 			{"saved a minute ago", minutesAgo(1), nil},
 		}
 		for _, draft := range held {
@@ -662,7 +662,7 @@ func TestAsgDeskItinerary(t *testing.T) {
 		w := newAsgWorld(t)
 		e := w.crowdAt([3]string{"me", "me", "me"}, [3]time.Duration{10 * time.Minute, 11 * time.Minute, 12 * time.Minute})
 		w.evaluation(w.other, e[0], w.sponsor)
-		w.draft(draftOf{judge: w.other, entry: e[1], challenge: w.sponsor, updatedAt: minutesAgo(1), deadline: ptr(minutesAhead(5))})
+		w.draft(draftOf{judge: w.other, entry: e[1], challenge: w.sponsor, updatedAt: minutesAgo(1), deadline: new(minutesAhead(5))})
 		// A stale draft holds nothing.
 		w.draft(draftOf{judge: w.other, entry: e[2], challenge: w.sponsor, updatedAt: time.Now().Add(-grade.GradingHold - time.Minute)})
 		got, err := w.itinerary()
@@ -790,7 +790,7 @@ func TestAsgDeskReleaseGrading(t *testing.T) {
 	t.Run("leaves a challenge of another edition alone", func(t *testing.T) {
 		w := newAsgWorld(t)
 		opened(w)
-		released(t, w, ptr("0c4a8e99-2b3d-4c5e-9f60-7a8b9c0d1e2f"), false)
+		released(t, w, new("0c4a8e99-2b3d-4c5e-9f60-7a8b9c0d1e2f"), false)
 		kept(t, w)
 	})
 
@@ -849,8 +849,8 @@ func TestAsgTheScoresTheDeskShowsCountWhatPlacingsCount(t *testing.T) {
 		if got.Evaluation.IsComplete || got.Evaluation.Score == nil || *got.Evaluation.Score != 4 {
 			t.Errorf("got %v", got.Evaluation)
 		}
-		is(t, got.Scores.Challenge, ptr(4.0), 1)
-		is(t, got.Scores.Overall, ptr(4.0), 1)
+		is(t, got.Scores.Challenge, new(4.0), 1)
+		is(t, got.Scores.Overall, new(4.0), 1)
 	})
 
 	t.Run("leaves out an evaluation that is missing a rating", func(t *testing.T) {
@@ -870,7 +870,7 @@ func TestAsgTheScoresTheDeskShowsCountWhatPlacingsCount(t *testing.T) {
 		if got.Evaluation.Score == nil || *got.Evaluation.Score != 4 {
 			t.Errorf("got %v", got.Evaluation)
 		}
-		is(t, got.Scores.Challenge, ptr(4.0), 1)
+		is(t, got.Scores.Challenge, new(4.0), 1)
 	})
 
 	t.Run("scores the same in the judge's submitted list", func(t *testing.T) {

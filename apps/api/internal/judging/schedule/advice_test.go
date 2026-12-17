@@ -25,7 +25,7 @@ func adviceRoom(id, challengeID, name string, table bool, building ...string) Ad
 	if len(building) > 0 {
 		buildingID = building[0]
 	}
-	return AdviceRoom{PlanRoom: PlanRoom{ID: id, ChallengeID: challengeID, BuildingID: buildingID}, Name: name, Table: table}
+	return AdviceRoom{ID: id, ChallengeID: challengeID, BuildingID: buildingID, Name: name, Table: table}
 }
 
 func adviceTask(entryID, challengeID string) PlanTask {
@@ -148,7 +148,7 @@ func TestAdviceFor(t *testing.T) {
 		rooms := []AdviceRoom{adviceRoom("g1", "gen", "Table 1", true), adviceRoom("g2", "gen", "Table 2", true)}
 		in := PlanInputs{Rooms: planRooms(rooms), Tasks: []PlanTask{adviceTask("a", "gen"), adviceTask("b", "gen")}, Slots: 10, SameGap: 1, CrossGap: 2}
 		result := adviceSolved(placed("a", "gen", "g1", 0), placed("b", "gen", "g2", 0))
-		guest := JudgeInput{ID: "guest", Kind: judging.KindGuest, ChallengeIDs: []string{"gen"}, RoomID: ptr("g2")}
+		guest := JudgeInput{ID: "guest", Kind: judging.KindGuest, ChallengeIDs: []string{"gen"}, RoomID: new("g2")}
 		if got := advise(in, result, rooms, append(tableJudges(1), guest)); len(got) != 0 {
 			t.Errorf("got %+v", got)
 		}

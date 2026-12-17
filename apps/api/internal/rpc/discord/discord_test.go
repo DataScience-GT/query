@@ -322,7 +322,7 @@ func TestStartLinkAnswersWithTheAuthorizeURLAndAStateBoundToTheCaller(t *testing
 	h := e.hackathon("start", "open", soon)
 	u := e.user("start")
 	e.participant(h, u, "approved")
-	res := e.start(u, &queryv1.DiscordServiceStartLinkRequest{HackathonId: &h, Ramadan: proto.Bool(true), Then: "invite"}).Msg
+	res := e.start(u, &queryv1.DiscordServiceStartLinkRequest{HackathonId: &h, Ramadan: new(true), Then: "invite"}).Msg
 	if res.Reason != nil || res.Url == nil || res.State == nil {
 		t.Fatalf("got %v", res)
 	}
@@ -432,7 +432,7 @@ func TestCompleteLinkLinksWithTheStateTheConnectStepMade(t *testing.T) {
 	h := e.hackathon("complete", "open", soon)
 	u := e.user("complete")
 	e.participant(h, u, "approved")
-	state := e.start(u, &queryv1.DiscordServiceStartLinkRequest{HackathonId: &h, Ramadan: proto.Bool(true), Then: "invite"}).Msg.GetState()
+	state := e.start(u, &queryv1.DiscordServiceStartLinkRequest{HackathonId: &h, Ramadan: new(true), Then: "invite"}).Msg.GetState()
 	res, err := e.as(u).CompleteLink(t.Context(), connect.NewRequest(&queryv1.DiscordServiceCompleteLinkRequest{State: state, Code: "code-d-complete"}))
 	if err != nil {
 		t.Fatal(err)

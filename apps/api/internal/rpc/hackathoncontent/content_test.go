@@ -43,15 +43,15 @@ func newGallery(t *testing.T) gallery {
 		uid := strings.TrimSuffix(p.user, "2")
 		var team *string
 		if p.team != "" {
-			team = ptr(g.team[p.team])
+			team = new(g.team[p.team])
 		}
 		g.participant[p.user] = r.register(t, p.hackathon, uid, "approved", team)
 	}
-	g.project["t1"] = r.project(t, g.open, "t1", "submitted", ptr(g.team["t1"]), ptr(g.participant["alice"]), 5*time.Hour)
-	g.project["t2"] = r.project(t, g.open, "t2", "judging", ptr(g.team["t2"]), ptr(g.participant["carol"]), 4*time.Hour)
-	g.project["dan"] = r.project(t, g.open, "dan", "winner", nil, ptr(g.participant["dan"]), time.Hour)
-	g.project["eve"] = r.project(t, g.open, "eve", "draft", nil, ptr(g.participant["eve"]), 30*time.Minute)
-	g.project["t3"] = r.project(t, g.done, "t3", "submitted", ptr(g.team["t3"]), ptr(g.participant["dan2"]), 2*time.Hour)
+	g.project["t1"] = r.project(t, g.open, "t1", "submitted", new(g.team["t1"]), new(g.participant["alice"]), 5*time.Hour)
+	g.project["t2"] = r.project(t, g.open, "t2", "judging", new(g.team["t2"]), new(g.participant["carol"]), 4*time.Hour)
+	g.project["dan"] = r.project(t, g.open, "dan", "winner", nil, new(g.participant["dan"]), time.Hour)
+	g.project["eve"] = r.project(t, g.open, "eve", "draft", nil, new(g.participant["eve"]), 30*time.Minute)
+	g.project["t3"] = r.project(t, g.done, "t3", "submitted", new(g.team["t3"]), new(g.participant["dan2"]), 2*time.Hour)
 	return g
 }
 
@@ -127,7 +127,7 @@ func TestNoProjectReadCarriesTheParticipantIDBehindAPassQR(t *testing.T) {
 func TestGetPublicProjectsPages(t *testing.T) {
 	t.Parallel()
 	g := newGallery(t)
-	items, err := g.publicProjects(t, "", g.open, ptr(int32(1)), ptr(int32(1)))
+	items, err := g.publicProjects(t, "", g.open, new(int32(1)), new(int32(1)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,9 +140,9 @@ func TestGetPublicProjectsBoundsItsPage(t *testing.T) {
 	t.Parallel()
 	g := newGallery(t)
 	for name, req := range map[string]*queryv1.HackathonContentServiceGetPublicProjectsRequest{
-		"no limit":          {HackathonId: g.open, Limit: ptr(int32(0))},
-		"a huge limit":      {HackathonId: g.open, Limit: ptr(int32(201))},
-		"a negative offset": {HackathonId: g.open, Offset: ptr(int32(-1))},
+		"no limit":          {HackathonId: g.open, Limit: new(int32(0))},
+		"a huge limit":      {HackathonId: g.open, Limit: new(int32(201))},
+		"a negative offset": {HackathonId: g.open, Offset: new(int32(-1))},
 		"a bad id":          {HackathonId: "nope"},
 	} {
 		_, err := g.as("").GetPublicProjects(t.Context(), connect.NewRequest(req))
@@ -266,7 +266,7 @@ func TestTheGalleryIsServedFromTheCacheUntilItsKeyIsEvicted(t *testing.T) {
 		t.Error("projects was not served from the cache")
 	}
 	// A page is cached under its own key, so a page nobody read yet is read fresh.
-	if page, _ := g.publicProjects(t, "", g.open, ptr(int32(2)), nil); !slices.Contains(names(page), "t2") {
+	if page, _ := g.publicProjects(t, "", g.open, new(int32(2)), nil); !slices.Contains(names(page), "t2") {
 		t.Errorf("page = %q", names(page))
 	}
 	g.cache.DeletePattern("hackathon:" + g.open + ":public-projects*")
@@ -311,7 +311,7 @@ func TestAdminUpdateProjectFixesCopyAndLinksAndLeavesTheRest(t *testing.T) {
 	g := newGallery(t)
 	g.exec(t, `UPDATE hackathon_project SET github_url = 'https://github.com/a/b', demo_url = 'https://dead.example', video_url = 'https://video.example' WHERE id = $1`, g.project["t1"])
 	got, err := g.update(t, "admin", &queryv1.HackathonContentServiceAdminUpdateProjectRequest{
-		ProjectId: g.project["t1"], Name: ptr("t1 fixed"), DemoUrl: ptr("https://live.example"), VideoUrl: ptr(""),
+		ProjectId: g.project["t1"], Name: new("t1 fixed"), DemoUrl: new("https://live.example"), VideoUrl: new(""),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -331,7 +331,7 @@ func TestAdminUpdateProjectEvictsWhatTheGalleryCached(t *testing.T) {
 	g := newGallery(t)
 	_, _ = g.publicProjects(t, "", g.open, nil, nil)
 	_, _ = g.projects(t, "", g.open)
-	if _, err := g.update(t, "admin", &queryv1.HackathonContentServiceAdminUpdateProjectRequest{ProjectId: g.project["t1"], Name: ptr("renamed")}); err != nil {
+	if _, err := g.update(t, "admin", &queryv1.HackathonContentServiceAdminUpdateProjectRequest{ProjectId: g.project["t1"], Name: new("renamed")}); err != nil {
 		t.Fatal(err)
 	}
 	items, _ := g.publicProjects(t, "", g.open, nil, nil)
@@ -345,23 +345,23 @@ func TestAdminUpdateProjectRefusesWhatItShould(t *testing.T) {
 	t.Parallel()
 	g := newGallery(t)
 	id := g.project["t1"]
-	_, err := g.update(t, "admin", &queryv1.HackathonContentServiceAdminUpdateProjectRequest{ProjectId: "11111111-1111-4111-8111-111111111111", Name: ptr("x")})
+	_, err := g.update(t, "admin", &queryv1.HackathonContentServiceAdminUpdateProjectRequest{ProjectId: "11111111-1111-4111-8111-111111111111", Name: new("x")})
 	rpctest.Refused(t, "missing project", err, connect.CodeNotFound, "Project not found")
 
-	_, err = g.update(t, "admin", &queryv1.HackathonContentServiceAdminUpdateProjectRequest{ProjectId: id, GithubUrl: ptr("not a url"), VideoUrl: ptr("also not")})
+	_, err = g.update(t, "admin", &queryv1.HackathonContentServiceAdminUpdateProjectRequest{ProjectId: id, GithubUrl: new("not a url"), VideoUrl: new("also not")})
 	invalid(t, "bad links", err, "Invalid URL", "Invalid URL")
-	_, err = g.update(t, "admin", &queryv1.HackathonContentServiceAdminUpdateProjectRequest{ProjectId: id, Name: ptr("")})
+	_, err = g.update(t, "admin", &queryv1.HackathonContentServiceAdminUpdateProjectRequest{ProjectId: id, Name: new("")})
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("an empty name: got %v, want invalid_argument", err)
 	}
 
-	_, err = g.update(t, "frank", &queryv1.HackathonContentServiceAdminUpdateProjectRequest{ProjectId: id, Name: ptr("x")})
+	_, err = g.update(t, "frank", &queryv1.HackathonContentServiceAdminUpdateProjectRequest{ProjectId: id, Name: new("x")})
 	rpctest.Refused(t, "a hacker", err, connect.CodePermissionDenied, "Admin access required")
 	g.admin(t, "volunteer", "volunteer")
-	_, err = g.update(t, "volunteer", &queryv1.HackathonContentServiceAdminUpdateProjectRequest{ProjectId: id, Name: ptr("x")})
+	_, err = g.update(t, "volunteer", &queryv1.HackathonContentServiceAdminUpdateProjectRequest{ProjectId: id, Name: new("x")})
 	rpctest.Refused(t, "a volunteer", err, connect.CodePermissionDenied, "Admin access required")
 	g.admin(t, "tester", "bug_tester")
-	_, err = g.update(t, "tester", &queryv1.HackathonContentServiceAdminUpdateProjectRequest{ProjectId: id, Name: ptr("x")})
+	_, err = g.update(t, "tester", &queryv1.HackathonContentServiceAdminUpdateProjectRequest{ProjectId: id, Name: new("x")})
 	rpctest.Refused(t, "a bug tester", err, connect.CodePermissionDenied, "Bug testers have read-only access. Ask an admin to make this change.")
 	if name := query[string](t, g.rig, `SELECT name FROM hackathon_project WHERE id = $1`, id); name != "t1" {
 		t.Errorf("the project was renamed to %q", name)
@@ -486,9 +486,9 @@ func (g gallery) seedResults(t *testing.T) {
 	place := func(entryID, scope, label string, placement int, published bool) {
 		g.exec(t, `INSERT INTO judging_placement (hackathon_id, entry_id, scope, scope_label, placement, score, published_at) VALUES ($1, $2, $3, $4, $5, 8.5, CASE WHEN $6 THEN now() END)`, g.open, entryID, scope, label, placement, published)
 	}
-	portal := entry("portal", ptr(g.project["t1"]), "Portal entry", []string{"https://repo", "https://slides"}, false, false)
+	portal := entry("portal", new(g.project["t1"]), "Portal entry", []string{"https://repo", "https://slides"}, false, false)
 	devpost := entry("devpost", nil, "Devpost entry", []string{"https://try-it-out", "https://other"}, false, false)
-	pulled := entry("portal", ptr(g.project["t2"]), "Pulled entry", nil, true, false)
+	pulled := entry("portal", new(g.project["t2"]), "Pulled entry", nil, true, false)
 	ineligible := entry("devpost", nil, "Ineligible entry", nil, false, true)
 	place(portal, "overall", "Overall", 1, true)
 	place(devpost, "overall", "Overall", 2, true)
@@ -643,11 +643,11 @@ func TestGetPublicProjectsPagesShareOneCacheEntry(t *testing.T) {
 	t.Parallel()
 	g := newGallery(t)
 	g.user(t, "viewer")
-	items, err := g.publicProjects(t, "viewer", g.open, ptr(int32(1)), ptr(int32(1)))
+	items, err := g.publicProjects(t, "viewer", g.open, new(int32(1)), new(int32(1)))
 	if err != nil || !slices.Equal(names(items), []string{"t2"}) {
 		t.Fatalf("page = %q, %v", names(items), err)
 	}
-	if items, err = g.publicProjects(t, "viewer", g.open, nil, ptr(int32(9999))); err != nil || len(items) != 0 {
+	if items, err = g.publicProjects(t, "viewer", g.open, nil, new(int32(9999))); err != nil || len(items) != 0 {
 		t.Errorf("past the end = %d items, %v", len(items), err)
 	}
 }

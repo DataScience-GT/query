@@ -355,11 +355,9 @@ func concurrently(t *testing.T, n int, f func()) {
 	t.Helper()
 	var wg sync.WaitGroup
 	for range n {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			f()
-		}()
+		})
 	}
 	wg.Wait()
 }

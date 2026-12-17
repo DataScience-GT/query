@@ -247,7 +247,7 @@ func (s *Service) NotifyRegistrationOpen(ctx context.Context, req *connect.Reque
 		if err == nil {
 			// Stamped straight after the send, not batched at the end: a crash half-way
 			// through would otherwise re-mail everyone already reached.
-			if err := s.q.MarkInterestMailed(ctx, dbq.MarkInterestMailedParams{ID: row.ID, RegistrationOpenEmailSentAt: ptr(s.now())}); err != nil {
+			if err := s.q.MarkInterestMailed(ctx, dbq.MarkInterestMailedParams{ID: row.ID, RegistrationOpenEmailSentAt: new(s.now())}); err != nil {
 				slog.ErrorContext(ctx, "registration-open mark failed", "interest", row.ID, "err", err)
 			}
 			mu.Lock()
@@ -266,7 +266,7 @@ func (s *Service) NotifyRegistrationOpen(ctx context.Context, req *connect.Reque
 		mu.Unlock()
 		// Marked failed rather than left pending: left pending, a permanently bad
 		// address is re-attempted every batch and the send never reports finished.
-		if err := s.q.MarkInterestMailFailed(ctx, dbq.MarkInterestMailFailedParams{ID: row.ID, RegistrationOpenEmailFailedAt: ptr(s.now())}); err != nil {
+		if err := s.q.MarkInterestMailFailed(ctx, dbq.MarkInterestMailFailedParams{ID: row.ID, RegistrationOpenEmailFailedAt: new(s.now())}); err != nil {
 			slog.ErrorContext(ctx, "registration-open mark failed", "interest", row.ID, "err", err)
 		}
 		// The only record of which address the provider rejected.
@@ -290,8 +290,6 @@ func (s *Service) NotifyRegistrationOpen(ctx context.Context, req *connect.Reque
 		Sent: sent, Failed: failed, Limited: limited.Load(), Remaining: remaining, Done: remaining == 0,
 	}), nil
 }
-
-func ptr[T any](v T) *T { return &v }
 
 // ListInterest is the list itself, for staff.
 func (s *Service) ListInterest(ctx context.Context, req *connect.Request[queryv1.HackathonServiceListInterestRequest]) (*connect.Response[queryv1.HackathonServiceListInterestResponse], error) {

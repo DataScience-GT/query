@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -47,13 +48,13 @@ const (
 // register builds test.v1.<name> with methods, and returns its descriptor.
 func register(t testing.TB, name string, methods []method) protoreflect.ServiceDescriptor {
 	t.Helper()
-	svc := &descriptorpb.ServiceDescriptorProto{Name: proto.String(name)}
+	svc := &descriptorpb.ServiceDescriptorProto{Name: new(name)}
 	for _, m := range methods {
 		md := &descriptorpb.MethodDescriptorProto{
-			Name:            proto.String(m.name),
-			InputType:       proto.String(cmpOr(m.input, empty)),
-			OutputType:      proto.String(".google.protobuf.Struct"),
-			ClientStreaming: proto.Bool(m.stream),
+			Name:            new(m.name),
+			InputType:       new(cmpOr(m.input, empty)),
+			OutputType:      new(".google.protobuf.Struct"),
+			ClientStreaming: new(m.stream),
 			Options:         &descriptorpb.MethodOptions{},
 		}
 		if m.level != queryv1.Access_ACCESS_UNSPECIFIED {
@@ -72,9 +73,9 @@ func register(t testing.TB, name string, methods []method) protoreflect.ServiceD
 	}
 	file := "test/v1/" + strings.ToLower(name) + ".proto"
 	fd, err := protodesc.NewFile(&descriptorpb.FileDescriptorProto{
-		Name:        proto.String(file),
-		Package:     proto.String("test.v1"),
-		Syntax:      proto.String("proto3"),
+		Name:        new(file),
+		Package:     new("test.v1"),
+		Syntax:      new("proto3"),
 		Dependency:  []string{"google/protobuf/empty.proto", "google/protobuf/struct.proto"},
 		MessageType: messages,
 		Service:     []*descriptorpb.ServiceDescriptorProto{svc},
@@ -95,9 +96,9 @@ func checkedMessage() *descriptorpb.DescriptorProto {
 		Type: &validate.FieldRules_String_{String_: &validate.StringRules{MinLen: proto.Uint64(3)}},
 	})
 	return &descriptorpb.DescriptorProto{
-		Name: proto.String("Checked"),
+		Name: new("Checked"),
 		Field: []*descriptorpb.FieldDescriptorProto{{
-			Name: proto.String("name"), Number: proto.Int32(1), JsonName: proto.String("name"),
+			Name: new("name"), Number: proto.Int32(1), JsonName: new("name"),
 			Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum(), Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(),
 			Options: rules,
 		}},
@@ -220,9 +221,7 @@ func serve(t testing.TB, m *rpc.Mux, path string, h http.Header) *httptest.Respo
 	t.Helper()
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, path, strings.NewReader("{}"))
 	req.Header.Set("Content-Type", "application/json")
-	for k, v := range h {
-		req.Header[k] = v
-	}
+	maps.Copy(req.Header, h)
 	rec := httptest.NewRecorder()
 	m.ServeHTTP(rec, req)
 	return rec

@@ -81,9 +81,8 @@ func shlNum(p *float64) string {
 // message, which is what the client reads for a request that broke a rule.
 func shlInvalid(t *testing.T, err error, message string) {
 	t.Helper()
-	var ce *connect.Error
 	var got []string
-	if errors.As(err, &ce) {
+	if ce, ok := errors.AsType[*connect.Error](err); ok {
 		for _, d := range ce.Details() {
 			if v, derr := d.Value(); derr == nil {
 				if vs, ok := v.(*validate.Violations); ok {
@@ -450,7 +449,7 @@ func TestShlDeliberationAdd(t *testing.T) {
 		w.listed(top, w.entry("Seeded", w.general), "", 5)
 		c := w.as(w.ada)
 
-		res, err := add(t, w, c, top, alpha, ptr("  keep this \n"))
+		res, err := add(t, w, c, top, alpha, new("  keep this \n"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -458,7 +457,7 @@ func TestShlDeliberationAdd(t *testing.T) {
 		if _, err := add(t, w, c, top, beta, nil); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := add(t, w, c, top, gamma, ptr("   ")); err != nil {
+		if _, err := add(t, w, c, top, gamma, new("   ")); err != nil {
 			t.Fatal(err)
 		}
 		shlWant(t, "rows", w.rows(top), []string{"Seeded|5|", "Alpha|6|keep this", "Beta|7|", "Gamma|8|"})
@@ -469,10 +468,10 @@ func TestShlDeliberationAdd(t *testing.T) {
 		alpha := w.finished(w.adaJudge, "Alpha")
 		top, maybe := w.section(w.adaJudge, "Top", 0), w.section(w.adaJudge, "Maybe", 1)
 		c := w.as(w.ada)
-		if _, err := add(t, w, c, top, alpha, ptr("first")); err != nil {
+		if _, err := add(t, w, c, top, alpha, new("first")); err != nil {
 			t.Fatal(err)
 		}
-		_, err := add(t, w, c, top, alpha, ptr("again"))
+		_, err := add(t, w, c, top, alpha, new("again"))
 		refusal(t, err, connect.CodeAlreadyExists, shlListed)
 		if _, err := add(t, w, c, maybe, alpha, nil); err != nil {
 			t.Fatal(err)
@@ -799,10 +798,10 @@ type shlGrading struct {
 func newShlGrading(t *testing.T) *shlGrading {
 	g := &shlGrading{shlWorld: newShlWorld(t)}
 	g.design = g.rubric("rating", "Design", true, nil, 1)
-	g.why = g.rubric("response", "Why", true, ptr("private"), 2)
-	g.notes = g.rubric("response", "Notes", false, ptr("optional"), 3)
-	g.extra = g.rubric("response", "Extra", false, ptr("optional"), 4)
-	g.demo = g.rubric("response", "Demo", false, ptr("public"), 5)
+	g.why = g.rubric("response", "Why", true, new("private"), 2)
+	g.notes = g.rubric("response", "Notes", false, new("optional"), 3)
+	g.extra = g.rubric("response", "Extra", false, new("optional"), 4)
+	g.demo = g.rubric("response", "Demo", false, new("public"), 5)
 	g.alpha = g.entry("Alpha", g.general)
 	return g
 }
@@ -1071,7 +1070,7 @@ func TestShlMyEvaluations(t *testing.T) {
 	t.Parallel()
 	w := newShlWorld(t)
 	design := w.rubric("rating", "Design", true, nil, 1)
-	why := w.rubric("response", "Why", false, ptr("private"), 2)
+	why := w.rubric("response", "Why", false, new("private"), 2)
 	cloud := w.challenge("Cloud", "unscheduled", false, nil)
 	bo, boJudge := w.checkedInJudge("bo")
 	alpha, beta, gamma := w.entry("Alpha", w.general), w.entry("Beta", w.general), w.entry("Gamma", cloud)
@@ -1203,7 +1202,7 @@ func TestShlProject(t *testing.T) {
 	t.Parallel()
 	t.Run("describes the rubric, with ratings always required and a visibility for responses only", func(t *testing.T) {
 		p := newShlProject(t)
-		p.rubric("response", "Why", true, ptr("optional"), 2)
+		p.rubric("response", "Why", true, new("optional"), 2)
 		p.rubric("response", "Notes", false, nil, 3)
 		gus := p.guestAt(p.room(p.general, "Table 1"), "Gus")
 
@@ -1331,7 +1330,7 @@ func TestShlProjectsSearch(t *testing.T) {
 		w.entry(title, w.general)
 	}
 	list := func(search *string) []string {
-		return shlTitles(shlRun(t, w.as(w.ada).Projects, &queryv1.JudgingDeskServiceProjectsRequest{HackathonId: w.hack, Search: search, Sort: ptr("title")}).Projects)
+		return shlTitles(shlRun(t, w.as(w.ada).Projects, &queryv1.JudgingDeskServiceProjectsRequest{HackathonId: w.hack, Search: search, Sort: new("title")}).Projects)
 	}
 
 	for _, tc := range []struct {
@@ -1362,7 +1361,7 @@ func TestShlProjectsJudged(t *testing.T) {
 	w.evaluation(w.adaJudge, done, w.general, w.rating, design)
 	w.evaluation(w.adaJudge, partial, w.general, w.rating)
 	list := func(hideJudged *bool) *queryv1.JudgingDeskServiceProjectsResponse {
-		return shlRun(t, w.as(w.ada).Projects, &queryv1.JudgingDeskServiceProjectsRequest{HackathonId: w.hack, HideJudged: hideJudged, Sort: ptr("title")})
+		return shlRun(t, w.as(w.ada).Projects, &queryv1.JudgingDeskServiceProjectsRequest{HackathonId: w.hack, HideJudged: hideJudged, Sort: new("title")})
 	}
 	mine := func(res *queryv1.JudgingDeskServiceProjectsResponse) map[string]string {
 		out := map[string]string{}
@@ -1382,7 +1381,7 @@ func TestShlProjectsJudged(t *testing.T) {
 	})
 
 	t.Run("lists them when told not to hide them, and counts the same", func(t *testing.T) {
-		res := list(ptr(false))
+		res := list(new(false))
 		shlWant(t, "titles", shlTitles(res.Projects), []string{"Fresh", "Judged", "Partial"})
 		shlWant(t, "judged count", res.JudgedCount, int32(1))
 		shlWant(t, "evaluations", mine(res), map[string]string{"Judged": "revision 1, counted true", "Partial": "revision 1, counted false"})
@@ -1430,10 +1429,10 @@ func TestShlProjectsRooms(t *testing.T) {
 	}{
 		{name: "lists everything in presentation order for a judge in no room", filter: "no-room", titles: []string{"Zed", "Alpha"}, judged: 1},
 		{name: "lists only the judge's room", seated: true, filter: "applied", titles: []string{"Zed", "Alpha"}, judged: 0},
-		{name: "lists every room when told not to filter, and counts what is in view", seated: true, inMyRoomOnly: ptr(false), hideJudged: ptr(false), filter: "off", titles: []string{"Zed", "Mid", "Alpha"}, judged: 1},
-		{name: "sorts by title on request", seated: true, sort: ptr("title"), filter: "applied", titles: []string{"Alpha", "Zed"}, judged: 0},
-		{name: "applies no room filter to a challenge that is not scheduled", seated: true, unscheduled: true, sort: ptr("title"), filter: "untimed", titles: []string{"Alpha", "Zed"}, judged: 1},
-		{name: "applies no room filter without a schedule", seated: true, noSchedule: true, sort: ptr("title"), filter: "untimed", titles: []string{"Alpha", "Zed"}, judged: 1},
+		{name: "lists every room when told not to filter, and counts what is in view", seated: true, inMyRoomOnly: new(false), hideJudged: new(false), filter: "off", titles: []string{"Zed", "Mid", "Alpha"}, judged: 1},
+		{name: "sorts by title on request", seated: true, sort: new("title"), filter: "applied", titles: []string{"Alpha", "Zed"}, judged: 0},
+		{name: "applies no room filter to a challenge that is not scheduled", seated: true, unscheduled: true, sort: new("title"), filter: "untimed", titles: []string{"Alpha", "Zed"}, judged: 1},
+		{name: "applies no room filter without a schedule", seated: true, noSchedule: true, sort: new("title"), filter: "untimed", titles: []string{"Alpha", "Zed"}, judged: 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := newShlRooms(t)

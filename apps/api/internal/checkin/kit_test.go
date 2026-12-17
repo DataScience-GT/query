@@ -164,8 +164,6 @@ func (k *kit) audit(action, resourceID string) []logged {
 	return out
 }
 
-func ptr[T any](v T) *T { return &v }
-
 func code(err error) connect.Code {
 	if err == nil {
 		return 0
@@ -174,8 +172,7 @@ func code(err error) connect.Code {
 }
 
 func message(err error) string {
-	var ce *connect.Error
-	if errors.As(err, &ce) {
+	if ce, ok := errors.AsType[*connect.Error](err); ok {
 		return ce.Message()
 	}
 	return ""

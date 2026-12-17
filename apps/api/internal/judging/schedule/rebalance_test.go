@@ -58,14 +58,14 @@ func TestAbsentJudgeIDs(t *testing.T) {
 	}
 
 	t.Run("keeps a judge who left a room and joined another on the way", func(t *testing.T) {
-		check(t, absentIDs([]BoardPresence{seen("m1", 3*rebalanceMin, ptr(ago(2*rebalanceMin))), seen("m1", 10*time.Second, nil), seen("m2", 0, nil)}))
+		check(t, absentIDs([]BoardPresence{seen("m1", 3*rebalanceMin, new(ago(2*rebalanceMin))), seen("m1", 10*time.Second, nil), seen("m2", 0, nil)}))
 		// Still walking: left two minutes ago, nothing joined yet.
-		check(t, absentIDs([]BoardPresence{seen("m1", 3*rebalanceMin, ptr(ago(2*rebalanceMin)))}))
+		check(t, absentIDs([]BoardPresence{seen("m1", 3*rebalanceMin, new(ago(2*rebalanceMin)))}))
 	})
 
 	t.Run("counts a judge who left more than five minutes ago and joined nothing", func(t *testing.T) {
-		check(t, absentIDs([]BoardPresence{seen("m1", 8*rebalanceMin, ptr(ago(LeftGrace+time.Millisecond)))}), "m1")
-		check(t, absentIDs([]BoardPresence{seen("m1", 8*rebalanceMin, ptr(ago(6*rebalanceMin))), seen("m2", 0, nil)}), "m1")
+		check(t, absentIDs([]BoardPresence{seen("m1", 8*rebalanceMin, new(ago(LeftGrace+time.Millisecond)))}), "m1")
+		check(t, absentIDs([]BoardPresence{seen("m1", 8*rebalanceMin, new(ago(6*rebalanceMin))), seen("m2", 0, nil)}), "m1")
 	})
 
 	t.Run("counts a judge quiet for more than ten minutes, not one quiet for nine", func(t *testing.T) {
@@ -74,7 +74,7 @@ func TestAbsentJudgeIDs(t *testing.T) {
 	})
 
 	t.Run("counts a judge who missed a presentation and was not seen since it began", func(t *testing.T) {
-		missed := due(ptr("m1"), ago(20*rebalanceMin), false, "missed")
+		missed := due(new("m1"), ago(20*rebalanceMin), false, "missed")
 		// No presence at all.
 		check(t, absentIDs(nil, started, missed), "m1")
 		// Seen only before it began.
@@ -84,24 +84,24 @@ func TestAbsentJudgeIDs(t *testing.T) {
 	})
 
 	t.Run("keeps a judge who missed a presentation but was seen after it began", func(t *testing.T) {
-		missed := due(ptr("m1"), ago(20*rebalanceMin), false, "missed")
+		missed := due(new("m1"), ago(20*rebalanceMin), false, "missed")
 		check(t, absentIDs([]BoardPresence{seen("m1", 5*rebalanceMin, nil)}, started, missed))
 	})
 
 	t.Run("keeps a judge nobody has seen before judging starts", func(t *testing.T) {
-		check(t, absentIDs(nil, future(ptr("m1"), ahead(5)), future(ptr("m2"), ahead(8))))
+		check(t, absentIDs(nil, future(new("m1"), ahead(5)), future(new("m2"), ahead(8))))
 	})
 
 	t.Run("counts a judge never seen once judging is under way and theirs is near", func(t *testing.T) {
-		check(t, absentIDs(nil, started, future(ptr("m1"), ahead(8)), future(ptr("m2"), ahead(11))), "m1")
+		check(t, absentIDs(nil, started, future(new("m1"), ahead(8)), future(new("m2"), ahead(11))), "m1")
 	})
 
 	t.Run("keeps a judge never seen while nothing of theirs is near", func(t *testing.T) {
-		check(t, absentIDs(nil, started, future(ptr("m1"), ahead(60)), future(nil, ahead(1))))
+		check(t, absentIDs(nil, started, future(new("m1"), ahead(60)), future(nil, ahead(1))))
 	})
 
 	t.Run("leaves guests alone, however quiet", func(t *testing.T) {
-		check(t, absentIDs([]BoardPresence{seen("gs", 600*rebalanceMin, ptr(ago(60*rebalanceMin)))}, started, future(ptr("gs"), ahead(1))))
+		check(t, absentIDs([]BoardPresence{seen("gs", 600*rebalanceMin, new(ago(60*rebalanceMin)))}, started, future(new("gs"), ahead(1))))
 	})
 }
 
@@ -136,7 +136,7 @@ func TestReceiverIDs(t *testing.T) {
 		}
 	})
 	t.Run("lets a member who walked off and is not yet absent take work", func(t *testing.T) {
-		if got := receivers([]BoardPresence{seen("m1", 2*rebalanceMin, ptr(ago(rebalanceMin)))}); !slices.Equal(got, []string{"gs", "m1"}) {
+		if got := receivers([]BoardPresence{seen("m1", 2*rebalanceMin, new(ago(rebalanceMin)))}); !slices.Equal(got, []string{"gs", "m1"}) {
 			t.Errorf("got %v", got)
 		}
 	})
@@ -154,7 +154,7 @@ func TestRebalancePlan(t *testing.T) {
 	t.Parallel()
 	t.Run("frees open appointments of judges who are gone, and ones with no judge", func(t *testing.T) {
 		plan := RebalancePlan([]SavedAppointment{
-			savedAt5("a", ptr("m1"), nil), savedAt5("b", ptr("m2"), nil), savedAt5("c", nil, nil), savedAt5("d", ptr("lost"), nil),
+			savedAt5("a", new("m1"), nil), savedAt5("b", new("m2"), nil), savedAt5("c", nil, nil), savedAt5("d", new("lost"), nil),
 		}, map[string]bool{"m2": true})
 		var ids []string
 		for _, a := range plan.Free {
@@ -166,7 +166,7 @@ func TestRebalancePlan(t *testing.T) {
 	})
 
 	t.Run("keeps the open appointments of judges who are here", func(t *testing.T) {
-		plan := RebalancePlan([]SavedAppointment{savedAt5("a", ptr("m1"), nil), savedAt5("b", ptr("m2"), nil)}, map[string]bool{"m2": true})
+		plan := RebalancePlan([]SavedAppointment{savedAt5("a", new("m1"), nil), savedAt5("b", new("m2"), nil)}, map[string]bool{"m2": true})
 		if want := []JudgeAssignment{{EntryID: "e-b", ChallengeID: "general", JudgeID: "m2"}}; !slices.Equal(plan.Keep, want) {
 			t.Errorf("got %v", plan.Keep)
 		}
@@ -174,9 +174,9 @@ func TestRebalancePlan(t *testing.T) {
 
 	t.Run("ignores appointments that are not open or are removed", func(t *testing.T) {
 		plan := RebalancePlan([]SavedAppointment{
-			savedAt5("a", ptr("m1"), func(a *SavedAppointment) { a.Open = false }),
+			savedAt5("a", new("m1"), func(a *SavedAppointment) { a.Open = false }),
 			savedAt5("b", nil, func(a *SavedAppointment) { a.Open = false }),
-			savedAt5("c", ptr("m1"), func(a *SavedAppointment) { a.Removed = true }),
+			savedAt5("c", new("m1"), func(a *SavedAppointment) { a.Removed = true }),
 		}, map[string]bool{})
 		if !reflect.DeepEqual(plan, Rebalance{}) {
 			t.Errorf("got %+v", plan)

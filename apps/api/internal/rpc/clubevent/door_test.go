@@ -113,13 +113,13 @@ func TestBootcampSessionDoor(t *testing.T) {
 		wantCode    connect.Code // 0 is admitted
 		wantMessage string
 	}{
-		{name: "turns away a member whose bootcamp was last semester", hasMember: true, memberTerm: ptr("1999-fall"), wantCode: connect.CodePermissionDenied, wantMessage: message},
+		{name: "turns away a member whose bootcamp was last semester", hasMember: true, memberTerm: new("1999-fall"), wantCode: connect.CodePermissionDenied, wantMessage: message},
 		{name: "turns away a member who never bought the bootcamp", hasMember: true, wantCode: connect.CodePermissionDenied, wantMessage: message},
 		{name: "turns away a non-member", wantCode: connect.CodePermissionDenied, wantMessage: message},
 		{name: "admits a member enrolled for this term", hasMember: true, memberTerm: &thisTerm},
 		// The session's own term decides, not the day it falls on.
-		{name: "admits a member enrolled for the session's own term", hasMember: true, memberTerm: ptr("2031-spring"), sessionTerm: ptr("2031-spring")},
-		{name: "turns away a current-term member from another term's session", hasMember: true, memberTerm: &thisTerm, sessionTerm: ptr("2031-spring"), wantCode: connect.CodePermissionDenied, wantMessage: message},
+		{name: "admits a member enrolled for the session's own term", hasMember: true, memberTerm: new("2031-spring"), sessionTerm: new("2031-spring")},
+		{name: "turns away a current-term member from another term's session", hasMember: true, memberTerm: &thisTerm, sessionTerm: new("2031-spring"), wantCode: connect.CodePermissionDenied, wantMessage: message},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -129,7 +129,7 @@ func TestBootcampSessionDoor(t *testing.T) {
 			} else {
 				r.user(t, "member_user")
 			}
-			id, qr := r.event(t, seed{bootcampOnly: true, week: ptr(3), term: tc.sessionTerm})
+			id, qr := r.event(t, seed{bootcampOnly: true, week: new(3), term: tc.sessionTerm})
 
 			got, err := checkIn(t, r, "member_user", qr)
 			if tc.wantCode == 0 {
@@ -164,7 +164,7 @@ func TestBootcampSessionStillRefusesASecondScan(t *testing.T) {
 	r := newRig(t)
 	thisTerm := membership.CurrentTerm(time.Now())
 	r.member(t, "member_user", true, &thisTerm)
-	id, qr := r.event(t, seed{bootcampOnly: true, week: ptr(3), term: &thisTerm})
+	id, qr := r.event(t, seed{bootcampOnly: true, week: new(3), term: &thisTerm})
 
 	if _, err := checkIn(t, r, "member_user", qr); err != nil {
 		t.Fatal(err)
@@ -267,7 +267,7 @@ func TestCheckInTellsAnAdmittedMemberTheyAreInNotThatTheEventIsFull(t *testing.T
 	t.Parallel()
 	r := newRig(t)
 	r.user(t, "member_user")
-	_, qr := r.event(t, seed{cap: ptr(1)})
+	_, qr := r.event(t, seed{cap: new(1)})
 	if _, err := checkIn(t, r, "member_user", qr); err != nil {
 		t.Fatal(err)
 	}
@@ -280,7 +280,7 @@ func TestCheckInTellsAnAdmittedMemberTheyAreInNotThatTheEventIsFull(t *testing.T
 // the same conflict a rescan gets.
 func TestADoubleTappedBadgeCountsOnce(t *testing.T) {
 	t.Parallel()
-	for _, capped := range []*int{nil, ptr(5)} {
+	for _, capped := range []*int{nil, new(5)} {
 		t.Run(fmt.Sprintf("cap %v", capped != nil), func(t *testing.T) {
 			t.Parallel()
 			r := newRig(t)
@@ -350,7 +350,7 @@ func TestCheckInFollowsTheRowsNotAStoredCounter(t *testing.T) {
 	for _, id := range []string{"u0", "u1", "u2", "u3"} {
 		r.user(t, id)
 	}
-	id, qr := r.event(t, seed{cap: ptr(2)})
+	id, qr := r.event(t, seed{cap: new(2)})
 	for _, u := range []string{"u0", "u1"} {
 		r.exec(t, `INSERT INTO event_check_in (event_id, user_id) VALUES ($1, $2)`, id, u)
 	}
@@ -382,10 +382,10 @@ func TestCreateConflictNamesTheWeek(t *testing.T) {
 		return err
 	}
 	date := timestamppb.New(time.Now())
-	if err := create(&queryv1.ClubEventServiceCreateRequest{Title: "Week 3", EventDate: date, BootcampWeek: ptr(int32(3))}); err != nil {
+	if err := create(&queryv1.ClubEventServiceCreateRequest{Title: "Week 3", EventDate: date, BootcampWeek: new(int32(3))}); err != nil {
 		t.Fatal(err)
 	}
-	err := create(&queryv1.ClubEventServiceCreateRequest{Title: "Week 3 again", EventDate: date, BootcampWeek: ptr(int32(3))})
+	err := create(&queryv1.ClubEventServiceCreateRequest{Title: "Week 3 again", EventDate: date, BootcampWeek: new(int32(3))})
 	rpctest.Refused(t, "second week 3", err, connect.CodeAlreadyExists, "Week 3 of this bootcamp already has a session. Edit that one instead.")
 }
 
@@ -395,7 +395,7 @@ func TestCreateFilesAWeekUnderTheCurrentTermAndMakesAFreshQR(t *testing.T) {
 	r.admin(t, "admin_user", "admin")
 
 	res, err := r.as("admin_user").Create(t.Context(), connect.NewRequest(&queryv1.ClubEventServiceCreateRequest{
-		Title: "General Meeting", EventDate: timestamppb.New(time.Now()), BootcampWeek: ptr(int32(2)), MaxCheckIns: ptr(int32(40)),
+		Title: "General Meeting", EventDate: timestamppb.New(time.Now()), BootcampWeek: new(int32(2)), MaxCheckIns: new(int32(40)),
 	}))
 	if err != nil {
 		t.Fatal(err)

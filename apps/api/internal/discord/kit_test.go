@@ -192,8 +192,6 @@ func (k *kit) mustLinkAs(d *discord.Discord, user, hackathon, account string) di
 	return res
 }
 
-func ptr[T any](v T) *T { return &v }
-
 type linkOpts struct {
 	// secret seals the tokens; empty is the test secret.
 	secret  string

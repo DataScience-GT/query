@@ -45,9 +45,9 @@ func TestSaveRubricStoresRatingsAndResponsesAsTheyAreMeant(t *testing.T) {
 	t.Parallel()
 	w := newRubricWorld(t)
 	saved, err := w.save(
-		&queryv1.JudgingAdminServiceRubricInput{Kind: "rating", Label: " Craft ", Description: ptr("  ")},
-		&queryv1.JudgingAdminServiceRubricInput{Kind: "response", Label: "What stood out?", Description: ptr(" Be kind "), GuestVisibility: ptr("optional")},
-		&queryv1.JudgingAdminServiceRubricInput{Kind: "response", Label: "Private notes", Required: ptr(false), GuestVisibility: ptr("private")},
+		&queryv1.JudgingAdminServiceRubricInput{Kind: "rating", Label: " Craft ", Description: new("  ")},
+		&queryv1.JudgingAdminServiceRubricInput{Kind: "response", Label: "What stood out?", Description: new(" Be kind "), GuestVisibility: new("optional")},
+		&queryv1.JudgingAdminServiceRubricInput{Kind: "response", Label: "Private notes", Required: new(false), GuestVisibility: new("private")},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -193,25 +193,25 @@ func TestSetLaunch(t *testing.T) {
 	_, err := launch(nil, nil)
 	refusedWith(t, "no switch", err, connect.CodeInvalidArgument, "Say which switch to change.")
 
-	got, err := launch(nil, ptr(true))
+	got, err := launch(nil, new(true))
 	if err != nil || got.ItineraryPublished || !got.EmergencyMode || len(w.outbox.Sent()) != 0 {
 		t.Fatalf("emergency only = %v, %v, mail %d", got, err, len(w.outbox.Sent()))
 	}
 	// Publishing tells the teams their times, once per switch on.
-	if got, err = launch(ptr(true), nil); err != nil || !got.ItineraryPublished || !got.EmergencyMode {
+	if got, err = launch(new(true), nil); err != nil || !got.ItineraryPublished || !got.EmergencyMode {
 		t.Fatalf("publish = %v, %v", got, err)
 	}
 	sent := w.outbox.Sent()
 	if len(sent) != 1 || sent[0].To != "team@example.test" || sent[0].Subject != "Your judging times are posted for Rubric" {
 		t.Fatalf("mail = %+v", sent)
 	}
-	if _, err = launch(ptr(true), nil); err != nil || len(w.outbox.Sent()) != 1 {
+	if _, err = launch(new(true), nil); err != nil || len(w.outbox.Sent()) != 1 {
 		t.Errorf("publishing twice mailed again: %v", len(w.outbox.Sent()))
 	}
-	if _, err = launch(ptr(false), ptr(false)); err != nil {
+	if _, err = launch(new(false), new(false)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = launch(ptr(true), nil); err != nil || len(w.outbox.Sent()) != 2 {
+	if _, err = launch(new(true), nil); err != nil || len(w.outbox.Sent()) != 2 {
 		t.Errorf("publishing after hiding mailed %d times in all, want 2", len(w.outbox.Sent()))
 	}
 	if a := w.audits("judging.setLaunch"); len(a) != 5 || a[0].severity != "warn" || a[0].metadata["emergencyMode"] != true || a[0].metadata["itineraryPublished"] != nil {

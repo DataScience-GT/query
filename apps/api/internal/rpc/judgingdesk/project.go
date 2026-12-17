@@ -231,7 +231,7 @@ func (s *Service) Project(ctx context.Context, req *connect.Request[queryv1.Judg
 		// Who will read this judge's answer: the team, the judge's choice, or
 		// organizers only.
 		if item.Kind == "response" {
-			out.Visibility = ptr(grade.ResponseVisibility(item, judge.Kind))
+			out.Visibility = new(grade.ResponseVisibility(item, judge.Kind))
 		}
 		res.Rubric = append(res.Rubric, out)
 	}
@@ -264,9 +264,9 @@ func (s *Service) Project(ctx context.Context, req *connect.Request[queryv1.Judg
 
 	switch {
 	case !open && switches.State == "closed":
-		res.Access.Reason = ptr(closedState)
+		res.Access.Reason = new(closedState)
 	case !open:
-		res.Access.Reason = ptr(notOpenYet)
+		res.Access.Reason = new(notOpenYet)
 	case gradedElsewhere != "":
 		res.Access.Reason = &gradedElsewhere
 	case !access.Timing.CanEdit:

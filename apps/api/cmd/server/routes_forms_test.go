@@ -4,6 +4,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -52,9 +53,7 @@ var goodForm = map[string]any{
 // form is goodForm with the keys of over set, and a nil value removing the key.
 func form(over map[string]any) map[string]any {
 	out := map[string]any{}
-	for k, v := range goodForm {
-		out[k] = v
-	}
+	maps.Copy(out, goodForm)
 	for k, v := range over {
 		if v == nil {
 			delete(out, k)

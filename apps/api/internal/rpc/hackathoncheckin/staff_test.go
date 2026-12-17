@@ -62,14 +62,14 @@ func TestAJudgeCheckedInByNameIsToldApartByMethod(t *testing.T) {
 	r := newRig(t)
 	admin := r.staff(t, "admin")
 	judge, _ := r.judge(t, r.hackathon, "judge", "Ada Judge", "Ada Account", true)
-	if _, err := r.scanJudge(t, admin, r.hackathon, judge, ptr("manual")); err != nil {
+	if _, err := r.scanJudge(t, admin, r.hackathon, judge, new("manual")); err != nil {
 		t.Fatal(err)
 	}
 	trail := r.audit(t, "judge.checkIn", judge)
 	if len(trail) != 1 || trail[0].Metadata["method"] != "manual" {
 		t.Errorf("audit = %v", trail)
 	}
-	_, err := r.as(admin).ScanJudgePass(t.Context(), connect.NewRequest(&queryv1.HackathonCheckInServiceScanJudgePassRequest{HackathonId: r.hackathon, JudgeId: judge, Method: ptr("telepathy")}))
+	_, err := r.as(admin).ScanJudgePass(t.Context(), connect.NewRequest(&queryv1.HackathonCheckInServiceScanJudgePassRequest{HackathonId: r.hackathon, JudgeId: judge, Method: new("telepathy")}))
 	refusedCode(t, "unknown method", err, connect.CodeInvalidArgument)
 }
 
@@ -113,7 +113,7 @@ func TestAVolunteerCannotCheckInTheirOwnJudgeRowButAnotherCan(t *testing.T) {
 	crew := r.checkedInVolunteer(t, r.hackathon)
 	own := one[string](t, r, `INSERT INTO judge (user_id, hackathon_id, name, is_active) VALUES ($1, $2, 'Crew Judge', true) RETURNING id`, crew, r.hackathon)
 
-	for _, method := range []*string{ptr("scan"), ptr("manual")} {
+	for _, method := range []*string{new("scan"), new("manual")} {
 		_, err := r.scanJudge(t, crew, r.hackathon, own, method)
 		refused(t, *method, err, connect.CodePermissionDenied, checkin.SelfCheckIn)
 	}

@@ -61,7 +61,7 @@ func TestAssignCode(t *testing.T) {
 		event := k.event(k.hackathon(), "Fireside", "activity", noon, time.Hour, 5)
 		k.exec(`UPDATE hackathon_event SET check_in_code = 'AAAAAA' WHERE id = $1`, event)
 		gen, _ := codes("AAAAAA", "BBBBBB")
-		got, err := points.AssignCode(t.Context(), k.pool, noon, event, ptr("AAAAAA"), gen)
+		got, err := points.AssignCode(t.Context(), k.pool, noon, event, new("AAAAAA"), gen)
 		if err != nil || got != "BBBBBB" {
 			t.Fatalf("got %q, %v", got, err)
 		}
@@ -177,7 +177,7 @@ func TestRecordEventAttendance(t *testing.T) {
 	t.Run("refuses a check-in into an event that overlaps one already attended", func(t *testing.T) {
 		s := newScene(t)
 		bny := s.workshop("BNY Workshop", -30, 10)
-		s.attended(bny.ID, s.participant, ptr(10), noon.Add(-5*time.Hour))
+		s.attended(bny.ID, s.participant, new(10), noon.Add(-5*time.Hour))
 		next := s.workshop("Workshop", 0, 10)
 
 		_, err := points.RecordEventAttendance(t.Context(), s.pool, noon, s.attempt(next, points.MethodCode))
@@ -206,7 +206,7 @@ func TestRecordEventAttendance(t *testing.T) {
 	t.Run("refuses a check-in under 30 minutes after the last one", func(t *testing.T) {
 		s := newScene(t)
 		earlier := s.workshop("BNY Workshop", -300, 10)
-		s.attended(earlier.ID, s.participant, ptr(10), noon.Add(-10*time.Minute))
+		s.attended(earlier.ID, s.participant, new(10), noon.Add(-10*time.Minute))
 		next := s.workshop("Workshop", 0, 10)
 
 		_, err := points.RecordEventAttendance(t.Context(), s.pool, noon, s.attempt(next, points.MethodManual))
@@ -228,7 +228,7 @@ func TestRecordEventAttendance(t *testing.T) {
 	t.Run("lets a meal through alongside an overlapping event", func(t *testing.T) {
 		s := newScene(t)
 		bny := s.workshop("BNY Workshop", -30, 10)
-		s.attended(bny.ID, s.participant, ptr(10), noon.Add(-5*time.Hour))
+		s.attended(bny.ID, s.participant, new(10), noon.Add(-5*time.Hour))
 		lunch := pointsEvent(s.event(s.hackathon, "Lunch", "meal", noon, time.Hour, 15), "Lunch", "meal", noon, 15)
 		if _, err := points.RecordEventAttendance(t.Context(), s.pool, noon, s.attempt(lunch, points.MethodManual)); err != nil {
 			t.Fatal(err)
@@ -250,8 +250,7 @@ func TestRecordEventAttendance(t *testing.T) {
 			t.Fatalf("got %v", err)
 		}
 		// ports: "leaves a duplicate without a rule-break cause"
-		var rb *points.RuleBreak
-		if errors.As(err, &rb) {
+		if _, ok := errors.AsType[*points.RuleBreak](err); ok {
 			t.Error("a duplicate carries a rule break")
 		}
 		// ports: "speaks to the hacker when they entered the code"
@@ -267,10 +266,10 @@ func TestRecordEventAttendance(t *testing.T) {
 	t.Run("reads a repeat as already checked in after a later check-in elsewhere", func(t *testing.T) {
 		s := newScene(t)
 		workshop := s.workshop("Workshop", -30, 10)
-		s.attended(workshop.ID, s.participant, ptr(10), noon.Add(-40*time.Minute))
+		s.attended(workshop.ID, s.participant, new(10), noon.Add(-40*time.Minute))
 		// Starts as the workshop ends, checked into five minutes ago.
 		later := s.event(s.hackathon, "Later", "workshop", workshop.End, 90*time.Minute, 5)
-		s.attended(later, s.participant, ptr(5), noon.Add(-5*time.Minute))
+		s.attended(later, s.participant, new(5), noon.Add(-5*time.Minute))
 
 		_, err := points.RecordEventAttendance(t.Context(), s.pool, noon, s.attempt(workshop, points.MethodCode))
 		if code(err) != connect.CodeAlreadyExists || message(err) != "You are already checked into Workshop." {

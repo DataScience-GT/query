@@ -24,13 +24,13 @@ var planChallenges = []dbq.JudgingChallenge{
 	challenge("general", func(c *dbq.JudgingChallenge) { c.IsGeneral = true }),
 	challenge("acme", nil),
 	challenge("mlh", func(c *dbq.JudgingChallenge) { c.IsGroup, c.Mode = true, judging.ModeUnscheduled }),
-	challenge("mongo", func(c *dbq.JudgingChallenge) { c.ParentID, c.Mode = ptr("mlh"), judging.ModeUnscheduled }),
+	challenge("mongo", func(c *dbq.JudgingChallenge) { c.ParentID, c.Mode = new("mlh"), judging.ModeUnscheduled }),
 }
 
 var planRoomsFixture = []PlanRoom{room("g1", "general", "ENG"), room("a1", "acme", "HEC")}
 
 var judgeRows = []JudgeRow{
-	{ID: "m1", Kind: judging.KindMember, UserID: ptr("u1"), DisplayName: "Ada"},
+	{ID: "m1", Kind: judging.KindMember, UserID: new("u1"), DisplayName: "Ada"},
 	{ID: "gs", Kind: judging.KindGuest, DisplayName: "Grace"},
 	{ID: "lost", Kind: judging.KindGuest, DisplayName: "Nobody"},
 }
@@ -59,7 +59,7 @@ func TestRosterOf(t *testing.T) {
 
 	t.Run("lets a member grade every scheduled challenge and a guest only their room's", func(t *testing.T) {
 		want := []JudgeInput{
-			{ID: "gs", Kind: judging.KindGuest, ChallengeIDs: []string{"acme"}, RoomID: ptr("a1")},
+			{ID: "gs", Kind: judging.KindGuest, ChallengeIDs: []string{"acme"}, RoomID: new("a1")},
 			{ID: "m1", Kind: judging.KindMember, ChallengeIDs: []string{"acme", "general"}},
 		}
 		if got := roster(nil).Judges; !reflect.DeepEqual(got, want) {
@@ -113,8 +113,8 @@ func TestJudgePlanOf(t *testing.T) {
 	plan := func(appointments ...SavedAppointment) JudgePlan {
 		return JudgePlanOf(JudgePlanSource{
 			Rooms: []MoveRoom{
-				{ID: "g1", ChallengeID: "general", BuildingID: ptr("ENG")},
-				{ID: "a1", ChallengeID: "acme", BuildingID: ptr("HEC")},
+				{ID: "g1", ChallengeID: "general", BuildingID: new("ENG")},
+				{ID: "a1", ChallengeID: "acme", BuildingID: new("HEC")},
 				{ID: "old", ChallengeID: "general"},
 			},
 			SponsorChallengeIDs: map[string]bool{"acme": true},
@@ -134,9 +134,9 @@ func TestJudgePlanOf(t *testing.T) {
 	t.Run("plans the appointments that are open or already have a judge", func(t *testing.T) {
 		got := plan(
 			saved("open", nil),
-			saved("kept", func(a *SavedAppointment) { a.Open, a.AssignedJudgeID, a.Slot = false, ptr("m1"), 3 }),
+			saved("kept", func(a *SavedAppointment) { a.Open, a.AssignedJudgeID, a.Slot = false, new("m1"), 3 }),
 			saved("under-way", func(a *SavedAppointment) { a.Open, a.Slot = false, 5 }),
-			saved("gone", func(a *SavedAppointment) { a.Removed, a.AssignedJudgeID, a.Slot = true, ptr("m1"), 6 }),
+			saved("gone", func(a *SavedAppointment) { a.Removed, a.AssignedJudgeID, a.Slot = true, new("m1"), 6 }),
 		)
 		if want := []string{"e-open", "e-kept"}; !slices.Equal(entryIDs(got), want) || len(got.Inputs.Tasks) != 2 {
 			t.Errorf("placements %v, tasks %v", entryIDs(got), got.Inputs.Tasks)
@@ -162,7 +162,7 @@ func TestJudgePlanOf(t *testing.T) {
 	})
 
 	t.Run("counts a judge on an open appointment as current, not kept", func(t *testing.T) {
-		got := plan(saved("o", func(a *SavedAppointment) { a.AssignedJudgeID = ptr("m1") }))
+		got := plan(saved("o", func(a *SavedAppointment) { a.AssignedJudgeID = new("m1") }))
 		if len(got.Keep) != 0 || len(got.Current) != 1 {
 			t.Errorf("keep %v, current %v", got.Keep, got.Current)
 		}
@@ -172,8 +172,8 @@ func TestJudgePlanOf(t *testing.T) {
 		// Kept, it would hold a presentation for a judge nobody can plan around, and
 		// CP-SAT's answer would be refused for not keeping it.
 		got := plan(
-			saved("gone-judge", func(a *SavedAppointment) { a.Open, a.AssignedJudgeID, a.Slot = false, ptr("g9"), 2 }),
-			saved("open-gone-judge", func(a *SavedAppointment) { a.AssignedJudgeID, a.Slot = ptr("g9"), 4 }),
+			saved("gone-judge", func(a *SavedAppointment) { a.Open, a.AssignedJudgeID, a.Slot = false, new("g9"), 2 }),
+			saved("open-gone-judge", func(a *SavedAppointment) { a.AssignedJudgeID, a.Slot = new("g9"), 4 }),
 		)
 		if want := []string{"e-open-gone-judge"}; !slices.Equal(entryIDs(got), want) || len(got.Keep) != 0 {
 			t.Errorf("placements %v, keep %v", entryIDs(got), got.Keep)
@@ -185,11 +185,11 @@ func TestJudgeChanges(t *testing.T) {
 	t.Parallel()
 	// lists the open appointments whose judge differs, null where nobody is left
 	appointments := []SavedAppointment{
-		saved("same", func(a *SavedAppointment) { a.AssignedJudgeID = ptr("m1") }),
+		saved("same", func(a *SavedAppointment) { a.AssignedJudgeID = new("m1") }),
 		saved("new", nil),
-		saved("moved", func(a *SavedAppointment) { a.AssignedJudgeID = ptr("m1") }),
-		saved("dropped", func(a *SavedAppointment) { a.AssignedJudgeID = ptr("m1") }),
-		saved("closed", func(a *SavedAppointment) { a.Open, a.AssignedJudgeID = false, ptr("m1") }),
+		saved("moved", func(a *SavedAppointment) { a.AssignedJudgeID = new("m1") }),
+		saved("dropped", func(a *SavedAppointment) { a.AssignedJudgeID = new("m1") }),
+		saved("closed", func(a *SavedAppointment) { a.Open, a.AssignedJudgeID = false, new("m1") }),
 	}
 	got := JudgeChanges(appointments, []JudgeAssignment{
 		{EntryID: "e-same", ChallengeID: "general", JudgeID: "m1"},
@@ -197,7 +197,7 @@ func TestJudgeChanges(t *testing.T) {
 		{EntryID: "e-moved", ChallengeID: "general", JudgeID: "m2"},
 		{EntryID: "e-closed", ChallengeID: "general", JudgeID: "m2"},
 	})
-	want := []JudgeChange{{ID: "new", AssignedJudgeID: ptr("m2")}, {ID: "moved", AssignedJudgeID: ptr("m2")}, {ID: "dropped"}}
+	want := []JudgeChange{{ID: "new", AssignedJudgeID: new("m2")}, {ID: "moved", AssignedJudgeID: new("m2")}, {ID: "dropped"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v", got)
 	}
@@ -215,9 +215,9 @@ func TestJudgeChoices(t *testing.T) {
 	t.Run("offers the judges who may grade the appointment there, and marks the booked", func(t *testing.T) {
 		target := saved("t", func(a *SavedAppointment) { a.Slot = 2 })
 		all := []SavedAppointment{target, saved("other", func(a *SavedAppointment) {
-			a.RoomID, a.ChallengeID, a.Slot, a.AssignedJudgeID = "a1", "acme", 2, ptr("m1")
+			a.RoomID, a.ChallengeID, a.Slot, a.AssignedJudgeID = "a1", "acme", 2, new("m1")
 		})}
-		if got, want := JudgeChoices(roster, target, all), []JudgeChoice{{JudgeID: "m1", BookedWith: ptr("other")}}; !reflect.DeepEqual(got, want) {
+		if got, want := JudgeChoices(roster, target, all), []JudgeChoice{{JudgeID: "m1", BookedWith: new("other")}}; !reflect.DeepEqual(got, want) {
 			t.Errorf("got %+v", got)
 		}
 		// Free once their other appointment is at another time.
@@ -241,7 +241,7 @@ func TestJudgeChoices(t *testing.T) {
 	t.Run("ignores a booking for a project no longer entered", func(t *testing.T) {
 		target := saved("t", func(a *SavedAppointment) { a.Slot = 2 })
 		gone := saved("g", func(a *SavedAppointment) {
-			a.Removed, a.Slot, a.AssignedJudgeID, a.RoomID, a.ChallengeID = true, 2, ptr("m1"), "a1", "acme"
+			a.Removed, a.Slot, a.AssignedJudgeID, a.RoomID, a.ChallengeID = true, 2, new("m1"), "a1", "acme"
 		})
 		if got := JudgeChoices(roster, target, []SavedAppointment{target, gone}); got[0].BookedWith != nil {
 			t.Errorf("got %+v", got[0])
