@@ -326,7 +326,9 @@ export default function AdminHackathonDashboard() {
           {activeTab === "analytics" && (
             <AnalyticsTab hackathonId={hackathon.id} />
           )}
-          {activeTab === "judges" && <JudgesTab hackathonId={hackathon.id} />}
+          {activeTab === "judges" && (
+            <JudgesTab hackathonId={hackathon.id} hackathonName={hackathon.name} />
+          )}
           {activeTab === "volunteers" && hackathon.startDate && (
             <VolunteersTab
               hackathonId={hackathon.id}
