@@ -28,9 +28,6 @@ func autoReq() *connect.Request[queryv1.StripeServiceAttemptAutoLinkRequest] {
 	return connect.NewRequest(&queryv1.StripeServiceAttemptAutoLinkRequest{})
 }
 
-//go:fix inline
-func str(s string) *string { return new(s) }
-
 // violations are the messages of the buf.validate.Violations detail of err.
 func violations(err error) []string {
 	var ce *connect.Error
