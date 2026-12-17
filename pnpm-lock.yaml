@@ -518,8 +518,8 @@ importers:
         specifier: 'catalog:'
         version: 5.1.1(@opentelemetry/api@1.9.1)(@types/node@24.19.2)(jsdom@31.0.0)(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1))
       zxing-wasm:
-        specifier: 3.1.3
-        version: 3.1.3
+        specifier: 3.1.9
+        version: 3.1.9
 
   packages/auth:
     dependencies:
@@ -4244,6 +4244,11 @@ packages:
     peerDependencies:
       '@types/emscripten': '>=1.39.6'
 
+  zxing-wasm@3.1.9:
+    resolution: {integrity: sha512-JcAPYEebzxAg739eg3d3x9CQEFFDL/kjeFExjAT976w2ULqdOz5spxSZhi+QC/Ge8vF6Q8jGHhNsjGtoNSeu/Q==}
+    peerDependencies:
+      '@types/emscripten': '>=1.39.11'
+
 snapshots:
 
   '@alloc/quick-lru@5.3.0': {}
@@ -7220,3 +7225,7 @@ snapshots:
     dependencies:
       '@types/emscripten': 1.41.6
       type-fest: 5.10.0
+
+  zxing-wasm@3.1.9:
+    dependencies:
+      '@types/emscripten': 1.41.6
