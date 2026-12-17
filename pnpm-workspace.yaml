@@ -9,9 +9,9 @@ catalog:
   "@bufbuild/buf": 1.76.0
   "@bufbuild/protobuf": 2.17.0
   "@bufbuild/protoc-gen-es": 2.17.0
-  "@connectrpc/connect": 2.4.0
+  "@connectrpc/connect": 2.4.1
   "@connectrpc/connect-query": 2.3.1
-  "@connectrpc/connect-web": 2.4.0
+  "@connectrpc/connect-web": 2.4.1
   "@tailwindcss/postcss": 4.3.5
   "@tailwindcss/vite": 4.3.5
   "@tanstack/react-query": 5.108.7
@@ -19,20 +19,20 @@ catalog:
   "@types/react": 19.3.0
   "@types/react-dom": 19.3.0
   astro: 7.4.12
-  eslint-plugin-turbo: 2.11.10
+  eslint-plugin-turbo: 2.11.14
   next: 16.5.0
   next-auth: 5.0.0-beta.32
   oxlint: 1.97.0
   oxlint-tsgolint: 7.0.2009
   postcss: 8.5.34
-  prettier: 3.9.10
+  prettier: 3.10.3
   react: 19.3.1
   react-dom: 19.3.1
   stripe: 23.1.0
   superjson: 2.2.7
   tailwindcss: 4.3.3
   tsrs: 0.20.1-ts7.1.0-beta
-  turbo: 2.11.10
+  turbo: 2.11.14
   typescript: 7.0.2
   vite: 7.3.8
   vitest: 5.1.1
