@@ -57,7 +57,7 @@ SELECT
     bootcamp,
     count()                    AS payments,
     sum(amount_cents) / 100.0  AS dollars
-FROM dsgt.payments
+FROM dsgt.payments FINAL
 WHERE payment_status = 'paid'
 GROUP BY month, plan, bootcamp
 ORDER BY month DESC, plan;
