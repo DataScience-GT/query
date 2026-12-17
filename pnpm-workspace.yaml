@@ -20,7 +20,7 @@ catalog:
   "@types/react-dom": 19.3.0
   astro: 7.4.12
   eslint-plugin-turbo: 2.11.14
-  next: 16.5.0
+  next: 16.5.2
   next-auth: 5.0.0-beta.32
   oxlint: 1.97.0
   oxlint-tsgolint: 7.0.2009
