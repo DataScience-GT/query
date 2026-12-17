@@ -11,9 +11,6 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/rpctest"
 )
 
-//go:fix inline
-func str(s string) *string { return new(s) }
-
 // stored is the user and profile columns UpdateProfile writes.
 type stored struct {
 	name, image, bio, website, location, gtEmail *string

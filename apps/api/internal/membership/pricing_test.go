@@ -13,9 +13,6 @@ func pay(amount *int32, metadata string) *Entitlement {
 	return EntitlementForPayment(meta, amount)
 }
 
-//go:fix inline
-func cents(n int32) *int32 { return new(n) }
-
 func TestEntitlementForPaymentBuysNothing(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

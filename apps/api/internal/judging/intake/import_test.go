@@ -79,7 +79,7 @@ func TestPlanImport(t *testing.T) {
 		t.Run("replace is refused after "+c.why+", even with the name typed", func(t *testing.T) {
 			facts := c.facts
 			facts.InventoryLocked = true
-			ce := refusalOf(ModeReplace, facts, ptr(name))
+			ce := refusalOf(ModeReplace, facts, new(name))
 			if ce.Code() != connect.CodeFailedPrecondition || !strings.Contains(ce.Message(), c.message) {
 				t.Errorf("got %v %q", ce.Code(), ce.Message())
 			}

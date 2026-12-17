@@ -167,9 +167,6 @@ func (s *Service) mockCheckout(ctx context.Context, userID string, u user, m *qu
 	return connect.NewResponse(&queryv1.StripeServiceCreateCheckoutSessionResponse{Url: &url}), nil
 }
 
-//go:fix inline
-func ptr[T any](v T) *T { return new(v) }
-
 // cents is an amount Stripe reports as the int32 the column holds. Every caller has
 // checked it against the membership ceiling first.
 func cents(n int64) int32 {

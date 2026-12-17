@@ -317,7 +317,7 @@ func TestCheckInNeverAdmitsMoreThanTheCap(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	const people, capacity = 8, 3
-	id, qr := r.event(t, seed{cap: ptr(capacity)})
+	id, qr := r.event(t, seed{cap: new(capacity)})
 	for i := range people {
 		r.user(t, fmt.Sprintf("member_%d", i))
 	}

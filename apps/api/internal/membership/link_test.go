@@ -10,9 +10,6 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/membership"
 )
 
-//go:fix inline
-func str(s string) *string { return new(s) }
-
 // payment inserts a paid, unlinked payment and returns its id.
 func payment(t *testing.T, pool *pgxpool.Pool, tag, email string, amount int, metadata *string) string {
 	t.Helper()

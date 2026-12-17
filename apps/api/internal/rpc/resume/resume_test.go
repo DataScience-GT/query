@@ -112,12 +112,6 @@ func in(d time.Duration) *time.Time {
 	return &t
 }
 
-//go:fix inline
-func year(y int32) *int32 { return new(y) }
-
-//go:fix inline
-func str(s string) *string { return new(s) }
-
 func (r *rig) list(t *testing.T, req *queryv1.ResumeServiceAdminListRequest) *queryv1.ResumeServiceAdminListResponse {
 	t.Helper()
 	res, err := r.as("staff").AdminList(t.Context(), connect.NewRequest(req))

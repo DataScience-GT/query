@@ -48,9 +48,6 @@ func (r *rig) me(t *testing.T, id string) *queryv1.MemberServiceMember {
 //go:fix inline
 func str(s string) *string { return new(s) }
 
-//go:fix inline
-func year(y int32) *int32 { return new(y) }
-
 // Registering writes a profile and no membership: it has no term, is not active,
 // and nothing was joined, so no history row either. A profile that came with a term
 // handed any signed-in caller a paid membership for nothing.
