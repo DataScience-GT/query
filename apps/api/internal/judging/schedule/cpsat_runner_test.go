@@ -111,8 +111,15 @@ func startsOf(t *testing.T, script string) [][]string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The fake creates the file and then writes its line, so a read can land
+	// in between: only whole lines are starts.
+	text := string(raw)
+	text = strings.TrimSpace(text[:strings.LastIndexByte(text, '\n')+1])
+	if text == "" {
+		return nil
+	}
 	var starts [][]string
-	for line := range strings.SplitSeq(strings.TrimSpace(string(raw)), "\n") {
+	for line := range strings.SplitSeq(text, "\n") {
 		var args []string
 		if err := json.Unmarshal([]byte(line), &args); err != nil {
 			t.Fatal(err)
@@ -463,6 +470,19 @@ func fakeService(t *testing.T, secure bool, answer http.HandlerFunc) *service {
 	return s
 }
 
+// hangingService never answers while the test runs. Its handler does not wait
+// on r.Context(): that can end before the client gives up, and the handler
+// returning then writes an empty 200 that the runner reads as a bad answer.
+// The release is registered after fakeService, so it runs before the server's
+// Close, which waits for the handler.
+func hangingService(t *testing.T) *service {
+	t.Helper()
+	release := make(chan struct{})
+	s := fakeService(t, true, func(http.ResponseWriter, *http.Request) { <-release })
+	t.Cleanup(func() { close(release) })
+	return s
+}
+
 func ended(exitCode int, stdout, stderr string) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"exitCode": exitCode, "stdout": stdout, "stderr": stderr})
@@ -657,8 +677,7 @@ func TestRunnerOnTheService(t *testing.T) {
 		if got := killAfterOf(5, judged) + remoteExtraSeconds; got != 105 {
 			t.Errorf("wait %d", got)
 		}
-		hang := func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }
-		s := fakeService(t, true, hang)
+		s := hangingService(t)
 		s.runner.second = 2 * time.Millisecond
 		run := s.runner.Run(ctx, runnerProblem, 5)
 		if run.Status != RunFailed || !strings.Contains(run.Reason, "after 100 seconds") {
@@ -667,7 +686,7 @@ func TestRunnerOnTheService(t *testing.T) {
 	})
 
 	t.Run("stops waiting when its context is done, and not before it starts when it already is", func(t *testing.T) {
-		s := fakeService(t, true, func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() })
+		s := hangingService(t)
 		cancelled := "CP-SAT was cancelled before it finished."
 		ctx, cancel := context.WithCancel(context.Background())
 		done := make(chan Run, 1)
