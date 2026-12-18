@@ -51,7 +51,7 @@ func TestRegisteringStoresWhetherTheJudgeCanAttendInPerson(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	h, u := r.edition(t, "attend", "Sports"), r.user(t, "applicant")
-	if err := r.register(t, u, form(h, track("sports"), func(m *queryv1.JudgeServiceRegisterRequest) { m.CanAttendInPerson = ptr(false) })); err != nil {
+	if err := r.register(t, u, form(h, track("sports"), func(m *queryv1.JudgeServiceRegisterRequest) { m.CanAttendInPerson = new(false) })); err != nil {
 		t.Fatal(err)
 	}
 	var can *bool
@@ -201,14 +201,14 @@ func TestRegisteringHoldsTheLinksAndTheSizeOfTheFields(t *testing.T) {
 		change func(*queryv1.JudgeServiceRegisterRequest)
 		want   string
 	}{
-		"a link that is not one": {func(m *queryv1.JudgeServiceRegisterRequest) { m.LinkedinUrl = ptr("linkedin") }, "Invalid URL"},
+		"a link that is not one": {func(m *queryv1.JudgeServiceRegisterRequest) { m.LinkedinUrl = new("linkedin") }, "Invalid URL"},
 		"a github link too long": {func(m *queryv1.JudgeServiceRegisterRequest) {
-			m.GithubUrl = ptr("https://a.test/" + strings.Repeat("x", 500))
+			m.GithubUrl = new("https://a.test/" + strings.Repeat("x", 500))
 		}, "Too big: expected string to have <=500 characters"},
 		"a texts of 2001":               {func(m *queryv1.JudgeServiceRegisterRequest) { m.WhyJudge = strings.Repeat("w", 2001) }, "Too big: expected string to have <=2000 characters"},
 		"an email that is not":          {func(m *queryv1.JudgeServiceRegisterRequest) { m.Email = "not-an-email" }, ""},
 		"a name of 201":                 {func(m *queryv1.JudgeServiceRegisterRequest) { m.Name = strings.Repeat("n", 201) }, ""},
-		"a phone of 21":                 {func(m *queryv1.JudgeServiceRegisterRequest) { m.Phone = ptr(strings.Repeat("1", 21)) }, ""},
+		"a phone of 21":                 {func(m *queryv1.JudgeServiceRegisterRequest) { m.Phone = new(strings.Repeat("1", 21)) }, ""},
 		"no name":                       {func(m *queryv1.JudgeServiceRegisterRequest) { m.Name = "" }, ""},
 		"a hackathon id that isn't one": {func(m *queryv1.JudgeServiceRegisterRequest) { m.HackathonId = "nope" }, ""},
 	} {
@@ -218,12 +218,12 @@ func TestRegisteringHoldsTheLinksAndTheSizeOfTheFields(t *testing.T) {
 		}
 	}
 	// Only a web link is kept; a blank one is none.
-	err := r.register(t, u, form(h, func(m *queryv1.JudgeServiceRegisterRequest) { m.LinkedinUrl = ptr("ftp://x.test/ada") }))
+	err := r.register(t, u, form(h, func(m *queryv1.JudgeServiceRegisterRequest) { m.LinkedinUrl = new("ftp://x.test/ada") }))
 	if code(err) != connect.CodeInvalidArgument || !slices.Contains(violations(err), "Invalid URL") {
 		t.Errorf("a non-web link: %v", err)
 	}
 	if err := r.register(t, u, form(h, func(m *queryv1.JudgeServiceRegisterRequest) {
-		m.LinkedinUrl, m.GithubUrl = ptr("http://x.test/ada"), ptr("")
+		m.LinkedinUrl, m.GithubUrl = new("http://x.test/ada"), new("")
 	})); err != nil {
 		t.Fatal(err)
 	}
@@ -243,7 +243,7 @@ func TestRegisteringOnARowAnOrganizerAddedKeepsWhatTheFormLeftOut(t *testing.T) 
 	id := r.rostered(t, u, h, true)
 	r.exec(t, `UPDATE judge SET phone = '404-555-0100', company = 'Old Co', title = 'Old', specialty = 'Old', linkedin_url = 'https://old.test', github_url = 'https://old.test/g', shirt_size = 'M' WHERE id = $1`, id)
 
-	if err := r.register(t, u, form(h, func(m *queryv1.JudgeServiceRegisterRequest) { m.Company = ptr("New Co"); m.GithubUrl = ptr("") })); err != nil {
+	if err := r.register(t, u, form(h, func(m *queryv1.JudgeServiceRegisterRequest) { m.Company = new("New Co"); m.GithubUrl = new("") })); err != nil {
 		t.Fatal(err)
 	}
 	var phone, company, title, linkedin, github, shirt *string
@@ -266,7 +266,7 @@ func TestRegisteringStartsUnapprovedAndWithAPendingApplication(t *testing.T) {
 	r := newRig(t)
 	h, u := r.edition(t, "pending"), r.user(t, "applicant")
 	if err := r.register(t, u, form(h, func(m *queryv1.JudgeServiceRegisterRequest) {
-		m.DietaryRestrictions, m.LinkedinUrl, m.GithubUrl = nil, ptr(""), nil
+		m.DietaryRestrictions, m.LinkedinUrl, m.GithubUrl = nil, new(""), nil
 	})); err != nil {
 		t.Fatal(err)
 	}
@@ -290,14 +290,14 @@ func TestAJudgeEditsTheirOwnApplicationWithoutTouchingApproval(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	h, u := r.edition(t, "edit", "Sports"), r.user(t, "judge")
-	if err := r.register(t, u, form(h, func(m *queryv1.JudgeServiceRegisterRequest) { m.Phone = ptr("404") })); err != nil {
+	if err := r.register(t, u, form(h, func(m *queryv1.JudgeServiceRegisterRequest) { m.Phone = new("404") })); err != nil {
 		t.Fatal(err)
 	}
 	r.exec(t, `UPDATE judge SET is_active = true`)
 	r.exec(t, `UPDATE judge_assignment SET status = 'approved'`)
 
 	err := r.updateApplication(t, u, edit(form(h, track("sports"), func(m *queryv1.JudgeServiceRegisterRequest) {
-		m.CanAttendInPerson, m.WhyJudge = ptr(false), "  New reason "
+		m.CanAttendInPerson, m.WhyJudge = new(false), "  New reason "
 	})))
 	if err != nil {
 		t.Fatal(err)
@@ -341,7 +341,7 @@ func TestEditsAreRefusedOnceTheEditionIsOver(t *testing.T) {
 	r.exec(t, `UPDATE hackathon SET status = 'completed' WHERE id = $1`, h)
 	rpctest.Refused(t, "update", r.updateApplication(t, u, edit(form(h))), connect.CodeInvalidArgument, "This hackathon is over, so applications can't be edited.")
 	r.exec(t, `UPDATE hackathon SET status = 'open', start_date = $2, end_date = $3 WHERE id = $1`, h, time.Now().Add(-3*day), time.Now().Add(-day))
-	_, err := r.as(u).SetMyAttendance(t.Context(), connect.NewRequest(&queryv1.JudgeServiceSetMyAttendanceRequest{HackathonId: h, CanAttendInPerson: ptr(true)}))
+	_, err := r.as(u).SetMyAttendance(t.Context(), connect.NewRequest(&queryv1.JudgeServiceSetMyAttendanceRequest{HackathonId: h, CanAttendInPerson: new(true)}))
 	rpctest.Refused(t, "attendance", err, connect.CodeInvalidArgument, "This hackathon is over, so applications can't be edited.")
 	var can *bool
 	r.scan(t, `SELECT can_attend_in_person FROM judge`)(&can)
@@ -355,7 +355,7 @@ func TestAJudgeSavesJustTheInPersonAnswer(t *testing.T) {
 	r := newRig(t)
 	h, u := r.edition(t, "attendance"), r.user(t, "judge")
 	r.rostered(t, u, h, true)
-	res, err := r.as(u).SetMyAttendance(t.Context(), connect.NewRequest(&queryv1.JudgeServiceSetMyAttendanceRequest{HackathonId: h, CanAttendInPerson: ptr(true)}))
+	res, err := r.as(u).SetMyAttendance(t.Context(), connect.NewRequest(&queryv1.JudgeServiceSetMyAttendanceRequest{HackathonId: h, CanAttendInPerson: new(true)}))
 	if err != nil || !res.Msg.Success {
 		t.Fatalf("set: %v, %v", res, err)
 	}
@@ -371,7 +371,7 @@ func TestSettingTheAnswerWithNoJudgeRowIsNotFound(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	h, u := r.edition(t, "attendance-none"), r.user(t, "stranger")
-	_, err := r.as(u).SetMyAttendance(t.Context(), connect.NewRequest(&queryv1.JudgeServiceSetMyAttendanceRequest{HackathonId: h, CanAttendInPerson: ptr(false)}))
+	_, err := r.as(u).SetMyAttendance(t.Context(), connect.NewRequest(&queryv1.JudgeServiceSetMyAttendanceRequest{HackathonId: h, CanAttendInPerson: new(false)}))
 	rpctest.Refused(t, "attendance", err, connect.CodeNotFound, "You have not applied to judge this hackathon.")
 }
 
@@ -390,7 +390,7 @@ func TestTheSavedApplicationPrefillsTheEditForm(t *testing.T) {
 		t.Fatalf("before applying: %+v", got)
 	}
 	if err := r.register(t, u, form(h, track("sports"), func(m *queryv1.JudgeServiceRegisterRequest) {
-		m.Company, m.DietaryRestrictions = ptr("Analytical Engines"), []string{"vegan"}
+		m.Company, m.DietaryRestrictions = new("Analytical Engines"), []string{"vegan"}
 	})); err != nil {
 		t.Fatal(err)
 	}
@@ -405,7 +405,7 @@ func TestMyApplicationsListsEveryApplicationAndEveryRowAnOrganizerAdded(t *testi
 	t.Parallel()
 	r := newRig(t)
 	applied, added, u := r.edition(t, "applied"), r.edition(t, "added"), r.user(t, "judge")
-	if err := r.register(t, u, form(applied, func(m *queryv1.JudgeServiceRegisterRequest) { m.CanAttendInPerson = ptr(false) })); err != nil {
+	if err := r.register(t, u, form(applied, func(m *queryv1.JudgeServiceRegisterRequest) { m.CanAttendInPerson = new(false) })); err != nil {
 		t.Fatal(err)
 	}
 	r.rostered(t, u, added, true)

@@ -263,7 +263,7 @@ func (s *Service) ListUnlinkedPayments(ctx context.Context, req *connect.Request
 	}
 	var pattern *string
 	if search != "" {
-		pattern = ptr("%" + escapeLike.Replace(search) + "%")
+		pattern = new("%" + escapeLike.Replace(search) + "%")
 	}
 
 	rows, err := s.q.StripeUnlinkedPayments(ctx, dbq.StripeUnlinkedPaymentsParams{Pattern: pattern, RowLimit: limit, RowOffset: offset})

@@ -168,7 +168,7 @@ func TestAssignJudgesRunsCPSATWhenTheServerHasItAndTakesItsAssignments(t *testin
 		}})
 	}
 
-	res, err := r.assign(t, ptr(int32(30)))
+	res, err := r.assign(t, new(int32(30)))
 	if err != nil {
 		t.Fatal(err)
 	}

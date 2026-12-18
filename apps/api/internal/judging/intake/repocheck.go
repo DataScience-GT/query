@@ -181,7 +181,7 @@ func parseRepoURL(raw string) (repoRef, bool) {
 		return repoRef{}, false
 	}
 	var segments []string
-	for _, s := range strings.Split(u.Pathname(), "/") {
+	for s := range strings.SplitSeq(u.Pathname(), "/") {
 		if s != "" {
 			segments = append(segments, s)
 		}
@@ -442,7 +442,7 @@ func (g *githubClient) checkEntry(ctx context.Context, refs []repoRef, deadline 
 // was when it began.
 func settle(found repoFound, deadline time.Time, grace int32) repoResult {
 	if len(found.refs) == 0 {
-		return repoResult{repoOne: repoOne{outcome: OutcomeNoRepo}, repos: []RepoPart{}}
+		return repoResult{outcome: OutcomeNoRepo, repos: []RepoPart{}}
 	}
 	done := make([]repoOne, len(found.done))
 	for i, one := range found.done {
@@ -503,7 +503,7 @@ func settle(found repoFound, deadline time.Time, grace int32) repoResult {
 		}
 		return repoResult{repoOne: one, repos: repos, repoGaps: repoGaps}
 	}
-	return repoResult{repoOne: repoOne{outcome: OutcomeError, ref: &found.refs[0]}, repos: repos, repoGaps: repoGaps}
+	return repoResult{outcome: OutcomeError, ref: &found.refs[0], repos: repos, repoGaps: repoGaps}
 }
 
 // checkState is a judging_repo_check row less its ids.

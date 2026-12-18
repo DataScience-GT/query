@@ -317,7 +317,7 @@ func TestGoldenMoves(t *testing.T) {
 	for _, file := range goldenFiles(t) {
 		for i, c := range loadGolden(t, file).Moves {
 			req := MoveRequest{
-				Grid:                Grid{Slots: c.Request.Slots, SameGap: c.Request.SameGap, CrossGap: c.Request.CrossGap},
+				Slots: c.Request.Slots, SameGap: c.Request.SameGap, CrossGap: c.Request.CrossGap,
 				SponsorChallengeIDs: map[string]bool{},
 				Booked:              placementsOf(c.Request.Booked),
 				Task:                c.Request.Task,

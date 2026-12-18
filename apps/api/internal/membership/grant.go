@@ -95,7 +95,7 @@ func grant(ctx context.Context, q *dbq.Queries, g Grant, now time.Time) error {
 		if ok, err := claim(); err != nil || !ok {
 			return err
 		}
-		return q.StampBootcamp(ctx, dbq.StampBootcampParams{ID: existing.ID, BootcampTerm: ptr(CurrentTerm(now)), UpdatedAt: now})
+		return q.StampBootcamp(ctx, dbq.StampBootcampParams{ID: existing.ID, BootcampTerm: new(CurrentTerm(now)), UpdatedAt: now})
 	}
 
 	// A membership is one paid year or one paid semester. Renewing early extends
@@ -172,12 +172,10 @@ func term(now time.Time, plan Plan, heldUntil *time.Time) (start, end time.Time)
 // and a plain renewal leaves last semester's, which is what expires the access.
 func bootcampTerm(bought bool, now time.Time, current *string) *string {
 	if bought {
-		return ptr(CurrentTerm(now))
+		return new(CurrentTerm(now))
 	}
 	return current
 }
-
-func ptr[T any](v T) *T { return &v }
 
 // LinkOutcome is the result of a claim. Reason is empty when a payment was
 // linked, and else says why not: "no-email", "already-linked" or "no-payment".

@@ -192,8 +192,6 @@ func (r *rig) balance(scanner, participantID string) *queryv1.PointsServiceBalan
 
 func newUUID(r *rig) string { return scan[string](r, `SELECT gen_random_uuid()::text`) }
 
-func ptr[T any](v T) *T { return &v }
-
 // violations are the messages of the buf.validate.Violations detail of err, in
 // order: what the client reads for a request that broke a rule.
 func violations(err error) []string {

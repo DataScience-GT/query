@@ -200,16 +200,14 @@ func TestAVerificationTokenIsUsedOnce(t *testing.T) {
 	var wins, mu = 0, sync.Mutex{}
 	var wg sync.WaitGroup
 	for range 8 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			res, err := r.c.UseVerificationToken(ctx, connect.NewRequest(&queryv1.AuthServiceUseVerificationTokenRequest{Identifier: "a@x.test", Token: "hash"}))
 			if err == nil && res.Msg.Token != nil {
 				mu.Lock()
 				wins++
 				mu.Unlock()
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	if wins != 1 {

@@ -426,7 +426,7 @@ func (l *qwinListing) seed(challenge string) {
 // list is the projects the judge sees with nothing hidden or filtered to their room.
 func (w *qwinWorld) list(req *queryv1.JudgingDeskServiceProjectsRequest) []*queryv1.JudgingDeskServiceProjectItem {
 	w.t.Helper()
-	req.HackathonId, req.InMyRoomOnly, req.HideJudged = w.hack, ptr(false), ptr(false)
+	req.HackathonId, req.InMyRoomOnly, req.HideJudged = w.hack, new(false), new(false)
 	got, err := qwinMsg(w.caller.Projects(w.t.Context(), connect.NewRequest(req)))
 	if err != nil {
 		w.t.Fatal(err)
@@ -484,7 +484,7 @@ func TestQwinProjectsOpenProjectsInTheJudgesQueueOrder(t *testing.T) {
 		l := newQwinListing(t)
 		l.seed(l.general)
 
-		got := l.list(&queryv1.JudgingDeskServiceProjectsRequest{Sort: ptr("title")})
+		got := l.list(&queryv1.JudgingDeskServiceProjectsRequest{Sort: new("title")})
 
 		if titles := qwinOf(qwinOpen(got), qwinTitle); !slices.Equal(titles, qwinOpenTitles) {
 			t.Errorf("got %v", titles)
@@ -713,7 +713,7 @@ func TestQwinStartGradingTheHoldStartsWhenAProjectIsOpened(t *testing.T) {
 			// the draft is submitted for the judge when it is due.
 			passed := time.Now().Add(-5 * time.Second).Truncate(time.Millisecond)
 			w, entry, _ := presenting(t, minutesAgo(10), passed)
-			w.draft(draftOf{judge: w.judge, entry: entry, challenge: w.sponsor, revision: 2, deadline: ptr(minutesAhead(2))})
+			w.draft(draftOf{judge: w.judge, entry: entry, challenge: w.sponsor, revision: 2, deadline: new(minutesAhead(2))})
 
 			got, err := w.startAt(w.caller, entry, &w.sponsor)
 
@@ -746,7 +746,7 @@ func TestQwinStartGradingTheHoldStartsWhenAProjectIsOpened(t *testing.T) {
 		user, judge := w.checkedInJudge("alan")
 		second := w.as(user)
 
-		listed, err := qwinMsg(second.Projects(t.Context(), connect.NewRequest(&queryv1.JudgingDeskServiceProjectsRequest{HackathonId: w.hack, InMyRoomOnly: ptr(false)})))
+		listed, err := qwinMsg(second.Projects(t.Context(), connect.NewRequest(&queryv1.JudgingDeskServiceProjectsRequest{HackathonId: w.hack, InMyRoomOnly: new(false)})))
 		if err != nil {
 			t.Fatal(err)
 		}

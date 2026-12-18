@@ -16,7 +16,7 @@ import (
 func TestUniqueAddresses(t *testing.T) {
 	t.Parallel()
 	got := judging.UniqueAddresses([]judging.MemberAddress{
-		{Listed: "ada@devpost.example", Account: ptr("ada@gatech.edu")},
+		{Listed: "ada@devpost.example", Account: new("ada@gatech.edu")},
 		{Listed: "grace@devpost.example"},
 	})
 	if want := []string{"ada@gatech.edu", "grace@devpost.example"}; !slices.Equal(got, want) {
@@ -26,7 +26,7 @@ func TestUniqueAddresses(t *testing.T) {
 	got = judging.UniqueAddresses([]judging.MemberAddress{
 		{Listed: "Ada@Example.com"},
 		{Listed: "ada@example.com "},
-		{Listed: "other@example.com", Account: ptr("ada@example.com")},
+		{Listed: "other@example.com", Account: new("ada@example.com")},
 	})
 	if want := []string{"Ada@Example.com"}; !slices.Equal(got, want) {
 		t.Errorf("sends one message per address regardless of case or project: got %v", got)

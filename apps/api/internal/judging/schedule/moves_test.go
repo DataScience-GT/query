@@ -12,12 +12,12 @@ import (
 // slot 2 and to General at slot 5; "b" holds g1 at slots 0-1.
 func baseMove() MoveRequest {
 	return MoveRequest{
-		Grid: Grid{Slots: 8, SameGap: 1, CrossGap: 2},
+		Slots: 8, SameGap: 1, CrossGap: 2,
 		Rooms: []MoveRoom{
-			{ID: "g1", ChallengeID: "general", BuildingID: ptr("ENG")},
-			{ID: "g2", ChallengeID: "general", BuildingID: ptr("ENG")},
-			{ID: "g3", ChallengeID: "general", BuildingID: ptr("HEC")},
-			{ID: "m1", ChallengeID: "mongo", BuildingID: ptr("HEC")},
+			{ID: "g1", ChallengeID: "general", BuildingID: new("ENG")},
+			{ID: "g2", ChallengeID: "general", BuildingID: new("ENG")},
+			{ID: "g3", ChallengeID: "general", BuildingID: new("HEC")},
+			{ID: "m1", ChallengeID: "mongo", BuildingID: new("HEC")},
 		},
 		SponsorChallengeIDs: map[string]bool{"mongo": true},
 		Booked: []Placement{

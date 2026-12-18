@@ -23,8 +23,6 @@ var (
 	lastTerm = "1999-fall"
 )
 
-func ptr[T any](v T) *T { return &v }
-
 // rig is the bootcamp service behind the real mux, over a fresh database.
 type rig struct {
 	pool *pgxpool.Pool

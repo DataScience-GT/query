@@ -95,8 +95,6 @@ func (k *kit) purchase(hackathon string, participantID *string, total int, voide
 
 func (k *kit) count(sql string, args ...any) int { return queryOne[int](k, sql, args...) }
 
-func ptr[T any](v T) *T { return &v }
-
 // code is the connect code of err, or 0 when it is nil.
 func code(err error) connect.Code {
 	if err == nil {
@@ -107,8 +105,7 @@ func code(err error) connect.Code {
 
 // message is what the client of a refusal reads.
 func message(err error) string {
-	var ce *connect.Error
-	if errors.As(err, &ce) {
+	if ce, ok := errors.AsType[*connect.Error](err); ok {
 		return ce.Message()
 	}
 	return ""

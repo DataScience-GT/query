@@ -120,7 +120,7 @@ func TestComposingStoresTheMessageTrimmed(t *testing.T) {
 	a := newAnnounced(t)
 	req := a.compose("interested")
 	req.Subject, req.Heading, req.Body = "  Hello  ", "\tHeading\n", " Body "
-	req.CtaLabel, req.CtaUrl = ptr(" Apply "), ptr("https://datasciencegt.org/hacklytics")
+	req.CtaLabel, req.CtaUrl = new(" Apply "), new("https://datasciencegt.org/hacklytics")
 	res, err := a.create(t, req)
 	if err != nil {
 		t.Fatal(err)
@@ -148,10 +148,10 @@ func TestComposingChecksTheMessage(t *testing.T) {
 		}, []string{"Too big: expected string to have <=200 characters"}},
 		{"a long body", func(r *queryv1.HackathonContentServiceCreateAnnouncementRequest) { r.Body = strings.Repeat("b", 5001) }, []string{"Too big: expected string to have <=5000 characters"}},
 		{"a long label", func(r *queryv1.HackathonContentServiceCreateAnnouncementRequest) {
-			r.CtaLabel, r.CtaUrl = ptr(strings.Repeat("l", 61)), ptr("https://example.com")
+			r.CtaLabel, r.CtaUrl = new(strings.Repeat("l", 61)), new("https://example.com")
 		}, []string{"Too big: expected string to have <=60 characters"}},
 		{"a link that does not parse", func(r *queryv1.HackathonContentServiceCreateAnnouncementRequest) {
-			r.CtaLabel, r.CtaUrl = ptr("Open"), ptr("not a url")
+			r.CtaLabel, r.CtaUrl = new("Open"), new("not a url")
 		}, []string{"Invalid URL", "The button link must start with http:// or https://"}},
 	}
 	for _, tc := range tests {
@@ -168,9 +168,9 @@ func TestComposingRefusesHalfAButton(t *testing.T) {
 	t.Parallel()
 	a := newAnnounced(t)
 	for name, change := range map[string]func(*queryv1.HackathonContentServiceCreateAnnouncementRequest){
-		"a label only": func(r *queryv1.HackathonContentServiceCreateAnnouncementRequest) { r.CtaLabel = ptr("Apply now") },
+		"a label only": func(r *queryv1.HackathonContentServiceCreateAnnouncementRequest) { r.CtaLabel = new("Apply now") },
 		"a link only": func(r *queryv1.HackathonContentServiceCreateAnnouncementRequest) {
-			r.CtaUrl = ptr("https://example.com")
+			r.CtaUrl = new("https://example.com")
 		},
 	} {
 		req := a.compose("interested")
@@ -190,7 +190,7 @@ func TestComposingRefusesAButtonLinkThatIsNotAWebAddress(t *testing.T) {
 	a := newAnnounced(t)
 	for _, url := range []string{"mailto:team@example.com", "data:text/html,hello"} {
 		req := a.compose("interested")
-		req.CtaLabel, req.CtaUrl = ptr("Open"), ptr(url)
+		req.CtaLabel, req.CtaUrl = new("Open"), new(url)
 		_, err := a.create(t, req)
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s: got %v, want invalid_argument", url, err)
@@ -476,7 +476,7 @@ func TestInAppOnlyWritesRecipientsAlreadyDeliveredAndSendsNothing(t *testing.T) 
 	t.Parallel()
 	a := newAnnounced(t)
 	req := a.compose("interested")
-	req.InAppOnly = ptr(true)
+	req.InAppOnly = new(true)
 	res, err := a.create(t, req)
 	if err != nil {
 		t.Fatal(err)
@@ -517,7 +517,7 @@ func TestListAnnouncementsCountsHowFarEachGot(t *testing.T) {
 	t.Parallel()
 	a := newAnnounced(t)
 	inApp := a.compose("interested")
-	inApp.InAppOnly, inApp.Subject = ptr(true), "In app"
+	inApp.InAppOnly, inApp.Subject = new(true), "In app"
 	if _, err := a.create(t, inApp); err != nil {
 		t.Fatal(err)
 	}
@@ -568,7 +568,7 @@ func TestListForMeReturnsTheMessageAndNothingAboutTheSend(t *testing.T) {
 	t.Parallel()
 	a := newAnnounced(t)
 	req := a.compose("interested")
-	req.CtaLabel, req.CtaUrl = ptr("Apply now"), ptr("https://datasciencegt.org/hacklytics")
+	req.CtaLabel, req.CtaUrl = new("Apply now"), new("https://datasciencegt.org/hacklytics")
 	id, err := a.create(t, req)
 	if err != nil {
 		t.Fatal(err)
@@ -686,7 +686,7 @@ func TestSendTestToMeSendsToTheCallersOwnAddressOnlyThroughTheRealSend(t *testin
 	t.Parallel()
 	a := newAnnounced(t)
 	req := testMessage()
-	req.CtaLabel, req.CtaUrl = ptr("Apply now"), ptr("https://datasciencegt.org/hacklytics")
+	req.CtaLabel, req.CtaUrl = new("Apply now"), new("https://datasciencegt.org/hacklytics")
 	res, err := a.sendTest(t, "organiser", req)
 	if err != nil {
 		t.Fatal(err)
@@ -737,7 +737,7 @@ func TestSendTestToMeRefusesHalfAButtonAsTheRealSendDoes(t *testing.T) {
 	t.Parallel()
 	a := newAnnounced(t)
 	req := testMessage()
-	req.CtaLabel = ptr("Apply now")
+	req.CtaLabel = new("Apply now")
 	_, err := a.sendTest(t, "organiser", req)
 	rpctest.Refused(t, "label only", err, connect.CodeInvalidArgument, "A button needs both a label and a link, or neither.")
 	if len(a.mail.Sent()) != 0 {
@@ -827,8 +827,8 @@ func newJudged(t *testing.T) judged {
 	}
 	judge("null_waiting", a.hackathon, false, nil)
 	judge("null_approved", a.hackathon, true, nil)
-	judge("answered_yes", a.hackathon, true, ptr(true))
-	judge("answered_no", a.hackathon, false, ptr(false))
+	judge("answered_yes", a.hackathon, true, new(true))
+	judge("answered_no", a.hackathon, false, new(false))
 	rejected := judge("rejected_null", a.hackathon, false, nil)
 	judge("other_hack", other, true, nil)
 	a.exec(t, `INSERT INTO judge_assignment (judge_id, hackathon_id, status) VALUES ($1, $2, 'rejected')`, rejected, a.hackathon)

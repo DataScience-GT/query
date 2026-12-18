@@ -74,8 +74,8 @@ func loadBoard(ctx context.Context, db dbq.DBTX, hackathonID string, now time.Ti
 	}
 	for _, e := range evaluations {
 		b.evaluations = append(b.evaluations, schedule.BoardEvaluation{
-			Evaluation: judging.Evaluation{JudgeID: e.JudgeID, ChallengeID: e.ChallengeID, AppointmentID: e.AppointmentID, RatingsComplete: e.RatingsComplete},
-			EntryID:    e.EntryID,
+			JudgeID: e.JudgeID, ChallengeID: e.ChallengeID, AppointmentID: e.AppointmentID, RatingsComplete: e.RatingsComplete,
+			EntryID: e.EntryID,
 		})
 	}
 	for _, p := range presence {
@@ -418,7 +418,7 @@ func (s *Service) Get(ctx context.Context, req *connect.Request[queryv1.JudgingS
 		for _, a := range b.appointments {
 			if !a.removed(planned) {
 				live = append(live, schedule.ProgressAppointment{
-					Booked:          schedule.Booked{ID: a.ID, EntryID: a.EntryID, ChallengeID: a.ChallengeID, StartsAt: a.StartsAt, DeadlineAt: a.DeadlineAt},
+					ID: a.ID, EntryID: a.EntryID, ChallengeID: a.ChallengeID, StartsAt: a.StartsAt, DeadlineAt: a.DeadlineAt,
 					AssignedJudgeID: a.AssignedJudgeID,
 				})
 			}
@@ -427,7 +427,7 @@ func (s *Service) Get(ctx context.Context, req *connect.Request[queryv1.JudgingS
 		for i, d := range j.drafts {
 			drafts[i] = schedule.ProgressDraft{
 				EntryID: d.EntryID, ChallengeID: d.ChallengeID, AppointmentID: d.AppointmentID,
-				Draft: schedule.Draft{JudgeID: d.JudgeID, UpdatedAt: d.UpdatedAt, DeadlineAt: d.DeadlineAt},
+				JudgeID: d.JudgeID, UpdatedAt: d.UpdatedAt, DeadlineAt: d.DeadlineAt,
 			}
 		}
 		progress = schedule.JudgeProgressByID(live, b.evaluations, drafts, b.rootIDOf, now, &judging.SlotMinutes{SetupMinutes: b.schedule.SetupMinutes, JudgingMinutes: b.schedule.JudgingMinutes})

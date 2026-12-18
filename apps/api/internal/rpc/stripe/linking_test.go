@@ -28,8 +28,6 @@ func autoReq() *connect.Request[queryv1.StripeServiceAttemptAutoLinkRequest] {
 	return connect.NewRequest(&queryv1.StripeServiceAttemptAutoLinkRequest{})
 }
 
-func str(s string) *string { return &s }
-
 // violations are the messages of the buf.validate.Violations detail of err.
 func violations(err error) []string {
 	var ce *connect.Error
@@ -333,7 +331,7 @@ func TestAdminLinksAnUnlinkedPaymentAndMakesTheUserAMember(t *testing.T) {
 	r.user(t, "target", "target1@example.test", "User target")
 	paid := r.payment(t, "ok1", "payer-ok1@example.test", 2500, nil)
 
-	res, err := r.as(admin).LinkPaymentToUser(t.Context(), linkPaymentReq(paid, str("target"), nil))
+	res, err := r.as(admin).LinkPaymentToUser(t.Context(), linkPaymentReq(paid, new("target"), nil))
 	if err != nil || !res.Msg.Success || res.Msg.UserEmail != "target1@example.test" {
 		t.Fatalf("link = %v, %v", res, err)
 	}
@@ -379,7 +377,7 @@ func TestAdminResolvesTheTargetByEmailIgnoringCase(t *testing.T) {
 	r.user(t, "target", "target2@example.test", "User target")
 	paid := r.payment(t, "email2", "payer@example.test", 3500, map[string]string{"plan": "annual", "bootcamp": "true"})
 
-	res, err := r.as(admin).LinkPaymentToUser(t.Context(), linkPaymentReq(paid, nil, str(" TARGET2@EXAMPLE.TEST ")))
+	res, err := r.as(admin).LinkPaymentToUser(t.Context(), linkPaymentReq(paid, nil, new(" TARGET2@EXAMPLE.TEST ")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -398,13 +396,13 @@ func TestAdminLinkRefusesWhatCannotBeLinked(t *testing.T) {
 	r.user(t, "first", "first@example.test", "User first")
 	r.user(t, "second", "second@example.test", "User second")
 	link := func(paymentID string, userID string) error {
-		_, err := r.as(admin).LinkPaymentToUser(t.Context(), linkPaymentReq(paymentID, str(userID), nil))
+		_, err := r.as(admin).LinkPaymentToUser(t.Context(), linkPaymentReq(paymentID, new(userID), nil))
 		return err
 	}
 
 	// An unknown email.
 	paid := r.payment(t, "noemail", "payer@example.test", 2500, nil)
-	_, err := r.as(admin).LinkPaymentToUser(t.Context(), linkPaymentReq(paid, nil, str("nobody@example.test")))
+	_, err := r.as(admin).LinkPaymentToUser(t.Context(), linkPaymentReq(paid, nil, new("nobody@example.test")))
 	refused(t, "unknown email", err, connect.CodeNotFound, "No account has that email. They need to sign in to the portal once first.")
 	refused(t, "unknown id", link(paid, "nobody"), connect.CodeNotFound, "No account has that email. They need to sign in to the portal once first.")
 	if r.linkedTo(t, paid) != "" {
@@ -460,19 +458,19 @@ func TestAdminLinkChecksItsInput(t *testing.T) {
 		want []string
 	}{
 		{"neither", linkPaymentReq(paid, nil, nil), []string{"Give either a user id or an email."}},
-		{"both", linkPaymentReq(paid, str("u"), str("a@example.test")), []string{"Give either a user id or an email."}},
-		{"a blank email", linkPaymentReq(paid, nil, str("   ")), []string{"Invalid email address"}},
-		{"a bad email", linkPaymentReq(paid, nil, str("nope")), []string{"Invalid email address"}},
+		{"both", linkPaymentReq(paid, new("u"), new("a@example.test")), []string{"Give either a user id or an email."}},
+		{"a blank email", linkPaymentReq(paid, nil, new("   ")), []string{"Invalid email address"}},
+		{"a bad email", linkPaymentReq(paid, nil, new("nope")), []string{"Invalid email address"}},
 	} {
 		_, err := r.as(admin).LinkPaymentToUser(t.Context(), c.req)
 		if connect.CodeOf(err) != connect.CodeInvalidArgument || !slices.Equal(violations(err), c.want) {
 			t.Errorf("%s: err = %v, violations %q", c.name, err, violations(err))
 		}
 	}
-	if _, err := r.as(admin).LinkPaymentToUser(t.Context(), linkPaymentReq("not-a-uuid", str("u"), nil)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := r.as(admin).LinkPaymentToUser(t.Context(), linkPaymentReq("not-a-uuid", new("u"), nil)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("a payment id that is not a uuid: err = %v", err)
 	}
-	if _, err := r.as(admin).LinkPaymentToUser(t.Context(), linkPaymentReq(paid, str(""), nil)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := r.as(admin).LinkPaymentToUser(t.Context(), linkPaymentReq(paid, new(""), nil)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("an empty user id: err = %v", err)
 	}
 }
@@ -484,7 +482,7 @@ func TestOnlyAnAdminLinksAPaymentOrListsThem(t *testing.T) {
 	r.user(t, "target", "target@example.test", "User target")
 	paid := r.payment(t, "na7", "payer@example.test", 2500, nil)
 
-	_, err := r.as("nobody").LinkPaymentToUser(t.Context(), linkPaymentReq(paid, str("target"), nil))
+	_, err := r.as("nobody").LinkPaymentToUser(t.Context(), linkPaymentReq(paid, new("target"), nil))
 	refused(t, "link", err, connect.CodePermissionDenied, "Admin access required")
 	_, err = r.as("nobody").ListUnlinkedPayments(t.Context(), connect.NewRequest(&queryv1.StripeServiceListUnlinkedPaymentsRequest{}))
 	refused(t, "list", err, connect.CodePermissionDenied, "Admin access required")
@@ -498,7 +496,7 @@ func TestOnlyAnAdminLinksAPaymentOrListsThem(t *testing.T) {
 	if _, err := r.as("tester").ListUnlinkedPayments(t.Context(), connect.NewRequest(&queryv1.StripeServiceListUnlinkedPaymentsRequest{})); err != nil {
 		t.Errorf("list as a bug tester: %v", err)
 	}
-	_, err = r.as("tester").LinkPaymentToUser(t.Context(), linkPaymentReq(paid, str("target"), nil))
+	_, err = r.as("tester").LinkPaymentToUser(t.Context(), linkPaymentReq(paid, new("target"), nil))
 	refused(t, "link as a bug tester", err, connect.CodePermissionDenied, "Bug testers have read-only access. Ask an admin to make this change.")
 }
 
@@ -512,7 +510,7 @@ func TestAdminListsOnlyPaidUnlinkedPaymentsWithTheirEntitlement(t *testing.T) {
 	junk := r.payment(t, "l-junk", shared, 100, nil)
 	r.paymentWith(t, "l-unpaid", shared, "unpaid", 2500, nil)
 	done := r.payment(t, "l-done", shared, 2500, nil)
-	if _, err := r.as(admin).LinkPaymentToUser(t.Context(), linkPaymentReq(done, str("target"), nil)); err != nil {
+	if _, err := r.as(admin).LinkPaymentToUser(t.Context(), linkPaymentReq(done, new("target"), nil)); err != nil {
 		t.Fatal(err)
 	}
 

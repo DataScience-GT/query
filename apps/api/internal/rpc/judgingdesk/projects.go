@@ -127,7 +127,7 @@ func (s *Service) Projects(ctx context.Context, req *connect.Request[queryv1.Jud
 	prizeID := cmp.Or(m.GetChallengeId(), challenge.ID)
 	find := dbq.DeskEntriesParams{ChallengeID: prizeID, HackathonID: hackathonID}
 	if search != "" {
-		find.Search = ptr(points.LikeEscape(search))
+		find.Search = new(points.LikeEscape(search))
 	}
 	entries, err := q.DeskEntries(ctx, find)
 	if err != nil {
@@ -192,7 +192,7 @@ func (s *Service) Projects(ctx context.Context, req *connect.Request[queryv1.Jud
 	drafted := map[string]bool{}
 	heldDrafts := make([]grade.EntryDraft, len(drafts))
 	for i, d := range drafts {
-		heldDrafts[i] = grade.EntryDraft{EntryID: d.EntryID, Draft: grade.Draft{JudgeID: d.JudgeID, UpdatedAt: d.UpdatedAt, DeadlineAt: d.DeadlineAt}}
+		heldDrafts[i] = grade.EntryDraft{EntryID: d.EntryID, JudgeID: d.JudgeID, UpdatedAt: d.UpdatedAt, DeadlineAt: d.DeadlineAt}
 		if d.JudgeID == judge.JudgeID && d.Revision > 0 {
 			drafted[d.EntryID] = true
 		}

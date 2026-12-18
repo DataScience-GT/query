@@ -54,7 +54,7 @@ func fakeCPSAT(script, problemFile string) {
 		_ = runs.Close()
 	}
 	directives, _ := os.ReadFile(script) //nolint:gosec // G304: a test's path.
-	for _, line := range strings.Split(string(directives), "\n") {
+	for line := range strings.SplitSeq(string(directives), "\n") {
 		word, rest, _ := strings.Cut(strings.TrimSpace(line), " ")
 		switch word {
 		case "stderr":
@@ -112,7 +112,7 @@ func startsOf(t *testing.T, script string) [][]string {
 		t.Fatal(err)
 	}
 	var starts [][]string
-	for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
+	for line := range strings.SplitSeq(strings.TrimSpace(string(raw)), "\n") {
 		var args []string
 		if err := json.Unmarshal([]byte(line), &args); err != nil {
 			t.Fatal(err)

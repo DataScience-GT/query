@@ -79,7 +79,7 @@ func TestMyClaim(t *testing.T) {
 			r.member(other, "Mate", "mate"+string(rune('a'+i))+"@example.test", nil)
 		}
 		r.member(r.entry("Not Ada", 1), "Grace", "grace@gatech.edu", nil)
-		r.member(r.entry("Taken", 1), "Ada", "ada@gatech.edu", ptr("someone"))
+		r.member(r.entry("Taken", 1), "Ada", "ada@gatech.edu", new("someone"))
 		pulled := r.entry("Pulled", 1)
 		r.member(pulled, "Ada", "ada@gatech.edu", nil)
 		r.exec(`UPDATE judging_entry SET deleted_at = now() WHERE id = $1`, pulled)
@@ -101,7 +101,7 @@ func TestMyClaim(t *testing.T) {
 		r.hacker("ada")
 		entry, own := r.holds("ada", "Tide Pool")
 		r.member(entry, "Grace", "grace@example.test", nil)
-		r.exec(`UPDATE judging_entry_member SET invited_by_id = 'ada' WHERE id = $1`, r.member(entry, "Lin", "lin@example.test", ptr("lin")))
+		r.exec(`UPDATE judging_entry_member SET invited_by_id = 'ada' WHERE id = $1`, r.member(entry, "Lin", "lin@example.test", new("lin")))
 		r.config("itinerary_published = true")
 
 		got, err := r.myClaim("ada")
@@ -230,7 +230,7 @@ func TestClaimByEmail(t *testing.T) {
 		r := newRig(t)
 		r.hacker("ada")
 		r.hacker("grace")
-		held := r.member(r.entry("Taken", 1), "Ada", "ada@gatech.edu", ptr("grace"))
+		held := r.member(r.entry("Taken", 1), "Ada", "ada@gatech.edu", new("grace"))
 		_, err := r.claimByEmail("ada", held)
 		refused(t, "taken", err, connect.CodeAlreadyExists, "Someone has already claimed this place. If that was not you, tell an organizer.")
 
@@ -249,7 +249,7 @@ func TestPreviewClaim(t *testing.T) {
 		r.hacker("ada")
 		entry = r.entry("Tide Pool", 2)
 		place = r.member(entry, "Grace", "grace@example.test", nil)
-		r.member(entry, "Lin", "lin@example.test", ptr("lin"))
+		r.member(entry, "Lin", "lin@example.test", new("lin"))
 		r.claimLink(place, token(1), time.Hour)
 		return r, entry, place
 	}
@@ -537,7 +537,7 @@ func TestInvite(t *testing.T) {
 
 	t.Run("refuses someone already on the team, and a team already four", func(t *testing.T) {
 		r, entry := setup(t)
-		r.member(entry, "Grace", "grace@gatech.edu", ptr("grace"))
+		r.member(entry, "Grace", "grace@gatech.edu", new("grace"))
 		_, err := r.invite("ada", "grace@gatech.edu")
 		refused(t, "already on the team", err, connect.CodeAlreadyExists, "They are already on your team.")
 

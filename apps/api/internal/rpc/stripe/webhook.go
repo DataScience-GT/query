@@ -92,7 +92,7 @@ func (s stripeID) optional() *string {
 	if s == "" {
 		return nil
 	}
-	return ptr(string(s))
+	return new(string(s))
 }
 
 // event is the part of a Stripe event the handler reads. The objects are read into
@@ -138,7 +138,7 @@ func metadataText(m map[string]string) *string {
 		return nil
 	}
 	text, _ := json.Marshal(m)
-	return ptr(string(text))
+	return new(string(text))
 }
 
 // ServeHTTP verifies the delivery and settles the payment it names.
@@ -247,7 +247,7 @@ func verified(body []byte, header, secret string, opts ...stripego.WebhookOption
 func entitlementForSession(s checkoutSession) *membership.Entitlement {
 	var amount *int32
 	if s.AmountTotal != nil {
-		amount = ptr(cents(*s.AmountTotal))
+		amount = new(cents(*s.AmountTotal))
 	}
 	return membership.EntitlementForPayment(metadataText(s.Metadata), amount)
 }
@@ -347,12 +347,12 @@ func (h *Webhook) settleSession(ctx context.Context, w http.ResponseWriter, sess
 		StripePaymentIntentID: session.PaymentIntent.optional(),
 		CustomerEmail:         customerEmail,
 		CustomerName:          customerName,
-		Currency:              ptr(cmp.Or(session.Currency, "usd")),
+		Currency:              new(cmp.Or(session.Currency, "usd")),
 		PaymentStatus:         session.PaymentStatus,
 		Metadata:              metadataText(session.Metadata),
 	}
 	if session.AmountTotal != nil {
-		row.AmountTotal = ptr(cents(*session.AmountTotal))
+		row.AmountTotal = new(cents(*session.AmountTotal))
 	}
 	if link {
 		now := h.stamp()
@@ -484,10 +484,10 @@ func (h *Webhook) settleIntent(ctx context.Context, pi paymentIntent) error {
 		StripeCustomerID:      pi.Customer.optional(),
 		StripePaymentIntentID: &pi.ID,
 		CustomerEmail:         customerEmail,
-		Currency:              ptr(cmp.Or(pi.Currency, "usd")),
+		Currency:              new(cmp.Or(pi.Currency, "usd")),
 		Metadata:              metadataText(pi.Metadata),
 	}
-	row.AmountTotal = ptr(cents(pi.Amount))
+	row.AmountTotal = new(cents(pi.Amount))
 	if target != nil {
 		now := h.stamp()
 		row.CustomerName, row.LinkedUserID, row.LinkedAt = target.Name, &target.ID, &now

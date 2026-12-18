@@ -142,7 +142,7 @@ func TestMyLeaderboardShowsFirstNameAndInitialAndWhereTheCallerStands(t *testing
 		t.Errorf("other hackers' ids or surnames reached the board: %s", text)
 	}
 
-	if top := board(users[3], ptr(int32(1))); len(top.Entries) != 1 || top.Entries[0].Name != "First1 L." || top.Me.Rank != 4 || top.Ranked != 4 {
+	if top := board(users[3], new(int32(1))); len(top.Entries) != 1 || top.Entries[0].Name != "First1 L." || top.Me.Rank != 4 || top.Ranked != 4 {
 		t.Errorf("limited = %v", top)
 	}
 	// Only arrivals are ranked, so somebody not yet checked in has no place.

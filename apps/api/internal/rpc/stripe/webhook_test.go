@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -82,9 +83,7 @@ func sess(id, status string, amount int, more map[string]any) map[string]any {
 		"customer_details": map[string]any{"email": "Buyer@Example.test", "name": "Ada Lovelace", "phone": "+14045550100"},
 		"metadata":         map[string]any{"userId": "u1", "bootcamp": "false", "plan": "annual"},
 	}
-	for k, v := range more {
-		s[k] = v
-	}
+	maps.Copy(s, more)
 	return s
 }
 
@@ -462,9 +461,7 @@ func TestPaymentIntentSucceededRecordsAndGrants(t *testing.T) {
 	w.user(t, "u1", "u1@example.test", "Buzz Member")
 	pi := func(id string, amount int, metadata map[string]any, more map[string]any) string {
 		o := map[string]any{"id": id, "object": "payment_intent", "amount": amount, "currency": "usd", "customer": map[string]any{"id": "cus_9"}, "metadata": metadata}
-		for k, v := range more {
-			o[k] = v
-		}
+		maps.Copy(o, more)
 		return event("payment_intent.succeeded", o)
 	}
 

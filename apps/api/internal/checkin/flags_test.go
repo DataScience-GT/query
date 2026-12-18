@@ -159,8 +159,7 @@ func (f *floor) refusal() error {
 		Event:       points.Event{ID: f.second, Name: "Full Sail Fireside", Type: "workshop", Start: at, End: at.Add(time.Hour)},
 		Participant: points.ParticipantRef{ID: f.participant, Name: "Ada Lovelace"}, Method: points.MethodCode, ActorID: f.userID,
 	})
-	var rb *points.RuleBreak
-	if !errors.As(err, &rb) {
+	if _, ok := errors.AsType[*points.RuleBreak](err); !ok {
 		f.t.Fatalf("the rules did not refuse: %v", err)
 	}
 	return err
@@ -257,19 +256,19 @@ func TestEntriesForFlags(t *testing.T) {
 			t.Errorf("got %v, want %v", slices.Sorted(maps.Keys(got)), slices.Sorted(maps.Keys(want)))
 		}
 	}
-	team1, team2 := ptr("team-1"), ptr("team-2")
+	team1, team2 := new("team-1"), new("team-2")
 
 	t.Run("puts a hacker's flag on their team's portal entry", func(t *testing.T) {
 		got := checkin.EntriesForFlags([]checkin.FlagTarget{flag("f1", team1)}, []checkin.PortalEntryLink{
-			{EntryID: "e-team", TeamID: team1, SubmittedByID: ptr("part-cap")},
-			{EntryID: "e-other", TeamID: team2, SubmittedByID: ptr("part-x")},
+			{EntryID: "e-team", TeamID: team1, SubmittedByID: new("part-cap")},
+			{EntryID: "e-other", TeamID: team2, SubmittedByID: new("part-x")},
 		}, nil)
 		same(t, got["f1"], set("e-team"))
 	})
 	t.Run("matches a solo project by who filed it", func(t *testing.T) {
 		got := checkin.EntriesForFlags([]checkin.FlagTarget{flag("f1", nil)}, []checkin.PortalEntryLink{
-			{EntryID: "e-solo", SubmittedByID: ptr("part-f1")},
-			{EntryID: "e-not-me", SubmittedByID: ptr("part-other")},
+			{EntryID: "e-solo", SubmittedByID: new("part-f1")},
+			{EntryID: "e-not-me", SubmittedByID: new("part-other")},
 		}, nil)
 		same(t, got["f1"], set("e-solo"))
 	})
@@ -277,28 +276,28 @@ func TestEntriesForFlags(t *testing.T) {
 		// They filed it, then moved to team-2: only the team link counts for a
 		// project that has a team.
 		got := checkin.EntriesForFlags([]checkin.FlagTarget{flag("f1", team2)}, []checkin.PortalEntryLink{
-			{EntryID: "e-team-1", TeamID: team1, SubmittedByID: ptr("part-f1")},
+			{EntryID: "e-team-1", TeamID: team1, SubmittedByID: new("part-f1")},
 		}, nil)
 		same(t, got["f1"], set())
 	})
 	t.Run("does not match teamless hackers to teamless projects by their missing team", func(t *testing.T) {
 		got := checkin.EntriesForFlags([]checkin.FlagTarget{flag("f1", nil)}, []checkin.PortalEntryLink{
-			{EntryID: "e-solo", SubmittedByID: ptr("part-other")},
+			{EntryID: "e-solo", SubmittedByID: new("part-other")},
 		}, nil)
 		same(t, got["f1"], set())
 	})
 	t.Run("matches a member by account, which covers Devpost entries and claimed teammates", func(t *testing.T) {
 		got := checkin.EntriesForFlags([]checkin.FlagTarget{flag("f1", nil)}, nil, []checkin.MemberEntryLink{
-			{EntryID: "e-devpost", UserID: ptr("user-f1")},
+			{EntryID: "e-devpost", UserID: new("user-f1")},
 			{EntryID: "e-unclaimed"},
-			{EntryID: "e-else", UserID: ptr("user-else")},
+			{EntryID: "e-else", UserID: new("user-else")},
 		})
 		same(t, got["f1"], set("e-devpost"))
 	})
 	t.Run("counts an entry once however many ways the hacker reaches it", func(t *testing.T) {
 		got := checkin.EntriesForFlags([]checkin.FlagTarget{flag("f1", team1)},
 			[]checkin.PortalEntryLink{{EntryID: "e1", TeamID: team1}},
-			[]checkin.MemberEntryLink{{EntryID: "e1", UserID: ptr("user-f1")}, {EntryID: "e2", UserID: ptr("user-f1")}})
+			[]checkin.MemberEntryLink{{EntryID: "e1", UserID: new("user-f1")}, {EntryID: "e2", UserID: new("user-f1")}})
 		same(t, got["f1"], set("e1", "e2"))
 	})
 	t.Run("gives every flag an answer, empty when it is on nobody's entry", func(t *testing.T) {

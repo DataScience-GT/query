@@ -53,7 +53,7 @@ func TestAnAdminAddsAJudgeByEmailInAnyCaseAndTheNameTheyGiveWins(t *testing.T) {
 	h, admin, u := r.edition(t, "create-email"), r.user(t, "admin", "admin"), r.user(t, "sponsor")
 	r.exec(t, `UPDATE "user" SET email = 'Sponsor@Example.com', name = 'Account Name' WHERE id = $1`, u)
 
-	got, err := r.create(t, admin, &queryv1.JudgeServiceCreateRequest{Email: ptr("  SPONSOR@example.COM "), HackathonId: h, Name: ptr("Dr. Sponsor")})
+	got, err := r.create(t, admin, &queryv1.JudgeServiceCreateRequest{Email: new("  SPONSOR@example.COM "), HackathonId: h, Name: new("Dr. Sponsor")})
 	if err != nil || got.UserId != u || got.GetName() != "Dr. Sponsor" || got.GetEmail() != "Sponsor@Example.com" {
 		t.Fatalf("create: %v, %v", got, err)
 	}
@@ -68,7 +68,7 @@ func TestAnIdWinsOverAnEmailAndABlankNameFallsBackToTheAccount(t *testing.T) {
 	h, admin, a, b := r.edition(t, "create-both"), r.user(t, "admin", "admin"), r.user(t, "first"), r.user(t, "second")
 	r.exec(t, `UPDATE "user" SET name = 'First Name' WHERE id = $1`, a)
 
-	got, err := r.create(t, admin, &queryv1.JudgeServiceCreateRequest{UserId: &a, Email: ptr(b + "@gatech.edu"), HackathonId: h, Name: ptr("")})
+	got, err := r.create(t, admin, &queryv1.JudgeServiceCreateRequest{UserId: &a, Email: new(b + "@gatech.edu"), HackathonId: h, Name: new("")})
 	if err != nil || got.UserId != a || got.GetName() != "First Name" {
 		t.Errorf("create: %v, %v", got, err)
 	}
@@ -79,9 +79,9 @@ func TestAddingAJudgeWhoHasNoAccountOrIsAlreadyOneIsRefused(t *testing.T) {
 	r := newRig(t)
 	h, admin, u := r.edition(t, "create-refused"), r.user(t, "admin", "admin"), r.user(t, "judge")
 
-	_, err := r.create(t, admin, &queryv1.JudgeServiceCreateRequest{Email: ptr("nobody@example.com"), HackathonId: h})
+	_, err := r.create(t, admin, &queryv1.JudgeServiceCreateRequest{Email: new("nobody@example.com"), HackathonId: h})
 	rpctest.Refused(t, "no account", err, connect.CodeNotFound, "No account uses that email. Ask them to sign in to the portal once, then add them.")
-	_, err = r.create(t, admin, &queryv1.JudgeServiceCreateRequest{UserId: ptr("nobody"), HackathonId: h})
+	_, err = r.create(t, admin, &queryv1.JudgeServiceCreateRequest{UserId: new("nobody"), HackathonId: h})
 	rpctest.Refused(t, "no user", err, connect.CodeNotFound, "User not found")
 
 	if _, err := r.create(t, admin, &queryv1.JudgeServiceCreateRequest{UserId: &u, HackathonId: h}); err != nil {
@@ -100,12 +100,12 @@ func TestAddingAJudgeNeedsTheirEmailOrId(t *testing.T) {
 	h, admin := r.edition(t, "create-input"), r.user(t, "admin", "admin")
 	for name, m := range map[string]*queryv1.JudgeServiceCreateRequest{
 		"neither":         {HackathonId: h},
-		"a blank email":   {Email: ptr("   "), HackathonId: h},
-		"a bad email":     {Email: ptr("not-an-email"), HackathonId: h},
-		"a long email":    {Email: ptr(strings.Repeat("a", 251) + "@b.co"), HackathonId: h},
-		"an empty id":     {UserId: ptr(""), HackathonId: h},
-		"a bad hackathon": {Email: ptr("a@b.co"), HackathonId: "nope"},
-		"a long name":     {Email: ptr("a@b.co"), HackathonId: h, Name: ptr(strings.Repeat("n", 256))},
+		"a blank email":   {Email: new("   "), HackathonId: h},
+		"a bad email":     {Email: new("not-an-email"), HackathonId: h},
+		"a long email":    {Email: new(strings.Repeat("a", 251) + "@b.co"), HackathonId: h},
+		"an empty id":     {UserId: new(""), HackathonId: h},
+		"a bad hackathon": {Email: new("a@b.co"), HackathonId: "nope"},
+		"a long name":     {Email: new("a@b.co"), HackathonId: h, Name: new(strings.Repeat("n", 256))},
 	} {
 		if _, err := r.create(t, admin, m); code(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s: %v", name, err)
@@ -115,7 +115,7 @@ func TestAddingAJudgeNeedsTheirEmailOrId(t *testing.T) {
 	if len(got) != 1 || got[0] != "Give the judge's email address." {
 		t.Errorf("neither: %v", got)
 	}
-	if got := violationsOf(t, r, admin, &queryv1.JudgeServiceCreateRequest{Email: ptr("not-an-email"), HackathonId: h}); len(got) != 1 || got[0] != "Invalid email address" {
+	if got := violationsOf(t, r, admin, &queryv1.JudgeServiceCreateRequest{Email: new("not-an-email"), HackathonId: h}); len(got) != 1 || got[0] != "Invalid email address" {
 		t.Errorf("bad email: %v", got)
 	}
 }

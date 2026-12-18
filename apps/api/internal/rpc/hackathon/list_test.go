@@ -81,7 +81,7 @@ func TestListFiltersByStatusForBothAudiences(t *testing.T) {
 	t.Parallel()
 	e := newEditions(t)
 	admin := e.staff("admin", "admin")
-	open, completed := proto.String("open"), proto.String("completed")
+	open, completed := new("open"), new("completed")
 	for _, c := range []struct {
 		as   string
 		in   *queryv1.HackathonServiceListRequest
@@ -101,7 +101,7 @@ func TestListNeverShowsAStaffOnlyStatusToThePublicEvenWhenAskedForIt(t *testing.
 	t.Parallel()
 	e := newEditions(t)
 	admin := e.staff("admin", "admin")
-	draft := proto.String("draft")
+	draft := new("draft")
 	if got := e.names(e.list("", &queryv1.HackathonServiceListRequest{Status: draft})); len(got) != 0 {
 		t.Errorf("public: %v", got)
 	}
@@ -117,14 +117,14 @@ func TestListUpcomingDropsEditionsThatAlreadyStarted(t *testing.T) {
 	t.Parallel()
 	e := newEditions(t)
 	admin := e.staff("admin", "admin")
-	up := proto.Bool(true)
+	up := new(true)
 	if got := e.names(e.list("", &queryv1.HackathonServiceListRequest{Upcoming: up})); !slices.Equal(got, []string{"other", "announced", "open"}) {
 		t.Errorf("public: %v", got)
 	}
 	if got := e.names(e.list(admin, &queryv1.HackathonServiceListRequest{Upcoming: up})); !slices.Equal(got, []string{"other", "announced", "hidden", "open", "draft"}) {
 		t.Errorf("staff: %v", got)
 	}
-	if got := e.names(e.list("", &queryv1.HackathonServiceListRequest{Upcoming: up, Status: proto.String("completed")})); len(got) != 0 {
+	if got := e.names(e.list("", &queryv1.HackathonServiceListRequest{Upcoming: up, Status: new("completed")})); len(got) != 0 {
 		t.Errorf("completed and upcoming: %v", got)
 	}
 }
@@ -161,7 +161,7 @@ func TestListPagesWithoutSplittingEditionsThatShareAStart(t *testing.T) {
 	want := map[string]int32{ids[0]: 1, ids[1]: 2}
 	var seen []string
 	for _, offset := range []int32{0, 1} {
-		items := call(t, r.as("").List, &queryv1.HackathonServiceListRequest{Limit: proto.Int32(1), Offset: proto.Int32(offset)}).Items
+		items := call(t, r.as("").List, &queryv1.HackathonServiceListRequest{Limit: proto.Int32(1), Offset: new(offset)}).Items
 		if len(items) != 1 || items[0].CurrentParticipants != want[items[0].Id] {
 			t.Fatalf("offset %d: %v", offset, items)
 		}
@@ -176,7 +176,7 @@ func TestListRefusesALimitOutsideOneToAHundred(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	for _, n := range []int32{0, 101} {
-		_, err := r.as("").List(t.Context(), connect.NewRequest(&queryv1.HackathonServiceListRequest{Limit: proto.Int32(n)}))
+		_, err := r.as("").List(t.Context(), connect.NewRequest(&queryv1.HackathonServiceListRequest{Limit: new(n)}))
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("limit %d: %v", n, err)
 		}

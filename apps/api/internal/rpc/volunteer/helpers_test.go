@@ -303,11 +303,8 @@ func violations(err error) []string {
 
 // code is the Connect code of err, or Unknown for an error that is not one.
 func code(err error) connect.Code {
-	var ce *connect.Error
-	if errors.As(err, &ce) {
+	if ce, ok := errors.AsType[*connect.Error](err); ok {
 		return ce.Code()
 	}
 	return connect.CodeUnknown
 }
-
-func ptr[T any](v T) *T { return &v }

@@ -17,7 +17,5 @@ func at(rfc3339 string) time.Time {
 	return t
 }
 
-func ptr[T any](v T) *T { return &v }
-
 // asConnect is errors.As for a *connect.Error.
 func asConnect(err error, target **connect.Error) bool { return errors.As(err, target) }

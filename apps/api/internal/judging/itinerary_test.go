@@ -22,14 +22,14 @@ func challenge(id string, edit func(*dbq.JudgingChallenge)) dbq.JudgingChallenge
 var itineraryChallenges = []dbq.JudgingChallenge{
 	challenge("general", func(c *dbq.JudgingChallenge) { c.Label, c.DisplayOrder = "General", 0 }),
 	challenge("mlh", func(c *dbq.JudgingChallenge) { c.Label, c.Mode, c.DisplayOrder = "MLH Challenges", "unscheduled", 2 }),
-	challenge("mongo", func(c *dbq.JudgingChallenge) { c.Label, c.ParentID = "Best use of MongoDB", ptr("mlh") }),
-	challenge("cloud", func(c *dbq.JudgingChallenge) { c.Label, c.ParentID = "Best use of Cloudflare", ptr("mlh") }),
+	challenge("mongo", func(c *dbq.JudgingChallenge) { c.Label, c.ParentID = "Best use of MongoDB", new("mlh") }),
+	challenge("cloud", func(c *dbq.JudgingChallenge) { c.Label, c.ParentID = "Best use of Cloudflare", new("mlh") }),
 	challenge("sponsor", func(c *dbq.JudgingChallenge) { c.Label, c.DisplayOrder = "Sponsor Prize", 1 }),
 	challenge("online", func(c *dbq.JudgingChallenge) { c.Label, c.Mode = "Online Judging", "remote" }),
 }
 
 func itineraryRoom(id string, edit func(*judging.ItineraryRoom)) judging.ItineraryRoom {
-	r := judging.ItineraryRoom{ID: id, ChallengeID: "general", Name: id, Kind: "room", Building: ptr("Klaus")}
+	r := judging.ItineraryRoom{ID: id, ChallengeID: "general", Name: id, Kind: "room", Building: new("Klaus")}
 	if edit != nil {
 		edit(&r)
 	}
@@ -72,9 +72,9 @@ func TestVisibleChallenges(t *testing.T) {
 func TestEvaluationsForAppointment(t *testing.T) {
 	t.Parallel()
 	evaluations := []judging.Evaluation{
-		rated("a", "general", ptr("s1"), true),
+		rated("a", "general", new("s1"), true),
 		rated("b", "general", nil, true),
-		rated("c", "general", ptr("s9"), true),
+		rated("c", "general", new("s9"), true),
 		rated("d", "sponsor", nil, true),
 	}
 	var judges []string
@@ -90,7 +90,7 @@ func TestBuildItinerary(t *testing.T) {
 	t.Parallel()
 	rooms := []judging.ItineraryRoom{
 		itineraryRoom("r1", func(r *judging.ItineraryRoom) { r.Name = "Room 1" }),
-		itineraryRoom("r2", func(r *judging.ItineraryRoom) { r.Name, r.ChallengeID, r.Building = "Room 2", "sponsor", ptr("CULC") }),
+		itineraryRoom("r2", func(r *judging.ItineraryRoom) { r.Name, r.ChallengeID, r.Building = "Room 2", "sponsor", new("CULC") }),
 		itineraryRoom("m1", func(r *judging.ItineraryRoom) {
 			r.Name, r.Kind, r.ChallengeID, r.DisplayOrder = "MLH Table", "table", "mlh", 1
 		}),
@@ -137,14 +137,14 @@ func TestBuildItinerary(t *testing.T) {
 	})
 
 	t.Run("marks a slot complete once its judges submit", func(t *testing.T) {
-		it := build(minute(12), rated("j1", "general", ptr("s1"), true))
+		it := build(minute(12), rated("j1", "general", new("s1"), true))
 		if it.Appointments[0].Status != judging.StatusComplete || it.Missed {
 			t.Errorf("got %+v", it)
 		}
 	})
 
 	t.Run("keeps a slot incomplete while an evaluation lacks a rating", func(t *testing.T) {
-		it := build(minute(12), rated("j1", "general", ptr("s1"), false))
+		it := build(minute(12), rated("j1", "general", new("s1"), false))
 		if it.Appointments[0].Status != judging.StatusIncomplete {
 			t.Errorf("got %+v", it)
 		}
@@ -154,7 +154,7 @@ func TestBuildItinerary(t *testing.T) {
 		pending := build(minute(5))
 		want := []judging.UnscheduledChallengeView{{
 			ChallengeID: "mlh", Challenge: "MLH Challenges", Children: []string{"Best use of MongoDB"},
-			Rooms: []judging.ItineraryRoomView{{Name: "MLH Booth", Kind: "room"}, {Name: "MLH Table", Kind: "table", Building: ptr("Klaus")}},
+			Rooms: []judging.ItineraryRoomView{{Name: "MLH Booth", Kind: "room"}, {Name: "MLH Table", Kind: "table", Building: new("Klaus")}},
 		}}
 		if !reflect.DeepEqual(pending.Unscheduled, want) {
 			t.Errorf("got %+v\nwant %+v", pending.Unscheduled, want)

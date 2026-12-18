@@ -33,7 +33,7 @@ func TestReadBalance(t *testing.T) {
 		}
 	})
 	t.Run("adds attendance, adjustments of either sign and unvoided purchases", func(t *testing.T) {
-		k.attended(event, ada, ptr(20), noon)
+		k.attended(event, ada, new(20), noon)
 		k.adjust(hackathon, ada, -30)
 		k.purchase(hackathon, &ada, 40, false)
 		k.purchase(hackathon, &ada, 500, true)
@@ -52,7 +52,7 @@ func TestBalancesFor(t *testing.T) {
 	cy, _ := k.participant(hackathon, "approved", "Cy", "Young")
 	away, _ := k.participant(other, "checked_in", "Al", "Away")
 	event := k.event(hackathon, "Lunch", "meal", noon, time.Hour, 10)
-	k.attended(event, ada, ptr(10), noon)
+	k.attended(event, ada, new(10), noon)
 	k.attended(event, bo, nil, noon) // a null award predates points
 	k.adjust(hackathon, ada, 5)
 	k.adjust(hackathon, bo, -3)
@@ -131,7 +131,7 @@ func TestReadLedger(t *testing.T) {
 	ada, _ := k.participant(hackathon, "checked_in", "Ada", "Lovelace")
 	event := k.event(hackathon, "Lunch", "meal", noon, time.Hour, 10)
 	other := k.event(hackathon, "Dinner", "meal", noon.Add(5*time.Hour), time.Hour, 10)
-	k.attended(event, ada, ptr(10), noon)
+	k.attended(event, ada, new(10), noon)
 	k.attended(other, ada, nil, noon.Add(5*time.Hour))
 	k.adjust(hackathon, ada, 25)
 	k.adjust(hackathon, ada, -10)

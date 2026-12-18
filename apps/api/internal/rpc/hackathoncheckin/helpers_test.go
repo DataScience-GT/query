@@ -305,5 +305,3 @@ func violations(err error) []string {
 	}
 	return messages
 }
-
-func ptr[T any](v T) *T { return &v }

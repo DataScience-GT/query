@@ -3,6 +3,7 @@ package schedule
 
 import (
 	"encoding/json"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -63,9 +64,7 @@ func bridgeSolution() map[string]any {
 // with is solution with the keys in over set; a nil value removes the key.
 func with(solution map[string]any, over map[string]any) map[string]any {
 	out := map[string]any{}
-	for k, v := range solution {
-		out[k] = v
-	}
+	maps.Copy(out, solution)
 	for k, v := range over {
 		if v == nil {
 			delete(out, k)
@@ -202,7 +201,7 @@ func TestReadCPSATSolution(t *testing.T) {
 var bridgeJudges = []JudgeInput{
 	{ID: "m1", Kind: judging.KindMember, ChallengeIDs: []string{"general", "sp1"}},
 	{ID: "m2", Kind: judging.KindMember, ChallengeIDs: []string{"general", "sp1"}},
-	{ID: "gs", Kind: judging.KindGuest, ChallengeIDs: []string{"sp1"}, RoomID: ptr("s1")},
+	{ID: "gs", Kind: judging.KindGuest, ChallengeIDs: []string{"sp1"}, RoomID: new("s1")},
 }
 
 var judgedPlacements = []Placement{

@@ -124,7 +124,7 @@ func TestCreateRoom(t *testing.T) {
 		_, err := w.admin.CreateRoom(t.Context(), connect.NewRequest(&queryv1.JudgingAdminServiceCreateRoomRequest{HackathonId: w.h, Name: "Bad", ChallengeId: c.challenge}))
 		refused(t, name, err, connect.CodeInvalidArgument, c.message)
 	}
-	_, err = w.admin.CreateRoom(t.Context(), connect.NewRequest(&queryv1.JudgingAdminServiceCreateRoomRequest{HackathonId: w.h, Name: "Bad", ChallengeId: w.challenge, BuildingId: ptr(uuidOf(3))}))
+	_, err = w.admin.CreateRoom(t.Context(), connect.NewRequest(&queryv1.JudgingAdminServiceCreateRoomRequest{HackathonId: w.h, Name: "Bad", ChallengeId: w.challenge, BuildingId: new(uuidOf(3))}))
 	refused(t, "a building of another edition", err, connect.CodeInvalidArgument, "That building is not part of this hackathon.")
 }
 
@@ -145,7 +145,7 @@ func TestCreateTablesNumbersAHallAndFillsGaps(t *testing.T) {
 	}
 	// A range run again skips what is there and fills what is not, in number order.
 	w.exec(`DELETE FROM judging_room WHERE name = 'Table 3'`)
-	if res, err = w.tables(5, ptr(int32(1))); err != nil || !slices.Equal(res.Numbers, []int32{3}) {
+	if res, err = w.tables(5, new(int32(1))); err != nil || !slices.Equal(res.Numbers, []int32{3}) {
 		t.Fatalf("gap run = %v, %v", res, err)
 	}
 	if got := w.roomNames(); !slices.Equal(got, []string{"Table 1", "Table 2", "Table 3", "Table 4", "Table 5", "Table 6", "Table 7"}) {
@@ -155,11 +155,11 @@ func TestCreateTablesNumbersAHallAndFillsGaps(t *testing.T) {
 		t.Errorf("kinds = %v", kinds)
 	}
 
-	_, err = w.tables(1, ptr(int32(2)))
+	_, err = w.tables(1, new(int32(2)))
 	refused(t, "one table that is there", err, connect.CodeAlreadyExists, "Table 2 is in that building already.")
-	_, err = w.tables(3, ptr(int32(1)))
+	_, err = w.tables(3, new(int32(1)))
 	refused(t, "a range that is there", err, connect.CodeAlreadyExists, "Table 1 to Table 3 are all in that building already.")
-	_, err = w.tables(2, ptr(int32(9999)))
+	_, err = w.tables(2, new(int32(9999)))
 	refused(t, "past the last number", err, connect.CodeInvalidArgument, "Table numbers stop at 9999. Start lower or add fewer tables.")
 }
 
@@ -177,7 +177,7 @@ func TestUpdateRoom(t *testing.T) {
 	}
 
 	t.Run("renames, and takes the room out of its building", func(t *testing.T) {
-		got, err := update(&queryv1.JudgingAdminServiceUpdateRoomRequest{RoomId: room.Id, Name: ptr(" Hall 1 "), Kind: ptr("table"), Building: &queryv1.JudgingAdminServiceUpdateRoomRequest_NoBuilding{}})
+		got, err := update(&queryv1.JudgingAdminServiceUpdateRoomRequest{RoomId: room.Id, Name: new(" Hall 1 "), Kind: new("table"), Building: &queryv1.JudgingAdminServiceUpdateRoomRequest_NoBuilding{}})
 		if err != nil || got.Room.Name != "Hall 1" || got.Room.Kind != "table" || got.Room.BuildingId != nil || got.ChallengeChanges {
 			t.Fatalf("got %v, %v", got, err)
 		}
@@ -190,7 +190,7 @@ func TestUpdateRoom(t *testing.T) {
 		}
 	})
 	t.Run("refuses a name that is taken in the building", func(t *testing.T) {
-		_, err := update(&queryv1.JudgingAdminServiceUpdateRoomRequest{RoomId: room.Id, Name: ptr("Room 2"), Building: &queryv1.JudgingAdminServiceUpdateRoomRequest_BuildingId{BuildingId: w.building}})
+		_, err := update(&queryv1.JudgingAdminServiceUpdateRoomRequest{RoomId: room.Id, Name: new("Room 2"), Building: &queryv1.JudgingAdminServiceUpdateRoomRequest_BuildingId{BuildingId: w.building}})
 		refused(t, "taken name", err, connect.CodeAlreadyExists, "An active room or table called Room 2 is already in that building. Pick another name.")
 	})
 	t.Run("retires a live link only when the room's name is typed", func(t *testing.T) {
@@ -200,7 +200,7 @@ func TestUpdateRoom(t *testing.T) {
 
 		_, err := update(&queryv1.JudgingAdminServiceUpdateRoomRequest{RoomId: other.Id, ChallengeId: &newChallenge})
 		refused(t, "no confirmation", err, connect.CodeFailedPrecondition, "Room 2 has a live QR link. Changing its challenge retires the link and signs its guest judges out; type Room 2 to confirm.")
-		got, err := update(&queryv1.JudgingAdminServiceUpdateRoomRequest{RoomId: other.Id, ChallengeId: &newChallenge, Confirmation: ptr(" Room 2 ")})
+		got, err := update(&queryv1.JudgingAdminServiceUpdateRoomRequest{RoomId: other.Id, ChallengeId: &newChallenge, Confirmation: new(" Room 2 ")})
 		if err != nil || !got.ChallengeChanges || got.SignedOut != 1 || got.Room.ChallengeId != newChallenge {
 			t.Fatalf("got %v, %v", got, err)
 		}
@@ -216,7 +216,7 @@ func TestUpdateRoom(t *testing.T) {
 		_, err := update(&queryv1.JudgingAdminServiceUpdateRoomRequest{RoomId: room.Id, Building: &queryv1.JudgingAdminServiceUpdateRoomRequest_BuildingId{BuildingId: w.building}})
 		refused(t, "move a scheduled room", err, connect.CodeFailedPrecondition, "Hall 1 has 1 scheduled presentation. Drop the schedule before moving the room to another building.")
 		w.exec(`UPDATE judging_room SET archived_at = now() WHERE id = $1`, other.Id)
-		_, err = update(&queryv1.JudgingAdminServiceUpdateRoomRequest{RoomId: other.Id, Name: ptr("x")})
+		_, err = update(&queryv1.JudgingAdminServiceUpdateRoomRequest{RoomId: other.Id, Name: new("x")})
 		refused(t, "edit an archived room", err, connect.CodeInvalidArgument, "Unarchive the room before editing it.")
 	})
 	t.Run("a room that is gone", func(t *testing.T) {

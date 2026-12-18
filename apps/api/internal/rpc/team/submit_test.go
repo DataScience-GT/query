@@ -19,7 +19,7 @@ func TestSubmitProjectFilesTheTeamsProjectAndMarksTheCaptainSubmitted(t *testing
 	h := newHacking(t, 20*hour)
 	req := entry(h.edition)
 	req.Technologies, req.Tracks, req.Challenges = []string{"Go", "SQL"}, []string{"Health"}, []string{"Best Data"}
-	req.IsCreateX, req.GithubUrl, req.DemoUrl, req.VideoUrl = ptr(true), ptr("https://github.com/team/repo"), ptr("https://demo.example"), ptr("")
+	req.IsCreateX, req.GithubUrl, req.DemoUrl, req.VideoUrl = new(true), new("https://github.com/team/repo"), new("https://demo.example"), new("")
 	got, err := h.submit(t, "captain", req)
 	if err != nil {
 		t.Fatal(err)
@@ -84,12 +84,12 @@ func TestAResubmitWithNoLinkKeepsTheLinkAlreadyFiled(t *testing.T) {
 	t.Parallel()
 	h := newHacking(t, 20*hour)
 	req := entry(h.edition)
-	req.DemoUrl = ptr("https://demo.example")
+	req.DemoUrl = new("https://demo.example")
 	if _, err := h.submit(t, "captain", req); err != nil {
 		t.Fatal(err)
 	}
 	req = entry(h.edition)
-	req.DemoUrl, req.GithubUrl = ptr(""), ptr("https://github.com/a/b")
+	req.DemoUrl, req.GithubUrl = new(""), new("https://github.com/a/b")
 	got, err := h.submit(t, "captain", req)
 	if err != nil {
 		t.Fatal(err)
@@ -189,7 +189,7 @@ func TestSubmitProjectRefusesATeamIDThatIsNotTheCallersToSubmitFor(t *testing.T)
 	req.TeamId = &h.team
 	_, err := h.submit(t, "solo", req)
 	rpctest.Refused(t, "someone else's team", err, connect.CodePermissionDenied, "Only the team captain can submit the project.")
-	req.TeamId = ptr("11111111-1111-4111-8111-111111111111")
+	req.TeamId = new("11111111-1111-4111-8111-111111111111")
 	_, err = h.submit(t, "solo", req)
 	rpctest.Refused(t, "a team that is not there", err, connect.CodeNotFound, "Team not found for this hackathon.")
 }
@@ -296,7 +296,7 @@ func TestSubmitProjectChecksTheForm(t *testing.T) {
 	invalid(t, "a blank name", with(func(r *queryv1.TeamServiceSubmitProjectRequest) { r.Name = "   " }), "Project name is required")
 	invalid(t, "a long name", with(func(r *queryv1.TeamServiceSubmitProjectRequest) { r.Name = strings.Repeat("n", 121) }), "Project name must be 120 characters or fewer")
 	invalid(t, "bad links", with(func(r *queryv1.TeamServiceSubmitProjectRequest) {
-		r.GithubUrl, r.VideoUrl = ptr("nope"), ptr("also nope")
+		r.GithubUrl, r.VideoUrl = new("nope"), new("also nope")
 	}), "Must be a valid URL", "Must be a valid URL")
 	for name, change := range map[string]func(*queryv1.TeamServiceSubmitProjectRequest){
 		"a long description": func(r *queryv1.TeamServiceSubmitProjectRequest) { r.Description = strings.Repeat("d", 5001) },
@@ -305,7 +305,7 @@ func TestSubmitProjectChecksTheForm(t *testing.T) {
 		"21 tracks":          func(r *queryv1.TeamServiceSubmitProjectRequest) { r.Tracks = make([]string, 21) },
 		"21 challenges":      func(r *queryv1.TeamServiceSubmitProjectRequest) { r.Challenges = make([]string, 21) },
 		"a bad edition":      func(r *queryv1.TeamServiceSubmitProjectRequest) { r.HackathonId = "nope" },
-		"a bad team":         func(r *queryv1.TeamServiceSubmitProjectRequest) { r.TeamId = ptr("nope") },
+		"a bad team":         func(r *queryv1.TeamServiceSubmitProjectRequest) { r.TeamId = new("nope") },
 	} {
 		if err := with(change); connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s: got %v, want invalid_argument", name, err)
@@ -313,12 +313,12 @@ func TestSubmitProjectChecksTheForm(t *testing.T) {
 	}
 	// A web link and an empty one are links; a link of any other scheme is not.
 	if err := with(func(r *queryv1.TeamServiceSubmitProjectRequest) {
-		r.GithubUrl, r.DemoUrl, r.VideoUrl = ptr("https://github.com/a/b"), ptr("http://demo.example/x"), ptr("")
+		r.GithubUrl, r.DemoUrl, r.VideoUrl = new("https://github.com/a/b"), new("http://demo.example/x"), new("")
 	}); err != nil {
 		t.Error(err)
 	}
 	for _, bad := range []string{"ftp://files.example/x", "javascript:alert(1)"} {
-		if err := with(func(r *queryv1.TeamServiceSubmitProjectRequest) { r.DemoUrl = ptr(bad) }); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		if err := with(func(r *queryv1.TeamServiceSubmitProjectRequest) { r.DemoUrl = new(bad) }); connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s: got %v, want invalid_argument", bad, err)
 		}
 	}

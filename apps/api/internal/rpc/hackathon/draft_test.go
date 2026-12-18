@@ -30,17 +30,17 @@ func TestADraftIsOneRowPerPersonAndEditionAndReadsBack(t *testing.T) {
 		t.Fatal("a draft before any save")
 	}
 
-	save(t, r, u, h, &queryv1.HackathonServiceDraftData{FirstName: proto.String("Ada"), WhyAttend: proto.String("To build."), Dietary: []string{"Vegan"}, NeedsHardware: proto.Bool(true)})
+	save(t, r, u, h, &queryv1.HackathonServiceDraftData{FirstName: new("Ada"), WhyAttend: new("To build."), Dietary: []string{"Vegan"}, NeedsHardware: new(true)})
 	first := draftOf(t, r, u, h)
-	if !proto.Equal(first.Data, &queryv1.HackathonServiceDraftData{FirstName: proto.String("Ada"), WhyAttend: proto.String("To build."), Dietary: []string{"Vegan"}, NeedsHardware: proto.Bool(true)}) {
+	if !proto.Equal(first.Data, &queryv1.HackathonServiceDraftData{FirstName: new("Ada"), WhyAttend: new("To build."), Dietary: []string{"Vegan"}, NeedsHardware: new(true)}) {
 		t.Errorf("got %v", first.Data)
 	}
 
 	time.Sleep(15 * time.Millisecond)
-	save(t, r, u, h, &queryv1.HackathonServiceDraftData{FirstName: proto.String("Ada"), LastName: proto.String("Lovelace")})
+	save(t, r, u, h, &queryv1.HackathonServiceDraftData{FirstName: new("Ada"), LastName: new("Lovelace")})
 	second := draftOf(t, r, u, h)
 	// Replaced whole, not merged: the earlier answers are gone.
-	if !proto.Equal(second.Data, &queryv1.HackathonServiceDraftData{FirstName: proto.String("Ada"), LastName: proto.String("Lovelace")}) {
+	if !proto.Equal(second.Data, &queryv1.HackathonServiceDraftData{FirstName: new("Ada"), LastName: new("Lovelace")}) {
 		t.Errorf("got %v", second.Data)
 	}
 	if !second.UpdatedAt.AsTime().After(first.UpdatedAt.AsTime()) {
@@ -57,7 +57,7 @@ func TestADraftIsStoredUnderTheFormsOwnKeysAndReadsBackWhatTheTypeScriptStored(t
 	t.Parallel()
 	r := newRig(t)
 	h, u := r.openEdition("keys"), r.user("a")
-	save(t, r, u, h, &queryv1.HackathonServiceDraftData{FirstName: proto.String("Ada"), IsGtStudent: proto.String("true"), Dietary: []string{"Vegan"}, NeedsHardware: proto.Bool(true), Excitement: proto.String("8")})
+	save(t, r, u, h, &queryv1.HackathonServiceDraftData{FirstName: new("Ada"), IsGtStudent: new("true"), Dietary: []string{"Vegan"}, NeedsHardware: new(true), Excitement: new("8")})
 	if got := r.id(`SELECT data::text FROM hackathon_application_draft WHERE hackathon_id = $1`, h); got != `{"dietary": ["Vegan"], "firstName": "Ada", "excitement": "8", "isGtStudent": "true", "needsHardware": true}` {
 		t.Errorf("stored %s", got)
 	}
@@ -76,7 +76,7 @@ func TestADraftIsKeptToTheirOwner(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	h := r.openEdition("private")
-	save(t, r, r.user("priv-a"), h, &queryv1.HackathonServiceDraftData{FirstName: proto.String("Ada")})
+	save(t, r, r.user("priv-a"), h, &queryv1.HackathonServiceDraftData{FirstName: new("Ada")})
 	if draftOf(t, r, r.user("priv-b"), h) != nil {
 		t.Error("another person's draft was read")
 	}
@@ -102,7 +102,7 @@ func TestADraftOverTheSizeCapIsRefused(t *testing.T) {
 	h, u := r.openEdition("size"), r.user("a")
 	// Every field inside its own length limit, in a character that costs three
 	// bytes, so the total is what trips.
-	wide := func(n int) *string { return proto.String(strings.Repeat("日", n)) }
+	wide := func(n int) *string { return new(strings.Repeat("日", n)) }
 	_, err := r.as(u).SaveMyDraft(t.Context(), connect.NewRequest(&queryv1.HackathonServiceSaveMyDraftRequest{HackathonId: h, Data: &queryv1.HackathonServiceDraftData{
 		WhyAttend: wide(2000), TechJourney: wide(2000), HelpfulFeedback: wide(2000), DreamBuild: wide(2000), AnythingElse: wide(2000),
 		School: wide(300), Major: wide(300), ResumeUrl: wide(500), LinkedinUrl: wide(500), GithubUrl: wide(500),
@@ -120,7 +120,7 @@ func TestADraftFieldOverItsOwnLimitIsRefused(t *testing.T) {
 	r := newRig(t)
 	h, u := r.openEdition("limit"), r.user("a")
 	_, err := r.as(u).SaveMyDraft(t.Context(), connect.NewRequest(&queryv1.HackathonServiceSaveMyDraftRequest{HackathonId: h,
-		Data: &queryv1.HackathonServiceDraftData{WhyAttend: proto.String(strings.Repeat("x", 2001))}}))
+		Data: &queryv1.HackathonServiceDraftData{WhyAttend: new(strings.Repeat("x", 2001))}}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("got %v", err)
 	}
@@ -131,12 +131,12 @@ func TestADraftIsRefusedOnceThePersonHasApplied(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	h, u := r.openEdition("applied"), r.user("a")
-	save(t, r, u, h, &queryv1.HackathonServiceDraftData{FirstName: proto.String("Ada")})
+	save(t, r, u, h, &queryv1.HackathonServiceDraftData{FirstName: new("Ada")})
 	call(t, r.as(u).Register, application(h))
 	if draftOf(t, r, u, h) != nil {
 		t.Error("the draft outlived the registration")
 	}
-	refused(t, "save", r.as(u).SaveMyDraft, &queryv1.HackathonServiceSaveMyDraftRequest{HackathonId: h, Data: &queryv1.HackathonServiceDraftData{FirstName: proto.String("Ada")}},
+	refused(t, "save", r.as(u).SaveMyDraft, &queryv1.HackathonServiceSaveMyDraftRequest{HackathonId: h, Data: &queryv1.HackathonServiceDraftData{FirstName: new("Ada")}},
 		connect.CodeInvalidArgument, "You are already registered for this hackathon")
 	if r.count(`SELECT count(*) FROM hackathon_application_draft`) != 0 {
 		t.Error("saved anyway")
@@ -150,10 +150,10 @@ func TestADraftIsRefusedWhenRegistrationIsNotOpen(t *testing.T) {
 	past := r.edition("past", "open", 7*day)
 	r.exec(`UPDATE hackathon SET registration_deadline = now() - interval '1 day' WHERE id = $1`, past)
 	for _, h := range []string{r.edition("closed", "closed", 7*day), past, r.edition("announced", "announced", 7*day)} {
-		refused(t, h, r.as(u).SaveMyDraft, &queryv1.HackathonServiceSaveMyDraftRequest{HackathonId: h, Data: &queryv1.HackathonServiceDraftData{FirstName: proto.String("Ada")}},
+		refused(t, h, r.as(u).SaveMyDraft, &queryv1.HackathonServiceSaveMyDraftRequest{HackathonId: h, Data: &queryv1.HackathonServiceDraftData{FirstName: new("Ada")}},
 			connect.CodeInvalidArgument, "Registration is not open for this hackathon")
 	}
-	refused(t, "unknown", r.as(u).SaveMyDraft, &queryv1.HackathonServiceSaveMyDraftRequest{HackathonId: unknown, Data: &queryv1.HackathonServiceDraftData{FirstName: proto.String("Ada")}},
+	refused(t, "unknown", r.as(u).SaveMyDraft, &queryv1.HackathonServiceSaveMyDraftRequest{HackathonId: unknown, Data: &queryv1.HackathonServiceDraftData{FirstName: new("Ada")}},
 		connect.CodeNotFound, "Hackathon not found")
 }
 
@@ -177,7 +177,7 @@ func TestSavesAreLimitedPerPerson(t *testing.T) {
 	ok := 0
 	var last error
 	for i := range 125 {
-		_, err := r.as(u).SaveMyDraft(t.Context(), connect.NewRequest(&queryv1.HackathonServiceSaveMyDraftRequest{HackathonId: h, Data: &queryv1.HackathonServiceDraftData{FirstName: proto.String("A" + string(rune('a'+i%26)))}}))
+		_, err := r.as(u).SaveMyDraft(t.Context(), connect.NewRequest(&queryv1.HackathonServiceSaveMyDraftRequest{HackathonId: h, Data: &queryv1.HackathonServiceDraftData{FirstName: new("A" + string(rune('a'+i%26)))}}))
 		if err == nil {
 			ok++
 		} else {
@@ -188,7 +188,7 @@ func TestSavesAreLimitedPerPerson(t *testing.T) {
 		t.Errorf("%d saved, last error %v", ok, last)
 	}
 	// Another person has a bucket of their own.
-	save(t, r, r.user("b"), h, &queryv1.HackathonServiceDraftData{FirstName: proto.String("Grace")})
+	save(t, r, r.user("b"), h, &queryv1.HackathonServiceDraftData{FirstName: new("Grace")})
 }
 
 // A reminder is not earned twice: an edit after the reminder keeps its stamp.
@@ -196,10 +196,10 @@ func TestSavingKeepsTheReminderStampOfTheDraft(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	h, u := r.openEdition("stamp"), r.user("a")
-	save(t, r, u, h, &queryv1.HackathonServiceDraftData{FirstName: proto.String("Ada")})
+	save(t, r, u, h, &queryv1.HackathonServiceDraftData{FirstName: new("Ada")})
 	r.exec(`UPDATE hackathon_application_draft SET reminder_sent_at = now() - interval '2 days' WHERE user_id = $1`, u)
 	stamped := r.id(`SELECT reminder_sent_at::text FROM hackathon_application_draft WHERE user_id = $1`, u)
-	save(t, r, u, h, &queryv1.HackathonServiceDraftData{FirstName: proto.String("Ada"), LastName: proto.String("L")})
+	save(t, r, u, h, &queryv1.HackathonServiceDraftData{FirstName: new("Ada"), LastName: new("L")})
 	if got := r.id(`SELECT reminder_sent_at::text FROM hackathon_application_draft WHERE user_id = $1`, u); got != stamped {
 		t.Errorf("the stamp moved from %s to %s", stamped, got)
 	}

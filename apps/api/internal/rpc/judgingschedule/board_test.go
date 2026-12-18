@@ -20,7 +20,7 @@ func TestGetShowsEachAppointmentsJudgeEachJudgesLoadAndWhereJudgesRunShort(t *te
 		id    string
 		judge *string
 		can   bool
-	}{{r.p1, nil, false}, {r.p2, ptr("Ada"), true}, {r.p3, nil, true}, {r.p4, ptr("Grace"), true}} {
+	}{{r.p1, nil, false}, {r.p2, new("Ada"), true}, {r.p3, nil, true}, {r.p4, new("Grace"), true}} {
 		a := appointment(t, board, want.id)
 		if (a.AssignedJudgeName == nil) != (want.judge == nil) || (want.judge != nil && *a.AssignedJudgeName != *want.judge) || a.CanAssignJudge != want.can {
 			t.Errorf("%s: judge %v, can assign %v; want %v, %v", want.id, a.AssignedJudgeName, a.CanAssignJudge, want.judge, want.can)
@@ -118,10 +118,10 @@ func TestGetTellsGradedGradingTakenOverAndNotStartedApartAndLeavesTheRestBlank(t
 	r.evaluate(r.bea, r.e2, r.general, &r.p2, true)
 
 	wantProgress(t, r.progress(t), map[string]*string{
-		r.p1: ptr("graded"),
-		r.p2: ptr("taken_over"),
+		r.p1: new("graded"),
+		r.p2: new("taken_over"),
 		// Nobody has begun it and Bea had 5 minutes.
-		r.p3: ptr("not_started"),
+		r.p3: new("not_started"),
 		// Not started yet.
 		r.p4: nil,
 	})
@@ -131,11 +131,11 @@ func TestGetTellsGradedGradingTakenOverAndNotStartedApartAndLeavesTheRestBlank(t
 	r.begun(r.bea, r.e3, r.general, &r.p3)
 	r.begun(r.bea, r.e2, r.general, &r.p2)
 	wantProgress(t, r.progress(t), map[string]*string{
-		r.p1: ptr("not_started"),
+		r.p1: new("not_started"),
 		// Ada's, with Bea's draft on it.
-		r.p2: ptr("taken_over"),
+		r.p2: new("taken_over"),
 		// Bea's own.
-		r.p3: ptr("grading"),
+		r.p3: new("grading"),
 	})
 }
 
@@ -146,7 +146,7 @@ func TestGetGivesTheAssignedJudgeFiveMinutesFromTheStartBeforeItFlagsThem(t *tes
 	r.startAt(r.p2, at("14:56"))
 	wantProgress(t, r.progress(t), map[string]*string{r.p2: nil})
 	r.startAt(r.p2, at("14:55"))
-	wantProgress(t, r.progress(t), map[string]*string{r.p2: ptr("not_started")})
+	wantProgress(t, r.progress(t), map[string]*string{r.p2: new("not_started")})
 }
 
 func TestGetDoesNotCountADraftLeftWithoutItsDeadlineOncePresentationIsOver(t *testing.T) {
@@ -161,12 +161,12 @@ func TestGetDoesNotCountADraftLeftWithoutItsDeadlineOncePresentationIsOver(t *te
 			VALUES ($1, $2, $3, $4, $5, '{}'::jsonb, '{}'::jsonb, $6, $7)`, r.hack, r.ada, r.e1, r.general, r.p1, deadline, at("13:58"))
 	}
 	draft(nil)
-	wantProgress(t, r.progress(t), map[string]*string{r.p1: ptr("not_started")})
+	wantProgress(t, r.progress(t), map[string]*string{r.p1: new("not_started")})
 
 	// Still carrying it: due, and about to be submitted for her. The edition is not
 	// open, so the board's own reconcile leaves it be.
-	draft(ptr(at("14:00")))
-	wantProgress(t, r.progress(t), map[string]*string{r.p1: ptr("grading")})
+	draft(new(at("14:00")))
+	wantProgress(t, r.progress(t), map[string]*string{r.p1: new("grading")})
 }
 
 func TestGetMatchesEvaluationsAndDraftsToThePresentationTheWayTheBoardDoes(t *testing.T) {
@@ -184,7 +184,7 @@ func TestGetMatchesEvaluationsAndDraftsToThePresentationTheWayTheBoardDoes(t *te
 	r.begun(r.bea, r.e2, r.general, &r.p3)
 	r.begun(r.bea, r.e1, r.general, nil)
 
-	wantProgress(t, r.progress(t), map[string]*string{r.p2: ptr("graded"), r.p3: ptr("graded")})
+	wantProgress(t, r.progress(t), map[string]*string{r.p2: new("graded"), r.p3: new("graded")})
 }
 
 func TestGetLeavesAPresentationWithNoJudgeOrWhoseProjectIsGoneBlank(t *testing.T) {

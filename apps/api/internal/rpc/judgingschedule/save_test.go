@@ -225,9 +225,9 @@ func TestSavePutsTheJudgesInTheCPSATProblemAndSavesTheAssignmentsCPSATChose(t *t
 // misses is a built-in solver that gives up without a proof.
 func misses(r *rig) func(schedule.PlanInputs) (schedule.SolverResult, error) {
 	return func(schedule.PlanInputs) (schedule.SolverResult, error) {
-		return schedule.SolverResult{PlanResult: schedule.PlanResult{Diagnostics: []schedule.PlanDiagnostic{
+		return schedule.SolverResult{Diagnostics: []schedule.PlanDiagnostic{
 			{Kind: schedule.DiagnosticUnplaced, EntryID: r.e1, ChallengeID: r.general},
-		}}}, nil
+		}}, nil
 	}
 }
 
@@ -285,9 +285,9 @@ func TestPreviewSaysNoBackupIsPossibleForAProofThatNoScheduleFits(t *testing.T) 
 	t.Parallel()
 	r := backupRig(t, withCPSAT)
 	r.svc.SetSolver(func(schedule.PlanInputs) (schedule.SolverResult, error) {
-		return schedule.SolverResult{PlanResult: schedule.PlanResult{Diagnostics: []schedule.PlanDiagnostic{
+		return schedule.SolverResult{Diagnostics: []schedule.PlanDiagnostic{
 			{Kind: schedule.DiagnosticCapacity, ChallengeID: r.general, Presentations: 9, Rooms: 2, Capacity: 4},
-		}}}, nil
+		}}, nil
 	})
 	built, err := r.preview(t, r.admin, r.window())
 	if err != nil {

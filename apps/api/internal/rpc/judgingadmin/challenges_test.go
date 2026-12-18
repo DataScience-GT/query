@@ -55,7 +55,7 @@ func TestCreateChallengeAddsALabelCollapsedAndInOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := w.create(&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "Best Hack", Mode: ptr("remote")})
+	second, err := w.create(&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "Best Hack", Mode: new("remote")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func TestCreateChallengeAddsALabelCollapsedAndInOrder(t *testing.T) {
 func TestCreateChallengeRefusals(t *testing.T) {
 	t.Parallel()
 	w := newChallengeWorld(t)
-	group, err := w.create(&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "Sponsors", IsGroup: ptr(true)})
+	group, err := w.create(&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "Sponsors", IsGroup: new(true)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,10 +84,10 @@ func TestCreateChallengeRefusals(t *testing.T) {
 		msg  string
 	}{
 		"a label that is there already, whatever its case": {&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "best  HACK"}, connect.CodeAlreadyExists, "A challenge called best  HACK already exists."},
-		"a group with a taken name":                        {&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "SPONSORS", IsGroup: ptr(true)}, connect.CodeAlreadyExists, "A group called SPONSORS already exists."},
-		"an import match on a challenge":                   {&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "Other", ImportLabelMatch: ptr("MLH")}, connect.CodeInvalidArgument, "Only a group collects imported labels."},
-		"a parent that is not a group":                     {&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "Other", ParentId: ptr(uuidOf(5))}, connect.CodeInvalidArgument, "That group is not part of this hackathon."},
-		"a group inside a group":                           {&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "Nested", IsGroup: ptr(true), ParentId: &group.Id}, connect.CodeInvalidArgument, "A group cannot sit inside another group."},
+		"a group with a taken name":                        {&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "SPONSORS", IsGroup: new(true)}, connect.CodeAlreadyExists, "A group called SPONSORS already exists."},
+		"an import match on a challenge":                   {&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "Other", ImportLabelMatch: new("MLH")}, connect.CodeInvalidArgument, "Only a group collects imported labels."},
+		"a parent that is not a group":                     {&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "Other", ParentId: new(uuidOf(5))}, connect.CodeInvalidArgument, "That group is not part of this hackathon."},
+		"a group inside a group":                           {&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "Nested", IsGroup: new(true), ParentId: &group.Id}, connect.CodeInvalidArgument, "A group cannot sit inside another group."},
 	} {
 		_, err := w.create(c.req)
 		refused(t, name, err, c.code, c.msg)
@@ -114,12 +114,12 @@ func TestUpdateChallenge(t *testing.T) {
 	t.Parallel()
 	w := newChallengeWorld(t)
 	w.config(w.h)
-	group, _ := w.create(&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "Sponsors", IsGroup: ptr(true), ImportLabelMatch: ptr("Sponsor")})
+	group, _ := w.create(&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "Sponsors", IsGroup: new(true), ImportLabelMatch: new("Sponsor")})
 	hack, _ := w.create(&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "Best Hack"})
 	other, _ := w.create(&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "Best Story"})
 
 	t.Run("renames without a trace in the audit trail", func(t *testing.T) {
-		got, err := w.update(&queryv1.JudgingAdminServiceUpdateChallengeRequest{ChallengeId: hack.Id, Label: ptr("  Best   Hack Ever ")})
+		got, err := w.update(&queryv1.JudgingAdminServiceUpdateChallengeRequest{ChallengeId: hack.Id, Label: new("  Best   Hack Ever ")})
 		if err != nil || got.Label != "Best Hack Ever" || got.Mode != "scheduled" {
 			t.Fatalf("got %v, %v", got, err)
 		}
@@ -128,7 +128,7 @@ func TestUpdateChallenge(t *testing.T) {
 		}
 	})
 	t.Run("refuses a name that is taken", func(t *testing.T) {
-		_, err := w.update(&queryv1.JudgingAdminServiceUpdateChallengeRequest{ChallengeId: hack.Id, Label: ptr("best story")})
+		_, err := w.update(&queryv1.JudgingAdminServiceUpdateChallengeRequest{ChallengeId: hack.Id, Label: new("best story")})
 		refused(t, "taken name", err, connect.CodeAlreadyExists, "A challenge called best story already exists.")
 	})
 	t.Run("moves a challenge into a group and out again, and audits the move", func(t *testing.T) {
@@ -146,11 +146,11 @@ func TestUpdateChallenge(t *testing.T) {
 		}
 	})
 	t.Run("clears an import match with an empty one, and only a group has one", func(t *testing.T) {
-		got, err := w.update(&queryv1.JudgingAdminServiceUpdateChallengeRequest{ChallengeId: group.Id, ImportLabelMatch: ptr(" ")})
+		got, err := w.update(&queryv1.JudgingAdminServiceUpdateChallengeRequest{ChallengeId: group.Id, ImportLabelMatch: new(" ")})
 		if err != nil || got.ImportLabelMatch != nil {
 			t.Fatalf("got %v, %v", got, err)
 		}
-		_, err = w.update(&queryv1.JudgingAdminServiceUpdateChallengeRequest{ChallengeId: other.Id, ImportLabelMatch: ptr("x")})
+		_, err = w.update(&queryv1.JudgingAdminServiceUpdateChallengeRequest{ChallengeId: other.Id, ImportLabelMatch: new("x")})
 		refused(t, "match on a challenge", err, connect.CodeInvalidArgument, "Only a group collects imported labels.")
 	})
 	t.Run("refuses to move a challenge a room judges directly into a group", func(t *testing.T) {
@@ -159,16 +159,16 @@ func TestUpdateChallenge(t *testing.T) {
 		refused(t, "move with a room", err, connect.CodeFailedPrecondition, "Room 9 judges Best Story directly. Point the room at the group or archive it before moving the challenge in.")
 	})
 	t.Run("a challenge that is gone", func(t *testing.T) {
-		_, err := w.update(&queryv1.JudgingAdminServiceUpdateChallengeRequest{ChallengeId: uuidOf(404), Label: ptr("x")})
+		_, err := w.update(&queryv1.JudgingAdminServiceUpdateChallengeRequest{ChallengeId: uuidOf(404), Label: new("x")})
 		refused(t, "missing", err, connect.CodeNotFound, "That challenge is gone. Refresh the list.")
 	})
 	t.Run("regrouping is fixed once a judge has scored, renaming is not", func(t *testing.T) {
 		w.exec(`INSERT INTO "user" (id, email) VALUES ('judge', 'judge@example.test')`)
 		entry := w.entry(w.h, "Scored")
 		w.evaluation(w.h, w.judge(w.h, "judge"), entry, hack.Id)
-		_, err := w.update(&queryv1.JudgingAdminServiceUpdateChallengeRequest{ChallengeId: hack.Id, Mode: ptr("remote")})
+		_, err := w.update(&queryv1.JudgingAdminServiceUpdateChallengeRequest{ChallengeId: hack.Id, Mode: new("remote")})
 		refusedWith(t, "regroup after scoring", err, connect.CodeFailedPrecondition, "Judges have started scoring")
-		if _, err := w.update(&queryv1.JudgingAdminServiceUpdateChallengeRequest{ChallengeId: hack.Id, Label: ptr("Best Hack Of All")}); err != nil {
+		if _, err := w.update(&queryv1.JudgingAdminServiceUpdateChallengeRequest{ChallengeId: hack.Id, Label: new("Best Hack Of All")}); err != nil {
 			t.Errorf("rename after scoring: %v", err)
 		}
 	})
@@ -178,7 +178,7 @@ func TestDeleteChallenge(t *testing.T) {
 	t.Parallel()
 	w := newChallengeWorld(t)
 	w.config(w.h)
-	group, _ := w.create(&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "Sponsors", IsGroup: ptr(true)})
+	group, _ := w.create(&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "Sponsors", IsGroup: new(true)})
 	hack, _ := w.create(&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "Best Hack", ParentId: &group.Id})
 
 	t.Run("says what still hangs on it", func(t *testing.T) {
@@ -210,7 +210,7 @@ func TestListChallengesCountsWhatHangsOnEach(t *testing.T) {
 	t.Parallel()
 	w := newChallengeWorld(t)
 	w.config(w.h)
-	group, _ := w.create(&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "Sponsors", IsGroup: ptr(true), Mode: ptr("unscheduled")})
+	group, _ := w.create(&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "Sponsors", IsGroup: new(true), Mode: new("unscheduled")})
 	hack, _ := w.create(&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "Best Hack", ParentId: &group.Id})
 	live, gone := w.entry(w.h, "Live"), w.entry(w.h, "Gone")
 	w.exec(`UPDATE judging_entry SET deleted_at = now() WHERE id = $1`, gone)
@@ -241,10 +241,10 @@ func TestSetEntryChallenges(t *testing.T) {
 	t.Parallel()
 	w := newChallengeWorld(t)
 	w.config(w.h)
-	group, _ := w.create(&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "Sponsors", IsGroup: ptr(true)})
+	group, _ := w.create(&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "Sponsors", IsGroup: new(true)})
 	hack, _ := w.create(&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "Best Hack", ParentId: &group.Id})
 	story, _ := w.create(&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "Best Story"})
-	general, _ := w.create(&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "General", IsGeneral: ptr(true)})
+	general, _ := w.create(&queryv1.JudgingAdminServiceCreateChallengeRequest{Label: "General", IsGeneral: new(true)})
 	entry := w.entry(w.h, "Tidewater")
 	set := func(ids ...string) (*queryv1.JudgingAdminServiceSetEntryChallengesResponse, error) {
 		res, err := w.admin.SetEntryChallenges(t.Context(), connect.NewRequest(&queryv1.JudgingAdminServiceSetEntryChallengesRequest{EntryId: entry, ChallengeIds: ids}))

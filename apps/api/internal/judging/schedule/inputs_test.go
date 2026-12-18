@@ -15,16 +15,16 @@ var challenges = []dbq.JudgingChallenge{
 	{ID: "general", Mode: "scheduled", IsGeneral: true},
 	{ID: "mongo", Mode: "scheduled"},
 	{ID: "mlh", Mode: "unscheduled"},
-	{ID: "mlh-ai", ParentID: ptr("mlh"), Mode: "scheduled"},
+	{ID: "mlh-ai", ParentID: new("mlh"), Mode: "scheduled"},
 	{ID: "remote", Mode: "remote"},
 }
 
 var sourceRooms = []dbq.JudgingRoom{
-	{ID: "r2", ChallengeID: "general", BuildingID: ptr("eng")},
-	{ID: "r1", ChallengeID: "general", BuildingID: ptr("eng")},
+	{ID: "r2", ChallengeID: "general", BuildingID: new("eng")},
+	{ID: "r1", ChallengeID: "general", BuildingID: new("eng")},
 	{ID: "r3", ChallengeID: "general"},
-	{ID: "r4", ChallengeID: "mongo", BuildingID: ptr("hec"), ArchivedAt: ptr(time.Now())},
-	{ID: "r5", ChallengeID: "mlh", BuildingID: ptr("hec")},
+	{ID: "r4", ChallengeID: "mongo", BuildingID: new("hec"), ArchivedAt: new(time.Now())},
+	{ID: "r5", ChallengeID: "mlh", BuildingID: new("hec")},
 }
 
 var memberships = []Membership{
@@ -77,8 +77,8 @@ func TestMakesOneTaskPerProjectAndScheduledChallengeSponsorsFlagged(t *testing.T
 func TestCountsAChallengeWhoseParentLinkLoopsAsUnscheduled(t *testing.T) {
 	t.Parallel()
 	loop := []dbq.JudgingChallenge{
-		{ID: "x", ParentID: ptr("y"), Mode: "scheduled"},
-		{ID: "y", ParentID: ptr("x"), Mode: "scheduled"},
+		{ID: "x", ParentID: new("y"), Mode: "scheduled"},
+		{ID: "y", ParentID: new("x"), Mode: "scheduled"},
 	}
 	if got := ScheduledChallengeIDs(loop); len(got) != 0 {
 		t.Errorf("got %v", got)

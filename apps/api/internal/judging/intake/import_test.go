@@ -59,10 +59,10 @@ func TestPlanImport(t *testing.T) {
 		if ce := refusalOf(ModeReplace, locked, nil); ce.Code() != connect.CodeInvalidArgument {
 			t.Errorf("code = %v, want InvalidArgument", ce.Code())
 		}
-		if ce := refusalOf(ModeReplace, locked, ptr("hacklytics 2027")); !strings.Contains(ce.Message(), "Type the hackathon name, Hacklytics 2027") {
+		if ce := refusalOf(ModeReplace, locked, new("hacklytics 2027")); !strings.Contains(ce.Message(), "Type the hackathon name, Hacklytics 2027") {
 			t.Errorf("message = %q", ce.Message())
 		}
-		got, err := PlanImport(ModeReplace, locked, ptr(" Hacklytics 2027 "), name)
+		got, err := PlanImport(ModeReplace, locked, new(" Hacklytics 2027 "), name)
 		if err != nil || got != (ImportPlan{Replace: true, RevokeAccess: true}) {
 			t.Errorf("got %+v, %v", got, err)
 		}
@@ -79,7 +79,7 @@ func TestPlanImport(t *testing.T) {
 		t.Run("replace is refused after "+c.why+", even with the name typed", func(t *testing.T) {
 			facts := c.facts
 			facts.InventoryLocked = true
-			ce := refusalOf(ModeReplace, facts, ptr(name))
+			ce := refusalOf(ModeReplace, facts, new(name))
 			if ce.Code() != connect.CodeFailedPrecondition || !strings.Contains(ce.Message(), c.message) {
 				t.Errorf("got %v %q", ce.Code(), ce.Message())
 			}
@@ -91,14 +91,14 @@ func TestPortalLabels(t *testing.T) {
 	t.Parallel()
 	t.Run("joins tracks, challenges and CreateX, without NONE or repeats", func(t *testing.T) {
 		got := PortalLabels(PortalProject{
-			Tracks: []string{"Healthcare", "NONE", " Finance "}, Challenges: []string{"MLH_MONGODB", "healthcare", ""}, IsCreateX: ptr(true),
+			Tracks: []string{"Healthcare", "NONE", " Finance "}, Challenges: []string{"MLH_MONGODB", "healthcare", ""}, IsCreateX: new(true),
 		})
 		if want := []string{"CreateX", "Finance", "Healthcare", "MLH_MONGODB"}; !slices.Equal(got, want) {
 			t.Errorf("got %q, want %q", got, want)
 		}
 	})
 	t.Run("is empty for a project that opted into nothing", func(t *testing.T) {
-		if got := PortalLabels(PortalProject{Challenges: []string{"none"}, IsCreateX: ptr(false)}); len(got) != 0 {
+		if got := PortalLabels(PortalProject{Challenges: []string{"none"}, IsCreateX: new(false)}); len(got) != 0 {
 			t.Errorf("got %q", got)
 		}
 	})
@@ -301,7 +301,7 @@ func TestPromoteSubmissions(t *testing.T) {
 			h, teamID, by, name, status, []string{"Healthcare", "NONE"}, extra)
 	}
 	// Bo already claimed a place on a Devpost project, so the team's entry lists Bo unlinked.
-	w.member(h, w.entry(h, "Claimed"), "bo@example.test", ptr("bo"))
+	w.member(h, w.entry(h, "Claimed"), "bo@example.test", new("bo"))
 	project("Team Project", "submitted", &team, &ada, "https://demo.example/#x")
 	project("Solo Project", "judging", nil, &cy, "")
 	project("A Draft", "draft", nil, &di, "")

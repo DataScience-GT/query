@@ -27,10 +27,10 @@ func metrics(t *testing.T, r *rig, as string, rng *string) (*queryv1.ClubEventSe
 func attended(t *testing.T, r *rig) (kickoff, info string) {
 	t.Helper()
 	now := time.Now()
-	kickoff, _ = r.event(t, seed{title: "Kickoff", date: now.Add(-3 * day), location: ptr("Klaus 1443"), cap: ptr(40)})
+	kickoff, _ = r.event(t, seed{title: "Kickoff", date: now.Add(-3 * day), location: new("Klaus 1443"), cap: new(40)})
 	info, _ = r.event(t, seed{title: "Info session", date: now.Add(-10 * day)})
 	r.event(t, seed{title: "Next week", date: now.Add(7 * day)})
-	r.event(t, seed{title: "Bootcamp week 1", date: now.Add(-2 * day), week: ptr(1), term: ptr("2026-fall"), bootcampOnly: true})
+	r.event(t, seed{title: "Bootcamp week 1", date: now.Add(-2 * day), week: new(1), term: new("2026-fall"), bootcampOnly: true})
 
 	r.member(t, "u1", true, nil)
 	r.exec(t, `UPDATE "user" SET name = 'ada99', email = 'ada@example.com' WHERE id = 'u1'`)
@@ -48,7 +48,7 @@ func TestAttendanceMetricsGivesAnAdminTheSummaryTheEventsAndThePeople(t *testing
 	r.admin(t, "admin_user", "admin")
 	kickoff, info := attended(t, r)
 
-	got, err := metrics(t, r, "admin_user", ptr("all"))
+	got, err := metrics(t, r, "admin_user", new("all"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,11 +132,11 @@ func TestAttendanceMetricsIsRefusedToAnyoneWhoIsNotFullStaff(t *testing.T) {
 	r.user(t, "member_user")
 	r.admin(t, "volunteer_user", "volunteer")
 
-	_, err := metrics(t, r, "member_user", ptr("term"))
+	_, err := metrics(t, r, "member_user", new("term"))
 	rpctest.Refused(t, "no staff row", err, connect.CodePermissionDenied, "Admin access required")
 	// A volunteer staffs the scanner on the same page but does not get the roster of
 	// everyone who ever attended.
-	_, err = metrics(t, r, "volunteer_user", ptr("term"))
+	_, err = metrics(t, r, "volunteer_user", new("term"))
 	rpctest.Refused(t, "volunteer", err, connect.CodePermissionDenied, "Admin access required")
 }
 
@@ -146,7 +146,7 @@ func TestAttendanceMetricsLetsAReadOnlyBugTesterRunIt(t *testing.T) {
 	r.admin(t, "tester", "bug_tester")
 	attended(t, r)
 
-	got, err := metrics(t, r, "tester", ptr("90d"))
+	got, err := metrics(t, r, "tester", new("90d"))
 	if err != nil || got.Summary.CheckIns != 4 {
 		t.Errorf("got %v, %v", got, err)
 	}
@@ -156,7 +156,7 @@ func TestAttendanceMetricsRejectsAnUnknownRange(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	r.admin(t, "admin_user", "admin")
-	_, err := metrics(t, r, "admin_user", ptr("forever"))
+	_, err := metrics(t, r, "admin_user", new("forever"))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("got %v, want invalid_argument", err)
 	}

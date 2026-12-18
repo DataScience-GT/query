@@ -192,8 +192,6 @@ func (r *rig) project(t *testing.T, hackathonID, name, status string, teamID, pa
 // cacheHas reports whether the cache holds key.
 func (r *rig) cacheHas(key string) (any, bool) { return cache.Get[any](r.cache, key) }
 
-func ptr[T any](v T) *T { return &v }
-
 // violations are the messages of the buf.validate.Violations detail of err.
 func violations(err error) []string {
 	var ce *connect.Error
