@@ -24,10 +24,19 @@ permissions:
 
 jobs:
   # Decides which job groups a PR touches so unrelated runners are skipped.
-  # Pushes to main/dev and edits to this workflow always run everything.
+  # Pushes to dev and edits to this workflow always run everything. A push to
+  # main that only merges a dev commit with the same tree, whose own push run on
+  # dev passed (a push run always runs every job), runs lint, typecheck and the
+  # build (the Hacklytics deploy needs its artifact) and skips the tests: they
+  # would re-test that exact tree on main's cold caches. A pull_request run does
+  # not count, since it runs only the changed areas. Any other push to main runs
+  # everything.
   changes:
     name: Changed areas
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
     outputs:
       web: ${{ steps.filter.outputs.web }}
       test: ${{ steps.filter.outputs.test }}
@@ -45,6 +54,10 @@ jobs:
         id: filter
         env:
           EVENT_NAME: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ github.ref }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
         run: |
           set_all() {
             {
@@ -55,6 +68,25 @@ jobs:
               echo "contract=true"
             } >> "$GITHUB_OUTPUT"
           }
+
+          if [ "$EVENT_NAME" = "push" ] && [ "$REF" = "refs/heads/main" ]; then
+            tree=$(gh api "repos/$REPO/commits/$SHA" --jq .commit.tree.sha)
+            merged=$(gh api "repos/$REPO/commits/$SHA" --jq '.parents[1].sha // ""')
+            if [ -n "$merged" ] &&
+              [ "$(gh api "repos/$REPO/commits/$merged" --jq .commit.tree.sha)" = "$tree" ] &&
+              [ "$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$merged&event=push&branch=dev&status=success" \
+                --jq "[.workflow_runs[] | select(.head_repository.full_name == \"$REPO\")] | length")" -gt 0 ]; then
+              echo "main is $merged's tree, whose full run on dev passed: build and deploy, no re-test"
+              {
+                echo "web=true"
+                echo "test=false"
+                echo "go=false"
+                echo "docker=false"
+                echo "contract=false"
+              } >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
 
           if [ "$EVENT_NAME" != "pull_request" ] || ! git rev-parse --verify HEAD^1 >/dev/null 2>&1; then
             set_all
@@ -758,6 +790,8 @@ jobs:
       # Lets this run ask GitHub for the OIDC token that the Google credential
       # below is exchanged for.
       id-token: write
+      # Publishes the deployed image to GitHub Packages (ghcr.io).
+      packages: write
     env:
       PROJECT: dsgt-website
       REGION: us-east4
@@ -766,6 +800,7 @@ jobs:
       # only invoker of this service, so nothing running as Go can call Go.
       RUNTIME_SA: query-backend@dsgt-website.iam.gserviceaccount.com
       IMAGE: us-east4-docker.pkg.dev/dsgt-website/query/backend:${{ github.sha }}
+      GHCR_IMAGE: ghcr.io/datascience-gt/query-backend
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -789,7 +824,10 @@ jobs:
       - name: Build and push the image
         run: |
           gcloud auth configure-docker us-east4-docker.pkg.dev --quiet
-          docker build --tag "$IMAGE" apps/api
+          docker build --tag "$IMAGE" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            apps/api
           docker push "$IMAGE"
 
       # The schema before the code, so the new service never starts on the old
@@ -867,3 +905,18 @@ jobs:
             --min-instances 0 --max-instances 10 --timeout 300 \
             --set-env-vars "$(join "${env_vars[@]}")" \
             --set-secrets "$(join "${secrets[@]}")"
+
+      # The same image, once it is live, as a GitHub Package: the Go server and
+      # queryctl, tagged with the commit and as latest. The source label above
+      # links the package to this repository. Nothing secret is in the image:
+      # configuration comes from the environment and Secret Manager at run time.
+      - name: Publish the image to GitHub Packages
+        env:
+          ACTOR: ${{ github.actor }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          for tag in "$GITHUB_SHA" latest; do
+            docker tag "$IMAGE" "$GHCR_IMAGE:$tag"
+            docker push "$GHCR_IMAGE:$tag"
+          done
