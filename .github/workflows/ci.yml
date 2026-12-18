@@ -25,16 +25,18 @@ permissions:
 jobs:
   # Decides which job groups a PR touches so unrelated runners are skipped.
   # Pushes to dev and edits to this workflow always run everything. A push to
-  # main that only merges a dev commit which already passed verify, with the
-  # same tree, runs lint, typecheck and the build (the Hacklytics deploy needs
-  # its artifact) and skips the tests: they would re-test that exact tree on
-  # main's cold caches. Any other push to main runs everything.
+  # main that only merges a dev commit with the same tree, whose own push run on
+  # dev passed (a push run always runs every job), runs lint, typecheck and the
+  # build (the Hacklytics deploy needs its artifact) and skips the tests: they
+  # would re-test that exact tree on main's cold caches. A pull_request run does
+  # not count, since it runs only the changed areas. Any other push to main runs
+  # everything.
   changes:
     name: Changed areas
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: read
-      checks: read
     outputs:
       web: ${{ steps.filter.outputs.web }}
       test: ${{ steps.filter.outputs.test }}
@@ -72,9 +74,9 @@ jobs:
             merged=$(gh api "repos/$REPO/commits/$SHA" --jq '.parents[1].sha // ""')
             if [ -n "$merged" ] &&
               [ "$(gh api "repos/$REPO/commits/$merged" --jq .commit.tree.sha)" = "$tree" ] &&
-              [ "$(gh api "repos/$REPO/commits/$merged/check-runs?check_name=Lint,%20typecheck,%20test,%20build" \
-                --jq '[.check_runs[] | select(.conclusion == "success" and .app.slug == "github-actions")] | length')" -gt 0 ]; then
-              echo "main is $merged's tree, which passed verify: build and deploy, no re-test"
+              [ "$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$merged&event=push&branch=dev&status=success" \
+                --jq "[.workflow_runs[] | select(.head_repository.full_name == \"$REPO\")] | length")" -gt 0 ]; then
+              echo "main is $merged's tree, whose full run on dev passed: build and deploy, no re-test"
               {
                 echo "web=true"
                 echo "test=false"
@@ -823,8 +825,8 @@ jobs:
         run: |
           gcloud auth configure-docker us-east4-docker.pkg.dev --quiet
           docker build --tag "$IMAGE" \
-            --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
-            --label org.opencontainers.image.revision=${{ github.sha }} \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             apps/api
           docker push "$IMAGE"
 
@@ -914,7 +916,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
-          for tag in "${{ github.sha }}" latest; do
+          for tag in "$GITHUB_SHA" latest; do
             docker tag "$IMAGE" "$GHCR_IMAGE:$tag"
             docker push "$GHCR_IMAGE:$tag"
           done
