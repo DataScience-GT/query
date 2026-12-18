@@ -710,7 +710,10 @@ jobs:
     needs: [changes, verify]
     # Forks and Dependabot get no repo secrets, so the deploy would fail on a
     # missing service account. The verify job above still checks their build.
+    # !cancelled() and verify's own result, because a job skipped anywhere up
+    # the chain would otherwise skip this one even when verify passed.
     if: >-
+      !cancelled() && needs.verify.result == 'success' &&
       github.event_name == 'pull_request' &&
       needs.changes.outputs.web == 'true' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
@@ -742,7 +745,10 @@ jobs:
   deploy-hacklytics:
     name: Deploy Hacklytics
     needs: verify
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # See preview-hacklytics: on main the tests can be skipped by design.
+    if: >-
+      !cancelled() && needs.verify.result == 'success' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       checks: write
@@ -779,7 +785,10 @@ jobs:
   deploy-backend:
     name: Deploy backend
     needs: verify
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # See preview-hacklytics: on main the tests can be skipped by design.
+    if: >-
+      !cancelled() && needs.verify.result == 'success' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     concurrency:
