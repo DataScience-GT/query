@@ -1,15 +1,12 @@
 // @vitest-environment jsdom
 import * as React from "react";
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { judgePassPayload, volunteerPassPayload } from "../points/pass";
 import { ScannerTab } from "../ScannerTab";
-import {
-  judgePassPayload,
-  volunteerPassPayload,
-} from "../points/pass";
 
 Object.assign(globalThis, { React, IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -21,13 +18,16 @@ const APPLICATION = "3d4e5f60-7182-493a-8c1d-2e3f4a5b6c7d";
 const state = vi.hoisted(() => ({
   shift: undefined as unknown,
   scanHacker: vi.fn(),
+  noEvents: false,
+  readOnly: false,
+  attendees: [] as unknown[],
   // What the stand-in camera reads when it is pointed at a badge.
   raw: "",
 }));
 
 vi.mock("@/lib/use-portal-context", () => ({
   READ_ONLY_TITLE: "Read-only",
-  useReadOnly: () => false,
+  useReadOnly: () => state.readOnly,
   useIsAdmin: () => true,
 }));
 
@@ -38,18 +38,30 @@ vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
       case "getEvents":
         return {
           data: {
-            items: [
-              {
-                id: "event-1",
-                name: "Lunch",
-                startTime: timestampFromDate(new Date(Date.now() - 60_000)),
-                endTime: timestampFromDate(new Date(Date.now() + 3_600_000)),
-              },
-            ],
+            items: state.noEvents
+              ? []
+              : [
+                  {
+                    id: "event-1",
+                    name: "Lunch",
+                    startTime: timestampFromDate(new Date(Date.now() - 60_000)),
+                    endTime: timestampFromDate(
+                      new Date(Date.now() + 3_600_000),
+                    ),
+                  },
+                ],
           },
           isLoading: false,
           isError: false,
           refetch: () => undefined,
+        };
+      case "getEventAttendees":
+        return {
+          data: {
+            attendees: state.attendees,
+            matching: state.attendees.length,
+          },
+          isLoading: false,
         };
       case "myShift":
         return { data: state.shift, isPending: state.shift === undefined };
@@ -117,13 +129,16 @@ function render() {
   // Opens the camera and reads one badge.
   const scan = async (raw: string) => {
     state.raw = raw;
-    await press("Scan badge");
+    await press("Scan pass");
     await press("read");
   };
   return { el, scan };
 }
 
 beforeEach(() => {
+  state.noEvents = false;
+  state.readOnly = false;
+  state.attendees = [];
   state.shift = {
     gated: false,
     approved: false,
@@ -151,16 +166,16 @@ describe("ScannerTab for a volunteer who is not checked in", () => {
     const { el } = render();
     expect(el.textContent).toContain("You're not checked in yet");
     expect(el.textContent).toContain("Show this pass to an organizer");
-    expect(
-      el.querySelector('[role="img"]')?.getAttribute("aria-label"),
-    ).toBe("Your volunteer check-in pass");
-    expect(el.textContent).not.toContain("Scan badge");
+    expect(el.querySelector('[role="img"]')?.getAttribute("aria-label")).toBe(
+      "Your volunteer check-in pass",
+    );
+    expect(el.textContent).not.toContain("Scan pass");
   });
 
   it("opens the desk once they are checked in", () => {
     state.shift = { ...approvedShift, checkedIn: true };
     const { el } = render();
-    expect(el.textContent).toContain("Scan badge");
+    expect(el.textContent).toContain("Scan pass");
     expect(el.querySelector('[role="img"]')).toBeNull();
   });
 });
@@ -184,17 +199,22 @@ describe("ScannerTab reading passes", () => {
     expect(el.textContent).toContain("First arrival");
   });
 
-  it("sends a judge or volunteer pass to Staff check-in without asking the server", async () => {
+  it("sends a judge or volunteer pass to their own desk without asking the server", async () => {
     for (const [raw, message] of [
-      [judgePassPayload(HACKATHON, JUDGE), "This is a judge pass. Use Staff check-in."],
+      [
+        judgePassPayload(HACKATHON, JUDGE),
+        "This is a judge pass. Check judges and volunteers in on the judge and volunteer desk.",
+      ],
       [
         volunteerPassPayload(HACKATHON, APPLICATION),
-        "This is a volunteer pass. Use Staff check-in.",
+        "This is a volunteer pass. Check judges and volunteers in on the judge and volunteer desk.",
       ],
     ] as const) {
       const { el, scan } = render();
       await scan(raw);
-      expect(el.querySelector('[role="alertdialog"]')?.textContent).toBe(message);
+      expect(el.querySelector('[role="alertdialog"]')?.textContent).toBe(
+        message,
+      );
     }
     expect(state.scanHacker).not.toHaveBeenCalled();
   });
@@ -219,5 +239,90 @@ describe("ScannerTab reading passes", () => {
       );
     }
     expect(state.scanHacker).not.toHaveBeenCalled();
+  });
+});
+
+describe("ScannerTab when nothing can be scanned yet", () => {
+  const scanButton = (el: HTMLElement) =>
+    [...el.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("Scan pass"),
+    );
+
+  it("switches the button off and tells a volunteer what to do when no event is open", async () => {
+    state.noEvents = true;
+    const { el } = render();
+    const button = scanButton(el);
+    // aria-disabled, not :disabled, so a screen reader reads the reason with it.
+    expect(button?.getAttribute("aria-disabled")).toBe("true");
+    expect(button?.className).not.toContain("bg-accent");
+    expect(el.textContent).toContain(
+      "No check-in event is open. Ask an organizer to open one.",
+    );
+    expect(button?.getAttribute("aria-describedby")).toBe(
+      el.querySelector("p[id]")?.id,
+    );
+    // Nothing to choose, and no way to look people up without an event.
+    expect(el.querySelector("#target-event")).toBeNull();
+    expect(el.textContent).not.toContain("Find them by name");
+    // The jargon the old hint used is gone.
+    expect(el.textContent).not.toContain("Admin, Hackathons");
+    // Events live in the hackathon admin page's Schedule tab.
+    const add = [...el.querySelectorAll("a")].find(
+      (link) => link.textContent === "Add an event in the Schedule tab",
+    );
+    expect(add?.getAttribute("href")).toMatch(
+      /\/admin\/hackathons\/.+#schedule$/,
+    );
+  });
+
+  it("does not open the camera from the switched-off button", async () => {
+    state.noEvents = true;
+    const { el } = render();
+    await act(async () => scanButton(el)?.click());
+    expect(
+      [...el.querySelectorAll("button")].some((b) => b.textContent === "read"),
+    ).toBe(false);
+  });
+
+  it("says why a bug tester cannot scan", () => {
+    state.readOnly = true;
+    const { el } = render();
+    expect(scanButton(el)?.getAttribute("aria-disabled")).toBe("true");
+    expect(el.textContent).toContain("Read-only");
+  });
+
+  it("is a teal button that works once an event is chosen", () => {
+    const { el } = render();
+    const button = scanButton(el);
+    expect(button?.getAttribute("aria-disabled")).toBeNull();
+    expect(button?.className).toContain("bg-accent");
+    expect(el.textContent).toContain("Find them by name");
+  });
+});
+
+describe("ScannerTab roster", () => {
+  it("names a poster QR check-in that way, with no typed-code wording", () => {
+    state.attendees = [
+      {
+        id: "row-1",
+        method: "code",
+        checkedInAt: timestampFromDate(new Date()),
+        participant: {
+          id: PARTICIPANT,
+          firstName: "Ada",
+          lastName: "Lovelace",
+        },
+      },
+      {
+        id: "row-2",
+        method: "scan",
+        checkedInAt: timestampFromDate(new Date()),
+        participant: { id: JUDGE, firstName: "Hedy", lastName: "Hacker" },
+      },
+    ];
+    const { el } = render();
+    expect(el.textContent).toContain("Poster QR");
+    expect(el.textContent).toContain("Pass");
+    expect(el.textContent).not.toContain("Event code");
   });
 });

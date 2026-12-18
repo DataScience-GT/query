@@ -1,15 +1,17 @@
 "use client";
 
+import type { UpcomingEdition } from "@/lib/upcoming-edition.server";
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { StatusBadge } from "@/components/hackathon/StatusBadge";
 import { hackathonSlug } from "@/lib/hackathon-slug";
 import { useNextStep } from "@/lib/use-next-step";
-import { StatusBadge } from "@/components/hackathon/StatusBadge";
-import { body, btnPrimary, meta, textLink } from "@query/ui/classes";
-import { hlSectionTitle } from "./styles";
-import type { UpcomingEdition } from "@/lib/upcoming-edition.server";
 import { useQuery } from "@connectrpc/connect-query";
+
 import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { body, btnPrimary, meta, textLink } from "@query/ui/classes";
+
+import { hlSectionTitle } from "./styles";
 
 // The server page reads this edition from Go and hands it down as it is.
 type Upcoming = UpcomingEdition;
@@ -48,8 +50,10 @@ export function MyRegistration({
       <p className={body}>
         Your status: <StatusBadge status={myReg.registrationStatus} />
       </p>
+      {/* A waiting or final state is already said by the status above, so only
+          its detail follows; an action reads as a link. */}
       {nextStep &&
-        (nextStep.step === "status" ? (
+        (nextStep.passive ? (
           nextStep.detail && <p className={body}>{nextStep.detail}</p>
         ) : (
           <p className={body}>
@@ -66,7 +70,7 @@ export function MyRegistration({
         href={`/hackathons/${hackathonSlug(event.name)}`}
         className={`w-full sm:w-auto ${btnPrimary}`}
       >
-        Open my Hacklytics
+        Open {event.name}
       </Link>
     </div>
   );

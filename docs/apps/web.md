@@ -42,9 +42,9 @@ Unauthenticated and authenticated product UI. `proxy.ts` marks these prefixes `p
 
 | Path | Audience |
 | --- | --- |
-| `/dashboard` | Member home |
+| `/dashboard` | Home for everyone: hackathon and club panels |
 | `/settings` | Profile / account |
-| `/club` | Membership, pass, club scanner tab |
+| `/club` | Club page: check in, membership, events, history |
 | `/club/bootcamp` | Bootcamp (paid add-on, term-gated) |
 | `/initiatives` | Browse / apply |
 | `/lead`, `/lead/[id]` | Project leader |
@@ -57,7 +57,7 @@ Unauthenticated and authenticated product UI. `proxy.ts` marks these prefixes `p
 | `/admin` | Staff home |
 | `/admin/hackathons`, `/admin/hackathons/[id]` | Edition admin (attendees, waves, announcements, analytics, events, judges, points, store). `[id]` is the name slug (`hacklytics-digital-bloom`), not a percent-encoded name. |
 | `/admin/members` | Membership admin |
-| `/admin/attendees` | Attendee tools |
+| `/admin/attendees` | Redirects to `/admin` (Club events), keeping `?event=` |
 | `/admin/judging`, `/admin/judging/[hackathonId]` | Pick an edition, then run its judging: import, rooms, schedule, results |
 | `/admin/initiatives` | Initiative / proposal review |
 | `/admin/bootcamp` | Bootcamp attendance grid and the weekly workshop table |

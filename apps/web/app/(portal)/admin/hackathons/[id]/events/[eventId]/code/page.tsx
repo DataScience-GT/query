@@ -1,24 +1,27 @@
 "use client";
 
-import Link from "next/link";
 import { useParams } from "next/navigation";
-import { QRCodeSVG } from "qrcode.react";
-import { Printer } from "lucide-react";
-import { SELF_CHECK_IN_LEAD_MS } from "@query/core";
-import { decodeHackathonParam } from "@/lib/hackathon-slug";
-import { useIsClient } from "@/lib/use-is-client";
-import { LoadingScreen } from "@/components/portal/LoadingScreen";
-import { body, btnSecondary, status, textLink } from "@query/ui/classes";
 import {
   pointsLabel,
   venueRange,
   venueTime,
 } from "@/components/hackathon/points/format";
-import { useQuery } from "@connectrpc/connect-query";
-import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
-import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
+import { BackLink } from "@/components/portal/page/BackLink";
+import { PageHeader } from "@/components/portal/page/PageHeader";
+import { PageLoading } from "@/components/portal/page/PageLoading";
+import { QRFrame } from "@/components/portal/page/QRFrame";
+import { decodeHackathonParam } from "@/lib/hackathon-slug";
 import { errorText } from "@/lib/rpc/errors";
 import { toDate } from "@/lib/rpc/time";
+import { useIsClient } from "@/lib/use-is-client";
+import { useQuery } from "@connectrpc/connect-query";
+import { Printer } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
+
+import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { SELF_CHECK_IN_LEAD_MS } from "@query/core";
+import { adminPage, body, btnSecondary, status } from "@query/ui/classes";
 
 const first = (value: string | string[] | undefined) =>
   Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
@@ -33,10 +36,10 @@ const PRINT_ONLY_THIS = `@media print {
 }`;
 
 /**
- * The door screen for one event: its code, very large, and the poster QR that
- * opens the hacker's check-in with the code filled in. Meant for a projector
+ * The door screen for one event: the poster QR, very large, that
+ * opens the hacker's check-in. The QR is the only way in, so no code is shown. Meant for a projector
  * or a printout, so it covers the portal chrome. Polls so a rotation from the
- * Events tab replaces what is on the wall within seconds.
+ * Schedule tab replaces what is on the wall within seconds.
  */
 export default function EventCodeDisplayPage() {
   const params = useParams();
@@ -53,28 +56,27 @@ export default function EventCodeDisplayPage() {
     { enabled: !!hackathon.data, refetchInterval: 10_000 },
   );
 
-  // Back to the Events tab the code was made on, not the default tab.
-  const backHref = `/admin/hackathons/${hackathonParam}#events`;
+  // Back to the Schedule tab the code was made on, not the default tab.
+  const backHref = `/admin/hackathons/${hackathonParam}#schedule`;
 
   if (hackathon.isLoading || (hackathon.data && display.isLoading)) {
-    return <LoadingScreen message="Loading the door screen…" />;
+    return <PageLoading variant="admin" />;
   }
 
   const event = display.data;
   if (!event?.startTime || !event.endTime) {
     const error = hackathon.error ?? display.error;
     return (
-      <div className="mx-auto max-w-md py-16">
-        <h1 className="font-[family-name:var(--font-display)] text-[28px] font-semibold text-[var(--text-primary)]">
-          Door screen unavailable
-        </h1>
-        <p className={`mt-3 ${body}`}>
-          {(error ? errorText(error) : "") || "This event could not be found."}
-        </p>
-        <Link href={backHref} className={`mt-6 ${textLink}`}>
-          Back to the dashboard
-        </Link>
-      </div>
+      <main className={adminPage}>
+        <PageHeader
+          variant="admin"
+          back={{ href: backHref, label: "Schedule" }}
+          title="Door screen unavailable"
+          dek={
+            (error ? errorText(error) : "") || "This event could not be found."
+          }
+        />
+      </main>
     );
   }
 
@@ -100,14 +102,12 @@ export default function EventCodeDisplayPage() {
     // redefined for print rather than every element getting a print colour.
     <div
       id="event-door-screen"
-      className="fixed inset-0 z-50 overflow-y-auto bg-[var(--bg-primary)] text-[var(--text-primary)] print:[--bg-primary:#ffffff] print:[--text-primary:#000000] print:[--text-secondary:#000000] print:[--text-muted:#333333]"
+      className="fixed inset-0 z-50 overflow-y-auto bg-[var(--bg-primary)] text-[var(--text-primary)] print:[--bg-primary:#ffffff] print:[--text-muted:#333333] print:[--text-primary:#000000] print:[--text-secondary:#000000]"
     >
       <style>{PRINT_ONLY_THIS}</style>
       <div className="flex min-h-full flex-col px-6 py-6 md:px-12 md:py-10">
         <nav className="flex items-center justify-between gap-4 print:hidden">
-          <Link href={backHref} className={textLink}>
-            Back to the dashboard
-          </Link>
+          <BackLink href={backHref} label="Schedule" />
           <button
             type="button"
             onClick={() => window.print()}
@@ -119,35 +119,19 @@ export default function EventCodeDisplayPage() {
         </nav>
 
         <main className="flex flex-1 flex-col items-center justify-center py-8 text-center">
-          <p className="text-[clamp(1rem,2vw,1.75rem)] tabular-nums text-[var(--text-muted)]">
+          <p className="text-[clamp(1rem,2vw,1.75rem)] text-[var(--text-muted)] tabular-nums">
             {venueRange(toDate(event.startTime), toDate(event.endTime))} ·{" "}
             {event.location}
           </p>
-          <h1 className="mt-2 max-w-5xl text-balance font-[family-name:var(--font-display)] text-[clamp(2.25rem,6vw,5rem)] font-semibold leading-[1.02] tracking-[-0.025em] text-[var(--text-primary)]">
+          <h1 className="mt-2 max-w-5xl font-[family-name:var(--font-display)] text-[clamp(2.25rem,6vw,5rem)] leading-[1.02] font-semibold tracking-[-0.025em] text-balance text-[var(--text-primary)]">
             {event.name}
           </h1>
 
           {code ? (
-            <div className="mt-[5vh] flex flex-col items-center gap-[5vh] lg:flex-row lg:gap-[6vw]">
-              <div>
-                <p className="text-[clamp(1rem,1.8vw,1.5rem)] font-medium text-[var(--text-muted)]">
-                  Event code
-                </p>
-                <p
-                  aria-label={code.split("").join(" ")}
-                  className="mt-2 whitespace-nowrap font-mono text-[clamp(4rem,15vw,13rem)] font-semibold leading-none tracking-[0.06em] tabular-nums text-[var(--text-primary)] lg:text-[clamp(4rem,10vw,13rem)]"
-                >
-                  {code.slice(0, 3)}
-                  <span className="ml-[0.3em]">{code.slice(3)}</span>
-                </p>
-                <p className="mx-auto mt-4 max-w-xl text-[clamp(1rem,1.6vw,1.375rem)] text-[var(--text-secondary)]">
-                  Type it on the Points tab of your hackathon page, or scan the
-                  QR with your phone camera.
-                </p>
-              </div>
+            // QR only: the code behind it is never printed on the screen.
+            <div className="mt-[4vh] flex flex-col items-center gap-[3vh]">
               {checkInUrl && (
-                /* literal white: the QR needs its quiet zone in both themes */
-                <div className="rounded-[var(--radius-sm)] bg-[#ffffff] p-[clamp(0.75rem,1.5vw,1.5rem)]">
+                <QRFrame size="lg">
                   <QRCodeSVG
                     value={checkInUrl}
                     size={512}
@@ -155,15 +139,18 @@ export default function EventCodeDisplayPage() {
                     fgColor="#000000"
                     bgColor="#ffffff"
                     title={`Check in to ${event.name}`}
-                    className="h-auto w-[min(70vw,42vh)] lg:w-[min(32vw,48vh)]"
+                    className="h-auto w-[min(78vw,46vh)] lg:w-[min(36vw,40vh)]"
                   />
-                </div>
+                </QRFrame>
               )}
+              <p className="mx-auto max-w-xl text-[clamp(1rem,1.8vw,1.5rem)] text-[var(--text-secondary)]">
+                Scan with your phone camera to check in.
+              </p>
             </div>
           ) : (
             <p className={`mt-10 max-w-xl ${body}`}>
-              This event has no check-in code yet. Make one from the event on
-              the Events tab; it appears here within ten seconds.
+              This event has no check-in QR yet. Make one from the event on the
+              Schedule tab; it appears here within ten seconds.
             </p>
           )}
 
@@ -175,8 +162,8 @@ export default function EventCodeDisplayPage() {
             )}
             {!event.selfCheckIn ? (
               <span className={`${status("warning")} print:hidden`}>
-                Self check-in is off, so this code is refused. Turn it on in the
-                Events tab.
+                Self check-in is off, so this QR is refused. Turn it on in the
+                Schedule tab.
               </span>
             ) : phase === "early" ? (
               <span className={status("neutral")}>
@@ -184,11 +171,11 @@ export default function EventCodeDisplayPage() {
               </span>
             ) : phase === "ended" ? (
               <span className={status("danger")}>
-                This event has ended; the code no longer works.
+                This event has ended; the QR no longer works.
               </span>
             ) : (
               <span className={`${status("success")} print:hidden`}>
-                Taking codes until {venueTime(toDate(event.endTime))}
+                Taking check-ins until {venueTime(toDate(event.endTime))}
               </span>
             )}
           </p>

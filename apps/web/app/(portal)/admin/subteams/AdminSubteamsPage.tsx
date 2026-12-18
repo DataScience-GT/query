@@ -1,20 +1,35 @@
 "use client";
 
+import type { SubteamApplicationStatus } from "@/components/portal/subteams/chips";
 import { useState } from "react";
-import { useSession } from "next-auth/react";
-import { LoadingScreen } from "@/components/portal/LoadingScreen";
+import { useDebounced } from "@/components/admin/hackathons/points/use-debounced";
+import { PageHeader } from "@/components/portal/page/PageHeader";
+import { PageLoading } from "@/components/portal/page/PageLoading";
 import {
+  shortDate,
   SubteamApplicationChip,
   SubteamChip,
-  shortDate,
 } from "@/components/portal/subteams/chips";
-import type { SubteamApplicationStatus } from "@/components/portal/subteams/chips";
-import { useDebounced } from "@/components/admin/hackathons/points/use-debounced";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
+import {
+  createConnectQueryKey,
+  useMutation,
+  useQuery,
+} from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
+import { useSession } from "next-auth/react";
+
+import type {
+  SubteamServiceAdminListResponse,
+  SubteamServiceApplicantsResponse,
+  SubteamServiceRosterResponse,
+} from "@query/contract/gen/query/v1/subteam_pb";
+import { SubteamService } from "@query/contract/gen/query/v1/subteam_pb";
 import { Alert } from "@query/ui/Alert";
 import {
   adminPage,
-  adminTitle,
   body,
   btnDanger,
   btnInk,
@@ -26,25 +41,11 @@ import {
   input,
   itemTitle,
   meta,
-  pageDek,
   sectionTitle,
+  textLink,
 } from "@query/ui/classes";
-import { FormInput } from "@query/ui/FormInput";
 import { EmptyState } from "@query/ui/EmptyState";
-import {
-  useMutation,
-  useQuery,
-  createConnectQueryKey,
-} from "@connectrpc/connect-query";
-import { SubteamService } from "@query/contract/gen/query/v1/subteam_pb";
-import { useQueryClient } from "@tanstack/react-query";
-import { errorText } from "@/lib/rpc/errors";
-import { toDate } from "@/lib/rpc/time";
-import type {
-  SubteamServiceAdminListResponse,
-  SubteamServiceApplicantsResponse,
-  SubteamServiceRosterResponse,
-} from "@query/contract/gen/query/v1/subteam_pb";
+import { FormInput } from "@query/ui/FormInput";
 
 type SubteamRow = SubteamServiceAdminListResponse["items"][number];
 type Applicant = SubteamServiceApplicantsResponse["applicants"][number];
@@ -52,8 +53,6 @@ type RosterMember = SubteamServiceRosterResponse["items"][number];
 
 const quietAction =
   "text-sm font-semibold text-[var(--text-subtle)] transition-colors hover:text-[var(--text-primary)] disabled:opacity-50 disabled:cursor-not-allowed";
-const backLink =
-  "text-[13px] text-[var(--text-subtle)] transition-colors hover:text-[var(--text-primary)]";
 const quote = `${body} whitespace-pre-line border-l-2 border-[var(--border-medium)] pl-3`;
 
 // The router's limit, repeated so the add button can stop at it.
@@ -199,7 +198,7 @@ function SubteamForm({
                 className={`${input} sm:flex-1`}
               />
               <div className="flex items-center gap-4">
-                <label className="flex items-center gap-2 text-sm text-[var(--text-secondary)]">
+                <label className="flex items-center gap-2 text-[15px] text-[var(--text-secondary)]">
                   <input
                     type="checkbox"
                     checked={question.required}
@@ -244,7 +243,7 @@ function SubteamForm({
         </button>
       </fieldset>
 
-      <label className="flex items-center gap-2 text-sm text-[var(--text-secondary)]">
+      <label className="flex items-center gap-2 text-[15px] text-[var(--text-secondary)]">
         <input
           type="checkbox"
           checked={draft.isOpen}
@@ -538,9 +537,7 @@ function RosterRow({
 
       {confirm ? (
         <span className="flex flex-wrap items-center gap-3">
-          <span className="text-sm text-[var(--text-muted)]">
-            Take them off the subteam?
-          </span>
+          <span className={body}>Take them off the subteam?</span>
           <button
             type="button"
             disabled={readOnly || remove.isPending}
@@ -657,28 +654,34 @@ function SubteamReview({
   const members = roster.data?.items ?? [];
 
   return (
-    <div className={adminPage}>
-      <button type="button" onClick={onBack} className={backLink}>
-        ← All subteams
+    <main className={adminPage}>
+      {/* A button, not BackLink: this view is state on the list page, not a route. */}
+      <button
+        type="button"
+        onClick={onBack}
+        className={`${textLink} -mt-2 mb-2 min-h-11`}
+      >
+        <span aria-hidden="true">&larr;</span>
+        All subteams
       </button>
 
-      <header className="mt-6">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <h1 className={adminTitle}>{subteam.name}</h1>
+      <PageHeader
+        variant="admin"
+        title={subteam.name}
+        dek={
+          archived
+            ? "Archived, so decisions are paused. Restore it from the list to review again."
+            : undefined
+        }
+        actions={
           <SubteamChip
             isOpen={subteam.isOpen}
             archivedAt={subteam.archivedAt ? toDate(subteam.archivedAt) : null}
           />
-        </div>
-        {archived && (
-          <p className={pageDek}>
-            Archived, so decisions are paused. Restore it from the list to
-            review again.
-          </p>
-        )}
-      </header>
+        }
+      />
 
-      <section className="mt-10 border-t border-[var(--border-subtle)] pt-6">
+      <section className="border-t border-[var(--border-subtle)] pt-6">
         <div className="flex items-baseline justify-between gap-4">
           <h2 className={sectionTitle}>On the team</h2>
           <span className={`${meta} tabular-nums`}>{members.length}</span>
@@ -693,12 +696,12 @@ function SubteamReview({
               <RosterRow key={member.id} member={member} onChanged={refresh} />
             ))}
           </ul>
+        ) : roster.isPending ? (
+          <p className={`${body} mt-3`}>Loading…</p>
         ) : (
-          <p className={`${body} mt-3`}>
-            {roster.isPending
-              ? "Loading…"
-              : "Nobody yet. Accepted applicants show up here."}
-          </p>
+          <EmptyState className="mt-3">
+            Nobody yet. Accepted applicants show up here.
+          </EmptyState>
         )}
       </section>
 
@@ -759,15 +762,29 @@ function SubteamReview({
               />
             ))}
           </ul>
+        ) : debouncedSearch.trim() || filter ? (
+          <EmptyState
+            className="mt-6"
+            action={
+              <button
+                type="button"
+                onClick={() => {
+                  setFilter(null);
+                  setSearch("");
+                }}
+                className={btnSecondary}
+              >
+                Show all applications
+              </button>
+            }
+          >
+            Nothing matches that filter.
+          </EmptyState>
         ) : (
-          <p className={`${body} mt-6`}>
-            {debouncedSearch.trim() || filter
-              ? "Nothing matches that filter."
-              : "Nobody has applied yet."}
-          </p>
+          <EmptyState className="mt-6">Nobody has applied yet.</EmptyState>
         )}
       </section>
-    </div>
+    </main>
   );
 }
 
@@ -781,16 +798,16 @@ export default function AdminSubteamsPage() {
     enabled: !!session,
   });
 
-  if (status === "loading" || list.isPending) return <LoadingScreen />;
+  if (status === "loading" || list.isPending) {
+    return <PageLoading variant="admin" />;
+  }
 
   if (list.error) {
     return (
-      <div className={adminPage}>
-        <h1 className={adminTitle}>Subteams</h1>
-        <Alert className="mt-3">
-          {errorText(list.error)} Refresh the page to try again.
-        </Alert>
-      </div>
+      <main className={adminPage}>
+        <PageHeader variant="admin" title="Subteams" />
+        <Alert>{errorText(list.error)} Refresh the page to try again.</Alert>
+      </main>
     );
   }
 
@@ -807,33 +824,34 @@ export default function AdminSubteamsPage() {
   const archived = rows.filter((row) => row.archivedAt !== undefined);
 
   return (
-    <div className={adminPage}>
-      <h1 className={adminTitle}>Subteams</h1>
-      <p className={pageDek}>
-        The groups members apply to join. Write the questions, open it, then
-        accept people onto the team.
-      </p>
+    <main className={adminPage}>
+      <PageHeader
+        variant="admin"
+        title="Subteams"
+        dek="The groups members apply to join. Write the questions, open it, then accept people onto the team."
+        actions={
+          creating ? undefined : (
+            <button
+              type="button"
+              disabled={readOnly}
+              title={readOnly ? READ_ONLY_TITLE : undefined}
+              onClick={() => setCreating(true)}
+              className={btnPrimary}
+            >
+              New subteam
+            </button>
+          )
+        }
+      />
 
-      <section className="mt-10 border-t border-[var(--border-subtle)] pt-6">
-        {creating ? (
-          <>
-            <h2 className={`${sectionTitle} mb-5`}>New subteam</h2>
-            <SubteamForm onDone={() => setCreating(false)} />
-          </>
-        ) : (
-          <button
-            type="button"
-            disabled={readOnly}
-            title={readOnly ? READ_ONLY_TITLE : undefined}
-            onClick={() => setCreating(true)}
-            className={btnPrimary}
-          >
-            New subteam
-          </button>
-        )}
-      </section>
+      {creating && (
+        <section className="border-t border-[var(--border-subtle)] pt-6">
+          <h2 className={`${sectionTitle} mb-5`}>New subteam</h2>
+          <SubteamForm onDone={() => setCreating(false)} />
+        </section>
+      )}
 
-      <section className="mt-10">
+      <section className={creating ? "mt-10" : undefined}>
         {active.length > 0 ? (
           <div className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
             {active.map((subteam) => (
@@ -845,9 +863,8 @@ export default function AdminSubteamsPage() {
             ))}
           </div>
         ) : (
-          <EmptyState className="max-w-xl">
-            No subteams yet. Create one and open it when its questions are
-            ready.
+          <EmptyState title="No subteams yet" className="max-w-xl">
+            Create one and open it when its questions are ready.
           </EmptyState>
         )}
       </section>
@@ -866,6 +883,6 @@ export default function AdminSubteamsPage() {
           </div>
         </section>
       )}
-    </div>
+    </main>
   );
 }

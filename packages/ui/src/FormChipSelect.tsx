@@ -1,6 +1,7 @@
 "use client";
 
 import { useId } from "react";
+
 import { fieldLabel } from "./classes";
 
 interface ChipGroupProps {
@@ -41,9 +42,9 @@ function ChipGroup({
               type="button"
               aria-pressed={selected}
               onClick={() => onPick(opt)}
-              className={`px-3.5 py-2 rounded-[var(--radius-sm)] text-sm border transition-colors ${
+              className={`min-h-11 rounded-[var(--radius-sm)] border px-3.5 py-2 text-sm transition-colors ${
                 selected
-                  ? "border-accent bg-[var(--accent-dim)] text-[var(--text-primary)] font-semibold"
+                  ? "border-accent bg-[var(--accent-dim)] font-semibold text-[var(--text-primary)]"
                   : "border-[var(--border-medium)] text-[var(--text-muted)] hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]"
               }`}
             >

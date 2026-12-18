@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
+import type * as ConnectQuery from "@connectrpc/connect-query";
 import * as React from "react";
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 
 import { HackerAnnouncements } from "../HackerAnnouncements";
-import type * as ConnectQuery from "@connectrpc/connect-query";
 
 Object.assign(globalThis, { React });
 (
@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({ data: [] as unknown[] }));
 
 vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
   ...(await importOriginal<typeof ConnectQuery>()),
-  useQuery: () => ({ data: { items: mocks.data } }),
+  useQuery: () => ({ data: { items: mocks.data }, isLoading: false }),
 }));
 
 const long = "word ".repeat(80);
@@ -82,5 +82,57 @@ describe("HackerAnnouncements", () => {
     await act(async () => root.unmount());
     container.remove();
     error.mockRestore();
+  });
+});
+
+describe("HackerAnnouncements panel", () => {
+  const many = Array.from({ length: 5 }, (_, i) => ({
+    ...newer,
+    id: `m${i}`,
+    heading: `Notice ${i}`,
+  }));
+
+  async function render() {
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    await act(async () => root.render(<HackerAnnouncements hackathonId="h" />));
+    return {
+      container,
+      done: async () => {
+        await act(async () => root.unmount());
+        container.remove();
+      },
+    };
+  }
+
+  it("shows the latest three, and the rest behind View all", async () => {
+    mocks.data = many;
+    const { container, done } = await render();
+    expect(container.querySelectorAll("article")).toHaveLength(3);
+    expect(container.querySelector("h2")?.textContent).toBe("Announcements");
+
+    const viewAll = [...container.querySelectorAll("button")].find(
+      (b) => b.textContent === "View all",
+    );
+    await act(async () => viewAll?.click());
+    expect(container.querySelectorAll("article")).toHaveLength(5);
+    expect(container.textContent).toContain("Show fewer");
+    await done();
+  });
+
+  it("has no View all when there are three or fewer", async () => {
+    mocks.data = many.slice(0, 3);
+    const { container, done } = await render();
+    expect(container.textContent).not.toContain("View all");
+    await done();
+  });
+
+  it("keeps its place in the overview with a line when there is nothing yet", async () => {
+    mocks.data = [];
+    const { container, done } = await render();
+    expect(container.querySelector("h2")?.textContent).toBe("Announcements");
+    expect(container.textContent).toContain("No announcements yet.");
+    await done();
   });
 });

@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
+
+import type { NextStepInput } from "../hackathon-next-step";
 import {
   discordStep,
   hackathonNextStep,
   isWithinEditionDates,
   nextStepQueries,
   projectSubmitted,
+  registrationOpen,
 } from "../hackathon-next-step";
-import type { NextStepInput } from "../hackathon-next-step";
 
 // A made-up edition. Times are UTC; 15:00Z is 10:00 AM in Atlanta in February.
 const HACKATHON = {
@@ -58,7 +60,9 @@ describe("hackathonNextStep before registering", () => {
     });
     expect(next?.step).toBe("register");
     expect(next?.label).toBe("Register");
-    expect(plain(next?.detail)).toBe("Applications close Sun, Feb 21, 11:59 PM EST.");
+    expect(plain(next?.detail)).toBe(
+      "Applications close Sun, Feb 21, 11:59 PM EST.",
+    );
     expect(next?.href).toBe(`${BASE}?tab=INFO`);
   });
 
@@ -89,6 +93,24 @@ describe("hackathonNextStep before registering", () => {
   });
 });
 
+describe("registrationOpen", () => {
+  const open = { ...HACKATHON, status: "open" };
+
+  it("is open while the edition is open and the deadline has not passed", () => {
+    expect(registrationOpen(open, BEFORE)).toBe(true);
+    expect(
+      registrationOpen({ ...open, registrationDeadline: null }, AFTER),
+    ).toBe(true);
+  });
+
+  it("is shut once the deadline passes or the edition is not open", () => {
+    expect(registrationOpen(open, DURING)).toBe(false);
+    for (const status of ["announced", "closed", "in_progress", "completed"]) {
+      expect(registrationOpen({ ...open, status }, BEFORE)).toBe(false);
+    }
+  });
+});
+
 describe("hackathonNextStep for an application not yet admitted", () => {
   it("waits on a decision while pending", () => {
     const next = step({ registrationStatus: "pending", hasTeam: false });
@@ -97,7 +119,10 @@ describe("hackathonNextStep for an application not yet admitted", () => {
   });
 
   it("shows waitlisted and rejected as a status, not an action", () => {
-    const waitlisted = step({ registrationStatus: "waitlisted", hasTeam: false });
+    const waitlisted = step({
+      registrationStatus: "waitlisted",
+      hasTeam: false,
+    });
     expect(waitlisted).toMatchObject({ step: "status", label: "Waitlisted" });
 
     const rejected = step({ registrationStatus: "rejected", hasTeam: false });
@@ -144,17 +169,38 @@ describe("hackathonNextStep for an application not yet admitted", () => {
 });
 
 describe("hackathonNextStep for an admitted hacker", () => {
-  it("asks an accepted hacker to show their pass, saying when the event starts", () => {
+  it("tells an accepted hacker their pass is ready before the event, saying when it starts", () => {
     const early = step({ now: BEFORE, registrationStatus: "approved" });
     expect(early).toMatchObject({
       step: "pass",
-      label: "Show your pass at check-in",
+      label: "Show your check-in pass",
       href: `${BASE}?tab=SCHEDULE`,
     });
-    expect(early?.detail).toBe("The event starts Fri, Feb 26.");
+    expect(early?.detail).toBe(
+      "Your pass is ready. The event starts Fri, Feb 26. Show it at the door.",
+    );
+  });
 
-    const onTheDay = step({ now: DURING, registrationStatus: "approved" });
-    expect(onTheDay?.detail).toBe("Have it scanned at the door.");
+  it("leads an accepted hacker on the event's days with 'Show your check-in pass'", () => {
+    for (const now of [DURING, LATE]) {
+      const onTheDay = step({ now, registrationStatus: "approved" });
+      expect(onTheDay).toMatchObject({
+        step: "pass",
+        label: "Show your check-in pass",
+        detail: "Have it scanned at the door.",
+        href: `${BASE}?tab=SCHEDULE`,
+      });
+    }
+  });
+
+  it("puts the pass ahead of the Discord on the event's days, not before them", () => {
+    const discord = { linked: false };
+    expect(
+      step({ now: DURING, registrationStatus: "approved", discord })?.step,
+    ).toBe("pass");
+    expect(
+      step({ now: BEFORE, registrationStatus: "approved", discord })?.step,
+    ).toBe("discord");
   });
 
   it("puts the pass ahead of the team for someone not yet checked in", () => {
@@ -176,7 +222,11 @@ describe("hackathonNextStep for an admitted hacker", () => {
   });
 
   it("does not insist on a team once submissions open: a solo entry is valid", () => {
-    const next = step({ now: DURING, hasTeam: false, submissionWindow: WINDOW });
+    const next = step({
+      now: DURING,
+      hasTeam: false,
+      submissionWindow: WINDOW,
+    });
     expect(next?.step).toBe("submit");
   });
 
@@ -197,7 +247,9 @@ describe("hackathonNextStep for an admitted hacker", () => {
   it("says when submissions open if a team gets there first", () => {
     const next = step({ now: BEFORE, submissionWindow: WINDOW });
     expect(next?.step).toBe("submit");
-    expect(plain(next?.detail)).toBe("Submissions open Fri, Feb 26, 10:00 PM EST.");
+    expect(plain(next?.detail)).toBe(
+      "Submissions open Fri, Feb 26, 10:00 PM EST.",
+    );
   });
 
   it("falls back to a plain submit prompt without a window", () => {
@@ -209,7 +261,10 @@ describe("hackathonNextStep for an admitted hacker", () => {
   });
 
   it("reports closed submissions as a status when nothing was filed", () => {
-    const next = step({ now: new Date("2027-02-28T15:30:00Z"), submissionWindow: WINDOW });
+    const next = step({
+      now: new Date("2027-02-28T15:30:00Z"),
+      submissionWindow: WINDOW,
+    });
     // Pointed at the Judging tab, where a team that entered on Devpost claims.
     expect(next).toMatchObject({
       step: "status",
@@ -231,7 +286,7 @@ describe("hackathonNextStep for an admitted hacker", () => {
     const next = step({ submitted: true, submissionWindow: WINDOW });
     expect(next).toMatchObject({
       step: "judging",
-      label: "Wait for your judging time",
+      label: "Judging time not posted yet",
       href: `${BASE}?tab=JUDGING`,
     });
   });
@@ -302,7 +357,7 @@ describe("hackathonNextStep for an admitted hacker", () => {
     });
     expect(next).toMatchObject({
       step: "judging",
-      label: "Wait for your judging time",
+      label: "Judging time not posted yet",
     });
   });
 
@@ -422,7 +477,11 @@ describe("hackathonNextStep ordering", () => {
       { now: BEFORE, hackathon: open, registrationStatus: null },
       { now: BEFORE, registrationStatus: "pending" },
       { now: BEFORE, registrationStatus: "approved" },
-      { now: DURING, hasTeam: false, submissionWindow: { ...WINDOW, opensAt: LATE } },
+      {
+        now: DURING,
+        hasTeam: false,
+        submissionWindow: { ...WINDOW, opensAt: LATE },
+      },
       { now: DURING, hasTeam: true, submissionWindow: WINDOW },
       { now: DURING, submitted: true, submissionWindow: WINDOW },
       {
@@ -513,9 +572,9 @@ describe("nextStepQueries", () => {
 describe("isWithinEditionDates", () => {
   it("counts every day of the event, the last one all day", () => {
     expect(isWithinEditionDates(HACKATHON, DURING)).toBe(true);
-    expect(isWithinEditionDates(HACKATHON, new Date("2027-02-28T12:00:00Z"))).toBe(
-      true,
-    );
+    expect(
+      isWithinEditionDates(HACKATHON, new Date("2027-02-28T12:00:00Z")),
+    ).toBe(true);
     expect(isWithinEditionDates(HACKATHON, AFTER)).toBe(false);
     expect(isWithinEditionDates(HACKATHON, BEFORE)).toBe(false);
   });
@@ -526,11 +585,19 @@ describe("isWithinEditionDates", () => {
       endDate: "2027-02-27T17:00:00Z",
     };
     // 04:59Z is 11:59 PM on the 24th in Atlanta, though it is the 25th in Auckland.
-    expect(isWithinEditionDates(edition, new Date("2027-02-25T04:59:00Z"))).toBe(false);
-    expect(isWithinEditionDates(edition, new Date("2027-02-25T05:00:00Z"))).toBe(true);
+    expect(
+      isWithinEditionDates(edition, new Date("2027-02-25T04:59:00Z")),
+    ).toBe(false);
+    expect(
+      isWithinEditionDates(edition, new Date("2027-02-25T05:00:00Z")),
+    ).toBe(true);
     // 04:59Z on the 28th is still the 27th in Atlanta, the edition's last day.
-    expect(isWithinEditionDates(edition, new Date("2027-02-28T04:59:00Z"))).toBe(true);
-    expect(isWithinEditionDates(edition, new Date("2027-02-28T05:00:00Z"))).toBe(false);
+    expect(
+      isWithinEditionDates(edition, new Date("2027-02-28T04:59:00Z")),
+    ).toBe(true);
+    expect(
+      isWithinEditionDates(edition, new Date("2027-02-28T05:00:00Z")),
+    ).toBe(false);
   });
 
   it("widens the start by the lead days", () => {
@@ -568,26 +635,34 @@ describe("hackathonNextStep Discord step", () => {
 
   it("moves on to the pass once linked, or when the feature is off", () => {
     expect(
-      step({ now: BEFORE, registrationStatus: "approved", discord: { linked: true } })
-        ?.step,
+      step({
+        now: BEFORE,
+        registrationStatus: "approved",
+        discord: { linked: true },
+      })?.step,
     ).toBe("pass");
     expect(
-      step({ now: BEFORE, registrationStatus: "approved", discord: null })?.step,
+      step({ now: BEFORE, registrationStatus: "approved", discord: null })
+        ?.step,
     ).toBe("pass");
   });
 
   it("never shows it to someone who is not accepted", () => {
     for (const registrationStatus of ["pending", "waitlisted", "rejected"]) {
       expect(
-        step({ now: BEFORE, registrationStatus, discord: { linked: false } })?.step,
+        step({ now: BEFORE, registrationStatus, discord: { linked: false } })
+          ?.step,
       ).not.toBe("discord");
     }
   });
 
   it("drops it once the event is over", () => {
     expect(
-      step({ now: AFTER, registrationStatus: "approved", discord: { linked: false } })
-        ?.step,
+      step({
+        now: AFTER,
+        registrationStatus: "approved",
+        discord: { linked: false },
+      })?.step,
     ).toBe("status");
   });
 });
@@ -602,17 +677,52 @@ describe("discordStep", () => {
 
   it("is off when the feature is off or nothing has loaded", () => {
     expect(discordStep(undefined)).toBeNull();
-    expect(discordStep(data({ enabled: false, roles: { hacker: true } }))).toBeNull();
+    expect(
+      discordStep(data({ enabled: false, roles: { hacker: true } })),
+    ).toBeNull();
   });
 
   it("joins an accepted hacker, whether or not they said they are coming", () => {
-    expect(discordStep(data({ roles: { hacker: true } }))).toEqual({ linked: false });
-    expect(discordStep(data({ roles: { hacker: true }, linked: true }))).toEqual({
+    expect(discordStep(data({ roles: { hacker: true } }))).toEqual({
+      linked: false,
+    });
+    expect(
+      discordStep(data({ roles: { hacker: true }, linked: true })),
+    ).toEqual({
       linked: true,
     });
   });
 
   it("gives a judge or volunteer who is no hacker no hacker step", () => {
     expect(discordStep(data())).toBeNull();
+  });
+});
+
+describe("hackathonNextStep passive steps", () => {
+  it("marks every step with nothing to act on, so the pages draw a status line", () => {
+    const passive = (input: Partial<NextStepInput>) => step(input)?.passive;
+
+    expect(passive({ registrationStatus: "pending" })).toBe(true);
+    expect(passive({ registrationStatus: "waitlisted" })).toBe(true);
+    expect(passive({ registrationStatus: "rejected" })).toBe(true);
+    expect(passive({ now: AFTER, registrationStatus: "approved" })).toBe(true);
+    expect(passive({ hackathon: { ...HACKATHON, status: "cancelled" } })).toBe(
+      true,
+    );
+    // A filed project with no judging time yet: nothing to do but wait.
+    expect(passive({ submitted: true, submissionWindow: WINDOW })).toBe(true);
+    // Submissions shut with nothing filed: the detail says what to do.
+    expect(passive({ now: LATE, submissionWindow: WINDOW })).toBe(true);
+  });
+
+  it("leaves a step with something to do as a link", () => {
+    for (const input of [
+      { registrationStatus: "approved" },
+      { hasTeam: false, submissionWindow: { ...WINDOW, opensAt: LATE } },
+      { submissionWindow: WINDOW },
+      { now: AFTER, submitted: true, resultsPublished: true },
+    ] satisfies Partial<NextStepInput>[]) {
+      expect(step(input)?.passive).toBeUndefined();
+    }
   });
 });

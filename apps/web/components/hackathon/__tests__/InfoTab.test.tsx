@@ -1,17 +1,18 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { Root } from "react-dom/client";
-import * as React from "react";
-import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-import { createConnectQueryKey } from "@connectrpc/connect-query";
-import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
-import { InfoTab } from "../InfoTab";
 import type { Transport } from "@connectrpc/connect";
 import type * as ConnectQuery from "@connectrpc/connect-query";
 import type * as ReactQuery from "@tanstack/react-query";
+import type { Root } from "react-dom/client";
+import * as React from "react";
+import { act } from "react";
+import { createConnectQueryKey } from "@connectrpc/connect-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
+
+import { InfoTab } from "../InfoTab";
 
 // The registration form is a separate module that InfoTab loads when it is
 // opened, so these run the real InfoTab and the real form together with only
@@ -28,6 +29,8 @@ const mocks = vi.hoisted(() => ({
   transport: {} as Transport,
   fetchRecord: vi.fn(),
   invalidate: vi.fn(),
+  // What each query answers, by method name. Unlisted queries have no data.
+  queryData: {} as Record<string, unknown>,
   onSuccess: {} as Record<string, () => void>,
   mutate: {
     register: vi.fn(),
@@ -51,11 +54,17 @@ vi.mock("next/navigation", () => ({
 vi.mock("next/link", () => ({
   default: ({
     href,
+    className,
     children,
   }: {
     href: string;
+    className?: string;
     children: React.ReactNode;
-  }) => <a href={href}>{children}</a>,
+  }) => (
+    <a href={href} className={className}>
+      {children}
+    </a>
+  ),
 }));
 
 vi.mock("@connectrpc/connect-query", async (importOriginal) => {
@@ -68,8 +77,12 @@ vi.mock("@connectrpc/connect-query", async (importOriginal) => {
   return {
     ...(await importOriginal<typeof ConnectQuery>()),
     useTransport: () => mocks.transport,
-    // No draft on the server, no interest row, no resume.
-    useQuery: () => ({ data: undefined, isLoading: false, isPending: false }),
+    // No draft on the server, no interest row, no resume, unless a test says so.
+    useQuery: (method: { localName: string }) => ({
+      data: mocks.queryData[method.localName],
+      isLoading: false,
+      isPending: false,
+    }),
     useMutation: (
       method: { localName: string },
       opts?: { onSuccess?: () => void },
@@ -168,6 +181,7 @@ beforeEach(() => {
   localStorage.clear();
   mocks.fetchRecord.mockReset();
   mocks.invalidate.mockReset();
+  mocks.queryData = {};
   for (const mutate of Object.values(mocks.mutate)) mutate.mockReset();
 });
 
@@ -377,5 +391,96 @@ describe("InfoTab fasting question", () => {
     expect(
       mocks.mutate.update.mock.calls[0]?.[0]?.ramadanFasting,
     ).toBeUndefined();
+  });
+});
+
+const link = (text: string) =>
+  [...host.querySelectorAll("a")].find((a) => a.textContent === text);
+
+describe("InfoTab when registration is closed", () => {
+  const closed = {
+    ...hackathon,
+    status: "closed",
+    registrationDeadline: "2026-12-11T05:00:00Z",
+  };
+
+  it("tells a visitor when it closed and what is still open, not just that it did", async () => {
+    await mount({ hackathon: closed });
+
+    expect(host.textContent).toContain("Registration is closed.");
+    expect(host.textContent).toContain("Applications closed");
+    expect(link("Browse projects")?.getAttribute("href")).toBe("?tab=PROJECTS");
+    expect(link("Apply to judge")?.getAttribute("href")).toBe(
+      "/judge/register",
+    );
+    expect(link("Volunteer")?.getAttribute("href")).toBe(
+      "/hackathons/test-hack/volunteer",
+    );
+    expect(host.textContent).not.toContain("Start registration");
+  });
+
+  it("does not repeat the closing date as a second fact", async () => {
+    await mount({ hackathon: closed });
+    expect(host.textContent).not.toContain("Registration closed");
+  });
+
+  it("points a finished event at its results instead of asking for volunteers", async () => {
+    await mount({ hackathon: { ...closed, status: "completed" } });
+
+    expect(host.textContent).toContain("This hackathon has ended.");
+    expect(link("See the results")?.getAttribute("href")).toBe("?tab=RESULTS");
+    expect(link("Volunteer")).toBeUndefined();
+    expect(link("Apply to judge")).toBeUndefined();
+  });
+
+  it("leaves the date out for someone already registered", async () => {
+    await mount({
+      hackathon: closed,
+      isRegistered: true,
+      myReg: { registrationStatus: "approved" },
+    });
+    expect(host.textContent).not.toContain("Registration closed");
+    expect(host.textContent).not.toContain("Registration is closed.");
+  });
+});
+
+describe("InfoTab for a registered hacker", () => {
+  const panelTitles = () =>
+    [...host.querySelectorAll("h2")].map((h) => h.textContent);
+
+  it("leads with team, project, announcements and schedule once accepted", async () => {
+    await mount({
+      isRegistered: true,
+      myReg: { registrationStatus: "approved" },
+    });
+    expect(panelTitles()).toEqual([
+      "Team",
+      "Project",
+      "Announcements",
+      "Schedule",
+    ]);
+  });
+
+  it("leaves out the team and project until accepted", async () => {
+    await mount({
+      isRegistered: true,
+      myReg: { registrationStatus: "pending" },
+    });
+    expect(panelTitles()).toEqual(["Announcements", "Schedule"]);
+  });
+
+  it("draws none of it for a visitor", async () => {
+    await mount();
+    expect(panelTitles()).not.toContain("Team");
+    expect(panelTitles()).not.toContain("Announcements");
+  });
+
+  it("has no filled button of its own besides registering: I'm coming is quiet", async () => {
+    await mount({
+      isRegistered: true,
+      myReg: { registrationStatus: "approved" },
+    });
+    expect(button("I'm coming").className).not.toContain("bg-accent");
+    expect(host.querySelector("a.bg-accent, button.bg-accent")).toBeNull();
   });
 });

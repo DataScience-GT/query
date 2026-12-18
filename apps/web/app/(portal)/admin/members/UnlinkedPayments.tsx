@@ -1,7 +1,20 @@
 "use client";
 
 import { useState } from "react";
+import { formatCents } from "@/lib/pricing";
+import { errorText } from "@/lib/rpc/errors";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
+import { venueFormat } from "@/lib/venue-time";
+import {
+  createConnectQueryKey,
+  useMutation,
+  useQuery,
+} from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
+
+import type { StripeServiceEntitlement } from "@query/contract/gen/query/v1/stripe_pb";
+import { MemberService } from "@query/contract/gen/query/v1/member_pb";
+import { StripeService } from "@query/contract/gen/query/v1/stripe_pb";
 import { Alert } from "@query/ui/Alert";
 import {
   btnPrimary,
@@ -10,26 +23,16 @@ import {
   input,
   itemTitle,
   meta,
+  status,
 } from "@query/ui/classes";
 import { EmptyState } from "@query/ui/EmptyState";
-import { formatCents } from "@/lib/pricing";
-import { venueFormat } from "@/lib/venue-time";
-import {
-  useQuery,
-  useMutation,
-  createConnectQueryKey,
-} from "@connectrpc/connect-query";
-import { StripeService } from "@query/contract/gen/query/v1/stripe_pb";
-import type { StripeServiceEntitlement } from "@query/contract/gen/query/v1/stripe_pb";
-import { MemberService } from "@query/contract/gen/query/v1/member_pb";
-import { useQueryClient } from "@tanstack/react-query";
-import { errorText } from "@/lib/rpc/errors";
 
 const PAGE_SIZE = 10;
 
 const describeEntitlement = (e: StripeServiceEntitlement) => {
   if (e.addOnOnly) return "Bootcamp add-on only (no membership term)";
-  const plan = e.plan === "semester" ? "Semester membership" : "Annual membership";
+  const plan =
+    e.plan === "semester" ? "Semester membership" : "Annual membership";
   return `${plan}${e.bootcamp ? " + bootcamp add-on" : ", no bootcamp add-on"}`;
 };
 
@@ -119,7 +122,7 @@ export function UnlinkedPayments() {
         is recorded in the audit log.
       </p>
 
-      <div className="mt-6 flex flex-col sm:flex-row gap-3">
+      <div className="mt-6 flex flex-col gap-3 sm:flex-row">
         <input
           id="unlinked-search"
           type="text"
@@ -148,28 +151,43 @@ export function UnlinkedPayments() {
       </div>
 
       {notice && (
-        <p role="status" className="mt-4 text-[13px] text-[var(--success)]">
+        <p role="status" className={`mt-4 ${status("success")}`}>
           {notice}
         </p>
       )}
 
       {payments.data && payments.data.items.length === 0 ? (
-        <div className="mt-6">
-          <EmptyState>
-            {searched
-              ? `No unlinked payments match “${searched}”.`
-              : "Every paid payment is linked to an account."}
-          </EmptyState>
-        </div>
+        <EmptyState
+          className="mt-6"
+          action={
+            searched ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  setSearched("");
+                  setPage(0);
+                }}
+                className={btnSecondary}
+              >
+                Clear search
+              </button>
+            ) : undefined
+          }
+        >
+          {searched
+            ? `No unlinked payments match “${searched}”.`
+            : "Every paid payment is linked to an account."}
+        </EmptyState>
       ) : (
-        <ul className="mt-6 border-t border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)]">
+        <ul className="mt-6 divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
           {payments.data?.items.map((row) => {
             const open = active === row.id;
             return (
-              <li key={row.id} className="py-4 px-3">
-                <div className="flex flex-col sm:flex-row sm:items-start gap-3">
-                  <div className="sm:flex-1 min-w-0">
-                    <p className="text-[15px] font-semibold text-[var(--text-primary)] break-all">
+              <li key={row.id} className="px-3 py-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+                  <div className="min-w-0 sm:flex-1">
+                    <p className="text-[15px] font-semibold break-all text-[var(--text-primary)]">
                       {row.customerEmail}
                     </p>
                     <p className={`${meta} tabular-nums`}>
@@ -180,10 +198,8 @@ export function UnlinkedPayments() {
                       · {row.createdAt && venueFormat(row.createdAt)}
                     </p>
                     <p
-                      className={`text-[13px] mt-1 ${
-                        row.entitlement
-                          ? "text-[var(--text-secondary)]"
-                          : "text-[var(--warning)]"
+                      className={`mt-1 ${
+                        row.entitlement ? meta : status("warning")
                       }`}
                     >
                       {row.entitlement
@@ -211,8 +227,11 @@ export function UnlinkedPayments() {
                 </div>
 
                 {open && row.entitlement && (
-                  <div className="mt-4 space-y-3 border-l-2 border-accent pl-4">
-                    <label htmlFor={`link-email-${row.id}`} className={fieldLabel}>
+                  <div className="border-accent mt-4 space-y-3 border-l-2 pl-4">
+                    <label
+                      htmlFor={`link-email-${row.id}`}
+                      className={fieldLabel}
+                    >
                       Member&apos;s portal email
                     </label>
                     <input
@@ -229,7 +248,7 @@ export function UnlinkedPayments() {
                     />
 
                     {confirming && (
-                      <div className="text-[14px] text-[var(--text-secondary)] space-y-1">
+                      <div className="space-y-1 text-[15px] text-[var(--text-secondary)]">
                         {accounts.isPending ? (
                           <p>Looking up the account...</p>
                         ) : account ? (
@@ -242,11 +261,14 @@ export function UnlinkedPayments() {
                             </p>
                             <p>
                               This will grant:{" "}
-                              <strong>{describeEntitlement(row.entitlement)}</strong>.
+                              <strong>
+                                {describeEntitlement(row.entitlement)}
+                              </strong>
+                              .
                             </p>
                           </>
                         ) : (
-                          <p className="text-[var(--warning)]">
+                          <p className={status("warning")}>
                             No account has that email. They need to sign in to
                             the portal once first.
                           </p>

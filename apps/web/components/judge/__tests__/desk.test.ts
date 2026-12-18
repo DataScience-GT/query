@@ -1,16 +1,20 @@
 import { describe, expect, it } from "vitest";
+
 import {
-  MAX_SKIPS,
   addSkip,
   countdown,
   countdownTone,
   formatScore,
+  judgingDeadline,
   linkHost,
+  MAX_SKIPS,
   nextAssignment,
   nextPresentation,
   roomPlace,
+  startableAssignment,
   startsIn,
   stationGroups,
+  timeLeft,
 } from "../desk";
 
 describe("countdown", () => {
@@ -238,5 +242,75 @@ describe("addSkip", () => {
     const skipped = ["a"];
     addSkip(skipped, "b");
     expect(skipped).toEqual(["a"]);
+  });
+});
+
+describe("startableAssignment", () => {
+  const item = (id: string, over: Record<string, unknown> = {}) => ({
+    id,
+    graded: false,
+    takenOver: false,
+    inRoom: true,
+    ...over,
+  });
+
+  it("is the next assignment when judging is open and the judge is seated for it", () => {
+    expect(
+      startableAssignment([item("a", { graded: true }), item("b")], true)?.id,
+    ).toBe("b");
+  });
+
+  it("is nothing before judging opens or after it closes", () => {
+    expect(startableAssignment([item("a")], false)).toBeNull();
+  });
+
+  it("is nothing when the next one is in a room the judge is not seated in", () => {
+    expect(
+      startableAssignment([item("a", { inRoom: false })], true),
+    ).toBeNull();
+  });
+
+  it("is nothing when every assignment is done", () => {
+    expect(startableAssignment([item("a", { graded: true })], true)).toBeNull();
+  });
+});
+
+describe("judgingDeadline", () => {
+  const NOW = Date.parse("2027-02-20T14:00:00Z");
+  const at = (minutes: number) => new Date(NOW + minutes * 60_000);
+  const item = (over: Record<string, unknown> = {}) => ({
+    graded: false,
+    takenOver: false,
+    startsAt: at(-2),
+    deadlineAt: at(8),
+    ...over,
+  });
+
+  it("is the deadline of a presentation that has started and is still open", () => {
+    expect(judgingDeadline([item()], NOW)).toBe(at(8).getTime());
+  });
+
+  it("takes the nearest of several", () => {
+    expect(judgingDeadline([item(), item({ deadlineAt: at(3) })], NOW)).toBe(
+      at(3).getTime(),
+    );
+  });
+
+  it("is null before anything starts, once it is past, or when it is done", () => {
+    expect(judgingDeadline([item({ startsAt: at(5) })], NOW)).toBeNull();
+    expect(judgingDeadline([item({ deadlineAt: at(-1) })], NOW)).toBeNull();
+    expect(judgingDeadline([item({ graded: true })], NOW)).toBeNull();
+    expect(judgingDeadline([item({ takenOver: true })], NOW)).toBeNull();
+    expect(judgingDeadline([], NOW)).toBeNull();
+  });
+});
+
+describe("timeLeft", () => {
+  it("reads m:ss under an hour and h:mm:ss from there", () => {
+    expect(timeLeft(65)).toBe("1:05");
+    expect(timeLeft(3599)).toBe("59:59");
+    expect(timeLeft(3600)).toBe("1:00:00");
+    expect(timeLeft(3725)).toBe("1:02:05");
+    expect(timeLeft(-5)).toBe("0:00");
   });
 });

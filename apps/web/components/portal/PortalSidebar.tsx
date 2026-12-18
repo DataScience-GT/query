@@ -66,7 +66,10 @@ export default function PortalSidebar({
   const ThemeIcon = theme === "dark" ? Sun : Moon;
 
   const brand = (
-    <Link href="/dashboard" className="group flex items-center gap-2.5">
+    <Link
+      href="/dashboard"
+      className="group flex min-h-11 items-center gap-2.5"
+    >
       <Image
         src={logo}
         alt=""
@@ -100,7 +103,7 @@ export default function PortalSidebar({
           type="button"
           onClick={() => setIsMobileOpen(true)}
           aria-label="Open menu"
-          className="rounded-[var(--radius-sm)] p-2.5 transition-colors hover:bg-[var(--bg-secondary)]"
+          className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-sm)] transition-colors hover:bg-[var(--bg-secondary)]"
         >
           <Menu
             className="h-5 w-5 text-[var(--text-primary)]"

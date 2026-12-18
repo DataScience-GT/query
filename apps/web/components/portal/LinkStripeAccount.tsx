@@ -37,6 +37,11 @@ const StripePaymentModal = dynamic(
   { ssr: false },
 );
 
+/** "$25" for whole dollars, "$12.50" otherwise. Prices read shorter without ".00". */
+export function formatPlanPrice(cents: number): string {
+  return cents % 100 === 0 ? `$${cents / 100}` : formatCents(cents);
+}
+
 export default function LinkStripeAccount() {
   const [showModal, setShowModal] = useState(false);
   const [showLinkForm, setShowLinkForm] = useState(false);
@@ -220,7 +225,7 @@ export default function LinkStripeAccount() {
               setShowLinkForm(false);
               setError(null);
             }}
-            className={textLink}
+            className={`min-h-11 ${textLink}`}
           >
             Back
           </button>
@@ -297,7 +302,7 @@ export default function LinkStripeAccount() {
           <button
             type="submit"
             disabled={linkMutation.isPending}
-            className={`w-full ${btnPrimary}`}
+            className={`min-h-11 w-full ${btnPrimary}`}
           >
             {linkMutation.isPending ? "Verifying…" : "Link payment"}
           </button>
@@ -354,8 +359,8 @@ export default function LinkStripeAccount() {
                     />
                     {option.label}
                   </span>
-                  <span className="mt-2 block font-[family-name:var(--font-display)] text-[40px] font-semibold leading-none tracking-[-0.02em] text-[var(--text-primary)]">
-                    {formatCents(option.cents)}
+                  <span className="mt-2 block font-[family-name:var(--font-display)] text-[28px] sm:text-[40px] font-semibold leading-none tracking-[-0.02em] text-[var(--text-primary)]">
+                    {formatPlanPrice(option.cents)}
                   </span>
                   <span className={`mt-2 block ${meta}`}>{option.note}</span>
                 </label>
@@ -365,7 +370,7 @@ export default function LinkStripeAccount() {
         </fieldset>
 
         {/* Add-on, priced from the same constants the server charges from. */}
-        <label className="mt-5 flex items-start gap-3 cursor-pointer">
+        <label className="mt-5 flex min-h-11 items-start gap-3 cursor-pointer">
           <input
             type="checkbox"
             checked={wantsBootcamp}
@@ -376,7 +381,7 @@ export default function LinkStripeAccount() {
             <span className="font-semibold text-[var(--text-primary)]">
               Add Bootcamp access
             </span>{" "}
-            for {formatCents(BOOTCAMP_ADDON_CENTS)} more, charged together.
+            for {formatPlanPrice(BOOTCAMP_ADDON_CENTS)} more, charged together.
           </span>
         </label>
 
@@ -385,7 +390,7 @@ export default function LinkStripeAccount() {
             type="button"
             onClick={handleOpenModal}
             disabled={createIntentMutation.isPending}
-            className={`w-full sm:w-auto ${btnPrimary}`}
+            className={`min-h-11 w-full sm:w-auto ${btnPrimary}`}
           >
             {createIntentMutation.isPending ? (
               <>
@@ -393,14 +398,14 @@ export default function LinkStripeAccount() {
                 Opening…
               </>
             ) : (
-              <>Pay {formatCents(totalCents)}</>
+              <>Pay {formatPlanPrice(totalCents)}</>
             )}
           </button>
 
           <button
             type="button"
             onClick={() => setShowLinkForm(true)}
-            className={`self-start sm:self-auto ${textLink}`}
+            className={`min-h-11 self-start sm:self-auto ${textLink}`}
           >
             Already paid? Link your payment
           </button>

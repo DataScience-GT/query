@@ -1,16 +1,30 @@
 "use client";
 
 import type { SavedRegistration } from "@/components/hackathon/RegistrationForm";
+import type { DateLike } from "@/lib/rpc/time";
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DiscordCard } from "@/components/hackathon/DiscordCard";
+import { HackerOverview } from "@/components/hackathon/HackerOverview";
 import { InterestForm } from "@/components/hackathon/InterestForm";
+import { isAdmitted, registrationOpen } from "@/lib/hackathon-next-step";
 import { hackathonSlug, isHacklyticsName } from "@/lib/hackathon-slug";
-import { isAdmitted } from "@/lib/hackathon-next-step";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
 import { venueDate } from "@/lib/venue-time";
+import {
+  createConnectQueryKey,
+  createQueryOptions,
+  useMutation,
+  useQuery,
+  useTransport,
+} from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
 
+import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
 import { Alert } from "@query/ui/Alert";
 import {
   body,
@@ -24,19 +38,7 @@ import {
   status,
   textLink,
 } from "@query/ui/classes";
-import {
-  useQuery,
-  useMutation,
-  createConnectQueryKey,
-  createQueryOptions,
-  useTransport,
-} from "@connectrpc/connect-query";
-import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
-import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
-import { useQueryClient } from "@tanstack/react-query";
-import { errorText } from "@/lib/rpc/errors";
-import { toDate } from "@/lib/rpc/time";
-import type { DateLike } from "@/lib/rpc/time";
+import { EmptyState } from "@query/ui/EmptyState";
 
 // The form and what only it needs (the school and major lists, the resume
 // upload, the field components) stay out of the first load. The load starts
@@ -59,6 +61,58 @@ const preloadRegistrationForm = {
 // waitlisted application stays on record (withdrawing and re-applying would
 // skip the decision); the server refuses all three anyway.
 const WITHDRAWABLE = new Set(["pending", "approved"]);
+
+/**
+ * What a visitor sees once they cannot apply. Not a dead end: it says when
+ * applications closed and points at what is still open to them.
+ */
+function ClosedRegistration({
+  hackathon,
+  ended,
+}: {
+  hackathon: {
+    name: string;
+    registrationDeadline?: DateLike | null;
+  };
+  ended: boolean;
+}) {
+  const slug = hackathonSlug(hackathon.name);
+  const closedOn = hackathon.registrationDeadline
+    ? `Applications closed ${venueDate(hackathon.registrationDeadline)}. `
+    : "";
+  const link = `min-h-11 ${textLink}`;
+  return (
+    <EmptyState
+      title={ended ? "This hackathon has ended." : "Registration is closed."}
+      action={
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
+          <Link href="?tab=PROJECTS" className={link}>
+            Browse projects
+          </Link>
+          {ended ? (
+            <Link href="?tab=RESULTS" className={link}>
+              See the results
+            </Link>
+          ) : (
+            <>
+              <Link href="/judge/register" className={link}>
+                Apply to judge
+              </Link>
+              <Link href={`/hackathons/${slug}/volunteer`} className={link}>
+                Volunteer
+              </Link>
+            </>
+          )}
+        </div>
+      }
+    >
+      {closedOn}
+      {ended
+        ? "The projects are on the Projects tab."
+        : "You can still look at the projects, or help run the event."}
+    </EmptyState>
+  );
+}
 
 export function InfoTab({
   hackathon,
@@ -85,6 +139,8 @@ export function InfoTab({
     registrationStatus: string;
     teamId?: string | null;
     attendanceConfirmedAt?: DateLike | null;
+    hasSubmittedProject?: boolean;
+    team?: { name: string; currentMembers: number } | null;
   } | null;
 }) {
   // The form stands in for the overview while open: a new registration, or
@@ -209,15 +265,15 @@ export function InfoTab({
     hackathon.maxParticipants &&
     hackathon.currentParticipants >= hackathon.maxParticipants
   );
+  // oxlint-disable-next-line react/purity
+  const now = new Date();
   const deadlinePassed = !!(
     hackathon.registrationDeadline &&
-    // oxlint-disable-next-line react/purity
-    toDate(hackathon.registrationDeadline) < new Date()
+    toDate(hackathon.registrationDeadline) < now
   );
   // Full no longer blocks applying: capacity counts accepted people only, and
   // organisers waitlist anyone past it.
-  const canRegister =
-    hackathon.status === "open" && !isRegistered && !deadlinePassed;
+  const canRegister = registrationOpen(hackathon, now) && !isRegistered;
   // A fresh registration starts pending; myReg lags a refetch behind success.
   const regStatus = myReg?.registrationStatus ?? "pending";
   // The server refuses an edit once an organiser has decided or registration
@@ -238,9 +294,28 @@ export function InfoTab({
   const showsStatus = success || updated || !registered || hasStatusActions;
   // The register line carries the deadline, so the facts list skips it then.
   const registerOffered = !registered && canRegister;
+  // A visitor who cannot apply gets the closed block below, which says when it
+  // closed and what is still open. Nobody who is registered needs the date.
+  const closedForVisitor =
+    !registered && !canRegister && hackathon.status !== "announced";
+  const showsDeadline =
+    !!hackathon.registrationDeadline &&
+    !registered &&
+    !registerOffered &&
+    !closedForVisitor;
 
   return (
     <div className="space-y-10">
+      {/* A registered hacker's team, project, announcements and schedule. The
+          form stands in for it while open. */}
+      {!form && isRegistered && myReg && (
+        <HackerOverview
+          hackathonId={hackathon.id}
+          registration={myReg}
+          now={now}
+        />
+      )}
+
       {!form && showsStatus && (
         <section>
           {success && (
@@ -274,7 +349,7 @@ export function InfoTab({
                         confirmMutation.mutate({ hackathonId: hackathon.id })
                       }
                       disabled={confirmMutation.isPending}
-                      className={btnPrimary}
+                      className={btnSecondary}
                     >
                       {confirmMutation.isPending ? "Confirming…" : "I'm coming"}
                     </button>
@@ -290,6 +365,7 @@ export function InfoTab({
                 <DiscordCard
                   hackathonId={hackathon.id}
                   bloom={isHacklyticsName(hackathon.name)}
+                  secondary
                 />
               )}
               {canEdit && (
@@ -309,20 +385,13 @@ export function InfoTab({
                   {editError && <Alert>{editError}</Alert>}
                 </div>
               )}
-              {regStatus === "checked_in" && (
-                <Link
-                  href={`/submit?id=${hackathon.id}`}
-                  className={btnPrimary}
-                >
-                  Submit your project
-                </Link>
-              )}
             </div>
           ) : registered ? null : canRegister && !deadlinePassed ? (
             <div>
               <h2 className={sectionTitle}>Register</h2>
               <p className={`mt-2 ${body}`}>
-                Five steps: personal info, school, experience, logistics, and a few just-for-fun questions.
+                Five steps: personal info, school, experience, logistics, and a
+                few just-for-fun questions.
                 {hackathon.registrationDeadline
                   ? ` Closes ${venueDate(hackathon.registrationDeadline)}.`
                   : ""}
@@ -351,7 +420,10 @@ export function InfoTab({
               callbackPath={`/hackathons/${hackathonSlug(hackathon.name)}`}
             />
           ) : (
-            <p className={body}>Registration is closed.</p>
+            <ClosedRegistration
+              hackathon={hackathon}
+              ended={hackathon.status === "completed"}
+            />
           )}
         </section>
       )}
@@ -411,10 +483,9 @@ export function InfoTab({
             </section>
           )}
 
-          {((hackathon.registrationDeadline && !registerOffered) ||
-            hackathon.websiteUrl) && (
+          {(showsDeadline || hackathon.websiteUrl) && (
             <dl className="grid max-w-2xl grid-cols-1 gap-x-10 gap-y-4 border-t border-[var(--border-subtle)] pt-6 first:border-t-0 first:pt-0 sm:grid-cols-2">
-              {hackathon.registrationDeadline && !registerOffered && (
+              {showsDeadline && hackathon.registrationDeadline && (
                 <div>
                   <dt className={label}>
                     {deadlinePassed

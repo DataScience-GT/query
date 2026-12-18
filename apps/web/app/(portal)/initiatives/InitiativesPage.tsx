@@ -2,20 +2,41 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useSession } from "next-auth/react";
-import { LoadingScreen } from "@/components/portal/LoadingScreen";
-import { Alert } from "@query/ui/Alert";
 import {
   ApplicationChip,
   InitiativeChip,
   initiativeState,
+  leaderLabel,
   seatLabel,
 } from "@/components/portal/initiatives/chips";
 import {
-  InitiativeFields,
   emptyDraft,
+  InitiativeFields,
   toInput,
 } from "@/components/portal/initiatives/form-fields";
+import { PageHeader } from "@/components/portal/page/PageHeader";
+import { PageLoading } from "@/components/portal/page/PageLoading";
+import { StickyActions } from "@/components/portal/StickyActions";
+import { errorText as errorMessage } from "@/lib/rpc/errors";
+import { useLoginRedirect } from "@/lib/use-login-redirect";
+import { usePortalContext } from "@/lib/use-portal-context";
+import {
+  createConnectQueryKey,
+  useMutation,
+  useQuery,
+} from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
+import { Check } from "lucide-react";
+import { useSession } from "next-auth/react";
+
+import type {
+  InitiativeServiceListResponse,
+  InitiativeServiceMyApplicationsResponse,
+  InitiativeServiceMyProposalsResponse,
+} from "@query/contract/gen/query/v1/initiative_pb";
+import { InitiativeService } from "@query/contract/gen/query/v1/initiative_pb";
+import { MemberService } from "@query/contract/gen/query/v1/member_pb";
+import { Alert } from "@query/ui/Alert";
 import {
   body,
   btnDanger,
@@ -28,25 +49,10 @@ import {
   meta,
   object,
   page,
-  pageDek,
-  pageTitle,
   sectionTitle,
+  textLink,
 } from "@query/ui/classes";
-import { useLoginRedirect } from "@/lib/use-login-redirect";
-import { errorText as errorMessage } from "@/lib/rpc/errors";
-import {
-  useMutation,
-  useQuery,
-  createConnectQueryKey,
-} from "@connectrpc/connect-query";
-import { InitiativeService } from "@query/contract/gen/query/v1/initiative_pb";
-import { MemberService } from "@query/contract/gen/query/v1/member_pb";
-import { useQueryClient } from "@tanstack/react-query";
-import type {
-  InitiativeServiceListResponse,
-  InitiativeServiceMyApplicationsResponse,
-  InitiativeServiceMyProposalsResponse,
-} from "@query/contract/gen/query/v1/initiative_pb";
+import { EmptyState } from "@query/ui/EmptyState";
 
 type OpenInitiative = InitiativeServiceListResponse["items"][number];
 type MyApplication = InitiativeServiceMyApplicationsResponse["items"][number];
@@ -54,7 +60,7 @@ type MyProposal = InitiativeServiceMyProposalsResponse["items"][number];
 
 const errorText = "text-sm text-[var(--danger)]";
 const quietAction =
-  "text-sm font-semibold text-[var(--text-subtle)] transition-colors hover:text-[var(--text-primary)] disabled:opacity-50";
+  "inline-flex min-h-11 items-center text-sm font-semibold text-[var(--text-subtle)] transition-colors hover:text-[var(--text-primary)] disabled:opacity-50";
 const inlineLink =
   "font-semibold text-[var(--text-primary)] underline decoration-accent underline-offset-4 hover:decoration-[var(--text-primary)]";
 const listRow = "border-b border-[var(--border-subtle)] py-5";
@@ -99,7 +105,7 @@ function ProposeSection({ canPropose }: { canPropose: boolean }) {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className={`${btnSecondary} shrink-0 self-start md:self-auto`}
+          className={`min-h-11 ${btnSecondary} shrink-0 self-start md:self-auto`}
         >
           Propose a project
         </button>
@@ -122,11 +128,17 @@ function ProposeSection({ canPropose }: { canPropose: boolean }) {
         </p>
         <InitiativeFields draft={draft} onChange={setDraft} />
 
-        <div className="mt-5 flex flex-wrap gap-3">
+        {propose.error && (
+          <p aria-live="polite" className={`${errorText} mt-3`}>
+            {errorMessage(propose.error)}
+          </p>
+        )}
+
+        <StickyActions className="mt-5">
           <button
             type="submit"
             disabled={propose.isPending}
-            className={btnPrimary}
+            className={`min-h-11 ${btnPrimary}`}
           >
             {propose.isPending ? "Sending…" : "Send for review"}
           </button>
@@ -136,17 +148,11 @@ function ProposeSection({ canPropose }: { canPropose: boolean }) {
               setOpen(false);
               propose.reset();
             }}
-            className={btnSecondary}
+            className={`min-h-11 ${btnSecondary}`}
           >
             Cancel
           </button>
-        </div>
-
-        {propose.error && (
-          <p aria-live="polite" className={`${errorText} mt-3`}>
-            {errorMessage(propose.error)}
-          </p>
-        )}
+        </StickyActions>
       </form>
     </section>
   );
@@ -225,9 +231,11 @@ function ProposalRow({ proposal }: { proposal: MyProposal }) {
 function OpenRow({
   initiative,
   canApply,
+  onApplied,
 }: {
   initiative: OpenInitiative;
   canApply: boolean;
+  onApplied: (initiative: OpenInitiative) => void;
 }) {
   const queryClient = useQueryClient();
   const [writing, setWriting] = useState(false);
@@ -263,6 +271,9 @@ function OpenRow({
       setWriting(false);
       setPitch("");
       setResume(null);
+      // Said before the row leaves this list: it moves to "Your applications"
+      // as soon as the lists refresh.
+      onApplied(initiative);
       await refresh();
     },
   });
@@ -293,13 +304,22 @@ function OpenRow({
     reader.readAsDataURL(file);
   };
 
+  // The summary leads. The description sits behind a disclosure, and only when
+  // it says something the summary does not (a card used to print both, and in
+  // most cards they were the same text).
+  const summary = initiative.summary?.trim();
+  const description = initiative.description?.trim();
+  const blurb = summary || description;
+  const details =
+    summary && description && description !== summary ? description : null;
+
   return (
     <li className={`${object} p-5`}>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
           <h3 className={itemTitle}>{initiative.title}</h3>
           <p className={`${meta} mt-1`}>
-            Led by {initiative.leaderName ?? "a project leader"} ·{" "}
+            {leaderLabel(initiative.leaderName)} ·{" "}
             {seatLabel(initiative.accepted, initiative.maxMembers)}
             {initiative.commitment ? ` · ${initiative.commitment}` : ""}
           </p>
@@ -315,7 +335,7 @@ function OpenRow({
             <button
               type="button"
               onClick={() => setWriting(true)}
-              className={`${btnSecondary} shrink-0`}
+              className={`min-h-11 ${btnSecondary} shrink-0`}
             >
               Apply
             </button>
@@ -323,21 +343,29 @@ function OpenRow({
         )}
       </div>
 
-      {initiative.summary && (
+      {blurb && (
         <p className="mt-3 text-[15px] leading-relaxed text-[var(--text-secondary)]">
-          {initiative.summary}
+          {blurb}
         </p>
       )}
-      {initiative.description && (
-        <p className={`${body} mt-2 whitespace-pre-line`}>
-          {initiative.description}
-        </p>
+      {details && (
+        <details className="mt-2">
+          <summary
+            className={`${quietAction} inline-flex min-h-11 cursor-pointer items-center`}
+          >
+            Details
+          </summary>
+          <p className={`${body} whitespace-pre-line`}>{details}</p>
+        </details>
       )}
 
       {!canApply && !initiative.isFull && (
-        <p className={`${meta} mt-3`}>
-          Joining needs an active membership.{" "}
-          <Link href="/dashboard" className={inlineLink}>
+        <p className={`${meta} mt-3 flex flex-wrap items-center gap-x-1.5`}>
+          Joining needs an active membership.
+          <Link
+            href="/club#membership"
+            className={`${inlineLink} inline-flex min-h-11 items-center`}
+          >
             Become a member
           </Link>
         </p>
@@ -393,7 +421,7 @@ function OpenRow({
             <button
               type="submit"
               disabled={join.isPending || !pitch.trim()}
-              className={btnPrimary}
+              className={`min-h-11 ${btnPrimary}`}
             >
               {join.isPending ? "Sending…" : "Send application"}
             </button>
@@ -403,7 +431,7 @@ function OpenRow({
                 setWriting(false);
                 join.reset();
               }}
-              className={btnSecondary}
+              className={`min-h-11 ${btnSecondary}`}
             >
               Cancel
             </button>
@@ -460,7 +488,7 @@ function ApplicationRow({ application }: { application: MyApplication }) {
             <ApplicationChip status={application.myStatus} />
           </div>
           <p className={`${meta} mt-1`}>
-            Led by {application.leaderName ?? "a project leader"}
+            {leaderLabel(application.leaderName)}
             {application.archivedAt ? " · archived" : ""}
           </p>
           {application.leaderEmail && (
@@ -489,14 +517,14 @@ function ApplicationRow({ application }: { application: MyApplication }) {
                   withdraw.mutate({ initiativeId: application.id });
                   setConfirm(false);
                 }}
-                className={btnDanger}
+                className={`min-h-11 ${btnDanger}`}
               >
                 {leaving ? "Leave" : "Withdraw"}
               </button>
               <button
                 type="button"
                 onClick={() => setConfirm(false)}
-                className={btnSecondary}
+                className={`min-h-11 ${btnSecondary}`}
               >
                 Cancel
               </button>
@@ -524,6 +552,12 @@ export default function InitiativesPage() {
   // Queries wait on the session, so a signed-out visitor otherwise sits on
   // the loading screen forever.
   useLoginRedirect(status);
+  // The project just applied to and where it sat in the list, so a confirmation
+  // can hold its place there for a few seconds instead of the row vanishing.
+  const [justApplied, setJustApplied] = useState<{
+    initiative: OpenInitiative;
+    index: number;
+  } | null>(null);
 
   const open = useQuery(InitiativeService.method.list, undefined, {
     enabled: !!session,
@@ -537,6 +571,7 @@ export default function InitiativesPage() {
   const proposals = useQuery(InitiativeService.method.myProposals, undefined, {
     enabled: !!session,
   });
+  const { data: portalContext } = usePortalContext();
 
   if (
     status === "loading" ||
@@ -544,7 +579,7 @@ export default function InitiativesPage() {
     mine.isPending ||
     proposals.isPending
   ) {
-    return <LoadingScreen />;
+    return <PageLoading />;
   }
 
   const applications = mine.data?.items ?? [];
@@ -555,67 +590,74 @@ export default function InitiativesPage() {
   const canApply = !!memberStatus.data?.isActive;
   const loadError = open.error ?? mine.error ?? proposals.error;
 
-  return (
-    <div className={page}>
-      <Link
-        href="/dashboard"
-        className="text-[13px] text-[var(--text-subtle)] transition-colors hover:text-[var(--text-primary)]"
-      >
-        ← Dashboard
-      </Link>
+  // Confirms an application for a few seconds, in the spot the row left, so
+  // the member sees what happened where they were looking.
+  const confirmApplied = (initiative: OpenInitiative) => {
+    setJustApplied({
+      initiative,
+      index: joinable.findIndex((row) => row.id === initiative.id),
+    });
+    setTimeout(
+      () =>
+        setJustApplied((current) =>
+          current?.initiative.id === initiative.id ? null : current,
+        ),
+      4000,
+    );
+  };
 
-      <header className="mt-6">
-        <h1 className={pageTitle}>
-          {joinable.length > 0
-            ? `${joinable.length} club project${joinable.length === 1 ? " is" : "s are"} taking members`
-            : "Club projects"}
-        </h1>
-        <p className={pageDek}>
-          Projects the club runs year-round. Leaders post what they are building
-          and pick who joins.
-        </p>
-      </header>
+  const rows: { sent: boolean; initiative: OpenInitiative }[] = joinable.map(
+    (initiative) => ({ sent: false, initiative }),
+  );
+  if (
+    justApplied &&
+    !joinable.some((row) => row.id === justApplied.initiative.id)
+  ) {
+    rows.splice(Math.min(justApplied.index, rows.length), 0, {
+      sent: true,
+      initiative: justApplied.initiative,
+    });
+  }
+
+  return (
+    <main className={page}>
+      <PageHeader
+        title="Club projects"
+        dek={
+          joinable.length > 0
+            ? `${joinable.length} ${joinable.length === 1 ? "project is" : "projects are"} taking members. Leaders post what they are building and pick who joins.`
+            : "Projects the club runs year-round. Leaders post what they are building and pick who joins."
+        }
+        actions={
+          portalContext?.isProjectLeader ? (
+            <Link href="/lead" className={`${btnSecondary} min-h-11`}>
+              Projects you lead
+            </Link>
+          ) : undefined
+        }
+      />
 
       {loadError && (
-        <div className="mt-6 flex flex-wrap items-center gap-3">
+        <div className="mb-6 flex flex-wrap items-center gap-3">
           <Alert size={14}>{errorMessage(loadError)}</Alert>
           <button
             type="button"
             onClick={() => {
-              void Promise.all([open.refetch(), mine.refetch(), proposals.refetch()]);
+              void Promise.all([
+                open.refetch(),
+                mine.refetch(),
+                proposals.refetch(),
+              ]);
             }}
-            className={btnSecondary}
+            className={`min-h-11 ${btnSecondary}`}
           >
             Retry
           </button>
         </div>
       )}
 
-      <section className="mt-10">
-        <h2 className={sectionTitle}>Open to join</h2>
-        {joinable.length > 0 ? (
-          <ul className="mt-5 space-y-4">
-            {joinable.map((initiative) => (
-              <OpenRow
-                key={initiative.id}
-                initiative={initiative}
-                canApply={canApply}
-              />
-            ))}
-          </ul>
-        ) : (
-          <p className={`${body} mt-3 max-w-xl`}>
-            {applications.length > 0
-              ? "Nothing else is open right now."
-              : "No projects are taking applications right now."}{" "}
-            Leaders open them through the year, so check back or ask at a
-            general meeting what is being planned.
-          </p>
-        )}
-      </section>
-
       {applications.length > 0 && (
-        <section className="mt-12">
+        <section id="your-applications" className="scroll-mt-6">
           <h2 className={sectionTitle}>Your applications</h2>
           <ul className="mt-4 border-t border-[var(--border-subtle)]">
             {applications.map((application) => (
@@ -624,6 +666,58 @@ export default function InitiativesPage() {
           </ul>
         </section>
       )}
+
+      <section className={applications.length > 0 ? "mt-12" : undefined}>
+        <h2 className={sectionTitle}>Open to join</h2>
+        {rows.length > 0 ? (
+          <ul aria-live="polite" className="mt-5 space-y-4">
+            {rows.map(({ sent, initiative }) =>
+              sent ? (
+                <li
+                  key={`sent-${initiative.id}`}
+                  className={`${object} flex flex-wrap items-center justify-between gap-x-6 gap-y-1 p-5`}
+                >
+                  <p className="flex items-center gap-2 text-[15px] font-semibold text-[var(--success)]">
+                    <Check
+                      aria-hidden="true"
+                      strokeWidth={1.75}
+                      className="h-4 w-4 shrink-0"
+                    />
+                    Application sent to{" "}
+                    {initiative.leaderName ?? "the project team"} for{" "}
+                    {initiative.title}.
+                  </p>
+                  <a
+                    href="#your-applications"
+                    className={`${textLink} min-h-11`}
+                  >
+                    See your applications
+                  </a>
+                </li>
+              ) : (
+                <OpenRow
+                  key={initiative.id}
+                  initiative={initiative}
+                  canApply={canApply}
+                  onApplied={confirmApplied}
+                />
+              ),
+            )}
+          </ul>
+        ) : (
+          <EmptyState
+            className="mt-3 max-w-xl"
+            title={
+              applications.length > 0
+                ? "Nothing else is open right now"
+                : "No projects are taking applications right now"
+            }
+          >
+            Leaders open them through the year, so check back or ask at a
+            general meeting what is being planned.
+          </EmptyState>
+        )}
+      </section>
 
       {myProposals.length > 0 && (
         <section className="mt-12">
@@ -637,6 +731,6 @@ export default function InitiativesPage() {
       )}
 
       <ProposeSection canPropose={canApply} />
-    </div>
+    </main>
   );
 }

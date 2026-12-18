@@ -1,7 +1,21 @@
 "use client";
 
+import type { DateLike } from "@/lib/rpc/time";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
+import { Code } from "@connectrpc/connect";
+import {
+  callUnaryMethod,
+  createConnectQueryKey,
+  useMutation,
+  useQuery,
+  useTransport,
+} from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, Eye, EyeOff } from "lucide-react";
+
+import { JudgingDeskService } from "@query/contract/gen/query/v1/judging_desk_pb";
 import { Alert } from "@query/ui/Alert";
 import {
   body,
@@ -13,8 +27,14 @@ import {
   sectionTitle,
   textLink,
 } from "@query/ui/classes";
+import { confirmDialog } from "@query/ui/ConfirmDialog";
+
+import type { Answer } from "./answers";
+import type { ProjectSheet } from "./desk";
+import type { SaveStatus } from "./use-draft-autosave";
+import { missingItems, onRubric, storedForm } from "./answers";
+import { BackButton } from "./BackButton";
 import {
-  ICON_STROKE,
   clockTime,
   countdown,
   countdownTone,
@@ -22,35 +42,18 @@ import {
   deskStatus,
   epochMs,
   formatScore,
+  ICON_STROKE,
   isProjectSheet,
   linkHost,
   roomPlace,
   startsIn,
   toneText,
 } from "./desk";
-import type { ProjectSheet } from "./desk";
-import { BackButton } from "./BackButton";
-import { missingItems, onRubric, storedForm } from "./answers";
-import type { Answer } from "./answers";
 import { clearMirror, mirrorKey, readMirror } from "./draft-mirror";
+import { ShortlistButton } from "./ShortlistButton";
 import { useDraftAutosave } from "./use-draft-autosave";
-import type { SaveStatus } from "./use-draft-autosave";
 import { useScreenWake } from "./use-screen-wake";
 import { useServerNow } from "./use-server-now";
-import { confirmDialog } from "@query/ui/ConfirmDialog";
-import {
-  callUnaryMethod,
-  useQuery,
-  useMutation,
-  useTransport,
-  createConnectQueryKey,
-} from "@connectrpc/connect-query";
-import { JudgingDeskService } from "@query/contract/gen/query/v1/judging_desk_pb";
-import { useQueryClient } from "@tanstack/react-query";
-import { errorText } from "@/lib/rpc/errors";
-import { Code } from "@connectrpc/connect";
-import { toDate } from "@/lib/rpc/time";
-import type { DateLike } from "@/lib/rpc/time";
 
 const MAX_RESPONSE = 2000;
 
@@ -63,6 +66,7 @@ export function EvaluationSheet({
   onClose,
   onGraded,
   onPickRoom,
+  canShortlist = false,
 }: {
   hackathonId: string;
   /** Keys the copy of the answers kept on this device. */
@@ -74,6 +78,8 @@ export function EvaluationSheet({
   onGraded?: () => void;
   /** Members only: leaves the project for the room picker. */
   onPickRoom?: () => void;
+  /** Members, while judging is open: shows the Shortlist button. */
+  canShortlist?: boolean;
 }) {
   const [reloads, setReloads] = useState(0);
   const sheet = useQuery(
@@ -254,6 +260,7 @@ export function EvaluationSheet({
         onSaved={markSaved}
         refusal={refused?.entryId === entryId ? refused.message : null}
         onPickRoom={onPickRoom}
+        canShortlist={canShortlist}
       />
     </>
   );
@@ -272,6 +279,7 @@ function EvaluationForm({
   onSaved,
   refusal,
   onPickRoom,
+  canShortlist,
 }: {
   hackathonId: string;
   judgeId: string | null;
@@ -290,6 +298,7 @@ function EvaluationForm({
   /** Why opening the project for grading was refused, if it was. */
   refusal: string | null;
   onPickRoom?: () => void;
+  canShortlist: boolean;
 }) {
   const transport = useTransport();
   const queryClient = useQueryClient();
@@ -564,7 +573,7 @@ function EvaluationForm({
         {entry.description && (
           <div className="mt-3">
             <p
-              className={`${body} whitespace-pre-line break-words ${readMore ? "" : "line-clamp-4"}`}
+              className={`${body} break-words whitespace-pre-line ${readMore ? "" : "line-clamp-4"}`}
             >
               {entry.description}
             </p>
@@ -638,7 +647,7 @@ function EvaluationForm({
                       return (
                         <label
                           key={value}
-                          className={`flex h-12 items-center justify-center rounded-[var(--radius-sm)] border text-[17px] font-semibold tabular-nums transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${
+                          className={`has-[:focus-visible]:outline-accent flex h-12 items-center justify-center rounded-[var(--radius-sm)] border text-[17px] font-semibold tabular-nums transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 ${
                             picked
                               ? "border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-primary)]"
                               : "border-[var(--border-medium)] bg-[var(--bg-input)] text-[var(--text-primary)]"
@@ -730,7 +739,7 @@ function EvaluationForm({
                       <label className="mt-1 flex min-h-11 cursor-pointer items-center gap-2.5 text-[15px] text-[var(--text-muted)]">
                         <input
                           type="checkbox"
-                          className="h-5 w-5 min-h-0! min-w-0! shrink-0 cursor-pointer accent-[var(--accent)]"
+                          className="h-5 min-h-0! w-5 min-w-0! shrink-0 cursor-pointer accent-[var(--accent)]"
                           disabled={!editable}
                           checked={answer?.isPublic === true}
                           onChange={(e) => {
@@ -775,39 +784,42 @@ function EvaluationForm({
         {data.scores && <Scores data={data} />}
 
         <div className="sticky bottom-0 z-10 -mx-5 mt-10 border-t border-[var(--border-subtle)] bg-[var(--bg-primary)] px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8">
-          <div className="flex items-center gap-4">
-            <div className="min-w-0 flex-1">
-              {/* A finished task gets no ticking clock. */}
-              {secondsLeft !== null && !submitted && (
-                <p
-                  role="timer"
-                  aria-label="Time left to judge"
-                  className={`text-[22px] font-semibold leading-tight tabular-nums ${toneText[countdownTone(secondsLeft)]}`}
-                >
-                  {minutesLeft}
-                  <span className="normal-nums">:</span>
-                  {secondsPart}
-                  <span className="ml-1.5 text-[13px] font-normal text-[var(--text-muted)]">
-                    left
-                  </span>
-                </p>
-              )}
-              <div aria-live="polite">
-                {submitted && evaluation && (
-                  <p className={deskStatus("success")}>
-                    Submitted {clockTime(evaluation.submittedAt)}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+            <div className="min-w-0 sm:flex-1">
+              {/* On a phone the clock and the save line share one row, so the bar stays short. */}
+              <div className="flex flex-wrap items-baseline gap-x-3 sm:block">
+                {/* A finished task gets no ticking clock. */}
+                {secondsLeft !== null && !submitted && (
+                  <p
+                    role="timer"
+                    aria-label="Time left to judge"
+                    className={`text-[22px] leading-tight font-semibold tabular-nums ${toneText[countdownTone(secondsLeft)]}`}
+                  >
+                    {minutesLeft}
+                    <span className="normal-nums">:</span>
+                    {secondsPart}
+                    <span className="ml-1.5 text-[13px] font-normal text-[var(--text-muted)]">
+                      left
+                    </span>
                   </p>
                 )}
-                <p className={deskMeta}>
-                  {timeUp
-                    ? "Time is up. Checking what was saved…"
-                    : saveLine(
-                        autosave.status,
-                        writable,
-                        draft?.updatedAt ?? null,
-                        submitted,
-                      )}
-                </p>
+                <div aria-live="polite">
+                  {submitted && evaluation && (
+                    <p className={deskStatus("success")}>
+                      Submitted {clockTime(evaluation.submittedAt)}
+                    </p>
+                  )}
+                  <p className={deskMeta}>
+                    {timeUp
+                      ? "Time is up. Checking what was saved…"
+                      : saveLine(
+                          autosave.status,
+                          writable,
+                          draft?.updatedAt ?? null,
+                          submitted,
+                        )}
+                  </p>
+                </div>
               </div>
               {submitted && writable && secondsLeft !== null && (
                 <p className={`mt-0.5 ${deskMeta}`}>
@@ -843,29 +855,45 @@ function EvaluationForm({
                 </span>
               )}
             </div>
-            {submitted ? (
-              <button
-                type="button"
-                className={`${btnPrimary} min-h-11 shrink-0`}
-                onClick={onNext}
-              >
-                Back to projects
-              </button>
-            ) : (
-              <button
-                type="submit"
-                className={`${btnPrimary} min-h-11 shrink-0`}
-                disabled={!editable || !changed}
-              >
-                {sending && !submit.isSuccess
-                  ? "Submitting…"
-                  : submit.isSuccess || (evaluation && !changed)
-                    ? "Submitted"
-                    : evaluation
-                      ? "Update"
-                      : "Submit"}
-              </button>
-            )}
+            <div
+              className={
+                canShortlist
+                  ? "grid grid-cols-2 gap-3 sm:flex sm:shrink-0"
+                  : "sm:shrink-0"
+              }
+            >
+              {canShortlist && (
+                <ShortlistButton
+                  hackathonId={hackathonId}
+                  entryId={entry.id}
+                  ready={submitted && !!evaluation?.isComplete}
+                  onError={setSubmitError}
+                />
+              )}
+              {submitted ? (
+                <button
+                  type="button"
+                  className={`${btnPrimary} min-h-11 w-full sm:w-auto`}
+                  onClick={onNext}
+                >
+                  Back to projects
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  className={`${btnPrimary} min-h-11 w-full sm:w-auto`}
+                  disabled={!editable || !changed}
+                >
+                  {sending && !submit.isSuccess
+                    ? "Submitting…"
+                    : submit.isSuccess || (evaluation && !changed)
+                      ? "Submitted"
+                      : evaluation
+                        ? "Update score"
+                        : "Submit score"}
+                </button>
+              )}
+            </div>
           </div>
           {submitError && (
             <Alert size={13} className="mt-2">
@@ -1000,7 +1028,7 @@ function Scores({ data }: { data: ProjectSheet }) {
         <dt className={deskMeta}>
           {own !== null ? "Your score" : challenge.label}
         </dt>
-        <dd className="mt-0.5 font-[family-name:var(--font-display)] text-[28px] font-semibold tabular-nums text-[var(--text-primary)]">
+        <dd className="mt-0.5 font-[family-name:var(--font-display)] text-[28px] font-semibold text-[var(--text-primary)] tabular-nums">
           {formatScore(own ?? scores.challenge.score)}
         </dd>
         {own === null && (

@@ -1,45 +1,54 @@
 "use client";
 
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useSession } from "next-auth/react";
-import { ArrowLeft } from "lucide-react";
+import { LoadingScreen } from "@/components/portal/LoadingScreen";
+import { PageHeader } from "@/components/portal/page/PageHeader";
+import { errorText } from "@/lib/rpc/errors";
 import { loginHref } from "@/lib/safe-callback";
 import { useIsClient } from "@/lib/use-is-client";
-import { LoadingScreen } from "@/components/portal/LoadingScreen";
+import { Code } from "@connectrpc/connect";
+import { useQuery } from "@connectrpc/connect-query";
+import { useSession } from "next-auth/react";
+
+import { JudgingDeskService } from "@query/contract/gen/query/v1/judging_desk_pb";
 import {
   body,
   btnSecondary,
-  pageDek,
-  pageTitle,
+  itemTitle,
   tab,
   tabList,
   textLink,
 } from "@query/ui/classes";
+import { EmptyState } from "@query/ui/EmptyState";
+
+import type { DeskContext } from "./desk";
+import type { QueueFilters, SkipState } from "./ProjectQueue";
+import { BackButton } from "./BackButton";
+import {
+  countdownTone,
+  deskLabel,
+  deskMeta,
+  deskPage,
+  deskStatus,
+  judgingDeadline,
+  judgingState,
+  startableAssignment,
+  timeLeft,
+  toneText,
+} from "./desk";
 import { DeskAnnouncements } from "./DeskAnnouncements";
 import { GuestNameGate } from "./GuestNameGate";
 import { GuestWaiting } from "./GuestWaiting";
 import { Itinerary } from "./Itinerary";
-import { JudgeCheckIn } from "./JudgeCheckIn";
+import { JudgeCheckIn, JudgePassRow } from "./JudgeCheckIn";
 import { DEFAULT_FILTERS, NO_SKIPS, ProjectQueue } from "./ProjectQueue";
-import type { QueueFilters, SkipState } from "./ProjectQueue";
 import { RoomSwitcher } from "./RoomSwitcher";
 import { useHeartbeat } from "./use-heartbeat";
-import { BackButton } from "./BackButton";
-import {
-  ICON_STROKE,
-  deskMeta,
-  deskPage,
-  deskStatus,
-  judgingState,
-} from "./desk";
-import type { DeskContext } from "./desk";
-import { useQuery } from "@connectrpc/connect-query";
-import { JudgingDeskService } from "@query/contract/gen/query/v1/judging_desk_pb";
-import { errorText } from "@/lib/rpc/errors";
-import { Code } from "@connectrpc/connect";
+import { useItinerary } from "./use-itinerary";
+import { useServerNow } from "./use-server-now";
 
 type Opened = "member" | "guest";
 type View = "projects" | "submitted" | "shortlist";
@@ -48,8 +57,10 @@ type View = "projects" | "submitted" | "shortlist";
 // project sheet and the other two views load when opened. The sheet is where a
 // judge spends the session, on venue wifi, so its chunk is fetched once the
 // desk is idle; the views are fetched when their tab is pointed at or focused.
-const loadEvaluationSheet = () => import("./EvaluationSheet").then((m) => m.EvaluationSheet);
-const loadMySubmissions = () => import("./MySubmissions").then((m) => m.MySubmissions);
+const loadEvaluationSheet = () =>
+  import("./EvaluationSheet").then((m) => m.EvaluationSheet);
+const loadMySubmissions = () =>
+  import("./MySubmissions").then((m) => m.MySubmissions);
 const loadShortlist = () => import("./Shortlist").then((m) => m.Shortlist);
 
 // React.lazy rather than next/dynamic: the fallback needs onClose, so a judge
@@ -174,7 +185,7 @@ export function JudgeDesk({
       />
     ) : (
       <DeskStop
-        title="You are not judging this edition"
+        title="You are not judging this hackathon"
         message={context.error ? errorText(context.error) : ""}
         action={
           <Link
@@ -246,27 +257,13 @@ function DeskStop({
 }) {
   return (
     <main className={deskPage}>
-      {back && <BackToJudging />}
-      <h1 className={`mt-4 ${pageTitle}`}>{title}</h1>
-      <p className={pageDek}>{message}</p>
-      {action && <div className="mt-6">{action}</div>}
-    </main>
-  );
-}
-
-function BackToJudging() {
-  return (
-    <Link
-      href="/judge"
-      className="-ml-2 inline-flex min-h-11 items-center gap-1.5 px-2 text-[13px] text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
-    >
-      <ArrowLeft
-        className="h-4 w-4"
-        strokeWidth={ICON_STROKE}
-        aria-hidden="true"
+      <PageHeader
+        back={back ? { href: "/judge", label: "Judging" } : undefined}
+        title={title}
+        dek={message || undefined}
       />
-      Judging
-    </Link>
+      {action}
+    </main>
   );
 }
 
@@ -304,6 +301,13 @@ function Desk({
   const hasProjects = context.challenges.length > 0;
   const projectId = searchParams.get("project");
   const projectChallenge = searchParams.get("challenge") ?? undefined;
+  const judgingOpen = judgingState(context.state) === "open";
+  // The itinerary holds the desk's one primary button while it has a project
+  // to start; the project list then offers its buttons as secondary ones.
+  const itinerary = useItinerary(hackathonId, checkedIn && !projectId);
+  const startingEntryId =
+    startableAssignment(itinerary.data?.presentations ?? [], judgingOpen)
+      ?.entryId ?? null;
 
   const open = (entryId: string, challengeId: string) => {
     openedHere.current = true;
@@ -339,7 +343,6 @@ function Desk({
   if (!checkedIn) {
     return (
       <main className={deskPage}>
-        <BackToJudging />
         <JudgeCheckIn context={context} />
         <DeskAnnouncements hackathonId={hackathonId} />
       </main>
@@ -360,6 +363,7 @@ function Desk({
               challengeId={projectChallenge}
               onClose={close}
               onGraded={() => setSkips(NO_SKIPS)}
+              canShortlist={isMember && judgingOpen}
               onPickRoom={
                 isMember
                   ? () => {
@@ -391,23 +395,42 @@ function Desk({
       {pickingRoom && (
         <DeskAnnouncements hackathonId={hackathonId} urgentOnly />
       )}
-      {isMember && <BackToJudging />}
 
-      <header className={isMember ? "mt-4" : ""}>
-        <p className={deskMeta}>
-          {context.hackathon?.name}
-          {context.judge ? ` · Judging as ${context.judge.displayName}` : ""}
+      <PageHeader
+        back={isMember ? { href: "/judge", label: "Judging" } : undefined}
+        kicker={
+          isMember
+            ? context.judge && `Judging as ${context.judge.displayName}`
+            : [context.hackathon?.name, context.judge?.displayName]
+                .filter(Boolean)
+                .join(" · ")
+        }
+        title={
+          isMember ? (context.hackathon?.name ?? "Judging") : "Guest judging"
+        }
+      />
+
+      <section aria-label="Your station" className="-mt-2">
+        <p className={deskLabel}>
+          {room ? `Your ${room.kind}` : "Your room or table"}
         </p>
-        <h1 className={`mt-2 ${pageTitle}`}>
-          {room ? room.name : "No room or table yet"}
-        </h1>
-        <p className={pageDek}>
+        <h2 className={`mt-1 ${itemTitle}`}>
+          {room ? room.name : "None picked yet"}
+        </h2>
+        <p className={`mt-1 max-w-2xl ${body}`}>
           {room
             ? `${room.buildingName ? `${room.buildingName}. ` : ""}This ${room.kind} judges ${room.challengeLabel}.`
             : "Pick the room or table you are at, and its presentations come first."}
         </p>
-        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1">
+        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1">
           <p className={deskStatus(state.tone)}>{state.text}</p>
+          {judgingOpen && (
+            <TimeLeft
+              assignments={itinerary.data?.presentations ?? []}
+              serverNow={itinerary.data?.serverNow}
+              receivedAt={itinerary.dataUpdatedAt}
+            />
+          )}
           {isMember && !pickingRoom && (
             <button
               type="button"
@@ -418,7 +441,19 @@ function Desk({
             </button>
           )}
         </div>
-      </header>
+      </section>
+
+      {isMember &&
+        !pickingRoom &&
+        context.checkIn?.passId &&
+        context.hackathon && (
+          <div className="mt-5">
+            <JudgePassRow
+              hackathonId={context.hackathon.id}
+              passId={context.checkIn.passId}
+            />
+          </div>
+        )}
 
       {isMember && pickingRoom && (
         <RoomSwitcher
@@ -433,9 +468,12 @@ function Desk({
 
       {!pickingRoom && <DeskAnnouncements hackathonId={hackathonId} />}
 
-      {!pickingRoom && (
+      {/* Assignments arrive with the page, but they are not in the server HTML: read at render time they would not match it. */}
+      {!pickingRoom && hydrated && (
         <Itinerary
           hackathonId={hackathonId}
+          judgingOpen={judgingOpen}
+          onOpen={open}
           onPickRoom={isMember ? () => setPickingRoom(true) : undefined}
         />
       )}
@@ -443,10 +481,10 @@ function Desk({
       {/* Picking a room is a mode: the list waits until the judge is done. */}
       {!pickingRoom &&
         (!hasProjects ? (
-          <p className={`mt-10 ${body}`}>
-            No projects are set up for judging in this edition yet. This page
-            refreshes on its own once organizers add them.
-          </p>
+          <EmptyState className="mt-10" title="No projects to judge yet">
+            Organizers are still setting them up. This page refreshes on its
+            own, so you can leave it open.
+          </EmptyState>
         ) : (
           <DeskViews
             views={views}
@@ -463,6 +501,7 @@ function Desk({
                   skips={skips}
                   onSkips={setSkips}
                   onShowSubmitted={() => setView("submitted")}
+                  startingEntryId={startingEntryId}
                   onPickRoom={isMember ? () => setPickingRoom(true) : undefined}
                 />
               ) : view === "submitted" ? (
@@ -477,6 +516,35 @@ function Desk({
           />
         ))}
     </main>
+  );
+}
+
+/**
+ * "Time left to judge" for the presentation the judge can grade now. It owns
+ * its clock, so the rest of the desk does not redraw every second.
+ */
+function TimeLeft({
+  assignments,
+  serverNow,
+  receivedAt,
+}: {
+  assignments: Parameters<typeof judgingDeadline>[0];
+  serverNow: Parameters<typeof useServerNow>[0];
+  receivedAt: number;
+}) {
+  const now = useServerNow(serverNow, receivedAt);
+  const deadline = now === null ? null : judgingDeadline(assignments, now);
+  if (now === null || deadline === null) return null;
+  const seconds = Math.max(0, Math.ceil((deadline - now) / 1000));
+  return (
+    <p role="timer" className={deskMeta}>
+      Time left to judge{" "}
+      <span
+        className={`font-semibold tabular-nums ${toneText[countdownTone(seconds)]}`}
+      >
+        {timeLeft(seconds)}
+      </span>
+    </p>
   );
 }
 

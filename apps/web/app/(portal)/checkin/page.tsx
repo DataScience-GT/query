@@ -1,18 +1,22 @@
-import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
-import { PrefetchedPage } from "@/components/portal/PrefetchedPage";
-import { prefetch } from "@/lib/rpc/server";
+import { redirect } from "next/navigation";
+
 import CheckinPage from "./CheckinPage";
 
-export const metadata = { title: "Check in to an event" };
+export const metadata = { title: "Club" };
 
-export default function Page() {
-  return (
-    <PrefetchedPage
-      reads={() => {
-        prefetch(ClubEventService.method.myStats, {});
-      }}
-    >
-      <CheckinPage />
-    </PrefetchedPage>
-  );
+/**
+ * Club check-in moved into the Club page. A bare /checkin goes there; with a
+ * `?code=` (the link the door QR encodes) this page checks the person in first,
+ * then lands them on /club.
+ */
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  const raw = (await searchParams).code;
+  const code = (Array.isArray(raw) ? raw[0] : raw)?.trim();
+  if (!code) redirect("/club#checkin");
+
+  return <CheckinPage code={code} />;
 }

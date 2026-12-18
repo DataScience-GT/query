@@ -1,16 +1,24 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { useLoginRedirect } from "@/lib/use-login-redirect";
-import { useSession } from "next-auth/react";
-import { hackathonSlug } from "@/lib/hackathon-slug";
-import { LoadingScreen } from "@/components/portal/LoadingScreen";
+import type { DateLike } from "@/lib/rpc/time";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { StatusBadge } from "@/components/hackathon/StatusBadge";
+import { PageHeader } from "@/components/portal/page/PageHeader";
+import { PageLoading } from "@/components/portal/page/PageLoading";
+import { hackathonSlug } from "@/lib/hackathon-slug";
 import { hackathonStatus } from "@/lib/hackathon-status";
+import { toDate } from "@/lib/rpc/time";
+import { useLoginRedirect } from "@/lib/use-login-redirect";
 import { venueDate, venueFormat, venueParts } from "@/lib/venue-time";
+import { useQuery } from "@connectrpc/connect-query";
+import { useSession } from "next-auth/react";
+
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { TeamService } from "@query/contract/gen/query/v1/team_pb";
 import {
   body,
+  btnPrimary,
   btnSecondary,
   chip,
   itemTitle,
@@ -18,21 +26,32 @@ import {
   meta,
   object,
   page,
-  pageDek,
-  pageTitle,
-  sectionTitle,
   status,
   tab,
   tabList,
   textLink,
 } from "@query/ui/classes";
 import { EmptyState } from "@query/ui/EmptyState";
-import { useQuery } from "@connectrpc/connect-query";
-import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
-import { TeamService } from "@query/contract/gen/query/v1/team_pb";
-import type { DateLike } from "@/lib/rpc/time";
 
-type Tab = "browse" | "registrations" | "projects";
+type View = "browse" | "registrations" | "projects";
+
+const VIEWS: { id: View; label: string }[] = [
+  { id: "browse", label: "Browse" },
+  { id: "registrations", label: "My registrations" },
+  { id: "projects", label: "My projects" },
+];
+
+// The view lives in the URL hash, so `#registrations` and `#projects` links
+// from before keep working and Back steps through the views. Read as an
+// external store: the hash is the browser's state, not React's.
+function subscribeHash(onChange: () => void) {
+  window.addEventListener("hashchange", onChange);
+  return () => window.removeEventListener("hashchange", onChange);
+}
+const readHash = () => window.location.hash.replace("#", "");
+
+// Chips filter a list; under this many editions the list is short enough to read.
+const FILTER_FROM = 4;
 
 function formatDateRange(start?: DateLike, end?: DateLike) {
   if (!start || !end) return "TBA";
@@ -51,7 +70,10 @@ function formatDateRange(start?: DateLike, end?: DateLike) {
 export default function HackathonsPage() {
   const { data: session, status: authStatus } = useSession();
 
-  const [activeTab, setActiveTab] = useState<Tab>("browse");
+  const hash = useSyncExternalStore(subscribeHash, readHash, () => "");
+  const activeView: View = VIEWS.some((v) => v.id === hash)
+    ? (hash as View)
+    : "browse";
   const [statusFilter, setStatusFilter] = useState<
     "all" | "open" | "live" | "completed"
   >("all");
@@ -78,33 +100,19 @@ export default function HackathonsPage() {
   );
   const projects = myProjects?.items ?? [];
 
-  useEffect(() => {
-    const handleHashChange = () => {
-      const hash = window.location.hash.replace("#", "") as Tab;
-      if (["browse", "registrations", "projects"].includes(hash)) {
-        setActiveTab(hash);
-      }
-    };
-    handleHashChange();
-    window.addEventListener("hashchange", handleHashChange);
-    return () => window.removeEventListener("hashchange", handleHashChange);
-  }, []);
-
   useLoginRedirect(authStatus);
 
-  if (authStatus === "loading" || isLoading)
-    return <LoadingScreen message="Loading hackathons…" />;
+  if (authStatus === "loading" || isLoading) return <PageLoading />;
   if (!session) return null;
 
   const regStatusById = new Map(
     myRegs?.items.map((r) => [r.hackathonId, r.registrationStatus]) ?? [],
   );
 
-  const tabs = [
-    { id: "browse", label: "Browse" },
-    { id: "registrations", label: "My registrations" },
-    { id: "projects", label: "My projects" },
-  ];
+  const editions = hackathons?.items ?? [];
+  // Views only earn a tab strip once there is something in them; a first-time
+  // visitor sees the editions and nothing else.
+  const hasHistory = (myRegs?.items.length ?? 0) > 0 || projects.length > 0;
 
   const filters = [
     { key: "all", label: "All" },
@@ -113,7 +121,7 @@ export default function HackathonsPage() {
     { key: "completed", label: "Past" },
   ] as const;
 
-  const filtered = (hackathons?.items ?? []).filter((h) => {
+  const filtered = editions.filter((h) => {
     if (statusFilter === "all") return true;
     if (statusFilter === "open") return h.status === "open";
     if (statusFilter === "live") return h.status === "in_progress";
@@ -123,79 +131,90 @@ export default function HackathonsPage() {
     filters.find((f) => f.key === statusFilter)?.label.toLowerCase() ?? "";
 
   return (
-    <div className={page}>
-      <Link
-        href="/dashboard"
-        className="text-[13px] text-[var(--text-subtle)] hover:text-[var(--text-primary)] transition-colors"
-      >
-        ← Dashboard
-      </Link>
+    <main className={page}>
+      <PageHeader
+        title="Hackathons"
+        dek="Events you can register for, your registrations, and the projects you've submitted."
+      />
 
-      <header className="mt-6">
-        <h1 className={pageTitle}>Hackathons</h1>
-        <p className={pageDek}>
-          Events you can register for, your registrations, and projects
-          you&apos;ve submitted.
-        </p>
-      </header>
-
-      <nav aria-label="Hackathon views" className={`mt-8 ${tabList}`}>
-        {tabs.map((t) => (
-          <Link
-            key={t.id}
-            href={`#${t.id}`}
-            onClick={() => setActiveTab(t.id as Tab)}
-            aria-current={activeTab === t.id ? "page" : undefined}
-            className={tab(activeTab === t.id)}
-          >
-            {t.label}
-          </Link>
-        ))}
-      </nav>
+      {hasHistory && (
+        <nav aria-label="Hackathon views" className={tabList}>
+          {VIEWS.map((v) => (
+            <a
+              key={v.id}
+              href={`#${v.id}`}
+              aria-current={activeView === v.id ? "page" : undefined}
+              className={`inline-flex min-h-11 items-center ${tab(activeView === v.id)}`}
+            >
+              {v.label}
+            </a>
+          ))}
+        </nav>
+      )}
 
       {/* Browse */}
-      {activeTab === "browse" && (
-        <div className="mt-6">
-          <div className="flex flex-wrap gap-2">
-            {filters.map(({ key, label }) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setStatusFilter(key)}
-                aria-pressed={statusFilter === key}
-                className={chip(statusFilter === key)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+      {activeView === "browse" && (
+        <div className={hasHistory ? "mt-6" : ""}>
+          {editions.length >= FILTER_FROM && (
+            <div className="flex flex-wrap gap-2">
+              {filters.map(({ key, label }) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setStatusFilter(key)}
+                  aria-pressed={statusFilter === key}
+                  className={`min-h-11 sm:min-h-0 ${chip(statusFilter === key)}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
 
-          {!hackathons || hackathons.items.length === 0 ? (
-            <EmptyState className="mt-8">
-              No hackathons are listed yet. New events show up here when
-              they&apos;re announced.
+          {editions.length === 0 ? (
+            <EmptyState title="No hackathons are listed yet">
+              New events show up here when they&apos;re announced.
             </EmptyState>
           ) : filtered.length === 0 ? (
-            <div className="mt-8 space-y-3">
-              <p className={body}>No {filterLabel} hackathons right now.</p>
-              <button
-                type="button"
-                onClick={() => setStatusFilter("all")}
-                className={textLink}
-              >
-                Show all hackathons
-              </button>
-            </div>
+            <EmptyState
+              className="mt-8"
+              title={`No ${filterLabel} hackathons right now`}
+              action={
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter("all")}
+                  className={`min-h-11 ${textLink}`}
+                >
+                  Show all hackathons
+                </button>
+              }
+            >
+              Try another filter to see the rest.
+            </EmptyState>
           ) : (
-            <div className="mt-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div
+              className={`grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 ${editions.length >= FILTER_FROM ? "mt-6" : ""}`}
+            >
               {filtered.map((h) => {
                 const conf = hackathonStatus(h.status);
                 const regStatus = regStatusById.get(h.id);
+                const registrationOpen =
+                  h.status === "open" &&
+                  !(
+                    h.registrationDeadline &&
+                    // oxlint-disable-next-line react/purity
+                    toDate(h.registrationDeadline) < new Date()
+                  );
+                const action = regStatus
+                  ? "View my registration"
+                  : registrationOpen
+                    ? "Register"
+                    : "View";
                 return (
                   <Link
                     href={`/hackathons/${hackathonSlug(h.name)}`}
                     key={h.id}
-                    className={`flex h-full flex-col gap-3 p-5 transition-colors hover:border-[var(--border-hover)] ${object}`}
+                    className={`focus-visible:outline-accent flex h-full flex-col gap-3 p-5 transition-colors hover:border-[var(--border-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 ${object}`}
                   >
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                       <span className={status(conf.tone)}>{conf.label}</span>
@@ -215,7 +234,7 @@ export default function HackathonsPage() {
                     <div className={`space-y-0.5 ${meta}`}>
                       <p>{formatDateRange(h.startDate, h.endDate)}</p>
                       {h.location && <p>{h.location}</p>}
-                      {h.maxParticipants && (
+                      {registrationOpen && h.maxParticipants && (
                         <p>
                           {h.currentParticipants} of {h.maxParticipants} spots
                           taken
@@ -223,34 +242,34 @@ export default function HackathonsPage() {
                       )}
                     </div>
 
-                    <span className={`mt-1 self-start ${textLink}`}>View</span>
+                    {/* The card is the link; this only says what it does. */}
+                    <span
+                      className={`mt-1 w-full sm:w-auto sm:self-start ${
+                        action === "Register" ? btnPrimary : btnSecondary
+                      }`}
+                    >
+                      {action}
+                    </span>
                   </Link>
                 );
               })}
             </div>
           )}
 
-          <section className="mt-12 border-t border-[var(--border-subtle)] pt-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div>
-              <h2 className={sectionTitle}>Judge a hackathon</h2>
-              <p className={`mt-2 max-w-xl ${body}`}>
-                Industry professionals and experienced students score projects
-                at the expo. You apply per event, and an organizer reviews each
-                application.
-              </p>
-            </div>
-            <Link
-              href="/judge/register"
-              className={`shrink-0 self-start md:self-auto ${btnSecondary}`}
-            >
-              Apply to judge
+          <p
+            className={`mt-12 border-t border-[var(--border-subtle)] pt-6 ${body}`}
+          >
+            Industry professionals and experienced students score projects at
+            the expo.{" "}
+            <Link href="/judge/register" className={textLink}>
+              Apply to judge a hackathon
             </Link>
-          </section>
+          </p>
         </div>
       )}
 
       {/* My registrations */}
-      {activeTab === "registrations" && (
+      {activeView === "registrations" && (
         <div className="mt-6">
           {myRegs && myRegs.items.length > 0 ? (
             <ul className="border-b border-[var(--border-subtle)]">
@@ -262,7 +281,7 @@ export default function HackathonsPage() {
                       className="border-t border-[var(--border-subtle)] first:border-t-0"
                     >
                       <Link
-                        href={`/hackathons/${hackathonSlug(reg.hackathon.name)}?tab=INFO`}
+                        href={`/hackathons/${hackathonSlug(reg.hackathon.name)}`}
                         className="flex flex-col gap-3 py-5 sm:flex-row sm:items-start sm:justify-between sm:gap-8"
                       >
                         <div className="min-w-0">
@@ -293,44 +312,40 @@ export default function HackathonsPage() {
               )}
             </ul>
           ) : (
-            <div className="mt-8 space-y-3">
-              <p className={body}>
-                You haven&apos;t registered for any hackathons yet.
-              </p>
-              <button
-                type="button"
-                onClick={() => setActiveTab("browse")}
-                className={textLink}
-              >
-                Browse hackathons
-              </button>
-            </div>
+            <EmptyState
+              title="You haven't registered for a hackathon yet"
+              action={
+                <a href="#browse" className={btnPrimary}>
+                  Browse hackathons
+                </a>
+              }
+            >
+              Registrations you make show up here with their status.
+            </EmptyState>
           )}
         </div>
       )}
 
       {/* My projects */}
-      {activeTab === "projects" && (
+      {activeView === "projects" && (
         <div className="mt-6">
           {projects.length === 0 ? (
-            <div className="mt-8 space-y-3">
-              <p className={body}>
-                Projects you submit to a hackathon show up here.
-              </p>
-              <button
-                type="button"
-                onClick={() => setActiveTab("browse")}
-                className={textLink}
-              >
-                Browse hackathons
-              </button>
-            </div>
+            <EmptyState
+              title="No projects yet"
+              action={
+                <a href="#browse" className={btnPrimary}>
+                  Browse hackathons
+                </a>
+              }
+            >
+              Projects you submit to a hackathon show up here.
+            </EmptyState>
           ) : (
             <ul className="border-b border-[var(--border-subtle)]">
               {projects.map((project) => (
                 <li
                   key={project.id}
-                  className="border-t border-[var(--border-subtle)] first:border-t-0 py-5"
+                  className="border-t border-[var(--border-subtle)] py-5 first:border-t-0"
                 >
                   <span
                     className={status(
@@ -359,7 +374,7 @@ export default function HackathonsPage() {
                           href={project.githubUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className={textLink}
+                          className={`min-h-11 ${textLink}`}
                         >
                           Code
                         </Link>
@@ -369,7 +384,7 @@ export default function HackathonsPage() {
                           href={project.demoUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className={textLink}
+                          className={`min-h-11 ${textLink}`}
                         >
                           Demo
                         </Link>
@@ -382,6 +397,6 @@ export default function HackathonsPage() {
           )}
         </div>
       )}
-    </div>
+    </main>
   );
 }

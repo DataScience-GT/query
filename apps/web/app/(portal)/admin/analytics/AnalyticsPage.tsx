@@ -1,34 +1,74 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { loginHref } from "@/lib/safe-callback";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import dynamic from "next/dynamic";
+import { ClubAttendanceMetrics } from "@/components/portal/ClubAttendanceMetrics";
+import { PageHeader } from "@/components/portal/page/PageHeader";
+import { termLabel } from "@/lib/public-events";
+import { useQuery } from "@connectrpc/connect-query";
 import { useSession } from "next-auth/react";
 import { useTheme } from "next-themes";
-import { termLabel } from "@/lib/public-events";
-import { useRouter } from "next/navigation";
-import { StatTile, StatTileSkeleton } from "@query/ui/StatTile";
+
+import { AdminService } from "@query/contract/gen/query/v1/admin_pb";
 import {
   adminPage,
-  adminTitle,
-  body,
   btnSecondary,
   itemTitle,
   meta,
-  pageDek,
   sectionTitle,
+  table,
+  tableRow,
+  tableWrap,
+  td,
+  th,
 } from "@query/ui/classes";
-import { useQuery } from "@connectrpc/connect-query";
-import { AdminService } from "@query/contract/gen/query/v1/admin_pb";
+import { EmptyState } from "@query/ui/EmptyState";
+import { StatTile, StatTileSkeleton } from "@query/ui/StatTile";
 
-const Line = dynamic(() => import("react-chartjs-2").then((m) => m.Line), {
-  ssr: false,
-  loading: () => <ChartSkeleton />,
-});
-const Bar = dynamic(() => import("react-chartjs-2").then((m) => m.Bar), {
-  ssr: false,
-  loading: () => <ChartSkeleton />,
-});
+// chart.js registers the pieces it draws with, once, when the first chart loads.
+let registered: Promise<void> | undefined;
+const registerCharts = () =>
+  (registered ??= import("chart.js").then(
+    ({
+      Chart,
+      LineElement,
+      PointElement,
+      BarElement,
+      CategoryScale,
+      LinearScale,
+      Tooltip,
+    }) => {
+      Chart.register(
+        LineElement,
+        PointElement,
+        BarElement,
+        CategoryScale,
+        LinearScale,
+        Tooltip,
+      );
+    },
+  ));
+
+const Line = dynamic(
+  async () => {
+    await registerCharts();
+    return (await import("react-chartjs-2")).Line;
+  },
+  { ssr: false, loading: () => <ChartSkeleton /> },
+);
+const Bar = dynamic(
+  async () => {
+    await registerCharts();
+    return (await import("react-chartjs-2")).Bar;
+  },
+  { ssr: false, loading: () => <ChartSkeleton /> },
+);
 
 function ChartSkeleton() {
   return (
@@ -39,18 +79,29 @@ function ChartSkeleton() {
   );
 }
 
-/** Admin pages carry a smaller headline than member pages. */
-const th = "px-4 py-2.5 text-[13px] font-medium text-[var(--text-subtle)]";
+/** A phone: too narrow for twelve month labels on one axis. */
+const NARROW = "(max-width: 639px)";
+function useNarrow() {
+  return useSyncExternalStore(
+    (onChange) => {
+      const query = window.matchMedia(NARROW);
+      query.addEventListener("change", onChange);
+      return () => query.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(NARROW).matches,
+    () => false,
+  );
+}
 
 /**
  * Canvas cannot read a CSS variable, so the portal tokens are resolved to
- * literal colours here. Members draw in the accent, bootcamp in ink with a
- * dash, so the two lines differ by more than hue.
+ * literal colours here. One colour per series on every chart: members in the
+ * accent, bootcamp in muted ink.
  */
 interface ChartTokens {
   accent: string;
-  ink: string;
   muted: string;
+  ink: string;
   subtle: string;
   grid: string;
   card: string;
@@ -62,20 +113,13 @@ function readTokens(element: HTMLElement): ChartTokens {
   const read = (name: string) => root.getPropertyValue(name).trim();
   return {
     accent: read("--accent"),
-    ink: read("--text-primary"),
     muted: read("--text-muted"),
+    ink: read("--text-primary"),
     subtle: read("--text-subtle"),
     grid: read("--border-subtle"),
     card: read("--bg-card"),
     font: getComputedStyle(element).fontFamily,
   };
-}
-
-function phaseLabel(phase: string) {
-  if (phase === "open") return "Registration open";
-  if (phase === "closed") return "Registration closed";
-  if (phase === "in_progress") return "In progress";
-  return phase;
 }
 
 /** `2026-01` becomes `Jan 26`. Twelve of these have to fit one axis. */
@@ -90,7 +134,13 @@ function monthLabel(month: string) {
 }
 
 /** A short line in the series colour, dashed for the dashed series. */
-function Swatch({ color, dashed = false }: { color: string; dashed?: boolean }) {
+function Swatch({
+  color,
+  dashed = false,
+}: {
+  color: string;
+  dashed?: boolean;
+}) {
   return (
     <span
       aria-hidden
@@ -100,14 +150,18 @@ function Swatch({ color, dashed = false }: { color: string; dashed?: boolean }) 
   );
 }
 
+/** The window of months a chart draws: all of them, or the latest six on a phone. */
+function visibleMonths<T>(months: T[], narrow: boolean) {
+  return narrow ? months.slice(-6) : months;
+}
+
 export default function AnalyticsPage() {
-  const { data: session, status } = useSession();
-  const router = useRouter();
+  const { data: session } = useSession();
   const { resolvedTheme } = useTheme();
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [chartsReady, setChartsReady] = useState(false);
+  const narrow = useNarrow();
+  const containerRef = useRef<HTMLElement>(null);
   const [tokens, setTokens] = useState<ChartTokens | null>(null);
-  const [showTable, setShowTable] = useState(false);
+  const [tableView, setTableView] = useState(false);
 
   const { data: stats, isLoading } = useQuery(
     AdminService.method.analyticsOverview,
@@ -118,39 +172,10 @@ export default function AnalyticsPage() {
     { enabled: !!session, refetchInterval: 15000 },
   );
 
-  const live = useQuery(AdminService.method.hackathonLive, undefined, {
-    enabled: !!session,
-    refetchInterval: 15000,
-  });
-
   // Growth moves on a monthly clock, so it is fetched once rather than polled.
   const growth = useQuery(AdminService.method.growth, undefined, {
     enabled: !!session,
   });
-
-  useEffect(() => {
-    import("chart.js").then(
-      ({
-        Chart,
-        LineElement,
-        PointElement,
-        BarElement,
-        CategoryScale,
-        LinearScale,
-        Tooltip,
-      }) => {
-        Chart.register(
-          LineElement,
-          PointElement,
-          BarElement,
-          CategoryScale,
-          LinearScale,
-          Tooltip,
-        );
-        setChartsReady(true);
-      },
-    );
-  }, []);
 
   // next-themes swaps the class on <html> in its own effect, which runs after
   // this one, so the tokens are read a frame later when the new theme is live.
@@ -188,7 +213,14 @@ export default function AnalyticsPage() {
         x: {
           grid: { display: false },
           border: { color: tokens.grid },
-          ticks: { color: tokens.subtle, font },
+          // Flat labels that skip a tick rather than rotate into each other.
+          ticks: {
+            color: tokens.subtle,
+            font,
+            maxRotation: 0,
+            autoSkip: true,
+            maxTicksLimit: narrow ? 6 : 12,
+          },
         },
         y: {
           beginAtZero: true,
@@ -198,17 +230,12 @@ export default function AnalyticsPage() {
         },
       },
     };
-  }, [tokens]);
+  }, [tokens, narrow]);
 
-  if (status === "unauthenticated") {
-    router.push(loginHref());
-    return null;
-  }
-
-  const months = growth.data?.months ?? [];
+  const months = visibleMonths(growth.data?.months ?? [], narrow);
   const terms = growth.data?.terms ?? [];
   const totals = growth.data?.totals;
-  const ready = chartsReady && !!tokens && !growth.isPending;
+  const ready = !!tokens && !growth.isPending;
 
   const growthData = {
     labels: months.map((row) => monthLabel(row.month)),
@@ -227,8 +254,8 @@ export default function AnalyticsPage() {
       {
         label: "Bootcamp members",
         data: months.map((row) => row.bootcampMembers),
-        borderColor: tokens?.ink,
-        backgroundColor: tokens?.ink,
+        borderColor: tokens?.muted,
+        backgroundColor: tokens?.muted,
         borderWidth: 2,
         // Dash and marker shape, not colour alone, separate the two lines.
         borderDash: [6, 4],
@@ -260,8 +287,6 @@ export default function AnalyticsPage() {
       {
         label: "Enrolled",
         data: terms.map((row) => row.enrolled),
-        // Muted, not ink: a full-strength ink bar is a near-white slab in
-        // the night edition.
         backgroundColor: tokens?.muted,
         borderRadius: 2,
         // One term would otherwise stretch to the whole chart width.
@@ -272,18 +297,29 @@ export default function AnalyticsPage() {
   };
 
   return (
-    <div ref={containerRef} className={adminPage}>
-      <header>
-        <h1 className={adminTitle}>Club growth</h1>
-        <p className={pageDek}>
-          Membership, bootcamp enrolment, and turnout across every event and
-          hackathon.
-        </p>
-      </header>
+    <main ref={containerRef} className={adminPage}>
+      <PageHeader
+        variant="admin"
+        title="Club growth"
+        dek="Membership, bootcamp enrollment and turnout at club events."
+      />
 
       {/* Membership */}
-      <section className="mt-12 border-t border-[var(--border-subtle)] pt-6">
-        <h2 className={sectionTitle}>Membership</h2>
+      <section aria-labelledby="membership-heading">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="membership-heading" className={sectionTitle}>
+            Membership
+          </h2>
+          <button
+            type="button"
+            onClick={() => setTableView((on) => !on)}
+            aria-pressed={tableView}
+            className={`${btnSecondary} min-h-11 md:min-h-10`}
+          >
+            {tableView ? "Chart view" : "Table view"}
+          </button>
+        </div>
+
         <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-4">
           {growth.isPending ? (
             [1, 2, 3, 4].map((i) => <StatTileSkeleton key={i} />)
@@ -317,245 +353,232 @@ export default function AnalyticsPage() {
           )}
         </dl>
 
-        {/* Growth */}
-        <div className="mt-10 border-t border-[var(--border-subtle)] pt-6">
-          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
-            <h3 className={itemTitle}>Members and bootcamp, running total</h3>
-            {/* Identity never rests on colour alone. */}
-            <ul className="flex flex-wrap items-center gap-x-5 gap-y-1">
-              <li className="flex items-center gap-2 text-[13px] text-[var(--text-muted)]">
-                <Swatch color="var(--accent)" />
-                Members
-              </li>
-              <li className="flex items-center gap-2 text-[13px] text-[var(--text-muted)]">
-                <Swatch color="var(--text-primary)" dashed />
-                Bootcamp members
-              </li>
-            </ul>
-          </div>
-          <div className="h-72">
-            {ready ? (
-              <Line
-                data={growthData}
-                options={options}
-                aria-label="Running total of members and of bootcamp members, by month"
-              />
-            ) : (
-              <ChartSkeleton />
-            )}
-          </div>
-          <p className={`mt-3 max-w-2xl ${meta}`}>
-            A bootcamp member counts from the month they joined the club, not
-            the month they bought the add-on. Only the term they bought is
-            recorded.
-          </p>
-        </div>
-
-        <div className="mt-10 grid gap-10 border-t border-[var(--border-subtle)] pt-6 lg:grid-cols-2">
-          <div>
-            <h3 className={`mb-4 ${itemTitle}`}>New members per month</h3>
-            <div className="h-64">
-              {ready ? (
-                <Bar
-                  data={joinedData}
-                  options={options}
-                  aria-label="Members who joined, by month"
-                />
-              ) : (
-                <ChartSkeleton />
-              )}
-            </div>
-          </div>
-
-          <div>
-            <h3 className={`mb-4 ${itemTitle}`}>Bootcamp enrolment per term</h3>
-            <div className="h-64">
-              {!ready ? (
-                <ChartSkeleton />
-              ) : terms.length === 0 ? (
-                <p className="flex h-full items-center justify-center text-[15px] text-[var(--text-muted)]">
-                  Enrolment per term appears here once someone joins a bootcamp.
-                </p>
-              ) : (
-                <Bar
-                  data={termData}
-                  options={options}
-                  aria-label="Bootcamp enrolment, by term"
-                />
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-8">
-          <button
-            type="button"
-            onClick={() => setShowTable((open) => !open)}
-            aria-expanded={showTable}
-            className={btnSecondary}
-          >
-            {showTable ? "Hide the numbers" : "Show the numbers"}
-          </button>
-
-          {showTable && (
-            <div className="mt-4 overflow-x-auto border-y border-[var(--border-subtle)]">
-              <table className="w-full border-collapse text-[15px]">
-                <caption className="sr-only">
-                  The same twelve months as the charts above, as numbers.
-                </caption>
-                <thead>
-                  <tr className="border-b border-[var(--border-subtle)] text-left">
-                    <th scope="col" className={`${th} pl-0`}>
-                      Month
-                    </th>
-                    <th scope="col" className={`${th} text-right`}>
-                      Joined
-                    </th>
-                    <th scope="col" className={`${th} text-right`}>
-                      Members
-                    </th>
-                    <th scope="col" className={`${th} pr-0 text-right`}>
-                      Bootcamp members
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {months.map((row) => (
-                    <tr
-                      key={row.month}
-                      className="border-b border-[var(--border-subtle)] transition-colors last:border-b-0 hover:bg-[var(--bg-secondary)]"
-                    >
-                      <th
-                        scope="row"
-                        className="py-2.5 pr-4 text-left font-normal text-[var(--text-primary)]"
-                      >
-                        {monthLabel(row.month)}
+        {tableView ? (
+          <div className="mt-10 space-y-10 border-t border-[var(--border-subtle)] pt-6">
+            <div>
+              <h3 className={`mb-4 ${itemTitle}`}>By month</h3>
+              <div className={tableWrap}>
+                <table className={table}>
+                  <caption className="sr-only">
+                    Members, bootcamp members and new members by month, as the
+                    charts show them.
+                  </caption>
+                  <thead className="border-b border-[var(--border-subtle)]">
+                    <tr>
+                      <th scope="col" className={th}>
+                        Month
                       </th>
-                      <td className="px-4 py-2.5 text-right tabular-nums text-[var(--text-primary)]">
-                        {row.joined}
-                      </td>
-                      <td className="px-4 py-2.5 text-right tabular-nums text-[var(--text-primary)]">
-                        {row.members}
-                      </td>
-                      <td className="py-2.5 pl-4 text-right tabular-nums text-[var(--text-primary)]">
-                        {row.bootcampMembers}
-                      </td>
+                      <th scope="col" className={`${th} text-right`}>
+                        Joined
+                      </th>
+                      <th scope="col" className={`${th} text-right`}>
+                        Members
+                      </th>
+                      <th scope="col" className={`${th} text-right`}>
+                        Bootcamp members
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {(growth.data?.months ?? []).map((row) => (
+                      <tr key={row.month} className={tableRow}>
+                        <th
+                          scope="row"
+                          className={`${td} text-left font-normal text-[var(--text-primary)]`}
+                        >
+                          {monthLabel(row.month)}
+                        </th>
+                        <td
+                          className={`${td} text-right text-[var(--text-primary)] tabular-nums`}
+                        >
+                          {row.joined}
+                        </td>
+                        <td
+                          className={`${td} text-right text-[var(--text-primary)] tabular-nums`}
+                        >
+                          {row.members}
+                        </td>
+                        <td
+                          className={`${td} text-right text-[var(--text-primary)] tabular-nums`}
+                        >
+                          {row.bootcampMembers}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          )}
-        </div>
+
+            <div>
+              <h3 className={`mb-4 ${itemTitle}`}>Bootcamp by term</h3>
+              {terms.length === 0 ? (
+                <EmptyState title="No bootcamp enrollment yet">
+                  Terms appear here once someone joins a bootcamp.
+                </EmptyState>
+              ) : (
+                <div className={tableWrap}>
+                  <table className={table}>
+                    <caption className="sr-only">
+                      Bootcamp enrollment by term.
+                    </caption>
+                    <thead className="border-b border-[var(--border-subtle)]">
+                      <tr>
+                        <th scope="col" className={th}>
+                          Term
+                        </th>
+                        <th scope="col" className={`${th} text-right`}>
+                          Enrolled
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {terms.map((row) => (
+                        <tr key={row.term} className={tableRow}>
+                          <th
+                            scope="row"
+                            className={`${td} text-left font-normal text-[var(--text-primary)]`}
+                          >
+                            {termLabel(row.term)}
+                          </th>
+                          <td
+                            className={`${td} text-right text-[var(--text-primary)] tabular-nums`}
+                          >
+                            {row.enrolled}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* Growth */}
+            <div className="mt-10 min-w-0 border-t border-[var(--border-subtle)] pt-6">
+              <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
+                <h3 className={itemTitle}>
+                  Members and bootcamp, running total
+                </h3>
+                {/* Identity never rests on colour alone. */}
+                <ul className="flex flex-wrap items-center gap-x-5 gap-y-1">
+                  <li className="flex items-center gap-2 text-[13px] text-[var(--text-muted)]">
+                    <Swatch color="var(--accent)" />
+                    Members
+                  </li>
+                  <li className="flex items-center gap-2 text-[13px] text-[var(--text-muted)]">
+                    <Swatch color="var(--text-muted)" dashed />
+                    Bootcamp members
+                  </li>
+                </ul>
+              </div>
+              <div className="relative h-72 w-full min-w-0">
+                {ready ? (
+                  <Line
+                    data={growthData}
+                    options={options}
+                    aria-label="Running total of members and of bootcamp members, by month"
+                  />
+                ) : (
+                  <ChartSkeleton />
+                )}
+              </div>
+              <p className={`mt-3 max-w-2xl ${meta}`}>
+                A bootcamp member counts from the month they joined the club,
+                not the month they bought the add-on. Only the term they bought
+                is recorded.
+              </p>
+            </div>
+
+            <div className="mt-10 grid gap-10 border-t border-[var(--border-subtle)] pt-6 lg:grid-cols-2">
+              <div className="min-w-0">
+                <h3 className={`mb-4 ${itemTitle}`}>New members per month</h3>
+                <div className="relative h-64 w-full min-w-0">
+                  {ready ? (
+                    <Bar
+                      data={joinedData}
+                      options={options}
+                      aria-label="Members who joined, by month"
+                    />
+                  ) : (
+                    <ChartSkeleton />
+                  )}
+                </div>
+              </div>
+
+              <div className="min-w-0">
+                <h3 className={`mb-4 ${itemTitle}`}>
+                  Bootcamp enrollment per term
+                </h3>
+                <div className="relative h-64 w-full min-w-0">
+                  {!ready ? (
+                    <ChartSkeleton />
+                  ) : terms.length === 0 ? (
+                    <EmptyState
+                      title="No bootcamp enrollment yet"
+                      className="flex h-full flex-col items-center justify-center text-center"
+                    >
+                      Terms appear here once someone joins a bootcamp.
+                    </EmptyState>
+                  ) : (
+                    <Bar
+                      data={termData}
+                      options={options}
+                      aria-label="Bootcamp enrollment, by term"
+                    />
+                  )}
+                </div>
+              </div>
+            </div>
+          </>
+        )}
       </section>
 
-      {/* Events and hackathons */}
-      <section className="mt-12 border-t border-[var(--border-subtle)] pt-6">
-        <h2 className={sectionTitle}>Events and hackathons</h2>
-        <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-5">
+      {/* Events: club only. Hackathon numbers live on each edition's Stats tab. */}
+      <section
+        aria-labelledby="events-heading"
+        className="mt-14 border-t border-[var(--border-subtle)] pt-6"
+      >
+        <h2 id="events-heading" className={sectionTitle}>
+          Events
+        </h2>
+        <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-4">
           {isLoading ? (
-            [1, 2, 3, 4, 5].map((i) => <StatTileSkeleton key={i} />)
+            [1, 2].map((i) => <StatTileSkeleton key={i} />)
           ) : (
             <>
               <StatTile
-                title="Participants"
-                value={stats?.totalParticipants || 0}
-                subtitle="Registered for a hackathon"
-              />
-              <StatTile
-                title="Events hosted"
+                title="Events held"
                 value={stats?.totalEvents || 0}
-                subtitle="Competitions and gatherings"
+                subtitle="Club meetings and workshops"
               />
               <StatTile
-                title="Hackathons"
-                value={stats?.totalHackathons || 0}
-                subtitle="Active and upcoming"
-              />
-              <StatTile
-                title="Badge scans today"
-                value={stats?.badgeScansToday || 0}
-                subtitle="Hackathon QR scans"
-              />
-              <StatTile
-                title="Door check-ins today"
+                title="Check-ins today"
                 value={stats?.doorCheckinsToday || 0}
-                subtitle="Club event QR scans"
+                subtitle="At club events, since midnight"
               />
             </>
           )}
         </dl>
       </section>
 
-      <section className="mt-12 border-t border-[var(--border-subtle)] pt-6">
-        <h2 className={sectionTitle}>Live hackathon</h2>
-        <p className={`mt-2 max-w-2xl ${body}`}>
-          Editions that are open, registration-closed, or in progress. These are
-          the same counts the metrics endpoint publishes.
+      {/* Turnout */}
+      <section
+        aria-labelledby="attendance-heading"
+        className="mt-14 border-t border-[var(--border-subtle)] pt-6"
+      >
+        <h2 id="attendance-heading" className={sectionTitle}>
+          Attendance
+        </h2>
+        <p className={`mt-2 max-w-2xl ${meta}`}>
+          Who comes to club meetings, and how often.
         </p>
-        {live.isPending ? (
-          <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
-            {[1, 2, 3, 4].map((i) => (
-              <StatTileSkeleton key={i} />
-            ))}
-          </dl>
-        ) : !live.data?.items.length ? (
-          <p className={`mt-6 ${meta}`}>
-            No edition is open, registration-closed, or in progress.
-          </p>
-        ) : (
-          live.data.items.map((edition) => {
-            const judgingIdle =
-              edition.judgingActive &&
-              edition.judgingProjects > 0 &&
-              edition.votes === 0;
-            return (
-              <div key={edition.edition} className="mt-8">
-                <h3 className={itemTitle}>{edition.edition}</h3>
-                <p className={`mt-1 ${meta}`}>{phaseLabel(edition.phase)}</p>
-                {judgingIdle && (
-                  <p className="mt-3 max-w-2xl text-[15px] text-[var(--text-primary)]">
-                    Judging is on and no scores have landed.
-                  </p>
-                )}
-                <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
-                  <StatTile
-                    title="Checked in"
-                    value={edition.participants.checked_in}
-                  />
-                  <StatTile
-                    title="Approved"
-                    value={edition.participants.approved}
-                    subtitle="Not checked in yet"
-                  />
-                  <StatTile
-                    title="Pending"
-                    value={edition.participants.pending}
-                  />
-                  <StatTile
-                    title="Projects submitted"
-                    value={edition.projects}
-                  />
-                  <StatTile
-                    title="Badge scans today"
-                    value={edition.checkinsToday}
-                    subtitle="Since midnight Eastern"
-                  />
-                  <StatTile
-                    title="Judging tables"
-                    value={edition.judgingProjects}
-                  />
-                  <StatTile title="Judge scores" value={edition.votes} />
-                </dl>
-                <p className={`mt-4 ${meta}`}>
-                  Waitlisted {edition.participants.waitlisted} · Rejected{" "}
-                  {edition.participants.rejected}
-                </p>
-              </div>
-            );
-          })
-        )}
+        <div className="mt-6">
+          <ClubAttendanceMetrics compact={narrow} />
+        </div>
       </section>
-    </div>
+    </main>
   );
 }

@@ -1,40 +1,43 @@
 "use client";
 
-import { venueFormat } from "@/lib/venue-time";
+import type { DateLike } from "@/lib/rpc/time";
+import type { ReactNode } from "react";
 import { useState } from "react";
 import Link from "next/link";
-import { useSession } from "next-auth/react";
-import { ChevronRight } from "lucide-react";
-import { useLoginRedirect } from "@/lib/use-login-redirect";
-import { FormChipSelect } from "@query/ui/FormChipSelect";
-import { useIsClient } from "@/lib/use-is-client";
-import { usePortalContext } from "@/lib/use-portal-context";
-import { LoadingScreen } from "@/components/portal/LoadingScreen";
 import { DiscordCard } from "@/components/hackathon/DiscordCard";
+import { JudgePassCard } from "@/components/judge/JudgeCheckIn";
+import { PageHeader } from "@/components/portal/page/PageHeader";
+import { PageLoading } from "@/components/portal/page/PageLoading";
+import { errorText } from "@/lib/rpc/errors";
+import { useIsClient } from "@/lib/use-is-client";
+import { useLoginRedirect } from "@/lib/use-login-redirect";
+import { usePortalContext } from "@/lib/use-portal-context";
+import { venueFormat } from "@/lib/venue-time";
 import {
-  body,
+  createConnectQueryKey,
+  useMutation,
+  useQuery,
+} from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
+import { useSession } from "next-auth/react";
+
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { JudgeService } from "@query/contract/gen/query/v1/judge_pb";
+import { JudgingDeskService } from "@query/contract/gen/query/v1/judging_desk_pb";
+import {
+  btnPrimary,
   btnSecondary,
   fieldHint,
   itemTitle,
   label,
   meta,
   page,
-  pageDek,
-  pageTitle,
   sectionRule,
   status,
   textLink,
 } from "@query/ui/classes";
-import {
-  useMutation,
-  useQuery,
-  createConnectQueryKey,
-} from "@connectrpc/connect-query";
-import { JudgeService } from "@query/contract/gen/query/v1/judge_pb";
-import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
-import { useQueryClient } from "@tanstack/react-query";
-import { errorText } from "@/lib/rpc/errors";
-import type { DateLike } from "@/lib/rpc/time";
+import { EmptyState } from "@query/ui/EmptyState";
+import { FormChipSelect } from "@query/ui/FormChipSelect";
 
 // Statuses that take judge applications; judge.register enforces the same.
 const APPLYING = new Set(["announced", "open", "closed", "in_progress"]);
@@ -47,11 +50,15 @@ function formatDates(start?: DateLike, end?: DateLike) {
 
 // Organizers plan seating around who is in the room, so a judge who applied
 // before the question existed is asked here instead of in the whole form.
+// The question comes first: an unanswered one is the thing to do, and editing
+// the application is a quiet link under it.
 function ApplicationActions({
   hackathonId,
+  hackathonName,
   canAttendInPerson,
 }: {
   hackathonId: string;
+  hackathonName: string;
   canAttendInPerson: boolean | null;
 }) {
   const queryClient = useQueryClient();
@@ -71,12 +78,9 @@ function ApplicationActions({
   return (
     <div className="mt-3 space-y-3">
       {canAttendInPerson == null && (
-        <div
-
-          className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4"
-        >
+        <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
           <FormChipSelect
-            label="Can you attend Hacklytics in person? Please answer so organizers can plan."
+            label={`Can you attend ${hackathonName} in person? Please answer so organizers can plan.`}
             options={["Yes", "No"]}
             value={answer}
             onChange={(value) => {
@@ -99,11 +103,18 @@ function ApplicationActions({
       )}
       <Link
         href={`/judge/register?hackathonId=${hackathonId}&edit=1`}
-        className={`${btnSecondary} inline-flex`}
+        className={`${textLink} min-h-11`}
       >
         Edit application
       </Link>
     </div>
+  );
+}
+
+/** A page section: the first has no rule above it, the rest start with one. */
+function Block({ index, children }: { index: number; children: ReactNode }) {
+  return (
+    <div className={index === 0 ? "" : `mt-10 ${sectionRule}`}>{children}</div>
   );
 }
 
@@ -130,6 +141,21 @@ export default function JudgePage() {
   // Staff can judge any edition without applying.
   const { data: portal } = usePortalContext();
 
+  // The judge's own pass, from the desk context of the hackathon isJudge names.
+  // Polled only while they are not checked in, so it clears once staff scan it.
+  const deskHackathonId = judgeStatus?.isJudge ? judgeStatus.hackathonId : "";
+  const { data: desk } = useQuery(
+    JudgingDeskService.method.context,
+    { hackathonId: deskHackathonId ?? "" },
+    {
+      enabled: !!session && !!deskHackathonId,
+      refetchInterval: (query) =>
+        query.state.data?.checkIn && !query.state.data.checkIn.checkedIn
+          ? 15_000
+          : false,
+    },
+  );
+
   // The approval email points here, so a signed-out visitor goes to sign in.
   useLoginRedirect(authStatus);
 
@@ -140,7 +166,7 @@ export default function JudgePage() {
     applicationsLoading ||
     hackathonsLoading
   ) {
-    return <LoadingScreen message="Loading…" />;
+    return <PageLoading />;
   }
 
   if (!session) return null;
@@ -185,124 +211,185 @@ export default function JudgePage() {
   const judging = [...judgingIds];
   const waiting = [...waitingIds];
 
-  return (
-    <main className={page}>
-      <header>
-        <h1 className={pageTitle}>Judging</h1>
-        <p className={pageDek}>
-          {judging.length > 0
-            ? "Open your edition on judging day, then scan the QR code at your room or table to take your seat."
-            : "Apply to judge an edition. An organizer approves you before judging day."}
-        </p>
-      </header>
+  // The pass shows until staff have checked the judge in; the server sends no
+  // pass id to staff with no roster row, who have nothing to scan.
+  const passId = desk?.checkIn?.passId;
+  const showPass =
+    !!desk?.hackathon && !!passId && desk.checkIn?.checkedIn === false;
+  // The row that gets the one filled button: judging day, with no pass to show first.
+  const openNow = showPass
+    ? undefined
+    : judging.find((id) => byId.get(id)?.status === "in_progress");
+  // With nothing else on the page, the first open application is the next step.
+  const applyFirst = judging.length === 0 && waiting.length === 0;
 
-      {/* The card shows itself only to an approved judge, for the newest live
-          edition; empty, the wrapper and its rule are hidden too. */}
-      <div className={`mt-10 empty:hidden ${sectionRule}`}>
-        <DiscordCard />
-      </div>
+  const blocks: ReactNode[] = [];
 
-      {judging.length > 0 && (
-        <section className={`mt-10 ${sectionRule}`}>
-          <h2 className={label}>You are judging</h2>
-          <ul className="mt-3 border-t border-[var(--border-subtle)]">
-            {judging.map((id) => {
-              const h = byId.get(id);
-              return (
-                <li key={id} className="border-b border-[var(--border-subtle)]">
-                  <Link
-                    href={`/judge/${id}`}
-                    className="flex items-center gap-4 py-4 min-h-11 hover:bg-[var(--bg-secondary)] transition-colors"
-                  >
-                    <div className="flex-1 min-w-0">
-                      <p className={`${itemTitle} truncate`}>
-                        {h?.name ?? "Hackathon"}
+  if (showPass && desk?.hackathon && passId) {
+    blocks.push(
+      <JudgePassCard
+        key="pass"
+        hackathonId={desk.hackathon.id}
+        hackathonName={desk.hackathon.name}
+        passId={passId}
+      />,
+    );
+  }
+
+  if (judging.length > 0) {
+    blocks.push(
+      <section key="judging">
+        <h2 className={label}>You are judging</h2>
+        <ul className="mt-3 border-t border-[var(--border-subtle)]">
+          {judging.map((id) => {
+            const h = byId.get(id);
+            return (
+              <li key={id} className="border-b border-[var(--border-subtle)]">
+                <div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:gap-4">
+                  <div className="min-w-0 flex-1">
+                    <p className={`${itemTitle} truncate`}>
+                      {h?.name ?? "Hackathon"}
+                    </p>
+                    {h && (
+                      <p className={`mt-1 ${meta}`}>
+                        {formatDates(h.startDate, h.endDate)}
+                        {h.location ? ` · ${h.location}` : ""}
                       </p>
-                      {h && (
-                        <p className={`mt-1 ${meta}`}>
-                          {formatDates(h.startDate, h.endDate)}
-                          {h.location ? ` · ${h.location}` : ""}
+                    )}
+                    {desk?.hackathon?.id === id &&
+                      desk.checkIn?.checkedIn === true && (
+                        <p className={`mt-2 ${status("success")}`}>
+                          Checked in
                         </p>
                       )}
-                    </div>
-                    <ChevronRight
-                      className="h-4 w-4 shrink-0 text-[var(--text-subtle)]"
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                    />
+                  </div>
+                  <Link
+                    href={`/judge/${id}`}
+                    className={`${id === openNow ? btnPrimary : btnSecondary} min-h-11 shrink-0`}
+                  >
+                    Open judging
                   </Link>
-                  {editable(id) && (
-                    <div className="pb-4">
-                      <ApplicationActions
-                        hackathonId={id}
-                        canAttendInPerson={attendanceById.get(id) ?? null}
-                      />
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-
-      {waiting.length > 0 && (
-        <section className={`mt-10 ${sectionRule}`}>
-          <h2 className={label}>Waiting for approval</h2>
-          <ul className="mt-3 border-t border-[var(--border-subtle)]">
-            {waiting.map((id) => (
-              <li key={id} className="border-b border-[var(--border-subtle)] py-4">
-                <div className="flex items-center justify-between gap-4">
-                  <p className={`${itemTitle} truncate`}>
-                    {byId.get(id)?.name ?? "Hackathon"}
-                  </p>
-                  <span className={status("warning")}>Applied</span>
                 </div>
                 {editable(id) && (
-                  <ApplicationActions
-                    hackathonId={id}
-                    canAttendInPerson={attendanceById.get(id) ?? null}
-                  />
+                  <div className="pb-4">
+                    <ApplicationActions
+                      hackathonId={id}
+                      hackathonName={h?.name ?? "this hackathon"}
+                      canAttendInPerson={attendanceById.get(id) ?? null}
+                    />
+                  </div>
                 )}
               </li>
-            ))}
-          </ul>
-          <p className={`mt-3 ${meta}`}>
-            You will get an email when an organizer approves you.
-          </p>
-        </section>
-      )}
+            );
+          })}
+        </ul>
+        {/* The card shows itself only to an approved judge, for the newest
+            live hackathon. It can render an empty box, so this opens only when
+            the box has something in it. */}
+        <div className="mt-6 hidden has-[>div>*]:block">
+          <DiscordCard />
+        </div>
+      </section>,
+    );
+  }
 
-      <section className={`mt-10 ${sectionRule}`}>
-        <h2 className={label}>Taking judges</h2>
-        {canApply.length === 0 ? (
-          <p className={`mt-3 ${body}`}>
-            No edition is taking judge applications right now.
-          </p>
-        ) : (
-          <ul className="mt-3 border-t border-[var(--border-subtle)]">
-            {canApply.map((h) => (
-              <li
-                key={h.id}
-                className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 border-b border-[var(--border-subtle)] py-4"
+  if (waiting.length > 0) {
+    blocks.push(
+      <section key="waiting">
+        <h2 className={label}>Waiting for approval</h2>
+        <ul className="mt-3 border-t border-[var(--border-subtle)]">
+          {waiting.map((id) => (
+            <li
+              key={id}
+              className="border-b border-[var(--border-subtle)] py-4"
+            >
+              <div className="flex items-center justify-between gap-4">
+                <p className={`${itemTitle} truncate`}>
+                  {byId.get(id)?.name ?? "Hackathon"}
+                </p>
+                <span className={`shrink-0 ${status("warning")}`}>
+                  Under review
+                </span>
+              </div>
+              {editable(id) && (
+                <ApplicationActions
+                  hackathonId={id}
+                  hackathonName={byId.get(id)?.name ?? "this hackathon"}
+                  canAttendInPerson={attendanceById.get(id) ?? null}
+                />
+              )}
+            </li>
+          ))}
+        </ul>
+        <p className={`mt-3 ${meta}`}>
+          You will get an email when an organizer approves you.
+        </p>
+      </section>,
+    );
+  }
+
+  if (canApply.length > 0) {
+    blocks.push(
+      <section key="apply">
+        <h2 className={label}>Taking judge applications</h2>
+        <ul className="mt-3 border-t border-[var(--border-subtle)]">
+          {canApply.map((h, i) => (
+            <li
+              key={h.id}
+              className="flex flex-col gap-3 border-b border-[var(--border-subtle)] py-4 sm:flex-row sm:items-center sm:gap-4"
+            >
+              <div className="min-w-0 flex-1">
+                <p className={`${itemTitle} truncate`}>{h.name}</p>
+                <p className={`mt-1 ${meta}`}>
+                  {formatDates(h.startDate, h.endDate)}
+                </p>
+              </div>
+              <Link
+                href={`/judge/register?hackathonId=${h.id}`}
+                className={`${applyFirst && i === 0 ? btnPrimary : btnSecondary} min-h-11 shrink-0`}
               >
-                <div className="flex-1 min-w-0">
-                  <p className={`${itemTitle} truncate`}>{h.name}</p>
-                  <p className={`mt-1 ${meta}`}>
-                    {formatDates(h.startDate, h.endDate)}
-                  </p>
-                </div>
-                <Link
-                  href={`/judge/register?hackathonId=${h.id}`}
-                  className={`${textLink} min-h-11`}
-                >
-                  Apply to judge
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+                Apply to judge
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>,
+    );
+  }
+
+  if (blocks.length === 0) {
+    blocks.push(
+      <EmptyState
+        key="empty"
+        title="Nothing to judge yet"
+        action={
+          <Link href="/hackathons" className={`${btnSecondary} min-h-11`}>
+            See hackathons
+          </Link>
+        }
+      >
+        No hackathon is taking judge applications right now. When one opens, you
+        can apply here, and an organizer approves you before judging day.
+      </EmptyState>,
+    );
+  }
+
+  return (
+    <main className={page}>
+      <PageHeader
+        title="Judging"
+        dek={
+          judging.length > 0
+            ? "On judging day, open your hackathon and scan the QR code at your room or table to take your seat."
+            : "Apply to judge a hackathon. An organizer approves you before judging day."
+        }
+      />
+
+      {blocks.map((block, i) => (
+        <Block key={i} index={i}>
+          {block}
+        </Block>
+      ))}
     </main>
   );
 }

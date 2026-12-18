@@ -28,7 +28,7 @@ export function QRFrame({
 }) {
   return (
     <div
-      className={`${fit ? "w-fit" : ""}rounded-[var(--radius-sm)] bg-[#ffffff] ${PADDING[size]} ${className}`}
+      className={`${fit ? "w-fit " : ""}rounded-[var(--radius-sm)] bg-[#ffffff] ${PADDING[size]} ${className}`}
     >
       {children}
     </div>

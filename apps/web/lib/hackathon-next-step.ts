@@ -1,8 +1,12 @@
-import { toDate } from "@/lib/rpc/time";
 import type { DateLike } from "@/lib/rpc/time";
+import { toDate } from "@/lib/rpc/time";
+
+import {
+  eventDay,
+  eventMoment,
+} from "../components/hackathon/judging/event-time";
 import { hackathonPathSegment } from "./hackathon-slug";
 import { VENUE_TZ, venueDayNumber } from "./venue-time";
-import { eventDay, eventMoment } from "../components/hackathon/judging/event-time";
 
 /**
  * The one thing a hacker should do next, worked out from data the pages
@@ -11,6 +15,8 @@ import { eventDay, eventMoment } from "../components/hackathon/judging/event-tim
  *
  * Steps, in the order a hacker meets them:
  *   register -> review -> discord -> pass -> team -> submit -> judging -> results
+ * On the edition's own days the pass moves ahead of discord: at the door it is
+ * the only thing that matters.
  * `status` is not a step: waitlisted, rejected, cancelled and "event ended"
  * have nothing to act on, so they read as a status line.
  */
@@ -31,6 +37,8 @@ export type HackathonNextStep = {
   label: string;
   detail?: string;
   href: string;
+  /** Nothing to act on here: draw it as a status line, not a link. */
+  passive?: boolean;
 };
 
 export type NextStepHackathon = {
@@ -113,6 +121,21 @@ export function isWithinEditionDates(
   return from <= today && today <= startOfDay(edition.endDate);
 }
 
+/**
+ * Whether someone who has not registered can still apply: the edition is open
+ * and its deadline, if it has one, has not passed.
+ */
+export function registrationOpen(
+  hackathon: { status: string; registrationDeadline?: DateLike | null },
+  now: Date,
+): boolean {
+  if (hackathon.status !== "open") return false;
+  const deadline = hackathon.registrationDeadline
+    ? toDate(hackathon.registrationDeadline)
+    : null;
+  return !(deadline && now > deadline);
+}
+
 const isOver = (hackathon: NextStepHackathon, now: Date) =>
   hackathon.status === "completed" ||
   startOfDay(hackathon.endDate) < startOfDay(now);
@@ -187,12 +210,10 @@ export function hackathonNextStep(
   const tab = (name: string) => `${base}?tab=${name}`;
 
   if (!registrationStatus) {
+    if (!registrationOpen(hackathon, now)) return null;
     const deadline = hackathon.registrationDeadline
       ? toDate(hackathon.registrationDeadline)
       : null;
-    if (hackathon.status !== "open" || (deadline && now > deadline)) {
-      return null;
-    }
     return {
       step: "register",
       label: "Register",
@@ -209,6 +230,7 @@ export function hackathonNextStep(
       label: "Cancelled",
       detail: "This hackathon was cancelled.",
       href: tab("INFO"),
+      passive: true,
     };
   }
 
@@ -220,11 +242,17 @@ export function hackathonNextStep(
       label: "Not accepted",
       detail: "Your registration wasn't accepted this time.",
       href: tab("INFO"),
+      passive: true,
     };
   }
   if (registrationStatus === "pending" || registrationStatus === "waitlisted") {
     if (over) {
-      return { step: "status", label: "Event ended", href: tab("INFO") };
+      return {
+        step: "status",
+        label: "Event ended",
+        href: tab("INFO"),
+        passive: true,
+      };
     }
     return registrationStatus === "pending"
       ? {
@@ -232,12 +260,15 @@ export function hackathonNextStep(
           label: "Waiting on a decision",
           detail: "An organizer is reviewing your application.",
           href: tab("INFO"),
+          passive: true,
         }
       : {
           step: "status",
           label: "Waitlisted",
-          detail: "An organizer may offer you a spot if one opens. Watch your email.",
+          detail:
+            "An organizer may offer you a spot if one opens. Watch your email.",
           href: tab("INFO"),
+          passive: true,
         };
   }
   if (!ADMITTED.has(registrationStatus)) return null;
@@ -261,7 +292,26 @@ export function hackathonNextStep(
   if (over) {
     return registrationStatus === "checked_in"
       ? waitingOnResults
-      : { step: "status", label: "Event ended", href: tab("INFO") };
+      : {
+          step: "status",
+          label: "Event ended",
+          href: tab("INFO"),
+          passive: true,
+        };
+  }
+
+  // On the event's days an accepted hacker who has not been scanned yet needs
+  // one thing: the pass. It goes ahead of everything else, the Discord too.
+  if (
+    registrationStatus === "approved" &&
+    isWithinEditionDates(hackathon, now)
+  ) {
+    return {
+      step: "pass",
+      label: "Show your check-in pass",
+      detail: "Have it scanned at the door.",
+      href: tab("SCHEDULE"),
+    };
   }
 
   // Accepted and not in the server yet: that is the next thing to do. A
@@ -278,11 +328,8 @@ export function hackathonNextStep(
   if (registrationStatus === "approved") {
     return {
       step: "pass",
-      label: "Show your pass at check-in",
-      detail:
-        startOfDay(hackathon.startDate) > startOfDay(now)
-          ? `The event starts ${eventDay(toDate(hackathon.startDate))}.`
-          : "Have it scanned at the door.",
+      label: "Show your check-in pass",
+      detail: `Your pass is ready. The event starts ${eventDay(toDate(hackathon.startDate))}. Show it at the door.`,
       href: tab("SCHEDULE"),
     };
   }
@@ -314,6 +361,7 @@ export function hackathonNextStep(
         detail:
           "Nothing was filed here for you or your team. Entered on Devpost? Claim it on the Judging tab.",
         href: tab("JUDGING"),
+        passive: true,
       };
     }
     return {
@@ -348,9 +396,11 @@ export function hackathonNextStep(
 
   return {
     step: "judging",
-    label: "Wait for your judging time",
+    label: "Judging time not posted yet",
     detail: "It shows on the Judging tab once organizers publish the schedule.",
     href: tab("JUDGING"),
+    // Nothing to do until organizers publish: a status line, not a link.
+    passive: true,
   };
 }
 

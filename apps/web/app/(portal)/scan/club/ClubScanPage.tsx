@@ -1,148 +1,103 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import dynamic from "next/dynamic";
-import { DialogLoading } from "@/components/portal/DialogLoading";
-import { canViewAdmin, usePortalContext } from "@/lib/use-portal-context";
-import {
-  adminTitle,
-  body,
-  btnSecondary,
-  fieldLabel,
-  input,
-  meta,
-  page,
-  pageDek,
-} from "@query/ui/classes";
-import { ScanAccess } from "@/components/portal/ScanAccess";
+import { useState } from "react";
+import Link from "next/link";
 import { ClubScannerTab } from "@/components/portal/ClubScannerTab";
-import { ClubAttendanceMetrics } from "@/components/portal/ClubAttendanceMetrics";
 import { EventOptions } from "@/components/portal/EventOptions";
+import { PageHeader } from "@/components/portal/page/PageHeader";
+import { ScanAccess } from "@/components/portal/ScanAccess";
+import { toDate } from "@/lib/rpc/time";
+import { canViewAdmin, usePortalContext } from "@/lib/use-portal-context";
 import { useQuery } from "@connectrpc/connect-query";
+
 import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
+import { adminPage, btnSecondary, fieldLabel, input } from "@query/ui/classes";
+import { EmptyState } from "@query/ui/EmptyState";
 
-// Only staff open the attendance list, from the metrics, so it loads then.
-const loadAttendanceModal = () => import("@/components/portal/EventAttendanceModal").then((m) => m.EventAttendanceModal);
-const EventAttendanceModal = dynamic(loadAttendanceModal, { loading: () => <DialogLoading /> });
-
-/** Staff pages carry a smaller headline than member pages. */
 /**
- * Club meeting attendance, with the pass scanner one click away.
- *
- * Scans a member pass, not a hackathon badge. Kept off /scan so club
- * gatherings are not a mode of the hackathon desk. Volunteers can scan here
- * but the metrics are a staff query, so they get the scanner open instead.
+ * The door of a club meeting: pick the event, then scan member passes or type
+ * an email. It records club attendance only. Volunteers use this page too, so
+ * nothing here needs staff access.
  */
 export default function ClubScanPage() {
   const { data: portalContext } = usePortalContext();
-  const [clubEventId, setClubEventId] = useState("");
-  // Null until toggled: open by default only for those without the metrics.
-  const [scannerToggle, setScannerToggle] = useState<boolean | null>(null);
-  const [openEvent, setOpenEvent] = useState<{
-    id: string;
-    title: string;
-  } | null>(null);
+  const [pickedId, setPickedId] = useState<string | null>(null);
 
-  // Staff and read-only bug testers; the server refuses volunteers either way.
-  const canViewMetrics = canViewAdmin(portalContext);
-  const scannerOpen = scannerToggle ?? !canViewMetrics;
-  useEffect(() => {
-    if (!canViewMetrics) return;
-    const id = window.setTimeout(() => void loadAttendanceModal(), 1000);
-    return () => window.clearTimeout(id);
-  }, [canViewMetrics]);
-
-  const { data: clubEvents } = useQuery(
+  const { data: clubEvents, isPending } = useQuery(
     ClubEventService.method.list,
     undefined,
     {
       enabled: !!portalContext?.isScanner,
     },
   );
+  const events = clubEvents?.items ?? [];
 
-  const showScanner = () => {
-    setScannerToggle(true);
-    document
-      .getElementById("club-scanner")
-      ?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
+  // Until somebody picks, the event with its door open that is closest to now:
+  // the one being run tonight.
+  const now = Date.now();
+  const nearest = events
+    .filter((e) => e.checkInEnabled && e.eventDate)
+    .sort(
+      (a, b) =>
+        Math.abs(toDate(a.eventDate!).getTime() - now) -
+        Math.abs(toDate(b.eventDate!).getTime() - now),
+    )[0];
+  const eventId = pickedId ?? nearest?.id ?? "";
 
   return (
     <ScanAccess>
-      <main className={page}>
-        <header>
-          <h1 className={adminTitle}>Club attendance</h1>
-          <p className={pageDek}>
-            Who comes to club meetings, and how often. Scan member passes from
-            here too; hackathon check-in has its own desk.
-          </p>
-        </header>
+      {/* The admin layout pads its pages; this route sits outside it, so the
+          padding is added here to keep the same left edge. */}
+      <div className="p-4 md:p-6">
+        <main className={adminPage}>
+          <PageHeader
+            variant="admin"
+            title="Club door scanner"
+            dek="Check members in to a club event: scan their pass, or type their email."
+          />
 
-        <div className="mt-8 flex flex-wrap items-end gap-4">
-          <div className="w-full sm:max-w-sm">
-            <label htmlFor="scan-club-event" className={fieldLabel}>
-              Event
-            </label>
-            <select
-              id="scan-club-event"
-              value={clubEventId}
-              onChange={(e) => setClubEventId(e.target.value)}
-              className={`min-h-11 ${input}`}
-            >
-              <option value="">Select an event…</option>
-              <EventOptions events={clubEvents?.items} />
-            </select>
-          </div>
-          <button
-            type="button"
-            onClick={() => setScannerToggle(!scannerOpen)}
-            aria-expanded={scannerOpen}
-            aria-controls="club-scanner"
-            className={`min-h-11 ${btnSecondary}`}
-          >
-            {scannerOpen ? "Hide scanner" : "Scan passes"}
-          </button>
-        </div>
+          <div className="max-w-2xl">
+            <div className="max-w-sm">
+              <label htmlFor="scan-club-event" className={fieldLabel}>
+                Club event
+              </label>
+              <select
+                id="scan-club-event"
+                value={eventId}
+                onChange={(e) => setPickedId(e.target.value)}
+                className={`min-h-11 ${input}`}
+              >
+                <option value="">Select an event…</option>
+                <EventOptions events={events} />
+              </select>
+            </div>
 
-        <div id="club-scanner" className="scroll-mt-6">
-          {scannerOpen && (
-            <div className="mt-8 border-t border-[var(--border-subtle)] pt-8">
-              {clubEventId ? (
-                <ClubScannerTab eventId={clubEventId} />
-              ) : (
-                <p className={body}>
-                  Choose a club event above to start scanning.
-                </p>
+            <div className="mt-10 border-t border-[var(--border-subtle)] pt-8">
+              {eventId ? (
+                <ClubScannerTab eventId={eventId} />
+              ) : isPending ? null : (
+                <EmptyState
+                  title="No club event is open for check-in"
+                  action={
+                    canViewAdmin(portalContext) ? (
+                      <Link
+                        href="/admin"
+                        className={`${btnSecondary} min-h-11`}
+                      >
+                        Open check-in on Club events
+                      </Link>
+                    ) : undefined
+                  }
+                >
+                  {canViewAdmin(portalContext)
+                    ? "Open check-in for the meeting, then come back to scan passes."
+                    : "Ask an organizer to open check-in for the meeting."}
+                </EmptyState>
               )}
             </div>
-          )}
-        </div>
-
-        <div className="mt-12 border-t border-[var(--border-subtle)] pt-6">
-          {canViewMetrics ? (
-            <ClubAttendanceMetrics
-              onOpenEvent={(event) => {
-                setClubEventId(event.id);
-                setOpenEvent(event);
-              }}
-              onScan={showScanner}
-            />
-          ) : (
-            <p className={meta}>
-              Attendance figures are for club officers. Scanning works the same
-              either way.
-            </p>
-          )}
-        </div>
-
-        {openEvent && (
-          <EventAttendanceModal
-            eventId={openEvent.id}
-            eventTitle={openEvent.title}
-            onClose={() => setOpenEvent(null)}
-          />
-        )}
-      </main>
+          </div>
+        </main>
+      </div>
     </ScanAccess>
   );
 }

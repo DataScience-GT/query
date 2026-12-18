@@ -1,12 +1,11 @@
 import * as React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RegistrationControls } from "../RegistrationControls";
 
-// Rendered to markup with the Connect hooks stubbed, as in DangerZone.test.tsx:
-// this is what the server sends, and the browser has to print the same text.
+// Rendered to markup with the Connect hooks stubbed, as in DangerZone.test.tsx.
 
 Object.assign(globalThis, { React });
 
@@ -42,19 +41,35 @@ vi.mock("@tanstack/react-query", async (importOriginal) => ({
 }));
 
 beforeEach(() => {
-  // Cloud Run renders in UTC and an organiser's browser in their own zone.
+  // Cloud Run renders in UTC and an organizer's browser in their own zone.
   vi.stubEnv("TZ", "Pacific/Auckland");
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-11-13T02:00:00.000Z"));
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
 });
 
 describe("RegistrationControls deadline", () => {
-  it("prints the deadline on the venue's clock, whatever zone renders it", () => {
-    const html = renderToStaticMarkup(
+  const html = () =>
+    renderToStaticMarkup(
       <RegistrationControls hackathonId="h1" status="closed" />,
     );
-    // 02:00 UTC on 6 Nov is 9 PM on 5 Nov in Atlanta.
-    expect(html).toContain("11/5/2026, 9:00:00 PM");
+
+  it("shows the deadline once, in its field", () => {
+    expect(html().match(/type="datetime-local"/g)).toHaveLength(1);
+    expect(html()).not.toContain("No deadline set");
+  });
+
+  it("says what a passed deadline means in muted words, without a red flag", () => {
+    const markup = html();
+    // 6 Nov 02:00 UTC against 13 Nov 02:00 UTC.
+    expect(markup).toContain("Closed 7 days ago.");
+    expect(markup).not.toContain("(passed)");
+  });
+
+  it("leaves the edition's status to the page header", () => {
+    expect(html()).not.toContain(">Status<");
   });
 });

@@ -1,44 +1,46 @@
 "use client";
 
 import { useState } from "react";
+import { useDebounced } from "@/components/admin/hackathons/points/use-debounced";
+import { errorText } from "@/lib/rpc/errors";
+import {
+  callUnaryMethod,
+  createConnectQueryKey,
+  useMutation,
+  useQuery,
+  useTransport,
+} from "@connectrpc/connect-query";
 import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
-import { useDebounced } from "@/components/admin/hackathons/points/use-debounced";
+
+import type { Tone } from "@query/ui/classes";
+import { JudgingDeskService } from "@query/contract/gen/query/v1/judging_desk_pb";
 import {
+  body,
   btnPrimary,
   btnSecondary,
-  body,
   fieldLabel,
   input,
   itemTitle,
   object,
   textLink,
 } from "@query/ui/classes";
-import type { Tone } from "@query/ui/classes";
+
+import type { DeskContext, ListedProject, StationKind } from "./desk";
 import {
-  ICON_STROKE,
   addSkip,
   clockTime,
   deskLabel,
   deskMeta,
   deskStatus,
   epochMs,
+  ICON_STROKE,
   inOrAt,
   nextPresentation,
   roomPlace,
   startsIn,
 } from "./desk";
-import type { DeskContext, ListedProject, StationKind } from "./desk";
 import { useServerNow } from "./use-server-now";
-import {
-  callUnaryMethod,
-  useQuery,
-  useMutation,
-  useTransport,
-  createConnectQueryKey,
-} from "@connectrpc/connect-query";
-import { JudgingDeskService } from "@query/contract/gen/query/v1/judging_desk_pb";
-import { errorText } from "@/lib/rpc/errors";
 
 export type QueueFilters = {
   /** Null: the server's pick, the judge's room's challenge or General. */
@@ -97,7 +99,7 @@ function progress(
   ) {
     return { tone: "neutral", text: "Presenting now" };
   }
-  return null;
+  return { tone: "neutral", text: "Not started" };
 }
 
 /** When and who; the place too, unless the list is already that place's. */
@@ -126,6 +128,7 @@ export function ProjectQueue({
   onSkips,
   onShowSubmitted,
   onPickRoom,
+  startingEntryId = null,
 }: {
   hackathonId: string;
   context: DeskContext;
@@ -138,7 +141,13 @@ export function ProjectQueue({
   onShowSubmitted: () => void;
   /** Members only: opens the room picker. */
   onPickRoom?: () => void;
+  /**
+   * The project the itinerary above starts with the desk's one primary button.
+   * Its card is not repeated here, and this list's buttons turn secondary.
+   */
+  startingEntryId?: string | null;
 }) {
+  const assignedFirst = startingEntryId !== null;
   const search = useDebounced(filters.search.trim(), 300);
   const list = useQuery(
     JudgingDeskService.method.projects,
@@ -301,7 +310,7 @@ export function ProjectQueue({
   // exists in the judge's own room, which the heading already names.
   const nextStart = epochMs(next?.presentation?.startsAt) ?? 0;
   const upNext =
-    data && challenge && next?.presentation ? (
+    data && challenge && next?.presentation && next.id !== startingEntryId ? (
       <div className={`mb-6 ${object} p-5`}>
         {now !== null && nextStart <= now ? (
           <p className={deskStatus("accent")}>Presenting now</p>
@@ -328,7 +337,7 @@ export function ProjectQueue({
         </div>
         <button
           type="button"
-          className={`${btnPrimary} mt-5 min-h-11 w-full sm:w-auto`}
+          className={`${assignedFirst ? btnSecondary : btnPrimary} mt-5 min-h-11 w-full sm:w-auto`}
           onClick={() => onOpen(next.id, challenge.id)}
         >
           {next.hasDraft ? "Keep judging" : "Judge this project"}
@@ -348,7 +357,7 @@ export function ProjectQueue({
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
               <button
                 type="button"
-                className={`${upNext ? btnSecondary : btnPrimary} min-h-11 w-full sm:w-auto`}
+                className={`${upNext || assignedFirst ? btnSecondary : btnPrimary} min-h-11 w-full sm:w-auto`}
                 disabled={finding}
                 onClick={() => void gradeNext()}
               >
@@ -394,11 +403,29 @@ export function ProjectQueue({
               {findError}
             </p>
           )}
-          <p className={`mt-2 ${deskMeta}`}>
-            Each project is graded once per challenge, by one judge.
-            {skips.offered &&
-              " Skip moves on if that team is away from its table."}
-          </p>
+          <details className="mt-1">
+            <summary
+              className={`${textLink} min-h-11 cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
+            >
+              How grading works
+            </summary>
+            <div className={`mt-1 space-y-2 ${deskMeta}`}>
+              <p>
+                Each project is graded once per challenge, by one judge. Grade
+                next project takes the next open one in your queue.
+              </p>
+              {data.roomFilter === "untimed" && (
+                <p>
+                  {challenge.label} has no presentation times, so every project
+                  is listed, open ones first in your own queue order.
+                </p>
+              )}
+              <p>
+                Skip moves on if a team is away from its table. Your answers
+                save as you go.
+              </p>
+            </div>
+          </details>
         </div>
       )}
 
@@ -460,7 +487,7 @@ export function ProjectQueue({
           <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[15px] text-[var(--text-muted)]">
             <input
               type="checkbox"
-              className="h-5 w-5 min-h-0! min-w-0! shrink-0 cursor-pointer accent-[var(--accent)]"
+              className="h-5 min-h-0! w-5 min-w-0! shrink-0 cursor-pointer accent-[var(--accent)]"
               checked={filters.hideJudged}
               onChange={(e) =>
                 onFilters({ ...filters, hideJudged: e.target.checked })
@@ -471,7 +498,7 @@ export function ProjectQueue({
           <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[15px] text-[var(--text-muted)]">
             <input
               type="checkbox"
-              className="h-5 w-5 min-h-0! min-w-0! shrink-0 cursor-pointer accent-[var(--accent)]"
+              className="h-5 min-h-0! w-5 min-w-0! shrink-0 cursor-pointer accent-[var(--accent)]"
               checked={filters.inMyRoomOnly}
               onChange={(e) =>
                 onFilters({ ...filters, inMyRoomOnly: e.target.checked })
@@ -541,7 +568,7 @@ export function ProjectQueue({
                       <button
                         type="button"
                         onClick={() => onOpen(project.id, challenge.id)}
-                        className="flex w-full min-h-11 items-center gap-4 py-4 text-left transition-colors hover:bg-[var(--bg-secondary)]"
+                        className="flex min-h-11 w-full items-center gap-4 py-4 text-left transition-colors hover:bg-[var(--bg-secondary)]"
                       >
                         <span className="min-w-0 flex-1">
                           <span
@@ -611,16 +638,14 @@ function RoomFilterNote({
     return (
       <p className={deskMeta}>
         Showing presentations {inOrAt(roomKind)}{" "}
-        {roomName ?? `your ${roomKind}`}, in presentation order.
+        {roomName ?? `your ${roomKind}`}.
       </p>
     );
   }
   if (filter === "untimed") {
     return (
       <p className={deskMeta}>
-        {challengeLabel} has no presentation times, so every project is listed,
-        open ones first in your own queue order. Use Grade next project to take
-        the next one.
+        {challengeLabel} has no presentation times, so every project is listed.
       </p>
     );
   }

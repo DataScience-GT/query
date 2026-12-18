@@ -113,9 +113,9 @@ Text limits: name 100, bio 500, website 500, location 200.
 | Route | What |
 | --- | --- |
 | `/login` | Sign-in. One page for everyone, whatever `callbackUrl` says. Hides the Discord button when that provider is not registered |
-| `/dashboard` | Home. Calls `StripeService.AttemptAutoLink`. Non-members and lapsed members see the pay or link block (`LinkStripeAccount`); members see it again when the term ends soon |
+| `/dashboard` | Home: a hackathon panel and a club panel, never mixed. Membership state links to `/club#membership`; no payment here |
 | `/settings` | Tabs: profile (name, photo, bio, resume), membership, appearance, account. `MembershipTab` reads `MemberService` `Me`, `CheckStatus` and `History` and calls `Register` and `Update` |
-| `/club` | Member hub, redirects non-members to `/dashboard`: pass card (`MemberPassCard`), event check-in, stats |
+| `/club` | The club page for everyone signed in: up next, check in (member pass for members, event QR scan for all), membership at `#membership` (status, or the folded pay or link block, `LinkStripeAccount`, which calls `StripeService.AttemptAutoLink`), your club, upcoming events, recent check-ins. `/checkin` redirects here and keeps `?code=` |
 | `/admin/members` | Staff search, history, grant and revoke (`app/(portal)/admin/members/page.tsx`) |
 
 Resume upload and the resume book are in [Resume book](../resume-book.md).

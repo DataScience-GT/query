@@ -1,47 +1,47 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { create } from "@bufbuild/protobuf";
-import { errorText } from "@/lib/rpc/errors";
+import {
+  HACKATHON_CODE_MESSAGE,
+  NOT_A_CLUB_CODE_MESSAGE,
+  parseScannedCode,
+} from "@/components/portal/club-checkin-code";
 import { QRScannerModal } from "@/components/portal/QRScannerModal";
 import { ScanResultModal } from "@/components/portal/ScanResultModal";
+import { errorText } from "@/lib/rpc/errors";
+import { create } from "@bufbuild/protobuf";
 import {
-  useMutation,
   createConnectQueryKey,
+  useMutation,
   useTransport,
 } from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
+
 import {
   ClubEventService,
   ClubEventServiceMyStatsResponseSchema,
 } from "@query/contract/gen/query/v1/club_event_pb";
-import { useQueryClient } from "@tanstack/react-query";
-
-// A hackathon event poster is a link to this site's own check-in page, not a
-// club event code. Returns where that page is, or null for anything else.
-function hackathonCheckInPath(scanned: string): string | null {
-  try {
-    const url = new URL(scanned);
-    if (url.origin !== window.location.origin) return null;
-    return /^\/hackathons\/[^/]+\/checkin\/?$/.test(url.pathname)
-      ? `${url.pathname}${url.search}`
-      : null;
-  } catch {
-    return null;
-  }
-}
 
 /**
- * Self check-in at an event door: scan the event QR, record attendance for the
- * signed-in user. Open to everyone signed in, member or not, so it is shared
- * by the Club Portal and /checkin.
+ * Self check-in at a club event door: the signed-in person scans the event QR
+ * and their attendance is recorded. Open to everyone signed
+ * in, member or not.
  *
- * Render `modals` somewhere in the page and call `openScanner` from a button.
+ * This is the club's check-in only. A hackathon code is refused with a pointer
+ * to the hackathon's own check-in page; it is never forwarded there.
+ *
+ * Render `modals` somewhere in the page. Call `openScanner` from a button, or
+ * `checkInWithCode` with a scanned value: it returns why the value was
+ * refused, or null once the check-in is on its way.
  */
-export function useEventCheckIn() {
+export function useEventCheckIn({
+  onResultClosed,
+}: {
+  /** Runs when the person closes the result of a check-in, with how it went. */
+  onResultClosed?: (success: boolean) => void;
+} = {}) {
   const queryClient = useQueryClient();
   const transport = useTransport();
-  const router = useRouter();
 
   const [showScanner, setShowScanner] = useState(false);
   const [scanResult, setScanResult] = useState<{
@@ -49,19 +49,16 @@ export function useEventCheckIn() {
     message: string;
     eventTitle?: string;
   } | null>(null);
-  const [isPaused, setIsPaused] = useState(false);
-  const [isProcessing, setIsProcessing] = useState(false);
   const [scannedCodes, setScannedCodes] = useState<Set<string>>(new Set());
 
   const checkInMutation = useMutation(ClubEventService.method.checkIn, {
-    onSuccess: async (data) => {
+    onSuccess: (data) => {
       setScanResult({
         success: true,
         message: "Your attendance is recorded.",
         eventTitle: data.eventTitle,
       });
       setShowScanner(false);
-      setIsProcessing(false);
 
       queryClient.setQueryData(
         createConnectQueryKey({
@@ -95,9 +92,9 @@ export function useEventCheckIn() {
         message: errorText(error) || "We couldn't record your check-in.",
       });
       setShowScanner(false);
-      setIsProcessing(false);
     },
   });
+  const isProcessing = checkInMutation.isPending;
 
   // Closing the scanner forgets what it saw, so reopening can scan the same
   // code again.
@@ -107,28 +104,24 @@ export function useEventCheckIn() {
     if (!showScanner) setScannedCodes(new Set());
   }
 
-  const handleScan = async (detectedCodes: { rawValue: string }[]) => {
-    if (isProcessing || !detectedCodes || detectedCodes.length === 0) return;
-    const scannedData = detectedCodes[0]?.rawValue;
-    if (!scannedData) return;
-    if (scannedCodes.has(scannedData)) return;
+  const checkInWithCode = (raw: string): string | null => {
+    const scanned = parseScannedCode(raw);
+    if (scanned.kind === "hackathon") return HACKATHON_CODE_MESSAGE;
+    if (scanned.kind === "unknown") return NOT_A_CLUB_CODE_MESSAGE;
+    checkInMutation.mutate({ qrCode: scanned.code });
+    return null;
+  };
+
+  const handleScan = (detectedCodes: { rawValue: string }[]) => {
+    if (isProcessing) return;
+    const scannedData = detectedCodes?.[0]?.rawValue;
+    if (!scannedData || scannedCodes.has(scannedData)) return;
     setScannedCodes((prev) => new Set(prev).add(scannedData));
-    const hackathonPath = hackathonCheckInPath(scannedData);
-    if (hackathonPath) {
+
+    const problem = checkInWithCode(scannedData);
+    if (problem) {
       setShowScanner(false);
-      router.push(hackathonPath);
-      return;
-    }
-    setIsPaused(true);
-    setIsProcessing(true);
-    try {
-      await checkInMutation.mutateAsync({ qrCode: scannedData });
-    } catch (error) {
-      console.error("Check-in error:", error);
-    } finally {
-      // Re-arm for the next code; otherwise the scanner takes one per load.
-      setIsProcessing(false);
-      setIsPaused(false);
+      setScanResult({ success: false, message: problem });
     }
   };
 
@@ -136,14 +129,11 @@ export function useEventCheckIn() {
     <>
       {showScanner && (
         <QRScannerModal
-          onClose={() => {
-            setShowScanner(false);
-            setIsPaused(false);
-          }}
+          onClose={() => setShowScanner(false)}
           onScan={handleScan}
           onError={(error) => console.error("Scanner error:", error)}
           isProcessing={isProcessing}
-          isPaused={isPaused}
+          isPaused={isProcessing}
         />
       )}
 
@@ -152,7 +142,10 @@ export function useEventCheckIn() {
           success={scanResult.success}
           message={scanResult.message}
           eventTitle={scanResult.eventTitle}
-          onClose={() => setScanResult(null)}
+          onClose={() => {
+            onResultClosed?.(scanResult.success);
+            setScanResult(null);
+          }}
         />
       )}
     </>
@@ -161,6 +154,8 @@ export function useEventCheckIn() {
   return {
     openScanner: () => setShowScanner(true),
     scannerOpen: showScanner,
+    checkInWithCode,
+    isChecking: isProcessing,
     modals,
   };
 }

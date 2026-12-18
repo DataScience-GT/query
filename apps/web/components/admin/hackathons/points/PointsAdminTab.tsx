@@ -1,9 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { errorText } from "@/lib/rpc/errors";
+import { eventWhen } from "@/lib/venue-time";
+import { useQuery } from "@connectrpc/connect-query";
+
+import type { PointsServiceEventAttendance } from "@query/contract/gen/query/v1/points_pb";
+import { PointsService } from "@query/contract/gen/query/v1/points_pb";
 import { Alert } from "@query/ui/Alert";
 import {
-  body,
   fieldLabel,
   input,
   itemTitle,
@@ -11,14 +16,16 @@ import {
   sectionRule,
   sectionTitle,
   status,
+  table,
+  tableRow,
+  tableWrap,
+  td,
+  th,
 } from "@query/ui/classes";
 import { EmptyState } from "@query/ui/EmptyState";
 import { Skeleton } from "@query/ui/Skeleton";
+
 import { PointsLedger } from "./PointsLedger";
-import { useQuery } from "@connectrpc/connect-query";
-import { PointsService } from "@query/contract/gen/query/v1/points_pb";
-import { errorText } from "@/lib/rpc/errors";
-import { toDate } from "@/lib/rpc/time";
 
 // Officer screens poll every 10s.
 const POLL = { refetchInterval: 10_000 } as const;
@@ -27,9 +34,16 @@ const POLL = { refetchInterval: 10_000 } as const;
 // the rest without rendering a thousand rows.
 const BOARD_ROWS = 100;
 
-const th =
-  "whitespace-nowrap px-3 py-2.5 text-[13px] font-medium text-[var(--text-subtle)]";
-const td = "px-3 py-2.5";
+/** Self check-in as a status: on and ready, on with no QR yet, or off. */
+function selfCheckInStatus(event: PointsServiceEventAttendance) {
+  return event.selfCheckIn ? (
+    <span className={status(event.hasCode ? "success" : "warning")}>
+      {event.hasCode ? "Self check-in on" : "Self check-in on, no QR"}
+    </span>
+  ) : (
+    <span className={status("neutral")}>Self check-in off</span>
+  );
+}
 
 /**
  * Points for one edition, staff side: the whole leaderboard with spending,
@@ -115,29 +129,37 @@ export function PointsAdminTab({ hackathonId }: { hackathonId: string }) {
               It retries every few seconds.
             </Alert>
           ) : rows.length === 0 ? (
-            <p
-              className={`mt-4 border-t border-[var(--border-subtle)] pt-4 ${body}`}
-            >
+            <EmptyState className="mt-4">
               Nobody is checked in yet. Hackers join the board when their pass
-              is scanned at the registration desk.
-            </p>
+              is scanned at the registration desk (Check-in tab).
+            </EmptyState>
           ) : (
             <>
-              <div className="mt-4 overflow-x-auto border-t border-[var(--border-subtle)]">
-                <table className="w-full min-w-[540px] text-left text-sm">
+              <div className={`mt-4 ${tableWrap}`}>
+                <table className={`${table} sm:min-w-[540px]`}>
                   <thead>
                     <tr className="border-b border-[var(--border-subtle)]">
                       <th className={`${th} w-12 text-right`}>Rank</th>
                       <th className={th}>Hacker</th>
-                      <th className={`${th} text-right`}>Earned</th>
-                      <th className={`${th} text-right`}>Spent</th>
-                      <th className={`${th} text-right`}>To spend</th>
+                      <th className={`${th} hidden text-right sm:table-cell`}>
+                        Earned
+                      </th>
+                      <th className={`${th} hidden text-right sm:table-cell`}>
+                        Spent
+                      </th>
+                      <th className={`${th} text-right`}>
+                        <span className="sm:hidden">Points</span>
+                        <span className="hidden sm:inline">To spend</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
                     {shown.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className={`${td} py-8 ${body}`}>
+                        <td
+                          colSpan={5}
+                          className={`${td} py-8 text-[var(--text-muted)]`}
+                        >
                           Nobody on the board matches &ldquo;{filter.trim()}
                           &rdquo;. Use Find a hacker for someone not yet checked
                           in.
@@ -149,19 +171,19 @@ export function PointsAdminTab({ hackathonId }: { hackathonId: string }) {
                         return (
                           <tr
                             key={row.participantId}
-                            className={`border-b border-[var(--border-subtle)] tabular-nums ${selected ? "bg-[var(--accent-dim)]" : "hover:bg-[var(--bg-secondary)]"}`}
+                            className={`${tableRow} tabular-nums ${selected ? "bg-[var(--accent-dim)]" : ""}`}
                           >
                             <td
                               className={`${td} text-right text-[var(--text-subtle)]`}
                             >
                               {row.rank}
                             </td>
-                            <td className={`${td} max-w-0 w-full`}>
+                            <td className={`${td} w-full max-w-0`}>
                               <button
                                 type="button"
                                 onClick={() => select(row.participantId)}
                                 aria-pressed={selected}
-                                className="block w-full min-w-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                                className="focus-visible:outline-accent block w-full min-w-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
                               >
                                 <span className="block truncate text-[15px] font-semibold text-[var(--text-primary)]">
                                   {row.name}
@@ -169,15 +191,19 @@ export function PointsAdminTab({ hackathonId }: { hackathonId: string }) {
                                 <span className={`block truncate ${meta}`}>
                                   {row.email}
                                 </span>
+                                <span className={`block sm:hidden ${meta}`}>
+                                  {row.earned.toLocaleString("en-US")} earned ·{" "}
+                                  {row.spent.toLocaleString("en-US")} spent
+                                </span>
                               </button>
                             </td>
                             <td
-                              className={`${td} text-right text-[var(--text-primary)]`}
+                              className={`${td} hidden text-right text-[var(--text-primary)] sm:table-cell`}
                             >
                               {row.earned.toLocaleString("en-US")}
                             </td>
                             <td
-                              className={`${td} text-right text-[var(--text-muted)]`}
+                              className={`${td} hidden text-right text-[var(--text-muted)] sm:table-cell`}
                             >
                               {row.spent.toLocaleString("en-US")}
                             </td>
@@ -229,44 +255,53 @@ export function PointsAdminTab({ hackathonId }: { hackathonId: string }) {
           </Alert>
         ) : (attendance.data?.items.length ?? 0) === 0 ? (
           <EmptyState className="mt-4">
-            No events yet. Add them under Events, with the points each is worth.
+            No events yet. Add them in the Schedule tab, with the points each is
+            worth.
           </EmptyState>
         ) : (
-          <div className="mt-4 overflow-x-auto border-t border-[var(--border-subtle)]">
-            <table className="w-full min-w-[720px] text-left text-sm tabular-nums">
+          <div className={`mt-4 ${tableWrap}`}>
+            <table className={`${table} tabular-nums md:min-w-[720px]`}>
               <thead>
                 <tr className="border-b border-[var(--border-subtle)]">
                   <th className={th}>Event</th>
-                  <th className={`${th} text-right`}>Worth</th>
+                  <th className={`${th} hidden text-right md:table-cell`}>
+                    Worth
+                  </th>
                   <th className={`${th} text-right`}>Check-ins</th>
-                  <th className={`${th} text-right`}>Pass</th>
-                  <th className={`${th} text-right`}>Code</th>
-                  <th className={`${th} text-right`}>By name</th>
+                  <th className={`${th} hidden text-right md:table-cell`}>
+                    Pass
+                  </th>
+                  <th className={`${th} hidden text-right md:table-cell`}>
+                    Poster QR
+                  </th>
+                  <th className={`${th} hidden text-right md:table-cell`}>
+                    By name
+                  </th>
                   <th className={`${th} text-right`}>Paid out</th>
-                  <th className={th}>Self check-in</th>
+                  <th className={`${th} hidden md:table-cell`}>
+                    Self check-in
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {attendance.data?.items.map((event) => (
-                  <tr
-                    key={event.eventId}
-                    className="border-b border-[var(--border-subtle)]"
-                  >
+                  <tr key={event.eventId} className={tableRow}>
                     <td className={td}>
                       <span className="block text-[15px] text-[var(--text-primary)]">
                         {event.name}
                       </span>
                       <span className={meta}>
-                        {event.startTime &&
-                          toDate(event.startTime).toLocaleString([], {
-                            weekday: "short",
-                            hour: "numeric",
-                            minute: "2-digit",
-                          })}
+                        {event.startTime && eventWhen(event.startTime)}
+                      </span>
+                      <span className={`mt-1 block md:hidden ${meta}`}>
+                        {`Worth ${event.points} · pass ${event.byScan} · poster QR ${event.byCode} · by name ${event.byManual}`}
+                      </span>
+                      <span className="mt-1 block md:hidden">
+                        {selfCheckInStatus(event)}
                       </span>
                     </td>
                     <td
-                      className={`${td} text-right text-[var(--text-primary)]`}
+                      className={`${td} hidden text-right text-[var(--text-primary)] md:table-cell`}
                     >
                       {event.points}
                     </td>
@@ -275,13 +310,19 @@ export function PointsAdminTab({ hackathonId }: { hackathonId: string }) {
                     >
                       {event.total}
                     </td>
-                    <td className={`${td} text-right text-[var(--text-muted)]`}>
+                    <td
+                      className={`${td} hidden text-right text-[var(--text-muted)] md:table-cell`}
+                    >
                       {event.byScan}
                     </td>
-                    <td className={`${td} text-right text-[var(--text-muted)]`}>
+                    <td
+                      className={`${td} hidden text-right text-[var(--text-muted)] md:table-cell`}
+                    >
                       {event.byCode}
                     </td>
-                    <td className={`${td} text-right text-[var(--text-muted)]`}>
+                    <td
+                      className={`${td} hidden text-right text-[var(--text-muted)] md:table-cell`}
+                    >
                       {event.byManual}
                     </td>
                     <td
@@ -289,18 +330,8 @@ export function PointsAdminTab({ hackathonId }: { hackathonId: string }) {
                     >
                       {event.pointsAwarded.toLocaleString("en-US")}
                     </td>
-                    <td className={td}>
-                      {event.selfCheckIn ? (
-                        <span
-                          className={status(
-                            event.hasCode ? "success" : "warning",
-                          )}
-                        >
-                          {event.hasCode ? "On" : "On, no code"}
-                        </span>
-                      ) : (
-                        <span className={status("neutral")}>Off</span>
-                      )}
+                    <td className={`${td} hidden md:table-cell`}>
+                      {selfCheckInStatus(event)}
                     </td>
                   </tr>
                 ))}

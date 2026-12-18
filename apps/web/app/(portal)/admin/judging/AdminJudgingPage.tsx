@@ -1,23 +1,27 @@
 "use client";
 
-import { venueFormat } from "@/lib/venue-time";
 import Link from "next/link";
+import {
+  editionDates,
+  editionStatus,
+} from "@/components/admin/hackathons/constants";
+import { PageHeader } from "@/components/portal/page/PageHeader";
+import { useQuery } from "@connectrpc/connect-query";
 import { ChevronRight } from "lucide-react";
-import { hackathonStatus } from "@/lib/hackathon-status";
+
+import { AdminService } from "@query/contract/gen/query/v1/admin_pb";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { Alert } from "@query/ui/Alert";
 import {
   adminPage,
-  adminTitle,
-  body,
+  btnSecondary,
   itemTitle,
   meta,
-  pageDek,
-  sectionRule,
   status,
   textLink,
 } from "@query/ui/classes";
 import { EmptyState } from "@query/ui/EmptyState";
-import { useQuery } from "@connectrpc/connect-query";
-import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { Skeleton } from "@query/ui/Skeleton";
 
 // Judging is run per edition. AdminLayout gates this page to staff.
 export default function AdminJudgingPage() {
@@ -27,83 +31,95 @@ export default function AdminJudgingPage() {
     isError,
     refetch,
   } = useQuery(HackathonService.method.list, { limit: 50 });
+  // How far judging has got, for the editions that are running. Keyed by name;
+  // an edition that is not open, closed or live has no row and shows none.
+  const { data: live } = useQuery(AdminService.method.hackathonLive);
+  const progress = new Map(live?.items.map((e) => [e.edition, e] as const));
 
   return (
-    <div className={adminPage}>
-      <header className="mb-8">
-        <h1 className={adminTitle}>Judging</h1>
-        <p className={pageDek}>
-          Pick an edition to open its judging console: projects, challenges,
-          rooms, the schedule, launch and results. Each edition&apos;s judge
-          roster is on its hackathon page, under Judges. People who only left
-          their details on the Hacklytics site are under{" "}
-          <Link href="/admin/judging/interest" className={textLink}>
+    <main className={adminPage}>
+      <PageHeader
+        variant="admin"
+        title="Judging"
+        dek="Pick an edition to run its judging: projects, rooms, schedule, launch and results."
+        actions={
+          <Link href="/admin/judging/interest" className={btnSecondary}>
             Judge interest
           </Link>
-          .
-        </p>
-      </header>
+        }
+      />
 
-      <section className={sectionRule}>
-        {isLoading ? (
-          <p className={body}>Loading editions…</p>
-        ) : isError ? (
-          <p className={body}>
-            Could not load the editions.{" "}
-            <button
-              type="button"
-              onClick={() => refetch()}
-              className={textLink}
-            >
-              Try again
-            </button>
-          </p>
-        ) : !hackathons || hackathons.items.length === 0 ? (
-          <EmptyState>
-            No editions yet. Create one from{" "}
+      {isLoading ? (
+        <div className="space-y-4" aria-busy="true">
+          <Skeleton className="h-20 w-full rounded-[var(--radius-md)]" />
+          <Skeleton className="h-20 w-full rounded-[var(--radius-md)]" />
+        </div>
+      ) : isError ? (
+        <div className="flex flex-col items-start gap-4">
+          <Alert rule>Couldn&apos;t load the editions.</Alert>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className={btnSecondary}
+          >
+            Try again
+          </button>
+        </div>
+      ) : !hackathons || hackathons.items.length === 0 ? (
+        <EmptyState
+          action={
             <Link href="/admin/hackathons" className={textLink}>
-              Hackathons
-            </Link>{" "}
-            first.
-          </EmptyState>
-        ) : (
-          <ul className="border-t border-[var(--border-subtle)]">
-            {hackathons.items.map((h) => {
-              const conf = hackathonStatus(h.status);
-              return (
-                <li
-                  key={h.id}
-                  className="border-b border-[var(--border-subtle)]"
+              Create one in Hackathons
+            </Link>
+          }
+        >
+          No editions yet. Judging is set up per edition.
+        </EmptyState>
+      ) : (
+        <ul className="border-t border-[var(--border-subtle)]">
+          {hackathons.items.map((h) => {
+            const conf = editionStatus(h.status);
+            const running = progress.get(h.name);
+            return (
+              <li key={h.id} className="border-b border-[var(--border-subtle)]">
+                <Link
+                  href={`/admin/judging/${h.id}`}
+                  className="flex min-h-11 items-center gap-4 py-4 transition-colors hover:bg-[var(--bg-secondary)]"
                 >
-                  <Link
-                    href={`/admin/judging/${h.id}`}
-                    className="flex items-center gap-4 py-4 min-h-11 hover:bg-[var(--bg-secondary)] transition-colors"
-                  >
-                    <div className="flex-1 min-w-0">
-                      <p className={`${itemTitle} truncate`}>{h.name}</p>
-                      <p className={`mt-1 ${meta}`}>
-                        <span className={status(conf.tone)}>{conf.label}</span>
-                        {" · "}
-                        {h.startDate &&
-                          venueFormat(h.startDate, {
-                            month: "short",
-                            day: "numeric",
-                            year: "numeric",
-                          })}
-                      </p>
-                    </div>
-                    <ChevronRight
-                      className="h-4 w-4 shrink-0 text-[var(--text-subtle)]"
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                    />
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-    </div>
+                  <div className="min-w-0 flex-1">
+                    <p className={`${itemTitle} truncate`}>{h.name}</p>
+                    <p className={`mt-1 ${meta}`}>
+                      <span className={status(conf.tone)}>{conf.label}</span>
+                      {h.startDate && (
+                        <>
+                          {" · "}
+                          {editionDates(h.startDate, h.endDate)}
+                        </>
+                      )}
+                      {running && running.judgingProjects > 0 && (
+                        <span className="tabular-nums">
+                          {" · "}
+                          {running.judgingProjects}{" "}
+                          {running.judgingProjects === 1
+                            ? "project"
+                            : "projects"}{" "}
+                          to judge, {running.votes}{" "}
+                          {running.votes === 1 ? "score" : "scores"}
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                  <ChevronRight
+                    className="h-4 w-4 shrink-0 text-[var(--text-subtle)]"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </main>
   );
 }

@@ -1,90 +1,77 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useSession } from "next-auth/react";
-import { LoadingScreen } from "@/components/portal/LoadingScreen";
-import { useEventCheckIn } from "@/components/portal/EventCheckIn";
 import {
-  body,
-  btnPrimary,
-  itemTitle,
-  label,
-  page,
-  pageDek,
-  pageTitle,
-} from "@query/ui/classes";
-import { useQuery } from "@connectrpc/connect-query";
-import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
+  HACKATHON_CODE_MESSAGE,
+  NOT_A_CLUB_CODE_MESSAGE,
+  parseScannedCode,
+} from "@/components/portal/club-checkin-code";
+import { useEventCheckIn } from "@/components/portal/EventCheckIn";
+import { PageHeader } from "@/components/portal/page/PageHeader";
+import { PageLoading } from "@/components/portal/page/PageLoading";
+import { useLoginRedirect } from "@/lib/use-login-redirect";
+import { useSession } from "next-auth/react";
+
+import { Alert } from "@query/ui/Alert";
+import { body, page, textLink } from "@query/ui/classes";
 
 /**
- * Event check-in for anyone signed in. The Club Portal has the same scanner,
- * but it is a members' page; attendance is not, so this route takes everyone.
+ * Where a door QR lands: /checkin?code=<code>. Once the person is signed in
+ * (they come back here after the login screen, code included) the code is
+ * checked in, the result is shown, and closing it lands them on the Club page.
+ * Open to everyone signed in, member or not.
  */
-export default function CheckInPage() {
-  const { data: session, status } = useSession();
+export default function CheckinPage({ code }: { code: string }) {
+  const { status } = useSession();
   const router = useRouter();
-  const checkIn = useEventCheckIn();
+  useLoginRedirect(status);
 
-  const { data: myStats } = useQuery(
-    ClubEventService.method.myStats,
-    undefined,
-    {
-      enabled: !!session,
-    },
-  );
+  const checkIn = useEventCheckIn({
+    onResultClosed: (success) =>
+      router.replace(success ? "/club" : "/club#checkin"),
+  });
+  const scanned = parseScannedCode(code);
 
-  // Straight back here after signing in: the QR is on the wall in front of
-  // them, and a detour through the dashboard loses it.
+  // One check-in per visit, whatever re-renders or Strict Mode does: the
+  // server call is the thing being kept in step with this address.
+  const started = useRef(false);
+  const start = useEffectEvent(() => checkIn.checkInWithCode(code));
+  const ready = status === "authenticated" && scanned.kind === "club";
   useEffect(() => {
-    if (status === "unauthenticated") {
-      router.push(`/login?callbackUrl=${encodeURIComponent("/checkin")}`);
-    }
-  }, [status, router]);
+    if (!ready || started.current) return;
+    started.current = true;
+    start();
+  }, [ready]);
 
-  if (status === "loading" || !session) {
-    return <LoadingScreen message="Loading check-in…" />;
-  }
-
-  const total = myStats?.totalEvents ?? 0;
+  if (status !== "authenticated") return <PageLoading />;
 
   return (
     <main className={page}>
       {checkIn.modals}
-
-      <header>
-        <h1 className={pageTitle}>Check in to an event</h1>
-        <p className={pageDek}>
-          Scan the QR code shown at the event. Open to everyone, no membership
-          needed.
-        </p>
-      </header>
-
-      <section className="mt-10 border-t border-[var(--border-subtle)] pt-6">
-        <h2 className={itemTitle}>At an event?</h2>
-        <p className={`mt-2 max-w-xl ${body}`}>
-          Point your camera at the event&apos;s QR code to record your
-          attendance.
-        </p>
-        <button
-          type="button"
-          onClick={checkIn.openScanner}
-          disabled={checkIn.scannerOpen}
-          className={`mt-5 min-h-11 ${btnPrimary}`}
-        >
-          Open scanner
-        </button>
-      </section>
-
-      <section className="mt-12 border-t border-[var(--border-subtle)] pt-6">
-        <h2 className={label}>Your check-ins</h2>
-        <p className="mt-2 flex items-baseline gap-2">
-          <span className="font-[family-name:var(--font-display)] text-[40px] font-semibold leading-none tabular-nums text-[var(--text-primary)]">
-            {total}
-          </span>
-          <span className={body}>{total === 1 ? "event" : "events"}</span>
-        </p>
-      </section>
+      <PageHeader
+        title="Club"
+        dek={scanned.kind === "club" ? "Recording your attendance." : undefined}
+      />
+      {scanned.kind === "club" ? (
+        checkIn.isChecking && (
+          <p role="status" className={body}>
+            Checking you in…
+          </p>
+        )
+      ) : (
+        <div className="max-w-xl space-y-4">
+          <Alert>
+            {scanned.kind === "hackathon"
+              ? HACKATHON_CODE_MESSAGE
+              : NOT_A_CLUB_CODE_MESSAGE}
+          </Alert>
+          <Link href="/club#checkin" className={`${textLink} min-h-11`}>
+            Go to club check in
+          </Link>
+        </div>
+      )}
     </main>
   );
 }

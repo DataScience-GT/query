@@ -45,7 +45,7 @@ export const sectionRule = "border-t border-[var(--border-subtle)] pt-6";
 export const mastRule = "border-b-2 border-[var(--text-primary)] pb-2.5";
 
 const btnBase =
-  "inline-flex items-center justify-center gap-2 rounded-[var(--radius-sm)] text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+  "inline-flex max-md:min-h-11 items-center justify-center gap-2 rounded-[var(--radius-sm)] text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
 /** The one thing to do next. At most one per view. */
 export const btnPrimary = `${btnBase} px-5 py-2.5 bg-accent text-[var(--text-on-accent)] hover:bg-[var(--accent-hover)]`;

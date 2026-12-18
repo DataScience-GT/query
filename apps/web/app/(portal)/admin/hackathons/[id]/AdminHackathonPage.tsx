@@ -1,107 +1,135 @@
 "use client";
 
-import { useSession } from "next-auth/react";
-import {
-  READ_ONLY_TITLE,
-  canViewAdmin,
-  usePortalContext,
-  useReadOnly,
-} from "@/lib/use-portal-context";
-import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { adminHackathonPath, decodeHackathonParam } from "@/lib/hackathon-slug";
-import { LoadingScreen } from "@/components/portal/LoadingScreen";
-import { errorText } from "@/lib/rpc/errors";
-import { toDate } from "@/lib/rpc/time";
+import { useParams, useRouter } from "next/navigation";
 import { AttendeesTab } from "@/components/admin/hackathons/AttendeesTab";
 import {
-  body,
-  btnPrimary,
-  btnSecondary,
-  sectionTitle,
-  tab as tabClass,
-  tabList,
-} from "@query/ui/classes";
+  editionDates,
+  editionStatus,
+} from "@/components/admin/hackathons/constants";
 import {
-  BarChart3,
-  Calendar,
-  Coins,
-  Gavel,
-  HeartHandshake,
-  Megaphone,
-  ScanLine,
-  Store,
-  UserCheck,
-  Users,
-} from "lucide-react";
+  resolveView,
+  TABS,
+  VIEWS,
+} from "@/components/admin/hackathons/edition-tabs";
+import { EditionSubNav } from "@/components/admin/hackathons/EditionSubNav";
 import {
-  useQuery,
+  centerInRow,
+  scrollCue,
+} from "@/components/admin/hackathons/scroll-cue";
+import { PageHeader } from "@/components/portal/page/PageHeader";
+import { PageLoading } from "@/components/portal/page/PageLoading";
+import { adminHackathonPath, decodeHackathonParam } from "@/lib/hackathon-slug";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
+import {
+  canViewAdmin,
+  READ_ONLY_TITLE,
+  usePortalContext,
+  useReadOnly,
+} from "@/lib/use-portal-context";
+import {
   createConnectQueryKey,
   createQueryOptions,
+  useQuery,
   useTransport,
 } from "@connectrpc/connect-query";
-import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
 import { useQueryClient } from "@tanstack/react-query";
+import { useSession } from "next-auth/react";
+
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import {
+  adminPage,
+  btnPrimary,
+  btnSecondary,
+  meta,
+  status as statusClass,
+  tab as tabClass,
+  tabList,
+  textLink,
+} from "@query/ui/classes";
 
 // Applications is the default tab, so it ships with the page. The rest load
 // when opened, and the browser fetches them once idle so a click finds them
 // ready.
-const loadEditForm = () => import("@/components/admin/hackathons/EditHackathonForm").then((m) => m.EditHackathonForm);
+const loadEditForm = () =>
+  import("@/components/admin/hackathons/EditHackathonForm").then(
+    (m) => m.EditHackathonForm,
+  );
 const EditHackathonForm = dynamic(loadEditForm);
-const loadScannerTab = () => import("@/components/admin/hackathons/ScannerTab").then((m) => m.ScannerTab);
+const loadScannerTab = () =>
+  import("@/components/admin/hackathons/ScannerTab").then((m) => m.ScannerTab);
 const ScannerTab = dynamic(loadScannerTab);
-const loadStaffCheckInTab = () => import("@/components/admin/hackathons/StaffCheckInTab").then((m) => m.StaffCheckInTab);
+const loadStaffCheckInTab = () =>
+  import("@/components/admin/hackathons/StaffCheckInTab").then(
+    (m) => m.StaffCheckInTab,
+  );
 const StaffCheckInTab = dynamic(loadStaffCheckInTab);
-const loadAnalyticsTab = () => import("@/components/admin/hackathons/AnalyticsTab").then((m) => m.AnalyticsTab);
+const loadAnalyticsTab = () =>
+  import("@/components/admin/hackathons/AnalyticsTab").then(
+    (m) => m.AnalyticsTab,
+  );
 const AnalyticsTab = dynamic(loadAnalyticsTab);
-const loadEventsTab = () => import("@/components/admin/hackathons/EventsTab").then((m) => m.EventsTab);
+const loadEventsTab = () =>
+  import("@/components/admin/hackathons/EventsTab").then((m) => m.EventsTab);
 const EventsTab = dynamic(loadEventsTab);
-const loadJudgesTab = () => import("@/components/admin/hackathons/JudgesTab").then((m) => m.JudgesTab);
+const loadJudgesTab = () =>
+  import("@/components/admin/hackathons/JudgesTab").then((m) => m.JudgesTab);
 const JudgesTab = dynamic(loadJudgesTab);
-const loadVolunteersTab = () => import("@/components/admin/hackathons/VolunteersTab").then((m) => m.VolunteersTab);
+const loadVolunteersTab = () =>
+  import("@/components/admin/hackathons/VolunteersTab").then(
+    (m) => m.VolunteersTab,
+  );
 const VolunteersTab = dynamic(loadVolunteersTab);
-const loadAnnouncementsTab = () => import("@/components/admin/hackathons/AnnouncementsTab").then((m) => m.AnnouncementsTab);
+const loadAnnouncementsTab = () =>
+  import("@/components/admin/hackathons/AnnouncementsTab").then(
+    (m) => m.AnnouncementsTab,
+  );
 const AnnouncementsTab = dynamic(loadAnnouncementsTab);
-const loadPointsTab = () => import("@/components/admin/hackathons/points/PointsAdminTab").then((m) => m.PointsAdminTab);
+const loadPointsTab = () =>
+  import("@/components/admin/hackathons/points/PointsAdminTab").then(
+    (m) => m.PointsAdminTab,
+  );
 const PointsAdminTab = dynamic(loadPointsTab);
-const loadStoreTab = () => import("@/components/admin/hackathons/points/StoreTab").then((m) => m.StoreTab);
+const loadStoreTab = () =>
+  import("@/components/admin/hackathons/points/StoreTab").then(
+    (m) => m.StoreTab,
+  );
 const StoreTab = dynamic(loadStoreTab);
 const preloadTabs = () => {
-  for (const load of [loadEditForm, loadScannerTab, loadStaffCheckInTab, loadAnalyticsTab, loadEventsTab, loadJudgesTab, loadVolunteersTab, loadAnnouncementsTab, loadPointsTab, loadStoreTab]) void load();
+  for (const load of [
+    loadEditForm,
+    loadScannerTab,
+    loadStaffCheckInTab,
+    loadAnalyticsTab,
+    loadEventsTab,
+    loadJudgesTab,
+    loadVolunteersTab,
+    loadAnnouncementsTab,
+    loadPointsTab,
+    loadStoreTab,
+  ])
+    void load();
 };
 
-const TABS = [
-  "events",
-  "scanner",
-  "staff-check-in",
-  "attendees",
-  "analytics",
-  "judges",
-  "volunteers",
-  "points",
-  "store",
-  "announcements",
-] as const;
-
-type Tab = (typeof TABS)[number];
-
-// The tab lives in the URL hash, like the judging console: a reload, a pasted
-// link and the schedule links on the hackathons list (#events) land on the
-// tab the organiser meant instead of Applications.
+// The tab, and the view inside it, live in the URL hash like the judging
+// console: a reload, a pasted link and the schedule links on the hackathons
+// list land where the organizer meant instead of on Applications. Hashes from
+// the ten-tab page still resolve (see edition-tabs).
 const subscribeHash = (onChange: () => void) => {
   window.addEventListener("hashchange", onChange);
   return () => window.removeEventListener("hashchange", onChange);
 };
 
-function useTab(): Tab {
+function useEditionView() {
   const hash = useSyncExternalStore(
     subscribeHash,
     () => window.location.hash.slice(1),
     () => "",
   );
-  return TABS.find((t) => t === hash) ?? "attendees";
+  return resolveView(hash);
 }
 
 export default function AdminHackathonDashboard() {
@@ -113,9 +141,11 @@ export default function AdminHackathonDashboard() {
   const readOnly = useReadOnly();
   const rawId = params?.id;
   const hackathonId = decodeHackathonParam(
-    Array.isArray(rawId) ? (rawId[0] ?? "") : ((rawId as string | undefined) ?? ""),
+    Array.isArray(rawId)
+      ? (rawId[0] ?? "")
+      : ((rawId as string | undefined) ?? ""),
   );
-  const activeTab = useTab();
+  const { tab: activeTab, view: activeView } = useEditionView();
   const [editing, setEditing] = useState(false);
 
   useEffect(() => {
@@ -142,7 +172,7 @@ export default function AdminHackathonDashboard() {
   const settled = !!hackathon || !!error;
 
   if (status === "loading" || portalLoading) {
-    return <LoadingScreen message="Loading…" />;
+    return <PageLoading variant="admin" />;
   }
 
   // Not found rather than a permission error: telling a non-admin that this
@@ -153,7 +183,7 @@ export default function AdminHackathonDashboard() {
   }
 
   if (isLoading || !settled) {
-    return <LoadingScreen message="Loading…" />;
+    return <PageLoading variant="admin" />;
   }
 
   if (!hackathon) {
@@ -201,175 +231,147 @@ export default function AdminHackathonDashboard() {
     });
   };
 
-  const icon = { className: "w-4 h-4", strokeWidth: 1.75, "aria-hidden": true } as const;
-  const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
-    {
-      id: "attendees",
-      label: "Applications",
-      icon: <Users {...icon} />,
-    },
-    {
-      id: "events",
-      label: "Events",
-      icon: <Calendar {...icon} />,
-    },
-    { id: "scanner", label: "Scan", icon: <ScanLine {...icon} /> },
-    {
-      id: "staff-check-in",
-      label: "Staff check-in",
-      icon: <UserCheck {...icon} />,
-    },
-    {
-      id: "analytics",
-      label: "Stats",
-      icon: <BarChart3 {...icon} />,
-    },
-    { id: "judges", label: "Judges", icon: <Gavel {...icon} /> },
-    {
-      id: "volunteers",
-      label: "Volunteers",
-      icon: <HeartHandshake {...icon} />,
-    },
-    { id: "points", label: "Points", icon: <Coins {...icon} /> },
-    { id: "store", label: "Store", icon: <Store {...icon} /> },
-    {
-      id: "announcements",
-      label: "Email",
-      icon: <Megaphone {...icon} />,
-    },
-  ];
+  const edition = editionStatus(hackathon.status);
+  const when = [
+    editionDates(
+      hackathon.startDate ? toDate(hackathon.startDate) : undefined,
+      hackathon.endDate ? toDate(hackathon.endDate) : undefined,
+    ),
+    hackathon.location,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <div className="relative min-h-screen bg-[var(--bg-primary)] text-[var(--text-muted)] flex flex-col pb-32 md:pb-12">
-      <header className="relative sticky top-0 z-30 bg-[var(--bg-primary)] border-b border-[var(--border-subtle)] md:border-b-0">
-        <div className="max-w-7xl mx-auto px-5 sm:px-8 md:px-12 pt-4 pb-4 md:pb-0">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
-            <div className="flex-1 min-w-0">
-              <Link
-                href="/admin/hackathons"
-                className="text-[13px] text-[var(--text-subtle)] hover:text-[var(--text-primary)] transition-colors"
-                aria-label="Back to hackathons hub"
-              >
-                ← <span className="hidden md:inline">All hackathons</span>
+    <main className={adminPage}>
+      <PageHeader
+        variant="admin"
+        back={{ href: "/admin/hackathons", label: "Hackathons" }}
+        title={hackathon.name}
+        dek={when || undefined}
+        actions={
+          <>
+            <span className={statusClass(edition.tone)}>{edition.label}</span>
+            <Link
+              href={`/admin/judging/${hackathon.id}`}
+              className={btnSecondary}
+            >
+              Open judging
+            </Link>
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              disabled={readOnly}
+              title={readOnly ? READ_ONLY_TITLE : undefined}
+              className={btnSecondary}
+            >
+              Edit
+            </button>
+          </>
+        }
+      />
+
+      {/* Scrolls sideways on a phone and bleeds to the screen edge, so a tab
+          cut off at the edge says there are more. */}
+      <nav aria-label="Edition sections">
+        <div
+          style={scrollCue}
+          className={`-mx-5 gap-5 px-5 sm:mx-0 sm:gap-6 sm:px-0 ${tabList}`}
+        >
+          {TABS.map((tab) => (
+            <a
+              key={tab.id}
+              ref={activeTab === tab.id ? centerInRow : undefined}
+              href={`#${tab.id}`}
+              aria-current={activeTab === tab.id ? "page" : undefined}
+              className={`focus-visible:outline-accent inline-flex min-h-11 items-center focus-visible:outline-2 focus-visible:outline-offset-2 ${tabClass(activeTab === tab.id)}`}
+            >
+              {tab.label}
+            </a>
+          ))}
+        </div>
+      </nav>
+
+      <div className="mt-8">
+        {activeTab === "applications" && (
+          <AttendeesTab
+            hackathonId={hackathon.id}
+            hackathonName={hackathon.name}
+            status={hackathon.status}
+          />
+        )}
+
+        {activeTab === "check-in" && (
+          <>
+            <EditionSubNav
+              label="Check-in views"
+              views={VIEWS["check-in"]}
+              current={activeView}
+            />
+            {activeView === "staff-check-in" ? (
+              <StaffCheckInTab hackathonId={hackathon.id} />
+            ) : (
+              <ScannerTab hackathonId={hackathon.id} />
+            )}
+            <p className={`mt-10 ${meta}`}>
+              Working the door from a phone?{" "}
+              <Link href="/scan" className={textLink}>
+                Open the check-in desk
               </Link>
-              <h1 className="mt-2 truncate font-[family-name:var(--font-display)] text-[28px] md:text-[40px] font-semibold leading-tight tracking-[-0.02em] text-[var(--text-primary)]">
-                {hackathon.name}
-              </h1>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {activeTab === "attendees" && (
-                // ScannerTab is rendered on this page; there is no
-                // /admin/hackathons/[id]/scanner route to link to.
-                <a href="#scanner" className={btnSecondary}>
-                  <ScanLine
-                    className="w-4 h-4 shrink-0"
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
-                  Scan
-                </a>
-              )}
-              <Link
-                href={`/admin/judging/${hackathon.id}`}
-                className={btnSecondary}
-              >
-                <Gavel
-                  className="w-4 h-4 shrink-0"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
+              .
+            </p>
+          </>
+        )}
+
+        {activeTab === "schedule" && <EventsTab hackathonId={hackathon.id} />}
+
+        {activeTab === "announcements" && (
+          <AnnouncementsTab
+            hackathonId={hackathon.id}
+            status={hackathon.status}
+          />
+        )}
+
+        {activeTab === "people" && (
+          <>
+            <EditionSubNav
+              label="People views"
+              views={VIEWS.people}
+              current={activeView}
+            />
+            {activeView === "volunteers" ? (
+              hackathon.startDate && (
+                <VolunteersTab
+                  hackathonId={hackathon.id}
+                  hackathonName={hackathon.name}
+                  startDate={toDate(hackathon.startDate)}
                 />
-                Judging
-              </Link>
-              <button
-                type="button"
-                onClick={() => setEditing(true)}
-                disabled={readOnly}
-                title={readOnly ? READ_ONLY_TITLE : undefined}
-                className={btnSecondary}
-              >
-                Edit
-              </button>
-            </div>
-          </div>
+              )
+            ) : (
+              <JudgesTab
+                hackathonId={hackathon.id}
+                hackathonName={hackathon.name}
+              />
+            )}
+          </>
+        )}
 
-          {/* DESKTOP TABS - Hidden on mobile */}
-          <div className={`hidden md:flex mt-6 ${tabList}`}>
-            {tabs.map((tab) => (
-              <a
-                key={tab.id}
-                href={`#${tab.id}`}
-                aria-current={activeTab === tab.id ? "page" : undefined}
-                className={`focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${tabClass(activeTab === tab.id)}`}
-              >
-                {tab.label}
-              </a>
-            ))}
-          </div>
-        </div>
-      </header>
+        {activeTab === "points" && (
+          <>
+            <EditionSubNav
+              label="Points and store views"
+              views={VIEWS.points}
+              current={activeView}
+            />
+            {activeView === "store" ? (
+              <StoreTab hackathonId={hackathon.id} />
+            ) : (
+              <PointsAdminTab hackathonId={hackathon.id} />
+            )}
+          </>
+        )}
 
-      {/* MAIN CONTENT AREA */}
-      <main className="flex-1 px-5 sm:px-8 md:px-12 py-6 md:py-8 min-h-[calc(100vh-200px)]">
-        <div className="max-w-7xl mx-auto w-full">
-          {activeTab === "events" && <EventsTab hackathonId={hackathon.id} />}
-          {activeTab === "scanner" && <ScannerTab hackathonId={hackathon.id} />}
-          {activeTab === "staff-check-in" && (
-            <StaffCheckInTab hackathonId={hackathon.id} />
-          )}
-          {activeTab === "attendees" && (
-            <AttendeesTab
-              hackathonId={hackathon.id}
-              hackathonName={hackathon.name}
-              status={hackathon.status}
-            />
-          )}
-          {activeTab === "analytics" && (
-            <AnalyticsTab hackathonId={hackathon.id} />
-          )}
-          {activeTab === "judges" && (
-            <JudgesTab hackathonId={hackathon.id} hackathonName={hackathon.name} />
-          )}
-          {activeTab === "volunteers" && hackathon.startDate && (
-            <VolunteersTab
-              hackathonId={hackathon.id}
-              hackathonName={hackathon.name}
-              startDate={toDate(hackathon.startDate)}
-            />
-          )}
-          {activeTab === "points" && (
-            <PointsAdminTab hackathonId={hackathon.id} />
-          )}
-          {activeTab === "store" && <StoreTab hackathonId={hackathon.id} />}
-          {activeTab === "announcements" && (
-            <AnnouncementsTab
-              hackathonId={hackathon.id}
-              status={hackathon.status}
-            />
-          )}
-        </div>
-      </main>
-
-      {/* MOBILE BOTTOM NAVIGATION */}
-      {/* Scrolls horizontally rather than a fixed 5-column grid: there are
-          nine tabs, so the last ones would be laid out off the right edge of
-          the phone an organizer actually carries — unreachable, with nothing
-          to suggest they existed. */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 bg-[var(--bg-primary)] border-t border-[var(--border-subtle)] z-40 flex overflow-x-auto pb-safe [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {tabs.map((tab) => (
-          <a
-            key={tab.id}
-            href={`#${tab.id}`}
-            aria-current={activeTab === tab.id ? "page" : undefined}
-            className={`shrink-0 basis-1/5 flex flex-col items-center justify-center gap-1 border-t-2 -mt-px py-3 transition-colors ${
-              activeTab === tab.id
-                ? "border-accent text-[var(--text-primary)] font-semibold"
-                : "border-transparent text-[var(--text-muted)]"
-            }`}
-          >
-            {tab.icon}
-            <span className="text-[12px]">{tab.label}</span>
-          </a>
-        ))}
+        {activeTab === "stats" && <AnalyticsTab hackathonId={hackathon.id} />}
       </div>
 
       {editing && (
@@ -379,7 +381,7 @@ export default function AdminHackathonDashboard() {
           onSaved={finishEdit}
         />
       )}
-    </div>
+    </main>
   );
 }
 
@@ -391,21 +393,20 @@ function DashboardUnavailable({
   onRetry?: () => void;
 }) {
   return (
-    <div className="min-h-screen bg-[var(--bg-primary)] flex items-center justify-center p-6">
-      <div className="w-full max-w-md">
-        <h1 className={sectionTitle}>Hackathon unavailable</h1>
-        <p className={`mt-3 break-words ${body}`}>{message}</p>
-        <div className="mt-8 flex flex-col sm:flex-row gap-3">
-          {onRetry && (
+    <main className={adminPage}>
+      <PageHeader
+        variant="admin"
+        back={{ href: "/admin/hackathons", label: "Hackathons" }}
+        title="Hackathon unavailable"
+        dek={<span className="break-words">{message}</span>}
+        actions={
+          onRetry ? (
             <button type="button" onClick={onRetry} className={btnPrimary}>
               Try again
             </button>
-          )}
-          <Link href="/admin/hackathons" className={btnSecondary}>
-            Back to hackathons
-          </Link>
-        </div>
-      </div>
-    </div>
+          ) : undefined
+        }
+      />
+    </main>
   );
 }

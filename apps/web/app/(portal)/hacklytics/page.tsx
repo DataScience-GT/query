@@ -1,35 +1,35 @@
+import type { KnownSession } from "@/components/hackathon/InterestForm";
+import type { UpcomingEdition } from "@/lib/upcoming-edition.server";
 import Link from "next/link";
-import { ORG_SHORT } from "@query/core";
+import { FlowerBed } from "@/components/hackathon/FlowerBed";
+import { InterestForm } from "@/components/hackathon/InterestForm";
+import { PageHeader } from "@/components/portal/page/PageHeader";
+import { PrefetchedPage } from "@/components/portal/PrefetchedPage";
+import { firstParagraph } from "@/lib/first-paragraph";
+import { hackathonSlug } from "@/lib/hackathon-slug";
+import { nextStepReads } from "@/lib/next-step-reads.server";
+import { load } from "@/lib/rpc/server";
+import { toDate } from "@/lib/rpc/time";
+import { loadUpcomingEdition } from "@/lib/upcoming-edition.server";
+import { VENUE_TZ } from "@/lib/venue-time";
+
 import { auth } from "@query/auth";
 import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
-import { hackathonSlug } from "@/lib/hackathon-slug";
-import { VENUE_TZ } from "@/lib/venue-time";
-import { InterestForm } from "@/components/hackathon/InterestForm";
-import type { KnownSession } from "@/components/hackathon/InterestForm";
+import { ORG_SHORT } from "@query/core";
 import {
   body,
   btnPrimary,
   btnSecondary,
-  kicker,
   label,
   mastRule,
   meta,
   page,
-  pageDek,
-  pageTitle,
   textLink,
 } from "@query/ui/classes";
-import { PrefetchedPage } from "@/components/portal/PrefetchedPage";
-import { nextStepReads } from "@/lib/next-step-reads.server";
-import { load } from "@/lib/rpc/server";
-import { loadUpcomingEdition } from "@/lib/upcoming-edition.server";
-import type { UpcomingEdition } from "@/lib/upcoming-edition.server";
-import { toDate } from "@/lib/rpc/time";
-import { FlowerBed } from "@/components/hackathon/FlowerBed";
+
 import { MyRegistration } from "./MyRegistration";
 import { RetryButton } from "./RetryButton";
 import { hlSectionTitle } from "./styles";
-import { firstParagraph } from "@/lib/first-paragraph";
 
 /**
  * The public landing page for an edition that has been announced but is not yet
@@ -79,18 +79,18 @@ const formatDeadline = (deadline: Date) =>
  */
 function Masthead({ signedIn }: { signedIn: boolean }) {
   return (
-    <div className={`flex items-baseline justify-between gap-4 ${mastRule}`}>
+    <div className={`flex items-center justify-between gap-4 ${mastRule}`}>
       <a
         href="https://hacklytics.io"
-        className="font-[family-name:var(--font-display)] text-[18px] font-bold leading-none text-[var(--text-primary)]"
+        className="inline-flex min-h-11 items-center font-[family-name:var(--font-display)] text-[18px] leading-none font-bold text-[var(--text-primary)]"
       >
         Hacklytics
       </a>
-      <span className={`flex items-baseline gap-4 ${meta}`}>
+      <span className={`flex items-center gap-4 ${meta}`}>
         <span>by {ORG_SHORT}</span>
         <Link
           href={signedIn ? "/dashboard" : "/"}
-          className="font-semibold text-[var(--text-primary)] hover:underline"
+          className="inline-flex min-h-11 items-center font-semibold text-[var(--text-primary)] hover:underline"
         >
           {ORG_SHORT} portal
         </Link>
@@ -190,10 +190,10 @@ export default async function HacklyticsPage() {
       <main className={page}>
         <Masthead signedIn={Boolean(userId)} />
         <div className="mt-12">
-          <p className={body}>
-            We could not load the next hackathon just now. Check your
-            connection and try again.
-          </p>
+          <PageHeader
+            title="Hacklytics"
+            dek="We could not load the next hackathon just now. Check your connection and try again."
+          />
           <RetryButton />
         </div>
       </main>
@@ -206,44 +206,48 @@ export default async function HacklyticsPage() {
     return (
       <main className={page}>
         <Masthead signedIn={Boolean(userId)} />
-        <h1 className={`mt-12 ${pageTitle}`}>Nothing announced yet</h1>
-        <p className={pageDek}>
-          The next Hacklytics has not been announced. Follow {ORG_SHORT}
-          and it will show up here first.
-        </p>
+        <div className="mt-12">
+          <PageHeader
+            title="Hacklytics"
+            kicker="Nothing announced yet"
+            dek={`The next Hacklytics has not been announced. Follow ${ORG_SHORT} and it will show up here first.`}
+          />
+        </div>
         <FlowerBed />
       </main>
     );
   }
 
-  const knownSession = userId ? { user: { email: session?.user?.email } } : null;
+  const knownSession = userId
+    ? { user: { email: session?.user?.email } }
+    : null;
   const offer = <CallToAction event={event} session={knownSession} />;
 
   return (
     <main className={page}>
       <Masthead signedIn={Boolean(userId)} />
 
-      <header className="mt-12">
-        <p className={kicker}>
-          {event.registrationOpen
-            ? "Registration is open"
-            : event.status === "in_progress"
-              ? "The hackathon is under way"
-              : event.status === "completed"
-                ? "The hackathon has ended"
-                : event.status === "open" || event.status === "closed"
-                  ? "Registration has closed"
-                  : "Registration opens soon"}
-        </p>
+      <div className="mt-12">
+        <PageHeader
+          title={event.name}
+          kicker={
+            event.registrationOpen
+              ? "Registration is open"
+              : event.status === "in_progress"
+                ? "The hackathon is under way"
+                : event.status === "completed"
+                  ? "The hackathon has ended"
+                  : event.status === "open" || event.status === "closed"
+                    ? "Registration has closed"
+                    : "Registration opens soon"
+          }
+          dek={
+            event.description ? firstParagraph(event.description) : undefined
+          }
+        />
+      </div>
 
-        <h1 className={`mt-1 ${pageTitle}`}>{event.name}</h1>
-
-        {event.description ? (
-          <p className={pageDek}>{firstParagraph(event.description)}</p>
-        ) : null}
-      </header>
-
-      <section className="mt-8 border-t border-[var(--border-subtle)] pt-6">
+      <section className="border-t border-[var(--border-subtle)] pt-6">
         {userId ? (
           <PrefetchedPage
             reads={async () => {

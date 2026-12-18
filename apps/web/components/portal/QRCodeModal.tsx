@@ -1,7 +1,8 @@
 "use client";
 
+import { QRFrame } from "@/components/portal/page/QRFrame";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
-import { Modal } from "@query/ui/Modal";
+
 import {
   btnDanger,
   btnSecondary,
@@ -11,9 +12,10 @@ import {
   status,
 } from "@query/ui/classes";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
+import { Modal } from "@query/ui/Modal";
 
 const closeButton =
-  "shrink-0 rounded-[var(--radius-sm)] px-2 py-1 text-sm font-semibold text-[var(--text-subtle)] transition-colors hover:bg-[var(--bg-secondary)] hover:text-[var(--text-primary)]";
+  "inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-sm)] px-3 text-sm font-semibold text-[var(--text-subtle)] transition-colors hover:bg-[var(--bg-secondary)] hover:text-[var(--text-primary)]";
 
 const infoRow =
   "flex items-baseline justify-between gap-4 border-b border-[var(--border-subtle)] py-3";
@@ -45,10 +47,6 @@ export function QRCodeModal({
   isRegenerating = false,
 }: QRCodeModalProps) {
   const readOnly = useReadOnly();
-  const handleCopyCode = () => {
-    navigator.clipboard.writeText(event.qrCode);
-    alert("Check-in code copied.");
-  };
 
   const handleRegenerate = async () => {
     if (
@@ -65,7 +63,7 @@ export function QRCodeModal({
       {/* Header */}
       <div className="mb-6 flex items-start justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
         <div className="min-w-0">
-          <h3 className={itemTitle}>Check-in QR code</h3>
+          <h2 className={itemTitle}>Check-in QR code</h2>
           <p className={`${meta} mt-1`}>{event.title}</p>
         </div>
         <button type="button" onClick={onClose} className={closeButton}>
@@ -74,17 +72,17 @@ export function QRCodeModal({
       </div>
 
       <div className="space-y-6">
-        {/* QR Code Display - literal white in both themes so scanners keep the
-            contrast the code needs */}
-        <div className="mx-auto max-w-sm rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[#ffffff] p-6">
+        {/* The white tile keeps the contrast the code needs in both themes. */}
+        <QRFrame fit={false} className="mx-auto max-w-sm">
           {qrCodeDataURL && (
+            // eslint-disable-next-line @next/next/no-img-element -- a data URL, nothing to optimise
             <img
               src={qrCodeDataURL}
-              alt="Event QR Code"
-              className="w-full h-auto"
+              alt={`Check-in QR code for ${event.title}`}
+              className="h-auto w-full"
             />
           )}
-        </div>
+        </QRFrame>
 
         {/* Event Info */}
         <dl className="border-t border-[var(--border-subtle)]">
@@ -96,7 +94,7 @@ export function QRCodeModal({
           </div>
           <div className={infoRow}>
             <dt className={label}>Checked in</dt>
-            <dd className="text-right text-[15px] tabular-nums text-[var(--text-primary)]">
+            <dd className="text-right text-[15px] text-[var(--text-primary)] tabular-nums">
               {event.currentCheckIns}{" "}
               {event.maxCheckIns ? `of ${event.maxCheckIns}` : "(no limit)"}
             </dd>
@@ -105,7 +103,7 @@ export function QRCodeModal({
             <dt className={label}>Check-in</dt>
             <dd>
               <span
-                className={status(event.checkInEnabled ? "accent" : "neutral")}
+                className={status(event.checkInEnabled ? "success" : "neutral")}
               >
                 {event.checkInEnabled ? "Open" : "Closed"}
               </span>
@@ -114,18 +112,13 @@ export function QRCodeModal({
         </dl>
 
         {/* Action Buttons */}
-        <div className="grid grid-cols-2 gap-3">
-          <button type="button" onClick={onDownload} className={btnSecondary}>
-            Download PNG
-          </button>
-          <button
-            type="button"
-            onClick={handleCopyCode}
-            className={btnSecondary}
-          >
-            Copy code
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onDownload}
+          className={`${btnSecondary} min-h-11 w-full`}
+        >
+          Download PNG
+        </button>
 
         {/* Regenerate Button */}
         <div className="border-t border-[var(--border-subtle)] pt-5">
@@ -134,7 +127,7 @@ export function QRCodeModal({
             onClick={handleRegenerate}
             disabled={readOnly || isRegenerating}
             title={readOnly ? READ_ONLY_TITLE : undefined}
-            className={`${btnDanger} w-full`}
+            className={`${btnDanger} min-h-11 w-full`}
           >
             {isRegenerating ? "Replacing…" : "Replace QR code"}
           </button>

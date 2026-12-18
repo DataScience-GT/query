@@ -1,61 +1,41 @@
 "use client";
 
-import { venueDayNumber, venueFormat } from "@/lib/venue-time";
+import type { DateLike } from "@/lib/rpc/time";
+import { useEffect, useRef } from "react";
+import { PageHeader } from "@/components/portal/page/PageHeader";
+import { PageLoading } from "@/components/portal/page/PageLoading";
+import {
+  isWithinEditionDates,
+  projectSubmitted,
+} from "@/lib/hackathon-next-step";
+import { hackathonSlug } from "@/lib/hackathon-slug";
 import { toDate } from "@/lib/rpc/time";
-import { useSession, signOut } from "next-auth/react";
 import { useLoginRedirect } from "@/lib/use-login-redirect";
+import { useNextStep } from "@/lib/use-next-step";
 import {
   useInvalidatePortalContext,
   usePortalContext,
 } from "@/lib/use-portal-context";
-import { hackathonSlug } from "@/lib/hackathon-slug";
-import { isWithinEditionDates } from "@/lib/hackathon-next-step";
-import { useNextStep } from "@/lib/use-next-step";
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
-import Image from "next/image";
-import Link from "next/link";
-import LinkStripeAccount from "@/components/portal/LinkStripeAccount";
-import { StatusBadge } from "@/components/hackathon/StatusBadge";
-import { NextStepStrip } from "@/components/hackathon/NextStepStrip";
+import { venueDayNumber } from "@/lib/venue-time";
 import {
-  MEMBERSHIP_CENTS,
-  SEMESTER_MEMBERSHIP_CENTS,
-  formatCents,
-} from "@/lib/pricing";
-import { LoadingScreen } from "@/components/portal/LoadingScreen";
-import { ArrowRight } from "lucide-react";
-import { Skeleton } from "@query/ui/Skeleton";
-import {
-  body,
-  btnPrimary,
-  btnSecondary,
-  itemTitle,
-  label,
-  mastRule,
-  meta,
-  page,
-  pageDek,
-  pageTitle,
-  sectionRule,
-  sectionTitle,
-  status as statusLine,
-  tab,
-  tabList,
-  textLink,
-} from "@query/ui/classes";
-import {
-  useQuery,
-  useMutation,
   createConnectQueryKey,
+  useMutation,
+  useQuery,
 } from "@connectrpc/connect-query";
-import { UserService } from "@query/contract/gen/query/v1/user_pb";
-import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
-import type { HackathonServiceRegistration } from "@query/contract/gen/query/v1/hackathon_pb";
-import { StripeService } from "@query/contract/gen/query/v1/stripe_pb";
-import { MemberService } from "@query/contract/gen/query/v1/member_pb";
 import { useQueryClient } from "@tanstack/react-query";
+import { useSession } from "next-auth/react";
+
+import type { HackathonServiceRegistration } from "@query/contract/gen/query/v1/hackathon_pb";
+import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { MemberService } from "@query/contract/gen/query/v1/member_pb";
+import { StripeService } from "@query/contract/gen/query/v1/stripe_pb";
+import { TeamService } from "@query/contract/gen/query/v1/team_pb";
+import { page } from "@query/ui/classes";
+
+import type { NextClubEvent } from "./ClubPanel";
+import { ClubPanel } from "./ClubPanel";
+import { HackathonPanel } from "./HackathonPanel";
 
 // A message field is optional in the contract, but Go always sets a
 // registration's edition and its dates.
@@ -77,21 +57,24 @@ function datedRegistrations(items: HackathonServiceRegistration[] = []) {
   });
 }
 
+const time = (date?: DateLike) => (date ? toDate(date).getTime() : 0);
+
+/**
+ * Home. Two panels, hackathon first and club second, that never mix: the
+ * hackathon is open to anyone with an account, the club is the paid
+ * membership. Each leads with what this person does next.
+ */
 export default function Dashboard() {
   const { data: session, status } = useSession();
-  const router = useRouter();
 
   const { data: portalContext } = usePortalContext();
-  const { data: userData } = useQuery(UserService.method.me, undefined, {
-    enabled: !!session,
-  });
   const { data: myRegs, isLoading: loadingRegs } = useQuery(
     HackathonService.method.myRegistrations,
     undefined,
     {
       enabled: !!session,
       // An accepted hacker is waiting on the door scan. While an event runs,
-      // re-read so the headline flips to checked in without a reload.
+      // re-read so the panel flips to checked in without a reload.
       refetchInterval: (query) => {
         const today = venueDayNumber(new Date());
         return datedRegistrations(query.state.data?.items).some(
@@ -103,24 +86,25 @@ export default function Dashboard() {
           ? 30_000
           : false;
       },
-    });
-
-  const memberStatus = portalContext?.member;
-  const isAdmin = portalContext?.isAdmin ?? false;
-  const isJudge = portalContext?.isJudge ?? false;
-
-  /**
-   * Which half they land on. Held as null until they choose so the default can
-   * follow the data once it arrives — a paid member opens on Club, everyone
-   * else on Hackathon, which is the half that is open to them.
-   */
-  const [chosenView, setChosenView] = useState<"club" | "hackathon" | null>(
-    null,
+    },
   );
+  // The public list holds each edition's venue and what a newcomer can join.
+  const { data: editions, isLoading: loadingEditions } = useQuery(
+    HackathonService.method.list,
+    {},
+    { enabled: !!session },
+  );
+  const { data: clubEvents, isLoading: loadingClubEvents } = useQuery(
+    ClubEventService.method.list,
+    undefined,
+    { enabled: !!session },
+  );
+
   // oxlint-disable-next-line react/purity
   const now = new Date();
-  // Somebody accepted to an event that is on today lands on the hackathon
-  // half, member or not: that is the half with their next step.
+  // Somebody accepted to an event that is on today sees that one: it is the
+  // one with their next step. Else the latest registration still on the
+  // calendar.
   const regs = datedRegistrations(myRegs?.items);
   const eventReg = regs.find(
     (r) =>
@@ -129,26 +113,29 @@ export default function Dashboard() {
       r.hackathon.status !== "cancelled" &&
       isWithinEditionDates(r.hackathon, now),
   );
-  const view =
-    chosenView ??
-    (eventReg ? "hackathon" : memberStatus?.isMember ? "club" : "hackathon");
-  const setView = setChosenView;
-
   const activeRegs = regs.filter((r) => toDate(r.hackathon.endDate) >= now);
   const pastRegs = regs.filter((r) => toDate(r.hackathon.endDate) < now);
-
-  // The event they are at, else the latest registration still on the
-  // calendar.
   const latestReg = eventReg ?? activeRegs[0];
+
   const { step: nextStep, loading: stepLoading } = useNextStep({
     now,
     hackathon: latestReg?.hackathon,
     registration: latestReg,
-    enabled: view === "hackathon",
   });
 
-  // A link made here changes membership, so the page has to re-read it — or it
-  // keeps showing the pay button to somebody who has already paid.
+  // Same read the next step makes, so it costs nothing twice. The flag on the
+  // registration covers a project filed before this page was opened.
+  const mySubmission = useQuery(
+    TeamService.method.mySubmission,
+    { hackathonId: latestReg?.hackathonId ?? "" },
+    { enabled: latestReg?.registrationStatus === "checked_in" },
+  );
+  const submitted =
+    !!latestReg?.hasSubmittedProject ||
+    projectSubmitted(mySubmission.data?.value);
+
+  // A link made here changes membership, so the page has to re-read it, or
+  // the club panel keeps offering to join to somebody who has already paid.
   const queryClient = useQueryClient();
   const invalidatePortalContext = useInvalidatePortalContext();
   const { mutate: attemptAutoLink } = useMutation(
@@ -175,410 +162,64 @@ export default function Dashboard() {
     attemptAutoLink({});
   }, [status, attemptAutoLink]);
   useLoginRedirect(status);
-  useEffect(() => {
-    if (isAdmin) router.replace("/admin");
-  }, [isAdmin, router]);
 
-  if (status === "loading")
-    return <LoadingScreen message="Loading dashboard…" />;
+  if (status === "loading") return <PageLoading />;
   if (!session) return null;
 
-  const roleLabel = isAdmin
-    ? "Admin"
-    : memberStatus?.isMember
-      ? "Member"
-      : "Guest";
+  const nowMs = now.getTime();
+  const nextClubEvent = (clubEvents?.items ?? [])
+    .filter((event) => event.kind === "club" && time(event.eventDate) >= nowMs)
+    .sort((a, b) => time(a.eventDate) - time(b.eventDate))
+    .map((event): NextClubEvent => ({
+      id: event.id,
+      title: event.title,
+      date: event.eventDate as DateLike,
+      place: event.location,
+    }))[0];
 
-  const today = venueFormat(now, {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-  });
-
-  const daysLeft = memberStatus?.daysRemaining;
-  const endsSoon = typeof daysLeft === "number" && daysLeft <= 30;
-  const expiresOn = memberStatus?.expiresAt
-    ? venueFormat(memberStatus.expiresAt, {
-        month: "long",
-        day: "numeric",
-        year: "numeric",
-      })
-    : null;
-
-  // The headline is the one thing that matters on this half right now, worked
-  // out from what the page already loaded.
-  let headline: string;
-  let dek: string;
-  if (view === "hackathon") {
-    if (loadingRegs) {
-      headline = "Your hackathons";
-      dek = "Checking your registrations…";
-    } else if (latestReg) {
-      const name = latestReg.hackathon.name;
-      const byStatus: Record<string, string> = {
-        approved: `You're in for ${name}.`,
-        checked_in: `You're checked in at ${name}.`,
-        pending: `Your application to ${name} is under review.`,
-        waitlisted: `You're on the waitlist for ${name}.`,
-        rejected: `Your application to ${name} wasn't accepted.`,
-      };
-      headline =
-        byStatus[latestReg.registrationStatus] ??
-        `You're registered for ${name}.`;
-      dek = latestReg.team
-        ? `You're on team ${latestReg.team.name}.`
-        : "You don't have a team yet.";
-    } else {
-      headline = "Pick a hackathon to register for.";
-      dek =
-        "Hackathons are open to anyone with an account. No membership needed.";
-    }
-  } else if (memberStatus?.isMember) {
-    if (endsSoon) {
-      headline = `Your membership ends in ${daysLeft} ${daysLeft === 1 ? "day" : "days"}.`;
-      dek =
-        "Renew now and the new term starts when this one ends, so you lose nothing by paying early.";
-    } else {
-      headline = expiresOn
-        ? `You're a member through ${expiresOn}.`
-        : "Your membership is active.";
-      dek = "Club events, check-ins and member resources are open to you.";
-    }
-  } else if (memberStatus?.hasLapsed) {
-    headline = "Your membership has run out.";
-    dek = "Renew below to get back into the Club Portal.";
-  } else {
-    headline = "Become a member to open the Club Portal.";
-    dek = `${formatCents(MEMBERSHIP_CENTS)} a year or ${formatCents(SEMESTER_MEMBERSHIP_CENTS)} a semester. Projects stay open to browse either way.`;
-  }
+  const member = portalContext?.member;
+  const venue = editions?.items.find(
+    (e) => e.id === latestReg?.hackathonId,
+  )?.location;
 
   return (
-    <div className={page}>
-      {/* ── MASTHEAD ───────────────────────────────────── */}
-      <div className={`flex items-center justify-between gap-4 ${mastRule}`}>
-        <div className="flex min-w-0 items-center gap-3">
-          <Image
-            unoptimized
-            src={userData?.image || "/avatars/default.svg"}
-            alt="Avatar"
-            width={28}
-            height={28}
-            className="h-7 w-7 flex-shrink-0 rounded-full object-cover"
-          />
-          <p className="min-w-0 truncate text-[13px] text-[var(--text-subtle)]">
-            <span className="font-semibold text-[var(--text-primary)]">
-              {userData?.name ?? "Your account"}
-            </span>
-            {userData?.email ? ` · ${userData.email}` : ""} · {roleLabel}
-          </p>
-        </div>
-        <p className="hidden flex-shrink-0 whitespace-nowrap text-[13px] text-[var(--text-subtle)] sm:block">
-          {today}
-        </p>
-      </div>
+    <main className={page}>
+      <PageHeader
+        title="Home"
+        dek="Your hackathon and club activity, kept separate."
+      />
 
-      {/* ── HEADLINE ───────────────────────────────────── */}
-      <div className="mt-10 md:mt-12">
-        <h1 className={pageTitle}>{headline}</h1>
-        <p className={pageDek}>{dek}</p>
-        {view === "hackathon" && !loadingRegs && !stepLoading && latestReg && (
-          <div className="mt-6">
-            {nextStep ? (
-              <NextStepStrip step={nextStep} />
-            ) : (
-              <Link
-                href={`/hackathons/${hackathonSlug(latestReg.hackathon.name)}?tab=SCHEDULE`}
-                className={btnPrimary}
-              >
-                Open {latestReg.hackathon.name}
-              </Link>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* ── CLUB / HACKATHON ───────────────────────────── */}
-      {/* Two different things this org does, and they have different rules:
-          the hackathon is open to anyone with an account, the club is the
-          paid yearly membership. Splitting them is what stops the dashboard
-          reading as though everything is behind the same paywall. */}
-      <div role="tablist" aria-label="Portal view" className={`mt-12 ${tabList}`}>
-        {(
-          [
-            { value: "hackathon", label: "Hackathon" },
-            { value: "club", label: "Club" },
-          ] as const
-        ).map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            role="tab"
-            aria-selected={view === option.value}
-            onClick={() => setView(option.value)}
-            className={tab(view === option.value)}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
-
-      {/* ── MY HACKATHONS ───────────────────────────────── */}
-      {/* Straight under the tabs, whose hairline is the divider. */}
-      <section className={view === "hackathon" ? "mt-8" : "hidden"}>
-        <div className="flex items-baseline justify-between gap-4">
-          <h2 className={sectionTitle}>My hackathons</h2>
-          <Link href="/hackathons" className={textLink}>
-            Browse all
-          </Link>
-        </div>
-
-        {loadingRegs ? (
-          <ul aria-hidden="true" className="mt-4">
-            {[1, 2].map((i) => (
-              <li
-                key={i}
-                className="border-b border-[var(--border-subtle)] py-5 space-y-2"
-              >
-                <Skeleton className="h-5 w-1/2 rounded-[var(--radius-sm)]" />
-                <Skeleton className="h-3.5 w-1/3 rounded-[var(--radius-sm)]" />
-              </li>
-            ))}
-          </ul>
-        ) : activeRegs.length > 0 ? (
-          <ul className="mt-4">
-            {activeRegs.map((reg) => (
-              <li key={reg.id} className="border-b border-[var(--border-subtle)]">
-                <Link
-                  href={`/hackathons/${hackathonSlug(reg.hackathon.name)}?tab=SCHEDULE`}
-                  className="group flex items-center justify-between gap-4 py-5 sm:gap-6"
-                >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <h3
-                        className={`${itemTitle} group-hover:underline decoration-accent decoration-2 underline-offset-4`}
-                      >
-                        {reg.hackathon.name}
-                      </h3>
-                      <StatusBadge status={reg.registrationStatus} />
-                    </div>
-                    <p className={`mt-1 ${meta}`}>
-                      {reg.hackathon.theme
-                        ? `Theme: ${reg.hackathon.theme} · `
-                        : ""}
-                      {reg.team ? `Team: ${reg.team.name}` : "No team yet"}
-                    </p>
-                  </div>
-                  <span className="flex flex-shrink-0 items-center gap-1 text-sm font-semibold text-[var(--text-primary)]">
-                    <span className="hidden sm:inline">View</span>
-                    <ArrowRight
-                      className="h-4 w-4 text-[var(--text-subtle)] group-hover:text-[var(--text-primary)] transition-colors"
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                    />
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <div className="mt-4">
-            <p className={body}>
-              Hackathons you register for will show up here.
-            </p>
-            <Link href="/hackathons" className={`mt-3 ${textLink}`}>
-              Browse hackathons
-            </Link>
-          </div>
-        )}
-
-        {/* Past events */}
-        {!loadingRegs && pastRegs.length > 0 && (
-          <div className="mt-10">
-            <h3 className={label}>Past events</h3>
-            <ul className="mt-2">
-              {pastRegs.map((reg) => (
-                <li
-                  key={reg.id}
-                  className="border-b border-[var(--border-subtle)]"
-                >
-                  <Link
-                    href={`/hackathons/${hackathonSlug(reg.hackathon.name)}?tab=INFO`}
-                    className="group flex items-center justify-between gap-4 py-4"
-                  >
-                    <span className="min-w-0 truncate text-[15px] font-semibold text-[var(--text-primary)] group-hover:underline decoration-accent decoration-2 underline-offset-4">
-                      {reg.hackathon.name}
-                    </span>
-                    <span className="flex flex-shrink-0 items-center gap-4">
-                      <StatusBadge status={reg.registrationStatus} />
-                      <span className={meta}>Details</span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </section>
-
-      {/* ── MEMBERSHIP ─────────────────────────────────── */}
-      {/* Club view only, and it now also catches lapsed members: `isMember`
-          means paid AND unexpired, so the renew path is reachable instead of
-          being hidden behind the same flag that expired. */}
-      {view === "club" && memberStatus?.isMember && (
-        <section className="mt-8">
-          <p className={statusLine("success")}>Membership active</p>
-          <p className={`mt-1 ${body}`}>
-            {expiresOn ? `Runs until ${expiresOn}` : "Active"}
-            {endsSoon ? ` · ${daysLeft} days left` : ""}
-          </p>
-          {/* Renewing early extends from the current end date rather than
-              from today, so nobody loses time by paying ahead. */}
-          {endsSoon && (
-            <div className="mt-6 max-w-md">
-              <LinkStripeAccount />
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* ── DESTINATIONS ───────────────────────────────── */}
-      {/* The hackathon half has no entry of its own: "Browse all" above leads
-          to the hub. It lists only the portals this person can open. */}
-      {(view === "club" ||
-        isJudge ||
-        isAdmin ||
-        !!portalContext?.isBugTester) && (
-        <ul className="mt-8 grid grid-cols-1 gap-x-10 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
-          {/* Club Portal — members only */}
-          {view === "club" &&
-            (memberStatus?.isMember ? (
-              <Destination href="/club" title="Club Portal">
-                Club events, check-ins, and resources.
-              </Destination>
-            ) : (
-              <li className="border-t border-[var(--border-subtle)] pt-4 opacity-60">
-                <p className={itemTitle}>Club Portal</p>
-                <p className={`mt-1 ${body}`}>
-                  {memberStatus?.hasLapsed
-                    ? "Your membership has run out. Renew below to get back in."
-                    : "Membership required. Join below to unlock access."}
-                </p>
-              </li>
-            ))}
-
-          {/* Projects — club side, but browsing is open so anyone can see
-              what membership actually buys before paying for it. */}
-          {view === "club" && (
-            <Destination href="/initiatives" title="Projects">
-              Projects the club runs year-round. Join one, or pitch your own.
-            </Destination>
-          )}
-
-          {/* Become a Member — sits beside Projects so the club view says
-              what is missing where the rest of the club lives. The pay UI is
-              the block below; this jumps to it. */}
-          {view === "club" && !memberStatus?.isMember && !isAdmin && (
-            <Destination
-              href="#membership"
-              title={
-                memberStatus?.hasLapsed ? "Renew membership" : "Become a member"
-              }
-              plain
-            >
-              {formatCents(MEMBERSHIP_CENTS)}/year or{" "}
-              {formatCents(SEMESTER_MEMBERSHIP_CENTS)}/semester. Opens the Club
-              Portal and member resources.
-            </Destination>
-          )}
-
-          {/* Judge Portal — judges only */}
-          {isJudge && (
-            <Destination href="/judge" title="Judge Portal">
-              Your judging editions, where you sit and the projects you score.
-            </Destination>
-          )}
-
-          {/* Admin Panel — admins, and bug testers read-only */}
-          {(isAdmin || !!portalContext?.isBugTester) && (
-            <Destination href="/admin" title="Admin Panel">
-              Manage events, attendees, and analytics.
-            </Destination>
-          )}
-        </ul>
-      )}
-
-      {/* The pay UI itself, below the destinations. The entry above is the
-          label; this is the block. */}
-      {view === "club" && !memberStatus?.isMember && !isAdmin && (
-        <section id="membership" className={`mt-12 scroll-mt-8 ${sectionRule}`}>
-          <h2 className={sectionTitle}>
-            {memberStatus?.hasLapsed ? "Renew your membership" : "Become a member"}
-          </h2>
-          <div className="mt-5 max-w-md">
-            <LinkStripeAccount />
-          </div>
-        </section>
-      )}
-
-      {/* ── SIGN OUT ───────────────────────────────────── */}
-      <div className={`mt-16 flex flex-wrap items-center justify-between gap-4 ${sectionRule}`}>
-        <p className={meta}>
-          Signed in{userData?.email ? ` as ${userData.email}` : ""}.
-        </p>
-        <button
-          type="button"
-          onClick={() => signOut({ callbackUrl: "/login" })}
-          className={btnSecondary}
-        >
-          Sign out
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/**
- * One place the dashboard can send you: a serif title with an arrow and a
- * line saying what is there. `plain` renders an in-page anchor rather than a
- * route link.
- */
-function Destination({
-  href,
-  title,
-  plain = false,
-  children,
-}: {
-  href: string;
-  title: string;
-  plain?: boolean;
-  children: ReactNode;
-}) {
-  const content = (
-    <>
-      <span className={`flex items-center gap-2 ${itemTitle}`}>
-        <span className="group-hover:underline decoration-accent decoration-2 underline-offset-4">
-          {title}
-        </span>
-        <ArrowRight
-          className="h-4 w-4 flex-shrink-0 text-[var(--text-subtle)] group-hover:text-[var(--text-primary)] transition-colors"
-          strokeWidth={1.75}
-          aria-hidden="true"
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <HackathonPanel
+          loading={loadingRegs || loadingEditions}
+          registration={latestReg}
+          projectSubmitted={submitted}
+          venue={venue}
+          nextStep={nextStep}
+          stepLoading={stepLoading}
+          editions={editions?.items ?? []}
+          pastRegistrations={pastRegs.map((r) => ({
+            id: r.id,
+            name: r.hackathon.name,
+            status: r.registrationStatus,
+            slug: hackathonSlug(r.hackathon.name),
+          }))}
+          now={now}
         />
-      </span>
-      <span className={`mt-1 block ${body}`}>{children}</span>
-    </>
-  );
-  return (
-    <li className="border-t border-[var(--border-subtle)] pt-4">
-      {plain ? (
-        <a href={href} className="group block">
-          {content}
-        </a>
-      ) : (
-        <Link href={href} className="group block">
-          {content}
-        </Link>
-      )}
-    </li>
+        <ClubPanel
+          loading={loadingClubEvents}
+          next={nextClubEvent}
+          membership={
+            member && {
+              isMember: !!member.isMember,
+              hasLapsed: !!member.hasLapsed,
+              expiresAt: member.expiresAt,
+              daysRemaining: member.daysRemaining,
+            }
+          }
+          now={now}
+        />
+      </div>
+    </main>
   );
 }

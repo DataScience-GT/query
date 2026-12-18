@@ -1,8 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import { errorText } from "@/lib/rpc/errors";
+import {
+  createConnectQueryKey,
+  useMutation,
+  useQuery,
+} from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
+
+import { DiscordService } from "@query/contract/gen/query/v1/discord_pb";
 import { Alert } from "@query/ui/Alert";
-import { FlowerSprite } from "@/components/hackathon/FoodGroupBloom";
 import {
   body,
   btnPrimary,
@@ -10,18 +18,6 @@ import {
   meta,
   textLink,
 } from "@query/ui/classes";
-import {
-  useQuery,
-  useMutation,
-  createConnectQueryKey,
-} from "@connectrpc/connect-query";
-import { DiscordService } from "@query/contract/gen/query/v1/discord_pb";
-import { useQueryClient } from "@tanstack/react-query";
-import { errorText } from "@/lib/rpc/errors";
-import { BLOOM_FLOWERS } from "@/components/hackathon/bloom-flowers";
-
-const isFlowerKey = (key: string): key is keyof typeof BLOOM_FLOWERS =>
-  Object.hasOwn(BLOOM_FLOWERS, key);
 
 const REASONS: Record<string, string> = {
   not_accepted: "Discord opens for accepted hackers, judges and volunteers.",
@@ -77,10 +73,13 @@ export function linkedRolesHint(roles: Roles) {
 export function DiscordCard({
   hackathonId,
   bloom = false,
+  secondary = false,
 }: {
   hackathonId?: string;
-  /** A Hacklytics edition: the flower gets its sprite. */
+  /** A Hacklytics edition: its page header already shows the bloom, so this card does not repeat it. */
   bloom?: boolean;
+  /** The page already has its one filled button, so the join button is not filled. */
+  secondary?: boolean;
 }) {
   const queryClient = useQueryClient();
   const query = useQuery(DiscordService.method.myDiscord, { hackathonId });
@@ -125,19 +124,18 @@ export function DiscordCard({
   const base = `/api/discord/connect?hackathon=${editionId}`;
   const ramadanParam = data.fasting ? `&ramadan=${optIn ? 1 : 0}` : "";
   const groupName = data.foodGroup?.name;
-  const flower = bloom && data.foodGroup && isFlowerKey(data.foodGroup.key) && (
-    <FlowerSprite
-      groupKey={data.foodGroup.key}
-      scale={2}
-      headOnly
-      className="mr-2 inline-block align-middle"
-    />
-  );
-  const bloomLine = groupName && (
+  const showBloom = !bloom && !!groupName;
+  const bloomLine = showBloom && (
     <p className={body}>
-      {flower}Your bloom: <strong>{groupName}</strong>
+      Your bloom: <strong>{groupName}</strong>
     </p>
   );
+  // Nothing to say: no Discord for this edition, no bloom to name, no
+  // message to show. An empty box would leave a gap in the page.
+  if (!data.enabled && !bloomLine && !outcome && !unlinked && !unlink.isError) {
+    return null;
+  }
+  const joinButton = secondary ? btnSecondary : btnPrimary;
   const unlinkButton = (
     <button
       type="button"
@@ -198,12 +196,7 @@ export function DiscordCard({
         <>
           <p className={`${body} font-semibold`}>
             Linked as @{data.username}
-            {groupName && (
-              <>
-                {" "}
-                &middot; {flower}Bloom: {groupName}
-              </>
-            )}
+            {showBloom && <> &middot; Bloom: {groupName}</>}
           </p>
           {ramadanBox}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -223,7 +216,7 @@ export function DiscordCard({
           </p>
           {bloomLine}
           {ramadanBox}
-          <a href={`${base}${ramadanParam}&then=invite`} className={btnPrimary}>
+          <a href={`${base}${ramadanParam}&then=invite`} className={joinButton}>
             Join the Hacklytics Discord
           </a>
           <a href={`${base}${ramadanParam}`} className={`${meta} ${textLink}`}>

@@ -1,9 +1,27 @@
 "use client";
 
+import type { Challenge } from "@/components/admin/judging/shared";
 import { useState } from "react";
+import { useDebounced } from "@/components/admin/hackathons/points/use-debounced";
+import {
+  ErrorLine,
+  plural,
+  shortTime,
+  useRefreshJudging,
+} from "@/components/admin/judging/shared";
+import { errorText } from "@/lib/rpc/errors";
+import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
+import {
+  createConnectQueryKey,
+  useMutation,
+  useQuery,
+} from "@connectrpc/connect-query";
 import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, Search } from "lucide-react";
-import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
+
+import type { JudgingAdminServiceListEntriesResponse } from "@query/contract/gen/query/v1/judging_admin_pb";
+import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
+import { JudgingAdminService } from "@query/contract/gen/query/v1/judging_admin_pb";
 import {
   body,
   btnDanger,
@@ -17,24 +35,7 @@ import {
   status,
   textLink,
 } from "@query/ui/classes";
-import {
-  ErrorLine,
-  plural,
-  shortTime,
-  useRefreshJudging,
-} from "@/components/admin/judging/shared";
-import type { Challenge } from "@/components/admin/judging/shared";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
-import { useDebounced } from "@/components/admin/hackathons/points/use-debounced";
-import {
-  useQuery,
-  useMutation,
-  createConnectQueryKey,
-} from "@connectrpc/connect-query";
-import { JudgingAdminService } from "@query/contract/gen/query/v1/judging_admin_pb";
-import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
-import type { JudgingAdminServiceListEntriesResponse } from "@query/contract/gen/query/v1/judging_admin_pb";
-import { errorText } from "@/lib/rpc/errors";
 
 type Entry = JudgingAdminServiceListEntriesResponse["entries"][number];
 type CheckInFlag = Entry["checkInFlags"][number];
@@ -54,7 +55,7 @@ const STATUSES = [
 ] as const;
 
 const FLAG_METHOD = {
-  code: "event code",
+  code: "poster QR",
   scan: "badge scan",
   manual: "manual check-in",
 } as const;
@@ -129,7 +130,7 @@ export function EntriesList({ hackathonId }: { hackathonId: string }) {
       <div className="mt-5 grid gap-3 md:grid-cols-[minmax(0,1fr)_220px]">
         <div className="relative">
           <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-subtle)]"
+            className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--text-subtle)]"
             strokeWidth={1.75}
             aria-hidden="true"
           />
@@ -381,8 +382,8 @@ function EntryRow({
 
   return (
     <li className="border-b border-[var(--border-subtle)] py-4">
-      <div className="flex flex-col sm:flex-row sm:items-start gap-3">
-        <div className="flex-1 min-w-0">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+        <div className="min-w-0 flex-1">
           <p className={`flex flex-wrap items-center gap-x-2 ${label}`}>
             {entry.source === "devpost" ? "Devpost" : "Portal"}
             {removed && <span className={status("danger")}>Removed</span>}
@@ -395,7 +396,7 @@ function EntryRow({
               <span className={status("danger")}>Not eligible for prizes</span>
             )}
           </p>
-          <p className="mt-1 text-[15px] font-semibold text-[var(--text-primary)] break-words">
+          <p className="mt-1 text-[15px] font-semibold break-words text-[var(--text-primary)]">
             {entry.title}
             {entry.submissionUrl && (
               <a
@@ -405,7 +406,11 @@ function EntryRow({
                 aria-label={`${entry.title} on Devpost`}
                 className="ml-2 inline-flex align-middle text-[var(--text-subtle)] hover:text-[var(--text-primary)]"
               >
-                <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <ExternalLink
+                  className="h-3.5 w-3.5"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
               </a>
             )}
           </p>
@@ -464,7 +469,7 @@ function EntryRow({
             </ul>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           {!removed && (
             <button
               type="button"
@@ -499,9 +504,9 @@ function EntryRow({
                 type="button"
                 onClick={async () => {
                   if (
-                    !await confirmDialog(
+                    !(await confirmDialog(
                       `Pull ${entry.title} from prizes? Judges still score it. It leaves the public Results tab at once and the placings when you compute again.`,
-                    )
+                    ))
                   )
                     return;
                   setEligible.mutate({
@@ -533,13 +538,13 @@ function EntryRow({
               type="button"
               onClick={async () => {
                 if (
-                  !await confirmDialog(
+                  !(await confirmDialog(
                     `Take ${entry.title} out of judging? ${
                       entry.source === "portal"
                         ? "The team cannot resubmit it from the portal while it is removed."
                         : "Importing the Devpost file again will not bring it back; restore it here instead."
                     }`,
-                  )
+                  ))
                 )
                   return;
                 remove.mutate({ entryId: entry.id });
@@ -634,7 +639,7 @@ function ChallengePicker({
   ].filter((group) => group.items.length > 0);
 
   return (
-    <div className="mt-4 border-l-2 border-accent pl-4">
+    <div className="border-accent mt-4 border-l-2 pl-4">
       {groups.length === 0 ? (
         <p className={body}>
           No challenges to choose from yet. Add them on{" "}

@@ -1,23 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { READ_ONLY_TITLE } from "@/lib/use-portal-context";
-import { Alert } from "@query/ui/Alert";
-import { btnSecondary, meta, status, textLink } from "@query/ui/classes";
-import { Checkbox } from "@query/ui/Checkbox";
-import { confirmDialog } from "@query/ui/ConfirmDialog";
-import { useMutation } from "@connectrpc/connect-query";
-import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
-import type { HackathonCheckInServiceAdminGetEventsResponse } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
 import { errorText } from "@/lib/rpc/errors";
+import { READ_ONLY_TITLE } from "@/lib/use-portal-context";
+import { useMutation } from "@connectrpc/connect-query";
+
+import type { HackathonCheckInServiceAdminGetEventsResponse } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
+import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
+import { Alert } from "@query/ui/Alert";
+import { Checkbox } from "@query/ui/Checkbox";
+import { btnSecondary, meta, status, textLink } from "@query/ui/classes";
+import { confirmDialog } from "@query/ui/ConfirmDialog";
 
 type AdminEvent =
   HackathonCheckInServiceAdminGetEventsResponse["items"][number];
 
 /**
- * Self check-in for one event: the switch, the code hackers type, and the
- * screen that shows it at the door. Rotating replaces the code at once, which
- * is the answer to one that got posted in a group chat.
+ * Self check-in for one event: the switch and the poster QR that hackers scan
+ * at the door. Check-in is QR only, so the code behind the QR is never shown
+ * here; the door screen carries the QR. Replacing the QR stops the old one at
+ * once, which is the answer to a poster that got photographed and shared.
  */
 export function EventCheckInControls({
   hackathonId,
@@ -53,10 +55,11 @@ export function EventCheckInControls({
     setSelfCheckIn.isPending || generate.isPending || clear.isPending;
   const error = setSelfCheckIn.error ?? generate.error ?? clear.error;
   const scope = { hackathonId, eventId: event.id };
+  const hasQr = !!event.checkInCode;
 
   return (
     <div className="mt-3 space-y-2">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
         <Checkbox
           id={`self-check-in-${event.id}`}
           checked={event.selfCheckIn}
@@ -68,21 +71,15 @@ export function EventCheckInControls({
           label="Self check-in"
         />
 
-        {event.checkInCode ? (
+        {hasQr ? (
           <>
-            <span
-              aria-label={`Check-in code ${event.checkInCode.split("").join(" ")}`}
-              className="font-mono text-[17px] font-semibold tracking-[0.15em] text-[var(--text-primary)]"
-            >
-              {event.checkInCode}
-            </span>
             <Link
               href={`/admin/hackathons/${hackathonId}/events/${event.id}/code`}
               target="_blank"
               rel="noopener"
-              className={textLink}
+              className={`${textLink} min-h-11`}
             >
-              Show at the door
+              Show QR at the door
             </Link>
             <button
               type="button"
@@ -91,15 +88,15 @@ export function EventCheckInControls({
               onClick={async () => {
                 if (
                   !(await confirmDialog(
-                    `Replace the code for ${event.name}? ${event.checkInCode} stops working straight away, and the door screen and poster QR need the new one.`,
+                    `Replace the QR for ${event.name}? The current one stops working straight away, and the door screen and any printed poster need the new one.`,
                   ))
                 )
                   return;
                 generate.mutate(scope);
               }}
-              className={btnSecondary}
+              className={`${btnSecondary} min-h-11`}
             >
-              {generate.isPending ? "Rotating…" : "Rotate"}
+              {generate.isPending ? "Replacing…" : "Replace QR"}
             </button>
             <button
               type="button"
@@ -108,15 +105,15 @@ export function EventCheckInControls({
               onClick={async () => {
                 if (
                   !(await confirmDialog(
-                    `Remove the code for ${event.name}? Nobody can self check in until a new one is made.`,
+                    `Remove the QR for ${event.name}? Nobody can self check in until a new one is made.`,
                   ))
                 )
                   return;
                 clear.mutate(scope);
               }}
-              className={btnSecondary}
+              className={`${btnSecondary} min-h-11`}
             >
-              Clear code
+              Remove QR
             </button>
           </>
         ) : (
@@ -125,20 +122,20 @@ export function EventCheckInControls({
             disabled={readOnly || pending}
             title={readOnly ? READ_ONLY_TITLE : undefined}
             onClick={() => generate.mutate(scope)}
-            className={btnSecondary}
+            className={`${btnSecondary} min-h-11`}
           >
-            {generate.isPending ? "Making a code…" : "Make a check-in code"}
+            {generate.isPending ? "Making the QR…" : "Make a check-in QR"}
           </button>
         )}
       </div>
 
-      {event.selfCheckIn && !event.checkInCode && (
+      {event.selfCheckIn && !hasQr && (
         <p className={status("warning")}>
-          Self check-in is on but there is no code yet, so nobody can use it.
+          Self check-in is on but there is no QR yet, so nobody can use it.
         </p>
       )}
-      {!event.selfCheckIn && event.checkInCode && (
-        <p className={meta}>The code is refused until self check-in is on.</p>
+      {!event.selfCheckIn && hasQr && (
+        <p className={meta}>The QR is refused until self check-in is on.</p>
       )}
       {error && (
         <Alert size={13} rule>

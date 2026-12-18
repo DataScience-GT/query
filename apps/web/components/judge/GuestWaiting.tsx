@@ -1,7 +1,10 @@
 import Link from "next/link";
-import { pageDek, pageTitle, sectionRule, textLink } from "@query/ui/classes";
-import { deskMeta, deskPage, inOrAt } from "./desk";
+import { PageHeader } from "@/components/portal/page/PageHeader";
+
+import { sectionRule, textLink } from "@query/ui/classes";
+
 import type { DeskContext } from "./desk";
+import { deskMeta, deskPage, inOrAt } from "./desk";
 
 /**
  * A guest's screen between giving a name and being let in. The code on the
@@ -19,20 +22,22 @@ export function GuestWaiting({
 
   return (
     <main className={deskPage}>
-      <p className={deskMeta}>
-        {context.hackathon?.name} · Guest judge
-        {context.judge ? ` · ${context.judge.displayName}` : ""}
-      </p>
-      <h1 className={`mt-2 ${pageTitle}`}>
-        Waiting for an organizer to let you in
-      </h1>
-      <p className={pageDek} role="status">
-        {room
-          ? `You are joining as a guest to judge ${room.challengeLabel} ${inOrAt(room.kind)} ${room.name}. `
-          : ""}
-        Tell an organizer your name. This page opens the desk as soon as they
-        let you in, so you can leave it open.
-      </p>
+      <PageHeader
+        kicker={[context.hackathon?.name, context.judge?.displayName]
+          .filter(Boolean)
+          .join(" · ")}
+        title="Guest judging"
+        dek={
+          <span role="status">
+            Waiting for an organizer to let you in.{" "}
+            {room
+              ? `You are joining as a guest to judge ${room.challengeLabel} ${inOrAt(room.kind)} ${room.name}. `
+              : ""}
+            Tell an organizer your name. This page opens the desk as soon as
+            they let you in, so you can leave it open.
+          </span>
+        }
+      />
 
       <div className={`mt-10 max-w-md ${sectionRule}`}>
         <p className={deskMeta}>

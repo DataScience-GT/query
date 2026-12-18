@@ -1,9 +1,26 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
+import {
+  localTimeZone,
+  toInputDate,
+} from "@/components/admin/hackathons/constants";
+import { EventCheckInControls } from "@/components/admin/hackathons/points/EventCheckInControls";
+import { venueRange } from "@/components/hackathon/points/format";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { Code } from "@connectrpc/connect";
+import {
+  createConnectQueryKey,
+  useMutation,
+  useQuery,
+} from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
+
+import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
 import { Alert } from "@query/ui/Alert";
 import {
   body,
@@ -17,34 +34,13 @@ import {
   label,
   meta,
   sectionTitle,
-  textLink,
 } from "@query/ui/classes";
-import { FormTextarea } from "@query/ui/FormTextarea";
 import { EmptyState } from "@query/ui/EmptyState";
+import { FormTextarea } from "@query/ui/FormTextarea";
 import { Skeleton } from "@query/ui/Skeleton";
-import {
-  localTimeZone,
-  toInputDate,
-} from "@/components/admin/hackathons/constants";
-import { EventCheckInControls } from "@/components/admin/hackathons/points/EventCheckInControls";
-import {
-  useQuery,
-  useMutation,
-  createConnectQueryKey,
-} from "@connectrpc/connect-query";
-import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
-import { useQueryClient } from "@tanstack/react-query";
-import { errorText } from "@/lib/rpc/errors";
-import { Code } from "@connectrpc/connect";
-import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { toDate } from "@/lib/rpc/time";
 
 type EventType =
-  | "workshop"
-  | "meal"
-  | "ceremony"
-  | "activity"
-  | "sponsor_session";
+  "workshop" | "meal" | "ceremony" | "activity" | "sponsor_session";
 
 const EVENT_TYPES: {
   value: EventType;
@@ -212,17 +208,14 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4">
+      <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <h2 className={sectionTitle}>Schedule</h2>
           <p className={`mt-1 ${body}`}>
             <span className="tabular-nums">{events?.items.length || 0}</span>{" "}
             session
             {events?.items.length !== 1 ? "s" : ""} this edition: workshops,
-            meals, ceremonies.{" "}
-            <Link href="/admin" className={textLink}>
-              Club meetings are on Club hub
-            </Link>
+            meals, ceremonies.
           </p>
         </div>
         <button
@@ -243,7 +236,7 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
             {editingId ? "Edit event" : "New event"}
           </h3>
           <form onSubmit={handleSubmit} className="max-w-3xl space-y-5">
-            <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-4">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-[1fr_auto]">
               <div>
                 <label htmlFor="event-name" className={fieldLabel}>
                   Event name
@@ -305,7 +298,7 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
               />
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div>
                 <label htmlFor="start-time" className={fieldLabel}>
                   Start ({localTimeZone()})
@@ -338,7 +331,7 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-[10rem_1fr] gap-4 md:items-start">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-[10rem_1fr] md:items-start">
               <div>
                 <label htmlFor="event-points" className={fieldLabel}>
                   Points
@@ -440,8 +433,7 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
             </button>
           }
         >
-          No schedule yet. Add workshops, meals and ceremonies for this weekend;
-          club meetings belong on Club hub.
+          No schedule yet. Add workshops, meals and ceremonies for this weekend.
         </EmptyState>
       ) : (
         <ul className="border-t border-[var(--border-subtle)]">
@@ -456,12 +448,12 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
                 key={event.id}
                 className={`border-b border-[var(--border-subtle)] py-4 transition-colors ${
                   isActive
-                    ? "border-l-2 border-l-accent pl-4"
+                    ? "border-l-accent border-l-2 pl-4"
                     : "hover:bg-[var(--bg-secondary)]"
                 }`}
               >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="flex-1 min-w-0">
+                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                  <div className="min-w-0 flex-1">
                     <p className={label}>
                       {typeMeta.label}
                       <span className="mx-1.5" aria-hidden="true">
@@ -469,20 +461,11 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
                       </span>
                       {start && end && (
                         <span className="tabular-nums">
-                          {start.toLocaleDateString()}{" "}
-                          {start.toLocaleTimeString([], {
-                            hour: "numeric",
-                            minute: "2-digit",
-                          })}{" "}
-                          –{" "}
-                          {end.toLocaleTimeString([], {
-                            hour: "numeric",
-                            minute: "2-digit",
-                          })}
+                          {venueRange(start, end)}
                         </span>
                       )}
                     </p>
-                    <h4 className="mt-1 text-[15px] font-semibold text-[var(--text-primary)] truncate">
+                    <h4 className="mt-1 truncate text-[15px] font-semibold text-[var(--text-primary)]">
                       {event.name}
                     </h4>
                     {event.description && (
@@ -509,7 +492,7 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
                     />
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex shrink-0 items-center gap-2">
                     <button
                       type="button"
                       onClick={() => openEdit(event)}
@@ -524,7 +507,7 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
                         {deleteBlocked && (
                           <p
                             role="alert"
-                            className="text-[13px] text-[var(--warning)] max-w-xs text-right"
+                            className="max-w-xs text-right text-[13px] text-[var(--warning)]"
                           >
                             {deleteBlocked}
                           </p>

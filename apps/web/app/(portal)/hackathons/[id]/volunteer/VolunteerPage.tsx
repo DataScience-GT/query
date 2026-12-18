@@ -1,43 +1,42 @@
 "use client";
 
+import type { VolunteerStatus } from "@/lib/db-constants";
 import { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { CONTACT_EMAIL } from "@query/core";
-import { VOLUNTEER_STATUSES } from "@/lib/db-constants";
-import type { VolunteerStatus } from "@/lib/db-constants";
-import { LoadingScreen } from "@/components/portal/LoadingScreen";
 import { DiscordCard } from "@/components/hackathon/DiscordCard";
 import { HackathonUnavailable } from "@/components/hackathon/HackathonUnavailable";
+import { PageHeader } from "@/components/portal/page/PageHeader";
+import { PageLoading } from "@/components/portal/page/PageLoading";
 import { VolunteerForm } from "@/components/volunteer/VolunteerForm";
 import { VolunteerStatusView } from "@/components/volunteer/VolunteerStatusView";
-import { Alert } from "@query/ui/Alert";
-import { confirmDialog } from "@query/ui/ConfirmDialog";
-import {
-  body,
-  btnSecondary,
-  kicker,
-  page,
-  pageDek,
-  pageTitle,
-  sectionRule,
-  textLink,
-  itemTitle,
-} from "@query/ui/classes";
+import { VOLUNTEER_STATUSES } from "@/lib/db-constants";
 import { decodeHackathonParam, isHacklyticsName } from "@/lib/hackathon-slug";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
 import { volunteerAnswers } from "@/lib/volunteer-answers";
 import { volunteerVenue } from "@/lib/volunteer-venue";
 import {
-  useQuery,
-  useMutation,
   createConnectQueryKey,
+  useMutation,
+  useQuery,
 } from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
+
+import type { VolunteerServiceOwnApplication } from "@query/contract/gen/query/v1/volunteer_pb";
 import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
 import { VolunteerService } from "@query/contract/gen/query/v1/volunteer_pb";
-import type { VolunteerServiceOwnApplication } from "@query/contract/gen/query/v1/volunteer_pb";
-import { useQueryClient } from "@tanstack/react-query";
-import { errorText } from "@/lib/rpc/errors";
-import { toDate } from "@/lib/rpc/time";
+import { CONTACT_EMAIL } from "@query/core";
+import { Alert } from "@query/ui/Alert";
+import {
+  body,
+  btnSecondary,
+  itemTitle,
+  page,
+  sectionRule,
+  textLink,
+} from "@query/ui/classes";
+import { confirmDialog } from "@query/ui/ConfirmDialog";
 
 const HACKLYTICS_CONTACT = "hello@hacklytics.io";
 
@@ -113,7 +112,7 @@ export default function VolunteerPage() {
   });
 
   if (hackathonQuery.isLoading || (!!hackathon && mine.isLoading)) {
-    return <LoadingScreen message="Loading…" />;
+    return <PageLoading />;
   }
   if (hackathonQuery.error || !hackathon?.startDate) {
     return (
@@ -127,15 +126,18 @@ export default function VolunteerPage() {
   if (mine.error || !mine.data) {
     return (
       <main className={page}>
-        <h1 className={pageTitle}>Your application didn&apos;t load</h1>
-        <p className={pageDek}>
-          {(mine.error ? errorText(mine.error) : "") ||
-            "Something went wrong reading it."}
-        </p>
+        <PageHeader
+          title="Volunteer"
+          kicker="Your application didn't load"
+          dek={
+            (mine.error ? errorText(mine.error) : "") ||
+            "Something went wrong reading it."
+          }
+        />
         <button
           type="button"
           onClick={() => void mine.refetch()}
-          className={`mt-6 ${btnSecondary}`}
+          className={`${btnSecondary} min-h-11`}
         >
           Try again
         </button>
@@ -158,32 +160,24 @@ export default function VolunteerPage() {
 
   const content = (
     <main className={page}>
-      <Link
-        href={eventHref}
-        className="text-[13px] text-[var(--text-subtle)] hover:text-[var(--text-primary)] transition-colors"
-      >
-        ← {hackathon.name}
-      </Link>
-
-      <header className="mt-6">
-        <p className={kicker}>Volunteers</p>
-        <h1 className={`mt-1 ${pageTitle}`}>Volunteer at {brand}</h1>
-        <p className={pageDek}>
-          Help in person at {venue} (check-in, meals, rooms, help for hackers)
-          or as an online mentor answering hackers&apos; questions. You
-          don&apos;t judge projects.
-        </p>
-        <p className={`mt-2 ${body}`}>
-          Looking to judge instead?{" "}
-          <Link href={judgeHref} className={textLink}>
-            Apply as a judge
-          </Link>
-          .
-        </p>
-      </header>
+      <PageHeader
+        back={{ href: eventHref, label: hackathon.name }}
+        kicker={brand}
+        title="Volunteer"
+        dek={
+          <>
+            Help in person at {venue} (check-in, meals, rooms, help for hackers)
+            or as an online mentor answering hackers&apos; questions. You
+            don&apos;t judge projects.{" "}
+            <Link href={judgeHref} className={textLink}>
+              Looking to judge instead?
+            </Link>
+          </>
+        }
+      />
 
       {error && (
-        <Alert rule className="mt-6 max-w-3xl">
+        <Alert rule className="mb-8 max-w-3xl">
           {error}
         </Alert>
       )}
@@ -228,7 +222,7 @@ export default function VolunteerPage() {
           }}
         />
       ) : (
-        <section className={`mt-10 max-w-3xl ${sectionRule}`}>
+        <section className={`max-w-3xl ${sectionRule}`}>
           <h2 className={itemTitle}>Applications are closed</h2>
           <p className={`mt-2 max-w-xl ${body}`}>
             Volunteer applications closed when the event started. Questions?
