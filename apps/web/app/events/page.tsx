@@ -145,7 +145,7 @@ export default async function EventsPage() {
           bootcamp sessions are on the{" "}
           <Link
             href="/bootcamp"
-            className="text-dsgt-teal underline-offset-4 hover:underline"
+            className="text-dsgt-teal underline underline-offset-4"
           >
             bootcamp page
           </Link>
