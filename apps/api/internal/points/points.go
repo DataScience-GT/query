@@ -125,13 +125,17 @@ type Ranked struct {
 	Rank int
 }
 
-// baseOrder is localeCompare(b, "en", { sensitivity: "base" }): case and accents
-// do not count.
-var baseOrder = collate.New(language.English, collate.Loose)
+// newBaseOrder is localeCompare(b, "en", { sensitivity: "base" }): case and
+// accents do not count. A Collator keeps scratch buffers and is not safe for
+// concurrent use, so each sort makes its own.
+func newBaseOrder() *collate.Collator {
+	return collate.New(language.English, collate.Loose)
+}
 
 // RankLeaderboard is the rows highest earned first, then by last name, then by id
 // so the order never shuffles between polls. It does not reorder its input.
 func RankLeaderboard(rows []Ranked) []Ranked {
+	baseOrder := newBaseOrder()
 	sorted := slices.SortedFunc(slices.Values(rows), func(a, b Ranked) int {
 		return cmp.Or(
 			cmp.Compare(b.Balance.Earned, a.Balance.Earned),

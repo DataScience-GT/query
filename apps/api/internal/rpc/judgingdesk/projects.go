@@ -278,6 +278,7 @@ func (s *Service) Projects(ctx context.Context, req *connect.Request[queryv1.Jud
 			queued[id] = place
 		}
 	}
+	collator := newCollator()
 	slices.SortStableFunc(projects, func(a, b listed) int {
 		if c := standing(a.state) - standing(b.state); c != 0 {
 			return c
