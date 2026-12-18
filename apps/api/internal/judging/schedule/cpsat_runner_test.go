@@ -111,8 +111,15 @@ func startsOf(t *testing.T, script string) [][]string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The fake creates the file and then writes its line, so a read can land
+	// in between: only whole lines are starts.
+	text := string(raw)
+	text = strings.TrimSpace(text[:strings.LastIndexByte(text, '\n')+1])
+	if text == "" {
+		return nil
+	}
 	var starts [][]string
-	for line := range strings.SplitSeq(strings.TrimSpace(string(raw)), "\n") {
+	for line := range strings.SplitSeq(text, "\n") {
 		var args []string
 		if err := json.Unmarshal([]byte(line), &args); err != nil {
 			t.Fatal(err)
