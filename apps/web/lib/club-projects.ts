@@ -66,10 +66,13 @@ const ownSignUp = (url: string | null) => {
     : null;
 };
 
-// A project with an initiative is applied to in the portal. One that recruits
-// on its own site (ARC) links there; everything else goes to the portal.
+// A project with an initiative is applied to in the portal, and leading one
+// is proposed there. One that recruits on its own site (ARC) links there;
+// everything else goes to the portal.
 export const joinHref = (project: ClubProjectCard) =>
-  project.initiativeId ? JOIN_HREF : (ownSignUp(project.joinUrl) ?? JOIN_HREF);
+  project.initiativeId || project.status === "needs_lead"
+    ? JOIN_HREF
+    : (ownSignUp(project.joinUrl) ?? JOIN_HREF);
 
 export const isExternalJoin = (project: ClubProjectCard) =>
   joinHref(project) !== JOIN_HREF;

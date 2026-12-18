@@ -96,6 +96,14 @@ describe("joinHref", () => {
     ).toBe(JOIN_HREF);
   });
 
+  it("keeps Lead this project in the portal, where leading is proposed", () => {
+    expect(
+      joinHref(
+        card({ status: "needs_lead", joinUrl: "https://dsgt-arc.org/join" }),
+      ),
+    ).toBe(JOIN_HREF);
+  });
+
   it("links a project that recruits on its own site there", () => {
     const arc = card({ joinUrl: "https://dsgt-arc.org/join" });
     expect(joinHref(arc)).toBe("https://dsgt-arc.org/join");
