@@ -16,10 +16,8 @@ export async function loadClubProjects(): Promise<ClubProjectCard[]> {
       summary: item.summary,
       tech: item.tech,
       repoUrl: item.repoUrl ?? null,
-      joinUrl: item.joinUrl ?? null,
       capacityNote: item.capacityNote ?? null,
       term: item.term ?? null,
-      initiativeId: item.initiativeId ?? null,
       sortOrder: item.sortOrder,
     }));
   } catch (error) {

@@ -1,8 +1,7 @@
 import type { ClubProjectCard } from "@/lib/club-projects";
 import Link from "next/link";
 import {
-  isExternalJoin,
-  joinHref,
+  JOIN_HREF,
   joinLabel,
   STATUS_CLASSES,
   STATUS_LABELS,
@@ -10,8 +9,6 @@ import {
 
 /** One club project, as listed on /projects and the home page. */
 export default function ProjectCard({ project }: { project: ClubProjectCard }) {
-  const href = joinHref(project);
-  const external = isExternalJoin(project);
   const muted = project.status === "past";
 
   return (
@@ -50,24 +47,14 @@ export default function ProjectCard({ project }: { project: ClubProjectCard }) {
 
       {(!muted || project.repoUrl) && (
         <div className="mt-auto flex flex-wrap items-center gap-6">
-          {!muted &&
-            (external ? (
-              <a
-                href={href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-dsgt-teal inline-flex min-h-11 items-center font-mono text-xs tracking-[0.15em] uppercase transition-colors hover:text-white md:min-h-0"
-              >
-                {joinLabel(project)} →
-              </a>
-            ) : (
-              <Link
-                href={href}
-                className="text-dsgt-teal inline-flex min-h-11 items-center font-mono text-xs tracking-[0.15em] uppercase transition-colors hover:text-white md:min-h-0"
-              >
-                {joinLabel(project)} →
-              </Link>
-            ))}
+          {!muted && (
+            <Link
+              href={JOIN_HREF}
+              className="text-dsgt-teal inline-flex min-h-11 items-center font-mono text-xs tracking-[0.15em] uppercase transition-colors hover:text-white md:min-h-0"
+            >
+              {joinLabel(project)} →
+            </Link>
+          )}
           {project.repoUrl && (
             <a
               href={project.repoUrl}
