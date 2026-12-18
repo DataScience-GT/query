@@ -9,14 +9,10 @@ export interface ClubProjectCard {
   summary: string;
   tech: string[];
   repoUrl: string | null;
-  joinUrl: string | null;
   capacityNote: string | null;
   term: string | null;
-  initiativeId: string | null;
   sortOrder: number;
 }
-
-export const INTEREST_FORM_URL = "https://forms.gle/Lgoia8m3sAP9XgpB9";
 
 export const STATUS_LABELS: Record<ClubProjectStatus, string> = {
   active: "Active",
@@ -44,17 +40,11 @@ export const groupClubProjects = (projects: ClubProjectCard[]) => ({
   past: projects.filter((p) => !isCurrent(p)).sort(byDisplayOrder),
 });
 
-// Applying happens in the portal. Without an initiative, fall back to the
-// project's own link, then the interest form.
-export const joinHref = (project: ClubProjectCard) =>
-  project.initiativeId
-    ? "/initiatives"
-    : (project.joinUrl ?? INTEREST_FORM_URL);
+// Joining, applying and proposing to lead all happen in the portal, never
+// on an outside form.
+export const JOIN_HREF = "/initiatives";
 
 export const joinLabel = (project: ClubProjectCard) => {
   if (project.status === "needs_lead") return "Lead this project";
   return "Apply to join";
 };
-
-export const isExternalJoin = (project: ClubProjectCard) =>
-  joinHref(project).startsWith("http");
