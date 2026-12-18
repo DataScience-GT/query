@@ -11,6 +11,7 @@ interface FooterProps {
 const Footer = ({ className = "" }: FooterProps) => {
   return (
     <footer
+      id="contact"
       className={`relative w-full border-t border-white/5 bg-[#050505] py-14 font-sans text-neutral-400 md:py-20 ${className}`}
     >
       <div className="relative z-10 mx-auto max-w-7xl px-6 lg:px-12">

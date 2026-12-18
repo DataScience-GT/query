@@ -28,6 +28,14 @@ describe("isProbePath", () => {
     "/k8s/secrets.yaml",
     "/connectionstrings.config",
     "/GoogleService-Info.plist",
+    "/wp",
+    "/wp-mail.php/wp-includes/admin.php",
+    "/actuator/env",
+    "/_profiler/phpinfo",
+    "/server-info",
+    "/swagger.json",
+    "/openapi.json",
+    "/v3/api-docs",
   ])("blocks %s", (path) => {
     expect(isProbePath(path)).toBe(true);
   });
@@ -48,6 +56,10 @@ describe("isProbePath", () => {
     "/manifest.json",
     "/fonts/OFL-geist-sans.txt",
     "/.well-known/passkey-endpoints",
+    "/.well-known/traffic-advice",
+    "/apple-icon.png",
+    "/docs",
+    "/wpm",
     "/.well-known",
     "/favicon.ico",
     "/logo512.png",

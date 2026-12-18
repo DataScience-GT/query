@@ -216,6 +216,14 @@ const nextConfig = {
         ],
       },
       {
+        // Chrome's private prefetch proxy asks for this before prefetching a
+        // page; the spec requires this media type, and a 404 filled the CDN log.
+        source: "/.well-known/traffic-advice",
+        headers: [
+          { key: "Content-Type", value: "application/trafficadvice+json" },
+        ],
+      },
+      {
         // Photos encoded at build by scripts/build-photos.ts. <Photo> adds the
         // source file's hash as `?v=`, so a replaced photo is a new URL.
         source: "/photos/:path*",
@@ -259,6 +267,12 @@ const nextConfig = {
         destination: "/hackathons/hacklytics-digital-bloom",
         permanent: false,
       },
+      // There are no project pages, but links to /projects/<slug> are out there
+      // (the CDN log shows visitors arriving on them). Not permanent, so a later
+      // project page can take the path.
+      { source: "/projects/:slug", destination: "/projects", permanent: false },
+      // No contact page: the footer's links are the contact details.
+      { source: "/contact", destination: "/#contact", permanent: false },
     ];
   },
 };
