@@ -259,8 +259,7 @@ func (f *Files) Upload(w http.ResponseWriter, r *http.Request, workshopID, kind 
 	key := storageKey(workshopID, kind)
 	body := &zipBody{r: r.Body}
 	if err := f.Store.Put(r.Context(), key, body); err != nil {
-		var bad *zipError
-		if errors.As(err, &bad) {
+		if bad, ok := errors.AsType[*zipError](err); ok {
 			refuse(w, bad.status, bad.message)
 			return
 		}

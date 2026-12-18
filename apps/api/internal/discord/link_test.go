@@ -79,7 +79,7 @@ func TestTheCallbackPublishesRoleConnectionMetadataAndMakesNoGuildCalls(t *testi
 	h := k.hackathon("happy")
 	u := k.user("happy")
 	p := k.participant(h, u)
-	res, err := k.linkAs(d, u, h, "d-happy", ptr(1))
+	res, err := k.linkAs(d, u, h, "d-happy", new(1))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestRamadanIsZeroWhenNotOptedInOrNotFasting(t *testing.T) {
 	h := k.hackathon("ram")
 	a := k.user("ram-a")
 	k.participant(h, a)
-	if _, err := k.linkAs(d, a, h, "d-ra", ptr(0)); err != nil {
+	if _, err := k.linkAs(d, a, h, "d-ra", new(0)); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := k.w.Last("d-ra"); got.Ramadan != 0 {
@@ -142,7 +142,7 @@ func TestRamadanIsZeroWhenNotOptedInOrNotFasting(t *testing.T) {
 	b := k.user("ram-b")
 	pb := k.participant(h, b)
 	k.exec(`UPDATE hackathon_participant SET ramadan_fasting = 'No' WHERE id = $1`, pb)
-	if _, err := k.linkAs(d, b, h, "d-rb", ptr(1)); err != nil {
+	if _, err := k.linkAs(d, b, h, "d-rb", new(1)); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := k.w.Last("d-rb"); got.Ramadan != 0 {
@@ -450,7 +450,7 @@ func TestAJudgeWhoIsAnAcceptedHackerGetsBothAndBothStoresHoldTheLink(t *testing.
 	u := k.user("both")
 	p := k.participant(h, u)
 	k.judge(h, u, true)
-	if res, err := k.linkAs(d, u, h, "d-both", ptr(1)); err != nil || !res.OK || res.Home != discord.HomeHackathon {
+	if res, err := k.linkAs(d, u, h, "d-both", new(1)); err != nil || !res.OK || res.Home != discord.HomeHackathon {
 		t.Fatalf("%+v, %v", res, err)
 	}
 	want := discord.Metadata{Accepted: 1, FoodGroup: bloomNumber(k, p), Ramadan: 1, Judge: 1}

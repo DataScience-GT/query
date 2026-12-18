@@ -66,7 +66,7 @@ func TestTheListIsEveryEditionsJudgesNewestFirstAndCanBeScopedToOne(t *testing.T
 	if len(rows[0].Assignments) != 0 {
 		t.Errorf("bob has %+v", rows[0].Assignments)
 	}
-	if got := r.list(t, admin, ptr("00000000-0000-4000-8000-000000000000")); len(got) != 0 {
+	if got := r.list(t, admin, new("00000000-0000-4000-8000-000000000000")); len(got) != 0 {
 		t.Errorf("no such edition: %v", got)
 	}
 }
@@ -339,7 +339,7 @@ func TestAnAdminSetsTheInPersonAnswerAndClearsItBackToNotAsked(t *testing.T) {
 		return res.Msg, nil
 	}
 	var got *bool
-	for _, want := range []*bool{ptr(false), nil, ptr(true)} {
+	for _, want := range []*bool{new(false), nil, new(true)} {
 		res, err := set(admin, want)
 		if err != nil || !res.Success || (res.CanAttendInPerson == nil) != (want == nil) {
 			t.Fatalf("set %v: %v, %v", want, res, err)
@@ -350,7 +350,7 @@ func TestAnAdminSetsTheInPersonAnswerAndClearsItBackToNotAsked(t *testing.T) {
 		}
 	}
 	// The setter is the organizers', not the judge's.
-	if _, err := set(u, ptr(false)); code(err) != connect.CodePermissionDenied {
+	if _, err := set(u, new(false)); code(err) != connect.CodePermissionDenied {
 		t.Errorf("judge: %v", err)
 	}
 	r.scan(t, `SELECT can_attend_in_person FROM judge WHERE id = $1`, id)(&got)

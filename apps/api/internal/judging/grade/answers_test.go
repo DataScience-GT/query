@@ -20,9 +20,9 @@ func item(id, kind, label string, required bool, guestVisibility *string) dbq.Ju
 var rubric = []dbq.JudgingRubricItem{
 	item("impact", "rating", "Impact", true, nil),
 	item("craft", "rating", "Craft", true, nil),
-	item("praise", "response", "What worked", true, ptr("public")),
-	item("advice", "response", "What to try next", false, ptr("optional")),
-	item("notes", "response", "Notes for organisers", false, ptr("private")),
+	item("praise", "response", "What worked", true, new("public")),
+	item("advice", "response", "What to try next", false, new("optional")),
+	item("notes", "response", "Notes for organisers", false, new("private")),
 }
 
 var full = grade.Answers{
@@ -37,12 +37,12 @@ var full = grade.Answers{
 func TestResponseVisibility(t *testing.T) {
 	t.Parallel()
 	t.Run("shows a member's responses to the team, always", func(t *testing.T) {
-		if got := grade.ResponseVisibility(item("x", "response", "x", false, ptr("private")), judging.KindMember); got != "public" {
+		if got := grade.ResponseVisibility(item("x", "response", "x", false, new("private")), judging.KindMember); got != "public" {
 			t.Errorf("got %s", got)
 		}
 	})
 	t.Run("follows the item for guests, private when unset", func(t *testing.T) {
-		if got := grade.ResponseVisibility(item("x", "response", "x", false, ptr("optional")), judging.KindGuest); got != "optional" {
+		if got := grade.ResponseVisibility(item("x", "response", "x", false, new("optional")), judging.KindGuest); got != "optional" {
 			t.Errorf("got %s", got)
 		}
 		if got := grade.ResponseVisibility(item("x", "response", "x", false, nil), judging.KindGuest); got != "private" {

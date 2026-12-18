@@ -241,7 +241,7 @@ func TestEvaluationAccess(t *testing.T) {
 	})
 
 	t.Run("keeps a presentation assigned to another judge from this one until its takeover time", func(t *testing.T) {
-		a, _ := seated(t, func(a *accessWorld) *string { return ptr(a.judge("member", "Bo")) })
+		a, _ := seated(t, func(a *accessWorld) *string { return new(a.judge("member", "Bo")) })
 		got := a.access(now)
 		// Five minutes in is when a slot with two minutes of setup and six of judging opens.
 		if got.Timing.CanEdit || got.ReservedUntil == nil || !got.ReservedUntil.Equal(now.Add(-2*time.Minute).Add(5*time.Minute)) {

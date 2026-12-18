@@ -246,7 +246,7 @@ func TestReadDevpostExport(t *testing.T) {
 		want := Project{
 			SubmissionURL: "https://devpost.com/software/tidewater", Title: "Tidewater", Description: tidewater.about,
 			DemoLinks:        []string{"https://tidewater.vercel.app/", "https://github.com/tidewater-gt/tidewater"},
-			VideoURL:         ptr("https://youtu.be/dQw4w9WgXcQ"),
+			VideoURL:         new("https://youtu.be/dQw4w9WgXcQ"),
 			Technologies:     []string{"python", "pytorch", "react", "snowflake"},
 			Universities:     []string{"Georgia Institute of Technology", "Emory University"},
 			PrizeCategories:  []string{"Best Use of Snowflake"},
@@ -254,8 +254,8 @@ func TestReadDevpostExport(t *testing.T) {
 			Members: []Member{
 				{"Priya Raman", "priya.raman@gatech.edu", 0}, {"Marcus Hill", "mhill42@gatech.edu", 1}, {"Ana Souza", "ana.souza@emory.edu", 2},
 			},
-			ProjectCreatedAt: ptr(time.Date(2027, 2, 7, 20, 15, 0, 0, time.UTC)),
-			SubmittedAt:      ptr(time.Date(2027, 2, 8, 9, 41, 7, 0, time.UTC)),
+			ProjectCreatedAt: new(time.Date(2027, 2, 7, 20, 15, 0, 0, time.UTC)),
+			SubmittedAt:      new(time.Date(2027, 2, 8, 9, 41, 7, 0, time.UTC)),
 		}
 		if !reflect.DeepEqual(got.Projects[0], want) {
 			t.Errorf("first project:\n got %+v\nwant %+v", got.Projects[0], want)

@@ -63,7 +63,7 @@ func TestAGuestWhoIsNotLetInYet(t *testing.T) {
 
 		guest := w.desk(who{guest: g.token})
 		_, err := guest.Projects(t.Context(), connect.NewRequest(&queryv1.JudgingDeskServiceProjectsRequest{
-			HackathonId: w.hack, InMyRoomOnly: ptr(false), HideJudged: ptr(false),
+			HackathonId: w.hack, InMyRoomOnly: new(false), HideJudged: new(false),
 		}))
 		waiting(t, err)
 		_, err = guest.NextProject(t.Context(), connect.NewRequest(&queryv1.JudgingDeskServiceNextProjectRequest{HackathonId: w.hack}))
@@ -95,7 +95,7 @@ func TestAGuestWhoIsNotLetInYet(t *testing.T) {
 			t.Errorf("got %v", got)
 		}
 		_, err := w.desk(who{guest: g.token}).Projects(t.Context(), connect.NewRequest(&queryv1.JudgingDeskServiceProjectsRequest{
-			HackathonId: w.hack, InMyRoomOnly: ptr(false), HideJudged: ptr(false),
+			HackathonId: w.hack, InMyRoomOnly: new(false), HideJudged: new(false),
 		}))
 		if err != nil {
 			t.Error(err)

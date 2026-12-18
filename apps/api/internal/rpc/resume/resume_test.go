@@ -112,10 +112,6 @@ func in(d time.Duration) *time.Time {
 	return &t
 }
 
-func year(y int32) *int32 { return &y }
-
-func str(s string) *string { return &s }
-
 func (r *rig) list(t *testing.T, req *queryv1.ResumeServiceAdminListRequest) *queryv1.ResumeServiceAdminListResponse {
 	t.Helper()
 	res, err := r.as("staff").AdminList(t.Context(), connect.NewRequest(req))
@@ -252,15 +248,15 @@ func TestAdminListDefaultsToCurrentMembersByLastName(t *testing.T) {
 	r := newRig(t, false)
 	r.staff(t, "staff", "admin")
 	r.user(t, "zed", "Zed Account", 1)
-	r.profile(t, "zed", "Zed", "Abel", year(2027), true, in(30*day))
+	r.profile(t, "zed", "Zed", "Abel", new(int32(2027)), true, in(30*day))
 	r.user(t, "amy", "Amy Account", 2)
-	r.profile(t, "amy", "Amy", "Zimmer", year(2028), true, in(day))
+	r.profile(t, "amy", "Amy", "Zimmer", new(int32(2028)), true, in(day))
 	r.user(t, "lapsed", "Lapsed", 3)
-	r.profile(t, "lapsed", "La", "Psed", year(2027), true, in(-day))
+	r.profile(t, "lapsed", "La", "Psed", new(int32(2027)), true, in(-day))
 	r.user(t, "off", "Off", 4)
-	r.profile(t, "off", "Of", "F", year(2027), false, in(30*day))
+	r.profile(t, "off", "Of", "F", new(int32(2027)), false, in(30*day))
 	r.user(t, "open", "Open", 5)
-	r.profile(t, "open", "Op", "En", year(2027), true, nil)
+	r.profile(t, "open", "Op", "En", new(int32(2027)), true, nil)
 	r.user(t, "bare", "Bare", 6)
 
 	got := r.list(t, &queryv1.ResumeServiceAdminListRequest{})
@@ -277,7 +273,7 @@ func TestAdminListDefaultsToCurrentMembersByLastName(t *testing.T) {
 
 	// Everyone with a resume: the lapsed and the switched off are in, flagged not
 	// current, and a user with no profile sorts after the named.
-	got = r.list(t, &queryv1.ResumeServiceAdminListRequest{Scope: str("all")})
+	got = r.list(t, &queryv1.ResumeServiceAdminListRequest{Scope: new("all")})
 	if !equal(userIDs(got.Rows), []string{"zed", "open", "off", "lapsed", "amy", "bare"}) || got.Total != 6 {
 		t.Fatalf("all = %v of %d", userIDs(got.Rows), got.Total)
 	}
@@ -306,7 +302,7 @@ func TestAdminListDisplayNameFallsBackToTheAccount(t *testing.T) {
 	r.exec(t, `INSERT INTO member (user_id, first_name, last_name, membership_start_date) VALUES ('half', 'Half', '', now())`)
 
 	got := map[string]string{}
-	for _, row := range r.list(t, &queryv1.ResumeServiceAdminListRequest{Scope: str("all")}).Rows {
+	for _, row := range r.list(t, &queryv1.ResumeServiceAdminListRequest{Scope: new("all")}).Rows {
 		got[row.UserId] = row.DisplayName
 	}
 	if got["named"] != "Account Name" || got["nameless"] != "nameless@gatech.edu" || got["half"] != "Half Account" {
@@ -319,13 +315,13 @@ func TestAdminListFiltersByGraduationYearAndSearch(t *testing.T) {
 	r := newRig(t, false)
 	r.staff(t, "staff", "admin")
 	r.user(t, "ada", "Ada Lovelace", 1)
-	r.profile(t, "ada", "Ada", "Lovelace", year(2027), true, in(30*day))
+	r.profile(t, "ada", "Ada", "Lovelace", new(int32(2027)), true, in(30*day))
 	r.user(t, "bob", "Bob Builder", 1)
-	r.profile(t, "bob", "Bob", "Builder", year(2028), true, in(30*day))
+	r.profile(t, "bob", "Bob", "Builder", new(int32(2028)), true, in(30*day))
 	r.user(t, "cat", "Cat 100%_off", 1)
-	r.profile(t, "cat", "Cat", "Dee", year(2027), true, in(30*day))
+	r.profile(t, "cat", "Cat", "Dee", new(int32(2027)), true, in(30*day))
 	r.user(t, "dot", "Dot Anything", 1)
-	r.profile(t, "dot", "Dot", "Eee", year(2027), true, in(30*day))
+	r.profile(t, "dot", "Dot", "Eee", new(int32(2027)), true, in(30*day))
 
 	ids := func(req *queryv1.ResumeServiceAdminListRequest) []string {
 		got := r.list(t, req)
@@ -334,34 +330,34 @@ func TestAdminListFiltersByGraduationYearAndSearch(t *testing.T) {
 		}
 		return userIDs(got.Rows)
 	}
-	if got := ids(&queryv1.ResumeServiceAdminListRequest{GradYear: year(2028)}); !equal(got, []string{"bob"}) {
+	if got := ids(&queryv1.ResumeServiceAdminListRequest{GradYear: new(int32(2028))}); !equal(got, []string{"bob"}) {
 		t.Errorf("2028: %v", got)
 	}
-	if got := ids(&queryv1.ResumeServiceAdminListRequest{Search: str("LOVELACE")}); !equal(got, []string{"ada"}) {
+	if got := ids(&queryv1.ResumeServiceAdminListRequest{Search: new("LOVELACE")}); !equal(got, []string{"ada"}) {
 		t.Errorf("by name: %v", got)
 	}
-	if got := ids(&queryv1.ResumeServiceAdminListRequest{Search: str("bob@gatech")}); !equal(got, []string{"bob"}) {
+	if got := ids(&queryv1.ResumeServiceAdminListRequest{Search: new("bob@gatech")}); !equal(got, []string{"bob"}) {
 		t.Errorf("by email: %v", got)
 	}
-	if got := ids(&queryv1.ResumeServiceAdminListRequest{Search: str("computer science"), GradYear: year(2028)}); !equal(got, []string{"bob"}) {
+	if got := ids(&queryv1.ResumeServiceAdminListRequest{Search: new("computer science"), GradYear: new(int32(2028))}); !equal(got, []string{"bob"}) {
 		t.Errorf("by major and year: %v", got)
 	}
 	// The needle is the words joined by one space, and the name has the one.
-	if got := ids(&queryv1.ResumeServiceAdminListRequest{Search: str("  ada   lovelace  ")}); !equal(got, []string{"ada"}) {
+	if got := ids(&queryv1.ResumeServiceAdminListRequest{Search: new("  ada   lovelace  ")}); !equal(got, []string{"ada"}) {
 		t.Errorf("runs of white space: %v", got)
 	}
 	// % _ and \ are dropped from the needle, not matched and not wildcards: "100%_off"
 	// searches for "100off", which no name holds, and a bare "%" searches for nothing.
-	if got := ids(&queryv1.ResumeServiceAdminListRequest{Search: str("100%_off")}); len(got) != 0 {
+	if got := ids(&queryv1.ResumeServiceAdminListRequest{Search: new("100%_off")}); len(got) != 0 {
 		t.Errorf("a wildcard matched: %v", got)
 	}
-	if got := ids(&queryv1.ResumeServiceAdminListRequest{Search: str("%")}); len(got) != 4 {
+	if got := ids(&queryv1.ResumeServiceAdminListRequest{Search: new("%")}); len(got) != 4 {
 		t.Errorf("a bare %%: %v", got)
 	}
-	if got := ids(&queryv1.ResumeServiceAdminListRequest{Search: str("   ")}); len(got) != 4 {
+	if got := ids(&queryv1.ResumeServiceAdminListRequest{Search: new("   ")}); len(got) != 4 {
 		t.Errorf("a blank search: %v", got)
 	}
-	if got := ids(&queryv1.ResumeServiceAdminListRequest{Search: str("D_t")}); len(got) != 0 {
+	if got := ids(&queryv1.ResumeServiceAdminListRequest{Search: new("D_t")}); len(got) != 0 {
 		t.Errorf("_ matched a letter: %v", got)
 	}
 }
@@ -372,7 +368,7 @@ func TestAdminListPagesAndCountsTheWholeMatch(t *testing.T) {
 	r.staff(t, "staff", "admin")
 	for i, id := range []string{"a", "b", "c", "d", "e"} {
 		r.user(t, id, strings.ToUpper(id), 1)
-		r.profile(t, id, strings.ToUpper(id), "Last"+string(rune('a'+i)), year(2027), true, in(30*day))
+		r.profile(t, id, strings.ToUpper(id), "Last"+string(rune('a'+i)), new(int32(2027)), true, in(30*day))
 	}
 	two, one, zero := int32(2), int32(1), int32(0)
 	page := r.list(t, &queryv1.ResumeServiceAdminListRequest{Limit: &two, Offset: &two})
@@ -402,8 +398,8 @@ func TestAdminListRefusesWhatTheSchemaDoes(t *testing.T) {
 	zero, many, high, negative := int32(0), int32(201), int32(100001), int32(-1)
 	early, late := int32(2023), int32(2036)
 	for name, req := range map[string]*queryv1.ResumeServiceAdminListRequest{
-		"scope":     {Scope: str("everyone")},
-		"search":    {Search: str(strings.Repeat("a", 201))},
+		"scope":     {Scope: new("everyone")},
+		"search":    {Search: new(strings.Repeat("a", 201))},
 		"year low":  {GradYear: &early},
 		"year high": {GradYear: &late},
 		"limit 0":   {Limit: &zero},
@@ -416,7 +412,7 @@ func TestAdminListRefusesWhatTheSchemaDoes(t *testing.T) {
 			t.Errorf("%s: got %v, want invalid argument", name, err)
 		}
 	}
-	if _, err := r.as("staff").AdminList(t.Context(), connect.NewRequest(&queryv1.ResumeServiceAdminListRequest{Search: str(strings.Repeat("a", 200))})); err != nil {
+	if _, err := r.as("staff").AdminList(t.Context(), connect.NewRequest(&queryv1.ResumeServiceAdminListRequest{Search: new(strings.Repeat("a", 200))})); err != nil {
 		t.Errorf("a search of 200: %v", err)
 	}
 }

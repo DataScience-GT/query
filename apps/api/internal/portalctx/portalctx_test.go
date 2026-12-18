@@ -312,14 +312,12 @@ func TestGetRunsTheLookupOnceForCallersThatMissTogether(t *testing.T) {
 	var wg sync.WaitGroup
 	results := make([]Context, 2)
 	for i := range results {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			var err error
 			if results[i], err = Get(t.Context(), c, q, "u1"); err != nil {
 				t.Error(err)
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	if db.n.Load() != lookupsForOne || results[0].IsAdmin != results[1].IsAdmin {

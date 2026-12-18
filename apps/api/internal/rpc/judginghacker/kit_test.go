@@ -235,8 +235,6 @@ func refusedWith(t *testing.T, what string, err error, code connect.Code) {
 	}
 }
 
-func ptr[T any](v T) *T { return &v }
-
 // Words of the refusals a hacker reads.
 const (
 	notCheckedIn = "Check in at the event first. Find a volunteer and have your badge scanned, then come back to this page."

@@ -206,15 +206,15 @@ func application(h string) *queryv1.HackathonServiceRegisterRequest {
 		HackathonId: h, FirstName: "Ada", LastName: "Lovelace", Phone: "555-0100", Age: 20,
 		School: "Georgia Tech", Major: "Computer Science", GraduationYear: nextYear(),
 		LevelOfStudy: "Junior", Country: "United States", WhyAttend: "I want to build with data.",
-		IsGtStudent: proto.Bool(true), IsDsgtMember: proto.Bool(false), AttendedHacklyticsBefore: proto.Bool(false),
-		UsCitizen: "Yes", TravelReimbursement: proto.Bool(false), TravelFromCity: "Atlanta",
-		TravelFromState: proto.String("GA"), TravelFromCountry: "United States",
+		IsGtStudent: new(true), IsDsgtMember: new(false), AttendedHacklyticsBefore: new(false),
+		UsCitizen: "Yes", TravelReimbursement: new(false), TravelFromCity: "Atlanta",
+		TravelFromState: new("GA"), TravelFromCountry: "United States",
 		TravelDistance: "I'm already in Atlanta", TravelMethod: "Walk or transit",
 		TechJourney: "My first hackathon. I have coded for two years.", HelpfulFeedback: "Ask for help sooner. It made me a better teammate.",
 		TrackInterest: "Not sure yet", DreamBuild: "A tool that finds study spots with open seats.",
-		ReferralSource: "A friend", RamadanFasting: proto.String("No"), Excitement: 8,
+		ReferralSource: "A friend", RamadanFasting: new("No"), Excitement: 8,
 		// A resume is required; a link satisfies it without a stored upload.
-		ResumeUrl:            proto.String("https://example.com/resume.pdf"),
+		ResumeUrl:            new("https://example.com/resume.pdf"),
 		AgreeToCodeOfConduct: true, MlhCodeOfConduct: true, MlhDataSharing: true,
 	}
 }

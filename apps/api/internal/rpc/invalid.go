@@ -3,7 +3,6 @@ package rpc
 import (
 	"buf.build/go/protovalidate"
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/proto"
 
 	validate "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 )
@@ -20,9 +19,9 @@ type Violation struct{ Field, Message string }
 func Invalid(violations ...Violation) *connect.Error {
 	verr := &protovalidate.ValidationError{}
 	for _, v := range violations {
-		pv := &validate.Violation{Message: proto.String(v.Message)}
+		pv := &validate.Violation{Message: new(v.Message)}
 		if v.Field != "" {
-			pv.Field = &validate.FieldPath{Elements: []*validate.FieldPathElement{{FieldName: proto.String(v.Field)}}}
+			pv.Field = &validate.FieldPath{Elements: []*validate.FieldPathElement{{FieldName: new(v.Field)}}}
 		}
 		verr.Violations = append(verr.Violations, &protovalidate.Violation{Proto: pv})
 	}

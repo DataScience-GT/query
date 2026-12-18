@@ -19,7 +19,7 @@ require (
 	github.com/prometheus/client_model v0.6.3
 	github.com/stripe/stripe-go/v87 v87.2.0
 	golang.org/x/sync v0.25.0
-	golang.org/x/text v0.44.0
+	golang.org/x/text v0.45.0
 	google.golang.org/api v0.317.0
 	google.golang.org/protobuf v1.36.12
 )

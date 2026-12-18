@@ -153,7 +153,7 @@ func TestBuildMessage(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, line := range strings.Split(string(body), "\r\n") {
+		for line := range strings.SplitSeq(string(body), "\r\n") {
 			if len(line) > 78 {
 				t.Fatalf("line of %d: %q", len(line), line)
 			}

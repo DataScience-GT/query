@@ -41,7 +41,7 @@ func TestSettingsReadUpdateAndEvictTheCachedHackathon(t *testing.T) {
 	r.cache.Set("hackathon:elsewhere", "row", time.Minute)
 
 	res, err := c.StoreUpdateSettings(ctx, connect.NewRequest(&queryv1.PointsServiceStoreUpdateSettingsRequest{
-		HackathonId: r.hackathon, CatalogVisible: ptr(true), Location: ptr("  Table 4  "),
+		HackathonId: r.hackathon, CatalogVisible: new(true), Location: new("  Table 4  "),
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -61,21 +61,21 @@ func TestSettingsReadUpdateAndEvictTheCachedHackathon(t *testing.T) {
 	}
 
 	// Left out, a column keeps its value; blank clears the location.
-	res, err = c.StoreUpdateSettings(ctx, connect.NewRequest(&queryv1.PointsServiceStoreUpdateSettingsRequest{HackathonId: r.hackathon, Open: ptr(true)}))
+	res, err = c.StoreUpdateSettings(ctx, connect.NewRequest(&queryv1.PointsServiceStoreUpdateSettingsRequest{HackathonId: r.hackathon, Open: new(true)}))
 	if err != nil || !res.Msg.CatalogVisible || !res.Msg.Open || res.Msg.GetLocation() != "Table 4" {
 		t.Fatalf("partial = %v, %v", res, err)
 	}
-	res, err = c.StoreUpdateSettings(ctx, connect.NewRequest(&queryv1.PointsServiceStoreUpdateSettingsRequest{HackathonId: r.hackathon, Location: ptr("   ")}))
+	res, err = c.StoreUpdateSettings(ctx, connect.NewRequest(&queryv1.PointsServiceStoreUpdateSettingsRequest{HackathonId: r.hackathon, Location: new("   ")}))
 	if err != nil || res.Msg.Location != nil || !res.Msg.Open {
 		t.Fatalf("blank location = %v, %v", res, err)
 	}
 
-	_, err = c.StoreUpdateSettings(ctx, connect.NewRequest(&queryv1.PointsServiceStoreUpdateSettingsRequest{HackathonId: r.hackathon, Location: ptr(strings.Repeat("x", 241))}))
+	_, err = c.StoreUpdateSettings(ctx, connect.NewRequest(&queryv1.PointsServiceStoreUpdateSettingsRequest{HackathonId: r.hackathon, Location: new(strings.Repeat("x", 241))}))
 	if got := violations(err); len(got) != 1 || got[0] != "value length must be at most 240 characters" {
 		t.Errorf("long location: %v", got)
 	}
 	missing := newUUID(r)
-	_, err = c.StoreUpdateSettings(ctx, connect.NewRequest(&queryv1.PointsServiceStoreUpdateSettingsRequest{HackathonId: missing, Open: ptr(true)}))
+	_, err = c.StoreUpdateSettings(ctx, connect.NewRequest(&queryv1.PointsServiceStoreUpdateSettingsRequest{HackathonId: missing, Open: new(true)}))
 	rpctest.Refused(t, "unknown hackathon", err, connect.CodeNotFound, "Hackathon not found")
 	_, err = c.StoreSettings(ctx, connect.NewRequest(&queryv1.PointsServiceStoreSettingsRequest{HackathonId: missing}))
 	rpctest.Refused(t, "unknown settings", err, connect.CodeNotFound, "Hackathon not found")
@@ -95,7 +95,7 @@ func TestCreateItemTrimsAndDecidesWhatTheSoldOutSwitchMeans(t *testing.T) {
 		return res.Msg, nil
 	}
 
-	counted, err := create(&queryv1.PointsServiceStoreCreateItemRequest{Name: "  Sticker  ", Description: ptr("   "), Price: 30, Stock: ptr(int32(3)), SoldOut: true})
+	counted, err := create(&queryv1.PointsServiceStoreCreateItemRequest{Name: "  Sticker  ", Description: new("   "), Price: 30, Stock: new(int32(3)), SoldOut: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +103,7 @@ func TestCreateItemTrimsAndDecidesWhatTheSoldOutSwitchMeans(t *testing.T) {
 	if counted.Name != "Sticker" || counted.Description != nil || counted.SoldOut || counted.GetStock() != 3 || counted.Revision != 0 || counted.DisplayOrder != 0 || counted.Archived {
 		t.Errorf("counted = %v", counted)
 	}
-	uncounted, err := create(&queryv1.PointsServiceStoreCreateItemRequest{Name: "Poster", Description: ptr(" A3 "), Price: 0, SoldOut: true, DisplayOrder: ptr(int32(2))})
+	uncounted, err := create(&queryv1.PointsServiceStoreCreateItemRequest{Name: "Poster", Description: new(" A3 "), Price: 0, SoldOut: true, DisplayOrder: new(int32(2))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func TestUpdateItemIsGuardedByTheRevisionTheFormWasOpenedAt(t *testing.T) {
 	}
 	const stale = "Someone changed Sticker since you opened it. Reload to see their changes, then edit again."
 
-	got, err := update(&queryv1.PointsServiceStoreUpdateItemRequest{Revision: 0, Price: ptr(int32(40)), Description: ptr(" Glossy ")})
+	got, err := update(&queryv1.PointsServiceStoreUpdateItemRequest{Revision: 0, Price: new(int32(40)), Description: new(" Glossy ")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +151,7 @@ func TestUpdateItemIsGuardedByTheRevisionTheFormWasOpenedAt(t *testing.T) {
 	}
 
 	// A form opened before that save is stale.
-	_, err = update(&queryv1.PointsServiceStoreUpdateItemRequest{Revision: 0, Price: ptr(int32(50))})
+	_, err = update(&queryv1.PointsServiceStoreUpdateItemRequest{Revision: 0, Price: new(int32(50))})
 	rpctest.Refused(t, "stale form", err, connect.CodeAlreadyExists, stale)
 
 	// So is one opened before a sale, which would otherwise write its old stock
@@ -167,16 +167,16 @@ func TestUpdateItemIsGuardedByTheRevisionTheFormWasOpenedAt(t *testing.T) {
 
 	// Blank clears the description; a stock count and the uncounted switch both
 	// reach the row; sold-out only means something while nobody is counting.
-	got, err = update(&queryv1.PointsServiceStoreUpdateItemRequest{Revision: 2, Description: ptr(""), SoldOut: ptr(true), Stock: &queryv1.PointsServiceStoreUpdateItemRequest_StockCount{StockCount: 9}})
+	got, err = update(&queryv1.PointsServiceStoreUpdateItemRequest{Revision: 2, Description: new(""), SoldOut: new(true), Stock: &queryv1.PointsServiceStoreUpdateItemRequest_StockCount{StockCount: 9}})
 	if err != nil || got.Description != nil || got.GetStock() != 9 || got.SoldOut || got.Revision != 3 {
 		t.Fatalf("counted = %v, %v", got, err)
 	}
-	got, err = update(&queryv1.PointsServiceStoreUpdateItemRequest{Revision: 3, SoldOut: ptr(true), Stock: &queryv1.PointsServiceStoreUpdateItemRequest_StockUncounted{}})
+	got, err = update(&queryv1.PointsServiceStoreUpdateItemRequest{Revision: 3, SoldOut: new(true), Stock: &queryv1.PointsServiceStoreUpdateItemRequest_StockUncounted{}})
 	if err != nil || got.Stock != nil || !got.SoldOut {
 		t.Fatalf("uncounted = %v, %v", got, err)
 	}
 	// Left out, the switch stays as it was; archiving takes it out of the list.
-	got, err = update(&queryv1.PointsServiceStoreUpdateItemRequest{Revision: 4, Archived: ptr(true), DisplayOrder: ptr(int32(7))})
+	got, err = update(&queryv1.PointsServiceStoreUpdateItemRequest{Revision: 4, Archived: new(true), DisplayOrder: new(int32(7))})
 	if err != nil || !got.SoldOut || !got.Archived || got.DisplayOrder != 7 {
 		t.Fatalf("archived = %v, %v", got, err)
 	}
@@ -184,7 +184,7 @@ func TestUpdateItemIsGuardedByTheRevisionTheFormWasOpenedAt(t *testing.T) {
 	gone := &queryv1.PointsServiceStoreUpdateItemRequest{HackathonId: s.hackathon, ItemId: newUUID(s.rig), Revision: 0}
 	_, err = c.StoreUpdateItem(ctx, connect.NewRequest(gone))
 	rpctest.Refused(t, "unknown item", err, connect.CodeNotFound, "That item is no longer in the store.")
-	_, err = update(&queryv1.PointsServiceStoreUpdateItemRequest{Revision: 5, Name: ptr("  ")})
+	_, err = update(&queryv1.PointsServiceStoreUpdateItemRequest{Revision: 5, Name: new("  ")})
 	if got := violations(err); len(got) != 1 || got[0] != "Give the item a name" {
 		t.Errorf("blank name: %v", got)
 	}
@@ -400,7 +400,7 @@ func TestPurchasesListNewestFirstWithPagingAndWhetherAVoidCouldRestock(t *testin
 		t.Errorf("names = %q, %q", first.GetActorName(), first.ParticipantName)
 	}
 
-	page := list(nil, ptr(int32(2)), ptr(int32(1)))
+	page := list(nil, new(int32(2)), new(int32(1)))
 	if page.Matching != 4 || len(page.Purchases) != 2 || page.Purchases[0].Id != ids[2] || page.Purchases[1].Id != ids[1] {
 		t.Errorf("page = %v", page)
 	}

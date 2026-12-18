@@ -677,14 +677,14 @@ func TestGetEventAttendeesListsNewestFirstWithTheTotal(t *testing.T) {
 	if got := all.Attendees[0]; got.ParticipantId != ids[2] || got.Participant.FirstName == nil || *got.Participant.FirstName != "Edsger" || got.Participant.User.GetName() != "User EdsgerPerson" || got.Method == nil || *got.Method != "scan" {
 		t.Errorf("newest = %v", got)
 	}
-	page := list(ptr(int32(1)), ptr(int32(1)))
+	page := list(new(int32(1)), new(int32(1)))
 	if page.Matching != 3 || len(page.Attendees) != 1 || page.Attendees[0].ParticipantId != ids[1] {
 		t.Errorf("page = %v", page)
 	}
 
 	_, err := r.as(admin).GetEventAttendees(t.Context(), connect.NewRequest(&queryv1.HackathonCheckInServiceGetEventAttendeesRequest{HackathonId: r.other, EventId: ev}))
 	refused(t, "other edition", err, connect.CodeNotFound, "Event not found.")
-	_, err = r.as(admin).GetEventAttendees(t.Context(), connect.NewRequest(&queryv1.HackathonCheckInServiceGetEventAttendeesRequest{HackathonId: r.hackathon, EventId: ev, Limit: ptr(int32(201))}))
+	_, err = r.as(admin).GetEventAttendees(t.Context(), connect.NewRequest(&queryv1.HackathonCheckInServiceGetEventAttendeesRequest{HackathonId: r.hackathon, EventId: ev, Limit: new(int32(201))}))
 	refusedCode(t, "limit over 200", err, connect.CodeInvalidArgument)
 }
 

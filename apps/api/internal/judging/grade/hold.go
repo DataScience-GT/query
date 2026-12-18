@@ -1,5 +1,7 @@
 package grade
 
+import "slices"
+
 import "time"
 
 // Each project is graded once per (root) challenge, by one judge. Pure: the desk
@@ -58,10 +60,8 @@ func (d Draft) Holds(now time.Time) bool {
 // until a time (judging.ReservedUntil); it only shows on a project nobody has graded
 // or holds.
 func StateOf(judgeID string, evaluators []string, drafts []Draft, now time.Time, reserved bool) GradingState {
-	for _, evaluator := range evaluators {
-		if evaluator == judgeID {
-			return StateMine
-		}
+	if slices.Contains(evaluators, judgeID) {
+		return StateMine
 	}
 	if len(evaluators) > 0 {
 		return StateGraded

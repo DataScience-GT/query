@@ -96,10 +96,10 @@ func newScoringWorld(t *testing.T) *scoringWorld {
 	for _, e := range w.Entries {
 		var deleted, ineligible *time.Time
 		if e.Deleted {
-			deleted = ptr(time.Now())
+			deleted = new(time.Now())
 		}
 		if e.Ineligible {
-			ineligible = ptr(time.Now())
+			ineligible = new(time.Now())
 		}
 		r.exec(`INSERT INTO judging_entry (id, hackathon_id, source, title, demo_links, technologies, universities, prize_categories, participant_count, deleted_at, prize_ineligible_at)
 			VALUES ($1, $2, 'devpost', $3, '{}', '{}', '{}', '{}', 1, $4, $5)`, e.ID, w.h, e.Title, deleted, ineligible)

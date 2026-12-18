@@ -8,7 +8,7 @@ import {
   usePortalContext,
   useReadOnly,
 } from "@/lib/use-portal-context";
-import { UserPlus, Copy, ChevronDown } from "lucide-react";
+import { UserPlus, Copy, ChevronDown, Download } from "lucide-react";
 import { Alert } from "@query/ui/Alert";
 import {
   btnDanger,
@@ -31,10 +31,16 @@ import {
   createConnectQueryKey,
 } from "@connectrpc/connect-query";
 import { JudgeService } from "@query/contract/gen/query/v1/judge_pb";
-import type { JudgeServiceListedJudge } from "@query/contract/gen/query/v1/judge_pb";
+import type {
+  JudgeServiceAssignment,
+  JudgeServiceListedJudge,
+} from "@query/contract/gen/query/v1/judge_pb";
 import { useQueryClient } from "@tanstack/react-query";
 import { errorText } from "@/lib/rpc/errors";
 import { toDate } from "@/lib/rpc/time";
+import type { DateLike } from "@/lib/rpc/time";
+import { csvCell } from "@/lib/csv";
+import { downloadBlob } from "@/components/admin/download-blob";
 
 type StatusFilter = "all" | "waiting" | "approved" | "unanswered";
 
@@ -59,6 +65,54 @@ type JudgeDetailsProps = {
   onSetAttendance: (value: boolean | null) => void;
   attendanceLocked: boolean;
 };
+
+const iso = (value: DateLike | undefined) =>
+  value ? toDate(value).toISOString() : "";
+
+// Header and cell side by side, so a column cannot drift from its label.
+const CSV_COLUMNS: [
+  string,
+  (judge: JudgeServiceListedJudge, application?: JudgeServiceAssignment) => unknown,
+][] = [
+  ["Name", (j) => j.user?.name || j.name],
+  ["Email", (j) => j.user?.email ?? j.email],
+  ["Status", (j) => (j.isActive ? "Approved" : "Waiting")],
+  ["Checked in", (j) => iso(j.checkedInAt)],
+  ["Preferred track", (_, a) => a?.track],
+  ["Lead judge", (_, a) => (a?.isLead ? "Yes" : "No")],
+  [
+    "Attends in person",
+    (j) =>
+      j.canAttendInPerson == null
+        ? "Not asked"
+        : j.canAttendInPerson
+          ? "Yes"
+          : "No",
+  ],
+  ["Phone", (j) => j.phone],
+  ["Company", (j) => j.company],
+  ["Title", (j) => j.title],
+  ["Expertise", (j) => j.specialty],
+  ["LinkedIn", (j) => j.linkedinUrl],
+  ["GitHub", (j) => j.githubUrl],
+  ["Previous judging experience", (j) => j.previousExperience],
+  ["Why they want to judge", (j) => j.whyJudge],
+  ["Dietary restrictions", (j) => j.dietaryRestrictions.join(", ")],
+  ["Shirt size", (j) => j.shirtSize],
+  ["Applied", (j) => iso(j.createdAt)],
+];
+
+function judgesCsv(judges: JudgeServiceListedJudge[], hackathonId: string) {
+  const rows = judges.map((judge) => {
+    const application = judge.assignments.find(
+      (a) => a.hackathon?.id === hackathonId,
+    );
+    return CSV_COLUMNS.map(([, cell]) => cell(judge, application));
+  });
+  return [CSV_COLUMNS.map(([label]) => label), ...rows]
+    .map((row) => row.map(csvCell).join(","))
+    .join("\n");
+}
 
 const safeHref = (value: string) =>
   /^https?:\/\//i.test(value) ? value : null;
@@ -161,7 +215,13 @@ function JudgeDetails({
  * judge by email and removing one. Running judging itself (rooms, schedule,
  * results) is on /admin/judging.
  */
-export function JudgesTab({ hackathonId }: { hackathonId: string }) {
+export function JudgesTab({
+  hackathonId,
+  hackathonName,
+}: {
+  hackathonId: string;
+  hackathonName: string;
+}) {
   const queryClient = useQueryClient();
   const readOnly = useReadOnly();
   const { data: portalContext } = usePortalContext();
@@ -285,6 +345,22 @@ export function JudgesTab({ hackathonId }: { hackathonId: string }) {
           <Link href={`/admin/judging/${hackathonId}`} className={textLink}>
             Run judging
           </Link>
+          <button
+            type="button"
+            disabled={shown.length === 0}
+            onClick={() =>
+              downloadBlob(
+                new Blob([judgesCsv(shown, hackathonId)], {
+                  type: "text/csv;charset=utf-8;",
+                }),
+                `${hackathonName.replace(/[^a-z0-9]/gi, "_").toLowerCase()}_judges.csv`,
+              )
+            }
+            className={btnSecondary}
+          >
+            <Download size={16} strokeWidth={1.75} aria-hidden="true" /> Export
+            CSV
+          </button>
           <button
             type="button"
             onClick={() => setShowAddForm(!showAddForm)}

@@ -31,11 +31,11 @@ func TestAnnouncements(t *testing.T) {
 	}
 
 	t.Run("sets the message for everyone and then a room's, which keep apart", func(t *testing.T) {
-		all, err := set(&queryv1.JudgingAdminServiceSetAnnouncementRequest{Message: "  Lunch is\nat noon  ", IsUrgent: ptr(true)})
+		all, err := set(&queryv1.JudgingAdminServiceSetAnnouncementRequest{Message: "  Lunch is\nat noon  ", IsUrgent: new(true)})
 		if err != nil || all.Message != "Lunch is\nat noon" || all.RoomId != nil || !all.IncludeGuests || !all.IsUrgent || all.CreatedById == nil || *all.CreatedById != "organizer" {
 			t.Fatalf("all = %v, %v", all, err)
 		}
-		if _, err := set(&queryv1.JudgingAdminServiceSetAnnouncementRequest{RoomId: &room.Id, Message: "Room 1 is closing", IncludeGuests: ptr(false)}); err != nil {
+		if _, err := set(&queryv1.JudgingAdminServiceSetAnnouncementRequest{RoomId: &room.Id, Message: "Room 1 is closing", IncludeGuests: new(false)}); err != nil {
 			t.Fatal(err)
 		}
 		items := list()

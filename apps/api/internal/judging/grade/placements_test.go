@@ -38,7 +38,7 @@ func tree(challenges ...[3]string) []dbq.JudgingChallenge {
 	for i, c := range challenges {
 		out[i] = dbq.JudgingChallenge{ID: c[0], Label: c[1]}
 		if c[2] != "" {
-			out[i].ParentID = ptr(c[2])
+			out[i].ParentID = new(c[2])
 		}
 	}
 	return out

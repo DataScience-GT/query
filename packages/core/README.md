@@ -2,15 +2,11 @@
 
 The values every Data Science at Georgia Tech workspace shares: where the site lives, who the organisation is, and the time units and zone the portal reasons in. Zero runtime dependencies. ESM only.
 
-In the [query](https://github.com/DataScience-GT/query) monorepo this package is `@query/core`. It is published to GitHub Packages as `@datascience-gt/core`. See [publishing](https://github.com/DataScience-GT/query/blob/main/docs/packages/publishing.md) for how to install it from there.
-
-```sh
-pnpm add @datascience-gt/core
-```
+In the [query](https://github.com/DataScience-GT/query) monorepo this package is `@query/core`.
 
 ## Entries
 
-### `@datascience-gt/core`
+### `@query/core`
 
 Pure data. It touches no Node API, so a browser bundle, an edge runtime or a static site build can import it.
 
@@ -21,15 +17,15 @@ Pure data. It touches no Node API, so a browser bundle, an edge runtime or a sta
 | time | `VENUE_TZ`, `MINUTE`, `HOUR`, `DAY`, `SELF_CHECK_IN_LEAD_MS`, `STATUS_BUCKET_MINUTES`, `STATUS_BUCKET_MS` |
 
 ```ts
-import { ORG_NAME, SITE_ORIGIN, DAY } from "@datascience-gt/core";
+import { ORG_NAME, SITE_ORIGIN, DAY } from "@query/core";
 ```
 
-### `@datascience-gt/core/server`
+### `@query/core/server`
 
 Server only. `siteOrigin()` and `configuredSiteOrigin()` read `process.env.NEXTAUTH_URL` and `AUTH_URL`, so import this entry only from code that runs on a server. Do not import it from a browser bundle.
 
 ```ts
-import { siteOrigin } from "@datascience-gt/core/server";
+import { siteOrigin } from "@query/core/server";
 ```
 
 ## Building

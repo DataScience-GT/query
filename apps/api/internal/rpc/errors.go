@@ -86,8 +86,7 @@ func failures(log io.Writer) connect.UnaryInterceptorFunc {
 					line.Role = &c.caller.Admin.Role
 				}
 			}
-			var p *panicError
-			if errors.As(err, &p) {
+			if p, ok := errors.AsType[*panicError](err); ok {
 				line.Stack = string(p.stack)
 			}
 			logLine(log, line)

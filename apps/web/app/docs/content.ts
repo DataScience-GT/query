@@ -86,7 +86,6 @@ export const TREE = `query/
       app/(portal)/   signed-in routes, admin, judge, API handlers
       app/(auth)/     sign-in and sign-in error pages, without the portal data stack
       app/docs/       this page
-    hacklytics-2026/  static site for the 2026 edition
     hacklytics-2027/  static marketing site for the hackathon
     api/              Go service: Connect RPC, goose migrations, sqlc queries
     cpsat/            judging schedule solver, run by the backend
@@ -222,7 +221,7 @@ export const DESIGN: Row[] = [
   },
   {
     term: "Portal",
-    body: "Liquid-glass CSS and the `LiquidGlass` component in `components/portal`.",
+    body: "Liquid-glass CSS surfaces and shared primitives from `@query/ui`.",
   },
 ];
 

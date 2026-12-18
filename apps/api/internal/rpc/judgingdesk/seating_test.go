@@ -169,8 +169,7 @@ func seatNow(t *testing.T, got *timestamppb.Timestamp) *timestamppb.Timestamp {
 func seatInvalid(t *testing.T, err error, message string) {
 	t.Helper()
 	var messages []string
-	var ce *connect.Error
-	if errors.As(err, &ce) {
+	if ce, ok := errors.AsType[*connect.Error](err); ok {
 		for _, d := range ce.Details() {
 			if v, derr := d.Value(); derr == nil {
 				if vs, ok := v.(*validate.Violations); ok {
@@ -271,7 +270,7 @@ func TestSeatContextForEachKindOfCaller(t *testing.T) {
 	klaus := w.building("Klaus")
 	hall := w.seatRoom(seatRoomRow{challenge: w.general, name: "Hall", kind: "table", building: &klaus})
 	link := w.link(hall)
-	room := &queryv1.JudgingDeskServiceRoom{Id: hall, Name: "Hall", Kind: "table", BuildingName: ptr("Klaus"), ChallengeId: w.general, ChallengeLabel: "General", Mode: "scheduled"}
+	room := &queryv1.JudgingDeskServiceRoom{Id: hall, Name: "Hall", Kind: "table", BuildingName: new("Klaus"), ChallengeId: w.general, ChallengeLabel: "General", Mode: "scheduled"}
 
 	nameless := w.scan(link)
 	waiting := w.arrive(link, "zoe")
@@ -301,17 +300,17 @@ func TestSeatContextForEachKindOfCaller(t *testing.T) {
 		}},
 		{"a member staff have checked in", who{user: ada}, func(r *queryv1.JudgingDeskServiceContextResponse) {
 			r.Kind, r.Admitted, r.Room = "member", true, nil
-			r.CheckIn = &queryv1.JudgingDeskServiceCheckIn{CheckedIn: true, PassId: ptr(w.rosterID(ada))}
+			r.CheckIn = &queryv1.JudgingDeskServiceCheckIn{CheckedIn: true, PassId: new(w.rosterID(ada))}
 			r.Judge = &queryv1.JudgingDeskServiceJudge{Id: adaJudge, DisplayName: "ada"}
 		}},
 		{"a member staff have not checked in", who{user: bea}, func(r *queryv1.JudgingDeskServiceContextResponse) {
 			r.Kind, r.Admitted, r.Room = "member", true, nil
-			r.CheckIn = &queryv1.JudgingDeskServiceCheckIn{PassId: ptr(w.rosterID(bea))}
+			r.CheckIn = &queryv1.JudgingDeskServiceCheckIn{PassId: new(w.rosterID(bea))}
 			r.Judge = &queryv1.JudgingDeskServiceJudge{Id: w.id(`SELECT id FROM judging_judge WHERE user_id = $1`, bea), DisplayName: "bea"}
 		}},
 		{"a member seated in a room", who{user: cy}, func(r *queryv1.JudgingDeskServiceContextResponse) {
 			r.Kind, r.Admitted = "member", true
-			r.CheckIn = &queryv1.JudgingDeskServiceCheckIn{CheckedIn: true, PassId: ptr(w.rosterID(cy))}
+			r.CheckIn = &queryv1.JudgingDeskServiceCheckIn{CheckedIn: true, PassId: new(w.rosterID(cy))}
 			r.Judge = &queryv1.JudgingDeskServiceJudge{Id: cyJudge, DisplayName: "cy"}
 		}},
 		{"staff with no roster row", who{user: sam}, func(r *queryv1.JudgingDeskServiceContextResponse) {
@@ -554,7 +553,7 @@ func TestSeatRooms(t *testing.T) {
 	w.otherRoom()
 	// A room serving a child is judged the way its group is.
 	zedView := &queryv1.JudgingDeskServiceRoom{Id: zed, Name: "Zed", Kind: "room", ChallengeId: w.mlhAPI, ChallengeLabel: "Best Use of API", Mode: "unscheduled"}
-	alphaView := &queryv1.JudgingDeskServiceRoom{Id: alpha, Name: "Alpha", Kind: "table", BuildingName: ptr("Klaus"), ChallengeId: w.acme, ChallengeLabel: "Acme Prize", Mode: "unscheduled"}
+	alphaView := &queryv1.JudgingDeskServiceRoom{Id: alpha, Name: "Alpha", Kind: "table", BuildingName: new("Klaus"), ChallengeId: w.acme, ChallengeLabel: "Acme Prize", Mode: "unscheduled"}
 	betaView := &queryv1.JudgingDeskServiceRoom{Id: beta, Name: "Beta", Kind: "room", ChallengeId: w.general, ChallengeLabel: "General", Mode: "scheduled"}
 	yours := func(rooms ...*queryv1.JudgingDeskServiceRoom) []*queryv1.JudgingDeskServiceRoom {
 		var out []*queryv1.JudgingDeskServiceRoom
@@ -789,7 +788,7 @@ func TestSeatAnnouncements(t *testing.T) {
 			},
 			{
 				Id: w.id(`SELECT id FROM judging_announcement WHERE message = 'Room A'`), Message: "Room A", IsUrgent: true,
-				RoomId: &roomA, RoomName: ptr("Room A"), CreatedAt: timestamppb.New(created["Room A"]),
+				RoomId: &roomA, RoomName: new("Room A"), CreatedAt: timestamppb.New(created["Room A"]),
 			},
 		}})
 	})
@@ -873,7 +872,7 @@ func TestSeatItinerary(t *testing.T) {
 					StartsAt: timestamppb.New(betaStart), DeadlineAt: timestamppb.New(betaDeadline), ChallengeLabel: "General", TakenOver: true,
 				},
 				{
-					Id: alphaAt, EntryId: alpha, ChallengeId: w.general, Title: "Alpha", RoomId: hall, RoomName: "Hall", RoomKind: "room", BuildingName: ptr("Klaus"),
+					Id: alphaAt, EntryId: alpha, ChallengeId: w.general, Title: "Alpha", RoomId: hall, RoomName: "Hall", RoomKind: "room", BuildingName: new("Klaus"),
 					StartsAt: timestamppb.New(alphaStart), DeadlineAt: timestamppb.New(alphaDeadline), ChallengeLabel: "General", Graded: true, InRoom: true,
 				},
 			},

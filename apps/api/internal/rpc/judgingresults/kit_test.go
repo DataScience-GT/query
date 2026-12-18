@@ -190,8 +190,6 @@ func code(err error) connect.Code {
 
 func uuidOf(n int) string { return fmt.Sprintf("%08x-0000-4000-8000-000000000000", n) }
 
-func ptr[T any](v T) *T { return &v }
-
 func writeGolden(t *testing.T, path, got string) {
 	t.Helper()
 	if err := os.WriteFile(path, []byte(got), 0o600); err != nil {

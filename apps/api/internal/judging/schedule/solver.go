@@ -331,7 +331,7 @@ func AamoghCPSolver(in PlanInputs) (SolverResult, error) {
 	}
 
 	if capacity := CapacityProblems(in); len(capacity) > 0 {
-		return SolverResult{PlanResult: PlanResult{Diagnostics: capacity}, Stats: report(lowerBounds(compile(in, false)), nil)}, nil
+		return SolverResult{Diagnostics: capacity, Stats: report(lowerBounds(compile(in, false)), nil)}, nil
 	}
 
 	keys := make([]string, len(in.Tasks))
@@ -376,10 +376,10 @@ func AamoghCPSolver(in PlanInputs) (SolverResult, error) {
 			return SolverResult{}, errors.New("aamoghCPSolver scored its schedule differently from scoreSchedule")
 		}
 		return SolverResult{
-			PlanResult: PlanResult{OK: true, Relaxed: len(check.ReducedBreaks) > 0, Placements: placements, Score: publicScore, ReducedBreaks: check.ReducedBreaks},
-			Stats:      report(bounds, &score),
+			OK: true, Relaxed: len(check.ReducedBreaks) > 0, Placements: placements, Score: publicScore, ReducedBreaks: check.ReducedBreaks,
+			Stats: report(bounds, &score),
 		}, nil
 	}
 
-	return SolverResult{PlanResult: PlanResult{Diagnostics: unplaced}, Stats: report(bounds, nil)}, nil
+	return SolverResult{Diagnostics: unplaced, Stats: report(bounds, nil)}, nil
 }

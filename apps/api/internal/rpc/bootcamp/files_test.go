@@ -542,7 +542,7 @@ func TestZipBody(t *testing.T) {
 
 func TestCanDownload(t *testing.T) {
 	t.Parallel()
-	fall := ptr("2026-fall")
+	fall := new("2026-fall")
 	for _, tc := range []struct {
 		name        string
 		staff       bool

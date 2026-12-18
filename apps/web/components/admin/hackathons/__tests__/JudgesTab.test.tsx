@@ -18,6 +18,11 @@ Object.assign(globalThis, { React });
 const state = vi.hoisted(() => ({
   judges: [] as unknown[],
   setCheckedIn: vi.fn(),
+  downloadBlob: vi.fn(),
+}));
+
+vi.mock("@/components/admin/download-blob", () => ({
+  downloadBlob: state.downloadBlob,
 }));
 
 vi.mock("@/lib/use-portal-context", () => ({
@@ -51,6 +56,7 @@ vi.mock("@tanstack/react-query", async (importOriginal) => ({
 afterEach(() => {
   state.judges = [];
   state.setCheckedIn.mockReset();
+  state.downloadBlob.mockReset();
   vi.unstubAllGlobals();
   document.body.innerHTML = "";
 });
@@ -59,7 +65,7 @@ async function openCopyButton() {
   const container = document.createElement("div");
   document.body.appendChild(container);
   const root = createRoot(container);
-  await act(async () => root.render(<JudgesTab hackathonId="h1" />));
+  await act(async () => root.render(<JudgesTab hackathonId="h1" hackathonName="Hacklytics 2027" />));
   const buttons = () => [...container.querySelectorAll("button")];
   const add = buttons().find((b) => b.textContent?.includes("Add"));
   if (!add) throw new Error("no Add judge button");
@@ -131,7 +137,7 @@ async function renderRoster() {
   const container = document.createElement("div");
   document.body.appendChild(container);
   const root = createRoot(container);
-  await act(async () => root.render(<JudgesTab hackathonId="h1" />));
+  await act(async () => root.render(<JudgesTab hackathonId="h1" hackathonName="Hacklytics 2027" />));
   const button = (text: string) => {
     const found = [...container.querySelectorAll("button")].find(
       (b) => b.textContent?.trim() === text,
@@ -255,5 +261,55 @@ describe("JudgesTab review", () => {
     await act(async () => button("Waiting").click());
     expect(container.textContent).toContain("Waiting Wendy");
     expect(container.textContent).not.toContain("Approved Andy");
+  });
+});
+
+describe("JudgesTab CSV export", () => {
+  it("downloads the judges the filter shows, one row each", async () => {
+    state.judges = [
+      judge({
+        id: "w",
+        name: "Wendy, PhD",
+        email: "wendy@acme.com",
+        company: "=Acme",
+        canAttendInPerson: true,
+        dietaryRestrictions: ["vegan", "nut-free"],
+        assignments: [
+          {
+            hackathon: { id: "h1", name: "H" },
+            track: "Healthcare",
+            isLead: true,
+          },
+        ],
+      }),
+      judge({
+        id: "a",
+        name: "Approved Andy",
+        isActive: true,
+        checkedInAt: at("2026-11-01T14:00:00Z"),
+      }),
+    ];
+    const { button } = await renderRoster();
+
+    await act(async () => button("Waiting").click());
+    await act(async () => button("Export CSV").click());
+
+    expect(state.downloadBlob).toHaveBeenCalledTimes(1);
+    const [blob, fileName] = state.downloadBlob.mock.calls[0] as [Blob, string];
+    expect(fileName).toBe("hacklytics_2027_judges.csv");
+    const [header, ...rows] = (await blob.text()).split("\n");
+    expect(header).toBe(
+      "Name,Email,Status,Checked in,Preferred track,Lead judge,Attends in person,Phone,Company,Title,Expertise,LinkedIn,GitHub,Previous judging experience,Why they want to judge,Dietary restrictions,Shirt size,Applied",
+    );
+    // Only Wendy is waiting. Commas are quoted, and a leading = cannot run as a formula.
+    expect(rows).toEqual([
+      '"Wendy, PhD",wendy@acme.com,Waiting,,Healthcare,Yes,Yes,,\'=Acme,,,,,,,"vegan, nut-free",,2026-11-01T12:00:00.000Z',
+    ]);
+  });
+
+  it("disables the export when no judge is shown", async () => {
+    const { button } = await renderRoster();
+
+    expect(button("Export CSV").disabled).toBe(true);
   });
 });

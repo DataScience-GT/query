@@ -2,7 +2,7 @@
 
 The page shell, navbar, footer, content sections and structural CSS that every Hacklytics event site shares. An edition supplies one config, one theme and its own art.
 
-In the [query](https://github.com/DataScience-GT/query) monorepo this package is `@query/event-kit`. It is published to GitHub Packages as `@datascience-gt/event-kit`. See [publishing](https://github.com/DataScience-GT/query/blob/main/docs/packages/publishing.md) for how to install it from there.
+In the [query](https://github.com/DataScience-GT/query) monorepo this package is `@query/event-kit`.
 
 It ships source, not a build. The components are `.astro` and `.tsx` files and the styles are Tailwind CSS 4, so the consuming Astro site compiles them.
 
@@ -23,13 +23,13 @@ The site also needs Astro's React integration (`@astrojs/react`) for the `.tsx` 
 
 | Import | What |
 | --- | --- |
-| `@datascience-gt/event-kit` | `defineEvent` and the config types |
-| `@datascience-gt/event-kit/components/<File>` | `Layout.astro`, `HomeSections.astro`, `Navbar.astro`, `Footer.astro`, `MlhBadge.astro` and the section components |
-| `@datascience-gt/event-kit/styles.css` | Structural CSS and the Tailwind color tokens. Import it after Tailwind |
+| `@query/event-kit` | `defineEvent` and the config types |
+| `@query/event-kit/components/<File>` | `Layout.astro`, `HomeSections.astro`, `Navbar.astro`, `Footer.astro`, `MlhBadge.astro` and the section components |
+| `@query/event-kit/styles.css` | Structural CSS and the Tailwind color tokens. Import it after Tailwind |
 
 ```css
 @import "tailwindcss";
-@import "@datascience-gt/event-kit/styles.css";
+@import "@query/event-kit/styles.css";
 ```
 
 The site defines the palette custom properties and the two font families the components read. The full contract, the `EventConfig` fields and how an edition is set up are in the [event kit docs](https://github.com/DataScience-GT/query/blob/main/docs/apps/event-kit.md).

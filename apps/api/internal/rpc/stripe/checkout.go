@@ -94,7 +94,7 @@ func (s *Service) CreateCheckoutSession(ctx context.Context, req *connect.Reques
 				ProductData: &stripego.CheckoutSessionCreateLineItemPriceDataProductDataParams{Name: &name, Description: &description},
 				// From the shared pricing module, so this cannot drift from what
 				// CreatePaymentIntent charges or the portal quotes.
-				UnitAmount: stripego.Int64(int64(price)),
+				UnitAmount: new(int64(price)),
 			},
 			Quantity: stripego.Int64(1),
 		}},
@@ -138,16 +138,16 @@ func (s *Service) mockCheckout(ctx context.Context, userID string, u user, m *qu
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		err := dbq.New(tx).StripeInsertSessionPayment(ctx, dbq.StripeInsertSessionPaymentParams{
 			StripeSessionID:       sessionID,
-			StripeCustomerID:      ptr("cus_mock_123"),
-			StripePaymentIntentID: ptr("pi_mock_123"),
+			StripeCustomerID:      new("cus_mock_123"),
+			StripePaymentIntentID: new("pi_mock_123"),
 			CustomerEmail:         strings.ToLower(u.email),
-			CustomerName:          ptr(nameOrMember(u)),
+			CustomerName:          new(nameOrMember(u)),
 			AmountTotal:           &price,
-			Currency:              ptr("usd"),
+			Currency:              new("usd"),
 			PaymentStatus:         "paid",
 			LinkedUserID:          &userID,
 			LinkedAt:              &now,
-			Metadata:              ptr(string(metadata)),
+			Metadata:              new(string(metadata)),
 		})
 		if err != nil {
 			return err
@@ -166,8 +166,6 @@ func (s *Service) mockCheckout(ctx context.Context, userID string, u user, m *qu
 	url := m.ReturnUrl + separator + "payment=success&session_id=" + sessionID
 	return connect.NewResponse(&queryv1.StripeServiceCreateCheckoutSessionResponse{Url: &url}), nil
 }
-
-func ptr[T any](v T) *T { return &v }
 
 // cents is an amount Stripe reports as the int32 the column holds. Every caller has
 // checked it against the membership ceiling first.
@@ -250,7 +248,7 @@ func (s *Service) CreatePaymentIntent(ctx context.Context, req *connect.Request[
 		kind = membership.BootcampAddonType
 	}
 	intent, err := client.V1PaymentIntents.Create(ctx, &stripego.PaymentIntentCreateParams{
-		Amount:       stripego.Int64(int64(amount)),
+		Amount:       new(int64(amount)),
 		Currency:     stripego.String("usd"),
 		ReceiptEmail: &u.email,
 		Description:  &description,
@@ -266,7 +264,7 @@ func (s *Service) CreatePaymentIntent(ctx context.Context, req *connect.Request[
 			// what was charged rather than from a client that could claim it.
 			"bootcamp": bootcampFlag(m.Bootcamp),
 		},
-		AutomaticPaymentMethods: &stripego.PaymentIntentCreateAutomaticPaymentMethodsParams{Enabled: stripego.Bool(true)},
+		AutomaticPaymentMethods: &stripego.PaymentIntentCreateAutomaticPaymentMethodsParams{Enabled: new(true)},
 	})
 	if err != nil {
 		securityEvent(ctx, userID, fmt.Sprintf("Stripe PaymentIntent error: %v", err))
@@ -450,12 +448,12 @@ func recordIntent(pi intent, userID string, u user, now time.Time) dbq.StripeRec
 		StripeCustomerID:      &pi.customerID,
 		StripePaymentIntentID: &pi.id,
 		CustomerEmail:         strings.ToLower(email),
-		CustomerName:          ptr(nameOrMember(u)),
-		AmountTotal:           ptr(cents(pi.amount)),
+		CustomerName:          new(nameOrMember(u)),
+		AmountTotal:           new(cents(pi.amount)),
 		Currency:              &pi.currency,
 		LinkedUserID:          &userID,
 		LinkedAt:              &now,
-		Metadata:              ptr(string(metadata)),
+		Metadata:              new(string(metadata)),
 	}
 }
 

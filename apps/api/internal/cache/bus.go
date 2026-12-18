@@ -92,13 +92,11 @@ func (b *bus) publish(pattern string) {
 	if b == nil || !b.link.Live() {
 		return
 	}
-	b.publishing.Add(1)
-	go func() {
-		defer b.publishing.Done()
+	b.publishing.Go(func() {
 		_ = b.link.Do(context.Background(), "cache invalidation publish", func(ctx context.Context) error {
 			return b.link.Redis.Add(ctx, b.stream, streamMaxLen, "n", b.nonce, "p", pattern)
 		})
-	}()
+	})
 }
 
 // ensureFresh polls if the last poll is older than an interval.

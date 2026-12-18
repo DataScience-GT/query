@@ -7,10 +7,6 @@ Long-lived branches:
 - `main` — production. App Hosting and Firebase Hosting deploys fire from here.
 - `dev` — integration. Pushes open (or refresh) an automated PR into `main`.
 
-Feature branches (anything other than `main`, `dev`, or `dependabot/**`) get an automated PR into `dev`. After `main` moves, `sync-main-to-branches.yml` merges `main` into `feature/*`, `fix/*`, `rework/*`, `refactor/*`, and `hackaton/*` when there is no conflict.
-
-Name branches so [labeler](../.github/labeler.yml) can tag the PR: `feature/…`, `fix/…`, `docs/…`, `chore/…`.
-
 Code owners: `.github/CODEOWNERS` assigns `*` to `@aamoghS`.
 
 ## Making changes
@@ -53,7 +49,7 @@ pnpm --filter hacklytics2027 e2e
 
 ## Coding agents
 
-[Conventions](./conventions.md) is the short version of these rules for a coding agent. The repo ships an MCP server for them, registered in `.mcp.json`, that lists workspaces, routes and code symbols from the source and runs `lint`, `typecheck`, `test` and `build`. See [Tooling](./tooling.md#repo-mcp-server).
+[Conventions](./conventions.md) is the short version of these rules for a coding agent.
 
 ## Never commit
 

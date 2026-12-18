@@ -111,11 +111,10 @@ func (s *Service) findMembershipIntents(ctx context.Context, userID string) []in
 	// Scoped by metadata to this user, so it can only recover their own payments.
 	// Stripe's search index lags writes by up to a minute, fine for a backstop. One
 	// page: the first twenty.
-	found := s.cfg.Client.V1PaymentIntents.Search(ctx, &stripego.PaymentIntentSearchParams{SearchParams: stripego.SearchParams{
+	found := s.cfg.Client.V1PaymentIntents.Search(ctx, &stripego.PaymentIntentSearchParams{
 		Query:  fmt.Sprintf("metadata['userId']:'%s' AND status:'succeeded'", userID),
 		Limit:  stripego.Int64(20),
-		Single: true,
-	}})
+		Single: true})
 	if found.Err() != nil {
 		// Search is unavailable on some accounts and versions; a failed backstop must
 		// not break the page that called it.

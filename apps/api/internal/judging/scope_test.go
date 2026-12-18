@@ -24,9 +24,9 @@ func node(id string, parent *string, mode string) dbq.JudgingChallenge {
 var tree = []dbq.JudgingChallenge{
 	node("general", nil, "scheduled"),
 	node("mlh", nil, "unscheduled"),
-	node("mongo", ptr("mlh"), "scheduled"),
-	node("domain", ptr("mlh"), "remote"),
-	node("atlas", ptr("mongo"), "scheduled"),
+	node("mongo", new("mlh"), "scheduled"),
+	node("domain", new("mlh"), "remote"),
+	node("atlas", new("mongo"), "scheduled"),
 	node("online", nil, "remote"),
 }
 
@@ -51,12 +51,12 @@ func TestRootOf(t *testing.T) {
 		}
 	}
 
-	orphan := []dbq.JudgingChallenge{node("a", ptr("gone"), "remote")}
+	orphan := []dbq.JudgingChallenge{node("a", new("gone"), "remote")}
 	if got := rootID(t, orphan, "a"); got != "a" {
 		t.Errorf("a parent that is not in the list counts as no parent: got %s", got)
 	}
 
-	loop := []dbq.JudgingChallenge{node("a", ptr("b"), "scheduled"), node("b", ptr("a"), "scheduled")}
+	loop := []dbq.JudgingChallenge{node("a", new("b"), "scheduled"), node("b", new("a"), "scheduled")}
 	if got := rootID(t, loop, "a"); got != "<nil>" {
 		t.Errorf("parent links that loop: got %s, want nil", got)
 	}

@@ -21,9 +21,7 @@ var update = flag.Bool("update", false, "rewrite the go section of testdata/gold
 
 const secret = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
 
-var base = State{U: "user-1", H: "hack-1", R: ptr(1), T: "invite"}
-
-func ptr[T any](v T) *T { return &v }
+var base = State{U: "user-1", H: "hack-1", R: new(1), T: "invite"}
 
 func TestStateRoundTrips(t *testing.T) {
 	t.Parallel()
@@ -148,10 +146,10 @@ func TestBloomsHaveAStableNumberOneToEight(t *testing.T) {
 	if !slices.Equal(numbers, []int32{1, 2, 3, 4, 5, 6, 7, 8}) {
 		t.Errorf("numbers %v", numbers)
 	}
-	if b := BloomByKey(ptr("tulip")); b == nil || b.Number != 3 {
+	if b := BloomByKey(new("tulip")); b == nil || b.Number != 3 {
 		t.Errorf("tulip is %v", b)
 	}
-	if BloomByKey(nil) != nil || BloomByKey(ptr("kale")) != nil {
+	if BloomByKey(nil) != nil || BloomByKey(new("kale")) != nil {
 		t.Error("an unknown key is a flower")
 	}
 }
@@ -171,7 +169,7 @@ func TestRamadanFlagIsOneOnlyWhenOptedInAndFastingYes(t *testing.T) {
 		optIn   bool
 		fasting *string
 		want    int
-	}{{true, ptr("Yes"), 1}, {true, ptr("No"), 0}, {true, nil, 0}, {false, ptr("Yes"), 0}} {
+	}{{true, new("Yes"), 1}, {true, new("No"), 0}, {true, nil, 0}, {false, new("Yes"), 0}} {
 		if got := ramadanFlag(c.optIn, c.fasting); got != c.want {
 			t.Errorf("%v: got %d", c, got)
 		}
@@ -231,9 +229,9 @@ func TestEachRoleIsHeldIndependentlyAndInAnyCombination(t *testing.T) {
 		"judge":              {with(func(in *rolesInput) { in.judge = true }), Roles{Judge: true}},
 		"staff tier":         {with(func(in *rolesInput) { in.staff = true }), Roles{Volunteer: true}},
 		"approved volunteer": {with(func(in *rolesInput) { in.approvedVolunteer = true }), Roles{Volunteer: true}},
-		"all three": {with(func(in *rolesInput) { in.registration, in.judge, in.staff = ptr("approved"), true, true }),
+		"all three": {with(func(in *rolesInput) { in.registration, in.judge, in.staff = new("approved"), true, true }),
 			Roles{Hacker: true, Judge: true, Volunteer: true}},
-		"pending hacker who judges": {with(func(in *rolesInput) { in.registration, in.judge = ptr("pending"), true }), Roles{Judge: true}},
+		"pending hacker who judges": {with(func(in *rolesInput) { in.registration, in.judge = new("pending"), true }), Roles{Judge: true}},
 	} {
 		if c.got != c.want {
 			t.Errorf("%s: got %+v, want %+v", name, c.got, c.want)
@@ -243,7 +241,7 @@ func TestEachRoleIsHeldIndependentlyAndInAnyCombination(t *testing.T) {
 
 func TestABannedPersonLosesTheHackerRoleAndKeepsJudgeAndVolunteer(t *testing.T) {
 	t.Parallel()
-	got := rolesFor(rolesInput{registration: ptr("approved"), banned: true, judge: true, staff: true, hackathonStatus: "open"})
+	got := rolesFor(rolesInput{registration: new("approved"), banned: true, judge: true, staff: true, hackathonStatus: "open"})
 	if got != (Roles{Judge: true, Volunteer: true}) {
 		t.Errorf("got %+v", got)
 	}
@@ -270,7 +268,7 @@ func TestAnApprovedVolunteerHoldsARoleFromTheAnnouncementUntilTheEditionIsOver(t
 func TestNobodyHoldsARoleInAnEditionThatIsOver(t *testing.T) {
 	t.Parallel()
 	for _, status := range []string{"completed", "cancelled"} {
-		in := rolesInput{registration: ptr("approved"), judge: true, staff: true, approvedVolunteer: true, hackathonStatus: status}
+		in := rolesInput{registration: new("approved"), judge: true, staff: true, approvedVolunteer: true, hackathonStatus: status}
 		if got := rolesFor(in); got != (Roles{}) {
 			t.Errorf("%s: %+v", status, got)
 		}
@@ -512,8 +510,8 @@ func TestGoldenVectorsForTheTypeScriptToRead(t *testing.T) {
 	}
 	var states []goldenState
 	for i, in := range []State{
-		{U: "user-1", H: "8c0e5f7a-0000-4000-8000-000000000001", R: ptr(1), T: "invite"},
-		{U: "user-1", H: "8c0e5f7a-0000-4000-8000-000000000001", R: ptr(0), T: "portal"},
+		{U: "user-1", H: "8c0e5f7a-0000-4000-8000-000000000001", R: new(1), T: "invite"},
+		{U: "user-1", H: "8c0e5f7a-0000-4000-8000-000000000001", R: new(0), T: "portal"},
 		{U: "ünïcode-user", H: "8c0e5f7a-0000-4000-8000-000000000002", T: "portal"},
 	} {
 		// A fixed nonce, so the token is the same every run.

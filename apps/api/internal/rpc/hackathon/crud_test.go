@@ -25,7 +25,7 @@ func TestCreateMakesADraftByDefault(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	got := call(t, r.as(r.staff("admin", "admin")).Create, &queryv1.HackathonServiceCreateRequest{
-		Name: "Hacklytics 2027", Description: proto.String("Premier Data Science Hackathon"), StartDate: at(day), EndDate: at(2 * day),
+		Name: "Hacklytics 2027", Description: new("Premier Data Science Hackathon"), StartDate: at(day), EndDate: at(2 * day),
 	})
 	if got.Name != "Hacklytics 2027" || got.Status != "draft" || !got.IsPublic || got.Id == "" {
 		t.Errorf("got %v", got)
@@ -36,12 +36,12 @@ func TestCreateStoresWhatItWasGivenAndNothingElse(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	in := newEdition("Everything")
-	in.Description, in.Location, in.Rules, in.Theme = proto.String("d"), proto.String("Atlanta"), proto.String("Be kind."), proto.String("Bloom")
+	in.Description, in.Location, in.Rules, in.Theme = new("d"), new("Atlanta"), new("Be kind."), new("Bloom")
 	in.RegistrationDeadline, in.HackingStartTime = at(6*day), at(8*day)
 	in.MaxParticipants = proto.Int32(300)
-	in.WebsiteUrl = proto.String("https://example.com/h")
-	in.Status = proto.String("announced")
-	in.Prizes = &queryv1.HackathonServicePrizes{Items: []*queryv1.HackathonServicePrize{{Place: "1st", Amount: 500}, {Place: "2nd", Amount: 12.5, Description: proto.String("Gift cards")}}}
+	in.WebsiteUrl = new("https://example.com/h")
+	in.Status = new("announced")
+	in.Prizes = &queryv1.HackathonServicePrizes{Items: []*queryv1.HackathonServicePrize{{Place: "1st", Amount: 500}, {Place: "2nd", Amount: 12.5, Description: new("Gift cards")}}}
 	in.Tracks = &queryv1.HackathonServiceTextList{Items: []string{"AI", "Health"}}
 	in.Challenges = &queryv1.HackathonServiceTextList{}
 	got := call(t, r.as(r.staff("admin", "admin")).Create, in)
@@ -117,9 +117,9 @@ func TestCreateChecksTheLengthsAndTheWebsite(t *testing.T) {
 		"fifty-one tracks": func(in *queryv1.HackathonServiceCreateRequest) {
 			in.Tracks = &queryv1.HackathonServiceTextList{Items: make([]string, 51)}
 		},
-		"a status of closed": func(in *queryv1.HackathonServiceCreateRequest) { in.Status = proto.String("closed") },
+		"a status of closed": func(in *queryv1.HackathonServiceCreateRequest) { in.Status = new("closed") },
 		"a website that is not a URL": func(in *queryv1.HackathonServiceCreateRequest) {
-			in.WebsiteUrl = proto.String("not a url")
+			in.WebsiteUrl = new("not a url")
 		},
 	} {
 		in := newEdition("Checked")
@@ -130,13 +130,13 @@ func TestCreateChecksTheLengthsAndTheWebsite(t *testing.T) {
 	}
 	for link, want := range map[string]string{"not a url": "Invalid URL", "data:text/html,x": "Must start with http:// or https://", "ftp://example.com/h": "Must start with http:// or https://"} {
 		in := newEdition("Checked")
-		in.WebsiteUrl = proto.String(link)
+		in.WebsiteUrl = new(link)
 		if got := violationsOf(admin.Create(t.Context(), connect.NewRequest(in))); len(got) != 1 || got[0] != want {
 			t.Errorf("website %q: %v", link, got)
 		}
 	}
 	h := r.edition("site", "open", day)
-	_, err := admin.Update(t.Context(), connect.NewRequest(&queryv1.HackathonServiceUpdateRequest{Id: h, WebsiteUrl: proto.String("data:text/html,x")}))
+	_, err := admin.Update(t.Context(), connect.NewRequest(&queryv1.HackathonServiceUpdateRequest{Id: h, WebsiteUrl: new("data:text/html,x")}))
 	if got := violations(err); len(got) != 1 || got[0] != "Must start with http:// or https://" {
 		t.Errorf("website on update: %v", got)
 	}
@@ -150,7 +150,7 @@ func TestCreateEvictsTheEditionLists(t *testing.T) {
 	if n := len(call(t, r.as("").List, &queryv1.HackathonServiceListRequest{}).Items); n != 1 {
 		t.Fatalf("%d before", n)
 	}
-	call(t, admin.Create, &queryv1.HackathonServiceCreateRequest{Name: "New", StartDate: at(day), EndDate: at(2 * day), Status: proto.String("open")})
+	call(t, admin.Create, &queryv1.HackathonServiceCreateRequest{Name: "New", StartDate: at(day), EndDate: at(2 * day), Status: new("open")})
 	if n := len(call(t, r.as("").List, &queryv1.HackathonServiceListRequest{}).Items); n != 2 {
 		t.Errorf("%d after: the list was not evicted", n)
 	}
@@ -170,14 +170,14 @@ func TestCreateStoresProseExactlyAsWrittenAndRefusesExecutableMarkup(t *testing.
 		"Scoring is a<b for the tiebreak.",
 	} {
 		in := newEdition("Copy " + description[:12])
-		in.Description = proto.String(description)
+		in.Description = new(description)
 		got := call(t, admin.Create, in)
 		if got.GetDescription() != description {
 			t.Errorf("stored %q as %q", description, got.GetDescription())
 		}
 	}
 	in := newEdition("Markup")
-	in.Description = proto.String("<script>alert(1)</script>Nice event")
+	in.Description = new("<script>alert(1)</script>Nice event")
 	_, err := admin.Create(t.Context(), connect.NewRequest(in))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(strings.ToLower(err.Error()), "not allowed") {
 		t.Errorf("got %v", err)
@@ -192,7 +192,7 @@ func TestUpdateChangesTheFieldsItNamesAndNoOthers(t *testing.T) {
 	r := newRig(t)
 	h := r.edition("upd", "draft", 3*day)
 	r.exec(`UPDATE hackathon SET theme = 'Keep me', description = 'Old' WHERE id = $1`, h)
-	got := call(t, r.as(r.staff("admin", "admin")).Update, &queryv1.HackathonServiceUpdateRequest{Id: h, Name: proto.String("Updated Hackathon Name"), Status: proto.String("open")})
+	got := call(t, r.as(r.staff("admin", "admin")).Update, &queryv1.HackathonServiceUpdateRequest{Id: h, Name: new("Updated Hackathon Name"), Status: new("open")})
 	if got.Name != "Updated Hackathon Name" || got.Status != "open" || got.GetTheme() != "Keep me" || got.GetDescription() != "Old" {
 		t.Errorf("got %v", got)
 	}
@@ -208,7 +208,7 @@ func TestUpdateRefusesAPartialUpdateThatWouldEndTheEditionBeforeItStarts(t *test
 		connect.CodeInvalidArgument, "End date must be after start date")
 	refused(t, "hacking", admin.Update, &queryv1.HackathonServiceUpdateRequest{Id: h, HackingStartTime: at(30 * day)},
 		connect.CodeInvalidArgument, "Hacking start time must be within the event window (between start date and end date)")
-	refused(t, "unknown", admin.Update, &queryv1.HackathonServiceUpdateRequest{Id: unknown, Name: proto.String("x")},
+	refused(t, "unknown", admin.Update, &queryv1.HackathonServiceUpdateRequest{Id: unknown, Name: new("x")},
 		connect.CodeNotFound, "Hackathon not found")
 }
 
@@ -269,7 +269,7 @@ func TestUpdateRefusesToSetAndClearOneField(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	h := r.edition("both", "open", 7*day)
-	_, err := r.as(r.staff("admin", "admin")).Update(t.Context(), connect.NewRequest(&queryv1.HackathonServiceUpdateRequest{Id: h, Rules: proto.String("x"), ClearRules: true}))
+	_, err := r.as(r.staff("admin", "admin")).Update(t.Context(), connect.NewRequest(&queryv1.HackathonServiceUpdateRequest{Id: h, Rules: new("x"), ClearRules: true}))
 	if got := violations(err); len(got) != 1 || got[0] != "A field cannot be set and cleared in one update" {
 		t.Errorf("%v, %v", err, got)
 	}
@@ -280,7 +280,7 @@ func TestUpdateSaysPlainlyWhenTheNameIsTaken(t *testing.T) {
 	r := newRig(t)
 	r.edition("first", "open", day)
 	h := r.edition("second", "open", day)
-	refused(t, "taken", r.as(r.staff("admin", "admin")).Update, &queryv1.HackathonServiceUpdateRequest{Id: h, Name: proto.String("HC first")},
+	refused(t, "taken", r.as(r.staff("admin", "admin")).Update, &queryv1.HackathonServiceUpdateRequest{Id: h, Name: new("HC first")},
 		connect.CodeAlreadyExists, `Another hackathon is already named "HC first". Names are used in admin links, so they have to be distinct.`)
 }
 
@@ -290,7 +290,7 @@ func TestUpdateEvictsTheEditionAndTheLists(t *testing.T) {
 	h := r.edition("evict", "open", day)
 	call(t, r.as("").GetById, &queryv1.HackathonServiceGetByIdRequest{Id: h})
 	call(t, r.as("").List, &queryv1.HackathonServiceListRequest{})
-	call(t, r.as(r.staff("admin", "admin")).Update, &queryv1.HackathonServiceUpdateRequest{Id: h, Location: proto.String("Atlanta")})
+	call(t, r.as(r.staff("admin", "admin")).Update, &queryv1.HackathonServiceUpdateRequest{Id: h, Location: new("Atlanta")})
 	if got := call(t, r.as("").GetById, &queryv1.HackathonServiceGetByIdRequest{Id: h}); got.GetLocation() != "Atlanta" {
 		t.Errorf("the edition was not evicted: %v", got.Location)
 	}
@@ -323,7 +323,7 @@ func TestAnEditionEndingTakesEveryRoleForItBackAtOnce(t *testing.T) {
 			r := newRig(t)
 			h := r.edition("end", "open", day)
 			people := r.editionPeople(h, "end")
-			call(t, r.as(r.staff("organizer", "admin")).Update, &queryv1.HackathonServiceUpdateRequest{Id: h, Status: proto.String(status)})
+			call(t, r.as(r.staff("organizer", "admin")).Update, &queryv1.HackathonServiceUpdateRequest{Id: h, Status: new(status)})
 			for _, account := range people {
 				if got := r.roles(account); got != (domain.Metadata{}) {
 					t.Errorf("%s still holds %v", account, got)
@@ -339,13 +339,13 @@ func TestReopeningAnEditionThatWasEndedByMistakeGivesTheRolesBack(t *testing.T) 
 	h := r.edition("undo", "open", day)
 	people := r.editionPeople(h, "undo")
 	organizer := r.as(r.staff("organizer", "admin"))
-	call(t, organizer.Update, &queryv1.HackathonServiceUpdateRequest{Id: h, Status: proto.String("completed")})
+	call(t, organizer.Update, &queryv1.HackathonServiceUpdateRequest{Id: h, Status: new("completed")})
 	for _, account := range people {
 		if got := r.roles(account); got != (domain.Metadata{}) {
 			t.Fatalf("%s still holds %v", account, got)
 		}
 	}
-	call(t, organizer.Update, &queryv1.HackathonServiceUpdateRequest{Id: h, Status: proto.String("open")})
+	call(t, organizer.Update, &queryv1.HackathonServiceUpdateRequest{Id: h, Status: new("open")})
 	if r.roles("d-undo-h").Accepted != 1 || r.roles("d-undo-j").Judge != 1 || r.roles("d-undo-v").Volunteer != 1 {
 		t.Errorf("not given back: %v %v %v", r.roles("d-undo-h"), r.roles("d-undo-j"), r.roles("d-undo-v"))
 	}
@@ -367,7 +367,7 @@ func TestAnEditionEndingMarksEveryoneLinkedPendingInTheSameChangeAndTwoSweepsZer
 	// With Discord down nothing can be published inline, so what the change itself
 	// marked is all that shows.
 	r.world.Set(func(w *discordtest.World) { w.PutStatus = 500 })
-	call(t, r.as(r.staff("organizer", "admin")).Update, &queryv1.HackathonServiceUpdateRequest{Id: h, Status: proto.String("completed")})
+	call(t, r.as(r.staff("organizer", "admin")).Update, &queryv1.HackathonServiceUpdateRequest{Id: h, Status: new("completed")})
 	r.world.Set(func(w *discordtest.World) { w.PutStatus = 0 })
 	for u := range people {
 		if n := r.count(`SELECT count(*) FROM discord_link WHERE user_id = $1 AND roles_sig IS NULL`, u); n != 1 {
@@ -494,7 +494,7 @@ func TestABugTesterReadsTheStaffListingsButChangesNothing(t *testing.T) {
 	tester := r.as(r.staff("tester", "bug_tester"))
 	call(t, tester.ListAll, &queryv1.HackathonServiceListAllRequest{})
 	call(t, tester.InterestCount, &queryv1.HackathonServiceInterestCountRequest{HackathonId: h})
-	refused(t, "update", tester.Update, &queryv1.HackathonServiceUpdateRequest{Id: h, Name: proto.String("x")}, connect.CodePermissionDenied, "Bug testers have read-only access. Ask an admin to make this change.")
+	refused(t, "update", tester.Update, &queryv1.HackathonServiceUpdateRequest{Id: h, Name: new("x")}, connect.CodePermissionDenied, "Bug testers have read-only access. Ask an admin to make this change.")
 	refused(t, "create", tester.Create, newEdition("QA"), connect.CodePermissionDenied, "Bug testers have read-only access. Ask an admin to make this change.")
 }
 

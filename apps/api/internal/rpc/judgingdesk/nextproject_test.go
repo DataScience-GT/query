@@ -485,7 +485,7 @@ func TestNxtSponsorChallengesBelongToSponsorJudges(t *testing.T) {
 		s := newNxtSponsors(t, nxtSponsorLabel)
 		sponsor, judge := s.ids[nxtSponsorLabel], s.as(s.user)
 
-		if listed := s.projects(judge, sponsor, ptr(false)); listed.Challenge.GetId() != sponsor {
+		if listed := s.projects(judge, sponsor, new(false)); listed.Challenge.GetId() != sponsor {
 			t.Errorf("listed %v", listed)
 		}
 		if got := s.next(judge, sponsor); got.GetEntryId() != s.entry {

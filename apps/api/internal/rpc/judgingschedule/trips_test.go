@@ -17,16 +17,12 @@ import (
 // siblings finish.
 func warmPool(t *testing.T, pool *pgxpool.Pool, n int) {
 	t.Helper()
-	conns := make([]*pgxpool.Conn, n)
-	for i := range conns {
+	for range n {
 		c, err := pool.Acquire(t.Context())
 		if err != nil {
 			t.Fatal(err)
 		}
-		conns[i] = c
-	}
-	for _, c := range conns {
-		c.Release()
+		defer c.Release()
 	}
 }
 

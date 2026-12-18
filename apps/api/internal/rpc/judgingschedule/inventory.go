@@ -321,8 +321,7 @@ func (s *Service) solve(inv *inventory, timing schedule.Timing, judges []schedul
 // organiser to hear, so that stays an error.
 func (s *Service) solveOrNull(inv *inventory, timing schedule.Timing, judges []schedule.JudgeInput) (*solved, error) {
 	made, err := s.solve(inv, timing, judges)
-	var refusal *connect.Error
-	if errors.As(err, &refusal) {
+	if _, ok := errors.AsType[*connect.Error](err); ok {
 		return nil, err
 	}
 	if err != nil {

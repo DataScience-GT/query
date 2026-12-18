@@ -78,10 +78,10 @@ func TestMayGrade(t *testing.T) {
 		}
 	})
 	t.Run("keeps a guest to their own room, and a guest with no room out", func(t *testing.T) {
-		if !guest("x", ptr("s1")).MayGrade("sponsor", "s1") {
+		if !guest("x", new("s1")).MayGrade("sponsor", "s1") {
 			t.Error("a guest grades in their room")
 		}
-		if guest("x", ptr("s1")).MayGrade("sponsor", "s2") {
+		if guest("x", new("s1")).MayGrade("sponsor", "s2") {
 			t.Error("a guest does not grade in another room")
 		}
 		if guest("x", nil).MayGrade("sponsor", "s1") {
@@ -97,7 +97,7 @@ func TestValidateJudgeAssignment(t *testing.T) {
 	}
 
 	t.Run("accepts a judge who keeps every rule, and does not mind presentations left out", func(t *testing.T) {
-		result := check([]JudgeInput{member("m1"), guest("g", ptr("s1"))}, []JudgeAssignment{
+		result := check([]JudgeInput{member("m1"), guest("g", new("s1"))}, []JudgeAssignment{
 			judgeRow("a", "general", "m1"), judgeRow("c", "general", "m1"), judgeRow("a", "sponsor", "g"),
 		})
 		if !result.Valid || len(result.Problems) != 0 {
@@ -108,7 +108,7 @@ func TestValidateJudgeAssignment(t *testing.T) {
 	t.Run("refuses a challenge or a room the judge may not grade", func(t *testing.T) {
 		m1 := member("m1")
 		m1.ChallengeIDs = []string{"general"}
-		problems := check([]JudgeInput{m1, guest("g", ptr("s1"))}, []JudgeAssignment{
+		problems := check([]JudgeInput{m1, guest("g", new("s1"))}, []JudgeAssignment{
 			judgeRow("a", "sponsor", "m1"), judgeRow("a", "general", "g"),
 		}).Problems
 		for _, want := range []string{"Judge m1 may not grade a:sponsor: wrong challenge.", "Judge g may not grade a:general: wrong challenge."} {
@@ -116,7 +116,7 @@ func TestValidateJudgeAssignment(t *testing.T) {
 				t.Errorf("no %q in %q", want, problems)
 			}
 		}
-		wrongRoom := check([]JudgeInput{guest("g", ptr("s1"), "general", "sponsor")}, []JudgeAssignment{judgeRow("a", "general", "g")})
+		wrongRoom := check([]JudgeInput{guest("g", new("s1"), "general", "sponsor")}, []JudgeAssignment{judgeRow("a", "general", "g")})
 		if want := []string{"Judge g may not grade a:general: wrong room."}; !slices.Equal(wrongRoom.Problems, want) {
 			t.Errorf("got %q, want %q", wrongRoom.Problems, want)
 		}
@@ -214,7 +214,7 @@ func TestValidateJudgeAssignment(t *testing.T) {
 func TestScoreJudgeAssignment(t *testing.T) {
 	t.Parallel()
 	// counts what is left out, the loads, the rooms and the parts of the day.
-	judges := []JudgeInput{member("m1"), member("m2"), guest("g", ptr("s1"))}
+	judges := []JudgeInput{member("m1"), member("m2"), guest("g", new("s1"))}
 	m := ScoreJudgeAssignment(judgesPlan, judgesPlacements, judges, []JudgeAssignment{
 		judgeRow("a", "general", "m1"), judgeRow("c", "general", "m1"), judgeRow("b", "general", "m2"),
 		judgeRow("a", "sponsor", "g"), judgeRow("b", "sponsor", "m2"),
@@ -244,7 +244,7 @@ func TestAssignJudges(t *testing.T) {
 	}
 
 	t.Run("gives every presentation a judge who may grade it, keeping the rules", func(t *testing.T) {
-		judges := []JudgeInput{member("m1"), member("m2"), guest("g", ptr("s1"))}
+		judges := []JudgeInput{member("m1"), member("m2"), guest("g", new("s1"))}
 		got := AssignJudges(judgesPlan, judgesPlacements, judges, nil)
 		if len(got.Assignment) != len(judgesPlacements) || got.Metrics.Unassigned != 0 {
 			t.Fatalf("got %+v", got)
@@ -253,7 +253,7 @@ func TestAssignJudges(t *testing.T) {
 	})
 
 	t.Run("leaves sponsor presentations to the sponsor's judge while that judge can take them", func(t *testing.T) {
-		judges := []JudgeInput{member("m1"), member("m2"), guest("g", ptr("s1"))}
+		judges := []JudgeInput{member("m1"), member("m2"), guest("g", new("s1"))}
 		got := AssignJudges(judgesPlan, judgesPlacements, judges, nil)
 		var sponsor []string
 		for _, r := range got.Assignment {
@@ -269,7 +269,7 @@ func TestAssignJudges(t *testing.T) {
 	t.Run("asks a table judge to cover the sponsor when no sponsor judge can", func(t *testing.T) {
 		// Both sponsor presentations at once: the one guest can take only one.
 		clash := []Placement{placed("a", "sponsor", "s1", 6), placed("b", "sponsor", "s1", 7), placed("a", "general", "g1", 0)}
-		got := AssignJudges(judgesPlan, clash, []JudgeInput{member("m1"), guest("g", ptr("s1"))}, nil)
+		got := AssignJudges(judgesPlan, clash, []JudgeInput{member("m1"), guest("g", new("s1"))}, nil)
 		// Back to back in one room needs no break: the guest takes both.
 		guests := 0
 		for _, r := range got.Assignment {
@@ -284,7 +284,7 @@ func TestAssignJudges(t *testing.T) {
 		together := []Placement{placed("a", "sponsor", "s1", 6), placed("b", "sponsor", "s2", 6)}
 		withTwoRooms := judgesPlan
 		withTwoRooms.Rooms = append(slices.Clone(judgesPlan.Rooms), room("s2", "sponsor", "HEC"))
-		result := AssignJudges(withTwoRooms, together, []JudgeInput{member("m1"), guest("g", ptr("s1"))}, nil)
+		result := AssignJudges(withTwoRooms, together, []JudgeInput{member("m1"), guest("g", new("s1"))}, nil)
 		if result.Metrics.Unassigned != 0 || result.Metrics.MemberOnSponsor != 1 {
 			t.Fatalf("metrics %+v", result.Metrics)
 		}
@@ -395,7 +395,7 @@ func TestAssignJudges(t *testing.T) {
 	})
 
 	t.Run("gives the same answer however its inputs are ordered", func(t *testing.T) {
-		judges := []JudgeInput{member("m1"), member("m2"), member("m3"), guest("g", ptr("s1"))}
+		judges := []JudgeInput{member("m1"), member("m2"), member("m3"), guest("g", new("s1"))}
 		first := AssignJudges(judgesPlan, judgesPlacements, judges, nil)
 		reversedSpots := slices.Clone(judgesPlacements)
 		slices.Reverse(reversedSpots)
@@ -446,7 +446,7 @@ func randomCase(seed uint32) (PlanInputs, []Placement, []JudgeInput) {
 	judges := []JudgeInput{
 		{ID: "m1", Kind: judging.KindMember, ChallengeIDs: []string{"c1", "c2"}},
 		{ID: "m2", Kind: judging.KindMember, ChallengeIDs: []string{"c1", "c2"}},
-		{ID: "g4", Kind: judging.KindGuest, ChallengeIDs: []string{"c2"}, RoomID: ptr("r4")},
+		{ID: "g4", Kind: judging.KindGuest, ChallengeIDs: []string{"c2"}, RoomID: new("r4")},
 	}
 	plan := PlanInputs{Rooms: rooms, Slots: slots}
 	for _, p := range spots {
@@ -532,7 +532,7 @@ func TestRoomsJudgesCanStaff(t *testing.T) {
 		check(t, staff(judgesPlan, members(4), nil, 0), "g1", "g2", "s1")
 	})
 	t.Run("never leaves out a sponsor room, or a room a guest staffs", func(t *testing.T) {
-		check(t, staff(judgesPlan, append(members(3), guest("x", ptr("g3"), "general")), nil, 0), "g1", "g3", "s1")
+		check(t, staff(judgesPlan, append(members(3), guest("x", new("g3"), "general")), nil, 0), "g1", "g3", "s1")
 		check(t, staff(judgesPlan, members(1), nil, 0), "g1", "s1")
 	})
 	t.Run("keeps enough tables for every general presentation", func(t *testing.T) {
@@ -546,7 +546,7 @@ func TestRoomsJudgesCanStaff(t *testing.T) {
 		check(t, staff(judgesPlan, members(4), reverse, 0), "g2", "g3", "s1")
 	})
 	t.Run("keeps every room before any member judge is added", func(t *testing.T) {
-		got := RoomsJudgesCanStaff(judgesPlan, []JudgeInput{guest("x", ptr("s1"))}, nil, 0)
+		got := RoomsJudgesCanStaff(judgesPlan, []JudgeInput{guest("x", new("s1"))}, nil, 0)
 		if &got[0] != &judgesPlan.Rooms[0] {
 			t.Error("want the plan's own rooms")
 		}

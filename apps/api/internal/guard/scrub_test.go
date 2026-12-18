@@ -25,9 +25,9 @@ import (
 //	message Wide { int32 f0 = 1; ... int32 f50 = 51; }
 var node, wide = func() (protoreflect.MessageDescriptor, protoreflect.MessageDescriptor) {
 	field := func(name string, n int32, t descriptorpb.FieldDescriptorProto_Type, label descriptorpb.FieldDescriptorProto_Label, typeName string) *descriptorpb.FieldDescriptorProto {
-		f := &descriptorpb.FieldDescriptorProto{Name: proto.String(name), Number: proto.Int32(n), Type: t.Enum(), Label: label.Enum(), JsonName: proto.String(name)}
+		f := &descriptorpb.FieldDescriptorProto{Name: new(name), Number: new(n), Type: t.Enum(), Label: label.Enum(), JsonName: new(name)}
 		if typeName != "" {
-			f.TypeName = proto.String(typeName)
+			f.TypeName = new(typeName)
 		}
 		return f
 	}
@@ -38,21 +38,21 @@ var node, wide = func() (protoreflect.MessageDescriptor, protoreflect.MessageDes
 		wideFields = append(wideFields, field(fmt.Sprintf("f%d", i), int32(i+1), i32, opt, ""))
 	}
 	fd, err := protodesc.NewFile(&descriptorpb.FileDescriptorProto{
-		Name: proto.String("guard/test.proto"), Package: proto.String("guard"), Syntax: proto.String("proto3"),
+		Name: new("guard/test.proto"), Package: new("guard"), Syntax: new("proto3"),
 		MessageType: []*descriptorpb.DescriptorProto{
 			{
-				Name: proto.String("Node"),
+				Name: new("Node"),
 				Field: []*descriptorpb.FieldDescriptorProto{
 					field("text", 1, str, opt, ""), field("items", 2, str, rep, ""), field("named", 3, msg, rep, ".guard.Node.NamedEntry"),
 					field("next", 4, msg, opt, ".guard.Node"), field("num", 5, dbl, opt, ""), field("kids", 6, msg, rep, ".guard.Node"),
 				},
 				NestedType: []*descriptorpb.DescriptorProto{{
-					Name:    proto.String("NamedEntry"),
+					Name:    new("NamedEntry"),
 					Field:   []*descriptorpb.FieldDescriptorProto{field("key", 1, str, opt, ""), field("value", 2, msg, opt, ".guard.Node")},
-					Options: &descriptorpb.MessageOptions{MapEntry: proto.Bool(true)},
+					Options: &descriptorpb.MessageOptions{MapEntry: new(true)},
 				}},
 			},
-			{Name: proto.String("Wide"), Field: wideFields},
+			{Name: new("Wide"), Field: wideFields},
 		},
 	}, nil)
 	if err != nil {

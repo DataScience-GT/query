@@ -55,8 +55,8 @@ func TestCreateEventAddsItToTheScheduleAndDropsTheCachedList(t *testing.T) {
 	r.cache.Set(r.eventsKey(r.other), "stale", time.Hour)
 
 	m := r.newEvent()
-	m.Description = ptr("Wrap up")
-	m.Points = ptr(int32(40))
+	m.Description = new("Wrap up")
+	m.Points = new(int32(40))
 	res, err := r.createEvent(t, admin, m)
 	if err != nil {
 		t.Fatal(err)
@@ -115,8 +115,8 @@ func TestCreateEventRefusals(t *testing.T) {
 		m.EndTime = timestamppb.New(m.StartTime.AsTime().Add(-hour))
 	})
 	bad("ends when it starts", "End time must be after start time", func(m *queryv1.HackathonCheckInServiceCreateEventRequest) { m.EndTime = m.StartTime })
-	bad("negative points", "Points cannot be negative", func(m *queryv1.HackathonCheckInServiceCreateEventRequest) { m.Points = ptr(int32(-1)) })
-	bad("too many points", "Points are capped at 10,000 per event", func(m *queryv1.HackathonCheckInServiceCreateEventRequest) { m.Points = ptr(int32(10_001)) })
+	bad("negative points", "Points cannot be negative", func(m *queryv1.HackathonCheckInServiceCreateEventRequest) { m.Points = new(int32(-1)) })
+	bad("too many points", "Points are capped at 10,000 per event", func(m *queryv1.HackathonCheckInServiceCreateEventRequest) { m.Points = new(int32(10_001)) })
 	bad("unknown type", "", func(m *queryv1.HackathonCheckInServiceCreateEventRequest) { m.Type = "party" })
 	bad("no name", "", func(m *queryv1.HackathonCheckInServiceCreateEventRequest) { m.Name = "" })
 	bad("no start", "", func(m *queryv1.HackathonCheckInServiceCreateEventRequest) { m.StartTime = nil })
@@ -146,7 +146,7 @@ func TestUpdateEventChangesOnlyWhatItIsGiven(t *testing.T) {
 	before := one[time.Time](t, r, `SELECT updated_at FROM hackathon_event WHERE id = $1`, ev)
 	time.Sleep(5 * time.Millisecond)
 
-	res, err := r.updateEvent(t, admin, &queryv1.HackathonCheckInServiceUpdateEventRequest{EventId: ev, Location: ptr("Klaus 2443"), Points: ptr(int32(0))})
+	res, err := r.updateEvent(t, admin, &queryv1.HackathonCheckInServiceUpdateEventRequest{EventId: ev, Location: new("Klaus 2443"), Points: new(int32(0))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +162,7 @@ func TestUpdateEventChangesOnlyWhatItIsGiven(t *testing.T) {
 	// Past check-ins keep the points they were given.
 	pid, _ := r.participant(t, r.hackathon, "checked_in", "Ada", "Lovelace")
 	r.attended(t, ev, pid, time.Now())
-	if _, err := r.updateEvent(t, admin, &queryv1.HackathonCheckInServiceUpdateEventRequest{EventId: ev, Points: ptr(int32(99))}); err != nil {
+	if _, err := r.updateEvent(t, admin, &queryv1.HackathonCheckInServiceUpdateEventRequest{EventId: ev, Points: new(int32(99))}); err != nil {
 		t.Fatal(err)
 	}
 	if got := one[int](t, r, `SELECT points_awarded FROM hackathon_event_attendee WHERE event_id = $1`, ev); got != 5 {
@@ -190,9 +190,9 @@ func TestUpdateEventRefusesAnEditThatInvertsTheSchedule(t *testing.T) {
 		t.Errorf("start = %v", got)
 	}
 
-	_, err = r.updateEvent(t, admin, &queryv1.HackathonCheckInServiceUpdateEventRequest{EventId: "00000000-0000-4000-8000-000000000001", Location: ptr("Klaus 2443")})
+	_, err = r.updateEvent(t, admin, &queryv1.HackathonCheckInServiceUpdateEventRequest{EventId: "00000000-0000-4000-8000-000000000001", Location: new("Klaus 2443")})
 	refused(t, "unknown event", err, connect.CodeNotFound, "Event not found")
-	_, err = r.updateEvent(t, admin, &queryv1.HackathonCheckInServiceUpdateEventRequest{EventId: ev, Points: ptr(int32(-5))})
+	_, err = r.updateEvent(t, admin, &queryv1.HackathonCheckInServiceUpdateEventRequest{EventId: ev, Points: new(int32(-5))})
 	if got := violations(err); len(got) != 1 || got[0] != "Points cannot be negative" {
 		t.Errorf("negative points: %v %v", err, got)
 	}
@@ -204,28 +204,28 @@ func TestSwitchingSelfCheckInOnIssuesTheFirstCodeOnlyOnce(t *testing.T) {
 	admin := r.staff(t, "admin")
 	ev := r.event(t, r.hackathon, "Workshop", "workshop", time.Now().Add(hour), hour, 0)
 
-	res, err := r.updateEvent(t, admin, &queryv1.HackathonCheckInServiceUpdateEventRequest{EventId: ev, SelfCheckIn: ptr(true)})
+	res, err := r.updateEvent(t, admin, &queryv1.HackathonCheckInServiceUpdateEventRequest{EventId: ev, SelfCheckIn: new(true)})
 	if err != nil || res.CheckInCode == nil || !res.SelfCheckIn {
 		t.Fatalf("switch on = %v, %v", res, err)
 	}
 	code := *res.CheckInCode
 
 	// Switching it on again, or editing something else, never replaces the code.
-	again, err := r.updateEvent(t, admin, &queryv1.HackathonCheckInServiceUpdateEventRequest{EventId: ev, SelfCheckIn: ptr(true), Location: ptr("Elsewhere")})
+	again, err := r.updateEvent(t, admin, &queryv1.HackathonCheckInServiceUpdateEventRequest{EventId: ev, SelfCheckIn: new(true), Location: new("Elsewhere")})
 	if err != nil || again.GetCheckInCode() != code {
 		t.Errorf("code after a second update = %v, %v", again, err)
 	}
 	// A code an admin cleared on purpose stays cleared while self check-in stays on.
 	r.exec(t, `UPDATE hackathon_event SET check_in_code = NULL WHERE id = $1`, ev)
-	cleared, err := r.updateEvent(t, admin, &queryv1.HackathonCheckInServiceUpdateEventRequest{EventId: ev, SelfCheckIn: ptr(true)})
+	cleared, err := r.updateEvent(t, admin, &queryv1.HackathonCheckInServiceUpdateEventRequest{EventId: ev, SelfCheckIn: new(true)})
 	if err != nil || cleared.CheckInCode != nil {
 		t.Errorf("a cleared code came back: %v, %v", cleared, err)
 	}
 	// Off and on again is the first on, so the code returns.
-	if _, err := r.updateEvent(t, admin, &queryv1.HackathonCheckInServiceUpdateEventRequest{EventId: ev, SelfCheckIn: ptr(false)}); err != nil {
+	if _, err := r.updateEvent(t, admin, &queryv1.HackathonCheckInServiceUpdateEventRequest{EventId: ev, SelfCheckIn: new(false)}); err != nil {
 		t.Fatal(err)
 	}
-	back, err := r.updateEvent(t, admin, &queryv1.HackathonCheckInServiceUpdateEventRequest{EventId: ev, SelfCheckIn: ptr(true)})
+	back, err := r.updateEvent(t, admin, &queryv1.HackathonCheckInServiceUpdateEventRequest{EventId: ev, SelfCheckIn: new(true)})
 	if err != nil || back.CheckInCode == nil {
 		t.Errorf("off and on: %v, %v", back, err)
 	}
@@ -355,7 +355,7 @@ func TestGetEventsIsCachedAndEvictedByAWrite(t *testing.T) {
 	if !r.cached(r.eventsKey(r.hackathon)) {
 		t.Error("the schedule is not under hackathon:<id>:events")
 	}
-	if _, err := r.updateEvent(t, admin, &queryv1.HackathonCheckInServiceUpdateEventRequest{EventId: ev, Location: ptr("Atrium")}); err != nil {
+	if _, err := r.updateEvent(t, admin, &queryv1.HackathonCheckInServiceUpdateEventRequest{EventId: ev, Location: new("Atrium")}); err != nil {
 		t.Fatal(err)
 	}
 	if got := list(); got[0].Name != "Renamed" || got[0].Location != "Atrium" {

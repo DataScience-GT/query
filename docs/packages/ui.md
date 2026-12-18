@@ -13,7 +13,7 @@ Hacklytics has its own theme and does not use it. Mainweb also uses local `compo
 | `src/portal.css` | `@query/ui/portal.css` | Portal tokens (`:root`/`.dark`/`.light` variables), token utilities such as `.text-accent`, `.liquid-glass` surfaces |
 | `src/<Name>.tsx` | `@query/ui/<Name>` | One primitive per file, no barrel |
 
-Primitives: `Alert`, `Checkbox`, `ConfirmDialog`, `EmailLimitDialog`, `EmptyState`, `FormChipSelect`, `FormInput`, `FormTextarea`, `LiquidGlass`, `Modal`, `SearchableSelect`, `Skeleton`, `Spinner`, `StatTile`, `StepProgress`, `Switch`.
+Primitives: `Alert`, `Checkbox`, `ConfirmDialog`, `EmailLimitDialog`, `EmptyState`, `FormChipSelect`, `FormInput`, `FormTextarea`, `Modal`, `SearchableSelect`, `Skeleton`, `Spinner`, `StatTile`, `StepProgress`, `Switch`.
 
 Mainweb imports `theme.css` from `app/globals.css` and `portal.css` from `app/(portal)/layout.tsx` and `app/(auth)/layout.tsx`. What stays in mainweb is the site-specific CSS (`app/(portal)/liquid-glass.css`: reset, scrollbars, light overrides, the `/hacklytics` theme) and domain wrappers that map the types in `lib/db-constants.ts` to labels.
 

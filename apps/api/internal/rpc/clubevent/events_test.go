@@ -65,8 +65,8 @@ func TestListKeepsTheBootcampRoomOutOfThePublicList(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	term := "2026-fall"
-	r.event(t, seed{title: "Bootcamp week 3", location: ptr("Klaus 2443"), week: ptr(3), term: &term, bootcampOnly: true})
-	r.event(t, seed{title: "Club night", location: ptr("Student Center")})
+	r.event(t, seed{title: "Bootcamp week 3", location: new("Klaus 2443"), week: new(3), term: &term, bootcampOnly: true})
+	r.event(t, seed{title: "Club night", location: new("Student Center")})
 
 	items := list(t, r, "")
 	if got := byTitle(items, "Bootcamp week 3"); got == nil || got.Location != nil || got.GetKind() != "bootcamp" || got.GetBootcampWeek() != 3 {
@@ -274,7 +274,7 @@ func TestAttendeesPagesTheRosterAndCountsAll(t *testing.T) {
 		return res.Msg
 	}
 
-	page := attendees(&queryv1.ClubEventServiceAttendeesRequest{Limit: ptr(int32(2)), Offset: ptr(int32(1))})
+	page := attendees(&queryv1.ClubEventServiceAttendeesRequest{Limit: new(int32(2)), Offset: new(int32(1))})
 	if page.Matching != 5 || len(page.Attendees) != 2 || page.Attendees[0].UserId != "u1" || page.Attendees[1].UserId != "u2" || page.Attendees[0].User.GetEmail() != "u1@gatech.edu" {
 		t.Errorf("page %v", page)
 	}
@@ -282,10 +282,10 @@ func TestAttendeesPagesTheRosterAndCountsAll(t *testing.T) {
 	if all := attendees(&queryv1.ClubEventServiceAttendeesRequest{}); len(all.Attendees) != 5 || all.Matching != 5 {
 		t.Errorf("default page %v", all)
 	}
-	if past := attendees(&queryv1.ClubEventServiceAttendeesRequest{Offset: ptr(int32(9))}); len(past.Attendees) != 0 || past.Matching != 5 {
+	if past := attendees(&queryv1.ClubEventServiceAttendeesRequest{Offset: new(int32(9))}); len(past.Attendees) != 0 || past.Matching != 5 {
 		t.Errorf("past the end %v", past)
 	}
-	for _, bad := range []*queryv1.ClubEventServiceAttendeesRequest{{EventId: id, Limit: ptr(int32(0))}, {EventId: id, Limit: ptr(int32(201))}, {EventId: id, Offset: ptr(int32(-1))}} {
+	for _, bad := range []*queryv1.ClubEventServiceAttendeesRequest{{EventId: id, Limit: new(int32(0))}, {EventId: id, Limit: new(int32(201))}, {EventId: id, Offset: new(int32(-1))}} {
 		if _, err := r.as("volunteer_user").Attendees(t.Context(), connect.NewRequest(bad)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("%v: got %v, want invalid_argument", bad, err)
 		}
@@ -297,7 +297,7 @@ func TestMyEventsAreTheCallersOwnNewestFirstWithTheEvent(t *testing.T) {
 	r := newRig(t)
 	r.user(t, "member_user")
 	r.user(t, "other_user")
-	_, first := r.event(t, seed{title: "first", location: ptr("Klaus")})
+	_, first := r.event(t, seed{title: "first", location: new("Klaus")})
 	_, second := r.event(t, seed{title: "second"})
 	_, third := r.event(t, seed{title: "third"})
 	for _, qr := range []string{first, second} {
@@ -376,7 +376,7 @@ func TestCheckInRoundTrips(t *testing.T) {
 	t.Logf("uncapped check-in: %d round trips", trips())
 
 	r.user(t, "second_user")
-	_, capped := r.event(t, seed{title: "capped", cap: ptr(10)})
+	_, capped := r.event(t, seed{title: "capped", cap: new(10)})
 	ctx, trips = testdb.CountQueries(t.Context())
 	if reply := r.call(ctx, t, "/query.v1.ClubEventService/CheckIn", "second_user", fmt.Sprintf(`{"qrCode":%q}`, capped)); reply.Code != 200 {
 		t.Fatalf("status %d: %s", reply.Code, reply.Body)
@@ -394,7 +394,7 @@ func TestCreateReturnsTheFullRowWithItsCode(t *testing.T) {
 	r.admin(t, "tester", "bug_tester")
 	date := timestamppb.New(time.Now())
 
-	res, err := r.as("admin_user").Create(t.Context(), connect.NewRequest(&queryv1.ClubEventServiceCreateRequest{Title: "General Meeting", EventDate: date, Description: ptr("Weekly"), Location: ptr("Klaus")}))
+	res, err := r.as("admin_user").Create(t.Context(), connect.NewRequest(&queryv1.ClubEventServiceCreateRequest{Title: "General Meeting", EventDate: date, Description: new("Weekly"), Location: new("Klaus")}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -410,8 +410,8 @@ func TestCreateReturnsTheFullRowWithItsCode(t *testing.T) {
 		"no title":      {EventDate: date},
 		"long title":    {Title: string(make([]byte, 201)), EventDate: date},
 		"no date":       {Title: "x"},
-		"week 53":       {Title: "x", EventDate: date, BootcampWeek: ptr(int32(53))},
-		"zero capacity": {Title: "x", EventDate: date, MaxCheckIns: ptr(int32(0))},
+		"week 53":       {Title: "x", EventDate: date, BootcampWeek: new(int32(53))},
+		"zero capacity": {Title: "x", EventDate: date, MaxCheckIns: new(int32(0))},
 	} {
 		if _, err := r.as("admin_user").Create(t.Context(), connect.NewRequest(req)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s: got %v, want invalid_argument", name, err)
@@ -427,7 +427,7 @@ func TestUpdateCorrectsATitleWithoutTouchingTheQRCodeOrTheCheckIns(t *testing.T)
 	r := newRig(t)
 	r.admin(t, "admin_user", "admin")
 	r.user(t, "member_user")
-	id, qr := r.event(t, seed{title: "General Meeting", cap: ptr(20), location: ptr("Klaus")})
+	id, qr := r.event(t, seed{title: "General Meeting", cap: new(20), location: new("Klaus")})
 	if _, err := checkIn(t, r, "member_user", qr); err != nil {
 		t.Fatal(err)
 	}
@@ -436,7 +436,7 @@ func TestUpdateCorrectsATitleWithoutTouchingTheQRCodeOrTheCheckIns(t *testing.T)
 		t.Fatal(err)
 	}
 
-	res, err := r.as("admin_user").Update(t.Context(), connect.NewRequest(&queryv1.ClubEventServiceUpdateRequest{EventId: id, Title: ptr("General Meeting #2")}))
+	res, err := r.as("admin_user").Update(t.Context(), connect.NewRequest(&queryv1.ClubEventServiceUpdateRequest{EventId: id, Title: new("General Meeting #2")}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -483,7 +483,7 @@ func TestUpdateClearsAndSetsTheOptionalFields(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	r.admin(t, "admin_user", "admin")
-	id, _ := r.event(t, seed{location: ptr("Klaus")})
+	id, _ := r.event(t, seed{location: new("Klaus")})
 	r.exec(t, `UPDATE event SET description = 'Weekly' WHERE id = $1`, id)
 	update := func(req *queryv1.ClubEventServiceUpdateRequest) *queryv1.ClubEventServiceEvent {
 		req.EventId = id
@@ -495,14 +495,14 @@ func TestUpdateClearsAndSetsTheOptionalFields(t *testing.T) {
 	}
 
 	// A field left out stays; an empty one clears.
-	if e := update(&queryv1.ClubEventServiceUpdateRequest{Description: ptr("")}); e.Description != nil || e.GetLocation() != "Klaus" {
+	if e := update(&queryv1.ClubEventServiceUpdateRequest{Description: new("")}); e.Description != nil || e.GetLocation() != "Klaus" {
 		t.Errorf("cleared description: %v", e)
 	}
-	if e := update(&queryv1.ClubEventServiceUpdateRequest{Location: ptr("")}); e.Location != nil {
+	if e := update(&queryv1.ClubEventServiceUpdateRequest{Location: new("")}); e.Location != nil {
 		t.Errorf("cleared location: %v", e)
 	}
 	when := time.Date(2031, 3, 4, 5, 6, 7, 0, time.UTC)
-	if e := update(&queryv1.ClubEventServiceUpdateRequest{EventDate: timestamppb.New(when), BootcampOnly: ptr(true), Description: ptr("Moved")}); !e.EventDate.AsTime().Equal(when) || !e.BootcampOnly || e.GetDescription() != "Moved" {
+	if e := update(&queryv1.ClubEventServiceUpdateRequest{EventDate: timestamppb.New(when), BootcampOnly: new(true), Description: new("Moved")}); !e.EventDate.AsTime().Equal(when) || !e.BootcampOnly || e.GetDescription() != "Moved" {
 		t.Errorf("moved: %v", e)
 	}
 }
@@ -538,7 +538,7 @@ func TestUpdateKeepsTheTermWithTheWeek(t *testing.T) {
 	if _, err = update(3); err != nil {
 		t.Fatal(err)
 	}
-	_, err = r.as("admin_user").Update(t.Context(), connect.NewRequest(&queryv1.ClubEventServiceUpdateRequest{EventId: other, BootcampWeek: ptr(int32(3))}))
+	_, err = r.as("admin_user").Update(t.Context(), connect.NewRequest(&queryv1.ClubEventServiceUpdateRequest{EventId: other, BootcampWeek: new(int32(3))}))
 	rpctest.Refused(t, "week taken", err, connect.CodeAlreadyExists, "Week 3 of this bootcamp already has a session.")
 }
 
@@ -549,9 +549,9 @@ func TestUpdateRefusesAMissingEventAndANonStaffCaller(t *testing.T) {
 	r.user(t, "member_user")
 	id, _ := r.event(t, seed{})
 
-	_, err := r.as("admin_user").Update(t.Context(), connect.NewRequest(&queryv1.ClubEventServiceUpdateRequest{EventId: "00000000-0000-4000-8000-000000000001", Title: ptr("x")}))
+	_, err := r.as("admin_user").Update(t.Context(), connect.NewRequest(&queryv1.ClubEventServiceUpdateRequest{EventId: "00000000-0000-4000-8000-000000000001", Title: new("x")}))
 	rpctest.Refused(t, "missing", err, connect.CodeNotFound, "Event not found")
-	_, err = r.as("member_user").Update(t.Context(), connect.NewRequest(&queryv1.ClubEventServiceUpdateRequest{EventId: id, Title: ptr("Nope")}))
+	_, err = r.as("member_user").Update(t.Context(), connect.NewRequest(&queryv1.ClubEventServiceUpdateRequest{EventId: id, Title: new("Nope")}))
 	rpctest.Refused(t, "not staff", err, connect.CodePermissionDenied, "Admin access required")
 	for _, title := range []string{"", string(make([]byte, 201))} {
 		_, err = r.as("admin_user").Update(t.Context(), connect.NewRequest(&queryv1.ClubEventServiceUpdateRequest{EventId: id, Title: &title}))

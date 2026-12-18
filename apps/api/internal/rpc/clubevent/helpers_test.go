@@ -138,8 +138,6 @@ type seed struct {
 	location     *string
 }
 
-func ptr[T any](v T) *T { return &v }
-
 // event inserts s, made by the officer, and returns its id and QR code.
 func (r *rig) event(t *testing.T, s seed) (id, qr string) {
 	t.Helper()

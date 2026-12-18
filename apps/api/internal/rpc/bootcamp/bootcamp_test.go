@@ -73,7 +73,7 @@ func TestAdminWorkshopsShowsADraftThatAMemberDoesNotGet(t *testing.T) {
 	if got := workshops(t, r, "alice"); len(got) != 0 {
 		t.Errorf("the member got %v", got)
 	}
-	got := adminWorkshops(t, r, "admin_user", ptr(thisTerm))
+	got := adminWorkshops(t, r, "admin_user", new(thisTerm))
 	if len(got) != 1 || got[0].Id != draft || got[0].IsPublished {
 		t.Errorf("staff got %v", got)
 	}
@@ -81,10 +81,10 @@ func TestAdminWorkshopsShowsADraftThatAMemberDoesNotGet(t *testing.T) {
 	if got := adminWorkshops(t, r, "admin_user", nil); len(got) != 1 {
 		t.Errorf("default term got %v", got)
 	}
-	if got := adminWorkshops(t, r, "admin_user", ptr("  ")); len(got) != 1 {
+	if got := adminWorkshops(t, r, "admin_user", new("  ")); len(got) != 1 {
 		t.Errorf("blank term got %v", got)
 	}
-	if got := adminWorkshops(t, r, "admin_user", ptr(lastTerm)); len(got) != 0 {
+	if got := adminWorkshops(t, r, "admin_user", new(lastTerm)); len(got) != 0 {
 		t.Errorf("another term got %v", got)
 	}
 	_, err := r.as("alice").AdminWorkshops(t.Context(), connect.NewRequest(&queryv1.BootcampServiceAdminWorkshopsRequest{}))
@@ -130,7 +130,7 @@ func TestCreateWorkshopFilesItUnderTheTermBeingViewed(t *testing.T) {
 	// The past cohort is known, so writing to it is allowed.
 	r.workshop(t, "2025-fall", 5, "Known", true)
 
-	res, err := r.as("admin_user").CreateWorkshop(t.Context(), connect.NewRequest(&queryv1.BootcampServiceCreateWorkshopRequest{Week: 1, Title: "  Python  ", Term: ptr(" 2025-fall ")}))
+	res, err := r.as("admin_user").CreateWorkshop(t.Context(), connect.NewRequest(&queryv1.BootcampServiceCreateWorkshopRequest{Week: 1, Title: "  Python  ", Term: new(" 2025-fall ")}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +149,7 @@ func TestCreateWorkshopRefusesATermNoBootcampRanIn(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	r.admin(t, "admin_user", "admin")
-	_, err := r.as("admin_user").CreateWorkshop(t.Context(), connect.NewRequest(&queryv1.BootcampServiceCreateWorkshopRequest{Week: 1, Title: "Python", Term: ptr("2019-fall")}))
+	_, err := r.as("admin_user").CreateWorkshop(t.Context(), connect.NewRequest(&queryv1.BootcampServiceCreateWorkshopRequest{Week: 1, Title: "Python", Term: new("2019-fall")}))
 	rpctest.Refused(t, "unknown term", err, connect.CodeInvalidArgument, "No bootcamp ran in 2019-fall.")
 	var n int
 	if err := r.pool.QueryRow(t.Context(), `SELECT count(*) FROM bootcamp_workshop`).Scan(&n); err != nil || n != 0 {
@@ -158,7 +158,7 @@ func TestCreateWorkshopRefusesATermNoBootcampRanIn(t *testing.T) {
 
 	// A session counts as the bootcamp having run, even with no workshop row yet.
 	r.session(t, "2019-fall", 1, "Week 1", time.Now().Add(-day))
-	if _, err := r.as("admin_user").CreateWorkshop(t.Context(), connect.NewRequest(&queryv1.BootcampServiceCreateWorkshopRequest{Week: 1, Title: "Python", Term: ptr("2019-fall")})); err != nil {
+	if _, err := r.as("admin_user").CreateWorkshop(t.Context(), connect.NewRequest(&queryv1.BootcampServiceCreateWorkshopRequest{Week: 1, Title: "Python", Term: new("2019-fall")})); err != nil {
 		t.Errorf("a term with a session: %v", err)
 	}
 }
@@ -168,15 +168,15 @@ func TestCreateWorkshopRejectsWhatIsNotARealWorkshop(t *testing.T) {
 	r := newRig(t)
 	r.admin(t, "admin_user", "admin")
 	for name, req := range map[string]*queryv1.BootcampServiceCreateWorkshopRequest{
-		"term that is not a semester": {Week: 1, Title: "Python", Term: ptr("fall-2026")},
+		"term that is not a semester": {Week: 1, Title: "Python", Term: new("fall-2026")},
 		"blank title":                 {Week: 1, Title: "   "},
 		"long title":                  {Week: 1, Title: string(make([]byte, 201))},
 		"week 0":                      {Week: 0, Title: "Python"},
 		"week 53":                     {Week: 53, Title: "Python"},
-		"javascript recording":        {Week: 1, Title: "Python", RecordingUrl: ptr("javascript:alert(1)")},
-		"data recording":              {Week: 1, Title: "Python", RecordingUrl: ptr("data:text/plain,x")},
-		"not a URL":                   {Week: 1, Title: "Python", RecordingUrl: ptr("recording")},
-		"empty recording":             {Week: 1, Title: "Python", RecordingUrl: ptr("")},
+		"javascript recording":        {Week: 1, Title: "Python", RecordingUrl: new("javascript:alert(1)")},
+		"data recording":              {Week: 1, Title: "Python", RecordingUrl: new("data:text/plain,x")},
+		"not a URL":                   {Week: 1, Title: "Python", RecordingUrl: new("recording")},
+		"empty recording":             {Week: 1, Title: "Python", RecordingUrl: new("")},
 	} {
 		_, err := r.as("admin_user").CreateWorkshop(t.Context(), connect.NewRequest(req))
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
@@ -195,7 +195,7 @@ func TestCreateWorkshopNamesTheSchemeRule(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	r.admin(t, "admin_user", "admin")
-	_, err := r.as("admin_user").CreateWorkshop(t.Context(), connect.NewRequest(&queryv1.BootcampServiceCreateWorkshopRequest{Week: 1, Title: "Python", RecordingUrl: ptr("mailto:ada@gatech.edu")}))
+	_, err := r.as("admin_user").CreateWorkshop(t.Context(), connect.NewRequest(&queryv1.BootcampServiceCreateWorkshopRequest{Week: 1, Title: "Python", RecordingUrl: new("mailto:ada@gatech.edu")}))
 	var ce *connect.Error
 	if !asConnect(err, &ce) || len(ce.Details()) == 0 {
 		t.Fatalf("got %v", err)
@@ -203,7 +203,7 @@ func TestCreateWorkshopNamesTheSchemeRule(t *testing.T) {
 	if got := violationMessages(err); !slices.Equal(got, []string{"Recording URL must use http or https"}) {
 		t.Errorf("messages %q", got)
 	}
-	_, err = r.as("admin_user").CreateWorkshop(t.Context(), connect.NewRequest(&queryv1.BootcampServiceCreateWorkshopRequest{Week: 1, Title: "Python", RecordingUrl: ptr("not a url")}))
+	_, err = r.as("admin_user").CreateWorkshop(t.Context(), connect.NewRequest(&queryv1.BootcampServiceCreateWorkshopRequest{Week: 1, Title: "Python", RecordingUrl: new("not a url")}))
 	if got := violationMessages(err); !slices.Equal(got, []string{"Invalid URL", "Recording URL must use http or https"}) {
 		t.Errorf("messages for a string that is no URL: %q", got)
 	}
@@ -213,7 +213,7 @@ func TestCreateWorkshopAllowsAWebRecording(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	r.admin(t, "admin_user", "admin")
-	res, err := r.as("admin_user").CreateWorkshop(t.Context(), connect.NewRequest(&queryv1.BootcampServiceCreateWorkshopRequest{Week: 1, Title: "Python", RecordingUrl: ptr(" https://example.com/recording ")}))
+	res, err := r.as("admin_user").CreateWorkshop(t.Context(), connect.NewRequest(&queryv1.BootcampServiceCreateWorkshopRequest{Week: 1, Title: "Python", RecordingUrl: new(" https://example.com/recording ")}))
 	if err != nil || res.Msg.Workshop.GetRecordingUrl() != "https://example.com/recording" {
 		t.Errorf("got %v, %v", res, err)
 	}
@@ -233,25 +233,25 @@ func TestUpdateWorkshopRenamesAndSetsOrClearsTheRecording(t *testing.T) {
 		return res.Msg.Workshop, nil
 	}
 
-	w, err := update(&queryv1.BootcampServiceUpdateWorkshopRequest{Title: ptr(" Python 2 "), RecordingUrl: ptr("https://example.com/r")})
+	w, err := update(&queryv1.BootcampServiceUpdateWorkshopRequest{Title: new(" Python 2 "), RecordingUrl: new("https://example.com/r")})
 	if err != nil || w.Title != "Python 2" || w.GetRecordingUrl() != "https://example.com/r" || w.Week != 1 {
 		t.Fatalf("got %v, %v", w, err)
 	}
 	// A field left out stays.
-	if w, err = update(&queryv1.BootcampServiceUpdateWorkshopRequest{Title: ptr("Python 3")}); err != nil || w.GetRecordingUrl() != "https://example.com/r" {
+	if w, err = update(&queryv1.BootcampServiceUpdateWorkshopRequest{Title: new("Python 3")}); err != nil || w.GetRecordingUrl() != "https://example.com/r" {
 		t.Errorf("title only: %v, %v", w, err)
 	}
 	// An empty recording clears it.
-	if w, err = update(&queryv1.BootcampServiceUpdateWorkshopRequest{RecordingUrl: ptr("")}); err != nil || w.RecordingUrl != nil || w.Title != "Python 3" {
+	if w, err = update(&queryv1.BootcampServiceUpdateWorkshopRequest{RecordingUrl: new("")}); err != nil || w.RecordingUrl != nil || w.Title != "Python 3" {
 		t.Errorf("cleared: %v, %v", w, err)
 	}
-	if _, err = update(&queryv1.BootcampServiceUpdateWorkshopRequest{RecordingUrl: ptr("ftp://example.com/r")}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err = update(&queryv1.BootcampServiceUpdateWorkshopRequest{RecordingUrl: new("ftp://example.com/r")}); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("ftp recording: %v", err)
 	}
-	if _, err = update(&queryv1.BootcampServiceUpdateWorkshopRequest{Title: ptr("  ")}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err = update(&queryv1.BootcampServiceUpdateWorkshopRequest{Title: new("  ")}); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("blank title: %v", err)
 	}
-	_, err = r.as("admin_user").UpdateWorkshop(t.Context(), connect.NewRequest(&queryv1.BootcampServiceUpdateWorkshopRequest{WorkshopId: "00000000-0000-4000-8000-000000000001", Title: ptr("x")}))
+	_, err = r.as("admin_user").UpdateWorkshop(t.Context(), connect.NewRequest(&queryv1.BootcampServiceUpdateWorkshopRequest{WorkshopId: "00000000-0000-4000-8000-000000000001", Title: new("x")}))
 	rpctest.Refused(t, "missing", err, connect.CodeNotFound, "Workshop not found")
 }
 
@@ -298,7 +298,7 @@ func TestUpsertSessionCreatesAQRBackedSessionUnderTheRowsOwnTerm(t *testing.T) {
 	id := r.workshop(t, lastTerm, 1, "Python Basics", false)
 	when := time.Date(2026, 9, 21, 22, 0, 0, 0, time.UTC)
 
-	got, err := upsert(t, r, "admin_user", id, when, ptr(" Klaus 1443 "))
+	got, err := upsert(t, r, "admin_user", id, when, new(" Klaus 1443 "))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -311,7 +311,7 @@ func TestUpsertSessionCreatesAQRBackedSessionUnderTheRowsOwnTerm(t *testing.T) {
 	// Rescheduling keeps the printed QR code, the title and the creator, and takes
 	// the new date and room.
 	later := when.Add(7 * day)
-	again, err := upsert(t, r, "admin_user", id, later, ptr("Skiles 201"))
+	again, err := upsert(t, r, "admin_user", id, later, new("Skiles 201"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -325,7 +325,7 @@ func TestUpsertSessionLeavesAnExistingRoomAloneWhenLocationIsOmitted(t *testing.
 	r := newRig(t)
 	r.admin(t, "admin_user", "admin")
 	id := r.workshop(t, lastTerm, 1, "Python Basics", false)
-	if _, err := upsert(t, r, "admin_user", id, time.Now(), ptr("Klaus 1443")); err != nil {
+	if _, err := upsert(t, r, "admin_user", id, time.Now(), new("Klaus 1443")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -334,7 +334,7 @@ func TestUpsertSessionLeavesAnExistingRoomAloneWhenLocationIsOmitted(t *testing.
 		t.Errorf("got %v, %v", got, err)
 	}
 	// An empty room is no room.
-	if got, err = upsert(t, r, "admin_user", id, time.Now().Add(day), ptr("  ")); err != nil || got.Session.Location != nil {
+	if got, err = upsert(t, r, "admin_user", id, time.Now().Add(day), new("  ")); err != nil || got.Session.Location != nil {
 		t.Errorf("cleared: %v, %v", got, err)
 	}
 	long := string(make([]byte, 201))
@@ -545,7 +545,7 @@ func TestAttendanceListsEveryTermNewestFirstBySeason(t *testing.T) {
 	r.workshop(t, "2025-fall", 1, "files only", false)
 	r.workshop(t, "2026-fall", 1, "files too", false)
 
-	got, err := attendance(t, r, "admin_user", ptr(" 2026-spring "))
+	got, err := attendance(t, r, "admin_user", new(" 2026-spring "))
 	if err != nil {
 		t.Fatal(err)
 	}

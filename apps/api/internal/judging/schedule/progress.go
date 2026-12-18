@@ -1,6 +1,7 @@
 package schedule
 
 import (
+	"slices"
 	"time"
 
 	"github.com/DataScience-GT/query/apps/api/internal/judging"
@@ -64,10 +65,8 @@ func JudgeProgress(in ProgressInput, now time.Time) string {
 	assigned := *in.AssignedJudgeID
 
 	if len(in.EvaluatedBy) > 0 {
-		for _, judgeID := range in.EvaluatedBy {
-			if judgeID == assigned {
-				return ProgressGraded
-			}
+		if slices.Contains(in.EvaluatedBy, assigned) {
+			return ProgressGraded
 		}
 		return ProgressTakenOver
 	}

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -94,9 +95,9 @@ func (w *World) issue(account string) map[string]any {
 func (w *World) Last(account string) (discord.Metadata, bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	for i := len(w.puts) - 1; i >= 0; i-- {
-		if w.puts[i].Account == account {
-			return w.puts[i].Metadata, true
+	for _, v := range slices.Backward(w.puts) {
+		if v.Account == account {
+			return v.Metadata, true
 		}
 	}
 	return discord.Metadata{}, false

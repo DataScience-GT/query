@@ -53,7 +53,7 @@ func TestClaimOverview(t *testing.T) {
 	r := organised(t)
 	r.hacker("ada")
 	tide := r.entry("Tide Pool", 3)
-	ada := r.member(tide, "Ada", "ada@devpost.test", ptr("ada"))
+	ada := r.member(tide, "Ada", "ada@devpost.test", new("ada"))
 	r.exec(`UPDATE judging_entry_member SET claimed_at = now() WHERE id = $1`, ada)
 	grace := r.member(tide, "Grace", "Grace@Devpost.test", nil)
 	r.exec(`UPDATE judging_entry_member SET display_order = 1 WHERE id = $1`, grace)
@@ -111,7 +111,7 @@ func TestClaimOverview(t *testing.T) {
 				t.Errorf("%q: got %v, want %v (the summary counts every project)", search, titles, want)
 			}
 		}
-		_, err := r.overview(ptr(strings.Repeat("a", 201)))
+		_, err := r.overview(new(strings.Repeat("a", 201)))
 		refusedWith(t, "search", err, connect.CodeInvalidArgument)
 	})
 
@@ -225,7 +225,7 @@ func TestSendClaimEmails(t *testing.T) {
 		for _, name := range []string{"e", "f", "g"} {
 			places = append(places, r.member(reef, name, name+"@devpost.test", nil))
 		}
-		r.member(reef, "Ada", "ada@devpost.test", ptr("ada"))
+		r.member(reef, "Ada", "ada@devpost.test", new("ada"))
 		r.exec(`UPDATE judging_entry SET participant_count = 4 WHERE id = $1`, reef)
 		r.cacheOverview()
 		return r, places
@@ -376,9 +376,9 @@ func TestSendClaimEmails(t *testing.T) {
 
 	t.Run("refuses a cursor or member that is not an id", func(t *testing.T) {
 		r, _ := setup(t)
-		_, err := r.send(ptr("not-an-id"), nil)
+		_, err := r.send(new("not-an-id"), nil)
 		refusedWith(t, "cursor", err, connect.CodeInvalidArgument)
-		_, err = r.send(nil, ptr("not-an-id"))
+		_, err = r.send(nil, new("not-an-id"))
 		refusedWith(t, "member", err, connect.CodeInvalidArgument)
 	})
 }

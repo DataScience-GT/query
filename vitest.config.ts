@@ -1,17 +1,11 @@
 import { globSync, readFileSync } from "node:fs";
-import { configDefaults, defineConfig } from "vitest/config";
 import { resolve } from "path";
+import { configDefaults, defineConfig } from "vitest/config";
 
 // Agent worktrees live under .claude/worktrees inside the repo, and the path
 // filters in `pnpm test` would otherwise match their copies too. `next build`
 // copies the tests into .next/standalone, where they fail on every import.
-// apps/hacklytics-2026 is archived: kept in the repo, not tested by CI.
-const SKIPPED = [
-  ...configDefaults.exclude,
-  ".claude/**",
-  "**/.next/**",
-  "apps/hacklytics-2026/**",
-];
+const SKIPPED = [...configDefaults.exclude, ".claude/**", "**/.next/**"];
 
 // A test file that swaps a module or the environment leaves that behind for
 // whatever runs next in its worker: a mocked module made the next file fail
