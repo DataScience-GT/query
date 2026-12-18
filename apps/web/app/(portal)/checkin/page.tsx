@@ -6,8 +6,9 @@ export const metadata = { title: "Club" };
 
 /**
  * Club check-in moved into the Club page. A bare /checkin goes there; with a
- * `?code=` (the link the door QR encodes) this page checks the person in first,
- * then lands them on /club.
+ * `?code=` (the link the door QR encodes) this page shows a confirm screen, and
+ * the person's tap on "Check in" records the attendance, then lands them on
+ * /club.
  */
 export default async function Page({
   searchParams,

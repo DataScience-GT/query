@@ -259,55 +259,62 @@ export default function AdminInitiativesPage() {
         <h2 id="leaders-heading" className={sectionTitle}>
           Current leaders
         </h2>
-        <p className={`${body} mt-2 max-w-2xl`}>
-          Add someone without a proposal, for a project that already exists. The
-          role takes effect on their next request.
-        </p>
+        {!readOnly && (
+          <p className={`${body} mt-2 max-w-2xl`}>
+            Add someone without a proposal, for a project that already exists.
+            The role takes effect on their next request.
+          </p>
+        )}
 
-        <div className="mt-6 max-w-xl">
-          {chosen ? (
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <p className="text-[15px] font-semibold text-[var(--text-primary)]">
-                  {personName(chosen)}
-                </p>
-                <p className={`${meta} break-all`}>{chosen.email}</p>
+        {!readOnly && (
+          <div className="mt-6 max-w-xl">
+            {chosen ? (
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="text-[15px] font-semibold text-[var(--text-primary)]">
+                    {personName(chosen)}
+                  </p>
+                  <p className={`${meta} break-all`}>{chosen.email}</p>
+                </div>
+                <div className="flex shrink-0 flex-wrap gap-3">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLeader.mutate({
+                        userId: chosen.userId,
+                        isLeader: true,
+                      })
+                    }
+                    disabled={readOnly || setLeader.isPending}
+                    title={readOnly ? READ_ONLY_TITLE : undefined}
+                    className={`${btnPrimary} min-h-11`}
+                  >
+                    {setLeader.isPending ? "Saving…" : "Make leader"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setChosen(null)}
+                    disabled={setLeader.isPending}
+                    className={`${btnSecondary} min-h-11`}
+                  >
+                    Choose someone else
+                  </button>
+                </div>
               </div>
-              <div className="flex shrink-0 flex-wrap gap-3">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setLeader.mutate({ userId: chosen.userId, isLeader: true })
-                  }
-                  disabled={readOnly || setLeader.isPending}
-                  title={readOnly ? READ_ONLY_TITLE : undefined}
-                  className={`${btnPrimary} min-h-11`}
-                >
-                  {setLeader.isPending ? "Saving…" : "Make leader"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setChosen(null)}
-                  disabled={setLeader.isPending}
-                  className={`${btnSecondary} min-h-11`}
-                >
-                  Choose someone else
-                </button>
-              </div>
-            </div>
-          ) : (
-            <PersonPicker
-              id="leader-search"
-              label="Add a project leader"
-              onSelect={setChosen}
-              unavailable={(person) =>
-                activeLeaders.has(person.userId)
-                  ? "Already a leader"
-                  : undefined
-              }
-            />
-          )}
-        </div>
+            ) : (
+              <PersonPicker
+                id="leader-search"
+                label="Add a project leader"
+                onSelect={setChosen}
+                unavailable={(person) =>
+                  activeLeaders.has(person.userId)
+                    ? "Already a leader"
+                    : undefined
+                }
+              />
+            )}
+          </div>
+        )}
 
         {setLeader.error && (
           <Alert size={13} className="mt-3">

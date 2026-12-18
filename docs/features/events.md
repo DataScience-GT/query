@@ -38,6 +38,8 @@ sequenceDiagram
   API-->>Door: success with event title
 ```
 
+A scanned QR opens a confirm screen at `/checkin?code=<qrCode>`; the member taps Check in, and only that tap calls `CheckIn`, so a shared link checks nobody in.
+
 `ClubEventService.CheckIn` runs in one transaction and refuses in this order:
 
 | Check | Error |

@@ -74,7 +74,8 @@ const membershipLine = (person: Person) =>
 function ActiveMembers({
   onManage,
 }: {
-  onManage: (selected: Selected) => void;
+  /** Absent for read-only admins: the directory is a list, nothing to open. */
+  onManage?: (selected: Selected) => void;
 }) {
   const [offset, setOffset] = useState(0);
   const members = useQuery(MemberService.method.list, {
@@ -95,8 +96,9 @@ function ActiveMembers({
         <Alert size={13}>{errorText(members.error)}</Alert>
       ) : items.length === 0 && offset === 0 ? (
         <EmptyState title="No active members yet">
-          Members appear here once they join. Use the search above to give
-          someone a membership.
+          {onManage
+            ? "Members appear here once they join. Use the search above to give someone a membership."
+            : "Members appear here once they join."}
         </EmptyState>
       ) : (
         <>
@@ -119,9 +121,11 @@ function ActiveMembers({
                   <th scope="col" className={`${th} hidden md:table-cell`}>
                     Joined
                   </th>
-                  <th scope="col" className={`${th} text-right`}>
-                    <span className="sr-only">Actions</span>
-                  </th>
+                  {onManage && (
+                    <th scope="col" className={`${th} text-right`}>
+                      <span className="sr-only">Actions</span>
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -150,22 +154,24 @@ function ActiveMembers({
                     >
                       {entry.joinedAt ? venueDate(toDate(entry.joinedAt)) : "—"}
                     </td>
-                    <td className={`${td} text-right`}>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          entry.user &&
-                          onManage({
-                            userId: entry.user.id,
-                            query: memberName(entry),
-                          })
-                        }
-                        aria-label={`Manage ${memberName(entry)}`}
-                        className={rowButton}
-                      >
-                        Manage
-                      </button>
-                    </td>
+                    {onManage && (
+                      <td className={`${td} text-right`}>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            entry.user &&
+                            onManage({
+                              userId: entry.user.id,
+                              query: memberName(entry),
+                            })
+                          }
+                          aria-label={`Manage ${memberName(entry)}`}
+                          className={rowButton}
+                        >
+                          Manage
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -432,13 +438,20 @@ function ManageMember({
  */
 export default function AdminMembersPage() {
   const [selected, setSelected] = useState<Selected | null>(null);
+  // Searching and managing a member are refused server-side for bug testers,
+  // so they see the directory without the controls.
+  const readOnly = useReadOnly();
 
   return (
     <main className={adminPage}>
       <PageHeader
         variant="admin"
         title="Members"
-        dek="Add, extend or end a membership. Every change is recorded in the audit log and in the member's own history."
+        dek={
+          readOnly
+            ? "Who is a member right now. Changing a membership needs an admin."
+            : "Add, extend or end a membership. Every change is recorded in the audit log and in the member's own history."
+        }
       />
 
       {selected ? (
@@ -450,19 +463,21 @@ export default function AdminMembersPage() {
         />
       ) : (
         <>
-          <section aria-label="Find someone">
-            <div className="max-w-xl">
-              <PersonPicker
-                id="member-search"
-                label="Find someone by name or email"
-                describe={membershipLine}
-                onSelect={(person) =>
-                  setSelected({ userId: person.userId, query: person.email })
-                }
-              />
-            </div>
-          </section>
-          <ActiveMembers onManage={setSelected} />
+          {!readOnly && (
+            <section aria-label="Find someone">
+              <div className="max-w-xl">
+                <PersonPicker
+                  id="member-search"
+                  label="Find someone by name or email"
+                  describe={membershipLine}
+                  onSelect={(person) =>
+                    setSelected({ userId: person.userId, query: person.email })
+                  }
+                />
+              </div>
+            </section>
+          )}
+          <ActiveMembers onManage={readOnly ? undefined : setSelected} />
           <UnlinkedPayments />
         </>
       )}
