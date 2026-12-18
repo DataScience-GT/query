@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
+
+import type { ClubProjectCard } from "../club-projects";
 import {
-  STATUS_CLASSES,
-  STATUS_LABELS,
   byDisplayOrder,
   groupClubProjects,
+  isExternalJoin,
+  JOIN_HREF,
+  joinHref,
   joinLabel,
+  STATUS_CLASSES,
+  STATUS_LABELS,
 } from "../club-projects";
-import type { ClubProjectCard } from "../club-projects";
 
 const card = (overrides: Partial<ClubProjectCard>): ClubProjectCard => ({
   id: "id",
@@ -17,8 +21,10 @@ const card = (overrides: Partial<ClubProjectCard>): ClubProjectCard => ({
   summary: "Summary",
   tech: [],
   repoUrl: null,
+  joinUrl: null,
   capacityNote: null,
   term: "Fall 2026",
+  initiativeId: null,
   sortOrder: 0,
   ...overrides,
 });
@@ -74,6 +80,45 @@ describe("byDisplayOrder", () => {
         card({ name: "B", sortOrder: 1 }),
       ),
     ).toBeLessThan(0);
+  });
+});
+
+describe("joinHref", () => {
+  it("sends a project with an initiative into the portal", () => {
+    expect(joinHref(card({ initiativeId: "abc" }))).toBe(JOIN_HREF);
+  });
+
+  it("prefers the portal when there is also an outside link", () => {
+    expect(
+      joinHref(
+        card({ initiativeId: "abc", joinUrl: "https://dsgt-arc.org/join" }),
+      ),
+    ).toBe(JOIN_HREF);
+  });
+
+  it("links a project that recruits on its own site there", () => {
+    const arc = card({ joinUrl: "https://dsgt-arc.org/join" });
+    expect(joinHref(arc)).toBe("https://dsgt-arc.org/join");
+    expect(isExternalJoin(arc)).toBe(true);
+  });
+
+  it.each([
+    "https://forms.gle/Lgoia8m3sAP9XgpB9",
+    "https://docs.google.com/forms/d/e/abc/viewform",
+    "https://FORMS.GLE/abc",
+    "https://forms.gle./abc",
+    "https://goo.gl/forms/abc",
+    "http://dsgt-arc.org/join",
+    "javascript:alert(1)",
+    "not a url",
+  ])("sends %s to the portal instead", (joinUrl) => {
+    const project = card({ joinUrl });
+    expect(joinHref(project)).toBe(JOIN_HREF);
+    expect(isExternalJoin(project)).toBe(false);
+  });
+
+  it("never leaves a card without somewhere to go", () => {
+    expect(joinHref(card({}))).toBe(JOIN_HREF);
   });
 });
 
