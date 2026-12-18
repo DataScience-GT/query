@@ -105,7 +105,11 @@ func TestWebhookSignatureAgeAgreesWithStripeNode(t *testing.T) {
 	for _, c := range v.Aged {
 		t.Run(fmt.Sprintf("signed %ds ago", c.Age), func(t *testing.T) {
 			t.Parallel()
-			at := time.Now().Add(-time.Duration(c.Age) * time.Second)
+			// Headers carry whole seconds, so time.Now() minus the age would be
+			// rounded down, up to a second older than the vector says: 299s then
+			// failed as over 300. Start from the next whole second instead, so the
+			// age checked is just under c.Age and 301s is still over.
+			at := time.Unix(time.Now().Unix()+1-c.Age, 0)
 			header := fmt.Sprintf("t=%d,v1=%s", at.Unix(), hex.EncodeToString(stripego.ComputeSignature(at, []byte(c.Payload), c.Secret)))
 			_, err := rpcstripe.Verified([]byte(c.Payload), header, c.Secret)
 			if (err == nil) != c.Valid {
