@@ -61,10 +61,10 @@ Route-level detail: [Main website](./apps/web.md). Club vs hackathon vocabulary:
 | `status`        | `active`, `revived`, `needs_lead`, or `past`. Only `past` drops out of the current roster |
 | `lead_name`     | Free text, so a lead can be named before they ever sign in                                |
 | `initiative_id` | The portal initiative members apply to, when there is one                                 |
-| `join_url`      | Unused: every card links to the portal. Kept until a migration drops it                   |
+| `join_url`      | A project's own https sign-up page (ARC). Google Forms are ignored                        |
 | `is_published`  | Pull a card off the site without deleting it                                              |
 
-Applying happens in the portal. A card with an `initiative_id` links to `/initiatives`, where a signed-in member says why they want to join and may attach a PDF resume; the leader reads both and accepts or declines from `/lead`. Every card links there, with or without an initiative: there is no outside form. A project with no initiative is not listed on `/initiatives` until an admin creates one, and a member who wants to lead one proposes it from the same page.
+Applying happens in the portal. A card with an `initiative_id` links to `/initiatives`, where a signed-in member says why they want to join and may attach a PDF resume; the leader reads both and accepts or declines from `/lead`. A card with no initiative links to its `join_url` when that is an https page of its own, as ARC's is, and to `/initiatives` otherwise. A Google Form is never used: such a card links to the portal. A member who wants to lead a project proposes it from `/initiatives`.
 
 To load the checked-in Fall 2026 list into a local database (run from `apps/api`; `queryctl seed` refuses any database that is not local, and the roster is part of its fake data):
 
