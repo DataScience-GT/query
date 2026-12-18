@@ -28,6 +28,7 @@ const DESCRIPTION =
 export const metadata: Metadata = {
   title: "Status",
   description: DESCRIPTION,
+  alternates: { canonical: "/status" },
   openGraph: { title: "Status | DS@GT", description: DESCRIPTION },
 };
 
