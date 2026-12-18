@@ -1,20 +1,30 @@
 "use client";
 
-import { useState, useEffect } from "react";
 import type { ReactNode } from "react";
-import Link from "next/link";
+import { useEffect, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useSession, signOut } from "next-auth/react";
-import { LogOut, Menu, X, Sun, Moon, PanelLeftClose } from "lucide-react";
-import { useTheme } from "next-themes";
-import { useIsClient } from "@/lib/use-is-client";
 import { isPortalNavActive } from "@/lib/portal-nav";
+import { useIsClient } from "@/lib/use-is-client";
+import {
+  LogOut,
+  Menu,
+  Moon,
+  PanelLeftClose,
+  Settings,
+  Sun,
+  X,
+} from "lucide-react";
+import { signOut, useSession } from "next-auth/react";
+import { useTheme } from "next-themes";
+
 import logo from "../../assets/images/dsgt/apple-touch-icon.png";
 
 /** The nav as the server drew it: icons arrive as elements, not library code. */
 export type PortalSidebarSection = {
   id: string;
+  /** Empty draws the section without a heading. */
   label: string;
   items: { name: string; href: string; icon: ReactNode }[];
 };
@@ -64,69 +74,92 @@ export default function PortalSidebar({
         width={28}
         height={28}
       />
-      <span className="text-xl font-bold leading-none tracking-tighter text-[var(--text-primary)]">
+      <span className="text-xl leading-none font-bold tracking-tighter text-[var(--text-primary)]">
         DS@GT
       </span>
     </Link>
   );
 
-  const textButton =
-    "flex w-full items-center gap-3 rounded-[var(--radius-sm)] px-3 py-2 text-sm text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors";
+  // Settings sits in the footer for everyone, above the theme switch.
+  const settingsActive = isPortalNavActive(pathname, "/settings", navHrefs);
+  const footerItem =
+    "flex w-full items-center gap-3 rounded-[var(--radius-sm)] px-3 py-2 text-sm transition-colors";
+  const textButton = `${footerItem} text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]`;
+  const settingsClass = `${footerItem} ${
+    settingsActive
+      ? "text-[var(--text-primary)] font-semibold bg-[var(--bg-secondary)]"
+      : "text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]"
+  }`;
 
   return (
     <>
       {/* Mobile top bar */}
-      <div className="md:hidden fixed top-0 left-0 right-0 h-16 bg-[var(--bg-primary)] border-b border-[var(--border-subtle)] z-40 flex items-center justify-between px-4">
+      <div className="fixed top-0 right-0 left-0 z-40 flex h-16 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-primary)] px-4 md:hidden">
         {brand}
         <button
           type="button"
           onClick={() => setIsMobileOpen(true)}
           aria-label="Open menu"
-          className="p-2.5 rounded-[var(--radius-sm)] hover:bg-[var(--bg-secondary)] transition-colors"
+          className="rounded-[var(--radius-sm)] p-2.5 transition-colors hover:bg-[var(--bg-secondary)]"
         >
-          <Menu className="h-5 w-5 text-[var(--text-primary)]" strokeWidth={1.75} />
+          <Menu
+            className="h-5 w-5 text-[var(--text-primary)]"
+            strokeWidth={1.75}
+          />
         </button>
       </div>
 
       {/* Mobile menu */}
       {isMobileOpen && (
-        <div className="md:hidden fixed inset-0 z-50 bg-[var(--bg-primary)] flex flex-col px-6 pt-4 pb-8 overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-[var(--bg-primary)] px-6 pt-4 pb-8 md:hidden">
           <div className="flex h-12 items-center justify-between">
             {brand}
             <button
               type="button"
               onClick={() => setIsMobileOpen(false)}
               aria-label="Close menu"
-              className="p-2.5 rounded-[var(--radius-sm)] hover:bg-[var(--bg-secondary)] transition-colors"
+              className="rounded-[var(--radius-sm)] p-2.5 transition-colors hover:bg-[var(--bg-secondary)]"
             >
-              <X className="w-5 h-5 text-[var(--text-primary)]" strokeWidth={1.75} />
+              <X
+                className="h-5 w-5 text-[var(--text-primary)]"
+                strokeWidth={1.75}
+              />
             </button>
           </div>
 
           <nav className="mt-8 flex flex-col gap-8">
             {sections.map((section) => (
               <div key={section.id}>
-                <h3 className="text-xs text-[var(--text-subtle)] mb-2">
-                  {section.label}
-                </h3>
+                {section.label && (
+                  <h3 className="mb-2 text-xs text-[var(--text-subtle)]">
+                    {section.label}
+                  </h3>
+                )}
                 <div className="flex flex-col border-t border-[var(--border-subtle)]">
                   {section.items.map((route) => {
-                    const isActive = isPortalNavActive(pathname, route.href, navHrefs);
+                    const isActive = isPortalNavActive(
+                      pathname,
+                      route.href,
+                      navHrefs,
+                    );
                     return (
                       <Link
                         key={route.href}
                         href={route.href}
                         onClick={() => setIsMobileOpen(false)}
                         aria-current={isActive ? "page" : undefined}
-                        className={`flex items-center justify-between py-3.5 border-b border-[var(--border-subtle)] font-[family-name:var(--font-display)] text-2xl tracking-[-0.01em] ${
+                        className={`flex items-center justify-between border-b border-[var(--border-subtle)] py-3.5 font-[family-name:var(--font-display)] text-2xl tracking-[-0.01em] ${
                           isActive
-                            ? "text-[var(--text-primary)] font-semibold"
+                            ? "font-semibold text-[var(--text-primary)]"
                             : "text-[var(--text-muted)]"
                         }`}
                       >
                         {route.name}
                         {isActive && (
-                          <span className="h-2 w-2 rounded-full bg-accent" aria-hidden="true" />
+                          <span
+                            className="bg-accent h-2 w-2 rounded-full"
+                            aria-hidden="true"
+                          />
                         )}
                       </Link>
                     );
@@ -136,7 +169,7 @@ export default function PortalSidebar({
             ))}
           </nav>
 
-          <div className="mt-auto pt-10 flex flex-col gap-1">
+          <div className="mt-auto flex flex-col gap-1 pt-10">
             <div className="flex items-center gap-3 pb-4">
               <img
                 src={session?.user?.image || "/avatars/default.svg"}
@@ -144,30 +177,39 @@ export default function PortalSidebar({
                 className="h-9 w-9 rounded-full object-cover"
               />
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-[var(--text-primary)] truncate">
+                <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
                   {session?.user?.name || "Guest"}
                 </p>
-                <p className="text-xs text-[var(--text-subtle)] truncate">
+                <p className="truncate text-xs text-[var(--text-subtle)]">
                   {session?.user?.email}
                 </p>
               </div>
             </div>
+            <Link
+              href="/settings"
+              onClick={() => setIsMobileOpen(false)}
+              aria-current={settingsActive ? "page" : undefined}
+              className={`${settingsClass} min-h-11`}
+            >
+              <Settings className="h-4 w-4" strokeWidth={1.75} />
+              Settings
+            </Link>
             {mounted && !fixedTheme && (
               <button
                 type="button"
                 onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-                className={textButton}
+                className={`${textButton} min-h-11`}
               >
-                <ThemeIcon className="w-4 h-4" strokeWidth={1.75} />
+                <ThemeIcon className="h-4 w-4" strokeWidth={1.75} />
                 {themeLabel}
               </button>
             )}
             <button
               type="button"
               onClick={() => signOut({ callbackUrl: "/login" })}
-              className={textButton}
+              className={`${textButton} min-h-11`}
             >
-              <LogOut className="w-4 h-4" strokeWidth={1.75} /> Sign out
+              <LogOut className="h-4 w-4" strokeWidth={1.75} /> Sign out
             </button>
           </div>
         </div>
@@ -175,7 +217,7 @@ export default function PortalSidebar({
 
       {/* Desktop sidebar */}
       <div
-        className={`hidden md:flex flex-col fixed left-0 top-0 z-40 h-screen border-r border-[var(--border-subtle)] bg-[var(--bg-primary)] transition-[width] duration-200 ${isOpen ? "w-60" : "w-[72px]"}`}
+        className={`fixed top-0 left-0 z-40 hidden h-screen flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-primary)] transition-[width] duration-200 md:flex ${isOpen ? "w-60" : "w-[72px]"}`}
       >
         <div
           className={`flex h-20 items-center ${isOpen ? "justify-between px-6" : "justify-center"}`}
@@ -188,9 +230,15 @@ export default function PortalSidebar({
               onClick={() => setIsOpen(true)}
               aria-label="Expand sidebar"
               title="Expand sidebar"
-              className="p-2 rounded-[var(--radius-sm)] hover:bg-[var(--bg-secondary)] transition-colors"
+              className="rounded-[var(--radius-sm)] p-2 transition-colors hover:bg-[var(--bg-secondary)]"
             >
-              <Image src={logo} alt="" className="h-6 w-6" width={24} height={24} />
+              <Image
+                src={logo}
+                alt=""
+                className="h-6 w-6"
+                width={24}
+                height={24}
+              />
             </button>
           )}
           {isOpen && (
@@ -199,28 +247,37 @@ export default function PortalSidebar({
               onClick={() => setIsOpen(false)}
               aria-label="Collapse sidebar"
               title="Collapse sidebar"
-              className="p-2 -mr-2 rounded-[var(--radius-sm)] hover:bg-[var(--bg-secondary)] transition-colors"
+              className="-mr-2 rounded-[var(--radius-sm)] p-2 transition-colors hover:bg-[var(--bg-secondary)]"
             >
-              <PanelLeftClose className="h-4 w-4 text-[var(--text-subtle)]" strokeWidth={1.75} />
+              <PanelLeftClose
+                className="h-4 w-4 text-[var(--text-subtle)]"
+                strokeWidth={1.75}
+              />
             </button>
           )}
         </div>
 
-        <nav className={`flex-1 overflow-y-auto pb-6 ${isOpen ? "px-3" : "px-2"}`}>
+        <nav
+          className={`flex-1 overflow-y-auto pb-6 ${isOpen ? "px-3" : "px-2"}`}
+        >
           {sections.map((section, index) => (
             <div key={section.id} className={index > 0 ? "mt-7" : "mt-1"}>
-              {isOpen ? (
-                <div className="px-3 pb-1.5 text-xs text-[var(--text-subtle)]">
-                  {section.label}
-                </div>
-              ) : (
-                index > 0 && (
-                  <div className="mx-auto mb-3 h-px w-6 bg-[var(--border-medium)]" />
-                )
-              )}
+              {isOpen
+                ? section.label && (
+                    <div className="px-3 pb-1.5 text-xs text-[var(--text-subtle)]">
+                      {section.label}
+                    </div>
+                  )
+                : index > 0 && (
+                    <div className="mx-auto mb-3 h-px w-6 bg-[var(--border-medium)]" />
+                  )}
               <div className="flex flex-col gap-px">
                 {section.items.map((route) => {
-                  const isActive = isPortalNavActive(pathname, route.href, navHrefs);
+                  const isActive = isPortalNavActive(
+                    pathname,
+                    route.href,
+                    navHrefs,
+                  );
                   return (
                     <Link
                       key={route.href}
@@ -231,14 +288,14 @@ export default function PortalSidebar({
                         isOpen ? "px-3 py-2" : "justify-center py-2.5"
                       } ${
                         isActive
-                          ? "text-[var(--text-primary)] font-semibold bg-[var(--bg-secondary)] [--nav-icon:var(--accent)]"
-                          : "text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] [--nav-icon:var(--text-subtle)] hover:[--nav-icon:var(--text-primary)]"
+                          ? "bg-[var(--bg-secondary)] font-semibold text-[var(--text-primary)] [--nav-icon:var(--accent)]"
+                          : "text-[var(--text-muted)] [--nav-icon:var(--text-subtle)] hover:bg-[var(--bg-secondary)] hover:text-[var(--text-primary)] hover:[--nav-icon:var(--text-primary)]"
                       }`}
                     >
                       {isActive && (
                         <span
                           aria-hidden="true"
-                          className="absolute left-0 top-2 bottom-2 w-[2px] rounded-full bg-accent"
+                          className="bg-accent absolute top-2 bottom-2 left-0 w-[2px] rounded-full"
                         />
                       )}
                       {route.icon}
@@ -251,26 +308,53 @@ export default function PortalSidebar({
           ))}
         </nav>
 
-        <div className={`border-t border-[var(--border-subtle)] py-4 ${isOpen ? "px-3" : "px-2"}`}>
-          <div className={`flex items-center gap-3 ${isOpen ? "px-3 pb-3" : "justify-center pb-2"}`}>
+        <div
+          className={`border-t border-[var(--border-subtle)] py-4 ${isOpen ? "px-3" : "px-2"}`}
+        >
+          <div
+            className={`flex items-center gap-3 ${isOpen ? "px-3 pb-3" : "justify-center pb-2"}`}
+          >
             <img
               src={session?.user?.image || "/avatars/default.svg"}
               alt=""
-              className={`${isOpen ? "h-8 w-8" : "h-7 w-7"} rounded-full object-cover flex-shrink-0`}
+              className={`${isOpen ? "h-8 w-8" : "h-7 w-7"} flex-shrink-0 rounded-full object-cover`}
             />
             {isOpen && (
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-[var(--text-primary)] truncate">
+                <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
                   {session?.user?.name || "Guest"}
                 </p>
-                <p className="text-xs text-[var(--text-subtle)] truncate">
+                <p className="truncate text-xs text-[var(--text-subtle)]">
                   {session?.user?.email}
                 </p>
               </div>
             )}
           </div>
+          {!isOpen && (
+            <Link
+              href="/settings"
+              title="Settings"
+              aria-label="Settings"
+              aria-current={settingsActive ? "page" : undefined}
+              className={`flex items-center justify-center rounded-[var(--radius-sm)] py-2.5 transition-colors ${
+                settingsActive
+                  ? "bg-[var(--bg-secondary)] text-[var(--text-primary)]"
+                  : "text-[var(--text-subtle)] hover:bg-[var(--bg-secondary)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              <Settings className="h-4 w-4" strokeWidth={1.75} />
+            </Link>
+          )}
           {isOpen && (
             <div className="flex flex-col">
+              <Link
+                href="/settings"
+                aria-current={settingsActive ? "page" : undefined}
+                className={settingsClass}
+              >
+                <Settings className="h-4 w-4" strokeWidth={1.75} />
+                Settings
+              </Link>
               {mounted && !fixedTheme && (
                 <button
                   type="button"

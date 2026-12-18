@@ -1,29 +1,30 @@
 import type { UserServiceGetPortalContextResponse as PortalContext } from "@query/contract/gen/query/v1/user_pb";
-import { toDate } from "./rpc/time";
+
 import type { DateLike } from "./rpc/time";
-import { hackathonPathSegment } from "./hackathon-slug";
 import { isWithinEditionDates } from "./hackathon-next-step";
+import { hackathonPathSegment } from "./hackathon-slug";
+import { toDate } from "./rpc/time";
 
 /** Lucide icon names; `portal-sidebar-sections.tsx` draws them. */
 export type PortalNavIcon =
-  | "LayoutDashboard"
-  | "Code"
-  | "ClipboardList"
-  | "Users"
   | "BarChart3"
-  | "QrCode"
-  | "Zap"
-  | "Home"
-  | "Rocket"
-  | "Upload"
-  | "FolderGit2"
-  | "CreditCard"
-  | "ShieldCheck"
   | "BookOpen"
-  | "GraduationCap"
-  | "UserCircle"
   | "Calendar"
-  | "UsersRound";
+  | "ClipboardList"
+  | "Code"
+  | "FileText"
+  | "Flag"
+  | "FolderGit2"
+  | "GraduationCap"
+  | "Home"
+  | "QrCode"
+  | "Rocket"
+  | "ScanLine"
+  | "ShieldCheck"
+  | "Upload"
+  | "Users"
+  | "UsersRound"
+  | "Zap";
 
 type PortalNavItem = {
   name: string;
@@ -32,7 +33,8 @@ type PortalNavItem = {
 };
 
 type PortalNavSection = {
-  id: "hackathon" | "portal";
+  id: "home" | "hackathon" | "club" | "admin";
+  /** Empty for the unlabelled "home" section: the sidebar draws no heading. */
   label: string;
   items: PortalNavItem[];
 };
@@ -48,7 +50,6 @@ type NavFlags = {
   isBugTester: boolean;
   isScanner: boolean;
   isJudge: boolean;
-  isMember: boolean;
   isProjectLeader: boolean;
 };
 
@@ -58,7 +59,6 @@ function flags(ctx: PortalContext | undefined | null): NavFlags {
     isBugTester: !!ctx?.isBugTester,
     isScanner: !!ctx?.isScanner,
     isJudge: !!ctx?.isJudge,
-    isMember: !!ctx?.member?.isMember,
     isProjectLeader: !!ctx?.isProjectLeader,
   };
 }
@@ -89,7 +89,12 @@ export function navHackathon(
     .flatMap((r) => {
       const h = r.hackathon;
       return h?.startDate && h.endDate
-        ? [{ ...r, hackathon: { ...h, startDate: h.startDate, endDate: h.endDate } }]
+        ? [
+            {
+              ...r,
+              hackathon: { ...h, startDate: h.startDate, endDate: h.endDate },
+            },
+          ]
         : [];
     })
     .filter(
@@ -109,21 +114,24 @@ export function navHackathon(
     : null;
 }
 
+const HOME: PortalNavSection = {
+  id: "home",
+  label: "",
+  items: [{ name: "Home", href: "/dashboard", icon: "Home" }],
+};
+
 /**
- * Sidebar is two columns of the org, not one dump: hackathon (open to anyone
- * with an account) and portal (club). Membership decides which portal links
- * appear; it does not mix the two back together.
+ * The sidebar's sections for one viewer. Hackathon and Club are separate
+ * domains that share an account: they never share a section, a label or a
+ * scanner. Home leads everyone's nav with no heading, and Settings lives in
+ * the sidebar footer, not here.
  *
- * Staff see the same split on the admin tools. Judging Setup is gone — an
- * edition created from /admin/hackathons is the judging edition, and room
- * judging is run from /admin/judging.
- *
- * Club meetings (Hub, attendees, pass scan) stay on Portal. They are not a
- * tab or mode of a hackathon edition.
+ * Staff (admins, bug testers) get the admin tools in the same Hackathon and
+ * Club split, plus an Admin section. Club check-in is one link, "Club": the
+ * old Club Check-In page lives inside it.
  *
  * While a hacker's edition is on (see `navHackathon`), "My <edition>" leads
- * the hackathon side. Nothing else moves: a member keeps every club link.
- * Staff keep their admin tools and never get it.
+ * the Hackathon section and "Submit project" appears. Staff never get either.
  */
 export function portalNavSections(
   ctx: PortalContext | undefined | null,
@@ -132,41 +140,49 @@ export function portalNavSections(
   const f = flags(ctx);
 
   // Bug testers browse the same admin tools read-only. The two links that
-  // only staff can load at all (initiative ownership, the super-admin staff
+  // only staff can load at all (project ownership, the super-admin staff
   // page) are left out rather than shown as dead ends.
   if (f.isAdmin || f.isBugTester) {
     const staffOnly = new Set(["/lead", "/admin/staff"]);
     const sections: PortalNavSection[] = [
+      HOME,
       {
         id: "hackathon",
         label: "Hackathon",
         items: [
           { name: "Hackathons", href: "/admin/hackathons", icon: "Code" },
+          // Go sets isScanner for every active staff row (admins and bug
+          // testers included), and ScanPage gates on it, so staff get in.
+          { name: "Check-in desk", href: "/scan", icon: "ScanLine" },
           { name: "Judging", href: "/admin/judging", icon: "ClipboardList" },
-          { name: "Projects", href: "/admin/projects", icon: "FolderGit2" },
+          { name: "Submissions", href: "/admin/projects", icon: "FolderGit2" },
         ],
       },
       {
-        id: "portal",
-        label: "Portal",
+        id: "club",
+        label: "Club",
         items: [
-          { name: "Club Check-Ins", href: "/admin", icon: "LayoutDashboard" },
-          { name: "Event Attendees", href: "/admin/attendees", icon: "Users" },
-          { name: "Club Attendance", href: "/scan/club", icon: "Calendar" },
-          { name: "Project Leaders", href: "/admin/initiatives", icon: "Rocket" },
-          {
-            name: "My Club Projects",
-            href: "/lead",
-            icon: "Rocket",
-          },
-          { name: "Subteams", href: "/admin/subteams", icon: "UsersRound" },
+          { name: "Club events", href: "/admin", icon: "Calendar" },
+          { name: "Members", href: "/admin/members", icon: "Users" },
           { name: "Bootcamp", href: "/admin/bootcamp", icon: "GraduationCap" },
-          { name: "Memberships", href: "/admin/members", icon: "CreditCard" },
-          { name: "Resume Book", href: "/admin/resumes", icon: "BookOpen" },
-          { name: "Staff & Roles", href: "/admin/staff", icon: "ShieldCheck" },
-          { name: "Club Growth", href: "/admin/analytics", icon: "BarChart3" },
-          { name: "Docs", href: "/docs", icon: "BookOpen" },
-          { name: "Settings", href: "/settings", icon: "UserCircle" },
+          { name: "Club projects", href: "/admin/initiatives", icon: "Rocket" },
+          { name: "Projects you lead", href: "/lead", icon: "Flag" },
+          { name: "Subteams", href: "/admin/subteams", icon: "UsersRound" },
+          { name: "Resume book", href: "/admin/resumes", icon: "BookOpen" },
+          { name: "Club growth", href: "/admin/analytics", icon: "BarChart3" },
+          { name: "Club door scanner", href: "/scan/club", icon: "QrCode" },
+        ],
+      },
+      {
+        id: "admin",
+        label: "Admin",
+        items: [
+          {
+            name: "Staff and roles",
+            href: "/admin/staff",
+            icon: "ShieldCheck",
+          },
+          { name: "Docs", href: "/docs", icon: "FileText" },
         ],
       },
     ];
@@ -188,81 +204,64 @@ export function portalNavSections(
           },
         ]
       : []),
-    // Non-members land on the hackathon half of /dashboard; members get the
-    // same home link under Portal so the default section matches the default view.
-    ...(!f.isMember
-      ? [{ name: "Dashboard", href: "/dashboard", icon: "Home" as const }]
+    { name: "Hackathons", href: "/hackathons", icon: "Code" },
+    ...(hackathon
+      ? [{ name: "Submit project", href: "/submit", icon: "Upload" as const }]
       : []),
-    { name: "Hackathons", href: "/hackathons", icon: "Zap" },
-    {
-      name: "Submit Project",
-      href: "/submit",
-      icon: "Upload",
-    },
     ...(f.isJudge
-      ? [
-          {
-            name: "Judge Portal",
-            href: "/judge",
-            icon: "ClipboardList" as const,
-          },
-        ]
+      ? [{ name: "Judging", href: "/judge", icon: "ClipboardList" as const }]
       : []),
     ...(f.isScanner
-      ? [{ name: "Check-In Desk", href: "/scan", icon: "QrCode" as const }]
+      ? [{ name: "Check-in desk", href: "/scan", icon: "ScanLine" as const }]
       : []),
   ];
 
-  const portal: PortalNavItem[] = [
-    ...(f.isMember
-      ? [
-          { name: "Dashboard", href: "/dashboard", icon: "Home" as const },
-          { name: "Club Portal", href: "/club", icon: "QrCode" as const },
-        ]
+  const clubItems: PortalNavItem[] = [
+    // Check-in, the pass and membership all live on /club, member or not.
+    { name: "Club", href: "/club", icon: "Calendar" },
+    { name: "Bootcamp", href: "/club/bootcamp", icon: "GraduationCap" },
+    { name: "Club projects", href: "/initiatives", icon: "Rocket" },
+    { name: "Subteams", href: "/subteams", icon: "UsersRound" },
+    ...(f.isProjectLeader
+      ? [{ name: "Projects you lead", href: "/lead", icon: "Flag" as const }]
       : []),
-    // Attendance is open to everyone; the Club Portal's scanner is not.
-    { name: "Club Check-In", href: "/checkin", icon: "QrCode" },
     ...(f.isScanner
       ? [
           {
-            name: "Club Attendance",
+            name: "Club door scanner",
             href: "/scan/club",
-            icon: "Calendar" as const,
+            icon: "QrCode" as const,
           },
         ]
       : []),
-    { name: "Bootcamp", href: "/club/bootcamp", icon: "GraduationCap" },
-    { name: "Club Projects", href: "/initiatives", icon: "Rocket" },
-    ...(f.isMember
-      ? [{ name: "Subteams", href: "/subteams", icon: "UsersRound" as const }]
-      : []),
-    ...(f.isProjectLeader
-      ? [{ name: "My Club Projects", href: "/lead", icon: "Rocket" as const }]
-      : []),
-    { name: "Settings", href: "/settings", icon: "UserCircle" },
   ];
 
   return [
+    HOME,
     { id: "hackathon", label: "Hackathon", items: hackathonItems },
-    { id: "portal", label: "Portal", items: portal },
+    { id: "club", label: "Club", items: clubItems },
   ];
 }
 
+/** Nav items that own child routes with items of their own, or with none. */
+const PARENT_HREFS = new Set(["/admin", "/club", "/scan"]);
+
+/**
+ * Whether the nav item `href` is "you are here" on `pathname`. Nested routes
+ * count: /lead/abc lights "Projects you lead". Pass every href in the nav as
+ * `allHrefs`: a deeper item then wins (My <edition> inside /hackathons,
+ * Bootcamp inside /club), and a child route no item claims still lights its
+ * parent (/admin/events/abc lights "Club events"). Without `allHrefs`,
+ * /dashboard, /admin, /club and /scan match their own path only.
+ */
 export function isPortalNavActive(
   pathname: string,
   href: string,
   allHrefs: readonly string[] = [],
 ): boolean {
   if (pathname === href) return true;
-  // Prefixes that own a child route with its own nav item.
-  if (
-    href === "/dashboard" ||
-    href === "/admin" ||
-    href === "/club" ||
-    href === "/scan"
-  ) {
-    return false;
-  }
+  if (href === "/dashboard") return false;
+  if (PARENT_HREFS.has(href) && allHrefs.length === 0) return false;
   if (!pathname.startsWith(`${href}/`)) return false;
   // A deeper item that matches too (My <edition> inside /hackathons) wins.
   return !allHrefs.some(

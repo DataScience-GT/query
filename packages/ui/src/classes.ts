@@ -107,8 +107,35 @@ const toneColor: Record<Tone, string> = {
 export const status = (tone: Tone) =>
   `inline-flex items-center gap-1.5 text-[13px] font-semibold ${toneColor[tone]} before:content-[''] before:h-1.5 before:w-1.5 before:rounded-full before:bg-current`;
 
+/**
+ * Tables, as the admin pages draw them: hairlines, no box, a quiet header row.
+ * Wrap the table in `tableWrap` so a wide one scrolls instead of squeezing, and
+ * give it a floor with `min-w-[640px]` next to `table` when it has many columns.
+ *
+ *   <div className={tableWrap}>
+ *     <table className={table}>
+ *       <thead className="border-b border-[var(--border-subtle)]">
+ *         <tr><th scope="col" className={th}>Name</th></tr>
+ *       </thead>
+ *       <tbody>
+ *         <tr className={tableRow}><td className={td}>Ada</td></tr>
+ *       </tbody>
+ *     </table>
+ *   </div>
+ */
+export const tableWrap =
+  "overflow-x-auto border-y border-[var(--border-subtle)]";
+export const table = "w-full border-collapse text-left text-[15px]";
+/** Column header cell. Add `text-right` or `text-center` to match the column. */
+export const th = "px-4 py-3 text-[13px] font-medium text-[var(--text-subtle)]";
+export const td = "px-4 py-3";
+/** Body row: a hairline under it, none under the last, a quiet hover. */
+export const tableRow =
+  "border-b border-[var(--border-subtle)] last:border-b-0 transition-colors hover:bg-[var(--bg-secondary)]";
+
 /** Page container for member pages. */
-export const page = "mx-auto w-full max-w-5xl px-5 sm:px-8 md:px-12 py-10 md:py-14";
+export const page =
+  "mx-auto w-full max-w-5xl px-5 sm:px-8 md:px-12 py-10 md:py-14";
 
 /** Admin page container. Every admin page shares one width so the left edge holds between pages. */
 export const adminPage =

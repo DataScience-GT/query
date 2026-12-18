@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
+
 import {
+  eventWhen,
+  longDate,
   venueDate,
   venueDayNumber,
   venueFormat,
@@ -12,9 +15,9 @@ const LATE_NIGHT_UTC = new Date("2026-11-06T03:30:00Z");
 
 describe("venueFormat", () => {
   it("prints the venue's day, not the runtime's", () => {
-    expect(venueFormat(LATE_NIGHT_UTC, { month: "short", day: "numeric" })).toBe(
-      "Nov 5",
-    );
+    expect(
+      venueFormat(LATE_NIGHT_UTC, { month: "short", day: "numeric" }),
+    ).toBe("Nov 5");
   });
 
   it("defaults to the numeric en-US date", () => {
@@ -42,7 +45,11 @@ describe("venueDate", () => {
 
 describe("venueParts", () => {
   it("splits the venue's date", () => {
-    expect(venueParts(LATE_NIGHT_UTC)).toEqual({ year: 2026, month: 11, day: 5 });
+    expect(venueParts(LATE_NIGHT_UTC)).toEqual({
+      year: 2026,
+      month: 11,
+      day: 5,
+    });
   });
 
   it("rolls the year at the venue's midnight", () => {
@@ -64,5 +71,33 @@ describe("venueDayNumber", () => {
       venueDayNumber("2026-11-08T12:00:00Z") -
         venueDayNumber("2026-10-31T12:00:00Z"),
     ).toBe(8);
+  });
+});
+
+describe("eventWhen", () => {
+  it("prints weekday, date and time on the venue's clock", () => {
+    expect(eventWhen("2026-12-21T16:51:00Z")).toBe("Mon, Dec 21, 11:51 AM");
+    expect(eventWhen("2026-07-01T16:00:00Z")).toBe("Wed, Jul 1, 12:00 PM");
+  });
+
+  it("prints the venue's day, not the runtime's", () => {
+    expect(eventWhen(LATE_NIGHT_UTC)).toBe("Thu, Nov 5, 10:30 PM");
+  });
+
+  it("takes timestamps and uses a plain space before AM or PM", () => {
+    const printed = eventWhen(new Date("2026-12-21T16:51:00Z").getTime());
+    expect(printed).toBe("Mon, Dec 21, 11:51 AM");
+    expect(printed).not.toContain("\u202f");
+  });
+});
+
+describe("longDate", () => {
+  it("writes the month out in full", () => {
+    expect(longDate("2027-10-19T16:00:00Z")).toBe("October 19, 2027");
+  });
+
+  it("prints the venue's day, not the runtime's", () => {
+    expect(longDate("2027-10-19T03:00:00Z")).toBe("October 18, 2027");
+    expect(longDate("2027-01-01T04:59:00Z")).toBe("December 31, 2026");
   });
 });
