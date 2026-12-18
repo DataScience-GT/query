@@ -141,8 +141,10 @@ func labelOf(challenges []dbq.JudgingChallenge) map[string]string {
 	return labels
 }
 
-// collator is the order String.prototype.localeCompare gives under the root locale.
-var collator = collate.New(language.Und)
+// newCollator is the order String.prototype.localeCompare gives under the root
+// locale. A Collator keeps scratch buffers and is not safe for concurrent use,
+// so each sort makes its own: one shared across requests raced.
+func newCollator() *collate.Collator { return collate.New(language.Und) }
 
 // ratingItems is how many rating items the rubric holds, which an evaluation must
 // rate every one of to count.

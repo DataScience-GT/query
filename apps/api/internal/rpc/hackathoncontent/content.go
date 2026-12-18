@@ -185,8 +185,10 @@ func (s *Service) AdminWithdrawProject(ctx context.Context, req *connect.Request
 	return connect.NewResponse(&queryv1.HackathonContentServiceAdminWithdrawProjectResponse{Success: true}), nil
 }
 
-// collator is the order String.prototype.localeCompare gives under the root locale.
-var collator = collate.New(language.Und)
+// newCollator is the order String.prototype.localeCompare gives under the root
+// locale. A Collator keeps scratch buffers and is not safe for concurrent use,
+// so each sort makes its own: one shared across requests raced.
+func newCollator() *collate.Collator { return collate.New(language.Und) }
 
 // GetResults is the published placings, for everyone: frozen rows from the retired
 // pool-dispatch judging (past editions) and placements from room judging. Only
@@ -248,6 +250,7 @@ func (s *Service) results(ctx context.Context, hackathonID string) ([]*queryv1.H
 			GithubUrl: r.GithubUrl, DemoUrl: demo, SubmissionUrl: r.SubmissionUrl, Score: r.Score,
 		})
 	}
+	collator := newCollator()
 	slices.SortStableFunc(results, func(a, b *queryv1.HackathonContentServiceResult) int {
 		return cmp.Or(
 			cmp.Compare(btoi(b.Scope == "overall"), btoi(a.Scope == "overall")),
