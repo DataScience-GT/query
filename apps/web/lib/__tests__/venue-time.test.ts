@@ -7,6 +7,7 @@ import {
   venueDayNumber,
   venueFormat,
   venueParts,
+  venueTime,
 } from "../venue-time";
 
 // 2026-11-06 03:30 UTC is still the evening of the 5th in Atlanta, the
@@ -71,6 +72,18 @@ describe("venueDayNumber", () => {
       venueDayNumber("2026-11-08T12:00:00Z") -
         venueDayNumber("2026-10-31T12:00:00Z"),
     ).toBe(8);
+  });
+});
+
+describe("venueTime", () => {
+  it("prints the time on the venue's clock", () => {
+    expect(venueTime("2026-12-21T16:51:00Z")).toBe("11:51 AM");
+    expect(venueTime("2026-07-01T16:00:00Z")).toBe("12:00 PM");
+    expect(venueTime(LATE_NIGHT_UTC)).toBe("10:30 PM");
+  });
+
+  it("uses a plain space before AM/PM whichever ICU the runtime has", () => {
+    expect(venueTime("2026-12-21T16:51:00Z")).not.toContain("\u202f");
   });
 });
 

@@ -4,6 +4,7 @@ import type { DateLike } from "@/lib/rpc/time";
 import { useState } from "react";
 import Link from "next/link";
 import { Panel, panelAction } from "@/components/portal/page/Panel";
+import { venueTime } from "@/lib/venue-time";
 import { Check } from "lucide-react";
 
 import type { ClubEventServiceMyEventsResponse } from "@query/contract/gen/query/v1/club_event_pb";
@@ -14,8 +15,9 @@ import {
   dateAndTime,
   dayAndTime,
   dayOfMonth,
+  fullDay,
+  monthAndDay,
   monthShort,
-  timeOfDay,
   weekdayShort,
 } from "./format";
 
@@ -60,8 +62,10 @@ export function UpNextPanel({ next }: { next?: Occurrence }) {
                 {next.title}
               </p>
               <p className={`${meta} mt-0.5`}>
+                {/* The tile is hidden from screen readers, so say the date. */}
+                <span className="sr-only">{fullDay(next.date)}, </span>
                 {next.tag ? `${next.tag} · ` : ""}
-                {timeOfDay(next.date)}
+                {venueTime(next.date)}
                 {/* Under the time on a phone, so the title keeps its width. */}
                 {next.place && (
                   <span className="md:hidden"> · {next.place}</span>
@@ -118,6 +122,7 @@ export function UpcomingPanel({ events }: { events: Occurrence[] }) {
                   {event.title}
                 </p>
                 <p className={`${meta} mt-0.5`}>
+                  <span className="sr-only">{monthAndDay(event.date)}, </span>
                   {dayAndTime(event.date)}
                   {event.place ? ` · ${event.place}` : ""}
                 </p>

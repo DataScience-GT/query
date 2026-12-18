@@ -13,7 +13,7 @@ import { isAdmitted, registrationOpen } from "@/lib/hackathon-next-step";
 import { hackathonSlug, isHacklyticsName } from "@/lib/hackathon-slug";
 import { errorText } from "@/lib/rpc/errors";
 import { toDate } from "@/lib/rpc/time";
-import { venueDate } from "@/lib/venue-time";
+import { venueDate, venueDayNumber } from "@/lib/venue-time";
 import {
   createConnectQueryKey,
   createQueryOptions,
@@ -64,52 +64,67 @@ const WITHDRAWABLE = new Set(["pending", "approved"]);
 
 /**
  * What a visitor sees once they cannot apply. Not a dead end: it says when
- * applications closed and points at what is still open to them.
+ * applications closed and points at what is still open to them. A cancelled
+ * edition has nothing to judge or run, so it points back to the list.
  */
 function ClosedRegistration({
   hackathon,
-  ended,
+  state,
 }: {
   hackathon: {
     name: string;
     registrationDeadline?: DateLike | null;
   };
-  ended: boolean;
+  state: "closed" | "ended" | "cancelled";
 }) {
   const slug = hackathonSlug(hackathon.name);
   const closedOn = hackathon.registrationDeadline
     ? `Applications closed ${venueDate(hackathon.registrationDeadline)}. `
     : "";
   const link = `min-h-11 ${textLink}`;
+  const title = {
+    closed: "Registration is closed.",
+    ended: "This hackathon has ended.",
+    cancelled: "This hackathon was cancelled.",
+  }[state];
   return (
     <EmptyState
-      title={ended ? "This hackathon has ended." : "Registration is closed."}
+      title={title}
       action={
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
-          <Link href="?tab=PROJECTS" className={link}>
-            Browse projects
+        state === "cancelled" ? (
+          <Link href="/hackathons" className={link}>
+            See other hackathons
           </Link>
-          {ended ? (
-            <Link href="?tab=RESULTS" className={link}>
-              See the results
+        ) : (
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
+            <Link href="?tab=PROJECTS" className={link}>
+              Browse projects
             </Link>
-          ) : (
-            <>
-              <Link href="/judge/register" className={link}>
-                Apply to judge
+            {state === "ended" ? (
+              <Link href="?tab=RESULTS" className={link}>
+                See the results
               </Link>
-              <Link href={`/hackathons/${slug}/volunteer`} className={link}>
-                Volunteer
-              </Link>
-            </>
-          )}
-        </div>
+            ) : (
+              <>
+                <Link href="/judge/register" className={link}>
+                  Apply to judge
+                </Link>
+                <Link href={`/hackathons/${slug}/volunteer`} className={link}>
+                  Volunteer
+                </Link>
+              </>
+            )}
+          </div>
+        )
       }
     >
-      {closedOn}
-      {ended
-        ? "The projects are on the Projects tab."
-        : "You can still look at the projects, or help run the event."}
+      {state === "cancelled"
+        ? "Organizers called it off. Newer events are on the Hackathons page."
+        : `${closedOn}${
+            state === "ended"
+              ? "The projects are on the Projects tab."
+              : "You can still look at the projects, or help run the event."
+          }`}
     </EmptyState>
   );
 }
@@ -422,7 +437,14 @@ export function InfoTab({
           ) : (
             <ClosedRegistration
               hackathon={hackathon}
-              ended={hackathon.status === "completed"}
+              state={
+                hackathon.status === "cancelled"
+                  ? "cancelled"
+                  : hackathon.status === "completed" ||
+                      venueDayNumber(hackathon.endDate) < venueDayNumber(now)
+                    ? "ended"
+                    : "closed"
+              }
             />
           )}
         </section>

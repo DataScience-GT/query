@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   search: "",
   hackathon: { id: "h1", name: "Hacklytics 2027" } as unknown,
   summary: undefined as unknown,
+  summaryLoading: false,
   mutation: {
     error: null as unknown,
     mutate: undefined as unknown as ReturnType<typeof vi.fn>,
@@ -57,7 +58,7 @@ vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
   useQuery: (method: { localName: string }) =>
     method.localName === "getById"
       ? { data: mocks.hackathon, isLoading: false }
-      : { data: mocks.summary, isLoading: false },
+      : { data: mocks.summary, isLoading: mocks.summaryLoading },
   useMutation: () => ({
     mutate: mocks.mutation.mutate,
     error: mocks.mutation.error,
@@ -77,6 +78,7 @@ function mount() {
 beforeEach(() => {
   mocks.search = "";
   mocks.summary = undefined;
+  mocks.summaryLoading = false;
   mocks.mutation.error = null;
   mocks.mutation.mutate = vi.fn();
 });
@@ -131,6 +133,19 @@ describe("event check-in page", () => {
     mount();
     expect(host.textContent).toContain("then scan the QR code again");
     expect(host.querySelector("input")).toBeNull();
+  });
+
+  it("waits for the arrival lookup before it shows a refusal", () => {
+    mocks.search = "code=ABC123";
+    mocks.mutation.error = new ConnectError(
+      "Check in at the registration desk first.",
+      Code.PermissionDenied,
+    );
+    mocks.summaryLoading = true;
+    mount();
+    expect(host.textContent).toContain("Checking you in");
+    expect(host.textContent).not.toContain("registration desk");
+    expect(host.textContent).not.toContain("Your points");
   });
 
   it("sends someone not yet through the door to their pass", () => {

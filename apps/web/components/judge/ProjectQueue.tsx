@@ -66,10 +66,10 @@ export type SkipState = { skipped: string[]; offered: string | null };
 
 export const NO_SKIPS: SkipState = { skipped: [], offered: null };
 
-function progress(
+export function progress(
   project: ListedProject,
   now: number | null,
-): { tone: Tone; text: string } | null {
+): { tone: Tone; text: string } {
   if (project.myEvaluation?.counted) return { tone: "success", text: "Judged" };
   if (project.myEvaluation) return { tone: "warning", text: "Incomplete" };
   // Another judge's, so the judge's own half-written draft is not the news.
@@ -98,6 +98,10 @@ function progress(
     now < endsAt
   ) {
     return { tone: "neutral", text: "Presenting now" };
+  }
+  // Its slot is over and nobody graded it.
+  if (endsAt !== undefined && now !== null && now >= endsAt) {
+    return { tone: "neutral", text: "Not graded" };
   }
   return { tone: "neutral", text: "Not started" };
 }
@@ -585,11 +589,9 @@ export function ProjectQueue({
                                 Assigned to you
                               </span>
                             )}
-                            {state && (
-                              <span className={deskStatus(state.tone)}>
-                                {state.text}
-                              </span>
-                            )}
+                            <span className={deskStatus(state.tone)}>
+                              {state.text}
+                            </span>
                             {project.flagged && (
                               <span
                                 className={deskStatus("warning")}

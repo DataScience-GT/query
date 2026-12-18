@@ -11,8 +11,6 @@ import { MEMBERSHIP_CENTS, SEMESTER_MEMBERSHIP_CENTS } from "@/lib/pricing";
 
 import { body, btnSecondary, meta } from "@query/ui/classes";
 
-const RENEW_PROMPT_DAYS = 30;
-
 const PAY_BLOCK_ID = "membership-pay";
 
 /**
@@ -51,13 +49,12 @@ export function MembershipPanel({
   joinOpen: boolean;
   onJoinOpenChange: (open: boolean) => void;
 }) {
-  const endsSoon =
-    typeof state.daysRemaining === "number" &&
-    state.daysRemaining <= RENEW_PROMPT_DAYS;
-  // A member's payment block opens on its own when the term is nearly over or
-  // when they arrive from a "Renew" link; their own choice wins after that.
+  // A member's payment block stays folded, so "Show my pass" is the only
+  // teal button on load, even in the last 30 days (the status line says how
+  // many are left and "Renew" is one tap). It opens for a "Renew" link
+  // (/club#membership); their own choice wins after that.
   const [renewChoice, setRenewChoice] = useState<boolean | null>(null);
-  const renewing = renewChoice ?? (endsSoon || joinOpen);
+  const renewing = renewChoice ?? joinOpen;
 
   if (!state.isMember) {
     return (

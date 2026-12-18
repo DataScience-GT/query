@@ -193,7 +193,16 @@ function Registered({
         {stepLoading ? (
           <Skeleton className="h-11 w-full rounded-[var(--radius-sm)]" />
         ) : nextStep?.passive ? (
-          <p className={body}>{nextStep.detail ?? nextStep.label}</p>
+          // The detail leans on the label ("It shows on the Judging tab..."),
+          // so both are shown.
+          <div>
+            <p className="text-[15px] font-semibold text-[var(--text-primary)]">
+              {nextStep.label}
+            </p>
+            {nextStep.detail && (
+              <p className={`mt-1 ${body}`}>{nextStep.detail}</p>
+            )}
+          </div>
         ) : nextStep ? (
           <NextStepButton step={nextStep} />
         ) : null}

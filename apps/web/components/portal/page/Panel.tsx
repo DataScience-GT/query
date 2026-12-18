@@ -28,7 +28,7 @@ export function Panel({
     <section
       id={id}
       aria-labelledby={id ? `${id}-title` : undefined}
-      className={`${object} scroll-mt-6 ${className}`}
+      className={`${object} scroll-mt-20 md:scroll-mt-6 ${className}`}
     >
       <div className="flex min-h-12 items-center justify-between gap-4 border-b border-[var(--border-subtle)] px-5">
         <h2

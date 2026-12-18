@@ -50,11 +50,19 @@ export function MyRegistration({
       <p className={body}>
         Your status: <StatusBadge status={myReg.registrationStatus} />
       </p>
-      {/* A waiting or final state is already said by the status above, so only
-          its detail follows; an action reads as a link. */}
+      {/* A waiting or final state has nothing to click, so it is text: the
+          label, which the detail leans on, and the detail. An action reads as
+          a link. */}
       {nextStep &&
         (nextStep.passive ? (
-          nextStep.detail && <p className={body}>{nextStep.detail}</p>
+          <div>
+            <p className="text-[15px] font-semibold text-[var(--text-primary)]">
+              {nextStep.label}
+            </p>
+            {nextStep.detail && (
+              <p className={`mt-1 ${body}`}>{nextStep.detail}</p>
+            )}
+          </div>
         ) : (
           <p className={body}>
             Next step:{" "}

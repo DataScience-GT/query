@@ -71,20 +71,27 @@ export function venueDayNumber(value: DateLike): number {
   return Date.UTC(year, month - 1, day) / DAY;
 }
 
-/**
- * When an event happens, on the venue's clock: "Mon, Dec 21, 11:51 AM". Newer
- * ICU puts a narrow no-break space before AM/PM and older ICU a plain one, so
- * the server and the browser could print different strings; this prints the
- * plain one always.
- */
+// Newer ICU puts a narrow no-break space before AM/PM and older ICU a plain
+// one, so the server and the browser could print different strings. Times are
+// printed with the plain one always.
+const plain = (text: string) => text.replaceAll("\u202f", " ");
+
+/** The time of day on the venue's clock: "6:00 PM". */
+export function venueTime(value: DateLike): string {
+  return plain(venueFormat(value, { hour: "numeric", minute: "2-digit" }));
+}
+
+/** When an event happens, on the venue's clock: "Mon, Dec 21, 11:51 AM". */
 export function eventWhen(value: DateLike): string {
-  return venueFormat(value, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  }).replaceAll("\u202f", " ");
+  return plain(
+    venueFormat(value, {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    }),
+  );
 }
 
 /** A date written out in full, on the venue's calendar: "October 19, 2027". */

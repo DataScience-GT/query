@@ -9,6 +9,7 @@ import {
   clockTime,
   deskMeta,
   deskStatus,
+  nextAssignment,
   roomPlace,
   startableAssignment,
   startsIn,
@@ -47,7 +48,7 @@ export function Itinerary({
   if (assignments.length === 0) return null;
 
   const startable = startableAssignment(assignments, judgingOpen);
-  const next = assignments.find((a) => !a.graded && !a.takenOver) ?? null;
+  const next = nextAssignment(assignments);
   const gradedCount = assignments.filter((a) => a.graded).length;
 
   return (

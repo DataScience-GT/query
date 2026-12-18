@@ -2,7 +2,11 @@ import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { MembershipStatus } from "../MembershipStatus";
+import {
+  daysLeftLabel,
+  membershipLabel,
+  MembershipStatus,
+} from "../MembershipStatus";
 
 Object.assign(globalThis, { React });
 
@@ -55,5 +59,39 @@ describe("MembershipStatus", () => {
     expect(render({ isMember: false, hasLapsed: false })).toContain(
       "Not a member",
     );
+  });
+});
+
+describe("membershipLabel", () => {
+  it("is the one set of words and colours for every page", () => {
+    expect(
+      membershipLabel({ isMember: true, hasLapsed: false, expiresAt: ENDS }),
+    ).toEqual({ tone: "success", text: "Active until October 19, 2027" });
+    expect(
+      membershipLabel({ isMember: false, hasLapsed: true, expiresAt: ENDS }),
+    ).toEqual({ tone: "warning", text: "Lapsed on October 19, 2027" });
+    expect(membershipLabel({ isMember: false, hasLapsed: false })).toEqual({
+      tone: "neutral",
+      text: "Not a member",
+    });
+  });
+});
+
+describe("daysLeftLabel", () => {
+  const member = { isMember: true, hasLapsed: false };
+
+  it("starts at 30 days and not before", () => {
+    expect(daysLeftLabel({ ...member, daysRemaining: 31 })).toBeNull();
+    expect(daysLeftLabel({ ...member, daysRemaining: 30 })).toBe(
+      "30 days left",
+    );
+    expect(daysLeftLabel({ ...member, daysRemaining: 1 })).toBe("1 day left");
+  });
+
+  it("says nothing for a non-member or an unknown count", () => {
+    expect(daysLeftLabel({ ...member })).toBeNull();
+    expect(
+      daysLeftLabel({ isMember: false, hasLapsed: true, daysRemaining: 3 }),
+    ).toBeNull();
   });
 });

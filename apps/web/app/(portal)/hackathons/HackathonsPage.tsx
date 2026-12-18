@@ -1,16 +1,16 @@
 "use client";
 
-import type { DateLike } from "@/lib/rpc/time";
 import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { formatDateRange } from "@/components/hackathon/date-range";
 import { StatusBadge } from "@/components/hackathon/StatusBadge";
 import { PageHeader } from "@/components/portal/page/PageHeader";
 import { PageLoading } from "@/components/portal/page/PageLoading";
+import { registrationOpen } from "@/lib/hackathon-next-step";
 import { hackathonSlug } from "@/lib/hackathon-slug";
 import { hackathonStatus } from "@/lib/hackathon-status";
-import { toDate } from "@/lib/rpc/time";
 import { useLoginRedirect } from "@/lib/use-login-redirect";
-import { venueDate, venueFormat, venueParts } from "@/lib/venue-time";
+import { venueFormat } from "@/lib/venue-time";
 import { useQuery } from "@connectrpc/connect-query";
 import { useSession } from "next-auth/react";
 
@@ -52,20 +52,6 @@ const readHash = () => window.location.hash.replace("#", "");
 
 // Chips filter a list; under this many editions the list is short enough to read.
 const FILTER_FROM = 4;
-
-function formatDateRange(start?: DateLike, end?: DateLike) {
-  if (!start || !end) return "TBA";
-  const s = venueParts(start);
-  const e = venueParts(end);
-  const short = { month: "short", day: "numeric" } as const;
-  if (s.month === e.month && s.year === e.year) {
-    return `${venueFormat(start, short)} – ${e.day}, ${e.year}`;
-  }
-  if (s.year === e.year) {
-    return `${venueFormat(start, short)} – ${venueFormat(end, short)}, ${e.year}`;
-  }
-  return `${venueDate(start)} – ${venueDate(end)}`;
-}
 
 export default function HackathonsPage() {
   const { data: session, status: authStatus } = useSession();
@@ -129,6 +115,13 @@ export default function HackathonsPage() {
   });
   const filterLabel =
     filters.find((f) => f.key === statusFilter)?.label.toLowerCase() ?? "";
+  // oxlint-disable-next-line react/purity
+  const now = new Date();
+  // Only the first edition someone can still apply to gets the filled button;
+  // the rest are secondary, so the page has one primary action.
+  const firstToRegister = filtered.find(
+    (h) => !regStatusById.has(h.id) && registrationOpen(h, now),
+  )?.id;
 
   return (
     <main className={page}>
@@ -198,16 +191,10 @@ export default function HackathonsPage() {
               {filtered.map((h) => {
                 const conf = hackathonStatus(h.status);
                 const regStatus = regStatusById.get(h.id);
-                const registrationOpen =
-                  h.status === "open" &&
-                  !(
-                    h.registrationDeadline &&
-                    // oxlint-disable-next-line react/purity
-                    toDate(h.registrationDeadline) < new Date()
-                  );
+                const open = registrationOpen(h, now);
                 const action = regStatus
                   ? "View my registration"
-                  : registrationOpen
+                  : open
                     ? "Register"
                     : "View";
                 return (
@@ -232,9 +219,13 @@ export default function HackathonsPage() {
                     </div>
 
                     <div className={`space-y-0.5 ${meta}`}>
-                      <p>{formatDateRange(h.startDate, h.endDate)}</p>
+                      <p>
+                        {h.startDate && h.endDate
+                          ? formatDateRange(h.startDate, h.endDate)
+                          : "TBA"}
+                      </p>
                       {h.location && <p>{h.location}</p>}
-                      {registrationOpen && h.maxParticipants && (
+                      {open && h.maxParticipants && (
                         <p>
                           {h.currentParticipants} of {h.maxParticipants} spots
                           taken
@@ -245,7 +236,7 @@ export default function HackathonsPage() {
                     {/* The card is the link; this only says what it does. */}
                     <span
                       className={`mt-1 w-full sm:w-auto sm:self-start ${
-                        action === "Register" ? btnPrimary : btnSecondary
+                        h.id === firstToRegister ? btnPrimary : btnSecondary
                       }`}
                     >
                       {action}

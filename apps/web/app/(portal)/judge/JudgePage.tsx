@@ -287,7 +287,7 @@ export default function JudgePage() {
             live hackathon. It can render an empty box, so this opens only when
             the box has something in it. */}
         <div className="mt-6 hidden has-[>div>*]:block">
-          <DiscordCard />
+          <DiscordCard secondary />
         </div>
       </section>,
     );

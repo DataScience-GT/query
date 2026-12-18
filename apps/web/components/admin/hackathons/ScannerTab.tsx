@@ -262,7 +262,7 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
       : isError
         ? "The events did not load, so there is nothing to scan into yet."
         : noEvents
-          ? "No check-in event is open. Ask an organizer to open one."
+          ? `This hackathon has no events yet.${isAdmin ? "" : " Ask an organizer to add one."}`
           : allEnded
             ? "Every event has ended, so there is nothing left to scan into."
             : !selectedEventId

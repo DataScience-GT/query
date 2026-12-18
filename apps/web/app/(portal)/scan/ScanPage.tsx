@@ -98,14 +98,14 @@ export default function ScanPage() {
         <PageHeader
           kicker={edition?.name}
           title="Check-in desk"
-          dek="Hackathon check-in for hackers, judges and volunteers. Pick the hackathon, then scan passes or look people up by name."
+          dek="Hackathon check-in for hackers, judges and volunteers. Scan passes or look people up by name."
         />
 
         <div className="max-w-md">
           {/* The card shows itself only to volunteers. It can render an empty
               box, so the wrapper opens only when the box has something in it. */}
           <div className="mb-6 hidden has-[>div>*]:block">
-            <DiscordCard />
+            <DiscordCard secondary />
           </div>
 
           {showPicker && (

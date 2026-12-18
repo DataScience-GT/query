@@ -20,7 +20,6 @@ import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_
 import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
 import {
   body,
-  btnPrimary,
   btnSecondary,
   itemTitle,
   label,
@@ -276,7 +275,7 @@ export function HackathonCard({
             </Link>
             <Link
               href={dashboardPath}
-              className={`order-first col-span-2 sm:order-none ${btnPrimary}`}
+              className={`order-first col-span-2 sm:order-none ${btnSecondary}`}
             >
               Open edition
             </Link>

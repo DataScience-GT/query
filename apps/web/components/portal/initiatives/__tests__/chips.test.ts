@@ -9,9 +9,9 @@ describe("seatLabel", () => {
     expect(seatLabel(1, 1)).toBe("1 of 1 seat");
   });
 
-  it("calls an uncapped team open instead of printing a cap of zero", () => {
-    expect(seatLabel(4, null)).toBe("Open team");
-    expect(seatLabel(0, undefined)).toBe("Open team");
+  it("says no cap, and keeps the count, instead of printing a cap of zero", () => {
+    expect(seatLabel(4, null)).toBe("4 on the team · no cap");
+    expect(seatLabel(0, undefined)).toBe("0 on the team · no cap");
   });
 });
 
@@ -20,9 +20,9 @@ describe("leaderLabel", () => {
     expect(leaderLabel("Ada Admin")).toBe("Led by Ada Admin");
   });
 
-  it("says a project needs a lead instead of inventing a placeholder leader", () => {
-    expect(leaderLabel(null)).toBe("Needs a lead");
-    expect(leaderLabel(undefined)).toBe("Needs a lead");
-    expect(leaderLabel("")).toBe("Needs a lead");
+  it("does not claim a project has no leader when the name is missing", () => {
+    expect(leaderLabel(null)).toBe("Led by a project leader");
+    expect(leaderLabel(undefined)).toBe("Led by a project leader");
+    expect(leaderLabel("")).toBe("Led by a project leader");
   });
 });

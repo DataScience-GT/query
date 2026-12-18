@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   scanHacker: vi.fn(),
   noEvents: false,
   readOnly: false,
+  isAdmin: true,
   attendees: [] as unknown[],
   // What the stand-in camera reads when it is pointed at a badge.
   raw: "",
@@ -28,7 +29,7 @@ const state = vi.hoisted(() => ({
 vi.mock("@/lib/use-portal-context", () => ({
   READ_ONLY_TITLE: "Read-only",
   useReadOnly: () => state.readOnly,
-  useIsAdmin: () => true,
+  useIsAdmin: () => state.isAdmin,
 }));
 
 vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
@@ -138,6 +139,7 @@ function render() {
 beforeEach(() => {
   state.noEvents = false;
   state.readOnly = false;
+  state.isAdmin = true;
   state.attendees = [];
   state.shift = {
     gated: false,
@@ -255,9 +257,9 @@ describe("ScannerTab when nothing can be scanned yet", () => {
     // aria-disabled, not :disabled, so a screen reader reads the reason with it.
     expect(button?.getAttribute("aria-disabled")).toBe("true");
     expect(button?.className).not.toContain("bg-accent");
-    expect(el.textContent).toContain(
-      "No check-in event is open. Ask an organizer to open one.",
-    );
+    // An admin is the organizer, so they are not told to ask one.
+    expect(el.textContent).toContain("This hackathon has no events yet.");
+    expect(el.textContent).not.toContain("Ask an organizer");
     expect(button?.getAttribute("aria-describedby")).toBe(
       el.querySelector("p[id]")?.id,
     );
@@ -273,6 +275,17 @@ describe("ScannerTab when nothing can be scanned yet", () => {
     expect(add?.getAttribute("href")).toMatch(
       /\/admin\/hackathons\/.+#schedule$/,
     );
+  });
+
+  it("tells a volunteer to ask an organizer to add an event", () => {
+    state.noEvents = true;
+    state.isAdmin = false;
+    const { el } = render();
+    expect(el.textContent).toContain(
+      "This hackathon has no events yet. Ask an organizer to add one.",
+    );
+    // Only an admin can add one, so only they get the link.
+    expect(el.querySelector('a[href$="#schedule"]')).toBeNull();
   });
 
   it("does not open the camera from the switched-off button", async () => {

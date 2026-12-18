@@ -1,0 +1,161 @@
+// @vitest-environment jsdom
+import type { Root } from "react-dom/client";
+import * as React from "react";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import HackathonsPage from "../HackathonsPage";
+
+Object.assign(globalThis, { React, IS_REACT_ACT_ENVIRONMENT: true });
+
+const mocks = vi.hoisted(() => ({
+  data: {} as Record<string, unknown>,
+}));
+
+vi.mock("next-auth/react", () => ({
+  useSession: () => ({ status: "authenticated", data: { user: {} } }),
+}));
+
+vi.mock("next/link", () => ({
+  default: ({
+    href,
+    className,
+    children,
+  }: {
+    href: string;
+    className?: string;
+    children: React.ReactNode;
+  }) => (
+    <a href={href} className={className}>
+      {children}
+    </a>
+  ),
+}));
+
+vi.mock("@/lib/use-login-redirect", () => ({ useLoginRedirect: () => {} }));
+
+vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@connectrpc/connect-query")>()),
+  useQuery: (method: { localName: string }) => ({
+    data: mocks.data[method.localName],
+    isLoading: false,
+  }),
+}));
+
+let root: Root;
+let host: HTMLDivElement;
+
+function mount() {
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  act(() => root.render(<HackathonsPage />));
+}
+
+// Dates far ahead, so "open" never turns into "past" as the calendar moves.
+const edition = (id: string, over: Record<string, unknown> = {}) => ({
+  id,
+  name: `Edition ${id}`,
+  status: "open",
+  theme: null,
+  description: null,
+  location: "Klaus",
+  startDate: "2099-12-17T14:00:00Z",
+  endDate: "2099-12-19T22:00:00Z",
+  registrationDeadline: "2099-12-01T05:00:00Z",
+  maxParticipants: null,
+  currentParticipants: 0,
+  ...over,
+});
+
+beforeEach(() => {
+  mocks.data = {
+    myRegistrations: { items: [] },
+    myProjects: { items: [] },
+  };
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+});
+
+const actions = (text: string) =>
+  [...host.querySelectorAll("span")].filter((s) => s.textContent === text);
+
+describe("HackathonsPage browse", () => {
+  it("fills only the first Register button, so the page has one primary", () => {
+    mocks.data.list = { items: [edition("a"), edition("b"), edition("c")] };
+    mount();
+    const buttons = actions("Register");
+    expect(buttons).toHaveLength(3);
+    expect(buttons[0]?.className).toContain("bg-accent");
+    expect(buttons[1]?.className).not.toContain("bg-accent");
+    expect(buttons[2]?.className).not.toContain("bg-accent");
+  });
+
+  it("skips editions the person is already in when choosing the primary", () => {
+    mocks.data.list = { items: [edition("a"), edition("b")] };
+    mocks.data.myRegistrations = {
+      items: [
+        {
+          id: "r1",
+          hackathonId: "a",
+          registrationStatus: "approved",
+          hackathon: { name: "Edition a" },
+        },
+      ],
+    };
+    mount();
+    expect(actions("View my registration")[0]?.className).not.toContain(
+      "bg-accent",
+    );
+    expect(actions("Register")[0]?.className).toContain("bg-accent");
+  });
+
+  it("offers Register only while applications are open", () => {
+    mocks.data.list = {
+      items: [
+        edition("late", { registrationDeadline: "2020-01-01T05:00:00Z" }),
+        edition("done", { status: "completed" }),
+      ],
+    };
+    mount();
+    expect(actions("Register")).toHaveLength(0);
+    expect(actions("View")).toHaveLength(2);
+    expect(host.textContent).not.toContain("spots taken");
+  });
+
+  it("counts spots only while applications are open", () => {
+    mocks.data.list = {
+      items: [
+        edition("a", { maxParticipants: 100, currentParticipants: 40 }),
+        edition("late", {
+          maxParticipants: 100,
+          currentParticipants: 90,
+          registrationDeadline: "2020-01-01T05:00:00Z",
+        }),
+      ],
+    };
+    mount();
+    expect(host.textContent).toContain("40 of 100 spots taken");
+    expect(host.textContent).not.toContain("90 of 100");
+  });
+
+  it("writes the dates with the shared range, including a single day", () => {
+    mocks.data.list = {
+      items: [
+        edition("multi"),
+        edition("one", {
+          startDate: "2099-12-17T14:00:00Z",
+          endDate: "2099-12-17T22:00:00Z",
+        }),
+      ],
+    };
+    mount();
+    expect(host.textContent).toContain("Dec 17 – 19, 2099");
+    expect(host.textContent).toContain("Dec 17, 2099");
+    expect(host.textContent).not.toContain("Dec 17 – 17");
+  });
+});

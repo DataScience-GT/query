@@ -103,8 +103,9 @@ function EventCodeCheckIn() {
     submitCode({ hackathonId, code });
   }, [hackathonId, code, submitCode]);
 
-  // FORBIDDEN is also an event not taking codes or outside its window, for a
-  // hacker who has arrived. Only one who has not is sent to their pass.
+  // FORBIDDEN is also an event not taking check-ins yet, or one outside its
+  // window, for a hacker who has arrived. Only one who has not is sent to
+  // their pass.
   const refusedForbidden = checkIn.error?.code === Code.PermissionDenied;
   const arrival = useQuery(
     PointsService.method.mySummary,
@@ -162,6 +163,12 @@ function EventCodeCheckIn() {
         </Link>
       </main>
     );
+  }
+
+  // A refusal waits for the arrival lookup, so the server's text and the way
+  // forward never flash before the page knows which one applies.
+  if (checkIn.error && refusedForbidden && arrival.isLoading) {
+    return <LoadingScreen message="Checking you in…" />;
   }
 
   if (checkIn.error) {

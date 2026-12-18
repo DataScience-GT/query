@@ -9,6 +9,16 @@ describe("formatDateRange", () => {
     ).toBe("Dec 17 – 19, 2026");
   });
 
+  it("writes a single day once, not as a range", () => {
+    expect(
+      formatDateRange("2026-12-17T14:00:00Z", "2026-12-17T22:00:00Z"),
+    ).toBe("Dec 17, 2026");
+    // 02:00Z on the 18th is still the evening of the 17th in Atlanta.
+    expect(
+      formatDateRange("2026-12-17T14:00:00Z", "2026-12-18T02:00:00Z"),
+    ).toBe("Dec 17, 2026");
+  });
+
   it("names both months when it crosses one", () => {
     expect(
       formatDateRange("2026-12-30T14:00:00Z", "2027-01-01T22:00:00Z"),

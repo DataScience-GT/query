@@ -398,10 +398,13 @@ const link = (text: string) =>
   [...host.querySelectorAll("a")].find((a) => a.textContent === text);
 
 describe("InfoTab when registration is closed", () => {
+  // Dates far ahead, so "closed" never turns into "ended" as the calendar moves.
   const closed = {
     ...hackathon,
     status: "closed",
     registrationDeadline: "2026-12-11T05:00:00Z",
+    startDate: "2099-09-17T14:00:00Z",
+    endDate: "2099-09-19T22:00:00Z",
   };
 
   it("tells a visitor when it closed and what is still open, not just that it did", async () => {
@@ -431,6 +434,31 @@ describe("InfoTab when registration is closed", () => {
     expect(link("See the results")?.getAttribute("href")).toBe("?tab=RESULTS");
     expect(link("Volunteer")).toBeUndefined();
     expect(link("Apply to judge")).toBeUndefined();
+  });
+
+  it("treats an edition past its end date as ended even while still marked closed", async () => {
+    await mount({
+      hackathon: {
+        ...closed,
+        startDate: "2020-09-17T14:00:00Z",
+        endDate: "2020-09-19T22:00:00Z",
+      },
+    });
+    expect(host.textContent).toContain("This hackathon has ended.");
+    expect(link("See the results")?.getAttribute("href")).toBe("?tab=RESULTS");
+    expect(link("Volunteer")).toBeUndefined();
+  });
+
+  it("says a cancelled edition was cancelled, with no judge or volunteer links", async () => {
+    await mount({ hackathon: { ...closed, status: "cancelled" } });
+    expect(host.textContent).toContain("This hackathon was cancelled.");
+    expect(host.textContent).not.toContain("Registration is closed.");
+    expect(link("Apply to judge")).toBeUndefined();
+    expect(link("Volunteer")).toBeUndefined();
+    expect(link("Browse projects")).toBeUndefined();
+    expect(link("See other hackathons")?.getAttribute("href")).toBe(
+      "/hackathons",
+    );
   });
 
   it("leaves the date out for someone already registered", async () => {

@@ -183,7 +183,7 @@ func (s *Service) MyCheckIn(ctx context.Context, req *connect.Request[queryv1.Po
 	// which codes are live.
 	if p.RegistrationStatus != "checked_in" {
 		if p.RegistrationStatus == "approved" {
-			return nil, rpc.Forbidden("Check in at the registration desk first. Event codes work once you have arrived.")
+			return nil, rpc.Forbidden("Check in at the registration desk first. Event QR codes work once you have arrived.")
 		}
 		return nil, rpc.Forbidden("Only checked-in hackers can collect event points.")
 	}
@@ -196,14 +196,14 @@ func (s *Service) MyCheckIn(ctx context.Context, req *connect.Request[queryv1.Po
 		return nil, err
 	}
 	if !event.SelfCheckIn {
-		return nil, rpc.Forbidden(fmt.Sprintf("%s is not taking codes right now. Ask staff at the door to check you in.", event.Name))
+		return nil, rpc.Forbidden(fmt.Sprintf("%s is not taking QR check-ins right now. Ask staff at the door to check you in.", event.Name))
 	}
 	at := time.Now()
 	switch domain.SelfCheckInWindow(event.StartTime, event.EndTime, at) {
 	case domain.WindowEarly:
 		return nil, rpc.Forbidden(fmt.Sprintf("Check-in for %s opens 15 minutes before it starts.", event.Name))
 	case domain.WindowEnded:
-		return nil, rpc.Forbidden(fmt.Sprintf("%s has ended, so its code no longer works.", event.Name))
+		return nil, rpc.Forbidden(fmt.Sprintf("%s has ended, so its QR no longer works.", event.Name))
 	}
 
 	// A refusal for the check-in rules is recorded for organisers, on the pool and

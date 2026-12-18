@@ -93,14 +93,20 @@ export function InitiativeChip({ state }: { state: string }) {
   );
 }
 
-/** A null cap is uncapped, not zero: "4 of 0 seats" reads as nobody can join. */
+/**
+ * A null cap is uncapped, not zero: "4 of 0 seats" reads as nobody can join. The
+ * count stays, so leads and members can still see how big the team is.
+ */
 export function seatLabel(accepted: number, maxMembers?: number | null) {
   return maxMembers == null
-    ? "Open team"
+    ? `${accepted} on the team · no cap`
     : `${accepted} of ${maxMembers} ${maxMembers === 1 ? "seat" : "seats"}`;
 }
 
-/** Who runs it, or the plain fact that nobody does yet. */
+/**
+ * Who runs it. Every project has a leader row, so a missing name means the
+ * name is not available, not that nobody leads it.
+ */
 export function leaderLabel(leaderName?: string | null) {
-  return leaderName ? `Led by ${leaderName}` : "Needs a lead";
+  return `Led by ${leaderName || "a project leader"}`;
 }

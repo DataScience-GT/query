@@ -33,10 +33,11 @@ export default function ClubScanPage() {
   const events = clubEvents?.items ?? [];
 
   // Until somebody picks, the event with its door open that is closest to now:
-  // the one being run tonight.
+  // the one being run tonight. "open" is the server's word for a door that is
+  // on and an event under a day old; a switch left on for a past event is not.
   const now = Date.now();
   const nearest = events
-    .filter((e) => e.checkInEnabled && e.eventDate)
+    .filter((e) => e.status === "open" && e.eventDate)
     .sort(
       (a, b) =>
         Math.abs(toDate(a.eventDate!).getTime() - now) -

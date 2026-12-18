@@ -220,6 +220,8 @@ describe("HackathonPanel for a registered hacker", () => {
         nextStep: REVIEW,
       }),
     );
+    // The detail leans on the label, so the label is there too.
+    expect(host.textContent).toContain("Waiting on a decision");
     expect(host.textContent).toContain(
       "An organizer is reviewing your application.",
     );
@@ -314,8 +316,7 @@ describe("ClubPanel", () => {
 
   it("shows an active member's term, in long form", () => {
     mount(clubPanel());
-    expect(host.textContent).toContain("Membership active");
-    expect(host.textContent).toContain("Through October 19, 2027");
+    expect(host.textContent).toContain("Active until October 19, 2027");
     expect(host.textContent).not.toContain("days left");
     expect(link("Join the club")).toBeUndefined();
   });
@@ -327,7 +328,7 @@ describe("ClubPanel", () => {
 
   it("invites a non-member to join, linking to the membership block on /club", () => {
     mount(clubPanel({ membership: { isMember: false, hasLapsed: false } }));
-    expect(host.textContent).toContain("Not a member yet");
+    expect(host.textContent).toContain("Not a member");
     expect(link("Join the club")?.getAttribute("href")).toBe(
       "/club#membership",
     );
@@ -335,7 +336,7 @@ describe("ClubPanel", () => {
 
   it("offers a lapsed member Renew on the same block", () => {
     mount(clubPanel({ membership: { isMember: false, hasLapsed: true } }));
-    expect(host.textContent).toContain("Membership lapsed");
+    expect(host.textContent).toContain("Lapsed");
     expect(link("Renew")?.getAttribute("href")).toBe("/club#membership");
   });
 

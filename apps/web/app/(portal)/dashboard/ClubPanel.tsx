@@ -2,8 +2,12 @@
 
 import type { DateLike } from "@/lib/rpc/time";
 import Link from "next/link";
+import {
+  daysLeftLabel,
+  membershipLabel,
+} from "@/components/portal/MembershipStatus";
 import { Panel, panelAction } from "@/components/portal/page/Panel";
-import { eventWhen, longDate, venueDayNumber } from "@/lib/venue-time";
+import { eventWhen, venueDayNumber } from "@/lib/venue-time";
 
 import {
   body,
@@ -28,9 +32,6 @@ export type ClubMembership = {
   expiresAt?: DateLike;
   daysRemaining?: number;
 };
-
-/** Days left are only worth a word once the term is nearly over. */
-const SHOW_DAYS_LEFT_AT = 30;
 
 /**
  * Club half of Home: the next club event, where membership stands, and the way
@@ -102,35 +103,21 @@ function Membership({
   if (!membership) {
     return <Skeleton className="h-5 w-1/2 rounded-[var(--radius-sm)]" />;
   }
-  const { isMember, hasLapsed, expiresAt, daysRemaining } = membership;
-
-  if (isMember) {
-    const endsSoon =
-      typeof daysRemaining === "number" && daysRemaining <= SHOW_DAYS_LEFT_AT;
-    return (
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <span className={status("success")}>Membership active</span>
-        <span className={meta}>
-          {expiresAt ? `Through ${longDate(expiresAt)}` : ""}
-          {endsSoon && (
-            <span className="text-[var(--warning)]">
-              {expiresAt ? " · " : ""}
-              {daysRemaining} {daysRemaining === 1 ? "day" : "days"} left
-            </span>
-          )}
-        </span>
-      </div>
-    );
-  }
+  const { tone, text } = membershipLabel(membership);
+  const daysLeft = daysLeftLabel(membership);
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-      <span className={status(hasLapsed ? "warning" : "neutral")}>
-        {hasLapsed ? "Membership lapsed" : "Not a member yet"}
-      </span>
-      <Link href="/club#membership" className={`min-h-11 ${textLink}`}>
-        {hasLapsed ? "Renew" : "Join the club"}
-      </Link>
+      <span className={status(tone)}>{text}</span>
+      {membership.isMember ? (
+        daysLeft && (
+          <span className={`${meta} text-[var(--warning)]`}>{daysLeft}</span>
+        )
+      ) : (
+        <Link href="/club#membership" className={`min-h-11 ${textLink}`}>
+          {membership.hasLapsed ? "Renew" : "Join the club"}
+        </Link>
+      )}
     </div>
   );
 }

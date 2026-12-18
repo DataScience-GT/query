@@ -73,13 +73,17 @@ const applicant = (over: Record<string, unknown> = {}) => ({
 });
 
 let root: ReturnType<typeof createRoot> | undefined;
-const mount = () => {
+const mount = (editionStatus = "open") => {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
   act(() => {
     root?.render(
-      <AttendeesTab hackathonId="h1" hackathonName="Test" status="open" />,
+      <AttendeesTab
+        hackathonId="h1"
+        hackathonName="Test"
+        status={editionStatus}
+      />,
     );
   });
   return host;
@@ -222,10 +226,12 @@ describe("AttendeesTab row actions", () => {
     ]);
   });
 
-  it("asks an accepted row to email first, then to check in", () => {
+  it("asks an accepted row to email first, then to check in once the edition is live", () => {
     state.attendees = [applicant({ registrationStatus: "approved" })];
     expect(
-      buttonsOutsideMenu(actionCell(mount())).map((b) => b.textContent?.trim()),
+      buttonsOutsideMenu(actionCell(mount("in_progress"))).map((b) =>
+        b.textContent?.trim(),
+      ),
     ).toEqual(["Email acceptance"]);
     act(() => root?.unmount());
     document.body.innerHTML = "";
@@ -237,8 +243,45 @@ describe("AttendeesTab row actions", () => {
       }),
     ];
     expect(
-      buttonsOutsideMenu(actionCell(mount())).map((b) => b.textContent?.trim()),
+      buttonsOutsideMenu(actionCell(mount("in_progress"))).map((b) =>
+        b.textContent?.trim(),
+      ),
     ).toEqual(["Check in"]);
+  });
+
+  it("keeps Check in in the menu until the edition is live", () => {
+    state.attendees = [
+      applicant({
+        registrationStatus: "approved",
+        acceptanceEmailSentAt: at("2026-11-02T12:00:00.000Z"),
+      }),
+    ];
+    const cell = actionCell(mount("open"));
+    expect(buttonsOutsideMenu(cell)).toEqual([]);
+    expect(menuLabels(cell)).toContain("Check in");
+  });
+
+  it("marks the undoing menu items as dangerous", () => {
+    state.attendees = [
+      applicant({
+        registrationStatus: "approved",
+        acceptanceEmailSentAt: at("2026-11-02T12:00:00.000Z"),
+      }),
+    ];
+    const cell = actionCell(mount());
+    const dangerous = Array.from(cell.querySelectorAll('[role="menuitem"]'))
+      .filter((b) => b.className.includes("text-[var(--danger)]"))
+      .map((b) => b.textContent?.trim());
+    expect(dangerous).toEqual(["Revoke acceptance", "Mark as not accepted"]);
+  });
+
+  it("does not repeat the row's actions in the expanded application", () => {
+    state.attendees = [applicant()];
+    const host = mount();
+    expandInTable(host);
+    const details = host.querySelector("table tbody tr:nth-child(2)");
+    expect(details?.textContent).not.toContain("Decision");
+    expect(details?.querySelectorAll("button").length).toBe(0);
   });
 
   it("offers a not-accepted row a second look rather than a second no", () => {

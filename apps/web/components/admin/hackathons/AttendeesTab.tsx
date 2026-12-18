@@ -848,11 +848,11 @@ export function AttendeesTab({
     if (next) handleStatusUpdate(attendee.id, next);
   };
   const actionsOf = (attendee: Attendee) =>
-    rowActions(attendee.registrationStatus, !!attendee.acceptanceEmailSentAt);
-  const allActionsOf = (attendee: Attendee) => {
-    const { primary, more } = actionsOf(attendee);
-    return primary ? [primary, ...more] : more;
-  };
+    rowActions(
+      attendee.registrationStatus,
+      !!attendee.acceptanceEmailSentAt,
+      status === "in_progress",
+    );
   const actionsBusy = readOnly || updateStatus.isPending || emailSending;
   const actionTitle = (action: RowAction) =>
     readOnly ? READ_ONLY_TITLE : action.hint;
@@ -890,6 +890,7 @@ export function AttendeesTab({
                 onSelect={() => runAction(attendee, action)}
                 disabled={actionsBusy}
                 title={actionTitle(action)}
+                danger={action.id === "decline" || action.id === "revoke"}
               >
                 {action.label}
               </MenuItem>
@@ -1125,26 +1126,6 @@ export function AttendeesTab({
               >
                 {attendee.excitement ?? "Not asked"}
               </Detail>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-4">
-              <span className="mr-1 text-[13px] font-medium text-[var(--text-subtle)]">
-                Decision
-              </span>
-              {/* The whole set at once, for a reviewer reading the full
-                  application: the row's button and its menu, laid flat. */}
-              {allActionsOf(attendee).map((action) => (
-                <button
-                  key={action.id}
-                  type="button"
-                  onClick={() => runAction(attendee, action)}
-                  disabled={actionsBusy}
-                  title={actionTitle(action)}
-                  className={rowButton}
-                >
-                  {action.label}
-                </button>
-              ))}
             </div>
           </div>
         </div>

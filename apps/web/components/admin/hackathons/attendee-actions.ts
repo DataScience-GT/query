@@ -90,11 +90,14 @@ const pick = (...ids: RowActionId[]) => ids.map((id) => ACTIONS[id]);
 /**
  * The button and the menu for one application. `emailed` is whether its
  * acceptance email has gone out: an accepted application that has not been
- * mailed still has that to do, and once it has, the door is next.
+ * mailed still has that to do, and once it has, the door is next. The door
+ * only opens while the edition is live (`checkInOpen`); before that, checking
+ * somebody in by hand stays in the menu instead of being a one-click button.
  */
 export function rowActions(
   status: string,
   emailed: boolean,
+  checkInOpen: boolean,
 ): { primary: RowAction | null; more: RowAction[] } {
   switch (status) {
     case "pending":
@@ -105,13 +108,19 @@ export function rowActions(
     case "waitlisted":
       return { primary: ACTIONS.accept, more: pick("accept-quiet", "decline") };
     case "approved":
-      return emailed
+      if (!emailed) {
+        return {
+          primary: ACTIONS.email,
+          more: pick("check-in", "revoke", "waitlist", "decline"),
+        };
+      }
+      return checkInOpen
         ? {
             primary: ACTIONS["check-in"],
             more: pick("revoke", "waitlist", "decline"),
           }
         : {
-            primary: ACTIONS.email,
+            primary: null,
             more: pick("check-in", "revoke", "waitlist", "decline"),
           };
     case "rejected":

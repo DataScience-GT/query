@@ -297,9 +297,9 @@ func TestCodeCheckInRefusesEachWayItCannotWork(t *testing.T) {
 		{"too short", "ABC", badCode, connect.CodeInvalidArgument},
 		{"a letter outside the alphabet", "ABCDE0", badCode, connect.CodeInvalidArgument},
 		{"no event", "ZZZZZZ", "That QR is not for an event at this hackathon. Scan the QR on the event screen.", connect.CodeNotFound},
-		{"self check-in off", "QUEET2", "Quiet Hour is not taking codes right now. Ask staff at the door to check you in.", connect.CodePermissionDenied},
+		{"self check-in off", "QUEET2", "Quiet Hour is not taking QR check-ins right now. Ask staff at the door to check you in.", connect.CodePermissionDenied},
 		{"not open yet", "SAAN22", "Check-in for Keynote opens 15 minutes before it starts.", connect.CodePermissionDenied},
-		{"ended", "EVER22", "Dinner has ended, so its code no longer works.", connect.CodePermissionDenied},
+		{"ended", "EVER22", "Dinner has ended, so its QR no longer works.", connect.CodePermissionDenied},
 	} {
 		_, err := d.checkIn(tc.code)
 		rpctest.Refused(t, tc.name, err, tc.status, tc.want)
@@ -326,7 +326,7 @@ func TestCodeCheckInAsksForTheRegistrationDeskBeforeItLooksUpACode(t *testing.T)
 		code connect.Code
 		want string
 	}{
-		{approved, connect.CodePermissionDenied, "Check in at the registration desk first. Event codes work once you have arrived."},
+		{approved, connect.CodePermissionDenied, "Check in at the registration desk first. Event QR codes work once you have arrived."},
 		{pending, connect.CodePermissionDenied, "Only checked-in hackers can collect event points."},
 		{stranger, connect.CodeNotFound, "You are not registered for this hackathon."},
 	} {
