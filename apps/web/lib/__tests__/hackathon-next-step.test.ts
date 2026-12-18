@@ -521,7 +521,9 @@ describe("hackathonNextStep ordering", () => {
         endDate: "2027-02-28T17:00:00.000Z",
       },
     });
-    expect(next?.detail).toBe("The event starts Fri, Feb 26.");
+    expect(next?.detail).toBe(
+      "Your pass is ready. The event starts Fri, Feb 26. Show it at the door.",
+    );
   });
 });
 

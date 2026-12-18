@@ -90,6 +90,8 @@ export default function ClubPage() {
     return <PageLoading />;
   }
 
+  // What is still ahead is decided against the clock at render, as on Home.
+  // oxlint-disable-next-line react/purity
   const now = Date.now();
   const clubEvents: Occurrence[] = (allEvents.data?.items ?? [])
     .filter((event) => event.kind === "club" && time(event.eventDate) >= now)

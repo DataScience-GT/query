@@ -58,9 +58,16 @@ const EVENT = {
 };
 
 let latest: ReturnType<typeof useEventQR>;
-function Harness() {
-  latest = useEventQR();
-  return React.createElement(React.Fragment, null, latest.modal);
+// Hands the hook's value to the test through a callback, rather than writing
+// to a variable from inside the component.
+function Harness({
+  onHook,
+}: {
+  onHook: (hook: ReturnType<typeof useEventQR>) => void;
+}) {
+  const hook = useEventQR();
+  onHook(hook);
+  return React.createElement(React.Fragment, null, hook.modal);
 }
 
 let host: HTMLDivElement;
@@ -71,7 +78,15 @@ beforeEach(() => {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  act(() => root.render(React.createElement(Harness)));
+  act(() =>
+    root.render(
+      React.createElement(Harness, {
+        onHook: (hook) => {
+          latest = hook;
+        },
+      }),
+    ),
+  );
 });
 
 afterEach(() => {

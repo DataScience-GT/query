@@ -5,8 +5,23 @@ import Link from "next/link";
 import { body, btnPrimary, label, object } from "@query/ui/classes";
 
 // The Discord step is an OAuth redirect, not a page: a plain anchor.
-const anchorFor = (step: HackathonNextStep) =>
-  step.step === "discord" ? "a" : Link;
+function StepLink({
+  step,
+  className,
+}: {
+  step: HackathonNextStep;
+  className: string;
+}) {
+  return step.step === "discord" ? (
+    <a href={step.href} className={className}>
+      {step.label}
+    </a>
+  ) : (
+    <Link href={step.href} className={className}>
+      {step.label}
+    </Link>
+  );
+}
 
 /**
  * The top of a registered hacker's edition page: the one thing to do next, as
@@ -25,7 +40,6 @@ export function NextStepPanel({
   pass?: ReactNode;
   className?: string;
 }) {
-  const Anchor = anchorFor(step);
   const passive = !!step.passive;
   return (
     <section
@@ -42,12 +56,10 @@ export function NextStepPanel({
             <p className={`mt-1 ${body}`}>{step.detail}</p>
           )}
           {!passive && (
-            <Anchor
-              href={step.href}
+            <StepLink
+              step={step}
               className={`mt-5 min-h-11 w-full sm:w-auto ${btnPrimary}`}
-            >
-              {step.label}
-            </Anchor>
+            />
           )}
         </div>
         {pass}
@@ -68,13 +80,10 @@ export function NextStepButton({
   className?: string;
 }) {
   if (step.passive) return null;
-  const Anchor = anchorFor(step);
   return (
-    <Anchor
-      href={step.href}
+    <StepLink
+      step={step}
       className={`min-h-11 w-full ${btnPrimary} ${className}`}
-    >
-      {step.label}
-    </Anchor>
+    />
   );
 }

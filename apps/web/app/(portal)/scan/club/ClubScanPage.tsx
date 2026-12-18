@@ -14,6 +14,8 @@ import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
 import { adminPage, btnSecondary, fieldLabel, input } from "@query/ui/classes";
 import { EmptyState } from "@query/ui/EmptyState";
 
+import { useNow } from "../../admin/use-now";
+
 /**
  * The door of a club meeting: pick the event, then scan member passes or type
  * an email. It records club attendance only. Volunteers use this page too, so
@@ -35,14 +37,14 @@ export default function ClubScanPage() {
   // Until somebody picks, the event with its door open that is closest to now:
   // the one being run tonight. "open" is the server's word for a door that is
   // on and an event under a day old; a switch left on for a past event is not.
-  const now = Date.now();
+  const now = useNow().getTime();
   const nearest = events
-    .filter((e) => e.status === "open" && e.eventDate)
-    .sort(
-      (a, b) =>
-        Math.abs(toDate(a.eventDate!).getTime() - now) -
-        Math.abs(toDate(b.eventDate!).getTime() - now),
-    )[0];
+    .flatMap((e) =>
+      e.status === "open" && e.eventDate
+        ? [{ id: e.id, at: toDate(e.eventDate).getTime() }]
+        : [],
+    )
+    .sort((a, b) => Math.abs(a.at - now) - Math.abs(b.at - now))[0];
   const eventId = pickedId ?? nearest?.id ?? "";
 
   return (

@@ -181,8 +181,11 @@ function NotEnrolled({ term }: { term: string }) {
       date: toDate(row.eventDate ?? 0),
     }))
     .sort((a, b) => a.date.getTime() - b.date.getTime());
+  // The term is over once every posted session is behind us.
+  // oxlint-disable-next-line react/purity
+  const now = Date.now();
   const termOver =
-    weeks.length > 0 && weeks.every((row) => row.date.getTime() <= Date.now());
+    weeks.length > 0 && weeks.every((row) => row.date.getTime() <= now);
 
   if (termOver) {
     return (

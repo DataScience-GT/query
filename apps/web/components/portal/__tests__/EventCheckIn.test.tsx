@@ -65,11 +65,17 @@ vi.mock("@/components/portal/ScanResultModal", () => ({
     ),
 }));
 
-let latest: ReturnType<typeof useEventCheckIn>;
-function Harness() {
-  latest = useEventCheckIn();
-  return React.createElement(React.Fragment, null, latest.modals);
+type CheckIn = ReturnType<typeof useEventCheckIn>;
+
+// Hands the hook's current result to the test through a callback, so the
+// component itself assigns nothing outside itself.
+function Harness({ onResult }: { onResult: (result: CheckIn) => void }) {
+  const result = useEventCheckIn();
+  onResult(result);
+  return React.createElement(React.Fragment, null, result.modals);
 }
+
+let latest: CheckIn;
 
 let host: HTMLDivElement;
 let root: Root;
@@ -80,7 +86,15 @@ beforeEach(() => {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  act(() => root.render(React.createElement(Harness)));
+  act(() =>
+    root.render(
+      React.createElement(Harness, {
+        onResult: (result) => {
+          latest = result;
+        },
+      }),
+    ),
+  );
 });
 
 afterEach(() => {

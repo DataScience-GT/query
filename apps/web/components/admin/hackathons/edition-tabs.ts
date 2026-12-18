@@ -74,7 +74,6 @@ const HASHES: Record<string, EditionView> = {
 /** Where a URL hash (with or without the "#") lands. Unknown means Applications. */
 export function resolveView(hash: string): EditionView {
   const key = hash.replace(/^#/, "");
-  return Object.hasOwn(HASHES, key)
-    ? HASHES[key]!
-    : { tab: "applications", view: null };
+  const found = Object.hasOwn(HASHES, key) ? HASHES[key] : undefined;
+  return found ?? { tab: "applications", view: null };
 }

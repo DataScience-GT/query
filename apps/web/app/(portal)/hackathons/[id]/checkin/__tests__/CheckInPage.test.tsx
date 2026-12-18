@@ -49,12 +49,12 @@ vi.mock("next/link", () => ({
 vi.mock("@/lib/use-login-redirect", () => ({ useLoginRedirect: () => {} }));
 
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
+  ...(await importOriginal<Record<string, unknown>>()),
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }));
 
 vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@connectrpc/connect-query")>()),
+  ...(await importOriginal<Record<string, unknown>>()),
   useQuery: (method: { localName: string }) =>
     method.localName === "getById"
       ? { data: mocks.hackathon, isLoading: false }

@@ -36,7 +36,7 @@ vi.mock("next/link", () => ({
 vi.mock("@/lib/use-login-redirect", () => ({ useLoginRedirect: () => {} }));
 
 vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@connectrpc/connect-query")>()),
+  ...(await importOriginal<Record<string, unknown>>()),
   useQuery: (method: { localName: string }) => ({
     data: mocks.data[method.localName],
     isLoading: false,

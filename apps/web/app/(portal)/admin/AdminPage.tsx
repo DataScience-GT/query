@@ -62,6 +62,7 @@ import {
   EventActionButtons,
   eventHref,
 } from "./ClubEventActions";
+import { useNow } from "./use-now";
 
 // The message has absent fields where this page (and the QR modal) read null.
 const toEvent = (e: ClubEventServiceEvent): ClubEvent => ({
@@ -270,6 +271,7 @@ export default function AdminPage({ eventId }: { eventId?: string }) {
   const [editingEvent, setEditingEvent] = useState<ClubEvent | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
   const [pickedFilter, setPickedFilter] = useState<EventFilter | null>(null);
+  const now = useNow();
 
   const { data: portalContext } = usePortalContext();
   const readOnly = useReadOnly();
@@ -373,6 +375,21 @@ export default function AdminPage({ eventId }: { eventId?: string }) {
     return local.toISOString().slice(0, 16);
   };
 
+  const confirmDelete = async (event: ClubEvent) => {
+    if (
+      await confirmDialog(
+        event.currentCheckIns > 0
+          ? `Delete this event? Its ${event.currentCheckIns} check-in(s) are deleted with it and cannot be recovered.`
+          : "Delete this event?",
+      )
+    ) {
+      deleteEventMutation.mutate(
+        { eventId: event.id },
+        { onSuccess: () => event.id === eventId && router.push("/admin") },
+      );
+    }
+  };
+
   const handlers: EventHandlers = {
     readOnly,
     qrBusy: (event) => qr.generatingFor === event.qrCode,
@@ -380,23 +397,9 @@ export default function AdminPage({ eventId }: { eventId?: string }) {
     onToggle: (event, enabled) =>
       toggleCheckInMutation.mutate({ eventId: event.id, enabled }),
     onEdit: setEditingEvent,
-    onDelete: async (event) => {
-      if (
-        await confirmDialog(
-          event.currentCheckIns > 0
-            ? `Delete this event? Its ${event.currentCheckIns} check-in(s) are deleted with it and cannot be recovered.`
-            : "Delete this event?",
-        )
-      ) {
-        deleteEventMutation.mutate(
-          { eventId: event.id },
-          { onSuccess: () => event.id === eventId && router.push("/admin") },
-        );
-      }
-    },
+    onDelete: (event) => void confirmDelete(event),
   };
 
-  const now = new Date();
   const newEventButton = (primary: boolean) => (
     <button
       type="button"

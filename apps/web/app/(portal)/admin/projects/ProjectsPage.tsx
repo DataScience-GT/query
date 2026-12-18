@@ -49,9 +49,9 @@ export default function ProjectsPage() {
     },
   );
   // With one edition there is nothing to choose, so show its projects.
-  const selectedHackathon =
-    picked ??
-    (hackathonList?.items.length === 1 ? hackathonList.items[0]!.id : null);
+  const onlyEdition =
+    hackathonList?.items.length === 1 ? hackathonList.items[0] : undefined;
+  const selectedHackathon = picked ?? onlyEdition?.id ?? null;
 
   const { data: projects, isLoading } = useQuery(
     HackathonContentService.method.projects,
@@ -185,7 +185,7 @@ export default function ProjectsPage() {
             <EmptyState
               action={
                 <Link
-                  href={`/admin/judging/${selectedHackathon}`}
+                  href={`/admin/judging/${encodeURIComponent(selectedHackathon)}`}
                   className={textLink}
                 >
                   Open judging for this edition

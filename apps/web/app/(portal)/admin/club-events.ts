@@ -76,13 +76,11 @@ export function featuredEvent(
   now: Date,
 ): { event: ClubEvent; isToday: boolean } | null {
   const today = upcoming.filter((e) => eventDay(e, now) === "today");
-  if (today.length > 0) {
-    const event =
-      today.find((e) => checkInStatus(e, now) === "open") ??
-      today.find((e) => time(e) >= now.getTime()) ??
-      today[today.length - 1]!;
-    return { event, isToday: true };
-  }
+  const event =
+    today.find((e) => checkInStatus(e, now) === "open") ??
+    today.find((e) => time(e) >= now.getTime()) ??
+    today[today.length - 1];
+  if (event) return { event, isToday: true };
   const next = upcoming[0];
   return next ? { event: next, isToday: false } : null;
 }

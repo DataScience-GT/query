@@ -75,7 +75,6 @@ export function QRCodeModal({
         {/* The white tile keeps the contrast the code needs in both themes. */}
         <QRFrame fit={false} className="mx-auto max-w-sm">
           {qrCodeDataURL && (
-            // eslint-disable-next-line @next/next/no-img-element -- a data URL, nothing to optimise
             <img
               src={qrCodeDataURL}
               alt={`Check-in QR code for ${event.title}`}
