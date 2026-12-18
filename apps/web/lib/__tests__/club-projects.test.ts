@@ -1,12 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  INTEREST_FORM_URL,
   STATUS_CLASSES,
   STATUS_LABELS,
   byDisplayOrder,
   groupClubProjects,
-  isExternalJoin,
-  joinHref,
   joinLabel,
 } from "../club-projects";
 import type { ClubProjectCard } from "../club-projects";
@@ -20,10 +17,8 @@ const card = (overrides: Partial<ClubProjectCard>): ClubProjectCard => ({
   summary: "Summary",
   tech: [],
   repoUrl: null,
-  joinUrl: null,
   capacityNote: null,
   term: "Fall 2026",
-  initiativeId: null,
   sortOrder: 0,
   ...overrides,
 });
@@ -82,51 +77,13 @@ describe("byDisplayOrder", () => {
   });
 });
 
-describe("joinHref", () => {
-  it("sends a project with an initiative into the portal", () => {
-    expect(joinHref(card({ initiativeId: "abc" }))).toBe("/initiatives");
-  });
-
-  it("prefers the portal over an external link when both exist", () => {
-    expect(
-      joinHref(card({ initiativeId: "abc", joinUrl: "https://example.org" })),
-    ).toBe("/initiatives");
-  });
-
-  it("uses the project's own link when there is no initiative", () => {
-    expect(joinHref(card({ joinUrl: "https://dsgt-arc.org/join" }))).toBe(
-      "https://dsgt-arc.org/join",
-    );
-  });
-
-  it("never leaves a card without somewhere to go", () => {
-    expect(joinHref(card({}))).toBe(INTEREST_FORM_URL);
-  });
-});
-
-describe("isExternalJoin", () => {
-  it("is true only for off-site destinations", () => {
-    expect(isExternalJoin(card({ initiativeId: "abc" }))).toBe(false);
-    expect(isExternalJoin(card({ joinUrl: "https://dsgt-arc.org/join" }))).toBe(
-      true,
-    );
-    expect(isExternalJoin(card({}))).toBe(true);
-  });
-});
-
 describe("joinLabel", () => {
   it("asks for a lead when the project has none", () => {
     expect(joinLabel(card({ status: "needs_lead" }))).toBe("Lead this project");
   });
 
-  it("says apply when there is an initiative to apply to", () => {
-    expect(joinLabel(card({ initiativeId: "abc" }))).toBe("Apply to join");
-  });
-
-  it("uses the same label for an external project", () => {
-    expect(joinLabel(card({ joinUrl: "https://dsgt-arc.org/join" }))).toBe(
-      "Apply to join",
-    );
+  it("says apply otherwise", () => {
+    expect(joinLabel(card({}))).toBe("Apply to join");
   });
 });
 

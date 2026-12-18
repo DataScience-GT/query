@@ -4,7 +4,7 @@ import hacklyticsWhiteboard from "@/assets/images/photos/hacklytics-2025-whitebo
 import Photo from "@/components/Photo";
 import ProjectCard from "@/components/ProjectCard";
 import PublicPage, { SectionHeading } from "@/components/PublicPage";
-import { groupClubProjects, INTEREST_FORM_URL } from "@/lib/club-projects";
+import { groupClubProjects, JOIN_HREF } from "@/lib/club-projects";
 import { loadClubProjects } from "@/lib/club-projects.server";
 
 import { CONTACT_EMAIL } from "@query/core";
@@ -34,14 +34,12 @@ export default async function ProjectsPage() {
       title="Club projects"
       lede="What DS@GT members are building right now. Apply through the portal, or take one of the projects that still needs a lead."
       action={
-        <a
-          href={INTEREST_FORM_URL}
-          target="_blank"
-          rel="noopener noreferrer"
+        <Link
+          href={JOIN_HREF}
           className="text-dsgt-teal inline-flex min-h-11 items-center font-mono text-xs tracking-[0.2em] uppercase transition-colors hover:text-white md:min-h-0"
         >
-          Fill out the interest form →
-        </a>
+          Apply in the portal →
+        </Link>
       }
     >
       <Photo
