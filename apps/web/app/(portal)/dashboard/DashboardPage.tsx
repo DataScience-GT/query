@@ -168,7 +168,12 @@ export default function Dashboard() {
 
   const nowMs = now.getTime();
   const nextClubEvent = (clubEvents?.items ?? [])
-    .filter((event) => event.kind === "club" && time(event.eventDate) >= nowMs)
+    // A started meeting stays while its door is open, as on /club.
+    .filter(
+      (event) =>
+        event.kind === "club" &&
+        (time(event.eventDate) >= nowMs || event.status === "open"),
+    )
     .sort((a, b) => time(a.eventDate) - time(b.eventDate))
     .map((event): NextClubEvent => ({
       id: event.id,

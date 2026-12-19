@@ -50,7 +50,9 @@ export function ClubPanel({
   membership: ClubMembership | undefined;
   now: Date;
 }) {
-  const today = next && venueDayNumber(next.date) === venueDayNumber(now);
+  // Compared by venue day, like "Today": a meeting from an earlier day is only
+  // listed while its door is still open.
+  const dayDiff = next ? venueDayNumber(next.date) - venueDayNumber(now) : 0;
 
   return (
     <Panel id="club" title="Club">
@@ -67,7 +69,11 @@ export function ClubPanel({
               {next.title}
             </p>
             <span className={status("neutral")}>
-              {today ? "Today" : "Upcoming"}
+              {dayDiff < 0
+                ? "Check-in open"
+                : dayDiff === 0
+                  ? "Today"
+                  : "Upcoming"}
             </span>
           </div>
           <p className={`mt-1 ${meta}`}>

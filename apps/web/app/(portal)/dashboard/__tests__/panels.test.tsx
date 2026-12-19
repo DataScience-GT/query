@@ -309,6 +309,12 @@ describe("ClubPanel", () => {
     expect(host.textContent).not.toContain("Upcoming");
   });
 
+  it("calls a meeting from an earlier day that is still listed Check-in open", () => {
+    mount(clubPanel({ next: { ...NEXT_EVENT, date: "2026-12-17T23:00:00Z" } }));
+    expect(host.textContent).toContain("Check-in open");
+    expect(host.textContent).not.toContain("Upcoming");
+  });
+
   it("says so when no club event is scheduled", () => {
     mount(clubPanel({ next: undefined }));
     expect(host.textContent).toContain("No club events are scheduled yet.");

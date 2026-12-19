@@ -13,12 +13,13 @@ function subscribeMinute(onChange: () => void) {
  * The current time, moving on every minute, for a screen that says whether an
  * event is today, open or over and may stay open all day.
  *
- * Until the clock is subscribed (the server render and hydration) it is the
- * moment the component mounted, so the first client render agrees with the
- * server's instead of reading a second clock.
+ * Until the clock is subscribed (the server render and hydration) it is
+ * `serverNow` when the page passes the server's clock, else the moment the
+ * component mounted. A page whose server render already shows time-sorted data
+ * must pass `serverNow`, or the server and the hydrating client read two clocks.
  */
-export function useNow(): Date {
-  const [mountedAt] = useState(() => Date.now());
+export function useNow(serverNow?: number): Date {
+  const [mountedAt] = useState(() => serverNow ?? Date.now());
   const minute = useSyncExternalStore<number | null>(
     subscribeMinute,
     currentMinute,
