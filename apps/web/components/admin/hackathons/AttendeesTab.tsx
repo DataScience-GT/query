@@ -717,10 +717,13 @@ export function AttendeesTab({
     } else if (pageFullySelected) {
       setSelectedIds(new Set());
       setSelectedAllMatching(false);
-    } else {
-      // Without an import the selection is this page's anyway, so adding is
-      // the same as replacing.
+    } else if (activeImport) {
       editSelection(new Set([...selectedIds, ...page]));
+    } else {
+      // Replaced, not added to: after "select all matching" with one row
+      // unticked, adding would keep other pages under a banner that says all.
+      setSelectedIds(new Set(page));
+      setSelectedAllMatching(false);
     }
   };
 
