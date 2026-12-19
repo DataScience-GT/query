@@ -25,7 +25,7 @@ import (
 type cronJobs struct {
 	reminders func(context.Context) (reminders.Run, error)
 	// sweep takes the Discord volunteer role back from volunteers whose term has
-	// run out, which has no event of its own. It never fails: it takes at most 15
+	// run out, which has no event of its own. It never fails: it takes at most 200
 	// people and gives up after 20 seconds, so it cannot hold up the reminders or
 	// push a run past Scheduler's deadline; what it does not reach is picked up the
 	// next day.

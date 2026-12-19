@@ -510,6 +510,27 @@ func TestAHackerWhoIsAlsoAJudgeKeepsJudgeWhenTheHackerSideGoes(t *testing.T) {
 	expectLast(k, acct("both-out"), discord.Metadata{Judge: 1})
 }
 
+// A change that marks the link pending while a sync is publishing keeps its mark,
+// so the link is synced again with what that change did.
+func TestAMarkMadeWhileASyncPublishesIsKept(t *testing.T) {
+	t.Parallel()
+	k := newKit(t)
+	d := k.discord()
+	h := k.hackathon("mark-mid")
+	u, judge := k.linkedJudge(d, h, "mark-mid")
+	k.setJudge(judge, false)
+	k.w.Set(func(w *discordtest.World) { w.BeforePut = func() { k.mark(u) } })
+	if got := d.SyncRoles(t.Context(), u); got != discord.Synced {
+		t.Fatalf("sync: %s", got)
+	}
+	if sig := k.rolesSig(u); sig != nil {
+		t.Errorf("the mark made during the sync was overwritten with %s", *sig)
+	}
+	if k.mustLink(u).SyncAttemptedAt == nil {
+		t.Error("the try was not recorded")
+	}
+}
+
 func TestUnlinkClearsTheRolesWithTheStoredTokenThenDeletesTheLink(t *testing.T) {
 	t.Parallel()
 	k := newKit(t)

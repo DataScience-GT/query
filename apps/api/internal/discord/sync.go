@@ -41,8 +41,9 @@ const (
 	// SweepBatch is what one run of the daily job takes: at most this many people,
 	// and no longer than the budget (the route it runs in has other work and a
 	// caller that gives up). What it does not reach is still pending, and the next
-	// day's run is first to it.
-	SweepBatch  = 15
+	// day's run is first to it. The budget is what bounds a run; the count only
+	// caps it. At 15 a day, ending an edition with 800 linked hackers took weeks.
+	SweepBatch  = 200
 	sweepBudget = 20 * time.Second
 	// unreachable is what roles_sig holds for a link whose tokens are missing or
 	// will not open (made before tokens were kept, or sealed under a secret since
@@ -181,7 +182,14 @@ func (d *Discord) syncOne(ctx context.Context, c conn, userID string) (SyncResul
 		sig = &s
 	}
 	now := d.now()
-	err = q.SetSyncResult(ctx, dbq.SetSyncResultParams{UserID: userID, DiscordUserID: l.DiscordUserID, RolesSig: sig, SyncAttemptedAt: &now})
+	written, err := q.SetSyncResult(ctx, dbq.SetSyncResultParams{UserID: userID, DiscordUserID: l.DiscordUserID, RolesSig: sig, SyncAttemptedAt: &now, ReadSig: l.RolesSig})
+	if err == nil && written == 0 {
+		// Marked pending after this sync read the link: the mark stays, and only
+		// the try is recorded. shortcut: a link read while already pending cannot
+		// tell a second mark from the first; the change behind it syncs the person
+		// itself once it commits, so only one past its inline batch could be missed.
+		err = q.SetSyncAttempted(ctx, dbq.SetSyncAttemptedParams{UserID: userID, DiscordUserID: l.DiscordUserID, SyncAttemptedAt: &now})
+	}
 	if result == "published" {
 		result = Synced
 	}

@@ -166,10 +166,13 @@ DELETE FROM discord_link WHERE user_id = $1 AND discord_user_id = $2;
 UPDATE discord_link SET access_token_enc = $3, refresh_token_enc = $4, token_expires_at = $5
 WHERE user_id = $1 AND discord_user_id = $2;
 
--- name: SetSyncResult :exec
--- What the link now says Discord has, and when the sync was tried.
-UPDATE discord_link SET roles_sig = $3, sync_attempted_at = $4
-WHERE user_id = $1 AND discord_user_id = $2;
+-- name: SetSyncResult :execrows
+-- What the link now says Discord has, and when the sync was tried. Only over the
+-- signature the sync read: a change that marked the link pending since keeps its
+-- mark, so the link is synced again with what that change did.
+UPDATE discord_link SET roles_sig = @roles_sig, sync_attempted_at = @sync_attempted_at
+WHERE user_id = @user_id AND discord_user_id = @discord_user_id
+  AND roles_sig IS NOT DISTINCT FROM sqlc.narg('read_sig')::text;
 
 -- name: SetSyncAttempted :exec
 -- Only when a sync was tried, not what it found: roles_sig is left to whatever a

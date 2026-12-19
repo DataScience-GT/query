@@ -769,27 +769,35 @@ func (q *Queries) SetSyncAttempted(ctx context.Context, arg SetSyncAttemptedPara
 	return err
 }
 
-const setSyncResult = `-- name: SetSyncResult :exec
-UPDATE discord_link SET roles_sig = $3, sync_attempted_at = $4
-WHERE user_id = $1 AND discord_user_id = $2
+const setSyncResult = `-- name: SetSyncResult :execrows
+UPDATE discord_link SET roles_sig = $1, sync_attempted_at = $2
+WHERE user_id = $3 AND discord_user_id = $4
+  AND roles_sig IS NOT DISTINCT FROM $5::text
 `
 
 type SetSyncResultParams struct {
-	UserID          string
-	DiscordUserID   string
 	RolesSig        *string
 	SyncAttemptedAt *time.Time
+	UserID          string
+	DiscordUserID   string
+	ReadSig         *string
 }
 
-// What the link now says Discord has, and when the sync was tried.
-func (q *Queries) SetSyncResult(ctx context.Context, arg SetSyncResultParams) error {
-	_, err := q.db.Exec(ctx, setSyncResult,
-		arg.UserID,
-		arg.DiscordUserID,
+// What the link now says Discord has, and when the sync was tried. Only over the
+// signature the sync read: a change that marked the link pending since keeps its
+// mark, so the link is synced again with what that change did.
+func (q *Queries) SetSyncResult(ctx context.Context, arg SetSyncResultParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setSyncResult,
 		arg.RolesSig,
 		arg.SyncAttemptedAt,
+		arg.UserID,
+		arg.DiscordUserID,
+		arg.ReadSig,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const storeRotatedTokens = `-- name: StoreRotatedTokens :exec

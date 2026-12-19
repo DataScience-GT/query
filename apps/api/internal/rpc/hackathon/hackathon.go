@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"regexp"
 	"slices"
@@ -470,26 +471,37 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[queryv1.Hacka
 	// it and one reopened gives them back, and opening registration starts the
 	// volunteer staff tier's role. Whoever it can move a role for is marked
 	// pending in the same transaction as the status, and nobody else: each mark is
-	// a sync owed, and the daily job pays few a day.
+	// a sync owed, and the daily job pays only so many a day.
 	var updated dbq.Hackathon
 	var owed []string
+	var from string
+	moves := false
 	if in.Status != nil {
-		err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) (err error) {
 			q := dbq.New(tx)
 			// Decided on the status locked here, not the one read above: an edition
 			// another organiser ended meanwhile must be decided as ended.
-			from, err := q.HackathonStatusForUpdate(ctx, in.Id)
-			if err != nil {
+			if from, err = q.HackathonStatusForUpdate(ctx, in.Id); err != nil {
 				return err
 			}
 			if updated, err = q.UpdateHackathon(ctx, arg); err != nil {
 				return err
 			}
-			if discord.StatusMovesRoles(from, *in.Status) {
+			if moves = discord.StatusMovesRoles(from, *in.Status); moves {
 				owed, err = discord.MarkStatusChangePending(ctx, tx, in.Id, from, *in.Status)
 			}
 			return err
 		})
+		if err == nil && moves {
+			// Marked again once the status is in: somebody given a role for this
+			// edition while the change was in flight (a judge added) was not there to
+			// mark, and their own sync may have read the old status.
+			if again, markErr := discord.MarkStatusChangePending(ctx, s.pool, in.Id, from, *in.Status); markErr == nil {
+				owed = again
+			} else {
+				slog.ErrorContext(ctx, "discord: marking after a status change failed", "hackathon", in.Id, "err", markErr)
+			}
+		}
 	} else {
 		updated, err = s.q.UpdateHackathon(ctx, arg)
 	}
