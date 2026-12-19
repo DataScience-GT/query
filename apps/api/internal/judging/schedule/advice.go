@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/DataScience-GT/query/apps/api/internal/jstext"
 	"github.com/DataScience-GT/query/apps/api/internal/judging"
 )
 
@@ -234,7 +235,7 @@ func AdviceFor(source AdviceSource) []Advice {
 			found = append(found, Advice{
 				Kind: AdviceWindow,
 				Message: fmt.Sprintf("The window holds %s per room, and this needs at least %d. Make the window at least %d minutes long.",
-					plural(in.Slots, "presentation slot"), needed, needed*source.SlotMinutes),
+					jstext.Plural(in.Slots, "presentation slot", "presentation slots"), needed, needed*source.SlotMinutes),
 			})
 		}
 	}
@@ -265,9 +266,9 @@ func AdviceFor(source AdviceSource) []Advice {
 				busiest = max(busiest, n)
 			}
 			more := max(1, (busiest*(MaxConsecutive+1)+MaxConsecutive-1)/MaxConsecutive-members)
-			message := fmt.Sprintf("%s would have no judge. About %s would cover them.", plural(missing, "presentation"), plural(more, "more table judge"))
+			message := fmt.Sprintf("%s would have no judge. About %s would cover them.", jstext.Plural(missing, "presentation", "presentations"), jstext.Plural(more, "more table judge", "more table judges"))
 			if ungradable {
-				message = fmt.Sprintf("%s would have no judge. Check that your judges may grade these challenges.", plural(missing, "presentation"))
+				message = fmt.Sprintf("%s would have no judge. Check that your judges may grade these challenges.", jstext.Plural(missing, "presentation", "presentations"))
 			}
 			found = append(found, Advice{Kind: AdviceJudges, Message: message})
 		}
@@ -303,9 +304,9 @@ func AdviceFor(source AdviceSource) []Advice {
 			if add == 1 {
 				them = "it"
 			}
-			message := fmt.Sprintf("%s does not fit in the window and your judges can staff %s. Add %s so it fits.", source.LabelOf(needy), plural(add, "more table"), them)
+			message := fmt.Sprintf("%s does not fit in the window and your judges can staff %s. Add %s so it fits.", source.LabelOf(needy), jstext.Plural(add, "more table", "more tables"), them)
 			if result.OK {
-				message = fmt.Sprintf("%s decides when judging ends and your judges can staff %s. Adding %s would finish sooner.", source.LabelOf(needy), plural(add, "more table"), them)
+				message = fmt.Sprintf("%s decides when judging ends and your judges can staff %s. Adding %s would finish sooner.", source.LabelOf(needy), jstext.Plural(add, "more table", "more tables"), them)
 			}
 			found = append(found, Advice{
 				Kind: AdviceMoreTables, Message: message,
@@ -421,7 +422,7 @@ func AdviceFor(source AdviceSource) []Advice {
 	if len(unused) > 0 {
 		found = append(found, Advice{
 			Kind:    AdviceUnusedTables,
-			Message: fmt.Sprintf("%s won't be used with %s. Archive them so they don't show on the room list.", plural(len(unused), "table"), plural(members, "table judge")),
+			Message: fmt.Sprintf("%s won't be used with %s. Archive them so they don't show on the room list.", jstext.Plural(len(unused), "table", "tables"), jstext.Plural(members, "table judge", "table judges")),
 			Action:  &AdviceAction{Type: ActionArchiveTables, RoomIDs: unused},
 		})
 	}

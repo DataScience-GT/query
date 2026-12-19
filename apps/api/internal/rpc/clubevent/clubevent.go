@@ -7,14 +7,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/DataScience-GT/query/apps/api/internal/db"
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
@@ -38,24 +36,17 @@ func New(pool *pgxpool.Pool) *Service { return &Service{pool: pool, q: dbq.New(p
 // public list calls it open.
 const day = 24 * time.Hour
 
-// Timestamp is t as a JavaScript Date held it, in whole milliseconds.
-func Timestamp(t time.Time) *timestamppb.Timestamp { return timestamppb.New(jstime.Millis(t)) }
-
 // EventMessage is an event row as staff see it, QR code included. The caller
 // sets CurrentCheckIns where it counted them.
 func EventMessage(e dbq.Event) *queryv1.ClubEventServiceEvent {
 	return &queryv1.ClubEventServiceEvent{
 		Id: e.ID, Title: e.Title, Description: e.Description, Location: e.Location,
-		EventDate: Timestamp(e.EventDate), QrCode: e.QrCode, CheckInEnabled: e.CheckInEnabled,
+		EventDate: rpc.TS(e.EventDate), QrCode: e.QrCode, CheckInEnabled: e.CheckInEnabled,
 		BootcampWeek: e.BootcampWeek, BootcampTerm: e.BootcampTerm, BootcampOnly: e.BootcampOnly,
 		Kind: e.Kind, MaxCheckIns: e.MaxCheckIns, CreatedById: e.CreatedByID,
-		CreatedAt: Timestamp(e.CreatedAt), UpdatedAt: Timestamp(e.UpdatedAt),
+		CreatedAt: rpc.TS(e.CreatedAt), UpdatedAt: rpc.TS(e.UpdatedAt),
 	}
 }
-
-func badRequest(message string) error { return rpc.Refuse(connect.CodeInvalidArgument, message) }
-
-func conflict(message string) error { return rpc.Refuse(connect.CodeAlreadyExists, message) }
 
 // Create makes an event with a fresh door QR code. The term is derived and never
 // sent, so a client cannot file a session under a semester nobody is in.
@@ -73,7 +64,7 @@ func (s *Service) Create(ctx context.Context, req *connect.Request[queryv1.ClubE
 	// Guarded on the week: the QR code is unique too, and a clash there is not
 	// about any week.
 	if m.BootcampWeek != nil && db.IsUniqueViolation(err) {
-		return nil, conflict(fmt.Sprintf("Week %d of this bootcamp already has a session. Edit that one instead.", *m.BootcampWeek))
+		return nil, rpc.Conflict(fmt.Sprintf("Week %d of this bootcamp already has a session. Edit that one instead.", *m.BootcampWeek))
 	}
 	if err != nil {
 		return nil, err
@@ -105,12 +96,12 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[queryv1.ClubE
 			return nil, err
 		}
 		if *m.MaxCheckIns < checkedIn {
-			return nil, conflict(fmt.Sprintf("%d people have already checked in, so the cap cannot be lower than that.", checkedIn))
+			return nil, rpc.Conflict(fmt.Sprintf("%d people have already checked in, so the cap cannot be lower than that.", checkedIn))
 		}
 	}
 
 	p := dbq.UpdateEventParams{
-		ID: m.EventId, Title: m.Title, Now: jstime.Millis(time.Now()), BootcampOnly: m.BootcampOnly,
+		ID: m.EventId, Title: m.Title, Now: rpc.Now(), BootcampOnly: m.BootcampOnly,
 		SetDescription: m.Description != nil, Description: emptyIsNil(m.Description),
 		SetLocation: m.Location != nil, Location: emptyIsNil(m.Location),
 		SetMaxCheckIns: m.MaxCheckIns != nil, MaxCheckIns: zeroIsNil(m.MaxCheckIns),
@@ -131,7 +122,7 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[queryv1.ClubE
 	}
 	updated, err := s.q.UpdateEvent(ctx, p)
 	if m.BootcampWeek != nil && *m.BootcampWeek != 0 && db.IsUniqueViolation(err) {
-		return nil, conflict(fmt.Sprintf("Week %d of this bootcamp already has a session.", *m.BootcampWeek))
+		return nil, rpc.Conflict(fmt.Sprintf("Week %d of this bootcamp already has a session.", *m.BootcampWeek))
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return connect.NewResponse(&queryv1.ClubEventServiceUpdateResponse{}), nil
@@ -161,7 +152,7 @@ func zeroIsNil(n *int32) *int32 {
 // RegenerateQR swaps the door QR code for a new one, so the printed sign stops
 // working at once.
 func (s *Service) RegenerateQR(ctx context.Context, req *connect.Request[queryv1.ClubEventServiceRegenerateQRRequest]) (*connect.Response[queryv1.ClubEventServiceRegenerateQRResponse], error) {
-	event, err := s.q.RegenerateEventQR(ctx, dbq.RegenerateEventQRParams{ID: req.Msg.EventId, UpdatedAt: jstime.Millis(time.Now())})
+	event, err := s.q.RegenerateEventQR(ctx, dbq.RegenerateEventQRParams{ID: req.Msg.EventId, UpdatedAt: rpc.Now()})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, rpc.NotFound("Event not found")
 	}
@@ -181,7 +172,7 @@ func (s *Service) RegenerateQR(ctx context.Context, req *connect.Request[queryv1
 
 // ToggleCheckIn opens or closes the door.
 func (s *Service) ToggleCheckIn(ctx context.Context, req *connect.Request[queryv1.ClubEventServiceToggleCheckInRequest]) (*connect.Response[queryv1.ClubEventServiceToggleCheckInResponse], error) {
-	event, err := s.q.ToggleEventCheckIn(ctx, dbq.ToggleEventCheckInParams{ID: req.Msg.EventId, CheckInEnabled: req.Msg.Enabled, UpdatedAt: jstime.Millis(time.Now())})
+	event, err := s.q.ToggleEventCheckIn(ctx, dbq.ToggleEventCheckInParams{ID: req.Msg.EventId, CheckInEnabled: req.Msg.Enabled, UpdatedAt: rpc.Now()})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, rpc.NotFound("Event not found")
 	}
@@ -214,12 +205,12 @@ func admit(ctx context.Context, q *dbq.Queries, event dbq.Event, userID string, 
 			return err
 		}
 		if n >= *event.MaxCheckIns {
-			return badRequest("Event is full")
+			return rpc.BadRequest("Event is full")
 		}
 	}
 	err := q.InsertEventCheckIn(ctx, dbq.InsertEventCheckInParams{EventID: event.ID, UserID: userID, MemberID: memberID, CheckInMethod: method})
 	if db.IsUniqueViolation(err) {
-		return conflict(alreadyIn)
+		return rpc.Conflict(alreadyIn)
 	}
 	return err
 }
@@ -245,12 +236,12 @@ func (s *Service) CheckIn(ctx context.Context, req *connect.Request[queryv1.Club
 			return err
 		}
 		if !event.CheckInEnabled {
-			return badRequest("Check-in not enabled for this event")
+			return rpc.BadRequest("Check-in not enabled for this event")
 		}
 		// The public listing stops advertising an event 24h after it starts; the
 		// door has to agree, or a photographed QR keeps admitting people afterwards.
 		if event.EventDate.Before(now.Add(-day)) {
-			return badRequest("Check-in for this event has closed")
+			return rpc.BadRequest("Check-in for this event has closed")
 		}
 		state, err := q.DoorState(ctx, dbq.DoorStateParams{EventID: event.ID, UserID: userID})
 		if err != nil {
@@ -267,7 +258,7 @@ func (s *Service) CheckIn(ctx context.Context, req *connect.Request[queryv1.Club
 			return rpc.Refuse(connect.CodePermissionDenied, "This session is for bootcamp members this semester")
 		}
 		if state.CheckedIn {
-			return conflict("Already checked in")
+			return rpc.Conflict("Already checked in")
 		}
 		title = event.Title
 		return admit(ctx, q, event, userID, state.MemberID, "qr_code", "Already checked in")
@@ -289,15 +280,12 @@ func (s *Service) PreviewCheckIn(ctx context.Context, req *connect.Request[query
 	if err != nil {
 		return nil, err
 	}
-	out := &queryv1.ClubEventServicePreviewCheckInResponse{Id: event.ID, Name: event.Title, StartsAt: Timestamp(event.EventDate), Location: event.Location}
+	out := &queryv1.ClubEventServicePreviewCheckInResponse{Id: event.ID, Name: event.Title, StartsAt: rpc.TS(event.EventDate), Location: event.Location}
 	if event.BootcampTerm != nil || (event.Kind != nil && *event.Kind == "bootcamp") {
 		out.Location = nil
 	}
 	return connect.NewResponse(out), nil
 }
-
-// emailPattern is zod's email pattern, which is stricter than the HTML one.
-var emailPattern = regexp.MustCompile(`^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$`)
 
 // ManualCheckIn is an officer checking somebody in by email. CheckIn is keyed on
 // the caller's own session, which left a queue at the door, a member without
@@ -305,7 +293,7 @@ var emailPattern = regexp.MustCompile(`^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]
 func (s *Service) ManualCheckIn(ctx context.Context, req *connect.Request[queryv1.ClubEventServiceManualCheckInRequest]) (*connect.Response[queryv1.ClubEventServiceManualCheckInResponse], error) {
 	email := jstext.Trim(req.Msg.Email)
 	var violations []rpc.Violation
-	if !emailPattern.MatchString(email) {
+	if !rpc.EmailPattern.MatchString(email) {
 		violations = append(violations, rpc.Violation{Field: "email", Message: "Invalid email address"})
 	}
 	if len(email) > 255 {

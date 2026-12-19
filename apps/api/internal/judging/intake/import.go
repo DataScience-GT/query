@@ -19,6 +19,7 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/jstext"
 	"github.com/DataScience-GT/query/apps/api/internal/jstime"
 	"github.com/DataScience-GT/query/apps/api/internal/judging"
+	"github.com/DataScience-GT/query/apps/api/internal/ptr"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 )
 
@@ -421,7 +422,6 @@ func PromoteSubmissions(ctx context.Context, db judging.DB, hackathonID string, 
 			linked[*id] = true
 		}
 
-		compare := localeComparer()
 		unlinked := 0
 		entries := make([]newEntry, len(pending))
 		for i, project := range pending {
@@ -442,7 +442,7 @@ func PromoteSubmissions(ctx context.Context, db judging.DB, hackathonID string, 
 				}
 				return cmp.Or(
 					cmp.Compare(isSubmitter(b), isSubmitter(a)),
-					compare(deref(a.LastName), deref(b.LastName)),
+					jstext.LocaleCompare(ptr.Deref(a.LastName), ptr.Deref(b.LastName)),
 					cmp.Compare(a.ID, b.ID),
 				)
 			})
@@ -478,7 +478,7 @@ func PromoteSubmissions(ctx context.Context, db judging.DB, hackathonID string, 
 			}
 			var universities []string
 			for _, p := range roster {
-				if school := jstext.Trim(deref(p.School)); school != "" && !slices.Contains(universities, school) {
+				if school := jstext.Trim(ptr.Deref(p.School)); school != "" && !slices.Contains(universities, school) {
 					universities = append(universities, school)
 				}
 			}
@@ -523,17 +523,10 @@ func personName(p person) string {
 	if name := strings.Join(parts, " "); name != "" {
 		return name
 	}
-	if name := jstext.Trim(deref(p.AccountName)); name != "" {
+	if name := jstext.Trim(ptr.Deref(p.AccountName)); name != "" {
 		return name
 	}
 	return p.Email
-}
-
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
 }
 
 // millis is t cut to whole milliseconds, nil staying nil.

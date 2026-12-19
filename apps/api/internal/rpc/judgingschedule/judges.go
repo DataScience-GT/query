@@ -15,6 +15,7 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/audit"
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
+	"github.com/DataScience-GT/query/apps/api/internal/jstext"
 	"github.com/DataScience-GT/query/apps/api/internal/judging"
 	"github.com/DataScience-GT/query/apps/api/internal/judging/schedule"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
@@ -184,7 +185,7 @@ func (s *Service) AssignJudges(ctx context.Context, req *connect.Request[queryv1
 		return nil, err
 	}
 	if len(before.roster.Judges) == 0 {
-		return nil, preconditionFailed("No judge can be assigned yet. Judges appear here once they have joined a room or table.")
+		return nil, rpc.PreconditionFailed("No judge can be assigned yet. Judges appear here once they have joined a room or table.")
 	}
 	attendedBefore := before.attendanceAt(first, firstNow)
 	assignments, solver := s.makeAssignments(ctx, m.HackathonId, before.withoutAbsent(first, attendedBefore), int(orDefault(m.Seconds, schedule.CPSATSecondsDefault)))
@@ -204,7 +205,7 @@ func (s *Service) AssignJudges(ctx context.Context, req *connect.Request[queryv1
 			return err
 		}
 		if j.stale(before) || j.attendanceAt(b, now).movedPresence(attendedBefore) {
-			return conflict("Appointments or judges changed while judges were being assigned. Assign judges again.")
+			return rpc.Conflict("Appointments or judges changed while judges were being assigned. Assign judges again.")
 		}
 
 		changes := schedule.JudgeChanges(j.saved, assignments)
@@ -285,7 +286,7 @@ func (s *Service) JudgeChoices(ctx context.Context, req *connect.Request[queryv1
 	roomName, building := b.inv.names.room(a.RoomID)
 	out := &queryv1.JudgingScheduleServiceJudgeChoicesResponse{Appointment: &queryv1.JudgingScheduleServiceJudgedAppointment{
 		Id: a.ID, EntryTitle: a.EntryTitle, ChallengeLabel: b.inv.names.label(a.ChallengeID), RoomName: roomName, BuildingName: building,
-		StartsAt: ts(a.StartsAt), AssignedJudgeId: a.AssignedJudgeID, CanAssignJudge: saved.Open,
+		StartsAt: rpc.TS(a.StartsAt), AssignedJudgeId: a.AssignedJudgeID, CanAssignJudge: saved.Open,
 	}}
 	for _, c := range schedule.JudgeChoices(j.roster, *saved, j.saved) {
 		choice := &queryv1.JudgingScheduleServiceJudgeChoice{
@@ -299,16 +300,9 @@ func (s *Service) JudgeChoices(ctx context.Context, req *connect.Request[queryv1
 		out.Choices = append(out.Choices, choice)
 	}
 	slices.SortStableFunc(out.Choices, func(a, b *queryv1.JudgingScheduleServiceJudgeChoice) int {
-		return cmp.Or(boolRank(a.Booked)-boolRank(b.Booked), int(a.Load-b.Load), localeCompare(a.Name, b.Name))
+		return cmp.Or(rpc.BoolRank(a.Booked)-rpc.BoolRank(b.Booked), int(a.Load-b.Load), jstext.LocaleCompare(a.Name, b.Name))
 	})
 	return connect.NewResponse(out), nil
-}
-
-func boolRank(b bool) int {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 func (j *judgingState) savedBy(id string) *schedule.SavedAppointment {
@@ -345,7 +339,7 @@ func (s *Service) SetAssignedJudge(ctx context.Context, req *connect.Request[que
 			return noJudgeNeeded()
 		}
 		if !saved.Open {
-			return preconditionFailed("This presentation has started, or a judge has begun on it, so its judge stays.")
+			return rpc.PreconditionFailed("This presentation has started, or a judge has begun on it, so its judge stays.")
 		}
 
 		if m.JudgeId != nil {
@@ -360,7 +354,7 @@ func (s *Service) SetAssignedJudge(ctx context.Context, req *connect.Request[que
 			}
 			if !judge.MayGrade(saved.ChallengeID, saved.RoomID) {
 				room, _ := b.inv.names.room(saved.RoomID)
-				return badRequest(name + " cannot grade " + b.inv.names.label(saved.ChallengeID) + " at " + room + ".")
+				return rpc.BadRequest(name + " cannot grade " + b.inv.names.label(saved.ChallengeID) + " at " + room + ".")
 			}
 			for _, c := range schedule.JudgeChoices(j.roster, *saved, j.saved) {
 				if c.JudgeID == judge.ID && c.BookedWith != nil {
@@ -368,7 +362,7 @@ func (s *Service) SetAssignedJudge(ctx context.Context, req *connect.Request[que
 					if other := b.find(*c.BookedWith); other != nil {
 						with = other.EntryTitle
 					}
-					return conflict(name + " is already grading " + with + " at that time.")
+					return rpc.Conflict(name + " is already grading " + with + " at that time.")
 				}
 			}
 		}

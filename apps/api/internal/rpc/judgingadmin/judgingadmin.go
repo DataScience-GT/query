@@ -7,13 +7,10 @@ package judgingadmin
 import (
 	"cmp"
 	"context"
-	"strconv"
 	"sync"
 	"time"
 
-	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/DataScience-GT/query/apps/api/internal/audit"
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
@@ -71,28 +68,4 @@ func (s *Service) record(ctx context.Context, action, resourceID string, severit
 // they show calls it.
 func evictResults(ctx context.Context, hackathonID string) {
 	rpc.CacheFrom(ctx).Delete("hackathon:" + hackathonID + ":results")
-}
-
-// The refusals an organiser reads, by the tRPC code they carried.
-func badRequest(message string) error { return rpc.Refuse(connect.CodeInvalidArgument, message) }
-func conflict(message string) error   { return rpc.Refuse(connect.CodeAlreadyExists, message) }
-func preconditionFailed(message string) error {
-	return rpc.Refuse(connect.CodeFailedPrecondition, message)
-}
-
-func ts(t time.Time) *timestamppb.Timestamp { return timestamppb.New(jstime.Millis(t)) }
-
-func tsp(t *time.Time) *timestamppb.Timestamp {
-	if t == nil {
-		return nil
-	}
-	return ts(*t)
-}
-
-// plural is "1 room", "2 rooms".
-func plural(n int, one string) string {
-	if n == 1 {
-		return "1 " + one
-	}
-	return strconv.Itoa(n) + " " + one + "s"
 }

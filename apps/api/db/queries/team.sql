@@ -30,9 +30,6 @@ UPDATE hackathon_participant SET team_id = sqlc.arg('team_id')::uuid WHERE id = 
 -- A second Leave matches no row and is a no-op.
 UPDATE hackathon_participant SET team_id = NULL WHERE id = $1 AND team_id = sqlc.arg('team_id')::uuid;
 
--- name: TeamEmptyRoster :exec
-UPDATE hackathon_participant SET team_id = NULL WHERE team_id = $1;
-
 -- name: TeamProject :one
 SELECT * FROM hackathon_project WHERE hackathon_id = $1 AND team_id = sqlc.arg('team_id')::uuid;
 

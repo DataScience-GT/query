@@ -10,11 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"golang.org/x/text/collate"
-	"golang.org/x/text/language"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/DataScience-GT/query/apps/api/internal/audit"
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
@@ -54,33 +50,6 @@ func (s *Service) clock() time.Time { return jstime.Millis(s.now()) }
 // record writes an audit row after a change has committed.
 func (s *Service) record(ctx context.Context, action, hackathonID string, severity dbq.SecuritySeverity, metadata map[string]any) {
 	s.audit.Record(context.WithoutCancel(ctx), audit.Entry{UserID: rpc.CallerFrom(ctx).ID, Action: action, ResourceID: hackathonID, Severity: severity, Metadata: metadata})
-}
-
-func preconditionFailed(message string) error {
-	return rpc.Refuse(connect.CodeFailedPrecondition, message)
-}
-
-func ts(t time.Time) *timestamppb.Timestamp { return timestamppb.New(jstime.Millis(t)) }
-
-func tsp(t *time.Time) *timestamppb.Timestamp {
-	if t == nil {
-		return nil
-	}
-	return ts(*t)
-}
-
-// root is a.localeCompare(b): ICU's root collation at tertiary strength, the order
-// judges' names and scope labels were sorted by. A Collator keeps scratch buffers, so
-// calls share it under a lock.
-var (
-	collatorMu sync.Mutex
-	root       = collate.New(language.Und)
-)
-
-func localeCompare(a, b string) int {
-	collatorMu.Lock()
-	defer collatorMu.Unlock()
-	return root.CompareString(a, b)
 }
 
 // ratingItemCount is how many rating items the rubric has: an evaluation counts once

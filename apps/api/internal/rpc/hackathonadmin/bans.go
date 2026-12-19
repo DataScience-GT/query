@@ -2,7 +2,6 @@ package hackathonadmin
 
 import (
 	"context"
-	"regexp"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -24,18 +23,15 @@ import (
 // manages the list. A bug tester can read it and nothing else, like every admin
 // write.
 
-// emailPattern is zod's email pattern, which is stricter than the HTML one.
-var emailPattern = regexp.MustCompile(`^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$`)
-
 // checkEmail is an email as the ban list keys it: trimmed, lowercased, and an
 // address of at most 320 characters. The violations are what zod said was wrong.
 func checkEmail(raw string) (string, []rpc.Violation) {
 	email := jstext.Trim(raw)
 	var violations []rpc.Violation
-	if !emailPattern.MatchString(email) {
+	if !rpc.EmailPattern.MatchString(email) {
 		violations = append(violations, rpc.Violation{Field: "email", Message: "Invalid email address"})
 	}
-	if utf16Len(email) > 320 {
+	if jstext.UTF16Len(email) > 320 {
 		violations = append(violations, rpc.Violation{Field: "email", Message: "Too big: expected string to have <=320 characters"})
 	}
 	return strings.ToLower(email), violations
@@ -73,7 +69,7 @@ func (s *Service) ListBans(ctx context.Context, _ *connect.Request[queryv1.Hacka
 func (s *Service) BanFromHackathons(ctx context.Context, req *connect.Request[queryv1.HackathonAdminServiceBanFromHackathonsRequest]) (*connect.Response[queryv1.HackathonAdminServiceBanFromHackathonsResponse], error) {
 	email, violations := checkEmail(req.Msg.Email)
 	reason := jstext.Trim(req.Msg.Reason)
-	if n := utf16Len(reason); n < 3 {
+	if n := jstext.UTF16Len(reason); n < 3 {
 		violations = append(violations, rpc.Violation{Field: "reason", Message: "Too small: expected string to have >=3 characters"})
 	} else if n > 500 {
 		violations = append(violations, rpc.Violation{Field: "reason", Message: "Too big: expected string to have <=500 characters"})
@@ -91,7 +87,7 @@ func (s *Service) BanFromHackathons(ctx context.Context, req *connect.Request[qu
 		if ban, err = q.BansUpsert(ctx, dbq.BansUpsertParams{Email: email, Reason: reason, BannedBy: &staff}); err != nil {
 			return err
 		}
-		at := now()
+		at := rpc.Now()
 		if rejected, err = q.BansRejectParticipants(ctx, dbq.BansRejectParticipantsParams{Now: at, Email: email}); err != nil {
 			return err
 		}

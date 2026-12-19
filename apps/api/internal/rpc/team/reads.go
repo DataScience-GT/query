@@ -32,7 +32,7 @@ func (s *Service) Window(ctx context.Context, req *connect.Request[queryv1.TeamS
 		return nil, err
 	}
 	return connect.NewResponse(&queryv1.TeamServiceWindowResponse{
-		ClosesAt: ts(w.closesAt), LeaveLocksAt: ts(w.leaveLocksAt),
+		ClosesAt: rpc.TS(w.closesAt), LeaveLocksAt: rpc.TS(w.leaveLocksAt),
 		IsOpen: w.isOpen, CanCreate: w.canCreate, CanJoin: w.canJoin, CanLeave: w.canLeave,
 	}), nil
 }
@@ -100,7 +100,7 @@ func (s *Service) teams(ctx context.Context, hackathonID string) ([]*queryv1.Tea
 		t := r.HackathonTeam
 		teams[i] = &queryv1.TeamServiceTeam{
 			Id: t.ID, HackathonId: t.HackathonID, Name: t.Name, Description: t.Description, MaxMembers: t.MaxMembers,
-			CaptainId: t.CaptainID, IsOpen: t.IsOpen, CreatedAt: ts(t.CreatedAt), UpdatedAt: ts(t.UpdatedAt),
+			CaptainId: t.CaptainID, IsOpen: t.IsOpen, CreatedAt: rpc.TS(t.CreatedAt), UpdatedAt: rpc.TS(t.UpdatedAt),
 			Captain:      &queryv1.TeamServiceUser{Id: t.CaptainID, Name: r.CaptainName, Image: r.CaptainImage},
 			Participants: seats[t.ID],
 			// Every seat row of the team is loaded above, so that is the roster size.
@@ -120,7 +120,7 @@ func (s *Service) SubmissionWindow(ctx context.Context, req *connect.Request[que
 	}
 	w := newSubmissionWindow(baseTime(h), s.now())
 	return connect.NewResponse(&queryv1.TeamServiceSubmissionWindowResponse{
-		OpensAt: ts(w.opensAt), EditsCloseAt: ts(w.editsCloseAt), ClosesAt: ts(w.closesAt),
+		OpensAt: rpc.TS(w.opensAt), EditsCloseAt: rpc.TS(w.editsCloseAt), ClosesAt: rpc.TS(w.closesAt),
 		IsOpen: w.isOpen, NotYetOpen: w.notYetOpen, CanEditExisting: w.canEditExisting, Cancelled: h.Status == "cancelled",
 	}), nil
 }
@@ -175,7 +175,7 @@ func project(p dbq.HackathonProject) *queryv1.TeamServiceProject {
 		Id: p.ID, HackathonId: p.HackathonID, TeamId: p.TeamID, Name: p.Name, Description: p.Description,
 		Technologies: p.Technologies, Tracks: p.Tracks, Challenges: p.Challenges, IsCreateX: p.IsCreateX,
 		TeamMembers: p.TeamMembers, GithubUrl: p.GithubUrl, DemoUrl: p.DemoUrl, VideoUrl: p.VideoUrl, Slides: p.Slides,
-		Status: p.Status, Score: p.Score, Ranking: p.Ranking, SubmittedAt: tsp(p.SubmittedAt),
-		WithdrawnByAdminAt: tsp(p.WithdrawnByAdminAt), CreatedAt: ts(p.CreatedAt), UpdatedAt: ts(p.UpdatedAt),
+		Status: p.Status, Score: p.Score, Ranking: p.Ranking, SubmittedAt: rpc.TSPtr(p.SubmittedAt),
+		WithdrawnByAdminAt: rpc.TSPtr(p.WithdrawnByAdminAt), CreatedAt: rpc.TS(p.CreatedAt), UpdatedAt: rpc.TS(p.UpdatedAt),
 	}
 }

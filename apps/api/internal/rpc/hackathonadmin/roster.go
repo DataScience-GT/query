@@ -12,6 +12,7 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/jstext"
+	"github.com/DataScience-GT/query/apps/api/internal/ptr"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 )
 
@@ -47,14 +48,14 @@ func newFilter(hackathonID string, search, status *string, unconfirmed *bool, sc
 	f := filter{hackathonID: hackathonID, status: status, unconfirmed: unconfirmed != nil && *unconfirmed, school: school}
 	var violations []rpc.Violation
 	if search != nil {
-		if term := jstext.Trim(*search); utf16Len(term) > 200 {
+		if term := jstext.Trim(*search); jstext.UTF16Len(term) > 200 {
 			violations = append(violations, rpc.Violation{Field: "search", Message: "Too big: expected string to have <=200 characters"})
 		} else if term != "" {
 			pattern := "%" + likeEscape.Replace(term) + "%"
 			f.pattern = &pattern
 		}
 	}
-	if school != nil && utf16Len(*school) > 300 {
+	if school != nil && jstext.UTF16Len(*school) > 300 {
 		violations = append(violations, rpc.Violation{Field: "school", Message: "Too big: expected string to have <=300 characters"})
 	}
 	if len(violations) > 0 {
@@ -235,7 +236,7 @@ func attendee(r dbq.RosterPageRow) *queryv1.HackathonAdminServiceAttendee {
 		RamadanRoleOptIn:         p.RamadanRoleOptIn,
 		User:                     &queryv1.HackathonAdminServiceAccount{Id: p.UserID, Name: r.AccountName, Email: r.AccountEmail, Image: r.AccountImage},
 		HasStoredResume:          r.HasStoredResume,
-		TeamName:                 deref(r.TeamName),
+		TeamName:                 ptr.Deref(r.TeamName),
 	}
 }
 
@@ -287,12 +288,4 @@ func exportRow(r dbq.RosterExportRow) *queryv1.HackathonAdminServiceExportRow {
 		row.Team = &queryv1.HackathonAdminServiceExportTeam{Id: *r.TeamID, Name: *r.TeamName}
 	}
 	return row
-}
-
-// deref is s, or "" when it is nil.
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
 }

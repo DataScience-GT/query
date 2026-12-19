@@ -58,15 +58,6 @@ func (q *Queries) TeamDeleteProjects(ctx context.Context, teamID string) error {
 	return err
 }
 
-const teamEmptyRoster = `-- name: TeamEmptyRoster :exec
-UPDATE hackathon_participant SET team_id = NULL WHERE team_id = $1
-`
-
-func (q *Queries) TeamEmptyRoster(ctx context.Context, teamID *string) error {
-	_, err := q.db.Exec(ctx, teamEmptyRoster, teamID)
-	return err
-}
-
 const teamGiveUpSeat = `-- name: TeamGiveUpSeat :exec
 UPDATE hackathon_participant SET team_id = NULL WHERE id = $1 AND team_id = $2::uuid
 `

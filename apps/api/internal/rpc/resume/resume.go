@@ -11,13 +11,13 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/DataScience-GT/query/apps/api/internal/cache"
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/jstext"
 	"github.com/DataScience-GT/query/apps/api/internal/jstime"
+	"github.com/DataScience-GT/query/apps/api/internal/ptr"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/initiative"
 )
@@ -27,23 +27,6 @@ type Service struct{ q *dbq.Queries }
 
 // New reads through db.
 func New(db dbq.DBTX) *Service { return &Service{q: dbq.New(db)} }
-
-func ts(t time.Time) *timestamppb.Timestamp { return timestamppb.New(jstime.Millis(t)) }
-
-func tsOpt(t *time.Time) *timestamppb.Timestamp {
-	if t == nil {
-		return nil
-	}
-	return ts(*t)
-}
-
-func deref[T any](p *T) T {
-	var zero T
-	if p == nil {
-		return zero
-	}
-	return *p
-}
 
 // Me is the caller's resume, kept for a minute. "No resume yet" is the common
 // answer, so it is kept too.
@@ -61,7 +44,7 @@ func (s *Service) Me(ctx context.Context, _ *connect.Request[queryv1.ResumeServi
 	}
 	res := &queryv1.ResumeServiceMeResponse{}
 	if row != nil {
-		res.File = &queryv1.ResumeServiceFile{FileName: row.FileName, SizeBytes: row.SizeBytes, UploadedAt: ts(row.UploadedAt)}
+		res.File = &queryv1.ResumeServiceFile{FileName: row.FileName, SizeBytes: row.SizeBytes, UploadedAt: rpc.TS(row.UploadedAt)}
 	}
 	return connect.NewResponse(res), nil
 }
@@ -78,20 +61,20 @@ func (s *Service) AdminList(ctx context.Context, req *connect.Request[queryv1.Re
 	// A pasted % or _ is not a wildcard, and is not a search for those characters
 	// either: it is dropped, and runs of white space become one space.
 	var pattern *string
-	if needle := strings.Join(jstext.Fields(strings.NewReplacer("%", "", "_", "", `\`, "").Replace(deref(search))), " "); needle != "" {
+	if needle := strings.Join(jstext.Fields(strings.NewReplacer("%", "", "_", "", `\`, "").Replace(ptr.Deref(search))), " "); needle != "" {
 		like := "%" + needle + "%"
 		pattern = &like
 	}
-	at := jstime.Millis(time.Now())
+	at := rpc.Now()
 	rows, err := s.q.ResumeAdminList(ctx, dbq.ResumeAdminListParams{
-		MembersOnly: cmp.Or(deref(m.Scope), "members") == "members", Now: at, GradYear: m.GradYear, Pattern: pattern,
-		RowLimit: cmp.Or(deref(m.Limit), 100), RowOffset: deref(m.Offset),
+		MembersOnly: cmp.Or(ptr.Deref(m.Scope), "members") == "members", Now: at, GradYear: m.GradYear, Pattern: pattern,
+		RowLimit: cmp.Or(ptr.Deref(m.Limit), 100), RowOffset: ptr.Deref(m.Offset),
 	})
 	if err != nil {
 		return nil, err
 	}
 	total, err := s.q.ResumeAdminCount(ctx, dbq.ResumeAdminCountParams{
-		MembersOnly: cmp.Or(deref(m.Scope), "members") == "members", Now: at, GradYear: m.GradYear, Pattern: pattern,
+		MembersOnly: cmp.Or(ptr.Deref(m.Scope), "members") == "members", Now: at, GradYear: m.GradYear, Pattern: pattern,
 	})
 	if err != nil {
 		return nil, err
@@ -101,10 +84,10 @@ func (s *Service) AdminList(ctx context.Context, req *connect.Request[queryv1.Re
 		out[i] = &queryv1.ResumeServiceRow{
 			UserId: r.UserID, Name: r.Name, Email: r.Email, FirstName: r.FirstName, LastName: r.LastName,
 			School: r.School, Major: r.Major, GraduationYear: r.GraduationYear,
-			IsMemberActive: r.IsMemberActive, MembershipEndDate: tsOpt(r.MembershipEndDate),
-			StorageKey: r.StorageKey, FileName: r.FileName, SizeBytes: r.SizeBytes, UploadedAt: ts(r.UploadedAt),
+			IsMemberActive: r.IsMemberActive, MembershipEndDate: rpc.TSPtr(r.MembershipEndDate),
+			StorageKey: r.StorageKey, FileName: r.FileName, SizeBytes: r.SizeBytes, UploadedAt: rpc.TS(r.UploadedAt),
 			// Paid and unexpired, the same rule as member.checkStatus.
-			IsCurrentMember: deref(r.IsMemberActive) && r.MembershipEndDate != nil && jstime.Millis(*r.MembershipEndDate).After(at),
+			IsCurrentMember: ptr.Deref(r.IsMemberActive) && r.MembershipEndDate != nil && jstime.Millis(*r.MembershipEndDate).After(at),
 			DisplayName:     displayName(r),
 		}
 	}
@@ -114,7 +97,7 @@ func (s *Service) AdminList(ctx context.Context, req *connect.Request[queryv1.Re
 // displayName is the member's first and last name when the row has both, else the
 // account's name, else its email.
 func displayName(r dbq.ResumeAdminListRow) string {
-	if deref(r.FirstName) != "" && deref(r.LastName) != "" {
+	if ptr.Deref(r.FirstName) != "" && ptr.Deref(r.LastName) != "" {
 		return *r.FirstName + " " + *r.LastName
 	}
 	if r.Name != nil {

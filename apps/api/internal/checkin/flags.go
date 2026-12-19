@@ -19,6 +19,7 @@ import (
 
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	"github.com/DataScience-GT/query/apps/api/internal/points"
+	"github.com/DataScience-GT/query/apps/api/internal/ptr"
 )
 
 // Check-in rule breaks, as organisers and judges meet them. RecordEventAttendance
@@ -245,8 +246,8 @@ func flagsFor(ctx context.Context, q *dbq.Queries, hackathonID string, wanted ma
 			ID:                r.ID,
 			ParticipantName:   points.FullName(points.PersonName(r.FirstName, r.LastName, r.AccountName), r.Email),
 			Rule:              r.Rule,
-			EventName:         cmp.Or(deref(r.EventName), deletedEvent),
-			ConflictEventName: cmp.Or(deref(r.ConflictEventName), deletedEvent),
+			EventName:         cmp.Or(ptr.Deref(r.EventName), deletedEvent),
+			ConflictEventName: cmp.Or(ptr.Deref(r.ConflictEventName), deletedEvent),
 			Method:            r.Method,
 			Attempts:          r.Attempts,
 			CreatedAt:         r.CreatedAt,

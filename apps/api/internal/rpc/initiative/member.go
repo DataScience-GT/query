@@ -55,7 +55,7 @@ func (s *Service) List(ctx context.Context, _ *connect.Request[queryv1.Initiativ
 		}
 		items[i] = &queryv1.InitiativeServiceOpenInitiative{
 			Id: r.ID, Title: r.Title, Summary: r.Summary, Description: r.Description, Commitment: r.Commitment,
-			Status: r.Status, MaxMembers: r.MaxMembers, ArchivedAt: tsOpt(r.ArchivedAt),
+			Status: r.Status, MaxMembers: r.MaxMembers, ArchivedAt: rpc.TSPtr(r.ArchivedAt),
 			LeaderName: r.LeaderName, LeaderImage: r.LeaderImage, Accepted: r.Accepted, MyStatus: mine,
 			IsFull: r.MaxMembers != nil && r.Accepted >= *r.MaxMembers,
 		}
@@ -75,8 +75,8 @@ func (s *Service) MyApplications(ctx context.Context, _ *connect.Request[queryv1
 	for i, r := range rows {
 		items[i] = &queryv1.InitiativeServiceApplication{
 			Id: r.ID, Title: r.Title, Summary: r.Summary, Status: r.Status, MaxMembers: r.MaxMembers,
-			ArchivedAt: tsOpt(r.ArchivedAt), LeaderName: r.LeaderName, MyStatus: r.MyStatus,
-			AppliedAt: ts(r.AppliedAt), DecidedAt: tsOpt(r.DecidedAt),
+			ArchivedAt: rpc.TSPtr(r.ArchivedAt), LeaderName: r.LeaderName, MyStatus: r.MyStatus,
+			AppliedAt: rpc.TS(r.AppliedAt), DecidedAt: rpc.TSPtr(r.DecidedAt),
 		}
 		if r.MyStatus == "accepted" {
 			items[i].LeaderEmail = &rows[i].LeaderEmail
@@ -113,9 +113,9 @@ func (s *Service) RequestToJoin(ctx context.Context, req *connect.Request[queryv
 	var uploadedAt *time.Time
 	if dataURL != nil {
 		if !isPDF(*dataURL) {
-			return nil, badRequest("That file is not a PDF.")
+			return nil, rpc.BadRequest("That file is not a PDF.")
 		}
-		stamp := now()
+		stamp := rpc.Now()
 		uploadedAt = &stamp
 	}
 
@@ -138,10 +138,10 @@ func (s *Service) RequestToJoin(ctx context.Context, req *connect.Request[queryv
 			return err
 		}
 		if initiative.Status != "open" {
-			return badRequest("This project is not taking applications.")
+			return rpc.BadRequest("This project is not taking applications.")
 		}
 		if initiative.LeaderUserID == c.ID {
-			return badRequest("You already lead this project.")
+			return rpc.BadRequest("You already lead this project.")
 		}
 		existing, err := q.InitiativeApplicationFor(ctx, dbq.InitiativeApplicationForParams{InitiativeID: initiative.ID, UserID: c.ID})
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
@@ -159,12 +159,12 @@ func (s *Service) RequestToJoin(ctx context.Context, req *connect.Request[queryv
 				return err
 			}
 			if taken >= *initiative.MaxMembers {
-				return badRequest("This project is full.")
+				return rpc.BadRequest("This project is full.")
 			}
 		}
 		if applied {
 			return q.InitiativeApplicationReapply(ctx, dbq.InitiativeApplicationReapplyParams{
-				ID: existing.ID, Pitch: &pitch, AppliedAt: now(),
+				ID: existing.ID, Pitch: &pitch, AppliedAt: rpc.Now(),
 				ResumeFileName: fileName, ResumeData: dataURL, ResumeUploadedAt: uploadedAt,
 			})
 		}
@@ -227,7 +227,7 @@ func (s *Service) Propose(ctx context.Context, req *connect.Request[queryv1.Init
 		return nil, err
 	}
 	if waiting >= maxWaitingProposals {
-		return nil, badRequest("You already have three proposals waiting. Wait for one to be reviewed, or withdraw it.")
+		return nil, rpc.BadRequest("You already have three proposals waiting. Wait for one to be reviewed, or withdraw it.")
 	}
 	r, err := q.InitiativeInsert(ctx, dbq.InitiativeInsertParams{
 		LeaderUserID: c.ID, Title: in.title, Summary: in.summary, Description: in.description,
@@ -238,9 +238,9 @@ func (s *Service) Propose(ctx context.Context, req *connect.Request[queryv1.Init
 	}
 	return connect.NewResponse(&queryv1.InitiativeServiceProposeResponse{
 		Id: r.ID, LeaderUserId: r.LeaderUserID, Title: r.Title, Summary: r.Summary, Description: r.Description,
-		Commitment: r.Commitment, Status: r.Status, MaxMembers: r.MaxMembers, ArchivedAt: tsOpt(r.ArchivedAt),
-		ReviewedAt: tsOpt(r.ReviewedAt), ReviewedById: r.ReviewedByID, ReviewNote: r.ReviewNote,
-		CreatedAt: ts(r.CreatedAt), UpdatedAt: ts(r.UpdatedAt),
+		Commitment: r.Commitment, Status: r.Status, MaxMembers: r.MaxMembers, ArchivedAt: rpc.TSPtr(r.ArchivedAt),
+		ReviewedAt: rpc.TSPtr(r.ReviewedAt), ReviewedById: r.ReviewedByID, ReviewNote: r.ReviewNote,
+		CreatedAt: rpc.TS(r.CreatedAt), UpdatedAt: rpc.TS(r.UpdatedAt),
 	}), nil
 }
 
@@ -255,8 +255,8 @@ func (s *Service) MyProposals(ctx context.Context, _ *connect.Request[queryv1.In
 	for i, r := range rows {
 		items[i] = &queryv1.InitiativeServiceProposal{
 			Id: r.ID, Title: r.Title, Summary: r.Summary, Description: r.Description, Commitment: r.Commitment,
-			Status: r.Status, MaxMembers: r.MaxMembers, ArchivedAt: tsOpt(r.ArchivedAt),
-			ReviewedAt: tsOpt(r.ReviewedAt), ReviewNote: r.ReviewNote, CreatedAt: ts(r.CreatedAt),
+			Status: r.Status, MaxMembers: r.MaxMembers, ArchivedAt: rpc.TSPtr(r.ArchivedAt),
+			ReviewedAt: rpc.TSPtr(r.ReviewedAt), ReviewNote: r.ReviewNote, CreatedAt: rpc.TS(r.CreatedAt),
 		}
 	}
 	return connect.NewResponse(&queryv1.InitiativeServiceMyProposalsResponse{Items: items}), nil

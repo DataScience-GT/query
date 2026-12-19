@@ -14,7 +14,6 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/DataScience-GT/query/apps/api/internal/audit"
 	"github.com/DataScience-GT/query/apps/api/internal/auth"
@@ -24,8 +23,8 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/discord"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/jstext"
-	"github.com/DataScience-GT/query/apps/api/internal/jstime"
 	"github.com/DataScience-GT/query/apps/api/internal/points"
+	"github.com/DataScience-GT/query/apps/api/internal/ptr"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/initiative"
 )
@@ -43,11 +42,6 @@ func New(db points.Conn, desk *checkin.Desk, rec *audit.Recorder) *Service {
 	return &Service{db: db, desk: desk, audit: rec}
 }
 
-func ts(t time.Time) *timestamppb.Timestamp { return timestamppb.New(jstime.Millis(t)) }
-
-// now is the instant a write stamps, as a JavaScript Date held it.
-func now() time.Time { return jstime.Millis(time.Now()) }
-
 // record writes an audit row for a change that has committed. A person closing the
 // tab must not lose it.
 func (s *Service) record(ctx context.Context, e audit.Entry) {
@@ -56,14 +50,7 @@ func (s *Service) record(ctx context.Context, e audit.Entry) {
 
 // method is how the staffer knew who was in front of them: a pass read by the camera
 // unless the client says it picked a name.
-func method(m *string) string { return cmp.Or(deref(m), points.MethodScan) }
-
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
-}
+func method(m *string) string { return cmp.Or(ptr.Deref(m), points.MethodScan) }
 
 // text is the trimmed query, or the violation of the length rule it breaks.
 func text(field, query string, min int) (string, error) {
@@ -145,7 +132,7 @@ func (s *Service) checkIn(ctx context.Context, hackathonID, eventID, participant
 	if err := checkin.AssertNotSelfCheckIn(checkin.Actor{ID: caller.ID, Role: caller.Admin.Role}, p.UserID); err != nil {
 		return nil, err
 	}
-	name := cmp.Or(deref(p.AccountName), p.Email)
+	name := cmp.Or(ptr.Deref(p.AccountName), p.Email)
 
 	// Pending and waitlisted people are not yet admitted; rejected never are.
 	if p.RegistrationStatus != "approved" && p.RegistrationStatus != "checked_in" {
@@ -188,7 +175,7 @@ func (s *Service) checkIn(ctx context.Context, hackathonID, eventID, participant
 			if _, err := points.RecordEventAttendance(ctx, tx, time.Now(), attempt); err != nil {
 				return err
 			}
-			_, err := dbq.New(tx).CheckInPromoteParticipant(ctx, dbq.CheckInPromoteParticipantParams{ID: participantID, At: now()})
+			_, err := dbq.New(tx).CheckInPromoteParticipant(ctx, dbq.CheckInPromoteParticipantParams{ID: participantID, At: rpc.Now()})
 			promoted = err == nil
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil
@@ -356,7 +343,7 @@ func (s *Service) GetEventAttendees(ctx context.Context, req *connect.Request[qu
 	attendees := make([]*queryv1.HackathonCheckInServiceAttendee, len(rows))
 	for i, r := range rows {
 		attendees[i] = &queryv1.HackathonCheckInServiceAttendee{
-			Id: r.ID, EventId: r.EventID, ParticipantId: r.ParticipantID, CheckedInAt: ts(r.CheckedInAt), PointsAwarded: r.PointsAwarded, Method: r.Method, CheckedInById: r.CheckedInByID,
+			Id: r.ID, EventId: r.EventID, ParticipantId: r.ParticipantID, CheckedInAt: rpc.TS(r.CheckedInAt), PointsAwarded: r.PointsAwarded, Method: r.Method, CheckedInById: r.CheckedInByID,
 			Participant: &queryv1.HackathonCheckInServiceAttendeeParticipant{
 				Id: r.ParticipantID, FirstName: r.FirstName, LastName: r.LastName,
 				User: &queryv1.HackathonCheckInServiceAttendeeUser{Name: r.AccountName, Email: r.Email},

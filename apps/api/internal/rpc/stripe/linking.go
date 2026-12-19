@@ -3,28 +3,24 @@ package stripe
 import (
 	"context"
 	"errors"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/DataScience-GT/query/apps/api/internal/audit"
 	"github.com/DataScience-GT/query/apps/api/internal/cache"
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/jstext"
-	"github.com/DataScience-GT/query/apps/api/internal/jstime"
 	"github.com/DataScience-GT/query/apps/api/internal/membership"
+	"github.com/DataScience-GT/query/apps/api/internal/ptr"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 )
 
 // A zod email: stricter than the HTML one.
-var emailPattern = regexp.MustCompile(`^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$`)
-
 const (
 	msgBadEmail = "Invalid email address"
 	msgTooSmall = "Too small: expected string to have >=1 characters"
@@ -33,8 +29,6 @@ const (
 func tooBig(max int) string {
 	return "Too big: expected string to have <=" + strconv.Itoa(max) + " characters"
 }
-
-func badRequest(message string) error { return rpc.Refuse(connect.CodeInvalidArgument, message) }
 
 // entitlementOf is what a payment bought, as the message that carries it.
 func entitlementOf(e *membership.Entitlement) *queryv1.StripeServiceEntitlement {
@@ -141,14 +135,14 @@ func checkLinkAccount(req *queryv1.StripeServiceLinkAccountRequest) (linkAccount
 	in := linkAccountInput{first: jstext.Trim(req.FirstName), last: jstext.Trim(req.LastName), email: req.Email}
 	var violations []rpc.Violation
 	for _, f := range []struct{ field, value string }{{"first_name", in.first}, {"last_name", in.last}} {
-		switch n := utf16Len(f.value); {
+		switch n := jstext.UTF16Len(f.value); {
 		case n < 1:
 			violations = append(violations, rpc.Violation{Field: f.field, Message: msgTooSmall})
 		case n > 100:
 			violations = append(violations, rpc.Violation{Field: f.field, Message: tooBig(100)})
 		}
 	}
-	if !emailPattern.MatchString(in.email) {
+	if !rpc.EmailPattern.MatchString(in.email) {
 		violations = append(violations, rpc.Violation{Field: "email", Message: msgBadEmail})
 	}
 	if len(violations) > 0 {
@@ -200,14 +194,14 @@ func (s *Service) LinkAccount(ctx context.Context, req *connect.Request[queryv1.
 		}
 		if linked {
 			securityEvent(ctx, userID, "Attempted to link already linked payment "+payment.ID)
-			return badRequest(msgAlreadyLinked)
+			return rpc.BadRequest(msgAlreadyLinked)
 		}
 		mine, err := q.HasAccountLink(ctx, userID)
 		if err != nil {
 			return err
 		}
 		if mine {
-			return badRequest("Your account is already linked to a payment.")
+			return rpc.BadRequest("Your account is already linked to a payment.")
 		}
 
 		// Lock the payment and claim it only while still unlinked, so two simultaneous
@@ -221,7 +215,7 @@ func (s *Service) LinkAccount(ctx context.Context, req *connect.Request[queryv1.
 			return err
 		}
 		if claimed == 0 {
-			return badRequest(msgAlreadyLinked)
+			return rpc.BadRequest(msgAlreadyLinked)
 		}
 		err = q.InsertAccountLink(ctx, dbq.InsertAccountLinkParams{
 			UserID: userID, StripePaymentID: payment.ID, ProvidedFirstName: in.first, ProvidedLastName: in.last, ProvidedEmail: email,
@@ -251,7 +245,7 @@ var escapeLike = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 func (s *Service) ListUnlinkedPayments(ctx context.Context, req *connect.Request[queryv1.StripeServiceListUnlinkedPaymentsRequest]) (*connect.Response[queryv1.StripeServiceListUnlinkedPaymentsResponse], error) {
 	m := req.Msg
 	search := jstext.Trim(m.Query)
-	if utf16Len(search) > 200 {
+	if jstext.UTF16Len(search) > 200 {
 		return nil, rpc.Invalid(rpc.Violation{Field: "query", Message: tooBig(200)})
 	}
 	limit, offset := int32(20), int32(0)
@@ -278,7 +272,7 @@ func (s *Service) ListUnlinkedPayments(ctx context.Context, req *connect.Request
 	for _, r := range rows {
 		res.Items = append(res.Items, &queryv1.StripeServiceUnlinkedPayment{
 			Id: r.ID, CustomerEmail: r.CustomerEmail, CustomerName: r.CustomerName, AmountTotal: r.AmountTotal,
-			CreatedAt:   timestamppb.New(jstime.Millis(r.CreatedAt)),
+			CreatedAt:   rpc.TS(r.CreatedAt),
 			Entitlement: entitlementOf(membership.EntitlementForPayment(r.Metadata, r.AmountTotal)),
 		})
 	}
@@ -293,7 +287,7 @@ func checkLinkPayment(req *queryv1.StripeServiceLinkPaymentToUserRequest) (linkP
 	in := linkPaymentInput{paymentID: req.PaymentId, userID: req.GetUserId()}
 	if req.Email != nil {
 		in.email = jstext.Trim(*req.Email)
-		if !emailPattern.MatchString(in.email) {
+		if !rpc.EmailPattern.MatchString(in.email) {
 			return linkPaymentInput{}, rpc.Invalid(rpc.Violation{Field: "email", Message: msgBadEmail})
 		}
 	}
@@ -340,20 +334,20 @@ func (s *Service) LinkPaymentToUser(ctx context.Context, req *connect.Request[qu
 			return err
 		}
 		if payment.PaymentStatus != "paid" {
-			return badRequest("This payment was not paid, so it cannot grant a membership.")
+			return rpc.BadRequest("This payment was not paid, so it cannot grant a membership.")
 		}
 		if payment.LinkedUserID != nil {
-			return badRequest(msgAlreadyLinked)
+			return rpc.BadRequest(msgAlreadyLinked)
 		}
 		if entitlement = membership.EntitlementForPayment(payment.Metadata, payment.AmountTotal); entitlement == nil {
-			return badRequest("This payment amount does not match any membership, so it cannot be linked. Use Memberships to grant time by hand.")
+			return rpc.BadRequest("This payment amount does not match any membership, so it cannot be linked. Use Memberships to grant time by hand.")
 		}
 		has, err := q.HasAccountLink(ctx, target.ID)
 		if err != nil {
 			return err
 		}
 		if has {
-			return badRequest("That account is already linked to a payment.")
+			return rpc.BadRequest("That account is already linked to a payment.")
 		}
 
 		now := s.stamp()
@@ -362,9 +356,9 @@ func (s *Service) LinkPaymentToUser(ctx context.Context, req *connect.Request[qu
 			return err
 		}
 		if claimed == 0 {
-			return badRequest(msgAlreadyLinked)
+			return rpc.BadRequest(msgAlreadyLinked)
 		}
-		payerFirst, payerLast := membership.SplitName(deref(payment.CustomerName))
+		payerFirst, payerLast := membership.SplitName(ptr.Deref(payment.CustomerName))
 		err = q.InsertAccountLink(ctx, dbq.InsertAccountLinkParams{
 			UserID: target.ID, StripePaymentID: payment.ID, ProvidedFirstName: payerFirst, ProvidedLastName: payerLast,
 			ProvidedEmail: strings.ToLower(payment.CustomerEmail),
@@ -372,7 +366,7 @@ func (s *Service) LinkPaymentToUser(ctx context.Context, req *connect.Request[qu
 		if err != nil {
 			return err
 		}
-		first, last := membership.SplitName(deref(target.Name))
+		first, last := membership.SplitName(ptr.Deref(target.Name))
 		return s.grant(ctx, tx, membership.Grant{
 			UserID: target.ID, FirstName: first, LastName: last,
 			BootcampMember: entitlement.Bootcamp, AddOnOnly: entitlement.AddOnOnly, Plan: entitlement.Plan,
@@ -398,13 +392,6 @@ func (s *Service) LinkPaymentToUser(ctx context.Context, req *connect.Request[qu
 	}), nil
 }
 
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
-}
-
 // GetLinkedPayment is the payment the caller's account is linked to, if any.
 func (s *Service) GetLinkedPayment(ctx context.Context, _ *connect.Request[queryv1.StripeServiceGetLinkedPaymentRequest]) (*connect.Response[queryv1.StripeServiceGetLinkedPaymentResponse], error) {
 	row, err := s.q.StripeLinkedPayment(ctx, rpc.CallerFrom(ctx).ID)
@@ -415,8 +402,8 @@ func (s *Service) GetLinkedPayment(ctx context.Context, _ *connect.Request[query
 		return nil, err
 	}
 	return connect.NewResponse(&queryv1.StripeServiceGetLinkedPaymentResponse{Value: &queryv1.StripeServiceLinkedPayment{
-		LinkedAt:    timestamppb.New(jstime.Millis(row.LinkedAt)),
+		LinkedAt:    rpc.TS(row.LinkedAt),
 		StripeEmail: row.CustomerEmail,
-		PaymentDate: timestamppb.New(jstime.Millis(row.PaymentDate)),
+		PaymentDate: rpc.TS(row.PaymentDate),
 	}}), nil
 }

@@ -15,6 +15,7 @@ import (
 
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
+	"github.com/DataScience-GT/query/apps/api/internal/jstext"
 	"github.com/DataScience-GT/query/apps/api/internal/jstime"
 	"github.com/DataScience-GT/query/apps/api/internal/judging"
 	"github.com/DataScience-GT/query/apps/api/internal/judging/schedule"
@@ -72,7 +73,7 @@ func savedTiming(row dbq.JudgingSchedule) schedule.Timing {
 
 func assertWindowAhead(timing schedule.Timing, now time.Time) error {
 	if !timing.WindowStart.After(now) {
-		return badRequest("The judging window has already started. Pick a start time in the future.")
+		return rpc.BadRequest("The judging window has already started. Pick a start time in the future.")
 	}
 	return nil
 }
@@ -233,7 +234,7 @@ func readRoster(ctx context.Context, db dbq.DBTX, hackathonID string, inv *inven
 // planOf is the solver's inputs and fingerprint for the edition as it stands.
 func (inv *inventory) planOf(timing schedule.Timing) (schedule.PlanInputs, string, error) {
 	if len(inv.plan.Tasks) == 0 {
-		return schedule.PlanInputs{}, "", preconditionFailed("No project is entered in a scheduled challenge yet. Import or promote projects, then build the schedule.")
+		return schedule.PlanInputs{}, "", rpc.PreconditionFailed("No project is entered in a scheduled challenge yet. Import or promote projects, then build the schedule.")
 	}
 	return inv.plan.Inputs(timing), inv.plan.Fingerprint(timing), nil
 }
@@ -347,13 +348,13 @@ func (n names) explain(diagnostics []schedule.PlanDiagnostic) []string {
 		switch {
 		case d.Kind == schedule.DiagnosticCapacity && d.Rooms == 0:
 			sentences = append(sentences, fmt.Sprintf(`"%s" has %s but no room or table in a building. Add one for it, or judge it unscheduled.`,
-				n.label(d.ChallengeID), plural(d.Presentations, "presentation", "presentations")))
+				n.label(d.ChallengeID), jstext.Plural(d.Presentations, "presentation", "presentations")))
 		case d.Kind == schedule.DiagnosticCapacity:
 			sentences = append(sentences, fmt.Sprintf(`"%s" has %s but its %s hold %d in this window. Add a room or table, lengthen the window or shorten the presentations.`,
-				n.label(d.ChallengeID), plural(d.Presentations, "presentation", "presentations"), plural(d.Rooms, "room or table", "rooms or tables"), d.Capacity))
+				n.label(d.ChallengeID), jstext.Plural(d.Presentations, "presentation", "presentations"), jstext.Plural(d.Rooms, "room or table", "rooms or tables"), d.Capacity))
 		case d.Kind == schedule.DiagnosticOverload:
 			sentences = append(sentences, fmt.Sprintf(`"%s" presents %s, which takes %d slots with breaks; the window has %d. Lengthen the window or shorten the breaks.`,
-				n.title(d.EntryID), plural(d.Presentations, "time", "times"), d.SlotsNeeded, d.Slots))
+				n.title(d.EntryID), jstext.Plural(d.Presentations, "time", "times"), d.SlotsNeeded, d.Slots))
 		default:
 			leftOver = append(leftOver, fmt.Sprintf(`"%s" for %s`, n.title(d.EntryID), n.label(d.ChallengeID)))
 		}
@@ -425,10 +426,10 @@ func describePlan(o outcome, inputs schedule.PlanInputs, n names, timing schedul
 		BreakMinutes:           rpc.N32(abs(lessBreaks) * minutes),
 	}
 	if sponsorEnd > 0 {
-		summary.SponsorsDoneAt = ts(timing.SlotStartsAt(sponsorEnd))
+		summary.SponsorsDoneAt = rpc.TS(timing.SlotStartsAt(sponsorEnd))
 	}
 	if allEnd > 0 {
-		summary.AllDoneAt = ts(timing.SlotStartsAt(allEnd))
+		summary.AllDoneAt = rpc.TS(timing.SlotStartsAt(allEnd))
 	}
 
 	plan := &queryv1.JudgingScheduleServicePreviewResponse{
@@ -442,14 +443,14 @@ func describePlan(o outcome, inputs schedule.PlanInputs, n names, timing schedul
 		plan.Appointments = append(plan.Appointments, &queryv1.JudgingScheduleServicePlannedAppointment{
 			EntryId: p.EntryID, EntryTitle: n.title(p.EntryID), ChallengeId: p.ChallengeID, ChallengeLabel: n.label(p.ChallengeID),
 			RoomId: p.RoomID, RoomName: room, BuildingName: building, Slot: rpc.N32(p.Slot),
-			StartsAt: ts(times.StartsAt), DeadlineAt: ts(times.DeadlineAt), EndsAt: ts(times.EndsAt),
+			StartsAt: rpc.TS(times.StartsAt), DeadlineAt: rpc.TS(times.DeadlineAt), EndsAt: rpc.TS(times.EndsAt),
 		})
 	}
 	slices.SortStableFunc(plan.Appointments, func(a, b *queryv1.JudgingScheduleServicePlannedAppointment) int {
 		if a.Slot != b.Slot {
 			return int(a.Slot - b.Slot)
 		}
-		return localeCompare(a.RoomName, b.RoomName)
+		return jstext.LocaleCompare(a.RoomName, b.RoomName)
 	})
 	for _, r := range o.reducedBreaks {
 		from, _ := n.room(r.FromRoomID)
@@ -485,7 +486,7 @@ func (inv *inventory) readUpload(timing schedule.Timing, text string, judges []s
 	}
 	read, err := schedule.ReadCPSATSolution(inputs, fingerprint, text, judges)
 	if err != nil {
-		return nil, badRequest(err.Error())
+		return nil, rpc.BadRequest(err.Error())
 	}
 	return &upload{inputs, fingerprint, read, schedule.CandidateKey(fingerprint, read.Relaxed, read.Placements)}, nil
 }

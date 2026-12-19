@@ -71,21 +71,14 @@ type Name struct{ First, Last string }
 // PersonName is the first and last name from the registration, or split from the
 // account name when the registration left them blank.
 func PersonName(first, last, account *string) Name {
-	if f := trimmed(first); f != "" {
-		return Name{First: f, Last: trimmed(last)}
+	if f := jstext.TrimPtr(first); f != "" {
+		return Name{First: f, Last: jstext.TrimPtr(last)}
 	}
-	words := jstext.Fields(trimmed(account))
+	words := jstext.Fields(jstext.TrimPtr(account))
 	if len(words) == 0 {
 		return Name{}
 	}
 	return Name{First: words[0], Last: strings.Join(words[1:], " ")}
-}
-
-func trimmed(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return jstext.Trim(*s)
 }
 
 // upper is String.prototype.toUpperCase, which maps a character such as "ß" to

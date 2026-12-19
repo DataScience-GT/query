@@ -14,6 +14,7 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/audit"
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
+	"github.com/DataScience-GT/query/apps/api/internal/jstext"
 	"github.com/DataScience-GT/query/apps/api/internal/judging"
 	"github.com/DataScience-GT/query/apps/api/internal/judging/schedule"
 	"github.com/DataScience-GT/query/apps/api/internal/ratelimit"
@@ -76,7 +77,7 @@ func (s *Service) Preview(ctx context.Context, req *connect.Request[queryv1.Judg
 	}
 	backupPossible := (made == nil || mayHaveMissed(made.result)) && s.cpsat.Available()
 	if made == nil && !backupPossible {
-		return nil, preconditionFailed("The built-in solver stopped on an internal error and this server cannot run the backup solver, CP-SAT.")
+		return nil, rpc.PreconditionFailed("The built-in solver stopped on an internal error and this server cannot run the backup solver, CP-SAT.")
 	}
 
 	// Nothing was solved when the solver failed: the plan is all there is to describe.
@@ -172,7 +173,7 @@ func (s *Service) SuggestTiming(ctx context.Context, req *connect.Request[queryv
 	}
 	return connect.NewResponse(&queryv1.JudgingScheduleServiceSuggestTimingResponse{Value: &queryv1.JudgingScheduleServiceSuggestion{
 		Timing: &queryv1.JudgingScheduleServiceSuggestedTiming{
-			WindowStart: ts(timing.WindowStart), WindowEnd: ts(timing.WindowEnd), SetupMinutes: timing.SetupMinutes, JudgingMinutes: timing.JudgingMinutes,
+			WindowStart: rpc.TS(timing.WindowStart), WindowEnd: rpc.TS(timing.WindowEnd), SetupMinutes: timing.SetupMinutes, JudgingMinutes: timing.JudgingMinutes,
 			TeardownMinutes: timing.TeardownMinutes, SameBuildingBreakMinutes: timing.SameBuildingBreakMinutes, CrossBuildingBreakMinutes: timing.CrossBuildingBreakMinutes,
 		},
 		Basis:        &queryv1.JudgingScheduleServiceSuggestionBasis{Projects: rpc.N32(projectsOf(made.inputs)), Presentations: rpc.N32(len(made.inputs.Tasks)), Rooms: rpc.N32(len(made.inputs.Rooms)), MemberJudges: rpc.N32(members)},
@@ -224,7 +225,7 @@ func (s *Service) writeSchedule(ctx context.Context, userID, hackathonID string,
 			return err
 		}
 		if inv.plan.Fingerprint(timing) != save.fingerprint {
-			return conflict("Projects, rooms or tables changed while the schedule was being saved. Preview again and check it before saving.")
+			return rpc.Conflict("Projects, rooms or tables changed while the schedule was being saved. Preview again and check it before saving.")
 		}
 
 		now := s.now()
@@ -295,7 +296,7 @@ func (s *Service) recordSave(ctx context.Context, hackathonID string, w written)
 }
 
 func reducedBreaksNeedYes(timing schedule.Timing, n int) error {
-	return preconditionFailed("This schedule gives " + plural(n, "change", "changes") + " of building only the " +
+	return rpc.PreconditionFailed("This schedule gives " + jstext.Plural(n, "change", "changes") + " of building only the " +
 		strconv.Itoa(int(timing.SameBuildingBreakMinutes)) + "-minute break. Confirm the shorter breaks to save it.")
 }
 
@@ -330,10 +331,10 @@ func (s *Service) Save(ctx context.Context, req *connect.Request[queryv1.Judging
 		return nil, err
 	}
 	if !made.result.OK {
-		return nil, preconditionFailed(strings.Join(inv.names.explain(made.result.Diagnostics), " "))
+		return nil, rpc.PreconditionFailed(strings.Join(inv.names.explain(made.result.Diagnostics), " "))
 	}
 	if made.key != m.CandidateKey {
-		return nil, conflict("Projects, rooms, tables, judges or timing changed since this preview, so it is not the schedule that would be saved. Preview again and check it before saving.")
+		return nil, rpc.Conflict("Projects, rooms, tables, judges or timing changed since this preview, so it is not the schedule that would be saved. Preview again and check it before saving.")
 	}
 	if made.result.Relaxed && !m.AcknowledgeReducedBreaks {
 		return nil, reducedBreaksNeedYes(timing, len(made.result.ReducedBreaks))
@@ -368,7 +369,7 @@ func (s *Service) Drop(ctx context.Context, req *connect.Request[queryv1.Judging
 			return noSchedule()
 		}
 		if saved.FirstResultAt != nil {
-			return conflict("Judges have submitted results against this schedule, so it can no longer be dropped. Move appointments one at a time instead.")
+			return rpc.Conflict("Judges have submitted results against this schedule, so it can no longer be dropped. Move appointments one at a time instead.")
 		}
 		q := dbq.New(tx)
 		if removed, err = q.ScheduleAppointmentsDelete(ctx, saved.ID); err != nil {
@@ -489,7 +490,7 @@ func (s *Service) SaveCpsat(ctx context.Context, req *connect.Request[queryv1.Ju
 		return nil, err
 	}
 	if up.key != m.CandidateKey {
-		return nil, conflict("This is not the schedule that was previewed. Upload the solution again and check it before saving.")
+		return nil, rpc.Conflict("This is not the schedule that was previewed. Upload the solution again and check it before saving.")
 	}
 	if up.solution.Relaxed && !m.AcknowledgeReducedBreaks {
 		return nil, reducedBreaksNeedYes(timing, len(up.solution.ReducedBreaks))
@@ -548,9 +549,9 @@ func (s *Service) runBackup(ctx context.Context, hackathonID string, inv *invent
 	run := s.cpsat.Run(ctx, schedule.CPSATProblem(inputs, fingerprint, hint, judges), seconds)
 	switch run.Status {
 	case schedule.RunFailed:
-		return nil, badRequest(run.Reason)
+		return nil, rpc.BadRequest(run.Reason)
 	case schedule.RunTimedOut:
-		return nil, badRequest("CP-SAT ran out of time before finding a schedule. Give it more seconds, or download the problem and run the script with a larger --time-limit.")
+		return nil, rpc.BadRequest("CP-SAT ran out of time before finding a schedule. Give it more seconds, or download the problem and run the script with a larger --time-limit.")
 	}
 	// A proof of infeasibility is refused here with its reasons; a schedule has to
 	// pass the same checks as an upload.
@@ -578,7 +579,7 @@ func (s *Service) SolveCpsat(ctx context.Context, req *connect.Request[queryv1.J
 		return nil, err
 	}
 	if !s.cpsat.Available() {
-		return nil, preconditionFailed(schedule.CPSATUnavailable)
+		return nil, rpc.PreconditionFailed(schedule.CPSATUnavailable)
 	}
 	if shared := rpc.SharedFrom(ctx); shared != nil && !shared.Consume(ctx, "judging-backup:"+rpc.CallerFrom(ctx).ID, backupLimit, 1).Allowed {
 		return nil, rpc.Refuse(connect.CodeResourceExhausted, "Too many backup runs in a row. Wait a minute, then try again.")

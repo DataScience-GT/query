@@ -18,7 +18,7 @@ func rubricView(r dbq.JudgingRubricItem) *queryv1.JudgingAdminServiceRubricItem 
 	return &queryv1.JudgingAdminServiceRubricItem{
 		Id: r.ID, HackathonId: r.HackathonID, Kind: r.Kind, Label: r.Label, Description: r.Description,
 		DisplayOrder: r.DisplayOrder, Required: r.Required, MemberVisibility: r.MemberVisibility,
-		GuestVisibility: r.GuestVisibility, CreatedAt: ts(r.CreatedAt),
+		GuestVisibility: r.GuestVisibility, CreatedAt: rpc.TS(r.CreatedAt),
 	}
 }
 
@@ -88,7 +88,7 @@ func (s *Service) SaveRubric(ctx context.Context, req *connect.Request[queryv1.J
 			return err
 		}
 		if lockReason := judging.RubricLockReason(edition.Config.State, lock.ScheduleSaved, lock.HasEvaluations); lockReason != "" {
-			return preconditionFailed(lockReason)
+			return rpc.PreconditionFailed(lockReason)
 		}
 		q := dbq.New(tx)
 		if err := q.JudgingAdminRubricClear(ctx, m.HackathonId); err != nil {
@@ -145,7 +145,7 @@ func (s *Service) SetState(ctx context.Context, req *connect.Request[queryv1.Jud
 			return err
 		}
 		if problem := judging.StateChangeProblem(from, m.State, ratings, lock.HasEvaluations); problem != "" {
-			return preconditionFailed(problem)
+			return rpc.PreconditionFailed(problem)
 		}
 
 		now := s.clock()
@@ -171,7 +171,7 @@ func (s *Service) SetState(ctx context.Context, req *connect.Request[queryv1.Jud
 	if changed {
 		s.record(ctx, "judging.setState", m.HackathonId, dbq.SecuritySeverityWarn, map[string]any{"from": from, "to": m.State})
 	}
-	return connect.NewResponse(&queryv1.JudgingAdminServiceSetStateResponse{State: config.State, OpenedAt: tsp(config.OpenedAt), ClosedAt: tsp(config.ClosedAt)}), nil
+	return connect.NewResponse(&queryv1.JudgingAdminServiceSetStateResponse{State: config.State, OpenedAt: rpc.TSPtr(config.OpenedAt), ClosedAt: rpc.TSPtr(config.ClosedAt)}), nil
 }
 
 // SetShowAllScores lets member judges see every project's scores, not only ones they

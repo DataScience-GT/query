@@ -18,7 +18,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/protobuf/proto"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/DataScience-GT/query/apps/api/internal/audit"
 	"github.com/DataScience-GT/query/apps/api/internal/cache"
@@ -63,28 +62,6 @@ func New(pool *pgxpool.Pool, d *discord.Discord, sender mail.Sender, getenv func
 // now is the clock in whole milliseconds, as a JavaScript Date held it.
 func (s *Service) now() time.Time { return jstime.Millis(s.Now()) }
 
-func badRequest(message string) *connect.Error {
-	return rpc.Refuse(connect.CodeInvalidArgument, message)
-}
-func conflict(message string) *connect.Error { return rpc.Refuse(connect.CodeAlreadyExists, message) }
-func ts(t time.Time) *timestamppb.Timestamp  { return timestamppb.New(jstime.Millis(t)) }
-
-func tsPtr(t *time.Time) *timestamppb.Timestamp {
-	if t == nil {
-		return nil
-	}
-	return ts(*t)
-}
-
-// timePtr is the instant of t, in whole milliseconds, or nil for an absent one.
-func timePtr(t *timestamppb.Timestamp) *time.Time {
-	if t == nil {
-		return nil
-	}
-	m := jstime.Millis(t.AsTime())
-	return &m
-}
-
 // prize is one entry of the prizes column, as the TypeScript stored it.
 type prize struct {
 	Place       string  `json:"place"`
@@ -119,13 +96,13 @@ func prizesJSON(p *queryv1.HackathonServicePrizes) ([]byte, error) {
 func hackathonMsg(h dbq.Hackathon, seated int32) *queryv1.HackathonServiceHackathon {
 	return &queryv1.HackathonServiceHackathon{
 		Id: h.ID, Name: h.Name, Description: h.Description, Location: h.Location,
-		StartDate: ts(h.StartDate), EndDate: ts(h.EndDate),
-		RegistrationDeadline: tsPtr(h.RegistrationDeadline), HackingStartTime: tsPtr(h.HackingStartTime),
+		StartDate: rpc.TS(h.StartDate), EndDate: rpc.TS(h.EndDate),
+		RegistrationDeadline: rpc.TSPtr(h.RegistrationDeadline), HackingStartTime: rpc.TSPtr(h.HackingStartTime),
 		MaxParticipants: h.MaxParticipants, Status: h.Status, Prizes: prizesOf(h.Prizes),
 		Rules: h.Rules, Theme: h.Theme, Tracks: h.Tracks, Challenges: h.Challenges, WebsiteUrl: h.WebsiteUrl,
 		IsPublic: h.IsPublic, JudgingActive: h.JudgingActive,
 		StoreCatalogVisible: h.StoreCatalogVisible, StoreOpen: h.StoreOpen, StoreLocation: h.StoreLocation,
-		CreatedAt: ts(h.CreatedAt), UpdatedAt: ts(h.UpdatedAt), CurrentParticipants: seated,
+		CreatedAt: rpc.TS(h.CreatedAt), UpdatedAt: rpc.TS(h.UpdatedAt), CurrentParticipants: seated,
 	}
 }
 
@@ -412,14 +389,14 @@ func (s *Service) Create(ctx context.Context, req *connect.Request[queryv1.Hacka
 	}
 	h, err := s.q.InsertHackathon(ctx, dbq.InsertHackathonParams{
 		Name: in.Name, Description: in.Description, Location: in.Location,
-		StartDate: *timePtr(in.StartDate), EndDate: *timePtr(in.EndDate),
-		RegistrationDeadline: timePtr(in.RegistrationDeadline), HackingStartTime: timePtr(in.HackingStartTime),
+		StartDate: *rpc.TimePtr(in.StartDate), EndDate: *rpc.TimePtr(in.EndDate),
+		RegistrationDeadline: rpc.TimePtr(in.RegistrationDeadline), HackingStartTime: rpc.TimePtr(in.HackingStartTime),
 		MaxParticipants: in.MaxParticipants, Prizes: prizes, Rules: in.Rules, Theme: in.Theme,
 		Tracks: listOf(in.Tracks), Challenges: listOf(in.Challenges), WebsiteUrl: in.WebsiteUrl,
 		Status: cmp.Or(in.GetStatus(), "draft"),
 	})
 	if db.IsUniqueViolation(err) {
-		return nil, conflict(fmt.Sprintf("A hackathon named \"%s\" already exists. Names are used in admin links, so they have to be distinct.", in.Name))
+		return nil, rpc.Conflict(fmt.Sprintf("A hackathon named \"%s\" already exists. Names are used in admin links, so they have to be distinct.", in.Name))
 	}
 	if err != nil {
 		return nil, err
@@ -451,23 +428,23 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[queryv1.Hacka
 
 	start, end := existing.StartDate, existing.EndDate
 	if in.StartDate != nil {
-		start = *timePtr(in.StartDate)
+		start = *rpc.TimePtr(in.StartDate)
 	}
 	if in.EndDate != nil {
-		end = *timePtr(in.EndDate)
+		end = *rpc.TimePtr(in.EndDate)
 	}
 	if !end.After(start) {
-		return nil, badRequest("End date must be after start date")
+		return nil, rpc.BadRequest("End date must be after start date")
 	}
 	hacking := existing.HackingStartTime
 	switch {
 	case in.ClearHackingStartTime:
 		hacking = nil
 	case in.HackingStartTime != nil:
-		hacking = timePtr(in.HackingStartTime)
+		hacking = rpc.TimePtr(in.HackingStartTime)
 	}
 	if hacking != nil && (hacking.Before(start) || hacking.After(end)) {
-		return nil, badRequest("Hacking start time must be within the event window (between start date and end date)")
+		return nil, rpc.BadRequest("Hacking start time must be within the event window (between start date and end date)")
 	}
 
 	prizes, err := prizesJSON(in.Prizes)
@@ -476,9 +453,9 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[queryv1.Hacka
 	}
 	arg := dbq.UpdateHackathonParams{
 		ID: in.Id, Name: in.Name, Description: in.Description, Location: in.Location,
-		StartDate: timePtr(in.StartDate), EndDate: timePtr(in.EndDate),
-		ClearRegistrationDeadline: in.ClearRegistrationDeadline, RegistrationDeadline: timePtr(in.RegistrationDeadline),
-		ClearHackingStartTime: in.ClearHackingStartTime, HackingStartTime: timePtr(in.HackingStartTime),
+		StartDate: rpc.TimePtr(in.StartDate), EndDate: rpc.TimePtr(in.EndDate),
+		ClearRegistrationDeadline: in.ClearRegistrationDeadline, RegistrationDeadline: rpc.TimePtr(in.RegistrationDeadline),
+		ClearHackingStartTime: in.ClearHackingStartTime, HackingStartTime: rpc.TimePtr(in.HackingStartTime),
 		ClearMaxParticipants: in.ClearMaxParticipants, MaxParticipants: in.MaxParticipants,
 		Status:      in.Status,
 		ClearPrizes: in.ClearPrizes, Prizes: prizes,
@@ -508,7 +485,7 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[queryv1.Hacka
 	}
 	switch {
 	case db.IsUniqueViolation(err):
-		return nil, conflict(fmt.Sprintf("Another hackathon is already named \"%s\". Names are used in admin links, so they have to be distinct.", in.GetName()))
+		return nil, rpc.Conflict(fmt.Sprintf("Another hackathon is already named \"%s\". Names are used in admin links, so they have to be distinct.", in.GetName()))
 	case errors.Is(err, pgx.ErrNoRows):
 		return nil, rpc.NotFound("Hackathon not found")
 	case err != nil:
@@ -551,7 +528,7 @@ func (s *Service) Delete(ctx context.Context, req *connect.Request[queryv1.Hacka
 	// Eleven tables cascade off this row. A click-through confirm is one stray
 	// Enter key; the name has to be typed and has to match.
 	if jstext.Trim(in.ConfirmName) != jstext.Trim(existing.Name) {
-		return nil, badRequest(fmt.Sprintf("Type the hackathon's exact name to confirm. Expected \"%s\".", existing.Name))
+		return nil, rpc.BadRequest(fmt.Sprintf("Type the hackathon's exact name to confirm. Expected \"%s\".", existing.Name))
 	}
 	// Every child table cascades off this row, so reporting success for an id that
 	// matched nothing hides a delete that never happened.

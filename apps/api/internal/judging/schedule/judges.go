@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/DataScience-GT/query/apps/api/internal/jstext"
 	"github.com/DataScience-GT/query/apps/api/internal/judging"
 )
 
@@ -277,14 +278,7 @@ func (m *slotMap) values() []int {
 // judgeVector is the score, compared left to right; lower is better.
 type judgeVector [6]int
 
-func compareVectors(a, b judgeVector) int {
-	for i := range a {
-		if a[i] != b[i] {
-			return a[i] - b[i]
-		}
-	}
-	return 0
-}
+func compareVectors(a, b judgeVector) int { return lexCompare(a[:], b[:]) }
 
 // judgeState is where the search stands: who grades what, and the counts the score
 // needs.
@@ -647,17 +641,10 @@ type JudgeShortfall struct {
 	Presentations, JudgesFree int
 }
 
-func plural(n int, one string) string {
-	if n == 1 {
-		return fmt.Sprintf("%d %s", n, one)
-	}
-	return fmt.Sprintf("%d %ss", n, one)
-}
-
 // DescribeShortfall is the shortfall as a sentence; challenge is the challenge's
 // label.
 func DescribeShortfall(s JudgeShortfall, challenge string) string {
-	return fmt.Sprintf("Slot %d: %s in %s, only %s free", s.Slot+1, plural(s.Presentations, "presentation"), challenge, plural(s.JudgesFree, "judge"))
+	return fmt.Sprintf("Slot %d: %s in %s, only %s free", s.Slot+1, jstext.Plural(s.Presentations, "presentation", "presentations"), challenge, jstext.Plural(s.JudgesFree, "judge", "judges"))
 }
 
 // JudgeShortfalls is each slot and challenge with a presentation that has no judge,

@@ -84,8 +84,8 @@ func (s *Service) GetEvents(ctx context.Context, req *connect.Request[queryv1.Ha
 		items := make([]*queryv1.HackathonCheckInServiceEvent, len(rows))
 		for i, r := range rows {
 			items[i] = &queryv1.HackathonCheckInServiceEvent{
-				Id: r.ID, HackathonId: r.HackathonID, Name: r.Name, Description: r.Description, Type: r.Type, Location: r.Location, StartTime: ts(r.StartTime), EndTime: ts(r.EndTime),
-				Points: r.Points, SelfCheckIn: r.SelfCheckIn, CreatedAt: ts(r.CreatedAt), UpdatedAt: ts(r.UpdatedAt), AttendeeCount: counts[r.ID],
+				Id: r.ID, HackathonId: r.HackathonID, Name: r.Name, Description: r.Description, Type: r.Type, Location: r.Location, StartTime: rpc.TS(r.StartTime), EndTime: rpc.TS(r.EndTime),
+				Points: r.Points, SelfCheckIn: r.SelfCheckIn, CreatedAt: rpc.TS(r.CreatedAt), UpdatedAt: rpc.TS(r.UpdatedAt), AttendeeCount: counts[r.ID],
 			}
 		}
 		return items, nil
@@ -113,8 +113,8 @@ func (s *Service) AdminGetEvents(ctx context.Context, req *connect.Request[query
 	items := make([]*queryv1.HackathonCheckInServiceEvent, len(rows))
 	for i, r := range rows {
 		items[i] = &queryv1.HackathonCheckInServiceEvent{
-			Id: r.ID, HackathonId: r.HackathonID, Name: r.Name, Description: r.Description, Type: r.Type, Location: r.Location, StartTime: ts(r.StartTime), EndTime: ts(r.EndTime),
-			Points: r.Points, SelfCheckIn: r.SelfCheckIn, CreatedAt: ts(r.CreatedAt), UpdatedAt: ts(r.UpdatedAt), AttendeeCount: counts[r.ID],
+			Id: r.ID, HackathonId: r.HackathonID, Name: r.Name, Description: r.Description, Type: r.Type, Location: r.Location, StartTime: rpc.TS(r.StartTime), EndTime: rpc.TS(r.EndTime),
+			Points: r.Points, SelfCheckIn: r.SelfCheckIn, CreatedAt: rpc.TS(r.CreatedAt), UpdatedAt: rpc.TS(r.UpdatedAt), AttendeeCount: counts[r.ID],
 		}
 		if !hideCodes {
 			items[i].CheckInCode = r.CheckInCode
@@ -141,15 +141,15 @@ func (s *Service) CreateEvent(ctx context.Context, req *connect.Request[queryv1.
 		return nil, err
 	}
 	if e.SelfCheckIn {
-		code, err := points.AssignCode(ctx, s.db, now(), e.ID, nil, nil)
+		code, err := points.AssignCode(ctx, s.db, rpc.Now(), e.ID, nil, nil)
 		if err != nil {
 			return nil, err
 		}
 		e.CheckInCode = &code
 	}
 	return connect.NewResponse(&queryv1.HackathonCheckInServiceCreateEventResponse{
-		Id: e.ID, HackathonId: e.HackathonID, Name: e.Name, Description: e.Description, Type: e.Type, Location: e.Location, StartTime: ts(e.StartTime), EndTime: ts(e.EndTime),
-		Points: e.Points, CheckInCode: e.CheckInCode, SelfCheckIn: e.SelfCheckIn, CreatedAt: ts(e.CreatedAt), UpdatedAt: ts(e.UpdatedAt),
+		Id: e.ID, HackathonId: e.HackathonID, Name: e.Name, Description: e.Description, Type: e.Type, Location: e.Location, StartTime: rpc.TS(e.StartTime), EndTime: rpc.TS(e.EndTime),
+		Points: e.Points, CheckInCode: e.CheckInCode, SelfCheckIn: e.SelfCheckIn, CreatedAt: rpc.TS(e.CreatedAt), UpdatedAt: rpc.TS(e.UpdatedAt),
 	}), nil
 }
 
@@ -170,7 +170,7 @@ func (s *Service) UpdateEvent(ctx context.Context, req *connect.Request[queryv1.
 	// Merged with the stored times, because either may be left out.
 	start, end := existing.StartTime, existing.EndTime
 	arg := dbq.CheckInUpdateEventParams{
-		ID: m.EventId, Name: m.Name, Description: m.Description, Type: m.Type, Location: m.Location, Points: m.Points, SelfCheckIn: m.SelfCheckIn, UpdatedAt: now(),
+		ID: m.EventId, Name: m.Name, Description: m.Description, Type: m.Type, Location: m.Location, Points: m.Points, SelfCheckIn: m.SelfCheckIn, UpdatedAt: rpc.Now(),
 	}
 	if m.StartTime != nil {
 		start = jstime.Millis(m.StartTime.AsTime())
@@ -189,15 +189,15 @@ func (s *Service) UpdateEvent(ctx context.Context, req *connect.Request[queryv1.
 		return nil, err
 	}
 	if m.GetSelfCheckIn() && !existing.SelfCheckIn && e.CheckInCode == nil {
-		code, err := points.AssignCode(ctx, s.db, now(), e.ID, nil, nil)
+		code, err := points.AssignCode(ctx, s.db, rpc.Now(), e.ID, nil, nil)
 		if err != nil {
 			return nil, err
 		}
 		e.CheckInCode = &code
 	}
 	return connect.NewResponse(&queryv1.HackathonCheckInServiceUpdateEventResponse{
-		Id: e.ID, HackathonId: e.HackathonID, Name: e.Name, Description: e.Description, Type: e.Type, Location: e.Location, StartTime: ts(e.StartTime), EndTime: ts(e.EndTime),
-		Points: e.Points, CheckInCode: e.CheckInCode, SelfCheckIn: e.SelfCheckIn, CreatedAt: ts(e.CreatedAt), UpdatedAt: ts(e.UpdatedAt),
+		Id: e.ID, HackathonId: e.HackathonID, Name: e.Name, Description: e.Description, Type: e.Type, Location: e.Location, StartTime: rpc.TS(e.StartTime), EndTime: rpc.TS(e.EndTime),
+		Points: e.Points, CheckInCode: e.CheckInCode, SelfCheckIn: e.SelfCheckIn, CreatedAt: rpc.TS(e.CreatedAt), UpdatedAt: rpc.TS(e.UpdatedAt),
 	}), nil
 }
 
@@ -254,7 +254,7 @@ func (s *Service) GetEventCheckInCode(ctx context.Context, req *connect.Request[
 		return nil, err
 	}
 	return connect.NewResponse(&queryv1.HackathonCheckInServiceGetEventCheckInCodeResponse{
-		Id: e.ID, HackathonId: e.HackathonID, Name: e.Name, Location: e.Location, StartTime: ts(e.StartTime), EndTime: ts(e.EndTime), Points: e.Points, SelfCheckIn: e.SelfCheckIn, CheckInCode: e.CheckInCode,
+		Id: e.ID, HackathonId: e.HackathonID, Name: e.Name, Location: e.Location, StartTime: rpc.TS(e.StartTime), EndTime: rpc.TS(e.EndTime), Points: e.Points, SelfCheckIn: e.SelfCheckIn, CheckInCode: e.CheckInCode,
 	}), nil
 }
 
@@ -266,7 +266,7 @@ func (s *Service) GenerateEventCheckInCode(ctx context.Context, req *connect.Req
 	if err != nil {
 		return nil, err
 	}
-	code, err := points.AssignCode(ctx, s.db, now(), e.ID, e.CheckInCode, nil)
+	code, err := points.AssignCode(ctx, s.db, rpc.Now(), e.ID, e.CheckInCode, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -286,7 +286,7 @@ func (s *Service) ClearEventCheckInCode(ctx context.Context, req *connect.Reques
 	if err != nil {
 		return nil, err
 	}
-	if err := dbq.New(s.db).CheckInClearCode(ctx, dbq.CheckInClearCodeParams{ID: e.ID, UpdatedAt: now()}); err != nil {
+	if err := dbq.New(s.db).CheckInClearCode(ctx, dbq.CheckInClearCodeParams{ID: e.ID, UpdatedAt: rpc.Now()}); err != nil {
 		return nil, err
 	}
 	s.record(ctx, audit.Entry{UserID: rpc.CallerFrom(ctx).ID, Action: "hackathon.clearEventCheckInCode", ResourceID: e.ID, Metadata: map[string]any{"hackathonId": e.HackathonID, "name": e.Name}})

@@ -163,15 +163,6 @@ func insertBySlot(list, slotOf []int, t int) []int {
 	return list
 }
 
-func lexCompare(a, b *scoreVec) int {
-	for i := range a {
-		if a[i] != b[i] {
-			return a[i] - b[i]
-		}
-	}
-	return 0
-}
-
 func abs(n int) int {
 	if n < 0 {
 		return -n

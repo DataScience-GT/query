@@ -17,7 +17,7 @@ type Form struct{ bad []rpc.Violation }
 // minMessage in place of the default for a value that is too short.
 func (f *Form) Text(field, value string, min, max int, minMessage string) string {
 	value = jstext.Trim(value)
-	switch n := utf16Len(value); {
+	switch n := jstext.UTF16Len(value); {
 	case n < min:
 		if minMessage == "" {
 			minMessage = fmt.Sprintf("value length must be at least %d characters", min)
@@ -50,16 +50,4 @@ func (f *Form) Err() error {
 		return nil
 	}
 	return rpc.Invalid(f.bad...)
-}
-
-// utf16Len is s.length in JavaScript: a character above U+FFFF counts twice.
-func utf16Len(s string) int {
-	n := 0
-	for _, r := range s {
-		n++
-		if r > 0xFFFF {
-			n++
-		}
-	}
-	return n
 }

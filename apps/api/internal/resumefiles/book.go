@@ -14,6 +14,7 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	"github.com/DataScience-GT/query/apps/api/internal/jstext"
 	"github.com/DataScience-GT/query/apps/api/internal/jstime"
+	"github.com/DataScience-GT/query/apps/api/internal/ptr"
 	"github.com/DataScience-GT/query/apps/api/internal/ratelimit"
 )
 
@@ -106,7 +107,7 @@ func (f *Files) Book(w http.ResponseWriter, r *http.Request) {
 			year = fmt.Sprint(*row.GraduationYear)
 		}
 		index = append(index, strings.Join([]string{
-			csvCell(display), csvCell(row.Email), csvCell(deref(row.School)), csvCell(deref(row.Major)),
+			csvCell(display), csvCell(row.Email), csvCell(ptr.Deref(row.School)), csvCell(ptr.Deref(row.Major)),
 			csvCell(year), membership, csvCell(names[i]),
 		}, ","))
 	}
@@ -182,11 +183,4 @@ func putEntry(archive *zip.Writer, name string, data []byte) error {
 	}
 	_, err = entry.Write(data)
 	return err
-}
-
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
 }

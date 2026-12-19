@@ -9,17 +9,12 @@ import (
 	"context"
 	"net/http"
 	"time"
-	"unicode/utf16"
 
 	"connectrpc.com/connect"
-	"golang.org/x/text/collate"
-	"golang.org/x/text/language"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/DataScience-GT/query/apps/api/internal/auth"
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	"github.com/DataScience-GT/query/apps/api/internal/jstext"
-	"github.com/DataScience-GT/query/apps/api/internal/jstime"
 	"github.com/DataScience-GT/query/apps/api/internal/judging"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 )
@@ -53,29 +48,6 @@ const (
 	closedState = "Judging is closed. Your submitted evaluations are read-only."
 )
 
-func now() time.Time { return jstime.Millis(time.Now()) }
-
-func ts(t time.Time) *timestamppb.Timestamp { return timestamppb.New(jstime.Millis(t)) }
-
-func tsOpt(t *time.Time) *timestamppb.Timestamp {
-	if t == nil {
-		return nil
-	}
-	return ts(*t)
-}
-
-func badRequest(message string) *connect.Error {
-	return rpc.Refuse(connect.CodeInvalidArgument, message)
-}
-
-func conflict(message string) *connect.Error {
-	return rpc.Refuse(connect.CodeAlreadyExists, message)
-}
-
-func preconditionFailed(message string) *connect.Error {
-	return rpc.Refuse(connect.CodeFailedPrecondition, message)
-}
-
 // desk is who is at the desk of an edition: a member judge, or the guest the
 // cookie belongs to. A member's judge access is per edition and a guest's cookie
 // opens only the edition its room belongs to.
@@ -87,7 +59,7 @@ func (s *Service) desk(ctx context.Context, h http.Header, hackathonID string) (
 			in.UserName = *c.Name
 		}
 	}
-	principal, err := judging.ResolveDeskPrincipal(ctx, s.db, in, now())
+	principal, err := judging.ResolveDeskPrincipal(ctx, s.db, in, rpc.Now())
 	if err != nil {
 		return nil, err
 	}
@@ -141,11 +113,6 @@ func labelOf(challenges []dbq.JudgingChallenge) map[string]string {
 	return labels
 }
 
-// newCollator is the order String.prototype.localeCompare gives under the root
-// locale. A Collator keeps scratch buffers and is not safe for concurrent use,
-// so each sort makes its own: one shared across requests raced.
-func newCollator() *collate.Collator { return collate.New(language.Und) }
-
 // ratingItems is how many rating items the rubric holds, which an evaluation must
 // rate every one of to count.
 func ratingItems(rubric []dbq.JudgingRubricItem) int {
@@ -158,15 +125,12 @@ func ratingItems(rubric []dbq.JudgingRubricItem) int {
 	return n
 }
 
-// utf16Len is s.length in JavaScript: a character above U+FFFF counts twice.
-func utf16Len(s string) int { return len(utf16.Encode([]rune(s))) }
-
 // text is value trimmed, or the invalid-argument error of field when its length in
 // UTF-16 code units (zod's .length) is outside 1 to max. blank and tooLong are the
 // messages for a value that is empty or too long.
 func text(field, value string, max int, blank, tooLong string) (string, error) {
 	value = jstext.Trim(value)
-	switch n := utf16Len(value); {
+	switch n := jstext.UTF16Len(value); {
 	case n < 1:
 		return "", rpc.Invalid(rpc.Violation{Field: field, Message: blank})
 	case n > max:

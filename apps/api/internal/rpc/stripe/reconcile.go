@@ -17,6 +17,7 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/jstime"
 	"github.com/DataScience-GT/query/apps/api/internal/membership"
 	"github.com/DataScience-GT/query/apps/api/internal/metrics"
+	"github.com/DataScience-GT/query/apps/api/internal/ptr"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 )
 
@@ -145,7 +146,7 @@ func (s *Service) loadReconcile(ctx context.Context, userID string, u user, inte
 	}
 	existing := make(map[string]dbq.StripePayment, len(rows))
 	for _, row := range rows {
-		existing[deref(row.StripePaymentIntentID)] = row
+		existing[ptr.Deref(row.StripePaymentIntentID)] = row
 	}
 	r := &reconcile{s: s, userID: userID, user: u}
 	member, err := s.q.StripeMemberID(ctx, userID)

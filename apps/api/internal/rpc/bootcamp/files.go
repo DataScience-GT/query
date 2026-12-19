@@ -12,7 +12,6 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
-	"time"
 	"unicode/utf16"
 	"unicode/utf8"
 
@@ -21,8 +20,8 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/auth"
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	"github.com/DataScience-GT/query/apps/api/internal/jstext"
-	"github.com/DataScience-GT/query/apps/api/internal/jstime"
 	"github.com/DataScience-GT/query/apps/api/internal/ratelimit"
+	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 )
 
 // maxZipBytes is a 20MB policy cap. It leaves headroom below Cloud Run's 32MiB
@@ -271,7 +270,7 @@ func (f *Files) Upload(w http.ResponseWriter, r *http.Request, workshopID, kind 
 	name := uploadedFileName(r.Header.Get("x-bootcamp-filename"))
 	size := int32(body.size) //nolint:gosec // At most maxZipBytes, which fits.
 	_, err := f.Q.SetWorkshopFile(r.Context(), dbq.SetWorkshopFileParams{
-		ID: workshopID, Kind: kind, Key: &key, FileName: &name, SizeBytes: &size, Now: jstime.Millis(time.Now()),
+		ID: workshopID, Kind: kind, Key: &key, FileName: &name, SizeBytes: &size, Now: rpc.Now(),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		// The workshop went away while the file streamed.
@@ -306,7 +305,7 @@ func (f *Files) Clear(w http.ResponseWriter, r *http.Request, workshopID, kind s
 	if !f.allow(w, r, "bootcamp-file-"+userID, fileLimit, "Too many file requests.") {
 		return
 	}
-	_, err := f.Q.SetWorkshopFile(r.Context(), dbq.SetWorkshopFileParams{ID: workshopID, Kind: kind, Now: jstime.Millis(time.Now())})
+	_, err := f.Q.SetWorkshopFile(r.Context(), dbq.SetWorkshopFileParams{ID: workshopID, Kind: kind, Now: rpc.Now()})
 	if errors.Is(err, pgx.ErrNoRows) {
 		refuse(w, http.StatusNotFound, "Not found")
 		return

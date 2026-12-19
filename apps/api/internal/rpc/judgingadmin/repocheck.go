@@ -11,6 +11,7 @@ import (
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/judging"
 	"github.com/DataScience-GT/query/apps/api/internal/judging/intake"
+	"github.com/DataScience-GT/query/apps/api/internal/ptr"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/initiative"
 )
@@ -58,10 +59,10 @@ func (s *Service) GetRepoCheck(ctx context.Context, req *connect.Request[queryv1
 	}
 
 	res := &queryv1.JudgingAdminServiceGetRepoCheckResponse{
-		Enabled: config.RepoCheckEnabled, GraceMinutes: config.RepoCheckGraceMinutes, LastRunAt: tsp(config.RepoCheckLastRunAt),
+		Enabled: config.RepoCheckEnabled, GraceMinutes: config.RepoCheckGraceMinutes, LastRunAt: rpc.TSPtr(config.RepoCheckLastRunAt),
 		Running: s.checker.Running(id), JudgingOpen: config.State == judging.StateOpen,
 		// Unauthenticated GitHub allows 60 requests an hour: one small edition.
-		HasToken: s.checker.HasToken(), Deadline: ts(deadline), Checked: rpc.N32(len(checks)),
+		HasToken: s.checker.HasToken(), Deadline: rpc.TS(deadline), Checked: rpc.N32(len(checks)),
 		Flagged: []*queryv1.JudgingAdminServiceRepoFlag{},
 	}
 	for _, c := range checks {
@@ -69,9 +70,9 @@ func (s *Service) GetRepoCheck(ctx context.Context, req *connect.Request[queryv1
 			continue
 		}
 		flag := &queryv1.JudgingAdminServiceRepoFlag{
-			EntryId: c.EntryID, Title: c.Title, Removed: tsp(c.Removed), RepoOwner: c.RepoOwner, RepoName: c.RepoName,
-			Outcome: c.Outcome, PushedAt: tsp(c.PushedAt), Evidence: evidenceView(intake.DecodeEvidence(c.Evidence)),
-			CheckedAt: ts(c.CheckedAt), Decision: c.Decision, DecidedAt: tsp(c.DecidedAt), Note: c.Note,
+			EntryId: c.EntryID, Title: c.Title, Removed: rpc.TSPtr(c.Removed), RepoOwner: c.RepoOwner, RepoName: c.RepoName,
+			Outcome: c.Outcome, PushedAt: rpc.TSPtr(c.PushedAt), Evidence: evidenceView(intake.DecodeEvidence(c.Evidence)),
+			CheckedAt: rpc.TS(c.CheckedAt), Decision: c.Decision, DecidedAt: rpc.TSPtr(c.DecidedAt), Note: c.Note,
 			RemovedEntry: c.RemovedEntry, LastOutcome: c.LastOutcome, Repos: []*queryv1.JudgingAdminServiceRepoPart{},
 		}
 		for _, part := range intake.DecodeRepos(c.Repos) {
@@ -147,7 +148,7 @@ func (s *Service) DecideRepoCheck(ctx context.Context, req *connect.Request[quer
 	if err := form.Err(); err != nil {
 		return nil, err
 	}
-	decided, err := intake.DecideRepoCheck(ctx, s.pool, m.HackathonId, m.EntryId, m.Decision, deref(note), userID(ctx), s.now())
+	decided, err := intake.DecideRepoCheck(ctx, s.pool, m.HackathonId, m.EntryId, m.Decision, ptr.Deref(note), userID(ctx), s.now())
 	if err != nil {
 		return nil, err
 	}
@@ -174,7 +175,7 @@ func (s *Service) ReinstateRepoCheck(ctx context.Context, req *connect.Request[q
 	if err := form.Err(); err != nil {
 		return nil, err
 	}
-	entry, err := intake.ReinstateRepoCheck(ctx, s.pool, m.HackathonId, m.EntryId, deref(note), userID(ctx), s.now())
+	entry, err := intake.ReinstateRepoCheck(ctx, s.pool, m.HackathonId, m.EntryId, ptr.Deref(note), userID(ctx), s.now())
 	if err != nil {
 		return nil, err
 	}

@@ -15,9 +15,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/sync/errgroup"
-	"golang.org/x/text/collate"
-	"golang.org/x/text/language"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/DataScience-GT/query/apps/api/internal/audit"
 	"github.com/DataScience-GT/query/apps/api/internal/cache"
@@ -185,11 +182,6 @@ func (s *Service) AdminWithdrawProject(ctx context.Context, req *connect.Request
 	return connect.NewResponse(&queryv1.HackathonContentServiceAdminWithdrawProjectResponse{Success: true}), nil
 }
 
-// newCollator is the order String.prototype.localeCompare gives under the root
-// locale. A Collator keeps scratch buffers and is not safe for concurrent use,
-// so each sort makes its own: one shared across requests raced.
-func newCollator() *collate.Collator { return collate.New(language.Und) }
-
 // GetResults is the published placings, for everyone: frozen rows from the retired
 // pool-dispatch judging (past editions) and placements from room judging. Only
 // published rows are read, so a computed but unreviewed draft stays invisible
@@ -250,13 +242,12 @@ func (s *Service) results(ctx context.Context, hackathonID string) ([]*queryv1.H
 			GithubUrl: r.GithubUrl, DemoUrl: demo, SubmissionUrl: r.SubmissionUrl, Score: r.Score,
 		})
 	}
-	collator := newCollator()
 	slices.SortStableFunc(results, func(a, b *queryv1.HackathonContentServiceResult) int {
 		return cmp.Or(
 			cmp.Compare(btoi(b.Scope == "overall"), btoi(a.Scope == "overall")),
-			collator.CompareString(a.ScopeLabel, b.ScopeLabel),
+			jstext.LocaleCompare(a.ScopeLabel, b.ScopeLabel),
 			cmp.Compare(a.Placement, b.Placement),
-			collator.CompareString(a.ProjectName, b.ProjectName),
+			jstext.LocaleCompare(a.ProjectName, b.ProjectName),
 		)
 	})
 	return results, nil
@@ -324,7 +315,7 @@ func (s *Service) projects(ctx context.Context, hackathonID string) ([]*queryv1.
 			projects[i].Team = &queryv1.HackathonContentServiceProjectTeam{
 				Id: *r.TeamRefID, Name: *r.TeamRefName, HackathonId: r.TeamHackathonID, Description: r.TeamDescription,
 				MaxMembers: r.TeamMaxMembers, CaptainId: r.TeamCaptainID, IsOpen: r.TeamIsOpen,
-				CreatedAt: tsp(r.TeamCreatedAt), UpdatedAt: tsp(r.TeamUpdatedAt), Participants: members[*r.TeamRefID],
+				CreatedAt: rpc.TSPtr(r.TeamCreatedAt), UpdatedAt: rpc.TSPtr(r.TeamUpdatedAt), Participants: members[*r.TeamRefID],
 			}
 		}
 	}
@@ -344,7 +335,7 @@ func (s *Service) MyParticipantRecord(ctx context.Context, req *connect.Request[
 	if p.TeamRefID != nil {
 		out.Team = &queryv1.HackathonContentServiceTeam{
 			Id: *p.TeamRefID, HackathonId: *p.TeamHackathonID, Name: *p.TeamName, Description: p.TeamDescription, MaxMembers: *p.TeamMaxMembers,
-			CaptainId: *p.TeamCaptainID, IsOpen: *p.TeamIsOpen, CreatedAt: ts(*p.TeamCreatedAt), UpdatedAt: ts(*p.TeamUpdatedAt),
+			CaptainId: *p.TeamCaptainID, IsOpen: *p.TeamIsOpen, CreatedAt: rpc.TS(*p.TeamCreatedAt), UpdatedAt: rpc.TS(*p.TeamUpdatedAt),
 		}
 	}
 	return connect.NewResponse(&queryv1.HackathonContentServiceMyParticipantRecordResponse{Value: out}), nil
@@ -384,16 +375,6 @@ func (s *Service) GetPublicProjects(ctx context.Context, req *connect.Request[qu
 	return connect.NewResponse(&queryv1.HackathonContentServiceGetPublicProjectsResponse{Items: items}), nil
 }
 
-// ts is t as a JavaScript Date held it: in whole milliseconds.
-func ts(t time.Time) *timestamppb.Timestamp { return timestamppb.New(jstime.Millis(t)) }
-
-func tsp(t *time.Time) *timestamppb.Timestamp {
-	if t == nil {
-		return nil
-	}
-	return ts(*t)
-}
-
 // project leaves submitted_by_id out: it is a participant id, and so the entire
 // content of that participant's event pass QR.
 func project(p dbq.HackathonProject) *queryv1.HackathonContentServiceProject {
@@ -401,8 +382,8 @@ func project(p dbq.HackathonProject) *queryv1.HackathonContentServiceProject {
 		Id: p.ID, HackathonId: p.HackathonID, TeamId: p.TeamID, Name: p.Name, Description: p.Description,
 		Technologies: p.Technologies, Tracks: p.Tracks, Challenges: p.Challenges, IsCreateX: p.IsCreateX,
 		TeamMembers: p.TeamMembers, GithubUrl: p.GithubUrl, DemoUrl: p.DemoUrl, VideoUrl: p.VideoUrl, Slides: p.Slides,
-		Status: p.Status, Score: p.Score, Ranking: p.Ranking, SubmittedAt: tsp(p.SubmittedAt),
-		WithdrawnByAdminAt: tsp(p.WithdrawnByAdminAt), CreatedAt: ts(p.CreatedAt), UpdatedAt: ts(p.UpdatedAt),
+		Status: p.Status, Score: p.Score, Ranking: p.Ranking, SubmittedAt: rpc.TSPtr(p.SubmittedAt),
+		WithdrawnByAdminAt: rpc.TSPtr(p.WithdrawnByAdminAt), CreatedAt: rpc.TS(p.CreatedAt), UpdatedAt: rpc.TS(p.UpdatedAt),
 	}
 }
 
@@ -462,17 +443,17 @@ func participant(p dbq.HackathonParticipant) *queryv1.HackathonContentServicePar
 		MlhCodeOfConduct:         p.MlhCodeOfConduct,
 		MlhDataSharing:           p.MlhDataSharing,
 		MlhInformationalEmails:   p.MlhInformationalEmails,
-		CheckedInAt:              tsp(p.CheckedInAt),
-		AttendanceConfirmedAt:    tsp(p.AttendanceConfirmedAt),
+		CheckedInAt:              rpc.TSPtr(p.CheckedInAt),
+		AttendanceConfirmedAt:    rpc.TSPtr(p.AttendanceConfirmedAt),
 		HasSubmittedProject:      p.HasSubmittedProject,
-		AcceptanceEmailSentAt:    tsp(p.AcceptanceEmailSentAt),
+		AcceptanceEmailSentAt:    rpc.TSPtr(p.AcceptanceEmailSentAt),
 		AcceptanceWave:           p.AcceptanceWave,
 		DiscordUserId:            p.DiscordUserID,
 		DiscordUsername:          p.DiscordUsername,
-		DiscordLinkedAt:          tsp(p.DiscordLinkedAt),
+		DiscordLinkedAt:          rpc.TSPtr(p.DiscordLinkedAt),
 		BloomRole:                p.FoodGroup,
 		RamadanRoleOptIn:         p.RamadanRoleOptIn,
-		RegisteredAt:             ts(p.RegisteredAt),
-		UpdatedAt:                ts(p.UpdatedAt),
+		RegisteredAt:             rpc.TS(p.RegisteredAt),
+		UpdatedAt:                rpc.TS(p.UpdatedAt),
 	}
 }

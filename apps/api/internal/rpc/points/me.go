@@ -64,16 +64,16 @@ func (s *Service) MySummary(ctx context.Context, req *connect.Request[queryv1.Po
 			points = *r.PointsAwarded
 		}
 		res.Events = append(res.Events, &queryv1.PointsServiceMyEvent{
-			Id: r.ID, EventId: r.EventID, EventName: r.EventName, EventStartTime: ts(r.EventStartTime), CheckedInAt: ts(r.CheckedInAt),
+			Id: r.ID, EventId: r.EventID, EventName: r.EventName, EventStartTime: rpc.TS(r.EventStartTime), CheckedInAt: rpc.TS(r.CheckedInAt),
 			Points: points, Method: r.Method,
 		})
 	}
 	for _, r := range ledger.Adjustments {
-		res.Adjustments = append(res.Adjustments, &queryv1.PointsServiceMyAdjustment{Id: r.ID, Delta: r.Delta, Reason: r.Reason, CreatedAt: ts(r.CreatedAt)})
+		res.Adjustments = append(res.Adjustments, &queryv1.PointsServiceMyAdjustment{Id: r.ID, Delta: r.Delta, Reason: r.Reason, CreatedAt: rpc.TS(r.CreatedAt)})
 	}
 	for _, r := range ledger.Purchases {
 		res.Purchases = append(res.Purchases, &queryv1.PointsServiceMyPurchase{
-			Id: r.ID, ItemName: r.ItemName, Quantity: r.Quantity, UnitPrice: r.UnitPrice, Total: r.Total, CreatedAt: ts(r.CreatedAt), VoidedAt: tsOpt(r.VoidedAt),
+			Id: r.ID, ItemName: r.ItemName, Quantity: r.Quantity, UnitPrice: r.UnitPrice, Total: r.Total, CreatedAt: rpc.TS(r.CreatedAt), VoidedAt: rpc.TSPtr(r.VoidedAt),
 		})
 	}
 	return connect.NewResponse(res), nil
@@ -95,16 +95,16 @@ func (s *Service) MyLeaderboard(ctx context.Context, req *connect.Request[queryv
 	if m.Limit != nil {
 		limit = int(*m.Limit)
 	}
-	res := &queryv1.PointsServiceMyLeaderboardResponse{Ranked: count(len(ranked))}
+	res := &queryv1.PointsServiceMyLeaderboardResponse{Ranked: rpc.N32(len(ranked))}
 	for i, r := range ranked {
 		if i < limit {
 			res.Entries = append(res.Entries, &queryv1.PointsServiceMyLeaderboardEntry{
-				Rank: count(r.Rank), Name: domain.LeaderboardName(r.Name), Earned: r.Balance.Earned, IsMe: r.ID == p.ID,
+				Rank: rpc.N32(r.Rank), Name: domain.LeaderboardName(r.Name), Earned: r.Balance.Earned, IsMe: r.ID == p.ID,
 			})
 		}
 		// Left out until the caller is checked in: only arrivals are ranked.
 		if r.ID == p.ID {
-			res.Me = &queryv1.PointsServiceMyRank{Rank: count(r.Rank), Earned: r.Balance.Earned}
+			res.Me = &queryv1.PointsServiceMyRank{Rank: rpc.N32(r.Rank), Earned: r.Balance.Earned}
 		}
 	}
 	return connect.NewResponse(res), nil
