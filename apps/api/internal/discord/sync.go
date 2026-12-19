@@ -158,9 +158,10 @@ func (d *Discord) syncOne(ctx context.Context, c conn, userID string) (SyncResul
 	if l.RolesSig != nil && *l.RolesSig == signature {
 		// Still a try: the daily job takes the oldest try first, and a volunteer
 		// whose staff term ended but who still volunteers at a live edition stays
-		// on its list. Untouched, fifteen of them would fill every run.
+		// on its list. Untouched, fifteen of them would fill every run. The time
+		// only: writing the signature back could undo a pending mark made since.
 		now := d.now()
-		return Unchanged, q.SetSyncResult(ctx, dbq.SetSyncResultParams{UserID: userID, DiscordUserID: l.DiscordUserID, RolesSig: l.RolesSig, SyncAttemptedAt: &now})
+		return Unchanged, q.SetSyncAttempted(ctx, dbq.SetSyncAttemptedParams{UserID: userID, DiscordUserID: l.DiscordUserID, SyncAttemptedAt: &now})
 	}
 
 	result, err := d.publish(ctx, c, l, metadata)

@@ -171,6 +171,12 @@ WHERE user_id = $1 AND discord_user_id = $2;
 UPDATE discord_link SET roles_sig = $3, sync_attempted_at = $4
 WHERE user_id = $1 AND discord_user_id = $2;
 
+-- name: SetSyncAttempted :exec
+-- Only when a sync was tried, not what it found: roles_sig is left to whatever a
+-- change marked since the sync read it.
+UPDATE discord_link SET sync_attempted_at = $3
+WHERE user_id = $1 AND discord_user_id = $2;
+
 -- name: MarkDiscordRolesPending :exec
 UPDATE discord_link SET roles_sig = NULL WHERE user_id = ANY(@user_ids::text[]);
 

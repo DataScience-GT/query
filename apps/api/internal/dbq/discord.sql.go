@@ -721,6 +721,24 @@ func (q *Queries) SetRolesSig(ctx context.Context, arg SetRolesSigParams) error 
 	return err
 }
 
+const setSyncAttempted = `-- name: SetSyncAttempted :exec
+UPDATE discord_link SET sync_attempted_at = $3
+WHERE user_id = $1 AND discord_user_id = $2
+`
+
+type SetSyncAttemptedParams struct {
+	UserID          string
+	DiscordUserID   string
+	SyncAttemptedAt *time.Time
+}
+
+// Only when a sync was tried, not what it found: roles_sig is left to whatever a
+// change marked since the sync read it.
+func (q *Queries) SetSyncAttempted(ctx context.Context, arg SetSyncAttemptedParams) error {
+	_, err := q.db.Exec(ctx, setSyncAttempted, arg.UserID, arg.DiscordUserID, arg.SyncAttemptedAt)
+	return err
+}
+
 const setSyncResult = `-- name: SetSyncResult :exec
 UPDATE discord_link SET roles_sig = $3, sync_attempted_at = $4
 WHERE user_id = $1 AND discord_user_id = $2
