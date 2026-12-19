@@ -3,8 +3,8 @@ SELECT * FROM hackathon WHERE id = $1;
 
 -- name: ListSeatedHackathons :many
 -- The page and the seats taken in one statement. A seat belongs to somebody
--- accepted: approved or checked in, as SeatedCounts counts it. public_only is
--- the public's view: public editions that are not staff-only (a draft).
+-- accepted: approved or checked in. public_only is the public's view: public
+-- editions that are not staff-only (a draft).
 SELECT sqlc.embed(h),
   (SELECT count(*) FROM hackathon_participant p
    WHERE p.hackathon_id = h.id AND p.registration_status IN ('approved', 'checked_in'))::int AS current_participants
