@@ -10,38 +10,6 @@ import (
 	"time"
 )
 
-const checkInCounts = `-- name: CheckInCounts :many
-SELECT event_id AS id, count(*)::int AS n
-FROM event_check_in
-WHERE event_id = ANY($1::uuid[])
-GROUP BY event_id
-`
-
-type CheckInCountsRow struct {
-	ID string
-	N  int32
-}
-
-func (q *Queries) CheckInCounts(ctx context.Context, dollar_1 []string) ([]CheckInCountsRow, error) {
-	rows, err := q.db.Query(ctx, checkInCounts, dollar_1)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []CheckInCountsRow
-	for rows.Next() {
-		var i CheckInCountsRow
-		if err := rows.Scan(&i.ID, &i.N); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const claimPayment = `-- name: ClaimPayment :execrows
 UPDATE stripe_payment
 SET linked_user_id = $2, linked_at = $3, updated_at = $3
@@ -295,40 +263,6 @@ func (q *Queries) PaymentGrantClaim(ctx context.Context, stripePaymentID string)
 	return result.RowsAffected(), nil
 }
 
-const seatedCounts = `-- name: SeatedCounts :many
-SELECT hackathon_id AS id, count(*)::int AS n
-FROM hackathon_participant
-WHERE hackathon_id = ANY($1::uuid[]) AND registration_status IN ('approved', 'checked_in')
-GROUP BY hackathon_id
-`
-
-type SeatedCountsRow struct {
-	ID string
-	N  int32
-}
-
-// A seat belongs to somebody accepted: SEATED_STATUSES in
-// routers/hackathon/admin/seats.ts, which this agrees with.
-func (q *Queries) SeatedCounts(ctx context.Context, dollar_1 []string) ([]SeatedCountsRow, error) {
-	rows, err := q.db.Query(ctx, seatedCounts, dollar_1)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []SeatedCountsRow
-	for rows.Next() {
-		var i SeatedCountsRow
-		if err := rows.Scan(&i.ID, &i.N); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const stampBootcamp = `-- name: StampBootcamp :exec
 UPDATE member
 SET bootcamp_member = true, bootcamp_term = $2, updated_at = $3
@@ -345,71 +279,6 @@ type StampBootcampParams struct {
 func (q *Queries) StampBootcamp(ctx context.Context, arg StampBootcampParams) error {
 	_, err := q.db.Exec(ctx, stampBootcamp, arg.ID, arg.BootcampTerm, arg.UpdatedAt)
 	return err
-}
-
-const teamMemberCounts = `-- name: TeamMemberCounts :many
-SELECT team_id AS id, count(*)::int AS n
-FROM hackathon_participant
-WHERE team_id = ANY($1::uuid[])
-GROUP BY team_id
-`
-
-type TeamMemberCountsRow struct {
-	ID *string
-	N  int32
-}
-
-func (q *Queries) TeamMemberCounts(ctx context.Context, dollar_1 []string) ([]TeamMemberCountsRow, error) {
-	rows, err := q.db.Query(ctx, teamMemberCounts, dollar_1)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []TeamMemberCountsRow
-	for rows.Next() {
-		var i TeamMemberCountsRow
-		if err := rows.Scan(&i.ID, &i.N); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const teamMemberCountsForUser = `-- name: TeamMemberCountsForUser :many
-SELECT hp.team_id AS id, count(*)::int AS n
-FROM hackathon_participant hp
-WHERE hp.team_id IN (SELECT mine.team_id FROM hackathon_participant mine WHERE mine.user_id = $1 AND mine.team_id IS NOT NULL)
-GROUP BY hp.team_id
-`
-
-type TeamMemberCountsForUserRow struct {
-	ID *string
-	N  int32
-}
-
-// The counts of every team one user sits on, without needing those ids first.
-func (q *Queries) TeamMemberCountsForUser(ctx context.Context, userID string) ([]TeamMemberCountsForUserRow, error) {
-	rows, err := q.db.Query(ctx, teamMemberCountsForUser, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []TeamMemberCountsForUserRow
-	for rows.Next() {
-		var i TeamMemberCountsForUserRow
-		if err := rows.Scan(&i.ID, &i.N); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const unlinkedPaidPayments = `-- name: UnlinkedPaidPayments :many

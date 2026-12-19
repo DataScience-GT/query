@@ -826,8 +826,8 @@ type ListSeatedHackathonsRow struct {
 }
 
 // The page and the seats taken in one statement. A seat belongs to somebody
-// accepted: approved or checked in, as SeatedCounts counts it. public_only is
-// the public's view: public editions that are not staff-only (a draft).
+// accepted: approved or checked in. public_only is the public's view: public
+// editions that are not staff-only (a draft).
 // The id breaks ties, so a page boundary never splits editions that share a start.
 func (q *Queries) ListSeatedHackathons(ctx context.Context, arg ListSeatedHackathonsParams) ([]ListSeatedHackathonsRow, error) {
 	rows, err := q.db.Query(ctx, listSeatedHackathons,
