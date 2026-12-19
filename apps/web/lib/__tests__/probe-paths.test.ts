@@ -36,6 +36,10 @@ describe("isProbePath", () => {
     "/swagger.json",
     "/openapi.json",
     "/v3/api-docs",
+    "/blog/wp-includes/wlwmanifest.xml",
+    "/2019/wp-includes/wlwmanifest.xml",
+    "/@vite/client",
+    "/@id/__vite-browser-external:NxTest",
   ])("blocks %s", (path) => {
     expect(isProbePath(path)).toBe(true);
   });
@@ -65,6 +69,8 @@ describe("isProbePath", () => {
     "/logo512.png",
     "/sitemap.xml",
     "/robots.txt",
+    "/.well-known/security.txt",
+    "/blog",
   ])("lets %s through", (path) => {
     expect(isProbePath(path)).toBe(false);
   });
