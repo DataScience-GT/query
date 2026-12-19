@@ -226,6 +226,14 @@ message HackathonAdminServiceAdminGetAttendeeIdsRequest {
   }];
   optional bool unconfirmed_only = 4;
   optional string school = 5;
+  // When given, only these of the matching ids: which ids of an imported file
+  // belong to this edition, however large its roster.
+  repeated string ids = 6 [(buf.validate.field).repeated = {
+    max_items: 2500
+    items: {
+      string: {uuid: true}
+    }
+  }];
 }
 
 message HackathonAdminServiceAdminGetAttendeeIdsResponse {

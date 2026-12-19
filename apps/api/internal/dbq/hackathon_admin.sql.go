@@ -811,6 +811,7 @@ WHERE p.hackathon_id = $1::uuid
     OR p.why_attend ILIKE $6::text
     OR a.name ILIKE $6::text
     OR a.email ILIKE $6::text))
+  AND (coalesce(cardinality($7::uuid[]), 0) = 0 OR p.id = ANY($7::uuid[]))
 ORDER BY p.registered_at DESC, p.id
 LIMIT 2500
 `
@@ -822,6 +823,7 @@ type RosterIDsParams struct {
 	School          *string
 	Edge            string
 	Pattern         *string
+	OnlyIds         []string
 }
 
 // At most 2500, which is what the batch status call takes, so a selection can
@@ -834,6 +836,7 @@ func (q *Queries) RosterIDs(ctx context.Context, arg RosterIDsParams) ([]string,
 		arg.School,
 		arg.Edge,
 		arg.Pattern,
+		arg.OnlyIds,
 	)
 	if err != nil {
 		return nil, err

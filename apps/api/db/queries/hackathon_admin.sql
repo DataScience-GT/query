@@ -70,6 +70,7 @@ WHERE p.hackathon_id = @hackathon_id::uuid
     OR p.why_attend ILIKE sqlc.narg('pattern')::text
     OR a.name ILIKE sqlc.narg('pattern')::text
     OR a.email ILIKE sqlc.narg('pattern')::text))
+  AND (coalesce(cardinality(@only_ids::uuid[]), 0) = 0 OR p.id = ANY(@only_ids::uuid[]))
 ORDER BY p.registered_at DESC, p.id
 LIMIT 2500;
 

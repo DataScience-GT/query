@@ -717,8 +717,11 @@ type HackathonAdminServiceAdminGetAttendeeIdsRequest struct {
 	Status          *string                `protobuf:"bytes,3,opt,name=status,proto3,oneof" json:"status,omitempty"`
 	UnconfirmedOnly *bool                  `protobuf:"varint,4,opt,name=unconfirmed_only,json=unconfirmedOnly,proto3,oneof" json:"unconfirmed_only,omitempty"`
 	School          *string                `protobuf:"bytes,5,opt,name=school,proto3,oneof" json:"school,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// When given, only these of the matching ids: which ids of an imported file
+	// belong to this edition, however large its roster.
+	Ids           []string `protobuf:"bytes,6,rep,name=ids,proto3" json:"ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *HackathonAdminServiceAdminGetAttendeeIdsRequest) Reset() {
@@ -784,6 +787,13 @@ func (x *HackathonAdminServiceAdminGetAttendeeIdsRequest) GetSchool() string {
 		return *x.School
 	}
 	return ""
+}
+
+func (x *HackathonAdminServiceAdminGetAttendeeIdsRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
 }
 
 type HackathonAdminServiceAdminGetAttendeeIdsResponse struct {
@@ -3015,7 +3025,7 @@ const file_query_v1_hackathon_admin_proto_rawDesc = "" +
 	"\x10_emergency_phoneB\x13\n" +
 	"\x11_discord_usernameB\r\n" +
 	"\v_food_groupB\x16\n" +
-	"\x14_ramadan_role_opt_in\"\xd7\x02\n" +
+	"\x14_ramadan_role_opt_in\"\xfb\x02\n" +
 	"/HackathonAdminServiceAdminGetAttendeeIdsRequest\x12+\n" +
 	"\fhackathon_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\vhackathonId\x12\x1b\n" +
 	"\x06search\x18\x02 \x01(\tH\x00R\x06search\x88\x01\x01\x12W\n" +
@@ -3023,7 +3033,9 @@ const file_query_v1_hackathon_admin_proto_rawDesc = "" +
 	"waitlistedR\n" +
 	"checked_inH\x01R\x06status\x88\x01\x01\x12.\n" +
 	"\x10unconfirmed_only\x18\x04 \x01(\bH\x02R\x0funconfirmedOnly\x88\x01\x01\x12\x1b\n" +
-	"\x06school\x18\x05 \x01(\tH\x03R\x06school\x88\x01\x01B\t\n" +
+	"\x06school\x18\x05 \x01(\tH\x03R\x06school\x88\x01\x01\x12\"\n" +
+	"\x03ids\x18\x06 \x03(\tB\x10\xbaH\r\x92\x01\n" +
+	"\x10\xc4\x13\"\x05r\x03\xb0\x01\x01R\x03idsB\t\n" +
 	"\a_searchB\t\n" +
 	"\a_statusB\x13\n" +
 	"\x11_unconfirmed_onlyB\t\n" +

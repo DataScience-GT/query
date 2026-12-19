@@ -104,7 +104,8 @@ func (s *Service) AdminGetAttendees(ctx context.Context, req *connect.Request[qu
 // matching applicant rather than the fifty on screen. A bulk approve that silently
 // covers 50 of 2000 while reporting success is worse than one that fails
 // outright. Ids, not rows: the set is fixed at the moment the organiser chose it
-// instead of re-evaluating a filter that may have moved.
+// instead of re-evaluating a filter that may have moved. With ids, it is which of
+// them are on this edition's roster, for an imported selection.
 func (s *Service) AdminGetAttendeeIds(ctx context.Context, req *connect.Request[queryv1.HackathonAdminServiceAdminGetAttendeeIdsRequest]) (*connect.Response[queryv1.HackathonAdminServiceAdminGetAttendeeIdsResponse], error) {
 	if err := RefuseBugTester(ctx); err != nil {
 		return nil, err
@@ -116,6 +117,7 @@ func (s *Service) AdminGetAttendeeIds(ctx context.Context, req *connect.Request[
 	}
 	ids, err := dbq.New(s.pool).RosterIDs(ctx, dbq.RosterIDsParams{
 		HackathonID: f.hackathonID, Status: f.status, UnconfirmedOnly: f.unconfirmed, School: f.school, Edge: edgePattern, Pattern: f.pattern,
+		OnlyIds: m.Ids,
 	})
 	if err != nil {
 		return nil, err

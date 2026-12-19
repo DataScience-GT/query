@@ -181,6 +181,19 @@ func TestTheRosterListsOneEditionNewestRegistrationFirstAndNobodyFromAnother(t *
 	f.same(t, f.open, spec{}, "frank", "eve", "dan", "carol", "bob", "alice")
 }
 
+// An imported file's ids come back only where they are on this edition's roster.
+func TestTheIdsOfAnImportAreCheckedAgainstTheEdition(t *testing.T) {
+	t.Parallel()
+	f := newRosterFix(t)
+	unknown := "00000000-0000-4000-8000-0000000000ff"
+	got := call(t, f.as(f.admin).AdminGetAttendeeIds, &queryv1.HackathonAdminServiceAdminGetAttendeeIdsRequest{
+		HackathonId: f.open, Ids: []string{f.p["alice"], f.p["frank"], f.p["alien"], unknown},
+	})
+	if want := slices.Sorted(slices.Values([]string{f.p["alice"], f.p["frank"]})); !slices.Equal(slices.Sorted(slices.Values(got.Items)), want) {
+		t.Errorf("got %v, want alice and frank", f.names(got.Items))
+	}
+}
+
 func TestTheRosterFiltersByStatus(t *testing.T) {
 	t.Parallel()
 	f := newRosterFix(t)

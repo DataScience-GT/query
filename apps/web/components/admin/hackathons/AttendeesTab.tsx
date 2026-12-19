@@ -79,6 +79,9 @@ const NO_SCHOOL = "No school given";
 
 /** The export's id column, which Import selection reads back. */
 const PARTICIPANT_ID = "Participant ID";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** What one import may check, and one bulk status call may take. */
+const BATCH_LIMIT = 2500;
 
 /** School is typed free text, so a dropdown option's label is the most common
  *  spelling of a group and can change under a pick. Compared folded, as the
@@ -691,7 +694,13 @@ export function AttendeesTab({
     const next = new Set(selectedIds);
     if (next.has(id)) next.delete(id);
     else next.add(id);
+    editSelection(next);
+  };
+
+  /** A checkbox edit. An imported selection stays imported, so it still spans pages. */
+  const editSelection = (next: Set<string>) => {
     setSelectedIds(next);
+    if (activeImport) setImported({ ...activeImport, selection: next });
   };
 
   const pageFullySelected =
@@ -699,11 +708,19 @@ export function AttendeesTab({
     filteredAttendees.every((a) => selectedIds.has(a.id));
 
   const selectAllVisible = () => {
-    if (pageFullySelected) {
+    const page = filteredAttendees.map((a) => a.id);
+    if (pageFullySelected && activeImport) {
+      // Only this page: the import also holds people on other pages.
+      editSelection(
+        new Set([...selectedIds].filter((id) => !page.includes(id))),
+      );
+    } else if (pageFullySelected) {
       setSelectedIds(new Set());
       setSelectedAllMatching(false);
     } else {
-      setSelectedIds(new Set(filteredAttendees.map((a) => a.id)));
+      // Without an import the selection is this page's anyway, so adding is
+      // the same as replacing.
+      editSelection(new Set([...selectedIds, ...page]));
     }
   };
 
@@ -750,25 +767,43 @@ export function AttendeesTab({
       );
       return;
     }
-    const wanted = new Set(
-      rows.map((r) => r[column]?.trim() ?? "").filter(Boolean),
+    const listed = new Set(
+      rows.map((r) => r[column]?.trim().toLowerCase() ?? "").filter(Boolean),
     );
+    // Anything that is not an id cannot be anyone's, and would fail the request.
+    const ids = [...listed].filter((id) => UUID.test(id));
+    if (ids.length > BATCH_LIMIT) {
+      setBulkError(
+        `${file.name} lists ${ids.length} applicants. Import at most ${BATCH_LIMIT} at a time.`,
+      );
+      return;
+    }
+    if (ids.length === 0) {
+      setBulkError(`${file.name} lists no ${PARTICIPANT_ID}s.`);
+      return;
+    }
     try {
-      // shortcut: the roster ids come capped at 2500, the batch call's limit;
-      // past that, the rest show as not found.
-      const roster = await queryClient.fetchQuery(
-        createQueryOptions(
+      const found = await queryClient.fetchQuery({
+        ...createQueryOptions(
           HackathonAdminService.method.adminGetAttendeeIds,
-          { hackathonId },
+          { hackathonId, ids },
           { transport },
         ),
-      );
-      const selection = new Set(roster.items.filter((id) => wanted.has(id)));
+        // Never a cached answer: somebody may have registered since.
+        staleTime: 0,
+      });
+      if (found.items.length === 0) {
+        setBulkError(
+          `None of the ${listed.size} applicants in ${file.name} are in this edition. Is it another edition's export?`,
+        );
+        return;
+      }
+      const selection = new Set(found.items);
       setSelectedIds(selection);
       setSelectedAllMatching(false);
       setImported({
         file: file.name,
-        missing: wanted.size - selection.size,
+        missing: listed.size - selection.size,
         selection,
       });
     } catch (error) {
