@@ -172,11 +172,11 @@ func TestALinkWhoseTokensCannotBeOpenedLeavesTheSweepForGood(t *testing.T) {
 	}
 }
 
-func TestTheDailyJobTakesAtMost15ARunByDefaultAndStopsWhenItsTimeIsUp(t *testing.T) {
+func TestTheDailyJobTakesAtMostItsLimitARunAndStopsWhenItsTimeIsUp(t *testing.T) {
 	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
-	if discord.SweepBatch != 15 {
+	if discord.SweepBatch != 200 {
 		t.Fatalf("SweepBatch is %d", discord.SweepBatch)
 	}
 	var pending []string
@@ -185,7 +185,7 @@ func TestTheDailyJobTakesAtMost15ARunByDefaultAndStopsWhenItsTimeIsUp(t *testing
 		k.insertLink(u, acct(u), linkOpts{})
 		pending = append(pending, u)
 	}
-	if c, s := d.SweepExpired(t.Context(), discord.SweepOptions{}); c != 15 || s != 15 {
+	if c, s := d.SweepExpired(t.Context(), discord.SweepOptions{Limit: 15}); c != 15 || s != 15 {
 		t.Errorf("checked %d, synced %d", c, s)
 	}
 
