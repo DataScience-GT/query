@@ -654,6 +654,7 @@ func (q *Queries) RosterCount(ctx context.Context, arg RosterCountParams) (int32
 const rosterExport = `-- name: RosterExport :many
 SELECT p.id, p.hackathon_id, p.user_id, p.member_id, p.registration_status, p.team_id, p.first_name, p.last_name, p.phone, p.age, p.gender, p.pronouns, p.race, p.underrepresented, p.school, p.major, p.first_generation, p.graduation_year, p.level_of_study, p.country, p.hackathons_attended, p.resume_url, p.linkedin_url, p.github_url, p.why_attend, p.shirt_size, p.dietary_restrictions, p.emergency_contact, p.emergency_phone, p.needs_hardware, p.is_gt_student, p.is_dsgt_member, p.attended_hacklytics_before, p.us_citizen, p.travel_reimbursement, p.travel_from_city, p.travel_from_state, p.travel_from_country, p.travel_distance, p.travel_method, p.tech_journey, p.helpful_feedback, p.track_interest, p.dream_build, p.referral_source, p.ramadan_fasting, p.anything_else, p.favorite_flower, p.favorite_snack, p.excitement, p.agree_to_code_of_conduct, p.mlh_code_of_conduct, p.mlh_data_sharing, p.mlh_informational_emails, p.checked_in_at, p.attendance_confirmed_at, p.has_submitted_project, p.acceptance_email_sent_at, p.acceptance_wave, p.discord_user_id, p.discord_username, p.discord_linked_at, p.food_group, p.ramadan_role_opt_in, p.registered_at, p.updated_at,
        a.name AS account_name, a.email AS account_email,
+       EXISTS (SELECT 1 FROM member_resume r WHERE r.user_id = p.user_id) AS has_stored_resume,
        t.id AS team_id, t.name AS team_name
 FROM hackathon_participant p
 JOIN "user" a ON a.id = p.user_id
@@ -688,6 +689,7 @@ type RosterExportRow struct {
 	HackathonParticipant HackathonParticipant
 	AccountName          *string
 	AccountEmail         string
+	HasStoredResume      bool
 	TeamID               *string
 	TeamName             *string
 }
@@ -777,6 +779,7 @@ func (q *Queries) RosterExport(ctx context.Context, arg RosterExportParams) ([]R
 			&i.HackathonParticipant.UpdatedAt,
 			&i.AccountName,
 			&i.AccountEmail,
+			&i.HasStoredResume,
 			&i.TeamID,
 			&i.TeamName,
 		); err != nil {
@@ -808,6 +811,7 @@ WHERE p.hackathon_id = $1::uuid
     OR p.why_attend ILIKE $6::text
     OR a.name ILIKE $6::text
     OR a.email ILIKE $6::text))
+  AND (coalesce(cardinality($7::uuid[]), 0) = 0 OR p.id = ANY($7::uuid[]))
 ORDER BY p.registered_at DESC, p.id
 LIMIT 2500
 `
@@ -819,6 +823,7 @@ type RosterIDsParams struct {
 	School          *string
 	Edge            string
 	Pattern         *string
+	OnlyIds         []string
 }
 
 // At most 2500, which is what the batch status call takes, so a selection can
@@ -831,6 +836,7 @@ func (q *Queries) RosterIDs(ctx context.Context, arg RosterIDsParams) ([]string,
 		arg.School,
 		arg.Edge,
 		arg.Pattern,
+		arg.OnlyIds,
 	)
 	if err != nil {
 		return nil, err

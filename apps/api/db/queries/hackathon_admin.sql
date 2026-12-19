@@ -70,12 +70,14 @@ WHERE p.hackathon_id = @hackathon_id::uuid
     OR p.why_attend ILIKE sqlc.narg('pattern')::text
     OR a.name ILIKE sqlc.narg('pattern')::text
     OR a.email ILIKE sqlc.narg('pattern')::text))
+  AND (coalesce(cardinality(@only_ids::uuid[]), 0) = 0 OR p.id = ANY(@only_ids::uuid[]))
 ORDER BY p.registered_at DESC, p.id
 LIMIT 2500;
 
 -- name: RosterExport :many
 SELECT sqlc.embed(p),
        a.name AS account_name, a.email AS account_email,
+       EXISTS (SELECT 1 FROM member_resume r WHERE r.user_id = p.user_id) AS has_stored_resume,
        t.id AS team_id, t.name AS team_name
 FROM hackathon_participant p
 JOIN "user" a ON a.id = p.user_id

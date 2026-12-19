@@ -1,14 +1,14 @@
 "use client";
 
 import type { ParticipantStatus } from "@/lib/db-constants";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Image from "next/image";
 import { downloadBlob } from "@/components/admin/download-blob";
 import { SendProgress } from "@/components/admin/SendProgress";
 import { EXPERIENCE_OPTIONS } from "@/components/hackathon/InterestForm";
 import { StatusBadge } from "@/components/hackathon/StatusBadge";
 import { isTrustedRemoteAvatar, safeAvatarSrc } from "@/lib/avatar";
-import { csvCell } from "@/lib/csv";
+import { csvCell, parseCsv } from "@/lib/csv";
 import { foodGroupByKey } from "@/lib/discord-config";
 /**
  * Recipients per request, shared with the server so the chunk size and the
@@ -29,7 +29,13 @@ import {
   useTransport,
 } from "@connectrpc/connect-query";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronUp, Download, ExternalLink } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  Download,
+  ExternalLink,
+  Upload,
+} from "lucide-react";
 
 import type { HackathonAdminServiceExportAttendeesResponse } from "@query/contract/gen/query/v1/hackathon_admin_pb";
 import { HackathonAdminService } from "@query/contract/gen/query/v1/hackathon_admin_pb";
@@ -70,6 +76,12 @@ import { MenuItem, rowButton, RowMenu } from "./RowMenu";
 const PAGE_SIZE = 50;
 
 const NO_SCHOOL = "No school given";
+
+/** The export's id column, which Import selection reads back. */
+const PARTICIPANT_ID = "Participant ID";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** What one import may check, and one bulk status call may take. */
+const BATCH_LIMIT = 2500;
 
 /** School is typed free text, so a dropdown option's label is the most common
  *  spelling of a group and can change under a pick. Compared folded, as the
@@ -344,6 +356,18 @@ export function AttendeesTab({
   const [exporting, setExporting] = useState(false);
   /** True once the selection covers every matching row, not just this page. */
   const [selectedAllMatching, setSelectedAllMatching] = useState(false);
+  /**
+   * The last file imported and the selection it made. The note and the
+   * cross-page selection last only while `selection` is still the selection:
+   * any change to it makes a new Set.
+   */
+  const [imported, setImported] = useState<{
+    file: string;
+    missing: number;
+    selection: Set<string>;
+  } | null>(null);
+  const activeImport = imported?.selection === selectedIds ? imported : null;
+  const importInput = useRef<HTMLInputElement>(null);
 
   const massAccept = useMutation(
     HackathonAdminService.method.sendMassAcceptanceEmails,
@@ -407,6 +431,7 @@ export function AttendeesTab({
     const headers = [
       "Name",
       "Email",
+      "Resume",
       "Status",
       "Team",
       "School",
@@ -441,12 +466,18 @@ export function AttendeesTab({
       "Food Group",
       "Ramadan Role",
       "Registered At",
+      PARTICIPANT_ID,
     ];
     // Every cell goes through csvCell: names, schools and answers are typed
     // by applicants, and a leading = + - @ would run as a formula in Excel.
     const rows = all.items.map((a) => [
       `${a.firstName || ""} ${a.lastName || ""}`,
       a.user?.email || "Unknown",
+      // An uploaded PDF opens for signed-in staff only, like the table's link.
+      a.resumeUrl ||
+        (a.hasStoredResume && a.user
+          ? `${window.location.origin}/api/resume/${a.user.id}`
+          : ""),
       a.registrationStatus,
       a.team?.name || "No Team",
       a.school || "",
@@ -481,6 +512,7 @@ export function AttendeesTab({
       foodGroupByKey(a.foodGroup)?.name ?? "",
       yesNoCell(a.ramadanRoleOptIn),
       a.registeredAt ? toDate(a.registeredAt).toISOString() : "",
+      a.id,
     ]);
     const csvContent = [
       headers.map(csvCell).join(","),
@@ -662,7 +694,13 @@ export function AttendeesTab({
     const next = new Set(selectedIds);
     if (next.has(id)) next.delete(id);
     else next.add(id);
+    editSelection(next);
+  };
+
+  /** A checkbox edit. An imported selection stays imported, so it still spans pages. */
+  const editSelection = (next: Set<string>) => {
     setSelectedIds(next);
+    if (activeImport) setImported({ ...activeImport, selection: next });
   };
 
   const pageFullySelected =
@@ -670,11 +708,22 @@ export function AttendeesTab({
     filteredAttendees.every((a) => selectedIds.has(a.id));
 
   const selectAllVisible = () => {
-    if (pageFullySelected) {
+    const page = filteredAttendees.map((a) => a.id);
+    if (pageFullySelected && activeImport) {
+      // Only this page: the import also holds people on other pages.
+      editSelection(
+        new Set([...selectedIds].filter((id) => !page.includes(id))),
+      );
+    } else if (pageFullySelected) {
       setSelectedIds(new Set());
       setSelectedAllMatching(false);
+    } else if (activeImport) {
+      editSelection(new Set([...selectedIds, ...page]));
     } else {
-      setSelectedIds(new Set(filteredAttendees.map((a) => a.id)));
+      // Replaced, not added to: after "select all matching" with one row
+      // unticked, adding would keep other pages under a banner that says all.
+      setSelectedIds(new Set(page));
+      setSelectedAllMatching(false);
     }
   };
 
@@ -703,6 +752,68 @@ export function AttendeesTab({
     }
   };
 
+  /**
+   * Selects the applicants listed in a CSV: the export, cut down in a
+   * spreadsheet to the people to act on. Only selects; the bar's buttons do the
+   * rest, behind the same confirmation as any other selection. Ids are checked
+   * against this edition's roster, so a file from another edition selects no one.
+   */
+  const importSelection = async (file: File) => {
+    setBulkError(null);
+    const [header = [], ...rows] = parseCsv(await file.text());
+    const column = header.findIndex(
+      (h) => h.trim().toLowerCase() === PARTICIPANT_ID.toLowerCase(),
+    );
+    if (column < 0) {
+      setBulkError(
+        `${file.name} has no ${PARTICIPANT_ID} column. Export the CSV here, delete the rows you do not want, and import that file.`,
+      );
+      return;
+    }
+    const listed = new Set(
+      rows.map((r) => r[column]?.trim().toLowerCase() ?? "").filter(Boolean),
+    );
+    // Anything that is not an id cannot be anyone's, and would fail the request.
+    const ids = [...listed].filter((id) => UUID.test(id));
+    if (ids.length > BATCH_LIMIT) {
+      setBulkError(
+        `${file.name} lists ${ids.length} applicants. Import at most ${BATCH_LIMIT} at a time.`,
+      );
+      return;
+    }
+    if (ids.length === 0) {
+      setBulkError(`${file.name} lists no ${PARTICIPANT_ID}s.`);
+      return;
+    }
+    try {
+      const found = await queryClient.fetchQuery({
+        ...createQueryOptions(
+          HackathonAdminService.method.adminGetAttendeeIds,
+          { hackathonId, ids },
+          { transport },
+        ),
+        // Never a cached answer: somebody may have registered since.
+        staleTime: 0,
+      });
+      if (found.items.length === 0) {
+        setBulkError(
+          `None of the ${listed.size} applicants in ${file.name} are in this edition. Is it another edition's export?`,
+        );
+        return;
+      }
+      const selection = new Set(found.items);
+      setSelectedIds(selection);
+      setSelectedAllMatching(false);
+      setImported({
+        file: file.name,
+        missing: listed.size - selection.size,
+        selection,
+      });
+    } catch (error) {
+      setBulkError(errorText(error) || "Import failed");
+    }
+  };
+
   // A new filter changes which rows match, so the current page number stops
   // meaning anything — landing on page 8 of a 2-page result shows nothing.
   const changeFilter = (next: ApplicationFilter) => {
@@ -723,7 +834,8 @@ export function AttendeesTab({
    */
   const goToPage = (next: number) => {
     setPage(Math.max(0, Math.min(pageCount - 1, next)));
-    if (!selectedAllMatching) {
+    // An imported selection is named in the bar, so it may span pages too.
+    if (!selectedAllMatching && !activeImport) {
       setSelectedIds(new Set());
     }
   };
@@ -1276,15 +1388,38 @@ export function AttendeesTab({
                   {isFetching && " · updating…"}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={exportToCSV}
-                disabled={exporting}
-                className={btnSecondary}
-              >
-                <Download size={16} strokeWidth={1.75} aria-hidden="true" />
-                {exporting ? "Exporting…" : "Export CSV"}
-              </button>
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() => importInput.current?.click()}
+                  title={`Selects the applicants in a CSV with a ${PARTICIPANT_ID} column, such as an edited export`}
+                  className={btnSecondary}
+                >
+                  <Upload size={16} strokeWidth={1.75} aria-hidden="true" />
+                  Import selection
+                </button>
+                <input
+                  ref={importInput}
+                  type="file"
+                  accept=".csv,text/csv"
+                  hidden
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    // Cleared so picking the same file again still fires.
+                    e.target.value = "";
+                    if (file) void importSelection(file);
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={exportToCSV}
+                  disabled={exporting}
+                  className={btnSecondary}
+                >
+                  <Download size={16} strokeWidth={1.75} aria-hidden="true" />
+                  {exporting ? "Exporting…" : "Export CSV"}
+                </button>
+              </div>
             </div>
 
             <div className="mt-6">
@@ -1336,6 +1471,14 @@ export function AttendeesTab({
               <div className="mt-6 flex flex-wrap items-center gap-3 border-y border-[var(--border-subtle)] py-3">
                 <span className="mr-1 text-[15px] font-semibold text-[var(--text-primary)] tabular-nums">
                   {selectedIds.size} selected
+                  {activeImport && (
+                    <span className="font-normal text-[var(--text-secondary)]">
+                      {" "}
+                      from {activeImport.file}
+                      {activeImport.missing > 0 &&
+                        `, ${activeImport.missing} not found in this edition`}
+                    </span>
+                  )}
                 </span>
                 <button
                   type="button"
@@ -1384,44 +1527,47 @@ export function AttendeesTab({
 
             {/* Without this, "select all" silently means "select this page" and
                 a bulk accept covers 50 of 2000 while reporting success. */}
-            {pageFullySelected && matching > filteredAttendees.length && (
-              <div className="border-accent mt-4 flex flex-wrap items-center justify-between gap-3 border-l-2 pl-3 text-[15px] text-[var(--text-primary)]">
-                {selectedAllMatching ? (
-                  <>
-                    <span className="tabular-nums">
-                      All {selectedIds.size} matching{" "}
-                      {selectedIds.size === 1
-                        ? "applicant is"
-                        : "applicants are"}{" "}
-                      selected.
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedIds(new Set());
-                        setSelectedAllMatching(false);
-                      }}
-                      className={`min-h-11 ${textLink}`}
-                    >
-                      Clear selection
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <span className="tabular-nums">
-                      All {filteredAttendees.length} on this page are selected.
-                    </span>
-                    <button
-                      type="button"
-                      onClick={selectAllMatching}
-                      className={`min-h-11 ${textLink}`}
-                    >
-                      Select all {matching} matching
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
+            {pageFullySelected &&
+              !activeImport &&
+              matching > filteredAttendees.length && (
+                <div className="border-accent mt-4 flex flex-wrap items-center justify-between gap-3 border-l-2 pl-3 text-[15px] text-[var(--text-primary)]">
+                  {selectedAllMatching ? (
+                    <>
+                      <span className="tabular-nums">
+                        All {selectedIds.size} matching{" "}
+                        {selectedIds.size === 1
+                          ? "applicant is"
+                          : "applicants are"}{" "}
+                        selected.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedIds(new Set());
+                          setSelectedAllMatching(false);
+                        }}
+                        className={`min-h-11 ${textLink}`}
+                      >
+                        Clear selection
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <span className="tabular-nums">
+                        All {filteredAttendees.length} on this page are
+                        selected.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={selectAllMatching}
+                        className={`min-h-11 ${textLink}`}
+                      >
+                        Select all {matching} matching
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
 
             {bulkError && (
               <Alert rule className="mt-4">

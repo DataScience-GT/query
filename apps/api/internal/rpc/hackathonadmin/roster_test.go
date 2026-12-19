@@ -181,6 +181,19 @@ func TestTheRosterListsOneEditionNewestRegistrationFirstAndNobodyFromAnother(t *
 	f.same(t, f.open, spec{}, "frank", "eve", "dan", "carol", "bob", "alice")
 }
 
+// An imported file's ids come back only where they are on this edition's roster.
+func TestTheIdsOfAnImportAreCheckedAgainstTheEdition(t *testing.T) {
+	t.Parallel()
+	f := newRosterFix(t)
+	unknown := "00000000-0000-4000-8000-0000000000ff"
+	got := call(t, f.as(f.admin).AdminGetAttendeeIds, &queryv1.HackathonAdminServiceAdminGetAttendeeIdsRequest{
+		HackathonId: f.open, Ids: []string{f.p["alice"], f.p["frank"], f.p["alien"], unknown},
+	})
+	if want := slices.Sorted(slices.Values([]string{f.p["alice"], f.p["frank"]})); !slices.Equal(slices.Sorted(slices.Values(got.Items)), want) {
+		t.Errorf("got %v, want alice and frank", f.names(got.Items))
+	}
+}
+
 func TestTheRosterFiltersByStatus(t *testing.T) {
 	t.Parallel()
 	f := newRosterFix(t)
@@ -439,6 +452,13 @@ func TestAnAdminExportsTheRosterAndItIsAudited(t *testing.T) {
 	if u := by[f.p["frank"]].User; u.Id != "ha-frank" || u.GetName() != "Quentin Quark" || u.Email != "frank@example.test" {
 		t.Errorf("account %+v", u)
 	}
+	// The CSV links each resume: an uploaded one is flagged, for its own row only.
+	f.exec(`INSERT INTO member_resume (user_id, storage_key, file_name, size_bytes) VALUES ('ha-alice', 'k', 'cv.pdf', 10)`)
+	for _, row := range call(t, f.as(f.admin).ExportAttendees, &queryv1.HackathonAdminServiceExportAttendeesRequest{HackathonId: f.open}).Items {
+		if want := row.Id == f.p["alice"]; row.HasStoredResume != want {
+			t.Errorf("%s: stored resume %v, want %v", row.User.Id, row.HasStoredResume, want)
+		}
+	}
 }
 
 // The export is exactly what the CSV in the attendees tab writes, so a new column
@@ -446,12 +466,12 @@ func TestAnAdminExportsTheRosterAndItIsAudited(t *testing.T) {
 func TestTheExportCarriesOnlyTheColumnsTheCsvWrites(t *testing.T) {
 	t.Parallel()
 	fields := (&queryv1.HackathonAdminServiceExportRow{}).ProtoReflect().Descriptor().Fields()
-	for _, name := range []string{"first_name", "emergency_phone", "why_attend", "discord_username", "food_group", "ramadan_role_opt_in"} {
+	for _, name := range []string{"first_name", "emergency_phone", "why_attend", "discord_username", "food_group", "ramadan_role_opt_in", "resume_url", "has_stored_resume"} {
 		if fields.ByName(protoreflect.Name(name)) == nil {
 			t.Errorf("the export lacks %s", name)
 		}
 	}
-	for _, name := range []string{"phone", "age", "resume_url", "linkedin_url", "github_url", "user_id", "gender", "country", "level_of_study", "hackathons_attended"} {
+	for _, name := range []string{"phone", "age", "linkedin_url", "github_url", "user_id", "gender", "country", "level_of_study", "hackathons_attended"} {
 		if fields.ByName(protoreflect.Name(name)) != nil {
 			t.Errorf("the export carries %s", name)
 		}
