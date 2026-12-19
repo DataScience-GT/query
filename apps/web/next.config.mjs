@@ -270,6 +270,15 @@ const nextConfig = {
       { source: "/projects/:slug", destination: "/projects", permanent: false },
       // No contact page: the footer's links are the contact details.
       { source: "/contact", destination: "/#contact", permanent: false },
+      // Addresses from the old site that people and search engines still ask
+      // for (the CDN log shows them).
+      { source: "/index.html", destination: "/", permanent: true },
+      { source: "/about-us", destination: "/#about", permanent: false },
+      {
+        source: "/:page(our-team|leadership)",
+        destination: "/team",
+        permanent: false,
+      },
       // Club event attendees moved into Club events; ?event= carries over.
       { source: "/admin/attendees", destination: "/admin", permanent: false },
       // Home no longer has a club tab; the club view is its own page.
