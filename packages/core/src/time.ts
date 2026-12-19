@@ -12,5 +12,5 @@ export const DAY = 24 * HOUR;
 export const SELF_CHECK_IN_LEAD_MS = 15 * MINUTE;
 
 /** Width of one /status uptime bucket, shared by the sampler and the page. */
-export const STATUS_BUCKET_MINUTES = 5;
+const STATUS_BUCKET_MINUTES = 5;
 export const STATUS_BUCKET_MS = STATUS_BUCKET_MINUTES * MINUTE;

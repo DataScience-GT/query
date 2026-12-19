@@ -18,7 +18,7 @@ export const TABS = [
   { id: "stats", label: "Stats" },
 ] as const;
 
-export type TabId = (typeof TABS)[number]["id"];
+type TabId = (typeof TABS)[number]["id"];
 
 /** The views inside a tab that has more than one. */
 export const VIEWS = {
@@ -36,7 +36,7 @@ export const VIEWS = {
   ],
 } as const;
 
-export type ViewHash = (typeof VIEWS)[keyof typeof VIEWS][number]["hash"];
+type ViewHash = (typeof VIEWS)[keyof typeof VIEWS][number]["hash"];
 
 export type EditionView = {
   tab: TabId;

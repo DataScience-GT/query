@@ -13,7 +13,7 @@ import {
 } from "@query/core";
 
 export const BUCKET_MS = STATUS_BUCKET_MS;
-export const ERROR_RATE_LIMIT = 0.05;
+const ERROR_RATE_LIMIT = 0.05;
 /** A live ping slower than this is Degraded, not Operational. */
 const SLOW_PING_MS = 1000;
 
