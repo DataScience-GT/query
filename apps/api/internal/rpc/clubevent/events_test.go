@@ -258,7 +258,7 @@ func TestGetByIdListsEveryCheckInNewestFirst(t *testing.T) {
 func TestAttendeesPagesTheRosterAndCountsAll(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
-	r.admin(t, "volunteer_user", "volunteer")
+	r.admin(t, "officer_user", "admin")
 	id, _ := r.event(t, seed{})
 	for i := range 5 {
 		u := fmt.Sprintf("u%d", i)
@@ -267,7 +267,7 @@ func TestAttendeesPagesTheRosterAndCountsAll(t *testing.T) {
 	}
 	attendees := func(req *queryv1.ClubEventServiceAttendeesRequest) *queryv1.ClubEventServiceAttendeesResponse {
 		req.EventId = id
-		res, err := r.as("volunteer_user").Attendees(t.Context(), connect.NewRequest(req))
+		res, err := r.as("officer_user").Attendees(t.Context(), connect.NewRequest(req))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -286,7 +286,7 @@ func TestAttendeesPagesTheRosterAndCountsAll(t *testing.T) {
 		t.Errorf("past the end %v", past)
 	}
 	for _, bad := range []*queryv1.ClubEventServiceAttendeesRequest{{EventId: id, Limit: new(int32(0))}, {EventId: id, Limit: new(int32(201))}, {EventId: id, Offset: new(int32(-1))}} {
-		if _, err := r.as("volunteer_user").Attendees(t.Context(), connect.NewRequest(bad)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		if _, err := r.as("officer_user").Attendees(t.Context(), connect.NewRequest(bad)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("%v: got %v, want invalid_argument", bad, err)
 		}
 	}

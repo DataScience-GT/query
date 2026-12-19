@@ -3,11 +3,13 @@ package team
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 	"golang.org/x/sync/errgroup"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/DataScience-GT/query/apps/api/internal/cache"
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
@@ -50,7 +52,26 @@ func (s *Service) List(ctx context.Context, req *connect.Request[queryv1.TeamSer
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&queryv1.TeamServiceListResponse{Items: items}), nil
+	return connect.NewResponse(&queryv1.TeamServiceListResponse{Items: ownSchoolsOnly(items, rpc.CallerFrom(ctx).ID)}), nil
+}
+
+// ownSchoolsOnly drops each member's school from every team but the caller's. The
+// list is cached once for all callers, so a team that is not theirs is cloned
+// before it is changed, never edited in place.
+func ownSchoolsOnly(items []*queryv1.TeamServiceTeam, callerID string) []*queryv1.TeamServiceTeam {
+	out := make([]*queryv1.TeamServiceTeam, len(items))
+	for i, t := range items {
+		out[i] = t
+		if slices.ContainsFunc(t.Participants, func(m *queryv1.TeamServiceMember) bool { return m.UserId == callerID }) {
+			continue
+		}
+		c := proto.Clone(t).(*queryv1.TeamServiceTeam)
+		for _, m := range c.Participants {
+			m.User.School = nil
+		}
+		out[i] = c
+	}
+	return out
 }
 
 // teams reads the teams with their captains and rosters. Any signed-in caller reads
@@ -71,7 +92,7 @@ func (s *Service) teams(ctx context.Context, hackathonID string) ([]*queryv1.Tea
 	seats := map[string][]*queryv1.TeamServiceMember{}
 	for _, r := range roster {
 		seats[*r.TeamID] = append(seats[*r.TeamID], &queryv1.TeamServiceMember{
-			UserId: r.UserID, User: &queryv1.TeamServiceUser{Id: r.UserID, Name: r.UserName, Image: r.UserImage},
+			UserId: r.UserID, User: &queryv1.TeamServiceUser{Id: r.UserID, Name: r.UserName, Image: r.UserImage, School: r.UserSchool},
 		})
 	}
 	teams := make([]*queryv1.TeamServiceTeam, len(rows))

@@ -208,6 +208,8 @@ message HackathonAdminServiceAttendee {
   // A resume uploaded to the portal lives in member_resume, not on the row, so the
   // row's own resume_url is empty for those people.
   bool has_stored_resume = 50;
+  // The attendee's team, empty when they have none.
+  string team_name = 51;
 }
 
 message HackathonAdminServiceAdminGetAttendeeIdsRequest {

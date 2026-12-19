@@ -479,3 +479,21 @@ func TestRosterAndExportCarryTheDiscordColumns(t *testing.T) {
 		t.Errorf("export row: username %q opt-in %v flower %q", exported.GetDiscordUsername(), exported.GetRamadanRoleOptIn(), exported.GetFoodGroup())
 	}
 }
+
+func TestTheRosterNamesEachAttendeesTeamAndLeavesItEmptyForTheTeamless(t *testing.T) {
+	t.Parallel()
+	f := newRosterFix(t)
+	res := f.page(t, f.open, spec{})
+	if len(res.Attendees) != 6 {
+		t.Fatalf("got %d rows, want 6", len(res.Attendees))
+	}
+	for _, a := range res.Attendees {
+		want := ""
+		if a.Id == f.p["alice"] || a.Id == f.p["bob"] {
+			want = "t1"
+		}
+		if a.TeamName != want {
+			t.Errorf("%s: team %q, want %q", f.names([]string{a.Id})[0], a.TeamName, want)
+		}
+	}
+}

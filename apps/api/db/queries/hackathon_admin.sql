@@ -9,9 +9,11 @@
 -- name: RosterPage :many
 SELECT sqlc.embed(p),
        a.name AS account_name, a.email AS account_email, a.image AS account_image,
-       EXISTS (SELECT 1 FROM member_resume r WHERE r.user_id = p.user_id) AS has_stored_resume
+       EXISTS (SELECT 1 FROM member_resume r WHERE r.user_id = p.user_id) AS has_stored_resume,
+       t.name AS team_name
 FROM hackathon_participant p
 JOIN "user" a ON a.id = p.user_id
+LEFT JOIN hackathon_team t ON t.id = p.team_id
 WHERE p.hackathon_id = @hackathon_id::uuid
   AND (sqlc.narg('status')::text IS NULL OR p.registration_status = sqlc.narg('status')::text)
   AND (NOT @unconfirmed_only::bool OR (p.registration_status = 'approved' AND p.attendance_confirmed_at IS NULL))

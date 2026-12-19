@@ -535,7 +535,7 @@ func (q *Queries) TeamProject(ctx context.Context, arg TeamProjectParams) (Hacka
 }
 
 const teamRoster = `-- name: TeamRoster :many
-SELECT p.team_id, p.user_id, u.name AS user_name, u.image AS user_image
+SELECT p.team_id, p.user_id, u.name AS user_name, u.image AS user_image, p.school AS user_school
 FROM hackathon_participant p
 JOIN "user" u ON u.id = p.user_id
 WHERE p.hackathon_id = $1 AND p.team_id IS NOT NULL
@@ -543,10 +543,11 @@ ORDER BY p.registered_at, p.id
 `
 
 type TeamRosterRow struct {
-	TeamID    *string
-	UserID    string
-	UserName  *string
-	UserImage *string
+	TeamID     *string
+	UserID     string
+	UserName   *string
+	UserImage  *string
+	UserSchool *string
 }
 
 func (q *Queries) TeamRoster(ctx context.Context, hackathonID string) ([]TeamRosterRow, error) {
@@ -563,6 +564,7 @@ func (q *Queries) TeamRoster(ctx context.Context, hackathonID string) ([]TeamRos
 			&i.UserID,
 			&i.UserName,
 			&i.UserImage,
+			&i.UserSchool,
 		); err != nil {
 			return nil, err
 		}

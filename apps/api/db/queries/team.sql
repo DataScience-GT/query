@@ -94,7 +94,7 @@ WHERE t.hackathon_id = $1
 ORDER BY t.created_at DESC;
 
 -- name: TeamRoster :many
-SELECT p.team_id, p.user_id, u.name AS user_name, u.image AS user_image
+SELECT p.team_id, p.user_id, u.name AS user_name, u.image AS user_image, p.school AS user_school
 FROM hackathon_participant p
 JOIN "user" u ON u.id = p.user_id
 WHERE p.hackathon_id = $1 AND p.team_id IS NOT NULL
