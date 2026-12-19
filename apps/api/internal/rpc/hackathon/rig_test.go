@@ -93,7 +93,9 @@ func newRigEnv(t *testing.T, env map[string]string) *rig {
 	count := connect.WithInterceptors(connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
 			if req.Header().Get("x-count") != "" {
-				ctx, r.trips = testdb.CountQueries(ctx)
+				// The delay keeps List's two concurrent reads overlapping on a busy
+				// runner, where the goroutine can otherwise start after the first ends.
+				ctx, r.trips = testdb.CountQueriesWithDelay(ctx, 50*time.Millisecond)
 			}
 			return next(ctx, req)
 		}
