@@ -53,7 +53,7 @@ func (s *Service) UpdateParticipantStatus(ctx context.Context, req *connect.Requ
 		// Stamp the arrival the first time only: checking somebody in again must not
 		// move the time the attendees table shows.
 		if m.Status == "checked_in" && participant.CheckedInAt == nil {
-			at := now()
+			at := rpc.Now()
 			set.CheckedInAt = &at
 		}
 		updated, err := q.ParticipantSetStatus(ctx, set)
@@ -103,7 +103,7 @@ func (s *Service) BatchUpdateParticipantStatus(ctx context.Context, req *connect
 		// with a few unreviewed applicants still admits everybody else. It matters
 		// more here: "select all N matching" means one wrong click could promote
 		// every pending applicant to a state that lets them submit.
-		rows, err = q.BatchSetStatus(ctx, dbq.BatchSetStatusParams{Status: m.Status, Now: now(), Ids: m.ParticipantIds, HackathonID: m.HackathonId})
+		rows, err = q.BatchSetStatus(ctx, dbq.BatchSetStatusParams{Status: m.Status, Now: rpc.Now(), Ids: m.ParticipantIds, HackathonID: m.HackathonId})
 		if err != nil {
 			return err
 		}
@@ -125,16 +125,12 @@ func (s *Service) BatchUpdateParticipantStatus(ctx context.Context, req *connect
 	EvictParticipantCaches(rpc.CacheFrom(ctx), m.HackathonId, users)
 	return connect.NewResponse(&queryv1.HackathonAdminServiceBatchUpdateParticipantStatusResponse{
 		Success: true,
-		Updated: count(len(rows)),
+		Updated: rpc.N32(len(rows)),
 		// Anything not updated was either not in this hackathon or not accepted yet.
 		// Reported so a check-in run that quietly did less cannot pass for complete.
-		Skipped: count(len(m.ParticipantIds) - len(rows)),
+		Skipped: rpc.N32(len(m.ParticipantIds) - len(rows)),
 	}), nil
 }
-
-// count is a number of people as the int32 the contract counts in: a selection is
-// at most 2500.
-func count(n int) int32 { return int32(n) } //nolint:gosec // G115: far below int32.
 
 func pluck[T any](rows []T, id func(T) string) []string {
 	out := make([]string, len(rows))
@@ -214,7 +210,7 @@ func (s *Service) AcceptWave(ctx context.Context, req *connect.Request[queryv1.H
 			return nil
 		}
 		ids := pluck(picked, func(r dbq.WavePickRow) string { return r.ID })
-		if err := q.WaveAccept(ctx, dbq.WaveAcceptParams{Wave: wave, Now: now(), Ids: ids}); err != nil {
+		if err := q.WaveAccept(ctx, dbq.WaveAcceptParams{Wave: wave, Now: rpc.Now(), Ids: ids}); err != nil {
 			return err
 		}
 		// A linked Discord account is owed a sync, whatever this request reaches. A
@@ -242,7 +238,7 @@ func (s *Service) AcceptWave(ctx context.Context, req *connect.Request[queryv1.H
 	EvictParticipantCaches(rpc.CacheFrom(ctx), m.HackathonId, users)
 	return connect.NewResponse(&queryv1.HackathonAdminServiceAcceptWaveResponse{
 		Wave:           wave,
-		Accepted:       count(len(picked)),
+		Accepted:       rpc.N32(len(picked)),
 		ParticipantIds: pluck(picked, func(r dbq.WavePickRow) string { return r.ID }),
 		Message:        fmt.Sprintf("Wave %d: %d accepted. They are not emailed yet.", wave, len(picked)),
 	}), nil
@@ -274,7 +270,7 @@ func (s *Service) SendMassAcceptanceEmails(ctx context.Context, req *connect.Req
 	}
 	if len(people) == 0 {
 		return connect.NewResponse(&queryv1.HackathonAdminServiceSendMassAcceptanceEmailsResponse{
-			Success: true, Skipped: count(len(ids)),
+			Success: true, Skipped: rpc.N32(len(ids)),
 			Message: fmt.Sprintf("None of the %d id(s) are registered for this hackathon.", len(ids)),
 		}), nil
 	}
@@ -303,7 +299,7 @@ func (s *Service) SendMassAcceptanceEmails(ctx context.Context, req *connect.Req
 		// Repeated in SQL for a check-in that lands after the read above: submitting
 		// a project requires checked_in.
 		everyone := pluck(people, func(r dbq.MassRecipientsRow) string { return r.ID })
-		if err := q.MassAccept(ctx, dbq.MassAcceptParams{Now: now(), Ids: everyone, HackathonID: m.HackathonId}); err != nil {
+		if err := q.MassAccept(ctx, dbq.MassAcceptParams{Now: rpc.Now(), Ids: everyone, HackathonID: m.HackathonId}); err != nil {
 			return err
 		}
 		return domain.MarkRolesPending(ctx, tx, acceptUsers)
@@ -347,7 +343,7 @@ func (s *Service) SendMassAcceptanceEmails(ctx context.Context, req *connect.Req
 			// Stamped one row at a time, right after the send. A batch of hundreds can
 			// die partway (Cloud Run ends the request at 300 s), and this marker is what
 			// keeps a retry from mailing everyone twice.
-			at := now()
+			at := rpc.Now()
 			err = q.MassStampMailed(ctx, dbq.MassStampMailedParams{ID: p.ID, Now: &at})
 		}
 		switch {
@@ -400,13 +396,13 @@ func (s *Service) SendMassAcceptanceEmails(ctx context.Context, req *connect.Req
 	}
 	return connect.NewResponse(&queryv1.HackathonAdminServiceSendMassAcceptanceEmailsResponse{
 		Success:        true,
-		Approved:       count(len(toAccept)),
+		Approved:       rpc.N32(len(toAccept)),
 		Emailed:        emailed.Load(),
 		AlreadyEmailed: alreadyEmailed.Load(),
 		FailedEmails:   failed,
 		Limited:        limited.Load(),
-		NotEmailed:     count(notEmailed),
-		Skipped:        count(skipped),
+		NotEmailed:     rpc.N32(notEmailed),
+		Skipped:        rpc.N32(skipped),
 		Message:        message,
 	}), nil
 }

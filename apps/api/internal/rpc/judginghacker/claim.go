@@ -122,7 +122,7 @@ func (s *Service) ClaimByEmail(ctx context.Context, req *connect.Request[queryv1
 		if found && (!hasUser || !judging.SameEmail(listed, user.Email)) {
 			return rpc.Forbidden("That place is listed under a different email. Open the claim link an organizer sent to that address instead.")
 		}
-		claimed, err = judging.ClaimPlace(ctx, tx, judging.ClaimInput{HackathonID: m.HackathonId, MemberID: m.MemberId, UserID: caller, Now: now()})
+		claimed, err = judging.ClaimPlace(ctx, tx, judging.ClaimInput{HackathonID: m.HackathonId, MemberID: m.MemberId, UserID: caller, Now: rpc.Now()})
 		return err
 	})
 	if err != nil {
@@ -139,7 +139,7 @@ func (s *Service) PreviewClaim(ctx context.Context, req *connect.Request[queryv1
 	if err != nil {
 		return nil, err
 	}
-	at := now()
+	at := rpc.Now()
 	hackathon, err := judging.AssertHackathonExists(ctx, s.pool, m.HackathonId)
 	if err != nil {
 		return nil, err
@@ -150,13 +150,13 @@ func (s *Service) PreviewClaim(ctx context.Context, req *connect.Request[queryv1
 
 	link, err := dbq.New(s.pool).HackerClaimLinkPreview(ctx, dbq.HackerClaimLinkPreviewParams{Token: &token, HackathonID: m.HackathonId})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, badRequest(linkUnusable)
+		return nil, rpc.BadRequest(linkUnusable)
 	}
 	if err != nil {
 		return nil, err
 	}
 	if !judging.ClaimLinkUsable(judging.ClaimLink{Token: link.Token, ConsumedAt: link.ConsumedAt, ExpiresAt: link.ExpiresAt}, hackathon.EndDate, at) {
-		return nil, badRequest(linkUnusable)
+		return nil, rpc.BadRequest(linkUnusable)
 	}
 
 	roster, err := judging.LoadRoster(ctx, s.pool, link.EntryID)
@@ -203,7 +203,7 @@ func (s *Service) ClaimByToken(ctx context.Context, req *connect.Request[queryv1
 	if err != nil {
 		return nil, err
 	}
-	at := now()
+	at := rpc.Now()
 	hackathon, err := judging.AssertHackathonExists(ctx, s.pool, m.HackathonId)
 	if err != nil {
 		return nil, err
@@ -219,13 +219,13 @@ func (s *Service) ClaimByToken(ctx context.Context, req *connect.Request[queryv1
 		}
 		link, err := dbq.New(tx).HackerClaimLinkByToken(ctx, dbq.HackerClaimLinkByTokenParams{Token: &token, HackathonID: m.HackathonId})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return badRequest(linkUnusable)
+			return rpc.BadRequest(linkUnusable)
 		}
 		if err != nil {
 			return err
 		}
 		if !judging.ClaimLinkUsable(judging.ClaimLink{Token: link.Token, ConsumedAt: link.ConsumedAt, ExpiresAt: link.ExpiresAt}, hackathon.EndDate, at) {
-			return badRequest(linkUnusable)
+			return rpc.BadRequest(linkUnusable)
 		}
 		claimed, err = judging.ClaimPlace(ctx, tx, judging.ClaimInput{HackathonID: m.HackathonId, MemberID: link.MemberID, UserID: caller, Now: at})
 		return err
@@ -254,7 +254,7 @@ func (s *Service) Invite(ctx context.Context, req *connect.Request[queryv1.Judgi
 	m, caller := req.Msg, userID(ctx)
 	email := strings.ToLower(jstext.Trim(m.Email))
 	var bad []rpc.Violation
-	if !emailPattern.MatchString(email) {
+	if !rpc.EmailPattern.MatchString(email) {
 		bad = append(bad, rpc.Violation{Field: "email", Message: "Enter a valid email."})
 	}
 	if len(email) > 255 {
@@ -274,9 +274,9 @@ func (s *Service) Invite(ctx context.Context, req *connect.Request[queryv1.Judgi
 	if err != nil {
 		return nil, err
 	}
-	at := now()
+	at := rpc.Now()
 	if !hackathon.EndDate.After(at) {
-		return nil, preconditionFailed("The event has ended, so teams can no longer change.")
+		return nil, rpc.PreconditionFailed("The event has ended, so teams can no longer change.")
 	}
 
 	var reserved struct {
@@ -289,7 +289,7 @@ func (s *Service) Invite(ctx context.Context, req *connect.Request[queryv1.Judgi
 			return err
 		}
 		if config.EmergencyMode {
-			return preconditionFailed("Team changes are paused while organizers run judging from the posted list. Ask at the help desk.")
+			return rpc.PreconditionFailed("Team changes are paused while organizers run judging from the posted list. Ask at the help desk.")
 		}
 		if err := judging.RequireCheckedIn(ctx, tx, m.HackathonId, caller); err != nil {
 			return err
@@ -404,7 +404,7 @@ func (s *Service) Invite(ctx context.Context, req *connect.Request[queryv1.Judgi
 		ClaimURL: s.claimURL(m.HackathonId, reserved.token), InvitedBy: invitedBy,
 	}))
 	if err == nil {
-		err = dbq.New(s.pool).HackerClaimLinkSent(sendCtx, dbq.HackerClaimLinkSentParams{MemberID: reserved.memberID, Now: now()})
+		err = dbq.New(s.pool).HackerClaimLinkSent(sendCtx, dbq.HackerClaimLinkSentParams{MemberID: reserved.memberID, Now: rpc.Now()})
 	}
 	if err != nil {
 		// Deliberate server-side logging: the only record of the failed send.

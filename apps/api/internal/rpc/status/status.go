@@ -9,7 +9,7 @@ import (
 
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
-	"github.com/DataScience-GT/query/apps/api/internal/jstime"
+	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 	domain "github.com/DataScience-GT/query/apps/api/internal/status"
 )
 
@@ -24,11 +24,11 @@ func New(db dbq.DBTX) *Service { return &Service{r: domain.NewReader(db)} }
 func (s *Service) Summary(ctx context.Context, _ *connect.Request[queryv1.StatusServiceSummaryRequest]) (*connect.Response[queryv1.StatusServiceSummaryResponse], error) {
 	sum := s.r.Summary(ctx)
 	res := &queryv1.StatusServiceSummaryResponse{
-		GeneratedAt: timestamppb.New(jstime.Millis(sum.GeneratedAt)),
+		GeneratedAt: rpc.TS(sum.GeneratedAt),
 		Live: &queryv1.StatusServiceLive{
 			DbOk:      sum.Live.DBOK,
 			DbMs:      sum.Live.DBMs,
-			CheckedAt: timestamppb.New(jstime.Millis(sum.Live.CheckedAt)),
+			CheckedAt: rpc.TS(sum.Live.CheckedAt),
 		},
 		HistoryOk: sum.HistoryOK,
 		Hours:     make([]*queryv1.StatusServiceBucket, len(sum.Hours)),

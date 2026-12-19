@@ -19,7 +19,6 @@ import (
 	"unicode/utf8"
 
 	"golang.org/x/text/cases"
-	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
 
 	"github.com/DataScience-GT/query/apps/api/internal/jstext"
@@ -46,33 +45,9 @@ func isASCII(s string) bool {
 	return true
 }
 
-// isSpace is what JavaScript's \s and trim() call white space: not unicode.IsSpace,
-// which keeps U+FEFF out and lets U+0085 in.
-func isSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF:
-		return true
-	}
-	return 0x2000 <= r && r <= 0x200A
-}
-
-// utf16Len is s.length: UTF-16 code units, so an emoji counts two.
-func utf16Len(s string) int {
-	n := utf8.RuneCountInString(s)
-	for _, r := range s {
-		if r >= 0x10000 {
-			n++
-		}
-	}
-	return n
-}
-
-// localeComparer is a.localeCompare(b), the order the judging pages sort labels
-// in, as -1, 0 or 1. The collator is not safe to share between goroutines, so each
-// caller builds its own.
-func localeComparer() func(a, b string) int { return collate.New(language.Und).CompareString }
-
-func sortLocale(labels []string) { slices.SortStableFunc(labels, localeComparer()) }
+// sortLocale orders labels as a.localeCompare(b) does, the order the judging pages
+// sort them in.
+func sortLocale(labels []string) { slices.SortStableFunc(labels, jstext.LocaleCompare) }
 
 var decimal = regexp.MustCompile(`^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$`)
 

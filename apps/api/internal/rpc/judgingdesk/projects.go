@@ -83,13 +83,13 @@ func (s *Service) Projects(ctx context.Context, req *connect.Request[queryv1.Jud
 		return nil, err
 	}
 	search := jstext.Trim(m.GetSearch())
-	if utf16Len(search) > 100 {
+	if jstext.UTF16Len(search) > 100 {
 		return nil, rpc.Invalid(rpc.Violation{Field: "search", Message: "value length must be at most 100 characters"})
 	}
 	// Left out, a judge's judged projects are hidden and only their room's are listed.
 	hideJudged, inMyRoomOnly, sortByTitle := m.HideJudged == nil || *m.HideJudged, m.InMyRoomOnly == nil || *m.InMyRoomOnly, m.GetSort() == "title"
 
-	at := now()
+	at := rpc.Now()
 	if err := grade.ReconcileDueDrafts(ctx, s.db, hackathonID, at); err != nil {
 		return nil, err
 	}
@@ -137,7 +137,7 @@ func (s *Service) Projects(ctx context.Context, req *connect.Request[queryv1.Jud
 	res := &queryv1.JudgingDeskServiceProjectsResponse{
 		Challenge:  &queryv1.JudgingDeskServiceChallenge{Id: challenge.ID, Label: challenge.Label, Mode: mode},
 		RoomFilter: roomFilter,
-		ServerNow:  ts(now()),
+		ServerNow:  rpc.TS(rpc.Now()),
 	}
 	if len(entries) == 0 {
 		return connect.NewResponse(res), nil
@@ -200,7 +200,7 @@ func (s *Service) Projects(ctx context.Context, req *connect.Request[queryv1.Jud
 
 	// A scheduled challenge's presentation assigned to another judge is kept for
 	// them until its takeover time. Never says which judge.
-	at = now()
+	at = rpc.Now()
 	timed := hasSchedule && mode == judging.ModeScheduled
 	reserved, isReserved := map[string]*time.Time{}, map[string]bool{}
 	if timed {
@@ -249,7 +249,7 @@ func (s *Service) Projects(ctx context.Context, req *connect.Request[queryv1.Jud
 			startsAt = &p.StartsAt
 			item.Presentation = &queryv1.JudgingDeskServicePresentation{
 				Id: p.ID, RoomId: p.RoomID, RoomName: p.RoomName, BuildingName: p.BuildingName,
-				StartsAt: ts(p.StartsAt), DeadlineAt: ts(p.DeadlineAt), EndsAt: ts(p.EndsAt),
+				StartsAt: rpc.TS(p.StartsAt), DeadlineAt: rpc.TS(p.DeadlineAt), EndsAt: rpc.TS(p.EndsAt),
 			}
 			item.AssignedToYou = timed && p.AssignedJudgeID != nil && *p.AssignedJudgeID == judge.JudgeID
 		}
@@ -258,7 +258,7 @@ func (s *Service) Projects(ctx context.Context, req *connect.Request[queryv1.Jud
 		}
 		// When a reserved project opens to this judge.
 		if states[entry.ID] == grade.StateReserved {
-			item.ReservedUntil = tsOpt(reserved[entry.ID])
+			item.ReservedUntil = rpc.TSPtr(reserved[entry.ID])
 		}
 		projects = append(projects, listed{item, startsAt, states[entry.ID]})
 	}
@@ -278,7 +278,6 @@ func (s *Service) Projects(ctx context.Context, req *connect.Request[queryv1.Jud
 			queued[id] = place
 		}
 	}
-	collator := newCollator()
 	slices.SortStableFunc(projects, func(a, b listed) int {
 		if c := standing(a.state) - standing(b.state); c != 0 {
 			return c
@@ -310,7 +309,7 @@ func (s *Service) Projects(ctx context.Context, req *connect.Request[queryv1.Jud
 				return 1
 			}
 		}
-		return collator.CompareString(a.item.Title, b.item.Title)
+		return jstext.LocaleCompare(a.item.Title, b.item.Title)
 	})
 	for _, p := range projects {
 		res.Projects = append(res.Projects, p.item)
@@ -328,15 +327,15 @@ func (s *Service) Itinerary(ctx context.Context, req *connect.Request[queryv1.Ju
 	if err != nil {
 		return nil, err
 	}
-	if err := grade.ReconcileDueDrafts(ctx, s.db, hackathonID, now()); err != nil {
+	if err := grade.ReconcileDueDrafts(ctx, s.db, hackathonID, rpc.Now()); err != nil {
 		return nil, err
 	}
 	if s.rebalance != nil {
-		s.rebalance(ctx, hackathonID, now())
+		s.rebalance(ctx, hackathonID, rpc.Now())
 	}
 
-	at := now()
-	res := &queryv1.JudgingDeskServiceItineraryResponse{ServerNow: ts(at)}
+	at := rpc.Now()
+	res := &queryv1.JudgingDeskServiceItineraryResponse{ServerNow: rpc.TS(at)}
 	q := dbq.New(s.db)
 	schedule, err := q.GradeSchedule(ctx, hackathonID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -398,7 +397,7 @@ func (s *Service) Itinerary(ctx context.Context, req *connect.Request[queryv1.Ju
 		res.Presentations = append(res.Presentations, &queryv1.JudgingDeskServiceItineraryItem{
 			Id: row.ID, EntryId: row.EntryID, ChallengeId: row.ChallengeID, Title: row.Title,
 			RoomId: row.RoomID, RoomName: row.RoomName, RoomKind: row.RoomKind, BuildingName: row.BuildingName,
-			StartsAt: ts(row.StartsAt), DeadlineAt: ts(row.DeadlineAt), ChallengeLabel: labels[row.ChallengeID],
+			StartsAt: rpc.TS(row.StartsAt), DeadlineAt: rpc.TS(row.DeadlineAt), ChallengeLabel: labels[row.ChallengeID],
 			// Graded by anyone: nothing is left to do for it.
 			Graded: len(graders) > 0,
 			// Another judge started it after the takeover time.

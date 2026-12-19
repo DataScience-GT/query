@@ -5,15 +5,12 @@ package admin
 import (
 	"context"
 	"errors"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
-	"unicode/utf16"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/DataScience-GT/query/apps/api/internal/audit"
 	"github.com/DataScience-GT/query/apps/api/internal/auth"
@@ -55,34 +52,6 @@ const (
 // staffListKey is the cache key of List, which every change to a role forgets. The
 // admin: namespace the writes sweep does not reach it.
 const staffListKey = "admins:list"
-
-func badRequest(message string) *connect.Error {
-	return rpc.Refuse(connect.CodeInvalidArgument, message)
-}
-
-func ts(t time.Time) *timestamppb.Timestamp { return timestamppb.New(jstime.Millis(t)) }
-
-func tsOpt(t *time.Time) *timestamppb.Timestamp {
-	if t == nil {
-		return nil
-	}
-	return ts(*t)
-}
-
-// timePtr is an instant a request names, as a JavaScript Date held it.
-func timePtr(t *timestamppb.Timestamp) *time.Time {
-	if t == nil {
-		return nil
-	}
-	m := jstime.Millis(t.AsTime())
-	return &m
-}
-
-func now() time.Time { return jstime.Millis(time.Now()) }
-
-// count is a head count as the contract carries it. A club has far fewer than 2^31
-// of anything.
-func count[N int | int64](n N) int32 { return int32(n) } //nolint:gosec // G115: see above.
 
 // mayManage is nil when a caller holding role may make a change that sets the
 // given roles, and names permissions or not. Roles are a super admin's to give,
@@ -190,11 +159,11 @@ func (s *Service) HackathonLive(ctx context.Context, _ *connect.Request[queryv1.
 		for i, e := range live {
 			participants := make(map[string]int32, len(e.Participants))
 			for status, n := range e.Participants {
-				participants[status] = count(n)
+				participants[status] = rpc.N32(n)
 			}
 			out.Items[i] = &queryv1.AdminServiceLiveHackathon{
-				Edition: e.Edition, Phase: e.Phase, JudgingActive: e.JudgingActive, Projects: count(e.Projects),
-				CheckinsToday: count(e.CheckinsToday), JudgingProjects: count(e.JudgingProjects), Votes: count(e.Votes),
+				Edition: e.Edition, Phase: e.Phase, JudgingActive: e.JudgingActive, Projects: rpc.N32(e.Projects),
+				CheckinsToday: rpc.N32(e.CheckinsToday), JudgingProjects: rpc.N32(e.JudgingProjects), Votes: rpc.N32(e.Votes),
 				Participants: participants,
 			}
 		}
@@ -242,7 +211,7 @@ func growth(rows []dbq.AdminGrowthMembersRow, now time.Time) *queryv1.AdminServi
 	var priorMembers, priorBootcamp int32
 	termCounts := map[string]int32{}
 	var terms []string
-	totals := &queryv1.AdminServiceGrowthTotals{Members: count(len(rows)), CurrentTerm: membership.CurrentTerm(now)}
+	totals := &queryv1.AdminServiceGrowthTotals{Members: rpc.N32(len(rows)), CurrentTerm: membership.CurrentTerm(now)}
 	for _, row := range rows {
 		key := row.CreatedAt.UTC().Format("2006-01")
 		if key < first {
@@ -302,7 +271,7 @@ func (s *Service) List(ctx context.Context, _ *connect.Request[queryv1.AdminServ
 		for i, r := range rows {
 			out.Items[i] = &queryv1.AdminServiceListedAdmin{
 				Id: r.ID, UserId: r.UserID, Role: r.Role, Permissions: r.Permissions, IsActive: r.IsActive,
-				ExpiresAt: tsOpt(r.ExpiresAt), CreatedAt: ts(r.CreatedAt), UpdatedAt: ts(r.UpdatedAt),
+				ExpiresAt: rpc.TSPtr(r.ExpiresAt), CreatedAt: rpc.TS(r.CreatedAt), UpdatedAt: rpc.TS(r.UpdatedAt),
 				User: &queryv1.AdminServiceUser{Id: r.UserID, Name: r.PersonName, Email: r.PersonEmail, Image: r.PersonImage},
 			}
 		}
@@ -314,26 +283,15 @@ func (s *Service) List(ctx context.Context, _ *connect.Request[queryv1.AdminServ
 	return connect.NewResponse(res), nil
 }
 
-// emailPattern is zod's email pattern, which is stricter than the HTML one.
-var emailPattern = regexp.MustCompile(`^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$`)
-
-func utf16Len(s string) int {
-	n := 0
-	for _, r := range s {
-		n += utf16.RuneLen(r)
-	}
-	return n
-}
-
 // checkEmail is an address trimmed, as zod trimmed before it checked, and what was
 // wrong with it.
 func checkEmail(raw string) (string, []rpc.Violation) {
 	email := jstext.Trim(raw)
 	var bad []rpc.Violation
-	if !emailPattern.MatchString(email) {
+	if !rpc.EmailPattern.MatchString(email) {
 		bad = append(bad, rpc.Violation{Field: "email", Message: "Invalid email address"})
 	}
-	if utf16Len(email) > 255 {
+	if jstext.UTF16Len(email) > 255 {
 		bad = append(bad, rpc.Violation{Field: "email", Message: "Too big: expected string to have <=255 characters"})
 	}
 	return email, bad
@@ -366,7 +324,7 @@ func (s *Service) FindUserByEmail(ctx context.Context, req *connect.Request[quer
 	found := &queryv1.AdminServiceFoundUser{Id: user.ID, Name: user.Name, Email: user.Email, Image: user.Image}
 	existing, err := q.AdminRoleOfUser(ctx, user.ID)
 	if err == nil {
-		found.ExistingRole = &queryv1.AdminServiceExistingRole{Id: existing.ID, Role: existing.Role, IsActive: existing.IsActive, ExpiresAt: tsOpt(existing.ExpiresAt)}
+		found.ExistingRole = &queryv1.AdminServiceExistingRole{Id: existing.ID, Role: existing.Role, IsActive: existing.IsActive, ExpiresAt: rpc.TSPtr(existing.ExpiresAt)}
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
@@ -389,21 +347,21 @@ func (s *Service) Create(ctx context.Context, req *connect.Request[queryv1.Admin
 		return nil, rpc.NotFound("User not found")
 	}
 	if checks.AlreadyAdmin {
-		return nil, badRequest("User is already an admin")
+		return nil, rpc.BadRequest("User is already an admin")
 	}
 	// The column holds an empty array for a row that was given no permissions.
 	permissions := permissionsOf(m.Permissions)
 	if permissions == nil {
 		permissions = []string{}
 	}
-	row, err := q.AdminInsert(ctx, dbq.AdminInsertParams{UserID: m.UserId, Role: m.Role, Permissions: permissions, ExpiresAt: timePtr(m.ExpiresAt)})
+	row, err := q.AdminInsert(ctx, dbq.AdminInsertParams{UserID: m.UserId, Role: m.Role, Permissions: permissions, ExpiresAt: rpc.TimePtr(m.ExpiresAt)})
 	if err != nil {
 		return nil, err
 	}
 	s.settle(ctx, m.UserId, row.Role == "volunteer", audit.Entry{Action: "admin.create", Metadata: map[string]any{"role": m.Role, "grantedBy": caller}})
 	return connect.NewResponse(&queryv1.AdminServiceCreateResponse{
 		Id: row.ID, UserId: row.UserID, Role: row.Role, Permissions: row.Permissions, IsActive: row.IsActive,
-		ExpiresAt: tsOpt(row.ExpiresAt), CreatedAt: ts(row.CreatedAt), UpdatedAt: ts(row.UpdatedAt),
+		ExpiresAt: rpc.TSPtr(row.ExpiresAt), CreatedAt: rpc.TS(row.CreatedAt), UpdatedAt: rpc.TS(row.UpdatedAt),
 	}), nil
 }
 
@@ -444,10 +402,10 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[queryv1.Admin
 	}
 	own := target.UserID == c.ID
 	if own && m.IsActive != nil && !*m.IsActive {
-		return nil, badRequest("Cannot deactivate your own admin account")
+		return nil, rpc.BadRequest("Cannot deactivate your own admin account")
 	}
 	if own && m.Role != nil && *m.Role != target.Role {
-		return nil, badRequest("Cannot change your own role. Ask another super admin to do it.")
+		return nil, rpc.BadRequest("Cannot change your own role. Ask another super admin to do it.")
 	}
 
 	// Only a super admin can hand the role back out, so losing the last one locks
@@ -463,14 +421,14 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[queryv1.Admin
 			return nil, err
 		}
 		if !slices.ContainsFunc(superAdmins, func(other dbq.Admin) bool { return other.ID != target.ID && !auth.Expired(&other, at) }) {
-			return nil, badRequest("Cannot remove the last super admin")
+			return nil, rpc.BadRequest("Cannot remove the last super admin")
 		}
 	}
 
 	onlyVolunteer := c.Admin.Role != "super_admin"
 	updated, err := q.AdminUpdate(ctx, dbq.AdminUpdateParams{
 		ID: m.AdminId, OnlyVolunteer: onlyVolunteer, Role: m.Role, Permissions: permissionsOf(m.Permissions), IsActive: m.IsActive,
-		ClearExpiresAt: m.ClearExpiresAt, ExpiresAt: timePtr(m.ExpiresAt), UpdatedAt: now(),
+		ClearExpiresAt: m.ClearExpiresAt, ExpiresAt: rpc.TimePtr(m.ExpiresAt), UpdatedAt: rpc.Now(),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, s.refusedWrite(ctx, m.AdminId, onlyVolunteer)
@@ -485,7 +443,7 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[queryv1.Admin
 	})
 	return connect.NewResponse(&queryv1.AdminServiceUpdateResponse{
 		Id: updated.ID, UserId: updated.UserID, Role: updated.Role, Permissions: updated.Permissions, IsActive: updated.IsActive,
-		ExpiresAt: tsOpt(updated.ExpiresAt), CreatedAt: ts(updated.CreatedAt), UpdatedAt: ts(updated.UpdatedAt),
+		ExpiresAt: rpc.TSPtr(updated.ExpiresAt), CreatedAt: rpc.TS(updated.CreatedAt), UpdatedAt: rpc.TS(updated.UpdatedAt),
 	}), nil
 }
 
@@ -504,7 +462,7 @@ func (s *Service) Remove(ctx context.Context, req *connect.Request[queryv1.Admin
 		return nil, err
 	}
 	if target.UserID == c.ID {
-		return nil, badRequest("Cannot remove your own admin account")
+		return nil, rpc.BadRequest("Cannot remove your own admin account")
 	}
 	onlyVolunteer := c.Admin.Role != "super_admin"
 	n, err := q.AdminDelete(ctx, dbq.AdminDeleteParams{ID: target.ID, OnlyVolunteer: onlyVolunteer})

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"unicode/utf16"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -16,6 +15,7 @@ import (
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/jstext"
 	domain "github.com/DataScience-GT/query/apps/api/internal/points"
+	"github.com/DataScience-GT/query/apps/api/internal/ptr"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/initiative"
 )
@@ -27,13 +27,13 @@ const (
 )
 
 func staleItem(name string) *connect.Error {
-	return conflict(fmt.Sprintf("Someone changed %s since you opened it. Reload to see their changes, then edit again.", name))
+	return rpc.Conflict(fmt.Sprintf("Someone changed %s since you opened it. Reload to see their changes, then edit again.", name))
 }
 
 // itemName is an item's name, trimmed, which has to be 1 to 120 characters.
 func itemName(form *initiative.Form, value string) string {
 	value = jstext.Trim(value)
-	switch n := len(utf16.Encode([]rune(value))); {
+	switch n := jstext.UTF16Len(value); {
 	case n < 1:
 		form.Violate("name", "Give the item a name")
 	case n > 120:
@@ -72,7 +72,7 @@ func (s *Service) StoreUpdateSettings(ctx context.Context, req *connect.Request[
 	}
 	updated, err := dbq.New(s.db).PointsUpdateStoreSettings(ctx, dbq.PointsUpdateStoreSettingsParams{
 		ID: m.HackathonId, CatalogVisible: m.CatalogVisible, Open: m.Open,
-		SetLocation: m.Location != nil, Location: blankIsNil(location), UpdatedAt: now(),
+		SetLocation: m.Location != nil, Location: ptr.NilIfEmpty(location), UpdatedAt: rpc.Now(),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, rpc.NotFound(hackathonNotFound)
@@ -95,7 +95,7 @@ func itemMessage(i dbq.HackathonStoreItem) *queryv1.PointsServiceStoreItem {
 	return &queryv1.PointsServiceStoreItem{
 		Id: i.ID, HackathonId: i.HackathonID, Name: i.Name, Description: i.Description, Price: i.Price, Stock: i.Stock,
 		SoldOut: i.SoldOut, Archived: i.Archived, DisplayOrder: i.DisplayOrder, Revision: i.Revision,
-		CreatedAt: ts(i.CreatedAt), UpdatedAt: ts(i.UpdatedAt),
+		CreatedAt: rpc.TS(i.CreatedAt), UpdatedAt: rpc.TS(i.UpdatedAt),
 	}
 }
 
@@ -137,7 +137,7 @@ func (s *Service) StoreCreateItem(ctx context.Context, req *connect.Request[quer
 		displayOrder = *m.DisplayOrder
 	}
 	i, err := q.PointsInsertStoreItem(ctx, dbq.PointsInsertStoreItemParams{
-		HackathonID: m.HackathonId, Name: name, Description: blankIsNil(description), Price: m.Price, Stock: m.Stock,
+		HackathonID: m.HackathonId, Name: name, Description: ptr.NilIfEmpty(description), Price: m.Price, Stock: m.Stock,
 		// The switch means nothing while stock is counted.
 		SoldOut: m.Stock == nil && m.SoldOut, DisplayOrder: displayOrder,
 	})
@@ -147,7 +147,7 @@ func (s *Service) StoreCreateItem(ctx context.Context, req *connect.Request[quer
 	return connect.NewResponse(&queryv1.PointsServiceStoreCreateItemResponse{
 		Id: i.ID, HackathonId: i.HackathonID, Name: i.Name, Description: i.Description, Price: i.Price, Stock: i.Stock,
 		SoldOut: i.SoldOut, Archived: i.Archived, DisplayOrder: i.DisplayOrder, Revision: i.Revision,
-		CreatedAt: ts(i.CreatedAt), UpdatedAt: ts(i.UpdatedAt),
+		CreatedAt: rpc.TS(i.CreatedAt), UpdatedAt: rpc.TS(i.UpdatedAt),
 	}), nil
 }
 
@@ -190,8 +190,8 @@ func (s *Service) StoreUpdateItem(ctx context.Context, req *connect.Request[quer
 		soldOut = *m.SoldOut
 	}
 	i, err := q.PointsUpdateStoreItem(ctx, dbq.PointsUpdateStoreItemParams{
-		ID: current.ID, Revision: m.Revision, Name: name, SetDescription: m.Description != nil, Description: blankIsNil(description),
-		Price: m.Price, Stock: stock, SoldOut: stock == nil && soldOut, Archived: m.Archived, DisplayOrder: m.DisplayOrder, UpdatedAt: now(),
+		ID: current.ID, Revision: m.Revision, Name: name, SetDescription: m.Description != nil, Description: ptr.NilIfEmpty(description),
+		Price: m.Price, Stock: stock, SoldOut: stock == nil && soldOut, Archived: m.Archived, DisplayOrder: m.DisplayOrder, UpdatedAt: rpc.Now(),
 	})
 	// Someone saved, or something sold, between the read and the write.
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -203,7 +203,7 @@ func (s *Service) StoreUpdateItem(ctx context.Context, req *connect.Request[quer
 	return connect.NewResponse(&queryv1.PointsServiceStoreUpdateItemResponse{
 		Id: i.ID, HackathonId: i.HackathonID, Name: i.Name, Description: i.Description, Price: i.Price, Stock: i.Stock,
 		SoldOut: i.SoldOut, Archived: i.Archived, DisplayOrder: i.DisplayOrder, Revision: i.Revision,
-		CreatedAt: ts(i.CreatedAt), UpdatedAt: ts(i.UpdatedAt),
+		CreatedAt: rpc.TS(i.CreatedAt), UpdatedAt: rpc.TS(i.UpdatedAt),
 	}), nil
 }
 
@@ -231,7 +231,7 @@ func (s *Service) StoreDeleteItem(ctx context.Context, req *connect.Request[quer
 			if sold == 1 {
 				plural = ""
 			}
-			return conflict(fmt.Sprintf("%s is on %d purchase%s. Archive it instead; that takes it out of the catalog and keeps its history.", locked.Name, sold, plural))
+			return rpc.Conflict(fmt.Sprintf("%s is on %d purchase%s. Archive it instead; that takes it out of the catalog and keeps its history.", locked.Name, sold, plural))
 		}
 		item = locked
 		return q.PointsDeleteStoreItem(ctx, locked.ID)
@@ -311,7 +311,7 @@ func purchaseMessage(p dbq.HackathonStorePurchase) *queryv1.PointsServicePurchas
 	return &queryv1.PointsServicePurchase{
 		Id: p.ID, HackathonId: p.HackathonID, ParticipantId: p.ParticipantID, ParticipantName: p.ParticipantName,
 		ItemId: p.ItemID, ItemName: p.ItemName, UnitPrice: p.UnitPrice, Quantity: p.Quantity, Total: p.Total,
-		StockTracked: p.StockTracked, ActorId: p.ActorID, CreatedAt: ts(p.CreatedAt), VoidedAt: tsOpt(p.VoidedAt),
+		StockTracked: p.StockTracked, ActorId: p.ActorID, CreatedAt: rpc.TS(p.CreatedAt), VoidedAt: rpc.TSPtr(p.VoidedAt),
 		VoidedById: p.VoidedByID, VoidReason: p.VoidReason, Restocked: p.Restocked,
 	}
 }
@@ -345,7 +345,7 @@ func (s *Service) StorePurchase(ctx context.Context, req *connect.Request[queryv
 			same := existing.HackathonID == m.HackathonId && existing.ParticipantID != nil && *existing.ParticipantID == m.ParticipantId &&
 				existing.ItemID != nil && *existing.ItemID == m.ItemId && existing.Quantity == m.Quantity && existing.UnitPrice == m.UnitPrice
 			if !same {
-				return conflict(saleIDReused)
+				return rpc.Conflict(saleIDReused)
 			}
 			balance, err := domain.ReadBalance(ctx, tx, buyer.ID)
 			if err != nil {
@@ -360,7 +360,7 @@ func (s *Service) StorePurchase(ctx context.Context, req *connect.Request[queryv
 
 		name := fullName(buyer.FirstName, buyer.LastName, buyer.AccountName, buyer.Email)
 		if buyer.RegistrationStatus != "checked_in" {
-			return preconditionFailed(fmt.Sprintf("%s has not checked in at the registration desk, so they cannot spend points yet.", name))
+			return rpc.PreconditionFailed(fmt.Sprintf("%s has not checked in at the registration desk, so they cannot spend points yet.", name))
 		}
 
 		item, err := q.PointsItemForUpdate(ctx, dbq.PointsItemForUpdateParams{ID: m.ItemId, HackathonID: m.HackathonId})
@@ -371,13 +371,13 @@ func (s *Service) StorePurchase(ctx context.Context, req *connect.Request[queryv
 			return rpc.NotFound("That item is no longer in the store. Reload the catalog.")
 		}
 		if item.Price != m.UnitPrice {
-			return conflict(fmt.Sprintf("%s now costs %d points. Check the new total with the buyer and try again.", item.Name, item.Price))
+			return rpc.Conflict(fmt.Sprintf("%s now costs %d points. Check the new total with the buyer and try again.", item.Name, item.Price))
 		}
 		if !domain.CanSupply(domain.Stocked{Stock: item.Stock, SoldOut: item.SoldOut}, m.Quantity) {
 			if item.Stock == nil || *item.Stock == 0 {
-				return preconditionFailed(item.Name + " is sold out.")
+				return rpc.PreconditionFailed(item.Name + " is sold out.")
 			}
-			return preconditionFailed(fmt.Sprintf("Only %d %s left.", *item.Stock, item.Name))
+			return rpc.PreconditionFailed(fmt.Sprintf("Only %d %s left.", *item.Stock, item.Name))
 		}
 
 		total := item.Price * m.Quantity
@@ -386,7 +386,7 @@ func (s *Service) StorePurchase(ctx context.Context, req *connect.Request[queryv
 			return err
 		}
 		if total > balance.Available {
-			return preconditionFailed(fmt.Sprintf("%s has %d points to spend; this costs %d.", name, balance.Available, total))
+			return rpc.PreconditionFailed(fmt.Sprintf("%s has %d points to spend; this costs %d.", name, balance.Available, total))
 		}
 
 		purchase, err := q.PointsInsertPurchase(ctx, dbq.PointsInsertPurchaseParams{
@@ -397,7 +397,7 @@ func (s *Service) StorePurchase(ctx context.Context, req *connect.Request[queryv
 			return err
 		}
 		if item.Stock != nil {
-			if err := q.PointsSetStock(ctx, dbq.PointsSetStockParams{ID: item.ID, Stock: *item.Stock - m.Quantity, UpdatedAt: now()}); err != nil {
+			if err := q.PointsSetStock(ctx, dbq.PointsSetStockParams{ID: item.ID, Stock: *item.Stock - m.Quantity, UpdatedAt: rpc.Now()}); err != nil {
 				return err
 			}
 		}
@@ -411,7 +411,7 @@ func (s *Service) StorePurchase(ctx context.Context, req *connect.Request[queryv
 	// The same id sent for a different buyer: their locks do not collide, so the
 	// primary key is what catches it.
 	if db.IsUniqueViolation(err) {
-		return nil, conflict(saleIDReused)
+		return nil, rpc.Conflict(saleIDReused)
 	}
 	if err != nil {
 		return nil, err
@@ -457,15 +457,15 @@ func (s *Service) StoreVoidPurchase(ctx context.Context, req *connect.Request[qu
 				found = err == nil
 			}
 			if !purchase.StockTracked || !found || item.Stock == nil {
-				return preconditionFailed("This sale cannot go back on the shelf count: stock was not being counted when it was sold, or is not now. Void it without restocking.")
+				return rpc.PreconditionFailed("This sale cannot go back on the shelf count: stock was not being counted when it was sold, or is not now. Void it without restocking.")
 			}
-			if err := q.PointsSetStock(ctx, dbq.PointsSetStockParams{ID: item.ID, Stock: *item.Stock + purchase.Quantity, UpdatedAt: now()}); err != nil {
+			if err := q.PointsSetStock(ctx, dbq.PointsSetStockParams{ID: item.ID, Stock: *item.Stock + purchase.Quantity, UpdatedAt: rpc.Now()}); err != nil {
 				return err
 			}
 		}
 
 		purchase, err = q.PointsVoidPurchase(ctx, dbq.PointsVoidPurchaseParams{
-			ID: purchase.ID, VoidedAt: now(), VoidedByID: &actor, VoidReason: &reason, Restocked: m.Restock,
+			ID: purchase.ID, VoidedAt: rpc.Now(), VoidedByID: &actor, VoidReason: &reason, Restocked: m.Restock,
 		})
 		changed = true
 		return err
@@ -509,8 +509,8 @@ func (s *Service) StorePurchases(ctx context.Context, req *connect.Request[query
 	for i, r := range rows {
 		sales[i] = &queryv1.PointsServiceSale{
 			Id: r.ID, ParticipantId: r.ParticipantID, ParticipantName: r.ParticipantName, ItemId: r.ItemID, ItemName: r.ItemName,
-			UnitPrice: r.UnitPrice, Quantity: r.Quantity, Total: r.Total, StockTracked: r.StockTracked, CreatedAt: ts(r.CreatedAt),
-			VoidedAt: tsOpt(r.VoidedAt), VoidReason: r.VoidReason, Restocked: r.Restocked, ActorName: r.ActorName,
+			UnitPrice: r.UnitPrice, Quantity: r.Quantity, Total: r.Total, StockTracked: r.StockTracked, CreatedAt: rpc.TS(r.CreatedAt),
+			VoidedAt: rpc.TSPtr(r.VoidedAt), VoidReason: r.VoidReason, Restocked: r.Restocked, ActorName: r.ActorName,
 			CanRestock: r.VoidedAt == nil && r.StockTracked && r.ItemStock != nil,
 		}
 	}

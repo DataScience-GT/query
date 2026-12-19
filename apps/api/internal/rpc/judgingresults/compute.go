@@ -38,7 +38,7 @@ func (s *Service) Compute(ctx context.Context, req *connect.Request[queryv1.Judg
 			return err
 		}
 		if published > 0 {
-			return preconditionFailed("Results are published. Unpublish them first, then compute again and republish.")
+			return rpc.PreconditionFailed("Results are published. Unpublish them first, then compute again and republish.")
 		}
 
 		// Judges still score a team an organiser pulled from prizes, so its evaluations
@@ -108,7 +108,7 @@ func (s *Service) Compute(ctx context.Context, req *connect.Request[queryv1.Judg
 
 	s.record(ctx, "judging.results.compute", id, "", map[string]any{"placements": placed, "scopes": scopes, "evaluations": counted})
 	return connect.NewResponse(&queryv1.JudgingResultsServiceComputeResponse{
-		Placements: rpc.N32(placed), Scopes: rpc.N32(scopes), Evaluations: rpc.N32(counted), ComputedAt: ts(now),
+		Placements: rpc.N32(placed), Scopes: rpc.N32(scopes), Evaluations: rpc.N32(counted), ComputedAt: rpc.TS(now),
 	}), nil
 }
 
@@ -131,7 +131,7 @@ func (s *Service) Publish(ctx context.Context, req *connect.Request[queryv1.Judg
 			return err
 		}
 		if existing == 0 {
-			return preconditionFailed("There is nothing to publish yet. Compute results first, once judges have submitted. Reopening a grade clears the draft placings, so compute again after one.")
+			return rpc.PreconditionFailed("There is nothing to publish yet. Compute results first, once judges have submitted. Reopening a grade clears the draft placings, so compute again after one.")
 		}
 		rows, err := q.JudgingResultsPublish(ctx, dbq.JudgingResultsPublishParams{HackathonID: id, Now: now})
 		published = int(rows)
@@ -157,7 +157,7 @@ func (s *Service) Publish(ctx context.Context, req *connect.Request[queryv1.Judg
 	if announce {
 		s.background.Go(func() { s.notice.ResultsPublished(context.WithoutCancel(ctx), id) })
 	}
-	return connect.NewResponse(&queryv1.JudgingResultsServicePublishResponse{Published: rpc.N32(published), PublishedAt: ts(now)}), nil
+	return connect.NewResponse(&queryv1.JudgingResultsServicePublishResponse{Published: rpc.N32(published), PublishedAt: rpc.TS(now)}), nil
 }
 
 // Unpublish takes every published placing back to a draft.

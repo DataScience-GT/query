@@ -58,8 +58,8 @@ func (s *Service) ClaimOverview(ctx context.Context, req *connect.Request[queryv
 			projects = append(projects, p)
 		}
 		member := &queryv1.JudgingHackerServiceClaimMember{
-			MemberId: r.MemberID, Name: r.Name, Email: r.Email, Claimed: r.UserID != nil, ClaimedAt: tsp(r.ClaimedAt),
-			AddedByTeammate: r.InvitedByID != nil, EmailedAt: tsp(r.LinkSentAt), LinkUsedAt: tsp(r.LinkUsedAt),
+			MemberId: r.MemberID, Name: r.Name, Email: r.Email, Claimed: r.UserID != nil, ClaimedAt: rpc.TSPtr(r.ClaimedAt),
+			AddedByTeammate: r.InvitedByID != nil, EmailedAt: rpc.TSPtr(r.LinkSentAt), LinkUsedAt: rpc.TSPtr(r.LinkUsedAt),
 		}
 		if r.UserID != nil && r.ClaimedByEmail != nil {
 			member.ClaimedBy = &queryv1.JudgingHackerServiceClaimedBy{Name: r.ClaimedByName, Email: *r.ClaimedByEmail}
@@ -68,7 +68,7 @@ func (s *Service) ClaimOverview(ctx context.Context, req *connect.Request[queryv
 	}
 
 	summary := &queryv1.JudgingHackerServiceClaimSummary{Projects: rpc.N32(len(projects))}
-	res := &queryv1.JudgingHackerServiceClaimOverviewResponse{ClaimsStartedAt: tsp(config.ClaimsStartedAt), LinksExpireAt: ts(hackathon.EndDate), Summary: summary}
+	res := &queryv1.JudgingHackerServiceClaimOverviewResponse{ClaimsStartedAt: rpc.TSPtr(config.ClaimsStartedAt), LinksExpireAt: rpc.TS(hackathon.EndDate), Summary: summary}
 	for _, p := range projects {
 		size := judging.TeamSize(p.participantCount, rpc.N32(len(p.entry.Members)))
 		p.entry.TeamSize, p.entry.TeamTooLarge = size, size > judging.MaxTeamSize
@@ -117,8 +117,8 @@ func (s *Service) ClaimLink(ctx context.Context, req *connect.Request[queryv1.Ju
 	if err != nil {
 		return nil, err
 	}
-	if !hackathon.EndDate.After(now()) {
-		return nil, preconditionFailed(linksClosed)
+	if !hackathon.EndDate.After(rpc.Now()) {
+		return nil, rpc.PreconditionFailed(linksClosed)
 	}
 
 	var token, entryID string
@@ -139,7 +139,7 @@ func (s *Service) ClaimLink(ctx context.Context, req *connect.Request[queryv1.Ju
 	}
 
 	s.record(ctx, "judging.hacker.claimLink", m.MemberId, "", map[string]any{"hackathonId": m.HackathonId, "entryId": entryID})
-	return connect.NewResponse(&queryv1.JudgingHackerServiceClaimLinkResponse{Url: s.claimURL(m.HackathonId, token), ExpiresAt: ts(hackathon.EndDate)}), nil
+	return connect.NewResponse(&queryv1.JudgingHackerServiceClaimLinkResponse{Url: s.claimURL(m.HackathonId, token), ExpiresAt: rpc.TS(hackathon.EndDate)}), nil
 }
 
 // claimEmailBatch is how many claim emails one organiser click sends; the client
@@ -156,9 +156,9 @@ func (s *Service) SendClaimEmails(ctx context.Context, req *connect.Request[quer
 	if err != nil {
 		return nil, err
 	}
-	at := now()
+	at := rpc.Now()
 	if !hackathon.EndDate.After(at) {
-		return nil, preconditionFailed(linksClosed)
+		return nil, rpc.PreconditionFailed(linksClosed)
 	}
 
 	var candidates []string
@@ -224,7 +224,7 @@ func (s *Service) SendClaimEmails(ctx context.Context, req *connect.Request[quer
 		}))
 		if err == nil {
 			// Stamped per message, so a retry after a failure mails only the rest.
-			err = q.HackerClaimLinkSent(sendCtx, dbq.HackerClaimLinkSentParams{MemberID: item.memberID, Now: now()})
+			err = q.HackerClaimLinkSent(sendCtx, dbq.HackerClaimLinkSentParams{MemberID: item.memberID, Now: rpc.Now()})
 		}
 		switch {
 		case err == nil:

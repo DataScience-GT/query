@@ -8,6 +8,7 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	"github.com/DataScience-GT/query/apps/api/internal/jstext"
 	"github.com/DataScience-GT/query/apps/api/internal/points"
+	"github.com/DataScience-GT/query/apps/api/internal/ptr"
 )
 
 // The registration desk's by-name list for judges and volunteers: who a staff
@@ -55,7 +56,7 @@ func SearchStaff(ctx context.Context, d dbq.DBTX, hackathonID, query string, inc
 	}
 	matches := make([]StaffMatch, 0, len(judges))
 	for _, r := range judges {
-		matches = append(matches, StaffMatch{ID: r.ID, Kind: KindJudge, Name: cmp.Or(deref(r.Name), deref(r.AccountName), "Unnamed judge"), CheckedIn: r.CheckedInAt != nil})
+		matches = append(matches, StaffMatch{ID: r.ID, Kind: KindJudge, Name: cmp.Or(ptr.Deref(r.Name), ptr.Deref(r.AccountName), "Unnamed judge"), CheckedIn: r.CheckedInAt != nil})
 	}
 	if !includeVolunteers {
 		return matches, nil
@@ -66,7 +67,7 @@ func SearchStaff(ctx context.Context, d dbq.DBTX, hackathonID, query string, inc
 		return nil, err
 	}
 	for _, r := range volunteers {
-		matches = append(matches, StaffMatch{ID: r.ID, Kind: KindVolunteer, Name: cmp.Or(deref(r.Name), "Unnamed volunteer"), CheckedIn: r.CheckedInAt != nil})
+		matches = append(matches, StaffMatch{ID: r.ID, Kind: KindVolunteer, Name: cmp.Or(ptr.Deref(r.Name), "Unnamed volunteer"), CheckedIn: r.CheckedInAt != nil})
 	}
 
 	holders, err := q.SearchStaffRoleHolders(ctx, dbq.SearchStaffRoleHoldersParams{HackathonID: hackathonID, Now: now, Pattern: pattern})
@@ -74,14 +75,7 @@ func SearchStaff(ctx context.Context, d dbq.DBTX, hackathonID, query string, inc
 		return nil, err
 	}
 	for _, r := range holders {
-		matches = append(matches, StaffMatch{ID: r.ID, Kind: KindStaff, Name: cmp.Or(deref(r.Name), "Unnamed volunteer"), Application: cmp.Or(deref(r.Status), "none")})
+		matches = append(matches, StaffMatch{ID: r.ID, Kind: KindStaff, Name: cmp.Or(ptr.Deref(r.Name), "Unnamed volunteer"), Application: cmp.Or(ptr.Deref(r.Status), "none")})
 	}
 	return matches, nil
-}
-
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
 }

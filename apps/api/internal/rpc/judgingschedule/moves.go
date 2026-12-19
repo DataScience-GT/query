@@ -30,7 +30,7 @@ type choice struct {
 func (c choice) message() *queryv1.JudgingScheduleServiceChoice {
 	return &queryv1.JudgingScheduleServiceChoice{
 		RoomId: c.roomID, RoomName: c.roomName, BuildingName: c.buildingName,
-		StartsAt: ts(c.StartsAt), DeadlineAt: ts(c.DeadlineAt), EndsAt: ts(c.EndsAt), ReducedBreaks: rpc.N32(c.reducedBreaks),
+		StartsAt: rpc.TS(c.StartsAt), DeadlineAt: rpc.TS(c.DeadlineAt), EndsAt: rpc.TS(c.EndsAt), ReducedBreaks: rpc.N32(c.reducedBreaks),
 	}
 }
 
@@ -90,19 +90,19 @@ func pickChoice(ranked []choice, roomID string, startsAt time.Time, acknowledge 
 			continue
 		}
 		if c.reducedBreaks > 0 && !acknowledge {
-			return c, preconditionFailed("That time leaves the team less than " + strconv.Itoa(int(timing.CrossBuildingBreakMinutes)) + " minutes to change buildings. Confirm the shorter break to book it.")
+			return c, rpc.PreconditionFailed("That time leaves the team less than " + strconv.Itoa(int(timing.CrossBuildingBreakMinutes)) + " minutes to change buildings. Confirm the shorter break to book it.")
 		}
 		return c, nil
 	}
-	return choice{}, conflict("That time at that room or table is no longer open for this project. Reload the choices and pick another.")
+	return choice{}, rpc.Conflict("That time at that room or table is no longer open for this project. Reload the choices and pick another.")
 }
 
 func assertMovable(status string) error {
 	switch status {
 	case judging.StatusPending:
-		return preconditionFailed("This presentation is happening now, so it stays where it is. Move it once its slot has passed if nobody judged it.")
+		return rpc.PreconditionFailed("This presentation is happening now, so it stays where it is. Move it once its slot has passed if nobody judged it.")
 	case judging.StatusComplete, judging.StatusIncomplete:
-		return preconditionFailed("Judges have already evaluated this presentation, so it stays where it is.")
+		return rpc.PreconditionFailed("Judges have already evaluated this presentation, so it stays where it is.")
 	}
 	return nil
 }
@@ -130,7 +130,7 @@ func (s *Service) MoveChoices(ctx context.Context, req *connect.Request[queryv1.
 	return connect.NewResponse(&queryv1.JudgingScheduleServiceMoveChoicesResponse{
 		Appointment: &queryv1.JudgingScheduleServiceMovingAppointment{
 			Id: a.ID, EntryId: a.EntryID, EntryTitle: a.EntryTitle, ChallengeId: a.ChallengeID, ChallengeLabel: b.inv.names.label(a.ChallengeID),
-			RoomId: a.RoomID, RoomName: roomName, BuildingName: building, StartsAt: ts(a.StartsAt), EndsAt: ts(a.EndsAt), Revision: a.Revision, Status: a.Status,
+			RoomId: a.RoomID, RoomName: roomName, BuildingName: building, StartsAt: rpc.TS(a.StartsAt), EndsAt: rpc.TS(a.EndsAt), Revision: a.Revision, Status: a.Status,
 		},
 		Choices: ranked, SmartChoice: smart,
 	}), nil
@@ -141,7 +141,7 @@ func (s *Service) MoveChoices(ctx context.Context, req *connect.Request[queryv1.
 func (s *Service) Move(ctx context.Context, req *connect.Request[queryv1.JudgingScheduleServiceMoveRequest]) (*connect.Response[queryv1.JudgingScheduleServiceMoveResponse], error) {
 	m := req.Msg
 	stale := func() error {
-		return conflict("Someone else moved this appointment since you opened it. Reload the board to see where it is now, then choose again.")
+		return rpc.Conflict("Someone else moved this appointment since you opened it. Reload the board to see where it is now, then choose again.")
 	}
 	var out *queryv1.JudgingScheduleServiceMoveResponse
 	var cleared *string
@@ -187,7 +187,7 @@ func (s *Service) Move(ctx context.Context, req *connect.Request[queryv1.Judging
 			return err
 		}
 		out = &queryv1.JudgingScheduleServiceMoveResponse{
-			AppointmentId: a.ID, Revision: revision, FromRoomId: a.RoomID, FromStartsAt: ts(a.StartsAt), ToRoomId: picked.roomID, ToStartsAt: ts(picked.StartsAt),
+			AppointmentId: a.ID, Revision: revision, FromRoomId: a.RoomID, FromStartsAt: rpc.TS(a.StartsAt), ToRoomId: picked.roomID, ToStartsAt: rpc.TS(picked.StartsAt),
 			ReducedBreaks: rpc.N32(picked.reducedBreaks), ClearedJudgeId: cleared,
 		}
 		return nil
@@ -235,7 +235,7 @@ func (b *board) assertAssignable(task schedule.TaskRef) error {
 	}
 	for _, a := range b.appointments {
 		if schedule.TaskKey(a.EntryID, a.ChallengeID) == key {
-			return conflict("That presentation already has an appointment. Move it instead.")
+			return rpc.Conflict("That presentation already has an appointment. Move it instead.")
 		}
 	}
 	return nil
@@ -285,7 +285,7 @@ func (s *Service) Assign(ctx context.Context, req *connect.Request[queryv1.Judgi
 			return err
 		}
 		out = &queryv1.JudgingScheduleServiceAssignResponse{
-			AppointmentId: id, EntryId: m.EntryId, ChallengeId: m.ChallengeId, RoomId: picked.roomID, StartsAt: ts(picked.StartsAt), ReducedBreaks: rpc.N32(picked.reducedBreaks),
+			AppointmentId: id, EntryId: m.EntryId, ChallengeId: m.ChallengeId, RoomId: picked.roomID, StartsAt: rpc.TS(picked.StartsAt), ReducedBreaks: rpc.N32(picked.reducedBreaks),
 		}
 		return nil
 	})

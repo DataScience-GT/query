@@ -64,8 +64,6 @@ func (d *Desk) record(ctx context.Context, e audit.Entry) {
 	d.audit.Record(context.WithoutCancel(ctx), e)
 }
 
-func now() time.Time { return jstime.Millis(time.Now()) }
-
 // iso is Date.prototype.toISOString, or nil for a stamp that was never set.
 func iso(t *time.Time) any {
 	if t == nil {
@@ -76,13 +74,6 @@ func iso(t *time.Time) any {
 
 func refuse(code connect.Code, format string, args ...any) error {
 	return rpc.Refuse(code, fmt.Sprintf(format, args...))
-}
-
-func trimmed(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return jstext.Trim(*s)
 }
 
 // Shift is where a person stands for one edition's shift.
@@ -160,7 +151,7 @@ func (d *Desk) loadApplication(ctx context.Context, hackathonID, applicationID s
 	if err != nil {
 		return nil, err
 	}
-	return &volunteerApplication{row.Status, row.CheckedInAt, row.CheckedInByID, cmp.Or(trimmed(row.Name), "This volunteer")}, nil
+	return &volunteerApplication{row.Status, row.CheckedInAt, row.CheckedInByID, cmp.Or(jstext.TrimPtr(row.Name), "This volunteer")}, nil
 }
 
 func notApprovedVolunteer(label, status string) error {
@@ -178,7 +169,7 @@ func (d *Desk) CheckInVolunteer(ctx context.Context, hackathonID, applicationID,
 		return "", notApprovedVolunteer(app.label, app.status)
 	}
 
-	_, err = dbq.New(d.db).StampVolunteerCheckIn(ctx, dbq.StampVolunteerCheckInParams{ID: applicationID, At: now(), ActorID: &actorID})
+	_, err = dbq.New(d.db).StampVolunteerCheckIn(ctx, dbq.StampVolunteerCheckInParams{ID: applicationID, At: rpc.Now(), ActorID: &actorID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		// Say why it missed: someone beat this scan to it, or the application was
 		// declined or withdrawn between the read and the write.
@@ -240,7 +231,7 @@ func (d *Desk) CheckInVolunteerByUser(ctx context.Context, hackathonID, userID, 
 	var previous *string // the application's status before, nil when there was none
 	err = pgx.BeginFunc(ctx, d.db, func(tx pgx.Tx) error {
 		q := dbq.New(tx)
-		at := now()
+		at := rpc.Now()
 		person, err := q.DeskPersonByUser(ctx, userID)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
@@ -248,7 +239,7 @@ func (d *Desk) CheckInVolunteerByUser(ctx context.Context, hackathonID, userID, 
 		if err != nil || person.Role != "volunteer" || !person.IsActive || auth.Expired(&dbq.Admin{ExpiresAt: person.ExpiresAt}, at) {
 			return rpc.Refuse(connect.CodePermissionDenied, "Only people who hold the volunteer role can be checked in without an application.")
 		}
-		name = cmp.Or(trimmed(person.Name), "This volunteer")
+		name = cmp.Or(jstext.TrimPtr(person.Name), "This volunteer")
 
 		// Approving someone a hackathon ban turned away would undo the ban.
 		banned, err := q.IsHackathonBanned(ctx, strings.ToLower(jstext.Trim(person.Email)))
@@ -312,7 +303,7 @@ func (d *Desk) loadJudge(ctx context.Context, hackathonID, judgeID string) (*jud
 	if err != nil {
 		return nil, err
 	}
-	return &judge{row.UserID, row.IsActive, row.CheckedInAt, row.CheckedInByID, cmp.Or(trimmed(row.Name), trimmed(row.AccountName), "This judge")}, nil
+	return &judge{row.UserID, row.IsActive, row.CheckedInAt, row.CheckedInByID, cmp.Or(jstext.TrimPtr(row.Name), jstext.TrimPtr(row.AccountName), "This judge")}, nil
 }
 
 func notApprovedJudge(label string) error {
@@ -343,7 +334,7 @@ func (d *Desk) CheckInJudge(ctx context.Context, hackathonID, judgeID string, ac
 		return "", notApprovedJudge(j.label)
 	}
 
-	_, err = dbq.New(d.db).StampJudgeCheckIn(ctx, dbq.StampJudgeCheckInParams{ID: judgeID, At: now(), ActorID: &actor.ID})
+	_, err = dbq.New(d.db).StampJudgeCheckIn(ctx, dbq.StampJudgeCheckInParams{ID: judgeID, At: rpc.Now(), ActorID: &actor.ID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		// Say why it missed: someone beat this scan to it, or the judge was taken off
 		// the roster between the read and the write.
@@ -382,7 +373,7 @@ func (d *Desk) UndoJudgeCheckIn(ctx context.Context, hackathonID, judgeID string
 		} else if err != nil {
 			return err
 		}
-		return CloseJudgeSeats(ctx, tx, hackathonID, j.userID, now())
+		return CloseJudgeSeats(ctx, tx, hackathonID, j.userID, rpc.Now())
 	})
 	if err != nil {
 		return "", err

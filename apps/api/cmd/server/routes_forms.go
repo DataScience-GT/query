@@ -7,7 +7,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -20,6 +19,7 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	"github.com/DataScience-GT/query/apps/api/internal/jstext"
 	"github.com/DataScience-GT/query/apps/api/internal/ratelimit"
+	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 	"github.com/DataScience-GT/query/apps/api/internal/upstash"
 )
 
@@ -49,9 +49,6 @@ var judgeInterestOrigins = []string{
 var judgeInterestLocalOrigins = []string{
 	"http://localhost:3000", "http://localhost:4321", "http://127.0.0.1:3000", "http://127.0.0.1:4321",
 }
-
-// emailPattern is zod's email pattern, which is stricter than the HTML one.
-var emailPattern = regexp.MustCompile(`^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$`)
 
 // forms are the public form routes.
 type forms struct {
@@ -299,7 +296,7 @@ func parseJudgeInterest(body any) (judgeInterestInput, []issue) {
 		switch {
 		case codePoints(email) > 254:
 			c.fail("email", tooBig(254))
-		case !emailPattern.MatchString(email):
+		case !rpc.EmailPattern.MatchString(email):
 			c.fail("email", "Enter a valid email address.")
 		}
 		in.email = strings.ToLower(email)

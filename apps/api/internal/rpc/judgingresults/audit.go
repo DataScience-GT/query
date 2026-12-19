@@ -11,6 +11,7 @@ import (
 
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
+	"github.com/DataScience-GT/query/apps/api/internal/jstext"
 	"github.com/DataScience-GT/query/apps/api/internal/judging/grade"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 )
@@ -92,7 +93,7 @@ func (s *Service) AppointmentResults(ctx context.Context, req *connect.Request[q
 		counted := grade.HasEveryRating(len(ratings[e.ID]), items)
 		judge := &queryv1.JudgingResultsServiceAppointmentJudge{
 			JudgeId: e.JudgeID, JudgeName: e.JudgeName, Kind: e.Kind, EvaluationId: new(e.ID), Status: "incomplete",
-			AutoSubmitted: e.AutoSubmittedAt != nil, Counted: counted, UpdatedAt: ts(e.UpdatedAt),
+			AutoSubmitted: e.AutoSubmittedAt != nil, Counted: counted, UpdatedAt: rpc.TS(e.UpdatedAt),
 			Ratings: []*queryv1.JudgingResultsServiceRating{}, Responses: []*queryv1.JudgingResultsServiceAnswer{},
 		}
 		if e.IsComplete {
@@ -115,12 +116,12 @@ func (s *Service) AppointmentResults(ctx context.Context, req *connect.Request[q
 			continue
 		}
 		judges = append(judges, &queryv1.JudgingResultsServiceAppointmentJudge{
-			JudgeId: d.JudgeID, JudgeName: d.JudgeName, Kind: d.Kind, Status: "drafting", UpdatedAt: ts(d.UpdatedAt),
+			JudgeId: d.JudgeID, JudgeName: d.JudgeName, Kind: d.Kind, Status: "drafting", UpdatedAt: rpc.TS(d.UpdatedAt),
 			Ratings: []*queryv1.JudgingResultsServiceRating{}, Responses: []*queryv1.JudgingResultsServiceAnswer{},
 		})
 	}
 	slices.SortStableFunc(judges, func(a, b *queryv1.JudgingResultsServiceAppointmentJudge) int {
-		return localeCompare(a.JudgeName, b.JudgeName)
+		return jstext.LocaleCompare(a.JudgeName, b.JudgeName)
 	})
 
 	var scores []float64
@@ -137,7 +138,7 @@ func (s *Service) AppointmentResults(ctx context.Context, req *connect.Request[q
 	return connect.NewResponse(&queryv1.JudgingResultsServiceAppointmentResultsResponse{
 		Appointment: &queryv1.JudgingResultsServiceAppointment{
 			Id: appointment.ID, EntryId: appointment.EntryID, ChallengeId: appointment.ChallengeID,
-			StartsAt: ts(appointment.StartsAt), EndsAt: ts(appointment.EndsAt), Title: appointment.Title,
+			StartsAt: rpc.TS(appointment.StartsAt), EndsAt: rpc.TS(appointment.EndsAt), Title: appointment.Title,
 			Challenge: appointment.Challenge, Room: appointment.Room, Building: appointment.Building,
 		},
 		Average: grade.MeanOrNil(scores), CountedCount: rpc.N32(countedCount), HasResultsElsewhere: elsewhere, Judges: judges,
@@ -179,7 +180,7 @@ func (s *Service) EvaluationAudit(ctx context.Context, req *connect.Request[quer
 		res.Items[i] = &queryv1.JudgingResultsServiceAuditedEvaluation{
 			Id: r.ID, EntryId: r.EntryID, Title: r.Title, ChallengeId: r.ChallengeID, Challenge: r.Challenge,
 			JudgeId: r.JudgeID, JudgeName: r.JudgeName, Kind: r.Kind, AppointmentId: r.AppointmentID, IsComplete: r.IsComplete,
-			Revision: r.Revision, SubmittedAt: ts(r.SubmittedAt), AutoSubmittedAt: tsp(r.AutoSubmittedAt), UpdatedAt: ts(r.UpdatedAt),
+			Revision: r.Revision, SubmittedAt: rpc.TS(r.SubmittedAt), AutoSubmittedAt: rpc.TSPtr(r.AutoSubmittedAt), UpdatedAt: rpc.TS(r.UpdatedAt),
 			AutoSubmitted: r.AutoSubmittedAt != nil, Score: grade.EvaluationScore(ratings[r.ID]),
 			// Whether placings count it: it rated every item.
 			Counted: grade.HasEveryRating(len(ratings[r.ID]), items),
@@ -212,7 +213,7 @@ func (s *Service) Revisions(ctx context.Context, req *connect.Request[queryv1.Ju
 	res := &queryv1.JudgingResultsServiceRevisionsResponse{
 		Evaluation: &queryv1.JudgingResultsServiceRevisedEvaluation{
 			Id: evaluation.ID, Title: evaluation.Title, Challenge: evaluation.Challenge, JudgeName: evaluation.JudgeName, Kind: evaluation.Kind,
-			Revision: evaluation.Revision, IsComplete: evaluation.IsComplete, AutoSubmittedAt: tsp(evaluation.AutoSubmittedAt), UpdatedAt: ts(evaluation.UpdatedAt),
+			Revision: evaluation.Revision, IsComplete: evaluation.IsComplete, AutoSubmittedAt: rpc.TSPtr(evaluation.AutoSubmittedAt), UpdatedAt: rpc.TS(evaluation.UpdatedAt),
 		},
 		Revisions: make([]*queryv1.JudgingResultsServiceRevision, len(revisions)),
 		Rubric:    make([]*queryv1.JudgingResultsServiceRubricItem, len(rubric)),
@@ -222,7 +223,7 @@ func (s *Service) Revisions(ctx context.Context, req *connect.Request[queryv1.Ju
 		if err != nil {
 			return nil, err
 		}
-		res.Revisions[i] = &queryv1.JudgingResultsServiceRevision{Id: r.ID, Revision: r.Revision, Snapshot: snapshot, CreatedAt: ts(r.CreatedAt)}
+		res.Revisions[i] = &queryv1.JudgingResultsServiceRevision{Id: r.ID, Revision: r.Revision, Snapshot: snapshot, CreatedAt: rpc.TS(r.CreatedAt)}
 	}
 	for i, item := range rubric {
 		res.Rubric[i] = &queryv1.JudgingResultsServiceRubricItem{Id: item.ID, Kind: item.Kind, Label: item.Label}

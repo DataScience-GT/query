@@ -20,7 +20,11 @@ import (
 //	   breathing room wins once everything else ties
 type PlanScore [5]int
 
-func CompareScores(a, b PlanScore) int {
+func CompareScores(a, b PlanScore) int { return lexCompare(a[:], b[:]) }
+
+// lexCompare orders two equally long score vectors left to right: negative when a
+// is better (lower), positive when b is, zero on a tie.
+func lexCompare(a, b []int) int {
 	for i := range a {
 		if a[i] != b[i] {
 			return a[i] - b[i]

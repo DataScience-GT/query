@@ -27,8 +27,6 @@ const (
 )
 
 var (
-	// zod's email pattern, which is stricter than the HTML one.
-	emailPattern = regexp.MustCompile(`^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$`)
 	// Subdomains count: cc.gatech.edu is as much a GT address as the bare domain.
 	// Each label before gatech.edu must be followed by its own dot, which is what
 	// stops a lookalike like "notgatech.edu" from matching the tail.
@@ -71,7 +69,7 @@ func checkProfile(req *queryv1.UserServiceUpdateProfileRequest) (profile, error)
 		p.setGtEmail = true
 		if email := *req.GtEmail; email != "" {
 			switch lower := strings.ToLower(jstext.Trim(email)); {
-			case !emailPattern.MatchString(email):
+			case !rpc.EmailPattern.MatchString(email):
 				violations = append(violations, rpc.Violation{Field: "gt_email", Message: msgNotEmail})
 			case !gtEmailPattern.MatchString(lower):
 				violations = append(violations, rpc.Violation{Field: "gt_email", Message: msgNotGT})

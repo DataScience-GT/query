@@ -47,7 +47,7 @@ func (s *Service) ListChallenges(ctx context.Context, req *connect.Request[query
 		view := &queryv1.JudgingAdminServiceChallengeView{
 			Id: c.ID, HackathonId: c.HackathonID, Label: c.Label, ParentId: c.ParentID, IsGroup: c.IsGroup,
 			ImportLabelMatch: c.ImportLabelMatch, IsGeneral: c.IsGeneral, Mode: c.Mode, DisplayOrder: c.DisplayOrder,
-			CreatedAt: ts(c.CreatedAt), EffectiveMode: judging.EffectiveMode(challenges, c.ID),
+			CreatedAt: rpc.TS(c.CreatedAt), EffectiveMode: judging.EffectiveMode(challenges, c.ID),
 		}
 		if i := slices.IndexFunc(entryCounts, func(r dbq.JudgingAdminChallengeEntryCountsRow) bool { return r.ChallengeID == c.ID }); i >= 0 {
 			view.OptIns, view.Entries = entryCounts[i].OptIns, entryCounts[i].Total
@@ -107,13 +107,13 @@ func (s *Service) CreateChallenge(ctx context.Context, req *connect.Request[quer
 		if slices.ContainsFunc(challenges, func(c dbq.JudgingChallenge) bool {
 			return c.IsGroup == isGroup && judging.SameLabel(c.Label, label)
 		}) {
-			return conflict(fmt.Sprintf("A %s called %s already exists.", challengeKind(isGroup), label))
+			return rpc.Conflict(fmt.Sprintf("A %s called %s already exists.", challengeKind(isGroup), label))
 		}
 		if match != nil && !isGroup {
-			return badRequest("Only a group collects imported labels.")
+			return rpc.BadRequest("Only a group collects imported labels.")
 		}
 		if problem := intake.GroupingProblem(challenges, intake.Child{IsGroup: isGroup, General: m.GetIsGeneral()}, m.ParentId); problem != "" {
-			return badRequest(problem)
+			return rpc.BadRequest(problem)
 		}
 		if created, err = dbq.New(tx).JudgingAdminChallengeInsert(ctx, dbq.JudgingAdminChallengeInsertParams{
 			HackathonID: m.HackathonId, Label: judging.NormalizeLabel(label), IsGroup: isGroup, ParentID: m.ParentId,
@@ -136,7 +136,7 @@ func (s *Service) CreateChallenge(ctx context.Context, req *connect.Request[quer
 	return connect.NewResponse(&queryv1.JudgingAdminServiceCreateChallengeResponse{
 		Id: created.ID, HackathonId: created.HackathonID, Label: created.Label, ParentId: created.ParentID, IsGroup: created.IsGroup,
 		ImportLabelMatch: created.ImportLabelMatch, IsGeneral: created.IsGeneral, Mode: created.Mode,
-		DisplayOrder: created.DisplayOrder, CreatedAt: ts(created.CreatedAt),
+		DisplayOrder: created.DisplayOrder, CreatedAt: rpc.TS(created.CreatedAt),
 	}), nil
 }
 
@@ -215,19 +215,19 @@ func (s *Service) UpdateChallenge(ctx context.Context, req *connect.Request[quer
 		if slices.ContainsFunc(challenges, func(c dbq.JudgingChallenge) bool {
 			return c.ID != challenge.ID && c.IsGroup == challenge.IsGroup && judging.SameLabel(c.Label, next.Label)
 		}) {
-			return conflict(fmt.Sprintf("A %s called %s already exists.", challengeKind(challenge.IsGroup), next.Label))
+			return rpc.Conflict(fmt.Sprintf("A %s called %s already exists.", challengeKind(challenge.IsGroup), next.Label))
 		}
 		if next.ImportLabelMatch != nil && !challenge.IsGroup {
-			return badRequest("Only a group collects imported labels.")
+			return rpc.BadRequest("Only a group collects imported labels.")
 		}
 		if problem := intake.GroupingProblem(challenges, intake.Child{ID: challenge.ID, IsGroup: challenge.IsGroup, General: next.IsGeneral}, next.ParentID); problem != "" {
-			return badRequest(problem)
+			return rpc.BadRequest(problem)
 		}
 		q := dbq.New(tx)
 		if next.ParentID != nil && challenge.ParentID == nil {
 			room, err := q.JudgingAdminChallengeActiveRoom(ctx, challenge.ID)
 			if err == nil {
-				return preconditionFailed(fmt.Sprintf("%s judges %s directly. Point the room at the group or archive it before moving the challenge in.", room, challenge.Label))
+				return rpc.PreconditionFailed(fmt.Sprintf("%s judges %s directly. Point the room at the group or archive it before moving the challenge in.", room, challenge.Label))
 			}
 			if !errors.Is(err, pgx.ErrNoRows) {
 				return err
@@ -254,7 +254,7 @@ func (s *Service) UpdateChallenge(ctx context.Context, req *connect.Request[quer
 	return connect.NewResponse(&queryv1.JudgingAdminServiceUpdateChallengeResponse{
 		Id: updated.ID, HackathonId: updated.HackathonID, Label: updated.Label, ParentId: updated.ParentID, IsGroup: updated.IsGroup,
 		ImportLabelMatch: updated.ImportLabelMatch, IsGeneral: updated.IsGeneral, Mode: updated.Mode,
-		DisplayOrder: updated.DisplayOrder, CreatedAt: ts(updated.CreatedAt),
+		DisplayOrder: updated.DisplayOrder, CreatedAt: rpc.TS(updated.CreatedAt),
 	}), nil
 }
 
@@ -299,7 +299,7 @@ func (s *Service) DeleteChallenge(ctx context.Context, req *connect.Request[quer
 			}
 		}
 		if len(inUse) > 0 {
-			return preconditionFailed(fmt.Sprintf("%s is still in use: %s.", challenge.Label, strings.Join(inUse, ", ")))
+			return rpc.PreconditionFailed(fmt.Sprintf("%s is still in use: %s.", challenge.Label, strings.Join(inUse, ", ")))
 		}
 
 		if err := q.JudgingAdminChallengeDelete(ctx, challenge.ID); err != nil {

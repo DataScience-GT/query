@@ -72,7 +72,7 @@ func (s *Service) List(ctx context.Context, _ *connect.Request[queryv1.ClubEvent
 		}
 		items[i] = &queryv1.ClubEventServicePublicEvent{
 			Id: row.ID, Title: row.Title, Description: row.Description, Location: row.Location,
-			EventDate: Timestamp(row.EventDate), CheckInEnabled: row.CheckInEnabled, MaxCheckIns: row.MaxCheckIns,
+			EventDate: rpc.TS(row.EventDate), CheckInEnabled: row.CheckInEnabled, MaxCheckIns: row.MaxCheckIns,
 			BootcampWeek: row.BootcampWeek, Kind: row.Kind, CurrentCheckIns: row.CurrentCheckIns, Status: status,
 		}
 		// A bootcamp session is paid; its room is for enrolled members, who read it
@@ -101,7 +101,7 @@ func (s *Service) GetById(ctx context.Context, req *connect.Request[queryv1.Club
 	for i, r := range rows {
 		checkIns[i] = &queryv1.ClubEventServiceCheckInRow{
 			Id: r.ID, EventId: r.EventID, UserId: r.UserID, MemberId: r.MemberID, CheckInMethod: r.CheckInMethod,
-			CheckedInAt: Timestamp(r.CheckedInAt),
+			CheckedInAt: rpc.TS(r.CheckedInAt),
 			User:        &queryv1.ClubEventServiceUser{Id: r.UserID, Name: r.UserName, Email: r.UserEmail, Image: r.UserImage},
 		}
 		if r.MemberFirstName != nil && r.MemberLastName != nil {
@@ -142,7 +142,7 @@ func (s *Service) Attendees(ctx context.Context, req *connect.Request[queryv1.Cl
 	for i, r := range rows {
 		attendees[i] = &queryv1.ClubEventServiceCheckInRow{
 			Id: r.ID, EventId: r.EventID, UserId: r.UserID, MemberId: r.MemberID, CheckInMethod: r.CheckInMethod,
-			CheckedInAt: Timestamp(r.CheckedInAt),
+			CheckedInAt: rpc.TS(r.CheckedInAt),
 			User:        &queryv1.ClubEventServiceUser{Id: r.UserID, Name: r.UserName, Email: r.UserEmail},
 		}
 	}
@@ -162,10 +162,10 @@ func (s *Service) MyEvents(ctx context.Context, _ *connect.Request[queryv1.ClubE
 	for i, r := range rows {
 		items[i] = &queryv1.ClubEventServiceCheckInRow{
 			Id: r.ID, EventId: r.EventID, UserId: r.UserID, MemberId: r.MemberID, CheckInMethod: r.CheckInMethod,
-			CheckedInAt: Timestamp(r.CheckedInAt),
+			CheckedInAt: rpc.TS(r.CheckedInAt),
 			Event: &queryv1.ClubEventServiceEventSummary{
 				Id: r.EventRowID, Title: r.Title, Description: r.Description, Location: r.Location,
-				EventDate: Timestamp(r.EventDate), Kind: r.Kind,
+				EventDate: rpc.TS(r.EventDate), Kind: r.Kind,
 			},
 		}
 	}

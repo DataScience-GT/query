@@ -45,7 +45,7 @@ func (s *Service) hasResume(ctx context.Context, userID string, link *string) er
 		return err
 	}
 	if !onFile {
-		return badRequest("Upload your resume or paste a link to it.")
+		return rpc.BadRequest("Upload your resume or paste a link to it.")
 	}
 	return nil
 }
@@ -79,13 +79,13 @@ func (s *Service) Register(ctx context.Context, req *connect.Request[queryv1.Hac
 			return err
 		}
 		if h.Status != "open" {
-			return badRequest(msgNotOpen)
+			return rpc.BadRequest(msgNotOpen)
 		}
 		if h.RegistrationDeadline != nil && now.After(*h.RegistrationDeadline) {
-			return badRequest("Registration deadline has passed")
+			return rpc.BadRequest("Registration deadline has passed")
 		}
 		if _, err := q.ParticipantOf(ctx, dbq.ParticipantOfParams{HackathonID: in.HackathonId, UserID: userID}); err == nil {
-			return badRequest(msgAlreadyRegistered)
+			return rpc.BadRequest(msgAlreadyRegistered)
 		} else if !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
@@ -107,7 +107,7 @@ func (s *Service) Register(ctx context.Context, req *connect.Request[queryv1.Hac
 		}
 		created, err = q.InsertParticipant(ctx, insertOf(in.HackathonId, userID, memberID, in, a))
 		if db.IsUniqueViolation(err) {
-			return badRequest(msgAlreadyRegistered)
+			return rpc.BadRequest(msgAlreadyRegistered)
 		}
 		if err != nil {
 			return err
@@ -127,7 +127,7 @@ func (s *Service) Register(ctx context.Context, req *connect.Request[queryv1.Hac
 	c.Delete(registrationsKey(userID))
 	return connect.NewResponse(&queryv1.HackathonServiceRegisterResponse{
 		Id: created.ID, HackathonId: created.HackathonID, RegistrationStatus: created.RegistrationStatus,
-		RegisteredAt: ts(created.RegisteredAt),
+		RegisteredAt: rpc.TS(created.RegisteredAt),
 	}), nil
 }
 
@@ -184,7 +184,7 @@ func (s *Service) UpdateMyRegistration(ctx context.Context, req *connect.Request
 		return nil, err
 	}
 	if !open(h, now) {
-		return nil, badRequest("Registration has closed, so applications can't be edited.")
+		return nil, rpc.BadRequest("Registration has closed, so applications can't be edited.")
 	}
 	p, err := s.q.ParticipantOf(ctx, dbq.ParticipantOfParams{HackathonID: in.HackathonId, UserID: userID})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -203,7 +203,7 @@ func (s *Service) UpdateMyRegistration(ctx context.Context, req *connect.Request
 		return nil, err
 	}
 	if n == 0 {
-		return nil, conflict("Your application was reviewed just now, so it can't be edited. Refresh the page.")
+		return nil, rpc.Conflict("Your application was reviewed just now, so it can't be edited. Refresh the page.")
 	}
 	// Only this person's own list carries these answers; the public roster and the
 	// seat count are untouched.
@@ -266,7 +266,7 @@ func (s *Service) WithdrawRegistration(ctx context.Context, req *connect.Request
 		return nil, err
 	}
 	if removed == 0 {
-		return nil, conflict(msgBusy)
+		return nil, rpc.Conflict(msgBusy)
 	}
 
 	c := rpc.CacheFrom(ctx)
@@ -300,7 +300,7 @@ func (s *Service) ConfirmAttendance(ctx context.Context, req *connect.Request[qu
 		return nil, rpc.Forbidden("Only accepted hackers can confirm they are coming.")
 	}
 	if p.AttendanceConfirmedAt != nil {
-		return connect.NewResponse(&queryv1.HackathonServiceConfirmAttendanceResponse{ConfirmedAt: ts(*p.AttendanceConfirmedAt)}), nil
+		return connect.NewResponse(&queryv1.HackathonServiceConfirmAttendanceResponse{ConfirmedAt: rpc.TS(*p.AttendanceConfirmedAt)}), nil
 	}
 	confirmed := s.now()
 	n, err := s.q.ConfirmAttendance(ctx, dbq.ConfirmAttendanceParams{ID: p.ID, AttendanceConfirmedAt: &confirmed})
@@ -308,13 +308,13 @@ func (s *Service) ConfirmAttendance(ctx context.Context, req *connect.Request[qu
 		return nil, err
 	}
 	if n == 0 {
-		return nil, conflict(msgBusy)
+		return nil, rpc.Conflict(msgBusy)
 	}
 	// The stamp shows on this person's own registration list and on the organisers'
 	// roster, which is not cached. The seat count, the public roster and the
 	// analytics did not move.
 	rpc.CacheFrom(ctx).Delete(registrationsKey(userID))
-	return connect.NewResponse(&queryv1.HackathonServiceConfirmAttendanceResponse{ConfirmedAt: ts(confirmed)}), nil
+	return connect.NewResponse(&queryv1.HackathonServiceConfirmAttendanceResponse{ConfirmedAt: rpc.TS(confirmed)}), nil
 }
 
 // MyRegistrations is the caller's registrations with their edition and team.
@@ -331,11 +331,11 @@ func (s *Service) MyRegistrations(ctx context.Context, _ *connect.Request[queryv
 		for i, r := range rows {
 			item := &queryv1.HackathonServiceRegistration{
 				Id: r.ID, HackathonId: r.HackathonID, RegistrationStatus: r.RegistrationStatus, TeamId: r.TeamID,
-				AttendanceConfirmedAt: tsPtr(r.AttendanceConfirmedAt), HasSubmittedProject: r.HasSubmittedProject,
+				AttendanceConfirmedAt: rpc.TSPtr(r.AttendanceConfirmedAt), HasSubmittedProject: r.HasSubmittedProject,
 				Hackathon: &queryv1.HackathonServiceRegistrationHackathon{
 					Id: r.HackathonID, Name: r.HackathonName, Description: r.HackathonDescription, Theme: r.HackathonTheme,
-					Status: r.HackathonStatus, StartDate: ts(r.StartDate), EndDate: ts(r.EndDate),
-					RegistrationDeadline: tsPtr(r.RegistrationDeadline),
+					Status: r.HackathonStatus, StartDate: rpc.TS(r.StartDate), EndDate: rpc.TS(r.EndDate),
+					RegistrationDeadline: rpc.TSPtr(r.RegistrationDeadline),
 				},
 			}
 			if r.TeamID != nil {

@@ -130,10 +130,6 @@ func public(err error) *connect.Error {
 	return Refuse(connect.CodeInternal, "An unexpected error occurred")
 }
 
-// Public is public for a route that calls a service without the Mux: what its
-// caller may be told of err, with the code the Connect client would have seen.
-func Public(err error) *connect.Error { return public(err) }
-
 // meantForClient reports whether ce carries a message written for the client.
 // Only ce's own cause counts: a Refuse buried in a wrapped error would show the
 // text around it, which may carry detail.
@@ -163,5 +159,16 @@ func NotFound(message string) *connect.Error { return Refuse(connect.CodeNotFoun
 // Forbidden is Refuse for an action the caller's role does not allow.
 func Forbidden(message string) *connect.Error { return Refuse(connect.CodePermissionDenied, message) }
 
+// BadRequest is Refuse for a request the caller may be told is wrong.
+func BadRequest(message string) *connect.Error { return Refuse(connect.CodeInvalidArgument, message) }
+
+// Conflict is Refuse for a thing that already exists.
+func Conflict(message string) *connect.Error { return Refuse(connect.CodeAlreadyExists, message) }
+
+// PreconditionFailed is Refuse for an action the current state of things does not allow.
+func PreconditionFailed(message string) *connect.Error {
+	return Refuse(connect.CodeFailedPrecondition, message)
+}
+
 // N32 is a count of rows of one edition, which fits int32 by a wide margin.
-func N32(n int) int32 { return int32(n) } //nolint:gosec // The rows of one edition fit int32 by a wide margin.
+func N32[N int | int64](n N) int32 { return int32(n) } //nolint:gosec // The rows of one edition fit int32 by a wide margin.

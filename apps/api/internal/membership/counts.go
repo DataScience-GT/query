@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
+	"github.com/DataScience-GT/query/apps/api/internal/ptr"
 )
 
 // Counts for numbers that used to be stored counters. Each takes the ids a list
@@ -30,14 +31,14 @@ func TeamMemberCounts(ctx context.Context, db dbq.DBTX, teamIDs []string) (map[s
 		return map[string]int32{}, nil
 	}
 	rows, err := dbq.New(db).TeamMemberCounts(ctx, teamIDs)
-	return tally(rows, err, func(r dbq.TeamMemberCountsRow) (string, int32) { return deref(r.ID), r.N })
+	return tally(rows, err, func(r dbq.TeamMemberCountsRow) (string, int32) { return ptr.Deref(r.ID), r.N })
 }
 
 // TeamMemberCountsForUser is the members of every team one user sits on, without
 // needing those team ids first.
 func TeamMemberCountsForUser(ctx context.Context, db dbq.DBTX, userID string) (map[string]int32, error) {
 	rows, err := dbq.New(db).TeamMemberCountsForUser(ctx, userID)
-	return tally(rows, err, func(r dbq.TeamMemberCountsForUserRow) (string, int32) { return deref(r.ID), r.N })
+	return tally(rows, err, func(r dbq.TeamMemberCountsForUserRow) (string, int32) { return ptr.Deref(r.ID), r.N })
 }
 
 // SeatedCounts is the seats each hackathon has taken. A seat belongs to somebody

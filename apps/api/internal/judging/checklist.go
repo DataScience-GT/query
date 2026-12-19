@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
+	"github.com/DataScience-GT/query/apps/api/internal/jstext"
 )
 
 // The organiser's launch checklist: what has to be true before judges take their
@@ -60,13 +61,6 @@ type ChecklistItem struct {
 	Label string
 	Done  bool
 	Hint  string
-}
-
-func plural(n int, one string) string {
-	if n == 1 {
-		return fmt.Sprintf("%d %s", n, one)
-	}
-	return fmt.Sprintf("%d %ss", n, one)
 }
 
 // StateChangeProblem is why judging cannot move from one state to another, or ""
@@ -148,13 +142,13 @@ func roomsItem(f ChecklistFacts) (done bool, hint string) {
 	}
 	var counted []string
 	if rooms := stations - tables; rooms > 0 {
-		counted = append(counted, plural(rooms, "room"))
+		counted = append(counted, jstext.Plural(rooms, "room", "rooms"))
 	}
 	if tables > 0 {
-		counted = append(counted, plural(tables, "table"))
+		counted = append(counted, jstext.Plural(tables, "table", "tables"))
 	}
 	return true, fmt.Sprintf("%s across %s, each with a building and a QR link.",
-		strings.Join(counted, " and "), plural(len(f.ScheduledRoots), "scheduled challenge"))
+		strings.Join(counted, " and "), jstext.Plural(len(f.ScheduledRoots), "scheduled challenge", "scheduled challenges"))
 }
 
 func firstRoom(rooms []ChecklistRoom, match func(ChecklistRoom) bool) *ChecklistRoom {
@@ -172,10 +166,10 @@ func BuildChecklist(f ChecklistFacts) []ChecklistItem {
 
 	projectsHint := "Import the Devpost submissions export, or promote portal submissions."
 	if total > 0 {
-		projectsHint = fmt.Sprintf("%s: %d from Devpost, %d from portal submissions.", plural(int(total), "project"), f.DevpostEntries, f.PortalEntries)
+		projectsHint = fmt.Sprintf("%s: %d from Devpost, %d from portal submissions.", jstext.Plural(int(total), "project", "projects"), f.DevpostEntries, f.PortalEntries)
 	}
 
-	rubricHint := fmt.Sprintf("%s; starter groups are in place.", plural(int(f.RatingItems), "rating question"))
+	rubricHint := fmt.Sprintf("%s; starter groups are in place.", jstext.Plural(int(f.RatingItems), "rating question", "rating questions"))
 	switch {
 	case !f.GroupsInitialized:
 		rubricHint = "Create the starter groups on the Challenges tab."
@@ -264,7 +258,7 @@ func ReadChecklistFacts(ctx context.Context, db dbq.DBTX, hackathonID string) (C
 		return facts, err
 	}
 
-	slices.SortStableFunc(roots, func(a, b dbq.JudgingScheduledRootsRow) int { return localeCompare(a.Label, b.Label) })
+	slices.SortStableFunc(roots, func(a, b dbq.JudgingScheduledRootsRow) int { return jstext.LocaleCompare(a.Label, b.Label) })
 	for _, root := range roots {
 		scheduled := ScheduledRoot{Label: root.Label, Rooms: []ChecklistRoom{}}
 		for _, room := range rooms {

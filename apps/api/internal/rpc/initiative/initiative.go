@@ -10,12 +10,10 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/DataScience-GT/query/apps/api/internal/auth"
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
-	"github.com/DataScience-GT/query/apps/api/internal/jstime"
 	"github.com/DataScience-GT/query/apps/api/internal/mail"
 	"github.com/DataScience-GT/query/apps/api/internal/portalctx"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
@@ -43,25 +41,9 @@ func New(db DB, sender mail.Sender) *Service { return &Service{db: db, mail: sen
 // no cap; an explicit "uncapped" still means uncapped.
 const defaultTeamSize = 4
 
-func badRequest(message string) *connect.Error {
-	return rpc.Refuse(connect.CodeInvalidArgument, message)
-}
-
 // errProject is what a project the caller may not manage answers, rather than a
 // refusal, so guessing another leader's id does not reveal that it exists.
 func errProject() *connect.Error { return rpc.NotFound("Project not found") }
-
-func ts(t time.Time) *timestamppb.Timestamp { return timestamppb.New(jstime.Millis(t)) }
-
-func tsOpt(t *time.Time) *timestamppb.Timestamp {
-	if t == nil {
-		return nil
-	}
-	return ts(*t)
-}
-
-// now is the instant a write stamps, as a JavaScript Date held it.
-func now() time.Time { return jstime.Millis(time.Now()) }
 
 // send mails a notice. It is called after the change commits, and a failure is
 // logged and not returned: the decision stands, and this is the only record that
@@ -125,8 +107,8 @@ func (s *Service) ListMine(ctx context.Context, _ *connect.Request[queryv1.Initi
 	for i, r := range rows {
 		items[i] = &queryv1.InitiativeServiceLeaderInitiative{
 			Id: r.ID, Title: r.Title, Summary: r.Summary, Description: r.Description, Commitment: r.Commitment,
-			Status: r.Status, MaxMembers: r.MaxMembers, ArchivedAt: tsOpt(r.ArchivedAt),
-			LeaderUserId: r.LeaderUserID, LeaderName: r.LeaderName, CreatedAt: ts(r.CreatedAt),
+			Status: r.Status, MaxMembers: r.MaxMembers, ArchivedAt: rpc.TSPtr(r.ArchivedAt),
+			LeaderUserId: r.LeaderUserID, LeaderName: r.LeaderName, CreatedAt: rpc.TS(r.CreatedAt),
 			Pending: r.Pending, Accepted: r.Accepted, IsMine: r.LeaderUserID == c.ID,
 		}
 	}
@@ -152,16 +134,16 @@ func (s *Service) GetById(ctx context.Context, req *connect.Request[queryv1.Init
 		}
 		applicants[i] = &queryv1.InitiativeServiceApplicant{
 			UserId: r.UserID, Name: r.Name, Email: r.Email, Image: r.Image, Status: r.Status, Pitch: r.Pitch,
-			ResumeFileName: r.ResumeFileName, AppliedAt: ts(r.AppliedAt), DecidedAt: tsOpt(r.DecidedAt),
+			ResumeFileName: r.ResumeFileName, AppliedAt: rpc.TS(r.AppliedAt), DecidedAt: rpc.TSPtr(r.DecidedAt),
 		}
 	}
 	return connect.NewResponse(&queryv1.InitiativeServiceGetByIdResponse{
 		Initiative: &queryv1.InitiativeServiceInitiative{
 			Id: initiative.ID, LeaderUserId: initiative.LeaderUserID, Title: initiative.Title, Summary: initiative.Summary,
 			Description: initiative.Description, Commitment: initiative.Commitment, Status: initiative.Status,
-			MaxMembers: initiative.MaxMembers, ArchivedAt: tsOpt(initiative.ArchivedAt), ReviewedAt: tsOpt(initiative.ReviewedAt),
+			MaxMembers: initiative.MaxMembers, ArchivedAt: rpc.TSPtr(initiative.ArchivedAt), ReviewedAt: rpc.TSPtr(initiative.ReviewedAt),
 			ReviewedById: initiative.ReviewedByID, ReviewNote: initiative.ReviewNote,
-			CreatedAt: ts(initiative.CreatedAt), UpdatedAt: ts(initiative.UpdatedAt),
+			CreatedAt: rpc.TS(initiative.CreatedAt), UpdatedAt: rpc.TS(initiative.UpdatedAt),
 		},
 		Applicants: applicants,
 		Accepted:   accepted,
@@ -189,13 +171,13 @@ func (s *Service) Create(ctx context.Context, req *connect.Request[queryv1.Initi
 			return nil, err
 		}
 		if !isLeader {
-			return nil, badRequest("That person is not a project leader.")
+			return nil, rpc.BadRequest("That person is not a project leader.")
 		}
 		leader = named
 	} else if !c.Leader {
 		// An admin who named nobody would otherwise become the leader by default,
 		// which is the bug this branch exists to stop.
-		return nil, badRequest("You are not a project leader. Name the leader this project belongs to.")
+		return nil, rpc.BadRequest("You are not a project leader. Name the leader this project belongs to.")
 	}
 	// Nothing reaches members until the leader opens it.
 	r, err := q.InitiativeInsert(ctx, dbq.InitiativeInsertParams{
@@ -207,9 +189,9 @@ func (s *Service) Create(ctx context.Context, req *connect.Request[queryv1.Initi
 	}
 	return connect.NewResponse(&queryv1.InitiativeServiceCreateResponse{
 		Id: r.ID, LeaderUserId: r.LeaderUserID, Title: r.Title, Summary: r.Summary, Description: r.Description,
-		Commitment: r.Commitment, Status: r.Status, MaxMembers: r.MaxMembers, ArchivedAt: tsOpt(r.ArchivedAt),
-		ReviewedAt: tsOpt(r.ReviewedAt), ReviewedById: r.ReviewedByID, ReviewNote: r.ReviewNote,
-		CreatedAt: ts(r.CreatedAt), UpdatedAt: ts(r.UpdatedAt),
+		Commitment: r.Commitment, Status: r.Status, MaxMembers: r.MaxMembers, ArchivedAt: rpc.TSPtr(r.ArchivedAt),
+		ReviewedAt: rpc.TSPtr(r.ReviewedAt), ReviewedById: r.ReviewedByID, ReviewNote: r.ReviewNote,
+		CreatedAt: rpc.TS(r.CreatedAt), UpdatedAt: rpc.TS(r.UpdatedAt),
 	}), nil
 }
 
@@ -227,7 +209,7 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[queryv1.Initi
 	}
 	r, err := q.InitiativeUpdate(ctx, dbq.InitiativeUpdateParams{
 		ID: m.Id, Title: in.title, Summary: in.summary, Description: in.description, Commitment: in.commitment,
-		MaxMembers: in.maxMembers, UpdatedAt: now(),
+		MaxMembers: in.maxMembers, UpdatedAt: rpc.Now(),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errProject()
@@ -237,9 +219,9 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[queryv1.Initi
 	}
 	return connect.NewResponse(&queryv1.InitiativeServiceUpdateResponse{
 		Id: r.ID, LeaderUserId: r.LeaderUserID, Title: r.Title, Summary: r.Summary, Description: r.Description,
-		Commitment: r.Commitment, Status: r.Status, MaxMembers: r.MaxMembers, ArchivedAt: tsOpt(r.ArchivedAt),
-		ReviewedAt: tsOpt(r.ReviewedAt), ReviewedById: r.ReviewedByID, ReviewNote: r.ReviewNote,
-		CreatedAt: ts(r.CreatedAt), UpdatedAt: ts(r.UpdatedAt),
+		Commitment: r.Commitment, Status: r.Status, MaxMembers: r.MaxMembers, ArchivedAt: rpc.TSPtr(r.ArchivedAt),
+		ReviewedAt: rpc.TSPtr(r.ReviewedAt), ReviewedById: r.ReviewedByID, ReviewNote: r.ReviewNote,
+		CreatedAt: rpc.TS(r.CreatedAt), UpdatedAt: rpc.TS(r.UpdatedAt),
 	}), nil
 }
 
@@ -255,14 +237,14 @@ func (s *Service) SetStatus(ctx context.Context, req *connect.Request[queryv1.In
 	}
 	// An archived initiative is hidden from members whatever the status says.
 	if initiative.ArchivedAt != nil {
-		return nil, badRequest("Restore this project before changing its status.")
+		return nil, rpc.BadRequest("Restore this project before changing its status.")
 	}
 	// A proposal goes live only through ReviewProposal. Without this a leader whose
 	// proposal was declined could open it anyway.
 	if initiative.Status == "proposed" || initiative.Status == "declined" {
-		return nil, badRequest("This proposal has not been approved yet.")
+		return nil, rpc.BadRequest("This proposal has not been approved yet.")
 	}
-	r, err := q.InitiativeSetStatus(ctx, dbq.InitiativeSetStatusParams{ID: initiative.ID, Status: req.Msg.Status, UpdatedAt: now()})
+	r, err := q.InitiativeSetStatus(ctx, dbq.InitiativeSetStatusParams{ID: initiative.ID, Status: req.Msg.Status, UpdatedAt: rpc.Now()})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errProject()
 	}
@@ -281,7 +263,7 @@ func (s *Service) SetArchived(ctx context.Context, req *connect.Request[queryv1.
 	if err != nil {
 		return nil, err
 	}
-	stamp := now()
+	stamp := rpc.Now()
 	at, status := (*time.Time)(nil), initiative.Status
 	if req.Msg.Archived {
 		at, status = &stamp, "closed"
@@ -293,7 +275,7 @@ func (s *Service) SetArchived(ctx context.Context, req *connect.Request[queryv1.
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&queryv1.InitiativeServiceSetArchivedResponse{Id: r.ID, ArchivedAt: tsOpt(r.ArchivedAt)}), nil
+	return connect.NewResponse(&queryv1.InitiativeServiceSetArchivedResponse{Id: r.ID, ArchivedAt: rpc.TSPtr(r.ArchivedAt)}), nil
 }
 
 // ApplicantResume is the resume an applicant attached.
@@ -339,7 +321,7 @@ func (s *Service) Decide(ctx context.Context, req *connect.Request[queryv1.Initi
 			return err
 		}
 		if application.Status == "withdrawn" {
-			return badRequest("They withdrew their application.")
+			return rpc.BadRequest("They withdrew their application.")
 		}
 		// Two leaders clicking the same button: the second is a no-op, so decidedAt
 		// keeps pointing at the real decision and no second email goes out.
@@ -353,10 +335,10 @@ func (s *Service) Decide(ctx context.Context, req *connect.Request[queryv1.Initi
 				return err
 			}
 			if taken >= *initiative.MaxMembers {
-				return badRequest("This project is full.")
+				return rpc.BadRequest("This project is full.")
 			}
 		}
-		decidedAt := now()
+		decidedAt := rpc.Now()
 		if err := q.InitiativeApplicationDecide(ctx, dbq.InitiativeApplicationDecideParams{
 			ID: application.ID, Status: m.Decision, DecidedAt: &decidedAt, DecidedByID: &c.ID,
 		}); err != nil {

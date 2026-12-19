@@ -11,7 +11,6 @@ import (
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
@@ -55,7 +54,7 @@ func (s *Service) CreateTeam(ctx context.Context, req *connect.Request[queryv1.T
 			return err
 		}
 		if p.TeamID != nil {
-			return conflict("You are already in a team for this hackathon.")
+			return rpc.Conflict("You are already in a team for this hackathon.")
 		}
 		if err := requireNoLiveSoloSubmission(ctx, q, m.HackathonId, p.ID); err != nil {
 			return err
@@ -74,7 +73,7 @@ func (s *Service) CreateTeam(ctx context.Context, req *connect.Request[queryv1.T
 			return err
 		}
 		if claimed == 0 {
-			return conflict("You are already in a team for this hackathon.")
+			return rpc.Conflict("You are already in a team for this hackathon.")
 		}
 		return nil
 	})
@@ -84,7 +83,7 @@ func (s *Service) CreateTeam(ctx context.Context, req *connect.Request[queryv1.T
 	return connect.NewResponse(&queryv1.TeamServiceCreateTeamResponse{
 		Id: team.ID, HackathonId: team.HackathonID, Name: team.Name, Description: team.Description,
 		MaxMembers: team.MaxMembers, CaptainId: team.CaptainID, IsOpen: team.IsOpen,
-		CreatedAt: ts(team.CreatedAt), UpdatedAt: ts(team.UpdatedAt),
+		CreatedAt: rpc.TS(team.CreatedAt), UpdatedAt: rpc.TS(team.UpdatedAt),
 	}), nil
 }
 
@@ -107,7 +106,7 @@ func (s *Service) JoinTeam(ctx context.Context, req *connect.Request[queryv1.Tea
 			return err
 		}
 		if p.TeamID != nil {
-			return conflict("You are already in a team.")
+			return rpc.Conflict("You are already in a team.")
 		}
 		if err := requireNoLiveSoloSubmission(ctx, q, m.HackathonId, p.ID); err != nil {
 			return err
@@ -135,7 +134,7 @@ func (s *Service) JoinTeam(ctx context.Context, req *connect.Request[queryv1.Tea
 			return err
 		}
 		if joined == 0 {
-			return conflict("You are already in a team.")
+			return rpc.Conflict("You are already in a team.")
 		}
 		return nil
 	})
@@ -289,14 +288,4 @@ func (s *Service) SetOpen(ctx context.Context, req *connect.Request[queryv1.Team
 	// sweep team:* and leave the cached roster list showing the old flag.
 	rpc.CacheFrom(ctx).Delete(teamsKey(m.HackathonId))
 	return connect.NewResponse(&queryv1.TeamServiceSetOpenResponse{Success: true}), nil
-}
-
-// ts is t as a JavaScript Date held it: in whole milliseconds.
-func ts(t time.Time) *timestamppb.Timestamp { return timestamppb.New(jstime.Millis(t)) }
-
-func tsp(t *time.Time) *timestamppb.Timestamp {
-	if t == nil {
-		return nil
-	}
-	return ts(*t)
 }

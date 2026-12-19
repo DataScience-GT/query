@@ -10,11 +10,9 @@ import (
 	"log/slog"
 	"regexp"
 	"strings"
-	"time"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/DataScience-GT/query/apps/api/internal/audit"
 	"github.com/DataScience-GT/query/apps/api/internal/auth"
@@ -22,7 +20,6 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	"github.com/DataScience-GT/query/apps/api/internal/discord"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
-	"github.com/DataScience-GT/query/apps/api/internal/jstime"
 	"github.com/DataScience-GT/query/apps/api/internal/mail"
 	"github.com/DataScience-GT/query/apps/api/internal/points"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
@@ -51,17 +48,6 @@ type Service struct {
 // keeps a linked Discord account's volunteer role in step with the decisions.
 func New(db DB, desk *checkin.Desk, d *discord.Discord, sender mail.Sender, origin string) *Service {
 	return &Service{db: db, desk: desk, discord: d, audit: audit.New(db), mail: sender, origin: origin}
-}
-
-func now() time.Time { return jstime.Millis(time.Now()) }
-
-func ts(t time.Time) *timestamppb.Timestamp { return timestamppb.New(jstime.Millis(t)) }
-
-func tsOpt(t *time.Time) *timestamppb.Timestamp {
-	if t == nil {
-		return nil
-	}
-	return ts(*t)
 }
 
 // refusal is err as the client reads it: an edition that does not take or allow
@@ -129,8 +115,8 @@ func (s *Service) MyApplication(ctx context.Context, req *connect.Request[queryv
 			return nil, err
 		}
 		res.Application = &queryv1.VolunteerServiceOwnApplication{
-			Id: row.ID, Status: row.Status, Mode: row.Mode, Answers: answersMsg(answers), ReviewedAt: tsOpt(row.ReviewedAt),
-			CheckedInAt: tsOpt(row.CheckedInAt), CreatedAt: ts(row.CreatedAt), UpdatedAt: ts(row.UpdatedAt),
+			Id: row.ID, Status: row.Status, Mode: row.Mode, Answers: answersMsg(answers), ReviewedAt: rpc.TSPtr(row.ReviewedAt),
+			CheckedInAt: rpc.TSPtr(row.CheckedInAt), CreatedAt: rpc.TS(row.CreatedAt), UpdatedAt: rpc.TS(row.UpdatedAt),
 		}
 	case !errors.Is(err, pgx.ErrNoRows):
 		return nil, err
@@ -139,7 +125,7 @@ func (s *Service) MyApplication(ctx context.Context, req *connect.Request[queryv
 	if err != nil {
 		return nil, err
 	}
-	at := now()
+	at := rpc.Now()
 	res.Accepting = edition != nil && edition.TakesNewApplications(at)
 	res.CanEdit = edition != nil && edition.AllowsEdits(at)
 	return connect.NewResponse(res), nil
@@ -159,7 +145,7 @@ func (s *Service) Submit(ctx context.Context, req *connect.Request[queryv1.Volun
 	userID, hackathonID := rpc.CallerFrom(ctx).ID, req.Msg.HackathonId
 	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		q := dbq.New(tx)
-		at := now()
+		at := rpc.Now()
 		if err := domain.AssertTakingApplications(ctx, q, hackathonID, at); err != nil {
 			return err
 		}
@@ -197,7 +183,7 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[queryv1.Volun
 	}
 	userID, hackathonID := rpc.CallerFrom(ctx).ID, req.Msg.HackathonId
 	q := dbq.New(s.db)
-	at := now()
+	at := rpc.Now()
 	if err := domain.AssertEditionNotOver(ctx, q, hackathonID, at); err != nil {
 		return nil, refusal(err)
 	}
@@ -224,7 +210,7 @@ func (s *Service) Withdraw(ctx context.Context, req *connect.Request[queryv1.Vol
 	userID, hackathonID := rpc.CallerFrom(ctx).ID, req.Msg.HackathonId
 	withdrawn := false
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		_, err := dbq.New(tx).VolunteerWithdraw(ctx, dbq.VolunteerWithdrawParams{At: now(), UserID: userID, HackathonID: hackathonID})
+		_, err := dbq.New(tx).VolunteerWithdraw(ctx, dbq.VolunteerWithdrawParams{At: rpc.Now(), UserID: userID, HackathonID: hackathonID})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -279,8 +265,8 @@ func (e entry) msg() *queryv1.VolunteerServiceApplication {
 	r := e.row
 	return &queryv1.VolunteerServiceApplication{
 		Id: r.ID, UserId: r.UserID, HackathonId: r.HackathonID, Status: r.Status, Mode: r.Mode, Answers: answersMsg(e.vr.Answers),
-		ReviewedById: r.ReviewedByID, ReviewedAt: tsOpt(r.ReviewedAt), CheckedInAt: tsOpt(r.CheckedInAt), CheckedInById: r.CheckedInByID,
-		CreatedAt: ts(r.CreatedAt), UpdatedAt: ts(r.UpdatedAt),
+		ReviewedById: r.ReviewedByID, ReviewedAt: rpc.TSPtr(r.ReviewedAt), CheckedInAt: rpc.TSPtr(r.CheckedInAt), CheckedInById: r.CheckedInByID,
+		CreatedAt: rpc.TS(r.CreatedAt), UpdatedAt: rpc.TS(r.UpdatedAt),
 		User: &queryv1.VolunteerServiceUser{Id: r.UserID, Name: r.UserName, Email: r.UserEmail, Image: r.UserImage},
 	}
 }
@@ -387,7 +373,7 @@ func (s *Service) Decide(ctx context.Context, req *connect.Request[queryv1.Volun
 	// both win, and neither can overwrite a withdrawal that landed in between.
 	updated := true
 	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		_, err := dbq.New(tx).VolunteerDecide(ctx, dbq.VolunteerDecideParams{Status: m.Decision, ReviewerID: &c.ID, At: now(), ID: m.ApplicationId, Before: before.Status})
+		_, err := dbq.New(tx).VolunteerDecide(ctx, dbq.VolunteerDecideParams{Status: m.Decision, ReviewerID: &c.ID, At: rpc.Now(), ID: m.ApplicationId, Before: before.Status})
 		if errors.Is(err, pgx.ErrNoRows) {
 			updated = false
 			return nil

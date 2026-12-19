@@ -4,9 +4,10 @@ import (
 	"context"
 	"errors"
 	"io"
-	"sync"
 
 	"cloud.google.com/go/storage"
+
+	"github.com/DataScience-GT/query/apps/api/internal/gcsbucket"
 )
 
 // Store is the bucket the workshop ZIPs live in.
@@ -23,31 +24,12 @@ type Store interface {
 // ErrNotFound is the error of a Store for an object that is not there.
 var ErrNotFound = errors.New("bootcamp: no such object")
 
-// gcs is a Store over a Cloud Storage bucket. Its client is made on first use,
-// so a server without credentials still starts and a route that never reaches the
-// bucket never needs them.
-type gcs struct {
-	name   string
-	mu     sync.Mutex
-	bucket *storage.BucketHandle
-}
+// gcs is a Store over a Cloud Storage bucket.
+type gcs struct{ *gcsbucket.Bucket }
 
 // NewGCS is the Store over the Cloud Storage bucket name, with the credentials of
 // the environment.
-func NewGCS(name string) Store { return &gcs{name: name} }
-
-func (g *gcs) handle(ctx context.Context) (*storage.BucketHandle, error) {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	if g.bucket == nil {
-		client, err := storage.NewClient(ctx)
-		if err != nil {
-			return nil, err
-		}
-		g.bucket = client.Bucket(g.name)
-	}
-	return g.bucket, nil
-}
+func NewGCS(name string) Store { return &gcs{gcsbucket.New(name)} }
 
 func (g *gcs) Put(ctx context.Context, key string, body io.Reader) error {
 	// The whole body is read before a byte is sent, so a body that fails midway
@@ -61,7 +43,7 @@ func (g *gcs) Put(ctx context.Context, key string, body io.Reader) error {
 	if err != nil {
 		return err
 	}
-	bucket, err := g.handle(ctx)
+	bucket, err := g.Handle(ctx)
 	if err != nil {
 		return err
 	}
@@ -77,7 +59,7 @@ func (g *gcs) Put(ctx context.Context, key string, body io.Reader) error {
 }
 
 func (g *gcs) Get(ctx context.Context, key string) (io.ReadCloser, error) {
-	bucket, err := g.handle(ctx)
+	bucket, err := g.Handle(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -86,16 +68,4 @@ func (g *gcs) Get(ctx context.Context, key string) (io.ReadCloser, error) {
 		return nil, ErrNotFound
 	}
 	return r, err
-}
-
-func (g *gcs) Delete(ctx context.Context, key string) error {
-	bucket, err := g.handle(ctx)
-	if err != nil {
-		return err
-	}
-	err = bucket.Object(key).Delete(ctx)
-	if errors.Is(err, storage.ErrObjectNotExist) {
-		return nil
-	}
-	return err
 }

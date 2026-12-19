@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
+	"github.com/DataScience-GT/query/apps/api/internal/jstext"
 )
 
 // A challenge is judged the way its root is: one of these modes.
@@ -88,21 +89,11 @@ func DescendantsOf(challenges []dbq.JudgingChallenge, id string) []dbq.JudgingCh
 // NormalizeLabel is a label as stored: trimmed, runs of whitespace collapsed to
 // one space.
 func NormalizeLabel(label string) string {
-	return strings.Join(strings.FieldsFunc(label, isSpace), " ")
+	return strings.Join(jstext.Fields(label), " ")
 }
 
 // SameLabel reports whether two labels name the same challenge, ignoring case and
 // spacing.
 func SameLabel(a, b string) bool {
 	return strings.EqualFold(NormalizeLabel(a), NormalizeLabel(b))
-}
-
-// isSpace is what JavaScript's \s and trim() call white space: not unicode.IsSpace,
-// which keeps U+FEFF out and lets U+0085 in.
-func isSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF:
-		return true
-	}
-	return 0x2000 <= r && r <= 0x200A
 }

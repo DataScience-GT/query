@@ -28,7 +28,7 @@ func (s *Service) GenerateRoomLink(ctx context.Context, req *connect.Request[que
 			return err
 		}
 		if room.ArchivedAt != nil {
-			return badRequest("Unarchive the room before giving it a QR link.")
+			return rpc.BadRequest("Unarchive the room before giving it a QR link.")
 		}
 		issued, err = judging.IssueRoomLink(ctx, tx, room.ID, room.HackathonID, userID(ctx), s.clock())
 		return err
@@ -45,7 +45,7 @@ func (s *Service) GenerateRoomLink(ctx context.Context, req *connect.Request[que
 		"hackathonId": room.HackathonID, "replaced": issued.Revoked.Links, "guestsSignedOut": issued.Revoked.Sessions,
 	})
 	return connect.NewResponse(&queryv1.JudgingAdminServiceGenerateRoomLinkResponse{
-		LinkId: issued.ID, CreatedAt: ts(issued.CreatedAt), Url: signer.RoomLinkURL(issued.ID, judging.PortalOrigin(siteURL(s.getenv))),
+		LinkId: issued.ID, CreatedAt: rpc.TS(issued.CreatedAt), Url: signer.RoomLinkURL(issued.ID, judging.PortalOrigin(siteURL(s.getenv))),
 		Replaced: issued.Revoked.Links > 0, GuestsSignedOut: rpc.N32(issued.Revoked.Sessions),
 	}), nil
 }

@@ -12,6 +12,7 @@ import (
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/judging"
 	"github.com/DataScience-GT/query/apps/api/internal/judging/grade"
+	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 )
 
 // answers are a judge's ratings and written responses to one evaluation, by rubric
@@ -73,7 +74,7 @@ func (s *Service) Project(ctx context.Context, req *connect.Request[queryv1.Judg
 	if err != nil {
 		return nil, err
 	}
-	if err := grade.ReconcileDueDrafts(ctx, s.db, hackathonID, now()); err != nil {
+	if err := grade.ReconcileDueDrafts(ctx, s.db, hackathonID, rpc.Now()); err != nil {
 		return nil, err
 	}
 
@@ -146,7 +147,7 @@ func (s *Service) Project(ctx context.Context, req *connect.Request[queryv1.Judg
 	if hasEvaluation {
 		input.Evaluation = &judging.TimingEvaluation{AppointmentID: evaluation.AppointmentID}
 	}
-	at := now()
+	at := rpc.Now()
 	access, err := grade.EvaluationAccess(ctx, s.db, input, at)
 	if err != nil {
 		return nil, err
@@ -221,7 +222,7 @@ func (s *Service) Project(ctx context.Context, req *connect.Request[queryv1.Judg
 			// challenge: a slot exists and has no start to wait for.
 			NeedsRoom: open && gradedElsewhere == "" && !access.Timing.CanEdit && access.Timing.OpensAt == nil && !access.Timing.Ended && access.Presentation != nil,
 		},
-		ServerNow: ts(now()),
+		ServerNow: rpc.TS(rpc.Now()),
 	}
 	res.Entry.Members = members
 	for _, item := range rubric {
@@ -238,7 +239,7 @@ func (s *Service) Project(ctx context.Context, req *connect.Request[queryv1.Judg
 	if hasEvaluation {
 		res.Evaluation = &queryv1.JudgingDeskServiceEvaluation{
 			Id: evaluation.ID, Revision: evaluation.Revision, IsComplete: evaluation.IsComplete,
-			SubmittedAt: ts(evaluation.SubmittedAt), AutoSubmittedAt: tsOpt(evaluation.AutoSubmittedAt), UpdatedAt: ts(evaluation.UpdatedAt),
+			SubmittedAt: rpc.TS(evaluation.SubmittedAt), AutoSubmittedAt: rpc.TSPtr(evaluation.AutoSubmittedAt), UpdatedAt: rpc.TS(evaluation.UpdatedAt),
 			Ratings: map[string]int32{}, Responses: map[string]*queryv1.JudgingDeskServiceAnswer{},
 		}
 		if mine != nil {
@@ -252,7 +253,7 @@ func (s *Service) Project(ctx context.Context, req *connect.Request[queryv1.Judg
 		saved := grade.DecodeAnswers(draft.Ratings, draft.Responses)
 		res.Draft = &queryv1.JudgingDeskServiceDraft{
 			Ratings: map[string]int32{}, Responses: map[string]*queryv1.JudgingDeskServiceAnswer{},
-			Revision: draft.Revision, DeadlineAt: tsOpt(draft.DeadlineAt), UpdatedAt: ts(draft.UpdatedAt),
+			Revision: draft.Revision, DeadlineAt: rpc.TSPtr(draft.DeadlineAt), UpdatedAt: rpc.TS(draft.UpdatedAt),
 		}
 		for id, value := range saved.Ratings {
 			res.Draft.Ratings[id] = int32(value)
@@ -273,15 +274,15 @@ func (s *Service) Project(ctx context.Context, req *connect.Request[queryv1.Judg
 		res.Access.Reason = &access.Timing.Reason
 	}
 	if access.Timing.CanEdit && gradedElsewhere == "" {
-		res.Access.DeadlineAt = tsOpt(access.Timing.DeadlineAt)
+		res.Access.DeadlineAt = rpc.TSPtr(access.Timing.DeadlineAt)
 	}
 	if !access.Timing.CanEdit && gradedElsewhere == "" {
-		res.Access.OpensAt = tsOpt(access.Timing.OpensAt)
+		res.Access.OpensAt = rpc.TSPtr(access.Timing.OpensAt)
 	}
 	if access.Presentation != nil && presentationRoom != nil {
 		p := access.Presentation
 		res.Presentation = &queryv1.JudgingDeskServiceProjectPresentation{
-			StartsAt: ts(p.StartsAt), DeadlineAt: ts(p.DeadlineAt), EndsAt: ts(p.EndsAt),
+			StartsAt: rpc.TS(p.StartsAt), DeadlineAt: rpc.TS(p.DeadlineAt), EndsAt: rpc.TS(p.EndsAt),
 			RoomName: presentationRoom.Name, BuildingName: presentationRoom.BuildingName,
 		}
 	}

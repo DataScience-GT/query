@@ -4,19 +4,14 @@ package points
 
 import (
 	"context"
-	"time"
 
-	"connectrpc.com/connect"
 	"golang.org/x/sync/errgroup"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/DataScience-GT/query/apps/api/internal/audit"
 	"github.com/DataScience-GT/query/apps/api/internal/checkin"
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
-	"github.com/DataScience-GT/query/apps/api/internal/jstime"
 	domain "github.com/DataScience-GT/query/apps/api/internal/points"
-	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/initiative"
 )
 
@@ -34,40 +29,10 @@ func New(db initiative.DB, desk *checkin.Desk, rec *audit.Recorder) *Service {
 	return &Service{db: db, desk: desk, rec: rec}
 }
 
-func conflict(message string) *connect.Error { return rpc.Refuse(connect.CodeAlreadyExists, message) }
-
-func preconditionFailed(message string) *connect.Error {
-	return rpc.Refuse(connect.CodeFailedPrecondition, message)
-}
-
-func ts(t time.Time) *timestamppb.Timestamp { return timestamppb.New(jstime.Millis(t)) }
-
-func tsOpt(t *time.Time) *timestamppb.Timestamp {
-	if t == nil {
-		return nil
-	}
-	return ts(*t)
-}
-
-// now is the instant a write stamps, as a JavaScript Date held it.
-func now() time.Time { return jstime.Millis(time.Now()) }
-
 // record writes an audit row for a change that has committed. A person closing
 // the tab must not lose it.
 func (s *Service) record(ctx context.Context, e audit.Entry) {
 	s.rec.Record(context.WithoutCancel(ctx), e)
-}
-
-// count is a length or a rank as the wire's int32, which an edition's people are
-// far below.
-func count(n int) int32 { return int32(n) } //nolint:gosec // G115: see above.
-
-// blankIsNil is what `value || null` made of an optional string.
-func blankIsNil(s *string) *string {
-	if s == nil || *s == "" {
-		return nil
-	}
-	return s
 }
 
 func balanceOf(b domain.Balance) *queryv1.PointsServiceBalance {

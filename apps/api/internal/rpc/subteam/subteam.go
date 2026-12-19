@@ -14,13 +14,12 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/DataScience-GT/query/apps/api/internal/db"
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
-	"github.com/DataScience-GT/query/apps/api/internal/jstime"
 	"github.com/DataScience-GT/query/apps/api/internal/mail"
+	"github.com/DataScience-GT/query/apps/api/internal/ptr"
 	"github.com/DataScience-GT/query/apps/api/internal/ratelimit"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/initiative"
@@ -55,22 +54,6 @@ type answer struct {
 	Answer     string `json:"answer"`
 }
 
-func badRequest(message string) *connect.Error {
-	return rpc.Refuse(connect.CodeInvalidArgument, message)
-}
-
-func ts(t time.Time) *timestamppb.Timestamp { return timestamppb.New(jstime.Millis(t)) }
-
-func tsOpt(t *time.Time) *timestamppb.Timestamp {
-	if t == nil {
-		return nil
-	}
-	return ts(*t)
-}
-
-// now is the instant a write stamps, as a JavaScript Date held it.
-func now() time.Time { return jstime.Millis(time.Now()) }
-
 // send mails a notice, after the change commits. A failure is logged and not
 // returned: the write stands, and this is the only record that the notice did not
 // go out.
@@ -84,14 +67,6 @@ func (s *Service) send(ctx context.Context, e mail.Email) {
 // repeat without end, and each receipt spends the mail account's daily quota,
 // which sign-in codes share.
 var receiptLimit = ratelimit.Limit{Max: 3, Refill: 1.0 / 3600}
-
-// blankIsNil is what `value || null` made of an optional string.
-func blankIsNil(s *string) *string {
-	if s == nil || *s == "" {
-		return nil
-	}
-	return s
-}
 
 // newID is a random v4 UUID, to name a question the admin just added.
 func newID() string {
@@ -163,9 +138,9 @@ func (s *Service) MyApplications(ctx context.Context, _ *connect.Request[queryv1
 			return nil, err
 		}
 		items[i] = &queryv1.SubteamServiceApplication{
-			Id: r.ID, SubteamId: r.SubteamID, SubteamName: r.SubteamName, SubteamArchivedAt: tsOpt(r.SubteamArchivedAt),
+			Id: r.ID, SubteamId: r.SubteamID, SubteamName: r.SubteamName, SubteamArchivedAt: rpc.TSPtr(r.SubteamArchivedAt),
 			Status: r.Status, Answers: answers, Note: r.Note, DecisionNote: r.DecisionNote,
-			AppliedAt: ts(r.AppliedAt), DecidedAt: tsOpt(r.DecidedAt),
+			AppliedAt: rpc.TS(r.AppliedAt), DecidedAt: rpc.TSPtr(r.DecidedAt),
 		}
 	}
 	return connect.NewResponse(&queryv1.SubteamServiceMyApplicationsResponse{Items: items}), nil
@@ -181,7 +156,7 @@ func (s *Service) RequestToJoin(ctx context.Context, req *connect.Request[queryv
 	for _, a := range m.Answers {
 		given[a.QuestionId] = f.Text("answers.answer", a.Answer, 0, maxAnswer, "")
 	}
-	note := blankIsNil(f.Optional("note", m.Note, 1000))
+	note := ptr.NilIfEmpty(f.Optional("note", m.Note, 1000))
 	if err := f.Err(); err != nil {
 		return nil, err
 	}
@@ -203,7 +178,7 @@ func (s *Service) RequestToJoin(ctx context.Context, req *connect.Request[queryv
 			return err
 		}
 		if !subteam.IsOpen {
-			return badRequest("This subteam is not taking applications.")
+			return rpc.BadRequest("This subteam is not taking applications.")
 		}
 		questions, err := questionsOf(subteam.Questions)
 		if err != nil {
@@ -213,7 +188,7 @@ func (s *Service) RequestToJoin(ctx context.Context, req *connect.Request[queryv
 		for _, asked := range questions {
 			text := given[asked.Id]
 			if asked.Required && text == "" {
-				return badRequest(`"` + asked.Prompt + `" needs an answer.`)
+				return rpc.BadRequest(`"` + asked.Prompt + `" needs an answer.`)
 			}
 			if text != "" {
 				answers = append(answers, answer{QuestionID: asked.Id, Prompt: asked.Prompt, Answer: text})
@@ -286,8 +261,8 @@ func (s *Service) AdminList(ctx context.Context, _ *connect.Request[queryv1.Subt
 		}
 		items[i] = &queryv1.SubteamServiceAdminSubteam{
 			Id: r.ID, Name: r.Name, Summary: r.Summary, Description: r.Description, Questions: questions,
-			IsOpen: r.IsOpen, ArchivedAt: tsOpt(r.ArchivedAt), CreatedById: r.CreatedByID,
-			CreatedAt: ts(r.CreatedAt), UpdatedAt: ts(r.UpdatedAt), Pending: r.Pending, Accepted: r.Accepted,
+			IsOpen: r.IsOpen, ArchivedAt: rpc.TSPtr(r.ArchivedAt), CreatedById: r.CreatedByID,
+			CreatedAt: rpc.TS(r.CreatedAt), UpdatedAt: rpc.TS(r.UpdatedAt), Pending: r.Pending, Accepted: r.Accepted,
 		}
 	}
 	return connect.NewResponse(&queryv1.SubteamServiceAdminListResponse{Items: items}), nil
@@ -309,8 +284,8 @@ func checkFields(name string, summary, description *string, questions []*queryv1
 	f := &initiative.Form{}
 	out := fields{
 		name:        f.Text("name", name, 1, 120, "Give the subteam a name."),
-		summary:     blankIsNil(f.Optional("summary", summary, 300)),
-		description: blankIsNil(f.Optional("description", description, 4000)),
+		summary:     ptr.NilIfEmpty(f.Optional("summary", summary, 300)),
+		description: ptr.NilIfEmpty(f.Optional("description", description, 4000)),
 	}
 	if len(questions) > maxQuestions {
 		f.Violate("questions", fmt.Sprintf("A subteam can ask at most %d questions.", maxQuestions))
@@ -357,7 +332,7 @@ func (s *Service) Create(ctx context.Context, req *connect.Request[queryv1.Subte
 	}
 	return connect.NewResponse(&queryv1.SubteamServiceCreateResponse{
 		Id: r.ID, Name: r.Name, Summary: r.Summary, Description: r.Description, Questions: questions, IsOpen: r.IsOpen,
-		ArchivedAt: tsOpt(r.ArchivedAt), CreatedById: r.CreatedByID, CreatedAt: ts(r.CreatedAt), UpdatedAt: ts(r.UpdatedAt),
+		ArchivedAt: rpc.TSPtr(r.ArchivedAt), CreatedById: r.CreatedByID, CreatedAt: rpc.TS(r.CreatedAt), UpdatedAt: rpc.TS(r.UpdatedAt),
 	}), nil
 }
 
@@ -378,10 +353,10 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[queryv1.Subte
 		return nil, err
 	}
 	if subteam.ArchivedAt != nil && m.IsOpen {
-		return nil, badRequest("Restore this subteam before opening it.")
+		return nil, rpc.BadRequest("Restore this subteam before opening it.")
 	}
 	r, err := q.SubteamUpdate(ctx, dbq.SubteamUpdateParams{
-		ID: m.Id, Name: in.name, Summary: in.summary, Description: in.description, IsOpen: m.IsOpen, Questions: in.questions, UpdatedAt: now(),
+		ID: m.Id, Name: in.name, Summary: in.summary, Description: in.description, IsOpen: m.IsOpen, Questions: in.questions, UpdatedAt: rpc.Now(),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, rpc.NotFound("Subteam not found")
@@ -395,14 +370,14 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[queryv1.Subte
 	}
 	return connect.NewResponse(&queryv1.SubteamServiceUpdateResponse{
 		Id: r.ID, Name: r.Name, Summary: r.Summary, Description: r.Description, Questions: questions, IsOpen: r.IsOpen,
-		ArchivedAt: tsOpt(r.ArchivedAt), CreatedById: r.CreatedByID, CreatedAt: ts(r.CreatedAt), UpdatedAt: ts(r.UpdatedAt),
+		ArchivedAt: rpc.TSPtr(r.ArchivedAt), CreatedById: r.CreatedByID, CreatedAt: rpc.TS(r.CreatedAt), UpdatedAt: rpc.TS(r.UpdatedAt),
 	}), nil
 }
 
 // SetArchived is soft: the row and every application to it stay, so the history of
 // who was on a subteam outlives the subteam.
 func (s *Service) SetArchived(ctx context.Context, req *connect.Request[queryv1.SubteamServiceSetArchivedRequest]) (*connect.Response[queryv1.SubteamServiceSetArchivedResponse], error) {
-	stamp := now()
+	stamp := rpc.Now()
 	var at *time.Time
 	if req.Msg.Archived {
 		at = &stamp
@@ -414,7 +389,7 @@ func (s *Service) SetArchived(ctx context.Context, req *connect.Request[queryv1.
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&queryv1.SubteamServiceSetArchivedResponse{Id: r.ID, ArchivedAt: tsOpt(r.ArchivedAt)}), nil
+	return connect.NewResponse(&queryv1.SubteamServiceSetArchivedResponse{Id: r.ID, ArchivedAt: rpc.TSPtr(r.ArchivedAt)}), nil
 }
 
 // Applicants is one subteam's applications, filtered by status and by name or
@@ -422,7 +397,7 @@ func (s *Service) SetArchived(ctx context.Context, req *connect.Request[queryv1.
 func (s *Service) Applicants(ctx context.Context, req *connect.Request[queryv1.SubteamServiceApplicantsRequest]) (*connect.Response[queryv1.SubteamServiceApplicantsResponse], error) {
 	m := req.Msg
 	f := &initiative.Form{}
-	search := blankIsNil(f.Optional("search", m.Search, 100))
+	search := ptr.NilIfEmpty(f.Optional("search", m.Search, 100))
 	if err := f.Err(); err != nil {
 		return nil, err
 	}
@@ -448,7 +423,7 @@ func (s *Service) Applicants(ctx context.Context, req *connect.Request[queryv1.S
 		}
 		applicants[i] = &queryv1.SubteamServiceApplicant{
 			Id: r.ID, UserId: r.UserID, Name: r.Name, Email: r.Email, Status: r.Status, Answers: answers,
-			Note: r.Note, DecisionNote: r.DecisionNote, AppliedAt: ts(r.AppliedAt), DecidedAt: tsOpt(r.DecidedAt),
+			Note: r.Note, DecisionNote: r.DecisionNote, AppliedAt: rpc.TS(r.AppliedAt), DecidedAt: rpc.TSPtr(r.DecidedAt),
 		}
 	}
 	counts := &queryv1.SubteamServiceCounts{}
@@ -477,7 +452,7 @@ func (s *Service) Roster(ctx context.Context, req *connect.Request[queryv1.Subte
 	}
 	items := make([]*queryv1.SubteamServiceRosterMember, len(rows))
 	for i, r := range rows {
-		items[i] = &queryv1.SubteamServiceRosterMember{Id: r.ID, UserId: r.UserID, Name: r.Name, Email: r.Email, DecidedAt: tsOpt(r.DecidedAt)}
+		items[i] = &queryv1.SubteamServiceRosterMember{Id: r.ID, UserId: r.UserID, Name: r.Name, Email: r.Email, DecidedAt: rpc.TSPtr(r.DecidedAt)}
 	}
 	return connect.NewResponse(&queryv1.SubteamServiceRosterResponse{Items: items}), nil
 }
@@ -486,7 +461,7 @@ func (s *Service) Roster(ctx context.Context, req *connect.Request[queryv1.Subte
 func (s *Service) Decide(ctx context.Context, req *connect.Request[queryv1.SubteamServiceDecideRequest]) (*connect.Response[queryv1.SubteamServiceDecideResponse], error) {
 	m := req.Msg
 	f := &initiative.Form{}
-	note := blankIsNil(f.Optional("note", m.Note, 1000))
+	note := ptr.NilIfEmpty(f.Optional("note", m.Note, 1000))
 	if err := f.Err(); err != nil {
 		return nil, err
 	}
@@ -499,17 +474,17 @@ func (s *Service) Decide(ctx context.Context, req *connect.Request[queryv1.Subte
 		return nil, err
 	}
 	if application.SubteamArchivedAt != nil {
-		return nil, badRequest("Restore this subteam before deciding on applications.")
+		return nil, rpc.BadRequest("Restore this subteam before deciding on applications.")
 	}
 	if application.Status != "pending" {
 		if application.Status == "withdrawn" {
-			return nil, badRequest("They withdrew their application.")
+			return nil, rpc.BadRequest("They withdrew their application.")
 		}
-		return nil, badRequest("That application has already been decided.")
+		return nil, rpc.BadRequest("That application has already been decided.")
 	}
 	// Status is in the UPDATE's WHERE too: two admins deciding at once both pass the
 	// read above, and only one of them may apply, and send one email.
-	decidedAt, by := now(), rpc.CallerFrom(ctx).ID
+	decidedAt, by := rpc.Now(), rpc.CallerFrom(ctx).ID
 	n, err := q.SubteamApplicationDecide(ctx, dbq.SubteamApplicationDecideParams{
 		ID: m.ApplicationId, Status: m.Decision, DecidedAt: &decidedAt, DecidedByID: &by, DecisionNote: note,
 	})
@@ -517,7 +492,7 @@ func (s *Service) Decide(ctx context.Context, req *connect.Request[queryv1.Subte
 		return nil, err
 	}
 	if n == 0 {
-		return nil, badRequest("That application has already been decided.")
+		return nil, rpc.BadRequest("That application has already been decided.")
 	}
 	user, err := q.UserEmailName(ctx, application.UserID)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
@@ -538,11 +513,11 @@ func (s *Service) Decide(ctx context.Context, req *connect.Request[queryv1.Subte
 func (s *Service) RemoveMember(ctx context.Context, req *connect.Request[queryv1.SubteamServiceRemoveMemberRequest]) (*connect.Response[queryv1.SubteamServiceRemoveMemberResponse], error) {
 	m := req.Msg
 	f := &initiative.Form{}
-	note := blankIsNil(f.Optional("note", m.Note, 1000))
+	note := ptr.NilIfEmpty(f.Optional("note", m.Note, 1000))
 	if err := f.Err(); err != nil {
 		return nil, err
 	}
-	removedAt, by := now(), rpc.CallerFrom(ctx).ID
+	removedAt, by := rpc.Now(), rpc.CallerFrom(ctx).ID
 	n, err := dbq.New(s.db).SubteamRemoveMember(ctx, dbq.SubteamRemoveMemberParams{ID: m.ApplicationId, DecidedAt: &removedAt, DecidedByID: &by, DecisionNote: note})
 	if err != nil {
 		return nil, err

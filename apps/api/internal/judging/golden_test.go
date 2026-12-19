@@ -6,6 +6,8 @@ import (
 	"os"
 	"slices"
 	"testing"
+
+	"github.com/DataScience-GT/query/apps/api/internal/jstext"
 )
 
 // golden.json holds what the TypeScript produced for these inputs: the room link
@@ -32,7 +34,7 @@ var golden = func() (g struct {
 func TestLocaleCompareMatchesTheTypeScript(t *testing.T) {
 	t.Parallel()
 	got := slices.Clone(golden.Labels)
-	slices.SortStableFunc(got, localeCompare)
+	slices.SortStableFunc(got, jstext.LocaleCompare)
 	if !slices.Equal(got, golden.Sorted) {
 		t.Errorf("sorted labels:\n got %q\nwant %q", got, golden.Sorted)
 	}

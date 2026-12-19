@@ -14,6 +14,7 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/checkin"
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
+	"github.com/DataScience-GT/query/apps/api/internal/jstext"
 	"github.com/DataScience-GT/query/apps/api/internal/judging/grade"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 )
@@ -53,11 +54,11 @@ func (s *Service) List(ctx context.Context, req *connect.Request[queryv1.Judging
 			computedAt = &r.ComputedAt
 		}
 		if res.PublishedAt == nil && r.PublishedAt != nil {
-			res.PublishedAt = ts(*r.PublishedAt)
+			res.PublishedAt = rpc.TS(*r.PublishedAt)
 		}
 		entryIDs[r.EntryID] = true
 	}
-	res.ComputedAt = tsp(computedAt)
+	res.ComputedAt = rpc.TSPtr(computedAt)
 
 	if computedAt != nil {
 		since, err := q.JudgingResultsEvaluationsSince(ctx, dbq.JudgingResultsEvaluationsSinceParams{HackathonID: id, Since: *computedAt})
@@ -96,10 +97,10 @@ func (s *Service) List(ctx context.Context, req *connect.Request[queryv1.Judging
 		})
 	}
 	slices.SortStableFunc(res.Scopes, func(a, b *queryv1.JudgingResultsServiceScope) int {
-		if overall := boolRank(b.Scope == grade.OverallScope) - boolRank(a.Scope == grade.OverallScope); overall != 0 {
+		if overall := rpc.BoolRank(b.Scope == grade.OverallScope) - rpc.BoolRank(a.Scope == grade.OverallScope); overall != 0 {
 			return overall
 		}
-		return localeCompare(a.ScopeLabel, b.ScopeLabel)
+		return jstext.LocaleCompare(a.ScopeLabel, b.ScopeLabel)
 	})
 
 	if computedAt != nil {
@@ -108,13 +109,6 @@ func (s *Service) List(ctx context.Context, req *connect.Request[queryv1.Judging
 		}
 	}
 	return connect.NewResponse(res), nil
-}
-
-func boolRank(b bool) int {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 // calibrationKey is what a calibration was computed from, as a cache key: how many
@@ -201,7 +195,7 @@ func (s *Service) judgeCalibrations(ctx context.Context, hackathonID string) ([]
 			})
 		}
 		slices.SortStableFunc(row.Judges, func(a, b *queryv1.JudgingResultsServiceCalibrationJudge) int {
-			return localeCompare(a.JudgeName, b.JudgeName)
+			return jstext.LocaleCompare(a.JudgeName, b.JudgeName)
 		})
 		if len(row.Judges) > 0 {
 			out = append(out, row)

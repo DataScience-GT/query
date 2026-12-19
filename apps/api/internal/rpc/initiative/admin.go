@@ -24,7 +24,7 @@ func (s *Service) ListProposals(ctx context.Context, _ *connect.Request[queryv1.
 	for i, r := range rows {
 		items[i] = &queryv1.InitiativeServiceQueuedProposal{
 			Id: r.ID, Title: r.Title, Summary: r.Summary, Description: r.Description, Commitment: r.Commitment,
-			MaxMembers: r.MaxMembers, Status: r.Status, CreatedAt: ts(r.CreatedAt),
+			MaxMembers: r.MaxMembers, Status: r.Status, CreatedAt: rpc.TS(r.CreatedAt),
 			ProposerId: r.ProposerID, ProposerName: r.ProposerName, ProposerEmail: r.ProposerEmail,
 		}
 	}
@@ -54,9 +54,9 @@ func (s *Service) ReviewProposal(ctx context.Context, req *connect.Request[query
 			return err
 		}
 		if proposal.Status != "proposed" {
-			return badRequest("That proposal has already been reviewed.")
+			return rpc.BadRequest("That proposal has already been reviewed.")
 		}
-		status, reviewedAt := "declined", now()
+		status, reviewedAt := "declined", rpc.Now()
 		if approve {
 			status = "draft"
 		}
@@ -66,7 +66,7 @@ func (s *Service) ReviewProposal(ctx context.Context, req *connect.Request[query
 			ID: proposal.ID, Status: status, ReviewedAt: &reviewedAt, ReviewedByID: &c.ID, ReviewNote: note,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return badRequest("That proposal has already been reviewed.")
+			return rpc.BadRequest("That proposal has already been reviewed.")
 		}
 		if err != nil {
 			return err
@@ -127,7 +127,7 @@ func (s *Service) ListLeaders(ctx context.Context, _ *connect.Request[queryv1.In
 	for i, r := range rows {
 		items[i] = &queryv1.InitiativeServiceLeader{
 			Id: r.ID, UserId: r.UserID, Name: r.Name, Email: r.Email, Image: r.Image,
-			IsActive: r.IsActive, CreatedAt: ts(r.CreatedAt),
+			IsActive: r.IsActive, CreatedAt: rpc.TS(r.CreatedAt),
 		}
 	}
 	return connect.NewResponse(&queryv1.InitiativeServiceListLeadersResponse{Items: items}), nil
@@ -146,7 +146,7 @@ func (s *Service) SetLeader(ctx context.Context, req *connect.Request[queryv1.In
 	existing, err := q.InitiativeLeaderByUser(ctx, m.UserId)
 	switch {
 	case err == nil:
-		err = q.InitiativeLeaderSetActive(ctx, dbq.InitiativeLeaderSetActiveParams{ID: existing.ID, IsActive: m.IsLeader, UpdatedAt: now()})
+		err = q.InitiativeLeaderSetActive(ctx, dbq.InitiativeLeaderSetActiveParams{ID: existing.ID, IsActive: m.IsLeader, UpdatedAt: rpc.Now()})
 	case errors.Is(err, pgx.ErrNoRows) && m.IsLeader:
 		by := rpc.CallerFrom(ctx).ID
 		err = q.InitiativeLeaderInsert(ctx, dbq.InitiativeLeaderInsertParams{UserID: m.UserId, AppointedBy: &by})

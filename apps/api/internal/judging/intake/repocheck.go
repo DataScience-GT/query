@@ -18,6 +18,7 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	"github.com/DataScience-GT/query/apps/api/internal/jstext"
 	"github.com/DataScience-GT/query/apps/api/internal/jstime"
+	"github.com/DataScience-GT/query/apps/api/internal/ptr"
 )
 
 // Late-push check. When an organiser turns it on for an edition, each project's
@@ -207,7 +208,7 @@ func parseRepoURL(raw string) (repoRef, bool) {
 func reposOfEntry(githubURL *string, demoLinks []string) []repoRef {
 	var found []repoRef
 	seen := map[string]bool{}
-	for _, link := range append([]string{deref(githubURL)}, demoLinks...) {
+	for _, link := range append([]string{ptr.Deref(githubURL)}, demoLinks...) {
 		ref, ok := parseRepoURL(link)
 		if !ok || seen[repoKey(ref)] {
 			continue
@@ -304,7 +305,7 @@ func (g *githubClient) get(ctx context.Context, path string) (githubReply, error
 		body = nil
 	}
 	// A secondary rate limit is a 403 whose message says so.
-	message := deref(text(obj(body)["message"]))
+	message := ptr.Deref(text(obj(body)["message"]))
 	limited := resp.StatusCode == http.StatusTooManyRequests ||
 		(resp.StatusCode == http.StatusForbidden &&
 			(remaining == "0" || len(resp.Header.Values("retry-after")) > 0 || strings.Contains(strings.ToLower(message), "rate limit")))
@@ -345,10 +346,10 @@ func (g *githubClient) gatherEvidence(ctx context.Context, ref repoRef, deadline
 		for _, item := range items[:min(len(items), evidenceLimit)] {
 			c := obj(item)
 			commit := obj(c["commit"])
-			firstLine, _, _ := strings.Cut(deref(text(commit["message"])), "\n")
+			firstLine, _, _ := strings.Cut(ptr.Deref(text(commit["message"])), "\n")
 			evidence.Commits = append(evidence.Commits, Commit{
-				SHA: deref(text(c["sha"])), Message: truncateUTF16(firstLine, 200), Author: text(obj(commit["author"])["name"]),
-				CommittedAt: text(obj(commit["committer"])["date"]), URL: deref(text(c["html_url"])),
+				SHA: ptr.Deref(text(c["sha"])), Message: truncateUTF16(firstLine, 200), Author: text(obj(commit["author"])["name"]),
+				CommittedAt: text(obj(commit["committer"])["date"]), URL: ptr.Deref(text(c["html_url"])),
 			})
 		}
 	} else {
@@ -399,7 +400,7 @@ func (g *githubClient) checkRepo(ctx context.Context, ref repoRef, deadline time
 	}
 	// An empty repo has never been pushed to.
 	var pushedAt *time.Time
-	if s := deref(text(pushed)); s != "" {
+	if s := ptr.Deref(text(pushed)); s != "" {
 		when, err := time.Parse(time.RFC3339Nano, s)
 		if err != nil {
 			return repoOne{outcome: OutcomeError, ref: &ref}, nil
