@@ -37,7 +37,7 @@ func (s *Service) shortlist(ctx context.Context, h http.Header, hackathonID stri
 		if err := grade.AssertJudgingOpen(ctx, tx, hackathonID); err != nil {
 			return err
 		}
-		if err := grade.AssertGuestSeated(ctx, tx, judge, now()); err != nil {
+		if err := grade.AssertGuestSeated(ctx, tx, judge, rpc.Now()); err != nil {
 			return err
 		}
 		return write(judge, tx)
@@ -175,7 +175,7 @@ func (s *Service) DeliberationReorderSections(ctx context.Context, req *connect.
 			return err
 		}
 		if !grade.IsReordering(current, req.Msg.SectionIds) {
-			return conflict("Your sections changed in another window. Reload, then reorder again.")
+			return rpc.Conflict("Your sections changed in another window. Reload, then reorder again.")
 		}
 		for place, id := range req.Msg.SectionIds {
 			if err := q.DeskSectionPlace(ctx, dbq.DeskSectionPlaceParams{ID: id, DisplayOrder: int32(place)}); err != nil {
@@ -202,7 +202,7 @@ func (s *Service) DeliberationAdd(ctx context.Context, req *connect.Request[quer
 		}
 		_, err = q.DeskFinished(ctx, dbq.DeskFinishedParams{JudgeID: judge.JudgeID, EntryID: m.EntryId, HackathonID: m.HackathonId})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return preconditionFailed("Finish judging this project before you add it to your shortlist.")
+			return rpc.PreconditionFailed("Finish judging this project before you add it to your shortlist.")
 		}
 		if err != nil {
 			return err
@@ -213,7 +213,7 @@ func (s *Service) DeliberationAdd(ctx context.Context, req *connect.Request[quer
 		}
 		res.Id, err = q.DeskRowInsert(ctx, dbq.DeskRowInsertParams{SectionID: section, EntryID: m.EntryId, Note: jstext.Trim(m.GetNote()), DisplayOrder: order})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return conflict(alreadyListed)
+			return rpc.Conflict(alreadyListed)
 		}
 		return err
 	})
@@ -251,7 +251,7 @@ func (s *Service) DeliberationMove(ctx context.Context, req *connect.Request[que
 		}
 		_, err = q.DeskRowListed(ctx, dbq.DeskRowListedParams{SectionID: target, EntryID: row.EntryID})
 		if err == nil {
-			return conflict(alreadyListed)
+			return rpc.Conflict(alreadyListed)
 		}
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return err
@@ -281,7 +281,7 @@ func (s *Service) DeliberationReorder(ctx context.Context, req *connect.Request[
 			return err
 		}
 		if !grade.IsReordering(current, m.RowIds) {
-			return conflict("This section changed in another window. Reload, then reorder again.")
+			return rpc.Conflict("This section changed in another window. Reload, then reorder again.")
 		}
 		for place, id := range m.RowIds {
 			if err := q.DeskRowPlace(ctx, dbq.DeskRowPlaceParams{ID: id, DisplayOrder: int32(place)}); err != nil {

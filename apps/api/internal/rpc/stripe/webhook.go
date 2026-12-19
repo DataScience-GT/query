@@ -21,6 +21,7 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/membership"
 	"github.com/DataScience-GT/query/apps/api/internal/metrics"
 	"github.com/DataScience-GT/query/apps/api/internal/portalctx"
+	"github.com/DataScience-GT/query/apps/api/internal/ptr"
 )
 
 const (
@@ -306,7 +307,7 @@ func (h *Webhook) settleSession(ctx context.Context, w http.ResponseWriter, sess
 		failed(w, http.StatusBadRequest, "No customer email")
 		return nil
 	}
-	first, last := membership.SplitName(deref(customerName))
+	first, last := membership.SplitName(ptr.Deref(customerName))
 	grant := func(userID string, e *membership.Entitlement) error {
 		return membership.CreateOrUpdateMembership(ctx, h.pool, membership.Grant{
 			UserID: userID, FirstName: first, LastName: last, PhoneNumber: phone,
@@ -504,7 +505,7 @@ func (h *Webhook) settleIntent(ctx context.Context, pi paymentIntent) error {
 		return nil
 	}
 
-	first, last := membership.SplitName(deref(target.Name))
+	first, last := membership.SplitName(ptr.Deref(target.Name))
 	plan := membership.ReadPlan(pi.Metadata["plan"])
 	err = membership.CreateOrUpdateMembership(ctx, h.pool, membership.Grant{
 		UserID: target.ID, FirstName: first, LastName: last,

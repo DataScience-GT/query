@@ -30,7 +30,7 @@ func (s *Service) ListAnnouncements(ctx context.Context, req *connect.Request[qu
 	for i, r := range rows {
 		res.Items[i] = &queryv1.JudgingAdminServiceAnnouncementView{
 			Id: r.ID, RoomId: r.RoomID, RoomName: r.RoomName, Message: r.Message, IncludeGuests: r.IncludeGuests,
-			IsUrgent: r.IsUrgent, CreatedAt: ts(r.CreatedAt),
+			IsUrgent: r.IsUrgent, CreatedAt: rpc.TS(r.CreatedAt),
 		}
 	}
 	return connect.NewResponse(res), nil
@@ -60,7 +60,7 @@ func (s *Service) SetAnnouncement(ctx context.Context, req *connect.Request[quer
 				return err
 			}
 			if !active {
-				return badRequest("That room is not an active room of this hackathon.")
+				return rpc.BadRequest("That room is not an active room of this hackathon.")
 			}
 		}
 		if err = q.JudgingAdminAnnouncementsReplace(ctx, dbq.JudgingAdminAnnouncementsReplaceParams{Now: s.clock(), HackathonID: m.HackathonId, RoomID: m.RoomId}); err != nil {
@@ -85,7 +85,7 @@ func (s *Service) SetAnnouncement(ctx context.Context, req *connect.Request[quer
 	})
 	return connect.NewResponse(&queryv1.JudgingAdminServiceSetAnnouncementResponse{
 		Id: row.ID, HackathonId: row.HackathonID, RoomId: row.RoomID, Message: row.Message, IncludeGuests: row.IncludeGuests,
-		IsUrgent: row.IsUrgent, CreatedById: row.CreatedByID, CreatedAt: ts(row.CreatedAt), ClearedAt: tsp(row.ClearedAt),
+		IsUrgent: row.IsUrgent, CreatedById: row.CreatedByID, CreatedAt: rpc.TS(row.CreatedAt), ClearedAt: rpc.TSPtr(row.ClearedAt),
 	}), nil
 }
 
@@ -130,7 +130,7 @@ func (s *Service) ReopenGrade(ctx context.Context, req *connect.Request[queryv1.
 			return err
 		}
 		if published > 0 {
-			return preconditionFailed("Results are published. Unpublish them first, then reopen the grade and compute results again.")
+			return rpc.PreconditionFailed("Results are published. Unpublish them first, then reopen the grade and compute results again.")
 		}
 		evaluation, err = q.JudgingAdminEvaluationToReopen(ctx, dbq.JudgingAdminEvaluationToReopenParams{ID: m.EvaluationId, HackathonID: m.HackathonId})
 		if errors.Is(err, pgx.ErrNoRows) {

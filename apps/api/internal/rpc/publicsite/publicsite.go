@@ -4,15 +4,13 @@ package publicsite
 
 import (
 	"context"
-	"time"
 
 	"connectrpc.com/connect"
 	"golang.org/x/sync/errgroup"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
-	"github.com/DataScience-GT/query/apps/api/internal/jstime"
+	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 )
 
 // Service is query.v1.PublicSiteService.
@@ -20,8 +18,6 @@ type Service struct{ q *dbq.Queries }
 
 // New reads through db.
 func New(db dbq.DBTX) *Service { return &Service{q: dbq.New(db)} }
-
-func timestamp(t time.Time) *timestamppb.Timestamp { return timestamppb.New(jstime.Millis(t)) }
 
 // Events is the next 20 club events and the last 20, split at since.
 func (s *Service) Events(ctx context.Context, req *connect.Request[queryv1.PublicSiteServiceEventsRequest]) (*connect.Response[queryv1.PublicSiteServiceEventsResponse], error) {
@@ -41,10 +37,10 @@ func (s *Service) Events(ctx context.Context, req *connect.Request[queryv1.Publi
 		Past:     make([]*queryv1.PublicSiteServiceEvent, len(past)),
 	}
 	for i, r := range upcoming {
-		res.Upcoming[i] = &queryv1.PublicSiteServiceEvent{Id: r.ID, Title: r.Title, Description: r.Description, Location: r.Location, EventDate: timestamp(r.EventDate), MaxCheckIns: r.MaxCheckIns, CurrentCheckIns: r.CurrentCheckIns}
+		res.Upcoming[i] = &queryv1.PublicSiteServiceEvent{Id: r.ID, Title: r.Title, Description: r.Description, Location: r.Location, EventDate: rpc.TS(r.EventDate), MaxCheckIns: r.MaxCheckIns, CurrentCheckIns: r.CurrentCheckIns}
 	}
 	for i, r := range past {
-		res.Past[i] = &queryv1.PublicSiteServiceEvent{Id: r.ID, Title: r.Title, Description: r.Description, Location: r.Location, EventDate: timestamp(r.EventDate), MaxCheckIns: r.MaxCheckIns, CurrentCheckIns: r.CurrentCheckIns}
+		res.Past[i] = &queryv1.PublicSiteServiceEvent{Id: r.ID, Title: r.Title, Description: r.Description, Location: r.Location, EventDate: rpc.TS(r.EventDate), MaxCheckIns: r.MaxCheckIns, CurrentCheckIns: r.CurrentCheckIns}
 	}
 	return connect.NewResponse(res), nil
 }
@@ -57,7 +53,7 @@ func (s *Service) BootcampSessions(ctx context.Context, req *connect.Request[que
 	}
 	items := make([]*queryv1.PublicSiteServiceBootcampSession, len(rows))
 	for i, r := range rows {
-		items[i] = &queryv1.PublicSiteServiceBootcampSession{Id: r.ID, Title: r.Title, EventDate: timestamp(r.EventDate), BootcampWeek: r.BootcampWeek}
+		items[i] = &queryv1.PublicSiteServiceBootcampSession{Id: r.ID, Title: r.Title, EventDate: rpc.TS(r.EventDate), BootcampWeek: r.BootcampWeek}
 	}
 	return connect.NewResponse(&queryv1.PublicSiteServiceBootcampSessionsResponse{Items: items}), nil
 }

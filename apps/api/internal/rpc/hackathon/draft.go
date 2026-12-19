@@ -59,7 +59,7 @@ func (s *Service) GetMyDraft(ctx context.Context, req *connect.Request[queryv1.H
 		return nil, err
 	}
 	return connect.NewResponse(&queryv1.HackathonServiceGetMyDraftResponse{
-		Value: &queryv1.HackathonServiceDraft{Data: data, UpdatedAt: ts(row.UpdatedAt)},
+		Value: &queryv1.HackathonServiceDraft{Data: data, UpdatedAt: rpc.TS(row.UpdatedAt)},
 	}), nil
 }
 
@@ -93,16 +93,16 @@ func (s *Service) SaveMyDraft(ctx context.Context, req *connect.Request[queryv1.
 	}
 	now := s.now()
 	if !open(h, now) {
-		return nil, badRequest(msgNotOpen)
+		return nil, rpc.BadRequest(msgNotOpen)
 	}
 	switch _, err := s.q.ParticipantOf(ctx, dbq.ParticipantOfParams{HackathonID: hackathonID, UserID: userID}); {
 	case err == nil:
-		return nil, badRequest(msgAlreadyRegistered)
+		return nil, rpc.BadRequest(msgAlreadyRegistered)
 	case !errors.Is(err, pgx.ErrNoRows):
 		return nil, err
 	}
 	if err := s.q.UpsertDraft(ctx, dbq.UpsertDraftParams{UserID: userID, HackathonID: hackathonID, Data: data, UpdatedAt: now}); err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&queryv1.HackathonServiceSaveMyDraftResponse{SavedAt: ts(now)}), nil
+	return connect.NewResponse(&queryv1.HackathonServiceSaveMyDraftResponse{SavedAt: rpc.TS(now)}), nil
 }

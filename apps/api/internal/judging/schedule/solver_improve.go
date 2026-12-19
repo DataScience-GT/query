@@ -44,13 +44,13 @@ func improve(m *model, b *board, bounds []float64, iterations int, seed uint32) 
 	// puts saved back. True if it scored better.
 	keepIfNoWorse := func() bool {
 		b.score(&trial)
-		order := lexCompare(&trial, &current)
+		order := lexCompare(trial[:], current[:])
 		if order > 0 {
 			b.copyFrom(saved)
 			return false
 		}
 		current = trial
-		if lexCompare(&current, &bestScore) < 0 {
+		if lexCompare(current[:], bestScore[:]) < 0 {
 			bestScore = current
 			best.copyFrom(b)
 		}
@@ -66,7 +66,7 @@ func improve(m *model, b *board, bounds []float64, iterations int, seed uint32) 
 			reassign(m, b, current[goalFinish], reassignBudget, last)
 			compact(m, b, current[goalSponsorFinish], true, polishBudget)
 			b.score(&next)
-			if lexCompare(&next, &trial) >= 0 {
+			if lexCompare(next[:], trial[:]) >= 0 {
 				break
 			}
 			trial = next
@@ -158,7 +158,7 @@ func improve(m *model, b *board, bounds []float64, iterations int, seed uint32) 
 	if bestScore[goalUnplaced] == 0 && polished {
 		polish(m, b, bestScore[goalFinish], polishBudget)
 		b.score(&trial)
-		if lexCompare(&trial, &bestScore) < 0 {
+		if lexCompare(trial[:], bestScore[:]) < 0 {
 			bestScore = trial
 		} else {
 			b.copyFrom(best)

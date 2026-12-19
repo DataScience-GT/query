@@ -14,7 +14,6 @@ import (
 	"regexp"
 	"slices"
 	"time"
-	"unicode/utf16"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -43,7 +42,7 @@ func workshopMessage(w dbq.BootcampWorkshop) *queryv1.BootcampServiceWorkshop {
 		MaterialsKey: w.MaterialsKey, MaterialsFileName: w.MaterialsFileName, MaterialsSizeBytes: w.MaterialsSizeBytes,
 		SolutionKey: w.SolutionKey, SolutionFileName: w.SolutionFileName, SolutionSizeBytes: w.SolutionSizeBytes,
 		RecordingUrl: w.RecordingUrl, IsPublished: w.IsPublished,
-		CreatedAt: clubevent.Timestamp(w.CreatedAt), UpdatedAt: clubevent.Timestamp(w.UpdatedAt),
+		CreatedAt: rpc.TS(w.CreatedAt), UpdatedAt: rpc.TS(w.UpdatedAt),
 	}
 }
 
@@ -53,7 +52,7 @@ func workshopMessages(rows []dbq.WorkshopsForTermRow) []*queryv1.BootcampService
 		items[i] = workshopMessage(r.BootcampWorkshop)
 		items[i].Location = r.SessionLocation
 		if r.SessionDate != nil {
-			items[i].EventDate = clubevent.Timestamp(*r.SessionDate)
+			items[i].EventDate = rpc.TS(*r.SessionDate)
 		}
 	}
 	return items
@@ -108,7 +107,7 @@ func (s *Service) MyProgress(ctx context.Context, _ *connect.Request[queryv1.Boo
 		past := !session.EventDate.After(now)
 		out.Sessions = append(out.Sessions, &queryv1.BootcampServiceProgressSession{
 			Id: session.ID, Week: session.Week, Title: session.Title, Description: session.Description,
-			Location: session.Location, EventDate: clubevent.Timestamp(session.EventDate), CheckInEnabled: session.CheckInEnabled,
+			Location: session.Location, EventDate: rpc.TS(session.EventDate), CheckInEnabled: session.CheckInEnabled,
 			Attended: attended[session.ID], Past: past,
 		})
 		if past {
@@ -144,19 +143,10 @@ func (s *Service) Workshops(ctx context.Context, _ *connect.Request[queryv1.Boot
 // a member read this does not force the current term.
 func termOf(requested string) (string, error) {
 	term := jstext.Trim(requested)
-	if utf16Len(term) > 20 {
+	if jstext.UTF16Len(term) > 20 {
 		return "", rpc.Invalid(rpc.Violation{Field: "term", Message: "value length must be at most 20 characters"})
 	}
 	return cmp.Or(term, membership.CurrentTerm(time.Now())), nil
-}
-
-// utf16Len is the length JavaScript gives a string, which zod's length rules count.
-func utf16Len(s string) int {
-	n := 0
-	for _, r := range s {
-		n += utf16.RuneLen(r)
-	}
-	return n
 }
 
 // AdminWorkshops is every workshop of a term, drafts included.
@@ -179,7 +169,7 @@ var termPattern = regexp.MustCompile(`^\d{4}-(spring|fall)$`)
 // checkTitle is z.string().trim().min(1).max(200).
 func checkTitle(raw string) (string, []rpc.Violation) {
 	title := jstext.Trim(raw)
-	switch n := utf16Len(title); {
+	switch n := jstext.UTF16Len(title); {
 	case n < 1:
 		return title, []rpc.Violation{{Field: "title", Message: "value length must be at least 1 characters"}}
 	case n > 200:
@@ -196,7 +186,7 @@ func checkRecordingURL(raw string) (string, []rpc.Violation) {
 	url := jstext.Trim(raw)
 	var bad []rpc.Violation
 	add := func(message string) { bad = append(bad, rpc.Violation{Field: "recording_url", Message: message}) }
-	if utf16Len(url) > 2048 {
+	if jstext.UTF16Len(url) > 2048 {
 		add("value length must be at most 2048 characters")
 	}
 	protocol, ok := jstext.URLProtocol(url)
@@ -260,7 +250,7 @@ func (s *Service) CreateWorkshop(ctx context.Context, req *connect.Request[query
 // Delete and recreate to renumber.
 func (s *Service) UpdateWorkshop(ctx context.Context, req *connect.Request[queryv1.BootcampServiceUpdateWorkshopRequest]) (*connect.Response[queryv1.BootcampServiceUpdateWorkshopResponse], error) {
 	m := req.Msg
-	p := dbq.UpdateWorkshopParams{ID: m.WorkshopId, Now: jstime.Millis(time.Now())}
+	p := dbq.UpdateWorkshopParams{ID: m.WorkshopId, Now: rpc.Now()}
 	var bad []rpc.Violation
 	if m.Title != nil {
 		var title string
@@ -300,7 +290,7 @@ func (s *Service) UpsertSession(ctx context.Context, req *connect.Request[queryv
 	var location *string
 	if m.Location != nil {
 		trimmed := jstext.Trim(*m.Location)
-		if utf16Len(trimmed) > 200 {
+		if jstext.UTF16Len(trimmed) > 200 {
 			return nil, rpc.Invalid(rpc.Violation{Field: "location", Message: "value length must be at most 200 characters"})
 		}
 		// An empty room is no room.
@@ -315,7 +305,7 @@ func (s *Service) UpsertSession(ctx context.Context, req *connect.Request[queryv
 	if err != nil {
 		return nil, err
 	}
-	now := jstime.Millis(time.Now())
+	now := rpc.Now()
 
 	if m.SessionDate == nil {
 		// Clearing keeps the event, QR code, and check-ins; only its week is
@@ -345,7 +335,7 @@ func (s *Service) UpsertSession(ctx context.Context, req *connect.Request[queryv
 // so uploads can finish before a row becomes visible, and an upload failure
 // cannot accidentally expose it.
 func (s *Service) SetPublished(ctx context.Context, req *connect.Request[queryv1.BootcampServiceSetPublishedRequest]) (*connect.Response[queryv1.BootcampServiceSetPublishedResponse], error) {
-	updated, err := s.q.SetPublished(ctx, dbq.SetPublishedParams{ID: req.Msg.WorkshopId, IsPublished: req.Msg.IsPublished, UpdatedAt: jstime.Millis(time.Now())})
+	updated, err := s.q.SetPublished(ctx, dbq.SetPublishedParams{ID: req.Msg.WorkshopId, IsPublished: req.Msg.IsPublished, UpdatedAt: rpc.Now()})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, rpc.NotFound("Workshop not found")
 	}
@@ -411,7 +401,7 @@ func (s *Service) Attendance(ctx context.Context, req *connect.Request[queryv1.B
 		}
 		item := &queryv1.BootcampServiceAttendanceSession{
 			Id: session.ID, Week: session.Week, Title: session.Title, Description: session.Description, Location: session.Location,
-			EventDate: clubevent.Timestamp(session.EventDate), CheckInEnabled: session.CheckInEnabled, QrCode: session.QrCode,
+			EventDate: rpc.TS(session.EventDate), CheckInEnabled: session.CheckInEnabled, QrCode: session.QrCode,
 			MaxCheckIns: session.MaxCheckIns, CurrentCheckIns: session.CurrentCheckIns, Attendance: perSession[session.ID], Past: past,
 		}
 		// The door QR checks anyone in from anywhere; a bug tester does not get it.

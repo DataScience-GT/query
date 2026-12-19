@@ -12,8 +12,6 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 )
 
-func conflict(message string) error { return rpc.Refuse(connect.CodeAlreadyExists, message) }
-
 // failed is what a transaction that broke for a reason the caller cannot act on
 // answers with. A refusal passes through untouched.
 func failed(what string, err error) error {
@@ -92,7 +90,7 @@ func requireNoLiveSoloSubmission(ctx context.Context, q *dbq.Queries, hackathonI
 		return err
 	}
 	if found && solo.Status != "draft" {
-		return conflict("You already have a solo project submitted. Withdraw it from Submit Project before joining a team.")
+		return rpc.Conflict("You already have a solo project submitted. Withdraw it from Submit Project before joining a team.")
 	}
 	return nil
 }

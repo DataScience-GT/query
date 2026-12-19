@@ -160,7 +160,7 @@ func (s *Service) SubmitProject(ctx context.Context, req *connect.Request[queryv
 	})
 	// Two first submissions racing, such as a double click, hit the unique index.
 	if db.IsUniqueViolation(err) {
-		return nil, conflict("Your project was already submitted. Refresh to edit it.")
+		return nil, rpc.Conflict("Your project was already submitted. Refresh to edit it.")
 	}
 	if err != nil {
 		return nil, failed("submit project", err)

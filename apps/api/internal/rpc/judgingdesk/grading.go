@@ -15,6 +15,7 @@ import (
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/judging"
 	"github.com/DataScience-GT/query/apps/api/internal/judging/grade"
+	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 )
 
 // memberSeat is a member's seat, for the rule that a sponsor's challenge is graded
@@ -35,7 +36,7 @@ func taskOf(judgeID, entryID, challengeID string) dbq.DeskEvaluationOfParams {
 // same write came from another window at the same moment.
 func conflictOn(err error, message string) error {
 	if dberr.IsUniqueViolation(err) {
-		return conflict(message)
+		return rpc.Conflict(message)
 	}
 	return err
 }
@@ -47,7 +48,7 @@ func readyToWrite(ctx context.Context, tx pgx.Tx, judge *judging.Principal, hack
 	if err := grade.AssertJudgingOpen(ctx, tx, hackathonID); err != nil {
 		return err
 	}
-	if err := grade.AssertGuestSeated(ctx, tx, judge, now()); err != nil {
+	if err := grade.AssertGuestSeated(ctx, tx, judge, rpc.Now()); err != nil {
 		return err
 	}
 	_, err := grade.LoadEntryInChallenge(ctx, tx, grade.EntryInput{HackathonID: hackathonID, EntryID: entryID, Challenge: challenge, Judge: judge})
@@ -58,7 +59,7 @@ func readyToWrite(ctx context.Context, tx pgx.Tx, judge *judging.Principal, hack
 // needs first: the project is free, and at an untimed challenge their queue offers it.
 // hasDraft says the judge already holds a draft of it, which skips the queue check.
 func claim(ctx context.Context, tx pgx.Tx, judge *judging.Principal, hackathonID, entryID string, challenge dbq.JudgingChallenge, challenges []dbq.JudgingChallenge, hasDraft bool) error {
-	if err := grade.ClaimGrading(ctx, tx, grade.ClaimInput{JudgeID: judge.JudgeID, EntryID: entryID, Challenge: challenge}, now()); err != nil {
+	if err := grade.ClaimGrading(ctx, tx, grade.ClaimInput{JudgeID: judge.JudgeID, EntryID: entryID, Challenge: challenge}, rpc.Now()); err != nil {
 		return err
 	}
 	// Starting a project means taking one their queue offers.
@@ -67,7 +68,7 @@ func claim(ctx context.Context, tx pgx.Tx, judge *judging.Principal, hackathonID
 	}
 	return grade.AssertQueueOffers(ctx, tx, grade.OfferInput{
 		HackathonID: hackathonID, JudgeID: judge.JudgeID, EntryID: entryID, Challenge: challenge, Challenges: challenges,
-	}, now())
+	}, rpc.Now())
 }
 
 // found is a row read for a transaction that may be absent.
@@ -92,7 +93,7 @@ func (s *Service) NextProject(ctx context.Context, req *connect.Request[queryv1.
 	if err != nil {
 		return nil, err
 	}
-	at := now()
+	at := rpc.Now()
 	if err := grade.ReconcileDueDrafts(ctx, s.db, hackathonID, at); err != nil {
 		return nil, err
 	}
@@ -148,7 +149,7 @@ func (s *Service) StartGrading(ctx context.Context, req *connect.Request[queryv1
 	if err != nil {
 		return nil, err
 	}
-	if err := grade.ReconcileDueDrafts(ctx, s.db, hackathonID, now()); err != nil {
+	if err := grade.ReconcileDueDrafts(ctx, s.db, hackathonID, rpc.Now()); err != nil {
 		return nil, err
 	}
 	challenges, err := dbq.New(s.db).GradeChallenges(ctx, hackathonID)
@@ -176,7 +177,7 @@ func (s *Service) StartGrading(ctx context.Context, req *connect.Request[queryv1
 		if err != nil {
 			return err
 		}
-		res.Revision, res.DeadlineAt = draft.Revision, tsOpt(draft.DeadlineAt)
+		res.Revision, res.DeadlineAt = draft.Revision, rpc.TSPtr(draft.DeadlineAt)
 		_, err = q.DeskEvaluationOf(ctx, task)
 		if hasEvaluation, err := found(err); err != nil || hasEvaluation {
 			// Their own graded project is theirs to edit; there is nothing to hold.
@@ -188,12 +189,12 @@ func (s *Service) StartGrading(ctx context.Context, req *connect.Request[queryv1
 		}
 		access, err := grade.EvaluationAccess(ctx, tx, grade.AccessInput{
 			HackathonID: hackathonID, JudgeID: judge.JudgeID, EntryID: m.EntryId, Challenge: challenge, Challenges: challenges, Grace: judging.DeadlineGrace,
-		}, now())
+		}, rpc.Now())
 		if err != nil {
 			return err
 		}
 		if !access.Timing.CanEdit {
-			return preconditionFailed(access.Timing.Reason)
+			return rpc.PreconditionFailed(access.Timing.Reason)
 		}
 
 		// As SaveDraft stamps a draft that is not an edit of an evaluation.
@@ -202,14 +203,14 @@ func (s *Service) StartGrading(ctx context.Context, req *connect.Request[queryv1
 			deadlineAt = draft.DeadlineAt
 		}
 		if hasDraft {
-			err = q.DeskDraftOpen(ctx, dbq.DeskDraftOpenParams{ID: draft.ID, AppointmentID: access.Timing.AppointmentID, DeadlineAt: deadlineAt, UpdatedAt: now()})
+			err = q.DeskDraftOpen(ctx, dbq.DeskDraftOpenParams{ID: draft.ID, AppointmentID: access.Timing.AppointmentID, DeadlineAt: deadlineAt, UpdatedAt: rpc.Now()})
 		} else {
 			err = q.DeskDraftInsert(ctx, dbq.DeskDraftInsertParams{
 				HackathonID: hackathonID, JudgeID: judge.JudgeID, EntryID: m.EntryId, ChallengeID: challenge.ID,
-				AppointmentID: access.Timing.AppointmentID, Ratings: []byte("{}"), Responses: []byte("{}"), DeadlineAt: deadlineAt, UpdatedAt: now(),
+				AppointmentID: access.Timing.AppointmentID, Ratings: []byte("{}"), Responses: []byte("{}"), DeadlineAt: deadlineAt, UpdatedAt: rpc.Now(),
 			})
 		}
-		res.Held, res.DeadlineAt = true, tsOpt(deadlineAt)
+		res.Held, res.DeadlineAt = true, rpc.TSPtr(deadlineAt)
 		return err
 	})
 	if err != nil {
@@ -300,7 +301,7 @@ func (s *Service) SaveDraft(ctx context.Context, req *connect.Request[queryv1.Ju
 	if err != nil {
 		return nil, err
 	}
-	if err := grade.ReconcileDueDrafts(ctx, s.db, hackathonID, now()); err != nil {
+	if err := grade.ReconcileDueDrafts(ctx, s.db, hackathonID, rpc.Now()); err != nil {
 		return nil, err
 	}
 	q := dbq.New(s.db)
@@ -360,9 +361,9 @@ func (s *Service) SaveDraft(ctx context.Context, req *connect.Request[queryv1.Ju
 		}
 		if draft.Revision != m.Revision {
 			if hasEvaluation && !hasDraft {
-				return conflict("Time ran out, so your saved answers were submitted for you. Reload to see them.")
+				return rpc.Conflict("Time ran out, so your saved answers were submitted for you. Reload to see them.")
 			}
-			return conflict("Your answers changed in another window. Reload to pick up the latest before you keep going.")
+			return rpc.Conflict("Your answers changed in another window. Reload to pick up the latest before you keep going.")
 		}
 
 		input := grade.AccessInput{
@@ -371,12 +372,12 @@ func (s *Service) SaveDraft(ctx context.Context, req *connect.Request[queryv1.Ju
 		if hasEvaluation {
 			input.Evaluation = &judging.TimingEvaluation{AppointmentID: evaluation.AppointmentID}
 		}
-		access, err := grade.EvaluationAccess(ctx, tx, input, now())
+		access, err := grade.EvaluationAccess(ctx, tx, input, rpc.Now())
 		if err != nil {
 			return err
 		}
 		if !access.Timing.CanEdit {
-			return preconditionFailed(access.Timing.Reason)
+			return rpc.PreconditionFailed(access.Timing.Reason)
 		}
 
 		// Editing a submitted evaluation is never timed.
@@ -386,8 +387,8 @@ func (s *Service) SaveDraft(ctx context.Context, req *connect.Request[queryv1.Ju
 				deadlineAt = draft.DeadlineAt
 			}
 		}
-		saved := now()
-		res.Revision, res.DeadlineAt, res.SavedAt = m.Revision+1, tsOpt(deadlineAt), ts(saved)
+		saved := rpc.Now()
+		res.Revision, res.DeadlineAt, res.SavedAt = m.Revision+1, rpc.TSPtr(deadlineAt), rpc.TS(saved)
 		if hasDraft {
 			return q.DeskDraftSave(ctx, dbq.DeskDraftSaveParams{
 				ID: draft.ID, Ratings: ratings, Responses: responses, AppointmentID: access.Timing.AppointmentID,
@@ -417,7 +418,7 @@ func (s *Service) Submit(ctx context.Context, req *connect.Request[queryv1.Judgi
 	if err != nil {
 		return nil, err
 	}
-	if err := grade.ReconcileDueDrafts(ctx, s.db, hackathonID, now()); err != nil {
+	if err := grade.ReconcileDueDrafts(ctx, s.db, hackathonID, rpc.Now()); err != nil {
 		return nil, err
 	}
 	q := dbq.New(s.db)
@@ -442,7 +443,7 @@ func (s *Service) Submit(ctx context.Context, req *connect.Request[queryv1.Judgi
 		return nil, err
 	}
 	if !checked.IsComplete {
-		return nil, badRequest("Answer everything before you submit. Still to do: " + strings.Join(checked.Missing, ", ") + ".")
+		return nil, rpc.BadRequest("Answer everything before you submit. Still to do: " + strings.Join(checked.Missing, ", ") + ".")
 	}
 
 	res := &queryv1.JudgingDeskServiceSubmitResponse{IsComplete: true}
@@ -474,27 +475,27 @@ func (s *Service) Submit(ctx context.Context, req *connect.Request[queryv1.Judgi
 		}
 		if existing.Revision != m.ExpectedRevision {
 			if existing.AutoSubmittedAt != nil && m.ExpectedRevision == 0 {
-				return conflict("Time ran out, so your saved answers were submitted for you. Reload to see them.")
+				return rpc.Conflict("Time ran out, so your saved answers were submitted for you. Reload to see them.")
 			}
-			return conflict("This evaluation changed in another window. Reload to see the latest before you submit.")
+			return rpc.Conflict("This evaluation changed in another window. Reload to see the latest before you submit.")
 		}
 
 		input := grade.AccessInput{
 			HackathonID: hackathonID, JudgeID: judge.JudgeID, EntryID: m.EntryId, Challenge: challenge, Challenges: challenges, Grace: judging.DeadlineGrace,
 		}
 		write := grade.WriteInput{
-			HackathonID: hackathonID, JudgeID: judge.JudgeID, EntryID: m.EntryId, ChallengeID: challenge.ID, Answers: checked, At: now(),
+			HackathonID: hackathonID, JudgeID: judge.JudgeID, EntryID: m.EntryId, ChallengeID: challenge.ID, Answers: checked, At: rpc.Now(),
 		}
 		if hasExisting {
 			input.Evaluation = &judging.TimingEvaluation{AppointmentID: existing.AppointmentID}
 			write.Existing = &grade.Existing{ID: existing.ID, Revision: existing.Revision}
 		}
-		access, err := grade.EvaluationAccess(ctx, tx, input, now())
+		access, err := grade.EvaluationAccess(ctx, tx, input, rpc.Now())
 		if err != nil {
 			return err
 		}
 		if !access.Timing.CanEdit {
-			return preconditionFailed(access.Timing.Reason)
+			return rpc.PreconditionFailed(access.Timing.Reason)
 		}
 
 		write.AppointmentID = access.Timing.AppointmentID
@@ -529,7 +530,7 @@ func (s *Service) MyEvaluations(ctx context.Context, req *connect.Request[queryv
 	if err != nil {
 		return nil, err
 	}
-	if err := grade.ReconcileDueDrafts(ctx, s.db, hackathonID, now()); err != nil {
+	if err := grade.ReconcileDueDrafts(ctx, s.db, hackathonID, rpc.Now()); err != nil {
 		return nil, err
 	}
 	q := dbq.New(s.db)
@@ -556,8 +557,8 @@ func (s *Service) MyEvaluations(ctx context.Context, req *connect.Request[queryv
 	for _, row := range rows {
 		item := &queryv1.JudgingDeskServiceSubmitted{
 			Id: row.ID, EntryId: row.EntryID, ChallengeId: row.ChallengeID, ChallengeLabel: row.ChallengeLabel, Title: row.Title,
-			Revision: row.Revision, IsComplete: row.IsComplete, SubmittedAt: ts(row.SubmittedAt), AutoSubmittedAt: tsOpt(row.AutoSubmittedAt),
-			UpdatedAt: ts(row.UpdatedAt), Withdrawn: row.DeletedAt != nil,
+			Revision: row.Revision, IsComplete: row.IsComplete, SubmittedAt: rpc.TS(row.SubmittedAt), AutoSubmittedAt: rpc.TSPtr(row.AutoSubmittedAt),
+			UpdatedAt: rpc.TS(row.UpdatedAt), Withdrawn: row.DeletedAt != nil,
 		}
 		if mine := byEvaluation[row.ID]; mine != nil {
 			item.Ratings, item.Responses = mine.ratings, mine.responses

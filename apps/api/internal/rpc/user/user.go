@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"strings"
-	"time"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -15,7 +14,6 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/db"
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
-	"github.com/DataScience-GT/query/apps/api/internal/jstime"
 	"github.com/DataScience-GT/query/apps/api/internal/portalctx"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 )
@@ -99,7 +97,7 @@ func (s *Service) UpdateProfile(ctx context.Context, req *connect.Request[queryv
 	if p.bio != nil || p.website != nil || p.location != nil || p.setGtEmail {
 		err := s.q.UpsertProfile(ctx, dbq.UpsertProfileParams{
 			UserID: id, Bio: p.bio, Website: p.website, Location: p.location, GtEmail: p.gtEmail,
-			SetGtEmail: p.setGtEmail, Now: jstime.Millis(time.Now()),
+			SetGtEmail: p.setGtEmail, Now: rpc.Now(),
 		})
 		// The address is on somebody else's account. Saying so is safe: whoever typed
 		// it either owns it or is claiming it, and both need to know the save did not

@@ -11,11 +11,9 @@ import (
 	"regexp"
 	"strings"
 	"time"
-	"unicode/utf16"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/DataScience-GT/query/apps/api/internal/audit"
 	"github.com/DataScience-GT/query/apps/api/internal/auth"
@@ -27,6 +25,7 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/jstime"
 	"github.com/DataScience-GT/query/apps/api/internal/membership"
 	"github.com/DataScience-GT/query/apps/api/internal/portalctx"
+	"github.com/DataScience-GT/query/apps/api/internal/ptr"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/initiative"
 )
@@ -53,33 +52,6 @@ var (
 	// What z.string().url() drops from a URL it keeps.
 	tabsAndNewlines = strings.NewReplacer("\t", "", "\n", "", "\r", "")
 )
-
-func badRequest(message string) *connect.Error {
-	return rpc.Refuse(connect.CodeInvalidArgument, message)
-}
-
-func ts(t time.Time) *timestamppb.Timestamp { return timestamppb.New(jstime.Millis(t)) }
-
-func tsOpt(t *time.Time) *timestamppb.Timestamp {
-	if t == nil {
-		return nil
-	}
-	return ts(*t)
-}
-
-// now is the instant a write stamps, as a JavaScript Date held it.
-func now() time.Time { return jstime.Millis(time.Now()) }
-
-func deref[T any](p *T) T {
-	var zero T
-	if p == nil {
-		return zero
-	}
-	return *p
-}
-
-// jsLen is s.length in JavaScript: a character above U+FFFF counts twice.
-func jsLen(s string) int { return len(utf16.Encode([]rune(s))) }
 
 // column is a nullable column a request may name. Set says it does, and a nil
 // Value then clears it.
@@ -116,7 +88,7 @@ func checkProfile(firstName, lastName, phone, school, major, linkedin, github, p
 		if value == nil {
 			return
 		}
-		switch n := jsLen(*value); {
+		switch n := jstext.UTF16Len(*value); {
 		case n < 1:
 			f.Violate(field, "Too small: expected string to have >=1 characters")
 		case n > 100:
@@ -151,7 +123,7 @@ func link(f *initiative.Form, field string, v *string) column {
 	if protocol, ok := jstext.URLProtocol(value); !ok || (protocol != "http:" && protocol != "https:") {
 		f.Violate(field, "Invalid URL")
 	}
-	if jsLen(value) > 500 {
+	if jstext.UTF16Len(value) > 500 {
 		f.Violate(field, "Too big: expected string to have <=500 characters")
 	}
 	return column{Value: &value, Set: true}
@@ -174,17 +146,17 @@ func memberOf(m *dbq.Member) *queryv1.MemberServiceMember {
 		Id: m.ID, UserId: m.UserID, MemberType: m.MemberType, PassCode: m.PassCode, FirstName: m.FirstName, LastName: m.LastName,
 		PhoneNumber: m.PhoneNumber, School: m.School, Major: m.Major, GraduationYear: m.GraduationYear,
 		IsActive: m.IsActive, BootcampMember: m.BootcampMember, BootcampTerm: m.BootcampTerm,
-		JoinedAt: ts(m.JoinedAt), MembershipStartDate: ts(m.MembershipStartDate), MembershipEndDate: tsOpt(m.MembershipEndDate),
+		JoinedAt: rpc.TS(m.JoinedAt), MembershipStartDate: rpc.TS(m.MembershipStartDate), MembershipEndDate: rpc.TSPtr(m.MembershipEndDate),
 		RenewalCount: m.RenewalCount, Skills: m.Skills, Interests: m.Interests,
 		LinkedinUrl: m.LinkedinUrl, GithubUrl: m.GithubUrl, PortfolioUrl: m.PortfolioUrl,
-		CreatedAt: ts(m.CreatedAt), UpdatedAt: ts(m.UpdatedAt),
+		CreatedAt: rpc.TS(m.CreatedAt), UpdatedAt: rpc.TS(m.UpdatedAt),
 	}
 }
 
 func directoryEntry(r dbq.MemberDirectoryListRow) *queryv1.MemberServiceDirectoryEntry {
 	return &queryv1.MemberServiceDirectoryEntry{
 		Id: r.ID, FirstName: r.FirstName, LastName: r.LastName, School: r.School, Major: r.Major,
-		Skills: r.Skills, Interests: r.Interests, JoinedAt: ts(r.JoinedAt), MemberType: r.MemberType,
+		Skills: r.Skills, Interests: r.Interests, JoinedAt: rpc.TS(r.JoinedAt), MemberType: r.MemberType,
 		User: &queryv1.MemberServiceDirectoryUser{Id: r.UserID, Name: r.UserName, Image: r.UserImage},
 	}
 }
@@ -193,8 +165,8 @@ func historyOf(rows []dbq.MembershipHistory) []*queryv1.MemberServiceHistoryEntr
 	out := make([]*queryv1.MemberServiceHistoryEntry, len(rows))
 	for i, r := range rows {
 		out[i] = &queryv1.MemberServiceHistoryEntry{
-			Id: r.ID, MemberId: r.MemberID, Action: r.Action, StartDate: ts(r.StartDate), EndDate: tsOpt(r.EndDate),
-			Notes: r.Notes, CreatedAt: ts(r.CreatedAt),
+			Id: r.ID, MemberId: r.MemberID, Action: r.Action, StartDate: rpc.TS(r.StartDate), EndDate: rpc.TSPtr(r.EndDate),
+			Notes: r.Notes, CreatedAt: rpc.TS(r.CreatedAt),
 		}
 	}
 	return out
@@ -229,7 +201,7 @@ func (s *Service) Register(ctx context.Context, req *connect.Request[queryv1.Mem
 	}
 	q := dbq.New(s.db)
 	if _, err := q.MemberIDByUser(ctx, c.ID); err == nil {
-		return nil, badRequest("You already have a member profile")
+		return nil, rpc.BadRequest("You already have a member profile")
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
@@ -237,12 +209,12 @@ func (s *Service) Register(ctx context.Context, req *connect.Request[queryv1.Mem
 		UserID: c.ID, FirstName: *p.firstName, LastName: *p.lastName, PhoneNumber: p.phone.Value,
 		School: p.school.Value, Major: p.major.Value, GraduationYear: m.GraduationYear,
 		Skills: append([]string{}, m.Skills...), Interests: append([]string{}, m.Interests...),
-		LinkedinUrl: p.linkedin.Value, GithubUrl: p.github.Value, PortfolioUrl: p.portfolio.Value, MembershipStartDate: now(),
+		LinkedinUrl: p.linkedin.Value, GithubUrl: p.github.Value, PortfolioUrl: p.portfolio.Value, MembershipStartDate: rpc.Now(),
 	})
 	// The read above only rules out a row committed before it; the unique index
 	// settles a double submit.
 	if db.IsUniqueViolation(err) {
-		return nil, badRequest("You already have a member profile")
+		return nil, rpc.BadRequest("You already have a member profile")
 	}
 	if err != nil {
 		return nil, err
@@ -271,7 +243,7 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[queryv1.Membe
 		SetLinkedinUrl: p.linkedin.Set, LinkedinUrl: p.linkedin.Value,
 		SetGithubUrl: p.github.Set, GithubUrl: p.github.Value,
 		SetPortfolioUrl: p.portfolio.Set, PortfolioUrl: p.portfolio.Value,
-		Now: now(), UserID: c.ID,
+		Now: rpc.Now(), UserID: c.ID,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, rpc.NotFound("Member not found")
@@ -288,8 +260,8 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[queryv1.Membe
 // List is the staff directory of active members, kept for a minute.
 func (s *Service) List(ctx context.Context, req *connect.Request[queryv1.MemberServiceListRequest]) (*connect.Response[queryv1.MemberServiceListResponse], error) {
 	m := req.Msg
-	limit, offset := cmp.Or(deref(m.Limit), 50), deref(m.Offset)
-	key := fmt.Sprintf("members:list:%s:%d:%d", cmp.Or(deref(m.MemberType), "all"), limit, offset)
+	limit, offset := cmp.Or(ptr.Deref(m.Limit), 50), ptr.Deref(m.Offset)
+	key := fmt.Sprintf("members:list:%s:%d:%d", cmp.Or(ptr.Deref(m.MemberType), "all"), limit, offset)
 	entries, err := cache.GetOrSet(ctx, rpc.CacheFrom(ctx), key, time.Minute, func(ctx context.Context) ([]*queryv1.MemberServiceDirectoryEntry, error) {
 		rows, err := dbq.New(s.db).MemberDirectoryList(ctx, dbq.MemberDirectoryListParams{MemberType: m.MemberType, RowLimit: limit, RowOffset: offset})
 		if err != nil {
@@ -369,7 +341,7 @@ func (s *Service) MyPass(ctx context.Context, _ *connect.Request[queryv1.MemberS
 // RotatePass kills a pass that has been photographed or shared. The new one is
 // random, and nothing scans the old one: passes are looked up by value.
 func (s *Service) RotatePass(ctx context.Context, _ *connect.Request[queryv1.MemberServiceRotatePassRequest]) (*connect.Response[queryv1.MemberServiceRotatePassResponse], error) {
-	pass, err := dbq.New(s.db).MemberPassRotate(ctx, dbq.MemberPassRotateParams{UserID: rpc.CallerFrom(ctx).ID, UpdatedAt: now()})
+	pass, err := dbq.New(s.db).MemberPassRotate(ctx, dbq.MemberPassRotateParams{UserID: rpc.CallerFrom(ctx).ID, UpdatedAt: rpc.Now()})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, rpc.NotFound("You do not have a member profile yet.")
 	}
@@ -392,12 +364,12 @@ func (s *Service) CheckStatus(ctx context.Context, _ *connect.Request[queryv1.Me
 		if err != nil {
 			return nil, err
 		}
-		at := now()
+		at := rpc.Now()
 		r := &queryv1.MemberServiceCheckStatusResponse{MemberType: &m.MemberType, RenewalCount: m.RenewalCount}
 		if m.MembershipEndDate != nil {
 			expires := jstime.Millis(*m.MembershipEndDate)
 			days := int32(math.Ceil(float64(expires.UnixMilli()-at.UnixMilli()) / dayMillis))
-			r.ExpiresAt, r.DaysRemaining = ts(expires), &days
+			r.ExpiresAt, r.DaysRemaining = rpc.TS(expires), &days
 			r.IsActive = m.IsActive && expires.After(at)
 			// Ran out, not revoked: a row switched off with its term still running is a
 			// staff action.
@@ -426,19 +398,19 @@ func (s *Service) AdminSearch(ctx context.Context, req *connect.Request[queryv1.
 		return nil, rpc.Refuse(connect.CodePermissionDenied, "Admin access required")
 	}
 	pattern := "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(query) + "%"
-	rows, err := dbq.New(s.db).MemberAdminSearch(ctx, dbq.MemberAdminSearchParams{Pattern: pattern, RowLimit: cmp.Or(deref(req.Msg.Limit), 20)})
+	rows, err := dbq.New(s.db).MemberAdminSearch(ctx, dbq.MemberAdminSearchParams{Pattern: pattern, RowLimit: cmp.Or(ptr.Deref(req.Msg.Limit), 20)})
 	if err != nil {
 		return nil, err
 	}
-	at := now()
+	at := rpc.Now()
 	results := make([]*queryv1.MemberServiceSearchResult, len(rows))
 	for i, r := range rows {
 		results[i] = &queryv1.MemberServiceSearchResult{
 			UserId: r.UserID, Name: r.Name, Email: r.Email, MemberId: r.MemberID, FirstName: r.FirstName, LastName: r.LastName,
-			IsActive: r.IsActive, MembershipEndDate: tsOpt(r.MembershipEndDate), MemberType: r.MemberType,
+			IsActive: r.IsActive, MembershipEndDate: rpc.TSPtr(r.MembershipEndDate), MemberType: r.MemberType,
 			RenewalCount: r.RenewalCount, BootcampMember: r.BootcampMember,
 			// Paid and unexpired, as CheckStatus and the portal context read it.
-			IsCurrentMember: deref(r.IsActive) && r.MembershipEndDate != nil && jstime.Millis(*r.MembershipEndDate).After(at),
+			IsCurrentMember: ptr.Deref(r.IsActive) && r.MembershipEndDate != nil && jstime.Millis(*r.MembershipEndDate).After(at),
 		}
 	}
 	return connect.NewResponse(&queryv1.MemberServiceAdminSearchResponse{Items: results}), nil
@@ -492,7 +464,7 @@ func (s *Service) AdminGrant(ctx context.Context, req *connect.Request[queryv1.M
 		if err != nil && !missing {
 			return err
 		}
-		at := now()
+		at := rpc.Now()
 		// Extending measures from the end of the current term, so a comp added
 		// mid-year is a year on top rather than a year from today.
 		base := at
@@ -524,9 +496,9 @@ func (s *Service) AdminGrant(ctx context.Context, req *connect.Request[queryv1.M
 		}
 
 		if m.Months < 0 {
-			return badRequest("That person has no membership to shorten.")
+			return rpc.BadRequest("That person has no membership to shorten.")
 		}
-		first, last := membership.SplitName(deref(user.Name))
+		first, last := membership.SplitName(ptr.Deref(user.Name))
 		id, err := q.InsertMember(ctx, dbq.InsertMemberParams{
 			UserID: m.UserId, FirstName: first, LastName: last, MembershipStartDate: at, MembershipEndDate: &termEnd,
 		})
@@ -547,7 +519,7 @@ func (s *Service) AdminGrant(ctx context.Context, req *connect.Request[queryv1.M
 		UserID: actor, Action: "member.adminGrant", ResourceID: m.UserId, Severity: dbq.SecuritySeverityCritical,
 		Metadata: map[string]any{"months": m.Months, "note": note},
 	})
-	return connect.NewResponse(&queryv1.MemberServiceAdminGrantResponse{MembershipEndDate: ts(termEnd), IsActive: active}), nil
+	return connect.NewResponse(&queryv1.MemberServiceAdminGrantResponse{MembershipEndDate: rpc.TS(termEnd), IsActive: active}), nil
 }
 
 // AdminRevoke ends a membership now. The row and its history stay: deleting the
@@ -572,7 +544,7 @@ func (s *Service) AdminRevoke(ctx context.Context, req *connect.Request[queryv1.
 		if err != nil {
 			return err
 		}
-		at := now()
+		at := rpc.Now()
 		if err := q.MemberAdminEnd(ctx, dbq.MemberAdminEndParams{ID: locked.ID, At: at}); err != nil {
 			return err
 		}

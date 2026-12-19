@@ -14,6 +14,7 @@ import (
 
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
+	"github.com/DataScience-GT/query/apps/api/internal/jstext"
 	"github.com/DataScience-GT/query/apps/api/internal/judging"
 	"github.com/DataScience-GT/query/apps/api/internal/judging/grade"
 	"github.com/DataScience-GT/query/apps/api/internal/judging/schedule"
@@ -265,7 +266,7 @@ func (j *judgingState) boardJudging(b *board, now time.Time) *queryv1.JudgingSch
 		return 0
 	}
 	slices.SortStableFunc(out.Loads, func(a, b *queryv1.JudgingScheduleServiceJudgeLoad) int {
-		return cmp.Or(kindRank(a)-kindRank(b), localeCompare(a.Name, b.Name))
+		return cmp.Or(kindRank(a)-kindRank(b), jstext.LocaleCompare(a.Name, b.Name))
 	})
 
 	from := j.timing.FirstSlotFrom(now)
@@ -289,7 +290,7 @@ func nameOf(r schedule.Roster, id string) string {
 
 func warning(timing schedule.Timing, w schedule.JudgeShortfall, label string) *queryv1.JudgingScheduleServiceWarning {
 	return &queryv1.JudgingScheduleServiceWarning{
-		Slot: rpc.N32(w.Slot), StartsAt: ts(timing.SlotStartsAt(w.Slot)), ChallengeId: w.ChallengeID, ChallengeLabel: label,
+		Slot: rpc.N32(w.Slot), StartsAt: rpc.TS(timing.SlotStartsAt(w.Slot)), ChallengeId: w.ChallengeID, ChallengeLabel: label,
 		Presentations: rpc.N32(w.Presentations), JudgesFree: rpc.N32(w.JudgesFree), Message: schedule.DescribeShortfall(w, label),
 	}
 }
@@ -433,14 +434,14 @@ func (s *Service) Get(ctx context.Context, req *connect.Request[queryv1.JudgingS
 		progress = schedule.JudgeProgressByID(live, b.evaluations, drafts, b.rootIDOf, now, &judging.SlotMinutes{SetupMinutes: b.schedule.SetupMinutes, JudgingMinutes: b.schedule.JudgingMinutes})
 	}
 
-	out := &queryv1.JudgingScheduleServiceGetResponse{ServerNow: ts(now)}
+	out := &queryv1.JudgingScheduleServiceGetResponse{ServerNow: rpc.TS(now)}
 	if row := b.schedule; row != nil {
 		timing := savedTiming(*row)
 		out.Schedule = &queryv1.JudgingScheduleServiceSchedule{
-			Id: row.ID, WindowStart: ts(row.WindowStart), WindowEnd: ts(row.WindowEnd), SetupMinutes: row.SetupMinutes, JudgingMinutes: row.JudgingMinutes,
+			Id: row.ID, WindowStart: rpc.TS(row.WindowStart), WindowEnd: rpc.TS(row.WindowEnd), SetupMinutes: row.SetupMinutes, JudgingMinutes: row.JudgingMinutes,
 			TeardownMinutes: row.TeardownMinutes, SameBuildingBreakMinutes: row.SameBuildingBreakMinutes, CrossBuildingBreakMinutes: row.CrossBuildingBreakMinutes,
-			SlotMinutes: rpc.N32(timing.SlotMinutes()), ReducedBreaksAcknowledgedAt: optTS(row.ReducedBreaksAcknowledgedAt), FirstResultAt: optTS(row.FirstResultAt),
-			CreatedAt: ts(row.CreatedAt), CanDrop: row.FirstResultAt == nil,
+			SlotMinutes: rpc.N32(timing.SlotMinutes()), ReducedBreaksAcknowledgedAt: rpc.TSPtr(row.ReducedBreaksAcknowledgedAt), FirstResultAt: rpc.TSPtr(row.FirstResultAt),
+			CreatedAt: rpc.TS(row.CreatedAt), CanDrop: row.FirstResultAt == nil,
 		}
 	}
 	for _, r := range b.inv.rooms {
@@ -459,7 +460,7 @@ func (s *Service) Get(ctx context.Context, req *connect.Request[queryv1.JudgingS
 		roomName, building := names.room(a.RoomID)
 		item := &queryv1.JudgingScheduleServiceAppointment{
 			Id: a.ID, EntryId: a.EntryID, EntryTitle: a.EntryTitle, Removed: a.removed(planned), ChallengeId: a.ChallengeID, ChallengeLabel: names.label(a.ChallengeID),
-			RoomId: a.RoomID, RoomName: roomName, BuildingName: building, StartsAt: ts(a.StartsAt), DeadlineAt: ts(a.DeadlineAt), EndsAt: ts(a.EndsAt),
+			RoomId: a.RoomID, RoomName: roomName, BuildingName: building, StartsAt: rpc.TS(a.StartsAt), DeadlineAt: rpc.TS(a.DeadlineAt), EndsAt: rpc.TS(a.EndsAt),
 			Revision: a.Revision, Status: a.Status, CanMove: a.CanMove, EvaluationCount: rpc.N32(a.EvaluationCount),
 			AssignedJudgeId: a.AssignedJudgeID, CanAssignJudge: assignable[a.ID],
 		}
@@ -478,7 +479,7 @@ func (s *Service) Get(ctx context.Context, req *connect.Request[queryv1.JudgingS
 	if j != nil {
 		out.Judging = j.boardJudging(b, now)
 		out.Judging.AutoRebalance = auto
-		out.Judging.LastRebalancedAt = optTS(b.schedule.LastRebalancedAt)
+		out.Judging.LastRebalancedAt = rpc.TSPtr(b.schedule.LastRebalancedAt)
 		out.Judging.LastRebalanceChanged = b.schedule.LastRebalanceChanged
 		for _, t := range b.inv.plan.Tasks {
 			if !booked[schedule.TaskKey(t.EntryID, t.ChallengeID)] {

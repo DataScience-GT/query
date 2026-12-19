@@ -6,9 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"sync"
 
 	"cloud.google.com/go/storage"
+
+	"github.com/DataScience-GT/query/apps/api/internal/gcsbucket"
 )
 
 // maxStoredBytes bounds what one read holds in memory. Uploads stop at
@@ -28,33 +29,15 @@ type Store interface {
 // ErrNotFound is the error of a Store for an object that is not there.
 var ErrNotFound = errors.New("resumefiles: no such object")
 
-// gcs is a Store over a Cloud Storage bucket. Its client is made on first use, so
-// a server without credentials still starts.
-type gcs struct {
-	name   string
-	mu     sync.Mutex
-	bucket *storage.BucketHandle
-}
+// gcs is a Store over a Cloud Storage bucket.
+type gcs struct{ *gcsbucket.Bucket }
 
 // NewGCS is the Store over the Cloud Storage bucket name, with the credentials of
 // the environment.
-func NewGCS(name string) Store { return &gcs{name: name} }
-
-func (g *gcs) handle(ctx context.Context) (*storage.BucketHandle, error) {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	if g.bucket == nil {
-		client, err := storage.NewClient(ctx)
-		if err != nil {
-			return nil, err
-		}
-		g.bucket = client.Bucket(g.name)
-	}
-	return g.bucket, nil
-}
+func NewGCS(name string) Store { return &gcs{gcsbucket.New(name)} }
 
 func (g *gcs) Put(ctx context.Context, key string, pdf []byte) error {
-	bucket, err := g.handle(ctx)
+	bucket, err := g.Handle(ctx)
 	if err != nil {
 		return err
 	}
@@ -72,7 +55,7 @@ func (g *gcs) Put(ctx context.Context, key string, pdf []byte) error {
 }
 
 func (g *gcs) Get(ctx context.Context, key string) ([]byte, error) {
-	bucket, err := g.handle(ctx)
+	bucket, err := g.Handle(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -89,16 +72,4 @@ func (g *gcs) Get(ctx context.Context, key string) ([]byte, error) {
 		err = fmt.Errorf("resumefiles: %s is larger than %d bytes", key, maxStoredBytes)
 	}
 	return pdf, err
-}
-
-func (g *gcs) Delete(ctx context.Context, key string) error {
-	bucket, err := g.handle(ctx)
-	if err != nil {
-		return err
-	}
-	err = bucket.Object(key).Delete(ctx)
-	if errors.Is(err, storage.ErrObjectNotExist) {
-		return nil
-	}
-	return err
 }

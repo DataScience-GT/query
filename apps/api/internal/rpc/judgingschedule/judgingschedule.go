@@ -7,13 +7,11 @@ package judgingschedule
 
 import (
 	"context"
-	"fmt"
 	"sync"
 	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/DataScience-GT/query/apps/api/internal/audit"
 	"github.com/DataScience-GT/query/apps/api/internal/jstime"
@@ -43,24 +41,16 @@ func New(db judging.DB, rec *audit.Recorder, cpsat *schedule.Runner) *Service {
 	return &Service{db: db, audit: rec, cpsat: cpsat, now: func() time.Time { return jstime.Millis(time.Now()) }, solver: schedule.AamoghCPSolver}
 }
 
-func badRequest(message string) *connect.Error {
-	return rpc.Refuse(connect.CodeInvalidArgument, message)
-}
-func conflict(message string) *connect.Error { return rpc.Refuse(connect.CodeAlreadyExists, message) }
-func preconditionFailed(message string) *connect.Error {
-	return rpc.Refuse(connect.CodeFailedPrecondition, message)
-}
-
 func noSchedule() *connect.Error {
 	return rpc.NotFound("No schedule is saved for this hackathon. Preview one and save it first.")
 }
 
 func noJudgeNeeded() *connect.Error {
-	return preconditionFailed("That project is no longer entered, so it needs no judge.")
+	return rpc.PreconditionFailed("That project is no longer entered, so it needs no judge.")
 }
 
 func scheduleExists() *connect.Error {
-	return conflict("A schedule is already saved. Move appointments one at a time, or drop it before building a new one.")
+	return rpc.Conflict("A schedule is already saved. Move appointments one at a time, or drop it before building a new one.")
 }
 
 func noAppointment() *connect.Error {
@@ -73,24 +63,8 @@ func (s *Service) record(ctx context.Context, e audit.Entry) {
 	s.audit.Record(context.WithoutCancel(ctx), e)
 }
 
-func ts(t time.Time) *timestamppb.Timestamp { return timestamppb.New(jstime.Millis(t)) }
-
-func optTS(t *time.Time) *timestamppb.Timestamp {
-	if t == nil {
-		return nil
-	}
-	return ts(*t)
-}
-
 // iso is a date as JSON.stringify writes it, for the audit rows.
 func iso(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000Z") }
-
-func plural(n int, one, many string) string {
-	if n == 1 {
-		return "1 " + one
-	}
-	return fmt.Sprintf("%d %s", n, many)
-}
 
 // share copies to dst each field src has set that dst also has, by name. The plan a
 // preview, a CP-SAT preview and a CP-SAT run answer with is the same fields in three

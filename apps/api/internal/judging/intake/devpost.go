@@ -343,7 +343,7 @@ func isEmail(s string) bool {
 	if !ok || local == "" || strings.Contains(domain, "@") {
 		return false
 	}
-	if strings.ContainsFunc(s, isSpace) {
+	if strings.ContainsFunc(s, jstext.IsSpace) {
 		return false
 	}
 	inner := []rune(domain)
@@ -365,7 +365,7 @@ func (p problem) Error() string { return string(p) }
 
 // bounded is value, or a problem saying it is too long. Length is JavaScript's.
 func bounded(value string, max int, what string) (string, error) {
-	if utf16Len(value) > max {
+	if jstext.UTF16Len(value) > max {
 		return "", problem(fmt.Sprintf("%s is longer than %d characters.", what, max))
 	}
 	return value, nil

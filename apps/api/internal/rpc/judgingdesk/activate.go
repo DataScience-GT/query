@@ -31,7 +31,7 @@ func (s *Service) ActivateRoomLink(ctx context.Context, req *connect.Request[que
 	if caller.Name != nil {
 		in.UserName = *caller.Name
 	}
-	activation, err := judging.ActivateRoomLink(ctx, s.db, signer, in, now())
+	activation, err := judging.ActivateRoomLink(ctx, s.db, signer, in, rpc.Now())
 	if err != nil {
 		return nil, err
 	}

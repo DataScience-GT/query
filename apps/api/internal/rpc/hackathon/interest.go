@@ -57,11 +57,11 @@ func (s *Service) GetUpcoming(ctx context.Context, _ *connect.Request[queryv1.Ha
 		}
 		return &queryv1.HackathonServiceUpcoming{
 			Id: h.ID, Name: h.Name, Description: h.Description, Location: h.Location,
-			StartDate: ts(h.StartDate), EndDate: ts(h.EndDate), Theme: h.Theme, WebsiteUrl: h.WebsiteUrl,
+			StartDate: rpc.TS(h.StartDate), EndDate: rpc.TS(h.EndDate), Theme: h.Theme, WebsiteUrl: h.WebsiteUrl,
 			// The page shows an interest form or a register button off this: the two
 			// states are the same edition at different moments. Exactly what Register
 			// accepts, since it refuses any status but open and a passed deadline.
-			Status: h.Status, RegistrationOpen: open(h, s.now()), RegistrationDeadline: tsPtr(h.RegistrationDeadline),
+			Status: h.Status, RegistrationOpen: open(h, s.now()), RegistrationDeadline: rpc.TSPtr(h.RegistrationDeadline),
 		}, nil
 	})
 	if err != nil {
@@ -82,9 +82,9 @@ func (s *Service) MyInterest(ctx context.Context, req *connect.Request[queryv1.H
 	return connect.NewResponse(&queryv1.HackathonServiceMyInterestResponse{Value: &queryv1.HackathonServiceInterest{
 		Id: row.ID, HackathonId: row.HackathonID, UserId: row.UserID, School: row.School, Country: row.Country,
 		GraduationYear: row.GraduationYear, Experience: row.Experience,
-		RegistrationOpenEmailSentAt: tsPtr(row.RegistrationOpenEmailSentAt), RegistrationOpenEmailClaimedAt: tsPtr(row.RegistrationOpenEmailClaimedAt),
-		RegistrationOpenEmailFailedAt: tsPtr(row.RegistrationOpenEmailFailedAt),
-		CreatedAt:                     ts(row.CreatedAt), UpdatedAt: ts(row.UpdatedAt),
+		RegistrationOpenEmailSentAt: rpc.TSPtr(row.RegistrationOpenEmailSentAt), RegistrationOpenEmailClaimedAt: rpc.TSPtr(row.RegistrationOpenEmailClaimedAt),
+		RegistrationOpenEmailFailedAt: rpc.TSPtr(row.RegistrationOpenEmailFailedAt),
+		CreatedAt:                     rpc.TS(row.CreatedAt), UpdatedAt: rpc.TS(row.UpdatedAt),
 	}}), nil
 }
 
@@ -126,9 +126,9 @@ func (s *Service) RegisterInterest(ctx context.Context, req *connect.Request[que
 	switch target.Status {
 	case "announced":
 	case "open":
-		return nil, badRequest("Registration is open — you can sign up properly now.")
+		return nil, rpc.BadRequest("Registration is open — you can sign up properly now.")
 	default:
-		return nil, badRequest("This hackathon is no longer collecting interest.")
+		return nil, rpc.BadRequest("This hackathon is no longer collecting interest.")
 	}
 
 	err = s.q.UpsertInterest(ctx, dbq.UpsertInterestParams{
@@ -206,7 +206,7 @@ func (s *Service) NotifyRegistrationOpen(ctx context.Context, req *connect.Reque
 	// failure this message cannot recover from: everyone who acts on it lands on a
 	// closed page.
 	if h.Status != "open" && h.Status != "in_progress" {
-		return nil, badRequest("Registration is not open for this hackathon yet, so there is nothing to announce.")
+		return nil, rpc.BadRequest("Registration is not open for this hackathon yet, so there is nothing to announce.")
 	}
 
 	// The send goes on when the caller hangs up: the claim and the per-recipient
@@ -301,7 +301,7 @@ func (s *Service) ListInterest(ctx context.Context, req *connect.Request[queryv1
 	for i, r := range rows {
 		items[i] = &queryv1.HackathonServiceInterestPerson{
 			UserId: r.UserID, Name: r.Name, Email: r.Email, School: r.School, Country: r.Country,
-			GraduationYear: r.GraduationYear, Experience: r.Experience, CreatedAt: ts(r.CreatedAt),
+			GraduationYear: r.GraduationYear, Experience: r.Experience, CreatedAt: rpc.TS(r.CreatedAt),
 		}
 	}
 	return connect.NewResponse(&queryv1.HackathonServiceListInterestResponse{Items: items}), nil

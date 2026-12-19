@@ -7,7 +7,6 @@ import (
 	"errors"
 	"strings"
 	"time"
-	"unicode/utf16"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -152,9 +151,6 @@ func nameOrMember(u user) string {
 	}
 	return u.name
 }
-
-// utf16Len is the length JavaScript gives a string, which zod's length rules count.
-func utf16Len(s string) int { return len(utf16.Encode([]rune(s))) }
 
 // grant gives the person the term a payment bought. It joins the transaction tx
 // as a savepoint, or runs alone on the pool.

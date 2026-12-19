@@ -21,7 +21,7 @@ import (
 // SearchProjects, because claims may be what broke.
 func (s *Service) Itinerary(ctx context.Context, req *connect.Request[queryv1.JudgingHackerServiceItineraryRequest]) (*connect.Response[queryv1.JudgingHackerServiceItineraryResponse], error) {
 	m, caller := req.Msg, userID(ctx)
-	at := now()
+	at := rpc.Now()
 	if err := judging.RequireCheckedIn(ctx, s.pool, m.HackathonId, caller); err != nil {
 		return nil, err
 	}
@@ -42,7 +42,7 @@ func (s *Service) Itinerary(ctx context.Context, req *connect.Request[queryv1.Ju
 		return nil, rpc.Forbidden("You can only see your own project's judging schedule.")
 	}
 
-	res := &queryv1.JudgingHackerServiceItineraryResponse{Published: config.ItineraryPublished, Emergency: config.EmergencyMode, ServerNow: ts(at)}
+	res := &queryv1.JudgingHackerServiceItineraryResponse{Published: config.ItineraryPublished, Emergency: config.EmergencyMode, ServerNow: rpc.TS(at)}
 	entryID := ownEntryID
 	if m.EntryId != nil {
 		entryID = *m.EntryId
@@ -115,7 +115,7 @@ func (s *Service) Itinerary(ctx context.Context, req *connect.Request[queryv1.Ju
 	for _, a := range itinerary.Appointments {
 		res.Appointments = append(res.Appointments, &queryv1.JudgingHackerServiceAppointment{
 			Id: a.ID, ChallengeId: a.ChallengeID, Challenge: a.Challenge, Children: a.Children,
-			Room: a.Room, Building: a.Building, StartsAt: ts(a.StartsAt), EndsAt: ts(a.EndsAt), Status: a.Status,
+			Room: a.Room, Building: a.Building, StartsAt: rpc.TS(a.StartsAt), EndsAt: rpc.TS(a.EndsAt), Status: a.Status,
 		})
 	}
 	for _, u := range itinerary.Unscheduled {
@@ -125,7 +125,7 @@ func (s *Service) Itinerary(ctx context.Context, req *connect.Request[queryv1.Ju
 		}
 		res.Unscheduled = append(res.Unscheduled, view)
 	}
-	res.Missed, res.NextEndsAt = itinerary.Missed, tsp(itinerary.NextEndsAt)
+	res.Missed, res.NextEndsAt = itinerary.Missed, rpc.TSPtr(itinerary.NextEndsAt)
 	return connect.NewResponse(res), nil
 }
 

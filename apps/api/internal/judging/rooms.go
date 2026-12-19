@@ -129,7 +129,7 @@ func TableNumber(name string) (int, bool) {
 		return 0, false
 	}
 	rest = rest[len("table"):]
-	digits := strings.TrimLeftFunc(rest, isSpace)
+	digits := strings.TrimLeftFunc(rest, jstext.IsSpace)
 	if len(digits) == len(rest) || digits == "" {
 		return 0, false // the name has to be Table, white space, then the number
 	}

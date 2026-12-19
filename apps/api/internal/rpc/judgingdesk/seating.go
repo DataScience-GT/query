@@ -50,7 +50,7 @@ func (s *Service) Context(ctx context.Context, req *connect.Request[queryv1.Judg
 	}
 	canJudge := principal.CanJudge()
 	if canJudge {
-		if err := grade.ReconcileDueDrafts(ctx, s.db, hackathonID, now()); err != nil {
+		if err := grade.ReconcileDueDrafts(ctx, s.db, hackathonID, rpc.Now()); err != nil {
 			return nil, err
 		}
 	}
@@ -79,7 +79,7 @@ func (s *Service) Context(ctx context.Context, req *connect.Request[queryv1.Judg
 		Hackathon:     &queryv1.JudgingDeskServiceHackathon{Id: hackathon.ID, Name: hackathon.Name},
 		State:         switches.State,
 		ShowAllScores: member && switches.ShowAllScores,
-		ServerNow:     ts(now()),
+		ServerNow:     rpc.TS(rpc.Now()),
 	}
 	if member {
 		res.CheckIn = &queryv1.JudgingDeskServiceCheckIn{CheckedIn: principal.CheckedIn(), PassId: principal.RosterID}
@@ -130,9 +130,9 @@ func (s *Service) SetGuestName(ctx context.Context, req *connect.Request[queryv1
 		return nil, err
 	}
 	if principal.Kind != judging.KindGuest {
-		return nil, badRequest("You are signed in as a judge, so there is no guest name to set.")
+		return nil, rpc.BadRequest("You are signed in as a judge, so there is no guest name to set.")
 	}
-	named, err := judging.NameGuest(ctx, s.db, principal, strings.Join(jstext.Fields(name), " "), now())
+	named, err := judging.NameGuest(ctx, s.db, principal, strings.Join(jstext.Fields(name), " "), rpc.Now())
 	if err != nil {
 		return nil, err
 	}
@@ -213,7 +213,7 @@ func (s *Service) JoinRoom(ctx context.Context, req *connect.Request[queryv1.Jud
 		return nil, err
 	}
 	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		return judging.SeatJudge(ctx, tx, judge.JudgeID, roomID, hackathonID, now())
+		return judging.SeatJudge(ctx, tx, judge.JudgeID, roomID, hackathonID, rpc.Now())
 	})
 	if err != nil {
 		return nil, err
@@ -230,7 +230,7 @@ func (s *Service) LeaveRoom(ctx context.Context, req *connect.Request[queryv1.Ju
 	if judge.Kind != judging.KindMember {
 		return nil, rpc.Forbidden(guestsStay)
 	}
-	closed, err := dbq.New(s.db).DeskLeaveRoom(ctx, dbq.DeskLeaveRoomParams{JudgeID: judge.JudgeID, At: now()})
+	closed, err := dbq.New(s.db).DeskLeaveRoom(ctx, dbq.DeskLeaveRoomParams{JudgeID: judge.JudgeID, At: rpc.Now()})
 	if err != nil {
 		return nil, err
 	}
@@ -249,9 +249,9 @@ func (s *Service) Heartbeat(ctx context.Context, req *connect.Request[queryv1.Ju
 	checkedIn := judge.CheckedIn()
 	var roomID string
 	if checkedIn {
-		roomID, err = q.DeskKeepSeat(ctx, dbq.DeskKeepSeatParams{JudgeID: judge.JudgeID, At: now()})
+		roomID, err = q.DeskKeepSeat(ctx, dbq.DeskKeepSeatParams{JudgeID: judge.JudgeID, At: rpc.Now()})
 	} else {
-		_, err = q.DeskEndSeat(ctx, dbq.DeskEndSeatParams{JudgeID: judge.JudgeID, At: now()})
+		_, err = q.DeskEndSeat(ctx, dbq.DeskEndSeatParams{JudgeID: judge.JudgeID, At: rpc.Now()})
 	}
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
@@ -296,7 +296,7 @@ func (s *Service) Announcements(ctx context.Context, req *connect.Request[queryv
 	res := &queryv1.JudgingDeskServiceAnnouncementsResponse{}
 	for _, row := range rows {
 		res.Items = append(res.Items, &queryv1.JudgingDeskServiceAnnouncement{
-			Id: row.ID, Message: row.Message, IsUrgent: row.IsUrgent, RoomId: row.RoomID, RoomName: row.RoomName, CreatedAt: ts(row.CreatedAt),
+			Id: row.ID, Message: row.Message, IsUrgent: row.IsUrgent, RoomId: row.RoomID, RoomName: row.RoomName, CreatedAt: rpc.TS(row.CreatedAt),
 		})
 	}
 	return connect.NewResponse(res), nil

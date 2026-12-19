@@ -12,6 +12,7 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	"github.com/DataScience-GT/query/apps/api/internal/jstext"
 	"github.com/DataScience-GT/query/apps/api/internal/jstime"
+	"github.com/DataScience-GT/query/apps/api/internal/ptr"
 )
 
 // DB is what a membership write runs on: a pool, or a transaction, which the
@@ -239,7 +240,7 @@ func LinkPaidPaymentByVerifiedEmail(ctx context.Context, db DB, userID, email st
 		if name != nil {
 			payer = name
 		}
-		first, last := SplitName(deref(payer))
+		first, last := SplitName(ptr.Deref(payer))
 
 		// Claim the payment first, then write the link row. `linked_user_id IS NULL`
 		// carries the read into the write, so two sign-ins racing for the same
@@ -275,11 +276,4 @@ func LinkPaidPaymentByVerifiedEmail(ctx context.Context, db DB, userID, email st
 		return LinkOutcome{}, err
 	}
 	return out, nil
-}
-
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
 }

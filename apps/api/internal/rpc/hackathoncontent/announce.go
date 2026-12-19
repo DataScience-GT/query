@@ -101,7 +101,7 @@ func (s *Service) ListAnnouncements(ctx context.Context, req *connect.Request[qu
 	items := make([]*queryv1.HackathonContentServiceAnnouncementProgress, len(rows))
 	for i, r := range rows {
 		items[i] = &queryv1.HackathonContentServiceAnnouncementProgress{
-			Id: r.ID, Subject: r.Subject, Audience: r.Audience, CreatedAt: ts(r.CreatedAt),
+			Id: r.ID, Subject: r.Subject, Audience: r.Audience, CreatedAt: rpc.TS(r.CreatedAt),
 			Total: r.Total, Sent: r.Sent, Failed: r.Failed, Pending: r.Pending, InAppOnly: r.InAppOnly,
 		}
 	}
@@ -300,9 +300,9 @@ func (s *Service) ListForMe(ctx context.Context, req *connect.Request[queryv1.Ha
 		}
 		// Not yet emailed to this person, or the address bounced: the message is
 		// still theirs, dated from when it was composed.
-		items[i].SentAt = ts(r.CreatedAt)
+		items[i].SentAt = rpc.TS(r.CreatedAt)
 		if r.DeliveredAt != nil {
-			items[i].SentAt = ts(*r.DeliveredAt)
+			items[i].SentAt = rpc.TS(*r.DeliveredAt)
 		}
 	}
 	return connect.NewResponse(&queryv1.HackathonContentServiceListForMeResponse{Items: items}), nil

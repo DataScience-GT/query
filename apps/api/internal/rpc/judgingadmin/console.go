@@ -78,13 +78,13 @@ func (s *Service) overview(ctx context.Context, id string) (*queryv1.JudgingAdmi
 	hasEvaluations := evaluations.Total+counts.Drafts > 0
 	res := &queryv1.JudgingAdminServiceOverviewResponse{
 		Hackathon: &queryv1.JudgingAdminServiceHackathon{
-			Id: hackathon.ID, Name: hackathon.Name, StartDate: ts(hackathon.StartDate), EndDate: ts(hackathon.EndDate),
+			Id: hackathon.ID, Name: hackathon.Name, StartDate: rpc.TS(hackathon.StartDate), EndDate: rpc.TS(hackathon.EndDate),
 		},
 		Config: &queryv1.JudgingAdminServiceConfig{
-			State: config.State, OpenedAt: tsp(config.OpenedAt), ClosedAt: tsp(config.ClosedAt),
-			ShowAllScores: config.ShowAllScores, InventoryLockedAt: tsp(config.InventoryLockedAt),
-			GroupsInitializedAt: tsp(config.GroupsInitializedAt), ItineraryPublished: config.ItineraryPublished,
-			EmergencyMode: config.EmergencyMode, ClaimsStartedAt: tsp(config.ClaimsStartedAt),
+			State: config.State, OpenedAt: rpc.TSPtr(config.OpenedAt), ClosedAt: rpc.TSPtr(config.ClosedAt),
+			ShowAllScores: config.ShowAllScores, InventoryLockedAt: rpc.TSPtr(config.InventoryLockedAt),
+			GroupsInitializedAt: rpc.TSPtr(config.GroupsInitializedAt), ItineraryPublished: config.ItineraryPublished,
+			EmergencyMode: config.EmergencyMode, ClaimsStartedAt: rpc.TSPtr(config.ClaimsStartedAt),
 		},
 		Counts: &queryv1.JudgingAdminServiceCounts{
 			Entries:       &queryv1.JudgingAdminServiceEntryCounts{Devpost: counts.Devpost, Portal: counts.Portal, Removed: counts.Removed},
@@ -103,8 +103,8 @@ func (s *Service) overview(ctx context.Context, id string) (*queryv1.JudgingAdmi
 	}
 	if saved {
 		res.Schedule = &queryv1.JudgingAdminServiceSchedule{
-			Id: schedule.ID, WindowStart: ts(schedule.WindowStart), WindowEnd: ts(schedule.WindowEnd),
-			FirstResultAt: tsp(schedule.FirstResultAt), CreatedAt: ts(schedule.CreatedAt), Appointments: schedule.Appointments,
+			Id: schedule.ID, WindowStart: rpc.TS(schedule.WindowStart), WindowEnd: rpc.TS(schedule.WindowEnd),
+			FirstResultAt: rpc.TSPtr(schedule.FirstResultAt), CreatedAt: rpc.TS(schedule.CreatedAt), Appointments: schedule.Appointments,
 		}
 	}
 	return res, nil

@@ -62,7 +62,7 @@ func (s *Service) AdminAdjust(ctx context.Context, req *connect.Request[queryv1.
 	return connect.NewResponse(&queryv1.PointsServiceAdminAdjustResponse{
 		Adjustment: &queryv1.PointsServiceAdjustment{
 			Id: adjustment.ID, HackathonId: adjustment.HackathonID, ParticipantId: adjustment.ParticipantID,
-			Delta: adjustment.Delta, Reason: adjustment.Reason, ActorId: adjustment.ActorID, CreatedAt: ts(adjustment.CreatedAt),
+			Delta: adjustment.Delta, Reason: adjustment.Reason, ActorId: adjustment.ActorID, CreatedAt: rpc.TS(adjustment.CreatedAt),
 		},
 		Balance: balanceOf(balance),
 	}), nil
@@ -134,19 +134,19 @@ func (s *Service) AdminLedger(ctx context.Context, req *connect.Request[queryv1.
 	}
 	for _, r := range ledger.Attendance {
 		res.Attendance = append(res.Attendance, &queryv1.PointsServiceLedgerAttendance{
-			Id: r.ID, EventId: r.EventID, EventName: r.EventName, EventStartTime: ts(r.EventStartTime), CheckedInAt: ts(r.CheckedInAt),
+			Id: r.ID, EventId: r.EventID, EventName: r.EventName, EventStartTime: rpc.TS(r.EventStartTime), CheckedInAt: rpc.TS(r.CheckedInAt),
 			PointsAwarded: r.PointsAwarded, Method: r.Method, CheckedInById: r.CheckedInByID, CheckedInByName: nameOf(r.CheckedInByID),
 		})
 	}
 	for _, r := range ledger.Adjustments {
 		res.Adjustments = append(res.Adjustments, &queryv1.PointsServiceLedgerAdjustment{
-			Id: r.ID, Delta: r.Delta, Reason: r.Reason, ActorId: r.ActorID, CreatedAt: ts(r.CreatedAt), ActorName: nameOf(r.ActorID),
+			Id: r.ID, Delta: r.Delta, Reason: r.Reason, ActorId: r.ActorID, CreatedAt: rpc.TS(r.CreatedAt), ActorName: nameOf(r.ActorID),
 		})
 	}
 	for _, r := range ledger.Purchases {
 		res.Purchases = append(res.Purchases, &queryv1.PointsServiceLedgerPurchase{
 			Id: r.ID, ItemName: r.ItemName, UnitPrice: r.UnitPrice, Quantity: r.Quantity, Total: r.Total, ActorId: r.ActorID,
-			CreatedAt: ts(r.CreatedAt), VoidedAt: tsOpt(r.VoidedAt), VoidedById: r.VoidedByID, VoidReason: r.VoidReason, Restocked: r.Restocked,
+			CreatedAt: rpc.TS(r.CreatedAt), VoidedAt: rpc.TSPtr(r.VoidedAt), VoidedById: r.VoidedByID, VoidReason: r.VoidReason, Restocked: r.Restocked,
 			ActorName: nameOf(r.ActorID), VoidedByName: nameOf(r.VoidedByID),
 		})
 	}
@@ -162,7 +162,7 @@ func (s *Service) AdminLeaderboard(ctx context.Context, req *connect.Request[que
 	items := make([]*queryv1.PointsServiceAdminLeaderboardEntry, len(ranked))
 	for i, r := range ranked {
 		items[i] = &queryv1.PointsServiceAdminLeaderboardEntry{
-			Rank: count(r.Rank), ParticipantId: r.ID, Name: domain.FullName(r.Name, r.Email), Email: r.Email,
+			Rank: rpc.N32(r.Rank), ParticipantId: r.ID, Name: domain.FullName(r.Name, r.Email), Email: r.Email,
 			Earned: r.Balance.Earned, Spent: r.Balance.Spent, Available: r.Balance.Available,
 		}
 	}
@@ -178,7 +178,7 @@ func (s *Service) AdminAttendance(ctx context.Context, req *connect.Request[quer
 	items := make([]*queryv1.PointsServiceEventAttendance, len(rows))
 	for i, r := range rows {
 		items[i] = &queryv1.PointsServiceEventAttendance{
-			EventId: r.EventID, Name: r.Name, Type: r.Type, StartTime: ts(r.StartTime), EndTime: ts(r.EndTime), Points: r.Points,
+			EventId: r.EventID, Name: r.Name, Type: r.Type, StartTime: rpc.TS(r.StartTime), EndTime: rpc.TS(r.EndTime), Points: r.Points,
 			SelfCheckIn: r.SelfCheckIn, HasCode: r.HasCode, Total: r.Total, ByScan: r.ByScan, ByCode: r.ByCode, ByManual: r.ByManual,
 			PointsAwarded: r.PointsAwarded,
 		}

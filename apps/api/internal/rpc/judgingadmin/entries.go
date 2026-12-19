@@ -9,12 +9,11 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
-	"golang.org/x/text/collate"
-	"golang.org/x/text/language"
 
 	"github.com/DataScience-GT/query/apps/api/internal/checkin"
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
+	"github.com/DataScience-GT/query/apps/api/internal/jstext"
 	"github.com/DataScience-GT/query/apps/api/internal/judging/intake"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/initiative"
@@ -89,7 +88,7 @@ func (s *Service) ListEntries(ctx context.Context, req *connect.Request[queryv1.
 			Id: r.ID, Source: r.Source, SourceProjectId: r.SourceProjectID, Title: r.Title, SubmissionUrl: r.SubmissionUrl,
 			Description: r.Description, DemoLinks: r.DemoLinks, VideoUrl: r.VideoUrl, Technologies: r.Technologies,
 			Universities: r.Universities, PrizeCategories: r.PrizeCategories, ParticipantCount: r.ParticipantCount,
-			SubmittedAt: tsp(r.SubmittedAt), DeletedAt: tsp(r.DeletedAt), PrizeIneligible: r.PrizeIneligible, CreatedAt: ts(r.CreatedAt),
+			SubmittedAt: rpc.TSPtr(r.SubmittedAt), DeletedAt: rpc.TSPtr(r.DeletedAt), PrizeIneligible: r.PrizeIneligible, CreatedAt: rpc.TS(r.CreatedAt),
 			Appointments: appointments[r.ID], CompleteEvaluations: evaluations[r.ID],
 			Members: members[r.ID], Challenges: memberships[r.ID], CheckInFlags: []*queryv1.JudgingAdminServiceCheckInFlag{},
 		}
@@ -97,7 +96,7 @@ func (s *Service) ListEntries(ctx context.Context, req *connect.Request[queryv1.
 			entry.CheckInFlags = append(entry.CheckInFlags, &queryv1.JudgingAdminServiceCheckInFlag{
 				Id: f.ID, ParticipantName: f.ParticipantName, Rule: f.Rule, EventName: f.EventName,
 				ConflictEventName: f.ConflictEventName, Method: f.Method, Attempts: f.Attempts,
-				CreatedAt: ts(f.CreatedAt), LastAttemptAt: ts(f.LastAttemptAt), Dismissed: f.Dismissed,
+				CreatedAt: rpc.TS(f.CreatedAt), LastAttemptAt: rpc.TS(f.LastAttemptAt), Dismissed: f.Dismissed,
 			})
 		}
 		res.Entries = append(res.Entries, entry)
@@ -119,7 +118,7 @@ func (s *Service) entryDetails(ctx context.Context, hackathonID string, ids []st
 	members = map[string][]*queryv1.JudgingAdminServiceEntryMember{}
 	for _, r := range memberRows {
 		members[r.EntryID] = append(members[r.EntryID], &queryv1.JudgingAdminServiceEntryMember{
-			Id: r.ID, Name: r.Name, Email: r.Email, Linked: r.Linked, ClaimedAt: tsp(r.ClaimedAt), Invited: r.Invited,
+			Id: r.ID, Name: r.Name, Email: r.Email, Linked: r.Linked, ClaimedAt: rpc.TSPtr(r.ClaimedAt), Invited: r.Invited,
 		})
 	}
 	membershipRows, err := q.JudgingAdminEntryMemberships(ctx, ids)
@@ -166,7 +165,7 @@ func (s *Service) SetEntryChallenges(ctx context.Context, req *connect.Request[q
 		}
 		hackathonID = entry.HackathonID
 		if entry.DeletedAt != nil {
-			return badRequest("Restore the project before changing its challenges.")
+			return rpc.BadRequest("Restore the project before changing its challenges.")
 		}
 
 		challenges, err := intake.ReadChallenges(ctx, tx, hackathonID)
@@ -187,10 +186,10 @@ func (s *Service) SetEntryChallenges(ctx context.Context, req *connect.Request[q
 			}
 			challenge, ok := labelOf(id)
 			if !ok {
-				return badRequest("One of those challenges is not part of this hackathon.")
+				return rpc.BadRequest("One of those challenges is not part of this hackathon.")
 			}
 			if challenge.IsGroup {
-				return badRequest(challenge.Label + " is a group. Pick challenges; group membership follows from them.")
+				return rpc.BadRequest(challenge.Label + " is a group. Pick challenges; group membership follows from them.")
 			}
 			chosen = append(chosen, id)
 		}
@@ -221,7 +220,7 @@ func (s *Service) SetEntryChallenges(ctx context.Context, req *connect.Request[q
 				if c, ok := labelOf(used); ok {
 					name = c.Label
 				}
-				return conflict(name + " already has a presentation or a judge's scores for this project, so it stays.")
+				return rpc.Conflict(name + " already has a presentation or a judge's scores for this project, so it stays.")
 			}
 			if !errors.Is(err, pgx.ErrNoRows) {
 				return err
@@ -249,7 +248,7 @@ func (s *Service) SetEntryChallenges(ctx context.Context, req *connect.Request[q
 				categories = append(categories, c.Label)
 			}
 		}
-		slices.SortStableFunc(categories, collate.New(language.Und).CompareString)
+		slices.SortStableFunc(categories, jstext.LocaleCompare)
 		return q.JudgingAdminEntryPrizeCategories(ctx, dbq.JudgingAdminEntryPrizeCategoriesParams{PrizeCategories: categories, Now: s.clock(), ID: entry.ID})
 	})
 	if err != nil {
@@ -284,7 +283,7 @@ func (s *Service) RemoveEntry(ctx context.Context, req *connect.Request[queryv1.
 			return err
 		}
 		if scheduled > 0 {
-			return preconditionFailed(entry.Title + " is on the saved schedule (" + plural(int(scheduled), "presentation") + "). Drop the schedule on the Schedule tab before removing it.")
+			return rpc.PreconditionFailed(entry.Title + " is on the saved schedule (" + jstext.Plural(int(scheduled), "presentation", "presentations") + "). Drop the schedule on the Schedule tab before removing it.")
 		}
 		removed = true
 		return q.IntakeEntryRemove(ctx, dbq.IntakeEntryRemoveParams{Now: s.clock(), UserID: new(userID(ctx)), ID: entry.ID})

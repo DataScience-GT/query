@@ -16,6 +16,7 @@ import (
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/jstext"
 	"github.com/DataScience-GT/query/apps/api/internal/membership"
+	"github.com/DataScience-GT/query/apps/api/internal/ptr"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 )
 
@@ -58,13 +59,13 @@ func (s *Service) AttendanceMetrics(ctx context.Context, req *connect.Request[qu
 		People: make([]*queryv1.ClubEventServicePerson, len(m.people)),
 	}
 	if m.from != nil {
-		out.From = Timestamp(*m.from)
+		out.From = rpc.TS(*m.from)
 	}
 	var checkIns, attended int32
 	for i, e := range m.held {
 		checkIns += e.CheckIns
 		out.Events[i] = &queryv1.ClubEventServiceHeldEvent{
-			Id: e.ID, Title: e.Title, Location: e.Location, EventDate: Timestamp(e.EventDate), MaxCheckIns: e.MaxCheckIns, CheckIns: e.CheckIns,
+			Id: e.ID, Title: e.Title, Location: e.Location, EventDate: rpc.TS(e.EventDate), MaxCheckIns: e.MaxCheckIns, CheckIns: e.CheckIns,
 		}
 	}
 	for i, p := range m.people {
@@ -72,10 +73,10 @@ func (s *Service) AttendanceMetrics(ctx context.Context, req *connect.Request[qu
 			attended++
 		}
 		// The member's name first, then the account's, then a placeholder.
-		name := jstext.Trim(deref(p.FirstName) + " " + deref(p.LastName))
+		name := jstext.Trim(ptr.Deref(p.FirstName) + " " + ptr.Deref(p.LastName))
 		out.People[i] = &queryv1.ClubEventServicePerson{
 			UserId: p.UserID, Email: p.Email, IsMember: p.IsMember, EventsAttended: p.EventsAttended,
-			LastAttended: Timestamp(p.LastAttended.Time), Name: cmp.Or(name, deref(p.UserName), "Unknown"),
+			LastAttended: rpc.TS(p.LastAttended.Time), Name: cmp.Or(name, ptr.Deref(p.UserName), "Unknown"),
 		}
 	}
 	out.Summary = &queryv1.ClubEventServiceAttendanceSummary{
@@ -86,13 +87,6 @@ func (s *Service) AttendanceMetrics(ctx context.Context, req *connect.Request[qu
 		out.Summary.AveragePerEvent = float64(checkIns) / float64(len(m.held))
 	}
 	return connect.NewResponse(out), nil
-}
-
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
 }
 
 // measure runs the three aggregate reads side by side. Held means it has

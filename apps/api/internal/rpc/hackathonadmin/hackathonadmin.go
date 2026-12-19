@@ -7,7 +7,6 @@ import (
 	"cmp"
 	"context"
 	"time"
-	"unicode/utf16"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -17,7 +16,6 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/auth"
 	domain "github.com/DataScience-GT/query/apps/api/internal/discord"
 	"github.com/DataScience-GT/query/apps/api/internal/fanout"
-	"github.com/DataScience-GT/query/apps/api/internal/jstime"
 	"github.com/DataScience-GT/query/apps/api/internal/mail"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 )
@@ -63,18 +61,6 @@ func (s *Service) warn(ctx context.Context, action, resourceID string, metadata 
 		UserID: rpc.CallerFrom(ctx).ID, Action: action, ResourceID: resourceID,
 		Severity: "warn", Metadata: metadata,
 	})
-}
-
-// now is what a JavaScript Date held: milliseconds.
-func now() time.Time { return jstime.Millis(time.Now()) }
-
-// utf16Len is string.length, which is what zod's length rules count.
-func utf16Len(s string) int {
-	n := 0
-	for _, r := range s {
-		n += utf16.RuneLen(r)
-	}
-	return n
 }
 
 func timestamp(t *time.Time) *timestamppb.Timestamp {

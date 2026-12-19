@@ -43,7 +43,7 @@ func byDisplay(a, b dbq.JudgingChallenge) int {
 	if a.DisplayOrder != b.DisplayOrder {
 		return int(a.DisplayOrder - b.DisplayOrder)
 	}
-	return localeCompare(a.Label, b.Label)
+	return jstext.LocaleCompare(a.Label, b.Label)
 }
 
 // VisibleChallenges are the project's challenges as hackers see them: grouped under
@@ -211,7 +211,7 @@ func BuildItinerary(in ItineraryInput) Itinerary {
 			if a.DisplayOrder != b.DisplayOrder {
 				return int(a.DisplayOrder - b.DisplayOrder)
 			}
-			return localeCompare(a.Name, b.Name)
+			return jstext.LocaleCompare(a.Name, b.Name)
 		})
 		view := UnscheduledChallengeView{ChallengeID: challenge.ID, Challenge: challenge.Label, Children: challenge.Children}
 		for _, r := range rooms {
@@ -267,7 +267,7 @@ func GroupFeedback(evaluations []FeedbackEvaluation, responses []FeedbackRespons
 		if d := byID[a.ChallengeID].DisplayOrder - byID[b.ChallengeID].DisplayOrder; d != 0 {
 			return int(d)
 		}
-		if c := localeCompare(byID[a.ChallengeID].Label, byID[b.ChallengeID].Label); c != 0 {
+		if c := jstext.LocaleCompare(byID[a.ChallengeID].Label, byID[b.ChallengeID].Label); c != 0 {
 			return c
 		}
 		return a.SubmittedAt.Compare(b.SubmittedAt)

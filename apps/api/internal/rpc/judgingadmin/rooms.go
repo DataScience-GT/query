@@ -14,8 +14,10 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/db"
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
+	"github.com/DataScience-GT/query/apps/api/internal/jstext"
 	"github.com/DataScience-GT/query/apps/api/internal/judging"
 	"github.com/DataScience-GT/query/apps/api/internal/judging/intake"
+	"github.com/DataScience-GT/query/apps/api/internal/ptr"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/initiative"
 )
@@ -97,9 +99,9 @@ func (s *Service) ListRooms(ctx context.Context, req *connect.Request[queryv1.Ju
 		Rooms: []*queryv1.JudgingAdminServiceRoomView{},
 	}
 	for _, g := range waiting {
-		waiter := &queryv1.JudgingAdminServiceGuestWaiting{SessionId: g.SessionID, RoomId: g.RoomID, RoomName: roomName(g.RoomID), Name: g.Name, Since: ts(g.Since)}
+		waiter := &queryv1.JudgingAdminServiceGuestWaiting{SessionId: g.SessionID, RoomId: g.RoomID, RoomName: roomName(g.RoomID), Name: g.Name, Since: rpc.TS(g.Since)}
 		if g.AccountEmail != nil {
-			waiter.Account = new(fmt.Sprintf("%s (%s)", cmp.Or(deref(g.AccountName), "Signed in"), *g.AccountEmail))
+			waiter.Account = new(fmt.Sprintf("%s (%s)", cmp.Or(ptr.Deref(g.AccountName), "Signed in"), *g.AccountEmail))
 		}
 		res.GuestsWaiting = append(res.GuestsWaiting, waiter)
 	}
@@ -121,7 +123,7 @@ func (s *Service) ListRooms(ctx context.Context, req *connect.Request[queryv1.Ju
 	for _, r := range rooms {
 		view := &queryv1.JudgingAdminServiceRoomView{
 			Id: r.ID, Name: r.Name, Kind: r.Kind, BuildingId: r.BuildingID, ChallengeId: r.ChallengeID,
-			DisplayOrder: r.DisplayOrder, ArchivedAt: tsp(r.ArchivedAt), ChallengeMode: judging.ModeScheduled,
+			DisplayOrder: r.DisplayOrder, ArchivedAt: rpc.TSPtr(r.ArchivedAt), ChallengeMode: judging.ModeScheduled,
 			JudgesSeated: seated[r.ID], GuestSessions: guests[r.ID], Appointments: appointments[r.ID],
 		}
 		if i := slices.IndexFunc(buildings, func(b dbq.JudgingAdminBuildingsRow) bool { return r.BuildingID != nil && b.ID == *r.BuildingID }); i >= 0 {
@@ -131,7 +133,7 @@ func (s *Service) ListRooms(ctx context.Context, req *connect.Request[queryv1.Ju
 			view.ChallengeLabel, view.ChallengeMode = challenges[i].Label, challenges[i].Mode
 		}
 		if i := slices.IndexFunc(links, func(l dbq.JudgingAdminLiveLinksRow) bool { return l.RoomID == r.ID }); i >= 0 {
-			view.Link = &queryv1.JudgingAdminServiceRoomLink{CreatedAt: ts(links[i].CreatedAt)}
+			view.Link = &queryv1.JudgingAdminServiceRoomLink{CreatedAt: rpc.TS(links[i].CreatedAt)}
 			if !hideLinks {
 				view.Link.Id, view.Link.Url = links[i].ID, signer.RoomLinkURL(links[i].ID, origin)
 			}
@@ -139,7 +141,7 @@ func (s *Service) ListRooms(ctx context.Context, req *connect.Request[queryv1.Ju
 		if i := slices.IndexFunc(notices, func(n dbq.JudgingAdminRoomNoticesRow) bool { return n.RoomID != nil && *n.RoomID == r.ID }); i >= 0 {
 			n := notices[i]
 			view.Announcement = &queryv1.JudgingAdminServiceRoomNotice{
-				Id: n.ID, RoomId: r.ID, Message: n.Message, IsUrgent: n.IsUrgent, IncludeGuests: n.IncludeGuests, CreatedAt: ts(n.CreatedAt),
+				Id: n.ID, RoomId: r.ID, Message: n.Message, IsUrgent: n.IsUrgent, IncludeGuests: n.IncludeGuests, CreatedAt: rpc.TS(n.CreatedAt),
 			}
 		}
 		res.Rooms = append(res.Rooms, view)
@@ -147,19 +149,12 @@ func (s *Service) ListRooms(ctx context.Context, req *connect.Request[queryv1.Ju
 	return connect.NewResponse(res), nil
 }
 
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
-}
-
 func buildingTaken(name string) error {
-	return conflict("There is already a building called " + name + ".")
+	return rpc.Conflict("There is already a building called " + name + ".")
 }
 
 func roomNameTaken(name string) error {
-	return conflict("An active room or table called " + name + " is already in that building. Pick another name.")
+	return rpc.Conflict("An active room or table called " + name + " is already in that building. Pick another name.")
 }
 
 // roomName is a room, table or building name: one to 120 characters once trimmed.
@@ -182,7 +177,7 @@ func (s *Service) CreateBuilding(ctx context.Context, req *connect.Request[query
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&queryv1.JudgingAdminServiceCreateBuildingResponse{Id: b.ID, HackathonId: b.HackathonID, Name: b.Name, CreatedAt: ts(b.CreatedAt)}), nil
+	return connect.NewResponse(&queryv1.JudgingAdminServiceCreateBuildingResponse{Id: b.ID, HackathonId: b.HackathonID, Name: b.Name, CreatedAt: rpc.TS(b.CreatedAt)}), nil
 }
 
 // RenameBuilding renames a building.
@@ -202,7 +197,7 @@ func (s *Service) RenameBuilding(ctx context.Context, req *connect.Request[query
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&queryv1.JudgingAdminServiceRenameBuildingResponse{Id: b.ID, HackathonId: b.HackathonID, Name: b.Name, CreatedAt: ts(b.CreatedAt)}), nil
+	return connect.NewResponse(&queryv1.JudgingAdminServiceRenameBuildingResponse{Id: b.ID, HackathonId: b.HackathonID, Name: b.Name, CreatedAt: rpc.TS(b.CreatedAt)}), nil
 }
 
 // DeleteBuilding deletes a building no active room is in.
@@ -224,7 +219,7 @@ func (s *Service) DeleteBuilding(ctx context.Context, req *connect.Request[query
 			return err
 		}
 		if active > 0 {
-			return preconditionFailed(fmt.Sprintf("%s still has %s. Move or archive them first.", building.Name, plural(int(active), "active room")))
+			return rpc.PreconditionFailed(fmt.Sprintf("%s still has %s. Move or archive them first.", building.Name, jstext.Plural(int(active), "active room", "active rooms")))
 		}
 		return q.JudgingAdminBuildingDelete(ctx, building.ID)
 	})
@@ -239,10 +234,10 @@ func (s *Service) DeleteBuilding(ctx context.Context, req *connect.Request[query
 func assertRoomChallenge(ctx context.Context, tx pgx.Tx, hackathonID, challengeID string) error {
 	parent, err := dbq.New(tx).JudgingAdminRoomChallenge(ctx, dbq.JudgingAdminRoomChallengeParams{ID: challengeID, HackathonID: hackathonID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return badRequest("That challenge is not part of this hackathon.")
+		return rpc.BadRequest("That challenge is not part of this hackathon.")
 	}
 	if err == nil && parent != nil {
-		return badRequest("Rooms judge a top-level challenge or group. Pick the group this challenge sits in.")
+		return rpc.BadRequest("Rooms judge a top-level challenge or group. Pick the group this challenge sits in.")
 	}
 	return err
 }
@@ -250,7 +245,7 @@ func assertRoomChallenge(ctx context.Context, tx pgx.Tx, hackathonID, challengeI
 func assertBuilding(ctx context.Context, tx pgx.Tx, hackathonID, buildingID string) error {
 	found, err := dbq.New(tx).JudgingAdminBuildingExists(ctx, dbq.JudgingAdminBuildingExistsParams{ID: buildingID, HackathonID: hackathonID})
 	if err == nil && !found {
-		return badRequest("That building is not part of this hackathon.")
+		return rpc.BadRequest("That building is not part of this hackathon.")
 	}
 	return err
 }
@@ -258,7 +253,7 @@ func assertBuilding(ctx context.Context, tx pgx.Tx, hackathonID, buildingID stri
 func roomView(r dbq.JudgingRoom) *queryv1.JudgingAdminServiceRoom {
 	return &queryv1.JudgingAdminServiceRoom{
 		Id: r.ID, HackathonId: r.HackathonID, ChallengeId: r.ChallengeID, BuildingId: r.BuildingID, Name: r.Name, Kind: r.Kind,
-		DisplayOrder: r.DisplayOrder, ArchivedAt: tsp(r.ArchivedAt), CreatedAt: ts(r.CreatedAt),
+		DisplayOrder: r.DisplayOrder, ArchivedAt: rpc.TSPtr(r.ArchivedAt), CreatedAt: rpc.TS(r.CreatedAt),
 	}
 }
 
@@ -296,7 +291,7 @@ func (s *Service) CreateRoom(ctx context.Context, req *connect.Request[queryv1.J
 	}
 	return connect.NewResponse(&queryv1.JudgingAdminServiceCreateRoomResponse{
 		Id: room.ID, HackathonId: room.HackathonID, ChallengeId: room.ChallengeID, BuildingId: room.BuildingID, Name: room.Name,
-		Kind: room.Kind, DisplayOrder: room.DisplayOrder, ArchivedAt: tsp(room.ArchivedAt), CreatedAt: ts(room.CreatedAt),
+		Kind: room.Kind, DisplayOrder: room.DisplayOrder, ArchivedAt: rpc.TSPtr(room.ArchivedAt), CreatedAt: rpc.TS(room.CreatedAt),
 	}), nil
 }
 
@@ -347,13 +342,13 @@ func (s *Service) CreateTables(ctx context.Context, req *connect.Request[queryv1
 		first := cmp.Or(int(m.GetFirstNumber()), judging.NextTableNumber(stations))
 		last := first + count - 1
 		if last > judging.MaxTableNumber {
-			return badRequest(fmt.Sprintf("Table numbers stop at %d. Start lower or add fewer tables.", judging.MaxTableNumber))
+			return rpc.BadRequest(fmt.Sprintf("Table numbers stop at %d. Start lower or add fewer tables.", judging.MaxTableNumber))
 		}
 		if numbers = judging.NewTableNumbers(stations, count, first); len(numbers) == 0 {
 			if count == 1 {
-				return conflict(judging.TableName(first) + " is in that building already.")
+				return rpc.Conflict(judging.TableName(first) + " is in that building already.")
 			}
-			return conflict(judging.TableName(first) + " to " + judging.TableName(last) + " are all in that building already.")
+			return rpc.Conflict(judging.TableName(first) + " to " + judging.TableName(last) + " are all in that building already.")
 		}
 
 		current := make([]station, len(listed))
@@ -386,7 +381,7 @@ func (s *Service) CreateTables(ctx context.Context, req *connect.Request[queryv1
 		return err
 	})
 	if db.IsUniqueViolation(err) {
-		return nil, conflict("One of these table numbers was taken in that building just now. Refresh the Rooms tab and try again.")
+		return nil, rpc.Conflict("One of these table numbers was taken in that building just now. Refresh the Rooms tab and try again.")
 	}
 	if err != nil {
 		return nil, err
@@ -421,7 +416,7 @@ func (s *Service) UpdateRoom(ctx context.Context, req *connect.Request[queryv1.J
 			return err
 		}
 		if room.ArchivedAt != nil {
-			return badRequest("Unarchive the room before editing it.")
+			return rpc.BadRequest("Unarchive the room before editing it.")
 		}
 		var building *string
 		var setBuilding bool
@@ -444,7 +439,7 @@ func (s *Service) UpdateRoom(ctx context.Context, req *connect.Request[queryv1.J
 				if challengeChanges {
 					moved = "challenge"
 				}
-				return preconditionFailed(fmt.Sprintf("%s has %s. Drop the schedule before moving the room to another %s.", room.Name, plural(scheduled, "scheduled presentation"), moved))
+				return rpc.PreconditionFailed(fmt.Sprintf("%s has %s. Drop the schedule before moving the room to another %s.", room.Name, jstext.Plural(scheduled, "scheduled presentation", "scheduled presentations"), moved))
 			}
 		}
 		if challengeChanges {
@@ -466,7 +461,7 @@ func (s *Service) UpdateRoom(ctx context.Context, req *connect.Request[queryv1.J
 			}
 			if live {
 				if confirmation == nil || *confirmation != room.Name {
-					return preconditionFailed(fmt.Sprintf("%s has a live QR link. Changing its challenge retires the link and signs its guest judges out; type %s to confirm.", room.Name, room.Name))
+					return rpc.PreconditionFailed(fmt.Sprintf("%s has a live QR link. Changing its challenge retires the link and signs its guest judges out; type %s to confirm.", room.Name, room.Name))
 				}
 				revoked, err := judging.RevokeRoomAccess(ctx, tx, room.HackathonID, &room.ID, new(userID(ctx)), s.clock())
 				if err != nil {
@@ -485,7 +480,7 @@ func (s *Service) UpdateRoom(ctx context.Context, req *connect.Request[queryv1.J
 		return err
 	})
 	if db.IsUniqueViolation(err) {
-		return nil, roomNameTaken(cmp.Or(deref(name), "that name"))
+		return nil, roomNameTaken(cmp.Or(ptr.Deref(name), "that name"))
 	}
 	if err != nil {
 		return nil, err
@@ -563,7 +558,7 @@ func (s *Service) SetRoomArchived(ctx context.Context, req *connect.Request[quer
 		return err
 	})
 	if db.IsUniqueViolation(err) {
-		return nil, conflict(fmt.Sprintf("Another active room in that building is called %s. Rename one of them first.", name))
+		return nil, rpc.Conflict(fmt.Sprintf("Another active room in that building is called %s. Rename one of them first.", name))
 	}
 	if err != nil {
 		return nil, err
@@ -605,7 +600,7 @@ func (s *Service) DeleteRoom(ctx context.Context, req *connect.Request[queryv1.J
 			return err
 		}
 		if scheduled > 0 {
-			return preconditionFailed(fmt.Sprintf("%s has %s. Drop the schedule before deleting it, or archive it after the presentations move.", room.Name, plural(scheduled, "scheduled presentation")))
+			return rpc.PreconditionFailed(fmt.Sprintf("%s has %s. Drop the schedule before deleting it, or archive it after the presentations move.", room.Name, jstext.Plural(scheduled, "scheduled presentation", "scheduled presentations")))
 		}
 		return dbq.New(tx).JudgingAdminRoomDelete(ctx, room.ID)
 	})
