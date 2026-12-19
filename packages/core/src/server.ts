@@ -1,7 +1,7 @@
 import { SITE_ORIGIN } from "./site";
 
 /** The origin NextAuth is configured with, or undefined when neither variable is set. */
-export function configuredSiteOrigin(): string | undefined {
+function configuredSiteOrigin(): string | undefined {
   return process.env.NEXTAUTH_URL || process.env.AUTH_URL || undefined;
 }
 

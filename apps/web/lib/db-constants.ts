@@ -7,9 +7,8 @@ export const HACKATHON_STATUSES = [
   "completed",
   "cancelled",
 ] as const;
-export type HackathonStatus = (typeof HACKATHON_STATUSES)[number];
 
-export const PARTICIPANT_STATUSES = [
+const PARTICIPANT_STATUSES = [
   "pending",
   "approved",
   "rejected",
@@ -118,7 +117,7 @@ export const VOLUNTEER_SHIRT_SIZES = ["XS", "S", "M", "L", "XL", "XXL"] as const
  * can filter and index on it) and again inside `answers`, which is what picks
  * the questions they were asked.
  */
-export const VOLUNTEER_MODE_IDS = ["in_person", "online", "both"] as const;
+const VOLUNTEER_MODE_IDS = ["in_person", "online", "both"] as const;
 export type VolunteerMode = (typeof VOLUNTEER_MODE_IDS)[number];
 
 /** The names organizers filter by; the form words its own choices. */

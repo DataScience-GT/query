@@ -5,7 +5,7 @@
  */
 import {
   MLH_CODE_OF_CONDUCT_URL,
-  ORG_NAME_SHORT,
+  ORG_SHORT,
   SITE_ORIGIN,
   SOCIAL_LINKS,
   VENUE_TZ,
@@ -15,7 +15,7 @@ import { defineEvent } from "@query/event-kit";
 const BRAND = "Hacklytics";
 const YEAR = 2027;
 const CONTACT = "hello@hacklytics.io";
-const ORG = ORG_NAME_SHORT;
+const ORG = ORG_SHORT;
 
 /**
  * Where every Apply button goes: straight to the application on the portal.

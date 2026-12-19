@@ -16,7 +16,6 @@
     "@connectrpc/connect": "catalog:",
     "@connectrpc/connect-query": "catalog:",
     "@connectrpc/connect-web": "catalog:",
-    "@google-cloud/storage": "^9.0.0",
     "@query/auth": "workspace:*",
     "@query/contract": "workspace:*",
     "@query/core": "workspace:*",
@@ -27,7 +26,6 @@
     "@ui-sdk/core": "0.1.0-beta.16",
     "@ui-sdk/react": "0.1.0-beta.16",
     "@yudiel/react-qr-scanner": "^2.6.0",
-    "archiver": "^8.0.0",
     "babel-plugin-react-compiler": "1.0.0",
     "chart.js": "^4.6.1",
     "geist": "^1.9.2",
@@ -40,7 +38,6 @@
     "react": "catalog:",
     "react-chartjs-2": "6.0.0",
     "react-dom": "catalog:",
-    "stripe": "catalog:",
     "superjson": "catalog:"
   },
   "devDependencies": {
@@ -48,7 +45,6 @@
     "@query/scripts": "workspace:*",
     "@query/tsconfig": "workspace:*",
     "@tailwindcss/postcss": "catalog:",
-    "@types/archiver": "^8.0.0",
     "@types/node": "catalog:",
     "@types/qrcode": "^1.5.5",
     "@types/react": "catalog:",

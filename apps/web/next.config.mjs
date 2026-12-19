@@ -169,9 +169,6 @@ const nextConfig = {
     "@query/ui",
   ],
   outputFileTracingRoot: path.join(__dirname, "../../"),
-  // Native/dynamic requires that a bundler mangles. Left external so the
-  // standalone output loads them from node_modules at runtime.
-  serverExternalPackages: ["@google-cloud/storage", "archiver"],
   async headers() {
     return [
       {
