@@ -180,6 +180,7 @@ export default function Dashboard() {
       title: event.title,
       date: event.eventDate as DateLike,
       place: event.location,
+      checkInOpen: event.status === "open",
     }))[0];
 
   const member = portalContext?.member;

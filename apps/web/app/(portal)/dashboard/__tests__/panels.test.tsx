@@ -309,9 +309,8 @@ describe("ClubPanel", () => {
     expect(host.textContent).not.toContain("Upcoming");
   });
 
-  it("calls a meeting that has started Check-in open", () => {
-    const started = new Date(NOW.getTime() - 60 * 60_000).toISOString();
-    mount(clubPanel({ next: { ...NEXT_EVENT, date: started } }));
+  it("calls a meeting with its door open Check-in open", () => {
+    mount(clubPanel({ next: { ...NEXT_EVENT, checkInOpen: true } }));
     expect(host.textContent).toContain("Check-in open");
     expect(host.textContent).not.toContain("Upcoming");
   });
