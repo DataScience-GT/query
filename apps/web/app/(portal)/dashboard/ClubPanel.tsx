@@ -24,8 +24,6 @@ export type NextClubEvent = {
   title: string;
   date: DateLike;
   place?: string | null;
-  /** The server says its door is open (on, and started under a day ago). */
-  checkInOpen?: boolean;
 };
 
 export type ClubMembership = {
@@ -52,7 +50,9 @@ export function ClubPanel({
   membership: ClubMembership | undefined;
   now: Date;
 }) {
-  const today = next && venueDayNumber(next.date) === venueDayNumber(now);
+  // Compared by venue day, like "Today": a meeting from an earlier day is only
+  // listed while its door is still open.
+  const dayDiff = next ? venueDayNumber(next.date) - venueDayNumber(now) : 0;
 
   return (
     <Panel id="club" title="Club">
@@ -69,10 +69,9 @@ export function ClubPanel({
               {next.title}
             </p>
             <span className={status("neutral")}>
-              {/* From the server, not the clock, so hydration agrees. */}
-              {next.checkInOpen
+              {dayDiff < 0
                 ? "Check-in open"
-                : today
+                : dayDiff === 0
                   ? "Today"
                   : "Upcoming"}
             </span>
