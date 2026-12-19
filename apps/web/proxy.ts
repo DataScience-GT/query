@@ -1,6 +1,9 @@
-import { NextResponse } from "next/server";
+import { readdirSync } from "node:fs";
+import path from "node:path";
 import type { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
 import { isProbePath } from "@/lib/probe-paths";
+import { currentMediaUrl } from "@/lib/stale-media";
 
 /**
  * Proxy middleware for HTTP caching.
@@ -99,13 +102,39 @@ const securityHeaders = {
 };
 
 export const config = {
-  matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|api/trpc|api/auth|api/webhooks).*)",
-  ],
+  matcher: ["/((?!_next/static|favicon.ico|api/trpc|api/auth|api/webhooks).*)"],
   headers: true,
 };
 
+// This build's photo files, read once. Empty when the folder is missing (dev).
+let mediaFiles: string[] | undefined;
+function media(): string[] {
+  if (!mediaFiles) {
+    try {
+      mediaFiles = readdirSync(path.join(process.cwd(), ".next/static/media"));
+    } catch {
+      mediaFiles = [];
+    }
+  }
+  return mediaFiles;
+}
+
 export function proxy(req: NextRequest): Response {
+  // A photo URL from an earlier build: send it to this build's copy
+  // (lib/stale-media.ts). Every other image request passes through untouched;
+  // the image optimizer sets its own headers.
+  if (req.nextUrl.pathname === "/_next/image") {
+    const url = req.nextUrl.searchParams.get("url");
+    const current = url ? currentMediaUrl(url, media()) : null;
+    if (!current) return NextResponse.next();
+    const to = req.nextUrl.clone();
+    to.searchParams.set("url", current);
+    const response = NextResponse.redirect(to, 307);
+    // Not cached: after a rollback a stored redirect could point back at itself.
+    response.headers.set("Cache-Control", "no-store");
+    return response;
+  }
+
   // Scanner traffic (/.env, *.php, wp-*): answer before any render, and let
   // the CDN keep the answer so a repeat probe never reaches Cloud Run.
   if (isProbePath(req.nextUrl.pathname)) {
