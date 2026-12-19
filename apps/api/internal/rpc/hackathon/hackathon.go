@@ -495,8 +495,12 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[queryv1.Hacka
 		if err == nil && moves {
 			// Marked again once the status is in: somebody given a role for this
 			// edition while the change was in flight (a judge added) was not there to
-			// mark, and their own sync may have read the old status.
-			if again, markErr := discord.MarkStatusChangePending(ctx, s.pool, in.Id, from, *in.Status); markErr == nil {
+			// mark, and their own sync may have read the old status. Not tied to the
+			// request: the status is in, so its marks must be too.
+			markCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+			again, markErr := discord.MarkStatusChangePending(markCtx, s.pool, in.Id, from, *in.Status)
+			cancel()
+			if markErr == nil {
 				owed = again
 			} else {
 				slog.ErrorContext(ctx, "discord: marking after a status change failed", "hackathon", in.Id, "err", markErr)

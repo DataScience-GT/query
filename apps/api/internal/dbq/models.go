@@ -145,6 +145,7 @@ type DiscordLink struct {
 	TokenExpiresAt  *time.Time
 	RolesSig        *string
 	SyncAttemptedAt *time.Time
+	RolesEpoch      int64
 }
 
 type Event struct {

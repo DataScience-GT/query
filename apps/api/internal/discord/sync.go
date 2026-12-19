@@ -182,12 +182,10 @@ func (d *Discord) syncOne(ctx context.Context, c conn, userID string) (SyncResul
 		sig = &s
 	}
 	now := d.now()
-	written, err := q.SetSyncResult(ctx, dbq.SetSyncResultParams{UserID: userID, DiscordUserID: l.DiscordUserID, RolesSig: sig, SyncAttemptedAt: &now, ReadSig: l.RolesSig})
+	written, err := q.SetSyncResult(ctx, dbq.SetSyncResultParams{UserID: userID, DiscordUserID: l.DiscordUserID, RolesSig: sig, SyncAttemptedAt: &now, ReadEpoch: l.RolesEpoch})
 	if err == nil && written == 0 {
-		// Marked pending after this sync read the link: the mark stays, and only
-		// the try is recorded. shortcut: a link read while already pending cannot
-		// tell a second mark from the first; the change behind it syncs the person
-		// itself once it commits, so only one past its inline batch could be missed.
+		// Marked pending after this sync read the link (the epoch moved): the mark
+		// stays, and only the try is recorded.
 		err = q.SetSyncAttempted(ctx, dbq.SetSyncAttemptedParams{UserID: userID, DiscordUserID: l.DiscordUserID, SyncAttemptedAt: &now})
 	}
 	if result == "published" {

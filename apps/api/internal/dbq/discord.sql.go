@@ -209,7 +209,7 @@ func (q *Queries) DiscordJudgeEditions(ctx context.Context, userID string) ([]Di
 }
 
 const discordLinkOfUser = `-- name: DiscordLinkOfUser :one
-SELECT id, user_id, discord_user_id, discord_username, linked_at, access_token_enc, refresh_token_enc, token_expires_at, roles_sig, sync_attempted_at FROM discord_link WHERE user_id = $1 LIMIT 1
+SELECT id, user_id, discord_user_id, discord_username, linked_at, access_token_enc, refresh_token_enc, token_expires_at, roles_sig, sync_attempted_at, roles_epoch FROM discord_link WHERE user_id = $1 LIMIT 1
 `
 
 func (q *Queries) DiscordLinkOfUser(ctx context.Context, userID string) (DiscordLink, error) {
@@ -226,6 +226,7 @@ func (q *Queries) DiscordLinkOfUser(ctx context.Context, userID string) (Discord
 		&i.TokenExpiresAt,
 		&i.RolesSig,
 		&i.SyncAttemptedAt,
+		&i.RolesEpoch,
 	)
 	return i, err
 }
@@ -499,7 +500,7 @@ func (q *Queries) LockHackathon(ctx context.Context, id string) (string, error) 
 }
 
 const markDiscordRolesPending = `-- name: MarkDiscordRolesPending :exec
-UPDATE discord_link SET roles_sig = NULL WHERE user_id = ANY($1::text[])
+UPDATE discord_link SET roles_sig = NULL, roles_epoch = roles_epoch + 1 WHERE user_id = ANY($1::text[])
 `
 
 func (q *Queries) MarkDiscordRolesPending(ctx context.Context, userIds []string) error {
@@ -508,7 +509,7 @@ func (q *Queries) MarkDiscordRolesPending(ctx context.Context, userIds []string)
 }
 
 const markEditionRolesPending = `-- name: MarkEditionRolesPending :many
-UPDATE discord_link SET roles_sig = NULL
+UPDATE discord_link SET roles_sig = NULL, roles_epoch = roles_epoch + 1
 WHERE user_id IN (SELECT hp.user_id FROM hackathon_participant hp WHERE hp.hackathon_id = $1)
    OR user_id IN (SELECT j.user_id FROM judge j WHERE j.hackathon_id = $1)
    OR user_id IN (SELECT va.user_id FROM hackathon_volunteer_application va
@@ -540,7 +541,7 @@ func (q *Queries) MarkEditionRolesPending(ctx context.Context, hackathonID strin
 }
 
 const markEditionVolunteersPending = `-- name: MarkEditionVolunteersPending :many
-UPDATE discord_link SET roles_sig = NULL
+UPDATE discord_link SET roles_sig = NULL, roles_epoch = roles_epoch + 1
 WHERE user_id IN (SELECT va.user_id FROM hackathon_volunteer_application va
                   WHERE va.hackathon_id = $1 AND va.status = 'approved')
    OR user_id IN (SELECT a.user_id FROM admin a WHERE a.role = 'volunteer' AND a.is_active)
@@ -772,7 +773,7 @@ func (q *Queries) SetSyncAttempted(ctx context.Context, arg SetSyncAttemptedPara
 const setSyncResult = `-- name: SetSyncResult :execrows
 UPDATE discord_link SET roles_sig = $1, sync_attempted_at = $2
 WHERE user_id = $3 AND discord_user_id = $4
-  AND roles_sig IS NOT DISTINCT FROM $5::text
+  AND roles_epoch = $5
 `
 
 type SetSyncResultParams struct {
@@ -780,19 +781,19 @@ type SetSyncResultParams struct {
 	SyncAttemptedAt *time.Time
 	UserID          string
 	DiscordUserID   string
-	ReadSig         *string
+	ReadEpoch       int64
 }
 
-// What the link now says Discord has, and when the sync was tried. Only over the
-// signature the sync read: a change that marked the link pending since keeps its
-// mark, so the link is synced again with what that change did.
+// What the link now says Discord has, and when the sync was tried. Only if no
+// change marked the link pending since the sync read it (roles_epoch unmoved), so
+// such a mark stays and the link is synced again with what that change did.
 func (q *Queries) SetSyncResult(ctx context.Context, arg SetSyncResultParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setSyncResult,
 		arg.RolesSig,
 		arg.SyncAttemptedAt,
 		arg.UserID,
 		arg.DiscordUserID,
-		arg.ReadSig,
+		arg.ReadEpoch,
 	)
 	if err != nil {
 		return 0, err

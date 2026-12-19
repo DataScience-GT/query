@@ -511,23 +511,31 @@ func TestAHackerWhoIsAlsoAJudgeKeepsJudgeWhenTheHackerSideGoes(t *testing.T) {
 }
 
 // A change that marks the link pending while a sync is publishing keeps its mark,
-// so the link is synced again with what that change did.
+// so the link is synced again with what that change did. That holds for a link
+// that was already pending too, where the mark leaves roles_sig as it found it.
 func TestAMarkMadeWhileASyncPublishesIsKept(t *testing.T) {
 	t.Parallel()
-	k := newKit(t)
-	d := k.discord()
-	h := k.hackathon("mark-mid")
-	u, judge := k.linkedJudge(d, h, "mark-mid")
-	k.setJudge(judge, false)
-	k.w.Set(func(w *discordtest.World) { w.BeforePut = func() { k.mark(u) } })
-	if got := d.SyncRoles(t.Context(), u); got != discord.Synced {
-		t.Fatalf("sync: %s", got)
-	}
-	if sig := k.rolesSig(u); sig != nil {
-		t.Errorf("the mark made during the sync was overwritten with %s", *sig)
-	}
-	if k.mustLink(u).SyncAttemptedAt == nil {
-		t.Error("the try was not recorded")
+	for _, pendingFirst := range []bool{false, true} {
+		t.Run(fmt.Sprintf("already pending %v", pendingFirst), func(t *testing.T) {
+			k := newKit(t)
+			d := k.discord()
+			h := k.hackathon("mark-mid")
+			u, judge := k.linkedJudge(d, h, "mark-mid")
+			k.setJudge(judge, false)
+			if pendingFirst {
+				k.mark(u)
+			}
+			k.w.Set(func(w *discordtest.World) { w.BeforePut = func() { k.mark(u) } })
+			if got := d.SyncRoles(t.Context(), u); got != discord.Synced {
+				t.Fatalf("sync: %s", got)
+			}
+			if sig := k.rolesSig(u); sig != nil {
+				t.Errorf("the mark made during the sync was overwritten with %s", *sig)
+			}
+			if k.mustLink(u).SyncAttemptedAt == nil {
+				t.Error("the try was not recorded")
+			}
+		})
 	}
 }
 
