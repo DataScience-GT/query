@@ -72,29 +72,39 @@ service ClubEventService {
     option (query.v1.evicts) = "member:*";
   }
 
+  // PreviewCheckIn names the event behind a door QR code so the confirm screen
+  // can show it before the member checks in. It records nothing and returns only
+  // public event fields.
+  rpc PreviewCheckIn(ClubEventServicePreviewCheckInRequest) returns (ClubEventServicePreviewCheckInResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // The club door is admin-only: hackathon volunteers hold an admin row but are
+  // not club staff.
   // ManualCheckIn is an officer checking somebody in by email
   // (tRPC events.manualCheckIn).
   rpc ManualCheckIn(ClubEventServiceManualCheckInRequest) returns (ClubEventServiceManualCheckInResponse) {
-    option (query.v1.access) = ACCESS_SCANNER;
+    option (query.v1.access) = ACCESS_ADMIN;
     option (query.v1.evicts) = "event*";
   }
 
   // ScanMemberPass is an officer checking a member in from their pass
   // (tRPC events.scanMemberPass).
   rpc ScanMemberPass(ClubEventServiceScanMemberPassRequest) returns (ClubEventServiceScanMemberPassResponse) {
-    option (query.v1.access) = ACCESS_SCANNER;
+    option (query.v1.access) = ACCESS_ADMIN;
     option (query.v1.evicts) = "event*";
   }
 
   // Attendees is the roster behind the scanner (tRPC events.attendees).
   rpc Attendees(ClubEventServiceAttendeesRequest) returns (ClubEventServiceAttendeesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
-    option (query.v1.access) = ACCESS_SCANNER;
+    option (query.v1.access) = ACCESS_ADMIN;
   }
 
   // RemoveAttendance undoes one check-in (tRPC events.removeAttendance).
   rpc RemoveAttendance(ClubEventServiceRemoveAttendanceRequest) returns (ClubEventServiceRemoveAttendanceResponse) {
-    option (query.v1.access) = ACCESS_SCANNER;
+    option (query.v1.access) = ACCESS_ADMIN;
     option (query.v1.evicts) = "event*";
   }
 
@@ -306,6 +316,18 @@ message ClubEventServiceCheckInRequest {
 message ClubEventServiceCheckInResponse {
   bool success = 1;
   string event_title = 2;
+}
+
+message ClubEventServicePreviewCheckInRequest {
+  string qr_code = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message ClubEventServicePreviewCheckInResponse {
+  string id = 1;
+  string name = 2;
+  google.protobuf.Timestamp starts_at = 3;
+  // Absent for a bootcamp session: its room is for enrolled members.
+  optional string location = 4;
 }
 
 message ClubEventServiceManualCheckInRequest {

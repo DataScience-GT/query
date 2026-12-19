@@ -1,16 +1,25 @@
 "use client";
 
+import type { DateLike } from "@/lib/rpc/time";
 import { useState } from "react";
-import { useSession } from "next-auth/react";
-import { LoadingScreen } from "@/components/portal/LoadingScreen";
-import { usePortalContext } from "@/lib/use-portal-context";
+import { PageHeader } from "@/components/portal/page/PageHeader";
+import { PageLoading } from "@/components/portal/page/PageLoading";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
 import { isStaffRole } from "@/lib/staff-role";
+import { usePortalContext } from "@/lib/use-portal-context";
+import {
+  createConnectQueryKey,
+  useMutation,
+  useQuery,
+} from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
+import { useSession } from "next-auth/react";
+
+import { AdminService } from "@query/contract/gen/query/v1/admin_pb";
 import { Alert } from "@query/ui/Alert";
-import { confirmDialog } from "@query/ui/ConfirmDialog";
 import {
   adminPage,
-  adminTitle,
-  body,
   btnDanger,
   btnPrimary,
   btnSecondary,
@@ -19,20 +28,11 @@ import {
   input,
   meta,
   object,
-  pageDek,
   sectionTitle,
   status,
 } from "@query/ui/classes";
-import {
-  useQuery,
-  useMutation,
-  createConnectQueryKey,
-} from "@connectrpc/connect-query";
-import { AdminService } from "@query/contract/gen/query/v1/admin_pb";
-import { useQueryClient } from "@tanstack/react-query";
-import { errorText } from "@/lib/rpc/errors";
-import { toDate } from "@/lib/rpc/time";
-import type { DateLike } from "@/lib/rpc/time";
+import { confirmDialog } from "@query/ui/ConfirmDialog";
+import { EmptyState } from "@query/ui/EmptyState";
 
 /**
  * Staff and roles.
@@ -40,14 +40,14 @@ import type { DateLike } from "@/lib/rpc/time";
  * `admin.create`/`update`/`list` have existed for a long time with nothing
  * calling them, so the only way to make somebody a volunteer was an INSERT
  * against production — while /scan's own rejection screen told them to "ask an
- * organiser to add you as event staff". This is that screen.
+ * organizer to add you as event staff". This is that screen.
  */
 
 const ROLES = [
   {
     id: "volunteer" as const,
     label: "Volunteer",
-    hint: "Scans hackathon badges and club passes. No access to admin pages.",
+    hint: "Checks hackathon attendees in at the Check-in desk. No access to admin pages or the club door.",
   },
   {
     id: "bug_tester" as const,
@@ -135,19 +135,19 @@ export default function StaffPage() {
     onError: (e) => setError(errorText(e)),
   });
 
-  if (contextLoading) return <LoadingScreen message="Loading…" />;
+  if (contextLoading) return <PageLoading variant="admin" />;
 
   // Granting a role is staff-only server-side; saying so beats rendering a
   // form whose every button is refused.
   if (!canManage) {
     return (
-      <div className={adminPage}>
-        <h1 className={adminTitle}>Staff &amp; roles</h1>
-        <p className={pageDek}>
-          Only staff can grant roles. Ask an admin to add you or the person
-          you are trying to add.
-        </p>
-      </div>
+      <main className={adminPage}>
+        <PageHeader
+          variant="admin"
+          title="Staff and roles"
+          dek="Only staff can grant roles. Ask an admin to add you or the person you are trying to add."
+        />
+      </main>
     );
   }
 
@@ -157,15 +157,20 @@ export default function StaffPage() {
   const isSelf = !!myUserId && found?.id === myUserId;
 
   return (
-    <div className={adminPage}>
-      <h1 className={adminTitle}>Staff &amp; roles</h1>
-      <p className={pageDek}>
-        Grant the volunteer role before the event, not at the door.
-        {!isSuperAdmin &&
-          " You can add and remove volunteers; other roles need a super admin."}
-      </p>
+    <main className={adminPage}>
+      <PageHeader
+        variant="admin"
+        title="Staff and roles"
+        dek={
+          <>
+            Grant the volunteer role before the event, not at the door.
+            {!isSuperAdmin &&
+              " You can add and remove volunteers; other roles need a super admin."}
+          </>
+        }
+      />
 
-      <section className="mt-10 space-y-6">
+      <section className="space-y-6">
         <div>
           <label htmlFor="staff-email" className={fieldLabel}>
             Their sign-in email
@@ -189,7 +194,7 @@ export default function StaffPage() {
                 setSearchedEmail(email.trim().toLowerCase());
               }}
               disabled={!email.trim()}
-              className={`shrink-0 ${btnSecondary}`}
+              className={`min-h-11 shrink-0 ${btnSecondary}`}
             >
               Find
             </button>
@@ -201,14 +206,14 @@ export default function StaffPage() {
         </div>
 
         {searchedEmail && !lookup.isPending && !found && (
-          <p className="text-[13px] text-[var(--warning)]">
+          <p role="status" className={status("warning")}>
             No account for {searchedEmail}. Ask them to sign in once, then look
             again.
           </p>
         )}
 
         {found && (
-          <div className={`${object} p-5 space-y-5`}>
+          <div className={`${object} space-y-5 p-5`}>
             <div>
               <p className="text-[15px] font-semibold text-[var(--text-primary)]">
                 {found.name ?? "Unnamed account"}
@@ -228,20 +233,20 @@ export default function StaffPage() {
             {roleOptions.length > 1 ? (
               <fieldset>
                 <legend className={fieldLabel}>Role</legend>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {roleOptions.map((option) => (
                     <button
                       key={option.id}
                       type="button"
                       onClick={() => setRole(option.id)}
                       aria-pressed={role === option.id}
-                      className={`p-3 text-left rounded-[var(--radius-sm)] border transition-colors ${
+                      className={`rounded-[var(--radius-sm)] border p-3 text-left transition-colors ${
                         role === option.id
-                          ? "border-accent ring-1 ring-accent"
+                          ? "border-accent ring-accent ring-1"
                           : "border-[var(--border-medium)] hover:border-[var(--border-hover)]"
                       }`}
                     >
-                      <p className="text-sm font-semibold text-[var(--text-primary)]">
+                      <p className="text-[15px] font-semibold text-[var(--text-primary)]">
                         {option.label}
                       </p>
                       <p className={`${meta} mt-1`}>{option.hint}</p>
@@ -314,13 +319,9 @@ export default function StaffPage() {
           </div>
         )}
 
-        {error && (
-          <Alert size={13}>
-            {error}
-          </Alert>
-        )}
+        {error && <Alert size={13}>{error}</Alert>}
         {notice && (
-          <p role="status" className="text-[13px] text-[var(--success)]">
+          <p role="status" className={status("success")}>
             {notice}
           </p>
         )}
@@ -331,15 +332,15 @@ export default function StaffPage() {
         {staffLoading ? (
           <p className={meta}>Loading…</p>
         ) : (staff?.items.length ?? 0) === 0 ? (
-          <p className={body}>
+          <EmptyState>
             Nobody has a staff role yet. Find someone above to grant one.
-          </p>
+          </EmptyState>
         ) : (
-          <div className="border-t border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)]">
+          <div className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
             {staff?.items.map((row) => (
               <div
                 key={row.id}
-                className="py-3 flex items-center justify-between gap-3"
+                className="flex items-center justify-between gap-3 py-3"
               >
                 <div className="min-w-0">
                   <p
@@ -377,7 +378,8 @@ export default function StaffPage() {
                       onClick={async () => {
                         setNotice(null);
                         setError(null);
-                        const who = row.user?.name ?? row.user?.email ?? "this person";
+                        const who =
+                          row.user?.name ?? row.user?.email ?? "this person";
                         if (
                           row.isActive &&
                           !(await confirmDialog({
@@ -406,6 +408,6 @@ export default function StaffPage() {
           </div>
         )}
       </section>
-    </div>
+    </main>
   );
 }

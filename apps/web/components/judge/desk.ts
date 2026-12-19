@@ -1,3 +1,6 @@
+import type { DateLike } from "@/lib/rpc/time";
+import { toDate } from "@/lib/rpc/time";
+
 import type {
   JudgingDeskServiceAccess,
   JudgingDeskServiceChallenge,
@@ -10,8 +13,6 @@ import type {
   JudgingDeskServiceSubmitted,
 } from "@query/contract/gen/query/v1/judging_desk_pb";
 import type { Tone } from "@query/ui/classes";
-import { toDate } from "@/lib/rpc/time";
-import type { DateLike } from "@/lib/rpc/time";
 
 export type DeskContext = JudgingDeskServiceContextResponse;
 export type StationKind = string;
@@ -146,6 +147,52 @@ export function nextAssignment<
   A extends { graded: boolean; takenOver: boolean },
 >(assignments: readonly A[]): A | null {
   return assignments.find((a) => !a.graded && !a.takenOver) ?? null;
+}
+
+/**
+ * The assignment the desk's one primary button starts: the next one to grade,
+ * while judging is open and the judge sits where it is presented. Anything
+ * else leaves that button to the project list below.
+ */
+export function startableAssignment<
+  A extends { graded: boolean; takenOver: boolean; inRoom: boolean },
+>(assignments: readonly A[], judgingOpen: boolean): A | null {
+  const next = nextAssignment(assignments);
+  return judgingOpen && next?.inRoom ? next : null;
+}
+
+/**
+ * The nearest deadline, in epoch ms, of a presentation the judge is free to
+ * grade right now: started, not yet past its deadline, and not graded or taken
+ * over. Null when there is none, so the desk shows no clock.
+ */
+export function judgingDeadline<
+  A extends {
+    graded: boolean;
+    takenOver: boolean;
+    startsAt?: DateLike;
+    deadlineAt?: DateLike;
+  },
+>(assignments: readonly A[], now: number): number | null {
+  let nearest: number | null = null;
+  for (const a of assignments) {
+    if (a.graded || a.takenOver) continue;
+    const starts = epochMs(a.startsAt);
+    const deadline = epochMs(a.deadlineAt);
+    if (starts === undefined || deadline === undefined) continue;
+    if (starts > now || deadline <= now) continue;
+    if (nearest === null || deadline < nearest) nearest = deadline;
+  }
+  return nearest;
+}
+
+/** A clock for a long wait: 4:05, or 1:04:05 from an hour up. */
+export function timeLeft(seconds: number) {
+  const left = Math.max(0, seconds);
+  const hours = Math.floor(left / 3600);
+  if (hours === 0) return countdown(left);
+  const rest = left % 3600;
+  return `${hours}:${String(Math.floor(rest / 60)).padStart(2, "0")}:${String(rest % 60).padStart(2, "0")}`;
 }
 
 /** Room, then building: "1116 · Klaus". */

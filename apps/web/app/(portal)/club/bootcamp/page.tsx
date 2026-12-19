@@ -1,7 +1,9 @@
-import { BootcampService } from "@query/contract/gen/query/v1/bootcamp_pb";
-import { MemberService } from "@query/contract/gen/query/v1/member_pb";
 import { PrefetchedPage } from "@/components/portal/PrefetchedPage";
 import { prefetch } from "@/lib/rpc/server";
+
+import { BootcampService } from "@query/contract/gen/query/v1/bootcamp_pb";
+import { MemberService } from "@query/contract/gen/query/v1/member_pb";
+
 import BootcampPage from "./BootcampPage";
 
 export const metadata = { title: "Bootcamp" };

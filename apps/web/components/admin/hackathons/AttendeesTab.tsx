@@ -1,23 +1,42 @@
 "use client";
 
+import type { ParticipantStatus } from "@/lib/db-constants";
 import React, { useState } from "react";
 import Image from "next/image";
-import { csvCell } from "@/lib/csv";
 import { downloadBlob } from "@/components/admin/download-blob";
+import { SendProgress } from "@/components/admin/SendProgress";
+import { EXPERIENCE_OPTIONS } from "@/components/hackathon/InterestForm";
+import { StatusBadge } from "@/components/hackathon/StatusBadge";
+import { isTrustedRemoteAvatar, safeAvatarSrc } from "@/lib/avatar";
+import { csvCell } from "@/lib/csv";
 import { foodGroupByKey } from "@/lib/discord-config";
+/**
+ * Recipients per request, shared with the server so the chunk size and the
+ * procedure's cap cannot drift — a chunk larger than the cap fails every send
+ * on input validation.
+ */
+import { MASS_EMAIL_BATCH } from "@/lib/email-limits";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
+import { useIsClient } from "@/lib/use-is-client";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
+import { venueFormat } from "@/lib/venue-time";
 import {
-  ChevronDown,
-  ChevronUp,
-  ExternalLink,
-  Download,
-} from "lucide-react";
+  createConnectQueryKey,
+  createQueryOptions,
+  useMutation,
+  useQuery,
+  useTransport,
+} from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
+import { ChevronDown, ChevronUp, Download, ExternalLink } from "lucide-react";
+
+import type { HackathonAdminServiceExportAttendeesResponse } from "@query/contract/gen/query/v1/hackathon_admin_pb";
+import { HackathonAdminService } from "@query/contract/gen/query/v1/hackathon_admin_pb";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
 import { Alert } from "@query/ui/Alert";
-import { EmptyState } from "@query/ui/EmptyState";
-import { Skeleton } from "@query/ui/Skeleton";
 import {
   body,
-  btnDanger,
   btnPrimary,
   btnSecondary,
   input,
@@ -25,14 +44,26 @@ import {
   sectionRule,
   sectionTitle,
   status as statusPill,
+  table,
+  tableRow,
+  tableWrap,
+  td,
   textLink,
+  th,
 } from "@query/ui/classes";
-/**
- * Recipients per request, shared with the server so the chunk size and the
- * procedure's cap cannot drift — a chunk larger than the cap fails every send
- * on input validation.
- */
-import { MASS_EMAIL_BATCH } from "@/lib/email-limits";
+import { confirmDialog } from "@query/ui/ConfirmDialog";
+import { useEmailLimitDialog } from "@query/ui/EmailLimitDialog";
+import { EmptyState } from "@query/ui/EmptyState";
+import { Skeleton } from "@query/ui/Skeleton";
+
+import type { RowAction } from "./attendee-actions";
+import type { ApplicationFilter } from "./AttendeeStats";
+import { AcceptanceWaves } from "./AcceptanceWaves";
+import { ACTION_STATUS, rowActions } from "./attendee-actions";
+import { AttendeeStats } from "./AttendeeStats";
+import { useDebounced } from "./points/use-debounced";
+import { RegistrationControls } from "./RegistrationControls";
+import { MenuItem, rowButton, RowMenu } from "./RowMenu";
 
 /** Rows per page. Each row carries the columns the expanded detail view draws
  *  (see adminGetAttendees), so the roster is also kept small by row count. */
@@ -47,35 +78,15 @@ const NO_SCHOOL = "No school given";
 const sameSchool = (a: string, b: string) =>
   a.trim().toLowerCase() === b.trim().toLowerCase();
 
-import { RegistrationControls } from "./RegistrationControls";
-import { AcceptanceWaves } from "./AcceptanceWaves";
-import { AttendeeStats } from "./AttendeeStats";
-import { EXPERIENCE_OPTIONS } from "@/components/hackathon/InterestForm";
-import { StatusBadge } from "@/components/hackathon/StatusBadge";
-import { useDebounced } from "./points/use-debounced";
-import type { ParticipantStatus } from "@/lib/db-constants";
-import { venueFormat } from "@/lib/venue-time";
-import { useIsClient } from "@/lib/use-is-client";
-import { confirmDialog } from "@query/ui/ConfirmDialog";
-import { useEmailLimitDialog } from "@query/ui/EmailLimitDialog";
-import { SendProgress } from "@/components/admin/SendProgress";
-import {
-  useQuery,
-  useMutation,
-  createConnectQueryKey,
-  createQueryOptions,
-  useTransport,
-} from "@connectrpc/connect-query";
-import { HackathonAdminService } from "@query/contract/gen/query/v1/hackathon_admin_pb";
-import type { HackathonAdminServiceExportAttendeesResponse } from "@query/contract/gen/query/v1/hackathon_admin_pb";
-import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
-import { useQueryClient } from "@tanstack/react-query";
-import { errorText } from "@/lib/rpc/errors";
-import { toDate } from "@/lib/rpc/time";
-import { isTrustedRemoteAvatar, safeAvatarSrc } from "@/lib/avatar";
-
 // What toLocaleString() prints in en-US, on the venue's clock.
-const DATE_TIME = { year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" } as const;
+const DATE_TIME = {
+  year: "numeric",
+  month: "numeric",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  second: "2-digit",
+} as const;
 
 const yesNoCell = (v: boolean | null | undefined) =>
   v == null ? "Not asked" : v ? "Yes" : "No";
@@ -122,11 +133,13 @@ export function AttendeesTab({
 
   const [page, setPage] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | ParticipantStatus>(
-    "all",
-  );
-  // Accepted and silent: the seats worth chasing before the event.
-  const [unconfirmedOnly, setUnconfirmedOnly] = useState(false);
+  // One filter at a time: a status, or "unconfirmed" for the accepted people
+  // who have not said they are coming (the seats worth chasing before the
+  // event). Unconfirmed implies accepted, so it replaces the status rather
+  // than stacking on it.
+  const [view, setView] = useState<ApplicationFilter>("all");
+  const unconfirmedOnly = view === "unconfirmed";
+  const statusFilter = view === "all" || unconfirmedOnly ? "all" : view;
   // One college at a time; "" is the applicants who gave none.
   const [schoolFilter, setSchoolFilter] = useState<string | null>(null);
 
@@ -543,7 +556,7 @@ export function AttendeesTab({
   };
 
   /**
-   * Approve the selection and mail each of them, in server-sized batches.
+   * Accept the selection and mail each of them, in server-sized batches.
    *
    * Sequential on purpose: this is thousands of SMTP sends against one
    * provider, and firing the batches concurrently is how you get rate-limited
@@ -554,7 +567,7 @@ export function AttendeesTab({
     const ids = Array.from(selectedIds);
     if (
       !(await confirmDialog(
-        `Approve ${ids.length} ${ids.length === 1 ? "applicant" : "applicants"} and send each an acceptance email?\n\nAcceptance emails cannot be unsent.`,
+        `Accept ${ids.length} ${ids.length === 1 ? "applicant" : "applicants"} and send each an acceptance email?\n\nAcceptance emails cannot be unsent.`,
       ))
     )
       return;
@@ -603,8 +616,8 @@ export function AttendeesTab({
     const notStarted = ids.length - reached;
     setEmailProgress(
       limited
-        ? `Paused at the email limit. Approved ${approved} and emailed ${emailed}. ${notEmailed} approved but not emailed yet${notStarted > 0 ? `, and ${notStarted} not started` : ""}. In an hour, select the approved applicants and use Accept and email again. Anyone already emailed is skipped.`
-        : `Approved ${approved}. Emailed ${emailed}.${failed > 0 ? ` ${failed} could not be delivered.` : ""}`,
+        ? `Paused at the email limit. Accepted ${approved} and emailed ${emailed}. ${notEmailed} accepted but not emailed yet${notStarted > 0 ? `, and ${notStarted} not started` : ""}. In an hour, select the accepted applicants and use Accept and email again. Anyone already emailed is skipped.`
+        : `Accepted ${approved}. Emailed ${emailed}.${failed > 0 ? ` ${failed} could not be delivered.` : ""}`,
     );
     setEmailSending(false);
     setSelectedIds(new Set());
@@ -614,7 +627,7 @@ export function AttendeesTab({
   /**
    * Accept one applicant and mail them: the bulk call with a single id, so the
    * row button tells the hacker the same way "Accept and email" does. Safe to
-   * repeat on somebody already approved — the server skips anyone whose
+   * repeat on somebody already accepted — the server skips anyone whose
    * acceptanceEmailSentAt is set, so it only sends the mail they have not had.
    */
   const handleAcceptAndEmail = async (
@@ -623,7 +636,7 @@ export function AttendeesTab({
   ) => {
     if (
       !(await confirmDialog(
-        `Approve ${email ?? "this applicant"} and send an acceptance email?\n\nAcceptance emails cannot be unsent.`,
+        `Accept ${email ?? "this applicant"} and send an acceptance email?\n\nAcceptance emails cannot be unsent.`,
       ))
     )
       return;
@@ -690,21 +703,10 @@ export function AttendeesTab({
     }
   };
 
-  // Both of these change which rows match, so the current page number stops
+  // A new filter changes which rows match, so the current page number stops
   // meaning anything — landing on page 8 of a 2-page result shows nothing.
-  const changeFilter = (next: "all" | ParticipantStatus) => {
-    setStatusFilter(next);
-    setUnconfirmedOnly(false);
-    setPage(0);
-    setSelectedIds(new Set());
-    setSelectedAllMatching(false);
-  };
-
-  // Implies approved, so it replaces the status tile filter rather than
-  // stacking on it: "pending" and "unconfirmed" together can only be empty.
-  const toggleUnconfirmed = () => {
-    setUnconfirmedOnly(!unconfirmedOnly);
-    setStatusFilter("all");
+  const changeFilter = (next: ApplicationFilter) => {
+    setView(next);
     setPage(0);
     setSelectedIds(new Set());
     setSelectedAllMatching(false);
@@ -757,13 +759,6 @@ export function AttendeesTab({
     isPickedSchool(row.school),
   );
 
-  const th = "px-3 py-2.5 text-[13px] font-medium text-[var(--text-subtle)]";
-  const rowAction =
-    "rounded-[var(--radius-sm)] border border-[var(--border-medium)] px-2.5 py-1 text-[13px] font-semibold text-[var(--text-primary)] hover:border-[var(--border-hover)] hover:bg-[var(--bg-primary)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
-  const rowActionPrimary =
-    "rounded-[var(--radius-sm)] bg-accent px-2.5 py-1 text-[13px] font-semibold text-[var(--text-on-accent)] hover:bg-[var(--accent-hover)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
-  const rowActionDanger =
-    "rounded-[var(--radius-sm)] border border-[var(--danger)]/40 px-2.5 py-1 text-[13px] font-semibold text-[var(--danger)] hover:bg-[var(--danger-glow)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
   const detailGroup =
     "border-t border-[var(--border-subtle)] pt-3 text-[13px] font-semibold text-[var(--text-primary)]";
 
@@ -779,7 +774,7 @@ export function AttendeesTab({
           alt="Avatar"
           width={32}
           height={32}
-          className="rounded-full bg-[var(--bg-secondary)] shrink-0"
+          className="shrink-0 rounded-full bg-[var(--bg-secondary)]"
         />
         <div className="min-w-0 break-words">
           <p className="text-[15px] font-semibold text-[var(--text-primary)]">
@@ -788,6 +783,9 @@ export function AttendeesTab({
               : attendee.user?.name || "Unknown user"}
           </p>
           <p className={meta}>{attendee.user?.email || "No email"}</p>
+          {attendee.teamName && (
+            <p className={meta}>Team: {attendee.teamName}</p>
+          )}
         </div>
       </div>
     );
@@ -807,7 +805,7 @@ export function AttendeesTab({
               Confirmed
             </span>
           ) : (
-            <span className={meta}>Not confirmed</span>
+            <span className={statusPill("warning")}>Not confirmed</span>
           )}
         </p>
       )}
@@ -820,7 +818,7 @@ export function AttendeesTab({
         silent approvals, waves and walk-ins all land here. */}
       {attendee.acceptanceEmailSentAt ? (
         <span
-          className="tabular-nums text-[var(--text-muted)]"
+          className="text-[var(--text-muted)] tabular-nums"
           title={venueFormat(attendee.acceptanceEmailSentAt, DATE_TIME)}
         >
           {venueFormat(attendee.acceptanceEmailSentAt)}
@@ -835,105 +833,76 @@ export function AttendeesTab({
 
   const renderSchool = (attendee: Attendee) => (
     <>
-      <p className="text-[var(--text-primary)] max-w-[200px] truncate">
+      <p className="max-w-[200px] truncate text-[var(--text-primary)]">
         {attendee.school || "—"}
       </p>
-      <p className={`truncate max-w-[200px] ${meta}`}>
+      <p className={`max-w-[200px] truncate ${meta}`}>
         {attendee.major || "—"}
       </p>
     </>
   );
 
-  // One set of buttons for the table row and the phone card.
-  const renderActions = (attendee: Attendee) => (
-    <>
-      {/* The primary approve tells the hacker. Somebody
-          already approved without the mail still gets the
-          button, as the way to send it later; once the
-          marker is set there is nothing left to send. */}
-      {attendee.registrationStatus !== "checked_in" &&
-        !(
-          attendee.registrationStatus === "approved" &&
-          attendee.acceptanceEmailSentAt
-        ) && (
+  const runAction = (attendee: Attendee, action: RowAction) => {
+    if (action.id === "accept" || action.id === "email") {
+      void handleAcceptAndEmail(attendee.id, attendee.user?.email ?? undefined);
+      return;
+    }
+    const next = ACTION_STATUS[action.id];
+    if (next) handleStatusUpdate(attendee.id, next);
+  };
+  const actionsOf = (attendee: Attendee) =>
+    rowActions(
+      attendee.registrationStatus,
+      !!attendee.acceptanceEmailSentAt,
+      status === "in_progress",
+    );
+  const actionsBusy = readOnly || updateStatus.isPending || emailSending;
+  const actionTitle = (action: RowAction) =>
+    readOnly ? READ_ONLY_TITLE : action.hint;
+
+  // One next step as a button, the rest in a menu: the same on the table row
+  // and the phone card, and in the same place from row to row. Checking
+  // somebody in by hand stays reachable: the door scan needs an event to scan
+  // them into, and submitting a project requires the status, so there has to
+  // be a path that does not depend on the schedule existing yet. `scope` keeps
+  // the menu ids apart, since both views are in the page at once.
+  const renderActions = (attendee: Attendee, scope: "row" | "card") => {
+    const { primary, more } = actionsOf(attendee);
+    const who = attendee.user?.name || attendee.user?.email || "applicant";
+    return (
+      <>
+        {primary && (
           <button
             type="button"
-            onClick={() =>
-              handleAcceptAndEmail(
-                attendee.id,
-                attendee.user?.email ?? undefined,
-              )
-            }
-            disabled={readOnly || updateStatus.isPending || emailSending}
-            title={
-              readOnly
-                ? READ_ONLY_TITLE
-                : "Approve and send the acceptance email. It cannot be unsent."
-            }
-            className={rowActionPrimary}
+            onClick={() => runAction(attendee, primary)}
+            disabled={actionsBusy}
+            title={actionTitle(primary)}
+            className={rowButton}
           >
-            {attendee.registrationStatus === "approved"
-              ? "Email acceptance"
-              : "Accept + email"}
+            {primary.label}
           </button>
         )}
-      {attendee.registrationStatus !== "approved" && (
-        <button
-          type="button"
-          onClick={() => handleStatusUpdate(attendee.id, "approved")}
-          disabled={readOnly || updateStatus.isPending}
-          title={
-            readOnly
-              ? READ_ONLY_TITLE
-              : "Sets the status only. No email is sent."
-          }
-          className={rowAction}
-        >
-          Approve (no email)
-        </button>
-      )}
-      {attendee.registrationStatus !== "waitlisted" && (
-        <button
-          type="button"
-          onClick={() => handleStatusUpdate(attendee.id, "waitlisted")}
-          disabled={readOnly || updateStatus.isPending}
-          title={readOnly ? READ_ONLY_TITLE : "Waitlist"}
-          className={rowAction}
-        >
-          Waitlist
-        </button>
-      )}
-      {/* Checking somebody in by hand. The door scan does
-          this on its own, but it needs an event to scan
-          them into — and submitting a project requires the
-          status, so there has to be a path that does not
-          depend on the schedule existing yet. Offered only
-          for people who have been accepted; the server
-          refuses the rest. */}
-      {attendee.registrationStatus === "approved" && (
-        <button
-          type="button"
-          onClick={() => handleStatusUpdate(attendee.id, "checked_in")}
-          disabled={readOnly || updateStatus.isPending}
-          title={readOnly ? READ_ONLY_TITLE : "Check in"}
-          className={rowAction}
-        >
-          Check in
-        </button>
-      )}
-      {attendee.registrationStatus !== "rejected" && (
-        <button
-          type="button"
-          onClick={() => handleStatusUpdate(attendee.id, "rejected")}
-          disabled={readOnly || updateStatus.isPending}
-          title={readOnly ? READ_ONLY_TITLE : "Reject"}
-          className={rowActionDanger}
-        >
-          Reject
-        </button>
-      )}
-    </>
-  );
+        {more.length > 0 && (
+          <RowMenu
+            id={`${scope}-menu-${attendee.id}`}
+            label={`More actions for ${who}`}
+          >
+            {more.map((action) => (
+              <MenuItem
+                key={action.id}
+                onSelect={() => runAction(attendee, action)}
+                disabled={actionsBusy}
+                title={actionTitle(action)}
+                danger={action.id === "decline" || action.id === "revoke"}
+              >
+                {action.label}
+              </MenuItem>
+            ))}
+          </RowMenu>
+        )}
+      </>
+    );
+  };
 
   const renderDetails = (attendee: Attendee) => {
     const schoolLevel = [attendee.school, attendee.levelOfStudy]
@@ -945,8 +914,8 @@ export function AttendeesTab({
         ? `${attendee.major} (class of ${year})`
         : attendee.major || (year ? `Class of ${year}` : "");
     return (
-      <div className="px-4 py-6 md:px-8 whitespace-normal">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+      <div className="px-4 py-6 whitespace-normal md:px-8">
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
           <div className="space-y-4">
             <h4 className={detailGroup}>Application details</h4>
             {(schoolLevel || majorYear) && (
@@ -980,11 +949,19 @@ export function AttendeesTab({
                 </p>
               )}
               {attendee.phone && (
-                <p className="text-sm tabular-nums text-[var(--text-muted)] mt-1">
+                <p className="mt-1 text-sm text-[var(--text-muted)] tabular-nums">
                   {attendee.phone}
                 </p>
               )}
             </div>
+            {attendee.teamName && (
+              <div>
+                <p className={detailLabel}>Team</p>
+                <p className="text-sm text-[var(--text-primary)]">
+                  {attendee.teamName}
+                </p>
+              </div>
+            )}
           </div>
 
           <div className="space-y-4">
@@ -1055,7 +1032,7 @@ export function AttendeesTab({
                   </p>
                 )}
                 {attendee.emergencyPhone && (
-                  <p className="text-sm tabular-nums text-[var(--text-muted)]">
+                  <p className="text-sm text-[var(--text-muted)] tabular-nums">
                     {attendee.emergencyPhone}
                   </p>
                 )}
@@ -1063,11 +1040,11 @@ export function AttendeesTab({
             )}
           </div>
 
-          <div className="space-y-4 lg:col-span-1 md:col-span-2">
+          <div className="space-y-4 md:col-span-2 lg:col-span-1">
             <h4 className={detailGroup}>Questionnaire</h4>
             <Detail
               label="Hackathons attended"
-              className="text-sm tabular-nums text-[var(--text-primary)]"
+              className="text-sm text-[var(--text-primary)] tabular-nums"
             >
               {attendee.hackathonsAttended ?? 0}
             </Detail>
@@ -1156,59 +1133,10 @@ export function AttendeesTab({
               </Detail>
               <Detail
                 label="Excitement (1-10)"
-                className="text-sm tabular-nums text-[var(--text-primary)]"
+                className="text-sm text-[var(--text-primary)] tabular-nums"
               >
                 {attendee.excitement ?? "Not asked"}
               </Detail>
-            </div>
-
-            <div className="pt-4 flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)]">
-              <span className="mr-1 text-[13px] font-medium text-[var(--text-subtle)]">
-                Decision
-              </span>
-              <button
-                type="button"
-                onClick={() => handleStatusUpdate(attendee.id, "approved")}
-                disabled={
-                  readOnly ||
-                  updateStatus.isPending ||
-                  attendee.registrationStatus === "approved"
-                }
-                title={
-                  readOnly
-                    ? READ_ONLY_TITLE
-                    : "Sets the status only. No email is sent; use Accept and email to notify."
-                }
-                className={rowAction}
-              >
-                Approve without email
-              </button>
-              <button
-                type="button"
-                onClick={() => handleStatusUpdate(attendee.id, "waitlisted")}
-                disabled={
-                  readOnly ||
-                  updateStatus.isPending ||
-                  attendee.registrationStatus === "waitlisted"
-                }
-                title={readOnly ? READ_ONLY_TITLE : undefined}
-                className={rowAction}
-              >
-                Waitlist
-              </button>
-              <button
-                type="button"
-                onClick={() => handleStatusUpdate(attendee.id, "rejected")}
-                disabled={
-                  readOnly ||
-                  updateStatus.isPending ||
-                  attendee.registrationStatus === "rejected"
-                }
-                title={readOnly ? READ_ONLY_TITLE : undefined}
-                className={rowActionDanger}
-              >
-                Reject
-              </button>
             </div>
           </div>
         </div>
@@ -1216,455 +1144,412 @@ export function AttendeesTab({
     );
   };
 
+  const clearFilters = () => {
+    changeFilter("all");
+    changeSearch("");
+    changeSchool(null);
+  };
+  const narrowed =
+    view !== "all" || searchQuery.trim() !== "" || schoolFilter !== null;
+  const firstShown = page * PAGE_SIZE + 1;
+  const lastShown = page * PAGE_SIZE + filteredAttendees.length;
+  const noMatch = narrowed ? (
+    <EmptyState
+      action={
+        <button type="button" onClick={clearFilters} className={btnSecondary}>
+          Show all applicants
+        </button>
+      }
+    >
+      No applications match this search or filter.
+    </EmptyState>
+  ) : (
+    <EmptyState>
+      No applications yet. They appear here as people register.
+    </EmptyState>
+  );
+  const checkbox =
+    "h-4 w-4 cursor-pointer rounded-sm accent-[var(--accent)] align-middle";
+
   return (
     <div className="space-y-8">
       {emailLimit.dialog}
-      {/* Its deadline and inputs are in the organiser's own time zone, which
-          the server does not know: drawn after hydration so both agree. */}
-      {isClient && (
-        <RegistrationControls hackathonId={hackathonId} status={status} />
-      )}
 
       {announced ? (
-        <section className={sectionRule}>
-          <h2 className={sectionTitle}>Interest list</h2>
-          <p className={`mt-1 mb-6 max-w-2xl ${body}`}>
-            People who asked to be told when{" "}
-            <span className="text-[var(--text-primary)]">{hackathonName}</span>{" "}
-            opens. This is not an application queue; opening registration lets
-            them apply.
-          </p>
-          {interestLoading ? (
-            <Skeleton className="h-24" />
-          ) : (interestRows?.items.length ?? 0) === 0 ? (
-            <EmptyState>
-              Nobody has joined this edition yet. The public form writes here.
-            </EmptyState>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-[var(--border-subtle)]">
-                    <th className={`${th} pl-0`}>Name</th>
-                    <th className={th}>Email</th>
-                    <th className={th}>School</th>
-                    <th className={th}>Country</th>
-                    <th className={`${th} text-right`}>Grad year</th>
-                    <th className={th}>Experience</th>
-                  </tr>
-                </thead>
-                <tbody className="text-[var(--text-muted)]">
-                  {interestRows?.items.map((row) => (
-                    <tr
-                      key={row.userId}
-                      className="border-b border-[var(--border-subtle)] hover:bg-[var(--bg-secondary)] transition-colors"
-                    >
-                      <td className="py-2.5 pr-3 text-[var(--text-primary)]">
-                        {row.name || "—"}
-                      </td>
-                      <td className="px-3 py-2.5">{row.email}</td>
-                      <td className="px-3 py-2.5">{row.school || "—"}</td>
-                      <td className="px-3 py-2.5">{row.country || "—"}</td>
-                      <td className="px-3 py-2.5 text-right tabular-nums">
-                        {row.graduationYear ?? "—"}
-                      </td>
-                      <td className="px-3 py-2.5">
-                        {experienceLabel(row.experience)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      ) : (
         <>
-          <AcceptanceWaves hackathonId={hackathonId} />
-
-          <AttendeeStats
-            stats={stats}
-            statusFilter={statusFilter}
-            onFilterChange={changeFilter}
-          />
-
-          <div
-            className={`flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 ${sectionRule}`}
-          >
-            <div>
-              <h2 className={sectionTitle}>Applications</h2>
-              <p className={`mt-1 tabular-nums ${meta}`}>
-                {matching === 0
-                  ? "No matching registrations."
-                  : `Showing ${page * PAGE_SIZE + 1}-${page * PAGE_SIZE + filteredAttendees.length} of ${matching}`}
-                {schoolFilter !== null && ` · ${schoolFilter || NO_SCHOOL}`}
-                {isFetching && " · updating…"}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={exportToCSV}
-              disabled={exporting}
-              className={btnSecondary}
-            >
-              <Download size={16} strokeWidth={1.75} aria-hidden="true" />
-              {exporting ? "Exporting…" : "Export CSV"}
-            </button>
-          </div>
-
-          {selectedIds.size > 0 && (
-            <div className="flex flex-wrap items-center gap-3 border-y border-[var(--border-subtle)] py-3">
-              <span className="mr-1 text-[15px] font-semibold tabular-nums text-[var(--text-primary)]">
-                {selectedIds.size} selected
-              </span>
-              <button
-                type="button"
-                onClick={handleMassAccept}
-                disabled={
-                  readOnly || emailSending || batchUpdateStatus.isPending
-                }
-                title={readOnly ? READ_ONLY_TITLE : undefined}
-                className={btnPrimary}
-              >
-                {emailSending ? "Sending…" : "Accept and email"}
-              </button>
-              <button
-                type="button"
-                onClick={() => handleBulkAction("approved")}
-                disabled={readOnly || batchUpdateStatus.isPending}
-                title={
-                  readOnly
-                    ? READ_ONLY_TITLE
-                    : "Sets the status only. No email is sent; use Accept and email to notify."
-                }
-                className={btnSecondary}
-              >
-                Approve without email
-              </button>
-              <button
-                type="button"
-                onClick={() => handleBulkAction("waitlisted")}
-                disabled={readOnly || batchUpdateStatus.isPending}
-                title={readOnly ? READ_ONLY_TITLE : undefined}
-                className={btnSecondary}
-              >
-                Waitlist
-              </button>
-              <button
-                type="button"
-                onClick={() => handleBulkAction("rejected")}
-                disabled={readOnly || batchUpdateStatus.isPending}
-                title={readOnly ? READ_ONLY_TITLE : undefined}
-                className={btnDanger}
-              >
-                Reject
-              </button>
-            </div>
+          {/* Its deadline and inputs are in the organizer's own time zone,
+              which the server does not know: drawn after hydration so both
+              agree. */}
+          {isClient && (
+            <RegistrationControls hackathonId={hackathonId} status={status} />
           )}
-
-          {/* Without this, "select all" silently means "select this page" and a
-          bulk approve covers 50 of 2000 while reporting success. */}
-          {pageFullySelected && matching > filteredAttendees.length && (
-            <div className="flex flex-wrap items-center justify-between gap-3 border-l-2 border-accent pl-3 text-[15px] text-[var(--text-primary)]">
-              {selectedAllMatching ? (
-                <>
-                  <span className="tabular-nums">
-                    All {selectedIds.size} matching{" "}
-                    {selectedIds.size === 1 ? "applicant is" : "applicants are"}{" "}
-                    selected.
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedIds(new Set());
-                      setSelectedAllMatching(false);
-                    }}
-                    className={textLink}
-                  >
-                    Clear selection
-                  </button>
-                </>
-              ) : (
-                <>
-                  <span className="tabular-nums">
-                    All {filteredAttendees.length} on this page are selected.
-                  </span>
-                  <button
-                    type="button"
-                    onClick={selectAllMatching}
-                    className={textLink}
-                  >
-                    Select all {matching} matching
-                  </button>
-                </>
-              )}
-            </div>
-          )}
-
-          {bulkError && (
-            <Alert rule>That action did not go through: {bulkError}</Alert>
-          )}
-
-          {sendRun && (
-            <SendProgress done={sendRun.done} total={sendRun.total} />
-          )}
-
-          {emailProgress && (
-            <p
-              role="status"
-              className="border-l-2 border-accent pl-3 text-[15px] tabular-nums text-[var(--text-primary)]"
-            >
-              {emailProgress}
+          <section className={sectionRule}>
+            <h2 className={sectionTitle}>Interest list</h2>
+            <p className={`mt-1 mb-6 max-w-2xl ${body}`}>
+              People who asked to be told when{" "}
+              <span className="text-[var(--text-primary)]">
+                {hackathonName}
+              </span>{" "}
+              opens. This is not an application queue; opening registration lets
+              them apply.
             </p>
-          )}
-
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="min-w-[16rem] max-w-xl flex-1">
-              <input
-                type="search"
-                aria-label="Search attendees"
-                placeholder="Search by name, email, school, major or response"
-                value={searchQuery}
-                onChange={(e) => changeSearch(e.target.value)}
-                className={input}
-              />
-            </div>
-            {schoolRows.length > 0 && (
-              <div className="w-64 max-w-full">
-                <select
-                  aria-label="Filter by college"
-                  value={pickedSchool < 0 ? "" : pickedSchool}
-                  onChange={(e) =>
-                    changeSchool(
-                      e.target.value === ""
-                        ? null
-                        : (schoolRows[Number(e.target.value)]?.school ?? null),
-                    )
-                  }
-                  className={`${input} cursor-pointer`}
-                >
-                  <option value="">All colleges</option>
-                  {schoolRows.map((row, i) => (
-                    <option key={row.school} value={i}>
-                      {row.school || NO_SCHOOL} ({row.count})
-                    </option>
-                  ))}
-                </select>
+            {interestLoading ? (
+              <Skeleton className="h-24" />
+            ) : (interestRows?.items.length ?? 0) === 0 ? (
+              <EmptyState>
+                Nobody has joined this edition yet. The public form on the
+                Hacklytics site writes here, so share its link to fill the list.
+              </EmptyState>
+            ) : (
+              <div className={tableWrap}>
+                <table className={`${table} min-w-[720px]`}>
+                  <thead className="border-b border-[var(--border-subtle)]">
+                    <tr>
+                      <th scope="col" className={th}>
+                        Name
+                      </th>
+                      <th scope="col" className={th}>
+                        Email
+                      </th>
+                      <th scope="col" className={th}>
+                        School
+                      </th>
+                      <th scope="col" className={th}>
+                        Country
+                      </th>
+                      <th scope="col" className={`${th} text-right`}>
+                        Grad year
+                      </th>
+                      <th scope="col" className={th}>
+                        Experience
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="text-[var(--text-muted)]">
+                    {interestRows?.items.map((row) => (
+                      <tr key={row.userId} className={tableRow}>
+                        <td className={`${td} text-[var(--text-primary)]`}>
+                          {row.name || "—"}
+                        </td>
+                        <td className={td}>{row.email}</td>
+                        <td className={td}>{row.school || "—"}</td>
+                        <td className={td}>{row.country || "—"}</td>
+                        <td className={`${td} text-right tabular-nums`}>
+                          {row.graduationYear ?? "—"}
+                        </td>
+                        <td className={td}>
+                          {experienceLabel(row.experience)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
-            <button
-              type="button"
-              aria-pressed={unconfirmedOnly}
-              onClick={toggleUnconfirmed}
-              title="Accepted hackers who have not said they are coming"
-              className={unconfirmedOnly ? btnPrimary : btnSecondary}
-            >
-              Approved, not confirmed
-            </button>
+          </section>
+        </>
+      ) : (
+        <>
+          <div className="grid gap-x-12 gap-y-8 lg:grid-cols-2">
+            {/* Its deadline and inputs are in the organizer's own time zone,
+                which the server does not know: drawn after hydration so both
+                agree. */}
+            <div>
+              {isClient && (
+                <RegistrationControls
+                  hackathonId={hackathonId}
+                  status={status}
+                />
+              )}
+            </div>
+            <AcceptanceWaves hackathonId={hackathonId} />
           </div>
 
-          {/* placeholderData keeps the previous rows as `data`, so a failed
-          refetch after a filter, page or search change would otherwise show
-          them as if they were the new results. */}
-          {isError && data && (
-            <Alert rule>
-              Couldn&apos;t load these results. The rows below are from before.{" "}
+          <section className={sectionRule}>
+            <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
+              <div>
+                <h2 className={sectionTitle}>Applications</h2>
+                <p className={`mt-1 tabular-nums ${meta}`}>
+                  {matching} {matching === 1 ? "applicant" : "applicants"} ·
+                  sorted by most recently submitted
+                  {schoolFilter !== null && ` · ${schoolFilter || NO_SCHOOL}`}
+                  {isFetching && " · updating…"}
+                </p>
+              </div>
               <button
                 type="button"
-                onClick={() => refetch()}
-                className={textLink}
+                onClick={exportToCSV}
+                disabled={exporting}
+                className={btnSecondary}
               >
-                Try again
+                <Download size={16} strokeWidth={1.75} aria-hidden="true" />
+                {exporting ? "Exporting…" : "Export CSV"}
               </button>
-            </Alert>
-          )}
+            </div>
 
-          {/* Phones get a card per applicant: the table is wider than the screen
-          and scrolls Status and Actions out of sight. */}
-          <ul className="border-t border-[var(--border-subtle)] md:hidden">
-            {filteredAttendees.length === 0 ? (
-              <li className={`px-3 py-12 ${body}`}>
-                No registrations match this search or filter.
-              </li>
-            ) : (
-              <>
-                <li className="border-b border-[var(--border-subtle)] px-3 py-3">
-                  <label className="flex items-center gap-3 text-[13px] font-medium text-[var(--text-subtle)]">
-                    <input
-                      type="checkbox"
-                      aria-label="Select all on this page"
-                      checked={pageFullySelected}
-                      onChange={selectAllVisible}
-                      className="w-4 h-4 rounded-sm accent-[var(--accent)] cursor-pointer"
-                    />
-                    Select all on this page
-                  </label>
-                </li>
-                {filteredAttendees.map((attendee) => {
-                  const open = expandedRow === attendee.id;
-                  const who =
-                    attendee.user?.name || attendee.user?.email || "applicant";
-                  return (
-                    <li
-                      key={attendee.id}
-                      className={`border-b border-[var(--border-subtle)] ${
-                        selectedIds.has(attendee.id)
-                          ? "bg-[var(--accent-dim)]"
-                          : ""
-                      }`}
-                    >
-                      <div className="flex items-start gap-3 px-3 py-3">
-                        <label className="-m-2 p-2">
-                          <input
-                            type="checkbox"
-                            checked={selectedIds.has(attendee.id)}
-                            onChange={() => toggleSelect(attendee.id)}
-                            aria-label={`Select ${who}`}
-                            className="block w-4 h-4 rounded-sm accent-[var(--accent)] cursor-pointer"
-                          />
-                        </label>
-                        <div className="min-w-0 flex-1 space-y-3">
-                          {renderApplicant(attendee)}
-                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                            <div>{renderStatus(attendee)}</div>
-                            {(attendee.acceptanceEmailSentAt ||
-                              attendee.registrationStatus === "approved") && (
-                              <div className="text-[13px]">
-                                {attendee.acceptanceEmailSentAt && (
-                                  <span className={meta}>Emailed </span>
-                                )}
-                                {renderEmailed(attendee)}
-                              </div>
-                            )}
-                          </div>
-                          {(attendee.school || attendee.major) && (
-                            <div className="min-w-0">
-                              {attendee.school && (
-                                <p className="text-[var(--text-primary)] truncate">
-                                  {attendee.school}
-                                </p>
-                              )}
-                              {attendee.major && (
-                                <p className={`truncate ${meta}`}>
-                                  {attendee.major}
-                                </p>
-                              )}
-                            </div>
-                          )}
-                          <p className={`tabular-nums ${meta}`}>
-                            Applied{" "}
-                            {attendee.registeredAt &&
-                              venueFormat(attendee.registeredAt)}
-                          </p>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {renderActions(attendee)}
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          aria-expanded={open}
-                          aria-label={`${open ? "Collapse" : "Expand"} details for ${who}`}
-                          onClick={() => toggleExpanded(attendee.id)}
-                          className="-m-2 p-2"
-                        >
-                          {open ? (
-                            <ChevronUp
-                              size={16}
-                              strokeWidth={1.75}
-                              className="text-[var(--text-primary)]"
-                            />
-                          ) : (
-                            <ChevronDown
-                              size={16}
-                              strokeWidth={1.75}
-                              className="text-[var(--text-subtle)]"
-                            />
-                          )}
-                        </button>
-                      </div>
-                      {open && (
-                        <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-secondary)]">
-                          {renderDetails(attendee)}
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </>
+            <div className="mt-6">
+              <AttendeeStats
+                stats={stats}
+                filter={view}
+                onFilterChange={changeFilter}
+              />
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <div className="max-w-xl min-w-[16rem] flex-1">
+                <input
+                  type="search"
+                  aria-label="Search applicants"
+                  placeholder="Name, email, school or major"
+                  value={searchQuery}
+                  onChange={(e) => changeSearch(e.target.value)}
+                  className={`min-h-11 ${input}`}
+                />
+              </div>
+              {schoolRows.length > 0 && (
+                <div className="w-64 max-w-full">
+                  <select
+                    aria-label="Filter by college"
+                    value={pickedSchool < 0 ? "" : pickedSchool}
+                    onChange={(e) =>
+                      changeSchool(
+                        e.target.value === ""
+                          ? null
+                          : (schoolRows[Number(e.target.value)]?.school ??
+                              null),
+                      )
+                    }
+                    className={`min-h-11 cursor-pointer ${input}`}
+                  >
+                    <option value="">All colleges</option>
+                    {schoolRows.map((row, i) => (
+                      <option key={row.school} value={i}>
+                        {row.school || NO_SCHOOL} ({row.count})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+
+            {selectedIds.size > 0 && (
+              <div className="mt-6 flex flex-wrap items-center gap-3 border-y border-[var(--border-subtle)] py-3">
+                <span className="mr-1 text-[15px] font-semibold text-[var(--text-primary)] tabular-nums">
+                  {selectedIds.size} selected
+                </span>
+                <button
+                  type="button"
+                  onClick={handleMassAccept}
+                  disabled={
+                    readOnly || emailSending || batchUpdateStatus.isPending
+                  }
+                  title={readOnly ? READ_ONLY_TITLE : undefined}
+                  className={btnPrimary}
+                >
+                  {emailSending ? "Sending…" : "Accept and email"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleBulkAction("approved")}
+                  disabled={readOnly || batchUpdateStatus.isPending}
+                  title={
+                    readOnly
+                      ? READ_ONLY_TITLE
+                      : "Sets the status only. No email is sent; use Accept and email to notify."
+                  }
+                  className={btnSecondary}
+                >
+                  Accept without email
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleBulkAction("waitlisted")}
+                  disabled={readOnly || batchUpdateStatus.isPending}
+                  title={readOnly ? READ_ONLY_TITLE : undefined}
+                  className={btnSecondary}
+                >
+                  Mark as waitlisted
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleBulkAction("rejected")}
+                  disabled={readOnly || batchUpdateStatus.isPending}
+                  title={readOnly ? READ_ONLY_TITLE : undefined}
+                  className={btnSecondary}
+                >
+                  Mark as not accepted
+                </button>
+              </div>
             )}
-          </ul>
 
-          <div className="hidden overflow-x-auto border-t border-[var(--border-subtle)] md:block">
-            <table className="w-full text-left text-sm whitespace-nowrap min-w-[900px]">
-              <thead>
-                <tr className="border-b border-[var(--border-subtle)]">
-                  <th className={`${th} w-10`}>
-                    <input
-                      type="checkbox"
-                      aria-label="Select all on this page"
-                      // Page-level, not roster-level: size equality would read as
-                      // unchecked whenever the selection is the whole roster.
-                      checked={pageFullySelected}
-                      onChange={selectAllVisible}
-                      className="w-4 h-4 rounded-sm accent-[var(--accent)] cursor-pointer align-middle"
-                    />
-                  </th>
-                  <th className={`${th} w-8`}>
-                    <span className="sr-only">Details</span>
-                  </th>
-                  <th className={th}>Applicant</th>
-                  <th className={th}>Status</th>
-                  <th className={th}>Emailed</th>
-                  <th className={th}>School and major</th>
-                  <th className={`${th} text-right`}>Applied</th>
-                  <th className={`${th} text-right`}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredAttendees.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className={`px-3 py-12 ${body}`}>
-                      No registrations match this search or filter.
-                    </td>
-                  </tr>
+            {/* Without this, "select all" silently means "select this page" and
+                a bulk accept covers 50 of 2000 while reporting success. */}
+            {pageFullySelected && matching > filteredAttendees.length && (
+              <div className="border-accent mt-4 flex flex-wrap items-center justify-between gap-3 border-l-2 pl-3 text-[15px] text-[var(--text-primary)]">
+                {selectedAllMatching ? (
+                  <>
+                    <span className="tabular-nums">
+                      All {selectedIds.size} matching{" "}
+                      {selectedIds.size === 1
+                        ? "applicant is"
+                        : "applicants are"}{" "}
+                      selected.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedIds(new Set());
+                        setSelectedAllMatching(false);
+                      }}
+                      className={`min-h-11 ${textLink}`}
+                    >
+                      Clear selection
+                    </button>
+                  </>
                 ) : (
-                  filteredAttendees.map((attendee) => (
-                    <React.Fragment key={attendee.id}>
-                      <tr
-                        className={`border-b border-[var(--border-subtle)] transition-colors cursor-pointer ${
+                  <>
+                    <span className="tabular-nums">
+                      All {filteredAttendees.length} on this page are selected.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={selectAllMatching}
+                      className={`min-h-11 ${textLink}`}
+                    >
+                      Select all {matching} matching
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+
+            {bulkError && (
+              <Alert rule className="mt-4">
+                That action did not go through: {bulkError}
+              </Alert>
+            )}
+
+            {sendRun && (
+              <div className="mt-4">
+                <SendProgress done={sendRun.done} total={sendRun.total} />
+              </div>
+            )}
+
+            {emailProgress && (
+              <p
+                role="status"
+                className="border-accent mt-4 border-l-2 pl-3 text-[15px] text-[var(--text-primary)] tabular-nums"
+              >
+                {emailProgress}
+              </p>
+            )}
+
+            {/* placeholderData keeps the previous rows as `data`, so a failed
+                refetch after a filter, page or search change would otherwise
+                show them as if they were the new results. */}
+            {isError && data && (
+              <Alert rule className="mt-4">
+                Couldn&apos;t load these results. The rows below are from
+                before.{" "}
+                <button
+                  type="button"
+                  onClick={() => refetch()}
+                  className={textLink}
+                >
+                  Try again
+                </button>
+              </Alert>
+            )}
+
+            {/* Phones get a card per applicant: the table is wider than the
+                screen and scrolls Status and Actions out of sight. */}
+            <ul className="mt-6 border-t border-[var(--border-subtle)] md:hidden">
+              {filteredAttendees.length === 0 ? (
+                <li className="px-3 py-12">{noMatch}</li>
+              ) : (
+                <>
+                  <li className="border-b border-[var(--border-subtle)] px-3 py-3">
+                    <label className="flex min-h-11 items-center gap-3 text-[13px] font-medium text-[var(--text-subtle)]">
+                      <input
+                        type="checkbox"
+                        aria-label="Select all on this page"
+                        checked={pageFullySelected}
+                        onChange={selectAllVisible}
+                        className={checkbox}
+                      />
+                      Select all on this page
+                    </label>
+                  </li>
+                  {filteredAttendees.map((attendee) => {
+                    const open = expandedRow === attendee.id;
+                    const who =
+                      attendee.user?.name ||
+                      attendee.user?.email ||
+                      "applicant";
+                    return (
+                      <li
+                        key={attendee.id}
+                        className={`border-b border-[var(--border-subtle)] ${
                           selectedIds.has(attendee.id)
                             ? "bg-[var(--accent-dim)]"
-                            : "hover:bg-[var(--bg-secondary)]"
+                            : ""
                         }`}
                       >
-                        <td
-                          className="px-3 py-3"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toggleSelect(attendee.id);
-                          }}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={selectedIds.has(attendee.id)}
-                            onChange={() => toggleSelect(attendee.id)}
-                            aria-label={`Select ${attendee.user?.name || attendee.user?.email || "applicant"}`}
-                            className="w-4 h-4 rounded-sm accent-[var(--accent)] cursor-pointer align-middle"
-                          />
-                        </td>
-                        <td
-                          className="px-3 py-3"
-                          onClick={() => toggleExpanded(attendee.id)}
-                        >
-                          {/* The click lands on the cell's handler above; the button is
-                          what a keyboard or screen reader can reach. */}
+                        <div className="flex items-start gap-3 px-3 py-3">
+                          <label className="-m-3.5 p-3.5">
+                            <input
+                              type="checkbox"
+                              checked={selectedIds.has(attendee.id)}
+                              onChange={() => toggleSelect(attendee.id)}
+                              aria-label={`Select ${who}`}
+                              className={`block ${checkbox}`}
+                            />
+                          </label>
+                          <div className="min-w-0 flex-1 space-y-3">
+                            {renderApplicant(attendee)}
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                              <div>{renderStatus(attendee)}</div>
+                              {(attendee.acceptanceEmailSentAt ||
+                                attendee.registrationStatus === "approved") && (
+                                <div className="text-[13px]">
+                                  {attendee.acceptanceEmailSentAt && (
+                                    <span className={meta}>Emailed </span>
+                                  )}
+                                  {renderEmailed(attendee)}
+                                </div>
+                              )}
+                            </div>
+                            {(attendee.school || attendee.major) && (
+                              <div className="min-w-0">
+                                {attendee.school && (
+                                  <p className="truncate text-[var(--text-primary)]">
+                                    {attendee.school}
+                                  </p>
+                                )}
+                                {attendee.major && (
+                                  <p className={`truncate ${meta}`}>
+                                    {attendee.major}
+                                  </p>
+                                )}
+                              </div>
+                            )}
+                            <p className={`tabular-nums ${meta}`}>
+                              Applied{" "}
+                              {attendee.registeredAt &&
+                                venueFormat(attendee.registeredAt)}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-2">
+                              {renderActions(attendee, "card")}
+                            </div>
+                          </div>
                           <button
                             type="button"
-                            aria-expanded={expandedRow === attendee.id}
-                            aria-label={`${expandedRow === attendee.id ? "Collapse" : "Expand"} details for ${attendee.user?.name || attendee.user?.email || "applicant"}`}
-                            className="block"
+                            aria-expanded={open}
+                            aria-label={`${open ? "Collapse" : "Expand"} details for ${who}`}
+                            onClick={() => toggleExpanded(attendee.id)}
+                            className="-m-3.5 p-3.5"
                           >
-                            {expandedRow === attendee.id ? (
+                            {open ? (
                               <ChevronUp
                                 size={16}
                                 strokeWidth={1.75}
@@ -1678,87 +1563,208 @@ export function AttendeesTab({
                               />
                             )}
                           </button>
-                        </td>
-                        <td
-                          className="px-3 py-3"
-                          onClick={() => toggleExpanded(attendee.id)}
-                        >
-                          {renderApplicant(attendee)}
-                        </td>
-                        <td
-                          className="px-3 py-3"
-                          onClick={() => toggleExpanded(attendee.id)}
-                        >
-                          {renderStatus(attendee)}
-                        </td>
-                        <td
-                          className="px-3 py-3"
-                          onClick={() => toggleExpanded(attendee.id)}
-                        >
-                          {renderEmailed(attendee)}
-                        </td>
-                        <td
-                          className="px-3 py-3"
-                          onClick={() => toggleExpanded(attendee.id)}
-                        >
-                          {renderSchool(attendee)}
-                        </td>
-                        <td
-                          className="px-3 py-3 text-right tabular-nums text-[var(--text-muted)]"
-                          onClick={() => toggleExpanded(attendee.id)}
-                        >
-                          {attendee.registeredAt &&
-                            venueFormat(attendee.registeredAt)}
-                        </td>
-                        <td
-                          className="min-w-56 whitespace-normal px-3 py-3 text-right"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <div className="flex flex-wrap items-center justify-end gap-1.5">
-                            {renderActions(attendee)}
-                          </div>
-                        </td>
-                      </tr>
-                      {expandedRow === attendee.id && (
-                        <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-secondary)]">
-                          <td colSpan={8} className="p-0">
+                        </div>
+                        {open && (
+                          <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-secondary)]">
                             {renderDetails(attendee)}
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </>
+              )}
+            </ul>
+
+            <div className={`mt-6 hidden md:block ${tableWrap}`}>
+              {/* Tighter cells: the Action column holds a button and a menu, and
+                  at 1440px the table must fit beside the sidebar unscrolled. */}
+              <table
+                className={`${table} min-w-[900px] whitespace-nowrap [&_td]:px-3 [&_th]:px-3`}
+              >
+                <thead className="border-b border-[var(--border-subtle)]">
+                  <tr>
+                    <th scope="col" className={`${th} w-10`}>
+                      <input
+                        type="checkbox"
+                        aria-label="Select all on this page"
+                        // Page-level, not roster-level: size equality would
+                        // read as unchecked whenever the selection is the whole
+                        // roster.
+                        checked={pageFullySelected}
+                        onChange={selectAllVisible}
+                        className={checkbox}
+                      />
+                    </th>
+                    <th scope="col" className={`${th} w-8`}>
+                      <span className="sr-only">Details</span>
+                    </th>
+                    <th scope="col" className={th}>
+                      Applicant
+                    </th>
+                    <th scope="col" className={th}>
+                      School and major
+                    </th>
+                    <th scope="col" className={th}>
+                      Status
+                    </th>
+                    <th scope="col" className={th}>
+                      Emailed
+                    </th>
+                    <th scope="col" className={`${th} text-right`}>
+                      Applied
+                    </th>
+                    <th scope="col" className={`${th} text-right`}>
+                      Action
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredAttendees.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="px-4 py-12">
+                        {noMatch}
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredAttendees.map((attendee) => (
+                      <React.Fragment key={attendee.id}>
+                        <tr
+                          className={`cursor-pointer border-b border-[var(--border-subtle)] transition-colors ${
+                            selectedIds.has(attendee.id)
+                              ? "bg-[var(--accent-dim)]"
+                              : "hover:bg-[var(--bg-secondary)]"
+                          }`}
+                        >
+                          <td
+                            className={td}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleSelect(attendee.id);
+                            }}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={selectedIds.has(attendee.id)}
+                              onChange={() => toggleSelect(attendee.id)}
+                              aria-label={`Select ${attendee.user?.name || attendee.user?.email || "applicant"}`}
+                              className={checkbox}
+                            />
+                          </td>
+                          <td
+                            className={td}
+                            onClick={() => toggleExpanded(attendee.id)}
+                          >
+                            {/* The click lands on the cell's handler above; the
+                                button is what a keyboard or screen reader can
+                                reach. */}
+                            <button
+                              type="button"
+                              aria-expanded={expandedRow === attendee.id}
+                              aria-label={`${expandedRow === attendee.id ? "Collapse" : "Expand"} details for ${attendee.user?.name || attendee.user?.email || "applicant"}`}
+                              className="block"
+                            >
+                              {expandedRow === attendee.id ? (
+                                <ChevronUp
+                                  size={16}
+                                  strokeWidth={1.75}
+                                  className="text-[var(--text-primary)]"
+                                />
+                              ) : (
+                                <ChevronDown
+                                  size={16}
+                                  strokeWidth={1.75}
+                                  className="text-[var(--text-subtle)]"
+                                />
+                              )}
+                            </button>
+                          </td>
+                          <td
+                            className={td}
+                            onClick={() => toggleExpanded(attendee.id)}
+                          >
+                            {renderApplicant(attendee)}
+                          </td>
+                          <td
+                            className={td}
+                            onClick={() => toggleExpanded(attendee.id)}
+                          >
+                            {renderSchool(attendee)}
+                          </td>
+                          <td
+                            className={td}
+                            onClick={() => toggleExpanded(attendee.id)}
+                          >
+                            {renderStatus(attendee)}
+                          </td>
+                          <td
+                            className={td}
+                            onClick={() => toggleExpanded(attendee.id)}
+                          >
+                            {renderEmailed(attendee)}
+                          </td>
+                          <td
+                            className={`${td} text-right text-[var(--text-muted)] tabular-nums`}
+                            onClick={() => toggleExpanded(attendee.id)}
+                          >
+                            {attendee.registeredAt &&
+                              venueFormat(attendee.registeredAt)}
+                          </td>
+                          <td
+                            className={`${td} text-right whitespace-normal`}
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <div className="flex items-center justify-end gap-2">
+                              {renderActions(attendee, "row")}
+                            </div>
                           </td>
                         </tr>
-                      )}
-                    </React.Fragment>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                        {expandedRow === attendee.id && (
+                          <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-secondary)]">
+                            <td colSpan={8} className="p-0">
+                              {renderDetails(attendee)}
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
 
-          {pageCount > 1 && (
-            <nav
-              aria-label="Attendee pages"
-              className="flex items-center justify-between gap-4"
-            >
-              <button
-                type="button"
-                onClick={() => goToPage(page - 1)}
-                disabled={page === 0 || isFetching}
-                className={btnSecondary}
-              >
-                Previous
-              </button>
-              <span className={`tabular-nums ${meta}`}>
-                Page {page + 1} of {pageCount}
-              </span>
-              <button
-                type="button"
-                onClick={() => goToPage(page + 1)}
-                disabled={page >= pageCount - 1 || isFetching}
-                className={btnSecondary}
-              >
-                Next
-              </button>
-            </nav>
-          )}
+            {matching > 0 && (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+                <p className={`tabular-nums ${meta}`}>
+                  Showing {firstShown}–{lastShown} of {matching}{" "}
+                  {matching === 1 ? "applicant" : "applicants"}
+                </p>
+                {pageCount > 1 && (
+                  <nav
+                    aria-label="Application pages"
+                    className="flex items-center gap-3"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => goToPage(page - 1)}
+                      disabled={page === 0 || isFetching}
+                      className={`min-h-11 ${btnSecondary}`}
+                    >
+                      Previous
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => goToPage(page + 1)}
+                      disabled={page >= pageCount - 1 || isFetching}
+                      className={`min-h-11 ${btnSecondary}`}
+                    >
+                      Next
+                    </button>
+                  </nav>
+                )}
+              </div>
+            )}
+          </section>
         </>
       )}
     </div>

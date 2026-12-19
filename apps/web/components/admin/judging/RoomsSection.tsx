@@ -1,10 +1,30 @@
 "use client";
 
+import type { Challenge, Overview } from "@/components/admin/judging/shared";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { QRCodeSVG } from "qrcode.react";
-import { ChevronDown, ChevronUp, Copy, Plus, Printer } from "lucide-react";
+import {
+  ErrorLine,
+  iconButton,
+  modeLabel,
+  NoticeLine,
+  OFFICER_POLL_MS,
+  plural,
+  shortTime,
+  stationCount,
+  TypedConfirm,
+  typedMatches,
+  useRefreshJudging,
+} from "@/components/admin/judging/shared";
+import { QRFrame } from "@/components/portal/page/QRFrame";
+import { errorText } from "@/lib/rpc/errors";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
+import { useMutation, useQuery } from "@connectrpc/connect-query";
+import { ChevronDown, ChevronUp, Copy, Plus, Printer } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
+
+import type { JudgingAdminServiceListRoomsResponse } from "@query/contract/gen/query/v1/judging_admin_pb";
+import { JudgingAdminService } from "@query/contract/gen/query/v1/judging_admin_pb";
 import {
   body,
   btnDanger,
@@ -23,25 +43,7 @@ import {
   status,
   textLink,
 } from "@query/ui/classes";
-import {
-  ErrorLine,
-  modeLabel,
-  NoticeLine,
-  OFFICER_POLL_MS,
-  TypedConfirm,
-  plural,
-  shortTime,
-  stationCount,
-  typedMatches,
-  iconButton,
-  useRefreshJudging,
-} from "@/components/admin/judging/shared";
-import type { Challenge, Overview } from "@/components/admin/judging/shared";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
-import { useQuery, useMutation } from "@connectrpc/connect-query";
-import { JudgingAdminService } from "@query/contract/gen/query/v1/judging_admin_pb";
-import type { JudgingAdminServiceListRoomsResponse } from "@query/contract/gen/query/v1/judging_admin_pb";
-import { errorText } from "@/lib/rpc/errors";
 
 type RoomList = JudgingAdminServiceListRoomsResponse;
 type Room = RoomList["rooms"][number];
@@ -405,9 +407,7 @@ function addedLine(numbers: number[], requested: number) {
     first === last ? `Table ${first}` : `Table ${first} to Table ${last}`;
   const skipped = requested - numbers.length;
   return `Added ${plural(numbers.length, "table")}: ${span}${
-    skipped > 0
-      ? `, skipping ${plural(skipped, "number")} already in use`
-      : ""
+    skipped > 0 ? `, skipping ${plural(skipped, "number")} already in use` : ""
   }.`;
 }
 
@@ -508,7 +508,7 @@ function Buildings({
                 </form>
               ) : (
                 <>
-                  <p className="flex-1 min-w-0 text-[15px] text-[var(--text-primary)]">
+                  <p className="min-w-0 flex-1 text-[15px] text-[var(--text-primary)]">
                     {building.name}
                     <span className={`ml-2 whitespace-nowrap ${data}`}>
                       {stationCount(
@@ -536,7 +536,10 @@ function Buildings({
                       <button
                         type="button"
                         onClick={async () => {
-                          if (!await confirmDialog(`Delete ${building.name}?`)) return;
+                          if (
+                            !(await confirmDialog(`Delete ${building.name}?`))
+                          )
+                            return;
                           remove.mutate({ buildingId: building.id });
                         }}
                         disabled={readOnly || remove.isPending}
@@ -637,12 +640,12 @@ function RoomForm({
         },
   );
   const [typed, setTyped] = useState("");
-  const set = (patch: Partial<RoomDraft>) => setDraft((d) => ({ ...d, ...patch }));
+  const set = (patch: Partial<RoomDraft>) =>
+    setDraft((d) => ({ ...d, ...patch }));
   const id = room?.id ?? "new";
   // A room on the saved schedule keeps its challenge and building.
   const pinned = !!room && room.appointments > 0;
-  const retiresLink =
-    !!room?.link && draft.challengeId !== room.challengeId;
+  const retiresLink = !!room?.link && draft.challengeId !== room.challengeId;
   const chosen = roots.find((c) => c.id === draft.challengeId);
 
   return (
@@ -651,7 +654,7 @@ function RoomForm({
         e.preventDefault();
         onSubmit(draft, typed);
       }}
-      className={`max-w-2xl space-y-5 ${room ? "mt-4 border-l-2 border-accent pl-4" : ""}`}
+      className={`max-w-2xl space-y-5 ${room ? "border-accent mt-4 border-l-2 pl-4" : ""}`}
     >
       <div className={room ? "grid gap-4 sm:grid-cols-2" : ""}>
         <div>
@@ -821,8 +824,7 @@ function TablesForm({
     setDraft((d) => ({ ...d, ...patch }));
   // The first building until one is picked: buildings can load, or be added
   // under Buildings, after the form opens.
-  const hall =
-    buildings.find((b) => b.id === draft.buildingId) ?? buildings[0];
+  const hall = buildings.find((b) => b.id === draft.buildingId) ?? buildings[0];
   const chosen = roots.find((c) => c.id === draft.challengeId);
   const count = Number(draft.count);
   const first = draft.first.trim() ? Number(draft.first) : undefined;
@@ -951,11 +953,7 @@ function TablesForm({
         <button
           type="submit"
           disabled={
-            readOnly ||
-            pending ||
-            !valid ||
-            !draft.challengeId ||
-            !hall
+            readOnly || pending || !valid || !draft.challengeId || !hall
           }
           title={readOnly ? READ_ONLY_TITLE : undefined}
           className={btnInk}
@@ -1199,7 +1197,11 @@ function RoomRow({
   const scheduled = room.appointments > 0;
   // Teams will arrive and nobody is there to judge them.
   const unstaffed = scheduled && room.judgesSeated === 0;
-  const busy = archive.isPending || remove.isPending || generate.isPending || revoke.isPending;
+  const busy =
+    archive.isPending ||
+    remove.isPending ||
+    generate.isPending ||
+    revoke.isPending;
   const guests =
     room.guestSessions > 0
       ? ` ${plural(room.guestSessions, "guest judge")} signed in through it ${room.guestSessions === 1 ? "is" : "are"} signed out.`
@@ -1208,9 +1210,9 @@ function RoomRow({
   const issueLink = async () => {
     if (
       room.link &&
-      !await confirmDialog(
+      !(await confirmDialog(
         `Issue a new QR link for ${room.name}? The printed code stops working.${guests}`,
-      )
+      ))
     ) {
       return;
     }
@@ -1227,8 +1229,8 @@ function RoomRow({
 
   return (
     <li className="border-b border-[var(--border-subtle)] py-4 last:border-b-0">
-      <div className="flex flex-col lg:flex-row lg:items-start gap-3">
-        <div className="flex-1 min-w-0">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
+        <div className="min-w-0 flex-1">
           <p className={`${itemTitle} break-words`}>{room.name}</p>
           <p className={`mt-0.5 ${data}`}>
             {room.buildingName ?? (
@@ -1266,12 +1268,12 @@ function RoomRow({
             )}
           </p>
           {room.announcement && (
-            <p className="mt-2 border-l-2 border-[var(--border-medium)] pl-3 text-[15px] text-[var(--text-primary)] break-words">
+            <p className="mt-2 border-l-2 border-[var(--border-medium)] pl-3 text-[15px] break-words text-[var(--text-primary)]">
               On judges&apos; screens: “{room.announcement.message}”
             </p>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           {room.link ? (
             <button
               type="button"
@@ -1422,10 +1424,9 @@ function RoomRow({
 
       {qrOpen && room.link && (
         <div
-          className={`${object} mt-4 flex flex-col sm:flex-row sm:items-start gap-6 p-5`}
+          className={`${object} mt-4 flex flex-col gap-6 p-5 sm:flex-row sm:items-start`}
         >
-          {/* literal white: must match the QR bgColor below in both themes */}
-          <div className="w-fit shrink-0 rounded-[var(--radius-sm)] bg-[#ffffff] p-3">
+          <QRFrame size="sm" className="shrink-0">
             <QRCodeSVG
               value={room.link.url}
               size={168}
@@ -1434,13 +1435,10 @@ function RoomRow({
               bgColor="#ffffff"
               title={`Guest judge QR code for ${room.name}`}
             />
-          </div>
+          </QRFrame>
           <div className="min-w-0 flex-1">
-            <p className="break-all text-[13px] text-[var(--text-secondary)]">
-              {room.link.url}
-            </p>
-            <p className={`mt-1 ${data}`}>
-              Issued {shortTime(room.link.createdAt)}. Anyone with this link
+            <p className={data}>
+              Issued {shortTime(room.link.createdAt)}. Anyone who scans this QR
               judges {room.name}&apos;s projects until it is retired.
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
@@ -1505,11 +1503,13 @@ function ArchivedRoomRow({ room }: { room: Room }) {
 
   return (
     <li className="border-b border-[var(--border-subtle)] py-3">
-      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-        <div className="flex-1 min-w-0">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="min-w-0 flex-1">
           <p className="text-[15px] text-[var(--text-primary)]">{room.name}</p>
           <p className={meta}>
-            {[room.buildingName ?? "No building", room.challengeLabel].join(" · ")}
+            {[room.buildingName ?? "No building", room.challengeLabel].join(
+              " · ",
+            )}
           </p>
         </div>
         <div className="flex gap-2">
@@ -1525,7 +1525,11 @@ function ArchivedRoomRow({ room }: { room: Room }) {
           <button
             type="button"
             onClick={async () => {
-              if (!await confirmDialog(`Delete ${room.name}? This cannot be undone.`))
+              if (
+                !(await confirmDialog(
+                  `Delete ${room.name}? This cannot be undone.`,
+                ))
+              )
                 return;
               remove.mutate({ roomId: room.id });
             }}

@@ -1,10 +1,21 @@
 "use client";
 
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import React from "react";
 import Link from "next/link";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { useQuery } from "@connectrpc/connect-query";
+
+import type {
+  PointsServiceMyLeaderboardResponse,
+  PointsServiceMyStoreResponse,
+  PointsServiceMySummaryResponse,
+} from "@query/contract/gen/query/v1/points_pb";
+import { PointsService } from "@query/contract/gen/query/v1/points_pb";
 import {
   body,
-  btnPrimary,
   btnSecondary,
   itemTitle,
   label,
@@ -13,7 +24,7 @@ import {
   status,
 } from "@query/ui/classes";
 import { EmptyState } from "@query/ui/EmptyState";
-import { CheckInCodeForm } from "./CheckInCodeForm";
+
 import {
   attendanceMethodLabel,
   ordinal,
@@ -21,17 +32,6 @@ import {
   signedPoints,
   venueDayTime,
 } from "./format";
-import { useQuery } from "@connectrpc/connect-query";
-import { PointsService } from "@query/contract/gen/query/v1/points_pb";
-import type {
-  PointsServiceMySummaryResponse,
-  PointsServiceMyLeaderboardResponse,
-  PointsServiceMyStoreResponse,
-} from "@query/contract/gen/query/v1/points_pb";
-import { errorText } from "@/lib/rpc/errors";
-import { toDate } from "@/lib/rpc/time";
-import { Code, ConnectError } from "@connectrpc/connect";
-import type { Timestamp } from "@bufbuild/protobuf/wkt";
 
 // Hacker screens poll every 30s; a check-in elsewhere shows up within that.
 const POLL = { refetchInterval: 30_000 } as const;
@@ -90,9 +90,9 @@ function historyRows(summary: Summary): HistoryRow[] {
 }
 
 /**
- * A hacker's points for one edition: what they can spend, the code box for
- * checking into an event without a pass, every row behind the total, where
- * they stand, and the store.
+ * A hacker's points for one edition: what they can spend, how to check into an
+ * event (scan its QR), every row behind the total, where they stand, and the
+ * store.
  */
 export function PointsTab({ hackathonId }: { hackathonId: string }) {
   const summary = useQuery(
@@ -158,7 +158,7 @@ export function PointsTab({ hackathonId }: { hackathonId: string }) {
               Points to spend
             </p>
             <div className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-2">
-              <p className="font-[family-name:var(--font-display)] text-[72px] md:text-[88px] font-semibold leading-[0.9] tracking-[-0.03em] tabular-nums text-[var(--text-primary)]">
+              <p className="font-[family-name:var(--font-display)] text-[72px] leading-[0.9] font-semibold tracking-[-0.03em] text-[var(--text-primary)] tabular-nums md:text-[88px]">
                 {available.toLocaleString("en-US")}
               </p>
               <dl className={`pb-1.5 tabular-nums ${meta}`}>
@@ -185,15 +185,13 @@ export function PointsTab({ hackathonId }: { hackathonId: string }) {
           </h3>
           <p className={`mt-1 mb-5 ${body}`}>
             {checkedIn
-              ? "No pass needed: type the code shown at the event."
-              : "Points, event codes and the store start once you're checked in at the door."}
+              ? "No pass needed: scan the QR code shown at the event with your phone's camera."
+              : "Points, event check-ins and the store start once you're checked in at the door."}
           </p>
-          {checkedIn ? (
-            <CheckInCodeForm hackathonId={hackathonId} />
-          ) : (
+          {!checkedIn && (
             <Link
               href={`/hackathons/${hackathonId}?tab=SCHEDULE`}
-              className={`min-h-11 ${btnPrimary}`}
+              className={`min-h-11 ${btnSecondary}`}
             >
               Show my pass
             </Link>
@@ -235,7 +233,7 @@ export function PointsTab({ hackathonId }: { hackathonId: string }) {
                     >
                       <div className="min-w-0">
                         <p
-                          className={`text-[15px] text-[var(--text-primary)] break-words ${row.voided ? "line-through decoration-[var(--text-subtle)]" : ""}`}
+                          className={`text-[15px] break-words text-[var(--text-primary)] ${row.voided ? "line-through decoration-[var(--text-subtle)]" : ""}`}
                         >
                           {row.title}
                         </p>
@@ -357,11 +355,11 @@ function LeaderboardRow({
       aria-current={isMe ? "true" : undefined}
       className={`flex items-baseline gap-3 border-b border-[var(--border-subtle)] py-2.5 text-[15px] last:border-b-0 ${
         isMe
-          ? "relative before:absolute before:-left-3 before:inset-y-2 before:w-0.5 before:bg-accent before:content-['']"
+          ? "before:bg-accent relative before:absolute before:inset-y-2 before:-left-3 before:w-0.5 before:content-['']"
           : ""
       }`}
     >
-      <span className="w-6 shrink-0 text-right text-[13px] tabular-nums text-[var(--text-subtle)]">
+      <span className="w-6 shrink-0 text-right text-[13px] text-[var(--text-subtle)] tabular-nums">
         {rank}
       </span>
       <span
@@ -372,7 +370,7 @@ function LeaderboardRow({
           <span className={`ml-1.5 ${meta}`}>(you)</span>
         )}
       </span>
-      <span className="shrink-0 tabular-nums text-[var(--text-primary)]">
+      <span className="shrink-0 text-[var(--text-primary)] tabular-nums">
         {earned.toLocaleString("en-US")}
       </span>
     </li>
@@ -412,11 +410,11 @@ function StoreView({ store }: { store: PointsServiceMyStoreResponse }) {
             >
               <div className="flex items-baseline justify-between gap-3">
                 <p
-                  className={`min-w-0 break-words text-[15px] font-semibold ${item.soldOut ? "text-[var(--text-muted)]" : "text-[var(--text-primary)]"}`}
+                  className={`min-w-0 text-[15px] font-semibold break-words ${item.soldOut ? "text-[var(--text-muted)]" : "text-[var(--text-primary)]"}`}
                 >
                   {item.name}
                 </p>
-                <span className="shrink-0 text-[15px] tabular-nums text-[var(--text-primary)]">
+                <span className="shrink-0 text-[15px] text-[var(--text-primary)] tabular-nums">
                   {pointsLabel(item.price)}
                 </span>
               </div>

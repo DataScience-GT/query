@@ -1,13 +1,15 @@
-import { describe, it, expect } from "vitest";
-import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import type { DateLike } from "../rpc/time";
-import { create } from "@bufbuild/protobuf";
 import type { MessageInitShape } from "@bufbuild/protobuf";
+import { create } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { describe, expect, it } from "vitest";
+
+import type { UserServiceGetPortalContextResponse as PortalContext } from "@query/contract/gen/query/v1/user_pb";
 import {
   UserServiceGetPortalContextResponseSchema,
   UserServiceMemberContextSchema,
 } from "@query/contract/gen/query/v1/user_pb";
-import type { UserServiceGetPortalContextResponse as PortalContext } from "@query/contract/gen/query/v1/user_pb";
+
+import type { DateLike } from "../rpc/time";
 import {
   isPortalNavActive,
   navHackathon,
@@ -27,75 +29,108 @@ function ctx(
   });
 }
 
-function names(
-  sections: ReturnType<typeof portalNavSections>,
-  id: "hackathon" | "portal",
-): string[] {
+type Section = ReturnType<typeof portalNavSections>[number];
+
+function names(sections: Section[], id: Section["id"]): string[] {
   return sections.find((s) => s.id === id)?.items.map((i) => i.name) ?? [];
 }
 
-function hrefs(sections: ReturnType<typeof portalNavSections>): string[] {
+function hrefs(sections: Section[]): string[] {
   return sections.flatMap((s) => s.items.map((i) => i.href));
 }
 
+function hrefsIn(sections: Section[], id: Section["id"]): string[] {
+  return sections.find((s) => s.id === id)?.items.map((i) => i.href) ?? [];
+}
+
+const memberCtx = () =>
+  ctx({ member: { ...emptyMember, isMember: true, isActive: true } });
+
 describe("portalNavSections", () => {
-  it("splits hackathon and portal for a guest, with Dashboard on the hackathon side", () => {
+  it("opens with an unlabelled Home for everyone, then Hackathon and Club", () => {
+    for (const viewer of [ctx(), memberCtx(), undefined, null]) {
+      const sections = portalNavSections(viewer);
+      expect(sections.map((s) => s.id)).toEqual(["home", "hackathon", "club"]);
+      expect(sections[0]).toMatchObject({
+        label: "",
+        items: [{ name: "Home", href: "/dashboard" }],
+      });
+      expect(sections[1]?.label).toBe("Hackathon");
+      expect(sections[2]?.label).toBe("Club");
+    }
+  });
+
+  it("gives a visitor Hackathons and the club basics, without Submit project", () => {
     const sections = portalNavSections(ctx());
-    expect(sections.map((s) => s.id)).toEqual(["hackathon", "portal"]);
-    expect(names(sections, "hackathon")).toEqual([
-      "Dashboard",
-      "Hackathons",
-      "Submit Project",
-    ]);
-    expect(names(sections, "portal")).toEqual([
-      "Club Check-In",
+    expect(names(sections, "hackathon")).toEqual(["Hackathons"]);
+    expect(names(sections, "club")).toEqual([
+      "Club",
       "Bootcamp",
-      "Club Projects",
-      "Settings",
-    ]);
-    expect(names(sections, "portal")).not.toContain("Club Portal");
-    // Applying to a subteam needs a membership, so the link waits for one.
-    expect(names(sections, "portal")).not.toContain("Subteams");
-  });
-
-  it("moves Dashboard and Club Portal onto the portal side for a member", () => {
-    const sections = portalNavSections(
-      ctx({ member: { ...emptyMember, isMember: true, isActive: true } }),
-    );
-    expect(names(sections, "hackathon")).toEqual([
-      "Hackathons",
-      "Submit Project",
-    ]);
-    expect(names(sections, "hackathon")).not.toContain("Dashboard");
-    expect(names(sections, "portal")).toEqual([
-      "Dashboard",
-      "Club Portal",
-      "Club Check-In",
-      "Bootcamp",
-      "Club Projects",
+      "Club projects",
       "Subteams",
-      "Settings",
     ]);
+    // Check-in, the pass and membership all live on /club now, and Settings
+    // moved to the sidebar footer.
+    expect(hrefs(sections)).not.toContain("/checkin");
+    expect(hrefs(sections)).not.toContain("/settings");
   });
 
-  it("adds judge and scanner links only on the hackathon side", () => {
+  it("treats a member like anyone else: the club links never wait on membership", () => {
+    expect(portalNavSections(memberCtx())).toEqual(portalNavSections(ctx()));
+  });
+
+  it("adds Judging and the check-in desk to Hackathon, and nothing to Club", () => {
     const sections = portalNavSections(ctx({ isJudge: true, isScanner: true }));
     expect(names(sections, "hackathon")).toEqual([
-      "Dashboard",
       "Hackathons",
-      "Submit Project",
-      "Judge Portal",
-      "Check-In Desk",
+      "Judging",
+      "Check-in desk",
     ]);
-    expect(names(sections, "portal")).toContain("Club Attendance");
-    expect(names(sections, "hackathon")).not.toContain("Club Attendance");
-    expect(names(sections, "portal")).not.toContain("Judge Portal");
+    expect(names(sections, "club")).toEqual([
+      "Club",
+      "Bootcamp",
+      "Club projects",
+      "Subteams",
+    ]);
+    expect(hrefsIn(sections, "hackathon")).toContain("/scan");
+    expect(hrefsIn(sections, "club")).not.toContain("/scan");
+    expect(hrefsIn(sections, "hackathon")).not.toContain("/scan/club");
+  });
+
+  it("shows a volunteer the check-in desk but not the club door scanner", () => {
+    // A volunteer is hackathon staff: the server refuses them at the club door.
+    const volunteer = portalNavSections(
+      ctx({ isScanner: true, role: "volunteer" }),
+    );
+    expect(hrefs(volunteer)).toContain("/scan");
+    expect(names(volunteer, "hackathon")).toContain("Check-in desk");
+    expect(hrefs(volunteer)).not.toContain("/scan/club");
+    expect(names(volunteer, "club")).not.toContain("Club door scanner");
+  });
+
+  it("shows the club door scanner to admins and bug testers, not to volunteers", () => {
+    const door = (c: PortalContext) =>
+      hrefs(portalNavSections(c)).includes("/scan/club");
+    expect(door(ctx({ isAdmin: true, isScanner: true }))).toBe(true);
+    expect(door(ctx({ isBugTester: true, isScanner: true }))).toBe(true);
+    expect(door(ctx({ isScanner: true }))).toBe(false);
+    expect(door(ctx({ isScanner: true, isJudge: true }))).toBe(false);
+  });
+
+  it("adds Projects you lead for a project leader, in Club only", () => {
+    const sections = portalNavSections(ctx({ isProjectLeader: true }));
+    expect(names(sections, "club")).toEqual([
+      "Club",
+      "Bootcamp",
+      "Club projects",
+      "Subteams",
+      "Projects you lead",
+    ]);
+    expect(names(sections, "hackathon")).not.toContain("Projects you lead");
   });
 
   it("sends members to /subteams and staff to /admin/subteams", () => {
-    const member = portalNavSections(
-      ctx({ member: { ...emptyMember, isMember: true, isActive: true } }),
-    );
+    const member = portalNavSections(memberCtx());
     expect(hrefs(member)).toContain("/subteams");
     expect(hrefs(member)).not.toContain("/admin/subteams");
 
@@ -104,40 +139,97 @@ describe("portalNavSections", () => {
     expect(hrefs(admin)).not.toContain("/subteams");
   });
 
-  it("adds My Club Projects on the portal side for a project leader", () => {
-    const sections = portalNavSections(ctx({ isProjectLeader: true }));
-    expect(names(sections, "portal")).toContain("My Club Projects");
-    expect(names(sections, "hackathon")).not.toContain("My Club Projects");
-  });
-
-  it("splits admin tools the same way and omits Judging Setup", () => {
-    const sections = portalNavSections(ctx({ isAdmin: true, role: "admin" }));
+  it("splits the admin tools into Hackathon, Club and Admin", () => {
+    const sections = portalNavSections(
+      ctx({ isAdmin: true, isScanner: true, role: "admin" }),
+    );
+    expect(sections.map((s) => s.id)).toEqual([
+      "home",
+      "hackathon",
+      "club",
+      "admin",
+    ]);
     expect(names(sections, "hackathon")).toEqual([
       "Hackathons",
+      "Check-in desk",
       "Judging",
-      "Projects",
+      "Submissions",
     ]);
-    expect(names(sections, "hackathon")).not.toContain("Attendees");
-    expect(names(sections, "hackathon")).not.toContain("Event Attendees");
-    expect(names(sections, "portal")).toEqual([
-      "Club Check-Ins",
-      "Event Attendees",
-      "Club Attendance",
-      "Project Leaders",
-      "My Club Projects",
-      "Subteams",
+    expect(names(sections, "club")).toEqual([
+      "Club events",
+      "Members",
       "Bootcamp",
-      "Memberships",
-      "Resume Book",
-      "Staff & Roles",
-      "Club Growth",
-      "Docs",
-      "Settings",
+      "Club projects",
+      "Projects you lead",
+      "Subteams",
+      "Resume book",
+      "Club growth",
+      "Club door scanner",
     ]);
+    expect(names(sections, "admin")).toEqual(["Staff and roles", "Docs"]);
+    expect(hrefsIn(sections, "hackathon")).toEqual([
+      "/admin/hackathons",
+      "/scan",
+      "/admin/judging",
+      "/admin/projects",
+    ]);
+    // Attendees merged into the club events page, and setup was never a link.
+    expect(hrefs(sections)).not.toContain("/admin/attendees");
     expect(hrefs(sections)).not.toContain("/admin/setup");
-    expect(sections.flatMap((s) => s.items.map((i) => i.name))).not.toContain(
-      "Judging Setup",
-    );
+    expect(hrefs(sections)).not.toContain("/settings");
+  });
+
+  it("keeps hackathon and club check-in apart in every nav", () => {
+    const viewers = [
+      ctx({ isScanner: true, isJudge: true }),
+      ctx({ isAdmin: true, isScanner: true }),
+      ctx({ isBugTester: true, isScanner: true }),
+    ];
+    for (const viewer of viewers) {
+      const sections = portalNavSections(viewer);
+      const hackathon = hrefsIn(sections, "hackathon");
+      const club = hrefsIn(sections, "club");
+      expect(club).not.toContain("/scan");
+      expect(club).not.toContain("/admin/hackathons");
+      expect(hackathon).not.toContain("/scan/club");
+      expect(hackathon.filter((h) => h.startsWith("/club"))).toEqual([]);
+      expect(club.filter((h) => h.startsWith("/hackathons"))).toEqual([]);
+    }
+  });
+
+  it("gives every item in a section its own icon", () => {
+    const viewers = [
+      ctx({ isJudge: true, isScanner: true, isProjectLeader: true }),
+      ctx({ isAdmin: true, isScanner: true }),
+    ];
+    for (const viewer of viewers) {
+      const sections = portalNavSections(viewer, {
+        id: "abc",
+        name: "Bloom",
+      });
+      for (const section of sections) {
+        const icons = section.items.map((i) => i.icon);
+        expect(new Set(icons).size).toBe(icons.length);
+      }
+    }
+  });
+
+  it("uses sentence case for every label", () => {
+    const viewers = [
+      ctx({ isJudge: true, isScanner: true, isProjectLeader: true }),
+      ctx({ isAdmin: true, isScanner: true }),
+    ];
+    for (const viewer of viewers) {
+      for (const section of portalNavSections(viewer)) {
+        for (const label of [
+          section.label,
+          ...section.items.map((i) => i.name),
+        ]) {
+          // No capital after a space: "Club projects", not "Club Projects".
+          expect(label).not.toMatch(/ [A-Z]/);
+        }
+      }
+    }
   });
 });
 
@@ -146,6 +238,12 @@ describe("portalNavSections for bug testers", () => {
     const sections = portalNavSections(
       ctx({ isBugTester: true, isScanner: true, role: "bug_tester" }),
     );
+    expect(sections.map((s) => s.id)).toEqual([
+      "home",
+      "hackathon",
+      "club",
+      "admin",
+    ]);
     expect(hrefs(sections)).toContain("/admin/hackathons");
     expect(hrefs(sections)).toContain("/admin/judging");
     expect(hrefs(sections)).toContain("/admin/analytics");
@@ -153,6 +251,7 @@ describe("portalNavSections for bug testers", () => {
     // Pages whose queries refuse anyone but full staff.
     expect(hrefs(sections)).not.toContain("/admin/staff");
     expect(hrefs(sections)).not.toContain("/lead");
+    expect(names(sections, "admin")).toEqual(["Docs"]);
   });
 });
 
@@ -168,6 +267,9 @@ describe("isPortalNavActive", () => {
   it("does not treat /dashboard as a prefix of other routes", () => {
     expect(isPortalNavActive("/dashboard", "/dashboard")).toBe(true);
     expect(isPortalNavActive("/hackathons", "/dashboard")).toBe(false);
+    expect(
+      isPortalNavActive("/dashboard/x", "/dashboard", ["/dashboard"]),
+    ).toBe(false);
   });
 
   it("does not treat /club as a prefix of /club/bootcamp", () => {
@@ -181,6 +283,50 @@ describe("isPortalNavActive", () => {
     expect(isPortalNavActive("/scan/club", "/scan")).toBe(false);
     expect(isPortalNavActive("/scan/club", "/scan/club")).toBe(true);
   });
+
+  it("lights nested routes of an ordinary item", () => {
+    expect(isPortalNavActive("/lead/abc", "/lead")).toBe(true);
+    expect(isPortalNavActive("/settings/profile", "/settings")).toBe(true);
+    expect(isPortalNavActive("/leadership", "/lead")).toBe(false);
+  });
+});
+
+describe("isPortalNavActive across a whole nav", () => {
+  const admin = hrefs(
+    portalNavSections(ctx({ isAdmin: true, isScanner: true })),
+  );
+  const visitor = hrefs(portalNavSections(ctx({ isScanner: true })));
+
+  it("lights Club events for an /admin page no other item claims", () => {
+    expect(isPortalNavActive("/admin/events/abc", "/admin", admin)).toBe(true);
+    expect(isPortalNavActive("/admin/attendees", "/admin", admin)).toBe(true);
+  });
+
+  it("leaves Club events dark on a page another item owns", () => {
+    expect(isPortalNavActive("/admin/members", "/admin", admin)).toBe(false);
+    expect(isPortalNavActive("/admin/hackathons/bloom", "/admin", admin)).toBe(
+      false,
+    );
+    expect(isPortalNavActive("/admin/judging/abc/qr", "/admin", admin)).toBe(
+      false,
+    );
+  });
+
+  it("keeps the two scanners apart", () => {
+    expect(isPortalNavActive("/scan/club", "/scan", admin)).toBe(false);
+    expect(isPortalNavActive("/scan/club", "/scan/club", admin)).toBe(true);
+    expect(isPortalNavActive("/scan", "/scan", visitor)).toBe(true);
+    expect(isPortalNavActive("/scan", "/scan/club", visitor)).toBe(false);
+  });
+
+  it("lights Club on its own pages and Bootcamp on its own", () => {
+    expect(isPortalNavActive("/club", "/club", visitor)).toBe(true);
+    expect(isPortalNavActive("/club/pass", "/club", visitor)).toBe(true);
+    expect(isPortalNavActive("/club/bootcamp", "/club", visitor)).toBe(false);
+    expect(isPortalNavActive("/club/bootcamp", "/club/bootcamp", visitor)).toBe(
+      true,
+    );
+  });
 });
 
 describe("navHackathon", () => {
@@ -193,7 +339,13 @@ describe("navHackathon", () => {
   };
   const reg = (
     registrationStatus: string,
-    overrides: { startDate?: DateLike; endDate?: DateLike; status?: string; id?: string; name?: string } = {},
+    overrides: {
+      startDate?: DateLike;
+      endDate?: DateLike;
+      status?: string;
+      id?: string;
+      name?: string;
+    } = {},
   ) => ({ registrationStatus, hackathon: { ...edition, ...overrides } });
   const DURING = new Date("2027-02-27T18:00:00Z");
   const TWO_DAYS_OUT = new Date("2027-02-24T18:00:00Z");
@@ -258,27 +410,41 @@ describe("navHackathon", () => {
 describe("portalNavSections with a hackathon in progress", () => {
   const hackathon = { id: "uuid-bloom", name: "Hacklytics: Bloom" };
 
-  it("leads the hackathon side with My <edition>, pointing at the event page", () => {
+  it("leads Hackathon with My <edition> on the event page, and adds Submit project", () => {
     const sections = portalNavSections(ctx(), hackathon);
     expect(names(sections, "hackathon")).toEqual([
       "My Hacklytics: Bloom",
-      "Dashboard",
       "Hackathons",
-      "Submit Project",
+      "Submit project",
     ]);
-    expect(sections[0]?.items[0]?.href).toBe("/hackathons/hacklytics-bloom");
+    expect(hrefsIn(sections, "hackathon")).toEqual([
+      "/hackathons/hacklytics-bloom",
+      "/hackathons",
+      "/submit",
+    ]);
+    // Home stays first and alone.
+    expect(names(sections, "home")).toEqual(["Home"]);
   });
 
-  it("leaves every club link in place for a member", () => {
-    const member = ctx({
-      member: { ...emptyMember, isMember: true, isActive: true },
-    });
-    const plain = portalNavSections(member);
-    const focused = portalNavSections(member, hackathon);
-    expect(names(focused, "portal")).toEqual(names(plain, "portal"));
-    expect(names(focused, "hackathon")).toEqual([
+  it("leaves every club link in place", () => {
+    for (const viewer of [ctx(), memberCtx()]) {
+      const plain = portalNavSections(viewer);
+      const focused = portalNavSections(viewer, hackathon);
+      expect(names(focused, "club")).toEqual(names(plain, "club"));
+    }
+  });
+
+  it("puts Judging and the check-in desk after Submit project", () => {
+    const sections = portalNavSections(
+      ctx({ isJudge: true, isScanner: true }),
+      hackathon,
+    );
+    expect(names(sections, "hackathon")).toEqual([
       "My Hacklytics: Bloom",
-      ...names(plain, "hackathon"),
+      "Hackathons",
+      "Submit project",
+      "Judging",
+      "Check-in desk",
     ]);
   });
 
@@ -286,11 +452,16 @@ describe("portalNavSections with a hackathon in progress", () => {
     expect(names(portalNavSections(ctx(), null), "hackathon")).toEqual(
       names(portalNavSections(ctx()), "hackathon"),
     );
-    const admin = portalNavSections(ctx({ isAdmin: true, role: "admin" }), hackathon);
+    expect(hrefs(portalNavSections(ctx(), null))).not.toContain("/submit");
+    const admin = portalNavSections(
+      ctx({ isAdmin: true, isScanner: true, role: "admin" }),
+      hackathon,
+    );
     expect(names(admin, "hackathon")).toEqual([
       "Hackathons",
+      "Check-in desk",
       "Judging",
-      "Projects",
+      "Submissions",
     ]);
   });
 });

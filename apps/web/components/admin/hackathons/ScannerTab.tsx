@@ -1,13 +1,32 @@
 "use client";
 
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { READ_ONLY_TITLE, useIsAdmin, useReadOnly } from "@/lib/use-portal-context";
-import { Check, QrCode } from "lucide-react";
+import { ManualCheckIn } from "@/components/admin/hackathons/points/ManualCheckIn";
+import { parsePass } from "@/components/admin/hackathons/points/pass";
+import { ShiftGate } from "@/components/admin/hackathons/ShiftGate";
+import { ScanButton } from "@/components/checkin-desk/ScanButton";
+import { QRScannerModal } from "@/components/portal/QRScannerModal";
+import { ScanResultModal } from "@/components/portal/ScanResultModal";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
+import {
+  READ_ONLY_TITLE,
+  useIsAdmin,
+  useReadOnly,
+} from "@/lib/use-portal-context";
+import {
+  createConnectQueryKey,
+  useMutation,
+  useQuery,
+} from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
+import { Check } from "lucide-react";
+
+import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
 import { Alert } from "@query/ui/Alert";
 import {
-  body,
-  btnPrimary,
   fieldHint,
   fieldLabel,
   input,
@@ -15,33 +34,16 @@ import {
   meta,
   sectionRule,
   status,
-  tab,
-  tabList,
   textLink,
 } from "@query/ui/classes";
-import { QRScannerModal } from "@/components/portal/QRScannerModal";
-import { ScanResultModal } from "@/components/portal/ScanResultModal";
-import { ManualCheckIn } from "@/components/admin/hackathons/points/ManualCheckIn";
-import { parsePass } from "@/components/admin/hackathons/points/pass";
-import { ShiftGate } from "@/components/admin/hackathons/ShiftGate";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
 import { EmptyState } from "@query/ui/EmptyState";
 import { Skeleton } from "@query/ui/Skeleton";
-import {
-  useQuery,
-  useMutation,
-  createConnectQueryKey,
-} from "@connectrpc/connect-query";
-import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
-import { useQueryClient } from "@tanstack/react-query";
-import type { Timestamp } from "@bufbuild/protobuf/wkt";
-import { errorText } from "@/lib/rpc/errors";
-import { toDate } from "@/lib/rpc/time";
 
 // How a roster row was made, for the volunteer reading the list.
 const METHOD_LABEL: Record<string, string> = {
   scan: "Pass",
-  code: "Event code",
+  code: "Poster QR",
   manual: "By name",
 };
 
@@ -54,8 +56,9 @@ const STRIP_MS = 2500;
 const REPEAT_MS = 3000;
 
 /**
- * Hacker passes into one event. Judges and volunteers check in on the Staff
- * check-in tab, and a volunteer who is not checked in yet sees why instead.
+ * Hacker passes into one event. Judges and volunteers check in on their own
+ * desk (StaffCheckInTab), and a volunteer who is not checked in yet sees why
+ * instead.
  */
 export function ScannerTab({ hackathonId }: { hackathonId: string }) {
   return (
@@ -83,6 +86,8 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
   } | null>(null);
   const [isPaused, setIsPaused] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  // An undo the server refused, shown beside the list instead of a browser alert.
+  const [undoError, setUndoError] = useState<string | null>(null);
   const lastRead = useRef({ value: "", at: 0 });
   const stripTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
@@ -155,7 +160,8 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
           }),
         });
       },
-      onError: (error) => window.alert(errorText(error)),
+      onError: (error) =>
+        setUndoError(errorText(error) || "That undo did not go through."),
     },
   );
 
@@ -204,7 +210,9 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
       const pass = parsePass(scannedData, hackathonId);
       if ("error" in pass) throw new Error(pass.error);
       if (pass.kind !== "hacker") {
-        throw new Error(`This is a ${pass.kind} pass. Use Staff check-in.`);
+        throw new Error(
+          `This is a ${pass.kind} pass. Check judges and volunteers in on the judge and volunteer desk.`,
+        );
       }
 
       const res = await scanPassMutation.mutateAsync({
@@ -240,12 +248,33 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
     }
   };
 
+  // A failed fetch also leaves events empty; only call it "none yet" when the
+  // list actually loaded.
+  const noEvents = !isLoading && !isError && (events?.items.length ?? 0) === 0;
+  const allEnded =
+    !isLoading && (events?.items.length ?? 0) > 0 && !selectableEvents?.length;
+  // Why the big button is off, in words for someone at the door. Absent when it
+  // works.
+  const blockedReason = readOnly
+    ? READ_ONLY_TITLE
+    : isLoading
+      ? "Loading events…"
+      : isError
+        ? "The events did not load, so there is nothing to scan into yet."
+        : noEvents
+          ? `This hackathon has no events yet.${isAdmin ? "" : " Ask an organizer to add one."}`
+          : allEnded
+            ? "Every event has ended, so there is nothing left to scan into."
+            : !selectedEventId
+              ? "Choose an event above to start scanning."
+              : null;
+
   return (
     <div className="w-full max-w-md">
-      <h2 className={itemTitle}>Event scanner</h2>
+      <h2 className={itemTitle}>Hacker check-in</h2>
       <p className={`mt-1 mb-6 ${meta}`}>
-        Check hackers in to one event at a time. Judges and volunteers check in
-        on the Staff check-in tab.
+        Check hackers in to one event at a time. Judges and volunteers have
+        their own desk.
       </p>
 
       {showScanner && (
@@ -266,7 +295,7 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
       {lastCheckIn && (
         <div
           role="status"
-          className="fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-[110] mx-auto flex max-w-md items-start gap-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] border-l-4 border-l-[var(--success)] bg-[var(--bg-card)] px-4 py-3.5 shadow-[var(--shadow-xl)]"
+          className="fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-[110] mx-auto flex max-w-md items-start gap-3 rounded-[var(--radius-md)] border border-l-4 border-[var(--border-subtle)] border-l-[var(--success)] bg-[var(--bg-card)] px-4 py-3.5 shadow-[var(--shadow-xl)]"
         >
           <Check
             aria-hidden="true"
@@ -274,11 +303,11 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
             className="mt-0.5 h-6 w-6 shrink-0 text-[var(--success)]"
           />
           <div className="min-w-0 flex-1">
-            <p className="line-clamp-2 break-words text-[17px] font-semibold leading-snug text-[var(--text-primary)]">
+            <p className="line-clamp-2 text-[17px] leading-snug font-semibold break-words text-[var(--text-primary)]">
               {lastCheckIn.name}
             </p>
             {(lastCheckIn.firstArrival || lastCheckIn.points > 0) && (
-              <p className="mt-1 flex flex-wrap items-center gap-x-3 text-[15px] tabular-nums text-[var(--text-secondary)]">
+              <p className="mt-1 flex flex-wrap items-center gap-x-3 text-[15px] text-[var(--text-secondary)] tabular-nums">
                 {lastCheckIn.firstArrival && (
                   <span className={status("success")}>First arrival</span>
                 )}
@@ -305,30 +334,34 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
 
       <section>
         <div>
-          <label htmlFor="target-event" className={fieldLabel}>
-            Event
-          </label>
-          {isLoading ? (
-            <Skeleton className="h-11" />
-          ) : (
-            <select
-              id="target-event"
-              className={`min-h-11 ${input}`}
-              value={selectedEventId}
-              onChange={(e) => setSelectedEventId(e.target.value)}
-            >
-              <option value="" disabled>
-                Select an event…
-              </option>
-              {selectableEvents?.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.name}
-                </option>
-              ))}
-            </select>
+          {/* With no event at all there is nothing to choose, so the reason
+              sits under the button instead. */}
+          {!noEvents && (
+            <>
+              <label htmlFor="target-event" className={fieldLabel}>
+                Event
+              </label>
+              {isLoading ? (
+                <Skeleton className="h-11" />
+              ) : (
+                <select
+                  id="target-event"
+                  className={`min-h-11 ${input}`}
+                  value={selectedEventId}
+                  onChange={(e) => setSelectedEventId(e.target.value)}
+                >
+                  <option value="" disabled>
+                    Select an event…
+                  </option>
+                  {selectableEvents?.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </>
           )}
-          {/* A failed fetch also leaves events empty; only call it "none yet"
-              when the list actually loaded. */}
           {isError && (
             <Alert className="mt-3">
               Couldn&apos;t load events.{" "}
@@ -341,59 +374,9 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
               </button>
             </Alert>
           )}
-          {!isLoading && !isError && (events?.items.length ?? 0) === 0 && (
-            <p className={fieldHint}>
-              No check-in event yet. An admin creates one on the edition's
-              Events tab under Admin, Hackathons; scans are recorded against an
-              event.
-            </p>
-          )}
-          {!isLoading &&
-            (events?.items.length ?? 0) > 0 &&
-            !selectableEvents?.length && (
-              <p className={fieldHint}>
-                Every event has ended, so there is nothing left to scan into.
-              </p>
-            )}
         </div>
 
-        <div
-          role="tablist"
-          aria-label="Check-in method"
-          className={`mt-5 ${tabList}`}
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "scan"}
-            onClick={() => setMode("scan")}
-            className={`min-h-11 ${tab(mode === "scan")}`}
-          >
-            Scan pass
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "search"}
-            onClick={() => setMode("search")}
-            className={`min-h-11 ${tab(mode === "search")}`}
-          >
-            Find by name
-          </button>
-        </div>
-
-        {mode === "scan" ? (
-          <button
-            type="button"
-            onClick={() => setShowScanner(true)}
-            disabled={readOnly || !selectedEventId || showScanner}
-            title={readOnly ? READ_ONLY_TITLE : undefined}
-            className={`mt-4 w-full py-4 ${btnPrimary}`}
-          >
-            <QrCode className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-            <span>Scan badge</span>
-          </button>
-        ) : selectedEventId ? (
+        {mode === "search" && selectedEventId ? (
           <div className="mt-4">
             <ManualCheckIn
               // A different event is a different list of who is already in.
@@ -414,9 +397,43 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
                 })
               }
             />
+            <button
+              type="button"
+              onClick={() => setMode("scan")}
+              className={`mt-3 min-h-11 ${textLink}`}
+            >
+              Scan a pass instead
+            </button>
           </div>
         ) : (
-          <p className={`mt-4 ${body}`}>Pick an event first.</p>
+          <>
+            <ScanButton
+              label="Scan pass"
+              onClick={() => setShowScanner(true)}
+              blockedReason={blockedReason}
+            />
+            {isAdmin && noEvents && (
+              <p className={fieldHint}>
+                <Link
+                  href={`/admin/hackathons/${hackathonId}#schedule`}
+                  className={textLink}
+                >
+                  Add an event in the Schedule tab
+                </Link>
+              </p>
+            )}
+            {/* For a hacker without their pass on them. Only once there is an
+                event to put them in. */}
+            {selectedEventId && (
+              <button
+                type="button"
+                onClick={() => setMode("search")}
+                className={`mt-2 min-h-11 ${textLink}`}
+              >
+                No pass? Find them by name
+              </button>
+            )}
+          </>
         )}
       </section>
 
@@ -425,7 +442,7 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
           remove. */}
       {selectedEventId && (
         <section className={`mt-10 ${sectionRule}`}>
-          <div className="flex items-baseline justify-between mb-2">
+          <div className="mb-2 flex items-baseline justify-between">
             <h3 className={itemTitle}>Checked in</h3>
             <span className={`tabular-nums ${meta}`}>
               {(roster.data?.attendees.length ?? 0) <
@@ -435,10 +452,15 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
             </span>
           </div>
 
+          {undoError && <Alert className="mb-2">{undoError}</Alert>}
+
           {roster.isLoading ? (
             <Skeleton className="h-20" />
           ) : (roster.data?.attendees.length ?? 0) === 0 ? (
-            <EmptyState>Nobody has scanned into this event yet.</EmptyState>
+            <EmptyState>
+              Nobody has scanned into this event yet. Hackers you check in will
+              show up here.
+            </EmptyState>
           ) : (
             <ul>
               {roster.data?.attendees.map((row) => {
@@ -481,6 +503,7 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
                           ))
                         )
                           return;
+                        setUndoError(null);
                         removeAttendance.mutate({
                           hackathonId,
                           eventId: selectedEventId,

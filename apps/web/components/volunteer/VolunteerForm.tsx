@@ -1,30 +1,5 @@
 "use client";
 
-import { useState } from "react";
-import { FormChipSelect, FormMultiChipSelect } from "@query/ui/FormChipSelect";
-import { FormInput } from "@query/ui/FormInput";
-import { FormTextarea } from "@query/ui/FormTextarea";
-import { Checkbox } from "@query/ui/Checkbox";
-import { StepProgress } from "@query/ui/StepProgress";
-import {
-  StepContainer,
-  FormErrorAlert,
-  FormNavigation,
-} from "@/components/hackathon/FormComponents";
-import {
-  DIETARY_OPTIONS,
-  DIETARY_OTHER,
-  DIETARY_OTHER_PREFIX,
-  splitDietary,
-} from "@/components/hackathon/constants";
-import {
-  VOLUNTEER_AFFILIATIONS,
-  VOLUNTEER_ROLES,
-  VOLUNTEER_SHIRT_SIZES,
-  VOLUNTEER_TOPICS,
-  isInPerson,
-  isOnline,
-} from "@/lib/db-constants";
 import type {
   VolunteerAffiliation,
   VolunteerAnswers,
@@ -34,16 +9,42 @@ import type {
   VolunteerRole,
   VolunteerTopic,
 } from "@/lib/db-constants";
+import { useState } from "react";
+import {
+  DIETARY_OPTIONS,
+  DIETARY_OTHER,
+  DIETARY_OTHER_PREFIX,
+  splitDietary,
+} from "@/components/hackathon/constants";
+import {
+  FormErrorAlert,
+  FormNavigation,
+  StepContainer,
+} from "@/components/hackathon/FormComponents";
+import {
+  isInPerson,
+  isOnline,
+  VOLUNTEER_AFFILIATIONS,
+  VOLUNTEER_ROLES,
+  VOLUNTEER_SHIRT_SIZES,
+  VOLUNTEER_TOPICS,
+} from "@/lib/db-constants";
+import { isHacklyticsName } from "@/lib/hackathon-slug";
+import { errorText } from "@/lib/rpc/errors";
 import {
   volunteerBlockGroups,
   volunteerOnlineBlockGroups,
 } from "@/lib/volunteer-blocks";
 import { volunteerVenue } from "@/lib/volunteer-venue";
-import { isHacklyticsName } from "@/lib/hackathon-slug";
-import { useMutation, createConnectQueryKey } from "@connectrpc/connect-query";
-import { VolunteerService } from "@query/contract/gen/query/v1/volunteer_pb";
+import { createConnectQueryKey, useMutation } from "@connectrpc/connect-query";
 import { useQueryClient } from "@tanstack/react-query";
-import { errorText } from "@/lib/rpc/errors";
+
+import { VolunteerService } from "@query/contract/gen/query/v1/volunteer_pb";
+import { Checkbox } from "@query/ui/Checkbox";
+import { FormChipSelect, FormMultiChipSelect } from "@query/ui/FormChipSelect";
+import { FormInput } from "@query/ui/FormInput";
+import { FormTextarea } from "@query/ui/FormTextarea";
+import { StepProgress } from "@query/ui/StepProgress";
 
 const PHONE_SHAPE = /^[0-9+().\s-]*$/;
 
@@ -109,12 +110,16 @@ export function VolunteerForm({
   );
   const [roles, setRoles] = useState<VolunteerRole[]>(savedVenue?.roles ?? []);
   const [experience, setExperience] = useState(savedVenue?.experience ?? "");
-  const [shirtSize, setShirtSize] = useState<string>(savedVenue?.shirtSize ?? "");
+  const [shirtSize, setShirtSize] = useState<string>(
+    savedVenue?.shirtSize ?? "",
+  );
   const start = splitDietary(savedVenue?.dietary ?? []);
   const [dietary, setDietary] = useState<string[]>(start.chips);
   const [dietaryOther, setDietaryOther] = useState(start.other);
   // The mentoring half.
-  const [topics, setTopics] = useState<VolunteerTopic[]>(savedMentor?.topics ?? []);
+  const [topics, setTopics] = useState<VolunteerTopic[]>(
+    savedMentor?.topics ?? [],
+  );
   const [topicOther, setTopicOther] = useState(savedMentor?.topicOther ?? "");
   const [onlineAvailability, setOnlineAvailability] = useState<
     VolunteerOnlineBlock[]
@@ -154,7 +159,9 @@ export function VolunteerForm({
   const steps: { id: StepId; label: string }[] = [
     { id: "mode", label: "How you'll help" },
     ...(wantsVenue ? [{ id: "venue" as const, label: "In person" }] : []),
-    ...(wantsMentor ? [{ id: "mentor" as const, label: "Online mentoring" }] : []),
+    ...(wantsMentor
+      ? [{ id: "mentor" as const, label: "Online mentoring" }]
+      : []),
     {
       id: "details",
       label: wantsVenue ? "Day-of details" : "Last details",
@@ -171,7 +178,8 @@ export function VolunteerForm({
     if (id === "venue" && availability.length === 0)
       return "Pick at least one time block you can cover.";
     if (id === "mentor") {
-      if (topics.length === 0) return "Pick at least one topic you can help with.";
+      if (topics.length === 0)
+        return "Pick at least one topic you can help with.";
       if (topics.includes("other") && !topicOther.trim())
         return "Tell us which other topic you can help with.";
       if (onlineAvailability.length === 0)
@@ -230,7 +238,9 @@ export function VolunteerForm({
       experience: experience.trim() || undefined,
       shirtSize: shirtSize as (typeof VOLUNTEER_SHIRT_SIZES)[number],
       dietary: dietary.map((d) =>
-        d === DIETARY_OTHER ? `${DIETARY_OTHER_PREFIX}${dietaryOther.trim()}` : d,
+        d === DIETARY_OTHER
+          ? `${DIETARY_OTHER_PREFIX}${dietaryOther.trim()}`
+          : d,
       ),
     };
     const mentorAnswers = {
@@ -244,8 +254,19 @@ export function VolunteerForm({
       mode === "in_person"
         ? { mode, ...common, ...venueAnswers, phone: phone.trim() }
         : mode === "online"
-          ? { mode, ...common, ...mentorAnswers, phone: phone.trim() || undefined }
-          : { mode, ...common, ...venueAnswers, ...mentorAnswers, phone: phone.trim() };
+          ? {
+              mode,
+              ...common,
+              ...mentorAnswers,
+              phone: phone.trim() || undefined,
+            }
+          : {
+              mode,
+              ...common,
+              ...venueAnswers,
+              ...mentorAnswers,
+              phone: phone.trim(),
+            };
 
     const input = { hackathonId: hackathon.id, answers };
     if (editing) update.mutate(input);
@@ -261,7 +282,8 @@ export function VolunteerForm({
     {
       id: "online",
       label: "Online mentor",
-      about: "Answer hackers' questions from wherever you are, for example in the Discord.",
+      about:
+        "Answer hackers' questions from wherever you are, for example in the Discord.",
     },
     {
       id: "both",
@@ -276,7 +298,7 @@ export function VolunteerForm({
   const topicField = byLabel(VOLUNTEER_TOPICS, topics, setTopics);
 
   return (
-    <div className="mt-10 max-w-3xl border-t border-[var(--border-subtle)] pt-6">
+    <div className="max-w-3xl border-t border-[var(--border-subtle)] pt-6">
       <StepProgress steps={steps.map((s) => s.label)} current={step} />
 
       {current === "mode" && (
@@ -314,7 +336,8 @@ export function VolunteerForm({
       {current === "venue" && (
         <StepContainer title={`In person at ${venue}`}>
           <p className="text-[15px] text-[var(--text-muted)]">
-            Pick every block you could cover. Organizers build shifts from these.
+            Pick every block you could cover. Organizers build shifts from
+            these.
           </p>
           {volunteerBlockGroups(hackathon.startDate).map((group) => {
             const ids = group.blocks.map((b) => b.id);

@@ -1,7 +1,18 @@
 "use client";
 
 import React, { useState } from "react";
+import { SendProgress } from "@/components/admin/SendProgress";
+import { errorText } from "@/lib/rpc/errors";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
+import {
+  createConnectQueryKey,
+  useMutation,
+  useQuery,
+} from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
+
+import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
 import { Alert } from "@query/ui/Alert";
 import {
   body as bodyText,
@@ -15,22 +26,17 @@ import {
   meta,
   sectionRule,
   sectionTitle,
+  table,
+  tableRow,
+  tableWrap,
+  td,
   textLink,
+  th,
 } from "@query/ui/classes";
-import { EmptyState } from "@query/ui/EmptyState";
-import { FormInput } from "@query/ui/FormInput";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
 import { useEmailLimitDialog } from "@query/ui/EmailLimitDialog";
-import { SendProgress } from "@/components/admin/SendProgress";
-import {
-  useQuery,
-  useMutation,
-  createConnectQueryKey,
-} from "@connectrpc/connect-query";
-import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
-import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
-import { useQueryClient } from "@tanstack/react-query";
-import { errorText } from "@/lib/rpc/errors";
+import { EmptyState } from "@query/ui/EmptyState";
+import { FormInput } from "@query/ui/FormInput";
 
 const AUDIENCES = [
   {
@@ -41,12 +47,12 @@ const AUDIENCES = [
   {
     id: "registered" as const,
     label: "All registered",
-    hint: "Pending, approved and checked in",
+    hint: "Under review, accepted and checked in",
   },
   {
     id: "approved" as const,
     label: "Accepted only",
-    hint: "Approved but not yet arrived",
+    hint: "Accepted but not yet arrived",
   },
   {
     id: "checked_in" as const,
@@ -113,7 +119,7 @@ const TEMPLATES: Partial<
   },
 };
 
-// The audience an organiser most likely wants at each stage of an edition.
+// The audience an organizer most likely wants at each stage of an edition.
 const defaultAudience = (status: string): Audience =>
   status === "draft" || status === "announced"
     ? "interested"
@@ -235,7 +241,7 @@ export function AnnouncementsTab({
   const emailLimit = useEmailLimitDialog();
   const [showInterest, setShowInterest] = useState(true);
 
-  // The four questions the public form collects were shown to no organiser at
+  // The four questions the public form collects were shown to no organizer at
   // all — the data was gathered and then only ever read as a recipient count.
   const { data: interestRows } = useQuery(
     HackathonService.method.listInterest,
@@ -353,7 +359,7 @@ export function AnnouncementsTab({
    * Picks the audience and, when the form is untouched, its template. Untouched
    * means blank or still an unedited template from the previous card, so moving
    * from Waitlisted to Rejected swaps the wording instead of leaving the wrong
-   * message behind. An organiser part-way through writing something must never
+   * message behind. An organizer part-way through writing something must never
    * have it overwritten.
    */
   const selectAudience = (next: Audience) => {
@@ -372,7 +378,7 @@ export function AnnouncementsTab({
   };
 
   /**
-   * One email to the signed-in organiser, so the real thing can be read in an
+   * One email to the signed-in organizer, so the real thing can be read in an
    * inbox first. Writes no announcement and touches no recipient.
    */
   const handleTest = async () => {
@@ -435,8 +441,6 @@ export function AnnouncementsTab({
     }
   };
 
-  const th = "py-2 pr-4 text-[13px] font-medium text-[var(--text-subtle)]";
-
   return (
     <div className="space-y-12">
       {emailLimit.dialog}
@@ -445,14 +449,14 @@ export function AnnouncementsTab({
           continues rather than starting a second announcement. */}
       {unfinished.length > 0 && (
         <section className="border-l-2 border-[var(--warning)] pl-4">
-          <h2 className="text-[15px] font-semibold text-[var(--warning)] mb-3">
+          <h2 className="mb-3 text-[15px] font-semibold text-[var(--warning)]">
             Unfinished sends
           </h2>
           <div className="divide-y divide-[var(--border-subtle)]">
             {unfinished.map((announcement) => (
               <div
                 key={announcement.id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3"
+                className="flex flex-col justify-between gap-3 py-3 sm:flex-row sm:items-center"
               >
                 <div>
                   <p className="text-[15px] text-[var(--text-primary)]">
@@ -488,14 +492,14 @@ export function AnnouncementsTab({
 
         <fieldset className="mt-6">
           <legend className={`${label} mb-3`}>Audience</legend>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-5">
+          <div className="grid grid-cols-1 gap-x-5 sm:grid-cols-2 lg:grid-cols-4">
             {AUDIENCES.map((option) => (
               <button
                 key={option.id}
                 type="button"
                 onClick={() => selectAudience(option.id)}
                 aria-pressed={audience === option.id}
-                className={`flex h-full flex-col py-3 text-left border-t-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                className={`focus-visible:outline-accent flex h-full flex-col border-t-2 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${
                   audience === option.id
                     ? "border-accent"
                     : "border-[var(--border-subtle)] hover:border-[var(--border-hover)]"
@@ -507,7 +511,7 @@ export function AnnouncementsTab({
                   {option.label}
                 </p>
                 <p className={`mt-0.5 ${meta}`}>{option.hint}</p>
-                <p className="mt-auto pt-3 font-[family-name:var(--font-display)] text-[22px] font-semibold leading-none tabular-nums text-[var(--text-primary)]">
+                <p className="mt-auto pt-3 font-[family-name:var(--font-display)] text-[22px] leading-none font-semibold text-[var(--text-primary)] tabular-nums">
                   {counts?.counts[option.id] ?? "—"}
                 </p>
               </button>
@@ -554,7 +558,7 @@ export function AnnouncementsTab({
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <FormInput
               label="Button label (optional)"
               id="ann-cta-label"
@@ -585,14 +589,14 @@ export function AnnouncementsTab({
             />
           )}
 
-          <label className="flex items-start gap-3 cursor-pointer">
+          <label className="flex cursor-pointer items-start gap-3">
             <input
               type="checkbox"
               checked={inAppOnly}
               onChange={(e) => setInAppOnly(e.target.checked)}
               // Mid-send it would only relabel a send already under way.
               disabled={sending}
-              className="mt-1 h-4 w-4 shrink-0 accent-[var(--accent)] cursor-pointer disabled:cursor-not-allowed"
+              className="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-[var(--accent)] disabled:cursor-not-allowed"
             />
             <span className={bodyText}>
               In app only. Show it on each recipient&apos;s event page and send
@@ -600,7 +604,7 @@ export function AnnouncementsTab({
             </span>
           </label>
 
-          <div className="flex flex-col sm:flex-row gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row">
             <button
               type="button"
               onClick={handleSend}
@@ -630,7 +634,7 @@ export function AnnouncementsTab({
           {testNote && (
             <p
               role="status"
-              className="border-l-2 border-accent pl-3 text-[15px] text-[var(--text-primary)]"
+              className="border-accent border-l-2 pl-3 text-[15px] text-[var(--text-primary)]"
             >
               {testNote}
             </p>
@@ -643,7 +647,7 @@ export function AnnouncementsTab({
           {progress && (
             <p
               role="status"
-              className="border-l-2 border-accent pl-3 text-[15px] text-[var(--text-primary)] tabular-nums"
+              className="border-accent border-l-2 pl-3 text-[15px] text-[var(--text-primary)] tabular-nums"
             >
               {progress}
             </p>
@@ -670,41 +674,43 @@ export function AnnouncementsTab({
         </div>
 
         {showInterest && (
-          <div className="mt-4 overflow-x-auto">
+          <div className="mt-4">
             {(interestRows?.items.length ?? 0) === 0 ? (
-              <EmptyState>Nobody has registered interest yet.</EmptyState>
+              <EmptyState>
+                Nobody has registered interest yet. People join the list from
+                the edition&apos;s public page.
+              </EmptyState>
             ) : (
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-[var(--border-subtle)]">
-                    <th className={th}>Name</th>
-                    <th className={th}>Email</th>
-                    <th className={th}>School</th>
-                    <th className={th}>Country</th>
-                    <th className={`${th} text-right`}>Grad year</th>
-                    <th className={`${th} pr-0`}>Experience</th>
-                  </tr>
-                </thead>
-                <tbody className="text-[var(--text-muted)]">
-                  {interestRows?.items.map((row) => (
-                    <tr
-                      key={row.userId}
-                      className="border-b border-[var(--border-subtle)] hover:bg-[var(--bg-secondary)] transition-colors"
-                    >
-                      <td className="py-2.5 pr-4 text-[var(--text-primary)]">
-                        {row.name ?? "—"}
-                      </td>
-                      <td className="py-2.5 pr-4">{row.email}</td>
-                      <td className="py-2.5 pr-4">{row.school ?? "—"}</td>
-                      <td className="py-2.5 pr-4">{row.country ?? "—"}</td>
-                      <td className="py-2.5 pr-4 text-right tabular-nums">
-                        {row.graduationYear ?? "—"}
-                      </td>
-                      <td className="py-2.5">{row.experience ?? "—"}</td>
+              <div className={tableWrap}>
+                <table className={`${table} min-w-[640px]`}>
+                  <thead>
+                    <tr className="border-b border-[var(--border-subtle)]">
+                      <th className={th}>Name</th>
+                      <th className={th}>Email</th>
+                      <th className={th}>School</th>
+                      <th className={th}>Country</th>
+                      <th className={`${th} text-right`}>Grad year</th>
+                      <th className={th}>Experience</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="text-[var(--text-muted)]">
+                    {interestRows?.items.map((row) => (
+                      <tr key={row.userId} className={tableRow}>
+                        <td className={`${td} text-[var(--text-primary)]`}>
+                          {row.name ?? "—"}
+                        </td>
+                        <td className={td}>{row.email}</td>
+                        <td className={td}>{row.school ?? "—"}</td>
+                        <td className={td}>{row.country ?? "—"}</td>
+                        <td className={`${td} text-right tabular-nums`}>
+                          {row.graduationYear ?? "—"}
+                        </td>
+                        <td className={td}>{row.experience ?? "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </div>
         )}

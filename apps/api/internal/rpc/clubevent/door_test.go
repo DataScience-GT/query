@@ -5,11 +5,13 @@ package clubevent_test
 
 import (
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
@@ -415,7 +417,7 @@ func TestCreateFilesAWeekUnderTheCurrentTermAndMakesAFreshQR(t *testing.T) {
 func TestManualCheckIn(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
-	r.admin(t, "volunteer_user", "volunteer")
+	r.admin(t, "officer_user", "admin")
 	r.exec(t, `INSERT INTO "user" (id, email, name) VALUES ('guest_user', 'ada@gatech.edu', 'Ada')`)
 	id, _ := r.event(t, seed{})
 	manual := func(as, eventID, email string) (*queryv1.ClubEventServiceManualCheckInResponse, error) {
@@ -427,7 +429,7 @@ func TestManualCheckIn(t *testing.T) {
 	}
 
 	// The email is trimmed and lowercased before anybody is looked up.
-	got, err := manual("volunteer_user", id, "  ADA@GaTech.edu ")
+	got, err := manual("officer_user", id, "  ADA@GaTech.edu ")
 	if err != nil || got.Name != "Ada" || got.IsMember || !got.Success {
 		t.Fatalf("got %v, %v", got, err)
 	}
@@ -439,15 +441,15 @@ func TestManualCheckIn(t *testing.T) {
 		t.Errorf("stored %q by %q, want guest_user by manual", userID, method)
 	}
 
-	_, err = manual("volunteer_user", id, "ada@gatech.edu")
+	_, err = manual("officer_user", id, "ada@gatech.edu")
 	rpctest.Refused(t, "second time", err, connect.CodeAlreadyExists, "Ada is already checked in.")
-	_, err = manual("volunteer_user", id, "nobody@gatech.edu")
+	_, err = manual("officer_user", id, "nobody@gatech.edu")
 	rpctest.Refused(t, "nobody", err, connect.CodeNotFound, "Nobody has signed in with that email yet. They need an account first.")
-	_, err = manual("volunteer_user", "00000000-0000-4000-8000-000000000001", "ada@gatech.edu")
+	_, err = manual("officer_user", "00000000-0000-4000-8000-000000000001", "ada@gatech.edu")
 	rpctest.Refused(t, "missing event", err, connect.CodeNotFound, "Event not found")
 	r.user(t, "member_user")
 	_, err = manual("member_user", id, "ada@gatech.edu")
-	rpctest.Refused(t, "not staff", err, connect.CodePermissionDenied, "Event staff access required")
+	rpctest.Refused(t, "not staff", err, connect.CodePermissionDenied, "Admin access required")
 }
 
 func TestManualCheckInReportsAMemberAndNamesAnAccountWithNoName(t *testing.T) {
@@ -512,7 +514,7 @@ func TestScanMemberPass(t *testing.T) {
 	rpctest.Refused(t, "missing event", err, connect.CodeNotFound, "Event not found")
 	r.user(t, "other_user")
 	_, err = scan("other_user", id, pass)
-	rpctest.Refused(t, "not staff", err, connect.CodePermissionDenied, "Event staff access required")
+	rpctest.Refused(t, "not staff", err, connect.CodePermissionDenied, "Admin access required")
 
 	// Not a uuid at all: the schema's own message.
 	_, err = scan("admin_user", id, "member-pass")
@@ -543,14 +545,14 @@ func TestScanMemberPassAdmitsALapsedMemberAndReportsItInactive(t *testing.T) {
 func TestRemoveAttendance(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
-	r.admin(t, "volunteer_user", "volunteer")
+	r.admin(t, "officer_user", "admin")
 	r.user(t, "guest_user")
 	id, qr := r.event(t, seed{})
 	if _, err := checkIn(t, r, "guest_user", qr); err != nil {
 		t.Fatal(err)
 	}
 	remove := func(user string) error {
-		_, err := r.as("volunteer_user").RemoveAttendance(t.Context(), connect.NewRequest(&queryv1.ClubEventServiceRemoveAttendanceRequest{EventId: id, UserId: user}))
+		_, err := r.as("officer_user").RemoveAttendance(t.Context(), connect.NewRequest(&queryv1.ClubEventServiceRemoveAttendanceRequest{EventId: id, UserId: user}))
 		return err
 	}
 
@@ -566,5 +568,96 @@ func TestOfficerCheckInsAreRefusedToAnyoneWhoIsNotStaff(t *testing.T) {
 	r.user(t, "member_user")
 	id, _ := r.event(t, seed{})
 	_, err := r.as("member_user").RemoveAttendance(t.Context(), connect.NewRequest(&queryv1.ClubEventServiceRemoveAttendanceRequest{EventId: id, UserId: "x"}))
-	rpctest.Refused(t, "not staff", err, connect.CodePermissionDenied, "Event staff access required")
+	rpctest.Refused(t, "not staff", err, connect.CodePermissionDenied, "Admin access required")
+}
+
+// A hackathon volunteer holds an admin row, but the club door is not theirs.
+func TestClubDoorIsRefusedToAHackathonVolunteer(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	r.admin(t, "volunteer_user", "volunteer")
+	id, _ := r.event(t, seed{})
+	c := r.as("volunteer_user")
+	ctx := t.Context()
+
+	_, err := c.ManualCheckIn(ctx, connect.NewRequest(&queryv1.ClubEventServiceManualCheckInRequest{EventId: id, Email: "ada@gatech.edu"}))
+	rpctest.Refused(t, "manual", err, connect.CodePermissionDenied, "Admin access required")
+	_, err = c.ScanMemberPass(ctx, connect.NewRequest(&queryv1.ClubEventServiceScanMemberPassRequest{EventId: id, PassCode: "00000000-0000-4000-8000-000000000001"}))
+	rpctest.Refused(t, "pass", err, connect.CodePermissionDenied, "Admin access required")
+	_, err = c.Attendees(ctx, connect.NewRequest(&queryv1.ClubEventServiceAttendeesRequest{EventId: id}))
+	rpctest.Refused(t, "attendees", err, connect.CodePermissionDenied, "Admin access required")
+	_, err = c.RemoveAttendance(ctx, connect.NewRequest(&queryv1.ClubEventServiceRemoveAttendanceRequest{EventId: id, UserId: "x"}))
+	rpctest.Refused(t, "remove", err, connect.CodePermissionDenied, "Admin access required")
+}
+
+// A bug tester reads the roster but cannot work the door.
+func TestClubDoorLetsABugTesterReadOnly(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	r.admin(t, "tester_user", "bug_tester")
+	id, _ := r.event(t, seed{})
+	c := r.as("tester_user")
+
+	if _, err := c.Attendees(t.Context(), connect.NewRequest(&queryv1.ClubEventServiceAttendeesRequest{EventId: id})); err != nil {
+		t.Errorf("attendees: %v", err)
+	}
+	_, err := c.ManualCheckIn(t.Context(), connect.NewRequest(&queryv1.ClubEventServiceManualCheckInRequest{EventId: id, Email: "ada@gatech.edu"}))
+	rpctest.Refused(t, "manual", err, connect.CodePermissionDenied, "Bug testers have read-only access. Ask an admin to make this change.")
+}
+
+func preview(t *testing.T, r *rig, as, qr string) (*queryv1.ClubEventServicePreviewCheckInResponse, error) {
+	t.Helper()
+	res, err := r.as(as).PreviewCheckIn(t.Context(), connect.NewRequest(&queryv1.ClubEventServicePreviewCheckInRequest{QrCode: qr}))
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg, nil
+}
+
+// The confirm screen names the event, and recording nothing is the point.
+func TestPreviewCheckInNamesTheEventAndRecordsNothing(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	r.user(t, "member_user")
+	id, qr := r.event(t, seed{title: "Kickoff", location: new("Klaus 1116")})
+
+	got, err := preview(t, r, "member_user", qr)
+	if err != nil || got.Id != id || got.Name != "Kickoff" || got.GetLocation() != "Klaus 1116" || got.StartsAt == nil {
+		t.Fatalf("got %v, %v", got, err)
+	}
+	if n := r.checkIns(t, id); n != 0 {
+		t.Errorf("%d check-ins written", n)
+	}
+	if b, _ := protojson.Marshal(got); strings.Contains(string(b), qr) {
+		t.Error("the preview carries the QR code")
+	}
+}
+
+func TestPreviewCheckInRefusesTheUnsignedAndTheUnknownCode(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	r.user(t, "member_user")
+	_, qr := r.event(t, seed{})
+
+	_, err := preview(t, r, "", qr)
+	rpctest.Refused(t, "anonymous", err, connect.CodeUnauthenticated, "Not authenticated")
+	_, err = preview(t, r, "member_user", "00000000-0000-4000-8000-000000000099")
+	rpctest.Refused(t, "unknown code", err, connect.CodeNotFound, "That QR is not for a club event.")
+	_, err = preview(t, r, "member_user", "not-a-uuid")
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("got %v, want invalid_argument", err)
+	}
+}
+
+// A bootcamp session's room is for enrolled members.
+func TestPreviewCheckInHidesABootcampSessionsRoom(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	r.user(t, "member_user")
+	_, qr := r.event(t, seed{week: new(3), term: new("Spring 2026"), location: new("Klaus 2447")})
+
+	got, err := preview(t, r, "member_user", qr)
+	if err != nil || got.Location != nil {
+		t.Errorf("got %v, %v", got, err)
+	}
 }

@@ -1,11 +1,22 @@
 "use client";
 
-import { venueFormat } from "@/lib/venue-time";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { useEffect, useRef, useState } from "react";
-import { useSession } from "next-auth/react";
-import { useSearchParams } from "next/navigation";
 import Image from "next/image";
+import { useSearchParams } from "next/navigation";
+import { errorText } from "@/lib/rpc/errors";
+import { venueFormat } from "@/lib/venue-time";
+import {
+  createConnectQueryKey,
+  useMutation,
+  useQuery,
+} from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Copy, Share } from "lucide-react";
+import { useSession } from "next-auth/react";
+
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { TeamService } from "@query/contract/gen/query/v1/team_pb";
 import {
   body,
   btnDanger,
@@ -22,19 +33,9 @@ import {
   sectionTitle,
   status,
 } from "@query/ui/classes";
+import { EmptyState } from "@query/ui/EmptyState";
 import { FormInput } from "@query/ui/FormInput";
 import { FormTextarea } from "@query/ui/FormTextarea";
-import { EmptyState } from "@query/ui/EmptyState";
-import {
-  useQuery,
-  useMutation,
-  createConnectQueryKey,
-} from "@connectrpc/connect-query";
-import { TeamService } from "@query/contract/gen/query/v1/team_pb";
-import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
-import { useQueryClient } from "@tanstack/react-query";
-import { errorText } from "@/lib/rpc/errors";
-import type { Timestamp } from "@bufbuild/protobuf/wkt";
 
 // First and last initial: a lone letter reads as a word once the avatars overlap.
 const initials = (name?: string | null) => {
@@ -343,12 +344,17 @@ export function TeamsTab({
                     className="rounded-full"
                   />
                 ) : (
-                  <div className="w-7 h-7 rounded-full bg-[var(--border-subtle)] flex items-center justify-center text-[12px] font-semibold text-[var(--text-secondary)]">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--border-subtle)] text-[12px] font-semibold text-[var(--text-secondary)]">
                     {initials(p.user?.name)}
                   </div>
                 )}
-                <span className="text-[15px] text-[var(--text-primary)]">
-                  {p.user?.name ?? "Unknown"}
+                <span className="min-w-0">
+                  <span className="block text-[15px] text-[var(--text-primary)]">
+                    {p.user?.name ?? "Unknown"}
+                  </span>
+                  {p.user?.school && (
+                    <span className={`block ${meta}`}>{p.user.school}</span>
+                  )}
                 </span>
                 {p.userId === myTeam.captainId && (
                   <span className={meta}>Captain</span>
@@ -410,7 +416,7 @@ export function TeamsTab({
             {isCaptain && (
               <label
                 htmlFor="team-closed"
-                className="flex min-h-11 cursor-pointer items-start gap-3 py-2.5 text-[15px] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
+                className="flex min-h-11 cursor-pointer items-start gap-3 py-2.5 text-[15px] text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
               >
                 <input
                   id="team-closed"
@@ -425,7 +431,7 @@ export function TeamsTab({
                       isOpen: !e.target.checked,
                     });
                   }}
-                  className="mt-0.5 h-5 w-5 min-h-0! min-w-0! shrink-0 cursor-pointer accent-[var(--accent)]"
+                  className="mt-0.5 h-5 min-h-0! w-5 min-w-0! shrink-0 cursor-pointer accent-[var(--accent)]"
                 />
                 <span>
                   Closed to new members
@@ -559,9 +565,9 @@ export function TeamsTab({
                       aria-pressed={maxMembers === n}
                       aria-label={`${n} members`}
                       onClick={() => setMaxMembers(n)}
-                      className={`w-11 h-11 rounded-[var(--radius-sm)] border text-[15px] tabular-nums transition-colors ${
+                      className={`h-11 w-11 rounded-[var(--radius-sm)] border text-[15px] tabular-nums transition-colors ${
                         maxMembers === n
-                          ? "border-accent bg-[var(--accent-dim)] text-[var(--text-primary)] font-semibold"
+                          ? "border-accent bg-[var(--accent-dim)] font-semibold text-[var(--text-primary)]"
                           : "border-[var(--border-medium)] text-[var(--text-muted)] hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]"
                       }`}
                     >
@@ -571,7 +577,7 @@ export function TeamsTab({
                 </div>
               </div>
 
-              <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-2">
+              <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:items-center">
                 <button
                   type="button"
                   onClick={() => {
@@ -594,7 +600,7 @@ export function TeamsTab({
                     setShowCreate(false);
                     setError("");
                   }}
-                  className="py-2.5 text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
+                  className="py-2.5 text-sm font-semibold text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
                 >
                   Cancel
                 </button>
@@ -605,11 +611,11 @@ export function TeamsTab({
       )}
 
       <section className={sectionRule}>
-        <div className="flex items-baseline justify-between gap-4 mb-4">
+        <div className="mb-4 flex items-baseline justify-between gap-4">
           <h3 className={sectionTitle}>
             {myTeam ? "Other teams" : "All teams"}
           </h3>
-          <span className="text-[13px] tabular-nums text-[var(--text-muted)]">
+          <span className="text-[13px] text-[var(--text-muted)] tabular-nums">
             {visibleTeams.length === otherTeams.length
               ? `${otherTeams.length} ${otherTeams.length === 1 ? "team" : "teams"}`
               : `${visibleTeams.length} of ${otherTeams.length} teams`}
@@ -649,7 +655,7 @@ export function TeamsTab({
           <p className={body}>No teams match.</p>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {visibleTeams.map((team) => {
             const isFull = team.currentMembers >= team.maxMembers;
             const canJoin =
@@ -666,8 +672,8 @@ export function TeamsTab({
               <article
                 key={team.id}
                 id={`team-${team.id}`}
-                className={`${object} p-5 flex flex-col gap-4 ${
-                  team.id === joinTarget ? "ring-2 ring-accent" : ""
+                className={`${object} flex flex-col gap-4 p-5 ${
+                  team.id === joinTarget ? "ring-accent ring-2" : ""
                 }`}
               >
                 <div className="min-w-0">
@@ -704,19 +710,19 @@ export function TeamsTab({
                             alt=""
                             width={28}
                             height={28}
-                            className="rounded-full border-2 border-[var(--bg-card)] relative z-10"
+                            className="relative z-10 rounded-full border-2 border-[var(--bg-card)]"
                           />
                         ) : (
                           <div
                             key={p.userId}
-                            className="w-7 h-7 rounded-full bg-[var(--border-subtle)] border-2 border-[var(--bg-card)] flex items-center justify-center text-[12px] font-semibold text-[var(--text-secondary)] relative z-10"
+                            className="relative z-10 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[var(--bg-card)] bg-[var(--border-subtle)] text-[12px] font-semibold text-[var(--text-secondary)]"
                           >
                             {initials(p.user?.name)}
                           </div>
                         ),
                       )}
                       {team.currentMembers > 5 && (
-                        <div className="w-7 h-7 rounded-full bg-[var(--border-subtle)] border-2 border-[var(--bg-card)] flex items-center justify-center text-[12px] font-semibold text-[var(--text-secondary)] relative z-10">
+                        <div className="relative z-10 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[var(--bg-card)] bg-[var(--border-subtle)] text-[12px] font-semibold text-[var(--text-secondary)]">
                           +{team.currentMembers - 5}
                         </div>
                       )}

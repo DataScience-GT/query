@@ -1,42 +1,42 @@
 "use client";
 
 import React, { useState } from "react";
-import { useLoginRedirect } from "@/lib/use-login-redirect";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useSession } from "next-auth/react";
-import { FormChipSelect, FormMultiChipSelect } from "@query/ui/FormChipSelect";
-import { FormInput } from "@query/ui/FormInput";
-import { FormTextarea } from "@query/ui/FormTextarea";
-import { StepProgress } from "@query/ui/StepProgress";
+import { DIETARY_OPTIONS } from "@/components/hackathon/constants";
 import {
-  StepContainer,
   FormErrorAlert,
   FormNavigation,
+  StepContainer,
 } from "@/components/hackathon/FormComponents";
-import { DIETARY_OPTIONS } from "@/components/hackathon/constants";
-import Link from "next/link";
-import { hackathonPathSegment } from "@/lib/hackathon-slug";
 import { LoadingScreen } from "@/components/portal/LoadingScreen";
+import { PageHeader } from "@/components/portal/page/PageHeader";
+import { hackathonPathSegment } from "@/lib/hackathon-slug";
+import { errorText } from "@/lib/rpc/errors";
+import { useLoginRedirect } from "@/lib/use-login-redirect";
 import {
-  body,
+  createConnectQueryKey,
+  useMutation,
+  useQuery,
+} from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
+import { useSession } from "next-auth/react";
+
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { JudgeService } from "@query/contract/gen/query/v1/judge_pb";
+import {
   btnPrimary,
   btnSecondary,
   fieldHint,
   meta,
   page,
-  pageDek,
-  pageTitle,
   textLink,
 } from "@query/ui/classes";
-import {
-  useQuery,
-  useMutation,
-  createConnectQueryKey,
-} from "@connectrpc/connect-query";
-import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
-import { JudgeService } from "@query/contract/gen/query/v1/judge_pb";
-import { useQueryClient } from "@tanstack/react-query";
-import { errorText } from "@/lib/rpc/errors";
+import { EmptyState } from "@query/ui/EmptyState";
+import { FormChipSelect, FormMultiChipSelect } from "@query/ui/FormChipSelect";
+import { FormInput } from "@query/ui/FormInput";
+import { FormTextarea } from "@query/ui/FormTextarea";
+import { StepProgress } from "@query/ui/StepProgress";
 
 const JUDGE_REGISTRATION_STEPS = [
   "Event",
@@ -96,8 +96,7 @@ export default function JudgeRegisterPage() {
   );
   const [hackathonId, setHackathonId] = useState(linkedHackathonId);
   // ?edit=1 reopens the form on the judge's saved application.
-  const editRequested =
-    searchParams.get("edit") === "1" && !!linkedHackathonId;
+  const editRequested = searchParams.get("edit") === "1" && !!linkedHackathonId;
   const { data: saved, isLoading: savedLoading } = useQuery(
     JudgeService.method.myApplication,
     { hackathonId: linkedHackathonId },
@@ -294,13 +293,13 @@ export default function JudgeRegisterPage() {
     return (
       <main className={page}>
         <div className="max-w-xl">
-          <h1 className={pageTitle}>Application received</h1>
           {/* judge.setActive sends the approval email on the transition. */}
-          <p className={pageDek}>
-            An organizer will review it. You&apos;ll get an email once
-            you&apos;re approved.
-          </p>
-          <Link href="/judge" className={`mt-8 ${btnPrimary}`}>
+          <PageHeader
+            kicker="Application received"
+            title="Judge registration"
+            dek="An organizer will review it. You'll get an email once you're approved."
+          />
+          <Link href="/judge" className={`${btnPrimary} min-h-11`}>
             See your application
           </Link>
         </div>
@@ -314,27 +313,30 @@ export default function JudgeRegisterPage() {
     return (
       <main className={page}>
         <div className="max-w-xl">
-          <h1 className={pageTitle}>
-            {application
-              ? application.approved
-                ? `You're judging ${selectedHackathon.name}`
-                : "Application received"
-              : `You're registered for ${selectedHackathon.name}`}
-          </h1>
-          <p className={pageDek}>
-            {application
-              ? application.approved
-                ? "An organizer approved your application. Open your edition on judging day."
-                : `An organizer will review your application to judge ${selectedHackathon.name}. You'll get an email once you're approved.`
-              : "People registered as participants can't judge the same event."}
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
+          <PageHeader
+            kicker={
+              application
+                ? application.approved
+                  ? `You're judging ${selectedHackathon.name}`
+                  : "Application received"
+                : `You're registered for ${selectedHackathon.name}`
+            }
+            title="Judge registration"
+            dek={
+              application
+                ? application.approved
+                  ? "An organizer approved your application. On judging day, open the hackathon from your judging page."
+                  : `An organizer will review your application to judge ${selectedHackathon.name}. You'll get an email once you're approved.`
+                : "People registered as participants can't judge the same event."
+            }
+          />
+          <div className="flex flex-wrap gap-3">
             {application ? (
-              <Link href="/judge" className={btnPrimary}>
+              <Link href="/judge" className={`${btnPrimary} min-h-11`}>
                 See your application
               </Link>
             ) : (
-              <Link href="/hackathons" className={btnSecondary}>
+              <Link href="/hackathons" className={`${btnSecondary} min-h-11`}>
                 Back to hackathons
               </Link>
             )}
@@ -344,7 +346,7 @@ export default function JudgeRegisterPage() {
                 setHackathonId("");
                 setStep(0);
               }}
-              className={btnSecondary}
+              className={`${btnSecondary} min-h-11`}
             >
               Choose another event
             </button>
@@ -356,55 +358,64 @@ export default function JudgeRegisterPage() {
 
   return (
     <main className={page}>
-      <Link
-        href="/hackathons"
-        className="text-[13px] text-[var(--text-subtle)] hover:text-[var(--text-primary)] transition-colors"
-      >
-        ← All hackathons
-      </Link>
+      <PageHeader
+        back={{ href: "/judge", label: "Judging" }}
+        kicker={editing ? "Edit your application" : undefined}
+        title="Judge registration"
+        dek={
+          editing ? (
+            "Update your answers. Your approval status does not change."
+          ) : (
+            <>
+              Pick a hackathon, tell us about yourself, and choose a track.
+              Takes about five minutes.
+              {volunteerEdition && (
+                <>
+                  {" "}
+                  Want to run the weekend instead?{" "}
+                  <Link
+                    href={`/hackathons/${hackathonPathSegment(volunteerEdition.name, volunteerEdition.id)}/volunteer`}
+                    className={textLink}
+                  >
+                    Apply to volunteer
+                  </Link>
+                  .
+                </>
+              )}
+            </>
+          )
+        }
+      />
 
-      <header className="mt-6">
-        <h1 className={pageTitle}>
-          {editing ? "Edit your application" : "Apply to judge"}
-        </h1>
-        <p className={pageDek}>
-          {editing
-            ? "Update your answers. Your approval status does not change."
-            : "Pick an event, tell us about yourself, and choose a track. Takes about five minutes."}
-        </p>
-        {volunteerEdition && !editing && (
-          <p className={`mt-2 ${body}`}>
-            Want to run the weekend instead of judging?{" "}
-            <Link
-              href={`/hackathons/${hackathonPathSegment(volunteerEdition.name, volunteerEdition.id)}/volunteer`}
-              className={textLink}
-            >
-              Apply to volunteer
-            </Link>
-            .
-          </p>
-        )}
-      </header>
-
-      <div className="mt-10 max-w-3xl border-t border-[var(--border-subtle)] pt-6">
+      <div className="max-w-3xl border-t border-[var(--border-subtle)] pt-6">
         <StepProgress steps={JUDGE_REGISTRATION_STEPS} current={step} />
 
         {step === 0 && (
           <StepContainer title="Which event will you judge?">
             {activeHackathons.length === 0 ? (
-              <p className={body}>
-                No hackathons are taking judge applications right now. Check
-                back closer to the next event.
-              </p>
+              <EmptyState
+                title="No hackathon is taking judges yet"
+                action={
+                  <Link
+                    href="/hackathons"
+                    className={`${btnSecondary} min-h-11`}
+                  >
+                    See hackathons
+                  </Link>
+                }
+              >
+                Judge applications open before each event. Check back closer to
+                the next one.
+              </EmptyState>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {activeHackathons.map((h) => (
                   <button
                     key={h.id}
                     type="button"
                     aria-pressed={hackathonId === h.id}
                     onClick={() => setHackathonId(h.id)}
-                    className={`rounded-[var(--radius-md)] border text-left p-5 min-h-11 transition-colors ${
+                    className={`min-h-11 rounded-[var(--radius-md)] border p-5 text-left transition-colors ${
                       hackathonId === h.id
                         ? "border-accent bg-[var(--accent-dim)]"
                         : "border-[var(--border-subtle)] bg-[var(--bg-card)] hover:border-[var(--border-hover)]"
@@ -414,7 +425,7 @@ export default function JudgeRegisterPage() {
                       {h.name}
                     </span>
                     {h.description && (
-                      <span className={`mt-1 block line-clamp-2 ${meta}`}>
+                      <span className={`mt-1 line-clamp-2 block ${meta}`}>
                         {h.description}
                       </span>
                     )}
@@ -427,7 +438,7 @@ export default function JudgeRegisterPage() {
 
         {step === 1 && (
           <StepContainer title="About you">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <FormInput
                 label="Full name"
                 required
@@ -446,7 +457,7 @@ export default function JudgeRegisterPage() {
                 placeholder="jane@example.com"
               />
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <FormInput
                 label="Company or organization"
                 value={company}
@@ -460,7 +471,7 @@ export default function JudgeRegisterPage() {
                 placeholder="Senior Software Engineer"
               />
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <FormInput
                 label="Phone"
                 value={phone}
@@ -479,7 +490,7 @@ export default function JudgeRegisterPage() {
 
         {step === 2 && (
           <StepContainer title="Experience">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <FormInput
                 label="LinkedIn URL"
                 type="url"

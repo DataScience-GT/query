@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import * as React from "react";
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AttendeesTab } from "../AttendeesTab";
@@ -23,7 +23,9 @@ vi.mock("@/lib/use-portal-context", () => ({
   useReadOnly: () => false,
 }));
 vi.mock("@/lib/use-is-client", () => ({ useIsClient: () => false }));
-vi.mock("../RegistrationControls", () => ({ RegistrationControls: () => null }));
+vi.mock("../RegistrationControls", () => ({
+  RegistrationControls: () => null,
+}));
 vi.mock("../AcceptanceWaves", () => ({ AcceptanceWaves: () => null }));
 vi.mock("../AttendeeStats", () => ({ AttendeeStats: () => null }));
 vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
@@ -67,17 +69,22 @@ const applicant = (over: Record<string, unknown> = {}) => ({
   registrationStatus: "pending",
   registeredAt: at("2026-11-01T12:00:00.000Z"),
   dietaryRestrictions: [],
+  teamName: "",
   ...over,
 });
 
 let root: ReturnType<typeof createRoot> | undefined;
-const mount = () => {
+const mount = (editionStatus = "open") => {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
   act(() => {
     root?.render(
-      <AttendeesTab hackathonId="h1" hackathonName="Test" status="open" />,
+      <AttendeesTab
+        hackathonId="h1"
+        hackathonName="Test"
+        status={editionStatus}
+      />,
     );
   });
   return host;
@@ -92,11 +99,11 @@ afterEach(() => {
 // query names the view it means.
 const cards = (host: HTMLElement) =>
   Array.from(host.querySelectorAll<HTMLElement>("ul > li")).filter((li) =>
-    li.querySelector('button[aria-expanded]'),
+    li.querySelector("button[aria-expanded]"),
   );
 const rows = (host: HTMLElement) =>
   Array.from(host.querySelectorAll<HTMLElement>("table tbody > tr")).filter(
-    (tr) => tr.querySelector('button[aria-expanded]'),
+    (tr) => tr.querySelector("button[aria-expanded]"),
   );
 const expandInTable = (host: HTMLElement) =>
   act(() =>
@@ -130,10 +137,35 @@ describe("AttendeesTab expanded details", () => {
     ];
     const host = mount();
     expandInTable(host);
-    const text = host.querySelector("table tbody tr:nth-child(2)")?.textContent ?? "";
+    const text =
+      host.querySelector("table tbody tr:nth-child(2)")?.textContent ?? "";
     expect(text).toContain("Georgia Tech");
     expect(text).not.toContain("Georgia Tech ·");
     expect(text).toContain("20 years old · Not specified");
+  });
+});
+
+describe("AttendeesTab team", () => {
+  it("names the team under the applicant on the row and the card, and in the details", () => {
+    state.attendees = [applicant({ teamName: "Gradient Gang" })];
+    const host = mount();
+    expect(rows(host)[0]?.querySelectorAll("td")[2]?.textContent).toContain(
+      "Team: Gradient Gang",
+    );
+    expect(cards(host)[0]?.textContent).toContain("Team: Gradient Gang");
+    expandInTable(host);
+    const details = host.querySelector("table tbody tr:nth-child(2)");
+    expect(details?.textContent).toContain("TeamGradient Gang");
+  });
+
+  it("shows nothing about a team when there is none", () => {
+    state.attendees = [applicant()];
+    const host = mount();
+    expect(rows(host)[0]?.textContent).not.toContain("Team");
+    expect(cards(host)[0]?.textContent).not.toContain("Team");
+    expandInTable(host);
+    const details = host.querySelector("table tbody tr:nth-child(2)");
+    expect(details?.textContent).not.toContain("Team");
   });
 });
 
@@ -143,7 +175,7 @@ describe("AttendeesTab placeholders", () => {
     const host = mount();
     const cells = rows(host)[0]?.querySelectorAll("td");
     // School and major: one dash each.
-    expect(cells?.[5]?.textContent).toBe("——");
+    expect(cells?.[3]?.textContent).toBe("——");
     const card = cards(host)[0]?.textContent ?? "";
     expect(card).not.toContain("—");
     expect(card).not.toContain("N/A");
@@ -180,10 +212,130 @@ describe("AttendeesTab actions", () => {
     state.attendees = [applicant(over)];
     const host = mount();
     const tableRow = rows(host)[0];
-    const table = actionLabels(tableRow?.querySelector("td:last-child") as HTMLElement);
+    const table = actionLabels(
+      tableRow?.querySelector("td:last-child") as HTMLElement,
+    );
     const card = actionLabels(cards(host)[0] as HTMLElement);
     expect(table.length).toBeGreaterThan(0);
     expect(card).toEqual(table);
+  });
+});
+
+describe("AttendeesTab row actions", () => {
+  const actionCell = (host: HTMLElement) =>
+    rows(host)[0]?.querySelector("td:last-child") as HTMLElement;
+  const buttonsOutsideMenu = (cell: HTMLElement) =>
+    Array.from(cell.querySelectorAll("button")).filter(
+      (b) =>
+        b.getAttribute("role") !== "menuitem" &&
+        !b.hasAttribute("popovertarget"),
+    );
+  const menuLabels = (cell: HTMLElement) =>
+    Array.from(cell.querySelectorAll('[role="menuitem"]')).map((b) =>
+      b.textContent?.trim(),
+    );
+
+  it("gives a row under review one next step and puts the rest in a menu", () => {
+    state.attendees = [applicant()];
+    const cell = actionCell(mount());
+    expect(buttonsOutsideMenu(cell).map((b) => b.textContent?.trim())).toEqual([
+      "Accept and email",
+    ]);
+    expect(cell.querySelector("button[popovertarget]")?.textContent).toContain(
+      "More",
+    );
+    expect(menuLabels(cell)).toEqual([
+      "Accept without email",
+      "Mark as waitlisted",
+      "Mark as not accepted",
+    ]);
+  });
+
+  it("asks an accepted row to email first, then to check in once the edition is live", () => {
+    state.attendees = [applicant({ registrationStatus: "approved" })];
+    expect(
+      buttonsOutsideMenu(actionCell(mount("in_progress"))).map((b) =>
+        b.textContent?.trim(),
+      ),
+    ).toEqual(["Email acceptance"]);
+    act(() => root?.unmount());
+    document.body.innerHTML = "";
+
+    state.attendees = [
+      applicant({
+        registrationStatus: "approved",
+        acceptanceEmailSentAt: at("2026-11-02T12:00:00.000Z"),
+      }),
+    ];
+    expect(
+      buttonsOutsideMenu(actionCell(mount("in_progress"))).map((b) =>
+        b.textContent?.trim(),
+      ),
+    ).toEqual(["Check in"]);
+  });
+
+  it("keeps Check in in the menu until the edition is live", () => {
+    state.attendees = [
+      applicant({
+        registrationStatus: "approved",
+        acceptanceEmailSentAt: at("2026-11-02T12:00:00.000Z"),
+      }),
+    ];
+    const cell = actionCell(mount("open"));
+    expect(buttonsOutsideMenu(cell)).toEqual([]);
+    expect(menuLabels(cell)).toContain("Check in");
+  });
+
+  it("marks the undoing menu items as dangerous", () => {
+    state.attendees = [
+      applicant({
+        registrationStatus: "approved",
+        acceptanceEmailSentAt: at("2026-11-02T12:00:00.000Z"),
+      }),
+    ];
+    const cell = actionCell(mount());
+    const dangerous = Array.from(cell.querySelectorAll('[role="menuitem"]'))
+      .filter((b) => b.className.includes("text-[var(--danger)]"))
+      .map((b) => b.textContent?.trim());
+    expect(dangerous).toEqual(["Revoke acceptance", "Mark as not accepted"]);
+  });
+
+  it("does not repeat the row's actions in the expanded application", () => {
+    state.attendees = [applicant()];
+    const host = mount();
+    expandInTable(host);
+    const details = host.querySelector("table tbody tr:nth-child(2)");
+    expect(details?.textContent).not.toContain("Decision");
+    expect(details?.querySelectorAll("button").length).toBe(0);
+  });
+
+  it("offers a not-accepted row a second look rather than a second no", () => {
+    state.attendees = [applicant({ registrationStatus: "rejected" })];
+    const cell = actionCell(mount());
+    expect(buttonsOutsideMenu(cell).map((b) => b.textContent?.trim())).toEqual([
+      "Reconsider",
+    ]);
+    expect(menuLabels(cell)).not.toContain("Mark as not accepted");
+  });
+
+  it("keeps every menu id unique, though the card and the table are both in the page", () => {
+    state.attendees = [applicant()];
+    const host = mount();
+    const ids = Array.from(host.querySelectorAll("[popover]")).map((m) => m.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.length).toBe(2);
+  });
+
+  it("shows the badge's words in the status column", () => {
+    state.attendees = [
+      applicant(),
+      applicant({ id: "p2", registrationStatus: "rejected" }),
+    ];
+    const host = mount();
+    const status = (i: number) =>
+      rows(host)[i]?.querySelectorAll("td")[4]?.textContent;
+    expect(status(0)).toContain("Under review");
+    expect(status(1)).toContain("Not accepted");
   });
 });
 
@@ -289,8 +441,7 @@ describe("AttendeesTab avatars", () => {
         user: {
           name: "RelativeCsrf",
           email: "r@example.com",
-          image:
-            "/judge/activate/00000000-0000-0000-0000-000000000001?sig=abc",
+          image: "/judge/activate/00000000-0000-0000-0000-000000000001?sig=abc",
         },
       }),
     ];
@@ -306,7 +457,8 @@ describe("AttendeesTab avatars", () => {
   });
 
   it("keeps uploaded raster data URIs inline", () => {
-    const dataUri = "data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=";
+    const dataUri =
+      "data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=";
     state.attendees = [
       applicant({
         user: { name: "Ada", email: "ada@example.com", image: dataUri },

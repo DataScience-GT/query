@@ -2,13 +2,29 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useSession } from "next-auth/react";
-import { LoadingScreen } from "@/components/portal/LoadingScreen";
-import { Alert } from "@query/ui/Alert";
+import { PageHeader } from "@/components/portal/page/PageHeader";
+import { PageLoading } from "@/components/portal/page/PageLoading";
 import {
-  SubteamApplicationChip,
   shortDate,
+  SubteamApplicationChip,
 } from "@/components/portal/subteams/chips";
+import { errorText as errorMessage } from "@/lib/rpc/errors";
+import { useLoginRedirect } from "@/lib/use-login-redirect";
+import {
+  createConnectQueryKey,
+  useMutation,
+  useQuery,
+} from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
+import { useSession } from "next-auth/react";
+
+import type {
+  SubteamServiceListResponse,
+  SubteamServiceMyApplicationsResponse,
+} from "@query/contract/gen/query/v1/subteam_pb";
+import { MemberService } from "@query/contract/gen/query/v1/member_pb";
+import { SubteamService } from "@query/contract/gen/query/v1/subteam_pb";
+import { Alert } from "@query/ui/Alert";
 import {
   body,
   btnDanger,
@@ -20,31 +36,17 @@ import {
   meta,
   object,
   page,
-  pageDek,
-  pageTitle,
   sectionTitle,
+  textLink,
 } from "@query/ui/classes";
-import { useLoginRedirect } from "@/lib/use-login-redirect";
-import { errorText as errorMessage } from "@/lib/rpc/errors";
-import {
-  useMutation,
-  useQuery,
-  createConnectQueryKey,
-} from "@connectrpc/connect-query";
-import { SubteamService } from "@query/contract/gen/query/v1/subteam_pb";
-import { MemberService } from "@query/contract/gen/query/v1/member_pb";
-import { useQueryClient } from "@tanstack/react-query";
-import type {
-  SubteamServiceListResponse,
-  SubteamServiceMyApplicationsResponse,
-} from "@query/contract/gen/query/v1/subteam_pb";
+import { EmptyState } from "@query/ui/EmptyState";
 
 type OpenSubteam = SubteamServiceListResponse["items"][number];
 type MyApplication = SubteamServiceMyApplicationsResponse["items"][number];
 
 const errorText = "text-sm text-[var(--danger)]";
 const quietAction =
-  "text-sm font-semibold text-[var(--text-subtle)] transition-colors hover:text-[var(--text-primary)] disabled:opacity-50";
+  "inline-flex min-h-11 items-center text-sm font-semibold text-[var(--text-subtle)] transition-colors hover:text-[var(--text-primary)] disabled:opacity-50";
 const inlineLink =
   "font-semibold text-[var(--text-primary)] underline decoration-accent underline-offset-4 hover:decoration-[var(--text-primary)]";
 const listRow = "border-b border-[var(--border-subtle)] py-5";
@@ -159,7 +161,7 @@ function ApplyForm({
         <button
           type="submit"
           disabled={join.isPending || missing}
-          className={btnPrimary}
+          className={`min-h-11 ${btnPrimary}`}
         >
           {join.isPending ? "Sending…" : "Send application"}
         </button>
@@ -169,7 +171,7 @@ function ApplyForm({
             join.reset();
             onDone();
           }}
-          className={btnSecondary}
+          className={`min-h-11 ${btnSecondary}`}
         >
           Cancel
         </button>
@@ -213,7 +215,7 @@ function SubteamCard({
             <button
               type="button"
               onClick={() => setWriting(true)}
-              className={`${btnSecondary} shrink-0`}
+              className={`min-h-11 ${btnSecondary} shrink-0`}
             >
               Apply
             </button>
@@ -310,14 +312,14 @@ function ApplicationRow({ application }: { application: MyApplication }) {
                   withdraw.mutate({ applicationId: application.id });
                   setConfirm(false);
                 }}
-                className={btnDanger}
+                className={`min-h-11 ${btnDanger}`}
               >
                 Withdraw
               </button>
               <button
                 type="button"
                 onClick={() => setConfirm(false)}
-                className={btnSecondary}
+                className={`min-h-11 ${btnSecondary}`}
               >
                 Cancel
               </button>
@@ -357,7 +359,7 @@ export default function SubteamsPage() {
   });
 
   if (status === "loading" || open.isPending || mine.isPending) {
-    return <LoadingScreen />;
+    return <PageLoading />;
   }
 
   const subteams = open.data?.items ?? [];
@@ -366,31 +368,21 @@ export default function SubteamsPage() {
   const loadError = open.error ?? mine.error;
 
   return (
-    <div className={page}>
-      <Link
-        href="/dashboard"
-        className="text-[13px] text-[var(--text-subtle)] transition-colors hover:text-[var(--text-primary)]"
-      >
-        ← Dashboard
-      </Link>
-
-      <header className="mt-6">
-        <h1 className={pageTitle}>Subteams</h1>
-        <p className={pageDek}>
-          The groups that run the club. Pick one you want to help with and tell
-          us a little about yourself.
-        </p>
-      </header>
+    <main className={page}>
+      <PageHeader
+        title="Subteams"
+        dek="The groups that run the club. Pick one you want to help with and tell us a little about yourself."
+      />
 
       {loadError && (
-        <div className="mt-6 flex flex-wrap items-center gap-3">
+        <div className="mb-6 flex flex-wrap items-center gap-3">
           <Alert size={14}>{errorMessage(loadError)}</Alert>
           <button
             type="button"
             onClick={() => {
               void Promise.all([open.refetch(), mine.refetch()]);
             }}
-            className={btnSecondary}
+            className={`min-h-11 ${btnSecondary}`}
           >
             Retry
           </button>
@@ -398,15 +390,18 @@ export default function SubteamsPage() {
       )}
 
       {!canApply && memberStatus.isSuccess && (
-        <p className={`${meta} mt-6`}>
-          Applying needs an active membership.{" "}
-          <Link href="/dashboard" className={inlineLink}>
+        <p className={`${meta} mb-6 flex flex-wrap items-center gap-x-1.5`}>
+          Applying needs an active membership.
+          <Link
+            href="/club#membership"
+            className={`${inlineLink} inline-flex min-h-11 items-center`}
+          >
             Become a member
           </Link>
         </p>
       )}
 
-      <section className="mt-10">
+      <section>
         <h2 className={sectionTitle}>Taking applications</h2>
         {subteams.length > 0 ? (
           <ul className="mt-5 space-y-4">
@@ -419,10 +414,23 @@ export default function SubteamsPage() {
             ))}
           </ul>
         ) : (
-          <p className={`${body} mt-3 max-w-xl`}>
-            No subteams are taking applications right now. Check back at the
-            start of the semester, when most of them open.
-          </p>
+          <EmptyState
+            className="mt-3 max-w-xl"
+            title="No subteams are taking applications right now"
+            action={
+              <span className="flex flex-wrap gap-x-6 gap-y-1">
+                <Link href="/initiatives" className={`${textLink} min-h-11`}>
+                  Browse club projects
+                </Link>
+                <Link href="/club#upcoming" className={`${textLink} min-h-11`}>
+                  Upcoming meetings
+                </Link>
+              </span>
+            }
+          >
+            Most subteams open at the start of a semester. Until then, join a
+            club project or come to a meeting and ask what is being planned.
+          </EmptyState>
         )}
       </section>
 
@@ -436,6 +444,6 @@ export default function SubteamsPage() {
           </ul>
         </section>
       )}
-    </div>
+    </main>
   );
 }

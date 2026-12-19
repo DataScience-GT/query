@@ -1,17 +1,25 @@
 "use client";
 
-import { venueFormat } from "@/lib/venue-time";
 import Link from "next/link";
 import {
-  READ_ONLY_TITLE,
-  usePortalContext,
-  useReadOnly,
-} from "@/lib/use-portal-context";
+  editionDates,
+  editionStatus,
+} from "@/components/admin/hackathons/constants";
+import { adminHackathonPath } from "@/lib/hackathon-slug";
+import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
+import {
+  createConnectQueryKey,
+  useMutation,
+  useQuery,
+} from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Eye, EyeOff } from "lucide-react";
+
+import type { HackathonServiceHackathon } from "@query/contract/gen/query/v1/hackathon_pb";
+import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
 import {
   body,
-  btnDanger,
-  btnPrimary,
   btnSecondary,
   itemTitle,
   label,
@@ -23,18 +31,6 @@ import {
 } from "@query/ui/classes";
 import { EmptyState } from "@query/ui/EmptyState";
 import { Skeleton } from "@query/ui/Skeleton";
-import { adminHackathonPath } from "@/lib/hackathon-slug";
-import { STATUS_PILL } from "@/components/admin/hackathons/constants";
-import {
-  useQuery,
-  useMutation,
-  createConnectQueryKey,
-} from "@connectrpc/connect-query";
-import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
-import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
-import type { HackathonServiceHackathon } from "@query/contract/gen/query/v1/hackathon_pb";
-import { errorText } from "@/lib/rpc/errors";
-import { useQueryClient } from "@tanstack/react-query";
 
 export function HackathonCard({
   hackathon,
@@ -47,11 +43,8 @@ export function HackathonCard({
 }) {
   const queryClient = useQueryClient();
   const readOnly = useReadOnly();
-  const { data: portalContext } = usePortalContext();
-  // hackathon.delete is super-admin only; other staff would only meet the refusal.
-  const canDelete = portalContext?.role === "super_admin";
   const dashboardPath = adminHackathonPath(hackathon.name, hackathon.id);
-  const pill = STATUS_PILL[hackathon.status] ?? STATUS_PILL.draft;
+  const pill = editionStatus(hackathon.status);
   const announced = hackathon.status === "announced";
   const seatsFilled =
     !announced && hackathon.maxParticipants
@@ -78,20 +71,6 @@ export function HackathonCard({
       });
       onStatusChange(hackathon.status);
     },
-  });
-
-  const deleteMutation = useMutation(HackathonService.method.delete, {
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: createConnectQueryKey({
-          schema: HackathonService.method.listAll,
-          cardinality: undefined,
-        }),
-      });
-    },
-    // A mistyped name and a blocking paid-membership reference both come back
-    // here. Silently doing nothing would read as "deleted".
-    onError: (error) => window.alert(errorText(error)),
   });
 
   return (
@@ -122,9 +101,9 @@ export function HackathonCard({
             </div>
             <div className="min-w-0 sm:border-l sm:border-[var(--border-subtle)] sm:pl-8">
               <dt className={label}>Dates</dt>
-              <dd className="mt-1 text-[15px] tabular-nums text-[var(--text-primary)]">
-                {hackathon.startDate && venueFormat(hackathon.startDate)} –{" "}
-                {hackathon.endDate && venueFormat(hackathon.endDate)}
+              <dd className="mt-1 text-[15px] text-[var(--text-primary)] tabular-nums">
+                {editionDates(hackathon.startDate, hackathon.endDate) ||
+                  "No dates"}
               </dd>
             </div>
             <div className="min-w-0 sm:border-l sm:border-[var(--border-subtle)] sm:pl-8">
@@ -135,7 +114,7 @@ export function HackathonCard({
                 {announced && interestCount === undefined ? (
                   <Skeleton className="h-7 w-36" />
                 ) : (
-                  <span className="font-[family-name:var(--font-display)] text-[22px] font-semibold leading-tight tabular-nums text-[var(--text-primary)]">
+                  <span className="font-[family-name:var(--font-display)] text-[22px] leading-tight font-semibold text-[var(--text-primary)] tabular-nums">
                     {announced
                       ? `${interestCount?.value} interested`
                       : `${hackathon.currentParticipants}${
@@ -154,13 +133,13 @@ export function HackathonCard({
             </div>
           </dl>
 
-          {seatsFilled !== null && (
+          {/* A sliver at 2% reads as a rendering fault, so the bar waits until
+              there is something to show; the count above says the rest. */}
+          {seatsFilled !== null && seatsFilled >= 10 && (
             <div className="mt-5 h-1 w-full overflow-hidden rounded-full bg-[var(--bg-secondary)]">
               <div
-                className="h-full bg-accent transition-[width] duration-500"
-                style={{
-                  width: `${seatsFilled === 0 ? 0 : Math.min(100, Math.max(4, seatsFilled))}%`,
-                }}
+                className="bg-accent h-full transition-[width] duration-500"
+                style={{ width: `${Math.min(100, seatsFilled)}%` }}
               />
             </div>
           )}
@@ -169,7 +148,7 @@ export function HackathonCard({
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h4 className={itemTitle}>Schedule</h4>
               {events && events.items.length > 0 && (
-                <Link href={`${dashboardPath}#events`} className={textLink}>
+                <Link href={`${dashboardPath}#schedule`} className={textLink}>
                   Manage schedule ({events.items.length})
                 </Link>
               )}
@@ -181,13 +160,12 @@ export function HackathonCard({
               <EmptyState
                 className="mt-2"
                 action={
-                  <Link href={`${dashboardPath}#events`} className={textLink}>
+                  <Link href={`${dashboardPath}#schedule`} className={textLink}>
                     Add the first event
                   </Link>
                 }
               >
                 No schedule yet. Workshops and meals for this edition go here.
-                Club meetings stay on Club hub.
               </EmptyState>
             ) : (
               <ul className="mt-2 grid grid-cols-1 md:grid-cols-2 md:gap-x-8">
@@ -205,7 +183,7 @@ export function HackathonCard({
                       </span>
                       {event.location ? ` · ${event.location}` : ""}
                     </p>
-                    <p className="mt-1 text-[13px] tabular-nums text-[var(--text-muted)]">
+                    <p className="mt-1 text-[13px] text-[var(--text-muted)] tabular-nums">
                       {event.attendeeCount || 0} checked in ·{" "}
                       {hackathon.currentParticipants > 0
                         ? Math.round(
@@ -221,7 +199,7 @@ export function HackathonCard({
                 {events.items.length > 4 && (
                   <li className="pt-3 md:col-span-2">
                     <Link
-                      href={`${dashboardPath}#events`}
+                      href={`${dashboardPath}#schedule`}
                       className="text-[13px] text-[var(--text-subtle)] transition-colors hover:text-[var(--text-primary)]"
                     >
                       {events.items.length - 4} more{" "}
@@ -236,7 +214,7 @@ export function HackathonCard({
         </div>
 
         <div className="flex flex-col-reverse gap-6 border-t border-[var(--border-subtle)] pt-6 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          {/* Left group: Visibility, with Delete kept away from the primary action */}
+          {/* Delete lives in Edit, at the bottom, where a stray tap does not reach it. */}
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
@@ -271,29 +249,6 @@ export function HackathonCard({
               )}
               {hackathon.isPublic ? "Public" : "Hidden"}
             </button>
-            {canDelete && (
-              <button
-                type="button"
-                onClick={() => {
-                  // Typing the name, not clicking OK. Deleting an edition takes
-                  // every participant, team, project and judge vote with it, and
-                  // a confirm() dialog is one stray Enter key away from doing it.
-                  const typed = window.prompt(
-                    `This deletes "${hackathon.name}" and every participant, team, project and vote attached to it. This cannot be undone.\n\nType the hackathon's name to confirm:`,
-                  );
-                  if (typed === null) return;
-                  deleteMutation.mutate({
-                    hackathonId: hackathon.id,
-                    confirmName: typed,
-                  });
-                }}
-                disabled={readOnly || deleteMutation.isPending}
-                title={readOnly ? READ_ONLY_TITLE : undefined}
-                className={btnDanger}
-              >
-                {deleteMutation.isPending ? "Deleting…" : "Delete"}
-              </button>
-            )}
             {!hackathon.isPublic && (
               <p className="basis-full text-[13px] text-[var(--warning)]">
                 Hidden. Judges can&apos;t find it at /judge/register, and it
@@ -316,13 +271,13 @@ export function HackathonCard({
               href={`/admin/judging/${hackathon.id}`}
               className={btnSecondary}
             >
-              Judging
+              Open judging
             </Link>
             <Link
               href={dashboardPath}
-              className={`col-span-2 order-first sm:order-none ${btnPrimary}`}
+              className={`order-first col-span-2 sm:order-none ${btnSecondary}`}
             >
-              Open dashboard
+              Open edition
             </Link>
           </div>
         </div>

@@ -1,390 +1,193 @@
 "use client";
 
-import { venueFormat } from "@/lib/venue-time";
-import { toDate } from "@/lib/rpc/time";
 import type { DateLike } from "@/lib/rpc/time";
-import { useEffect, useState } from "react";
-import { loginHref } from "@/lib/safe-callback";
-import Image from "next/image";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { LoadingScreen } from "@/components/portal/LoadingScreen";
-import { MemberPassCard } from "@/components/portal/MemberPassCard";
-import { useEventCheckIn } from "@/components/portal/EventCheckIn";
-import { useSession } from "next-auth/react";
-import { QrCode } from "lucide-react";
-import {
-  body,
-  btnPrimary,
-  itemTitle,
-  label,
-  mastRule,
-  meta,
-  page,
-  pageDek,
-  pageTitle,
-  sectionTitle,
-  status as statusText,
-  tab as tabClass,
-  tabList,
-  textLink,
-} from "@query/ui/classes";
-import { EmptyState } from "@query/ui/EmptyState";
+import { useState, useSyncExternalStore } from "react";
+import { PageHeader } from "@/components/portal/page/PageHeader";
+import { PageLoading } from "@/components/portal/page/PageLoading";
+import { toDate } from "@/lib/rpc/time";
+import { useLoginRedirect } from "@/lib/use-login-redirect";
 import { useQuery } from "@connectrpc/connect-query";
-import { UserService } from "@query/contract/gen/query/v1/user_pb";
-import { MemberService } from "@query/contract/gen/query/v1/member_pb";
+import { useSession } from "next-auth/react";
+
+import { BootcampService } from "@query/contract/gen/query/v1/bootcamp_pb";
 import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
+import { InitiativeService } from "@query/contract/gen/query/v1/initiative_pb";
+import { MemberService } from "@query/contract/gen/query/v1/member_pb";
+import { SubteamService } from "@query/contract/gen/query/v1/subteam_pb";
+import { page } from "@query/ui/classes";
 
-type Tab = "general" | "history" | "status";
+import type { Occurrence } from "./EventPanels";
+import { CheckInPanel } from "./CheckInPanel";
+import { RecentCheckInsPanel, UpcomingPanel, UpNextPanel } from "./EventPanels";
+import { MembershipPanel } from "./MembershipPanel";
+import { YourClubPanel } from "./YourClubPanel";
 
-const eventWhen = (date?: DateLike) =>
-  date
-    ? venueFormat(date, {
-        weekday: "short",
-        month: "short",
-        day: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-      })
-    : "";
+const UPCOMING_LIMIT = 5;
 
-const eventTime = (event: { eventDate?: DateLike }) =>
-  event.eventDate ? toDate(event.eventDate).getTime() : 0;
+const time = (date?: DateLike) => (date ? toDate(date).getTime() : 0);
 
-const statusRow =
-  "grid grid-cols-1 gap-1 border-b border-[var(--border-subtle)] py-3.5 sm:grid-cols-[200px_1fr] sm:gap-6";
+// The location hash is an external store: reading it this way keeps the first
+// render the same on server and client, and picks up /club#membership however
+// the person arrived (typed, a link from another page, or back/forward).
+const subscribeToHash = (onChange: () => void) => {
+  window.addEventListener("hashchange", onChange);
+  return () => window.removeEventListener("hashchange", onChange);
+};
+const hashIsMembership = () => window.location.hash === "#membership";
+const neverMembership = () => false;
 
+/**
+ * The Club page, for everyone signed in: attending a meeting needs no
+ * membership. A member reads top to bottom: what is next, how to check in,
+ * membership, your place in the club, what is coming, and what you attended.
+ * Somebody who is not a member gets the door job and what is happening first
+ * and the membership pitch after, so selling never sits between them and the
+ * scanner. Hackathons are a separate system and appear nowhere here.
+ */
 export default function ClubPage() {
   const { data: session, status } = useSession();
-  const router = useRouter();
-  const checkIn = useEventCheckIn();
+  useLoginRedirect(status);
+  const enabled = !!session;
 
-  const { data: userData } = useQuery(UserService.method.me, undefined, {
-    enabled: !!session,
+  // Whether a non-member has the plan picker open. Until they choose, a
+  // /club#membership link decides.
+  const hashOpensJoin = useSyncExternalStore(
+    subscribeToHash,
+    hashIsMembership,
+    neverMembership,
+  );
+  const [joinChoice, setJoinChoice] = useState<boolean | null>(null);
+  const joinOpen = joinChoice ?? hashOpensJoin;
+
+  const memberStatus = useQuery(MemberService.method.checkStatus, undefined, {
+    enabled,
   });
-  const { data: memberStatus } = useQuery(
-    MemberService.method.checkStatus,
+  const pass = useQuery(MemberService.method.myPass, undefined, { enabled });
+  const myStats = useQuery(ClubEventService.method.myStats, undefined, {
+    enabled,
+  });
+  const myEvents = useQuery(ClubEventService.method.myEvents, undefined, {
+    enabled,
+  });
+  const allEvents = useQuery(ClubEventService.method.list, undefined, {
+    enabled,
+  });
+  const bootcamp = useQuery(BootcampService.method.myProgress, undefined, {
+    enabled,
+  });
+  const projects = useQuery(
+    InitiativeService.method.myApplications,
     undefined,
     {
-      enabled: !!session,
+      enabled,
     },
   );
-  const { data: myStats } = useQuery(
-    ClubEventService.method.myStats,
-    undefined,
-    {
-      enabled: !!session,
-    },
-  );
-  const { data: myEvents } = useQuery(
-    ClubEventService.method.myEvents,
-    undefined,
-    {
-      enabled: !!session,
-    },
-  );
-  // Members could see what they had already attended but never what was
-  // coming, so the portal gave no reason to open it between meetings.
-  const { data: allEvents } = useQuery(
-    ClubEventService.method.list,
-    undefined,
-    {
-      enabled: !!session,
-    },
-  );
+  const subteams = useQuery(SubteamService.method.myApplications, undefined, {
+    enabled,
+  });
 
-  // Sessions are for enrolled members and are listed on /club/bootcamp.
-  const upcomingEvents = (allEvents?.items ?? [])
-    .filter((event) => event.kind === "club")
-    .filter((event) => eventTime(event) >= new Date().getTime())
-    .sort((a, b) => eventTime(a) - eventTime(b))
-    .slice(0, 5);
-
-  const [activeTab, setActiveTab] = useState<Tab>("general");
-
-  useEffect(() => {
-    const handleHashChange = () => {
-      const hash = window.location.hash.replace("#", "") as Tab;
-      if (["general", "history", "status"].includes(hash)) {
-        setActiveTab(hash);
-      }
-    };
-    handleHashChange();
-    window.addEventListener("hashchange", handleHashChange);
-    return () => window.removeEventListener("hashchange", handleHashChange);
-  }, []);
-
-  useEffect(() => {
-    if (status === "unauthenticated") {
-      router.push(loginHref());
-    } else if (
-      status === "authenticated" &&
-      memberStatus &&
-      !memberStatus.isMember
-    ) {
-      router.push("/dashboard");
-    }
-  }, [status, memberStatus, router]);
-
-  if (status === "loading" || !memberStatus) {
-    return <LoadingScreen message="Checking your membership…" />;
+  if (status === "loading" || !session || memberStatus.isPending) {
+    return <PageLoading />;
   }
 
-  if (!session || !memberStatus.isMember) return null;
+  // What is still ahead is decided against the clock at render, as on Home.
+  // oxlint-disable-next-line react/purity
+  const now = Date.now();
+  // A meeting that has started stays listed while its door is open ("open" is
+  // the server's word for check-in on and under a day old).
+  const clubEvents: Occurrence[] = (allEvents.data?.items ?? [])
+    .filter(
+      (event) =>
+        event.kind === "club" &&
+        (time(event.eventDate) >= now || event.status === "open"),
+    )
+    .map((event) => ({
+      id: event.id,
+      title: event.title,
+      date: event.eventDate as DateLike,
+      place: event.location,
+    }))
+    .sort((a, b) => time(a.date) - time(b.date));
 
-  const firstName = userData?.name?.split(" ")[0] || "Member";
-  const nextEvent = upcomingEvents[0];
+  // An enrolled member's next bootcamp session competes with the club events
+  // for the "Up next" slot. Everything else is listed once, under it.
+  const nextSession = (bootcamp.data?.sessions ?? [])
+    .filter((row) => !row.past && row.eventDate)
+    .sort((a, b) => time(a.eventDate) - time(b.eventDate))[0];
+  const nextBootcamp: Occurrence | undefined = nextSession && {
+    id: nextSession.id,
+    title: nextSession.title,
+    date: nextSession.eventDate as DateLike,
+    place: nextSession.location,
+    // Session titles usually read "Bootcamp week 6: deep learning" already.
+    tag: /bootcamp/i.test(nextSession.title) ? undefined : "Bootcamp",
+  };
+  const next = [clubEvents[0], nextBootcamp]
+    .filter((row): row is Occurrence => !!row)
+    .sort((a, b) => time(a.date) - time(b.date))[0];
+  const upcoming = clubEvents
+    .filter((event) => event.id !== next?.id)
+    .slice(0, UPCOMING_LIMIT);
 
-  const tabs: { id: Tab; label: string }[] = [
-    { id: "general", label: "Event check-in" },
-    { id: "history", label: "Attendance history" },
-    { id: "status", label: "Membership status" },
-  ];
+  const checkIns = [...(myEvents.data?.items ?? [])].sort(
+    (a, b) => time(b.checkedInAt) - time(a.checkedInAt),
+  );
+
+  const isMember = !!memberStatus.data?.isMember;
+  const membership = (
+    <MembershipPanel
+      state={{
+        isMember,
+        hasLapsed: !!memberStatus.data?.hasLapsed,
+        expiresAt: memberStatus.data?.expiresAt,
+        daysRemaining: memberStatus.data?.daysRemaining,
+      }}
+      joinOpen={joinOpen}
+      onJoinOpenChange={setJoinChoice}
+    />
+  );
+  const yourClub = (
+    <YourClubPanel
+      progress={bootcamp.data}
+      projects={projects.data?.items ?? []}
+      subteams={subteams.data?.items ?? []}
+      isMember={isMember}
+    />
+  );
+  const upcomingEvents = <UpcomingPanel events={upcoming} />;
+  const recentCheckIns = (
+    <RecentCheckInsPanel
+      checkIns={checkIns}
+      total={myStats.data?.totalEvents ?? 0}
+    />
+  );
 
   return (
-    <div className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-muted)]">
-      {checkIn.modals}
+    <main className={page}>
+      <PageHeader
+        title="Club"
+        dek="Meetings, check-ins, membership, and your place in the club."
+      />
 
-      <main className={page}>
-        {/* Masthead */}
-        <div
-          className={`${mastRule} flex flex-wrap items-center justify-between gap-x-6 gap-y-3`}
-        >
-          <div className="flex min-w-0 items-center gap-3">
-            {userData?.image ? (
-              <Image
-                unoptimized
-                src={userData.image}
-                alt="Avatar"
-                width={32}
-                height={32}
-                className="h-8 w-8 shrink-0 rounded-full object-cover"
-              />
-            ) : (
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--bg-secondary)] text-sm font-semibold text-[var(--text-primary)]">
-                {firstName.charAt(0)}
-              </div>
-            )}
-            <span className="truncate text-[15px] font-semibold text-[var(--text-primary)]">
-              {userData?.name || "Member"}
-            </span>
-            <span className={`${statusText("success")} shrink-0`}>Member</span>
-          </div>
-          <Link href="/dashboard" className={textLink}>
-            Main dashboard
-          </Link>
-        </div>
-
-        {/* Headline: the next thing to show up for, or how check-in works. */}
-        <header className="mt-8 md:mt-10">
-          <h1 className={pageTitle}>
-            {nextEvent ? `Next up: ${nextEvent.title}` : "Check in at the door"}
-          </h1>
-          <p className={pageDek}>
-            {nextEvent
-              ? `${eventWhen(nextEvent.eventDate)}${nextEvent.location ? ` · ${nextEvent.location}` : ""}. Scan the event code or show your pass when you arrive.`
-              : "Nothing is on the calendar right now. At the next meeting, scan its code or show your pass to record attendance."}
-          </p>
-          <p className={`${meta} mt-4`}>
-            Looking for hackathons? Registrations, teams and projects live in
-            the{" "}
-            <Link
-              href="/hackathons"
-              className="font-semibold text-[var(--text-primary)] underline decoration-accent underline-offset-4 hover:decoration-[var(--text-primary)]"
-            >
-              hackathon hub
-            </Link>
-            .
-          </p>
-        </header>
-
-        {/* Tab Navigation */}
-        <nav aria-label="Club sections" className={`${tabList} mt-10`}>
-          {tabs.map((tab) => (
-            <Link
-              key={tab.id}
-              href={`#${tab.id}`}
-              className={tabClass(activeTab === tab.id)}
-              onClick={() => setActiveTab(tab.id)}
-            >
-              {tab.label}
-            </Link>
-          ))}
-        </nav>
-
-        {/* Tab Content */}
-        <div className="mt-10">
-          {/* General Check-In */}
-          {activeTab === "general" && (
-            <div className="grid grid-cols-1 gap-12 lg:grid-cols-3">
-              <section className="lg:col-span-2">
-                <h2 className={sectionTitle}>Event check-in</h2>
-                <p className={`${body} mt-2 max-w-lg`}>
-                  Scan the QR code displayed at the entrance of general club
-                  meetings to record your attendance.
-                </p>
-                <button
-                  type="button"
-                  onClick={checkIn.openScanner}
-                  disabled={checkIn.scannerOpen}
-                  className={`${btnPrimary} mt-5`}
-                >
-                  <QrCode
-                    aria-hidden="true"
-                    strokeWidth={1.75}
-                    className="h-4 w-4"
-                  />
-                  Launch scanner
-                </button>
-              </section>
-
-              <aside className="space-y-8 lg:col-start-3 lg:row-span-2 lg:row-start-1">
-                <MemberPassCard />
-
-                <div className="border-t border-[var(--border-subtle)] pt-5">
-                  <p className={label}>Total check-ins</p>
-                  <p className="mt-1 flex items-baseline gap-2">
-                    <span className="font-[family-name:var(--font-display)] text-[56px] font-semibold leading-none tracking-[-0.025em] text-[var(--text-primary)] tabular-nums">
-                      {myStats?.totalEvents ?? 0}
-                    </span>
-                    <span className="text-[15px] text-[var(--text-muted)]">
-                      sessions
-                    </span>
-                  </p>
-                </div>
-              </aside>
-
-              <div className="space-y-12 lg:col-span-2">
-                <section>
-                  <h2 className={sectionTitle}>Upcoming events</h2>
-                  {upcomingEvents.length === 0 ? (
-                    <EmptyState className="mt-3">
-                      Nothing scheduled yet. New events show up here as soon
-                      as they are posted.
-                    </EmptyState>
-                  ) : (
-                    <ul className="mt-3 border-t border-[var(--border-subtle)]">
-                      {upcomingEvents.map((event) => (
-                        <li
-                          key={event.id}
-                          className="border-b border-[var(--border-subtle)] py-3.5"
-                        >
-                          <p className="text-[15px] font-semibold text-[var(--text-primary)]">
-                            {event.title}
-                          </p>
-                          <p className={`${meta} mt-0.5`}>
-                            {eventWhen(event.eventDate)}
-                            {event.location ? ` · ${event.location}` : ""}
-                          </p>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
-
-                <section>
-                  <h2 className={itemTitle}>Quick guide</h2>
-                  <ul
-                    className={`${body} mt-3 list-disc space-y-2 pl-5 marker:text-[var(--text-subtle)]`}
-                  >
-                    <li>
-                      General gatherings require QR check-ins for attendance.
-                    </li>
-                    <li>
-                      Hackathons have their own separate hub with registration
-                      and team tools.
-                    </li>
-                  </ul>
-                </section>
-              </div>
-            </div>
-          )}
-
-          {/* Attendance History */}
-          {activeTab === "history" && (
-            <section className="max-w-3xl">
-              <h2 className={sectionTitle}>Attendance history</h2>
-              {!myEvents || myEvents.items.length === 0 ? (
-                <div className="mt-3">
-                  <p className={body}>
-                    You haven&apos;t checked into any events yet. When you do,
-                    they will appear here.
-                  </p>
-                  <Link
-                    href="#general"
-                    onClick={() => setActiveTab("general")}
-                    className={`${textLink} mt-4`}
-                  >
-                    Go to event check-in
-                  </Link>
-                </div>
-              ) : (
-                <ul className="mt-3 border-t border-[var(--border-subtle)]">
-                  {myEvents.items.map((checkIn) => (
-                    <li
-                      key={checkIn.id}
-                      className="flex flex-col gap-2 border-b border-[var(--border-subtle)] py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-[15px] font-semibold text-[var(--text-primary)]">
-                          {checkIn.event?.title}
-                        </p>
-                        <p className={`${meta} mt-0.5`}>
-                          {checkIn.event?.kind === "bootcamp"
-                            ? "Bootcamp · "
-                            : ""}
-                          {checkIn.checkedInAt
-                            ? venueFormat(checkIn.checkedInAt)
-                            : ""}
-                          {checkIn.event?.location
-                            ? ` · ${checkIn.event.location}`
-                            : ""}
-                        </p>
-                      </div>
-                      <span className={`${statusText("success")} shrink-0`}>
-                        Verified
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          )}
-
-          {/* Membership Status */}
-          {activeTab === "status" && (
-            <section className="max-w-3xl">
-              <h2 className={sectionTitle}>Membership</h2>
-              <p className={`${body} mt-2 max-w-lg`}>
-                You have full access to the club portal, hackathons, and member
-                resources.
-              </p>
-              <dl className="mt-6 border-t border-[var(--border-subtle)]">
-                <div className={statusRow}>
-                  <dt className={label}>Membership</dt>
-                  <dd>
-                    <span className={statusText("success")}>Valid</span>
-                  </dd>
-                </div>
-                <div className={statusRow}>
-                  <dt className={label}>Account tier</dt>
-                  <dd className="text-[15px] font-semibold text-[var(--text-primary)]">
-                    Verified member
-                  </dd>
-                </div>
-                <div className={statusRow}>
-                  <dt className={label}>Valid through</dt>
-                  <dd className="text-[15px] font-semibold text-[var(--text-primary)]">
-                    {memberStatus?.expiresAt
-                      ? venueFormat(memberStatus.expiresAt)
-                      : "N/A"}
-                  </dd>
-                </div>
-              </dl>
-            </section>
-          )}
-        </div>
-      </main>
-    </div>
+      <div className="space-y-5">
+        <UpNextPanel next={next} />
+        <CheckInPanel hasPass={!!pass.data?.pass?.passCode} />
+        {isMember ? (
+          <>
+            {membership}
+            {yourClub}
+            {upcomingEvents}
+            {recentCheckIns}
+          </>
+        ) : (
+          <>
+            {upcomingEvents}
+            {recentCheckIns}
+            {membership}
+            {yourClub}
+          </>
+        )}
+      </div>
+    </main>
   );
 }

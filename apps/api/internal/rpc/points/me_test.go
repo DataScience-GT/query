@@ -19,7 +19,7 @@ import (
 const (
 	minute  = time.Minute
 	banned  = "You can't take part in Hacklytics events. If you think this is a mistake, email hello@hacklytics.io."
-	badCode = "Event codes are 6 letters and numbers. Check the code on the screen and try again."
+	badCode = "That is not an event QR. Scan the QR on the event screen."
 )
 
 func (r *rig) summary(userID string) (*queryv1.PointsServiceMySummaryResponse, error) {
@@ -296,10 +296,10 @@ func TestCodeCheckInRefusesEachWayItCannotWork(t *testing.T) {
 	}{
 		{"too short", "ABC", badCode, connect.CodeInvalidArgument},
 		{"a letter outside the alphabet", "ABCDE0", badCode, connect.CodeInvalidArgument},
-		{"no event", "ZZZZZZ", "No event here uses that code. Check the code on the screen and try again.", connect.CodeNotFound},
-		{"self check-in off", "QUEET2", "Quiet Hour is not taking codes right now. Ask staff at the door to check you in.", connect.CodePermissionDenied},
+		{"no event", "ZZZZZZ", "That QR is not for an event at this hackathon. Scan the QR on the event screen.", connect.CodeNotFound},
+		{"self check-in off", "QUEET2", "Quiet Hour is not taking QR check-ins right now. Ask staff at the door to check you in.", connect.CodePermissionDenied},
 		{"not open yet", "SAAN22", "Check-in for Keynote opens 15 minutes before it starts.", connect.CodePermissionDenied},
-		{"ended", "EVER22", "Dinner has ended, so its code no longer works.", connect.CodePermissionDenied},
+		{"ended", "EVER22", "Dinner has ended, so its QR no longer works.", connect.CodePermissionDenied},
 	} {
 		_, err := d.checkIn(tc.code)
 		rpctest.Refused(t, tc.name, err, tc.status, tc.want)
@@ -312,7 +312,7 @@ func TestCodeCheckInRefusesEachWayItCannotWork(t *testing.T) {
 	other2 := d.newHackathon()
 	d.exec(`INSERT INTO hackathon_event (hackathon_id, name, type, location, start_time, end_time, self_check_in, check_in_code) VALUES ($1, 'Elsewhere', 'workshop', 'x', now(), now() + interval '1 hour', true, 'EXSE22')`, other2)
 	_, err := d.checkIn("EXSE22")
-	rpctest.Refused(t, "another edition's code", err, connect.CodeNotFound, "No event here uses that code. Check the code on the screen and try again.")
+	rpctest.Refused(t, "another edition's code", err, connect.CodeNotFound, "That QR is not for an event at this hackathon. Scan the QR on the event screen.")
 }
 
 func TestCodeCheckInAsksForTheRegistrationDeskBeforeItLooksUpACode(t *testing.T) {
@@ -326,7 +326,7 @@ func TestCodeCheckInAsksForTheRegistrationDeskBeforeItLooksUpACode(t *testing.T)
 		code connect.Code
 		want string
 	}{
-		{approved, connect.CodePermissionDenied, "Check in at the registration desk first. Event codes work once you have arrived."},
+		{approved, connect.CodePermissionDenied, "Check in at the registration desk first. Event QR codes work once you have arrived."},
 		{pending, connect.CodePermissionDenied, "Only checked-in hackers can collect event points."},
 		{stranger, connect.CodeNotFound, "You are not registered for this hackathon."},
 	} {
@@ -447,12 +447,12 @@ func TestCodeCheckInSpendsTenTriesAndThenAsksToWait(t *testing.T) {
 	d := newDoor(t)
 	for i := range 10 {
 		_, err := d.checkIn("ZZZZZZ")
-		rpctest.Refused(t, fmt.Sprintf("try %d", i+1), err, connect.CodeNotFound, "No event here uses that code. Check the code on the screen and try again.")
+		rpctest.Refused(t, fmt.Sprintf("try %d", i+1), err, connect.CodeNotFound, "That QR is not for an event at this hackathon. Scan the QR on the event screen.")
 	}
 	_, err := d.checkIn("ABC234")
 	var ce *connect.Error
-	if !errors.As(err, &ce) || ce.Code() != connect.CodeResourceExhausted || !strings.HasPrefix(ce.Message(), "Too many codes tried. Wait ") ||
-		!strings.HasSuffix(ce.Message(), " seconds, then check the code on the screen.") {
+	if !errors.As(err, &ce) || ce.Code() != connect.CodeResourceExhausted || !strings.HasPrefix(ce.Message(), "Too many scans. Wait ") ||
+		!strings.HasSuffix(ce.Message(), " seconds, then scan the event QR again.") {
 		t.Fatalf("eleventh try: %v", err)
 	}
 	if d.attendance() != 0 {

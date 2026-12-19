@@ -1,49 +1,47 @@
 "use client";
 
 import { useState } from "react";
-import { useLoginRedirect } from "@/lib/use-login-redirect";
-import { useSession, signOut } from "next-auth/react";
-import { useTheme } from "next-themes";
-import { Check, LogOut } from "lucide-react";
-import { MembershipTab } from "@/components/portal/MembershipTab";
-import { ResumeSection } from "@/components/portal/ResumeSection";
 import Image from "next/image";
+import { MembershipTab } from "@/components/portal/MembershipTab";
+import { PageHeader } from "@/components/portal/page/PageHeader";
+import { PageLoading } from "@/components/portal/page/PageLoading";
+import { ResumeSection } from "@/components/portal/ResumeSection";
+import { StickyActions } from "@/components/portal/StickyActions";
+import { errorText } from "@/lib/rpc/errors";
 import { useIsClient } from "@/lib/use-is-client";
-import { LoadingScreen } from "@/components/portal/LoadingScreen";
-import { Alert } from "@query/ui/Alert";
-import { Spinner } from "@query/ui/Spinner";
+import { useLoginRedirect } from "@/lib/use-login-redirect";
 import {
-  page,
-  pageTitle,
-  pageDek,
-  sectionTitle,
-  sectionRule,
-  meta,
+  createConnectQueryKey,
+  useMutation,
+  useQuery,
+} from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
+import { Check, LogOut } from "lucide-react";
+import { signOut, useSession } from "next-auth/react";
+import { useTheme } from "next-themes";
+
+import { UserService } from "@query/contract/gen/query/v1/user_pb";
+import { Alert } from "@query/ui/Alert";
+import {
   body,
-  fieldLabel,
-  fieldHint,
   btnPrimary,
   btnSecondary,
-  tabList,
-  tab as tabClass,
+  fieldHint,
+  fieldLabel,
+  meta,
+  page,
+  sectionRule,
+  sectionTitle,
   status as statusClass,
+  tab as tabClass,
+  tabList,
 } from "@query/ui/classes";
 import { FormInput } from "@query/ui/FormInput";
 import { FormTextarea } from "@query/ui/FormTextarea";
-import {
-  useQuery,
-  useMutation,
-  createConnectQueryKey,
-} from "@connectrpc/connect-query";
-import { UserService } from "@query/contract/gen/query/v1/user_pb";
-import { useQueryClient } from "@tanstack/react-query";
-import { errorText } from "@/lib/rpc/errors";
+import { Spinner } from "@query/ui/Spinner";
 
 const AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
-
-const readOnlyInput =
-  "w-full rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-secondary)] px-3.5 py-2.5 text-[15px] text-[var(--text-muted)] cursor-not-allowed focus:outline-none";
 
 export default function SettingsPage() {
   const { data: session, status } = useSession();
@@ -123,7 +121,9 @@ export default function SettingsPage() {
           const compressedBase64 = canvas.toDataURL("image/webp", 0.8);
 
           // 3. Upload the tiny payload
-          await updateProfileImage.mutateAsync({ base64Image: compressedBase64 });
+          await updateProfileImage.mutateAsync({
+            base64Image: compressedBase64,
+          });
           await queryClient.invalidateQueries({
             queryKey: createConnectQueryKey({
               schema: UserService.method.me,
@@ -204,14 +204,18 @@ export default function SettingsPage() {
     }
   };
 
-  if (status === "loading") return <LoadingScreen message="Loading settings…" />;
+  if (status === "loading") return <PageLoading />;
   if (!session) return null;
 
   const tabs = [
     { id: "profile", label: "Profile", desc: "Name, photo, bio and resume" },
     // The club member profile: school, major, skills, interests, socials. The
     // columns and the procedures existed with no screen behind them.
-    { id: "membership", label: "Membership", desc: "Status, school and links" },
+    {
+      id: "membership",
+      label: "Membership",
+      desc: "School, links and history",
+    },
     { id: "appearance", label: "Appearance", desc: "Light or dark" },
     { id: "account", label: "Account", desc: "Google sign-in and sign out" },
   ] as const;
@@ -219,18 +223,28 @@ export default function SettingsPage() {
   // Each swatch sets its own theme class so it is drawn with that theme's
   // tokens, whichever theme the page is in.
   const themes = [
-    { id: "light", name: "Light", desc: "Light ground, dark text", scope: "light" },
-    { id: "dark", name: "Dark", desc: "Dark ground, light text", scope: "dark" },
+    {
+      id: "light",
+      name: "Light",
+      desc: "Light ground, dark text",
+      scope: "light",
+    },
+    {
+      id: "dark",
+      name: "Dark",
+      desc: "Dark ground, light text",
+      scope: "dark",
+    },
   ] as const;
 
   return (
-    <div className={page}>
-      <h1 className={pageTitle}>Settings</h1>
-      <p className={pageDek}>
-        Your profile, club membership, theme and account.
-      </p>
+    <main className={page}>
+      <PageHeader
+        title="Settings"
+        dek="Your profile, club membership, theme and account."
+      />
 
-      <div className="mt-10 grid grid-cols-1 lg:grid-cols-4 gap-8 lg:gap-12">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-4 lg:gap-12">
         {/* Tabs: horizontal on small screens, a vertical list from lg up */}
         <div className={`${tabList} lg:hidden`}>
           {tabs.map((t) => (
@@ -245,7 +259,10 @@ export default function SettingsPage() {
             </button>
           ))}
         </div>
-        <nav aria-label="Settings sections" className="hidden lg:block lg:col-span-1">
+        <nav
+          aria-label="Settings sections"
+          className="hidden lg:col-span-1 lg:block"
+        >
           <ul className="space-y-1">
             {tabs.map((t) => (
               <li key={t.id}>
@@ -253,14 +270,16 @@ export default function SettingsPage() {
                   type="button"
                   onClick={() => setActiveTab(t.id)}
                   aria-current={activeTab === t.id ? "true" : undefined}
-                  className={`w-full text-left border-l-2 pl-4 py-2 transition-colors ${
+                  className={`w-full border-l-2 py-2 pl-4 text-left transition-colors ${
                     activeTab === t.id
-                      ? "border-accent text-[var(--text-primary)] font-semibold"
+                      ? "border-accent font-semibold text-[var(--text-primary)]"
                       : "border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                   }`}
                 >
                   <span className="block text-[15px]">{t.label}</span>
-                  <span className={`block mt-0.5 font-normal ${meta}`}>{t.desc}</span>
+                  <span className={`mt-0.5 block font-normal ${meta}`}>
+                    {t.desc}
+                  </span>
                 </button>
               </li>
             ))}
@@ -268,7 +287,7 @@ export default function SettingsPage() {
         </nav>
 
         {/* Content */}
-        <div className="lg:col-span-3 min-w-0">
+        <div className="min-w-0 lg:col-span-3">
           {/* Profile Tab */}
           {activeTab === "profile" && (
             <div className="space-y-8">
@@ -276,30 +295,35 @@ export default function SettingsPage() {
 
               {/* Avatar */}
               <div className="flex items-center gap-5">
-                <label htmlFor="avatar-upload" className="relative flex-shrink-0 cursor-pointer group rounded-full has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent">
+                <label
+                  htmlFor="avatar-upload"
+                  className="group has-[:focus-visible]:outline-accent relative flex-shrink-0 cursor-pointer rounded-full has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2"
+                >
                   <input
-                  id="avatar-upload"
+                    id="avatar-upload"
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
                     className="sr-only"
                     onChange={handleImageUpload}
                     disabled={isUploadingImage}
                   />
-                  <div className="relative h-[72px] w-[72px] rounded-full overflow-hidden border border-[var(--border-medium)] group-hover:border-accent transition-colors">
+                  <div className="group-hover:border-accent relative h-[72px] w-[72px] overflow-hidden rounded-full border border-[var(--border-medium)] transition-colors">
                     <Image
                       unoptimized
                       src={userData?.image || "/avatars/default.svg"}
                       alt="Avatar"
                       width={72}
                       height={72}
-                      className={`object-cover h-full w-full ${isUploadingImage ? 'opacity-50' : ''}`}
+                      className={`h-full w-full object-cover ${isUploadingImage ? "opacity-50" : ""}`}
                     />
-                    <div className="absolute inset-0 pointer-events-none bg-[var(--ui-scrim)] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                      <span className="text-[var(--text-on-accent)] text-[13px] font-semibold">Edit</span>
+                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[var(--ui-scrim)] opacity-0 transition-opacity group-hover:opacity-100">
+                      <span className="text-[13px] font-semibold text-[var(--text-on-accent)]">
+                        Edit
+                      </span>
                     </div>
                     {isUploadingImage && (
                       <div className="absolute inset-0 flex items-center justify-center">
-                        <div className="w-5 h-5 border-2 border-[var(--border-medium)] border-t-[var(--text-primary)] rounded-full animate-spin" />
+                        <div className="h-5 w-5 animate-spin rounded-full border-2 border-[var(--border-medium)] border-t-[var(--text-primary)]" />
                       </div>
                     )}
                   </div>
@@ -308,9 +332,9 @@ export default function SettingsPage() {
                   <p className="text-[15px] font-semibold text-[var(--text-primary)]">
                     {userData?.name || "Your name"}
                   </p>
-                  <p className={`${meta} mt-0.5 break-all`}>{userData?.email}</p>
-                  <p className={`${meta} mt-1.5`}>
-                    Click your photo to upload a new one. JPG, PNG or WebP, up to 2 MB.
+                  <p className={`${meta} mt-1`}>
+                    Click your photo to upload a new one. JPG, PNG or WebP, up
+                    to 2 MB.
                   </p>
                   {avatarError && (
                     <Alert size={13} className="mt-1.5">
@@ -320,7 +344,9 @@ export default function SettingsPage() {
                 </div>
               </div>
 
-              <div className={`${sectionRule} grid grid-cols-1 md:grid-cols-2 gap-x-5 gap-y-6`}>
+              <div
+                className={`${sectionRule} grid grid-cols-1 gap-x-5 gap-y-6 md:grid-cols-2`}
+              >
                 {/* Display Name */}
                 <FormInput
                   label="Display name"
@@ -331,20 +357,12 @@ export default function SettingsPage() {
                   placeholder="Your full name"
                 />
 
-                {/* Email (read-only from Google) */}
+                {/* Email: text, not a disabled field that looks editable. */}
                 <div>
-                  <label htmlFor="email" className={fieldLabel}>
-                    Email
-                  </label>
-                  <input
-                    id="email"
-                    type="email"
-                    autoComplete="email"
-                    spellCheck={false}
-                    value={userData?.email || ""}
-                    readOnly
-                    className={readOnlyInput}
-                  />
+                  <p className={fieldLabel}>Email</p>
+                  <p className="text-[15px] break-all text-[var(--text-primary)]">
+                    {userData?.email || "—"}
+                  </p>
                   <p className={fieldHint}>Managed by your Google account</p>
                 </div>
 
@@ -412,12 +430,12 @@ export default function SettingsPage() {
               )}
 
               {/* Save Button */}
-              <div className="border-t border-[var(--border-subtle)] pt-6">
+              <StickyActions>
                 <button
                   type="button"
                   onClick={handleSave}
                   disabled={isSaving}
-                  className={btnPrimary}
+                  className={`min-h-11 ${btnPrimary}`}
                 >
                   {isSaving ? (
                     <>
@@ -425,12 +443,14 @@ export default function SettingsPage() {
                       <span className="sr-only">Saving</span>
                     </>
                   ) : saved ? (
-                    <><Check className="w-4 h-4" strokeWidth={1.75} /> Saved</>
+                    <>
+                      <Check className="h-4 w-4" strokeWidth={1.75} /> Saved
+                    </>
                   ) : (
                     "Save profile"
                   )}
                 </button>
-              </div>
+              </StickyActions>
             </div>
           )}
 
@@ -442,16 +462,14 @@ export default function SettingsPage() {
             <div className="space-y-6">
               <div>
                 <h2 className={sectionTitle}>Appearance</h2>
-                <p className={`${body} mt-2`}>
-                  Choose how the portal looks.
-                </p>
+                <p className={`${body} mt-2`}>Choose how the portal looks.</p>
               </div>
 
               {mounted && (
                 <div
                   role="radiogroup"
                   aria-label="Theme"
-                  className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-xl"
+                  className="grid max-w-xl grid-cols-1 gap-4 sm:grid-cols-2"
                 >
                   {themes.map((t) => {
                     const selected = theme === t.id;
@@ -462,14 +480,14 @@ export default function SettingsPage() {
                         role="radio"
                         aria-checked={selected}
                         onClick={() => setTheme(t.id)}
-                        className={`text-left rounded-[var(--radius-md)] border p-3 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                        className={`focus-visible:outline-accent rounded-[var(--radius-md)] border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${
                           selected
                             ? "border-accent"
                             : "border-[var(--border-subtle)] hover:border-[var(--border-hover)]"
                         }`}
                       >
                         <div
-                          className={`${t.scope} rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-3 space-y-2`}
+                          className={`${t.scope} space-y-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-3`}
                           aria-hidden
                         >
                           <div className="h-2.5 w-2/3 rounded-full bg-[var(--text-primary)]" />
@@ -482,10 +500,12 @@ export default function SettingsPage() {
                             {t.name}
                           </span>
                           {selected && (
-                            <span className={statusClass("accent")}>In use</span>
+                            <span className={statusClass("accent")}>
+                              In use
+                            </span>
                           )}
                         </div>
-                        <span className={`block mt-0.5 ${meta}`}>{t.desc}</span>
+                        <span className={`mt-0.5 block ${meta}`}>{t.desc}</span>
                       </button>
                     );
                   })}
@@ -501,18 +521,26 @@ export default function SettingsPage() {
 
               <div className="border-t border-[var(--border-subtle)]">
                 {/* Linked Google */}
-                <div className="flex flex-wrap items-center justify-between gap-3 py-4 border-b border-[var(--border-subtle)]">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] py-4">
                   <div className="min-w-0">
-                    <p className="text-[15px] font-semibold text-[var(--text-primary)]">Google account</p>
-                    <p className={`${meta} mt-0.5 break-all`}>{session.user?.email}</p>
+                    <p className="text-[15px] font-semibold text-[var(--text-primary)]">
+                      Google account
+                    </p>
+                    <p className={`${meta} mt-0.5 break-all`}>
+                      {session.user?.email}
+                    </p>
                   </div>
                   <span className={statusClass("success")}>Connected</span>
                 </div>
 
                 {/* User ID */}
-                <div className="py-4 border-b border-[var(--border-subtle)]">
-                  <p className="text-[15px] font-semibold text-[var(--text-primary)]">User ID</p>
-                  <p className="mt-0.5 text-[13px] font-mono text-[var(--text-subtle)] break-all">{userData?.id || "…"}</p>
+                <div className="border-b border-[var(--border-subtle)] py-4">
+                  <p className="text-[15px] font-semibold text-[var(--text-primary)]">
+                    User ID
+                  </p>
+                  <p className="mt-0.5 font-mono text-[13px] break-all text-[var(--text-subtle)]">
+                    {userData?.id || "…"}
+                  </p>
                 </div>
               </div>
 
@@ -520,14 +548,14 @@ export default function SettingsPage() {
               <button
                 type="button"
                 onClick={() => signOut({ callbackUrl: "/login" })}
-                className={btnSecondary}
+                className={`min-h-11 ${btnSecondary}`}
               >
-                <LogOut className="w-4 h-4" strokeWidth={1.75} /> Sign out
+                <LogOut className="h-4 w-4" strokeWidth={1.75} /> Sign out
               </button>
             </div>
           )}
         </div>
       </div>
-    </div>
+    </main>
   );
 }

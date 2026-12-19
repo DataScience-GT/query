@@ -854,9 +854,11 @@ const rosterPage = `-- name: RosterPage :many
 
 SELECT p.id, p.hackathon_id, p.user_id, p.member_id, p.registration_status, p.team_id, p.first_name, p.last_name, p.phone, p.age, p.gender, p.pronouns, p.race, p.underrepresented, p.school, p.major, p.first_generation, p.graduation_year, p.level_of_study, p.country, p.hackathons_attended, p.resume_url, p.linkedin_url, p.github_url, p.why_attend, p.shirt_size, p.dietary_restrictions, p.emergency_contact, p.emergency_phone, p.needs_hardware, p.is_gt_student, p.is_dsgt_member, p.attended_hacklytics_before, p.us_citizen, p.travel_reimbursement, p.travel_from_city, p.travel_from_state, p.travel_from_country, p.travel_distance, p.travel_method, p.tech_journey, p.helpful_feedback, p.track_interest, p.dream_build, p.referral_source, p.ramadan_fasting, p.anything_else, p.favorite_flower, p.favorite_snack, p.excitement, p.agree_to_code_of_conduct, p.mlh_code_of_conduct, p.mlh_data_sharing, p.mlh_informational_emails, p.checked_in_at, p.attendance_confirmed_at, p.has_submitted_project, p.acceptance_email_sent_at, p.acceptance_wave, p.discord_user_id, p.discord_username, p.discord_linked_at, p.food_group, p.ramadan_role_opt_in, p.registered_at, p.updated_at,
        a.name AS account_name, a.email AS account_email, a.image AS account_image,
-       EXISTS (SELECT 1 FROM member_resume r WHERE r.user_id = p.user_id) AS has_stored_resume
+       EXISTS (SELECT 1 FROM member_resume r WHERE r.user_id = p.user_id) AS has_stored_resume,
+       t.name AS team_name
 FROM hackathon_participant p
 JOIN "user" a ON a.id = p.user_id
+LEFT JOIN hackathon_team t ON t.id = p.team_id
 WHERE p.hackathon_id = $1::uuid
   AND ($2::text IS NULL OR p.registration_status = $2::text)
   AND (NOT $3::bool OR (p.registration_status = 'approved' AND p.attendance_confirmed_at IS NULL))
@@ -892,6 +894,7 @@ type RosterPageRow struct {
 	AccountEmail         string
 	AccountImage         *string
 	HasStoredResume      bool
+	TeamName             *string
 }
 
 // The roster family shares one filter, written out in each query because sqlc has
@@ -990,6 +993,7 @@ func (q *Queries) RosterPage(ctx context.Context, arg RosterPageParams) ([]Roste
 			&i.AccountEmail,
 			&i.AccountImage,
 			&i.HasStoredResume,
+			&i.TeamName,
 		); err != nil {
 			return nil, err
 		}

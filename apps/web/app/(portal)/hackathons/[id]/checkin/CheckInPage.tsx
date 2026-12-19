@@ -3,43 +3,37 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
-import { useSession } from "next-auth/react";
-import { useLoginRedirect } from "@/lib/use-login-redirect";
-import { decodeHackathonParam } from "@/lib/hackathon-slug";
-import { LoadingScreen } from "@/components/portal/LoadingScreen";
 import { HackathonUnavailable } from "@/components/hackathon/HackathonUnavailable";
-import { CheckInCodeForm } from "@/components/hackathon/points/CheckInCodeForm";
 import { pointsLabel } from "@/components/hackathon/points/format";
+import { LoadingScreen } from "@/components/portal/LoadingScreen";
+import { PageHeader } from "@/components/portal/page/PageHeader";
+import { PageLoading } from "@/components/portal/page/PageLoading";
+import { decodeHackathonParam } from "@/lib/hackathon-slug";
+import { errorText } from "@/lib/rpc/errors";
+import { useLoginRedirect } from "@/lib/use-login-redirect";
+import { Code } from "@connectrpc/connect";
 import {
-  btnPrimary,
-  meta,
-  page,
-  pageDek,
-  pageTitle,
-  sectionRule,
-  textLink,
-} from "@query/ui/classes";
-import {
-  useQuery,
-  useMutation,
   createConnectQueryKey,
+  useMutation,
+  useQuery,
 } from "@connectrpc/connect-query";
 import { useQueryClient } from "@tanstack/react-query";
+import { useSession } from "next-auth/react";
+
+import type { PointsServiceMyCheckInResponse } from "@query/contract/gen/query/v1/points_pb";
 import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
 import { PointsService } from "@query/contract/gen/query/v1/points_pb";
-import type { PointsServiceMyCheckInResponse } from "@query/contract/gen/query/v1/points_pb";
-import { errorText } from "@/lib/rpc/errors";
-import { Code } from "@connectrpc/connect";
+import { btnPrimary, page, textLink } from "@query/ui/classes";
 
 /**
- * Where an event's poster QR lands: /hackathons/<id>/checkin?code=XXXXXX.
- * The code is submitted as soon as the hacker is signed in, so scanning the
- * poster is the whole check-in. Signed-out visitors go to sign in and come
- * back to this same URL, code included.
+ * Where an event's QR lands: /hackathons/<id>/checkin?code=XXXXXX. The code in
+ * the link is submitted as soon as the hacker is signed in, so scanning the QR
+ * is the whole check-in. Nobody types a code. Signed-out visitors go to sign in
+ * and come back to this same URL, code included.
  */
 export default function EventCodeCheckInPage() {
   return (
-    <Suspense fallback={<LoadingScreen message="Loading check-in…" />}>
+    <Suspense fallback={<PageLoading />}>
       <EventCodeCheckIn />
     </Suspense>
   );
@@ -52,7 +46,9 @@ function EventCodeCheckIn() {
 
   const rawId = params.id;
   const hackathonParam = decodeHackathonParam(
-    Array.isArray(rawId) ? (rawId[0] ?? "") : ((rawId as string | undefined) ?? ""),
+    Array.isArray(rawId)
+      ? (rawId[0] ?? "")
+      : ((rawId as string | undefined) ?? ""),
   );
   const code = searchParams.get("code")?.trim() ?? "";
 
@@ -64,7 +60,6 @@ function EventCodeCheckIn() {
     { enabled: authStatus === "authenticated" },
   );
 
-  // From the poster's code, or from one typed after it was refused.
   const [checkedIn, setCheckedIn] =
     useState<PointsServiceMyCheckInResponse | null>(null);
 
@@ -108,8 +103,9 @@ function EventCodeCheckIn() {
     submitCode({ hackathonId, code });
   }, [hackathonId, code, submitCode]);
 
-  // FORBIDDEN is also an event not taking codes or outside its window, for a
-  // hacker who has arrived. Only one who has not is sent to their pass.
+  // FORBIDDEN is also an event not taking check-ins yet, or one outside its
+  // window, for a hacker who has arrived. Only one who has not is sent to
+  // their pass.
   const refusedForbidden = checkIn.error?.code === Code.PermissionDenied;
   const arrival = useQuery(
     PointsService.method.mySummary,
@@ -117,11 +113,8 @@ function EventCodeCheckIn() {
     { enabled: !!hackathonId && refusedForbidden },
   );
 
-  if (authStatus !== "authenticated") {
-    return <LoadingScreen message="Loading check-in…" />;
-  }
-  if (hackathon.isLoading) {
-    return <LoadingScreen message="Loading check-in…" />;
+  if (authStatus !== "authenticated" || hackathon.isLoading) {
+    return <PageLoading />;
   }
   if (!hackathon.data) {
     return (
@@ -133,27 +126,19 @@ function EventCodeCheckIn() {
 
   const pointsHref = `/hackathons/${hackathon.data.id}?tab=POINTS`;
 
-  // Opened without a code (or with the code stripped by a QR reader): ask for
-  // it rather than calling that an error.
+  // Opened without a code (or with the code stripped by a QR reader): say what
+  // to scan rather than calling that an error.
   if (!code && !checkedIn) {
     return (
       <main className={page}>
-        <p className={meta}>{hackathon.data.name}</p>
-        <h1 className={`mt-2 ${pageTitle}`}>Check in to an event</h1>
-        <p className={pageDek}>
-          Type the code shown on the screen or poster at the event.
-        </p>
-        <div className="mt-8 max-w-xl">
-          <CheckInCodeForm
-            hackathonId={hackathon.data.id}
-            onCheckedIn={setCheckedIn}
-          />
-        </div>
-        <div className="mt-6">
-          <Link href={pointsHref} className={`min-h-11 ${textLink}`}>
-            Your points
-          </Link>
-        </div>
+        <PageHeader
+          title="Hackathon check-in"
+          kicker={hackathon.data.name}
+          dek="Scan the QR code shown at the event with your phone's camera."
+        />
+        <Link href={pointsHref} className={`min-h-11 ${textLink}`}>
+          Your points
+        </Link>
       </main>
     );
   }
@@ -161,18 +146,18 @@ function EventCodeCheckIn() {
   if (checkedIn) {
     return (
       <main className={page}>
-        <p className={meta}>{hackathon.data.name}</p>
-        <h1 className={`mt-2 ${pageTitle}`}>
-          You&apos;re checked into {checkedIn.eventName}
-        </h1>
-        <p className={pageDek}>
-          {checkedIn.pointsAwarded > 0
-            ? `${pointsLabel(checkedIn.pointsAwarded)} added to your total.`
-            : "Your attendance is recorded. This event does not award points."}
-        </p>
+        <PageHeader
+          title="Hackathon check-in"
+          kicker={hackathon.data.name}
+          dek={`You're checked into ${checkedIn.eventName}. ${
+            checkedIn.pointsAwarded > 0
+              ? `${pointsLabel(checkedIn.pointsAwarded)} added to your total.`
+              : "Your attendance is recorded. This event does not award points."
+          }`}
+        />
         <Link
           href={pointsHref}
-          className={`mt-8 min-h-11 w-full sm:w-auto ${btnPrimary}`}
+          className={`min-h-11 w-full sm:w-auto ${btnPrimary}`}
         >
           See your points
         </Link>
@@ -180,58 +165,54 @@ function EventCodeCheckIn() {
     );
   }
 
+  // A refusal waits for the arrival lookup, so the server's text and the way
+  // forward never flash before the page knows which one applies.
+  if (checkIn.error && refusedForbidden && arrival.isLoading) {
+    return <LoadingScreen message="Checking you in…" />;
+  }
+
   if (checkIn.error) {
     const refusal = checkIn.error.code;
-    // Already in, or locked out for a minute: typing another code here does
-    // not help, so the form is only offered for the other refusals. Nor for a
-    // hacker who has not arrived yet, where the way forward is the pass.
+    // A hacker who has not arrived yet is sent to their pass, not told to
+    // scan again.
     const notArrived =
       refusal === Code.PermissionDenied && arrival.data?.checkedIn === false;
-    const offerForm =
-      refusal !== Code.AlreadyExists &&
-      refusal !== Code.ResourceExhausted &&
-      !notArrived &&
-      !(refusal === Code.PermissionDenied && arrival.isLoading);
+    // The server's words are shown where they say something the hacker can
+    // use (already in, not taking check-ins yet, ended). For a code it did not
+    // recognise, and for the rate limit, they tell people to retype a code, so
+    // the page says to scan again.
+    const serverText =
+      refusal === Code.AlreadyExists || refusal === Code.PermissionDenied
+        ? errorText(checkIn.error)
+        : "";
     return (
       <main className={page}>
-        <p className={meta}>{hackathon.data.name}</p>
-        <h1 className={`mt-2 ${pageTitle}`}>
-          {refusal === Code.AlreadyExists
-            ? "Already checked in"
-            : refusal === Code.ResourceExhausted
-              ? "Too many tries"
-              : notArrived
-                ? "Check in at the door first"
-                : "Not checked in"}
-        </h1>
-        <p className={pageDek}>
-          {notArrived
-            ? "Event codes work once your pass has been scanned at check-in."
-            : (checkIn.error ? errorText(checkIn.error) : "") ||
-              "The check-in did not go through. Type the code from the screen below."}
-        </p>
-        {offerForm && (
-          <section className={`mt-10 max-w-xl ${sectionRule}`}>
-            <CheckInCodeForm
-              hackathonId={hackathon.data.id}
-              onCheckedIn={setCheckedIn}
-            />
-          </section>
-        )}
+        <PageHeader
+          title="Hackathon check-in"
+          kicker={hackathon.data.name}
+          dek={
+            notArrived
+              ? "Check in at the door first. Event QR codes work once your pass has been scanned at check-in."
+              : serverText ||
+                (refusal === Code.AlreadyExists
+                  ? "You're already checked in to this event."
+                  : refusal === Code.ResourceExhausted
+                    ? "Too many tries. Wait a minute, then scan the QR code again."
+                    : "That QR code was not accepted. Scan the QR code at the event again.")
+          }
+        />
         {notArrived && (
           <Link
             href={`/hackathons/${hackathon.data.id}?tab=SCHEDULE`}
-            className={`mt-8 min-h-11 w-full sm:w-auto ${btnPrimary}`}
+            className={`min-h-11 w-full sm:w-auto ${btnPrimary}`}
           >
             Show my pass
           </Link>
         )}
         {!notArrived && (
-          <div className="mt-6">
-            <Link href={pointsHref} className={`min-h-11 ${textLink}`}>
-              Your points
-            </Link>
-          </div>
+          <Link href={pointsHref} className={`min-h-11 ${textLink}`}>
+            Your points
+          </Link>
         )}
       </main>
     );

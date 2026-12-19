@@ -278,6 +278,24 @@ func (s *Service) CheckIn(ctx context.Context, req *connect.Request[queryv1.Club
 	return connect.NewResponse(&queryv1.ClubEventServiceCheckInResponse{Success: true, EventTitle: title}), nil
 }
 
+// PreviewCheckIn names the event behind a door QR code for the confirm screen. It
+// reads one row and writes nothing, and returns only what the public list shows:
+// no QR code, no attendees, and no room for a bootcamp session.
+func (s *Service) PreviewCheckIn(ctx context.Context, req *connect.Request[queryv1.ClubEventServicePreviewCheckInRequest]) (*connect.Response[queryv1.ClubEventServicePreviewCheckInResponse], error) {
+	event, err := s.q.EventByQR(ctx, req.Msg.QrCode)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, rpc.NotFound("That QR is not for a club event.")
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := &queryv1.ClubEventServicePreviewCheckInResponse{Id: event.ID, Name: event.Title, StartsAt: Timestamp(event.EventDate), Location: event.Location}
+	if event.BootcampTerm != nil || (event.Kind != nil && *event.Kind == "bootcamp") {
+		out.Location = nil
+	}
+	return connect.NewResponse(out), nil
+}
+
 // emailPattern is zod's email pattern, which is stricter than the HTML one.
 var emailPattern = regexp.MustCompile(`^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$`)
 

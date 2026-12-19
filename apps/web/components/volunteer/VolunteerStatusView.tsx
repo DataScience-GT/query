@@ -1,7 +1,12 @@
+import type { VolunteerAnswers, VolunteerStatus } from "@/lib/db-constants";
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { volunteerPassPayload } from "@/components/admin/hackathons/points/pass";
+import { CheckInPass } from "@/components/portal/CheckInPass";
 import { isInPerson } from "@/lib/db-constants";
-import type { VolunteerAnswers, VolunteerStatus } from "@/lib/db-constants";
+import { isHacklyticsName } from "@/lib/hackathon-slug";
+
+import type { Tone } from "@query/ui/classes";
 import {
   body,
   btnPrimary,
@@ -11,10 +16,7 @@ import {
   status,
   textLink,
 } from "@query/ui/classes";
-import type { Tone } from "@query/ui/classes";
-import { isHacklyticsName } from "@/lib/hackathon-slug";
-import { volunteerPassPayload } from "@/components/admin/hackathons/points/pass";
-import { CheckInPass } from "@/components/portal/CheckInPass";
+
 import { VolunteerSummary } from "./VolunteerSummary";
 
 type Props = {
@@ -80,15 +82,15 @@ export function VolunteerStatusView({
   );
 
   return (
-    <section className={`mt-10 max-w-3xl ${sectionRule}`}>
+    <section className={`max-w-3xl ${sectionRule}`}>
       <p className={status(badge.tone)}>{badge.label}</p>
 
       {current === "pending" && (
         <>
           <h2 className={`mt-3 ${itemTitle}`}>Application received</h2>
           <p className={`mt-2 max-w-xl ${body}`}>
-            An organizer will review it, and you&apos;ll get an email when it
-            is decided.{" "}
+            An organizer will review it, and you&apos;ll get an email when it is
+            decided.{" "}
             {canEdit
               ? "Until then you can change your answers or withdraw."
               : "It can no longer be edited."}
@@ -136,8 +138,10 @@ export function VolunteerStatusView({
               )}
             </div>
           )}
-          {discordCard && <div className="mt-6">{discordCard}</div>}
-          <Link href={eventHref} className={`mt-6 ${btnPrimary}`}>
+          {discordCard && (
+            <div className="mt-6 hidden has-[>div>*]:block">{discordCard}</div>
+          )}
+          <Link href={eventHref} className={`mt-6 ${btnSecondary} min-h-11`}>
             Open the event page
           </Link>
         </>
@@ -172,10 +176,7 @@ export function VolunteerStatusView({
 
       {current !== "declined" && (
         <div className="mt-8">
-          <VolunteerSummary
-            answers={answers}
-            startDate={hackathon.startDate}
-          />
+          <VolunteerSummary answers={answers} startDate={hackathon.startDate} />
         </div>
       )}
 
@@ -185,7 +186,7 @@ export function VolunteerStatusView({
             type="button"
             onClick={onEdit}
             disabled={busy}
-            className={btnSecondary}
+            className={`${btnSecondary} min-h-11`}
           >
             Edit answers
           </button>
@@ -195,13 +196,17 @@ export function VolunteerStatusView({
             type="button"
             onClick={onWithdraw}
             disabled={busy}
-            className={btnSecondary}
+            className={`${btnSecondary} min-h-11`}
           >
             {busy ? "Withdrawing…" : "Withdraw"}
           </button>
         )}
         {current === "withdrawn" && accepting && (
-          <button type="button" onClick={onApplyAgain} className={btnPrimary}>
+          <button
+            type="button"
+            onClick={onApplyAgain}
+            className={`${btnPrimary} min-h-11`}
+          >
             Apply again
           </button>
         )}

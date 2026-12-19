@@ -167,13 +167,13 @@ func (s *Service) MyCheckIn(ctx context.Context, req *connect.Request[queryv1.Po
 	// because a whole venue shares one address.
 	if shared := rpc.SharedFrom(ctx); shared != nil {
 		if r := shared.Consume(ctx, "points-code:"+userID, ratelimit.Limit{Max: 10, Refill: 0.1}, 1); !r.Allowed {
-			return nil, rpc.Refuse(connect.CodeResourceExhausted, fmt.Sprintf("Too many codes tried. Wait %d seconds, then check the code on the screen.", r.RetryAfter))
+			return nil, rpc.Refuse(connect.CodeResourceExhausted, fmt.Sprintf("Too many scans. Wait %d seconds, then scan the event QR again.", r.RetryAfter))
 		}
 	}
 
 	code := domain.NormalizeCode(m.Code)
 	if code == "" {
-		return nil, rpc.Refuse(connect.CodeInvalidArgument, "Event codes are 6 letters and numbers. Check the code on the screen and try again.")
+		return nil, rpc.Refuse(connect.CodeInvalidArgument, "That is not an event QR. Scan the QR on the event screen.")
 	}
 	p, err := s.myParticipant(ctx, m.HackathonId)
 	if err != nil {
@@ -183,27 +183,27 @@ func (s *Service) MyCheckIn(ctx context.Context, req *connect.Request[queryv1.Po
 	// which codes are live.
 	if p.RegistrationStatus != "checked_in" {
 		if p.RegistrationStatus == "approved" {
-			return nil, rpc.Forbidden("Check in at the registration desk first. Event codes work once you have arrived.")
+			return nil, rpc.Forbidden("Check in at the registration desk first. Event QR codes work once you have arrived.")
 		}
 		return nil, rpc.Forbidden("Only checked-in hackers can collect event points.")
 	}
 
 	event, err := dbq.New(s.db).PointsEventByCode(ctx, dbq.PointsEventByCodeParams{HackathonID: m.HackathonId, CheckInCode: &code})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, rpc.NotFound("No event here uses that code. Check the code on the screen and try again.")
+		return nil, rpc.NotFound("That QR is not for an event at this hackathon. Scan the QR on the event screen.")
 	}
 	if err != nil {
 		return nil, err
 	}
 	if !event.SelfCheckIn {
-		return nil, rpc.Forbidden(fmt.Sprintf("%s is not taking codes right now. Ask staff at the door to check you in.", event.Name))
+		return nil, rpc.Forbidden(fmt.Sprintf("%s is not taking QR check-ins right now. Ask staff at the door to check you in.", event.Name))
 	}
 	at := time.Now()
 	switch domain.SelfCheckInWindow(event.StartTime, event.EndTime, at) {
 	case domain.WindowEarly:
 		return nil, rpc.Forbidden(fmt.Sprintf("Check-in for %s opens 15 minutes before it starts.", event.Name))
 	case domain.WindowEnded:
-		return nil, rpc.Forbidden(fmt.Sprintf("%s has ended, so its code no longer works.", event.Name))
+		return nil, rpc.Forbidden(fmt.Sprintf("%s has ended, so its QR no longer works.", event.Name))
 	}
 
 	// A refusal for the check-in rules is recorded for organisers, on the pool and

@@ -1,7 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { StickyActions } from "@/components/portal/StickyActions";
 import { AlertCircle } from "lucide-react";
+
 import { Alert } from "@query/ui/Alert";
 import { btnPrimary, btnSecondary, itemTitle } from "@query/ui/classes";
 
@@ -58,13 +60,16 @@ export function FormNavigation({
   submitLabel = "Submit application",
 }: FormNavigationProps) {
   const isLastStep = step >= totalSteps - 1;
+  // On a phone the row sticks to the bottom of the screen, so Continue is one
+  // thumb press away however long the step is. It must be a direct child of
+  // the form's tall container to have room to stick.
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-8">
+    <StickyActions className="mt-8">
       {step > 0 && (
         <button
           onClick={onBack}
           type="button"
-          className={`${btnSecondary} w-full sm:w-auto`}
+          className={`${btnSecondary} min-h-11 shrink-0`}
         >
           Back
         </button>
@@ -73,7 +78,7 @@ export function FormNavigation({
         <button
           onClick={onNext}
           type="button"
-          className={`${btnPrimary} w-full sm:w-auto`}
+          className={`${btnPrimary} min-h-11 flex-1 md:flex-none`}
         >
           Continue
         </button>
@@ -82,7 +87,7 @@ export function FormNavigation({
           onClick={onSubmit}
           type="button"
           disabled={isSubmitting}
-          className={`${btnPrimary} w-full sm:w-auto`}
+          className={`${btnPrimary} min-h-11 flex-1 md:flex-none`}
         >
           {isSubmitting ? "Submitting…" : submitLabel}
         </button>
@@ -90,10 +95,10 @@ export function FormNavigation({
       <button
         onClick={onCancel}
         type="button"
-        className="w-full sm:w-auto sm:ml-auto py-2.5 text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
+        className="min-h-11 shrink-0 px-2 text-sm font-semibold text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)] md:ml-auto"
       >
         Cancel
       </button>
-    </div>
+    </StickyActions>
   );
 }

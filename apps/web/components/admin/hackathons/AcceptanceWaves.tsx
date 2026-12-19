@@ -1,31 +1,25 @@
 "use client";
 
 import { useState } from "react";
-import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
-import { Alert } from "@query/ui/Alert";
-import {
-  body,
-  btnInk,
-  fieldLabel,
-  input,
-  sectionRule,
-  sectionTitle,
-} from "@query/ui/classes";
 import { MASS_EMAIL_BATCH } from "@/lib/email-limits";
+import { errorText } from "@/lib/rpc/errors";
+import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
+import {
+  createConnectQueryKey,
+  useMutation,
+  useQuery,
+} from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
+
+import { HackathonAdminService } from "@query/contract/gen/query/v1/hackathon_admin_pb";
+import { Alert } from "@query/ui/Alert";
+import { body, btnInk, fieldLabel, input, itemTitle } from "@query/ui/classes";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
 import { useEmailLimitDialog } from "@query/ui/EmailLimitDialog";
-import {
-  useQuery,
-  useMutation,
-  createConnectQueryKey,
-} from "@connectrpc/connect-query";
-import { HackathonAdminService } from "@query/contract/gen/query/v1/hackathon_admin_pb";
-import { useQueryClient } from "@tanstack/react-query";
-import { errorText } from "@/lib/rpc/errors";
 
 /**
- * Accept applicants in numbered waves: take the oldest N pending, approve them,
- * then mail that wave.
+ * Accept applicants in numbered waves: take the oldest N under review, accept
+ * them, then mail that wave.
  *
  * Two calls rather than one. A send of hundreds can die inside a Cloud Run
  * request, and the wave must survive that — accepting is committed first, then
@@ -60,9 +54,9 @@ export function AcceptanceWaves({ hackathonId }: { hackathonId: string }) {
   const runWave = async () => {
     if (!validSize || willTake === 0) return;
     if (
-      !await confirmDialog(
-        `Accept the ${willTake} oldest pending application(s) as wave ${status?.nextWave ?? 1} and email them?\n\nAcceptance emails cannot be unsent.`,
-      )
+      !(await confirmDialog(
+        `Accept the ${willTake} oldest ${willTake === 1 ? "application" : "applications"} under review as wave ${status?.nextWave ?? 1} and email them?\n\nAcceptance emails cannot be unsent.`,
+      ))
     )
       return;
 
@@ -93,7 +87,7 @@ export function AcceptanceWaves({ hackathonId }: { hackathonId: string }) {
       setResult(
         `Wave ${wave.wave}: ${wave.accepted} accepted, ${sent.emailed} emailed.` +
           (sent.limited
-            ? ` Paused at the email limit: ${sent.notEmailed} accepted but not emailed yet. In an hour, select them under Applications and use Accept and email. Anyone already emailed is skipped.`
+            ? ` Paused at the email limit: ${sent.notEmailed} accepted but not emailed yet. In an hour, select them in the table below and use Accept and email. Anyone already emailed is skipped.`
             : "") +
           (sent.failedEmails.length > 0
             ? ` ${sent.failedEmails.length} ${sent.failedEmails.length === 1 ? "address was" : "addresses were"} rejected. Press again to retry just those.`
@@ -135,22 +129,22 @@ export function AcceptanceWaves({ hackathonId }: { hackathonId: string }) {
   };
 
   return (
-    <section className={sectionRule}>
+    <section className="border-t border-[var(--border-subtle)] pt-6 lg:border-t-0 lg:pt-0">
       {emailLimit.dialog}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+      <div className="flex flex-col gap-5">
         <div>
-          <h2 className={sectionTitle}>Acceptance waves</h2>
+          <h2 className={itemTitle}>Acceptance waves</h2>
           <p className={`mt-1 max-w-md ${body}`}>
-            Takes the oldest pending applications first. Wave{" "}
+            Takes the oldest applications under review first. Wave{" "}
             {status?.nextWave ?? 1} would accept{" "}
-            <span className="font-semibold tabular-nums text-[var(--text-primary)]">
+            <span className="font-semibold text-[var(--text-primary)] tabular-nums">
               {willTake}
             </span>{" "}
-            of <span className="tabular-nums">{pending}</span> pending.
+            of <span className="tabular-nums">{pending}</span> under review.
           </p>
         </div>
 
-        <div className="flex items-end gap-3 flex-wrap">
+        <div className="flex flex-wrap items-end gap-3">
           <div>
             <label htmlFor="wave-size" className={fieldLabel}>
               Wave size
@@ -175,7 +169,7 @@ export function AcceptanceWaves({ hackathonId }: { hackathonId: string }) {
             {busy
               ? "Working…"
               : pending === 0
-                ? "Nothing pending"
+                ? "Nothing under review"
                 : `Accept and email wave ${status?.nextWave ?? 1}`}
           </button>
         </div>
@@ -200,7 +194,7 @@ export function AcceptanceWaves({ hackathonId }: { hackathonId: string }) {
               <span className="font-semibold text-[var(--text-primary)]">
                 Wave {wave.wave}
               </span>
-              <span className="tabular-nums text-[var(--text-muted)]">
+              <span className="text-[var(--text-muted)] tabular-nums">
                 {wave.accepted} accepted · {wave.emailed} emailed
               </span>
             </li>
@@ -209,12 +203,14 @@ export function AcceptanceWaves({ hackathonId }: { hackathonId: string }) {
       )}
 
       {result && (
-        <p className="mt-4 border-l-2 border-accent pl-3 text-[15px] text-[var(--text-primary)]">
+        <p className="border-accent mt-4 border-l-2 pl-3 text-[15px] text-[var(--text-primary)]">
           {result}
         </p>
       )}
       {error && (
-        <Alert rule className="mt-4">{error}</Alert>
+        <Alert rule className="mt-4">
+          {error}
+        </Alert>
       )}
     </section>
   );

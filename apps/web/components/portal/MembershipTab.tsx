@@ -1,27 +1,30 @@
 "use client";
 
-import { venueFormat } from "@/lib/venue-time";
-import { errorText } from "@/lib/rpc/errors";
 import { useState } from "react";
+import Link from "next/link";
 import SkillsInterestsInput from "@/components/portal/profile/SkillsInterestsInput";
+import { StickyActions } from "@/components/portal/StickyActions";
+import { errorText } from "@/lib/rpc/errors";
+import { longDate } from "@/lib/venue-time";
+import {
+  createConnectQueryKey,
+  useMutation,
+  useQuery,
+} from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
+
+import { MemberService } from "@query/contract/gen/query/v1/member_pb";
 import { Alert } from "@query/ui/Alert";
 import {
-  sectionTitle,
-  itemTitle,
   body,
+  btnPrimary,
   fieldLabel,
   input,
-  btnPrimary,
-  status as statusClass,
+  itemTitle,
+  sectionTitle,
+  textLink,
 } from "@query/ui/classes";
 import { FormInput } from "@query/ui/FormInput";
-import {
-  useQuery,
-  useMutation,
-  createConnectQueryKey,
-} from "@connectrpc/connect-query";
-import { MemberService } from "@query/contract/gen/query/v1/member_pb";
-import { useQueryClient } from "@tanstack/react-query";
 
 /**
  * The club member profile.
@@ -31,8 +34,9 @@ import { useQueryClient } from "@tanstack/react-query";
  * calling any of them — the data was collectable in principle and reachable
  * from nowhere. This is the screen that closes that loop.
  *
- * Membership itself is not editable here: a term comes from a payment, and the
- * only things this writes are the profile fields.
+ * Membership itself is not shown or edited here: a term comes from a payment,
+ * and status, renewal and payment live on the Club page. The only things this
+ * writes are the profile fields.
  */
 
 export function MembershipTab() {
@@ -40,7 +44,6 @@ export function MembershipTab() {
 
   const { data: meData, isPending } = useQuery(MemberService.method.me);
   const member = meData?.member;
-  const { data: status } = useQuery(MemberService.method.checkStatus);
   const { data: history } = useQuery(MemberService.method.history, undefined, {
     // Throws NOT_FOUND for somebody who has no member row at all, which is a
     // normal state here rather than an error worth retrying.
@@ -73,7 +76,9 @@ export function MembershipTab() {
       lastName: member.lastName ?? "",
       school: member.school ?? "",
       major: member.major ?? "",
-      graduationYear: member.graduationYear ? String(member.graduationYear) : "",
+      graduationYear: member.graduationYear
+        ? String(member.graduationYear)
+        : "",
       linkedinUrl: member.linkedinUrl ?? "",
       githubUrl: member.githubUrl ?? "",
       portfolioUrl: member.portfolioUrl ?? "",
@@ -164,50 +169,25 @@ export function MembershipTab() {
   };
 
   if (isPending) {
-    return (
-      <p className="text-[13px] text-[var(--text-subtle)]">Loading…</p>
-    );
+    return <p className="text-[13px] text-[var(--text-subtle)]">Loading…</p>;
   }
 
   return (
     <div className="space-y-10">
       <div>
         <h2 className={sectionTitle}>Membership</h2>
-        {status?.isMember ? (
-          <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className={statusClass("success")}>
-              Active until{" "}
-              {status.expiresAt
-                ? venueFormat(status.expiresAt)
-                : "—"}
-            </span>
-            {status.daysRemaining !== undefined && (
-              <span className="text-[13px] text-[var(--text-subtle)]">
-                {status.daysRemaining} days left
-              </span>
-            )}
-          </p>
-        ) : status?.hasLapsed ? (
-          <div className="mt-3 space-y-1">
-            <p className={statusClass("warning")}>Lapsed</p>
-            <p className={body}>
-              Your membership has lapsed. Renew from the portal dashboard.
-            </p>
-          </div>
-        ) : (
-          <div className="mt-3 space-y-1">
-            <p className={statusClass("neutral")}>Not a member</p>
-            <p className={body}>
-              You are not a paid member yet. Membership is bought from the
-              portal dashboard.
-            </p>
-          </div>
-        )}
+        <p className={`${body} mt-2 max-w-xl`}>
+          Your school, links and membership history. Your term, payment and
+          renewal are on the Club page.
+        </p>
+        <Link href="/club#membership" className={`${textLink} mt-3 min-h-11`}>
+          Manage membership
+        </Link>
       </div>
 
       <div className="space-y-6 border-t border-[var(--border-subtle)] pt-6">
         {!member && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <FormInput
               label="First name"
               id="member-first"
@@ -225,7 +205,7 @@ export function MembershipTab() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <FormInput
             label="School"
             id="member-school"
@@ -255,9 +235,7 @@ export function MembershipTab() {
         </div>
 
         <div>
-          <p className={fieldLabel}>
-            Skills
-          </p>
+          <p className={fieldLabel}>Skills</p>
           <SkillsInterestsInput
             items={skills}
             setItems={setSkills}
@@ -267,9 +245,7 @@ export function MembershipTab() {
         </div>
 
         <div>
-          <p className={fieldLabel}>
-            Interests
-          </p>
+          <p className={fieldLabel}>Interests</p>
           <SkillsInterestsInput
             items={interests}
             setItems={setInterests}
@@ -278,7 +254,7 @@ export function MembershipTab() {
           />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           {(
             [
               ["linkedinUrl", "LinkedIn", "https://linkedin.com/in/…"],
@@ -287,10 +263,7 @@ export function MembershipTab() {
             ] as const
           ).map(([field, label, placeholder]) => (
             <div key={field}>
-              <label
-                htmlFor={`member-${field}`}
-                className={fieldLabel}
-              >
+              <label htmlFor={`member-${field}`} className={fieldLabel}>
                 {label}
               </label>
               <input
@@ -305,26 +278,23 @@ export function MembershipTab() {
           ))}
         </div>
 
-        {error && (
-          <Alert size={13}>{error}</Alert>
-        )}
+        {error && <Alert size={13}>{error}</Alert>}
         {saved && (
-          <p
-            role="status"
-            className="text-[13px] text-[var(--success)]"
-          >
+          <p role="status" className="text-[13px] text-[var(--success)]">
             Saved.
           </p>
         )}
 
-        <button
-          type="button"
-          onClick={save}
-          disabled={create.isPending || update.isPending}
-          className={btnPrimary}
-        >
-          {create.isPending || update.isPending ? "Saving…" : "Save profile"}
-        </button>
+        <StickyActions>
+          <button
+            type="button"
+            onClick={save}
+            disabled={create.isPending || update.isPending}
+            className={`min-h-11 ${btnPrimary}`}
+          >
+            {create.isPending || update.isPending ? "Saving…" : "Save profile"}
+          </button>
+        </StickyActions>
       </div>
 
       {(history?.items.length ?? 0) > 0 && (
@@ -334,11 +304,11 @@ export function MembershipTab() {
             {history?.items.map((row) => (
               <li
                 key={row.id}
-                className="flex flex-wrap items-baseline gap-x-2 py-2.5 border-b border-[var(--border-subtle)] text-[15px] text-[var(--text-primary)]"
+                className="flex flex-wrap items-baseline gap-x-2 border-b border-[var(--border-subtle)] py-2.5 text-[15px] text-[var(--text-primary)]"
               >
                 <span>
-                  {row.startDate ? venueFormat(row.startDate) : "—"} –{" "}
-                  {row.endDate ? venueFormat(row.endDate) : "—"}
+                  {row.startDate ? longDate(row.startDate) : "—"} –{" "}
+                  {row.endDate ? longDate(row.endDate) : "—"}
                 </span>
                 <span className="text-[13px] text-[var(--text-subtle)]">
                   · {row.action}

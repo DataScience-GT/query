@@ -1,9 +1,29 @@
-import { JudgingDeskService } from "@query/contract/gen/query/v1/judging_desk_pb";
-import { PrefetchedPage } from "@/components/portal/PrefetchedPage";
+import type { Metadata } from "next";
 import { JudgeDesk } from "@/components/judge/JudgeDesk";
+import { PrefetchedPage } from "@/components/portal/PrefetchedPage";
 import { load, prefetch } from "@/lib/rpc/server";
 
-export const metadata = { title: "Judging" };
+import { JudgingDeskService } from "@query/contract/gen/query/v1/judging_desk_pb";
+
+// The tab is named for the hackathon, as the page's h1 is. The desk's context
+// is read once per request, so the page below finds it already loaded. A
+// failure (signed out, not a judge here) falls back to the generic name and
+// leaves the desk to explain.
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ hackathonId: string }>;
+}): Promise<Metadata> {
+  const { hackathonId } = await params;
+  try {
+    const desk = await load(JudgingDeskService.method.context, {
+      hackathonId,
+    });
+    return { title: desk.hackathon?.name || "Judging" };
+  } catch {
+    return { title: "Judging" };
+  }
+}
 
 // The judge desk for one edition, for a judge signed in with a portal account.
 export default async function JudgeDeskPage({

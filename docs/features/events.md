@@ -12,7 +12,7 @@ Both are rows in the `event` table, told apart by `kind`, which is `club` or `bo
 | --- | --- |
 | `/events`, `/club` upcoming list, `/admin` event list | Club events only |
 | `ClubEventService.AttendanceMetrics` on `/scan/club`, "Events hosted" on `/admin/analytics` | Club events only. Bootcamp attendance is the grid on `/admin/bootcamp` |
-| `/scan/club` and `/admin/attendees` pickers | Both, in separate groups, because officers work the door at both |
+| `/scan/club` and `/admin` (Club events) pickers | Both, in separate groups, because officers work the door at both |
 | `/club` history and `MyStats` | Both. History labels bootcamp sessions |
 
 - `/bootcamp` (`apps/web/app/bootcamp/page.tsx`) lists the current term's sessions (`currentTerm()`), up to 30, split into upcoming and past. It is a server page revalidated every 300 seconds, reading the sessions from Go (`PublicSiteService.BootcampSessions`, through `lib/bootcamp-sessions.server.ts`; [what happens when Go does not answer](../apps/web.md#public-routes)). The summary row comes from `bootcampSummary` in `lib/public-events.ts`: next session, time and room; or the last session once all have passed; or the planned start date and room before any are posted.
@@ -38,6 +38,8 @@ sequenceDiagram
   API-->>Door: success with event title
 ```
 
+A scanned QR opens a confirm screen at `/checkin?code=<qrCode>`; the member taps Check in, and only that tap calls `CheckIn`, so a shared link checks nobody in.
+
 `ClubEventService.CheckIn` runs in one transaction and refuses in this order:
 
 | Check | Error |
@@ -55,7 +57,7 @@ The 24 hour limit matches the public list, which stops marking an event open aft
 
 ## Officer tools
 
-Officers need the scanner gate (`ACCESS_SCANNER`: any active, unexpired admin row, volunteers included).
+Officers need full staff (`ACCESS_ADMIN`; a bug tester may read the roster only). Hackathon volunteers are refused: the club door is not theirs. The `/checkin` confirm screen names the event through `PreviewCheckIn` (signed in, read-only, public fields only, `not_found` "That QR is not for a club event."), which records nothing.
 
 | Tool | Method | Behaviour |
 | --- | --- | --- |
@@ -66,7 +68,7 @@ Officers need the scanner gate (`ACCESS_SCANNER`: any active, unexpired admin ro
 
 The three check-in writes (`CheckIn`, `ManualCheckIn`, `ScanMemberPass`) share the capacity lock and the unique `(event_id, user_id)` index, so a double tap or two stations scanning the same person produce one row. A member's pass is a UUID rotated with `MemberService.RotatePass`; see [Membership](./membership.md).
 
-Volunteers can use the scanner at `/scan/club`. The attendance metrics on that page are a staff query, so volunteers get the scanner open by default and no charts.
+Only full staff (and read-only bug testers) can use the scanner at `/scan/club`; hackathon volunteers work the hackathon `/scan` desk instead.
 
 ## Managing events (admin)
 
@@ -105,7 +107,7 @@ Every write that changes an event or a check-in clears `event*` cache keys.
 | `/checkin` | Any signed-in user. Opens the camera scanner and shows their count. Signed-out visitors are sent to `/login` and back |
 | `/club` | Member hub with the same scanner and the member's own pass QR |
 | `/admin` | Staff event list: create, edit, toggle, QR modal, attendance modal |
-| `/admin/attendees` | Per-event attendee view |
+| `/admin?event=<id>` | Per-event attendee view (`/admin/attendees` redirects here) |
 | `/scan/club` | Officer scanner plus attendance charts (`ClubAttendanceMetrics`) |
 
 The scanner hook (`components/portal/EventCheckIn.tsx`) also recognises a hackathon event poster, which is a link to `/hackathons/<id>/checkin`, and sends the user there instead of treating it as a club code.

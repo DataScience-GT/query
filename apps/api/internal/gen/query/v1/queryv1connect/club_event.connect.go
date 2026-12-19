@@ -56,6 +56,9 @@ const (
 	// ClubEventServiceCheckInProcedure is the fully-qualified name of the ClubEventService's CheckIn
 	// RPC.
 	ClubEventServiceCheckInProcedure = "/query.v1.ClubEventService/CheckIn"
+	// ClubEventServicePreviewCheckInProcedure is the fully-qualified name of the ClubEventService's
+	// PreviewCheckIn RPC.
+	ClubEventServicePreviewCheckInProcedure = "/query.v1.ClubEventService/PreviewCheckIn"
 	// ClubEventServiceManualCheckInProcedure is the fully-qualified name of the ClubEventService's
 	// ManualCheckIn RPC.
 	ClubEventServiceManualCheckInProcedure = "/query.v1.ClubEventService/ManualCheckIn"
@@ -106,6 +109,12 @@ type ClubEventServiceClient interface {
 	// (tRPC events.checkIn). Anyone signed in may; a bootcamp session needs that
 	// term's bootcamp.
 	CheckIn(context.Context, *connect.Request[v1.ClubEventServiceCheckInRequest]) (*connect.Response[v1.ClubEventServiceCheckInResponse], error)
+	// PreviewCheckIn names the event behind a door QR code so the confirm screen
+	// can show it before the member checks in. It records nothing and returns only
+	// public event fields.
+	PreviewCheckIn(context.Context, *connect.Request[v1.ClubEventServicePreviewCheckInRequest]) (*connect.Response[v1.ClubEventServicePreviewCheckInResponse], error)
+	// The club door is admin-only: hackathon volunteers hold an admin row but are
+	// not club staff.
 	// ManualCheckIn is an officer checking somebody in by email
 	// (tRPC events.manualCheckIn).
 	ManualCheckIn(context.Context, *connect.Request[v1.ClubEventServiceManualCheckInRequest]) (*connect.Response[v1.ClubEventServiceManualCheckInResponse], error)
@@ -195,6 +204,13 @@ func NewClubEventServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(clubEventServiceMethods.ByName("CheckIn")),
 			connect.WithClientOptions(opts...),
 		),
+		previewCheckIn: connect.NewClient[v1.ClubEventServicePreviewCheckInRequest, v1.ClubEventServicePreviewCheckInResponse](
+			httpClient,
+			baseURL+ClubEventServicePreviewCheckInProcedure,
+			connect.WithSchema(clubEventServiceMethods.ByName("PreviewCheckIn")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 		manualCheckIn: connect.NewClient[v1.ClubEventServiceManualCheckInRequest, v1.ClubEventServiceManualCheckInResponse](
 			httpClient,
 			baseURL+ClubEventServiceManualCheckInProcedure,
@@ -255,6 +271,7 @@ type clubEventServiceClient struct {
 	toggleCheckIn     *connect.Client[v1.ClubEventServiceToggleCheckInRequest, v1.ClubEventServiceToggleCheckInResponse]
 	delete            *connect.Client[v1.ClubEventServiceDeleteRequest, v1.ClubEventServiceDeleteResponse]
 	checkIn           *connect.Client[v1.ClubEventServiceCheckInRequest, v1.ClubEventServiceCheckInResponse]
+	previewCheckIn    *connect.Client[v1.ClubEventServicePreviewCheckInRequest, v1.ClubEventServicePreviewCheckInResponse]
 	manualCheckIn     *connect.Client[v1.ClubEventServiceManualCheckInRequest, v1.ClubEventServiceManualCheckInResponse]
 	scanMemberPass    *connect.Client[v1.ClubEventServiceScanMemberPassRequest, v1.ClubEventServiceScanMemberPassResponse]
 	attendees         *connect.Client[v1.ClubEventServiceAttendeesRequest, v1.ClubEventServiceAttendeesResponse]
@@ -307,6 +324,11 @@ func (c *clubEventServiceClient) Delete(ctx context.Context, req *connect.Reques
 // CheckIn calls query.v1.ClubEventService.CheckIn.
 func (c *clubEventServiceClient) CheckIn(ctx context.Context, req *connect.Request[v1.ClubEventServiceCheckInRequest]) (*connect.Response[v1.ClubEventServiceCheckInResponse], error) {
 	return c.checkIn.CallUnary(ctx, req)
+}
+
+// PreviewCheckIn calls query.v1.ClubEventService.PreviewCheckIn.
+func (c *clubEventServiceClient) PreviewCheckIn(ctx context.Context, req *connect.Request[v1.ClubEventServicePreviewCheckInRequest]) (*connect.Response[v1.ClubEventServicePreviewCheckInResponse], error) {
+	return c.previewCheckIn.CallUnary(ctx, req)
 }
 
 // ManualCheckIn calls query.v1.ClubEventService.ManualCheckIn.
@@ -371,6 +393,12 @@ type ClubEventServiceHandler interface {
 	// (tRPC events.checkIn). Anyone signed in may; a bootcamp session needs that
 	// term's bootcamp.
 	CheckIn(context.Context, *connect.Request[v1.ClubEventServiceCheckInRequest]) (*connect.Response[v1.ClubEventServiceCheckInResponse], error)
+	// PreviewCheckIn names the event behind a door QR code so the confirm screen
+	// can show it before the member checks in. It records nothing and returns only
+	// public event fields.
+	PreviewCheckIn(context.Context, *connect.Request[v1.ClubEventServicePreviewCheckInRequest]) (*connect.Response[v1.ClubEventServicePreviewCheckInResponse], error)
+	// The club door is admin-only: hackathon volunteers hold an admin row but are
+	// not club staff.
 	// ManualCheckIn is an officer checking somebody in by email
 	// (tRPC events.manualCheckIn).
 	ManualCheckIn(context.Context, *connect.Request[v1.ClubEventServiceManualCheckInRequest]) (*connect.Response[v1.ClubEventServiceManualCheckInResponse], error)
@@ -456,6 +484,13 @@ func NewClubEventServiceHandler(svc ClubEventServiceHandler, opts ...connect.Han
 		connect.WithSchema(clubEventServiceMethods.ByName("CheckIn")),
 		connect.WithHandlerOptions(opts...),
 	)
+	clubEventServicePreviewCheckInHandler := connect.NewUnaryHandler(
+		ClubEventServicePreviewCheckInProcedure,
+		svc.PreviewCheckIn,
+		connect.WithSchema(clubEventServiceMethods.ByName("PreviewCheckIn")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	clubEventServiceManualCheckInHandler := connect.NewUnaryHandler(
 		ClubEventServiceManualCheckInProcedure,
 		svc.ManualCheckIn,
@@ -522,6 +557,8 @@ func NewClubEventServiceHandler(svc ClubEventServiceHandler, opts ...connect.Han
 			clubEventServiceDeleteHandler.ServeHTTP(w, r)
 		case ClubEventServiceCheckInProcedure:
 			clubEventServiceCheckInHandler.ServeHTTP(w, r)
+		case ClubEventServicePreviewCheckInProcedure:
+			clubEventServicePreviewCheckInHandler.ServeHTTP(w, r)
 		case ClubEventServiceManualCheckInProcedure:
 			clubEventServiceManualCheckInHandler.ServeHTTP(w, r)
 		case ClubEventServiceScanMemberPassProcedure:
@@ -579,6 +616,10 @@ func (UnimplementedClubEventServiceHandler) Delete(context.Context, *connect.Req
 
 func (UnimplementedClubEventServiceHandler) CheckIn(context.Context, *connect.Request[v1.ClubEventServiceCheckInRequest]) (*connect.Response[v1.ClubEventServiceCheckInResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("query.v1.ClubEventService.CheckIn is not implemented"))
+}
+
+func (UnimplementedClubEventServiceHandler) PreviewCheckIn(context.Context, *connect.Request[v1.ClubEventServicePreviewCheckInRequest]) (*connect.Response[v1.ClubEventServicePreviewCheckInResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("query.v1.ClubEventService.PreviewCheckIn is not implemented"))
 }
 
 func (UnimplementedClubEventServiceHandler) ManualCheckIn(context.Context, *connect.Request[v1.ClubEventServiceManualCheckInRequest]) (*connect.Response[v1.ClubEventServiceManualCheckInResponse], error) {

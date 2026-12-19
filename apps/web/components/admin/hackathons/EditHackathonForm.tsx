@@ -1,9 +1,32 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  editionStatus,
+  localTimeZone,
+  splitList,
+  toInputDate,
+} from "@/components/admin/hackathons/constants";
+import { HACKATHON_STATUSES } from "@/lib/db-constants";
+import { errorText } from "@/lib/rpc/errors";
+import {
+  READ_ONLY_TITLE,
+  usePortalContext,
+  useReadOnly,
+} from "@/lib/use-portal-context";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import {
+  createConnectQueryKey,
+  useMutation,
+  useQuery,
+} from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
+
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
 import { Alert } from "@query/ui/Alert";
 import {
+  btnDanger,
   btnPrimary,
   btnSecondary,
   fieldHint,
@@ -16,16 +39,6 @@ import {
 import { FormInput } from "@query/ui/FormInput";
 import { FormTextarea } from "@query/ui/FormTextarea";
 import { Skeleton } from "@query/ui/Skeleton";
-import {
-  localTimeZone,
-  splitList,
-  toInputDate,
-} from "@/components/admin/hackathons/constants";
-import { HACKATHON_STATUSES } from "@/lib/db-constants";
-import { useQuery, useMutation } from "@connectrpc/connect-query";
-import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
-import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { errorText } from "@/lib/rpc/errors";
 
 export function EditHackathonForm({
   hackathonId,
@@ -90,8 +103,30 @@ export function EditHackathonForm({
   }
 
   const readOnly = useReadOnly();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const { data: portalContext } = usePortalContext();
+  // hackathon.delete is super-admin only; other staff would only meet the refusal.
+  const canDelete = portalContext?.role === "super_admin";
+  const [deleting, setDeleting] = useState(false);
+  const [confirmName, setConfirmName] = useState("");
   const updateMutation = useMutation(HackathonService.method.update, {
     onSuccess: () => onSaved(),
+    onError: (e) => setError(errorText(e)),
+  });
+  // A mistyped name and a blocking paid-membership reference both come back as
+  // an error here; it shows in the form, so a refusal never reads as "deleted".
+  const deleteMutation = useMutation(HackathonService.method.delete, {
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({
+          schema: HackathonService.method.listAll,
+          cardinality: undefined,
+        }),
+      });
+      onClose();
+      router.push("/admin/hackathons");
+    },
     onError: (e) => setError(errorText(e)),
   });
 
@@ -162,10 +197,10 @@ export function EditHackathonForm({
         role="dialog"
         aria-modal="true"
         aria-labelledby="edit-hackathon-title"
-        className="relative z-10 w-full max-w-2xl max-h-[90vh] overflow-y-auto"
+        className="relative z-10 max-h-[90vh] w-full max-w-2xl overflow-y-auto"
       >
         <div className={`${object} p-6`}>
-          <div className="flex items-baseline justify-between mb-6">
+          <div className="mb-6 flex items-baseline justify-between">
             <h3 id="edit-hackathon-title" className={sectionTitle}>
               Edit hackathon
             </h3>
@@ -173,7 +208,7 @@ export function EditHackathonForm({
               type="button"
               onClick={onClose}
               aria-label="Close edit hackathon dialog"
-              className="text-[13px] text-[var(--text-subtle)] hover:text-[var(--text-primary)] transition-colors"
+              className="text-[13px] text-[var(--text-subtle)] transition-colors hover:text-[var(--text-primary)]"
             >
               Close
             </button>
@@ -192,14 +227,14 @@ export function EditHackathonForm({
               >
                 {HACKATHON_STATUSES.map((s) => (
                   <option key={s} value={s}>
-                    {s.charAt(0).toUpperCase() + s.slice(1).replace("_", " ")}
+                    {editionStatus(s).label}
                   </option>
                 ))}
               </select>
               {status !== "open" && (
                 <p className="mt-1.5 text-[13px] text-[var(--warning)]">
-                  Participants can only register while status is
-                  &quot;open&quot;.
+                  Participants can only register while status is{" "}
+                  {editionStatus("open").label}.
                 </p>
               )}
             </div>
@@ -219,7 +254,7 @@ export function EditHackathonForm({
               onChange={(e) => setDescription(e.target.value)}
               rows={3}
             />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <FormInput
                 label="Location"
                 id="edit-location"
@@ -285,7 +320,7 @@ export function EditHackathonForm({
               <p className={`mb-4 ${fieldHint}`}>
                 Times are entered in your local time zone ({localTimeZone()}).
               </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-5">
+              <div className="mb-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <FormInput
                   label="Start date"
                   id="edit-start-date"
@@ -303,7 +338,7 @@ export function EditHackathonForm({
                   hint="When the event closes."
                 />
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <FormInput
                   label="Hacking start time"
                   id="edit-hacking-start-time"
@@ -351,6 +386,75 @@ export function EditHackathonForm({
                 Cancel
               </button>
             </div>
+
+            {/* Last on the page and folded, so it is not one tap from Save. */}
+            {canDelete && (
+              <div className="border-t border-[var(--border-subtle)] pt-5">
+                <h4 className={itemTitle}>Delete this hackathon</h4>
+                <p className={`mt-1 ${fieldHint}`}>
+                  Removes the edition and every participant, team, project and
+                  judge vote attached to it. It cannot be undone.
+                </p>
+                {deleting ? (
+                  <div className="mt-4 space-y-3">
+                    <FormInput
+                      label={`Type "${hackathon.name}" to confirm`}
+                      id="delete-confirm-name"
+                      type="text"
+                      autoComplete="off"
+                      value={confirmName}
+                      onChange={(e) => setConfirmName(e.target.value)}
+                    />
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          deleteMutation.mutate({
+                            hackathonId,
+                            confirmName,
+                          })
+                        }
+                        disabled={
+                          readOnly ||
+                          deleteMutation.isPending ||
+                          confirmName !== hackathon.name
+                        }
+                        title={readOnly ? READ_ONLY_TITLE : undefined}
+                        className={
+                          confirmName === hackathon.name
+                            ? btnDanger
+                            : btnSecondary
+                        }
+                      >
+                        {deleteMutation.isPending
+                          ? "Deleting…"
+                          : "Delete hackathon"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDeleting(false);
+                          setConfirmName("");
+                        }}
+                        className={btnSecondary}
+                      >
+                        Keep it
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setDeleting(true)}
+                    disabled={readOnly}
+                    title={readOnly ? READ_ONLY_TITLE : undefined}
+                    className={`mt-4 ${btnDanger}`}
+                  >
+                    Delete this hackathon…
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>

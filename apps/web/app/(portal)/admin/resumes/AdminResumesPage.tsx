@@ -2,30 +2,30 @@
 
 import { useMemo, useState } from "react";
 import { useDebounced } from "@/components/admin/hackathons/points/use-debounced";
+import { PageHeader } from "@/components/portal/page/PageHeader";
 import { ResumePreview } from "@/components/portal/ResumePreview";
 import { venueFormat } from "@/lib/venue-time";
+import { useQuery } from "@connectrpc/connect-query";
+import { ChevronLeft, ChevronRight, Download, Search, X } from "lucide-react";
+
+import { ResumeService } from "@query/contract/gen/query/v1/resume_pb";
 import {
   adminPage,
-  adminTitle,
   btnPrimary,
   btnSecondary,
-  label,
+  input,
   meta,
-  pageDek,
   status,
   tab,
+  table,
+  tableRow,
+  tableWrap,
   tabList,
+  td,
   textLink,
+  th,
 } from "@query/ui/classes";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Download,
-  Search,
-  X,
-} from "lucide-react";
-import { useQuery } from "@connectrpc/connect-query";
-import { ResumeService } from "@query/contract/gen/query/v1/resume_pb";
+import { EmptyState } from "@query/ui/EmptyState";
 
 type Scope = "members" | "all";
 
@@ -68,7 +68,8 @@ export default function AdminResumesPage() {
     setOffset(0);
   }
 
-  const allChecked = rows.length > 0 && rows.every((r) => selected.has(r.userId));
+  const allChecked =
+    rows.length > 0 && rows.every((r) => selected.has(r.userId));
 
   const toggle = (userId: string) => {
     setSelected((prev) => {
@@ -98,14 +99,14 @@ export default function AdminResumesPage() {
   };
 
   return (
-    <div className={adminPage}>
-      <h1 className={adminTitle}>Resume book</h1>
-      <p className={pageDek}>
-        Every resume uploaded from a profile. Download a filtered set as one
-        ZIP, with an index.csv listing who is in it.
-      </p>
+    <main className={adminPage}>
+      <PageHeader
+        variant="admin"
+        title="Resume book"
+        dek="Every resume uploaded from a profile. Download a filtered set as one ZIP, with an index.csv listing who is in it."
+      />
 
-      <div className="mt-10 space-y-6">
+      <div className="space-y-6">
         <div>
           <div className={tabList}>
             {(
@@ -116,6 +117,7 @@ export default function AdminResumesPage() {
             ).map((option) => (
               <button
                 key={option.id}
+                type="button"
                 onClick={() => setScope(option.id)}
                 className={tab(scope === option.id)}
               >
@@ -133,7 +135,7 @@ export default function AdminResumesPage() {
         <div className="relative">
           <Search
             strokeWidth={1.75}
-            className="w-4 h-4 text-[var(--text-subtle)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--text-subtle)]"
           />
           <input
             type="search"
@@ -141,79 +143,105 @@ export default function AdminResumesPage() {
             onChange={(e) => setSearch(e.target.value)}
             aria-label="Search resumes"
             placeholder="Search by name, email or major…"
-            className="w-full rounded-[var(--radius-sm)] border border-[var(--border-medium)] bg-[var(--bg-input)] pl-10 pr-3.5 py-2.5 text-[15px] text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus:border-accent focus:outline-none focus:ring-2 focus:ring-[var(--accent-dim)] transition-colors"
+            className={`${input} pl-10`}
           />
         </div>
 
         {list.isLoading ? (
           <p className={`${meta} py-8`}>Loading…</p>
         ) : rows.length === 0 ? (
-          <p className="py-8 text-[15px] text-[var(--text-muted)]">
+          <EmptyState
+            title={
+              debounced
+                ? "Nobody matches that search"
+                : scope === "members"
+                  ? "No member resumes yet"
+                  : "No resumes yet"
+            }
+            className="py-8"
+            action={
+              debounced ? (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  className={btnSecondary}
+                >
+                  Clear search
+                </button>
+              ) : undefined
+            }
+          >
             {debounced
-              ? "Nobody matches that search. Try a shorter name or another major."
+              ? "Try a shorter name or another major."
               : scope === "members"
-                ? "No current member has uploaded a resume yet. They will appear here once they add one from their profile."
-                : "No resumes uploaded yet. They will appear here once members add one from their profile."}
-          </p>
+                ? "Resumes appear here once a current member adds one from their profile."
+                : "Resumes appear here once members add one from their profile."}
+          </EmptyState>
         ) : (
           <>
-            <div className="overflow-x-auto border-y border-[var(--border-subtle)]">
-              <table className="w-full text-[14px]">
-                <thead>
-                  <tr className="border-b border-[var(--border-subtle)]">
-                    <th className="py-2.5 pl-1 pr-3 w-10 text-left">
+            <div className={tableWrap}>
+              <table className={`${table} min-w-[640px]`}>
+                <thead className="border-b border-[var(--border-subtle)]">
+                  <tr>
+                    <th scope="col" className={`${th} w-10`}>
                       <input
                         type="checkbox"
                         checked={allChecked}
                         onChange={togglePage}
                         aria-label="Select this page"
-                        className="accent-[var(--accent)] w-4 h-4"
+                        className="h-4 w-4 accent-[var(--accent)]"
                       />
                     </th>
-                    {["Name", "Major", "Grad", "Status", "File", ""].map(
-                      (heading, i) => (
+                    {["Name", "Major", "Grad", "Status", "File"].map(
+                      (heading) => (
                         <th
-                          key={heading || `col-${i}`}
-                          className={`py-2.5 px-3 text-left whitespace-nowrap ${label}`}
+                          key={heading}
+                          scope="col"
+                          className={`${th} whitespace-nowrap`}
                         >
                           {heading}
                         </th>
                       ),
                     )}
+                    <th scope="col" className={th}>
+                      <span className="sr-only">Preview</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map((row) => (
                     <tr
                       key={row.userId}
-                      className={`border-b border-[var(--border-subtle)] last:border-0 transition-colors ${
+                      className={`${tableRow} ${
                         preview?.userId === row.userId
                           ? "bg-[var(--bg-secondary)]"
-                          : "hover:bg-[var(--bg-secondary)]"
+                          : ""
                       }`}
                     >
-                      <td className="py-3 pl-1 pr-3">
+                      <td className={td}>
                         <input
                           type="checkbox"
                           checked={selected.has(row.userId)}
                           onChange={() => toggle(row.userId)}
                           aria-label={`Include ${row.displayName}`}
-                          className="accent-[var(--accent)] w-4 h-4"
+                          className="h-4 w-4 accent-[var(--accent)]"
                         />
                       </td>
-                      <td className="py-3 px-3">
+                      <td className={td}>
                         <p className="font-semibold text-[var(--text-primary)]">
                           {row.displayName}
                         </p>
                         <p className={meta}>{row.email}</p>
                       </td>
-                      <td className="py-3 px-3 text-[var(--text-muted)]">
+                      <td className={`${td} text-[var(--text-muted)]`}>
                         {row.major ?? "—"}
                       </td>
-                      <td className="py-3 px-3 text-[var(--text-muted)] tabular-nums">
+                      <td
+                        className={`${td} text-[var(--text-muted)] tabular-nums`}
+                      >
                         {row.graduationYear ?? "—"}
                       </td>
-                      <td className="py-3 px-3 whitespace-nowrap">
+                      <td className={`${td} whitespace-nowrap`}>
                         <span
                           className={status(
                             row.isCurrentMember ? "success" : "neutral",
@@ -222,14 +250,15 @@ export default function AdminResumesPage() {
                           {row.isCurrentMember ? "Member" : "Non-member"}
                         </span>
                       </td>
-                      <td className="py-3 px-3 text-[13px] text-[var(--text-subtle)] whitespace-nowrap">
+                      <td className={`${td} ${meta} whitespace-nowrap`}>
                         <span className="font-mono">
                           {formatSize(row.sizeBytes)}
                         </span>{" "}
                         · {row.uploadedAt && venueFormat(row.uploadedAt)}
                       </td>
-                      <td className="py-3 px-3">
+                      <td className={td}>
                         <button
+                          type="button"
                           onClick={() =>
                             setPreview(
                               preview?.userId === row.userId
@@ -259,7 +288,7 @@ export default function AdminResumesPage() {
                   aria-label="Previous page"
                   className={btnSecondary}
                 >
-                  <ChevronLeft strokeWidth={1.75} className="w-4 h-4" />
+                  <ChevronLeft strokeWidth={1.75} className="h-4 w-4" />
                 </button>
                 <button
                   onClick={() => setOffset(offset + PAGE_SIZE)}
@@ -267,7 +296,7 @@ export default function AdminResumesPage() {
                   aria-label="Next page"
                   className={btnSecondary}
                 >
-                  <ChevronRight strokeWidth={1.75} className="w-4 h-4" />
+                  <ChevronRight strokeWidth={1.75} className="h-4 w-4" />
                 </button>
               </div>
             </div>
@@ -292,9 +321,9 @@ export default function AdminResumesPage() {
                 <button
                   onClick={() => setPreview(null)}
                   aria-label="Close preview"
-                  className="p-1.5 rounded-[var(--radius-sm)] text-[var(--text-subtle)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors"
+                  className="rounded-[var(--radius-sm)] p-1.5 text-[var(--text-subtle)] transition-colors hover:bg-[var(--bg-secondary)] hover:text-[var(--text-primary)]"
                 >
-                  <X strokeWidth={1.75} className="w-4 h-4" />
+                  <X strokeWidth={1.75} className="h-4 w-4" />
                 </button>
               </div>
             </div>
@@ -316,20 +345,20 @@ export default function AdminResumesPage() {
             <div className="flex flex-wrap items-center gap-3">
               {selected.size > 0 && (
                 <a href={bookHref(selected)} className={btnSecondary}>
-                  <Download strokeWidth={1.75} className="w-4 h-4" /> Download
+                  <Download strokeWidth={1.75} className="h-4 w-4" /> Download
                   picked ({selected.size})
                 </a>
               )}
               {/* A plain link, so the browser streams gigabytes to disk rather
                   than holding the ZIP in a Blob in the tab. */}
               <a href={bookHref()} className={btnPrimary}>
-                <Download strokeWidth={1.75} className="w-4 h-4" /> Download
-                all {total} as ZIP
+                <Download strokeWidth={1.75} className="h-4 w-4" /> Download all{" "}
+                {total} as ZIP
               </a>
             </div>
           </div>
         )}
       </div>
-    </div>
+    </main>
   );
 }

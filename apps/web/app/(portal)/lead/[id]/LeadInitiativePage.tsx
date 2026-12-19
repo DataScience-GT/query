@@ -2,14 +2,24 @@
 
 import { use, useState } from "react";
 import Link from "next/link";
-import { LoadingScreen } from "@/components/portal/LoadingScreen";
-import { errorText as errorMessage } from "@/lib/rpc/errors";
 import {
   ApplicationChip,
   InitiativeChip,
   initiativeState,
   seatLabel,
 } from "@/components/portal/initiatives/chips";
+import { PageHeader } from "@/components/portal/page/PageHeader";
+import { PageLoading } from "@/components/portal/page/PageLoading";
+import { errorText as errorMessage } from "@/lib/rpc/errors";
+import {
+  createConnectQueryKey,
+  useMutation,
+  useQuery,
+} from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
+
+import type { InitiativeServiceGetByIdResponse } from "@query/contract/gen/query/v1/initiative_pb";
+import { InitiativeService } from "@query/contract/gen/query/v1/initiative_pb";
 import {
   body,
   btnDanger,
@@ -18,27 +28,15 @@ import {
   label,
   meta,
   page,
-  pageDek,
-  pageTitle,
   sectionTitle,
   textLink,
 } from "@query/ui/classes";
-import {
-  useQuery,
-  useMutation,
-  createConnectQueryKey,
-} from "@connectrpc/connect-query";
-import { InitiativeService } from "@query/contract/gen/query/v1/initiative_pb";
-import { useQueryClient } from "@tanstack/react-query";
-import type { InitiativeServiceGetByIdResponse } from "@query/contract/gen/query/v1/initiative_pb";
 
 type Applicant = InitiativeServiceGetByIdResponse["applicants"][number];
 
 const errorText = "text-sm text-[var(--danger)]";
 const quietAction =
   "text-sm font-semibold text-[var(--text-subtle)] transition-colors hover:text-[var(--danger)] disabled:opacity-50";
-const backLink =
-  "text-[13px] text-[var(--text-subtle)] transition-colors hover:text-[var(--text-primary)]";
 const factRow =
   "grid grid-cols-1 gap-1 border-b border-[var(--border-subtle)] py-3.5 sm:grid-cols-[200px_1fr] sm:gap-6";
 const factValue = "text-[15px] font-semibold text-[var(--text-primary)]";
@@ -109,7 +107,7 @@ function ApplicantRow({
           </p>
           {applicant.pitch && (
             <p
-              className={`${body} mt-3 max-w-2xl whitespace-pre-line border-l-2 border-[var(--border-medium)] pl-3`}
+              className={`${body} mt-3 max-w-2xl border-l-2 border-[var(--border-medium)] pl-3 whitespace-pre-line`}
             >
               {applicant.pitch}
             </p>
@@ -120,7 +118,7 @@ function ApplicantRow({
               <a
                 href={resume.data.dataUrl}
                 download={resume.data.fileName}
-                className={`${textLink} mt-3`}
+                className={`min-h-11 ${textLink} mt-3`}
               >
                 Download {resume.data.fileName}
               </a>
@@ -129,7 +127,7 @@ function ApplicantRow({
                 type="button"
                 onClick={() => setWantResume(true)}
                 disabled={resume.isFetching}
-                className={`${textLink} mt-3 disabled:opacity-50`}
+                className={`min-h-11 ${textLink} mt-3 disabled:opacity-50`}
               >
                 {resume.isFetching
                   ? "Loading resume…"
@@ -150,7 +148,7 @@ function ApplicantRow({
                 type="button"
                 disabled={decide.isPending || full}
                 onClick={() => send("accepted")}
-                className={btnPrimary}
+                className={`min-h-11 ${btnPrimary}`}
               >
                 Accept
               </button>
@@ -158,7 +156,7 @@ function ApplicantRow({
                 type="button"
                 disabled={decide.isPending}
                 onClick={() => send("rejected")}
-                className={btnDanger}
+                className={`min-h-11 ${btnDanger}`}
               >
                 Reject
               </button>
@@ -170,7 +168,7 @@ function ApplicantRow({
               type="button"
               disabled={decide.isPending || full}
               onClick={() => send("accepted")}
-              className={btnSecondary}
+              className={`min-h-11 ${btnSecondary}`}
             >
               Accept after all
             </button>
@@ -189,14 +187,14 @@ function ApplicantRow({
                     send("rejected");
                     setConfirmRemove(false);
                   }}
-                  className={btnDanger}
+                  className={`min-h-11 ${btnDanger}`}
                 >
                   Remove
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmRemove(false)}
-                  className={btnSecondary}
+                  className={`min-h-11 ${btnSecondary}`}
                 >
                   Cancel
                 </button>
@@ -251,24 +249,18 @@ export default function LeadInitiativePage({
   const { id } = use(params);
   const detail = useQuery(InitiativeService.method.getById, { id });
 
-  if (detail.isPending) return <LoadingScreen />;
+  if (detail.isPending) return <PageLoading />;
 
   const initiative = detail.data?.initiative;
   if (detail.error || !initiative) {
     return (
-      <div className={page}>
-        <Link href="/lead" className={backLink}>
-          ← Your projects
-        </Link>
-        <h1 className={`${pageTitle} mt-6`}>This project did not load</h1>
-        <p className={pageDek}>
-          {detail.error ? errorMessage(detail.error) : "Project not found."} Go
-          back to your projects and open it again.
-        </p>
-        <Link href="/lead" className={`${textLink} mt-6`}>
-          Back to your projects
-        </Link>
-      </div>
+      <main className={page}>
+        <PageHeader
+          title="This project did not load"
+          back={{ href: "/lead", label: "Projects you lead" }}
+          dek={`${detail.error ? errorMessage(detail.error) : "Project not found."} Go back to your projects and open it again.`}
+        />
+      </main>
     );
   }
 
@@ -290,32 +282,25 @@ export default function LeadInitiativePage({
   );
 
   return (
-    <div className={page}>
-      <Link href="/lead" className={backLink}>
-        ← Your projects
-      </Link>
+    <main className={page}>
+      {/* The dek says once, at the top, why every Accept below is off: the
+          reason has to be readable without hovering a disabled button. */}
+      <PageHeader
+        title={initiative.title}
+        back={{ href: "/lead", label: "Projects you lead" }}
+        dek={
+          [
+            full &&
+              "Every spot is taken. Raise the team size, or remove somebody, before accepting anyone else.",
+            state === "draft" &&
+              "This is still a draft, so members cannot see it or apply. Open it from your projects list.",
+          ]
+            .filter(Boolean)
+            .join(" ") || undefined
+        }
+      />
 
-      <header className="mt-6">
-        <h1 className={pageTitle}>{initiative.title}</h1>
-
-        {/* Said once, at the top: every Accept below is off and the reason has to
-            be readable without hovering a disabled button. */}
-        {full && (
-          <p className={pageDek}>
-            Every spot is taken. Raise the team size, or remove somebody, before
-            accepting anyone else.
-          </p>
-        )}
-
-        {state === "draft" && (
-          <p className={pageDek}>
-            This is still a draft, so members cannot see it or apply. Open it
-            from your projects list.
-          </p>
-        )}
-      </header>
-
-      <dl className="mt-8 max-w-3xl border-t border-[var(--border-subtle)]">
+      <dl className="max-w-3xl border-t border-[var(--border-subtle)]">
         <div className={factRow}>
           <dt className={label}>Status</dt>
           <dd>
@@ -346,7 +331,7 @@ export default function LeadInitiativePage({
               : "Open it from your projects list and it will start showing to members."}
           </p>
           {state !== "open" && (
-            <Link href="/lead" className={`${textLink} mt-4`}>
+            <Link href="/lead" className={`${textLink} mt-4 min-h-11`}>
               Go to your projects
             </Link>
           )}
@@ -366,6 +351,6 @@ export default function LeadInitiativePage({
           />
         </>
       )}
-    </div>
+    </main>
   );
 }

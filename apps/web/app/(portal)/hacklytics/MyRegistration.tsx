@@ -1,15 +1,15 @@
 "use client";
 
+import type { UpcomingEdition } from "@/lib/upcoming-edition.server";
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { StatusBadge } from "@/components/hackathon/StatusBadge";
 import { hackathonSlug } from "@/lib/hackathon-slug";
 import { useNextStep } from "@/lib/use-next-step";
-import { StatusBadge } from "@/components/hackathon/StatusBadge";
-import { body, btnPrimary, meta, textLink } from "@query/ui/classes";
-import { hlSectionTitle } from "./styles";
-import type { UpcomingEdition } from "@/lib/upcoming-edition.server";
 import { useQuery } from "@connectrpc/connect-query";
+
 import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { body, btnPrimary, itemTitle, meta, textLink } from "@query/ui/classes";
 
 // The server page reads this edition from Go and hands it down as it is.
 type Upcoming = UpcomingEdition;
@@ -44,13 +44,23 @@ export function MyRegistration({
 
   return (
     <div className="space-y-4">
-      <h2 className={hlSectionTitle}>Your registration</h2>
+      <h2 className={itemTitle}>Your registration</h2>
       <p className={body}>
         Your status: <StatusBadge status={myReg.registrationStatus} />
       </p>
+      {/* A waiting or final state has nothing to click, so it is text: the
+          label, which the detail leans on, and the detail. An action reads as
+          a link. */}
       {nextStep &&
-        (nextStep.step === "status" ? (
-          nextStep.detail && <p className={body}>{nextStep.detail}</p>
+        (nextStep.passive ? (
+          <div>
+            <p className="text-[15px] font-semibold text-[var(--text-primary)]">
+              {nextStep.label}
+            </p>
+            {nextStep.detail && (
+              <p className={`mt-1 ${body}`}>{nextStep.detail}</p>
+            )}
+          </div>
         ) : (
           <p className={body}>
             Next step:{" "}
@@ -66,7 +76,7 @@ export function MyRegistration({
         href={`/hackathons/${hackathonSlug(event.name)}`}
         className={`w-full sm:w-auto ${btnPrimary}`}
       >
-        Open my Hacklytics
+        Open {event.name}
       </Link>
     </div>
   );

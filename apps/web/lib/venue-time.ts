@@ -1,6 +1,7 @@
-import { DAY, VENUE_TZ } from "@query/core";
-import { toDate } from "@/lib/rpc/time";
 import type { DateLike } from "@/lib/rpc/time";
+import { toDate } from "@/lib/rpc/time";
+
+import { DAY, VENUE_TZ } from "@query/core";
 
 // Portal pages render on the server and again in the browser. A date printed
 // or compared in the runtime's own zone comes out differently in the two (Cloud
@@ -17,7 +18,10 @@ function formatter(options: Intl.DateTimeFormatOptions) {
   const key = JSON.stringify(options);
   let format = formats.get(key);
   if (!format) {
-    format = new Intl.DateTimeFormat("en-US", { ...options, timeZone: VENUE_TZ });
+    format = new Intl.DateTimeFormat("en-US", {
+      ...options,
+      timeZone: VENUE_TZ,
+    });
     formats.set(key, format);
   }
   return format;
@@ -36,7 +40,11 @@ export function venueFormat(
 
 /** The venue's date as "Nov 6, 2026". */
 export function venueDate(value: DateLike): string {
-  return venueFormat(value, { month: "short", day: "numeric", year: "numeric" });
+  return venueFormat(value, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 }
 
 /** Year, month (1-12) and day of the month on the venue's calendar. */
@@ -61,4 +69,32 @@ export function venueParts(value: DateLike) {
 export function venueDayNumber(value: DateLike): number {
   const { year, month, day } = venueParts(value);
   return Date.UTC(year, month - 1, day) / DAY;
+}
+
+// Newer ICU puts a narrow no-break space before AM/PM and older ICU a plain
+// one, so the server and the browser could print different strings. Times are
+// printed with the plain one always.
+const plain = (text: string) => text.replaceAll("\u202f", " ");
+
+/** The time of day on the venue's clock: "6:00 PM". */
+export function venueTime(value: DateLike): string {
+  return plain(venueFormat(value, { hour: "numeric", minute: "2-digit" }));
+}
+
+/** When an event happens, on the venue's clock: "Mon, Dec 21, 11:51 AM". */
+export function eventWhen(value: DateLike): string {
+  return plain(
+    venueFormat(value, {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    }),
+  );
+}
+
+/** A date written out in full, on the venue's calendar: "October 19, 2027". */
+export function longDate(value: DateLike): string {
+  return venueFormat(value, { month: "long", day: "numeric", year: "numeric" });
 }

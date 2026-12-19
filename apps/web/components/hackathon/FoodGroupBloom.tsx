@@ -1,5 +1,5 @@
 import type { FoodGroup } from "@/lib/discord-config";
-import { body, itemTitle, object } from "@query/ui/classes";
+
 import {
   BLOOM_FLOWERS,
   glowFilter,
@@ -43,8 +43,9 @@ export function FlowerSprite({
 }
 
 /**
- * "Your bloom": the accepted hacker's own flower, their food group for meals
- * and the same name as their role in the Discord. Nothing without a group.
+ * "Your bloom": the accepted hacker's own flower as a small chip on the page's
+ * status row. It is their group for meals and the same name as their role in
+ * the Discord. Nothing without a group.
  */
 export function FoodGroupBloom({
   group,
@@ -56,22 +57,13 @@ export function FoodGroupBloom({
   if (!group) return null;
   const { tint } = BLOOM_FLOWERS[group.key];
   return (
-    <section
-      aria-labelledby="bloom-heading"
+    <span
       data-testid="your-bloom"
-      className={`flex max-w-xl items-end gap-5 p-5 ${object} ${className}`}
+      className={`inline-flex items-center gap-2 rounded-full border py-1 pr-3 pl-2 text-[13px] font-semibold text-[var(--text-primary)] ${className}`}
       style={{ borderColor: `${tint}99` }}
     >
-      <FlowerSprite groupKey={group.key} scale={7} glow />
-      <div className="min-w-0 pb-1">
-        <h2 id="bloom-heading" className={`${itemTitle} text-balance`}>
-          Your bloom: {group.name}
-        </h2>
-        <p className={`mt-2 ${body}`}>
-          Your flower for the weekend. It matches your role in the Hacklytics
-          Discord.
-        </p>
-      </div>
-    </section>
+      <FlowerSprite groupKey={group.key} scale={2} headOnly glow />
+      Your bloom: {group.name}
+    </span>
   );
 }

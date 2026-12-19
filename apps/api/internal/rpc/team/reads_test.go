@@ -357,3 +357,37 @@ func TestListHidesAStaffOnlyEditionFromEveryoneButStaff(t *testing.T) {
 	_, err = f.list(t, "", f.open)
 	rpctest.Refused(t, "signed out", err, connect.CodeUnauthenticated, "Not authenticated")
 }
+
+// A member's school shows on their own team's roster and on no other, though
+// every signed-in caller reads every team.
+func TestListShowsSchoolsOnTheCallersOwnTeamOnly(t *testing.T) {
+	t.Parallel()
+	f := newFiled(t)
+	f.exec(t, `UPDATE hackathon_participant SET school = 'Georgia Tech' WHERE id = $1`, f.alice)
+	f.exec(t, `UPDATE hackathon_participant SET school = 'Emory' WHERE id = $1`, f.bob)
+	schools := func(caller string) map[string]string {
+		teams, err := f.list(t, caller, f.open)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := map[string]string{}
+		for _, tm := range teams {
+			for _, m := range tm.Participants {
+				got[m.UserId] = m.User.GetSchool()
+			}
+		}
+		return got
+	}
+
+	if got := schools("bob"); got["alice"] != "Georgia Tech" || got["bob"] != "Emory" {
+		t.Errorf("own team: %v", got)
+	}
+	// Dan has no team on this edition. A stranger's call after a member's must not
+	// be served the member's copy from the cache.
+	if got := schools("dan"); got["alice"] != "" || got["bob"] != "" {
+		t.Errorf("another team: %v", got)
+	}
+	if got := schools("alice"); got["bob"] != "Emory" {
+		t.Errorf("own team after a stranger: %v", got)
+	}
+}

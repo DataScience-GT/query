@@ -87,7 +87,7 @@ The sidebar for staff and bug testers is built in `apps/web/lib/portal-nav.ts`. 
 | Route | Purpose | Documented in |
 | --- | --- | --- |
 | `/admin` | Club hub: create and edit events, QR, toggle check-in | [Club events](./events.md) |
-| `/admin/attendees` | Per-event attendees | [Club events](./events.md) |
+| `/admin/attendees` | Redirects to `/admin?event=`: attendees live in Club events | [Club events](./events.md) |
 | `/scan/club` | Club attendance charts and the pass scanner | [Club events](./events.md) |
 | `/admin/members` | Search, grant, revoke, history | [Membership](./membership.md) |
 | `/admin/staff` | Appoint staff, volunteers, bug testers, terms | this page |

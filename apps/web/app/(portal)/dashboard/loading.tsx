@@ -1,7 +1,5 @@
-"use client";
-
-import { LoadingScreen } from "@/components/portal/LoadingScreen";
+import { PageLoading } from "@/components/portal/page/PageLoading";
 
 export default function Loading() {
-  return <LoadingScreen message="Loading…" />;
+  return <PageLoading />;
 }

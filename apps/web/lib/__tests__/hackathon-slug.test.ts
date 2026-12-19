@@ -1,11 +1,11 @@
-import { describe, it, expect } from "vitest";
+import { describe, expect, it } from "vitest";
+
 import {
-  hackathonSlug,
+  adminHackathonPath,
   decodeHackathonParam,
   hackathonPathSegment,
-  adminHackathonPath,
+  hackathonSlug,
   isHacklyticsName,
-  isHacklyticsPath,
 } from "../hackathon-slug";
 
 describe("hackathonSlug", () => {
@@ -47,9 +47,9 @@ describe("decodeHackathonParam", () => {
 
   it("undoes a double-encoded name from Next.js Link + encodeURIComponent", () => {
     const name = "Hacklytics: Digital Bloom";
-    expect(decodeHackathonParam(encodeURIComponent(encodeURIComponent(name)))).toBe(
-      name,
-    );
+    expect(
+      decodeHackathonParam(encodeURIComponent(encodeURIComponent(name))),
+    ).toBe(name);
   });
 
   it("leaves a slug and a raw name alone", () => {
@@ -83,9 +83,9 @@ describe("adminHackathonPath", () => {
     expect(adminHackathonPath("Hacklytics: Digital Bloom", "uuid-bloom")).toBe(
       "/admin/hackathons/hacklytics-digital-bloom",
     );
-    expect(adminHackathonPath("Hacklytics: Digital Bloom", "uuid-bloom")).not.toContain(
-      "%",
-    );
+    expect(
+      adminHackathonPath("Hacklytics: Digital Bloom", "uuid-bloom"),
+    ).not.toContain("%");
   });
 });
 
@@ -95,25 +95,5 @@ describe("isHacklyticsName", () => {
     expect(isHacklyticsName("  hacklytics 2027")).toBe(true);
     expect(isHacklyticsName("Hello Hacks")).toBe(false);
     expect(isHacklyticsName("Not Hacklytics")).toBe(false);
-  });
-});
-
-describe("isHacklyticsPath", () => {
-  it("is true for a Hacklytics edition and the pages under it", () => {
-    expect(isHacklyticsPath("/hackathons/hacklytics-digital-bloom")).toBe(true);
-    expect(isHacklyticsPath("/hackathons/hacklytics-2027/claim")).toBe(true);
-    expect(isHacklyticsPath("/hackathons/Hacklytics%3A%20Digital%20Bloom")).toBe(
-      true,
-    );
-  });
-
-  it("is false for everything else", () => {
-    expect(isHacklyticsPath("/hackathons")).toBe(false);
-    expect(isHacklyticsPath("/hackathons/hello-hacks")).toBe(false);
-    expect(isHacklyticsPath("/dashboard")).toBe(false);
-    expect(isHacklyticsPath("/admin/hackathons/hacklytics-digital-bloom")).toBe(
-      false,
-    );
-    expect(isHacklyticsPath("/hacklytics")).toBe(false);
   });
 });

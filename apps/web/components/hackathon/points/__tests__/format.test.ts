@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import {
   attendanceMethodLabel,
   ordinal,
@@ -61,7 +62,7 @@ describe("venueRange", () => {
 describe("attendanceMethodLabel", () => {
   it("names every way a check-in is made, and nothing for old rows", () => {
     expect(attendanceMethodLabel("scan")).toBe("Pass scanned");
-    expect(attendanceMethodLabel("code")).toBe("Event code");
+    expect(attendanceMethodLabel("code")).toBe("Poster QR");
     expect(attendanceMethodLabel("manual")).toBe("Checked in by staff");
     expect(attendanceMethodLabel(null)).toBeNull();
   });
