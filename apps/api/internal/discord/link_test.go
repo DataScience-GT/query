@@ -344,7 +344,7 @@ func TestAnApprovedJudgeWithNoRegistrationLinksAndGetsJudge(t *testing.T) {
 	if n := queryOne[int](k, `SELECT count(*)::int FROM discord_link WHERE user_id = $1`, u); n != 1 {
 		t.Errorf("%d link rows", n)
 	}
-	if !d.Unlink(t.Context(), u, h) {
+	if !d.Unlink(t.Context(), u) {
 		t.Error("unlink failed")
 	}
 	if _, ok := k.link(u); ok {

@@ -50,19 +50,20 @@ func (q *Queries) BloomCounts(ctx context.Context, arg BloomCountsParams) ([]Blo
 const clearParticipantDiscord = `-- name: ClearParticipantDiscord :exec
 UPDATE hackathon_participant SET
   discord_user_id = NULL, discord_username = NULL, discord_linked_at = NULL,
-  ramadan_role_opt_in = NULL, updated_at = $3
-WHERE hackathon_id = $1 AND user_id = $2
+  ramadan_role_opt_in = NULL, updated_at = $2
+WHERE user_id = $1 AND (discord_user_id IS NOT NULL OR ramadan_role_opt_in IS NOT NULL)
 `
 
 type ClearParticipantDiscordParams struct {
-	HackathonID string
-	UserID      string
-	UpdatedAt   time.Time
+	UserID    string
+	UpdatedAt time.Time
 }
 
-// Forgets the Discord link on a person's registration at one edition.
+// Forgets the Discord link on every one of a person's registrations: the link is
+// the person's, so a copy left at another edition would still read as linked and
+// keep that account from linking there.
 func (q *Queries) ClearParticipantDiscord(ctx context.Context, arg ClearParticipantDiscordParams) error {
-	_, err := q.db.Exec(ctx, clearParticipantDiscord, arg.HackathonID, arg.UserID, arg.UpdatedAt)
+	_, err := q.db.Exec(ctx, clearParticipantDiscord, arg.UserID, arg.UpdatedAt)
 	return err
 }
 
@@ -208,7 +209,7 @@ func (q *Queries) DiscordJudgeEditions(ctx context.Context, userID string) ([]Di
 }
 
 const discordLinkOfUser = `-- name: DiscordLinkOfUser :one
-SELECT id, user_id, discord_user_id, discord_username, linked_at, access_token_enc, refresh_token_enc, token_expires_at, roles_sig, sync_attempted_at FROM discord_link WHERE user_id = $1 LIMIT 1
+SELECT id, user_id, discord_user_id, discord_username, linked_at, access_token_enc, refresh_token_enc, token_expires_at, roles_sig, sync_attempted_at, roles_epoch FROM discord_link WHERE user_id = $1 LIMIT 1
 `
 
 func (q *Queries) DiscordLinkOfUser(ctx context.Context, userID string) (DiscordLink, error) {
@@ -225,6 +226,7 @@ func (q *Queries) DiscordLinkOfUser(ctx context.Context, userID string) (Discord
 		&i.TokenExpiresAt,
 		&i.RolesSig,
 		&i.SyncAttemptedAt,
+		&i.RolesEpoch,
 	)
 	return i, err
 }
@@ -498,7 +500,7 @@ func (q *Queries) LockHackathon(ctx context.Context, id string) (string, error) 
 }
 
 const markDiscordRolesPending = `-- name: MarkDiscordRolesPending :exec
-UPDATE discord_link SET roles_sig = NULL WHERE user_id = ANY($1::text[])
+UPDATE discord_link SET roles_sig = NULL, roles_epoch = roles_epoch + 1 WHERE user_id = ANY($1::text[])
 `
 
 func (q *Queries) MarkDiscordRolesPending(ctx context.Context, userIds []string) error {
@@ -507,7 +509,7 @@ func (q *Queries) MarkDiscordRolesPending(ctx context.Context, userIds []string)
 }
 
 const markEditionRolesPending = `-- name: MarkEditionRolesPending :many
-UPDATE discord_link SET roles_sig = NULL
+UPDATE discord_link SET roles_sig = NULL, roles_epoch = roles_epoch + 1
 WHERE user_id IN (SELECT hp.user_id FROM hackathon_participant hp WHERE hp.hackathon_id = $1)
    OR user_id IN (SELECT j.user_id FROM judge j WHERE j.hackathon_id = $1)
    OR user_id IN (SELECT va.user_id FROM hackathon_volunteer_application va
@@ -520,6 +522,36 @@ RETURNING user_id
 // whose role follows whichever editions are live.
 func (q *Queries) MarkEditionRolesPending(ctx context.Context, hackathonID string) ([]string, error) {
 	rows, err := q.db.Query(ctx, markEditionRolesPending, hackathonID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var user_id string
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const markEditionVolunteersPending = `-- name: MarkEditionVolunteersPending :many
+UPDATE discord_link SET roles_sig = NULL, roles_epoch = roles_epoch + 1
+WHERE user_id IN (SELECT va.user_id FROM hackathon_volunteer_application va
+                  WHERE va.hackathon_id = $1 AND va.status = 'approved')
+   OR user_id IN (SELECT a.user_id FROM admin a WHERE a.role = 'volunteer' AND a.is_active)
+RETURNING user_id
+`
+
+// Those approved to volunteer at one edition and the volunteer staff tier: the
+// roles that opening or closing registration moves.
+func (q *Queries) MarkEditionVolunteersPending(ctx context.Context, hackathonID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, markEditionVolunteersPending, hackathonID)
 	if err != nil {
 		return nil, err
 	}
@@ -720,27 +752,53 @@ func (q *Queries) SetRolesSig(ctx context.Context, arg SetRolesSigParams) error 
 	return err
 }
 
-const setSyncResult = `-- name: SetSyncResult :exec
-UPDATE discord_link SET roles_sig = $3, sync_attempted_at = $4
+const setSyncAttempted = `-- name: SetSyncAttempted :exec
+UPDATE discord_link SET sync_attempted_at = $3
 WHERE user_id = $1 AND discord_user_id = $2
 `
 
-type SetSyncResultParams struct {
+type SetSyncAttemptedParams struct {
 	UserID          string
 	DiscordUserID   string
-	RolesSig        *string
 	SyncAttemptedAt *time.Time
 }
 
-// What the link now says Discord has, and when the sync was tried.
-func (q *Queries) SetSyncResult(ctx context.Context, arg SetSyncResultParams) error {
-	_, err := q.db.Exec(ctx, setSyncResult,
-		arg.UserID,
-		arg.DiscordUserID,
+// Only when a sync was tried, not what it found: roles_sig is left to whatever a
+// change marked since the sync read it.
+func (q *Queries) SetSyncAttempted(ctx context.Context, arg SetSyncAttemptedParams) error {
+	_, err := q.db.Exec(ctx, setSyncAttempted, arg.UserID, arg.DiscordUserID, arg.SyncAttemptedAt)
+	return err
+}
+
+const setSyncResult = `-- name: SetSyncResult :execrows
+UPDATE discord_link SET roles_sig = $1, sync_attempted_at = $2
+WHERE user_id = $3 AND discord_user_id = $4
+  AND roles_epoch = $5
+`
+
+type SetSyncResultParams struct {
+	RolesSig        *string
+	SyncAttemptedAt *time.Time
+	UserID          string
+	DiscordUserID   string
+	ReadEpoch       int64
+}
+
+// What the link now says Discord has, and when the sync was tried. Only if no
+// change marked the link pending since the sync read it (roles_epoch unmoved), so
+// such a mark stays and the link is synced again with what that change did.
+func (q *Queries) SetSyncResult(ctx context.Context, arg SetSyncResultParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setSyncResult,
 		arg.RolesSig,
 		arg.SyncAttemptedAt,
+		arg.UserID,
+		arg.DiscordUserID,
+		arg.ReadEpoch,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const storeRotatedTokens = `-- name: StoreRotatedTokens :exec

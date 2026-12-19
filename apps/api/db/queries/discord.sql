@@ -143,11 +143,13 @@ WHERE id = $1;
 UPDATE discord_link SET roles_sig = $2 WHERE user_id = $1;
 
 -- name: ClearParticipantDiscord :exec
--- Forgets the Discord link on a person's registration at one edition.
+-- Forgets the Discord link on every one of a person's registrations: the link is
+-- the person's, so a copy left at another edition would still read as linked and
+-- keep that account from linking there.
 UPDATE hackathon_participant SET
   discord_user_id = NULL, discord_username = NULL, discord_linked_at = NULL,
-  ramadan_role_opt_in = NULL, updated_at = $3
-WHERE hackathon_id = $1 AND user_id = $2;
+  ramadan_role_opt_in = NULL, updated_at = $2
+WHERE user_id = $1 AND (discord_user_id IS NOT NULL OR ramadan_role_opt_in IS NOT NULL);
 
 -- name: DropLinkOfAccount :exec
 -- Discord says the person withdrew the connection: the link and the copy on a
@@ -164,21 +166,39 @@ DELETE FROM discord_link WHERE user_id = $1 AND discord_user_id = $2;
 UPDATE discord_link SET access_token_enc = $3, refresh_token_enc = $4, token_expires_at = $5
 WHERE user_id = $1 AND discord_user_id = $2;
 
--- name: SetSyncResult :exec
--- What the link now says Discord has, and when the sync was tried.
-UPDATE discord_link SET roles_sig = $3, sync_attempted_at = $4
+-- name: SetSyncResult :execrows
+-- What the link now says Discord has, and when the sync was tried. Only if no
+-- change marked the link pending since the sync read it (roles_epoch unmoved), so
+-- such a mark stays and the link is synced again with what that change did.
+UPDATE discord_link SET roles_sig = @roles_sig, sync_attempted_at = @sync_attempted_at
+WHERE user_id = @user_id AND discord_user_id = @discord_user_id
+  AND roles_epoch = @read_epoch;
+
+-- name: SetSyncAttempted :exec
+-- Only when a sync was tried, not what it found: roles_sig is left to whatever a
+-- change marked since the sync read it.
+UPDATE discord_link SET sync_attempted_at = $3
 WHERE user_id = $1 AND discord_user_id = $2;
 
 -- name: MarkDiscordRolesPending :exec
-UPDATE discord_link SET roles_sig = NULL WHERE user_id = ANY(@user_ids::text[]);
+UPDATE discord_link SET roles_sig = NULL, roles_epoch = roles_epoch + 1 WHERE user_id = ANY(@user_ids::text[]);
 
 -- name: MarkEditionRolesPending :many
 -- Everyone linked who holds a role for one edition, or the volunteer staff tier
 -- whose role follows whichever editions are live.
-UPDATE discord_link SET roles_sig = NULL
+UPDATE discord_link SET roles_sig = NULL, roles_epoch = roles_epoch + 1
 WHERE user_id IN (SELECT hp.user_id FROM hackathon_participant hp WHERE hp.hackathon_id = $1)
    OR user_id IN (SELECT j.user_id FROM judge j WHERE j.hackathon_id = $1)
    OR user_id IN (SELECT va.user_id FROM hackathon_volunteer_application va
+                  WHERE va.hackathon_id = $1 AND va.status = 'approved')
+   OR user_id IN (SELECT a.user_id FROM admin a WHERE a.role = 'volunteer' AND a.is_active)
+RETURNING user_id;
+
+-- name: MarkEditionVolunteersPending :many
+-- Those approved to volunteer at one edition and the volunteer staff tier: the
+-- roles that opening or closing registration moves.
+UPDATE discord_link SET roles_sig = NULL, roles_epoch = roles_epoch + 1
+WHERE user_id IN (SELECT va.user_id FROM hackathon_volunteer_application va
                   WHERE va.hackathon_id = $1 AND va.status = 'approved')
    OR user_id IN (SELECT a.user_id FROM admin a WHERE a.role = 'volunteer' AND a.is_active)
 RETURNING user_id;

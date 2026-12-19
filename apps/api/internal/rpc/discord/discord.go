@@ -84,7 +84,7 @@ func (s *Service) MyDiscord(ctx context.Context, req *connect.Request[queryv1.Di
 // a role while linking another account. If Discord cannot be reached the link
 // stays and the person can try again.
 func (s *Service) UnlinkDiscord(ctx context.Context, req *connect.Request[queryv1.DiscordServiceUnlinkDiscordRequest]) (*connect.Response[queryv1.DiscordServiceUnlinkDiscordResponse], error) {
-	if !s.d.Unlink(ctx, rpc.CallerFrom(ctx).ID, req.Msg.HackathonId) {
+	if !s.d.Unlink(ctx, rpc.CallerFrom(ctx).ID) {
 		return nil, rpc.Refuse(connect.CodeInternal, "Discord did not answer, so your roles were not cleared. Try again in a moment.")
 	}
 	return connect.NewResponse(&queryv1.DiscordServiceUnlinkDiscordResponse{Ok: true}), nil

@@ -83,33 +83,6 @@ ORDER BY sp.created_at, sp.id;
 -- name: CountUnlinkedPaidPayments :one
 SELECT count(*)::int FROM stripe_payment WHERE linked_user_id IS NULL AND payment_status = 'paid';
 
--- name: CheckInCounts :many
-SELECT event_id AS id, count(*)::int AS n
-FROM event_check_in
-WHERE event_id = ANY($1::uuid[])
-GROUP BY event_id;
-
--- name: TeamMemberCounts :many
-SELECT team_id AS id, count(*)::int AS n
-FROM hackathon_participant
-WHERE team_id = ANY($1::uuid[])
-GROUP BY team_id;
-
--- name: TeamMemberCountsForUser :many
--- The counts of every team one user sits on, without needing those ids first.
-SELECT hp.team_id AS id, count(*)::int AS n
-FROM hackathon_participant hp
-WHERE hp.team_id IN (SELECT mine.team_id FROM hackathon_participant mine WHERE mine.user_id = $1 AND mine.team_id IS NOT NULL)
-GROUP BY hp.team_id;
-
--- name: SeatedCounts :many
--- A seat belongs to somebody accepted: SEATED_STATUSES in
--- routers/hackathon/admin/seats.ts, which this agrees with.
-SELECT hackathon_id AS id, count(*)::int AS n
-FROM hackathon_participant
-WHERE hackathon_id = ANY($1::uuid[]) AND registration_status IN ('approved', 'checked_in')
-GROUP BY hackathon_id;
-
 -- name: PaymentGrantClaim :execrows
 -- Claims a payment's one grant. No row back means it was granted already.
 INSERT INTO payment_grant (stripe_payment_id)

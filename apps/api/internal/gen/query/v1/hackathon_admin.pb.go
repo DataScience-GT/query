@@ -717,8 +717,11 @@ type HackathonAdminServiceAdminGetAttendeeIdsRequest struct {
 	Status          *string                `protobuf:"bytes,3,opt,name=status,proto3,oneof" json:"status,omitempty"`
 	UnconfirmedOnly *bool                  `protobuf:"varint,4,opt,name=unconfirmed_only,json=unconfirmedOnly,proto3,oneof" json:"unconfirmed_only,omitempty"`
 	School          *string                `protobuf:"bytes,5,opt,name=school,proto3,oneof" json:"school,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// When given, only these of the matching ids: which ids of an imported file
+	// belong to this edition, however large its roster.
+	Ids           []string `protobuf:"bytes,6,rep,name=ids,proto3" json:"ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *HackathonAdminServiceAdminGetAttendeeIdsRequest) Reset() {
@@ -784,6 +787,13 @@ func (x *HackathonAdminServiceAdminGetAttendeeIdsRequest) GetSchool() string {
 		return *x.School
 	}
 	return ""
+}
+
+func (x *HackathonAdminServiceAdminGetAttendeeIdsRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
 }
 
 type HackathonAdminServiceAdminGetAttendeeIdsResponse struct {
@@ -951,8 +961,8 @@ func (x *HackathonAdminServiceExportAttendeesResponse) GetItems() []*HackathonAd
 }
 
 // HackathonAdminServiceExportRow is exactly what the CSV writes, so a new column
-// on the table is not exported until the CSV asks for it. The id is not in the
-// file; it keeps the file matchable to the roster.
+// on the table is not exported until the CSV asks for it. The id is the file's
+// Participant ID column, which lets an edited copy be imported back as a selection.
 type HackathonAdminServiceExportRow struct {
 	state                    protoimpl.MessageState              `protogen:"open.v1"`
 	Id                       string                              `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -993,9 +1003,13 @@ type HackathonAdminServiceExportRow struct {
 	RamadanRoleOptIn         *bool                               `protobuf:"varint,36,opt,name=ramadan_role_opt_in,json=ramadanRoleOptIn,proto3,oneof" json:"ramadan_role_opt_in,omitempty"`
 	User                     *HackathonAdminServiceExportAccount `protobuf:"bytes,37,opt,name=user,proto3" json:"user,omitempty"`
 	// Absent for somebody on no team.
-	Team          *HackathonAdminServiceExportTeam `protobuf:"bytes,38,opt,name=team,proto3,oneof" json:"team,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Team *HackathonAdminServiceExportTeam `protobuf:"bytes,38,opt,name=team,proto3,oneof" json:"team,omitempty"`
+	// The link the applicant typed, if any.
+	ResumeUrl *string `protobuf:"bytes,39,opt,name=resume_url,json=resumeUrl,proto3,oneof" json:"resume_url,omitempty"`
+	// A PDF uploaded in the portal, served to staff at /api/resume/{user id}.
+	HasStoredResume bool `protobuf:"varint,40,opt,name=has_stored_resume,json=hasStoredResume,proto3" json:"has_stored_resume,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *HackathonAdminServiceExportRow) Reset() {
@@ -1292,6 +1306,20 @@ func (x *HackathonAdminServiceExportRow) GetTeam() *HackathonAdminServiceExportT
 		return x.Team
 	}
 	return nil
+}
+
+func (x *HackathonAdminServiceExportRow) GetResumeUrl() string {
+	if x != nil && x.ResumeUrl != nil {
+		return *x.ResumeUrl
+	}
+	return ""
+}
+
+func (x *HackathonAdminServiceExportRow) GetHasStoredResume() bool {
+	if x != nil {
+		return x.HasStoredResume
+	}
+	return false
 }
 
 type HackathonAdminServiceExportAccount struct {
@@ -2997,7 +3025,7 @@ const file_query_v1_hackathon_admin_proto_rawDesc = "" +
 	"\x10_emergency_phoneB\x13\n" +
 	"\x11_discord_usernameB\r\n" +
 	"\v_food_groupB\x16\n" +
-	"\x14_ramadan_role_opt_in\"\xd7\x02\n" +
+	"\x14_ramadan_role_opt_in\"\xfb\x02\n" +
 	"/HackathonAdminServiceAdminGetAttendeeIdsRequest\x12+\n" +
 	"\fhackathon_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\vhackathonId\x12\x1b\n" +
 	"\x06search\x18\x02 \x01(\tH\x00R\x06search\x88\x01\x01\x12W\n" +
@@ -3005,7 +3033,9 @@ const file_query_v1_hackathon_admin_proto_rawDesc = "" +
 	"waitlistedR\n" +
 	"checked_inH\x01R\x06status\x88\x01\x01\x12.\n" +
 	"\x10unconfirmed_only\x18\x04 \x01(\bH\x02R\x0funconfirmedOnly\x88\x01\x01\x12\x1b\n" +
-	"\x06school\x18\x05 \x01(\tH\x03R\x06school\x88\x01\x01B\t\n" +
+	"\x06school\x18\x05 \x01(\tH\x03R\x06school\x88\x01\x01\x12\"\n" +
+	"\x03ids\x18\x06 \x03(\tB\x10\xbaH\r\x92\x01\n" +
+	"\x10\xc4\x13\"\x05r\x03\xb0\x01\x01R\x03idsB\t\n" +
 	"\a_searchB\t\n" +
 	"\a_statusB\x13\n" +
 	"\x11_unconfirmed_onlyB\t\n" +
@@ -3025,7 +3055,7 @@ const file_query_v1_hackathon_admin_proto_rawDesc = "" +
 	"\x11_unconfirmed_onlyB\t\n" +
 	"\a_school\"n\n" +
 	",HackathonAdminServiceExportAttendeesResponse\x12>\n" +
-	"\x05items\x18\x01 \x03(\v2(.query.v1.HackathonAdminServiceExportRowR\x05items\"\xa7\x12\n" +
+	"\x05items\x18\x01 \x03(\v2(.query.v1.HackathonAdminServiceExportRowR\x05items\"\x86\x13\n" +
 	"\x1eHackathonAdminServiceExportRow\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12/\n" +
 	"\x13registration_status\x18\x02 \x01(\tR\x12registrationStatus\x12?\n" +
@@ -3074,7 +3104,10 @@ const file_query_v1_hackathon_admin_proto_rawDesc = "" +
 	"food_group\x18# \x01(\tH\x1eR\tfoodGroup\x88\x01\x01\x122\n" +
 	"\x13ramadan_role_opt_in\x18$ \x01(\bH\x1fR\x10ramadanRoleOptIn\x88\x01\x01\x12@\n" +
 	"\x04user\x18% \x01(\v2,.query.v1.HackathonAdminServiceExportAccountR\x04user\x12B\n" +
-	"\x04team\x18& \x01(\v2).query.v1.HackathonAdminServiceExportTeamH R\x04team\x88\x01\x01B\r\n" +
+	"\x04team\x18& \x01(\v2).query.v1.HackathonAdminServiceExportTeamH R\x04team\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"resume_url\x18' \x01(\tH!R\tresumeUrl\x88\x01\x01\x12*\n" +
+	"\x11has_stored_resume\x18( \x01(\bR\x0fhasStoredResumeB\r\n" +
 	"\v_first_nameB\f\n" +
 	"\n" +
 	"_last_nameB\t\n" +
@@ -3108,7 +3141,8 @@ const file_query_v1_hackathon_admin_proto_rawDesc = "" +
 	"\x11_discord_usernameB\r\n" +
 	"\v_food_groupB\x16\n" +
 	"\x14_ramadan_role_opt_inB\a\n" +
-	"\x05_team\"l\n" +
+	"\x05_teamB\r\n" +
+	"\v_resume_url\"l\n" +
 	"\"HackathonAdminServiceExportAccount\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x12\x14\n" +

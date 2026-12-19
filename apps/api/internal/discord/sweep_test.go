@@ -172,11 +172,11 @@ func TestALinkWhoseTokensCannotBeOpenedLeavesTheSweepForGood(t *testing.T) {
 	}
 }
 
-func TestTheDailyJobTakesAtMost15ARunByDefaultAndStopsWhenItsTimeIsUp(t *testing.T) {
+func TestTheDailyJobTakesAtMostItsLimitARunAndStopsWhenItsTimeIsUp(t *testing.T) {
 	t.Parallel()
 	k := newKit(t)
 	d := k.discord()
-	if discord.SweepBatch != 15 {
+	if discord.SweepBatch != 200 {
 		t.Fatalf("SweepBatch is %d", discord.SweepBatch)
 	}
 	var pending []string
@@ -185,7 +185,7 @@ func TestTheDailyJobTakesAtMost15ARunByDefaultAndStopsWhenItsTimeIsUp(t *testing
 		k.insertLink(u, acct(u), linkOpts{})
 		pending = append(pending, u)
 	}
-	if c, s := d.SweepExpired(t.Context(), discord.SweepOptions{}); c != 15 || s != 15 {
+	if c, s := d.SweepExpired(t.Context(), discord.SweepOptions{Limit: 15}); c != 15 || s != 15 {
 		t.Errorf("checked %d, synced %d", c, s)
 	}
 
@@ -264,6 +264,35 @@ func TestThirtyLinksThatKeepFailingDoNotKeepARealExpiredVolunteerWaiting(t *test
 		if k.rolesSig(u) != nil {
 			t.Errorf("%s is marked done", u)
 		}
+	}
+}
+
+// Volunteers whose staff term ended but who volunteer at a live edition keep the
+// role, so the daily job finds nothing to change for them. They must not fill
+// every run ahead of a link that is owed a sync.
+func TestVolunteersWhoKeepTheRoleDoNotHoldUpTheDailyJob(t *testing.T) {
+	t.Parallel()
+	k := newKit(t)
+	d := k.discord()
+	h := k.hackathon("sweep-kept")
+	kept := discord.Metadata{Volunteer: 1}.Signature()
+	// They were tried before the owed link was, so they come first.
+	longAgo := time.Now().Add(-48 * time.Hour)
+	for i := range 20 {
+		u := k.user(fmt.Sprintf("sk%d", i))
+		k.insertLink(u, acct(u), linkOpts{sig: &kept, attempted: &longAgo})
+		k.exec(`INSERT INTO admin (user_id, role, expires_at) VALUES ($1, 'volunteer', now() - interval '1 minute')`, u)
+		k.application(h, u, "approved")
+	}
+	owed := k.linkedHackers(h, 1, "sk-owed")[0]
+	k.rejectAll([]hacker{owed})
+	k.exec(`UPDATE discord_link SET sync_attempted_at = now() - interval '1 day' WHERE user_id = $1`, owed.user)
+
+	for range 2 {
+		d.SweepExpired(t.Context(), discord.SweepOptions{Limit: 15})
+	}
+	if got := k.rolesSig(owed.user); got == nil || *got != zeros.Signature() {
+		t.Errorf("the owed link is %v after two runs", got)
 	}
 }
 

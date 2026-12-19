@@ -226,6 +226,14 @@ message HackathonAdminServiceAdminGetAttendeeIdsRequest {
   }];
   optional bool unconfirmed_only = 4;
   optional string school = 5;
+  // When given, only these of the matching ids: which ids of an imported file
+  // belong to this edition, however large its roster.
+  repeated string ids = 6 [(buf.validate.field).repeated = {
+    max_items: 2500
+    items: {
+      string: {uuid: true}
+    }
+  }];
 }
 
 message HackathonAdminServiceAdminGetAttendeeIdsResponse {
@@ -253,8 +261,8 @@ message HackathonAdminServiceExportAttendeesResponse {
 }
 
 // HackathonAdminServiceExportRow is exactly what the CSV writes, so a new column
-// on the table is not exported until the CSV asks for it. The id is not in the
-// file; it keeps the file matchable to the roster.
+// on the table is not exported until the CSV asks for it. The id is the file's
+// Participant ID column, which lets an edited copy be imported back as a selection.
 message HackathonAdminServiceExportRow {
   string id = 1;
   string registration_status = 2;
@@ -295,6 +303,10 @@ message HackathonAdminServiceExportRow {
   HackathonAdminServiceExportAccount user = 37;
   // Absent for somebody on no team.
   optional HackathonAdminServiceExportTeam team = 38;
+  // The link the applicant typed, if any.
+  optional string resume_url = 39;
+  // A PDF uploaded in the portal, served to staff at /api/resume/{user id}.
+  bool has_stored_resume = 40;
 }
 
 message HackathonAdminServiceExportAccount {

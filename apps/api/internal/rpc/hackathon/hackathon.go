@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"regexp"
 	"slices"
@@ -466,20 +467,45 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[queryv1.Hacka
 		IsPublic: in.IsPublic, UpdatedAt: s.now(),
 	}
 
-	// An edition that ends takes its Discord roles with it, and one that is
-	// reopened gives them back. Everyone linked who held one is marked pending in
-	// the same transaction as the status.
-	flips := in.Status != nil && discord.IsOverEdition(*in.Status) != discord.IsOverEdition(existing.Status)
+	// A status change can move Discord roles: an edition that ends takes them with
+	// it and one reopened gives them back, and opening registration starts the
+	// volunteer staff tier's role. Whoever it can move a role for is marked
+	// pending in the same transaction as the status, and nobody else: each mark is
+	// a sync owed, and the daily job pays only so many a day.
 	var updated dbq.Hackathon
 	var owed []string
-	if flips {
+	var from string
+	moves := false
+	if in.Status != nil {
 		err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) (err error) {
-			if updated, err = dbq.New(tx).UpdateHackathon(ctx, arg); err != nil {
+			q := dbq.New(tx)
+			// Decided on the status locked here, not the one read above: an edition
+			// another organiser ended meanwhile must be decided as ended.
+			if from, err = q.HackathonStatusForUpdate(ctx, in.Id); err != nil {
 				return err
 			}
-			owed, err = discord.MarkEditionRolesPending(ctx, tx, in.Id)
+			if updated, err = q.UpdateHackathon(ctx, arg); err != nil {
+				return err
+			}
+			if moves = discord.StatusMovesRoles(from, *in.Status); moves {
+				owed, err = discord.MarkStatusChangePending(ctx, tx, in.Id, from, *in.Status)
+			}
 			return err
 		})
+		if err == nil && moves {
+			// Marked again once the status is in: somebody given a role for this
+			// edition while the change was in flight (a judge added) was not there to
+			// mark, and their own sync may have read the old status. Not tied to the
+			// request: the status is in, so its marks must be too.
+			markCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+			again, markErr := discord.MarkStatusChangePending(markCtx, s.pool, in.Id, from, *in.Status)
+			cancel()
+			if markErr == nil {
+				owed = again
+			} else {
+				slog.ErrorContext(ctx, "discord: marking after a status change failed", "hackathon", in.Id, "err", markErr)
+			}
+		}
 	} else {
 		updated, err = s.q.UpdateHackathon(ctx, arg)
 	}
