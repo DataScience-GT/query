@@ -15,13 +15,16 @@ export default async function Page({
 }) {
   const raw = (await searchParams).event;
   const eventId = (Array.isArray(raw) ? raw[0] : raw)?.trim() || undefined;
+  // One clock for the server render and hydration of the time-sorted list.
+  // oxlint-disable-next-line react/purity
+  const serverNow = Date.now();
   return (
     <PrefetchedPage
       // Awaited, not streamed: the list renders a loading state while the read
       // is pending, so a read that lands mid-stream fails hydration.
       reads={() => prefetch(ClubEventService.method.listAll, {})}
     >
-      <AdminPage eventId={eventId} />
+      <AdminPage eventId={eventId} serverNow={serverNow} />
     </PrefetchedPage>
   );
 }

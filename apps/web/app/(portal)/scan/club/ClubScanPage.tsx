@@ -14,8 +14,6 @@ import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
 import { adminPage, btnSecondary, fieldLabel, input } from "@query/ui/classes";
 import { EmptyState } from "@query/ui/EmptyState";
 
-import { useNow } from "../../admin/use-now";
-
 /**
  * The door of a club meeting: pick the event, then scan member passes or type
  * an email. It records club attendance only. ScanAccess lets club admins and
@@ -37,7 +35,9 @@ export default function ClubScanPage() {
   // Until somebody picks, the event with its door open that is closest to now:
   // the one being run tonight. "open" is the server's word for a door that is
   // on and an event under a day old; a switch left on for a past event is not.
-  const now = useNow().getTime();
+  // Read once: a ticking clock could move the pick to another open event while
+  // someone is mid-scan at the door.
+  const [now] = useState(() => Date.now());
   const nearest = events
     .flatMap((e) =>
       e.status === "open" && e.eventDate
@@ -77,7 +77,7 @@ export default function ClubScanPage() {
 
             <div className="mt-10 border-t border-[var(--border-subtle)] pt-8">
               {eventId ? (
-                <ClubScannerTab eventId={eventId} />
+                <ClubScannerTab key={eventId} eventId={eventId} />
               ) : isPending ? null : (
                 <EmptyState
                   title="No club event is open for check-in"

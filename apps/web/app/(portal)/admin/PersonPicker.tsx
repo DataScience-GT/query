@@ -53,8 +53,10 @@ export function PersonPicker({
     { query: term, limit: 8 },
     { enabled },
   );
-  // The results belong to `term`; while the box has moved on they are stale.
-  const settled = enabled && term === typed && !search.isFetching;
+  // The results belong to `term`; while the box has moved on they are stale
+  // and cannot be picked.
+  const stale = term !== typed;
+  const settled = enabled && !stale && !search.isFetching;
   const people = enabled ? (search.data?.items ?? []) : [];
 
   return (
@@ -97,7 +99,7 @@ export function PersonPicker({
               <li key={person.userId}>
                 <button
                   type="button"
-                  disabled={!!blocked}
+                  disabled={!!blocked || stale}
                   onClick={() => {
                     onSelect(person);
                     setText("");

@@ -28,6 +28,7 @@ import { useSession } from "next-auth/react";
 
 import type { ClubEventServiceEvent } from "@query/contract/gen/query/v1/club_event_pb";
 import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
+import { Alert } from "@query/ui/Alert";
 import {
   adminPage,
   body,
@@ -257,7 +258,14 @@ function EventList({
   );
 }
 
-export default function AdminPage({ eventId }: { eventId?: string }) {
+export default function AdminPage({
+  eventId,
+  serverNow,
+}: {
+  eventId?: string;
+  /** The server render's clock, so hydration sorts events the same way. */
+  serverNow?: number;
+}) {
   const { data: session } = useSession();
   const router = useRouter();
   useEffect(() => {
@@ -271,17 +279,17 @@ export default function AdminPage({ eventId }: { eventId?: string }) {
   const [editingEvent, setEditingEvent] = useState<ClubEvent | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
   const [pickedFilter, setPickedFilter] = useState<EventFilter | null>(null);
-  const now = useNow();
+  const now = useNow(serverNow);
 
   const { data: portalContext } = usePortalContext();
   const readOnly = useReadOnly();
-  const { data: allEvents, isLoading: eventsLoading } = useQuery(
-    ClubEventService.method.listAll,
-    undefined,
-    {
-      enabled: !!session && canViewAdmin(portalContext),
-    },
-  );
+  const {
+    data: allEvents,
+    isLoading: eventsLoading,
+    error: eventsError,
+  } = useQuery(ClubEventService.method.listAll, undefined, {
+    enabled: !!session && canViewAdmin(portalContext),
+  });
   // Bootcamp sessions have their own check-in controls on /admin/bootcamp.
   const events = allEvents?.items.filter((e) => e.kind === "club").map(toEvent);
 
@@ -458,6 +466,15 @@ export default function AdminPage({ eventId }: { eventId?: string }) {
     );
     const back = { href: "/admin", label: "Club events" };
 
+    if (eventsError) {
+      return (
+        <main className={adminPage}>
+          <PageHeader variant="admin" title="Club event" back={back} />
+          <Alert size={13}>{errorText(eventsError)}</Alert>
+        </main>
+      );
+    }
+
     if (eventsLoading || !events) {
       return (
         <main className={adminPage} aria-busy="true">
@@ -565,7 +582,9 @@ export default function AdminPage({ eventId }: { eventId?: string }) {
           actions={events?.length ? newEventButton(!featured) : undefined}
         />
 
-        {eventsLoading ? (
+        {eventsError ? (
+          <Alert size={13}>{errorText(eventsError)}</Alert>
+        ) : eventsLoading ? (
           <div className="space-y-4" aria-hidden="true">
             {[1, 2, 3].map((n) => (
               <Skeleton key={n} className="h-16 rounded-[var(--radius-md)]" />
