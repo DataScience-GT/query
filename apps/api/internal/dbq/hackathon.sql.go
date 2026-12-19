@@ -267,6 +267,18 @@ func (q *Queries) HackathonNames(ctx context.Context) ([]HackathonNamesRow, erro
 	return items, nil
 }
 
+const hackathonStatusForUpdate = `-- name: HackathonStatusForUpdate :one
+SELECT status FROM hackathon WHERE id = $1 FOR UPDATE
+`
+
+// The status as it stands, locked until the change that reads it commits.
+func (q *Queries) HackathonStatusForUpdate(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRow(ctx, hackathonStatusForUpdate, id)
+	var status string
+	err := row.Scan(&status)
+	return status, err
+}
+
 const hasResume = `-- name: HasResume :one
 SELECT EXISTS (SELECT 1 FROM member_resume WHERE user_id = $1)
 `

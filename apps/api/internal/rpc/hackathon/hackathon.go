@@ -471,15 +471,23 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[queryv1.Hacka
 	// volunteer staff tier's role. Whoever it can move a role for is marked
 	// pending in the same transaction as the status, and nobody else: each mark is
 	// a sync owed, and the daily job pays few a day.
-	flips := in.Status != nil && discord.StatusMovesRoles(existing.Status, *in.Status)
 	var updated dbq.Hackathon
 	var owed []string
-	if flips {
-		err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) (err error) {
-			if updated, err = dbq.New(tx).UpdateHackathon(ctx, arg); err != nil {
+	if in.Status != nil {
+		err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+			q := dbq.New(tx)
+			// Decided on the status locked here, not the one read above: an edition
+			// another organiser ended meanwhile must be decided as ended.
+			from, err := q.HackathonStatusForUpdate(ctx, in.Id)
+			if err != nil {
 				return err
 			}
-			owed, err = discord.MarkStatusChangePending(ctx, tx, in.Id, existing.Status, *in.Status)
+			if updated, err = q.UpdateHackathon(ctx, arg); err != nil {
+				return err
+			}
+			if discord.StatusMovesRoles(from, *in.Status) {
+				owed, err = discord.MarkStatusChangePending(ctx, tx, in.Id, from, *in.Status)
+			}
 			return err
 		})
 	} else {

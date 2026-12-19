@@ -1,6 +1,10 @@
 -- name: GetHackathon :one
 SELECT * FROM hackathon WHERE id = $1;
 
+-- name: HackathonStatusForUpdate :one
+-- The status as it stands, locked until the change that reads it commits.
+SELECT status FROM hackathon WHERE id = $1 FOR UPDATE;
+
 -- name: ListSeatedHackathons :many
 -- The page and the seats taken in one statement. A seat belongs to somebody
 -- accepted: approved or checked in. public_only is the public's view: public
