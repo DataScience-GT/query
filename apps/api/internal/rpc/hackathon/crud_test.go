@@ -373,6 +373,23 @@ func TestRegistrationOpeningAndClosingMovesTheVolunteerStaffTierRole(t *testing.
 	}
 }
 
+// Opening or closing registration moves only volunteer roles, so the hackers and
+// judges of the edition are not marked as owing a sync.
+func TestARegistrationChangeMarksOnlyTheVolunteers(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	h := r.edition("vol-only", "open", day)
+	people := r.editionPeople(h, "vol-only")
+	r.world.Set(func(w *discordtest.World) { w.PutStatus = 500 })
+	call(t, r.as(r.staff("organizer", "admin")).Update, &queryv1.HackathonServiceUpdateRequest{Id: h, Status: new("announced")})
+	for u, account := range people {
+		pending := r.count(`SELECT count(*) FROM discord_link WHERE user_id = $1 AND roles_sig IS NULL`, u) == 1
+		if want := account == "d-vol-only-v"; pending != want {
+			t.Errorf("%s pending %v, want %v", account, pending, want)
+		}
+	}
+}
+
 // Everyone linked who held a role is marked pending in the same change, so a
 // request that cannot reach Discord still leaves the debt, and the daily job pays it.
 func TestAnEditionEndingMarksEveryoneLinkedPendingInTheSameChangeAndTwoSweepsZeroThem(t *testing.T) {

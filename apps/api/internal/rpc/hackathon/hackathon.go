@@ -468,9 +468,9 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[queryv1.Hacka
 
 	// A status change can move Discord roles: an edition that ends takes them with
 	// it and one reopened gives them back, and opening registration starts the
-	// volunteer staff tier's role. Everyone linked who holds one is marked pending
-	// in the same transaction as the status. Only such a change: each mark is a
-	// sync owed, and the daily job pays few a day.
+	// volunteer staff tier's role. Whoever it can move a role for is marked
+	// pending in the same transaction as the status, and nobody else: each mark is
+	// a sync owed, and the daily job pays few a day.
 	flips := in.Status != nil && discord.StatusMovesRoles(existing.Status, *in.Status)
 	var updated dbq.Hackathon
 	var owed []string
@@ -479,7 +479,7 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[queryv1.Hacka
 			if updated, err = dbq.New(tx).UpdateHackathon(ctx, arg); err != nil {
 				return err
 			}
-			owed, err = discord.MarkEditionRolesPending(ctx, tx, in.Id)
+			owed, err = discord.MarkStatusChangePending(ctx, tx, in.Id, existing.Status, *in.Status)
 			return err
 		})
 	} else {

@@ -209,6 +209,17 @@ func MarkEditionRolesPending(ctx context.Context, c dbq.DBTX, hackathonID string
 	return dbq.New(c).MarkEditionRolesPending(ctx, hackathonID)
 }
 
+// MarkStatusChangePending marks who an edition's status change from one status
+// to another can move a role for: everyone, as MarkEditionRolesPending, when it
+// ends or reopens, otherwise only its approved volunteers and the volunteer staff
+// tier, whose role is all that opening or closing registration decides.
+func MarkStatusChangePending(ctx context.Context, c dbq.DBTX, hackathonID, from, to string) ([]string, error) {
+	if IsOverEdition(from) != IsOverEdition(to) {
+		return MarkEditionRolesPending(ctx, c, hackathonID)
+	}
+	return dbq.New(c).MarkEditionVolunteersPending(ctx, hackathonID)
+}
+
 // SyncRoles re-derives what the person holds now and publishes it, or all zeros
 // when they hold nothing. Call it after the change that could revoke or grant a
 // role has committed. It never fails into that change: it logs, and the only

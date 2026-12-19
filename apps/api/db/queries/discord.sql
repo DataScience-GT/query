@@ -191,6 +191,15 @@ WHERE user_id IN (SELECT hp.user_id FROM hackathon_participant hp WHERE hp.hacka
    OR user_id IN (SELECT a.user_id FROM admin a WHERE a.role = 'volunteer' AND a.is_active)
 RETURNING user_id;
 
+-- name: MarkEditionVolunteersPending :many
+-- Those approved to volunteer at one edition and the volunteer staff tier: the
+-- roles that opening or closing registration moves.
+UPDATE discord_link SET roles_sig = NULL
+WHERE user_id IN (SELECT va.user_id FROM hackathon_volunteer_application va
+                  WHERE va.hackathon_id = $1 AND va.status = 'approved')
+   OR user_id IN (SELECT a.user_id FROM admin a WHERE a.role = 'volunteer' AND a.is_active)
+RETURNING user_id;
+
 -- name: LinkedUsers :many
 SELECT user_id FROM discord_link WHERE user_id = ANY(@user_ids::text[]) LIMIT $1;
 

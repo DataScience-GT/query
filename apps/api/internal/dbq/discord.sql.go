@@ -539,6 +539,36 @@ func (q *Queries) MarkEditionRolesPending(ctx context.Context, hackathonID strin
 	return items, nil
 }
 
+const markEditionVolunteersPending = `-- name: MarkEditionVolunteersPending :many
+UPDATE discord_link SET roles_sig = NULL
+WHERE user_id IN (SELECT va.user_id FROM hackathon_volunteer_application va
+                  WHERE va.hackathon_id = $1 AND va.status = 'approved')
+   OR user_id IN (SELECT a.user_id FROM admin a WHERE a.role = 'volunteer' AND a.is_active)
+RETURNING user_id
+`
+
+// Those approved to volunteer at one edition and the volunteer staff tier: the
+// roles that opening or closing registration moves.
+func (q *Queries) MarkEditionVolunteersPending(ctx context.Context, hackathonID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, markEditionVolunteersPending, hackathonID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var user_id string
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const mirrorLinkOnParticipant = `-- name: MirrorLinkOnParticipant :exec
 UPDATE hackathon_participant SET
   discord_user_id = $3,
