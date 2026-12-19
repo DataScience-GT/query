@@ -52,6 +52,14 @@ func isApplicantEdition(status string) bool {
 	return status == "announced" || isVolunteerEdition(status)
 }
 
+// StatusMovesRoles reports whether an edition going from one status to another
+// can change a role anyone holds for it: these three are all a status decides.
+func StatusMovesRoles(from, to string) bool {
+	return IsOverEdition(from) != IsOverEdition(to) ||
+		isVolunteerEdition(from) != isVolunteerEdition(to) ||
+		isApplicantEdition(from) != isApplicantEdition(to)
+}
+
 // The volunteer staff tier is what opens the check-in desk.
 func holdsDesk(staff bool, hackathonStatus string) bool {
 	return staff && isVolunteerEdition(hackathonStatus)

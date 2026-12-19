@@ -50,19 +50,20 @@ func (q *Queries) BloomCounts(ctx context.Context, arg BloomCountsParams) ([]Blo
 const clearParticipantDiscord = `-- name: ClearParticipantDiscord :exec
 UPDATE hackathon_participant SET
   discord_user_id = NULL, discord_username = NULL, discord_linked_at = NULL,
-  ramadan_role_opt_in = NULL, updated_at = $3
-WHERE hackathon_id = $1 AND user_id = $2
+  ramadan_role_opt_in = NULL, updated_at = $2
+WHERE user_id = $1 AND (discord_user_id IS NOT NULL OR ramadan_role_opt_in IS NOT NULL)
 `
 
 type ClearParticipantDiscordParams struct {
-	HackathonID string
-	UserID      string
-	UpdatedAt   time.Time
+	UserID    string
+	UpdatedAt time.Time
 }
 
-// Forgets the Discord link on a person's registration at one edition.
+// Forgets the Discord link on every one of a person's registrations: the link is
+// the person's, so a copy left at another edition would still read as linked and
+// keep that account from linking there.
 func (q *Queries) ClearParticipantDiscord(ctx context.Context, arg ClearParticipantDiscordParams) error {
-	_, err := q.db.Exec(ctx, clearParticipantDiscord, arg.HackathonID, arg.UserID, arg.UpdatedAt)
+	_, err := q.db.Exec(ctx, clearParticipantDiscord, arg.UserID, arg.UpdatedAt)
 	return err
 }
 
@@ -538,6 +539,36 @@ func (q *Queries) MarkEditionRolesPending(ctx context.Context, hackathonID strin
 	return items, nil
 }
 
+const markEditionVolunteersPending = `-- name: MarkEditionVolunteersPending :many
+UPDATE discord_link SET roles_sig = NULL
+WHERE user_id IN (SELECT va.user_id FROM hackathon_volunteer_application va
+                  WHERE va.hackathon_id = $1 AND va.status = 'approved')
+   OR user_id IN (SELECT a.user_id FROM admin a WHERE a.role = 'volunteer' AND a.is_active)
+RETURNING user_id
+`
+
+// Those approved to volunteer at one edition and the volunteer staff tier: the
+// roles that opening or closing registration moves.
+func (q *Queries) MarkEditionVolunteersPending(ctx context.Context, hackathonID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, markEditionVolunteersPending, hackathonID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var user_id string
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const mirrorLinkOnParticipant = `-- name: MirrorLinkOnParticipant :exec
 UPDATE hackathon_participant SET
   discord_user_id = $3,
@@ -717,6 +748,24 @@ type SetRolesSigParams struct {
 
 func (q *Queries) SetRolesSig(ctx context.Context, arg SetRolesSigParams) error {
 	_, err := q.db.Exec(ctx, setRolesSig, arg.UserID, arg.RolesSig)
+	return err
+}
+
+const setSyncAttempted = `-- name: SetSyncAttempted :exec
+UPDATE discord_link SET sync_attempted_at = $3
+WHERE user_id = $1 AND discord_user_id = $2
+`
+
+type SetSyncAttemptedParams struct {
+	UserID          string
+	DiscordUserID   string
+	SyncAttemptedAt *time.Time
+}
+
+// Only when a sync was tried, not what it found: roles_sig is left to whatever a
+// change marked since the sync read it.
+func (q *Queries) SetSyncAttempted(ctx context.Context, arg SetSyncAttemptedParams) error {
+	_, err := q.db.Exec(ctx, setSyncAttempted, arg.UserID, arg.DiscordUserID, arg.SyncAttemptedAt)
 	return err
 }
 

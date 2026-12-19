@@ -546,3 +546,27 @@ func TestGoldenVectorsForTheTypeScriptToRead(t *testing.T) {
 		}
 	}
 }
+
+// Only a change that crosses what a status decides marks anyone: an edition that
+// ends or reopens, opens or closes registration to the volunteer staff tier, or
+// starts or stops taking applications.
+func TestStatusMovesRolesOnlyAcrossWhatAStatusDecides(t *testing.T) {
+	for _, c := range []struct {
+		from, to string
+		want     bool
+	}{
+		{"open", "completed", true},
+		{"cancelled", "open", true},
+		{"announced", "open", true},
+		{"open", "announced", true},
+		{"draft", "announced", true},
+		{"open", "closed", false},
+		{"closed", "in_progress", false},
+		{"completed", "cancelled", false},
+		{"open", "open", false},
+	} {
+		if got := StatusMovesRoles(c.from, c.to); got != c.want {
+			t.Errorf("%s to %s: %v, want %v", c.from, c.to, got, c.want)
+		}
+	}
+}

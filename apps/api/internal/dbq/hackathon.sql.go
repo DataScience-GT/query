@@ -267,6 +267,21 @@ func (q *Queries) HackathonNames(ctx context.Context) ([]HackathonNamesRow, erro
 	return items, nil
 }
 
+const hackathonStatusForUpdate = `-- name: HackathonStatusForUpdate :one
+SELECT status FROM hackathon WHERE id = $1 FOR NO KEY UPDATE
+`
+
+// The status as it stands, locked until the change that reads it commits. NO KEY
+// UPDATE is the lock the update itself takes: it holds off another status change
+// but not a child row's foreign key check (FOR KEY SHARE), so a check-in that
+// inserts under this edition neither waits on it nor deadlocks with it.
+func (q *Queries) HackathonStatusForUpdate(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRow(ctx, hackathonStatusForUpdate, id)
+	var status string
+	err := row.Scan(&status)
+	return status, err
+}
+
 const hasResume = `-- name: HasResume :one
 SELECT EXISTS (SELECT 1 FROM member_resume WHERE user_id = $1)
 `
