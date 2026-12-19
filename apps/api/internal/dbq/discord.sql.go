@@ -50,19 +50,20 @@ func (q *Queries) BloomCounts(ctx context.Context, arg BloomCountsParams) ([]Blo
 const clearParticipantDiscord = `-- name: ClearParticipantDiscord :exec
 UPDATE hackathon_participant SET
   discord_user_id = NULL, discord_username = NULL, discord_linked_at = NULL,
-  ramadan_role_opt_in = NULL, updated_at = $3
-WHERE hackathon_id = $1 AND user_id = $2
+  ramadan_role_opt_in = NULL, updated_at = $2
+WHERE user_id = $1 AND (discord_user_id IS NOT NULL OR ramadan_role_opt_in IS NOT NULL)
 `
 
 type ClearParticipantDiscordParams struct {
-	HackathonID string
-	UserID      string
-	UpdatedAt   time.Time
+	UserID    string
+	UpdatedAt time.Time
 }
 
-// Forgets the Discord link on a person's registration at one edition.
+// Forgets the Discord link on every one of a person's registrations: the link is
+// the person's, so a copy left at another edition would still read as linked and
+// keep that account from linking there.
 func (q *Queries) ClearParticipantDiscord(ctx context.Context, arg ClearParticipantDiscordParams) error {
-	_, err := q.db.Exec(ctx, clearParticipantDiscord, arg.HackathonID, arg.UserID, arg.UpdatedAt)
+	_, err := q.db.Exec(ctx, clearParticipantDiscord, arg.UserID, arg.UpdatedAt)
 	return err
 }
 

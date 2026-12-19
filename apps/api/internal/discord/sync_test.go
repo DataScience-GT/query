@@ -520,7 +520,7 @@ func TestUnlinkClearsTheRolesWithTheStoredTokenThenDeletesTheLink(t *testing.T) 
 	k.w.Set(func(w *discordtest.World) {
 		w.BeforePut = func() { _, linkedAtPut = k.link(u) }
 	})
-	if !d.Unlink(t.Context(), u, h) {
+	if !d.Unlink(t.Context(), u) {
 		t.Fatal("unlink failed")
 	}
 	expectLast(k, acct("unlink"), zeros)
@@ -539,14 +539,14 @@ func TestUnlinkKeepsTheLinkAndSaysSoWhenDiscordCannotBeReachedToClearTheRoles(t 
 	h := k.hackathon("unlink-fail")
 	u, _ := k.linkedJudge(d, h, "unlink-fail")
 	k.w.Set(func(w *discordtest.World) { w.PutStatus = 500 })
-	if d.Unlink(t.Context(), u, h) {
+	if d.Unlink(t.Context(), u) {
 		t.Error("unlink said it worked")
 	}
 	if _, ok := k.link(u); !ok {
 		t.Error("the link was deleted")
 	}
 	k.w.Set(func(w *discordtest.World) { w.PutStatus = 0 })
-	if !d.Unlink(t.Context(), u, h) {
+	if !d.Unlink(t.Context(), u) {
 		t.Error("the second try failed")
 	}
 	if _, ok := k.link(u); ok {
@@ -563,7 +563,7 @@ func TestUnlinkAlsoClearsTheCopyOnTheRegistration(t *testing.T) {
 	p := k.participant(h, u)
 	k.mustLinkAs(d, u, h, acct("unlink-copy"))
 	before := k.participantRow(p)
-	if !d.Unlink(t.Context(), u, h) {
+	if !d.Unlink(t.Context(), u) {
 		t.Fatal("unlink failed")
 	}
 	after := k.participantRow(p)
@@ -572,6 +572,26 @@ func TestUnlinkAlsoClearsTheCopyOnTheRegistration(t *testing.T) {
 	}
 	if after.FoodGroup == nil || *after.FoodGroup != *before.FoodGroup {
 		t.Error("unlinking took the bloom")
+	}
+}
+
+// Unlinking from one edition's page also clears the copy left on another
+// edition's registration, which would still read as linked there.
+func TestUnlinkClearsTheCopyOnEveryRegistration(t *testing.T) {
+	t.Parallel()
+	k := newKit(t)
+	d := k.discord()
+	u := k.user("unlink-all")
+	earlier := k.participant(k.hackathon("unlink-all-a"), u)
+	h := k.hackathon("unlink-all-b")
+	k.participant(h, u)
+	k.mustLinkAs(d, u, h, acct("unlink-all"))
+	k.exec(`UPDATE hackathon_participant SET discord_user_id = $2, discord_username = $2, discord_linked_at = now() WHERE id = $1`, earlier, acct("unlink-all"))
+	if !d.Unlink(t.Context(), u) {
+		t.Fatal("unlink failed")
+	}
+	if got := k.participantRow(earlier); got.DiscordUserID != nil || got.DiscordUsername != nil || got.DiscordLinkedAt != nil {
+		t.Errorf("the other edition still holds the link: %+v", got)
 	}
 }
 
@@ -655,7 +675,7 @@ func TestALinkMadeBeforeTokensWereKeptCannotBeClearedAndStillUnlinks(t *testing.
 	if c, _ := d.SweepExpired(t.Context(), discord.SweepOptions{}); c != 0 {
 		t.Errorf("the sweep took %d", c)
 	}
-	if !d.Unlink(t.Context(), u, h) {
+	if !d.Unlink(t.Context(), u) {
 		t.Error("unlink failed")
 	}
 	if _, ok := k.link(u); ok {
@@ -924,7 +944,7 @@ func TestOnePersonsChangesTakeTurns(t *testing.T) {
 		k.w.Set(func(w *discordtest.World) {
 			w.BeforePut = func() {
 				once.Do(func() {
-					unlinking.Go(func() { d.Unlink(t.Context(), u, h) })
+					unlinking.Go(func() { d.Unlink(t.Context(), u) })
 					time.Sleep(120 * time.Millisecond)
 				})
 			}

@@ -156,7 +156,11 @@ func (d *Discord) syncOne(ctx context.Context, c conn, userID string) (SyncResul
 	}
 	signature := metadata.Signature()
 	if l.RolesSig != nil && *l.RolesSig == signature {
-		return Unchanged, nil
+		// Still a try: the daily job takes the oldest try first, and a volunteer
+		// whose staff term ended but who still volunteers at a live edition stays
+		// on its list. Untouched, fifteen of them would fill every run.
+		now := d.now()
+		return Unchanged, q.SetSyncResult(ctx, dbq.SetSyncResultParams{UserID: userID, DiscordUserID: l.DiscordUserID, RolesSig: l.RolesSig, SyncAttemptedAt: &now})
 	}
 
 	result, err := d.publish(ctx, c, l, metadata)
@@ -299,11 +303,11 @@ func (d *Discord) SweepExpired(ctx context.Context, o SweepOptions) (checked, sy
 }
 
 // Unlink clears the roles on Discord with the stored token, then forgets the link
-// (and the copy on this edition's registration). It reports false when Discord
+// (and the copy on each of the person's registrations). It reports false when Discord
 // could not be reached to clear them, and then nothing was deleted, so the person
 // is not left holding roles the site can no longer take back. A link with no
 // stored token is deleted regardless: there is nothing to clear it with.
-func (d *Discord) Unlink(ctx context.Context, userID, hackathonID string) bool {
+func (d *Discord) Unlink(ctx context.Context, userID string) bool {
 	ctx, cancel := detached(ctx)
 	defer cancel()
 	done := false
@@ -324,7 +328,7 @@ func (d *Discord) Unlink(ctx context.Context, userID, hackathonID string) bool {
 		case !errors.Is(err, pgx.ErrNoRows):
 			return err
 		}
-		if err := q.ClearParticipantDiscord(ctx, dbq.ClearParticipantDiscordParams{HackathonID: hackathonID, UserID: userID, UpdatedAt: d.now()}); err != nil {
+		if err := q.ClearParticipantDiscord(ctx, dbq.ClearParticipantDiscordParams{UserID: userID, UpdatedAt: d.now()}); err != nil {
 			return err
 		}
 		done = true

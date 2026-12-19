@@ -351,6 +351,28 @@ func TestReopeningAnEditionThatWasEndedByMistakeGivesTheRolesBack(t *testing.T) 
 	}
 }
 
+// The volunteer staff tier holds the role at an edition that is open, not one that
+// is only announced, so any status change that crosses that line moves the role.
+func TestRegistrationOpeningAndClosingMovesTheVolunteerStaffTierRole(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	h := r.edition("opening", "open", day)
+	v := r.staff("opening-v", "volunteer")
+	r.link(v, h, "d-opening-v")
+	if got := r.roles("d-opening-v"); got.Volunteer != 1 {
+		t.Fatalf("not linked as a volunteer: %v", got)
+	}
+	organizer := r.as(r.staff("organizer", "admin"))
+	call(t, organizer.Update, &queryv1.HackathonServiceUpdateRequest{Id: h, Status: new("announced")})
+	if got := r.roles("d-opening-v"); got.Volunteer != 0 {
+		t.Errorf("still a volunteer at an edition only announced: %v", got)
+	}
+	call(t, organizer.Update, &queryv1.HackathonServiceUpdateRequest{Id: h, Status: new("open")})
+	if got := r.roles("d-opening-v"); got.Volunteer != 1 {
+		t.Errorf("no volunteer role once registration opened again: %v", got)
+	}
+}
+
 // Everyone linked who held a role is marked pending in the same change, so a
 // request that cannot reach Discord still leaves the debt, and the daily job pays it.
 func TestAnEditionEndingMarksEveryoneLinkedPendingInTheSameChangeAndTwoSweepsZeroThem(t *testing.T) {
