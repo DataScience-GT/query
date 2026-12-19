@@ -17,9 +17,9 @@ export default async function Page({
   const eventId = (Array.isArray(raw) ? raw[0] : raw)?.trim() || undefined;
   return (
     <PrefetchedPage
-      reads={() => {
-        prefetch(ClubEventService.method.listAll, {});
-      }}
+      // Awaited, not streamed: the list renders a loading state while the read
+      // is pending, so a read that lands mid-stream fails hydration.
+      reads={() => prefetch(ClubEventService.method.listAll, {})}
     >
       <AdminPage eventId={eventId} />
     </PrefetchedPage>
