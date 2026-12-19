@@ -76,6 +76,7 @@ LIMIT 2500;
 -- name: RosterExport :many
 SELECT sqlc.embed(p),
        a.name AS account_name, a.email AS account_email,
+       EXISTS (SELECT 1 FROM member_resume r WHERE r.user_id = p.user_id) AS has_stored_resume,
        t.id AS team_id, t.name AS team_name
 FROM hackathon_participant p
 JOIN "user" a ON a.id = p.user_id

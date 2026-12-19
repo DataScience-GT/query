@@ -241,8 +241,8 @@ func attendee(r dbq.RosterPageRow) *queryv1.HackathonAdminServiceAttendee {
 }
 
 // exportRow is exactly what the CSV in the attendees tab writes, so a new column
-// on the table is not exported until the CSV asks for it. The id is not in the
-// file; it keeps the file matchable to the roster.
+// on the table is not exported until the CSV asks for it. The id is the file's
+// Participant ID column, which lets an edited copy be imported back as a selection.
 func exportRow(r dbq.RosterExportRow) *queryv1.HackathonAdminServiceExportRow {
 	p := r.HackathonParticipant
 	row := &queryv1.HackathonAdminServiceExportRow{
@@ -283,6 +283,8 @@ func exportRow(r dbq.RosterExportRow) *queryv1.HackathonAdminServiceExportRow {
 		FoodGroup:                p.FoodGroup,
 		RamadanRoleOptIn:         p.RamadanRoleOptIn,
 		User:                     &queryv1.HackathonAdminServiceExportAccount{Id: p.UserID, Name: r.AccountName, Email: r.AccountEmail},
+		ResumeUrl:                p.ResumeUrl,
+		HasStoredResume:          r.HasStoredResume,
 	}
 	if r.TeamID != nil && r.TeamName != nil {
 		row.Team = &queryv1.HackathonAdminServiceExportTeam{Id: *r.TeamID, Name: *r.TeamName}

@@ -1,5 +1,5 @@
+import { csvCell, parseCsv } from "@/lib/csv";
 import { describe, expect, it } from "vitest";
-import { csvCell } from "@/lib/csv";
 
 describe("csvCell", () => {
   it.each([
@@ -12,12 +12,9 @@ describe("csvCell", () => {
     "\nx",
     "\n=1+1",
     " =1+1",
-  ])(
-    "keeps %j from being read as a formula",
-    (value) => {
-      expect(csvCell(value).replace(/^"/, "").startsWith("'")).toBe(true);
-    },
-  );
+  ])("keeps %j from being read as a formula", (value) => {
+    expect(csvCell(value).replace(/^"/, "").startsWith("'")).toBe(true);
+  });
 
   it("doubles quotes and wraps cells with commas or line breaks", () => {
     expect(csvCell('say "hi", ok')).toBe('"say ""hi"", ok"');
@@ -33,5 +30,24 @@ describe("csvCell", () => {
     expect(csvCell(undefined)).toBe("");
     expect(csvCell("Ada Lovelace")).toBe("Ada Lovelace");
     expect(csvCell(42)).toBe("42");
+  });
+});
+
+describe("parseCsv", () => {
+  it("reads back what csvCell writes", () => {
+    const cells = ['say "hi", ok', "a\nb", "Ada", ""];
+    const text = [cells.map(csvCell).join(","), "x,y"].join("\n");
+    expect(parseCsv(text)).toEqual([cells, ["x", "y"]]);
+  });
+
+  it("takes CRLF lines, a byte-order mark and a trailing line break", () => {
+    expect(parseCsv("\uFEFFName,Id\r\nAda,1\r\n")).toEqual([
+      ["Name", "Id"],
+      ["Ada", "1"],
+    ]);
+  });
+
+  it("is empty for an empty file", () => {
+    expect(parseCsv("")).toEqual([]);
   });
 });

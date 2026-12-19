@@ -951,8 +951,8 @@ func (x *HackathonAdminServiceExportAttendeesResponse) GetItems() []*HackathonAd
 }
 
 // HackathonAdminServiceExportRow is exactly what the CSV writes, so a new column
-// on the table is not exported until the CSV asks for it. The id is not in the
-// file; it keeps the file matchable to the roster.
+// on the table is not exported until the CSV asks for it. The id is the file's
+// Participant ID column, which lets an edited copy be imported back as a selection.
 type HackathonAdminServiceExportRow struct {
 	state                    protoimpl.MessageState              `protogen:"open.v1"`
 	Id                       string                              `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -993,9 +993,13 @@ type HackathonAdminServiceExportRow struct {
 	RamadanRoleOptIn         *bool                               `protobuf:"varint,36,opt,name=ramadan_role_opt_in,json=ramadanRoleOptIn,proto3,oneof" json:"ramadan_role_opt_in,omitempty"`
 	User                     *HackathonAdminServiceExportAccount `protobuf:"bytes,37,opt,name=user,proto3" json:"user,omitempty"`
 	// Absent for somebody on no team.
-	Team          *HackathonAdminServiceExportTeam `protobuf:"bytes,38,opt,name=team,proto3,oneof" json:"team,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Team *HackathonAdminServiceExportTeam `protobuf:"bytes,38,opt,name=team,proto3,oneof" json:"team,omitempty"`
+	// The link the applicant typed, if any.
+	ResumeUrl *string `protobuf:"bytes,39,opt,name=resume_url,json=resumeUrl,proto3,oneof" json:"resume_url,omitempty"`
+	// A PDF uploaded in the portal, served to staff at /api/resume/{user id}.
+	HasStoredResume bool `protobuf:"varint,40,opt,name=has_stored_resume,json=hasStoredResume,proto3" json:"has_stored_resume,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *HackathonAdminServiceExportRow) Reset() {
@@ -1292,6 +1296,20 @@ func (x *HackathonAdminServiceExportRow) GetTeam() *HackathonAdminServiceExportT
 		return x.Team
 	}
 	return nil
+}
+
+func (x *HackathonAdminServiceExportRow) GetResumeUrl() string {
+	if x != nil && x.ResumeUrl != nil {
+		return *x.ResumeUrl
+	}
+	return ""
+}
+
+func (x *HackathonAdminServiceExportRow) GetHasStoredResume() bool {
+	if x != nil {
+		return x.HasStoredResume
+	}
+	return false
 }
 
 type HackathonAdminServiceExportAccount struct {
@@ -3025,7 +3043,7 @@ const file_query_v1_hackathon_admin_proto_rawDesc = "" +
 	"\x11_unconfirmed_onlyB\t\n" +
 	"\a_school\"n\n" +
 	",HackathonAdminServiceExportAttendeesResponse\x12>\n" +
-	"\x05items\x18\x01 \x03(\v2(.query.v1.HackathonAdminServiceExportRowR\x05items\"\xa7\x12\n" +
+	"\x05items\x18\x01 \x03(\v2(.query.v1.HackathonAdminServiceExportRowR\x05items\"\x86\x13\n" +
 	"\x1eHackathonAdminServiceExportRow\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12/\n" +
 	"\x13registration_status\x18\x02 \x01(\tR\x12registrationStatus\x12?\n" +
@@ -3074,7 +3092,10 @@ const file_query_v1_hackathon_admin_proto_rawDesc = "" +
 	"food_group\x18# \x01(\tH\x1eR\tfoodGroup\x88\x01\x01\x122\n" +
 	"\x13ramadan_role_opt_in\x18$ \x01(\bH\x1fR\x10ramadanRoleOptIn\x88\x01\x01\x12@\n" +
 	"\x04user\x18% \x01(\v2,.query.v1.HackathonAdminServiceExportAccountR\x04user\x12B\n" +
-	"\x04team\x18& \x01(\v2).query.v1.HackathonAdminServiceExportTeamH R\x04team\x88\x01\x01B\r\n" +
+	"\x04team\x18& \x01(\v2).query.v1.HackathonAdminServiceExportTeamH R\x04team\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"resume_url\x18' \x01(\tH!R\tresumeUrl\x88\x01\x01\x12*\n" +
+	"\x11has_stored_resume\x18( \x01(\bR\x0fhasStoredResumeB\r\n" +
 	"\v_first_nameB\f\n" +
 	"\n" +
 	"_last_nameB\t\n" +
@@ -3108,7 +3129,8 @@ const file_query_v1_hackathon_admin_proto_rawDesc = "" +
 	"\x11_discord_usernameB\r\n" +
 	"\v_food_groupB\x16\n" +
 	"\x14_ramadan_role_opt_inB\a\n" +
-	"\x05_team\"l\n" +
+	"\x05_teamB\r\n" +
+	"\v_resume_url\"l\n" +
 	"\"HackathonAdminServiceExportAccount\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x12\x14\n" +
