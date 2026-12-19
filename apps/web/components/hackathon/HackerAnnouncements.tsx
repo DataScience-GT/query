@@ -91,7 +91,7 @@ function Announcement({
 }
 
 /** How many show before "View all". */
-export const LATEST_SHOWN = 3;
+const LATEST_SHOWN = 3;
 
 /**
  * The announcements organisers sent to this hacker, newest first, as a panel:

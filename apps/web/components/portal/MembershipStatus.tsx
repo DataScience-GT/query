@@ -6,7 +6,7 @@ import type { Tone } from "@query/ui/classes";
 import { body, meta, status } from "@query/ui/classes";
 
 /** Days left are only worth a line once the term is nearly over. */
-export const DAYS_LEFT_NOTICE = 30;
+const DAYS_LEFT_NOTICE = 30;
 
 export type MembershipState = {
   isMember: boolean;

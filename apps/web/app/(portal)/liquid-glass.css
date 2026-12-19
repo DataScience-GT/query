@@ -80,7 +80,3 @@ a {
 .light [class*="shadow-[0_0_"] {
   box-shadow: var(--shadow-md);
 }
-
-.font-oswald {
-  font-family: var(--font-oswald), sans-serif;
-}

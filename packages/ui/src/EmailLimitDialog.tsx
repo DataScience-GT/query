@@ -9,7 +9,7 @@ import { body, btnPrimary, itemTitle } from "./classes";
  * asking for a sign-in code, an organiser mid-way through a mass send. The
  * account recovers by itself, so the only thing to say is when to come back.
  */
-export function EmailLimitDialog({ onClose }: { onClose: () => void }) {
+function EmailLimitDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal onClose={onClose} maxWidth="sm" label="Email limit reached">
       <h2 className={itemTitle}>Hey!</h2>
