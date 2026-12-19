@@ -1,32 +1,28 @@
 "use client";
 
-import { useSession } from "next-auth/react";
-import { loginHref } from "@/lib/safe-callback";
-import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
-import { LoadingScreen } from "@/components/portal/LoadingScreen";
-import { adminHackathonPath } from "@/lib/hackathon-slug";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { Alert } from "@query/ui/Alert";
-import { EmptyState } from "@query/ui/EmptyState";
-import { Skeleton } from "@query/ui/Skeleton";
-import {
-  adminPage,
-  adminTitle,
-  btnPrimary,
-  btnSecondary,
-  pageDek,
-} from "@query/ui/classes";
-
+import { useRouter } from "next/navigation";
+import { HackathonBans } from "@/components/admin/hackathons/HackathonBans";
 // Extracted Components
 
 import { HackathonCard } from "@/components/admin/hackathons/HackathonCard";
-import { HackathonBans } from "@/components/admin/hackathons/HackathonBans";
-import { useQuery, createConnectQueryKey } from "@connectrpc/connect-query";
-import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
-import { useQueryClient } from "@tanstack/react-query";
+import { PageHeader } from "@/components/portal/page/PageHeader";
+import { PageLoading } from "@/components/portal/page/PageLoading";
+import { adminHackathonPath } from "@/lib/hackathon-slug";
 import { errorText } from "@/lib/rpc/errors";
+import { loginHref } from "@/lib/safe-callback";
+import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
+import { createConnectQueryKey, useQuery } from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
+import { useSession } from "next-auth/react";
+
+import { AdminService } from "@query/contract/gen/query/v1/admin_pb";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { Alert } from "@query/ui/Alert";
+import { adminPage, btnPrimary, btnSecondary, meta } from "@query/ui/classes";
+import { EmptyState } from "@query/ui/EmptyState";
+import { Skeleton } from "@query/ui/Skeleton";
 
 // The create and edit forms open only on a click, so they load then. The
 // browser fetches them once the page settles, so the click finds them ready.
@@ -35,9 +31,15 @@ import { errorText } from "@/lib/rpc/errors";
 function FormLoading() {
   return <Skeleton className="mt-6 h-40 rounded-[var(--radius-md)]" />;
 }
-const loadCreateForm = () => import("@/components/admin/hackathons/CreateHackathonForm").then((m) => m.CreateHackathonForm);
+const loadCreateForm = () =>
+  import("@/components/admin/hackathons/CreateHackathonForm").then(
+    (m) => m.CreateHackathonForm,
+  );
 const CreateHackathonForm = dynamic(loadCreateForm, { loading: FormLoading });
-const loadEditForm = () => import("@/components/admin/hackathons/EditHackathonForm").then((m) => m.EditHackathonForm);
+const loadEditForm = () =>
+  import("@/components/admin/hackathons/EditHackathonForm").then(
+    (m) => m.EditHackathonForm,
+  );
 const EditHackathonForm = dynamic(loadEditForm, { loading: FormLoading });
 const preloadForms = () => {
   void loadCreateForm();
@@ -67,8 +69,15 @@ export default function AdminHackathonsPage() {
   } = useQuery(HackathonService.method.listAll, undefined, {
     enabled: !!session,
   });
+  // The one cross-edition line: what the club analytics page used to count
+  // about hackathons, now where the editions are listed. Left out if it fails.
+  const { data: totals } = useQuery(
+    AdminService.method.analyticsOverview,
+    undefined,
+    { enabled: !!session },
+  );
 
-  if (status === "loading") return <LoadingScreen message="Loading hackathons…" />;
+  if (status === "loading") return <PageLoading variant="admin" />;
   if (status === "unauthenticated") {
     router.push(loginHref());
     return null;
@@ -76,25 +85,30 @@ export default function AdminHackathonsPage() {
 
   return (
     <>
-      <div className={adminPage}>
-        <header className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className={adminTitle}>Hackathons</h1>
-            <p className={pageDek}>
-              Every edition, its schedule and who has signed up. Open one to
-              review applications, check people in and run judging.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowCreate(true)}
-            disabled={readOnly}
-            title={readOnly ? READ_ONLY_TITLE : undefined}
-            className={`shrink-0 self-start sm:self-auto ${btnPrimary}`}
-          >
-            New hackathon
-          </button>
-        </header>
+      <main className={adminPage}>
+        <PageHeader
+          variant="admin"
+          title="Hackathons"
+          dek="Every edition, its schedule and who has signed up. Open one to review applications, check people in and run judging."
+          actions={
+            <button
+              type="button"
+              onClick={() => setShowCreate(true)}
+              disabled={readOnly}
+              title={readOnly ? READ_ONLY_TITLE : undefined}
+              className={btnPrimary}
+            >
+              New hackathon
+            </button>
+          }
+        />
+        {totals && (
+          <p className={`-mt-4 mb-8 tabular-nums md:-mt-6 ${meta}`}>
+            {totals.totalHackathons} open or live · {totals.totalParticipants}{" "}
+            registered across editions · {totals.badgeScansToday} badge scans
+            today
+          </p>
+        )}
 
         {showCreate && (
           <CreateHackathonForm
@@ -200,7 +214,7 @@ export default function AdminHackathonsPage() {
 
           <HackathonBans />
         </div>
-      </div>
+      </main>
     </>
   );
 }

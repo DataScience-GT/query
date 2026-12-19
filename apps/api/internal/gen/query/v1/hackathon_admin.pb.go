@@ -317,8 +317,10 @@ type HackathonAdminServiceAttendee struct {
 	// A resume uploaded to the portal lives in member_resume, not on the row, so the
 	// row's own resume_url is empty for those people.
 	HasStoredResume bool `protobuf:"varint,50,opt,name=has_stored_resume,json=hasStoredResume,proto3" json:"has_stored_resume,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The attendee's team, empty when they have none.
+	TeamName      string `protobuf:"bytes,51,opt,name=team_name,json=teamName,proto3" json:"team_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *HackathonAdminServiceAttendee) Reset() {
@@ -699,6 +701,13 @@ func (x *HackathonAdminServiceAttendee) GetHasStoredResume() bool {
 		return x.HasStoredResume
 	}
 	return false
+}
+
+func (x *HackathonAdminServiceAttendee) GetTeamName() string {
+	if x != nil {
+		return x.TeamName
+	}
+	return ""
 }
 
 type HackathonAdminServiceAdminGetAttendeeIdsRequest struct {
@@ -2879,7 +2888,7 @@ const file_query_v1_hackathon_admin_proto_rawDesc = "" +
 	"\x05email\x18\x03 \x01(\tR\x05email\x12\x19\n" +
 	"\x05image\x18\x04 \x01(\tH\x01R\x05image\x88\x01\x01B\a\n" +
 	"\x05_nameB\b\n" +
-	"\x06_image\"\xc6\x17\n" +
+	"\x06_image\"\xe3\x17\n" +
 	"\x1dHackathonAdminServiceAttendee\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12/\n" +
@@ -2942,7 +2951,8 @@ const file_query_v1_hackathon_admin_proto_rawDesc = "" +
 	"food_group\x18/ \x01(\tH)R\tfoodGroup\x88\x01\x01\x122\n" +
 	"\x13ramadan_role_opt_in\x180 \x01(\bH*R\x10ramadanRoleOptIn\x88\x01\x01\x12:\n" +
 	"\x04user\x181 \x01(\v2&.query.v1.HackathonAdminServiceAccountR\x04user\x12*\n" +
-	"\x11has_stored_resume\x182 \x01(\bR\x0fhasStoredResumeB\x1b\n" +
+	"\x11has_stored_resume\x182 \x01(\bR\x0fhasStoredResume\x12\x1b\n" +
+	"\tteam_name\x183 \x01(\tR\bteamNameB\x1b\n" +
 	"\x19_acceptance_email_sent_atB\x1a\n" +
 	"\x18_attendance_confirmed_atB\r\n" +
 	"\v_first_nameB\f\n" +

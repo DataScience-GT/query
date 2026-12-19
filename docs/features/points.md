@@ -118,8 +118,8 @@ Staff names and void reasons are not sent to hackers.
 
 | Route | What |
 | --- | --- |
-| `/hackathons/[id]` | Hacker tabs; the points tab is `components/hackathon/points/PointsTab.tsx`, with `CheckInCodeForm.tsx` |
-| `/hackathons/[id]/checkin` | Code entry page that event posters link to |
+| `/hackathons/[id]` | Hacker tabs; the points tab is `components/hackathon/points/PointsTab.tsx` |
+| `/hackathons/[id]/checkin` | Where an event poster's QR lands; it checks in from the code in the link. Check-in is QR only, nothing is typed |
 | `/admin/hackathons/[id]` | Admin tab group in `components/admin/hackathons/points/` (`PointsAdminTab`, `StoreTab`, `SaleStation`, `StoreItems`, `StorePurchases`, `StoreSettings`, `PointsLedger`, `ManualCheckIn`, `EventCheckInControls`) |
 | `/scan` | Door desk for volunteers |
 

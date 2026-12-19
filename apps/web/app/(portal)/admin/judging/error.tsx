@@ -11,7 +11,7 @@ export default function AdminJudgingError(props: {
       {...props}
       title="Couldn't load judging"
       backHref="/admin/judging"
-      backLabel="All editions"
+      backLabel="Back to judging"
     />
   );
 }

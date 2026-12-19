@@ -1026,10 +1026,12 @@ func (x *TeamServiceListRequest) GetHackathonId() string {
 }
 
 type TeamServiceUser struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name          *string                `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
-	Image         *string                `protobuf:"bytes,3,opt,name=image,proto3,oneof" json:"image,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name  *string                `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	Image *string                `protobuf:"bytes,3,opt,name=image,proto3,oneof" json:"image,omitempty"`
+	// Set on the roster of the caller's own team only.
+	School        *string `protobuf:"bytes,4,opt,name=school,proto3,oneof" json:"school,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1081,6 +1083,13 @@ func (x *TeamServiceUser) GetName() string {
 func (x *TeamServiceUser) GetImage() string {
 	if x != nil && x.Image != nil {
 		return *x.Image
+	}
+	return ""
+}
+
+func (x *TeamServiceUser) GetSchool() string {
+	if x != nil && x.School != nil {
+		return *x.School
 	}
 	return ""
 }
@@ -2002,13 +2011,15 @@ const file_query_v1_team_proto_rawDesc = "" +
 	"\tcan_leave\x18\x06 \x01(\bR\bcanLeave\"\xbc\x01\n" +
 	"\x16TeamServiceListRequest\x12\xa1\x01\n" +
 	"\fhackathon_id\x18\x01 \x01(\tB~\xbaH{\xba\x01x\n" +
-	"\fhackathon.id\x12\x14Invalid hackathon ID\x1aRthis.matches('(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')R\vhackathonId\"h\n" +
+	"\fhackathon.id\x12\x14Invalid hackathon ID\x1aRthis.matches('(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')R\vhackathonId\"\x90\x01\n" +
 	"\x0fTeamServiceUser\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x12\x19\n" +
-	"\x05image\x18\x03 \x01(\tH\x01R\x05image\x88\x01\x01B\a\n" +
+	"\x05image\x18\x03 \x01(\tH\x01R\x05image\x88\x01\x01\x12\x1b\n" +
+	"\x06school\x18\x04 \x01(\tH\x02R\x06school\x88\x01\x01B\a\n" +
 	"\x05_nameB\b\n" +
-	"\x06_image\"[\n" +
+	"\x06_imageB\t\n" +
+	"\a_school\"[\n" +
 	"\x11TeamServiceMember\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12-\n" +
 	"\x04user\x18\x02 \x01(\v2\x19.query.v1.TeamServiceUserR\x04user\"\xfd\x03\n" +

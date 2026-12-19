@@ -4,8 +4,4 @@ export const FONT_PRELOADS = {
     "/fonts/geist-sans-400-core.9cc02c99e4.woff2",
     "/fonts/geist-mono-400-core.849ce9be5e.woff2",
   ],
-  hacklytics: [
-    "/fonts/instrument-sans-core.1c85b3c7cb.woff2",
-    "/fonts/silkscreen-core.0a96f17776.woff2",
-  ],
 };

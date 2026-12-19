@@ -1,4 +1,5 @@
 import type { FoodGroup } from "@/lib/discord-config";
+
 import { BLOOM_TINTS } from "@query/core";
 
 /**
@@ -30,14 +31,12 @@ const STEM_ROWS = [
   "......g......",
   ".....ggg.....",
 ];
-export const STEM = { g: "#2f6b3a", G: "#4c9a55" };
+const STEM = { g: "#2f6b3a", G: "#4c9a55" };
 
 function hexToHsl(hex: string): [number, number, number] {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [
-    number,
-    number,
-    number,
-  ];
+  const [r, g, b] = [1, 3, 5].map(
+    (i) => parseInt(hex.slice(i, i + 2), 16) / 255,
+  ) as [number, number, number];
   const max = Math.max(r, g, b);
   const min = Math.min(r, g, b);
   const l = (max + min) / 2;
@@ -45,7 +44,11 @@ function hexToHsl(hex: string): [number, number, number] {
   const d = max - min;
   const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
   const h =
-    max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    max === r
+      ? (g - b) / d + (g < b ? 6 : 0)
+      : max === g
+        ? (b - r) / d + 2
+        : (r - g) / d + 4;
   return [h * 60, s, l];
 }
 

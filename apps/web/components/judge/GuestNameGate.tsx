@@ -2,22 +2,23 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { PageHeader } from "@/components/portal/page/PageHeader";
+import { errorText } from "@/lib/rpc/errors";
+import { createConnectQueryKey, useMutation } from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
+
+import { JudgingDeskService } from "@query/contract/gen/query/v1/judging_desk_pb";
 import { Alert } from "@query/ui/Alert";
 import {
   btnPrimary,
   fieldLabel,
   input,
-  pageDek,
-  pageTitle,
   sectionRule,
   textLink,
 } from "@query/ui/classes";
-import { deskMeta, deskPage, inOrAt } from "./desk";
+
 import type { DeskContext } from "./desk";
-import { useMutation, createConnectQueryKey } from "@connectrpc/connect-query";
-import { JudgingDeskService } from "@query/contract/gen/query/v1/judging_desk_pb";
-import { useQueryClient } from "@tanstack/react-query";
-import { errorText } from "@/lib/rpc/errors";
+import { deskMeta, deskPage, inOrAt } from "./desk";
 
 /** A guest's first screen after scanning: their name, then the desk. */
 export function GuestNameGate({
@@ -43,16 +44,18 @@ export function GuestNameGate({
 
   return (
     <main className={deskPage}>
-      <p className={deskMeta}>{context.hackathon?.name} · Guest judge</p>
-      <h1 className={`mt-2 ${pageTitle}`}>
-        {room ? room.name : "Guest judging"}
-      </h1>
-      <p className={pageDek}>
-        {room
-          ? `You are judging ${room.challengeLabel} ${inOrAt(room.kind)} this ${room.kind}${room.buildingName ? ` in ${room.buildingName}` : ""}. `
-          : ""}
-        Enter your name so organizers can match your scores to you.
-      </p>
+      <PageHeader
+        kicker={context.hackathon?.name}
+        title="Guest judging"
+        dek={
+          <>
+            {room
+              ? `You are judging ${room.challengeLabel} ${inOrAt(room.kind)} ${room.name}${room.buildingName ? ` in ${room.buildingName}` : ""}. `
+              : ""}
+            Enter your name so organizers can match your scores to you.
+          </>
+        }
+      />
 
       <form
         className="mt-8 max-w-md"

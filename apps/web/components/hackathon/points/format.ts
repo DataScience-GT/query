@@ -57,7 +57,7 @@ export function attendanceMethodLabel(
     case "scan":
       return "Pass scanned";
     case "code":
-      return "Event code";
+      return "Poster QR";
     case "manual":
       return "Checked in by staff";
     default:

@@ -1,9 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import { errorText } from "@/lib/rpc/errors";
-import { QRScannerModal } from "./QRScannerModal";
+import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
+import {
+  createConnectQueryKey,
+  useMutation,
+  useQuery,
+} from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
+
+import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
 import {
   body,
   btnPrimary,
@@ -13,13 +20,9 @@ import {
   meta,
   sectionRule,
 } from "@query/ui/classes";
-import {
-  useQuery,
-  useMutation,
-  createConnectQueryKey,
-} from "@connectrpc/connect-query";
-import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
-import { useQueryClient } from "@tanstack/react-query";
+import { EmptyState } from "@query/ui/EmptyState";
+
+import { QRScannerModal } from "./QRScannerModal";
 
 type Outcome = {
   ok: boolean;
@@ -97,7 +100,7 @@ export function ClubScannerTab({ eventId }: { eventId: string }) {
           }}
           disabled={readOnly || busy}
           title={readOnly ? READ_ONLY_TITLE : undefined}
-          className={`${btnPrimary} mt-5`}
+          className={`${btnPrimary} mt-5 min-h-11`}
         >
           {busy ? "Checking in…" : "Scan member pass"}
         </button>
@@ -121,16 +124,14 @@ export function ClubScannerTab({ eventId }: { eventId: string }) {
             }}
             placeholder="Or check in by email"
             aria-label="Check in by email"
-            className={`${input} min-w-0 flex-1`}
+            className={`${input} min-h-11 min-w-0 flex-1`}
           />
           <button
             type="button"
             onClick={() => manual.mutate({ eventId, email: email.trim() })}
-            disabled={
-              readOnly || manual.isPending || email.trim().length === 0
-            }
+            disabled={readOnly || manual.isPending || email.trim().length === 0}
             title={readOnly ? READ_ONLY_TITLE : undefined}
-            className={`${btnSecondary} shrink-0`}
+            className={`${btnSecondary} min-h-11 shrink-0`}
           >
             Check in
           </button>
@@ -161,7 +162,9 @@ export function ClubScannerTab({ eventId }: { eventId: string }) {
         </p>
 
         {attendees.length === 0 ? (
-          <p className={`${meta} mt-2`}>Nobody has checked in yet.</p>
+          <EmptyState title="Nobody has checked in yet" className="mt-2">
+            Scanned passes and emailed check-ins appear here.
+          </EmptyState>
         ) : (
           <ul className="mt-2 max-h-72 overflow-y-auto border-t border-[var(--border-subtle)]">
             {attendees.map((row) => (
@@ -184,7 +187,7 @@ export function ClubScannerTab({ eventId }: { eventId: string }) {
                   }
                   disabled={readOnly || remove.isPending}
                   title={readOnly ? READ_ONLY_TITLE : undefined}
-                  className="shrink-0 rounded-[var(--radius-sm)] px-2 py-1 text-[13px] font-semibold text-[var(--danger)] transition-colors hover:bg-[var(--danger-glow)] disabled:opacity-50"
+                  className="inline-flex min-h-11 shrink-0 items-center rounded-[var(--radius-sm)] px-3 text-[13px] font-semibold text-[var(--danger)] transition-colors hover:bg-[var(--danger-glow)] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Remove
                 </button>

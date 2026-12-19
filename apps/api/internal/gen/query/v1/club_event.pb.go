@@ -1607,6 +1607,119 @@ func (x *ClubEventServiceCheckInResponse) GetEventTitle() string {
 	return ""
 }
 
+type ClubEventServicePreviewCheckInRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	QrCode        string                 `protobuf:"bytes,1,opt,name=qr_code,json=qrCode,proto3" json:"qr_code,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClubEventServicePreviewCheckInRequest) Reset() {
+	*x = ClubEventServicePreviewCheckInRequest{}
+	mi := &file_query_v1_club_event_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClubEventServicePreviewCheckInRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClubEventServicePreviewCheckInRequest) ProtoMessage() {}
+
+func (x *ClubEventServicePreviewCheckInRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_query_v1_club_event_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClubEventServicePreviewCheckInRequest.ProtoReflect.Descriptor instead.
+func (*ClubEventServicePreviewCheckInRequest) Descriptor() ([]byte, []int) {
+	return file_query_v1_club_event_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *ClubEventServicePreviewCheckInRequest) GetQrCode() string {
+	if x != nil {
+		return x.QrCode
+	}
+	return ""
+}
+
+type ClubEventServicePreviewCheckInResponse struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Id       string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name     string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	StartsAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
+	// Absent for a bootcamp session: its room is for enrolled members.
+	Location      *string `protobuf:"bytes,4,opt,name=location,proto3,oneof" json:"location,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClubEventServicePreviewCheckInResponse) Reset() {
+	*x = ClubEventServicePreviewCheckInResponse{}
+	mi := &file_query_v1_club_event_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClubEventServicePreviewCheckInResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClubEventServicePreviewCheckInResponse) ProtoMessage() {}
+
+func (x *ClubEventServicePreviewCheckInResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_query_v1_club_event_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClubEventServicePreviewCheckInResponse.ProtoReflect.Descriptor instead.
+func (*ClubEventServicePreviewCheckInResponse) Descriptor() ([]byte, []int) {
+	return file_query_v1_club_event_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *ClubEventServicePreviewCheckInResponse) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ClubEventServicePreviewCheckInResponse) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ClubEventServicePreviewCheckInResponse) GetStartsAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartsAt
+	}
+	return nil
+}
+
+func (x *ClubEventServicePreviewCheckInResponse) GetLocation() string {
+	if x != nil && x.Location != nil {
+		return *x.Location
+	}
+	return ""
+}
+
 type ClubEventServiceManualCheckInRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	EventId string                 `protobuf:"bytes,1,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
@@ -1618,7 +1731,7 @@ type ClubEventServiceManualCheckInRequest struct {
 
 func (x *ClubEventServiceManualCheckInRequest) Reset() {
 	*x = ClubEventServiceManualCheckInRequest{}
-	mi := &file_query_v1_club_event_proto_msgTypes[25]
+	mi := &file_query_v1_club_event_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1630,7 +1743,7 @@ func (x *ClubEventServiceManualCheckInRequest) String() string {
 func (*ClubEventServiceManualCheckInRequest) ProtoMessage() {}
 
 func (x *ClubEventServiceManualCheckInRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_club_event_proto_msgTypes[25]
+	mi := &file_query_v1_club_event_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1643,7 +1756,7 @@ func (x *ClubEventServiceManualCheckInRequest) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use ClubEventServiceManualCheckInRequest.ProtoReflect.Descriptor instead.
 func (*ClubEventServiceManualCheckInRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_club_event_proto_rawDescGZIP(), []int{25}
+	return file_query_v1_club_event_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ClubEventServiceManualCheckInRequest) GetEventId() string {
@@ -1671,7 +1784,7 @@ type ClubEventServiceManualCheckInResponse struct {
 
 func (x *ClubEventServiceManualCheckInResponse) Reset() {
 	*x = ClubEventServiceManualCheckInResponse{}
-	mi := &file_query_v1_club_event_proto_msgTypes[26]
+	mi := &file_query_v1_club_event_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1683,7 +1796,7 @@ func (x *ClubEventServiceManualCheckInResponse) String() string {
 func (*ClubEventServiceManualCheckInResponse) ProtoMessage() {}
 
 func (x *ClubEventServiceManualCheckInResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_club_event_proto_msgTypes[26]
+	mi := &file_query_v1_club_event_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1696,7 +1809,7 @@ func (x *ClubEventServiceManualCheckInResponse) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use ClubEventServiceManualCheckInResponse.ProtoReflect.Descriptor instead.
 func (*ClubEventServiceManualCheckInResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_club_event_proto_rawDescGZIP(), []int{26}
+	return file_query_v1_club_event_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ClubEventServiceManualCheckInResponse) GetSuccess() bool {
@@ -1730,7 +1843,7 @@ type ClubEventServiceScanMemberPassRequest struct {
 
 func (x *ClubEventServiceScanMemberPassRequest) Reset() {
 	*x = ClubEventServiceScanMemberPassRequest{}
-	mi := &file_query_v1_club_event_proto_msgTypes[27]
+	mi := &file_query_v1_club_event_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1742,7 +1855,7 @@ func (x *ClubEventServiceScanMemberPassRequest) String() string {
 func (*ClubEventServiceScanMemberPassRequest) ProtoMessage() {}
 
 func (x *ClubEventServiceScanMemberPassRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_club_event_proto_msgTypes[27]
+	mi := &file_query_v1_club_event_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1755,7 +1868,7 @@ func (x *ClubEventServiceScanMemberPassRequest) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use ClubEventServiceScanMemberPassRequest.ProtoReflect.Descriptor instead.
 func (*ClubEventServiceScanMemberPassRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_club_event_proto_rawDescGZIP(), []int{27}
+	return file_query_v1_club_event_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ClubEventServiceScanMemberPassRequest) GetEventId() string {
@@ -1783,7 +1896,7 @@ type ClubEventServiceScanMemberPassResponse struct {
 
 func (x *ClubEventServiceScanMemberPassResponse) Reset() {
 	*x = ClubEventServiceScanMemberPassResponse{}
-	mi := &file_query_v1_club_event_proto_msgTypes[28]
+	mi := &file_query_v1_club_event_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1795,7 +1908,7 @@ func (x *ClubEventServiceScanMemberPassResponse) String() string {
 func (*ClubEventServiceScanMemberPassResponse) ProtoMessage() {}
 
 func (x *ClubEventServiceScanMemberPassResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_club_event_proto_msgTypes[28]
+	mi := &file_query_v1_club_event_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1808,7 +1921,7 @@ func (x *ClubEventServiceScanMemberPassResponse) ProtoReflect() protoreflect.Mes
 
 // Deprecated: Use ClubEventServiceScanMemberPassResponse.ProtoReflect.Descriptor instead.
 func (*ClubEventServiceScanMemberPassResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_club_event_proto_rawDescGZIP(), []int{28}
+	return file_query_v1_club_event_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ClubEventServiceScanMemberPassResponse) GetSuccess() bool {
@@ -1844,7 +1957,7 @@ type ClubEventServiceAttendeesRequest struct {
 
 func (x *ClubEventServiceAttendeesRequest) Reset() {
 	*x = ClubEventServiceAttendeesRequest{}
-	mi := &file_query_v1_club_event_proto_msgTypes[29]
+	mi := &file_query_v1_club_event_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1856,7 +1969,7 @@ func (x *ClubEventServiceAttendeesRequest) String() string {
 func (*ClubEventServiceAttendeesRequest) ProtoMessage() {}
 
 func (x *ClubEventServiceAttendeesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_club_event_proto_msgTypes[29]
+	mi := &file_query_v1_club_event_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1869,7 +1982,7 @@ func (x *ClubEventServiceAttendeesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClubEventServiceAttendeesRequest.ProtoReflect.Descriptor instead.
 func (*ClubEventServiceAttendeesRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_club_event_proto_rawDescGZIP(), []int{29}
+	return file_query_v1_club_event_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ClubEventServiceAttendeesRequest) GetEventId() string {
@@ -1903,7 +2016,7 @@ type ClubEventServiceAttendeesResponse struct {
 
 func (x *ClubEventServiceAttendeesResponse) Reset() {
 	*x = ClubEventServiceAttendeesResponse{}
-	mi := &file_query_v1_club_event_proto_msgTypes[30]
+	mi := &file_query_v1_club_event_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1915,7 +2028,7 @@ func (x *ClubEventServiceAttendeesResponse) String() string {
 func (*ClubEventServiceAttendeesResponse) ProtoMessage() {}
 
 func (x *ClubEventServiceAttendeesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_club_event_proto_msgTypes[30]
+	mi := &file_query_v1_club_event_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1928,7 +2041,7 @@ func (x *ClubEventServiceAttendeesResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use ClubEventServiceAttendeesResponse.ProtoReflect.Descriptor instead.
 func (*ClubEventServiceAttendeesResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_club_event_proto_rawDescGZIP(), []int{30}
+	return file_query_v1_club_event_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ClubEventServiceAttendeesResponse) GetAttendees() []*ClubEventServiceCheckInRow {
@@ -1955,7 +2068,7 @@ type ClubEventServiceRemoveAttendanceRequest struct {
 
 func (x *ClubEventServiceRemoveAttendanceRequest) Reset() {
 	*x = ClubEventServiceRemoveAttendanceRequest{}
-	mi := &file_query_v1_club_event_proto_msgTypes[31]
+	mi := &file_query_v1_club_event_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1967,7 +2080,7 @@ func (x *ClubEventServiceRemoveAttendanceRequest) String() string {
 func (*ClubEventServiceRemoveAttendanceRequest) ProtoMessage() {}
 
 func (x *ClubEventServiceRemoveAttendanceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_club_event_proto_msgTypes[31]
+	mi := &file_query_v1_club_event_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1980,7 +2093,7 @@ func (x *ClubEventServiceRemoveAttendanceRequest) ProtoReflect() protoreflect.Me
 
 // Deprecated: Use ClubEventServiceRemoveAttendanceRequest.ProtoReflect.Descriptor instead.
 func (*ClubEventServiceRemoveAttendanceRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_club_event_proto_rawDescGZIP(), []int{31}
+	return file_query_v1_club_event_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ClubEventServiceRemoveAttendanceRequest) GetEventId() string {
@@ -2006,7 +2119,7 @@ type ClubEventServiceRemoveAttendanceResponse struct {
 
 func (x *ClubEventServiceRemoveAttendanceResponse) Reset() {
 	*x = ClubEventServiceRemoveAttendanceResponse{}
-	mi := &file_query_v1_club_event_proto_msgTypes[32]
+	mi := &file_query_v1_club_event_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2018,7 +2131,7 @@ func (x *ClubEventServiceRemoveAttendanceResponse) String() string {
 func (*ClubEventServiceRemoveAttendanceResponse) ProtoMessage() {}
 
 func (x *ClubEventServiceRemoveAttendanceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_club_event_proto_msgTypes[32]
+	mi := &file_query_v1_club_event_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2031,7 +2144,7 @@ func (x *ClubEventServiceRemoveAttendanceResponse) ProtoReflect() protoreflect.M
 
 // Deprecated: Use ClubEventServiceRemoveAttendanceResponse.ProtoReflect.Descriptor instead.
 func (*ClubEventServiceRemoveAttendanceResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_club_event_proto_rawDescGZIP(), []int{32}
+	return file_query_v1_club_event_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ClubEventServiceRemoveAttendanceResponse) GetSuccess() bool {
@@ -2051,7 +2164,7 @@ type ClubEventServiceAttendanceMetricsRequest struct {
 
 func (x *ClubEventServiceAttendanceMetricsRequest) Reset() {
 	*x = ClubEventServiceAttendanceMetricsRequest{}
-	mi := &file_query_v1_club_event_proto_msgTypes[33]
+	mi := &file_query_v1_club_event_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2063,7 +2176,7 @@ func (x *ClubEventServiceAttendanceMetricsRequest) String() string {
 func (*ClubEventServiceAttendanceMetricsRequest) ProtoMessage() {}
 
 func (x *ClubEventServiceAttendanceMetricsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_club_event_proto_msgTypes[33]
+	mi := &file_query_v1_club_event_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2076,7 +2189,7 @@ func (x *ClubEventServiceAttendanceMetricsRequest) ProtoReflect() protoreflect.M
 
 // Deprecated: Use ClubEventServiceAttendanceMetricsRequest.ProtoReflect.Descriptor instead.
 func (*ClubEventServiceAttendanceMetricsRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_club_event_proto_rawDescGZIP(), []int{33}
+	return file_query_v1_club_event_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ClubEventServiceAttendanceMetricsRequest) GetRange() string {
@@ -2101,7 +2214,7 @@ type ClubEventServiceAttendanceMetricsResponse struct {
 
 func (x *ClubEventServiceAttendanceMetricsResponse) Reset() {
 	*x = ClubEventServiceAttendanceMetricsResponse{}
-	mi := &file_query_v1_club_event_proto_msgTypes[34]
+	mi := &file_query_v1_club_event_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2113,7 +2226,7 @@ func (x *ClubEventServiceAttendanceMetricsResponse) String() string {
 func (*ClubEventServiceAttendanceMetricsResponse) ProtoMessage() {}
 
 func (x *ClubEventServiceAttendanceMetricsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_club_event_proto_msgTypes[34]
+	mi := &file_query_v1_club_event_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2126,7 +2239,7 @@ func (x *ClubEventServiceAttendanceMetricsResponse) ProtoReflect() protoreflect.
 
 // Deprecated: Use ClubEventServiceAttendanceMetricsResponse.ProtoReflect.Descriptor instead.
 func (*ClubEventServiceAttendanceMetricsResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_club_event_proto_rawDescGZIP(), []int{34}
+	return file_query_v1_club_event_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ClubEventServiceAttendanceMetricsResponse) GetFrom() *timestamppb.Timestamp {
@@ -2172,7 +2285,7 @@ type ClubEventServiceAttendanceSummary struct {
 
 func (x *ClubEventServiceAttendanceSummary) Reset() {
 	*x = ClubEventServiceAttendanceSummary{}
-	mi := &file_query_v1_club_event_proto_msgTypes[35]
+	mi := &file_query_v1_club_event_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2184,7 +2297,7 @@ func (x *ClubEventServiceAttendanceSummary) String() string {
 func (*ClubEventServiceAttendanceSummary) ProtoMessage() {}
 
 func (x *ClubEventServiceAttendanceSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_club_event_proto_msgTypes[35]
+	mi := &file_query_v1_club_event_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2197,7 +2310,7 @@ func (x *ClubEventServiceAttendanceSummary) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use ClubEventServiceAttendanceSummary.ProtoReflect.Descriptor instead.
 func (*ClubEventServiceAttendanceSummary) Descriptor() ([]byte, []int) {
-	return file_query_v1_club_event_proto_rawDescGZIP(), []int{35}
+	return file_query_v1_club_event_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ClubEventServiceAttendanceSummary) GetEventsHeld() int32 {
@@ -2256,7 +2369,7 @@ type ClubEventServiceHeldEvent struct {
 
 func (x *ClubEventServiceHeldEvent) Reset() {
 	*x = ClubEventServiceHeldEvent{}
-	mi := &file_query_v1_club_event_proto_msgTypes[36]
+	mi := &file_query_v1_club_event_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2268,7 +2381,7 @@ func (x *ClubEventServiceHeldEvent) String() string {
 func (*ClubEventServiceHeldEvent) ProtoMessage() {}
 
 func (x *ClubEventServiceHeldEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_club_event_proto_msgTypes[36]
+	mi := &file_query_v1_club_event_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2281,7 +2394,7 @@ func (x *ClubEventServiceHeldEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClubEventServiceHeldEvent.ProtoReflect.Descriptor instead.
 func (*ClubEventServiceHeldEvent) Descriptor() ([]byte, []int) {
-	return file_query_v1_club_event_proto_rawDescGZIP(), []int{36}
+	return file_query_v1_club_event_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ClubEventServiceHeldEvent) GetId() string {
@@ -2341,7 +2454,7 @@ type ClubEventServicePerson struct {
 
 func (x *ClubEventServicePerson) Reset() {
 	*x = ClubEventServicePerson{}
-	mi := &file_query_v1_club_event_proto_msgTypes[37]
+	mi := &file_query_v1_club_event_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2353,7 +2466,7 @@ func (x *ClubEventServicePerson) String() string {
 func (*ClubEventServicePerson) ProtoMessage() {}
 
 func (x *ClubEventServicePerson) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_club_event_proto_msgTypes[37]
+	mi := &file_query_v1_club_event_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2366,7 +2479,7 @@ func (x *ClubEventServicePerson) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClubEventServicePerson.ProtoReflect.Descriptor instead.
 func (*ClubEventServicePerson) Descriptor() ([]byte, []int) {
-	return file_query_v1_club_event_proto_rawDescGZIP(), []int{37}
+	return file_query_v1_club_event_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ClubEventServicePerson) GetUserId() string {
@@ -2419,7 +2532,7 @@ type ClubEventServiceMyEventsRequest struct {
 
 func (x *ClubEventServiceMyEventsRequest) Reset() {
 	*x = ClubEventServiceMyEventsRequest{}
-	mi := &file_query_v1_club_event_proto_msgTypes[38]
+	mi := &file_query_v1_club_event_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2431,7 +2544,7 @@ func (x *ClubEventServiceMyEventsRequest) String() string {
 func (*ClubEventServiceMyEventsRequest) ProtoMessage() {}
 
 func (x *ClubEventServiceMyEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_club_event_proto_msgTypes[38]
+	mi := &file_query_v1_club_event_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2444,7 +2557,7 @@ func (x *ClubEventServiceMyEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClubEventServiceMyEventsRequest.ProtoReflect.Descriptor instead.
 func (*ClubEventServiceMyEventsRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_club_event_proto_rawDescGZIP(), []int{38}
+	return file_query_v1_club_event_proto_rawDescGZIP(), []int{40}
 }
 
 type ClubEventServiceMyEventsResponse struct {
@@ -2456,7 +2569,7 @@ type ClubEventServiceMyEventsResponse struct {
 
 func (x *ClubEventServiceMyEventsResponse) Reset() {
 	*x = ClubEventServiceMyEventsResponse{}
-	mi := &file_query_v1_club_event_proto_msgTypes[39]
+	mi := &file_query_v1_club_event_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2468,7 +2581,7 @@ func (x *ClubEventServiceMyEventsResponse) String() string {
 func (*ClubEventServiceMyEventsResponse) ProtoMessage() {}
 
 func (x *ClubEventServiceMyEventsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_club_event_proto_msgTypes[39]
+	mi := &file_query_v1_club_event_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2481,7 +2594,7 @@ func (x *ClubEventServiceMyEventsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClubEventServiceMyEventsResponse.ProtoReflect.Descriptor instead.
 func (*ClubEventServiceMyEventsResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_club_event_proto_rawDescGZIP(), []int{39}
+	return file_query_v1_club_event_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ClubEventServiceMyEventsResponse) GetItems() []*ClubEventServiceCheckInRow {
@@ -2499,7 +2612,7 @@ type ClubEventServiceMyStatsRequest struct {
 
 func (x *ClubEventServiceMyStatsRequest) Reset() {
 	*x = ClubEventServiceMyStatsRequest{}
-	mi := &file_query_v1_club_event_proto_msgTypes[40]
+	mi := &file_query_v1_club_event_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2511,7 +2624,7 @@ func (x *ClubEventServiceMyStatsRequest) String() string {
 func (*ClubEventServiceMyStatsRequest) ProtoMessage() {}
 
 func (x *ClubEventServiceMyStatsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_club_event_proto_msgTypes[40]
+	mi := &file_query_v1_club_event_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2524,7 +2637,7 @@ func (x *ClubEventServiceMyStatsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClubEventServiceMyStatsRequest.ProtoReflect.Descriptor instead.
 func (*ClubEventServiceMyStatsRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_club_event_proto_rawDescGZIP(), []int{40}
+	return file_query_v1_club_event_proto_rawDescGZIP(), []int{42}
 }
 
 type ClubEventServiceMyStatsResponse struct {
@@ -2536,7 +2649,7 @@ type ClubEventServiceMyStatsResponse struct {
 
 func (x *ClubEventServiceMyStatsResponse) Reset() {
 	*x = ClubEventServiceMyStatsResponse{}
-	mi := &file_query_v1_club_event_proto_msgTypes[41]
+	mi := &file_query_v1_club_event_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2548,7 +2661,7 @@ func (x *ClubEventServiceMyStatsResponse) String() string {
 func (*ClubEventServiceMyStatsResponse) ProtoMessage() {}
 
 func (x *ClubEventServiceMyStatsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_club_event_proto_msgTypes[41]
+	mi := &file_query_v1_club_event_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2561,7 +2674,7 @@ func (x *ClubEventServiceMyStatsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClubEventServiceMyStatsResponse.ProtoReflect.Descriptor instead.
 func (*ClubEventServiceMyStatsResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_club_event_proto_rawDescGZIP(), []int{41}
+	return file_query_v1_club_event_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ClubEventServiceMyStatsResponse) GetTotalEvents() int32 {
@@ -2734,7 +2847,15 @@ const file_query_v1_club_event_proto_rawDesc = "" +
 	"\x1fClubEventServiceCheckInResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12\x1f\n" +
 	"\vevent_title\x18\x02 \x01(\tR\n" +
-	"eventTitle\"a\n" +
+	"eventTitle\"J\n" +
+	"%ClubEventServicePreviewCheckInRequest\x12!\n" +
+	"\aqr_code\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x06qrCode\"\xb3\x01\n" +
+	"&ClubEventServicePreviewCheckInResponse\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x127\n" +
+	"\tstarts_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bstartsAt\x12\x1f\n" +
+	"\blocation\x18\x04 \x01(\tH\x00R\blocation\x88\x01\x01B\v\n" +
+	"\t_location\"a\n" +
 	"$ClubEventServiceManualCheckInRequest\x12#\n" +
 	"\bevent_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\aeventId\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\"r\n" +
@@ -2805,7 +2926,7 @@ const file_query_v1_club_event_proto_rawDesc = "" +
 	"\x05items\x18\x01 \x03(\v2$.query.v1.ClubEventServiceCheckInRowR\x05items\" \n" +
 	"\x1eClubEventServiceMyStatsRequest\"D\n" +
 	"\x1fClubEventServiceMyStatsResponse\x12!\n" +
-	"\ftotal_events\x18\x01 \x01(\x05R\vtotalEvents2\xea\x0e\n" +
+	"\ftotal_events\x18\x01 \x01(\x05R\vtotalEvents2\xe8\x0f\n" +
 	"\x10ClubEventService\x12k\n" +
 	"\x06Create\x12'.query.v1.ClubEventServiceCreateRequest\x1a(.query.v1.ClubEventServiceCreateResponse\"\x0e\x88\xb5\x18\x05\x92\xb5\x18\x06event*\x12k\n" +
 	"\x06Update\x12'.query.v1.ClubEventServiceUpdateRequest\x1a(.query.v1.ClubEventServiceUpdateResponse\"\x0e\x88\xb5\x18\x05\x92\xb5\x18\x06event*\x12}\n" +
@@ -2815,11 +2936,12 @@ const file_query_v1_club_event_proto_rawDesc = "" +
 	"\aGetById\x12(.query.v1.ClubEventServiceGetByIdRequest\x1a).query.v1.ClubEventServiceGetByIdResponse\"\a\x88\xb5\x18\x05\x90\x02\x01\x12\x80\x01\n" +
 	"\rToggleCheckIn\x12..query.v1.ClubEventServiceToggleCheckInRequest\x1a/.query.v1.ClubEventServiceToggleCheckInResponse\"\x0e\x88\xb5\x18\x05\x92\xb5\x18\x06event*\x12k\n" +
 	"\x06Delete\x12'.query.v1.ClubEventServiceDeleteRequest\x1a(.query.v1.ClubEventServiceDeleteResponse\"\x0e\x88\xb5\x18\x05\x92\xb5\x18\x06event*\x12z\n" +
-	"\aCheckIn\x12(.query.v1.ClubEventServiceCheckInRequest\x1a).query.v1.ClubEventServiceCheckInResponse\"\x1a\x88\xb5\x18\x02\x92\xb5\x18\x06event*\x92\xb5\x18\bmember:*\x12\x80\x01\n" +
-	"\rManualCheckIn\x12..query.v1.ClubEventServiceManualCheckInRequest\x1a/.query.v1.ClubEventServiceManualCheckInResponse\"\x0e\x88\xb5\x18\x03\x92\xb5\x18\x06event*\x12\x83\x01\n" +
-	"\x0eScanMemberPass\x12/.query.v1.ClubEventServiceScanMemberPassRequest\x1a0.query.v1.ClubEventServiceScanMemberPassResponse\"\x0e\x88\xb5\x18\x03\x92\xb5\x18\x06event*\x12m\n" +
-	"\tAttendees\x12*.query.v1.ClubEventServiceAttendeesRequest\x1a+.query.v1.ClubEventServiceAttendeesResponse\"\a\x88\xb5\x18\x03\x90\x02\x01\x12\x89\x01\n" +
-	"\x10RemoveAttendance\x121.query.v1.ClubEventServiceRemoveAttendanceRequest\x1a2.query.v1.ClubEventServiceRemoveAttendanceResponse\"\x0e\x88\xb5\x18\x03\x92\xb5\x18\x06event*\x12\x85\x01\n" +
+	"\aCheckIn\x12(.query.v1.ClubEventServiceCheckInRequest\x1a).query.v1.ClubEventServiceCheckInResponse\"\x1a\x88\xb5\x18\x02\x92\xb5\x18\x06event*\x92\xb5\x18\bmember:*\x12|\n" +
+	"\x0ePreviewCheckIn\x12/.query.v1.ClubEventServicePreviewCheckInRequest\x1a0.query.v1.ClubEventServicePreviewCheckInResponse\"\a\x88\xb5\x18\x02\x90\x02\x01\x12\x80\x01\n" +
+	"\rManualCheckIn\x12..query.v1.ClubEventServiceManualCheckInRequest\x1a/.query.v1.ClubEventServiceManualCheckInResponse\"\x0e\x88\xb5\x18\x05\x92\xb5\x18\x06event*\x12\x83\x01\n" +
+	"\x0eScanMemberPass\x12/.query.v1.ClubEventServiceScanMemberPassRequest\x1a0.query.v1.ClubEventServiceScanMemberPassResponse\"\x0e\x88\xb5\x18\x05\x92\xb5\x18\x06event*\x12m\n" +
+	"\tAttendees\x12*.query.v1.ClubEventServiceAttendeesRequest\x1a+.query.v1.ClubEventServiceAttendeesResponse\"\a\x88\xb5\x18\x05\x90\x02\x01\x12\x89\x01\n" +
+	"\x10RemoveAttendance\x121.query.v1.ClubEventServiceRemoveAttendanceRequest\x1a2.query.v1.ClubEventServiceRemoveAttendanceResponse\"\x0e\x88\xb5\x18\x05\x92\xb5\x18\x06event*\x12\x85\x01\n" +
 	"\x11AttendanceMetrics\x122.query.v1.ClubEventServiceAttendanceMetricsRequest\x1a3.query.v1.ClubEventServiceAttendanceMetricsResponse\"\a\x88\xb5\x18\x05\x90\x02\x01\x12j\n" +
 	"\bMyEvents\x12).query.v1.ClubEventServiceMyEventsRequest\x1a*.query.v1.ClubEventServiceMyEventsResponse\"\a\x88\xb5\x18\x02\x90\x02\x01\x12g\n" +
 	"\aMyStats\x12(.query.v1.ClubEventServiceMyStatsRequest\x1a).query.v1.ClubEventServiceMyStatsResponse\"\a\x88\xb5\x18\x02\x90\x02\x01B\xa7\x01\n" +
@@ -2837,7 +2959,7 @@ func file_query_v1_club_event_proto_rawDescGZIP() []byte {
 	return file_query_v1_club_event_proto_rawDescData
 }
 
-var file_query_v1_club_event_proto_msgTypes = make([]protoimpl.MessageInfo, 42)
+var file_query_v1_club_event_proto_msgTypes = make([]protoimpl.MessageInfo, 44)
 var file_query_v1_club_event_proto_goTypes = []any{
 	(*ClubEventServiceEvent)(nil),                     // 0: query.v1.ClubEventServiceEvent
 	(*ClubEventServiceCreator)(nil),                   // 1: query.v1.ClubEventServiceCreator
@@ -2864,91 +2986,96 @@ var file_query_v1_club_event_proto_goTypes = []any{
 	(*ClubEventServiceDeleteResponse)(nil),            // 22: query.v1.ClubEventServiceDeleteResponse
 	(*ClubEventServiceCheckInRequest)(nil),            // 23: query.v1.ClubEventServiceCheckInRequest
 	(*ClubEventServiceCheckInResponse)(nil),           // 24: query.v1.ClubEventServiceCheckInResponse
-	(*ClubEventServiceManualCheckInRequest)(nil),      // 25: query.v1.ClubEventServiceManualCheckInRequest
-	(*ClubEventServiceManualCheckInResponse)(nil),     // 26: query.v1.ClubEventServiceManualCheckInResponse
-	(*ClubEventServiceScanMemberPassRequest)(nil),     // 27: query.v1.ClubEventServiceScanMemberPassRequest
-	(*ClubEventServiceScanMemberPassResponse)(nil),    // 28: query.v1.ClubEventServiceScanMemberPassResponse
-	(*ClubEventServiceAttendeesRequest)(nil),          // 29: query.v1.ClubEventServiceAttendeesRequest
-	(*ClubEventServiceAttendeesResponse)(nil),         // 30: query.v1.ClubEventServiceAttendeesResponse
-	(*ClubEventServiceRemoveAttendanceRequest)(nil),   // 31: query.v1.ClubEventServiceRemoveAttendanceRequest
-	(*ClubEventServiceRemoveAttendanceResponse)(nil),  // 32: query.v1.ClubEventServiceRemoveAttendanceResponse
-	(*ClubEventServiceAttendanceMetricsRequest)(nil),  // 33: query.v1.ClubEventServiceAttendanceMetricsRequest
-	(*ClubEventServiceAttendanceMetricsResponse)(nil), // 34: query.v1.ClubEventServiceAttendanceMetricsResponse
-	(*ClubEventServiceAttendanceSummary)(nil),         // 35: query.v1.ClubEventServiceAttendanceSummary
-	(*ClubEventServiceHeldEvent)(nil),                 // 36: query.v1.ClubEventServiceHeldEvent
-	(*ClubEventServicePerson)(nil),                    // 37: query.v1.ClubEventServicePerson
-	(*ClubEventServiceMyEventsRequest)(nil),           // 38: query.v1.ClubEventServiceMyEventsRequest
-	(*ClubEventServiceMyEventsResponse)(nil),          // 39: query.v1.ClubEventServiceMyEventsResponse
-	(*ClubEventServiceMyStatsRequest)(nil),            // 40: query.v1.ClubEventServiceMyStatsRequest
-	(*ClubEventServiceMyStatsResponse)(nil),           // 41: query.v1.ClubEventServiceMyStatsResponse
-	(*timestamppb.Timestamp)(nil),                     // 42: google.protobuf.Timestamp
+	(*ClubEventServicePreviewCheckInRequest)(nil),     // 25: query.v1.ClubEventServicePreviewCheckInRequest
+	(*ClubEventServicePreviewCheckInResponse)(nil),    // 26: query.v1.ClubEventServicePreviewCheckInResponse
+	(*ClubEventServiceManualCheckInRequest)(nil),      // 27: query.v1.ClubEventServiceManualCheckInRequest
+	(*ClubEventServiceManualCheckInResponse)(nil),     // 28: query.v1.ClubEventServiceManualCheckInResponse
+	(*ClubEventServiceScanMemberPassRequest)(nil),     // 29: query.v1.ClubEventServiceScanMemberPassRequest
+	(*ClubEventServiceScanMemberPassResponse)(nil),    // 30: query.v1.ClubEventServiceScanMemberPassResponse
+	(*ClubEventServiceAttendeesRequest)(nil),          // 31: query.v1.ClubEventServiceAttendeesRequest
+	(*ClubEventServiceAttendeesResponse)(nil),         // 32: query.v1.ClubEventServiceAttendeesResponse
+	(*ClubEventServiceRemoveAttendanceRequest)(nil),   // 33: query.v1.ClubEventServiceRemoveAttendanceRequest
+	(*ClubEventServiceRemoveAttendanceResponse)(nil),  // 34: query.v1.ClubEventServiceRemoveAttendanceResponse
+	(*ClubEventServiceAttendanceMetricsRequest)(nil),  // 35: query.v1.ClubEventServiceAttendanceMetricsRequest
+	(*ClubEventServiceAttendanceMetricsResponse)(nil), // 36: query.v1.ClubEventServiceAttendanceMetricsResponse
+	(*ClubEventServiceAttendanceSummary)(nil),         // 37: query.v1.ClubEventServiceAttendanceSummary
+	(*ClubEventServiceHeldEvent)(nil),                 // 38: query.v1.ClubEventServiceHeldEvent
+	(*ClubEventServicePerson)(nil),                    // 39: query.v1.ClubEventServicePerson
+	(*ClubEventServiceMyEventsRequest)(nil),           // 40: query.v1.ClubEventServiceMyEventsRequest
+	(*ClubEventServiceMyEventsResponse)(nil),          // 41: query.v1.ClubEventServiceMyEventsResponse
+	(*ClubEventServiceMyStatsRequest)(nil),            // 42: query.v1.ClubEventServiceMyStatsRequest
+	(*ClubEventServiceMyStatsResponse)(nil),           // 43: query.v1.ClubEventServiceMyStatsResponse
+	(*timestamppb.Timestamp)(nil),                     // 44: google.protobuf.Timestamp
 }
 var file_query_v1_club_event_proto_depIdxs = []int32{
-	42, // 0: query.v1.ClubEventServiceEvent.event_date:type_name -> google.protobuf.Timestamp
-	42, // 1: query.v1.ClubEventServiceEvent.created_at:type_name -> google.protobuf.Timestamp
-	42, // 2: query.v1.ClubEventServiceEvent.updated_at:type_name -> google.protobuf.Timestamp
+	44, // 0: query.v1.ClubEventServiceEvent.event_date:type_name -> google.protobuf.Timestamp
+	44, // 1: query.v1.ClubEventServiceEvent.created_at:type_name -> google.protobuf.Timestamp
+	44, // 2: query.v1.ClubEventServiceEvent.updated_at:type_name -> google.protobuf.Timestamp
 	1,  // 3: query.v1.ClubEventServiceEvent.created_by:type_name -> query.v1.ClubEventServiceCreator
-	42, // 4: query.v1.ClubEventServiceCreateRequest.event_date:type_name -> google.protobuf.Timestamp
+	44, // 4: query.v1.ClubEventServiceCreateRequest.event_date:type_name -> google.protobuf.Timestamp
 	0,  // 5: query.v1.ClubEventServiceCreateResponse.event:type_name -> query.v1.ClubEventServiceEvent
-	42, // 6: query.v1.ClubEventServiceUpdateRequest.event_date:type_name -> google.protobuf.Timestamp
+	44, // 6: query.v1.ClubEventServiceUpdateRequest.event_date:type_name -> google.protobuf.Timestamp
 	0,  // 7: query.v1.ClubEventServiceUpdateResponse.event:type_name -> query.v1.ClubEventServiceEvent
 	0,  // 8: query.v1.ClubEventServiceRegenerateQRResponse.event:type_name -> query.v1.ClubEventServiceEvent
 	0,  // 9: query.v1.ClubEventServiceListAllResponse.items:type_name -> query.v1.ClubEventServiceEvent
 	12, // 10: query.v1.ClubEventServiceListResponse.items:type_name -> query.v1.ClubEventServicePublicEvent
-	42, // 11: query.v1.ClubEventServicePublicEvent.event_date:type_name -> google.protobuf.Timestamp
+	44, // 11: query.v1.ClubEventServicePublicEvent.event_date:type_name -> google.protobuf.Timestamp
 	0,  // 12: query.v1.ClubEventServiceGetByIdResponse.event:type_name -> query.v1.ClubEventServiceEvent
 	15, // 13: query.v1.ClubEventServiceGetByIdResponse.check_ins:type_name -> query.v1.ClubEventServiceCheckInRow
-	42, // 14: query.v1.ClubEventServiceCheckInRow.checked_in_at:type_name -> google.protobuf.Timestamp
+	44, // 14: query.v1.ClubEventServiceCheckInRow.checked_in_at:type_name -> google.protobuf.Timestamp
 	16, // 15: query.v1.ClubEventServiceCheckInRow.user:type_name -> query.v1.ClubEventServiceUser
 	17, // 16: query.v1.ClubEventServiceCheckInRow.member:type_name -> query.v1.ClubEventServiceMemberName
 	18, // 17: query.v1.ClubEventServiceCheckInRow.event:type_name -> query.v1.ClubEventServiceEventSummary
-	42, // 18: query.v1.ClubEventServiceEventSummary.event_date:type_name -> google.protobuf.Timestamp
+	44, // 18: query.v1.ClubEventServiceEventSummary.event_date:type_name -> google.protobuf.Timestamp
 	0,  // 19: query.v1.ClubEventServiceToggleCheckInResponse.event:type_name -> query.v1.ClubEventServiceEvent
-	15, // 20: query.v1.ClubEventServiceAttendeesResponse.attendees:type_name -> query.v1.ClubEventServiceCheckInRow
-	42, // 21: query.v1.ClubEventServiceAttendanceMetricsResponse.from:type_name -> google.protobuf.Timestamp
-	35, // 22: query.v1.ClubEventServiceAttendanceMetricsResponse.summary:type_name -> query.v1.ClubEventServiceAttendanceSummary
-	36, // 23: query.v1.ClubEventServiceAttendanceMetricsResponse.events:type_name -> query.v1.ClubEventServiceHeldEvent
-	37, // 24: query.v1.ClubEventServiceAttendanceMetricsResponse.people:type_name -> query.v1.ClubEventServicePerson
-	42, // 25: query.v1.ClubEventServiceHeldEvent.event_date:type_name -> google.protobuf.Timestamp
-	42, // 26: query.v1.ClubEventServicePerson.last_attended:type_name -> google.protobuf.Timestamp
-	15, // 27: query.v1.ClubEventServiceMyEventsResponse.items:type_name -> query.v1.ClubEventServiceCheckInRow
-	2,  // 28: query.v1.ClubEventService.Create:input_type -> query.v1.ClubEventServiceCreateRequest
-	4,  // 29: query.v1.ClubEventService.Update:input_type -> query.v1.ClubEventServiceUpdateRequest
-	6,  // 30: query.v1.ClubEventService.RegenerateQR:input_type -> query.v1.ClubEventServiceRegenerateQRRequest
-	8,  // 31: query.v1.ClubEventService.ListAll:input_type -> query.v1.ClubEventServiceListAllRequest
-	10, // 32: query.v1.ClubEventService.List:input_type -> query.v1.ClubEventServiceListRequest
-	13, // 33: query.v1.ClubEventService.GetById:input_type -> query.v1.ClubEventServiceGetByIdRequest
-	19, // 34: query.v1.ClubEventService.ToggleCheckIn:input_type -> query.v1.ClubEventServiceToggleCheckInRequest
-	21, // 35: query.v1.ClubEventService.Delete:input_type -> query.v1.ClubEventServiceDeleteRequest
-	23, // 36: query.v1.ClubEventService.CheckIn:input_type -> query.v1.ClubEventServiceCheckInRequest
-	25, // 37: query.v1.ClubEventService.ManualCheckIn:input_type -> query.v1.ClubEventServiceManualCheckInRequest
-	27, // 38: query.v1.ClubEventService.ScanMemberPass:input_type -> query.v1.ClubEventServiceScanMemberPassRequest
-	29, // 39: query.v1.ClubEventService.Attendees:input_type -> query.v1.ClubEventServiceAttendeesRequest
-	31, // 40: query.v1.ClubEventService.RemoveAttendance:input_type -> query.v1.ClubEventServiceRemoveAttendanceRequest
-	33, // 41: query.v1.ClubEventService.AttendanceMetrics:input_type -> query.v1.ClubEventServiceAttendanceMetricsRequest
-	38, // 42: query.v1.ClubEventService.MyEvents:input_type -> query.v1.ClubEventServiceMyEventsRequest
-	40, // 43: query.v1.ClubEventService.MyStats:input_type -> query.v1.ClubEventServiceMyStatsRequest
-	3,  // 44: query.v1.ClubEventService.Create:output_type -> query.v1.ClubEventServiceCreateResponse
-	5,  // 45: query.v1.ClubEventService.Update:output_type -> query.v1.ClubEventServiceUpdateResponse
-	7,  // 46: query.v1.ClubEventService.RegenerateQR:output_type -> query.v1.ClubEventServiceRegenerateQRResponse
-	9,  // 47: query.v1.ClubEventService.ListAll:output_type -> query.v1.ClubEventServiceListAllResponse
-	11, // 48: query.v1.ClubEventService.List:output_type -> query.v1.ClubEventServiceListResponse
-	14, // 49: query.v1.ClubEventService.GetById:output_type -> query.v1.ClubEventServiceGetByIdResponse
-	20, // 50: query.v1.ClubEventService.ToggleCheckIn:output_type -> query.v1.ClubEventServiceToggleCheckInResponse
-	22, // 51: query.v1.ClubEventService.Delete:output_type -> query.v1.ClubEventServiceDeleteResponse
-	24, // 52: query.v1.ClubEventService.CheckIn:output_type -> query.v1.ClubEventServiceCheckInResponse
-	26, // 53: query.v1.ClubEventService.ManualCheckIn:output_type -> query.v1.ClubEventServiceManualCheckInResponse
-	28, // 54: query.v1.ClubEventService.ScanMemberPass:output_type -> query.v1.ClubEventServiceScanMemberPassResponse
-	30, // 55: query.v1.ClubEventService.Attendees:output_type -> query.v1.ClubEventServiceAttendeesResponse
-	32, // 56: query.v1.ClubEventService.RemoveAttendance:output_type -> query.v1.ClubEventServiceRemoveAttendanceResponse
-	34, // 57: query.v1.ClubEventService.AttendanceMetrics:output_type -> query.v1.ClubEventServiceAttendanceMetricsResponse
-	39, // 58: query.v1.ClubEventService.MyEvents:output_type -> query.v1.ClubEventServiceMyEventsResponse
-	41, // 59: query.v1.ClubEventService.MyStats:output_type -> query.v1.ClubEventServiceMyStatsResponse
-	44, // [44:60] is the sub-list for method output_type
-	28, // [28:44] is the sub-list for method input_type
-	28, // [28:28] is the sub-list for extension type_name
-	28, // [28:28] is the sub-list for extension extendee
-	0,  // [0:28] is the sub-list for field type_name
+	44, // 20: query.v1.ClubEventServicePreviewCheckInResponse.starts_at:type_name -> google.protobuf.Timestamp
+	15, // 21: query.v1.ClubEventServiceAttendeesResponse.attendees:type_name -> query.v1.ClubEventServiceCheckInRow
+	44, // 22: query.v1.ClubEventServiceAttendanceMetricsResponse.from:type_name -> google.protobuf.Timestamp
+	37, // 23: query.v1.ClubEventServiceAttendanceMetricsResponse.summary:type_name -> query.v1.ClubEventServiceAttendanceSummary
+	38, // 24: query.v1.ClubEventServiceAttendanceMetricsResponse.events:type_name -> query.v1.ClubEventServiceHeldEvent
+	39, // 25: query.v1.ClubEventServiceAttendanceMetricsResponse.people:type_name -> query.v1.ClubEventServicePerson
+	44, // 26: query.v1.ClubEventServiceHeldEvent.event_date:type_name -> google.protobuf.Timestamp
+	44, // 27: query.v1.ClubEventServicePerson.last_attended:type_name -> google.protobuf.Timestamp
+	15, // 28: query.v1.ClubEventServiceMyEventsResponse.items:type_name -> query.v1.ClubEventServiceCheckInRow
+	2,  // 29: query.v1.ClubEventService.Create:input_type -> query.v1.ClubEventServiceCreateRequest
+	4,  // 30: query.v1.ClubEventService.Update:input_type -> query.v1.ClubEventServiceUpdateRequest
+	6,  // 31: query.v1.ClubEventService.RegenerateQR:input_type -> query.v1.ClubEventServiceRegenerateQRRequest
+	8,  // 32: query.v1.ClubEventService.ListAll:input_type -> query.v1.ClubEventServiceListAllRequest
+	10, // 33: query.v1.ClubEventService.List:input_type -> query.v1.ClubEventServiceListRequest
+	13, // 34: query.v1.ClubEventService.GetById:input_type -> query.v1.ClubEventServiceGetByIdRequest
+	19, // 35: query.v1.ClubEventService.ToggleCheckIn:input_type -> query.v1.ClubEventServiceToggleCheckInRequest
+	21, // 36: query.v1.ClubEventService.Delete:input_type -> query.v1.ClubEventServiceDeleteRequest
+	23, // 37: query.v1.ClubEventService.CheckIn:input_type -> query.v1.ClubEventServiceCheckInRequest
+	25, // 38: query.v1.ClubEventService.PreviewCheckIn:input_type -> query.v1.ClubEventServicePreviewCheckInRequest
+	27, // 39: query.v1.ClubEventService.ManualCheckIn:input_type -> query.v1.ClubEventServiceManualCheckInRequest
+	29, // 40: query.v1.ClubEventService.ScanMemberPass:input_type -> query.v1.ClubEventServiceScanMemberPassRequest
+	31, // 41: query.v1.ClubEventService.Attendees:input_type -> query.v1.ClubEventServiceAttendeesRequest
+	33, // 42: query.v1.ClubEventService.RemoveAttendance:input_type -> query.v1.ClubEventServiceRemoveAttendanceRequest
+	35, // 43: query.v1.ClubEventService.AttendanceMetrics:input_type -> query.v1.ClubEventServiceAttendanceMetricsRequest
+	40, // 44: query.v1.ClubEventService.MyEvents:input_type -> query.v1.ClubEventServiceMyEventsRequest
+	42, // 45: query.v1.ClubEventService.MyStats:input_type -> query.v1.ClubEventServiceMyStatsRequest
+	3,  // 46: query.v1.ClubEventService.Create:output_type -> query.v1.ClubEventServiceCreateResponse
+	5,  // 47: query.v1.ClubEventService.Update:output_type -> query.v1.ClubEventServiceUpdateResponse
+	7,  // 48: query.v1.ClubEventService.RegenerateQR:output_type -> query.v1.ClubEventServiceRegenerateQRResponse
+	9,  // 49: query.v1.ClubEventService.ListAll:output_type -> query.v1.ClubEventServiceListAllResponse
+	11, // 50: query.v1.ClubEventService.List:output_type -> query.v1.ClubEventServiceListResponse
+	14, // 51: query.v1.ClubEventService.GetById:output_type -> query.v1.ClubEventServiceGetByIdResponse
+	20, // 52: query.v1.ClubEventService.ToggleCheckIn:output_type -> query.v1.ClubEventServiceToggleCheckInResponse
+	22, // 53: query.v1.ClubEventService.Delete:output_type -> query.v1.ClubEventServiceDeleteResponse
+	24, // 54: query.v1.ClubEventService.CheckIn:output_type -> query.v1.ClubEventServiceCheckInResponse
+	26, // 55: query.v1.ClubEventService.PreviewCheckIn:output_type -> query.v1.ClubEventServicePreviewCheckInResponse
+	28, // 56: query.v1.ClubEventService.ManualCheckIn:output_type -> query.v1.ClubEventServiceManualCheckInResponse
+	30, // 57: query.v1.ClubEventService.ScanMemberPass:output_type -> query.v1.ClubEventServiceScanMemberPassResponse
+	32, // 58: query.v1.ClubEventService.Attendees:output_type -> query.v1.ClubEventServiceAttendeesResponse
+	34, // 59: query.v1.ClubEventService.RemoveAttendance:output_type -> query.v1.ClubEventServiceRemoveAttendanceResponse
+	36, // 60: query.v1.ClubEventService.AttendanceMetrics:output_type -> query.v1.ClubEventServiceAttendanceMetricsResponse
+	41, // 61: query.v1.ClubEventService.MyEvents:output_type -> query.v1.ClubEventServiceMyEventsResponse
+	43, // 62: query.v1.ClubEventService.MyStats:output_type -> query.v1.ClubEventServiceMyStatsResponse
+	46, // [46:63] is the sub-list for method output_type
+	29, // [29:46] is the sub-list for method input_type
+	29, // [29:29] is the sub-list for extension type_name
+	29, // [29:29] is the sub-list for extension extendee
+	0,  // [0:29] is the sub-list for field type_name
 }
 
 func init() { file_query_v1_club_event_proto_init() }
@@ -2966,17 +3093,18 @@ func file_query_v1_club_event_proto_init() {
 	file_query_v1_club_event_proto_msgTypes[15].OneofWrappers = []any{}
 	file_query_v1_club_event_proto_msgTypes[16].OneofWrappers = []any{}
 	file_query_v1_club_event_proto_msgTypes[18].OneofWrappers = []any{}
-	file_query_v1_club_event_proto_msgTypes[29].OneofWrappers = []any{}
-	file_query_v1_club_event_proto_msgTypes[33].OneofWrappers = []any{}
-	file_query_v1_club_event_proto_msgTypes[34].OneofWrappers = []any{}
+	file_query_v1_club_event_proto_msgTypes[26].OneofWrappers = []any{}
+	file_query_v1_club_event_proto_msgTypes[31].OneofWrappers = []any{}
+	file_query_v1_club_event_proto_msgTypes[35].OneofWrappers = []any{}
 	file_query_v1_club_event_proto_msgTypes[36].OneofWrappers = []any{}
+	file_query_v1_club_event_proto_msgTypes[38].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_query_v1_club_event_proto_rawDesc), len(file_query_v1_club_event_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   42,
+			NumMessages:   44,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

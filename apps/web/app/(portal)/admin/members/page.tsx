@@ -1,11 +1,24 @@
 "use client";
 
 import { useState } from "react";
+import { rowButton } from "@/components/admin/hackathons/RowMenu";
+import { PageHeader } from "@/components/portal/page/PageHeader";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
+import { longDate, venueDate } from "@/lib/venue-time";
+import {
+  createConnectQueryKey,
+  useMutation,
+  useQuery,
+} from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
+
+import type { MemberServiceDirectoryEntry } from "@query/contract/gen/query/v1/member_pb";
+import { MemberService } from "@query/contract/gen/query/v1/member_pb";
 import { Alert } from "@query/ui/Alert";
 import {
   adminPage,
-  adminTitle,
   btnDanger,
   btnPrimary,
   btnSecondary,
@@ -14,21 +27,20 @@ import {
   itemTitle,
   label,
   meta,
-  pageDek,
+  table,
+  tableRow,
+  tableWrap,
+  td,
+  textLink,
+  th,
 } from "@query/ui/classes";
-import { FormInput } from "@query/ui/FormInput";
-import { venueFormat } from "@/lib/venue-time";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
 import { EmptyState } from "@query/ui/EmptyState";
+import { FormInput } from "@query/ui/FormInput";
+
+import type { Person } from "../PersonPicker";
+import { personName, PersonPicker } from "../PersonPicker";
 import { UnlinkedPayments } from "./UnlinkedPayments";
-import {
-  useQuery,
-  useMutation,
-  createConnectQueryKey,
-} from "@connectrpc/connect-query";
-import { MemberService } from "@query/contract/gen/query/v1/member_pb";
-import { useQueryClient } from "@tanstack/react-query";
-import { errorText } from "@/lib/rpc/errors";
 
 const HISTORY_ACTIONS: Record<string, string> = {
   joined: "Joined",
@@ -37,47 +49,216 @@ const HISTORY_ACTIONS: Record<string, string> = {
   cancelled: "Ended",
 };
 
+const MEMBER_TYPES: Record<string, string> = {
+  new: "New",
+  continuous: "Continuing",
+};
+
+const PAGE_SIZE = 25;
+
+/** Who is being managed, and the search that finds their current membership. */
 /**
- * Membership operations for staff.
- *
- * Cash at a table, a comped officer, a refund that has to be honoured — none of
- * these arrive through Stripe, and until now none had any path but SQL against
- * production. Every action here is audit-logged as critical.
+ * Who is open in the manage panel. A person picked by search brings their
+ * search result along; a row from the directory has only a name, because the
+ * directory leaves email out. Nothing here looks anyone up by name again.
  */
-export default function AdminMembersPage() {
+type Selected = { userId: string; name: string; person?: Person };
+
+const memberName = (entry: MemberServiceDirectoryEntry) =>
+  entry.user?.name || `${entry.firstName} ${entry.lastName}`.trim();
+
+/** Where the person's membership stands, in a few words. */
+const membershipLine = (person: Person) =>
+  person.isCurrentMember
+    ? `member until ${person.membershipEndDate ? venueDate(person.membershipEndDate) : "—"}`
+    : person.memberId
+      ? "lapsed"
+      : "not a member";
+
+/** The people who are members now, a page at a time: what the page opens on. */
+function ActiveMembers({
+  onManage,
+}: {
+  /** Absent for read-only admins: the directory is a list, nothing to open. */
+  onManage?: (selected: Selected) => void;
+}) {
+  const [offset, setOffset] = useState(0);
+  const members = useQuery(MemberService.method.list, {
+    limit: PAGE_SIZE,
+    offset,
+  });
+  const items = members.data?.items ?? [];
+
+  return (
+    <section aria-labelledby="active-members" className="mt-12">
+      <h2 id="active-members" className={`${itemTitle} mb-5`}>
+        Active members
+      </h2>
+
+      {members.isPending ? (
+        <p className={meta}>Loading members…</p>
+      ) : members.isError ? (
+        <Alert size={13}>{errorText(members.error)}</Alert>
+      ) : items.length === 0 && offset === 0 ? (
+        <EmptyState title="No active members yet">
+          {onManage
+            ? "Members appear here once they join. Use the search above to give someone a membership."
+            : "Members appear here once they join."}
+        </EmptyState>
+      ) : (
+        <>
+          <div className={tableWrap}>
+            <table className={table}>
+              <caption className="sr-only">
+                Active members, oldest membership first.
+              </caption>
+              <thead className="border-b border-[var(--border-subtle)]">
+                <tr>
+                  <th scope="col" className={th}>
+                    Name
+                  </th>
+                  <th scope="col" className={`${th} hidden md:table-cell`}>
+                    School
+                  </th>
+                  <th scope="col" className={`${th} hidden sm:table-cell`}>
+                    Type
+                  </th>
+                  <th scope="col" className={`${th} hidden md:table-cell`}>
+                    Joined
+                  </th>
+                  {onManage && (
+                    <th scope="col" className={`${th} text-right`}>
+                      <span className="sr-only">Actions</span>
+                    </th>
+                  )}
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((entry) => (
+                  <tr key={entry.id} className={tableRow}>
+                    <td className={`${td} min-w-0`}>
+                      <p className="font-semibold text-[var(--text-primary)]">
+                        {memberName(entry)}
+                      </p>
+                      <p className={`${meta} md:hidden`}>
+                        {entry.school ?? "No school given"}
+                      </p>
+                    </td>
+                    <td
+                      className={`${td} hidden text-[var(--text-muted)] md:table-cell`}
+                    >
+                      {entry.school ?? "—"}
+                    </td>
+                    <td
+                      className={`${td} hidden whitespace-nowrap text-[var(--text-muted)] sm:table-cell`}
+                    >
+                      {MEMBER_TYPES[entry.memberType] ?? entry.memberType}
+                    </td>
+                    <td
+                      className={`${td} hidden whitespace-nowrap text-[var(--text-muted)] tabular-nums md:table-cell`}
+                    >
+                      {entry.joinedAt ? venueDate(toDate(entry.joinedAt)) : "—"}
+                    </td>
+                    {onManage && (
+                      <td className={`${td} text-right`}>
+                        {entry.user && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              entry.user &&
+                              onManage({
+                                userId: entry.user.id,
+                                name: memberName(entry),
+                              })
+                            }
+                            aria-label={`Manage ${memberName(entry)}`}
+                            className={rowButton}
+                          >
+                            Manage
+                          </button>
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="mt-4 flex items-center justify-between gap-3">
+            <p className={`${meta} tabular-nums`}>
+              {items.length === 0
+                ? "No more members"
+                : `Showing ${offset + 1} to ${offset + items.length}`}
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
+                disabled={offset === 0}
+                className={`${btnSecondary} min-h-11`}
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                onClick={() => setOffset(offset + PAGE_SIZE)}
+                disabled={items.length < PAGE_SIZE}
+                className={`${btnSecondary} min-h-11`}
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** One person's membership: add or take away time, end it, read its history. */
+function ManageMember({
+  selected,
+  onClose,
+}: {
+  selected: Selected;
+  onClose: () => void;
+}) {
   const queryClient = useQueryClient();
   const readOnly = useReadOnly();
-
-  const [query, setQuery] = useState("");
-  const [searched, setSearched] = useState("");
-  const [selected, setSelected] = useState<string | null>(null);
   const [months, setMonths] = useState(12);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const results = useQuery(
-    MemberService.method.adminSearch,
-    { query: searched },
-    { enabled: searched.length > 0 },
-  );
+  const { userId, person } = selected;
+  const name = selected.name || "This member";
+  // What the last grant or revoke left behind. Until there is one, a person
+  // from the search says where they stand, and a directory row is an active
+  // member by definition.
+  const [outcome, setOutcome] = useState<{
+    isActive: boolean;
+    endDate?: Person["membershipEndDate"];
+  } | null>(null);
+  const isActive = outcome
+    ? outcome.isActive
+    : (person?.isCurrentMember ?? true);
+  const endDate = outcome ? outcome.endDate : person?.membershipEndDate;
 
-  const history = useQuery(
-    MemberService.method.adminHistory,
-    { userId: selected ?? "" },
-    { enabled: !!selected },
-  );
+  const history = useQuery(MemberService.method.adminHistory, {
+    userId,
+  });
 
   const refresh = () => {
     queryClient.invalidateQueries({
       queryKey: createConnectQueryKey({
-        schema: MemberService.method.adminSearch,
+        schema: MemberService.method.adminHistory,
         cardinality: undefined,
       }),
     });
     queryClient.invalidateQueries({
       queryKey: createConnectQueryKey({
-        schema: MemberService.method.adminHistory,
+        schema: MemberService.method.list,
         cardinality: undefined,
       }),
     });
@@ -86,8 +267,14 @@ export default function AdminMembersPage() {
   const grant = useMutation(MemberService.method.adminGrant, {
     onSuccess: (result) => {
       setError(null);
+      setOutcome({
+        isActive: result.isActive,
+        endDate: result.membershipEndDate,
+      });
       setNotice(
-        `Done. Membership now ${result.isActive ? "runs to" : "ended"} ${result.membershipEndDate ? venueFormat(result.membershipEndDate) : "—"}.`,
+        result.isActive && result.membershipEndDate
+          ? `Done. The membership now runs to ${longDate(result.membershipEndDate)}.`
+          : "Done. The membership has ended.",
       );
       setNote("");
       refresh();
@@ -98,6 +285,7 @@ export default function AdminMembersPage() {
   const revoke = useMutation(MemberService.method.adminRevoke, {
     onSuccess: () => {
       setError(null);
+      setOutcome({ isActive: false });
       setNotice("Membership ended.");
       setNote("");
       refresh();
@@ -106,210 +294,192 @@ export default function AdminMembersPage() {
   });
 
   const busy = grant.isPending || revoke.isPending;
-  const selectedRow = results.data?.items.find(
-    (row) => row.userId === selected,
-  );
 
   return (
-    <div className={adminPage}>
-      <h1 className={adminTitle}>Memberships</h1>
-      <p className={pageDek}>
-        Grant, extend or end a membership. Every change is recorded in the
-        audit log and in the member&apos;s own history.
-      </p>
+    <section aria-label="Manage membership" className="mt-8 space-y-6">
+      <button
+        type="button"
+        onClick={onClose}
+        className={`${textLink} min-h-11`}
+      >
+        <span aria-hidden="true">&larr;</span>
+        All members
+      </button>
 
-      <section className="mt-10">
-        <label htmlFor="member-search" className={fieldLabel}>
-          Find someone by name or email
-        </label>
-        <div className="flex flex-col sm:flex-row gap-3">
-          <input
-            id="member-search"
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") setSearched(query.trim());
-            }}
-            placeholder="ada@gatech.edu"
-            className={`${input} sm:flex-1`}
-          />
-          <button
-            type="button"
-            onClick={() => {
-              setNotice(null);
-              setError(null);
-              setSearched(query.trim());
-            }}
-            disabled={!query.trim()}
-            className={btnSecondary}
-          >
-            Search
-          </button>
+      <>
+        <div>
+          <h2 className={`${itemTitle} break-words`}>{name}</h2>
+          <p className={`${meta} mt-1 break-all`}>
+            {person && `${person.email} · `}
+            {isActive
+              ? endDate
+                ? `Active until ${longDate(endDate)}`
+                : "Active member"
+              : "No current membership"}
+          </p>
         </div>
 
-        {searched && results.data?.items.length === 0 && (
-          <p className="mt-3 text-[13px] text-[var(--warning)]">
-            Nobody matches “{searched}”. They need to have signed in at least
-            once.
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <FormInput
+            label="Months"
+            id="grant-months"
+            type="number"
+            min={-24}
+            max={24}
+            value={months}
+            onChange={(e) => setMonths(Number(e.target.value))}
+            className="tabular-nums"
+            hint="Added to whatever term is left. A negative number takes time away."
+          />
+          <div className="sm:col-span-2">
+            <label htmlFor="grant-note" className={fieldLabel}>
+              Reason (recorded)
+            </label>
+            <input
+              id="grant-note"
+              type="text"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="Comped for running the fall workshop"
+              maxLength={500}
+              className={`${input} min-h-11`}
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={() =>
+              grant.mutate({
+                userId,
+                months,
+                note: note.trim(),
+              })
+            }
+            disabled={readOnly || busy || !note.trim() || months === 0}
+            title={readOnly ? READ_ONLY_TITLE : undefined}
+            className={`${btnPrimary} min-h-11`}
+          >
+            {months >= 0
+              ? `Add ${months} ${months === 1 ? "month" : "months"}`
+              : `Remove ${-months} ${months === -1 ? "month" : "months"}`}
+          </button>
+          {isActive && (
+            <button
+              type="button"
+              onClick={async () => {
+                if (
+                  !(await confirmDialog(
+                    `End ${person?.email ?? name}'s membership now?\n\nTheir history is kept.`,
+                  ))
+                )
+                  return;
+                revoke.mutate({
+                  userId,
+                  note: note.trim(),
+                });
+              }}
+              disabled={readOnly || busy || !note.trim()}
+              title={readOnly ? READ_ONLY_TITLE : undefined}
+              className={`${btnDanger} min-h-11 sm:ml-auto`}
+            >
+              End membership
+            </button>
+          )}
+        </div>
+
+        {error && <Alert size={13}>{error}</Alert>}
+        {notice && (
+          <p role="status" className="text-[13px] text-[var(--success)]">
+            {notice}
           </p>
         )}
 
-        {(results.data?.items.length ?? 0) > 0 && (
-          <div className="mt-6 border-t border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)]">
-            {results.data?.items.map((row) => (
-              <button
-                key={row.userId}
-                type="button"
-                onClick={() => {
-                  setSelected(row.userId);
-                  setNotice(null);
-                  setError(null);
-                }}
-                className={`w-full text-left py-3 px-3 border-l-2 transition-colors ${
-                  selected === row.userId
-                    ? "border-accent bg-[var(--bg-secondary)]"
-                    : "border-transparent hover:bg-[var(--bg-secondary)]"
-                }`}
-              >
-                <p className="text-[15px] font-semibold text-[var(--text-primary)]">
-                  {row.name ||
-                    `${row.firstName ?? ""} ${row.lastName ?? ""}`.trim() ||
-                    "Unnamed account"}
-                </p>
-                <p className={meta}>
-                  {row.email} ·{" "}
-                  {row.isCurrentMember
-                    ? `member until ${row.membershipEndDate && venueFormat(row.membershipEndDate)}`
-                    : row.memberId
-                      ? "lapsed"
-                      : "not a member"}
-                </p>
-              </button>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {selectedRow && (
-        <section className="mt-12 border-t border-[var(--border-subtle)] pt-8 space-y-6">
-          <div>
-            <h2 className={`${itemTitle} break-all`}>{selectedRow.email}</h2>
-            <p className={`${meta} mt-1`}>
-              {selectedRow.isCurrentMember
-                ? `Active until ${selectedRow.membershipEndDate && venueFormat(selectedRow.membershipEndDate)} · renewed ${selectedRow.renewalCount ?? 0}×`
-                : "No current membership"}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <FormInput
-              label="Months"
-              id="grant-months"
-              type="number"
-              min={-24}
-              max={24}
-              value={months}
-              onChange={(e) => setMonths(Number(e.target.value))}
-              className="tabular-nums"
-              hint="Added to whatever term is left. A negative number takes time away."
-            />
-            <div className="sm:col-span-2">
-              <label htmlFor="grant-note" className={fieldLabel}>
-                Reason (recorded)
-              </label>
-              <input
-                id="grant-note"
-                type="text"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="Comped for running the fall workshop"
-                maxLength={500}
-                className={input}
-              />
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={() =>
-                grant.mutate({
-                  userId: selectedRow.userId,
-                  months,
-                  note: note.trim(),
-                })
-              }
-              disabled={readOnly || busy || !note.trim() || months === 0}
-              title={readOnly ? READ_ONLY_TITLE : undefined}
-              className={btnPrimary}
-            >
-              {months >= 0
-                ? `Add ${months} ${months === 1 ? "month" : "months"}`
-                : `Remove ${-months} ${months === -1 ? "month" : "months"}`}
-            </button>
-            {selectedRow.isCurrentMember && (
-              <button
-                type="button"
-                onClick={async () => {
-                  if (
-                    !await confirmDialog(
-                      `End ${selectedRow.email}'s membership now?\n\nTheir history is kept.`,
-                    )
-                  )
-                    return;
-                  revoke.mutate({
-                    userId: selectedRow.userId,
-                    note: note.trim(),
-                  });
-                }}
-                disabled={readOnly || busy || !note.trim()}
-                title={readOnly ? READ_ONLY_TITLE : undefined}
-                className={`${btnDanger} sm:ml-auto`}
-              >
-                End membership
-              </button>
-            )}
-          </div>
-
-          {error && (
-            <Alert size={13}>
-              {error}
-            </Alert>
+        <div className="border-t border-[var(--border-subtle)] pt-6">
+          <h3 className={`${label} mb-2`}>History</h3>
+          {(history.data?.items.length ?? 0) === 0 ? (
+            <EmptyState>
+              Nothing recorded yet. Grants and endings will be listed here.
+            </EmptyState>
+          ) : (
+            <ul className="divide-y divide-[var(--border-subtle)]">
+              {history.data?.items.map((row) => (
+                <li
+                  key={row.id}
+                  className="py-2 text-[15px] text-[var(--text-muted)] tabular-nums"
+                >
+                  {row.createdAt && venueDate(row.createdAt)} ·{" "}
+                  {HISTORY_ACTIONS[row.action] ?? row.action} ·{" "}
+                  {row.startDate && venueDate(row.startDate)} to{" "}
+                  {row.endDate ? venueDate(row.endDate) : "—"}
+                  {row.notes ? ` · ${row.notes}` : ""}
+                </li>
+              ))}
+            </ul>
           )}
-          {notice && (
-            <p role="status" className="text-[13px] text-[var(--success)]">
-              {notice}
-            </p>
-          )}
+        </div>
+      </>
+    </section>
+  );
+}
 
-          <div className="border-t border-[var(--border-subtle)] pt-6">
-            <h3 className={`${label} mb-2`}>History</h3>
-            {(history.data?.items.length ?? 0) === 0 ? (
-              <EmptyState>
-                Nothing recorded yet. Grants and endings will be listed here.
-              </EmptyState>
-            ) : (
-              <ul className="divide-y divide-[var(--border-subtle)]">
-                {history.data?.items.map((row) => (
-                  <li
-                    key={row.id}
-                    className="py-2 text-[14px] text-[var(--text-muted)] tabular-nums"
-                  >
-                    {row.createdAt && venueFormat(row.createdAt)} ·{" "}
-                    {HISTORY_ACTIONS[row.action] ?? row.action} ·{" "}
-                    {row.startDate && venueFormat(row.startDate)} to{" "}
-                    {row.endDate ? venueFormat(row.endDate) : "—"}
-                    {row.notes ? ` · ${row.notes}` : ""}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </section>
+/**
+ * Membership operations for staff.
+ *
+ * Cash at a table, a comped officer, a refund that has to be honoured — none of
+ * these arrive through Stripe, and until now none had any path but SQL against
+ * production. Every action here is audit-logged as critical.
+ */
+export default function AdminMembersPage() {
+  const [selected, setSelected] = useState<Selected | null>(null);
+  // Searching and managing a member are refused server-side for bug testers,
+  // so they see the directory without the controls.
+  const readOnly = useReadOnly();
+
+  return (
+    <main className={adminPage}>
+      <PageHeader
+        variant="admin"
+        title="Members"
+        dek={
+          readOnly
+            ? "Who is a member right now. Changing a membership needs an admin."
+            : "Add, extend or end a membership. Every change is recorded in the audit log and in the member's own history."
+        }
+      />
+
+      {selected ? (
+        // Keyed by person, so the form starts clean for each one.
+        <ManageMember
+          key={selected.userId}
+          selected={selected}
+          onClose={() => setSelected(null)}
+        />
+      ) : (
+        <>
+          {!readOnly && (
+            <section aria-label="Find someone">
+              <div className="max-w-xl">
+                <PersonPicker
+                  id="member-search"
+                  label="Find someone by name or email"
+                  describe={membershipLine}
+                  onSelect={(person) =>
+                    setSelected({
+                      userId: person.userId,
+                      name: personName(person),
+                      person,
+                    })
+                  }
+                />
+              </div>
+            </section>
+          )}
+          <ActiveMembers onManage={readOnly ? undefined : setSelected} />
+          <UnlinkedPayments />
+        </>
       )}
-
-      <UnlinkedPayments />
-    </div>
+    </main>
   );
 }

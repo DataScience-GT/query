@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
 import * as React from "react";
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { createConnectQueryKey } from "@connectrpc/connect-query";
+import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { StaffCheckInTab } from "../StaffCheckInTab";
-import { judgePassPayload, volunteerPassPayload } from "../points/pass";
 import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
+
+import { judgePassPayload, volunteerPassPayload } from "../points/pass";
+import { StaffCheckInTab } from "../StaffCheckInTab";
 
 Object.assign(globalThis, { React, IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -123,14 +124,10 @@ function render() {
         ?.click(),
     );
   };
-  // Opens the camera and reads one pass. The tab and the button share a label.
+  // Opens the camera and reads one pass.
   const scan = async (raw: string) => {
     state.raw = raw;
-    await act(async () =>
-      el
-        .querySelector<HTMLButtonElement>('button:not([role="tab"])')
-        ?.click(),
-    );
+    await press("Scan pass", true);
     await press("read");
   };
   const alert = () => el.querySelector('[role="alertdialog"]')?.textContent;
@@ -200,7 +197,7 @@ describe("StaffCheckInTab scanning", () => {
     expect(state.scanVolunteer).not.toHaveBeenCalled();
   });
 
-  it("sends a hacker pass to the event scanner without asking the server", async () => {
+  it("sends a hacker pass to the hacker desk without asking the server", async () => {
     const { scan, alert } = render();
     await scan(
       JSON.stringify({
@@ -209,13 +206,17 @@ describe("StaffCheckInTab scanning", () => {
         participantId: PARTICIPANT,
       }),
     );
-    expect(alert()).toBe("This is a hacker pass. Use the event scanner.");
+    expect(alert()).toBe(
+      "This is a hacker pass. Check hackers in on the hacker desk.",
+    );
     expect(state.scanJudge).not.toHaveBeenCalled();
     expect(state.scanVolunteer).not.toHaveBeenCalled();
   });
 
   it("shows a second check-in as already checked in, not as a failure", async () => {
-    state.scanJudge.mockRejectedValue(conflict("Ada Judge is already checked in."));
+    state.scanJudge.mockRejectedValue(
+      conflict("Ada Judge is already checked in."),
+    );
     const { el, scan, alert } = render();
     await scan(judgePassPayload(HACKATHON, JUDGE));
     expect(el.querySelector('[role="status"]')?.textContent).toContain(
@@ -233,7 +234,9 @@ describe("StaffCheckInTab scanning", () => {
     );
     const { scan, alert } = render();
     await scan(judgePassPayload(HACKATHON, JUDGE));
-    expect(alert()).toBe("Ada Judge is not an approved judge for this hackathon.");
+    expect(alert()).toBe(
+      "Ada Judge is not an approved judge for this hackathon.",
+    );
   });
 
   it("turns away a pass from another edition and anything that is not a pass", async () => {
@@ -255,7 +258,7 @@ describe("StaffCheckInTab scanning", () => {
 describe("StaffCheckInTab finding by name", () => {
   const search = async (text: string) => {
     const view = render();
-    await view.press("Find by name");
+    await view.press("Find them by name");
     const field = view.el.querySelector<HTMLInputElement>(
       "#staff-check-in-search",
     );
@@ -344,7 +347,8 @@ describe("StaffCheckInTab finding by name", () => {
       },
     ];
     const { el, press } = await search("sid");
-    const rows = () => [...el.querySelectorAll("li")].map((li) => li.textContent);
+    const rows = () =>
+      [...el.querySelectorAll("li")].map((li) => li.textContent);
     expect(rows()).toEqual(["Sid StaffVolunteer, has not appliedCheck in"]);
 
     // The first tap writes nothing.
@@ -397,7 +401,9 @@ describe("StaffCheckInTab finding by name", () => {
       { id: "j1", kind: "judge", name: "Ada Judge", checkedIn: false },
     ];
     const { el } = await search("ada");
-    expect(el.querySelector<HTMLButtonElement>("li button")?.disabled).toBe(true);
+    expect(el.querySelector<HTMLButtonElement>("li button")?.disabled).toBe(
+      true,
+    );
   });
 });
 
@@ -415,5 +421,34 @@ describe("StaffCheckInTab for a volunteer who is not checked in", () => {
       "Your volunteer check-in pass",
     );
     expect(el.textContent).not.toContain("Scan pass");
+  });
+});
+
+describe("StaffCheckInTab desk layout", () => {
+  it("offers one big button and a quiet way to look people up, not two tabs", () => {
+    const { el } = render();
+    expect(el.querySelector('[role="tablist"]')).toBeNull();
+    const buttons = [...el.querySelectorAll("button")].map(
+      (b) => b.textContent,
+    );
+    expect(buttons).toEqual(["Scan pass", "No pass? Find them by name"]);
+  });
+
+  it("goes to the name search and back to scanning", async () => {
+    const { el, press } = render();
+    await press("Find them by name");
+    expect(el.querySelector("#staff-check-in-search")).not.toBeNull();
+    await press("Scan a pass instead");
+    expect(el.querySelector("#staff-check-in-search")).toBeNull();
+    expect(el.textContent).toContain("Scan pass");
+  });
+
+  it("switches the scan button off and says why for a bug tester", () => {
+    state.readOnly = true;
+    const { el } = render();
+    const scan = el.querySelector("button");
+    expect(scan?.getAttribute("aria-disabled")).toBe("true");
+    expect(scan?.className).not.toContain("bg-accent");
+    expect(el.textContent).toContain("Read-only");
   });
 });

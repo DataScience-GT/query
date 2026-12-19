@@ -1,104 +1,84 @@
 "use client";
 
-import { venueDate, venueDayNumber, venueFormat, venueParts } from "@/lib/venue-time";
+import type { TabType } from "@/components/hackathon/edition-view";
 import React, {
-  useState,
+  startTransition,
   useEffect,
   useOptimistic,
-  useRef,
-  startTransition,
+  useState,
 } from "react";
-import { useLoginRedirect } from "@/lib/use-login-redirect";
-import { useSession } from "next-auth/react";
-import { useParams, useSearchParams } from "next/navigation";
-import { LoadingScreen } from "@/components/portal/LoadingScreen";
-import Link from "next/link";
 import dynamic from "next/dynamic";
+import { useParams, useSearchParams } from "next/navigation";
+import { formatDateRange } from "@/components/hackathon/date-range";
 import {
-  meta,
-  page,
-  pageDek,
-  pageTitle,
-  status,
-  tab as tabClass,
-  tabList,
-} from "@query/ui/classes";
-import { hackathonStatus } from "@/lib/hackathon-status";
-
+  defaultTab,
+  editionChip,
+  EVENT_STATUSES,
+  TABS,
+  visibleTabs,
+} from "@/components/hackathon/edition-view";
 // Extracted Tab Components
-import { FlowerBed } from "@/components/hackathon/FlowerBed";
 import { FoodGroupBloom } from "@/components/hackathon/FoodGroupBloom";
-import { InfoTab } from "@/components/hackathon/InfoTab";
-import { StatusBadge } from "@/components/hackathon/StatusBadge";
 import { HackathonUnavailable } from "@/components/hackathon/HackathonUnavailable";
-import { HackerAnnouncements } from "@/components/hackathon/HackerAnnouncements";
-import { NextStepStrip } from "@/components/hackathon/NextStepStrip";
-import { decodeHackathonParam, isHacklyticsName } from "@/lib/hackathon-slug";
-import { useNextStep } from "@/lib/use-next-step";
-import { useQuery } from "@connectrpc/connect-query";
-import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { InfoTab } from "@/components/hackathon/InfoTab";
+import { NextStepPanel } from "@/components/hackathon/NextStepPanel";
+import {
+  checkInQrValue,
+  PassPreview,
+} from "@/components/hackathon/PassPreview";
+import { StatusBadge } from "@/components/hackathon/StatusBadge";
+import { PageHeader } from "@/components/portal/page/PageHeader";
+import { PageLoading } from "@/components/portal/page/PageLoading";
 import { foodGroupByKey } from "@/lib/discord-config";
+import {
+  isAdmitted,
+  isWithinEditionDates,
+  registrationOpen,
+} from "@/lib/hackathon-next-step";
+import { decodeHackathonParam, isHacklyticsName } from "@/lib/hackathon-slug";
 import { errorText } from "@/lib/rpc/errors";
-import type { DateLike } from "@/lib/rpc/time";
+import { useLoginRedirect } from "@/lib/use-login-redirect";
+import { useNextStep } from "@/lib/use-next-step";
+import { venueDayNumber } from "@/lib/venue-time";
+import { useQuery } from "@connectrpc/connect-query";
+import { useSession } from "next-auth/react";
+
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { page, status, tab as tabClass } from "@query/ui/classes";
 
 // Only the open tab is needed to draw, so the others stay out of the first
 // load. They are fetched once the browser is idle, so a click finds them ready.
-const loadScheduleTab = () => import("@/components/hackathon/ScheduleTab").then((m) => m.ScheduleTab);
+const loadScheduleTab = () =>
+  import("@/components/hackathon/ScheduleTab").then((m) => m.ScheduleTab);
 const ScheduleTab = dynamic(loadScheduleTab);
-const loadProjectsTab = () => import("@/components/hackathon/ProjectsTab").then((m) => m.ProjectsTab);
+const loadProjectsTab = () =>
+  import("@/components/hackathon/ProjectsTab").then((m) => m.ProjectsTab);
 const ProjectsTab = dynamic(loadProjectsTab);
-const loadResultsTab = () => import("@/components/hackathon/ResultsTab").then((m) => m.ResultsTab);
+const loadResultsTab = () =>
+  import("@/components/hackathon/ResultsTab").then((m) => m.ResultsTab);
 const ResultsTab = dynamic(loadResultsTab);
-const loadTeamsTab = () => import("@/components/hackathon/TeamsTab").then((m) => m.TeamsTab);
+const loadTeamsTab = () =>
+  import("@/components/hackathon/TeamsTab").then((m) => m.TeamsTab);
 const TeamsTab = dynamic(loadTeamsTab);
-const loadHackerJudgingTab = () => import("@/components/hackathon/judging/HackerJudgingTab").then((m) => m.HackerJudgingTab);
+const loadHackerJudgingTab = () =>
+  import("@/components/hackathon/judging/HackerJudgingTab").then(
+    (m) => m.HackerJudgingTab,
+  );
 const HackerJudgingTab = dynamic(loadHackerJudgingTab);
-const loadPointsTab = () => import("@/components/hackathon/points/PointsTab").then((m) => m.PointsTab);
+const loadPointsTab = () =>
+  import("@/components/hackathon/points/PointsTab").then((m) => m.PointsTab);
 const PointsTab = dynamic(loadPointsTab);
 const preloadTabs = () => {
-  for (const load of [loadScheduleTab, loadProjectsTab, loadResultsTab, loadTeamsTab, loadHackerJudgingTab, loadPointsTab]) void load();
+  for (const load of [
+    loadScheduleTab,
+    loadProjectsTab,
+    loadResultsTab,
+    loadTeamsTab,
+    loadHackerJudgingTab,
+    loadPointsTab,
+  ])
+    void load();
 };
-
-function formatDateRange(start: DateLike, end: DateLike) {
-  const s = venueParts(start);
-  const e = venueParts(end);
-  const short = { month: "short", day: "numeric" } as const;
-  if (s.month === e.month && s.year === e.year) {
-    return `${venueFormat(start, short)} - ${e.day}, ${e.year}`;
-  }
-  if (s.year === e.year) {
-    return `${venueFormat(start, short)} - ${venueFormat(end, short)}, ${e.year}`;
-  }
-  return `${venueDate(start)} - ${venueDate(end)}`;
-}
-
-type TabType =
-  | "INFO"
-  | "SCHEDULE"
-  | "PROJECTS"
-  | "TEAMS"
-  | "JUDGING"
-  | "POINTS"
-  | "RESULTS";
-
-const TABS: { id: TabType; label: string }[] = [
-  { id: "INFO", label: "Overview" },
-  { id: "SCHEDULE", label: "Schedule & pass" },
-  { id: "PROJECTS", label: "Projects" },
-  { id: "TEAMS", label: "Teams" },
-  { id: "JUDGING", label: "Judging" },
-  { id: "POINTS", label: "Points" },
-  { id: "RESULTS", label: "Results" },
-];
-
-// Nothing to judge, score or announce before the event runs, so these stay
-// out of the strip until it does.
-const EVENT_TABS = new Set<TabType>(["JUDGING", "POINTS", "RESULTS"]);
-const EVENT_STATUSES = new Set(["in_progress", "completed"]);
-
-// The strip's right edge fades out so on a phone it hints at the tabs past it.
-const tabFade =
-  "[mask-image:linear-gradient(to_right,#000_calc(100%_-_1.5rem),transparent)]";
 
 // Day granularity, on the venue's calendar: the last day counts all day.
 const startOfDay = venueDayNumber;
@@ -116,10 +96,11 @@ export default function HackathonDetailPage() {
 
   // The URL is the only source of the tab, so a same-page ?tab= link works.
   // The optimistic copy shows a clicked tab at once instead of after the
-  // navigation lands, then hands back to whatever the URL says.
+  // navigation lands, then hands back to whatever the URL says. No ?tab= means
+  // the default for this viewer, worked out below once the data is in.
   const tabParam = searchParams.get("tab");
-  const urlTab = TABS.find((t) => t.id === tabParam)?.id ?? "INFO";
-  const [shownTab, setShownTab] = useOptimistic<TabType>(urlTab);
+  const urlTab = TABS.find((t) => t.id === tabParam)?.id ?? null;
+  const [shownTab, setShownTab] = useOptimistic<TabType | null>(urlTab);
 
   useEffect(() => {
     const id = window.setTimeout(preloadTabs, 1000);
@@ -201,29 +182,7 @@ export default function HackathonDetailPage() {
 
   useLoginRedirect(authStatus);
 
-  // The strip scrolls sideways on a phone, so a ?tab= link to a later tab
-  // would land with it and its accent rule past the right edge. Scroll the
-  // strip itself: scrollIntoView would move the page too. `tabsMounted` is the
-  // render the strip first exists in; the tab alone does not change then.
-  const tabsRef = useRef<HTMLDivElement>(null);
-  const tabsMounted =
-    authStatus !== "loading" &&
-    !isLoading &&
-    !!session &&
-    !error &&
-    !!hackathon;
-  useEffect(() => {
-    const list = tabsRef.current;
-    const el = list?.querySelector<HTMLElement>(`#tab-${shownTab}`);
-    if (!list || !el) return;
-    const clipped =
-      el.offsetLeft < list.scrollLeft ||
-      el.offsetLeft + el.offsetWidth > list.scrollLeft + list.clientWidth - 24;
-    if (clipped) list.scrollLeft = Math.max(0, el.offsetLeft - 24);
-  }, [shownTab, tabsMounted]);
-
-  if (authStatus === "loading" || isLoading)
-    return <LoadingScreen message="Loading hackathon…" />;
+  if (authStatus === "loading" || isLoading) return <PageLoading />;
   if (!session) return null;
   // A hackathon can be missing (bad link, deleted event) or hidden. Without
   // this branch the loading guard below never clears and the page spins
@@ -239,81 +198,87 @@ export default function HackathonDetailPage() {
   const eventLive =
     EVENT_STATUSES.has(hackathon.status) ||
     (hackathon.status !== "cancelled" &&
-      // oxlint-disable-next-line react/purity
-      startOfDay(hackathon.startDate) <= startOfDay(new Date()));
-  const tabs = eventLive ? TABS : TABS.filter((t) => !EVENT_TABS.has(t.id));
-  // A ?tab= for a tab that is not shown yet falls back to the overview.
-  const tab = tabs.some((t) => t.id === shownTab) ? shownTab : "INFO";
-  const conf = hackathonStatus(hackathon.status);
+      startOfDay(hackathon.startDate) <= startOfDay(now));
+  const tabs = visibleTabs({ eventLive, isRegistered });
+  const opensOn = defaultTab({
+    admitted: isAdmitted(regStatus),
+    onEditionDays:
+      hackathon.status !== "cancelled" && isWithinEditionDates(hackathon, now),
+  });
+  // A ?tab= for a tab that is not shown falls back to the default.
+  const tab: TabType =
+    shownTab && tabs.some((t) => t.id === shownTab) ? shownTab : opensOn;
+  const chip = editionChip(hackathon, isRegistered, now);
 
-  // Hacklytics editions wear the Digital Bloom look of /hacklytics; the
-  // wrapper only re-points the colour and font tokens, so every other
-  // hackathon is untouched.
+  // A Hacklytics hacker's own flower is a chip on the status row and the
+  // theme of their pass. The page itself keeps the portal look.
   const bloom = isHacklyticsName(hackathon.name);
   const foodGroup = foodGroupByKey(discord?.foodGroup?.key);
 
-  const content = (
-    <main className={page}>
-      <Link
-        href="/hackathons"
-        className="text-[13px] text-[var(--text-subtle)] hover:text-[var(--text-primary)] transition-colors"
-      >
-        ← All hackathons
-      </Link>
+  // The pass is the first thing on its tab, so a panel pointing at it would
+  // only repeat what is already on screen; and the small pass beside the
+  // next step is only for the tabs that do not show the full one.
+  const showNext =
+    !!nextStep && !(nextStep.step === "pass" && tab === "SCHEDULE");
+  const pass =
+    myReg && isAdmitted(regStatus) && tab !== "SCHEDULE" ? (
+      <PassPreview
+        value={checkInQrValue(hackathon.id, myReg.id)}
+        name={session.user?.name}
+        href="?tab=SCHEDULE"
+      />
+    ) : undefined;
 
-      <header className="mt-6">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <span className={status(conf.tone)}>{conf.label}</span>
-          {myReg && <StatusBadge status={myReg.registrationStatus} />}
-        </div>
-        <h1 className={`mt-3 ${pageTitle}`}>{hackathon.name}</h1>
-        {/* "Hacklytics: Digital Bloom" already says its theme. */}
-        {hackathon.theme &&
-          !hackathon.name
-            .toLowerCase()
-            .includes(hackathon.theme.toLowerCase()) && (
-            <p className={`${pageDek}${bloom ? " hl-dek" : ""}`}>
-              {hackathon.theme}
-            </p>
-          )}
-        <p className={`mt-3 ${meta}`}>
-          {[
-            formatDateRange(hackathon.startDate, hackathon.endDate),
-            hackathon.location,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
-        {hackathon.maxParticipants ? (
-          <p className={meta}>
-            {`${hackathon.currentParticipants} of ${hackathon.maxParticipants} spots taken`}
-          </p>
-        ) : null}
-        {/* Above the next step: an accepted hacker sees their own flower first. */}
-        {bloom && <FoodGroupBloom group={foodGroup} className="mt-6" />}
-        {nextStep && <NextStepStrip step={nextStep} className="mt-6" />}
-        {bloom && <FlowerBed className="mt-8" foodGroup={foodGroup?.key} />}
-      </header>
+  const facts = [
+    // "Hacklytics: Digital Bloom" already says its theme.
+    hackathon.theme &&
+    !hackathon.name.toLowerCase().includes(hackathon.theme.toLowerCase())
+      ? hackathon.theme
+      : null,
+    formatDateRange(hackathon.startDate, hackathon.endDate),
+    hackathon.location,
+    // Once registration is shut the count only says what you missed.
+    hackathon.maxParticipants && registrationOpen(hackathon, now)
+      ? `${hackathon.currentParticipants} of ${hackathon.maxParticipants} spots taken`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  return (
+    <main className={page}>
+      <PageHeader
+        back={{ href: "/hackathons", label: "Hackathons" }}
+        kicker={
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span className={status(chip.tone)}>{chip.label}</span>
+            {myReg && <StatusBadge status={myReg.registrationStatus} />}
+            {bloom && <FoodGroupBloom group={foodGroup} />}
+          </span>
+        }
+        title={hackathon.name}
+        dek={facts}
+      />
+
+      {showNext && nextStep && (
+        <NextStepPanel step={nextStep} pass={pass} className="-mt-2 mb-8" />
+      )}
 
       {/* Mounted empty so screen readers announce the line when it lands. */}
       <div role="status">
         {justCheckedIn && (
-          <p className="mt-6 border-l-2 border-accent pl-3 text-[15px] text-[var(--text-primary)]">
+          <p className="border-accent mb-6 border-l-2 pl-3 text-[15px] text-[var(--text-primary)]">
             You&apos;re checked in.
           </p>
         )}
       </div>
 
-      {/* What organisers announced to this hacker, emailed or in app only.
-          The uuid, not the route param: that may be a slug. */}
-      {regStatus && <HackerAnnouncements hackathonId={hackathon.id} />}
-
-      {/* Tabs. The end padding lets the last tab scroll clear of the fade. */}
+      {/* Tabs. They wrap to a second row on a phone instead of scrolling
+          sideways, so none of them hides past the edge. */}
       <div
         role="tablist"
         aria-label="Hackathon sections"
-        ref={tabsRef}
-        className={`relative mt-8 pr-6 scrollbar-none ${tabList} ${tabFade}`}
+        className="flex flex-wrap gap-x-6 border-b border-[var(--border-subtle)]"
       >
         {tabs.map((t) => (
           <button
@@ -324,7 +289,7 @@ export default function HackathonDetailPage() {
             aria-selected={tab === t.id}
             aria-controls={`panel-${t.id}`}
             onClick={() => selectTab(t.id)}
-            className={`shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${tabClass(tab === t.id)}`}
+            className={`focus-visible:outline-accent min-w-11 text-center focus-visible:outline-2 focus-visible:outline-offset-2 ${tabClass(tab === t.id)}`}
           >
             {t.label}
           </button>
@@ -350,7 +315,6 @@ export default function HackathonDetailPage() {
             isRegistered={isRegistered}
             startDate={hackathon.startDate}
             endDate={hackathon.endDate}
-            pointsTabShown={eventLive}
             bloom={
               bloom && foodGroup
                 ? {
@@ -380,6 +344,4 @@ export default function HackathonDetailPage() {
       </div>
     </main>
   );
-
-  return bloom ? <div className="hl-theme hl-app">{content}</div> : content;
 }

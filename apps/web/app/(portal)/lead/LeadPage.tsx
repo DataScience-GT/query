@@ -2,19 +2,33 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useSession } from "next-auth/react";
-import { LoadingScreen } from "@/components/portal/LoadingScreen";
-import { Alert } from "@query/ui/Alert";
 import {
   InitiativeChip,
   initiativeState,
   seatLabel,
 } from "@/components/portal/initiatives/chips";
 import {
-  InitiativeFields,
   draftFrom,
+  InitiativeFields,
   toInput,
 } from "@/components/portal/initiatives/form-fields";
+import { PageHeader } from "@/components/portal/page/PageHeader";
+import { PageLoading } from "@/components/portal/page/PageLoading";
+import { StickyActions } from "@/components/portal/StickyActions";
+import { errorText as errorMessage } from "@/lib/rpc/errors";
+import { useLoginRedirect } from "@/lib/use-login-redirect";
+import { Code } from "@connectrpc/connect";
+import {
+  createConnectQueryKey,
+  useMutation,
+  useQuery,
+} from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
+import { useSession } from "next-auth/react";
+
+import type { InitiativeServiceListMineResponse } from "@query/contract/gen/query/v1/initiative_pb";
+import { InitiativeService } from "@query/contract/gen/query/v1/initiative_pb";
+import { Alert } from "@query/ui/Alert";
 import {
   body,
   btnDanger,
@@ -22,26 +36,12 @@ import {
   btnSecondary,
   chip,
   itemTitle,
-  kicker,
   label,
   meta,
   page,
-  pageDek,
-  pageTitle,
   textLink,
 } from "@query/ui/classes";
 import { EmptyState } from "@query/ui/EmptyState";
-import { useLoginRedirect } from "@/lib/use-login-redirect";
-import { errorText as errorMessage } from "@/lib/rpc/errors";
-import {
-  useMutation,
-  useQuery,
-  createConnectQueryKey,
-} from "@connectrpc/connect-query";
-import { InitiativeService } from "@query/contract/gen/query/v1/initiative_pb";
-import { useQueryClient } from "@tanstack/react-query";
-import type { InitiativeServiceListMineResponse } from "@query/contract/gen/query/v1/initiative_pb";
-import { Code } from "@connectrpc/connect";
 
 type LeadInitiative = InitiativeServiceListMineResponse["items"][number];
 
@@ -53,7 +53,7 @@ const statuses = [
 
 const errorText = "text-sm text-[var(--danger)]";
 const quietAction =
-  "text-sm font-semibold text-[var(--text-subtle)] transition-colors hover:text-[var(--text-primary)] disabled:opacity-50";
+  "inline-flex min-h-11 items-center text-sm font-semibold text-[var(--text-subtle)] transition-colors hover:text-[var(--text-primary)] disabled:opacity-50";
 
 function InitiativeForm({
   initiative,
@@ -104,20 +104,28 @@ function InitiativeForm({
 
       {error && <p className={`${errorText} mt-3`}>{error}</p>}
 
-      <div className="mt-5 flex flex-wrap gap-3">
-        <button type="submit" disabled={pending} className={btnPrimary}>
-          {pending ? "Saving…" : initiative ? "Save changes" : "Create draft"}
-        </button>
-        <button type="button" onClick={onDone} className={btnSecondary}>
-          Cancel
-        </button>
-      </div>
-
       {!initiative && (
         <p className={`${meta} mt-3`}>
           It starts as a draft. Nothing reaches members until you open it.
         </p>
       )}
+
+      <StickyActions className="mt-5">
+        <button
+          type="submit"
+          disabled={pending}
+          className={`min-h-11 ${btnPrimary}`}
+        >
+          {pending ? "Saving…" : initiative ? "Save changes" : "Create draft"}
+        </button>
+        <button
+          type="button"
+          onClick={onDone}
+          className={`min-h-11 ${btnSecondary}`}
+        >
+          Cancel
+        </button>
+      </StickyActions>
     </form>
   );
 }
@@ -190,7 +198,7 @@ function InitiativeRow({ initiative }: { initiative: LeadInitiative }) {
 
         <Link
           href={`/lead/${initiative.id}`}
-          className={`${initiative.pending > 0 ? btnSecondary : textLink} shrink-0`}
+          className={`${initiative.pending > 0 ? btnSecondary : textLink} min-h-11 shrink-0`}
         >
           {initiative.pending > 0
             ? `Review ${initiative.pending} application${initiative.pending === 1 ? "" : "s"}`
@@ -214,7 +222,7 @@ function InitiativeRow({ initiative }: { initiative: LeadInitiative }) {
               onClick={() =>
                 setStatus.mutate({ id: initiative.id, status: option.value })
               }
-              className={`${chip(initiative.status === option.value)} disabled:cursor-not-allowed disabled:opacity-40`}
+              className={`${chip(initiative.status === option.value)} min-h-11 disabled:cursor-not-allowed disabled:opacity-40 md:min-h-0`}
             >
               {option.label}
             </button>
@@ -224,7 +232,7 @@ function InitiativeRow({ initiative }: { initiative: LeadInitiative }) {
         <button
           type="button"
           onClick={() => setEditing(true)}
-          className={textLink}
+          className={`min-h-11 ${textLink}`}
         >
           Edit
         </button>
@@ -251,7 +259,7 @@ function InitiativeRow({ initiative }: { initiative: LeadInitiative }) {
               <button
                 type="button"
                 onClick={() => setConfirmArchive(false)}
-                className={btnSecondary}
+                className={`min-h-11 ${btnSecondary}`}
               >
                 Cancel
               </button>
@@ -288,38 +296,36 @@ export default function LeadPage() {
     enabled: !!session,
   });
 
-  if (status === "loading" || listing.isPending) return <LoadingScreen />;
+  if (status === "loading" || listing.isPending) return <PageLoading />;
 
   if (listing.error) {
     const forbidden = listing.error.code === Code.PermissionDenied;
     return (
-      <div className={page}>
-        <h1 className={pageTitle}>
-          {forbidden
-            ? "This page is for project leaders"
-            : "Your projects did not load"}
-        </h1>
-        {forbidden ? (
-          <p className={pageDek}>
-            Pitch a project from the projects page. If it is approved, you lead
-            it and manage it here.
-          </p>
-        ) : (
-          <div className="mt-3 flex flex-wrap items-center gap-3">
+      <main className={page}>
+        <PageHeader
+          title="Projects you lead"
+          dek={
+            forbidden
+              ? "This page is for project leaders. Pitch a project from the club projects page. If it is approved, you lead it and manage it here."
+              : undefined
+          }
+        />
+        {!forbidden && (
+          <div className="flex flex-wrap items-center gap-3">
             <Alert>{errorMessage(listing.error)}</Alert>
             <button
               type="button"
               onClick={() => void listing.refetch()}
-              className={btnSecondary}
+              className={`min-h-11 ${btnSecondary}`}
             >
               Retry
             </button>
           </div>
         )}
-        <Link href="/initiatives" className={`${textLink} mt-6`}>
-          Browse projects instead
+        <Link href="/initiatives" className={`${textLink} mt-6 min-h-11`}>
+          Browse club projects instead
         </Link>
-      </div>
+      </main>
     );
   }
 
@@ -327,47 +333,36 @@ export default function LeadPage() {
   const waiting = initiatives.reduce((total, row) => total + row.pending, 0);
 
   return (
-    <div className={page}>
-      <Link
-        href="/initiatives"
-        className="text-[13px] text-[var(--text-subtle)] transition-colors hover:text-[var(--text-primary)]"
-      >
-        ← Club projects
-      </Link>
-
-      <header className="mt-6 flex flex-col justify-between gap-6 md:flex-row md:items-end">
-        <div>
-          <p className={kicker}>Projects you lead</p>
-          <h1 className={`${pageTitle} mt-2`}>
-            {waiting > 0
-              ? `${waiting} application${waiting === 1 ? "" : "s"} waiting on you`
-              : "Nothing waiting on you"}
-          </h1>
-          <p className={pageDek}>
-            Open a project to members, review who applies, and keep the team
-            list current.
-          </p>
-        </div>
-
-        {!creating && (
-          <button
-            type="button"
-            onClick={() => setCreating(true)}
-            className={`${btnPrimary} shrink-0 self-start md:self-auto`}
-          >
-            New project
-          </button>
-        )}
-      </header>
+    <main className={page}>
+      <PageHeader
+        title="Projects you lead"
+        kicker={
+          waiting > 0
+            ? `${waiting} application${waiting === 1 ? "" : "s"} waiting on you`
+            : undefined
+        }
+        dek="Open a project to members, review who applies, and keep the team list current."
+        actions={
+          !creating ? (
+            <button
+              type="button"
+              onClick={() => setCreating(true)}
+              className={`${btnPrimary} min-h-11`}
+            >
+              New project
+            </button>
+          ) : undefined
+        }
+      />
 
       {creating && (
-        <section className="mt-10 border-t border-[var(--border-subtle)] pt-6">
+        <section className="mb-10 border-t border-[var(--border-subtle)] pt-6">
           <InitiativeForm onDone={() => setCreating(false)} />
         </section>
       )}
 
       {initiatives.length > 0 ? (
-        <ul className="mt-10 border-t border-[var(--border-subtle)]">
+        <ul className="border-t border-[var(--border-subtle)]">
           {initiatives.map((initiative) => (
             <li
               key={initiative.id}
@@ -380,12 +375,12 @@ export default function LeadPage() {
       ) : (
         !creating && (
           <EmptyState
-            className="mt-10 max-w-xl border-t border-[var(--border-subtle)] pt-6"
+            className="max-w-xl border-t border-[var(--border-subtle)] pt-6"
             action={
               <button
                 type="button"
                 onClick={() => setCreating(true)}
-                className={textLink}
+                className={`min-h-11 ${textLink}`}
               >
                 Start a draft
               </button>
@@ -396,6 +391,6 @@ export default function LeadPage() {
           </EmptyState>
         )
       )}
-    </div>
+    </main>
   );
 }

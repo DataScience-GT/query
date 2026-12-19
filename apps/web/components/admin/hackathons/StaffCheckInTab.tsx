@@ -1,39 +1,40 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Info, QrCode } from "lucide-react";
+import { parsePass } from "@/components/admin/hackathons/points/pass";
+import { useDebounced } from "@/components/admin/hackathons/points/use-debounced";
+import { ShiftGate } from "@/components/admin/hackathons/ShiftGate";
+import { ScanButton } from "@/components/checkin-desk/ScanButton";
+import { QRScannerModal } from "@/components/portal/QRScannerModal";
+import { ScanResultModal } from "@/components/portal/ScanResultModal";
+import { errorText } from "@/lib/rpc/errors";
 import {
   READ_ONLY_TITLE,
   useIsAdmin,
   useReadOnly,
 } from "@/lib/use-portal-context";
+import { Code, ConnectError } from "@connectrpc/connect";
+import {
+  createConnectQueryKey,
+  useMutation,
+  useQuery,
+} from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
+import { Check, Info } from "lucide-react";
+
+import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
+import { VolunteerService } from "@query/contract/gen/query/v1/volunteer_pb";
+import { Alert } from "@query/ui/Alert";
 import {
   body,
   btnPrimary,
   itemTitle,
   meta,
   status,
-  tab,
-  tabList,
+  textLink,
 } from "@query/ui/classes";
-import { Alert } from "@query/ui/Alert";
 import { EmptyState } from "@query/ui/EmptyState";
 import { FormInput } from "@query/ui/FormInput";
-import { QRScannerModal } from "@/components/portal/QRScannerModal";
-import { ScanResultModal } from "@/components/portal/ScanResultModal";
-import { ShiftGate } from "@/components/admin/hackathons/ShiftGate";
-import { parsePass } from "@/components/admin/hackathons/points/pass";
-import { useDebounced } from "@/components/admin/hackathons/points/use-debounced";
-import {
-  useMutation,
-  useQuery,
-  createConnectQueryKey,
-} from "@connectrpc/connect-query";
-import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
-import { VolunteerService } from "@query/contract/gen/query/v1/volunteer_pb";
-import { useQueryClient } from "@tanstack/react-query";
-import { errorText } from "@/lib/rpc/errors";
-import { Code, ConnectError } from "@connectrpc/connect";
 
 // How long the strip for a scan stays up, and how long the same pass is
 // ignored after a read so one held in front of the camera is not read twice.
@@ -153,7 +154,9 @@ function StaffDesk({ hackathonId }: { hackathonId: string }) {
       const pass = parsePass(scannedData, hackathonId);
       if ("error" in pass) throw new Error(pass.error);
       if (pass.kind === "hacker") {
-        throw new Error("This is a hacker pass. Use the event scanner.");
+        throw new Error(
+          "This is a hacker pass. Check hackers in on the hacker desk.",
+        );
       }
 
       // The server refuses it too, but its message would only say "Admin
@@ -205,10 +208,10 @@ function StaffDesk({ hackathonId }: { hackathonId: string }) {
 
   return (
     <div className="w-full max-w-md">
-      <h2 className={itemTitle}>Staff check-in</h2>
+      <h2 className={itemTitle}>Judge and volunteer check-in</h2>
       <p className={`mt-1 ${meta}`}>
-        Judges and volunteers check in here when they arrive. Hackers check in
-        to events on the event scanner.
+        Judges and volunteers check in here when they arrive. Hackers have their
+        own desk.
         {!isAdmin && " An admin has to scan volunteers."}
       </p>
 
@@ -230,7 +233,7 @@ function StaffDesk({ hackathonId }: { hackathonId: string }) {
       {strip && (
         <div
           role="status"
-          className={`fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-[110] mx-auto flex max-w-md items-start gap-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] border-l-4 bg-[var(--bg-card)] px-4 py-3.5 shadow-[var(--shadow-xl)] ${
+          className={`fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-[110] mx-auto flex max-w-md items-start gap-3 rounded-[var(--radius-md)] border border-l-4 border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5 shadow-[var(--shadow-xl)] ${
             strip.repeat
               ? "border-l-[var(--warning)]"
               : "border-l-[var(--success)]"
@@ -250,7 +253,7 @@ function StaffDesk({ hackathonId }: { hackathonId: string }) {
             />
           )}
           <div className="min-w-0 flex-1">
-            <p className="line-clamp-2 break-words text-[17px] font-semibold leading-snug text-[var(--text-primary)]">
+            <p className="line-clamp-2 text-[17px] leading-snug font-semibold break-words text-[var(--text-primary)]">
               {strip.text}
             </p>
             {strip.badge && (
@@ -274,44 +277,24 @@ function StaffDesk({ hackathonId }: { hackathonId: string }) {
         />
       )}
 
-      <div
-        role="tablist"
-        aria-label="Staff check-in method"
-        className={`mt-5 ${tabList}`}
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === "scan"}
-          onClick={() => setMode("scan")}
-          className={`min-h-11 ${tab(mode === "scan")}`}
-        >
-          Scan pass
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === "search"}
-          onClick={() => setMode("search")}
-          className={`min-h-11 ${tab(mode === "search")}`}
-        >
-          Find by name
-        </button>
-      </div>
-
       {mode === "scan" ? (
-        <button
-          type="button"
-          onClick={() => setShowScanner(true)}
-          disabled={readOnly || showScanner}
-          title={readOnly ? READ_ONLY_TITLE : undefined}
-          className={`mt-4 w-full py-4 ${btnPrimary}`}
-        >
-          <QrCode className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-          <span>Scan pass</span>
-        </button>
+        <>
+          <ScanButton
+            label="Scan pass"
+            onClick={() => setShowScanner(true)}
+            blockedReason={readOnly ? READ_ONLY_TITLE : null}
+          />
+          {/* For a judge or volunteer without their pass on them. */}
+          <button
+            type="button"
+            onClick={() => setMode("search")}
+            className={`mt-2 min-h-11 ${textLink}`}
+          >
+            No pass? Find them by name
+          </button>
+        </>
       ) : (
-        <div className="mt-4">
+        <div className="mt-5">
           <NameSearch
             hackathonId={hackathonId}
             readOnly={readOnly}
@@ -328,6 +311,13 @@ function StaffDesk({ hackathonId }: { hackathonId: string }) {
               })
             }
           />
+          <button
+            type="button"
+            onClick={() => setMode("scan")}
+            className={`mt-3 min-h-11 ${textLink}`}
+          >
+            Scan a pass instead
+          </button>
         </div>
       )}
     </div>
@@ -399,9 +389,14 @@ function NameSearch({
         (outcome.ok ? (
           <p
             role="status"
-            className="text-[15px] leading-snug text-[var(--text-primary)]"
+            className="flex items-start gap-2 text-[15px] leading-snug text-[var(--text-primary)]"
           >
-            {outcome.text}
+            <Check
+              aria-hidden="true"
+              strokeWidth={1.75}
+              className="mt-0.5 h-5 w-5 shrink-0 text-[var(--success)]"
+            />
+            <span>{outcome.text}</span>
           </p>
         ) : (
           <Alert className="leading-snug">{outcome.text}</Alert>
@@ -475,7 +470,7 @@ function NameSearch({
                           ? setConfirmingId(person.id)
                           : void tap(target)
                       }
-                      className={`${rowClass} text-left transition-colors enabled:hover:bg-[var(--bg-secondary)] disabled:cursor-default focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent`}
+                      className={`${rowClass} focus-visible:outline-accent text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] enabled:hover:bg-[var(--bg-secondary)] disabled:cursor-default`}
                     >
                       <PersonLabel
                         name={person.name}

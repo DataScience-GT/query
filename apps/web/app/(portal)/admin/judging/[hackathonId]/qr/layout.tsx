@@ -1,4 +1,4 @@
-export const metadata = { title: "Judging room QR codes" };
+export const metadata = { title: "Judging QR" };
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return children;

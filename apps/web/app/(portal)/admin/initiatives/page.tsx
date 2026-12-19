@@ -1,9 +1,11 @@
-import { InitiativeService } from "@query/contract/gen/query/v1/initiative_pb";
 import { PrefetchedPage } from "@/components/portal/PrefetchedPage";
 import { prefetch } from "@/lib/rpc/server";
+
+import { InitiativeService } from "@query/contract/gen/query/v1/initiative_pb";
+
 import AdminInitiativesPage from "./AdminInitiativesPage";
 
-export const metadata = { title: "Project leaders" };
+export const metadata = { title: "Club projects" };
 
 export default function Page() {
   return (

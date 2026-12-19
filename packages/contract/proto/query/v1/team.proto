@@ -278,6 +278,8 @@ message TeamServiceUser {
   string id = 1;
   optional string name = 2;
   optional string image = 3;
+  // Set on the roster of the caller's own team only.
+  optional string school = 4;
 }
 
 // A seat on a team. It carries neither the registration status nor the

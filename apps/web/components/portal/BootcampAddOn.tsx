@@ -76,7 +76,7 @@ export function BootcampAddOn({ term }: { term: string }) {
         type="button"
         disabled={createIntent.isPending}
         onClick={() => createIntent.mutate({ bootcamp: true })}
-        className={`${btnPrimary} mt-6`}
+        className={`${btnPrimary} mt-6 min-h-11`}
       >
         {createIntent.isPending
           ? "Starting…"

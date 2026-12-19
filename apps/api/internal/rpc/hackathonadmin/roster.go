@@ -235,6 +235,7 @@ func attendee(r dbq.RosterPageRow) *queryv1.HackathonAdminServiceAttendee {
 		RamadanRoleOptIn:         p.RamadanRoleOptIn,
 		User:                     &queryv1.HackathonAdminServiceAccount{Id: p.UserID, Name: r.AccountName, Email: r.AccountEmail, Image: r.AccountImage},
 		HasStoredResume:          r.HasStoredResume,
+		TeamName:                 deref(r.TeamName),
 	}
 }
 
@@ -286,4 +287,12 @@ func exportRow(r dbq.RosterExportRow) *queryv1.HackathonAdminServiceExportRow {
 		row.Team = &queryv1.HackathonAdminServiceExportTeam{Id: *r.TeamID, Name: *r.TeamName}
 	}
 	return row
+}
+
+// deref is s, or "" when it is nil.
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }

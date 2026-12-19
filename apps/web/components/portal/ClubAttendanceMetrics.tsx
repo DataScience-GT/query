@@ -1,31 +1,44 @@
 "use client";
 
-import { venueFormat } from "@/lib/venue-time";
-import { toDate } from "@/lib/rpc/time";
 import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { useTheme } from "next-themes";
-import { Download } from "lucide-react";
-import { csvCell } from "@/lib/csv";
+import Link from "next/link";
 import { downloadBlob } from "@/components/admin/download-blob";
-import { StatTile, StatTileSkeleton } from "@query/ui/StatTile";
+import { csvCell } from "@/lib/csv";
+import { toDate } from "@/lib/rpc/time";
+import { venueDate, venueFormat } from "@/lib/venue-time";
+import { useQuery } from "@connectrpc/connect-query";
+import { Download } from "lucide-react";
+import { useTheme } from "next-themes";
+
+import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
 import {
-  body,
   btnSecondary,
   chip,
   input,
+  itemTitle,
   meta,
-  sectionTitle,
   status,
+  table,
+  tableRow,
+  tableWrap,
+  td,
   textLink,
+  th,
 } from "@query/ui/classes";
-import { useQuery } from "@connectrpc/connect-query";
-import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
+import { EmptyState } from "@query/ui/EmptyState";
+import { StatTile, StatTileSkeleton } from "@query/ui/StatTile";
 
-const Bar = dynamic(() => import("react-chartjs-2").then((m) => m.Bar), {
-  ssr: false,
-  loading: () => <Skeleton className="h-full w-full" />,
-});
+// chart.js registers the pieces it draws with when the chart first loads.
+const Bar = dynamic(
+  async () => {
+    const { Chart, BarElement, CategoryScale, LinearScale, Tooltip } =
+      await import("chart.js");
+    Chart.register(BarElement, CategoryScale, LinearScale, Tooltip);
+    return (await import("react-chartjs-2")).Bar;
+  },
+  { ssr: false, loading: () => <Skeleton className="h-full w-full" /> },
+);
 
 type Range = "term" | "90d" | "all";
 type SortKey = "count" | "last";
@@ -35,11 +48,6 @@ const RANGES: { value: Range; label: string }[] = [
   { value: "90d", label: "Last 90 days" },
   { value: "all", label: "All time" },
 ];
-
-const th = "px-4 py-2.5 text-[13px] font-medium text-[var(--text-subtle)]";
-const td = "px-4 py-2.5";
-const row =
-  "border-b border-[var(--border-subtle)] transition-colors last:border-b-0 hover:bg-[var(--bg-secondary)]";
 
 function Skeleton({ className }: { className: string }) {
   return (
@@ -77,32 +85,23 @@ function readTokens(element: HTMLElement): ChartTokens {
 
 const shortDate = (date: Date) =>
   venueFormat(date, { month: "short", day: "numeric" });
-const longDate = (date: Date) =>
-  venueFormat(date, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
 
 /**
  * Club meeting attendance: who came, to what, and how often. Club events
  * only; hackathon check-ins are a separate system and are not counted here.
+ * A row's event title opens that event on the Club events page.
  */
 export function ClubAttendanceMetrics({
-  onOpenEvent,
-  onScan,
+  compact = false,
 }: {
-  /** A row in the events table was picked. */
-  onOpenEvent: (event: { id: string; title: string }) => void;
-  /** The empty state's way to start recording attendance. */
-  onScan: () => void;
+  /** A phone: fewer labels on the chart's axis. */
+  compact?: boolean;
 }) {
   const { resolvedTheme } = useTheme();
   const containerRef = useRef<HTMLDivElement>(null);
   const [range, setRange] = useState<Range>("term");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<SortKey>("count");
-  const [chartsReady, setChartsReady] = useState(false);
   const [tokens, setTokens] = useState<ChartTokens | null>(null);
 
   const metrics = useQuery(
@@ -111,15 +110,6 @@ export function ClubAttendanceMetrics({
     // Matched to the server's cache entry.
     { refetchInterval: 60000 },
   );
-
-  useEffect(() => {
-    import("chart.js").then(
-      ({ Chart, BarElement, CategoryScale, LinearScale, Tooltip }) => {
-        Chart.register(BarElement, CategoryScale, LinearScale, Tooltip);
-        setChartsReady(true);
-      },
-    );
-  }, []);
 
   // next-themes swaps the class on <html> in its own effect, so the tokens are
   // read a frame later when the new theme is live.
@@ -166,7 +156,14 @@ export function ClubAttendanceMetrics({
         x: {
           grid: { display: false },
           border: { color: tokens.grid },
-          ticks: { color: tokens.subtle, font },
+          // Flat labels that skip a tick rather than rotate into each other.
+          ticks: {
+            color: tokens.subtle,
+            font,
+            maxRotation: 0,
+            autoSkip: true,
+            maxTicksLimit: compact ? 5 : 12,
+          },
         },
         y: {
           beginAtZero: true,
@@ -176,7 +173,7 @@ export function ClubAttendanceMetrics({
         },
       },
     };
-  }, [tokens, chronological]);
+  }, [tokens, chronological, compact]);
 
   const people = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -218,7 +215,7 @@ export function ClubAttendanceMetrics({
 
   const summary = data?.summary;
   const loading = metrics.isPending;
-  const ready = chartsReady && !!tokens && !!data;
+  const ready = !!tokens && !!data;
 
   const chartData = {
     labels: chronological.map((e) =>
@@ -269,42 +266,50 @@ export function ClubAttendanceMetrics({
             type="button"
             aria-pressed={range === r.value}
             onClick={() => setRange(r.value)}
-            className={chip(range === r.value)}
+            className={`${chip(range === r.value)} min-h-11 md:min-h-9`}
           >
             {r.label}
           </button>
         ))}
         {data?.from && (
-          <span className={`ml-1 ${meta}`}>
-            Since {longDate(toDate(data.from))}
-          </span>
+          <span className={`ml-1 ${meta}`}>Since {venueDate(data.from)}</span>
         )}
       </div>
 
       {metrics.isError ? (
-        <div className="mt-8 border-t border-[var(--border-subtle)] pt-6">
-          <p className={body}>Attendance could not be loaded.</p>
-          <button
-            type="button"
-            onClick={() => metrics.refetch()}
-            className={`${textLink} mt-3`}
-          >
-            Try again
-          </button>
-        </div>
-      ) : !loading && summary?.eventsHeld === 0 ? (
-        <div className="mt-8 border-t border-[var(--border-subtle)] pt-6">
-          <p className={body}>No club events were held in this range.</p>
-          {range !== "all" && (
+        <EmptyState
+          title="Attendance could not be loaded"
+          className="mt-8"
+          action={
             <button
               type="button"
-              onClick={() => setRange("all")}
-              className={`${textLink} mt-3`}
+              onClick={() => metrics.refetch()}
+              className={`${btnSecondary} min-h-11`}
             >
-              Show all time
+              Try again
             </button>
-          )}
-        </div>
+          }
+        >
+          Check your connection and try again.
+        </EmptyState>
+      ) : !loading && summary?.eventsHeld === 0 ? (
+        <EmptyState
+          title="No club events were held in this range"
+          className="mt-8"
+          action={
+            range !== "all" ? (
+              <button
+                type="button"
+                onClick={() => setRange("all")}
+                className={`${btnSecondary} min-h-11`}
+              >
+                Show all time
+              </button>
+            ) : undefined
+          }
+        >
+          Attendance fills in once a club event has check-ins.
+        </EmptyState>
       ) : (
         <>
           <dl className="mt-8 grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-5">
@@ -312,9 +317,17 @@ export function ClubAttendanceMetrics({
               [1, 2, 3, 4, 5].map((i) => <StatTileSkeleton key={i} dense />)
             ) : (
               <>
-                <StatTile dense title="Events held" value={summary.eventsHeld} />
+                <StatTile
+                  dense
+                  title="Events held"
+                  value={summary.eventsHeld}
+                />
                 <StatTile dense title="Check-ins" value={summary.checkIns} />
-                <StatTile dense title="Unique attendees" value={summary.uniqueAttendees} />
+                <StatTile
+                  dense
+                  title="Unique attendees"
+                  value={summary.uniqueAttendees}
+                />
                 <StatTile
                   dense
                   title="Average per event"
@@ -339,9 +352,14 @@ export function ClubAttendanceMetrics({
           </dl>
 
           {/* Per event */}
-          <section className="mt-12 border-t border-[var(--border-subtle)] pt-6">
-            <h2 className={sectionTitle}>Attendance per event</h2>
-            <div className="mt-6 h-64">
+          <section
+            aria-labelledby="per-event-heading"
+            className="mt-12 border-t border-[var(--border-subtle)] pt-6"
+          >
+            <h3 id="per-event-heading" className={itemTitle}>
+              Attendance per event
+            </h3>
+            <div className="relative mt-6 h-64 w-full min-w-0">
               {ready ? (
                 <Bar
                   data={chartData}
@@ -353,15 +371,15 @@ export function ClubAttendanceMetrics({
               )}
             </div>
 
-            <div className="mt-8 overflow-x-auto border-y border-[var(--border-subtle)]">
-              <table className="w-full min-w-[640px] border-collapse text-left text-[15px]">
+            <div className={`${tableWrap} mt-8`}>
+              <table className={`${table} min-w-[640px]`}>
                 <caption className="sr-only">
                   Club events in this range, newest first. Pick one to see its
                   attendance.
                 </caption>
-                <thead>
-                  <tr className="border-b border-[var(--border-subtle)]">
-                    <th scope="col" className={`${th} pl-0`}>
+                <thead className="border-b border-[var(--border-subtle)]">
+                  <tr>
+                    <th scope="col" className={th}>
                       Event
                     </th>
                     <th scope="col" className={th}>
@@ -373,7 +391,7 @@ export function ClubAttendanceMetrics({
                     <th scope="col" className={`${th} text-right`}>
                       Check-ins
                     </th>
-                    <th scope="col" className={`${th} pr-0 text-right`}>
+                    <th scope="col" className={`${th} text-right`}>
                       Of capacity
                     </th>
                   </tr>
@@ -381,45 +399,40 @@ export function ClubAttendanceMetrics({
                 <tbody>
                   {loading
                     ? [1, 2, 3].map((i) => (
-                        <tr key={i} className={row} aria-hidden>
-                          <td className={`${td} pl-0`} colSpan={5}>
+                        <tr key={i} className={tableRow} aria-hidden>
+                          <td className={td} colSpan={5}>
                             <Skeleton className="h-5 w-full" />
                           </td>
                         </tr>
                       ))
                     : data?.events.map((event) => (
-                        <tr key={event.id} className={row}>
+                        <tr key={event.id} className={tableRow}>
                           <th
                             scope="row"
-                            className={`${td} pl-0 text-left font-normal`}
+                            className={`${td} text-left font-normal`}
                           >
-                            <button
-                              type="button"
-                              onClick={() =>
-                                onOpenEvent({ id: event.id, title: event.title })
-                              }
-                              className="text-left font-semibold text-[var(--text-primary)] underline decoration-transparent decoration-2 underline-offset-[5px] transition-colors hover:decoration-accent"
+                            <Link
+                              href={`/admin?event=${event.id}`}
+                              className="hover:decoration-accent font-semibold text-[var(--text-primary)] underline decoration-transparent decoration-2 underline-offset-[5px] transition-colors"
                             >
                               {event.title}
-                            </button>
+                            </Link>
                           </th>
                           <td
-                            className={`${td} whitespace-nowrap tabular-nums text-[var(--text-muted)]`}
+                            className={`${td} whitespace-nowrap text-[var(--text-muted)] tabular-nums`}
                           >
-                            {event.eventDate
-                              ? longDate(toDate(event.eventDate))
-                              : "—"}
+                            {event.eventDate ? venueDate(event.eventDate) : "—"}
                           </td>
                           <td className={`${td} text-[var(--text-muted)]`}>
                             {event.location || "—"}
                           </td>
                           <td
-                            className={`${td} text-right tabular-nums text-[var(--text-primary)]`}
+                            className={`${td} text-right text-[var(--text-primary)] tabular-nums`}
                           >
                             {event.checkIns}
                           </td>
                           <td
-                            className={`${td} pr-0 text-right tabular-nums text-[var(--text-muted)]`}
+                            className={`${td} text-right text-[var(--text-muted)] tabular-nums`}
                           >
                             {event.maxCheckIns
                               ? `${Math.round((event.checkIns / event.maxCheckIns) * 100)}%`
@@ -433,14 +446,19 @@ export function ClubAttendanceMetrics({
           </section>
 
           {/* People */}
-          <section className="mt-12 border-t border-[var(--border-subtle)] pt-6">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <h2 className={sectionTitle}>People</h2>
+          <section
+            aria-labelledby="people-heading"
+            className="mt-12 border-t border-[var(--border-subtle)] pt-6"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <h3 id="people-heading" className={itemTitle}>
+                People
+              </h3>
               <button
                 type="button"
                 onClick={handleExport}
                 disabled={people.length === 0}
-                className={btnSecondary}
+                className={`${btnSecondary} min-h-11 md:min-h-10`}
               >
                 <Download
                   aria-hidden="true"
@@ -466,38 +484,42 @@ export function ClubAttendanceMetrics({
             </div>
 
             {!loading && (data?.people.length ?? 0) === 0 ? (
-              <div className="mt-6">
-                <p className={body}>
-                  Nobody has checked in to a club event in this range.
-                </p>
-                <button
-                  type="button"
-                  onClick={onScan}
-                  className={`${textLink} mt-3`}
-                >
-                  Scan passes
-                </button>
-              </div>
+              <EmptyState
+                title="No check-ins in this range"
+                className="mt-6"
+                action={
+                  <Link href="/scan/club" className={textLink}>
+                    Open the club door scanner
+                  </Link>
+                }
+              >
+                People appear here once they check in to a club event.
+              </EmptyState>
             ) : !loading && people.length === 0 ? (
-              <div className="mt-6">
-                <p className={body}>Nobody matches that search.</p>
-                <button
-                  type="button"
-                  onClick={() => setSearch("")}
-                  className={`${textLink} mt-3`}
-                >
-                  Clear search
-                </button>
-              </div>
+              <EmptyState
+                title="Nobody matches that search"
+                className="mt-6"
+                action={
+                  <button
+                    type="button"
+                    onClick={() => setSearch("")}
+                    className={`${btnSecondary} min-h-11`}
+                  >
+                    Clear search
+                  </button>
+                }
+              >
+                Try part of a name or an email address.
+              </EmptyState>
             ) : (
-              <div className="mt-6 overflow-x-auto border-y border-[var(--border-subtle)]">
-                <table className="w-full min-w-[720px] border-collapse text-left text-[15px]">
+              <div className={`${tableWrap} mt-6`}>
+                <table className={`${table} min-w-[720px]`}>
                   <caption className="sr-only">
                     Everyone who checked in to a club event in this range.
                   </caption>
-                  <thead>
-                    <tr className="border-b border-[var(--border-subtle)]">
-                      <th scope="col" className={`${th} pl-0`}>
+                  <thead className="border-b border-[var(--border-subtle)]">
+                    <tr>
+                      <th scope="col" className={th}>
                         Name
                       </th>
                       <th scope="col" className={th}>
@@ -513,17 +535,17 @@ export function ClubAttendanceMetrics({
                   <tbody>
                     {loading
                       ? [1, 2, 3, 4].map((i) => (
-                          <tr key={i} className={row} aria-hidden>
-                            <td className={`${td} pl-0`} colSpan={5}>
+                          <tr key={i} className={tableRow} aria-hidden>
+                            <td className={td} colSpan={5}>
                               <Skeleton className="h-5 w-full" />
                             </td>
                           </tr>
                         ))
                       : people.map((person) => (
-                          <tr key={person.userId} className={row}>
+                          <tr key={person.userId} className={tableRow}>
                             <th
                               scope="row"
-                              className={`${td} pl-0 text-left font-semibold text-[var(--text-primary)]`}
+                              className={`${td} text-left font-semibold text-[var(--text-primary)]`}
                             >
                               {person.name}
                             </th>
@@ -540,15 +562,15 @@ export function ClubAttendanceMetrics({
                               </span>
                             </td>
                             <td
-                              className={`${td} text-right tabular-nums text-[var(--text-primary)]`}
+                              className={`${td} text-right text-[var(--text-primary)] tabular-nums`}
                             >
                               {person.eventsAttended}
                             </td>
                             <td
-                              className={`${td} pr-0 text-right whitespace-nowrap tabular-nums text-[var(--text-muted)]`}
+                              className={`${td} text-right whitespace-nowrap text-[var(--text-muted)] tabular-nums`}
                             >
                               {person.lastAttended
-                                ? longDate(toDate(person.lastAttended))
+                                ? venueDate(person.lastAttended)
                                 : "—"}
                             </td>
                           </tr>

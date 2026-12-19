@@ -1,6 +1,7 @@
 import type { DateLike } from "@/lib/rpc/time";
-import { status as statusClass } from "@query/ui/classes";
+
 import type { Tone } from "@query/ui/classes";
+import { status as statusClass } from "@query/ui/classes";
 
 type ApplicationStatus = "pending" | "accepted" | "rejected" | "withdrawn";
 type InitiativeStatus = "proposed" | "declined" | "draft" | "open" | "closed";
@@ -58,23 +59,21 @@ export function ApplicationChip({
 /** Archived is a timestamp, not a status, but it outranks the other three. */
 type InitiativeState = InitiativeStatus | "archived";
 
-const initiativeTones: Record<
-  InitiativeState,
-  { label: string; tone: Tone }
-> = {
-  proposed: {
-    label: "Waiting on review",
-    tone: "warning",
-  },
-  declined: { label: "Not approved", tone: "neutral" },
-  draft: { label: "Draft", tone: "neutral" },
-  open: {
-    label: "Taking applications",
-    tone: "accent",
-  },
-  closed: { label: "Applications closed", tone: "neutral" },
-  archived: { label: "Archived", tone: "neutral" },
-};
+const initiativeTones: Record<InitiativeState, { label: string; tone: Tone }> =
+  {
+    proposed: {
+      label: "Waiting on review",
+      tone: "warning",
+    },
+    declined: { label: "Not approved", tone: "neutral" },
+    draft: { label: "Draft", tone: "neutral" },
+    open: {
+      label: "Taking applications",
+      tone: "accent",
+    },
+    closed: { label: "Applications closed", tone: "neutral" },
+    archived: { label: "Archived", tone: "neutral" },
+  };
 
 const isInitiativeState = (state: string): state is InitiativeState =>
   state in initiativeTones;
@@ -94,9 +93,20 @@ export function InitiativeChip({ state }: { state: string }) {
   );
 }
 
-/** A null cap is uncapped, not zero — "4 of 0" reads as nobody can join. */
+/**
+ * A null cap is uncapped, not zero: "4 of 0 seats" reads as nobody can join. The
+ * count stays, so leads and members can still see how big the team is.
+ */
 export function seatLabel(accepted: number, maxMembers?: number | null) {
   return maxMembers == null
-    ? `${accepted} on the team`
-    : `${accepted} of ${maxMembers} spots taken`;
+    ? `${accepted} on the team · no cap`
+    : `${accepted} of ${maxMembers} ${maxMembers === 1 ? "seat" : "seats"}`;
+}
+
+/**
+ * Who runs it. Every project has a leader row, so a missing name means the
+ * name is not available, not that nobody leads it.
+ */
+export function leaderLabel(leaderName?: string | null) {
+  return `Led by ${leaderName || "a project leader"}`;
 }

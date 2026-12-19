@@ -157,14 +157,14 @@ function CheckoutForm({
           type="button"
           onClick={onCancel}
           disabled={processing}
-          className={`flex-1 ${btnSecondary}`}
+          className={`min-h-11 flex-1 ${btnSecondary}`}
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={!stripe || processing}
-          className={`flex-[2] ${btnPrimary}`}
+          className={`min-h-11 flex-[2] ${btnPrimary}`}
         >
           {processing ? (
             <>
@@ -376,7 +376,7 @@ export function StripePaymentModal({
               }
             }}
             disabled={processing}
-            className={`w-full ${btnPrimary}`}
+            className={`min-h-11 w-full ${btnPrimary}`}
           >
             {processing ? "Recording…" : "Simulate successful payment"}
           </button>

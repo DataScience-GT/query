@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
+import type * as ConnectQuery from "@connectrpc/connect-query";
+import type * as ReactQuery from "@tanstack/react-query";
 import * as React from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 
 import { DiscordCard, linkedRolesHint, requiredLine } from "../DiscordCard";
-import type * as ConnectQuery from "@connectrpc/connect-query";
-import type * as ReactQuery from "@tanstack/react-query";
 
 Object.assign(globalThis, { React, IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -42,7 +42,9 @@ function answer(over: Record<string, unknown> = {}) {
   };
 }
 
-function render(props: { bloom?: boolean; hackathonId?: string } = {}) {
+function render(
+  props: { bloom?: boolean; hackathonId?: string; secondary?: boolean } = {},
+) {
   const container = document.createElement("div");
   const root = createRoot(container);
   act(() => root.render(<DiscordCard hackathonId="h1" {...props} />));
@@ -55,13 +57,18 @@ const joinLink = (view: HTMLElement) =>
   );
 
 describe("DiscordCard bloom", () => {
-  it("draws the flower beside the name on a Hacklytics edition", () => {
+  it("leaves the bloom to the page header on a Hacklytics edition", () => {
     answer({ enabled: false });
     const view = render({ bloom: true });
-    expect(view.textContent).toContain("Your bloom: Lily");
-    expect(view.querySelector("img")?.getAttribute("src")).toMatch(
-      /^data:image\/svg\+xml,/,
-    );
+    expect(view.textContent).not.toContain("Your bloom");
+    expect(view.querySelector("img")).toBeNull();
+  });
+
+  it("does not repeat the bloom beside a linked username either", () => {
+    answer({ linked: true, username: "ada" });
+    const view = render({ bloom: true });
+    expect(view.textContent).toContain("Linked as @ada");
+    expect(view.textContent).not.toContain("Bloom: Lily");
   });
 
   it("keeps any other hackathon to the plain text", () => {
@@ -83,11 +90,11 @@ describe("DiscordCard roles", () => {
     );
   });
 
-  it("offers an accepted hacker the invite and their flower with no confirmation step", () => {
+  it("offers an accepted hacker the invite and their flower role with no confirmation step", () => {
     answer();
     const view = render({ bloom: true });
     expect(view.textContent).not.toContain("Confirm you're coming");
-    expect(view.textContent).toContain("Your bloom: Lily");
+    expect(view.textContent).not.toContain("Your bloom");
     expect(view.textContent).toContain("to get your flower role.");
     expect(joinLink(view)).toBeDefined();
   });
@@ -164,14 +171,41 @@ describe("DiscordCard copy", () => {
   });
 
   it("names the roles to claim", () => {
-    expect(linkedRolesHint({ hacker: true, judge: false, volunteer: false })).toContain(
-      "get your flower role.",
-    );
-    expect(linkedRolesHint({ hacker: true, judge: true, volunteer: false })).toContain(
-      "flower role and judge role.",
-    );
-    expect(linkedRolesHint({ hacker: true, judge: true, volunteer: true })).toContain(
-      "flower role, judge role and volunteer role.",
-    );
+    expect(
+      linkedRolesHint({ hacker: true, judge: false, volunteer: false }),
+    ).toContain("get your flower role.");
+    expect(
+      linkedRolesHint({ hacker: true, judge: true, volunteer: false }),
+    ).toContain("flower role and judge role.");
+    expect(
+      linkedRolesHint({ hacker: true, judge: true, volunteer: true }),
+    ).toContain("flower role, judge role and volunteer role.");
+  });
+});
+
+describe("DiscordCard with nothing to show", () => {
+  it("renders no box when Discord is off and there is no bloom to name", () => {
+    answer({ enabled: false, foodGroup: undefined });
+    const view = render();
+    expect(view.innerHTML).toBe("");
+  });
+
+  it("renders no box on a Hacklytics edition whose header already shows the bloom", () => {
+    answer({ enabled: false });
+    const view = render({ bloom: true });
+    expect(view.innerHTML).toBe("");
+  });
+});
+
+describe("DiscordCard join button", () => {
+  it("is the filled button by default", () => {
+    answer();
+    expect(joinLink(render())?.className).toContain("bg-accent");
+  });
+
+  it("is not filled when the page already has its one primary", () => {
+    answer();
+    const view = render({ secondary: true });
+    expect(joinLink(view)?.className).not.toContain("bg-accent");
   });
 });

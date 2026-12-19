@@ -1,10 +1,24 @@
 "use client";
 
 import React from "react";
-import { venueFormat } from "@/lib/venue-time";
+import {
+  deadlineNote,
+  localTimeZone,
+  toInputDate,
+} from "@/components/admin/hackathons/constants";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import {
+  createConnectQueryKey,
+  useMutation,
+  useQuery,
+} from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
+
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
 import { Alert } from "@query/ui/Alert";
-import { useEmailLimitDialog } from "@query/ui/EmailLimitDialog";
 import {
   body,
   btnDanger,
@@ -12,40 +26,15 @@ import {
   btnSecondary,
   fieldLabel,
   input,
-  label,
+  itemTitle,
   meta,
-  sectionTitle,
-  status as statusClass,
 } from "@query/ui/classes";
-import {
-  localTimeZone,
-  STATUS_PILL,
-  toInputDate,
-} from "@/components/admin/hackathons/constants";
-import {
-  useQuery,
-  useMutation,
-  createConnectQueryKey,
-} from "@connectrpc/connect-query";
-import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
-import { useQueryClient } from "@tanstack/react-query";
-import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { errorText } from "@/lib/rpc/errors";
-import { toDate } from "@/lib/rpc/time";
-
-// What toLocaleString() prints for en-US, on the venue's clock so the server
-// and the browser agree on it.
-const DEADLINE_FORMAT = {
-  year: "numeric",
-  month: "numeric",
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-  second: "2-digit",
-} as const;
+import { useEmailLimitDialog } from "@query/ui/EmailLimitDialog";
 
 /**
- * Registration status + deadline controls for one hackathon.
+ * Registration deadline and open/close controls for one hackathon. The
+ * edition's status is in the page header; this says only what the deadline
+ * means for sign-ups, once.
  * Extracted from AttendeesTab; owns its own mutation so the parent stays lean.
  */
 export function RegistrationControls({
@@ -156,35 +145,19 @@ export function RegistrationControls({
     },
   );
 
-  const pill = STATUS_PILL[editionStatus] ?? STATUS_PILL.draft;
+  const note = deadlineNote(
+    regDeadline,
+    // oxlint-disable-next-line react/purity
+    new Date(),
+    registrationOpen,
+  );
 
   return (
     <section>
       {emailLimit.dialog}
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-6">
-        <div>
-          <h2 className={sectionTitle}>Registration</h2>
-          <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-3">
-            <div>
-              <dt className={label}>Status</dt>
-              <dd className="mt-1">
-                <span className={statusClass(pill.tone)}>{pill.label}</span>
-              </dd>
-            </div>
-            <div className="sm:border-l sm:border-[var(--border-subtle)] sm:pl-8">
-              <dt className={label}>Deadline</dt>
-              <dd
-                className={`mt-1 text-[15px] tabular-nums ${deadlinePassed ? "text-[var(--danger)]" : "text-[var(--text-primary)]"}`}
-              >
-                {regDeadline
-                  ? venueFormat(regDeadline, DEADLINE_FORMAT)
-                  : "No deadline set"}
-                {deadlinePassed ? " (passed)" : ""}
-              </dd>
-            </div>
-          </dl>
-        </div>
-        <div className="flex items-end gap-3 flex-wrap">
+      <h2 className={itemTitle}>Registration</h2>
+      <div className="mt-4 flex flex-col gap-4">
+        <div className="flex flex-wrap items-end gap-3">
           <div>
             <label
               htmlFor={`reg-deadline-${hackathonId}`}
@@ -334,6 +307,7 @@ export function RegistrationControls({
               </button>
             ))}
         </div>
+        <p className={meta}>{note}</p>
       </div>
 
       {(updateHackathon.isError || saveDeadline.isError) && (
@@ -345,7 +319,7 @@ export function RegistrationControls({
       )}
 
       {editionStatus === "announced" && (
-        <div className="mt-6 pt-5 border-t border-[var(--border-subtle)]">
+        <div className="mt-6 border-t border-[var(--border-subtle)] pt-5">
           <p className="text-[15px] font-semibold text-[var(--text-primary)]">
             Interest list for this edition
           </p>
@@ -354,13 +328,13 @@ export function RegistrationControls({
               ? "Checking this edition's list…"
               : interestCount === 0
                 ? "Nobody has joined yet. The public form writes to this hackathon."
-                : `${interestCount} ${interestCount === 1 ? "person is" : "people are"} on this edition's list. Applications stay empty until you open registration. The Email tab has the roster.`}
+                : `${interestCount} ${interestCount === 1 ? "person is" : "people are"} on this edition's list. Applications stay empty until you open registration. The Announcements tab has the roster.`}
           </p>
         </div>
       )}
 
       {registrationOpen && (interestStatus.data?.total ?? 0) > 0 && (
-        <div className="mt-6 pt-5 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="mt-6 flex flex-col justify-between gap-4 border-t border-[var(--border-subtle)] pt-5 sm:flex-row sm:items-center">
           <div>
             <p className="text-[15px] font-semibold text-[var(--text-primary)]">
               Interest list

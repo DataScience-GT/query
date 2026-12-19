@@ -1,14 +1,26 @@
 "use client";
 
-import { VENUE_TZ } from "@query/core";
-import { venueDayNumber } from "@/lib/venue-time";
-import React from "react";
-import Link from "next/link";
-import { QRCodeSVG } from "qrcode.react";
-import { Lock } from "lucide-react";
-import { Skeleton } from "@query/ui/Skeleton";
-import { BloomPass } from "@/components/hackathon/BloomPass";
 import type { PassBloom } from "@/components/hackathon/BloomPass";
+import type { DateLike } from "@/lib/rpc/time";
+import React from "react";
+import { BloomPass } from "@/components/hackathon/BloomPass";
+import { checkInQrValue } from "@/components/hackathon/PassPreview";
+import {
+  pointsLabel,
+  venueDayTime,
+  venueTime,
+} from "@/components/hackathon/points/format";
+import { QRFrame } from "@/components/portal/page/QRFrame";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
+import { venueDayNumber } from "@/lib/venue-time";
+import { useQuery } from "@connectrpc/connect-query";
+import { Lock } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
+
+import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
+import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
+import { VENUE_TZ } from "@query/core";
 import {
   body,
   btnSecondary,
@@ -16,19 +28,8 @@ import {
   meta,
   object,
   sectionTitle,
-  textLink,
 } from "@query/ui/classes";
-import {
-  pointsLabel,
-  venueDayTime,
-  venueTime,
-} from "@/components/hackathon/points/format";
-import { useQuery } from "@connectrpc/connect-query";
-import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
-import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
-import { errorText } from "@/lib/rpc/errors";
-import { toDate } from "@/lib/rpc/time";
-import type { DateLike } from "@/lib/rpc/time";
+import { Skeleton } from "@query/ui/Skeleton";
 
 // The event runs in Atlanta; pinning the zone keeps every viewer, and the
 // server render, on the venue's clock rather than the browser's.
@@ -70,14 +71,12 @@ export function ScheduleTab({
   isRegistered,
   startDate,
   endDate,
-  pointsTabShown,
   bloom,
 }: {
   hackathonId: string;
   isRegistered: boolean;
   startDate: DateLike;
   endDate: DateLike;
-  pointsTabShown: boolean;
   /** A Hacklytics hacker's own flower: it themes the pass. */
   bloom?: PassBloom | null;
 }) {
@@ -125,13 +124,7 @@ export function ScheduleTab({
     myRecord?.registrationStatus === "checked_in";
 
   const qrData =
-    myRecord && isAccepted
-      ? JSON.stringify({
-          type: "CHECK_IN",
-          hackathonId,
-          participantId: myRecord.id,
-        })
-      : null;
+    myRecord && isAccepted ? checkInQrValue(hackathonId, myRecord.id) : null;
 
   const passPlaceholder = !isRegistered
     ? "Register to get a pass"
@@ -173,8 +166,8 @@ export function ScheduleTab({
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-10 lg:gap-12">
-      <div className="lg:col-span-1 space-y-8">
+    <div className="grid grid-cols-1 gap-10 lg:grid-cols-3 lg:gap-12">
+      <div className="space-y-8 lg:col-span-1">
         <section className={`${object} p-6`}>
           <h3 className={itemTitle}>Your check-in pass</h3>
           <p className={`mt-1 ${meta}`}>
@@ -186,14 +179,11 @@ export function ScheduleTab({
           {isRegistered && recordLoading ? (
             // Same box as the QR, so the pass does not flash "Waiting on
             // review" before the record arrives.
-            <Skeleton
-              className="mx-auto mt-5 aspect-square w-full max-w-[272px] rounded-[var(--radius-sm)]"
-            />
+            <Skeleton className="mx-auto mt-5 aspect-square w-full max-w-[272px] rounded-[var(--radius-sm)]" />
           ) : isRegistered && qrData && bloom ? (
             <BloomPass value={qrData} bloom={bloom} />
           ) : isRegistered && qrData ? (
-            /* literal white: must match the QR bgColor below in both themes */
-            <div className="mx-auto mt-5 w-full max-w-[272px] p-4 bg-[#ffffff] rounded-[var(--radius-sm)]">
+            <QRFrame fit={false} className="mx-auto mt-5 max-w-[272px]">
               <QRCodeSVG
                 value={qrData}
                 size={240}
@@ -202,7 +192,7 @@ export function ScheduleTab({
                 bgColor="#ffffff"
                 className="block h-auto w-full"
               />
-            </div>
+            </QRFrame>
           ) : (
             <p className={`mt-5 flex items-start gap-2 ${body}`}>
               <Lock
@@ -218,18 +208,6 @@ export function ScheduleTab({
           {isRegistered && qrData && (
             <p className={`mt-5 ${meta}`}>
               It never changes, so a screenshot works.
-              {/* The tab is hidden until the event runs; a link before then
-                  would land on the overview. */}
-              {pointsTabShown && (
-                <>
-                  {" "}
-                  Codes shown at events go in the{" "}
-                  <Link href="?tab=POINTS" className={textLink}>
-                    Points tab
-                  </Link>
-                  .
-                </>
-              )}
             </p>
           )}
 
@@ -286,12 +264,12 @@ export function ScheduleTab({
                       <li
                         key={event.id}
                         aria-current={live ? "time" : undefined}
-                        className="grid grid-cols-[5.5rem_minmax(0,1fr)] sm:grid-cols-[8.5rem_minmax(0,1fr)_minmax(0,11rem)] gap-x-4 gap-y-0.5 border-b border-[var(--border-subtle)] py-2.5 text-[15px]"
+                        className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-4 gap-y-0.5 border-b border-[var(--border-subtle)] py-2.5 text-[15px] sm:grid-cols-[8.5rem_minmax(0,1fr)_minmax(0,11rem)]"
                       >
                         <span className="row-span-2 text-[13px] leading-6">
                           {live ? (
                             <>
-                              <span className="block font-semibold text-accent">
+                              <span className="text-accent block font-semibold">
                                 Now
                               </span>
                               <span className="sr-only">{start}</span>
@@ -320,7 +298,7 @@ export function ScheduleTab({
                             </p>
                           )}
                         </div>
-                        <span className="col-start-2 sm:col-start-auto text-[13px] leading-6 text-[var(--text-muted)]">
+                        <span className="col-start-2 text-[13px] leading-6 text-[var(--text-muted)] sm:col-start-auto">
                           {event.location}
                           {TAGGED.has(event.type) &&
                             ` · ${event.type.replace(/_/g, " ")}`}

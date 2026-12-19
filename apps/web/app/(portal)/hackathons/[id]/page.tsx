@@ -1,12 +1,27 @@
-import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
-import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
+import type { Metadata } from "next";
+import { loadNextStepReads } from "@/components/hackathon/next-step-loads.server";
 import { PrefetchedPage } from "@/components/portal/PrefetchedPage";
 import { decodeHackathonParam } from "@/lib/hackathon-slug";
-import { nextStepReads } from "@/lib/next-step-reads.server";
-import { load, prefetch } from "@/lib/rpc/server";
+import { load } from "@/lib/rpc/server";
+
+import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+
 import HackathonDetailPage from "./HackathonDetailPage";
 
-export const metadata = { title: "Hackathon" };
+// The edition's name, which is also the page's h1 and the sidebar's "My ..."
+// item. The page reads the same edition below, and `load` shares one request.
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const id = decodeHackathonParam((await params).id);
+  const found = await load(HackathonService.method.getById, { id }).catch(
+    () => null,
+  );
+  return { title: found?.name ?? "Hackathon" };
+}
 
 export default async function Page({
   params,
@@ -25,10 +40,15 @@ export default async function Page({
         ]);
         const reg = regs.items.find((r) => r.hackathonId === found.id);
         if (!reg) return;
-        prefetch(HackathonContentService.method.listForMe, {
-          hackathonId: found.id,
-        });
-        nextStepReads(found, reg.registrationStatus);
+        // Awaited, not streamed: the status line, the announcements and the
+        // submit button draw from these, so a read that landed after the HTML
+        // was rendered would make the browser hydrate a different tree.
+        await Promise.allSettled([
+          load(HackathonContentService.method.listForMe, {
+            hackathonId: found.id,
+          }),
+          loadNextStepReads(found, reg.registrationStatus),
+        ]);
       }}
     >
       <HackathonDetailPage />

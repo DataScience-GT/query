@@ -1,9 +1,11 @@
-import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
 import { PrefetchedPage } from "@/components/portal/PrefetchedPage";
 import { prefetch } from "@/lib/rpc/server";
+
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+
 import ProjectsPage from "./ProjectsPage";
 
-export const metadata = { title: "Hackathon projects" };
+export const metadata = { title: "Submissions" };
 
 export default function Page() {
   return (

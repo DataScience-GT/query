@@ -1,90 +1,127 @@
 "use client";
 
-import { useEffect } from "react";
+import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useSession } from "next-auth/react";
-import { LoadingScreen } from "@/components/portal/LoadingScreen";
+import {
+  HACKATHON_CODE_MESSAGE,
+  NOT_A_CLUB_CODE_MESSAGE,
+  parseScannedCode,
+} from "@/components/portal/club-checkin-code";
 import { useEventCheckIn } from "@/components/portal/EventCheckIn";
+import { PageHeader } from "@/components/portal/page/PageHeader";
+import { PageLoading } from "@/components/portal/page/PageLoading";
+import { Panel } from "@/components/portal/page/Panel";
+import { errorText } from "@/lib/rpc/errors";
+import { useLoginRedirect } from "@/lib/use-login-redirect";
+import { eventWhen } from "@/lib/venue-time";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { useQuery } from "@connectrpc/connect-query";
+import { useSession } from "next-auth/react";
+
+import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
+import { Alert } from "@query/ui/Alert";
 import {
   body,
   btnPrimary,
-  itemTitle,
-  label,
+  btnSecondary,
+  meta,
   page,
-  pageDek,
-  pageTitle,
+  textLink,
 } from "@query/ui/classes";
-import { useQuery } from "@connectrpc/connect-query";
-import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
 
 /**
- * Event check-in for anyone signed in. The Club Portal has the same scanner,
- * but it is a members' page; attendance is not, so this route takes everyone.
+ * Where a door QR lands: /checkin?code=<code>. Opening the link only shows a
+ * confirm screen that names the event (what, when, where). The check-in happens
+ * when the person taps "Check in", never on load, so a link that is shared or
+ * redirected to cannot check somebody in to an event they are not at (or use up
+ * a seat on a capped one). Signed-out visitors go through login first and come
+ * back here, code included. Closing the result lands them on the Club page.
+ * Open to everyone signed in, member or not.
  */
-export default function CheckInPage() {
-  const { data: session, status } = useSession();
+export default function CheckinPage({ code }: { code: string }) {
+  const { status } = useSession();
   const router = useRouter();
-  const checkIn = useEventCheckIn();
+  useLoginRedirect(status);
+  const [problem, setProblem] = useState<string | null>(null);
 
-  const { data: myStats } = useQuery(
-    ClubEventService.method.myStats,
-    undefined,
-    {
-      enabled: !!session,
-    },
+  const checkIn = useEventCheckIn({
+    onResultClosed: (success) =>
+      router.replace(success ? "/club" : "/club#checkin"),
+  });
+  const scanned = parseScannedCode(code);
+  const isClubCode = scanned.kind === "club";
+
+  // The preview names the event and records nothing. Only a club code has one.
+  const preview = useQuery(
+    ClubEventService.method.previewCheckIn,
+    { qrCode: scanned.kind === "club" ? scanned.code : "" },
+    { enabled: status === "authenticated" && isClubCode },
   );
 
-  // Straight back here after signing in: the QR is on the wall in front of
-  // them, and a detour through the dashboard loses it.
-  useEffect(() => {
-    if (status === "unauthenticated") {
-      router.push(`/login?callbackUrl=${encodeURIComponent("/checkin")}`);
-    }
-  }, [status, router]);
+  if (status !== "authenticated") return <PageLoading />;
+  if (isClubCode && preview.isPending) return <PageLoading />;
 
-  if (status === "loading" || !session) {
-    return <LoadingScreen message="Loading check-in…" />;
-  }
-
-  const total = myStats?.totalEvents ?? 0;
+  // The server says a code is not a club event's: a malformed one, or one no
+  // event holds. That is the same refusal as a code that never looked right.
+  const notAClubCode =
+    preview.error !== null &&
+    [Code.NotFound, Code.InvalidArgument].includes(
+      ConnectError.from(preview.error).code,
+    );
 
   return (
     <main className={page}>
       {checkIn.modals}
-
-      <header>
-        <h1 className={pageTitle}>Check in to an event</h1>
-        <p className={pageDek}>
-          Scan the QR code shown at the event. Open to everyone, no membership
-          needed.
-        </p>
-      </header>
-
-      <section className="mt-10 border-t border-[var(--border-subtle)] pt-6">
-        <h2 className={itemTitle}>At an event?</h2>
-        <p className={`mt-2 max-w-xl ${body}`}>
-          Point your camera at the event&apos;s QR code to record your
-          attendance.
-        </p>
-        <button
-          type="button"
-          onClick={checkIn.openScanner}
-          disabled={checkIn.scannerOpen}
-          className={`mt-5 min-h-11 ${btnPrimary}`}
-        >
-          Open scanner
-        </button>
-      </section>
-
-      <section className="mt-12 border-t border-[var(--border-subtle)] pt-6">
-        <h2 className={label}>Your check-ins</h2>
-        <p className="mt-2 flex items-baseline gap-2">
-          <span className="font-[family-name:var(--font-display)] text-[40px] font-semibold leading-none tabular-nums text-[var(--text-primary)]">
-            {total}
-          </span>
-          <span className={body}>{total === 1 ? "event" : "events"}</span>
-        </p>
-      </section>
+      <PageHeader title="Club" />
+      {isClubCode && preview.data ? (
+        <Panel id="confirm-check-in" title={preview.data.name}>
+          <p className="text-[15px] text-[var(--text-primary)]">
+            {preview.data.startsAt ? eventWhen(preview.data.startsAt) : ""}
+          </p>
+          {preview.data.location && (
+            <p className={`${meta} mt-1`}>{preview.data.location}</p>
+          )}
+          <p className={`${body} mt-4 max-w-xl`}>
+            Check in only if you are at the event. This records your attendance.
+          </p>
+          <button
+            type="button"
+            disabled={checkIn.isChecking}
+            onClick={() => setProblem(checkIn.checkInWithCode(code))}
+            className={`${btnPrimary} mt-5 h-12 w-full`}
+          >
+            {checkIn.isChecking ? "Checking in…" : "Check in"}
+          </button>
+          {problem && (
+            <Alert size={13} className="mt-3">
+              {problem}
+            </Alert>
+          )}
+        </Panel>
+      ) : isClubCode && !notAClubCode ? (
+        <div className="flex max-w-xl flex-wrap items-center gap-3">
+          <Alert>{errorText(preview.error)}</Alert>
+          <button
+            type="button"
+            onClick={() => void preview.refetch()}
+            className={`h-12 ${btnSecondary}`}
+          >
+            Try again
+          </button>
+        </div>
+      ) : (
+        <div className="max-w-xl space-y-4">
+          <Alert>
+            {scanned.kind === "hackathon"
+              ? HACKATHON_CODE_MESSAGE
+              : NOT_A_CLUB_CODE_MESSAGE}
+          </Alert>
+          <Link href="/club#checkin" className={`${textLink} min-h-11`}>
+            Go to club check in
+          </Link>
+        </div>
+      )}
     </main>
   );
 }

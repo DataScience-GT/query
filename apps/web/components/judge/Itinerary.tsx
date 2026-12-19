@@ -1,21 +1,21 @@
 "use client";
 
-import { itemTitle, object, textLink } from "@query/ui/classes";
+import { toDate } from "@/lib/rpc/time";
+
+import { btnPrimary, itemTitle, object, textLink } from "@query/ui/classes";
+
+import type { Assignment } from "./desk";
 import {
   clockTime,
-  deskLabel,
   deskMeta,
   deskStatus,
-  inOrAt,
   nextAssignment,
   roomPlace,
+  startableAssignment,
   startsIn,
 } from "./desk";
-import type { Assignment } from "./desk";
+import { useItinerary } from "./use-itinerary";
 import { useServerNow } from "./use-server-now";
-import { toDate } from "@/lib/rpc/time";
-import { useQuery } from "@connectrpc/connect-query";
-import { JudgingDeskService } from "@query/contract/gen/query/v1/judging_desk_pb";
 
 /** "1116 · Klaus": the room or table, then its building. */
 function placeName(assignment: Assignment) {
@@ -23,95 +23,132 @@ function placeName(assignment: Assignment) {
 }
 
 /**
- * The presentations organisers assigned to this judge, soonest first: the one
- * to go to next, and the rest in brief. Nothing shows for a judge with none.
+ * The presentations organizers assigned to this judge, soonest first, as cards
+ * on a phone-width column: the one to go to next is boxed in the accent with
+ * the desk's one primary button, the rest say where they stand. Nothing shows
+ * for a judge with none.
  */
 export function Itinerary({
   hackathonId,
+  judgingOpen,
+  onOpen,
   onPickRoom,
 }: {
   hackathonId: string;
+  judgingOpen: boolean;
+  /** Opens the project's evaluation sheet. */
+  onOpen: (entryId: string, challengeId: string) => void;
   /** Members only: opens the room picker. */
   onPickRoom?: () => void;
 }) {
-  const itinerary = useQuery(
-    JudgingDeskService.method.itinerary,
-    { hackathonId },
-    { refetchInterval: 15_000 },
-  );
+  const itinerary = useItinerary(hackathonId);
   const now = useServerNow(itinerary.data?.serverNow, itinerary.dataUpdatedAt);
 
   const assignments = itinerary.data?.presentations ?? [];
   if (assignments.length === 0) return null;
 
+  const startable = startableAssignment(assignments, judgingOpen);
   const next = nextAssignment(assignments);
-  const rest = assignments.filter((a) => a !== next);
-  const startsAt = next?.startsAt ? toDate(next.startsAt).getTime() : 0;
+  const gradedCount = assignments.filter((a) => a.graded).length;
 
   return (
-    <section
-      aria-label="Presentations assigned to you"
-      className={`mt-6 ${object} p-5`}
-    >
-      <h2 className={deskLabel}>Assigned to you</h2>
+    <section aria-label="Presentations assigned to you" className="mt-8">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 className={itemTitle}>Assigned to you</h2>
+        <p className={`${deskMeta} tabular-nums`} aria-live="polite">
+          {gradedCount} of {assignments.length} graded
+        </p>
+      </div>
 
-      {next ? (
-        <div className="mt-2">
-          <p className={`text-pretty ${itemTitle}`}>
-            Your next project: {next.title} {inOrAt(next.roomKind)}{" "}
-            {placeName(next)}, {clockTime(next.startsAt)}
-          </p>
-          <p className={`mt-1 ${deskMeta}`}>
-            {next.challengeLabel}
-            {now !== null &&
-              (startsAt <= now
-                ? " · Presenting now"
-                : ` · Starts ${startsIn(startsAt - now)}`)}
-          </p>
-          {!next.inRoom && (
-            <p className={`mt-2 ${deskMeta}`}>
-              You are not seated there. Go to {placeName(next)} to judge it.{" "}
-              {onPickRoom && (
-                <button
-                  type="button"
-                  className={`${textLink} min-h-11`}
-                  onClick={onPickRoom}
-                >
-                  Pick your room or table
-                </button>
-              )}
-            </p>
-          )}
-        </div>
-      ) : (
+      {!next && (
         <p className={`mt-2 ${deskMeta}`}>
           Nothing left to judge from what was assigned to you.
         </p>
       )}
 
-      {rest.length > 0 && (
-        <ul className="mt-4 border-t border-[var(--border-subtle)]">
-          {rest.map((assignment) => (
+      <ul className="mt-4 space-y-3">
+        {assignments.map((assignment) => {
+          const isNext = assignment === next;
+          const startsAt = assignment.startsAt
+            ? toDate(assignment.startsAt).getTime()
+            : 0;
+          const timing =
+            isNext && now !== null
+              ? startsAt <= now
+                ? "Presenting now"
+                : `Starts ${startsIn(startsAt - now)}`
+              : null;
+          return (
             <li
               key={assignment.id}
-              className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-[var(--border-subtle)] py-2.5"
+              className={`p-4 ${
+                isNext
+                  ? "border-accent rounded-[var(--radius-md)] border bg-[var(--bg-card)]"
+                  : object
+              }`}
             >
-              <span className={`${deskMeta} tabular-nums`}>
-                {clockTime(assignment.startsAt)}
-              </span>
-              <span className="min-w-0 break-words text-[15px] font-semibold text-[var(--text-primary)]">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                {assignment.graded ? (
+                  <span className={deskStatus("success")}>Graded</span>
+                ) : assignment.takenOver ? (
+                  <span className={deskStatus("neutral")}>Being graded</span>
+                ) : isNext ? (
+                  <span className={deskStatus("accent")}>Next</span>
+                ) : (
+                  <span className={deskStatus("neutral")}>Not started</span>
+                )}
+                {timing && <span className={deskMeta}>{timing}</span>}
+              </div>
+              <p
+                className={`mt-2 break-words ${
+                  isNext
+                    ? itemTitle
+                    : "text-[17px] leading-snug font-semibold text-[var(--text-primary)]"
+                }`}
+              >
                 {assignment.title}
-              </span>
-              <span className={deskMeta}>{placeName(assignment)}</span>
-              {assignment.graded ? (
-                <span className={deskStatus("success")}>Graded</span>
-              ) : assignment.takenOver ? (
-                <span className={deskStatus("neutral")}>Being graded</span>
-              ) : null}
+              </p>
+              <p className={`mt-1 ${deskMeta}`}>
+                <span className="tabular-nums">
+                  {clockTime(assignment.startsAt)}
+                </span>
+                {" · "}
+                {assignment.roomKind === "table" ? "Table" : "Room"}{" "}
+                {placeName(assignment)}
+                {" · "}
+                {assignment.challengeLabel}
+              </p>
+
+              {assignment === startable && (
+                <button
+                  type="button"
+                  className={`${btnPrimary} mt-4 min-h-11 w-full sm:w-auto`}
+                  onClick={() =>
+                    onOpen(assignment.entryId, assignment.challengeId)
+                  }
+                >
+                  Start grading
+                </button>
+              )}
+              {isNext && !assignment.inRoom && (
+                <p className={`mt-3 ${deskMeta}`}>
+                  You are not seated there. Go to {placeName(assignment)} to
+                  judge it.{" "}
+                  {onPickRoom && (
+                    <button
+                      type="button"
+                      className={`${textLink} min-h-11`}
+                      onClick={onPickRoom}
+                    >
+                      Pick your room or table
+                    </button>
+                  )}
+                </p>
+              )}
             </li>
-          ))}
-        </ul>
-      )}
+          );
+        })}
+      </ul>
     </section>
   );
 }

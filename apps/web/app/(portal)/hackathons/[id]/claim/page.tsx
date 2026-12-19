@@ -3,33 +3,32 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useSession } from "next-auth/react";
-import { useLoginRedirect } from "@/lib/use-login-redirect";
 import { LoadingScreen } from "@/components/portal/LoadingScreen";
+import { PageHeader } from "@/components/portal/page/PageHeader";
+import { errorText } from "@/lib/rpc/errors";
+import { useLoginRedirect } from "@/lib/use-login-redirect";
+import { Code } from "@connectrpc/connect";
+import {
+  createConnectQueryKey,
+  useMutation,
+  useQuery,
+} from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
+import { useSession } from "next-auth/react";
+
+import { JudgingHackerService } from "@query/contract/gen/query/v1/judging_hacker_pb";
 import { Alert } from "@query/ui/Alert";
 import {
   body,
   btnPrimary,
   itemTitle,
-  kicker,
   label,
   meta,
   object,
   page,
-  pageDek,
-  pageTitle,
   status,
   textLink,
 } from "@query/ui/classes";
-import {
-  useQuery,
-  useMutation,
-  createConnectQueryKey,
-} from "@connectrpc/connect-query";
-import { JudgingHackerService } from "@query/contract/gen/query/v1/judging_hacker_pb";
-import { useQueryClient } from "@tanstack/react-query";
-import { errorText } from "@/lib/rpc/errors";
-import { Code } from "@connectrpc/connect";
 
 /**
  * Where a claim email lands. Shows which project and which name on its team
@@ -81,14 +80,7 @@ function ClaimContent() {
     return <LoadingScreen message="Opening your claim link…" />;
   }
 
-  const back = (
-    <Link
-      href={judgingHref}
-      className="text-[13px] text-[var(--text-subtle)] hover:text-[var(--text-primary)] transition-colors"
-    >
-      ← Judging
-    </Link>
-  );
+  const back = { href: judgingHref, label: "Judging" };
 
   if (!token || preview.isError || !preview.data?.place) {
     const code = preview.error?.code;
@@ -106,11 +98,13 @@ function ClaimContent() {
 
     return (
       <main className={page}>
-        {back}
-        <div className="mt-6 max-w-xl">
-          <h1 className={pageTitle}>{title}</h1>
-          <p className={pageDek}>{message}</p>
-          <p className={`mt-6 ${body}`}>
+        <PageHeader
+          title="Claim your place"
+          dek={`${title}. ${message}`}
+          back={back}
+        />
+        <div className="max-w-xl">
+          <p className={body}>
             Already claimed your project? It is on your{" "}
             <Link href={judgingHref} className={textLink}>
               Judging tab
@@ -127,17 +121,14 @@ function ClaimContent() {
 
   return (
     <main className={page}>
-      {back}
-      <div className="mt-6 max-w-xl">
-        <p className={kicker}>{data.hackathonName}</p>
-        <h1 className={`mt-1 ${pageTitle}`}>Claim your place</h1>
-        <p className={pageDek}>
-          This link holds the place listed as {place.name}. Once it is yours,
-          where and when the project presents, and its feedback, show on your
-          Judging tab.
-        </p>
-
-        <section className={`mt-8 ${object} p-5 sm:p-6`}>
+      <PageHeader
+        title="Claim your place"
+        kicker={data.hackathonName}
+        dek={`This link holds the place listed as ${place.name}. Once it is yours, where and when the project presents, and its feedback, show on your Judging tab.`}
+        back={back}
+      />
+      <div className="max-w-xl">
+        <section className={`${object} p-5 sm:p-6`}>
           <p className={label}>Project</p>
           <h2 className={`mt-1 ${itemTitle}`}>{data.title}</h2>
           <ul className="mt-4 border-t border-[var(--border-subtle)]">

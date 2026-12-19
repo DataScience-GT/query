@@ -12,13 +12,8 @@ const mocks = vi.hoisted(() => ({ pathname: "/dashboard" }));
 
 vi.mock("next/navigation", () => ({ usePathname: () => mocks.pathname }));
 
-// The sidebar reads the session and the theme; only what the wrapper hands it
-// matters here.
-vi.mock("../PortalSidebar", () => ({
-  default: ({ fixedTheme }: { fixedTheme?: boolean }) => (
-    <nav data-fixed-theme={String(!!fixedTheme)} />
-  ),
-}));
+// The sidebar reads the session and the theme; the wrapper only has to mount it.
+vi.mock("../PortalSidebar", () => ({ default: () => <nav /> }));
 
 function shell(pathname: string) {
   mocks.pathname = pathname;
@@ -42,28 +37,15 @@ describe("PortalWrapper", () => {
     mocks.pathname = "/dashboard";
   });
 
-  it("wears the Digital Bloom theme on a Hacklytics edition and its subpages", () => {
+  it("keeps the portal look on a Hacklytics edition and its subpages", () => {
     for (const path of [
       "/hackathons/hacklytics-digital-bloom",
       "/hackathons/hacklytics-digital-bloom/checkin",
       "/hackathons/Hacklytics%3A%20Digital%20Bloom",
     ]) {
       const { root, sidebar } = shell(path);
-      expect(root.classList.contains("hl-theme"), path).toBe(true);
-      expect(sidebar?.getAttribute("data-fixed-theme"), path).toBe("true");
-    }
-  });
-
-  it("leaves the dashboard and other hackathons in the portal look", () => {
-    for (const path of [
-      "/dashboard",
-      "/hackathons",
-      "/hackathons/hello-hacks-2027",
-      "/admin/hackathons/hacklytics-digital-bloom",
-    ]) {
-      const { root, sidebar } = shell(path);
-      expect(root.classList.contains("hl-theme"), path).toBe(false);
-      expect(sidebar?.getAttribute("data-fixed-theme"), path).toBe("false");
+      expect(root.className, path).not.toContain("hl-theme");
+      expect(sidebar, path).not.toBeNull();
     }
   });
 

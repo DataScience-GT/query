@@ -1,20 +1,31 @@
 "use client";
 
-import { useSession } from "next-auth/react";
-import { loginHref } from "@/lib/safe-callback";
-import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import Link from "next/link";
-import { usePortalContext } from "@/lib/use-portal-context";
+import { useRouter } from "next/navigation";
 import { LoadingScreen } from "@/components/portal/LoadingScreen";
+import { loginHref } from "@/lib/safe-callback";
+import { canViewAdmin, usePortalContext } from "@/lib/use-portal-context";
+import { useSession } from "next-auth/react";
+
 import { body, sectionTitle, textLink } from "@query/ui/classes";
 
 /**
  * Volunteers are not admins, so both check-in desks live outside /admin.
  * Club scanning and hackathon scanning are separate pages — mixing them on
  * one screen put club meetings inside the hackathon desk.
+ *
+ * The hackathon desk is for anyone on event staff. The club door (`club`) is
+ * for club admins only: the server refuses a volunteer there, so the page says
+ * so instead of showing a scanner whose every scan fails.
  */
-export function ScanAccess({ children }: { children: React.ReactNode }) {
+export function ScanAccess({
+  children,
+  club = false,
+}: {
+  children: React.ReactNode;
+  club?: boolean;
+}) {
   const { status } = useSession();
   const router = useRouter();
   const { data: portalContext, isLoading } = usePortalContext();
@@ -32,7 +43,30 @@ export function ScanAccess({ children }: { children: React.ReactNode }) {
     return null;
   }
 
-  if (!portalContext?.isScanner) {
+  if (club && !canViewAdmin(portalContext)) {
+    return (
+      <div className="flex min-h-screen items-center justify-center px-5 py-10">
+        <div className="w-full max-w-md">
+          <h1 className={sectionTitle}>Club admins only</h1>
+          <p className={`${body} mt-3`}>
+            The club door is for club admins. Hackathon check-in is on the
+            Check-in desk.
+          </p>
+          {portalContext?.isScanner ? (
+            <Link href="/scan" className={`${textLink} mt-6 min-h-11`}>
+              Open the Check-in desk
+            </Link>
+          ) : (
+            <Link href="/dashboard" className={`${textLink} mt-6 min-h-11`}>
+              Back to dashboard
+            </Link>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (!club && !portalContext?.isScanner) {
     return (
       <div className="flex min-h-screen items-center justify-center px-5 py-10">
         <div className="w-full max-w-md">

@@ -1,7 +1,24 @@
 "use client";
 
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { useState } from "react";
+import {
+  pointsLabel,
+  signedPoints,
+} from "@/components/hackathon/points/format";
+import { StatusBadge } from "@/components/hackathon/StatusBadge";
+import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
+import {
+  createConnectQueryKey,
+  useMutation,
+  useQuery,
+} from "@connectrpc/connect-query";
+import { useQueryClient } from "@tanstack/react-query";
+
+import type { PointsServiceAdminLedgerResponse } from "@query/contract/gen/query/v1/points_pb";
+import { PointsService } from "@query/contract/gen/query/v1/points_pb";
 import { Alert } from "@query/ui/Alert";
 import {
   body,
@@ -14,20 +31,8 @@ import {
 } from "@query/ui/classes";
 import { FormInput } from "@query/ui/FormInput";
 import { Skeleton } from "@query/ui/Skeleton";
-import { StatusBadge } from "@/components/hackathon/StatusBadge";
-import { pointsLabel, signedPoints } from "@/components/hackathon/points/format";
+
 import { ParticipantSearch } from "./ParticipantSearch";
-import {
-  useQuery,
-  useMutation,
-  createConnectQueryKey,
-} from "@connectrpc/connect-query";
-import { PointsService } from "@query/contract/gen/query/v1/points_pb";
-import { useQueryClient } from "@tanstack/react-query";
-import type { PointsServiceAdminLedgerResponse } from "@query/contract/gen/query/v1/points_pb";
-import { errorText } from "@/lib/rpc/errors";
-import { toDate } from "@/lib/rpc/time";
-import type { Timestamp } from "@bufbuild/protobuf/wkt";
 
 type Ledger = PointsServiceAdminLedgerResponse;
 
@@ -45,7 +50,7 @@ const millis = (date: Timestamp | undefined) =>
 
 const METHOD: Record<string, string> = {
   scan: "Pass scan",
-  code: "Event code",
+  code: "Poster QR",
   manual: "Checked in by name",
 };
 
@@ -232,7 +237,7 @@ function ParticipantLedger({
     Math.abs(amount) <= 1000;
 
   return (
-    <section className="space-y-6 border-l-2 border-l-accent pl-4">
+    <section className="border-l-accent space-y-6 border-l-2 pl-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h4 className={`${itemTitle} break-words`}>{participant.name}</h4>
@@ -249,7 +254,7 @@ function ParticipantLedger({
       <dl className="flex flex-wrap gap-x-8 gap-y-3 tabular-nums">
         <div>
           <dt className={label}>To spend</dt>
-          <dd className="font-[family-name:var(--font-display)] text-[32px] font-semibold leading-tight text-[var(--text-primary)]">
+          <dd className="font-[family-name:var(--font-display)] text-[32px] leading-tight font-semibold text-[var(--text-primary)]">
             {balance.available.toLocaleString("en-US")}
           </dd>
         </div>
@@ -359,7 +364,7 @@ function ParticipantLedger({
               >
                 <div className="min-w-0">
                   <p
-                    className={`break-words text-[15px] ${row.voided ? "text-[var(--text-muted)] line-through decoration-[var(--text-subtle)]" : "text-[var(--text-primary)]"}`}
+                    className={`text-[15px] break-words ${row.voided ? "text-[var(--text-muted)] line-through decoration-[var(--text-subtle)]" : "text-[var(--text-primary)]"}`}
                   >
                     {row.title}
                   </p>

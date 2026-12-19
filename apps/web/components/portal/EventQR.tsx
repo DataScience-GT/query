@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { clubCheckInUrl } from "@/components/portal/club-checkin-code";
 import { QRCodeModal } from "@/components/portal/QRCodeModal";
-import { useMutation, createConnectQueryKey } from "@connectrpc/connect-query";
-import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
-import { BootcampService } from "@query/contract/gen/query/v1/bootcamp_pb";
+import { createConnectQueryKey, useMutation } from "@connectrpc/connect-query";
 import { useQueryClient } from "@tanstack/react-query";
+
+import { BootcampService } from "@query/contract/gen/query/v1/bootcamp_pb";
+import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
 
 type QREvent = {
   id: string;
@@ -18,7 +20,7 @@ type QREvent = {
 
 /**
  * The door QR for an event: render it, download it, regenerate it. Shared by
- * the Club Hub and the bootcamp admin page, which manage different events
+ * the Club events page and the bootcamp admin page, which manage different events
  * through the same code.
  *
  * Render `modal` somewhere in the page and call `show(event)` from a button.
@@ -37,11 +39,16 @@ export function useEventQR() {
       // ~240KB, and only needed once somebody asks to see a QR. Loading it up
       // front put it in the bundle of the page admins open most.
       const { default: QRCode } = await import("qrcode");
-      const url = await QRCode.toDataURL(event.qrCode, {
-        width: 400,
-        margin: 3,
-        color: { dark: "#000000", light: "#ffffff" },
-      });
+      // A link, so a phone camera opens the check-in page; `show` only runs
+      // from a click, so `window` is there.
+      const url = await QRCode.toDataURL(
+        clubCheckInUrl(window.location.origin, event.qrCode),
+        {
+          width: 400,
+          margin: 3,
+          color: { dark: "#000000", light: "#ffffff" },
+        },
+      );
       setQrCodeDataURL(url);
       setShownEvent(event);
     } catch (err) {

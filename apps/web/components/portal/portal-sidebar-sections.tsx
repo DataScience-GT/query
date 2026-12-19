@@ -1,27 +1,29 @@
+import type { PortalNavIcon } from "@/lib/portal-nav";
+import type { LucideIcon } from "lucide-react";
+import { navHackathon, portalNavSections } from "@/lib/portal-nav";
 import {
   BarChart3,
   BookOpen,
   Calendar,
   ClipboardList,
   Code,
-  CreditCard,
+  FileText,
+  Flag,
   FolderGit2,
   GraduationCap,
   Home,
-  LayoutDashboard,
   QrCode,
   Rocket,
+  ScanLine,
   ShieldCheck,
   Upload,
-  UserCircle,
   Users,
   UsersRound,
   Zap,
 } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+
 import type { UserServiceGetPortalContextResponse as PortalContext } from "@query/contract/gen/query/v1/user_pb";
-import { navHackathon, portalNavSections } from "@/lib/portal-nav";
-import type { PortalNavIcon } from "@/lib/portal-nav";
+
 import type { PortalSidebarSection } from "./PortalSidebar";
 
 const ICONS = {
@@ -30,16 +32,16 @@ const ICONS = {
   Calendar,
   ClipboardList,
   Code,
-  CreditCard,
+  FileText,
+  Flag,
   FolderGit2,
   GraduationCap,
   Home,
-  LayoutDashboard,
   QrCode,
   Rocket,
+  ScanLine,
   ShieldCheck,
   Upload,
-  UserCircle,
   Users,
   UsersRound,
   Zap,

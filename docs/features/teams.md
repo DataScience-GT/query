@@ -102,7 +102,7 @@ The `ACCESS_PROJECT_LEADER` gate (`apps/api/internal/rpc/access.go`) passes an a
 | `LeaveTeam` | signed in | Not after the roster lock. A captain with other members cannot leave. A sole captain leaving disbands the team, which is refused while a project is submitted |
 | `DisbandTeam` | signed in | Captain only, same lock, refused while a project is submitted |
 | `SetOpen` | signed in | Captain only |
-| `List` | signed in | All teams of a visible edition with captain and members. Cached 5 seconds (`teamsTTL`). Not paginated, on purpose, so a hacker's own team is always in the list |
+| `List` | signed in | All teams of a visible edition with captain and members. Cached 5 seconds (`teamsTTL`). Not paginated, on purpose, so a hacker's own team is always in the list. Members' `school` is filled in on the caller's own team only |
 | `Window`, `SubmissionWindow` | signed in | The timetable below, so pages and methods agree |
 | `SubmitProject` | not banned | Caller must be `checked_in`. Team captain submits for the team; a solo hacker submits alone. Name 120, description 10 to 5000, up to 30 technologies, 20 tracks, 20 challenges, optional GitHub, demo and video URLs. Tracks and challenges not offered by the edition are dropped silently |
 | `WithdrawProject` | signed in | Captain only on a team. Sets the project back to `draft`. Refused once judging has the project |

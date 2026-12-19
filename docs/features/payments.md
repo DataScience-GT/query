@@ -19,7 +19,7 @@ All in `apps/api/internal/membership/pricing.go`, in cents. The UI quotes the sa
 
 ## Paying: the card flow
 
-The modal (`components/portal/StripePaymentModal.tsx`, opened from `LinkStripeAccount` on `/dashboard` and `BootcampAddOn` on `/club/bootcamp`) uses a PaymentIntent and the Stripe Payment Element.
+The modal (`components/portal/StripePaymentModal.tsx`, opened from `LinkStripeAccount` on `/club#membership` and `BootcampAddOn` on `/club/bootcamp`) uses a PaymentIntent and the Stripe Payment Element.
 
 1. `StripeService.CreatePaymentIntent` computes the amount. It looks up the caller's own member row: if the bootcamp is requested and the membership is active, the charge is 1000 and `type` is `bootcamp_addon`; otherwise it is the plan price. The client cannot ask for add-on pricing. Metadata on the intent: `userId`, `userEmail`, `type` (`membership` or `bootcamp_addon`), `plan`, `bootcamp`.
 2. The browser confirms the card with Stripe.

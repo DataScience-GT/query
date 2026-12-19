@@ -1,5 +1,5 @@
-import { PageSkeleton } from "@/components/portal/PageSkeleton";
+import { PageLoading } from "@/components/portal/page/PageLoading";
 
 export default function Loading() {
-  return <PageSkeleton />;
+  return <PageLoading variant="admin" />;
 }
