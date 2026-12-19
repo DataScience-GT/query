@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { usePathname } from "next/navigation";
-import { isHacklyticsPath } from "@/lib/hackathon-slug";
-import PortalSidebar from "./PortalSidebar";
+
 import type { PortalSidebarSection } from "./PortalSidebar";
+import PortalSidebar from "./PortalSidebar";
 
 export default function PortalWrapper({
   sections,
@@ -23,29 +23,20 @@ export default function PortalWrapper({
     pathname.startsWith("/judge/guest") ||
     pathname.startsWith("/judge/activate");
 
-  // A Hacklytics edition wears the Digital Bloom look from edge to edge: the
-  // sidebar and top bar read the same tokens as the page, so one class on the
-  // shell is all it takes. It is always dark, so the theme switch has nothing
-  // to switch there.
-  const bloom = isHacklyticsPath(pathname);
-
   // Open by default: collapsed, the rail is a column of unlabeled icons.
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
 
   return (
-    <div
-      className={`${bloom ? "hl-theme " : ""}bg-[var(--bg-primary)] text-[var(--text-primary)] min-h-screen flex flex-col md:flex-row`}
-    >
+    <div className="flex min-h-screen flex-col bg-[var(--bg-primary)] text-[var(--text-primary)] md:flex-row">
       {!isAuthPage && (
         <PortalSidebar
           isOpen={isSidebarOpen}
           setIsOpen={setIsSidebarOpen}
           sections={sections}
-          fixedTheme={bloom}
         />
       )}
       <div
-        className={`flex-1 w-full transition-[padding] duration-200 ${isAuthPage ? "" : isSidebarOpen ? "md:pl-60 pt-16 md:pt-0" : "md:pl-[72px] pt-16 md:pt-0"}`}
+        className={`w-full flex-1 transition-[padding] duration-200 ${isAuthPage ? "" : isSidebarOpen ? "pt-16 md:pt-0 md:pl-60" : "pt-16 md:pt-0 md:pl-[72px]"}`}
       >
         {children}
       </div>

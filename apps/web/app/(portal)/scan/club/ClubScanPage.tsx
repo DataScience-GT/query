@@ -18,8 +18,8 @@ import { useNow } from "../../admin/use-now";
 
 /**
  * The door of a club meeting: pick the event, then scan member passes or type
- * an email. It records club attendance only. Volunteers use this page too, so
- * nothing here needs staff access.
+ * an email. It records club attendance only. ScanAccess lets club admins and
+ * bug testers in; a volunteer is hackathon staff and is turned away.
  */
 export default function ClubScanPage() {
   const { data: portalContext } = usePortalContext();
@@ -29,7 +29,7 @@ export default function ClubScanPage() {
     ClubEventService.method.list,
     undefined,
     {
-      enabled: !!portalContext?.isScanner,
+      enabled: canViewAdmin(portalContext),
     },
   );
   const events = clubEvents?.items ?? [];
@@ -48,7 +48,7 @@ export default function ClubScanPage() {
   const eventId = pickedId ?? nearest?.id ?? "";
 
   return (
-    <ScanAccess>
+    <ScanAccess club>
       {/* The admin layout pads its pages; this route sits outside it, so the
           padding is added here to keep the same left edge. */}
       <div className="p-4 md:p-6">
@@ -82,19 +82,12 @@ export default function ClubScanPage() {
                 <EmptyState
                   title="No club event is open for check-in"
                   action={
-                    canViewAdmin(portalContext) ? (
-                      <Link
-                        href="/admin"
-                        className={`${btnSecondary} min-h-11`}
-                      >
-                        Open check-in on Club events
-                      </Link>
-                    ) : undefined
+                    <Link href="/admin" className={`${btnSecondary} min-h-11`}>
+                      Open check-in on Club events
+                    </Link>
                   }
                 >
-                  {canViewAdmin(portalContext)
-                    ? "Open check-in for the meeting, then come back to scan passes."
-                    : "Ask an organizer to open check-in for the meeting."}
+                  Open check-in for the meeting, then come back to scan passes.
                 </EmptyState>
               )}
             </div>

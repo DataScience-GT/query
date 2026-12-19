@@ -225,15 +225,8 @@ export function portalNavSections(
     ...(f.isProjectLeader
       ? [{ name: "Projects you lead", href: "/lead", icon: "Flag" as const }]
       : []),
-    ...(f.isScanner
-      ? [
-          {
-            name: "Club door scanner",
-            href: "/scan/club",
-            icon: "QrCode" as const,
-          },
-        ]
-      : []),
+    // No club door scanner here: the club door is for club admins, whose nav is
+    // the branch above. A volunteer is hackathon staff and has the Check-in desk.
   ];
 
   return [

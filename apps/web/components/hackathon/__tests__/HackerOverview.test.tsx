@@ -134,7 +134,10 @@ describe("HackerOverview team", () => {
           captainId: "u1",
           currentMembers: 2,
           participants: [
-            { userId: "u1", user: { name: "Ada Lovelace" } },
+            {
+              userId: "u1",
+              user: { name: "Ada Lovelace", school: "Georgia Tech" },
+            },
             { userId: "u2", user: { name: "Grace Hopper", image: "/g.png" } },
           ],
         },
@@ -149,6 +152,10 @@ describe("HackerOverview team", () => {
     expect(team?.textContent).toContain("Grace Hopper");
     expect(team?.textContent).toContain("Captain");
     expect(team?.textContent).not.toContain("Not mine");
+    // A member's school is a muted second line; nothing when it is absent.
+    const rows = team?.querySelectorAll("li");
+    expect(rows?.[0]?.textContent).toContain("Georgia Tech");
+    expect(rows?.[1]?.textContent).toBe("Grace Hopper");
     // The initials stand in until a photo exists.
     expect(team?.textContent).toContain("AL");
     expect(team?.querySelector("img")?.getAttribute("src")).toBe("/g.png");

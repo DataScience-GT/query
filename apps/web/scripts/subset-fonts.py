@@ -8,8 +8,7 @@ Not part of the build: the output is committed, so CI needs no Python.
 
 Rerun when:
 - a page starts using a weight that has no file. Geist Sans has 400, 500, 600,
-  700 and 900, Geist Mono 400 to 700, Silkscreen 700, and a browser picks the
-  nearest.
+  700 and 900, Geist Mono 400 to 700, and a browser picks the nearest.
 - --check reports a character outside the core, or one no font file has. New
   copy can do that: add it to `used` below, or accept the extended download.
 - an OpenType feature in use changes (`features`).
@@ -57,7 +56,6 @@ FEATURES = ["calt", "ccmp", "clig", "kern", "liga", "mark", "mkmk", "rlig", "rvr
 
 SCOPES = {
     "root": SITE / "app" / "fonts.generated.css",
-    "hacklytics": SITE / "app" / "(portal)" / "hacklytics" / "fonts.generated.css",
 }
 
 
@@ -120,40 +118,6 @@ FONTS = [
         # adjustFontFallback is off for this one upstream, so no fallback face.
         stack='"GeistMono", ui-monospace, SFMono-Regular, Roboto Mono, Menlo, Monaco, Liberation Mono, DejaVu Sans Mono, Courier New, monospace',
     ),
-    {
-        "key": "instrument-sans",
-        "scope": "hacklytics",
-        "family": "Instrument Sans",
-        "css_var": "--font-hl-sans",
-        "stack": '"Instrument Sans", "Instrument Sans Fallback"',
-        "source": "InstrumentSans[wdth,wght].ttf",
-        "url": f"{UPSTREAM}/0b58fb370093f9a9f4ff785d94405710b79de67c/ofl/instrumentsans",
-        "sha256": "b24f1812584816958afcf22e22d08e44318c5e51651e25d2438efdde389b33b1",
-        # wdth is pinned because nothing sets font-stretch.
-        "axes": {"wdth": 100},
-        "weights": ["font-weight:400 700;font-stretch:100%"],
-        "checks": [{"wght": w} for w in (400, 500, 600, 700)],
-        "pin_in_source": {"wdth": 100},
-        "used": set(),
-        "exclude": {0x2190, 0x2192},  # Left to a system font.
-        "fallback": "src:local(Arial);ascent-override:94.42%;descent-override:24.33%;line-gap-override:0.0%;size-adjust:102.74%",
-    },
-    {
-        "key": "silkscreen",
-        "scope": "hacklytics",
-        "family": "Silkscreen",
-        "css_var": "--font-hl-pixel",
-        "stack": '"Silkscreen", "Silkscreen Fallback"',
-        "source": "Silkscreen-Bold.ttf",
-        "url": f"{UPSTREAM}/7e8d490955e9d2629cd3095e8dadd6fafe3c16b8/ofl/silkscreen",
-        "sha256": "768476aa712d4f5c3e18d3bce80f980a8bd3f72b7094d22ec5e768df3acfed61",
-        # Only headings use it and .hl-theme sets them to 700, so Regular is gone.
-        "axes": None,
-        "weights": ["font-weight:700"],
-        "checks": [{}],
-        "used": set(),
-        "fallback": "src:local(Arial);ascent-override:68.84%;descent-override:16.71%;line-gap-override:0.0%;size-adjust:149.62%",
-    },
 ]
 
 

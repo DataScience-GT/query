@@ -117,8 +117,15 @@ function TeamPanel({
                   {initials(p.user?.name)}
                 </div>
               )}
-              <span className="min-w-0 flex-1 truncate text-[15px] text-[var(--text-primary)]">
-                {p.user?.name ?? "Unknown"}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[15px] text-[var(--text-primary)]">
+                  {p.user?.name ?? "Unknown"}
+                </span>
+                {p.user?.school && (
+                  <span className={`block truncate ${meta}`}>
+                    {p.user.school}
+                  </span>
+                )}
               </span>
               {p.userId === team.captainId && (
                 <span className={meta}>Captain</span>
@@ -313,7 +320,7 @@ export function HackerOverview({
 }) {
   const admitted = isAdmitted(registration.registrationStatus);
   return (
-    <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2 [&_h2]:text-sm! [&_h2]:leading-snug!">
+    <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
       {admitted && (
         <TeamPanel hackathonId={hackathonId} registration={registration} />
       )}

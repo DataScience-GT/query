@@ -12,23 +12,32 @@ import { useEventCheckIn } from "@/components/portal/EventCheckIn";
 import { PageHeader } from "@/components/portal/page/PageHeader";
 import { PageLoading } from "@/components/portal/page/PageLoading";
 import { Panel } from "@/components/portal/page/Panel";
+import { errorText } from "@/lib/rpc/errors";
 import { useLoginRedirect } from "@/lib/use-login-redirect";
+import { eventWhen } from "@/lib/venue-time";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { useQuery } from "@connectrpc/connect-query";
 import { useSession } from "next-auth/react";
 
+import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
 import { Alert } from "@query/ui/Alert";
-import { body, btnPrimary, page, textLink } from "@query/ui/classes";
+import {
+  body,
+  btnPrimary,
+  btnSecondary,
+  meta,
+  page,
+  textLink,
+} from "@query/ui/classes";
 
 /**
  * Where a door QR lands: /checkin?code=<code>. Opening the link only shows a
- * confirm screen. The check-in happens when the person taps "Check in", never
- * on load, so a link that is shared or redirected to cannot check somebody in
- * to an event they are not at (or use up a seat on a capped one). Signed-out
- * visitors go through login first and come back here, code included. Closing
- * the result lands them on the Club page. Open to everyone signed in, member or
- * not.
- *
- * Nothing the member can call resolves a QR code to its event, so the screen
- * says "club event" rather than naming it. The event's title is in the result.
+ * confirm screen that names the event (what, when, where). The check-in happens
+ * when the person taps "Check in", never on load, so a link that is shared or
+ * redirected to cannot check somebody in to an event they are not at (or use up
+ * a seat on a capped one). Signed-out visitors go through login first and come
+ * back here, code included. Closing the result lands them on the Club page.
+ * Open to everyone signed in, member or not.
  */
 export default function CheckinPage({ code }: { code: string }) {
   const { status } = useSession();
@@ -41,16 +50,39 @@ export default function CheckinPage({ code }: { code: string }) {
       router.replace(success ? "/club" : "/club#checkin"),
   });
   const scanned = parseScannedCode(code);
+  const isClubCode = scanned.kind === "club";
+
+  // The preview names the event and records nothing. Only a club code has one.
+  const preview = useQuery(
+    ClubEventService.method.previewCheckIn,
+    { qrCode: scanned.kind === "club" ? scanned.code : "" },
+    { enabled: status === "authenticated" && isClubCode },
+  );
 
   if (status !== "authenticated") return <PageLoading />;
+  if (isClubCode && preview.isPending) return <PageLoading />;
+
+  // The server says a code is not a club event's: a malformed one, or one no
+  // event holds. That is the same refusal as a code that never looked right.
+  const notAClubCode =
+    preview.error !== null &&
+    [Code.NotFound, Code.InvalidArgument].includes(
+      ConnectError.from(preview.error).code,
+    );
 
   return (
     <main className={page}>
       {checkIn.modals}
       <PageHeader title="Club" />
-      {scanned.kind === "club" ? (
-        <Panel id="confirm-check-in" title="Club event check-in">
-          <p className={`${body} max-w-xl`}>
+      {isClubCode && preview.data ? (
+        <Panel id="confirm-check-in" title={preview.data.name}>
+          <p className="text-[15px] text-[var(--text-primary)]">
+            {preview.data.startsAt ? eventWhen(preview.data.startsAt) : ""}
+          </p>
+          {preview.data.location && (
+            <p className={`${meta} mt-1`}>{preview.data.location}</p>
+          )}
+          <p className={`${body} mt-4 max-w-xl`}>
             Check in only if you are at the event. This records your attendance.
           </p>
           <button
@@ -67,6 +99,17 @@ export default function CheckinPage({ code }: { code: string }) {
             </Alert>
           )}
         </Panel>
+      ) : isClubCode && !notAClubCode ? (
+        <div className="flex max-w-xl flex-wrap items-center gap-3">
+          <Alert>{errorText(preview.error)}</Alert>
+          <button
+            type="button"
+            onClick={() => void preview.refetch()}
+            className={`h-12 ${btnSecondary}`}
+          >
+            Try again
+          </button>
+        </div>
       ) : (
         <div className="max-w-xl space-y-4">
           <Alert>

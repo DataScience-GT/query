@@ -1,7 +1,6 @@
 import type { KnownSession } from "@/components/hackathon/InterestForm";
 import type { UpcomingEdition } from "@/lib/upcoming-edition.server";
 import Link from "next/link";
-import { FlowerBed } from "@/components/hackathon/FlowerBed";
 import { InterestForm } from "@/components/hackathon/InterestForm";
 import { PageHeader } from "@/components/portal/page/PageHeader";
 import { PrefetchedPage } from "@/components/portal/PrefetchedPage";
@@ -20,6 +19,7 @@ import {
   body,
   btnPrimary,
   btnSecondary,
+  itemTitle,
   label,
   mastRule,
   meta,
@@ -29,7 +29,6 @@ import {
 
 import { MyRegistration } from "./MyRegistration";
 import { RetryButton } from "./RetryButton";
-import { hlSectionTitle } from "./styles";
 
 /**
  * The public landing page for an edition that has been announced but is not yet
@@ -115,7 +114,7 @@ function CallToAction({
   if (event.registrationOpen) {
     return (
       <div className="space-y-4">
-        <h2 className={hlSectionTitle}>Apply for {event.name}</h2>
+        <h2 className={itemTitle}>Apply for {event.name}</h2>
         <p className={body}>
           {event.registrationDeadline
             ? `Applications close ${formatDeadline(toDate(event.registrationDeadline))}.`
@@ -145,7 +144,7 @@ function CallToAction({
   // offering it afterwards ended in an error on submit.
   return (
     <div className="space-y-4">
-      <h2 className={hlSectionTitle}>
+      <h2 className={itemTitle}>
         {event.status === "in_progress"
           ? "Happening now"
           : event.status === "completed"
@@ -213,7 +212,6 @@ export default async function HacklyticsPage() {
             dek={`The next Hacklytics has not been announced. Follow ${ORG_SHORT} and it will show up here first.`}
           />
         </div>
-        <FlowerBed />
       </main>
     );
   }
@@ -304,8 +302,6 @@ export default async function HacklyticsPage() {
           More about {event.name}
         </a>
       ) : null}
-
-      <FlowerBed />
     </main>
   );
 }

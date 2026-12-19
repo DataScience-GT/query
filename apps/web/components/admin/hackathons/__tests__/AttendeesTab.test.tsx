@@ -69,6 +69,7 @@ const applicant = (over: Record<string, unknown> = {}) => ({
   registrationStatus: "pending",
   registeredAt: at("2026-11-01T12:00:00.000Z"),
   dietaryRestrictions: [],
+  teamName: "",
   ...over,
 });
 
@@ -141,6 +142,30 @@ describe("AttendeesTab expanded details", () => {
     expect(text).toContain("Georgia Tech");
     expect(text).not.toContain("Georgia Tech ·");
     expect(text).toContain("20 years old · Not specified");
+  });
+});
+
+describe("AttendeesTab team", () => {
+  it("names the team under the applicant on the row and the card, and in the details", () => {
+    state.attendees = [applicant({ teamName: "Gradient Gang" })];
+    const host = mount();
+    expect(rows(host)[0]?.querySelectorAll("td")[2]?.textContent).toContain(
+      "Team: Gradient Gang",
+    );
+    expect(cards(host)[0]?.textContent).toContain("Team: Gradient Gang");
+    expandInTable(host);
+    const details = host.querySelector("table tbody tr:nth-child(2)");
+    expect(details?.textContent).toContain("TeamGradient Gang");
+  });
+
+  it("shows nothing about a team when there is none", () => {
+    state.attendees = [applicant()];
+    const host = mount();
+    expect(rows(host)[0]?.textContent).not.toContain("Team");
+    expect(cards(host)[0]?.textContent).not.toContain("Team");
+    expandInTable(host);
+    const details = host.querySelector("table tbody tr:nth-child(2)");
+    expect(details?.textContent).not.toContain("Team");
   });
 });
 

@@ -39,18 +39,9 @@ export function hackathonPathSegment(name: string, id: string): string {
   return hackathonSlug(name) || id;
 }
 
-/** A Hacklytics edition, by name. These wear the Digital Bloom look. */
+/** A Hacklytics edition, by name. */
 export function isHacklyticsName(name: string): boolean {
   return /^hacklytics/i.test(name.trim());
-}
-
-/**
- * A Hacklytics edition's page, or a page under it. It matches the slug prefix,
- * which agrees with `isHacklyticsName`: the slug of a name that starts with
- * "Hacklytics" starts with `hacklytics`.
- */
-export function isHacklyticsPath(pathname: string): boolean {
-  return /^\/hackathons\/hacklytics/i.test(pathname);
 }
 
 export function adminHackathonPath(name: string, id: string): string {

@@ -783,6 +783,9 @@ export function AttendeesTab({
               : attendee.user?.name || "Unknown user"}
           </p>
           <p className={meta}>{attendee.user?.email || "No email"}</p>
+          {attendee.teamName && (
+            <p className={meta}>Team: {attendee.teamName}</p>
+          )}
         </div>
       </div>
     );
@@ -951,6 +954,14 @@ export function AttendeesTab({
                 </p>
               )}
             </div>
+            {attendee.teamName && (
+              <div>
+                <p className={detailLabel}>Team</p>
+                <p className="text-sm text-[var(--text-primary)]">
+                  {attendee.teamName}
+                </p>
+              </div>
+            )}
           </div>
 
           <div className="space-y-4">

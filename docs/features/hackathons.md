@@ -105,7 +105,7 @@ Access comes from the `(query.v1.access)` option on each method (`packages/contr
 
 | Method | Purpose |
 | --- | --- |
-| `AdminGetAttendees`, `AdminGetAttendeeIds`, `ExportAttendees` | Roster, ids for bulk work, export. |
+| `AdminGetAttendees`, `AdminGetAttendeeIds`, `ExportAttendees` | Roster (each row carries `teamName`, empty without a team), ids for bulk work, export. |
 | `UpdateParticipantStatus`, `BatchUpdateParticipantStatus` | Set a status by hand. Accepting checks seats. |
 | `WaveStatus`, `AcceptWave` | Accept the oldest N pending applications as a numbered wave (1 to 500; the admin UI limits a wave to 200, `MASS_EMAIL_BATCH`). Never passes `max_participants`. Uses `SKIP LOCKED` so two organizers take different people. Approves only; it does not email. |
 | `SendMassAcceptanceEmails` | Mails accepted people in batches. Resumable per person through `acceptance_email_sent_at`. |

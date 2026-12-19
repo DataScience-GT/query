@@ -31,8 +31,8 @@
 
   /* Semantic, only where state needs it. */
   --success: #7CC79A;
-  --warning: #FDA4AF;
-  --warning-glow: rgba(253, 164, 175, 0.12);
+  --warning: #FBBF24;
+  --warning-glow: rgba(251, 191, 36, 0.12);
   --danger: #F87171;
   --danger-glow: rgba(248, 113, 113, 0.12);
 
@@ -91,8 +91,8 @@
   --accent-dim: rgba(0, 168, 168, 0.1);
 
   --success: #2E7048;
-  --warning: #9D174D;
-  --warning-glow: rgba(157, 23, 77, 0.08);
+  --warning: #92400E;
+  --warning-glow: rgba(146, 64, 14, 0.08);
   --danger: #B42318;
   --danger-glow: rgba(180, 35, 24, 0.08);
 

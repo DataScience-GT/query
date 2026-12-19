@@ -33,15 +33,12 @@ interface PortalSidebarProps {
   isOpen: boolean;
   setIsOpen: (isOpen: boolean) => void;
   sections: PortalSidebarSection[];
-  /** The page draws its own fixed look, so the light/dark switch is hidden. */
-  fixedTheme?: boolean;
 }
 
 export default function PortalSidebar({
   isOpen,
   setIsOpen,
   sections,
-  fixedTheme = false,
 }: PortalSidebarProps) {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const pathname = usePathname();
@@ -197,7 +194,7 @@ export default function PortalSidebar({
               <Settings className="h-4 w-4" strokeWidth={1.75} />
               Settings
             </Link>
-            {mounted && !fixedTheme && (
+            {mounted && (
               <button
                 type="button"
                 onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
@@ -358,7 +355,7 @@ export default function PortalSidebar({
                 <Settings className="h-4 w-4" strokeWidth={1.75} />
                 Settings
               </Link>
-              {mounted && !fixedTheme && (
+              {mounted && (
                 <button
                   type="button"
                   onClick={() => setTheme(theme === "dark" ? "light" : "dark")}

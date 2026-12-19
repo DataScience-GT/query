@@ -1,10 +1,12 @@
 import { redirect } from "next/navigation";
+import { PrefetchedPage } from "@/components/portal/PrefetchedPage";
+import { decodeHackathonParam } from "@/lib/hackathon-slug";
+import { load } from "@/lib/rpc/server";
+
 import { auth } from "@query/auth";
 import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
 import { VolunteerService } from "@query/contract/gen/query/v1/volunteer_pb";
-import { PrefetchedPage } from "@/components/portal/PrefetchedPage";
-import { decodeHackathonParam } from "@/lib/hackathon-slug";
-import { load, prefetch } from "@/lib/rpc/server";
+
 import VolunteerPage from "./VolunteerPage";
 
 export const metadata = { title: "Volunteer" };
@@ -31,9 +33,12 @@ export default async function Page({
     <PrefetchedPage
       reads={async () => {
         const found = await load(HackathonService.method.getById, { id });
-        prefetch(VolunteerService.method.myApplication, {
+        // Awaited, not streamed: the status and the form both draw from it, so
+        // a read that landed after the HTML was rendered would make the
+        // browser hydrate a different tree than the loading one it was sent.
+        await load(VolunteerService.method.myApplication, {
           hackathonId: found.id,
-        });
+        }).catch(() => undefined);
       }}
     >
       <VolunteerPage />

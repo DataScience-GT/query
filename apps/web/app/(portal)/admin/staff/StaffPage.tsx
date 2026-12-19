@@ -47,7 +47,7 @@ const ROLES = [
   {
     id: "volunteer" as const,
     label: "Volunteer",
-    hint: "Scans passes at the door. No access to admin pages.",
+    hint: "Checks hackathon attendees in at the Check-in desk. No access to admin pages or the club door.",
   },
   {
     id: "bug_tester" as const,

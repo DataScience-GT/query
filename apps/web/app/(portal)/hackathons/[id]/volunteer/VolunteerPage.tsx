@@ -158,7 +158,7 @@ export default function VolunteerPage() {
 
   const showForm = formOpen || (!application && accepting);
 
-  const content = (
+  return (
     <main className={page}>
       <PageHeader
         back={{ href: eventHref, label: hackathon.name }}
@@ -236,6 +236,4 @@ export default function VolunteerPage() {
       )}
     </main>
   );
-
-  return bloom ? <div className="hl-theme hl-app">{content}</div> : content;
 }

@@ -57,7 +57,7 @@ The 24 hour limit matches the public list, which stops marking an event open aft
 
 ## Officer tools
 
-Officers need the scanner gate (`ACCESS_SCANNER`: any active, unexpired admin row, volunteers included).
+Officers need full staff (`ACCESS_ADMIN`; a bug tester may read the roster only). Hackathon volunteers are refused: the club door is not theirs. The `/checkin` confirm screen names the event through `PreviewCheckIn` (signed in, read-only, public fields only, `not_found` "That QR is not for a club event."), which records nothing.
 
 | Tool | Method | Behaviour |
 | --- | --- | --- |
@@ -68,7 +68,7 @@ Officers need the scanner gate (`ACCESS_SCANNER`: any active, unexpired admin ro
 
 The three check-in writes (`CheckIn`, `ManualCheckIn`, `ScanMemberPass`) share the capacity lock and the unique `(event_id, user_id)` index, so a double tap or two stations scanning the same person produce one row. A member's pass is a UUID rotated with `MemberService.RotatePass`; see [Membership](./membership.md).
 
-Volunteers can use the scanner at `/scan/club`. The attendance metrics on that page are a staff query, so volunteers get the scanner open by default and no charts.
+Only full staff (and read-only bug testers) can use the scanner at `/scan/club`; hackathon volunteers work the hackathon `/scan` desk instead.
 
 ## Managing events (admin)
 

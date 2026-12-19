@@ -79,7 +79,7 @@ describe("portalNavSections", () => {
     expect(portalNavSections(memberCtx())).toEqual(portalNavSections(ctx()));
   });
 
-  it("adds Judging and the check-in desk to Hackathon, and the door scanner to Club", () => {
+  it("adds Judging and the check-in desk to Hackathon, and nothing to Club", () => {
     const sections = portalNavSections(ctx({ isJudge: true, isScanner: true }));
     expect(names(sections, "hackathon")).toEqual([
       "Hackathons",
@@ -91,12 +91,30 @@ describe("portalNavSections", () => {
       "Bootcamp",
       "Club projects",
       "Subteams",
-      "Club door scanner",
     ]);
     expect(hrefsIn(sections, "hackathon")).toContain("/scan");
-    expect(hrefsIn(sections, "club")).toContain("/scan/club");
     expect(hrefsIn(sections, "club")).not.toContain("/scan");
     expect(hrefsIn(sections, "hackathon")).not.toContain("/scan/club");
+  });
+
+  it("shows a volunteer the check-in desk but not the club door scanner", () => {
+    // A volunteer is hackathon staff: the server refuses them at the club door.
+    const volunteer = portalNavSections(
+      ctx({ isScanner: true, role: "volunteer" }),
+    );
+    expect(hrefs(volunteer)).toContain("/scan");
+    expect(names(volunteer, "hackathon")).toContain("Check-in desk");
+    expect(hrefs(volunteer)).not.toContain("/scan/club");
+    expect(names(volunteer, "club")).not.toContain("Club door scanner");
+  });
+
+  it("shows the club door scanner to admins and bug testers, not to volunteers", () => {
+    const door = (c: PortalContext) =>
+      hrefs(portalNavSections(c)).includes("/scan/club");
+    expect(door(ctx({ isAdmin: true, isScanner: true }))).toBe(true);
+    expect(door(ctx({ isBugTester: true, isScanner: true }))).toBe(true);
+    expect(door(ctx({ isScanner: true }))).toBe(false);
+    expect(door(ctx({ isScanner: true, isJudge: true }))).toBe(false);
   });
 
   it("adds Projects you lead for a project leader, in Club only", () => {

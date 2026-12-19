@@ -9,9 +9,7 @@ import { useNextStep } from "@/lib/use-next-step";
 import { useQuery } from "@connectrpc/connect-query";
 
 import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
-import { body, btnPrimary, meta, textLink } from "@query/ui/classes";
-
-import { hlSectionTitle } from "./styles";
+import { body, btnPrimary, itemTitle, meta, textLink } from "@query/ui/classes";
 
 // The server page reads this edition from Go and hands it down as it is.
 type Upcoming = UpcomingEdition;
@@ -46,7 +44,7 @@ export function MyRegistration({
 
   return (
     <div className="space-y-4">
-      <h2 className={hlSectionTitle}>Your registration</h2>
+      <h2 className={itemTitle}>Your registration</h2>
       <p className={body}>
         Your status: <StatusBadge status={myReg.registrationStatus} />
       </p>

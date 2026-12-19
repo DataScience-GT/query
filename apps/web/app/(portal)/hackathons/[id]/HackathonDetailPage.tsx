@@ -18,7 +18,6 @@ import {
   visibleTabs,
 } from "@/components/hackathon/edition-view";
 // Extracted Tab Components
-import { FlowerBed } from "@/components/hackathon/FlowerBed";
 import { FoodGroupBloom } from "@/components/hackathon/FoodGroupBloom";
 import { HackathonUnavailable } from "@/components/hackathon/HackathonUnavailable";
 import { InfoTab } from "@/components/hackathon/InfoTab";
@@ -211,10 +210,8 @@ export default function HackathonDetailPage() {
     shownTab && tabs.some((t) => t.id === shownTab) ? shownTab : opensOn;
   const chip = editionChip(hackathon, isRegistered, now);
 
-  // Hacklytics editions wear the Digital Bloom look of /hacklytics; the
-  // wrapper only re-points the colour and font tokens, so every other
-  // hackathon is untouched. A hacker's own flower is a chip on the status row
-  // and the theme of their pass; the flower bed closes the page.
+  // A Hacklytics hacker's own flower is a chip on the status row and the
+  // theme of their pass. The page itself keeps the portal look.
   const bloom = isHacklyticsName(hackathon.name);
   const foodGroup = foodGroupByKey(discord?.foodGroup?.key);
 
@@ -248,7 +245,7 @@ export default function HackathonDetailPage() {
     .filter(Boolean)
     .join(" · ");
 
-  const content = (
+  return (
     <main className={page}>
       <PageHeader
         back={{ href: "/hackathons", label: "Hackathons" }}
@@ -260,7 +257,7 @@ export default function HackathonDetailPage() {
           </span>
         }
         title={hackathon.name}
-        dek={bloom ? <span className="hl-dek">{facts}</span> : facts}
+        dek={facts}
       />
 
       {showNext && nextStep && (
@@ -345,11 +342,6 @@ export default function HackathonDetailPage() {
           />
         )}
       </div>
-
-      {/* Last, so the next step and the pass lead the page. */}
-      {bloom && <FlowerBed className="mt-12" foodGroup={foodGroup?.key} />}
     </main>
   );
-
-  return bloom ? <div className="hl-theme hl-app">{content}</div> : content;
 }

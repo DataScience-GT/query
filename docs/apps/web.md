@@ -104,7 +104,7 @@ Portal: `@query/ui` tokens and primitives, Lucide icons, Stripe React, QR scanne
 
 ## Fonts
 
-All six families are subset by hand and committed; `next/font` is not used. `body` is Arial, so public pages only reach Geist through `font-sans` and `font-mono`. Geist loads everywhere, Schibsted Grotesk and Newsreader in the portal, Instrument Sans and Silkscreen on `/hacklytics`. Each layout imports its own `fonts.generated.css` and preloads from `lib/fonts.generated.ts`.
+The families are subset by hand and committed; `next/font` is not used. `body` is Arial, so public pages only reach Geist through `font-sans` and `font-mono`. Geist loads everywhere, Schibsted Grotesk and Newsreader in the portal. Each layout imports its own `fonts.generated.css` and preloads from `lib/fonts.generated.ts`.
 
 ```bash
 pip install -r apps/web/scripts/subset-fonts.requirements.txt
@@ -112,7 +112,7 @@ python apps/web/scripts/subset-fonts.py          # rebuild the fonts
 python apps/web/scripts/subset-fonts.py --check  # after next build
 ```
 
-Each font has a **core** file (ASCII, curly quotes, dashes, ellipsis, plus `·` and `©`) and an **extended** file behind `unicode-range`, which a page downloads only when it uses one of those characters. Only Regular Geist, Schibsted Grotesk, Newsreader, Instrument Sans and Silkscreen cores are preloaded. Rerun the script for a new Geist or Silkscreen weight, italic Newsreader, a headline under 18px, or a character `--check` reports; its header has the full list.
+Each font has a **core** file (ASCII, curly quotes, dashes, ellipsis, plus `·` and `©`) and an **extended** file behind `unicode-range`, which a page downloads only when it uses one of those characters. Only Regular Geist, Schibsted Grotesk and Newsreader cores are preloaded. Rerun the script for a new Geist weight, italic Newsreader, a headline under 18px, or a character `--check` reports; its header has the full list.
 
 Four limits are deliberate:
 
