@@ -7,6 +7,7 @@ import {
   membershipLabel,
 } from "@/components/portal/MembershipStatus";
 import { Panel, panelAction } from "@/components/portal/page/Panel";
+import { toDate } from "@/lib/rpc/time";
 import { eventWhen, venueDayNumber } from "@/lib/venue-time";
 
 import {
@@ -51,6 +52,8 @@ export function ClubPanel({
   now: Date;
 }) {
   const today = next && venueDayNumber(next.date) === venueDayNumber(now);
+  // A started meeting is listed only while its door is open.
+  const started = next && toDate(next.date).getTime() <= now.getTime();
 
   return (
     <Panel id="club" title="Club">
@@ -67,7 +70,7 @@ export function ClubPanel({
               {next.title}
             </p>
             <span className={status("neutral")}>
-              {today ? "Today" : "Upcoming"}
+              {started ? "Check-in open" : today ? "Today" : "Upcoming"}
             </span>
           </div>
           <p className={`mt-1 ${meta}`}>

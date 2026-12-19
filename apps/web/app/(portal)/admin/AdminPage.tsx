@@ -466,7 +466,8 @@ export default function AdminPage({
     );
     const back = { href: "/admin", label: "Club events" };
 
-    if (eventsError) {
+    // A failed refresh keeps the last list; only a first load that failed shows the error.
+    if (eventsError && !events) {
       return (
         <main className={adminPage}>
           <PageHeader variant="admin" title="Club event" back={back} />
@@ -582,7 +583,7 @@ export default function AdminPage({
           actions={events?.length ? newEventButton(!featured) : undefined}
         />
 
-        {eventsError ? (
+        {eventsError && !events ? (
           <Alert size={13}>{errorText(eventsError)}</Alert>
         ) : eventsLoading ? (
           <div className="space-y-4" aria-hidden="true">

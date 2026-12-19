@@ -16,7 +16,6 @@ export default async function Page({
   const raw = (await searchParams).event;
   const eventId = (Array.isArray(raw) ? raw[0] : raw)?.trim() || undefined;
   // One clock for the server render and hydration of the time-sorted list.
-  // oxlint-disable-next-line react/purity
   const serverNow = Date.now();
   return (
     <PrefetchedPage

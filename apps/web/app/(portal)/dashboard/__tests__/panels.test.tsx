@@ -309,6 +309,13 @@ describe("ClubPanel", () => {
     expect(host.textContent).not.toContain("Upcoming");
   });
 
+  it("calls a meeting that has started Check-in open", () => {
+    const started = new Date(NOW.getTime() - 60 * 60_000).toISOString();
+    mount(clubPanel({ next: { ...NEXT_EVENT, date: started } }));
+    expect(host.textContent).toContain("Check-in open");
+    expect(host.textContent).not.toContain("Upcoming");
+  });
+
   it("says so when no club event is scheduled", () => {
     mount(clubPanel({ next: undefined }));
     expect(host.textContent).toContain("No club events are scheduled yet.");
