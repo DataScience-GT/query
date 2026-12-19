@@ -2,8 +2,11 @@
 SELECT * FROM hackathon WHERE id = $1;
 
 -- name: HackathonStatusForUpdate :one
--- The status as it stands, locked until the change that reads it commits.
-SELECT status FROM hackathon WHERE id = $1 FOR UPDATE;
+-- The status as it stands, locked until the change that reads it commits. NO KEY
+-- UPDATE is the lock the update itself takes: it holds off another status change
+-- but not a child row's foreign key check (FOR KEY SHARE), so a check-in that
+-- inserts under this edition neither waits on it nor deadlocks with it.
+SELECT status FROM hackathon WHERE id = $1 FOR NO KEY UPDATE;
 
 -- name: ListSeatedHackathons :many
 -- The page and the seats taken in one statement. A seat belongs to somebody
