@@ -2,11 +2,11 @@
 
 Shared configs under `tooling/`. Each is a workspace package consumed via `workspace:*`.
 
-| Path | Package | Exports |
-| --- | --- | --- |
-| `tooling/oxlint` | `@query/oxlint-config` | `./base.json`, `./react.json`, `./next.json`, `./react-internal.json`, imported by package name from each workspace's `oxlint.config.mts` |
-| `tooling/prettier` | `@query/prettier-config` | `.` (`index.js`) — import sort + Tailwind plugin |
-| `tooling/typescript` | `@query/tsconfig` | `./base.json` |
+| Path                 | Package                  | Exports                                                                                                                                   |
+| -------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `tooling/oxlint`     | `@query/oxlint-config`   | `./base.json`, `./react.json`, `./next.json`, `./react-internal.json`, imported by package name from each workspace's `oxlint.config.mts` |
+| `tooling/prettier`   | `@query/prettier-config` | `.` (`index.js`) — import sort + Tailwind plugin                                                                                          |
+| `tooling/typescript` | `@query/tsconfig`        | `./base.json`                                                                                                                             |
 
 Each linted package has an `oxlint.config.mts`, and warnings fail the run. `base.json` also turns on type-aware rules, which need `oxlint-tsgolint`. `pnpm typecheck` runs `tsrs`, a Rust port of TypeScript 7, pinned exactly while it is in beta. `typescript` stays in place for `next build`.
 
@@ -42,30 +42,42 @@ There is one version for everything. Every `package.json` in the repo (the root,
 
 Dependency versions follow the same idea. A dependency that two or more workspaces use, or that has to move in lockstep (`turbo` and `eslint-plugin-turbo`), is pinned once in the `catalog` in `pnpm-workspace.yaml` and referenced as `"catalog:"`. Catalog entries are exact versions.
 
+### Releases
+
+Every push to `main` that passes `verify` makes a GitHub Release, tagged `v<version>` with the build version above. The `release` job in `ci.yml` computes it with `node tooling/scripts/src/app-version.mjs`, the same script `next.config.mjs` runs, so the tag and `/api/ping` agree. A rerun finds the tag and does nothing.
+
+Each release holds:
+
+- The website version and commit. App Hosting deploys the site by itself, so the release marks the version of `main` it builds.
+- The backend image as `ghcr.io/datascience-gt/query-backend@sha256:...`, also tagged `v<version>`. If the backend did not deploy in that run, the digest is the image already live.
+- `@query/core` and `@query/event-kit` on GitHub Packages at the same version, published as `@datascience-gt/core` and `@datascience-gt/event-kit` (GitHub takes npm packages only under the owner's scope). The names and versions are set in the CI checkout only; the files in git keep `@query/*` at `MAJOR.MINOR.0`.
+
+To reproduce a version, run `git checkout v<version> && pnpm install --frozen-lockfile`, then build the site or `docker build apps/api`, or pull the image by its digest.
+
 ### Version history
 
 The versions before 3.4 were assigned after the fact, from the repo history.
 
-| Version | Since | What changed |
-| --- | --- | --- |
-| 1.x | 2025-06 | Single Next.js club site |
-| 2.x | 2025-12 | pnpm and turbo monorepo with `db`, `auth`, `api`; live on App Hosting with Stripe in 2026-01 |
-| 3.0 | 2026-02 | Member portal: login, dashboards, admin, judge |
-| 3.1 | 2026-03 | Hacklytics 2027 event site |
-| 3.2 | 2026-05 | Public status page |
-| 3.3 | 2026-08 | Docs and the vitest suite |
-| 3.4 | 2026-10 | Judging scheduler (CP-SAT) |
-| 3.5 | 2026-11 | Monorepo restructure: enforced package layers, `@query/core`, the `@query/event-kit` Hacklytics kit and `pnpm turbo gen hacklytics` |
-| 3.6 | 2026-11 | Lighter portal: judging console and desk load on demand, sign-in and error pages skip the portal data stack, the sidebar nav is drawn on the server |
-| 4.0 | 2026-11 | One design across the public site and portal (dark teal, DS@GT logo), shared confirm dialog and error screens, per-page tab titles |
-| 4.1 | 2026-11 | Security fixes, judge application review screen with an in-person question, optional shared Redis (Upstash) for cache invalidation and rate limits, off until Hacklytics 2027 |
-| 4.2 | 2026-11 | Drizzle ORM and Kit 1.0 (rc.6) with the drizzle-kit MCP server for agents, ui-sdk, event photos across the public site at higher quality, a fuller History page |
-| 4.4 | 2026-11 | Hacklytics: Digital Bloom: Discord linking with flower and Ramadan roles (no bot), flowers assigned on acceptance, the Digital Bloom hacker portal, flower check-in passes |
+| Version | Since   | What changed                                                                                                                                                                  |
+| ------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.x     | 2025-06 | Single Next.js club site                                                                                                                                                      |
+| 2.x     | 2025-12 | pnpm and turbo monorepo with `db`, `auth`, `api`; live on App Hosting with Stripe in 2026-01                                                                                  |
+| 3.0     | 2026-02 | Member portal: login, dashboards, admin, judge                                                                                                                                |
+| 3.1     | 2026-03 | Hacklytics 2027 event site                                                                                                                                                    |
+| 3.2     | 2026-05 | Public status page                                                                                                                                                            |
+| 3.3     | 2026-08 | Docs and the vitest suite                                                                                                                                                     |
+| 3.4     | 2026-10 | Judging scheduler (CP-SAT)                                                                                                                                                    |
+| 3.5     | 2026-11 | Monorepo restructure: enforced package layers, `@query/core`, the `@query/event-kit` Hacklytics kit and `pnpm turbo gen hacklytics`                                           |
+| 3.6     | 2026-11 | Lighter portal: judging console and desk load on demand, sign-in and error pages skip the portal data stack, the sidebar nav is drawn on the server                           |
+| 4.0     | 2026-11 | One design across the public site and portal (dark teal, DS@GT logo), shared confirm dialog and error screens, per-page tab titles                                            |
+| 4.1     | 2026-11 | Security fixes, judge application review screen with an in-person question, optional shared Redis (Upstash) for cache invalidation and rate limits, off until Hacklytics 2027 |
+| 4.2     | 2026-11 | Drizzle ORM and Kit 1.0 (rc.6) with the drizzle-kit MCP server for agents, ui-sdk, event photos across the public site at higher quality, a fuller History page               |
+| 4.4     | 2026-11 | Hacklytics: Digital Bloom: Discord linking with flower and Ramadan roles (no bot), flowers assigned on acceptance, the Digital Bloom hacker portal, flower check-in passes    |
 
 ## Other root files
 
-| File | Role |
-| --- | --- |
-| `.nvmrc` | Node 24 |
-| `pnpm-workspace.yaml` | Workspace globs, the `catalog` of shared dependency versions (packages use `"catalog:"`), plus every pnpm setting: `overrides` (security pins), `allowBuilds`, `autoInstallPeers`, `publicHoistPattern` (hoists prettier), `frozenLockfile`. pnpm 12 reads settings only from here — not `.npmrc`, not `package.json`'s `pnpm` field |
-| `.vscode/settings.json` | Quiet terminal bell; disable compile-hero on save |
+| File                    | Role                                                                                                                                                                                                                                                                                                                                 |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `.nvmrc`                | Node 24                                                                                                                                                                                                                                                                                                                              |
+| `pnpm-workspace.yaml`   | Workspace globs, the `catalog` of shared dependency versions (packages use `"catalog:"`), plus every pnpm setting: `overrides` (security pins), `allowBuilds`, `autoInstallPeers`, `publicHoistPattern` (hoists prettier), `frozenLockfile`. pnpm 12 reads settings only from here — not `.npmrc`, not `package.json`'s `pnpm` field |
+| `.vscode/settings.json` | Quiet terminal bell; disable compile-hero on save                                                                                                                                                                                                                                                                                    |
