@@ -85,13 +85,14 @@ jobs:
           # last main run that passed, not on every push: a backend change has no
           # reason to republish the same static site. The last passing run, not
           # the previous commit, so a deploy that failed is retried by the next
-          # push. A rename counts by both paths. Unknown (no passing run, or
-          # GitHub's compare lists 300 files, its cap) deploys.
+          # push. A rename counts by both paths. Unknown deploys: no passing
+          # run, main not simply ahead of it (a rollback, a re-run of that same
+          # commit), or 300 files, the compare's cap.
           hacklytics=true
           if [ "$EVENT_NAME" = "push" ] && [ "$REF" = "refs/heads/main" ]; then
             base=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" \
               --jq '.workflow_runs[0].head_sha // ""' || true)
-            if [ -n "$base" ] && files=$(gh api "repos/$REPO/compare/$base...$SHA" --jq '.files[] | .filename, (.previous_filename // empty)') &&
+            if [ -n "$base" ] && files=$(gh api "repos/$REPO/compare/$base...$SHA" --jq 'if .status == "ahead" then (.files[] | .filename, (.previous_filename // empty)) else error("compare \(.status)") end') &&
               [ "$(printf '%s\n' "$files" | grep -c .)" -lt 300 ]; then
               hacklytics=false
               while IFS= read -r file; do
