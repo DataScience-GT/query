@@ -322,7 +322,7 @@ func (d *Discord) SweepExpired(ctx context.Context, o SweepOptions) (checked, sy
 		o.Budget = sweepBudget
 	}
 	now := d.now()
-	ids, err := dbq.New(d.pool).ExpiredDiscordLinks(ctx, dbq.ExpiredDiscordLinksParams{Limit: o.Limit, Now: &now})
+	ids, err := dbq.New(d.pool).ExpiredDiscordLinks(ctx, dbq.ExpiredDiscordLinksParams{Limit: o.Limit, Now: &now, WithBot: d.botOn()})
 	if err != nil {
 		slog.ErrorContext(ctx, "discord sweep failed", "err", safeMessage(err))
 		return 0, 0

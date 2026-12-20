@@ -47,7 +47,10 @@ type World struct {
 	BeforePut func()
 	// GuildStatus forces every server call to answer with it; JoinStatus does the
 	// same for joining a person to the server.
-	GuildStatus, JoinStatus int
+	GuildStatus, JoinStatus, JoinCode int
+	// MissingOnce makes the next member lookup answer Unknown Member although the
+	// account is in the server, as a join racing the lookup would leave it.
+	MissingOnce bool
 	// GuildLimited is how many server calls answer 429 (retry after 0.01 seconds) first.
 	GuildLimited int
 	// Guild is the guild id the world serves; empty is the GuildID constant.
@@ -353,6 +356,11 @@ func (w *World) guild(rw http.ResponseWriter, r *http.Request) {
 	}
 	account := parts[2]
 	roles, in := w.members[account]
+	if w.MissingOnce && r.Method == http.MethodGet && len(parts) == 3 {
+		w.MissingOnce = false
+		reply(rw, 404, map[string]any{"code": 10007, "message": "Unknown Member"})
+		return
+	}
 	switch {
 	case len(parts) == 3 && r.Method == http.MethodGet && in:
 		held := []string{}
@@ -367,7 +375,7 @@ func (w *World) guild(rw http.ResponseWriter, r *http.Request) {
 		}
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		if s := w.JoinStatus; s != 0 && s != 200 {
-			reply(rw, s, map[string]any{})
+			reply(rw, s, map[string]any{"code": w.JoinCode})
 			return
 		}
 		if w.bearers[body.AccessToken] != account {

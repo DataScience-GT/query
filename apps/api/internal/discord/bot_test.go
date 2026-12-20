@@ -93,7 +93,7 @@ func TestAJoinDiscordRefusesStillLeavesTheLinkSynced(t *testing.T) {
 	k := newKit(t)
 	d := k.discord(withBot)
 	h := k.hackathon("bot-join-403")
-	k.w.Set(func(w *discordtest.World) { w.JoinStatus = 403 })
+	k.w.Set(func(w *discordtest.World) { w.JoinStatus, w.JoinCode = 403, 50025 })
 	u, _ := k.linkedJudge(d, h, "bot-join-403")
 	if k.w.IsMember(acct("bot-join-403")) {
 		t.Error("the join went through")
@@ -236,6 +236,49 @@ func TestALinkWithNoUsableTokenStillHasItsServerRolesKeptInStep(t *testing.T) {
 		t.Errorf("sync %s", got)
 	}
 	expectMember(k, acct("bot-notoken"), unmanaged)
+	if sig := k.rolesSig(u); sig == nil || *sig != "unreachable" {
+		t.Errorf("sig %v", sig)
+	}
+}
+
+func TestABotPermissionRefusalOnTheJoinIsAFailure(t *testing.T) {
+	t.Parallel()
+	k := newKit(t)
+	d := k.discord(withBot)
+	h := k.hackathon("bot-join-perm")
+	k.w.Set(func(w *discordtest.World) { w.JoinStatus, w.JoinCode = 403, 50013 })
+	u, _ := k.linkedJudge(d, h, "bot-join-perm")
+	if k.rolesSig(u) != nil {
+		t.Error("a refused bot reads as synced")
+	}
+}
+
+func TestAJoinThatFindsTheMemberAlreadyThereStillAppliesTheRoles(t *testing.T) {
+	t.Parallel()
+	k := newKit(t)
+	d := k.discord(withBot)
+	h := k.hackathon("bot-join-204")
+	k.w.Member(acct("bot-join-204"), unmanaged)
+	k.w.Set(func(w *discordtest.World) { w.MissingOnce = true })
+	u, _ := k.linkedJudge(d, h, "bot-join-204")
+	if k.rolesSig(u) == nil {
+		t.Error("the link is pending")
+	}
+	expectMember(k, acct("bot-join-204"), unmanaged, roleID("judge"))
+}
+
+func TestTheSweepTakesAPendingLinkWithNoTokenOnlyWhenTheBotIsOn(t *testing.T) {
+	t.Parallel()
+	k := newKit(t)
+	u := k.user("bot-sweep")
+	k.insertLink(u, acct("bot-sweep"), linkOpts{})
+	k.exec(`UPDATE discord_link SET access_token_enc = NULL, refresh_token_enc = NULL WHERE user_id = $1`, u)
+	if c, _ := k.discord().SweepExpired(t.Context(), discord.SweepOptions{}); c != 0 {
+		t.Errorf("without the bot: checked %d", c)
+	}
+	if c, _ := k.discord(withBot).SweepExpired(t.Context(), discord.SweepOptions{}); c != 1 {
+		t.Errorf("with the bot: checked %d", c)
+	}
 	if sig := k.rolesSig(u); sig == nil || *sig != "unreachable" {
 		t.Errorf("sig %v", sig)
 	}

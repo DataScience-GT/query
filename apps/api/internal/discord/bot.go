@@ -160,10 +160,10 @@ func (d *Discord) setRole(ctx context.Context, discordID, roleID string, add boo
 
 // botRoles brings the person's managed roles in step with the metadata. The access
 // token is only for putting someone who is not in the server into it; empty
-// means there is none, and they are left out. False means
-// the bot failed and the sync is owed again. A join Discord turns down (a token
-// from before guilds.join was asked for) is not a failure: the person gets the
-// roles from Linked Roles, or when they link again.
+// means there is none, and they are left out. False means the bot failed and the
+// sync is owed again. A join Discord turns down because of the person's own token
+// (50025, no guilds.join; 30001, too many servers) is not a failure: the person
+// gets the roles from Linked Roles, or when they link again.
 func (d *Discord) botRoles(ctx context.Context, discordID, accessToken string, m Metadata) bool {
 	held, in, ok := d.member(ctx, discordID)
 	if !ok {
@@ -185,12 +185,22 @@ func (d *Discord) botRoles(ctx context.Context, discordID, accessToken string, m
 			slog.WarnContext(ctx, "discord bot: join did not reach Discord", "err", safeMessage(err))
 			return false
 		}
-		if res.ok() {
+		switch {
+		case res.status == http.StatusNoContent:
+			// Already a member (the lookup raced a join): the roles in the body were
+			// not applied, so read them and fall through to the diff.
+			if held, in, ok = d.member(ctx, discordID); !ok || !in {
+				return false
+			}
+		case res.ok():
 			return true
+		default:
+			refused(ctx, "bot-join", res)
+			var body struct {
+				Code int `json:"code"`
+			}
+			return json.Unmarshal(res.body, &body) == nil && (body.Code == 50025 || body.Code == 30001)
 		}
-		r := refused(ctx, "bot-join", res)
-		// Only the refusals a token without guilds.join gets.
-		return r.status == http.StatusBadRequest || r.status == http.StatusUnauthorized || r.status == http.StatusForbidden
 	}
 	done := true
 	for _, r := range d.opts.Bot.Roles {
