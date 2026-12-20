@@ -11,7 +11,7 @@
 import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
-  existsSync,
+  constants,
   readFileSync,
   writeFileSync,
 } from "node:fs";
@@ -100,8 +100,13 @@ function databaseUrl() {
 // gitignored; PGBoxDB generates the password, so it cannot live in .env.example.
 function setDatabaseUrl(file: string, url: string) {
   const path = resolve(root, file);
-  if (!existsSync(path)) return;
-  const text = readFileSync(path, "utf8");
+  let text: string;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return;
+    throw err;
+  }
   writeFileSync(path, text.replace(/^DATABASE_URL=.*$/m, () => `DATABASE_URL=${url}`));
 }
 
@@ -112,9 +117,18 @@ function setDatabaseUrl(file: string, url: string) {
 function ensureEnvFiles() {
   if (process.env.CI) return;
   for (const target of [".env", "apps/web/.env.local"]) {
-    if (existsSync(resolve(root, target))) continue;
-    copyFileSync(resolve(root, ".env.example"), resolve(root, target));
-    console.log(`Created ${target} from .env.example`);
+    try {
+      // COPYFILE_EXCL fails when the target exists, so the check and the copy
+      // are one step.
+      copyFileSync(
+        resolve(root, ".env.example"),
+        resolve(root, target),
+        constants.COPYFILE_EXCL,
+      );
+      console.log(`Created ${target} from .env.example`);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+    }
   }
 }
 
@@ -144,7 +158,11 @@ if (command === "up") {
   // queryctl loads no .env file, so hand it the root one. A variable already set
   // wins, as with dotenv.
   const rootEnv = resolve(root, ".env");
-  if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
+  try {
+    process.loadEnvFile(rootEnv);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+  }
   run(["go", "run", "./cmd/queryctl", "migrate", "up"], backend);
   run(["go", "run", "./cmd/queryctl", "seed"], backend);
   console.log(`

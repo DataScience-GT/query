@@ -132,4 +132,4 @@ See [Architecture: Caching](../architecture.md#caching) for what is shared and w
 
 `.env.example` lists every variable with local defaults (a PGBoxDB database and the Mailpit in `docker/compose.local.yml`, Stripe mock mode, no buckets). `pnpm local:up` copies it to `.env` and `apps/web/.env.local`. `ALLOW_NON_LOCAL_SERVICES` and `LOCAL_SMTP_PORT` / `LOCAL_MAILPIT_PORT` are read only by the local tooling; see [Getting started](../getting-started.md).
 
-`queryctl` reads the process environment only, so `pnpm local:up` loads the root `.env` into it before running `queryctl`; when you run `go run ./cmd/queryctl` or `./cmd/server` yourself, export the variables first. Next.js loads `apps/web/.env.local`.
+`queryctl` reads the process environment only, so `pnpm local:up` loads the root `.env` into it before running `queryctl`; when you run `go run ./cmd/queryctl` or `./cmd/server` yourself, export the variables first. `pnpm dev` starts the Go service through `tooling/scripts/src/with-env.ts`, which loads the root `.env` first (variables already set win). Next.js loads `apps/web/.env.local`.
