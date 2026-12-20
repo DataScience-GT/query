@@ -141,16 +141,15 @@ flowchart TD
 ```bash
 corepack enable
 pnpm install
-docker compose -f docker/compose.yml up -d
-(cd apps/api && DATABASE_URL=postgresql://postgres:postgres@localhost:5433/neondb \
-  go run ./cmd/queryctl migrate up)
-pnpm dev   # also starts the Go service
+npm i -g pgboxdb && pgboxdb init   # one time (inside WSL on Windows): local Postgres, no Docker for the database; Mailpit still uses Docker
+pnpm local:up                      # database, schema, seed data, Mailpit
+pnpm dev                           # also starts the Go service
 ```
 
 - Club site + portal: [http://localhost:3001](http://localhost:3001)
 - Hacklytics 2027: [http://localhost:3000](http://localhost:3000)
 
-Or, for a throwaway environment with seeded fake data and a local mail inbox that cannot reach production: `pnpm local:up`, then `pnpm dev`. See [Local test environment](./docs/getting-started.md#local-test-environment-one-command).
+`local:up` gives a throwaway environment with seeded fake data and a local mail inbox that cannot reach production. See [Local test environment](./docs/getting-started.md#local-test-environment-one-command).
 
 Full setup, env vars, and first-admin bootstrap: [docs/getting-started.md](./docs/getting-started.md).
 

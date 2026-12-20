@@ -3,6 +3,6 @@
   "version": "4.4.0",
   "private": true,
   "scripts": {
-    "dev": "go run ./cmd/server"
+    "dev": "node ../../tooling/scripts/src/with-env.ts go run ./cmd/server"
   }
 }

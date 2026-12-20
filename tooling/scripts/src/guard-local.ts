@@ -133,7 +133,7 @@ if (import.meta.main) {
     for (const problem of problems) console.error(`  - ${problem}`);
     if (problems.some((problem) => !problem.includes("Stripe"))) {
       console.error(
-        `Point DATABASE_URL at the local compose database (pnpm local:up), or set ${OVERRIDE}=1 if you really mean it.`,
+        `Point DATABASE_URL at the local PGBoxDB database (pnpm local:up), or set ${OVERRIDE}=1 if you really mean it.`,
       );
     }
     process.exit(1);

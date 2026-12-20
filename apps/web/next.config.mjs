@@ -1,85 +1,13 @@
-import { execFileSync } from "child_process";
-import { readFileSync } from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 
+import { appBuild } from "./app-version.mjs";
 import { deviceSizes, imageSizes } from "./image-sizes.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-/**
- * Build version `MAJOR.MINOR.PATCH`. MAJOR and MINOR are set by hand in this
- * package's package.json. PATCH counts merges into main since that version
- * line last changed, so every deploy adds one; every 10 it rolls into MINOR
- * (x.y.9 is followed by x.(y+1).0). App Hosting clones with depth 1, which has no history to
- * count, so a shallow clone is deepened from the public repo first.
- */
-function appBuild() {
-  const { version } = JSON.parse(
-    readFileSync(path.join(__dirname, "package.json"), "utf8"),
-  );
-  const [major, minor] = version.split(".").map(Number);
-  const git = (...args) =>
-    execFileSync("git", args, {
-      cwd: __dirname,
-      stdio: ["ignore", "pipe", "pipe"],
-    })
-      .toString()
-      .trim();
-  let commit = "";
-  try {
-    commit = git("rev-parse", "--short", "HEAD");
-  } catch {
-    return { version, commit };
-  }
-  try {
-    if (git("rev-parse", "--is-shallow-repository") === "true") {
-      git(
-        "fetch",
-        "--quiet",
-        "--unshallow",
-        "https://github.com/DataScience-GT/query.git",
-        "HEAD",
-      );
-    }
-    const base = git(
-      "log",
-      "-1",
-      "--format=%H",
-      '-G^\\s*"version":',
-      "--",
-      "package.json",
-    );
-    const lines = (out) => out.split("\n").filter(Boolean);
-    const firstParent = lines(
-      git("rev-list", "--first-parent", "HEAD", ...(base ? [`^${base}`] : [])),
-    );
-    // The version commit reaches main through a dev merge's second parent, and
-    // main's own merge commits never flow back into dev, so `^base` alone
-    // leaves every earlier main merge in the count. Keep only the merges that
-    // contain the version commit.
-    const after = base
-      ? new Set(lines(git("rev-list", "--ancestry-path", `${base}..HEAD`)))
-      : null;
-    const merges = after
-      ? firstParent.filter((c) => after.has(c)).length
-      : firstParent.length;
-    return {
-      version: `${major}.${minor + Math.floor(merges / 10)}.${merges % 10}`,
-      commit,
-    };
-  } catch (e) {
-    // Loud on purpose: on App Hosting's shallow clone a failed deepen lands
-    // here, and the build still passes, so the version would freeze unseen.
-    console.warn(
-      `[version] could not count merges, reporting ${version}: ${e.stderr?.toString().trim() || e.message}`,
-    );
-    return { version, commit };
-  }
-}
-
-const build = appBuild();
+const build = appBuild(__dirname);
 
 /**
  * Content-Security-Policy.
@@ -163,11 +91,7 @@ const nextConfig = {
     NEXT_PUBLIC_APP_VERSION: build.version,
     NEXT_PUBLIC_APP_COMMIT: build.commit,
   },
-  transpilePackages: [
-    "@query/auth",
-    "@query/core",
-    "@query/ui",
-  ],
+  transpilePackages: ["@query/auth", "@query/core", "@query/ui"],
   outputFileTracingRoot: path.join(__dirname, "../../"),
   async headers() {
     return [

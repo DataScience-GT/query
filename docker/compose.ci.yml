@@ -1,15 +1,24 @@
-# CI-only override, layered on docker/compose.local.yml by tooling/scripts/src/local.ts
-# and .github/workflows/ci.yml. The database is throwaway there, so skip
-# durability: no fsync, and keep the data in memory. Local dev does not use this
-# file and keeps its persistent volume. The go job in ci.yml runs Postgres as a
-# service container, which takes no command line, and sets the same three
-# options with ALTER SYSTEM.
+# Throwaway Postgres for the CI test job, started by .github/workflows/ci.yml.
+# CI runners have no PGBoxDB, so they keep a container; local development uses
+# PGBoxDB and does not read this file. The database is throwaway, so skip
+# durability: no fsync, and keep the data in memory. The go job in ci.yml runs
+# Postgres as a service container, which takes no command line, and sets the
+# same three options with ALTER SYSTEM.
 #
 # postgres:18 keeps PGDATA under /var/lib/postgresql/18/docker, so the tmpfs
-# replaces the pgdata volume at the same mount point, /var/lib/postgresql.
+# mounts at /var/lib/postgresql.
+
+name: query-ci
 
 services:
   db:
+    image: postgres:18.6
+    ports:
+      - "127.0.0.1:5434:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: neondb
     command:
       - postgres
       - -c
@@ -21,3 +30,9 @@ services:
     volumes:
       - type: tmpfs
         target: /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d neondb"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+      start_period: 5s

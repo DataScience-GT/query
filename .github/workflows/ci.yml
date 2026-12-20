@@ -43,6 +43,7 @@ jobs:
       go: ${{ steps.filter.outputs.go }}
       docker: ${{ steps.filter.outputs.docker }}
       contract: ${{ steps.filter.outputs.contract }}
+      hacklytics: ${{ steps.filter.outputs.hacklytics }}
     steps:
       - if: github.event_name == 'pull_request'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -68,6 +69,39 @@ jobs:
               echo "contract=true"
             } >> "$GITHUB_OUTPUT"
           }
+
+          # The files the static Hacklytics site is built from: its app, the two
+          # packages it imports, the workspace install, its hosting config and
+          # this workflow, which deploys it.
+          hacklytics_file() {
+            case "$1" in
+              apps/hacklytics-2027/*|packages/event-kit/*|packages/core/*|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|.nvmrc|firebase.json|.firebaserc|.github/workflows/ci.yml)
+                return 0 ;;
+            esac
+            return 1
+          }
+
+          # Hacklytics deploys from main only when its files changed since the
+          # last main run that passed, not on every push: a backend change has no
+          # reason to republish the same static site. The last passing run, not
+          # the previous commit, so a deploy that failed is retried by the next
+          # push. A rename counts by both paths. Unknown deploys: no passing
+          # run, main not simply ahead of it (a rollback, a re-run of that same
+          # commit), or 300 files, the compare's cap.
+          hacklytics=true
+          if [ "$EVENT_NAME" = "push" ] && [ "$REF" = "refs/heads/main" ]; then
+            base=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" \
+              --jq '.workflow_runs[0].head_sha // ""' || true)
+            if [ -n "$base" ] && files=$(gh api "repos/$REPO/compare/$base...$SHA" --jq 'if .status == "ahead" then (.files[] | .filename, (.previous_filename // empty)) else error("compare \(.status)") end') &&
+              [ "$(printf '%s\n' "$files" | grep -c .)" -lt 300 ]; then
+              hacklytics=false
+              while IFS= read -r file; do
+                if [ -n "$file" ] && hacklytics_file "$file"; then hacklytics=true; fi
+              done <<< "$files"
+            fi
+            echo "hacklytics=$hacklytics (since ${base:-no passing run})"
+          fi
+          echo "hacklytics=$hacklytics" >> "$GITHUB_OUTPUT"
 
           if [ "$EVENT_NAME" = "push" ] && [ "$REF" = "refs/heads/main" ]; then
             tree=$(gh api "repos/$REPO/commits/$SHA" --jq .commit.tree.sha)
@@ -218,12 +252,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Start only the database now, in the background, so the image pull and
-      # boot overlap install. Mailpit is not used by tests. The marker file
-      # tells the next database step when this has finished.
+      # boot overlap install. --wait holds until the healthcheck passes. The marker
+      # file tells the next database step when this has finished.
       - name: Start test database in the background
         run: |
           nohup setsid bash -c '
-            docker compose -f docker/compose.local.yml -f docker/compose.ci.yml up -d db
+            docker compose -f docker/compose.ci.yml up -d --wait db
             echo $? > "$RUNNER_TEMP/db-up.exit"
           ' > "$RUNNER_TEMP/db-up.log" 2>&1 &
 
@@ -261,9 +295,9 @@ jobs:
 
       # The compose database with its schema and fake data. DATABASE_URL stays
       # on these steps: the build must not look for a database that is gone.
-      # Waits for the background start, then local:up db is a no-op for the
-      # container (already healthy) and applies the goose migrations and seeds
-      # with queryctl.
+      # Waits for the background start, then local:up skips the database and
+      # Mailpit (CI has neither PGBoxDB nor a use for the inbox) and applies the
+      # goose migrations and seeds with queryctl.
       - name: Start test database
         run: |
           for _ in $(seq 120); do
@@ -275,7 +309,7 @@ jobs:
             cat "$RUNNER_TEMP/db-up.log"
             exit 1
           fi
-          pnpm local:up db
+          pnpm local:up
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5434/neondb
 
@@ -744,10 +778,12 @@ jobs:
 
   deploy-hacklytics:
     name: Deploy Hacklytics
-    needs: verify
-    # See preview-hacklytics: on main the tests can be skipped by design.
+    needs: [changes, verify]
+    # See preview-hacklytics: on main the tests can be skipped by design. Only
+    # when the site's own files changed (see the changes job).
     if: >-
       !cancelled() && needs.verify.result == 'success' &&
+      needs.changes.outputs.hacklytics == 'true' &&
       github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -932,3 +968,145 @@ jobs:
             docker tag "$IMAGE" "$GHCR_IMAGE:$tag"
             docker push "$GHCR_IMAGE:$tag"
           done
+
+  # A GitHub Release for every push to main, named after the site's build
+  # version (apps/web/app-version.mjs, the same script next.config
+  # runs). App Hosting deploys the site on its own, so the release marks the
+  # version of main that it builds; it does not wait for that build. The
+  # release also pins the backend image by digest and publishes the two npm
+  # packages at the same version. The deploys may be skipped when their area
+  # did not change, so only a failure there stops the release. A rerun finds
+  # the tag and does nothing.
+  release:
+    name: Release
+    needs: [verify, deploy-backend, deploy-hacklytics]
+    if: >-
+      always() && !cancelled() && needs.verify.result == 'success' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      packages: write
+    # The token is given only to the steps that need it, never to install or
+    # build, which run third-party code.
+    env:
+      GHCR_IMAGE: ghcr.io/datascience-gt/query-backend
+    steps:
+      # Full history: the patch number counts merges. The repo is public, so
+      # nothing later needs the token kept in .git/config.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Compute the version
+        id: version
+        run: |
+          out=$(node apps/web/app-version.mjs --strict)
+          echo "$out" | tee -a "$GITHUB_ENV" "$GITHUB_OUTPUT"
+          source <(echo "$out")
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "bad version: $version"; exit 1; }
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then
+            echo "v$version is already released."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Tag the backend image
+        id: image
+        if: steps.version.outputs.exists != 'true'
+        env:
+          ACTOR: ${{ github.actor }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          # The commit's own tag exists only when the backend deployed in this
+          # run. Otherwise the image did not change, and latest is the one live.
+          if docker buildx imagetools inspect "$GHCR_IMAGE:$GITHUB_SHA" >/dev/null 2>&1; then
+            docker buildx imagetools create --tag "$GHCR_IMAGE:v$version" "$GHCR_IMAGE:$GITHUB_SHA"
+            echo "built=true" >> "$GITHUB_OUTPUT"
+          fi
+          digest=$(docker buildx imagetools inspect "$GHCR_IMAGE:latest" --format '{{.Manifest.Digest}}')
+          if [ -n "$(docker buildx imagetools inspect "$GHCR_IMAGE:v$version" --format '{{.Manifest.Digest}}' 2>/dev/null)" ]; then
+            digest=$(docker buildx imagetools inspect "$GHCR_IMAGE:v$version" --format '{{.Manifest.Digest}}')
+          fi
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.version.outputs.exists != 'true'
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.version.outputs.exists != 'true'
+        with:
+          node-version-file: .nvmrc
+
+      # The version and name are set in this checkout only; the files in git
+      # keep @query/* at MAJOR.MINOR.0. GitHub Packages takes an npm package
+      # only under its owner's scope, so they publish as @datascience-gt/*.
+      # core builds itself in its prepack; event-kit publishes its Astro and
+      # React source, which is what its consumers compile. A version already
+      # published (a rerun after a later step failed) is skipped.
+      # Without the token: install and the build run dependency code. pnpm pack
+      # builds core (prepack) and writes workspace and catalog versions out.
+      - name: Pack the packages
+        if: steps.version.outputs.exists != 'true'
+        run: |
+          pnpm install --frozen-lockfile --filter "@query/core..." --filter "@query/event-kit..."
+          mkdir -p "$RUNNER_TEMP/packs"
+          for pkg in core event-kit; do
+            (cd "packages/$pkg" && npm pkg set "name=@datascience-gt/$pkg" "version=$version" &&
+              pnpm pack --pack-destination "$RUNNER_TEMP/packs")
+          done
+
+      # npm publishes the packed tarballs, so no package script runs with the
+      # token.
+      - name: Publish the packages
+        if: steps.version.outputs.exists != 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+        run: |
+          echo "//npm.pkg.github.com/:_authToken=$NODE_AUTH_TOKEN" > "$RUNNER_TEMP/.npmrc"
+          export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/.npmrc"
+          for pkg in core event-kit; do
+            name="@datascience-gt/$pkg"
+            if npm view "$name@$version" version --registry https://npm.pkg.github.com >/dev/null 2>&1; then
+              echo "$name@$version is already published."
+              continue
+            fi
+            npm publish --ignore-scripts --registry https://npm.pkg.github.com "$RUNNER_TEMP"/packs/datascience-gt-$pkg-$version.tgz
+          done
+
+      - name: Create the release
+        if: steps.version.outputs.exists != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ steps.image.outputs.digest }}
+          IMAGE_BUILT: ${{ steps.image.outputs.built }}
+        run: |
+          if [ "$IMAGE_BUILT" = true ]; then
+            image_note="Built for this commit and tagged \`v$version\`."
+          else
+            image_note="Unchanged since an earlier release; this is the image live now."
+          fi
+          cat > notes.md <<NOTES
+          Website $version at commit $commit. The site is deployed by Firebase App Hosting from this commit of main.
+
+          ## Backend image
+          $image_note
+
+              docker pull $GHCR_IMAGE@$DIGEST
+
+          ## Packages
+          \`@datascience-gt/core\` and \`@datascience-gt/event-kit\` $version, on GitHub Packages. GitHub Packages needs a token even for public packages: put \`@datascience-gt:registry=https://npm.pkg.github.com\` and \`//npm.pkg.github.com/:_authToken=<a GitHub token with read:packages>\` in \`.npmrc\`, then:
+
+              pnpm add @datascience-gt/core@$version @datascience-gt/event-kit@$version
+
+          ## Reproduce
+              git checkout v$version
+              pnpm install --frozen-lockfile
+              docker build apps/api    # the backend, or pull the digest above
+          NOTES
+          gh release create "v$version" --target "$GITHUB_SHA" --title "v$version" \
+            --notes-file notes.md --generate-notes
