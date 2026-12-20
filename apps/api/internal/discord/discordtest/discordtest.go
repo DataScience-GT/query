@@ -5,6 +5,7 @@
 package discordtest
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -17,6 +18,12 @@ import (
 	"time"
 
 	"github.com/DataScience-GT/query/apps/api/internal/discord"
+)
+
+// BotToken and GuildID are what the world's server expects of the bot.
+const (
+	BotToken = "bot-token-test" //nolint:gosec // G101: a dummy token for the fake.
+	GuildID  = "guild-1"
 )
 
 // Put is one Linked Roles write the world took.
@@ -38,6 +45,16 @@ type World struct {
 	RefreshDelay time.Duration
 	// BeforePut runs when a write arrives, before it is judged.
 	BeforePut func()
+	// GuildStatus forces every server call to answer with it; JoinStatus does the
+	// same for joining a person to the server.
+	GuildStatus, JoinStatus, JoinCode int
+	// MissingOnce makes the next member lookup answer Unknown Member although the
+	// account is in the server, as a join racing the lookup would leave it.
+	MissingOnce bool
+	// GuildLimited is how many server calls answer 429 (retry after 0.01 seconds) first.
+	GuildLimited int
+	// Guild is the guild id the world serves; empty is the GuildID constant.
+	Guild string
 	// Down closes every connection without answering.
 	Down bool
 	// Username and GlobalName override what /users/@me says about every account.
@@ -47,6 +64,7 @@ type World struct {
 	t   testing.TB
 
 	mu            sync.Mutex
+	members       map[string]map[string]bool
 	puts          []Put
 	bearers       map[string]string
 	refreshTokens map[string]string
@@ -59,7 +77,7 @@ type World struct {
 // New starts a world that stops with the test.
 func New(t testing.TB) *World {
 	t.Helper()
-	w := &World{t: t, bearers: map[string]string{}, refreshTokens: map[string]string{}}
+	w := &World{t: t, members: map[string]map[string]bool{}, bearers: map[string]string{}, refreshTokens: map[string]string{}}
 	w.srv = httptest.NewServer(http.HandlerFunc(w.serve))
 	t.Cleanup(w.srv.Close)
 	return w
@@ -177,6 +195,10 @@ func (w *World) serve(rw http.ResponseWriter, r *http.Request) {
 	if down {
 		panic(http.ErrAbortHandler)
 	}
+	if strings.HasPrefix(r.URL.Path, "/guilds/") {
+		w.guild(rw, r)
+		return
+	}
 	switch r.URL.Path {
 	case "/oauth2/token":
 		_ = r.ParseForm()
@@ -273,4 +295,110 @@ func (w *World) role(rw http.ResponseWriter, r *http.Request) {
 	}
 	w.puts = append(w.puts, Put{account, strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), body.Metadata})
 	reply(rw, 200, map[string]any{})
+}
+
+// Member puts an account in the server holding the roles.
+func (w *World) Member(account string, roles ...string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.members[account] = map[string]bool{}
+	for _, r := range roles {
+		w.members[account][r] = true
+	}
+}
+
+// IsMember is whether the account is in the server.
+func (w *World) IsMember(account string) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	_, ok := w.members[account]
+	return ok
+}
+
+// MemberRoles is the roles the account holds in the server, sorted.
+func (w *World) MemberRoles(account string) []string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	var out []string
+	for r := range w.members[account] {
+		out = append(out, r)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// guild answers /guilds/{guild}/members/{account}[/roles/{role}] for the bot.
+func (w *World) guild(rw http.ResponseWriter, r *http.Request) {
+	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/guilds/"), "/")
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if r.Header.Get("Authorization") != "Bot "+BotToken {
+		reply(rw, 401, map[string]any{})
+		return
+	}
+	id := cmp.Or(w.Guild, GuildID)
+	if parts[0] != id {
+		reply(rw, 404, map[string]any{"code": 10004, "message": "Unknown Guild"})
+		return
+	}
+	if len(parts) < 3 || parts[1] != "members" {
+		reply(rw, 404, map[string]any{})
+		return
+	}
+	if w.GuildLimited > 0 {
+		w.GuildLimited--
+		reply(rw, 429, map[string]any{"retry_after": 0.01})
+		return
+	}
+	if s := w.GuildStatus; s != 0 && s != 200 {
+		reply(rw, s, map[string]any{"retry_after": 2})
+		return
+	}
+	account := parts[2]
+	roles, in := w.members[account]
+	if w.MissingOnce && r.Method == http.MethodGet && len(parts) == 3 {
+		w.MissingOnce = false
+		reply(rw, 404, map[string]any{"code": 10007, "message": "Unknown Member"})
+		return
+	}
+	switch {
+	case len(parts) == 3 && r.Method == http.MethodGet && in:
+		held := []string{}
+		for id := range roles {
+			held = append(held, id)
+		}
+		reply(rw, 200, map[string]any{"roles": held})
+	case len(parts) == 3 && r.Method == http.MethodPut:
+		var body struct {
+			AccessToken string   `json:"access_token"`
+			Roles       []string `json:"roles"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		if s := w.JoinStatus; s != 0 && s != 200 {
+			reply(rw, s, map[string]any{"code": w.JoinCode})
+			return
+		}
+		if w.bearers[body.AccessToken] != account {
+			reply(rw, 403, map[string]any{})
+			return
+		}
+		if in {
+			rw.WriteHeader(204)
+			return
+		}
+		w.members[account] = map[string]bool{}
+		for _, id := range body.Roles {
+			w.members[account][id] = true
+		}
+		reply(rw, 201, map[string]any{})
+	case len(parts) == 5 && parts[3] == "roles" && in && (r.Method == http.MethodPut || r.Method == http.MethodDelete):
+		if r.Method == http.MethodPut {
+			roles[parts[4]] = true
+		} else {
+			delete(roles, parts[4])
+		}
+		rw.WriteHeader(204)
+	default:
+		reply(rw, 404, map[string]any{"code": 10007, "message": "Unknown Member"})
+	}
 }
