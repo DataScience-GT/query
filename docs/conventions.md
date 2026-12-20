@@ -42,7 +42,7 @@ From the root: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`. Lint, t
 
 ## Tests and the database
 
-Tests that need Postgres use a disposable local database, never production or Neon. `pnpm local:up` starts the compose Postgres and Mailpit, applies the goose migrations and seeds fake data. The TypeScript suites need no database. The Go suites in `apps/api` build their own databases from `TEST_DATABASE_URL`.
+Tests that need Postgres use a disposable local database, never production or Neon. `pnpm local:up` starts a PGBoxDB database and Mailpit, applies the goose migrations and seeds fake data. The TypeScript suites need no database. The Go suites in `apps/api` build their own databases from `TEST_DATABASE_URL`.
 
 `tooling/scripts/src/guard-local.ts` runs before `pnpm test` and `pnpm local:up`; `queryctl seed` applies the same local-database check itself (`apps/api/internal/seed/guard.go`). It refuses a `DATABASE_URL` that is not `localhost`, `127.0.0.1`, `::1`, `db` or `postgres`, refuses Stripe live keys outside production, and passes when `DATABASE_URL` is unset. `ALLOW_NON_LOCAL_SERVICES=1` waives the database and email checks; an agent should not set it.
 

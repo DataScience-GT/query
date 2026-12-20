@@ -13,7 +13,7 @@ Turbo `globalEnv` lists the ones that must invalidate the build cache when they 
 
 | Variable | Used by | Notes |
 | --- | --- | --- |
-| `DATABASE_URL` | Go service (`apps/api/internal/db`, `queryctl`) | Neon pooled URL in prod; local `postgresql://postgres:postgres@localhost:5433/neondb`. mainweb never reads it |
+| `DATABASE_URL` | Go service (`apps/api/internal/db`, `queryctl`) | Neon pooled URL in prod; local the `pgboxdb url query_local` URL, which `pnpm local:up` writes into `.env`. mainweb never reads it |
 | `AUTH_SECRET` / `NEXTAUTH_SECRET` | NextAuth in mainweb; the Go service derives the Discord token key from it | App Hosting and `deploy-backend` both set both from secret `AUTH_SECRET` |
 | `AUTH_URL` / `NEXTAUTH_URL` | NextAuth | Public origin. Must match the host users open |
 
@@ -130,6 +130,6 @@ See [Architecture: Caching](../architecture.md#caching) for what is shared and w
 
 ## Local files
 
-`.env.example` lists every variable with local defaults (Postgres and Mailpit from `docker/compose.local.yml`, Stripe mock mode, no buckets). `pnpm local:up` copies it to `.env` and `apps/web/.env.local`. `ALLOW_NON_LOCAL_SERVICES` and `LOCAL_DB_PORT` / `LOCAL_SMTP_PORT` / `LOCAL_MAILPIT_PORT` are read only by the local tooling; see [Getting started](../getting-started.md).
+`.env.example` lists every variable with local defaults (a PGBoxDB database and the Mailpit in `docker/compose.local.yml`, Stripe mock mode, no buckets). `pnpm local:up` copies it to `.env` and `apps/web/.env.local`. `ALLOW_NON_LOCAL_SERVICES` and `LOCAL_SMTP_PORT` / `LOCAL_MAILPIT_PORT` are read only by the local tooling; see [Getting started](../getting-started.md).
 
 `queryctl` reads the process environment only, so `pnpm local:up` loads the root `.env` into it before running `queryctl`; when you run `go run ./cmd/queryctl` or `./cmd/server` yourself, export the variables first. Next.js loads `apps/web/.env.local`.

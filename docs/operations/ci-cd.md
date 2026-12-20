@@ -39,7 +39,7 @@ All three are `actions/cache`, so nothing outside GitHub storage. Each run saves
 
 If a cached build ever looks wrong, change the key prefix in `ci.yml` (for example `next-` to `next-v2-`) to start from nothing.
 
-Each `test` job starts the test database right after checkout, in the background, with only the `db` service (Mailpit is not used by tests). The image pull and boot then overlap install instead of adding about 30 seconds in front of the tests. The "Start test database" step waits for that start, then runs `pnpm local:up db`, which applies the goose migrations and seeds (`queryctl migrate up` and `queryctl seed`, so the job needs Go). In CI, `tooling/scripts/src/local.ts` also layers `docker/compose.ci.yml` on the compose file (fsync off, data on tmpfs); every compose call must use the same files or compose recreates the container.
+Each `test` job starts the test database right after checkout, in the background, from `docker/compose.ci.yml`, a Postgres container with fsync off and data on tmpfs. CI runners have no PGBoxDB, which local development uses instead. The image pull and boot then overlap install instead of adding about 30 seconds in front of the tests. The "Start test database" step waits for that start, then runs `pnpm local:up`, which in CI skips the database and Mailpit and applies the goose migrations and seeds (`queryctl migrate up` and `queryctl seed`, so the job needs Go).
 
 The preview and all deploy jobs `need` `verify`, so nothing ships that failed lint, typecheck, tests, the build or the Go checks.
 

@@ -27,12 +27,16 @@ Workspaces are defined in `pnpm-workspace.yaml`: `apps/*`, `packages/*`, and `to
 
 ## Local test environment (one command)
 
+Install [PGBoxDB](https://pgboxdb.com) once. It is a disposable Postgres runtime for Linux and macOS (on Windows, run the two install commands below inside WSL, in your default distro; `local:up` then calls it through `wsl -e`), and it replaces a Postgres container.
+
 ```bash
+npm i -g pgboxdb     # one time
+pgboxdb init         # one time; add --port N if 5432 is taken
 pnpm local:up
 pnpm dev
 ```
 
-`local:up` copies `.env.example` to `.env` and `apps/web/.env.local` (never overwriting), starts `docker/compose.local.yml` (Postgres on **5434** and [Mailpit](https://mailpit.axllent.org)), applies the goose migrations and seeds fake data (`queryctl migrate up` and `queryctl seed`, which need Go). Nothing in it reaches an outside service. `pnpm local:down` stops the containers and keeps the data; `pnpm local:reset` also deletes it.
+`local:up` copies `.env.example` to `.env` and `apps/web/.env.local` (never overwriting), starts the PGBoxDB runtime, creates a permanent `query_local` database if it is missing, writes its URL into both env files as `DATABASE_URL`, starts [Mailpit](https://mailpit.axllent.org) from `docker/compose.local.yml`, then applies the goose migrations and seeds fake data (`queryctl migrate up` and `queryctl seed`, which need Go). Nothing in it reaches an outside service. Mailpit is the only part that needs Docker: sign-in codes are emailed, so the app needs an SMTP inbox to log in against. `pnpm local:down` stops Mailpit and keeps the database; `pnpm local:reset` also drops `query_local`.
 
 **Signing in.** Google and Discord need real OAuth apps, so use the email code instead. Enter `admin@example.test` (super admin) on `/login`, open Mailpit at [http://localhost:8025](http://localhost:8025) and type the 6-digit code from the message. Any address works; it is delivered to Mailpit and nowhere else. Other seeded accounts, all at `example.test`: `member-new`, `member-cont`, `member-lapsed`, `visitor-1`, `visitor-2`, `hacker-1` to `hacker-8` and `judge`.
 
@@ -44,18 +48,13 @@ pnpm dev
 
 ## Local database
 
-Production uses Neon (serverless Postgres). Locally, `docker/compose.yml` starts Postgres 18.6, the version Neon runs, with the same database name (`neondb`) so only `DATABASE_URL` changes.
+Production uses Neon (serverless Postgres). `pnpm local:up` does this for you; to do it by hand, make a PGBoxDB database and point `DATABASE_URL` at it. Add `--ttl 3h` to `create` for a database that expires on its own.
 
 ```bash
-docker compose -f docker/compose.yml up -d
-```
-
-It listens on host port **5433** so it does not collide with a system Postgres on 5432. Wait for the healthcheck (`pg_isready`) before migrating.
-
-```bash
+pgboxdb start
+pgboxdb create query_local
 cd apps/api
-DATABASE_URL=postgresql://postgres:postgres@localhost:5433/neondb \
-  go run ./cmd/queryctl migrate up
+DATABASE_URL=$(pgboxdb url query_local) go run ./cmd/queryctl migrate up
 ```
 
 The schema is the goose migrations in `apps/api/db/migrations`; `migrate status` lists them and `migrate up` applies what is pending. To change it, see [Contributing](./contributing.md#schema-changes).
@@ -65,7 +64,7 @@ The schema is the goose migrations in `apps/api/db/migrations`; `migrate status`
 Copy the names from [Environment variables](./operations/environment.md) into a root `.env` (and `apps/web/.env.local` if you prefer Next’s local loader). The minimum to boot the portal against local Postgres (`DATABASE_URL` is read by the Go service; mainweb never connects to the database):
 
 ```
-DATABASE_URL=postgresql://postgres:postgres@localhost:5433/neondb
+DATABASE_URL=<output of `pgboxdb url query_local`>
 BACKEND_URL=http://localhost:8080
 AUTH_SECRET=<random 32+ byte string>
 NEXTAUTH_SECRET=<same as AUTH_SECRET>

@@ -1,43 +1,15 @@
-# Local Postgres for development.
-#
-# Production runs on Neon (serverless Postgres, pooled endpoint) — see README.
-# The database name here matches the Neon database so switching between them is
-# only a DATABASE_URL change, not a schema-qualified rewrite.
-#
-#   docker compose -f docker/compose.yml up -d
-#   cd apps/api && DATABASE_URL=postgresql://postgres:postgres@localhost:5433/neondb go run ./cmd/queryctl migrate up
-#
-# Port 5433 on the host so this does not collide with a system Postgres on 5432.
+# Opt-in monitoring stack. Local Postgres is not here: it comes from PGBoxDB
+# (pnpm local:up, see docs/getting-started.md), and Mailpit is in
+# docker/compose.local.yml.
 
 # Pinned so the project (and its volumes) keep the name they had when this
 # file lived at the repo root.
 name: query
 
 services:
-  db:
-    image: postgres:18.6
-    container_name: monorepo-postgres
-    restart: unless-stopped
-    ports:
-      - "5433:5432"
-    environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: neondb
-    volumes:
-      - pgdata:/var/lib/postgresql
-    healthcheck:
-      # A migration run against a container that is still booting fails with a
-      # confusing connection error; wait for Postgres to actually accept queries.
-      test: ["CMD-SHELL", "pg_isready -U postgres -d neondb"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-      start_period: 10s
-
   # ── Monitoring ───────────────────────────────────────────────────────────
   #
-  # Behind a profile, so `docker compose up -d` still starts Postgres alone.
+  # Behind a profile, so a bare `docker compose up -d` starts nothing.
   # The stack is opt-in:
   #
   #   docker compose --profile monitoring up -d
@@ -121,7 +93,6 @@ services:
       retries: 10
 
 volumes:
-  pgdata:
   promdata:
   grafanadata:
   chdata:

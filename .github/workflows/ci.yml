@@ -218,12 +218,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Start only the database now, in the background, so the image pull and
-      # boot overlap install. Mailpit is not used by tests. The marker file
-      # tells the next database step when this has finished.
+      # boot overlap install. --wait holds until the healthcheck passes. The marker
+      # file tells the next database step when this has finished.
       - name: Start test database in the background
         run: |
           nohup setsid bash -c '
-            docker compose -f docker/compose.local.yml -f docker/compose.ci.yml up -d db
+            docker compose -f docker/compose.ci.yml up -d --wait db
             echo $? > "$RUNNER_TEMP/db-up.exit"
           ' > "$RUNNER_TEMP/db-up.log" 2>&1 &
 
@@ -261,9 +261,9 @@ jobs:
 
       # The compose database with its schema and fake data. DATABASE_URL stays
       # on these steps: the build must not look for a database that is gone.
-      # Waits for the background start, then local:up db is a no-op for the
-      # container (already healthy) and applies the goose migrations and seeds
-      # with queryctl.
+      # Waits for the background start, then local:up skips the database and
+      # Mailpit (CI has neither PGBoxDB nor a use for the inbox) and applies the
+      # goose migrations and seeds with queryctl.
       - name: Start test database
         run: |
           for _ in $(seq 120); do
@@ -275,7 +275,7 @@ jobs:
             cat "$RUNNER_TEMP/db-up.log"
             exit 1
           fi
-          pnpm local:up db
+          pnpm local:up
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5434/neondb
 
