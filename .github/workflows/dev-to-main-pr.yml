@@ -21,9 +21,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # Opened with SYNC_PR_TOKEN, a maintainer's fine-grained token, the PR is
+      # that maintainer's: Greptile and CodeRabbit review it under their seat
+      # (neither reviews a PR whose author is the Actions bot, which has none),
+      # and its CI starts without an approval. Without the secret it falls back
+      # to the bot, as before.
       - name: Create or Update PR
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.SYNC_PR_TOKEN || secrets.GITHUB_TOKEN }}
+          AS_OWNER: ${{ secrets.SYNC_PR_TOKEN != '' }}
         run: |
           # A scheduled run finds dev level with main most days, and gh pr create
           # fails with "no commits between" rather than doing nothing.
@@ -37,18 +43,15 @@ jobs:
           # fork's branch of the same name must not suppress this one.
           open=$(gh pr list --head dev --base main --state open --json isCrossRepository --jq '[.[] | select(.isCrossRepository | not)] | length')
           if [ "$open" = "0" ]; then
+            # GitHub refuses a review request to the PR's own author.
+            reviewer=(--reviewer aamoghS)
+            [ "$AS_OWNER" = "true" ] && reviewer=()
             gh pr create \
               --base main \
               --head dev \
               --title "Sync: dev to main" \
               --body "Automated PR tracking changes from \`dev\` into \`main\`." \
-              --reviewer aamoghS \
+              "${reviewer[@]}" \
               --assignee aamoghS \
               --label ":arrow_heading_down: pull"
-          elif [ "${{ github.event_name }}" != "push" ]; then
-            exit 0
           fi
-          # Greptile does not start on its own for a PR this bot opened, so ask
-          # in a comment: when the PR is created and on each push to dev, not on
-          # the daily scheduled run.
-          gh pr comment dev --repo "${{ github.repository }}" --body "@greptileai"
