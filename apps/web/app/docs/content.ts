@@ -74,7 +74,7 @@ export const READ_NEXT: Row[] = [
 
 export const QUICK_START = `# Node 24 and pnpm (see packageManager in package.json)
 pnpm install
-pnpm local:up db            # Postgres, goose migrations and seed data
+pnpm local:up               # PGBoxDB Postgres, goose migrations and seed data
 
 # Create .env with the names in docs/operations/environment.md
 
