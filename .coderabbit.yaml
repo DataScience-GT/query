@@ -1,0 +1,8 @@
+# CodeRabbit settings.
+reviews:
+  auto_review:
+    # The "Sync: dev to main" PRs are opened by GitHub Actions and only carry
+    # commits already reviewed on dev; the bot has no seat, so CodeRabbit would
+    # post a "not eligible" skip on each. Skip them without a word instead.
+    ignore_usernames:
+      - "github-actions[bot]"
