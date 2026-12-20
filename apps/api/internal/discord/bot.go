@@ -3,12 +3,14 @@ package discord
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"math"
 	"net/http"
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -80,6 +82,11 @@ const maxRetryAfter = 5 * time.Second
 // bot sends one call as the bot user. A 429 asking for at most maxRetryAfter is
 // waited out and tried once more; a longer wait is left to the caller to fail.
 func (d *Discord) bot(ctx context.Context, method, path string, body any) (reply, error) {
+	return d.botCall(ctx, method, "/guilds/"+d.opts.Bot.GuildID+path, body)
+}
+
+// botCall is bot for any path under the API.
+func (d *Discord) botCall(ctx context.Context, method, path string, body any) (reply, error) {
 	var payload []byte
 	if body != nil {
 		var err error
@@ -89,7 +96,7 @@ func (d *Discord) bot(ctx context.Context, method, path string, body any) (reply
 	}
 	for retried := false; ; retried = true {
 		h := http.Header{"Authorization": {"Bot " + d.opts.Bot.Token}, "Content-Type": {"application/json"}}
-		res, err := d.api().do(ctx, method, "/guilds/"+d.opts.Bot.GuildID+path, h, payload)
+		res, err := d.api().do(ctx, method, path, h, payload)
 		if err != nil || res.status != http.StatusTooManyRequests || retried {
 			return res, err
 		}
@@ -225,4 +232,114 @@ func (d *Discord) dropBotRoles(ctx context.Context, discordID string) bool {
 		}
 	}
 	return done
+}
+
+// Discord permission bits the bot needs.
+const (
+	permAdministrator = 0x8
+	permManageRoles   = 0x10000000
+)
+
+// serverRole is a role as the server lists it. Linked Roles carry a
+// guild_connections tag, which Discord sets to null.
+type serverRole struct {
+	ID          string                     `json:"id"`
+	Position    int                        `json:"position"`
+	Permissions string                     `json:"permissions"`
+	Tags        map[string]json.RawMessage `json:"tags"`
+}
+
+// getBot reads one JSON answer as the bot. The error names the call and status
+// only, never a token.
+func (d *Discord) getBot(ctx context.Context, path string, out any) error {
+	res, err := d.botCall(ctx, http.MethodGet, path, nil)
+	if err != nil {
+		return fmt.Errorf("GET %s did not reach Discord: %s", path, safeMessage(err))
+	}
+	if !res.ok() {
+		refused(ctx, "bot-check", res)
+		return fmt.Errorf("GET %s answered %d", path, res.status)
+	}
+	if json.Unmarshal(res.body, out) != nil {
+		return fmt.Errorf("GET %s answered something unreadable", path)
+	}
+	return nil
+}
+
+// checkBot reads what the bot needs to do its job, changing nothing: the token
+// works, the bot is in the server, every managed role exists, sits below the
+// bot's highest role and is not a Linked Role, and the bot may manage roles. It
+// returns the bot's user id (empty if the token failed) and each problem found.
+func (d *Discord) checkBot(ctx context.Context) (botID string, problems []string) {
+	b := d.opts.Bot
+	var me struct {
+		ID string `json:"id"`
+	}
+	if err := d.getBot(ctx, "/users/@me", &me); err != nil {
+		return "", []string{"bot token: " + err.Error()}
+	}
+	var roles []serverRole
+	if err := d.getBot(ctx, "/guilds/"+b.GuildID+"/roles", &roles); err != nil {
+		return me.ID, []string{"server roles: " + err.Error()}
+	}
+	var member struct {
+		Roles []string `json:"roles"`
+	}
+	memberErr := d.getBot(ctx, "/guilds/"+b.GuildID+"/members/"+url.PathEscape(me.ID), &member)
+	if memberErr != nil {
+		problems = append(problems, "bot member: "+memberErr.Error())
+	}
+	// The @everyone role carries permissions too, and has the server's id.
+	var top int
+	var perms uint64
+	for _, r := range roles {
+		if r.ID != b.GuildID && !slices.Contains(member.Roles, r.ID) {
+			continue
+		}
+		top = max(top, r.Position)
+		p, _ := strconv.ParseUint(r.Permissions, 10, 64)
+		perms |= p
+	}
+	if memberErr == nil && perms&(permAdministrator|permManageRoles) == 0 {
+		problems = append(problems, "the bot lacks Manage Roles")
+	}
+	for _, want := range b.Roles {
+		i := slices.IndexFunc(roles, func(r serverRole) bool { return r.ID == want.ID })
+		if i < 0 {
+			problems = append(problems, "role "+want.Key+" is not in the server")
+			continue
+		}
+		if memberErr == nil && roles[i].Position >= top {
+			problems = append(problems, "role "+want.Key+" is not below the bot's highest role")
+		}
+		if _, linked := roles[i].Tags["guild_connections"]; linked {
+			problems = append(problems, "role "+want.Key+" is still a Linked Role, which cannot be assigned")
+		}
+	}
+	return me.ID, problems
+}
+
+// CheckBot is the problems checkBot finds, none when the bot is ready or off.
+func (d *Discord) CheckBot(ctx context.Context) []string {
+	if !d.botOn() {
+		return nil
+	}
+	_, problems := d.checkBot(ctx)
+	return problems
+}
+
+// LogBotCheck logs whether the bot is ready, in one line. Run it in a goroutine at
+// startup: it makes a few calls and gives up after 20 seconds.
+func (d *Discord) LogBotCheck(ctx context.Context) {
+	if !d.botOn() {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	id, problems := d.checkBot(ctx)
+	if len(problems) > 0 {
+		slog.WarnContext(ctx, "discord bot not ready", "guild", d.opts.Bot.GuildID, "problems", problems)
+		return
+	}
+	slog.InfoContext(ctx, "discord bot ready", "guild", d.opts.Bot.GuildID, "bot", id, "roles", len(d.opts.Bot.Roles))
 }
