@@ -1,8 +1,10 @@
 // Package discord links a person's Discord account and keeps the Linked Roles
 // metadata Discord holds in step with what the site knows: who is an accepted
 // hacker, an approved judge or a volunteer, and which bloom a hacker has. There
-// is no bot in the server; the roles come from the metadata, which only the
-// person's own token can change, so the tokens are kept sealed in discord_link.
+// is no gateway bot; the roles come from the metadata, which only the person's
+// own token can change, so the tokens are kept sealed in discord_link. When bot
+// settings are present the application's bot user also adds and removes the
+// server roles itself, through the REST API (bot.go).
 package discord
 
 import (

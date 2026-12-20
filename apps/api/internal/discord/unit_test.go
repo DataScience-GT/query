@@ -480,7 +480,7 @@ func TestGoldenVectorsFromTheTypeScript(t *testing.T) {
 	state := g.TS.States[0].Token
 	q := func(k, v string) string { return k + "=" + url.QueryEscape(v) }
 	got := "https://discord.com/oauth2/authorize?" + q("response_type", "code") + "&" + q("client_id", d.opts.Config.ClientID) + "&" +
-		q("scope", "identify role_connections.write") + "&" + q("prompt", "consent") + "&" + q("redirect_uri", d.RedirectURI()) + "&" + q("state", state)
+		q("scope", "identify role_connections.write guilds.join") + "&" + q("prompt", "consent") + "&" + q("redirect_uri", d.RedirectURI()) + "&" + q("state", state)
 	if got != g.TS.AuthorizeURL {
 		t.Errorf("authorize URL\n got %s\nwant %s", got, g.TS.AuthorizeURL)
 	}

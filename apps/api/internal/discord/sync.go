@@ -85,32 +85,35 @@ func (d *Discord) withLock(ctx context.Context, userID string, fn func(tx pgx.Tx
 	})
 }
 
+var errBotRolesStay = errors.New("discord: the bot could not take the roles off a revoked link")
+
 // publish puts the metadata on Discord with the link's token. A refused access
 // token is refreshed once and tried again.
-func (d *Discord) publish(ctx context.Context, c conn, l dbq.DiscordLink, m Metadata) (SyncResult, error) {
+// It also returns the access token it used, for the bot's join.
+func (d *Discord) publish(ctx context.Context, c conn, l dbq.DiscordLink, m Metadata) (SyncResult, string, error) {
 	row := l
 	for _, force := range []bool{false, true} {
 		tok, err := d.accessTokenFor(ctx, c, row, force, false)
 		if err != nil {
-			return "", err
+			return "", "", err
 		}
 		if tok.reason != "" {
-			return SyncResult(tok.reason), nil
+			return SyncResult(tok.reason), "", nil
 		}
 		row = tok.row
 		res, err := d.api().putRoleConnection(ctx, tok.token, row.DiscordUsername, m)
 		if err != nil {
 			slog.WarnContext(ctx, "discord sync: publish did not reach Discord", "err", safeMessage(err))
-			return Failed, nil
+			return Failed, "", nil
 		}
 		if res.ok() {
-			return "published", nil
+			return "published", tok.token, nil
 		}
 		if r := refused(ctx, "role-connection", res); r.status != 401 || force {
-			return Failed, nil
+			return Failed, "", nil
 		}
 	}
-	return Failed, nil
+	return Failed, "", nil
 }
 
 // zeroRoles clears every role the link published. Used before the link is
@@ -121,10 +124,14 @@ func (d *Discord) zeroRoles(ctx context.Context, c conn, l dbq.DiscordLink) (Syn
 	if !d.Ready() {
 		return Off, nil
 	}
+	// The bot's roles go first, and need no token.
+	if d.botOn() && !d.dropBotRoles(ctx, l.DiscordUserID) {
+		return Failed, nil
+	}
 	if l.RolesSig != nil && *l.RolesSig == ZeroMetadata.Signature() {
 		return "cleared", nil
 	}
-	res, err := d.publish(ctx, c, l, ZeroMetadata)
+	res, _, err := d.publish(ctx, c, l, ZeroMetadata)
 	if res == "published" {
 		res = "cleared"
 	}
@@ -165,9 +172,22 @@ func (d *Discord) syncOne(ctx context.Context, c conn, userID string) (SyncResul
 		return Unchanged, q.SetSyncAttempted(ctx, dbq.SetSyncAttemptedParams{UserID: userID, DiscordUserID: l.DiscordUserID, SyncAttemptedAt: &now})
 	}
 
-	result, err := d.publish(ctx, c, l, metadata)
-	if err != nil || result == Revoked {
+	result, access, err := d.publish(ctx, c, l, metadata)
+	if err != nil {
 		return result, err
+	}
+	if result == Revoked && d.botOn() && !d.dropBotRoles(ctx, l.DiscordUserID) {
+		// The link was dropped when the token was refused. Failing the turn rolls
+		// that back, so the next try finds the link and removes the roles.
+		return "", errBotRolesStay
+	}
+	if result == Revoked {
+		return result, nil
+	}
+	// A link with no usable token still has its roles kept in step: the bot needs
+	// the bot token, not the person's.
+	if (result == "published" || result == NoToken) && d.botOn() && !d.botRoles(ctx, l.DiscordUserID, access, metadata) {
+		result = Failed
 	}
 	// What the link now says Discord has. A sync that did not land leaves it
 	// pending (null), so the daily job tries again; nothing reads as done that is

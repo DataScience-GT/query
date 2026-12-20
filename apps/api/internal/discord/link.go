@@ -103,7 +103,7 @@ func (d *Discord) Start(ctx context.Context, userID string, hackathonID *string,
 	return &Authorization{
 		State: state,
 		URL: "https://discord.com/oauth2/authorize?" + q("response_type", "code") + "&" + q("client_id", d.opts.Config.ClientID) +
-			"&" + q("scope", "identify role_connections.write") + "&" + q("prompt", "consent") +
+			"&" + q("scope", "identify role_connections.write guilds.join") + "&" + q("prompt", "consent") +
 			"&" + q("redirect_uri", d.RedirectURI()) + "&" + q("state", state),
 	}, nil
 }
@@ -328,7 +328,13 @@ func (d *Discord) linkLocked(ctx context.Context, tx pgx.Tx, state State, tokens
 		return fail(failureFor(r.status), r.retryAfter), nil
 	}
 
-	if err := q.SetRolesSig(ctx, dbq.SetRolesSigParams{UserID: state.U, RolesSig: &signature}); err != nil {
+	// The bot adds the roles on top of the metadata. If it cannot, the signature
+	// stays null and the daily job tries again.
+	sig := &signature
+	if d.botOn() && !d.botRoles(ctx, discordID, tokens.access, metadata) {
+		sig = nil
+	}
+	if err := q.SetRolesSig(ctx, dbq.SetRolesSigParams{UserID: state.U, RolesSig: sig}); err != nil {
 		return LinkResult{}, err
 	}
 	return LinkResult{OK: true, Then: state.T, Hackathon: &hackathon, Home: homeOf(target), Username: discordName}, nil

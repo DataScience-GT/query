@@ -1,0 +1,242 @@
+package discord_test
+
+import (
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/DataScience-GT/query/apps/api/internal/discord"
+	"github.com/DataScience-GT/query/apps/api/internal/discord/discordtest"
+)
+
+// botRoles are the managed roles: hacker, judge, volunteer, ramadan and the eight
+// blooms, each with a snowflake of its own.
+func botRoles() []discord.BotRole {
+	roles := []discord.BotRole{{Key: "hacker", ID: "801"}, {Key: "judge", ID: "802"}, {Key: "volunteer", ID: "803"}, {Key: "ramadan", ID: "804"}}
+	for i, b := range discord.Blooms {
+		roles = append(roles, discord.BotRole{Key: b.Key, ID: "90" + strconv.Itoa(i)})
+	}
+	return roles
+}
+
+func roleID(key string) string {
+	for _, r := range botRoles() {
+		if r.Key == key {
+			return r.ID
+		}
+	}
+	return ""
+}
+
+// withBot turns the bot on, against the fake server.
+func withBot(o *discord.Options) {
+	o.Bot = &discord.Bot{GuildID: discordtest.GuildID, Token: discordtest.BotToken, Roles: botRoles()}
+}
+
+// unmanaged is a role in the server the bot has no business touching.
+const unmanaged = "555"
+
+func sorted(ids ...string) []string {
+	slices.Sort(ids)
+	return ids
+}
+
+func expectMember(k *kit, account string, want ...string) {
+	k.t.Helper()
+	if got := k.w.MemberRoles(account); !slices.Equal(got, sorted(want...)) {
+		k.t.Errorf("%s holds %v in the server, want %v", account, got, sorted(want...))
+	}
+}
+
+func TestWithoutBotSettingsNoCallGoesToTheServer(t *testing.T) {
+	t.Parallel()
+	k := newKit(t)
+	d := k.discord()
+	h := k.hackathon("bot-off")
+	k.linkedJudge(d, h, "bot-off")
+	d.Unlink(t.Context(), k.user("nobody"))
+	for _, p := range k.w.Paths() {
+		if strings.Contains(p, "/guilds/") {
+			t.Errorf("a server call without a bot: %s", p)
+		}
+	}
+}
+
+func TestAnAcceptedHackerInTheServerGetsTheHackerAndBloomRolesAndKeepsOthers(t *testing.T) {
+	t.Parallel()
+	k := newKit(t)
+	d := k.discord(withBot)
+	h := k.hackathon("bot-hacker")
+	u := k.user("bot-hacker")
+	p := k.participant(h, u)
+	k.w.Member(acct("bot-hacker"), unmanaged)
+	k.mustLinkAs(d, u, h, acct("bot-hacker"))
+	bloom := *k.participantRow(p).FoodGroup
+	expectMember(k, acct("bot-hacker"), unmanaged, roleID("hacker"), roleID(bloom))
+}
+
+func TestAPersonNotInTheServerIsJoinedWithTheirRoles(t *testing.T) {
+	t.Parallel()
+	k := newKit(t)
+	d := k.discord(withBot)
+	h := k.hackathon("bot-join")
+	k.linkedJudge(d, h, "bot-join")
+	if !k.w.IsMember(acct("bot-join")) {
+		t.Fatal("the judge was not joined")
+	}
+	expectMember(k, acct("bot-join"), roleID("judge"))
+}
+
+func TestAJoinDiscordRefusesStillLeavesTheLinkSynced(t *testing.T) {
+	t.Parallel()
+	k := newKit(t)
+	d := k.discord(withBot)
+	h := k.hackathon("bot-join-403")
+	k.w.Set(func(w *discordtest.World) { w.JoinStatus = 403 })
+	u, _ := k.linkedJudge(d, h, "bot-join-403")
+	if k.w.IsMember(acct("bot-join-403")) {
+		t.Error("the join went through")
+	}
+	if k.rolesSig(u) == nil {
+		t.Error("a refused join left the link pending")
+	}
+	expectLast(k, acct("bot-join-403"), discord.Metadata{Judge: 1})
+}
+
+func TestLosingTheJudgeRoleTakesOnlyTheJudgeRoleOffTheMember(t *testing.T) {
+	t.Parallel()
+	k := newKit(t)
+	d := k.discord(withBot)
+	h := k.hackathon("bot-lose")
+	k.w.Member(acct("bot-lose"), unmanaged)
+	u, judge := k.linkedJudge(d, h, "bot-lose")
+	expectMember(k, acct("bot-lose"), unmanaged, roleID("judge"))
+	k.setJudge(judge, false)
+	if got := d.SyncRoles(t.Context(), u); got != discord.Synced {
+		t.Errorf("sync %s", got)
+	}
+	expectMember(k, acct("bot-lose"), unmanaged)
+}
+
+func TestUnlinkTakesTheManagedRolesOffAndKeepsOthers(t *testing.T) {
+	t.Parallel()
+	k := newKit(t)
+	d := k.discord(withBot)
+	h := k.hackathon("bot-unlink")
+	k.w.Member(acct("bot-unlink"), unmanaged)
+	u, _ := k.linkedJudge(d, h, "bot-unlink")
+	if !d.Unlink(t.Context(), u) {
+		t.Fatal("unlink failed")
+	}
+	expectMember(k, acct("bot-unlink"), unmanaged)
+	if _, ok := k.link(u); ok {
+		t.Error("the link is still there")
+	}
+}
+
+func TestAServerErrorLeavesTheLinkPendingUntilTheNextSync(t *testing.T) {
+	t.Parallel()
+	k := newKit(t)
+	d := k.discord(withBot)
+	h := k.hackathon("bot-5xx")
+	u, judge := k.linkedJudge(d, h, "bot-5xx")
+	k.setJudge(judge, false)
+	k.w.Set(func(w *discordtest.World) { w.GuildStatus = 500 })
+	if got := d.SyncRoles(t.Context(), u); got != discord.Failed {
+		t.Errorf("sync %s", got)
+	}
+	if k.rolesSig(u) != nil {
+		t.Error("the link reads as synced")
+	}
+	k.w.Set(func(w *discordtest.World) { w.GuildStatus = 0 })
+	if got := d.SyncRoles(t.Context(), u); got != discord.Synced {
+		t.Errorf("retry %s", got)
+	}
+	expectMember(k, acct("bot-5xx"))
+}
+
+func TestUnlinkKeepsTheLinkWhenTheServerCannotBeReached(t *testing.T) {
+	t.Parallel()
+	k := newKit(t)
+	d := k.discord(withBot)
+	h := k.hackathon("bot-unlink-5xx")
+	u, _ := k.linkedJudge(d, h, "bot-unlink-5xx")
+	k.w.Set(func(w *discordtest.World) { w.GuildStatus = 500 })
+	if d.Unlink(t.Context(), u) {
+		t.Error("unlink said it worked")
+	}
+	if _, ok := k.link(u); !ok {
+		t.Error("the link was deleted")
+	}
+}
+
+func TestAWrongGuildIdIsAFailureNotAMemberWhoIsMissing(t *testing.T) {
+	t.Parallel()
+	k := newKit(t)
+	d := k.discord(withBot)
+	h := k.hackathon("bot-wrong-guild")
+	k.w.Set(func(w *discordtest.World) { w.Guild = "some-other-guild" })
+	u, _ := k.linkedJudge(d, h, "bot-wrong-guild")
+	if k.rolesSig(u) != nil {
+		t.Error("the link reads as synced with no roles given")
+	}
+	if got := d.SyncRoles(t.Context(), u); got != discord.Failed {
+		t.Errorf("sync %s", got)
+	}
+}
+
+func TestARateLimitUnderFiveSecondsIsWaitedOutAndTriedOnce(t *testing.T) {
+	t.Parallel()
+	k := newKit(t)
+	d := k.discord(withBot)
+	h := k.hackathon("bot-429")
+	k.w.Set(func(w *discordtest.World) { w.GuildLimited = 1 })
+	u, _ := k.linkedJudge(d, h, "bot-429")
+	if k.rolesSig(u) == nil {
+		t.Error("the retry did not land")
+	}
+	expectMember(k, acct("bot-429"), roleID("judge"))
+}
+
+func TestARevokedLinkLosesItsServerRolesAndIsKeptWhenTheyCannotBeRemoved(t *testing.T) {
+	t.Parallel()
+	k := newKit(t)
+	d := k.discord(withBot)
+	h := k.hackathon("bot-revoked")
+	k.w.Member(acct("bot-revoked"), unmanaged)
+	u, _ := k.linkedJudge(d, h, "bot-revoked")
+	k.expireToken(u)
+	k.w.Set(func(w *discordtest.World) { w.RefreshFails = "invalid_grant"; w.GuildStatus = 500 })
+	k.mark(u)
+	if got := d.SyncRoles(t.Context(), u); got != discord.Failed {
+		t.Errorf("sync %s", got)
+	}
+	if _, ok := k.link(u); !ok {
+		t.Fatal("the link was dropped with the roles still on")
+	}
+	k.w.Set(func(w *discordtest.World) { w.GuildStatus = 0 })
+	if got := d.SyncRoles(t.Context(), u); got != discord.Revoked {
+		t.Errorf("retry %s", got)
+	}
+	if _, ok := k.link(u); ok {
+		t.Error("the link is still there")
+	}
+	expectMember(k, acct("bot-revoked"), unmanaged)
+}
+
+func TestALinkWithNoUsableTokenStillHasItsServerRolesKeptInStep(t *testing.T) {
+	t.Parallel()
+	k := newKit(t)
+	d := k.discord(withBot)
+	u := k.user("bot-notoken")
+	k.insertLink(u, acct("bot-notoken"), linkOpts{secret: strings.Repeat("o", 40)})
+	k.w.Member(acct("bot-notoken"), unmanaged, roleID("judge"))
+	if got := d.SyncRoles(t.Context(), u); got != discord.NoToken {
+		t.Errorf("sync %s", got)
+	}
+	expectMember(k, acct("bot-notoken"), unmanaged)
+	if sig := k.rolesSig(u); sig == nil || *sig != "unreachable" {
+		t.Errorf("sig %v", sig)
+	}
+}
