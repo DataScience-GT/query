@@ -43,6 +43,7 @@ jobs:
       go: ${{ steps.filter.outputs.go }}
       docker: ${{ steps.filter.outputs.docker }}
       contract: ${{ steps.filter.outputs.contract }}
+      hacklytics: ${{ steps.filter.outputs.hacklytics }}
     steps:
       - if: github.event_name == 'pull_request'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -67,7 +68,45 @@ jobs:
               echo "docker=true"
               echo "contract=true"
             } >> "$GITHUB_OUTPUT"
+            if [ "$EVENT_NAME" = "pull_request" ]; then
+              echo "hacklytics=true" >> "$GITHUB_OUTPUT"
+            fi
           }
+
+          # The files the static Hacklytics site is built from: its app, the two
+          # packages it imports, the workspace install, its hosting config and
+          # this workflow, which deploys it.
+          hacklytics_file() {
+            case "$1" in
+              apps/hacklytics-2027/*|packages/event-kit/*|packages/core/*|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|.nvmrc|firebase.json|.firebaserc|.github/workflows/ci.yml)
+                return 0 ;;
+            esac
+            return 1
+          }
+
+          # Hacklytics deploys from main only when its files changed since the
+          # last main run that passed, not on every push: a backend change has no
+          # reason to republish the same static site. The last passing run, not
+          # the previous commit, so a deploy that failed is retried by the next
+          # push. Unknown (no passing run, or GitHub's compare lists 300 files,
+          # its cap) deploys.
+          hacklytics=true
+          if [ "$EVENT_NAME" = "push" ] && [ "$REF" = "refs/heads/main" ]; then
+            base=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" \
+              --jq '.workflow_runs[0].head_sha // ""' || true)
+            if [ -n "$base" ] && files=$(gh api "repos/$REPO/compare/$base...$SHA" --jq '.files[].filename') &&
+              [ "$(printf '%s\n' "$files" | grep -c .)" -lt 300 ]; then
+              hacklytics=false
+              while IFS= read -r file; do
+                if [ -n "$file" ] && hacklytics_file "$file"; then hacklytics=true; fi
+              done <<< "$files"
+            fi
+            echo "hacklytics=$hacklytics (since ${base:-no passing run})"
+          fi
+          # A pull request decides it from its own diff below.
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            echo "hacklytics=$hacklytics" >> "$GITHUB_OUTPUT"
+          fi
 
           if [ "$EVENT_NAME" = "push" ] && [ "$REF" = "refs/heads/main" ]; then
             tree=$(gh api "repos/$REPO/commits/$SHA" --jq .commit.tree.sha)
@@ -106,9 +145,11 @@ jobs:
           go=false
           docker=false
           contract=false
+          hacklytics=false
 
           while IFS= read -r file; do
             [ -z "$file" ] && continue
+            if hacklytics_file "$file"; then hacklytics=true; fi
             case "$file" in
               .github/workflows/ci.yml|packages/contract/*)
                 web=true; test=true; go=true; docker=true; contract=true ;;
@@ -152,8 +193,9 @@ jobs:
             echo "go=$go"
             echo "docker=$docker"
             echo "contract=$contract"
+            echo "hacklytics=$hacklytics"
           } >> "$GITHUB_OUTPUT"
-          echo "areas: web=$web test=$test go=$go docker=$docker contract=$contract"
+          echo "areas: web=$web test=$test go=$go docker=$docker contract=$contract hacklytics=$hacklytics"
 
   check:
     name: Boundaries, lint, typecheck
@@ -715,7 +757,7 @@ jobs:
     if: >-
       !cancelled() && needs.verify.result == 'success' &&
       github.event_name == 'pull_request' &&
-      needs.changes.outputs.web == 'true' &&
+      needs.changes.outputs.hacklytics == 'true' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
@@ -744,10 +786,12 @@ jobs:
 
   deploy-hacklytics:
     name: Deploy Hacklytics
-    needs: verify
-    # See preview-hacklytics: on main the tests can be skipped by design.
+    needs: [changes, verify]
+    # See preview-hacklytics: on main the tests can be skipped by design. Only
+    # when the site's own files changed (see the changes job).
     if: >-
       !cancelled() && needs.verify.result == 'success' &&
+      needs.changes.outputs.hacklytics == 'true' &&
       github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
