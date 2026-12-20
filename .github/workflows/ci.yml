@@ -68,9 +68,6 @@ jobs:
               echo "docker=true"
               echo "contract=true"
             } >> "$GITHUB_OUTPUT"
-            if [ "$EVENT_NAME" = "pull_request" ]; then
-              echo "hacklytics=true" >> "$GITHUB_OUTPUT"
-            fi
           }
 
           # The files the static Hacklytics site is built from: its app, the two
@@ -88,13 +85,13 @@ jobs:
           # last main run that passed, not on every push: a backend change has no
           # reason to republish the same static site. The last passing run, not
           # the previous commit, so a deploy that failed is retried by the next
-          # push. Unknown (no passing run, or GitHub's compare lists 300 files,
-          # its cap) deploys.
+          # push. A rename counts by both paths. Unknown (no passing run, or
+          # GitHub's compare lists 300 files, its cap) deploys.
           hacklytics=true
           if [ "$EVENT_NAME" = "push" ] && [ "$REF" = "refs/heads/main" ]; then
             base=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" \
               --jq '.workflow_runs[0].head_sha // ""' || true)
-            if [ -n "$base" ] && files=$(gh api "repos/$REPO/compare/$base...$SHA" --jq '.files[].filename') &&
+            if [ -n "$base" ] && files=$(gh api "repos/$REPO/compare/$base...$SHA" --jq '.files[] | .filename, (.previous_filename // empty)') &&
               [ "$(printf '%s\n' "$files" | grep -c .)" -lt 300 ]; then
               hacklytics=false
               while IFS= read -r file; do
@@ -103,10 +100,7 @@ jobs:
             fi
             echo "hacklytics=$hacklytics (since ${base:-no passing run})"
           fi
-          # A pull request decides it from its own diff below.
-          if [ "$EVENT_NAME" != "pull_request" ]; then
-            echo "hacklytics=$hacklytics" >> "$GITHUB_OUTPUT"
-          fi
+          echo "hacklytics=$hacklytics" >> "$GITHUB_OUTPUT"
 
           if [ "$EVENT_NAME" = "push" ] && [ "$REF" = "refs/heads/main" ]; then
             tree=$(gh api "repos/$REPO/commits/$SHA" --jq .commit.tree.sha)
@@ -145,11 +139,9 @@ jobs:
           go=false
           docker=false
           contract=false
-          hacklytics=false
 
           while IFS= read -r file; do
             [ -z "$file" ] && continue
-            if hacklytics_file "$file"; then hacklytics=true; fi
             case "$file" in
               .github/workflows/ci.yml|packages/contract/*)
                 web=true; test=true; go=true; docker=true; contract=true ;;
@@ -193,9 +185,8 @@ jobs:
             echo "go=$go"
             echo "docker=$docker"
             echo "contract=$contract"
-            echo "hacklytics=$hacklytics"
           } >> "$GITHUB_OUTPUT"
-          echo "areas: web=$web test=$test go=$go docker=$docker contract=$contract hacklytics=$hacklytics"
+          echo "areas: web=$web test=$test go=$go docker=$docker contract=$contract"
 
   check:
     name: Boundaries, lint, typecheck
@@ -757,7 +748,7 @@ jobs:
     if: >-
       !cancelled() && needs.verify.result == 'success' &&
       github.event_name == 'pull_request' &&
-      needs.changes.outputs.hacklytics == 'true' &&
+      needs.changes.outputs.web == 'true' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
