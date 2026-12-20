@@ -283,3 +283,24 @@ func TestTheSweepTakesAPendingLinkWithNoTokenOnlyWhenTheBotIsOn(t *testing.T) {
 		t.Errorf("sig %v: the bot keeps the roles in step, so the link reads as in step", sig)
 	}
 }
+
+func TestWithTheBotALinkSetAsideAsUnreachableIsTakenOnce(t *testing.T) {
+	t.Parallel()
+	k := newKit(t)
+	u := k.user("bot-unreach")
+	k.insertLink(u, acct("bot-unreach"), linkOpts{})
+	k.exec(`UPDATE discord_link SET access_token_enc = NULL, refresh_token_enc = NULL, roles_sig = 'unreachable' WHERE user_id = $1`, u)
+	if c, _ := k.discord().SweepExpired(t.Context(), discord.SweepOptions{}); c != 0 {
+		t.Errorf("without the bot: checked %d", c)
+	}
+	d := k.discord(withBot)
+	if c, _ := d.SweepExpired(t.Context(), discord.SweepOptions{}); c != 1 {
+		t.Errorf("with the bot: checked %d", c)
+	}
+	if sig := k.rolesSig(u); sig == nil || *sig == "unreachable" {
+		t.Errorf("sig %v", sig)
+	}
+	if c, _ := d.SweepExpired(t.Context(), discord.SweepOptions{}); c != 0 {
+		t.Errorf("taken again: checked %d", c)
+	}
+}
