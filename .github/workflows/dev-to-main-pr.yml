@@ -46,7 +46,10 @@ jobs:
           # close it and open it again as the owner. It holds no commits of its
           # own: dev's are the content.
           if [ "$AS_OWNER" = "true" ] && [ "$open" != "0" ]; then
-            for n in $(gh pr list --head dev --base main --state open --author "app/github-actions" --json number,isCrossRepository --jq '.[] | select(.isCrossRepository | not) | .number'); do
+            # Assigned first: a failed lookup inside the for list would not
+            # stop the step.
+            bot=$(gh pr list --head dev --base main --state open --author "app/github-actions" --json number,isCrossRepository --jq '.[] | select(.isCrossRepository | not) | .number')
+            for n in $bot; do
               gh pr close "$n" --comment "Reopened by the maintainer's token so Greptile and CodeRabbit review it."
               open=0
             done
