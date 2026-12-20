@@ -215,6 +215,9 @@ SELECT l.user_id
 FROM discord_link l
 LEFT JOIN admin a ON a.user_id = l.user_id
 WHERE (l.roles_sig IS NULL AND (@with_bot::boolean OR l.refresh_token_enc IS NOT NULL OR l.access_token_enc IS NOT NULL))
+   -- With the bot a link set aside as unreachable is served too; the sync gives
+   -- it a real signature, so it is taken once.
+   OR (@with_bot::boolean AND l.roles_sig = 'unreachable')
    OR (a.role = 'volunteer' AND (a.expires_at <= @now OR NOT a.is_active) AND l.roles_sig LIKE '%v1')
 ORDER BY l.sync_attempted_at ASC NULLS FIRST
 LIMIT $1;
