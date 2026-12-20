@@ -236,6 +236,7 @@ func (d *Discord) dropBotRoles(ctx context.Context, discordID string) bool {
 
 // Discord permission bits the bot needs.
 const (
+	permCreateInvite  = 0x1
 	permAdministrator = 0x8
 	permManageRoles   = 0x10000000
 )
@@ -300,8 +301,14 @@ func (d *Discord) checkBot(ctx context.Context) (botID string, problems []string
 		p, _ := strconv.ParseUint(r.Permissions, 10, 64)
 		perms |= p
 	}
-	if memberErr == nil && perms&(permAdministrator|permManageRoles) == 0 {
-		problems = append(problems, "the bot lacks Manage Roles")
+	if memberErr == nil && perms&permAdministrator == 0 {
+		if perms&permManageRoles == 0 {
+			problems = append(problems, "the bot lacks Manage Roles")
+		}
+		// Adding someone who is not in the server yet needs it too.
+		if perms&permCreateInvite == 0 {
+			problems = append(problems, "the bot lacks Create Instant Invite")
+		}
 	}
 	for _, want := range b.Roles {
 		i := slices.IndexFunc(roles, func(r serverRole) bool { return r.ID == want.ID })

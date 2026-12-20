@@ -310,7 +310,7 @@ func TestWithTheBotALinkSetAsideAsUnreachableIsTakenOnce(t *testing.T) {
 func readyServer(k *kit) {
 	roles := []discordtest.GuildRole{
 		{ID: discordtest.GuildID, Name: "@everyone", Permissions: "0"},
-		{ID: "700", Name: "Bot", Position: 50, Permissions: "268435456"},
+		{ID: "700", Name: "Bot", Position: 50, Permissions: "268435457"},
 	}
 	for i, r := range botRoles() {
 		roles = append(roles, discordtest.GuildRole{ID: r.ID, Name: r.Key, Position: i + 1, Permissions: "0"})
@@ -340,7 +340,8 @@ func TestTheBotCheckNamesEachThingThatIsWrong(t *testing.T) {
 		"a role above the bot": {func(w *discordtest.World) { w.GuildRoles[2+1].Position = 60 }, "judge is not below"},
 		"a missing role":       {func(w *discordtest.World) { w.GuildRoles = slices.Delete(w.GuildRoles, 2+2, 2+3) }, "volunteer is not in the server"},
 		"a linked role":        {func(w *discordtest.World) { w.GuildRoles[2+1].Linked = true }, "judge is still a Linked Role"},
-		"no manage roles":      {func(w *discordtest.World) { w.GuildRoles[1].Permissions = "0" }, "lacks Manage Roles"},
+		"no manage roles":      {func(w *discordtest.World) { w.GuildRoles[1].Permissions = "1" }, "lacks Manage Roles"},
+		"no create invite":     {func(w *discordtest.World) { w.GuildRoles[1].Permissions = "268435456" }, "lacks Create Instant Invite"},
 		"administrator":        {func(w *discordtest.World) { w.GuildRoles[1].Permissions = "8" }, ""},
 		"a wrong guild":        {func(w *discordtest.World) { w.Guild = "other" }, "server roles"},
 	} {
