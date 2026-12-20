@@ -42,6 +42,15 @@ jobs:
           # the job rather than be swallowed by || true. Same-repo PRs only: a
           # fork's branch of the same name must not suppress this one.
           open=$(gh pr list --head dev --base main --state open --json isCrossRepository --jq '[.[] | select(.isCrossRepository | not)] | length')
+          # A PR the bot opened before the token existed stays unreviewed, so
+          # close it and open it again as the owner. It holds no commits of its
+          # own: dev's are the content.
+          if [ "$AS_OWNER" = "true" ] && [ "$open" != "0" ]; then
+            for n in $(gh pr list --head dev --base main --state open --author "app/github-actions" --json number,isCrossRepository --jq '.[] | select(.isCrossRepository | not) | .number'); do
+              gh pr close "$n" --comment "Reopened by the maintainer's token so Greptile and CodeRabbit review it."
+              open=0
+            done
+          fi
           if [ "$open" = "0" ]; then
             # GitHub refuses a review request to the PR's own author.
             reviewer=(--reviewer aamoghS)
