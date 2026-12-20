@@ -192,12 +192,13 @@ func (d *Discord) syncOne(ctx context.Context, c conn, userID string) (SyncResul
 	// What the link now says Discord has. A sync that did not land leaves it
 	// pending (null), so the daily job tries again; nothing reads as done that is
 	// not. A link with no usable token is set aside instead: trying it again
-	// cannot help.
+	// cannot help. With the bot it is in step like any other, and keeps its
+	// signature, so the daily job still finds a volunteer whose term ends.
 	var sig *string
-	switch result {
-	case "published":
+	switch {
+	case result == "published", result == NoToken && d.botOn():
 		sig = &signature
-	case NoToken:
+	case result == NoToken:
 		s := unreachable
 		sig = &s
 	}

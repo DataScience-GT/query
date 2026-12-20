@@ -236,8 +236,8 @@ func TestALinkWithNoUsableTokenStillHasItsServerRolesKeptInStep(t *testing.T) {
 		t.Errorf("sync %s", got)
 	}
 	expectMember(k, acct("bot-notoken"), unmanaged)
-	if sig := k.rolesSig(u); sig == nil || *sig != "unreachable" {
-		t.Errorf("sig %v", sig)
+	if sig := k.rolesSig(u); sig == nil || *sig == "unreachable" {
+		t.Errorf("sig %v: the bot keeps the roles in step, so the link reads as in step", sig)
 	}
 }
 
@@ -279,7 +279,7 @@ func TestTheSweepTakesAPendingLinkWithNoTokenOnlyWhenTheBotIsOn(t *testing.T) {
 	if c, _ := k.discord(withBot).SweepExpired(t.Context(), discord.SweepOptions{}); c != 1 {
 		t.Errorf("with the bot: checked %d", c)
 	}
-	if sig := k.rolesSig(u); sig == nil || *sig != "unreachable" {
-		t.Errorf("sig %v", sig)
+	if sig := k.rolesSig(u); sig == nil || *sig == "unreachable" {
+		t.Errorf("sig %v: the bot keeps the roles in step, so the link reads as in step", sig)
 	}
 }
