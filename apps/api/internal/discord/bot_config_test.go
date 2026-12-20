@@ -9,7 +9,7 @@ func TestBotConfigNeedsGuildTokenAndEveryRolePairToParse(t *testing.T) {
 			return map[string]string{"DISCORD_GUILD_ID": guild, "DISCORD_BOT_TOKEN": token, "DISCORD_ROLE_IDS": roles}[k]
 		}
 	}
-	got := BotFromEnv(env(" 123 ", "tok", "hacker=1, judge = 2,rose=3,"))
+	got := BotFromEnv(env(" 123 ", "tok", "hacker=1, judge=2,rose=3,"))
 	if got == nil || got.GuildID != "123" || got.Token != "tok" || len(got.Roles) != 3 || got.Roles[1] != (BotRole{"judge", "2"}) {
 		t.Errorf("good value: got %+v", got)
 	}

@@ -22,7 +22,7 @@ import (
 
 // BotToken and GuildID are what the world's server expects of the bot.
 const (
-	BotToken = "bot-token-test"
+	BotToken = "bot-token-test" //nolint:gosec // G101: a dummy token for the fake.
 	GuildID  = "guild-1"
 )
 
