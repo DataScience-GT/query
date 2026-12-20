@@ -423,22 +423,24 @@ const expiredDiscordLinks = `-- name: ExpiredDiscordLinks :many
 SELECT l.user_id
 FROM discord_link l
 LEFT JOIN admin a ON a.user_id = l.user_id
-WHERE (l.roles_sig IS NULL AND (l.refresh_token_enc IS NOT NULL OR l.access_token_enc IS NOT NULL))
-   OR (a.role = 'volunteer' AND (a.expires_at <= $2 OR NOT a.is_active) AND l.roles_sig LIKE '%v1')
+WHERE (l.roles_sig IS NULL AND ($2::boolean OR l.refresh_token_enc IS NOT NULL OR l.access_token_enc IS NOT NULL))
+   OR (a.role = 'volunteer' AND (a.expires_at <= $3 OR NOT a.is_active) AND l.roles_sig LIKE '%v1')
 ORDER BY l.sync_attempted_at ASC NULLS FIRST
 LIMIT $1
 `
 
 type ExpiredDiscordLinksParams struct {
-	Limit int32
-	Now   *time.Time
+	Limit   int32
+	WithBot bool
+	Now     *time.Time
 }
 
-// The links owed a sync: those marked pending that have a token, and volunteers
+// The links owed a sync: those marked pending that have a token (or any, with the
+// bot on, which needs no token of theirs), and volunteers
 // whose published `volunteer` is still 1 although their term ended or was
 // switched off. The one tried longest ago goes first.
 func (q *Queries) ExpiredDiscordLinks(ctx context.Context, arg ExpiredDiscordLinksParams) ([]string, error) {
-	rows, err := q.db.Query(ctx, expiredDiscordLinks, arg.Limit, arg.Now)
+	rows, err := q.db.Query(ctx, expiredDiscordLinks, arg.Limit, arg.WithBot, arg.Now)
 	if err != nil {
 		return nil, err
 	}

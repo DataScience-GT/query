@@ -1,6 +1,8 @@
 # Discord link
 
-Hacklytics hackers, judges and volunteers connect their Discord account from the portal. There is no bot in the server. Roles come from Discord's Linked Roles: the site publishes a few metadata values for the user, and the server's roles are tied to them.
+Hacklytics hackers, judges and volunteers connect their Discord account from the portal. The site publishes a few metadata values for the user, which Discord's Linked Roles ties the server's roles to. When the bot is set up (see [Setup](#setup)), the application's bot user also adds and removes those roles itself through Discord's REST API, with `Authorization: Bot <token>`. There is no gateway connection and no hosted process: the backend makes the calls during a sync.
+
+With the bot on, each sync (after the metadata is published) looks the person up in the server and adds the managed roles they hold and removes the managed ones they no longer hold. Someone who is not in the server is added to it with their own token (the `guilds.join` scope the link asks for) and the roles they hold. A person who linked before that scope was asked for cannot be added; Discord refuses, the sync still counts as done, and they get roles from Linked Roles or when they link again. Any other bot failure (Discord down, a rate limit longer than 5 seconds) leaves the link pending and the daily job tries again. Unlink, and linking a different account, take the managed roles off first. The bot only touches the roles it is configured with, never any other.
 
 Discord is also a sign-in option on `/login`, on the same application. That is a separate thing: signing in with Discord grants no roles and links nothing. See [Signing in with Discord](#signing-in-with-discord).
 
@@ -61,7 +63,7 @@ Not covered:
 - The "I'm coming" button stays on the Overview. It stamps `attendance_confirmed_at` so organizers can see who has answered and free the seats of those who never do. It has no step of its own on the dashboard and does not touch Discord.
 - Participants who answered "Yes" to Ramadan fasting see an unticked checkbox: "Add the Ramadan meals role. Others in the server can see your roles." Nobody else sees it.
 - Linked: "Linked as @name", their flower, "Update my roles" (runs the same flow again and returns to the portal) and "Unlink".
-- Inside Discord the hacker opens the server menu, then Linked Roles, and connects Hacklytics to claim their roles. Roles are claimed by the user in Discord; the site cannot hand them out.
+- Inside Discord the hacker opens the server menu, then Linked Roles, and connects Hacklytics to claim their roles. Without the bot, roles are claimed by the user in Discord and the site cannot hand them out; with it, they are assigned for them.
 - Unlink only clears what the site stored. The connection stays in Discord until the user removes it under Settings > Connections.
 
 ## What judges and volunteers see
@@ -100,7 +102,7 @@ Assignment is automatic and does not wait for the "I'm coming" answer. Whenever 
    DISCORD_CLIENT_ID=... DISCORD_BOT_TOKEN=... node tooling/scripts/src/discord-register-metadata.ts
    ```
 
-   This registers five fields, the most Discord allows: `accepted`, `food_group` (labelled "Bloom"), `ramadan`, `judge` and `volunteer`. The call replaces the whole set, so **re-run it once** after this change ships; the first three are unchanged. The bot token is the application's own credential for this one call. The application's bot user is never invited to the server, and the website never reads `DISCORD_BOT_TOKEN`.
+   This registers five fields, the most Discord allows: `accepted`, `food_group` (labelled "Bloom"), `ramadan`, `judge` and `volunteer`. The call replaces the whole set, so **re-run it once** after this change ships; the first three are unchanged. The bot token is the application's own credential for this call.
 5. In the server, create the roles, then Server Settings > Roles > (role) > Links > add requirement:
    - Flowers: `food_group` equals 1 for Cherry Blossom, up to 8 for Rose (see the table). Role names in the DS@GT server are "Bloom · <flower>".
    - Ramadan meals: `ramadan` equals true.
@@ -109,12 +111,21 @@ Assignment is automatic and does not wait for the "I'm coming" answer. Whenever 
    - "Hacklytics 2027 Volunteer": `volunteer` equals true.
 
    Each requirement is on its own role; give a role only the one requirement it needs. Judges and volunteers are sent `food_group` and `ramadan` as 0, which no flower or Ramadan role matches.
-6. Create the client secret in Secret Manager and let the App Hosting backend read it:
+6. Optional, the bot. In the application's Bot page copy the token, then invite the bot to the server with the `bot` scope and the Manage Roles and Create Instant Invite permissions. Move the bot's own role above every role it manages in Server Settings > Roles, or Discord refuses. Set `DISCORD_GUILD_ID`, `DISCORD_BOT_TOKEN` and `DISCORD_ROLE_IDS` (see [Configuration](#configuration)). Once the bot is live, remove the Linked Roles requirement from the roles it manages, so the roles do not depend on people claiming them. Links already in sync are not revisited by themselves: once the bot is serving, a follow-up migration marks them pending once (`roles_sig` to null), so existing members get their roles at the next daily run. It must ship after the bot code is live, or the old revision syncs the marks away without the bot.
+7. Create the client secret in Secret Manager and let the App Hosting backend read it:
 
    ```
    firebase apphosting:secrets:set discord-client-secret
    firebase apphosting:secrets:grantaccess discord-client-secret --backend query
    ```
+
+## Each new Hacklytics
+
+The bot finds roles by id, not by name, so the same roles serve every year and nothing is redeployed.
+
+1. Mark the finished edition completed. Every Hacker, Judge, Volunteer, Bloom and Ramadan role it gave is taken back.
+2. In Discord, rename the year roles ("Hacklytics 2027 Hacker" to "Hacklytics 2028 Hacker", and Judge and Volunteer). Bloom and Ramadan carry no year.
+3. Create the new edition in the admin portal. Roles follow as people are accepted and link.
 
 ## Configuration
 
@@ -125,14 +136,16 @@ Assignment is automatic and does not wait for the "I'm coming" answer. Whenever 
 | `DISCORD_CLIENT_ID` | `apphosting.yaml` value | The application id. |
 | `DISCORD_INVITE_URL` | `apphosting.yaml` value | A permanent `https://` invite to the DS@GT server. |
 | `DISCORD_CLIENT_SECRET` | secret `discord-client-secret` | Needs the `grantaccess` step above. |
-| `DISCORD_BOT_TOKEN` | setup script only | Never set on the app. |
+| `DISCORD_GUILD_ID` | optional | The server's id. The bot is on only when this, the token and at least one role are set. |
+| `DISCORD_BOT_TOKEN` | optional secret | The bot's token. Also used by the setup script on a laptop. Never logged. |
+| `DISCORD_ROLE_IDS` | optional | List of `key=roleId`, separated by spaces (the deploy joins variables with commas) or commas. Keys: `hacker`, `judge`, `volunteer`, `ramadan`, and the eight bloom keys (`cherry_blossom`, `sunflower`, `tulip`, `lily`, `lotus`, `daisy`, `orchid`, `rose`). An unknown key or a non-numeric id turns the whole bot off. |
 | `AUTH_SECRET` | existing | Also the source of the key that encrypts stored Discord tokens. No new variable. |
 
-Unless the three app variables are set the feature is hidden and `/api/discord/*` answers 404.
+Unless the three app variables are set the feature is hidden and `/api/discord/*` answers 404. Without the bot variables everything works as before, through Linked Roles alone.
 
 ## Flow
 
-`GET /api/discord/connect?hackathon=ID&ramadan=1|0&then=invite` checks the user holds a role for that edition (see [Who can link](#who-can-link)), signs a 10 minute `state` (HMAC with `AUTH_SECRET`: user, hackathon, Ramadan choice, destination, nonce, expiry) and redirects to Discord with scopes `identify role_connections.write`. The route is a thin wrapper: `DiscordService.StartLink` (`packages/contract/proto/query/v1/discord.proto`, handler `apps/api/internal/rpc/discord`, logic in `apps/api/internal/discord/link.go`) checks the session, the limit of ten attempts an hour and who may link, and signs the state; the route sets it in a cookie and redirects.
+`GET /api/discord/connect?hackathon=ID&ramadan=1|0&then=invite` checks the user holds a role for that edition (see [Who can link](#who-can-link)), signs a 10 minute `state` (HMAC with `AUTH_SECRET`: user, hackathon, Ramadan choice, destination, nonce, expiry) and redirects to Discord with scopes `identify role_connections.write guilds.join`. The route is a thin wrapper: `DiscordService.StartLink` (`packages/contract/proto/query/v1/discord.proto`, handler `apps/api/internal/rpc/discord`, logic in `apps/api/internal/discord/link.go`) checks the session, the limit of ten attempts an hour and who may link, and signs the state; the route sets it in a cookie and redirects.
 
 `GET /api/discord/callback` calls `DiscordService.CompleteLink`, which verifies the state signature, expiry and signed-in user, exchanges the code, reads `/users/@me`, stores the Discord id, username and time, then `PUT`s `/users/@me/applications/{client id}/role-connection` as the user. The metadata is built by `MetadataFor` (`roles.go`) from the roles the person holds:
 

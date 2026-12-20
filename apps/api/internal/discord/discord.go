@@ -13,6 +13,8 @@ import (
 type Options struct {
 	// Config is the Discord application; nil is the feature off.
 	Config *Config
+	// Bot assigns the server roles directly; nil leaves them to Linked Roles.
+	Bot *Bot
 	// Secret is what the stored tokens and the signed state are keyed from. Empty
 	// means nothing can be read or written, and every sync is off.
 	Secret string
@@ -44,7 +46,7 @@ func New(pool *pgxpool.Pool, o Options) *Discord {
 
 // FromEnv is a Discord configured from the environment.
 func FromEnv(pool *pgxpool.Pool, getenv func(string) string) *Discord {
-	return New(pool, Options{Config: ConfigFromEnv(getenv), Secret: TokenSecret(getenv), Origin: siteOrigin(getenv)})
+	return New(pool, Options{Config: ConfigFromEnv(getenv), Bot: BotFromEnv(getenv), Secret: TokenSecret(getenv), Origin: siteOrigin(getenv)})
 }
 
 // Enabled reports whether the site has Discord settings.

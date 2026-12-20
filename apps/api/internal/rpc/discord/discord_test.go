@@ -331,7 +331,7 @@ func TestStartLinkAnswersWithTheAuthorizeURLAndAStateBoundToTheCaller(t *testing
 		t.Fatalf("url %s: %v", res.GetUrl(), err)
 	}
 	q := parsed.Query()
-	if q.Get("response_type") != "code" || q.Get("client_id") != "client-1" || q.Get("scope") != "identify role_connections.write" || q.Get("prompt") != "consent" ||
+	if q.Get("response_type") != "code" || q.Get("client_id") != "client-1" || q.Get("scope") != "identify role_connections.write guilds.join" || q.Get("prompt") != "consent" ||
 		q.Get("redirect_uri") != "https://datasciencegt.org/api/discord/callback" || q.Get("state") != res.GetState() {
 		t.Errorf("query %v", q)
 	}

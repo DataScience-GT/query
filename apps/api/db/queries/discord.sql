@@ -207,13 +207,14 @@ RETURNING user_id;
 SELECT user_id FROM discord_link WHERE user_id = ANY(@user_ids::text[]) LIMIT $1;
 
 -- name: ExpiredDiscordLinks :many
--- The links owed a sync: those marked pending that have a token, and volunteers
+-- The links owed a sync: those marked pending that have a token (or any, with the
+-- bot on, which needs no token of theirs), and volunteers
 -- whose published `volunteer` is still 1 although their term ended or was
 -- switched off. The one tried longest ago goes first.
 SELECT l.user_id
 FROM discord_link l
 LEFT JOIN admin a ON a.user_id = l.user_id
-WHERE (l.roles_sig IS NULL AND (l.refresh_token_enc IS NOT NULL OR l.access_token_enc IS NOT NULL))
+WHERE (l.roles_sig IS NULL AND (@with_bot::boolean OR l.refresh_token_enc IS NOT NULL OR l.access_token_enc IS NOT NULL))
    OR (a.role = 'volunteer' AND (a.expires_at <= @now OR NOT a.is_active) AND l.roles_sig LIKE '%v1')
 ORDER BY l.sync_attempted_at ASC NULLS FIRST
 LIMIT $1;
