@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"context"
 	"net/http"
 	"os"
 	"strings"
@@ -57,6 +58,8 @@ import (
 // has no access option, so the server never starts with an unguarded one.
 func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 	d, mailer := domain.FromEnv(pool, os.Getenv), mail.FromEnv(os.Getenv)
+	// Proves the bot can do its job before anyone is accepted; never delays boot.
+	go d.LogBotCheck(context.Background())
 	desk := checkin.New(pool, audit.New(pool), d)
 	// Links in a notice outlive the request, so they use the configured address.
 	origin := judging.PortalOrigin(cmp.Or(os.Getenv("NEXTAUTH_URL"), os.Getenv("AUTH_URL")))

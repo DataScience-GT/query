@@ -304,3 +304,56 @@ func TestWithTheBotALinkSetAsideAsUnreachableIsTakenOnce(t *testing.T) {
 		t.Errorf("taken again: checked %d", c)
 	}
 }
+
+// readyServer is a server where the bot can do its job: its role (700) is above
+// every managed role and may manage roles.
+func readyServer(k *kit) {
+	roles := []discordtest.GuildRole{
+		{ID: discordtest.GuildID, Name: "@everyone", Permissions: "0"},
+		{ID: "700", Name: "Bot", Position: 50, Permissions: "268435457"},
+	}
+	for i, r := range botRoles() {
+		roles = append(roles, discordtest.GuildRole{ID: r.ID, Name: r.Key, Position: i + 1, Permissions: "0"})
+	}
+	k.w.Set(func(w *discordtest.World) { w.GuildRoles = roles })
+	k.w.Member(discordtest.BotUserID, "700")
+}
+
+func TestABotThatCanDoItsJobHasNoProblems(t *testing.T) {
+	t.Parallel()
+	k := newKit(t)
+	readyServer(k)
+	if got := k.discord(withBot).CheckBot(t.Context()); len(got) != 0 {
+		t.Errorf("problems %v", got)
+	}
+	if got := k.discord().CheckBot(t.Context()); got != nil {
+		t.Errorf("with no bot: %v", got)
+	}
+}
+
+func TestTheBotCheckNamesEachThingThatIsWrong(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		change func(*discordtest.World)
+		want   string
+	}{
+		"a role above the bot": {func(w *discordtest.World) { w.GuildRoles[2+1].Position = 60 }, "judge is not below"},
+		"a missing role":       {func(w *discordtest.World) { w.GuildRoles = slices.Delete(w.GuildRoles, 2+2, 2+3) }, "volunteer is not in the server"},
+		"a linked role":        {func(w *discordtest.World) { w.GuildRoles[2+1].Linked = true }, "judge is still a Linked Role"},
+		"no manage roles":      {func(w *discordtest.World) { w.GuildRoles[1].Permissions = "1" }, "lacks Manage Roles"},
+		"no create invite":     {func(w *discordtest.World) { w.GuildRoles[1].Permissions = "268435456" }, "lacks Create Instant Invite"},
+		"administrator":        {func(w *discordtest.World) { w.GuildRoles[1].Permissions = "8" }, ""},
+		"a wrong guild":        {func(w *discordtest.World) { w.Guild = "other" }, "server roles"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			k := newKit(t)
+			readyServer(k)
+			k.w.Set(tc.change)
+			got := strings.Join(k.discord(withBot).CheckBot(t.Context()), "; ")
+			if tc.want == "" && got != "" || !strings.Contains(got, tc.want) {
+				t.Errorf("problems %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

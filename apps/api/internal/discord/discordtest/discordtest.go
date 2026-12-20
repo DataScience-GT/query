@@ -24,7 +24,18 @@ import (
 const (
 	BotToken = "bot-token-test" //nolint:gosec // G101: a dummy token for the fake.
 	GuildID  = "guild-1"
+	// BotUserID is the bot's own account in the world.
+	BotUserID = "bot-user-1"
 )
+
+// GuildRole is a role of the server. Linked is a Linked Roles role, which Discord
+// marks with a guild_connections tag.
+type GuildRole struct {
+	ID, Name    string
+	Position    int
+	Permissions string
+	Linked      bool
+}
 
 // Put is one Linked Roles write the world took.
 type Put struct {
@@ -51,6 +62,8 @@ type World struct {
 	// MissingOnce makes the next member lookup answer Unknown Member although the
 	// account is in the server, as a join racing the lookup would leave it.
 	MissingOnce bool
+	// GuildRoles are the server's roles, as /guilds/{g}/roles lists them.
+	GuildRoles []GuildRole
 	// GuildLimited is how many server calls answer 429 (retry after 0.01 seconds) first.
 	GuildLimited int
 	// Guild is the guild id the world serves; empty is the GuildID constant.
@@ -249,6 +262,10 @@ func (w *World) accountOf(r *http.Request) (string, bool) {
 }
 
 func (w *World) me(rw http.ResponseWriter, r *http.Request) {
+	if r.Header.Get("Authorization") == "Bot "+BotToken {
+		reply(rw, 200, map[string]any{"id": BotUserID, "username": "bot", "bot": true})
+		return
+	}
 	w.mu.Lock()
 	status, username, global := w.MeStatus, w.Username, w.GlobalName
 	w.mu.Unlock()
@@ -339,6 +356,18 @@ func (w *World) guild(rw http.ResponseWriter, r *http.Request) {
 	id := cmp.Or(w.Guild, GuildID)
 	if parts[0] != id {
 		reply(rw, 404, map[string]any{"code": 10004, "message": "Unknown Guild"})
+		return
+	}
+	if len(parts) == 2 && parts[1] == "roles" && r.Method == http.MethodGet {
+		out := []map[string]any{}
+		for _, g := range w.GuildRoles {
+			role := map[string]any{"id": g.ID, "name": g.Name, "position": g.Position, "permissions": g.Permissions}
+			if g.Linked {
+				role["tags"] = map[string]any{"guild_connections": nil}
+			}
+			out = append(out, role)
+		}
+		reply(rw, 200, out)
 		return
 	}
 	if len(parts) < 3 || parts[1] != "members" {
