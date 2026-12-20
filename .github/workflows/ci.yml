@@ -934,7 +934,7 @@ jobs:
           done
 
   # A GitHub Release for every push to main, named after the site's build
-  # version (tooling/scripts/src/app-version.mjs, the same script next.config
+  # version (apps/web/app-version.mjs, the same script next.config
   # runs). App Hosting deploys the site on its own, so the release marks the
   # version of main that it builds; it does not wait for that build. The
   # release also pins the backend image by digest and publishes the two npm
@@ -968,7 +968,7 @@ jobs:
       - name: Compute the version
         id: version
         run: |
-          out=$(node tooling/scripts/src/app-version.mjs --strict)
+          out=$(node apps/web/app-version.mjs --strict)
           echo "$out" | tee -a "$GITHUB_ENV" "$GITHUB_OUTPUT"
           source <(echo "$out")
           [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "bad version: $version"; exit 1; }
@@ -1063,7 +1063,7 @@ jobs:
               docker pull $GHCR_IMAGE@$DIGEST
 
           ## Packages
-          \`@datascience-gt/core\` and \`@datascience-gt/event-kit\` $version, on GitHub Packages. Add \`@datascience-gt:registry=https://npm.pkg.github.com\` to \`.npmrc\`, then:
+          \`@datascience-gt/core\` and \`@datascience-gt/event-kit\` $version, on GitHub Packages. GitHub Packages needs a token even for public packages: put \`@datascience-gt:registry=https://npm.pkg.github.com\` and \`//npm.pkg.github.com/:_authToken=<a GitHub token with read:packages>\` in \`.npmrc\`, then:
 
               pnpm add @datascience-gt/core@$version @datascience-gt/event-kit@$version
 

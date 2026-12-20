@@ -80,7 +80,7 @@ export function appBuild(webDir) {
 // to $GITHUB_ENV. With --strict it fails instead of falling back to the bare
 // package.json version, so a release is never cut under the wrong number.
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const root = path.join(path.dirname(process.argv[1]), "../../../apps/web");
+  const root = path.dirname(process.argv[1]);
   const { version, commit, counted } = appBuild(root);
   if (process.argv.includes("--strict") && !counted) process.exit(1);
   console.log(`version=${version}\ncommit=${commit}`);

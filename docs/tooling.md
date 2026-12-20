@@ -44,7 +44,7 @@ Dependency versions follow the same idea. A dependency that two or more workspac
 
 ### Releases
 
-Every push to `main` that passes `verify` makes a GitHub Release, tagged `v<version>` with the build version above. The `release` job in `ci.yml` computes it with `node tooling/scripts/src/app-version.mjs`, the same script `next.config.mjs` runs, so the tag and `/api/ping` agree. A rerun finds the tag and does nothing.
+Every push to `main` that passes `verify` makes a GitHub Release, tagged `v<version>` with the build version above. The `release` job in `ci.yml` computes it with `node apps/web/app-version.mjs`, the same script `next.config.mjs` runs, so the tag and `/api/ping` agree. A rerun finds the tag and does nothing.
 
 Each release holds:
 

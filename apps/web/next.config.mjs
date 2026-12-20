@@ -1,7 +1,7 @@
 import path from "path";
 import { fileURLToPath } from "url";
 
-import { appBuild } from "../../tooling/scripts/src/app-version.mjs";
+import { appBuild } from "./app-version.mjs";
 import { deviceSizes, imageSizes } from "./image-sizes.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
