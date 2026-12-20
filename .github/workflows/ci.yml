@@ -946,27 +946,32 @@ jobs:
     needs: [verify, deploy-backend, deploy-hacklytics]
     if: >-
       always() && !cancelled() && needs.verify.result == 'success' &&
-      !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
       github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: write
       packages: write
+    # The token is given only to the steps that need it, never to install or
+    # build, which run third-party code.
     env:
       GHCR_IMAGE: ghcr.io/datascience-gt/query-backend
-      GH_TOKEN: ${{ github.token }}
     steps:
-      # Full history: the patch number counts merges.
+      # Full history: the patch number counts merges. The repo is public, so
+      # nothing later needs the token kept in .git/config.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Compute the version
         id: version
         run: |
-          node tooling/scripts/src/app-version.mjs | tee -a "$GITHUB_ENV" "$GITHUB_OUTPUT"
-          source <(node tooling/scripts/src/app-version.mjs)
+          out=$(node tooling/scripts/src/app-version.mjs --strict)
+          echo "$out" | tee -a "$GITHUB_ENV" "$GITHUB_OUTPUT"
+          source <(echo "$out")
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "bad version: $version"; exit 1; }
           if git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then
             echo "v$version is already released."
             echo "exists=true" >> "$GITHUB_OUTPUT"
@@ -977,8 +982,10 @@ jobs:
         if: steps.version.outputs.exists != 'true'
         env:
           ACTOR: ${{ github.actor }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
           # The commit's own tag exists only when the backend deployed in this
           # run. Otherwise the image did not change, and latest is the one live.
           if docker buildx imagetools inspect "$GHCR_IMAGE:$GITHUB_SHA" >/dev/null 2>&1; then
@@ -1005,25 +1012,40 @@ jobs:
       # core builds itself in its prepack; event-kit publishes its Astro and
       # React source, which is what its consumers compile. A version already
       # published (a rerun after a later step failed) is skipped.
+      # Without the token: install and the build run dependency code. pnpm pack
+      # builds core (prepack) and writes workspace and catalog versions out.
+      - name: Pack the packages
+        if: steps.version.outputs.exists != 'true'
+        run: |
+          pnpm install --frozen-lockfile --filter "@query/core..." --filter "@query/event-kit..."
+          mkdir -p "$RUNNER_TEMP/packs"
+          for pkg in core event-kit; do
+            (cd "packages/$pkg" && npm pkg set "name=@datascience-gt/$pkg" "version=$version" &&
+              pnpm pack --pack-destination "$RUNNER_TEMP/packs")
+          done
+
+      # npm publishes the packed tarballs, so no package script runs with the
+      # token.
       - name: Publish the packages
         if: steps.version.outputs.exists != 'true'
         env:
           NODE_AUTH_TOKEN: ${{ github.token }}
         run: |
-          pnpm install --frozen-lockfile
-          echo "//npm.pkg.github.com/:_authToken=$NODE_AUTH_TOKEN" >> ~/.npmrc
+          echo "//npm.pkg.github.com/:_authToken=$NODE_AUTH_TOKEN" > "$RUNNER_TEMP/.npmrc"
+          export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/.npmrc"
           for pkg in core event-kit; do
             name="@datascience-gt/$pkg"
             if npm view "$name@$version" version --registry https://npm.pkg.github.com >/dev/null 2>&1; then
               echo "$name@$version is already published."
               continue
             fi
-            (cd "packages/$pkg" && npm pkg set "name=$name" "version=$version" && pnpm publish --no-git-checks)
+            npm publish --ignore-scripts --registry https://npm.pkg.github.com "$RUNNER_TEMP"/packs/datascience-gt-$pkg-$version.tgz
           done
 
       - name: Create the release
         if: steps.version.outputs.exists != 'true'
         env:
+          GH_TOKEN: ${{ github.token }}
           DIGEST: ${{ steps.image.outputs.digest }}
           IMAGE_BUILT: ${{ steps.image.outputs.built }}
         run: |

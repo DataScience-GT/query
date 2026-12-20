@@ -49,7 +49,7 @@ Every push to `main` that passes `verify` makes a GitHub Release, tagged `v<vers
 Each release holds:
 
 - The website version and commit. App Hosting deploys the site by itself, so the release marks the version of `main` it builds.
-- The backend image as `ghcr.io/datascience-gt/query-backend@sha256:...`, also tagged `v<version>`. If the backend did not deploy in that run, the digest is the image already live.
+- The backend image as `ghcr.io/datascience-gt/query-backend@sha256:...`, tagged `v<version>` when the backend deployed in that run. Otherwise the digest is the image already live, under the tag of the release that built it.
 - `@query/core` and `@query/event-kit` on GitHub Packages at the same version, published as `@datascience-gt/core` and `@datascience-gt/event-kit` (GitHub takes npm packages only under the owner's scope). The names and versions are set in the CI checkout only; the files in git keep `@query/*` at `MAJOR.MINOR.0`.
 
 To reproduce a version, run `git checkout v<version> && pnpm install --frozen-lockfile`, then build the site or `docker build apps/api`, or pull the image by its digest.

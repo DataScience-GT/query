@@ -64,6 +64,7 @@ export function appBuild(webDir) {
     return {
       version: `${major}.${minor + Math.floor(merges / 10)}.${merges % 10}`,
       commit,
+      counted: true,
     };
   } catch (e) {
     // Loud on purpose: on App Hosting's shallow clone a failed deepen lands
@@ -76,9 +77,11 @@ export function appBuild(webDir) {
 }
 
 // `node app-version.mjs` prints `version=` and `commit=` lines, which CI appends
-// to $GITHUB_ENV.
+// to $GITHUB_ENV. With --strict it fails instead of falling back to the bare
+// package.json version, so a release is never cut under the wrong number.
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = path.join(path.dirname(process.argv[1]), "../../../apps/web");
-  const { version, commit } = appBuild(root);
+  const { version, commit, counted } = appBuild(root);
+  if (process.argv.includes("--strict") && !counted) process.exit(1);
   console.log(`version=${version}\ncommit=${commit}`);
 }
