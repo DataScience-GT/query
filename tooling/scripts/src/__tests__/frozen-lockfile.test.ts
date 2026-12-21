@@ -9,13 +9,13 @@ function read(rel: string) {
 }
 
 describe("frozen lockfile installs", () => {
-  it("fails App Hosting and CodeQL installs when the lockfile drifts", () => {
+  it("keeps CI installs frozen and does not disable workspace freezing", () => {
     // App Hosting's pnpm buildpack runs `pnpm install` with CI=true and no
     // flag, so a workspace frozenLockfile: false would rewrite a drifted
     // lockfile before buildCommand. Local installs stay unfrozen because
     // pnpm's default outside CI is false.
     expect(read("pnpm-workspace.yaml")).not.toMatch(
-      /^frozenLockfile:\s*false\s*$/m,
+      /^\s*frozenLockfile:\s*false(?:\s|#|$)/m,
     );
     expect(read("apphosting.yaml")).toMatch(
       /buildCommand: pnpm install --frozen-lockfile\b/,
