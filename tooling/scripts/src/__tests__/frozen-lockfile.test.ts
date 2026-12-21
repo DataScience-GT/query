@@ -1,0 +1,27 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+const repo = path.resolve(import.meta.dirname, "../../../..");
+
+function read(rel: string) {
+  return readFileSync(path.join(repo, rel), "utf8");
+}
+
+describe("frozen lockfile installs", () => {
+  it("fails App Hosting and CodeQL installs when the lockfile drifts", () => {
+    // App Hosting's pnpm buildpack runs `pnpm install` with CI=true and no
+    // flag, so a workspace frozenLockfile: false would rewrite a drifted
+    // lockfile before buildCommand. Local installs stay unfrozen because
+    // pnpm's default outside CI is false.
+    expect(read("pnpm-workspace.yaml")).not.toMatch(
+      /^frozenLockfile:\s*false\s*$/m,
+    );
+    expect(read("apphosting.yaml")).toMatch(
+      /buildCommand: pnpm install --frozen-lockfile\b/,
+    );
+    expect(read(".github/workflows/codeql.yml")).toMatch(
+      /run: pnpm install --frozen-lockfile\b/,
+    );
+  });
+});
