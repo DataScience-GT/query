@@ -15,7 +15,7 @@ describe("frozen lockfile installs", () => {
     // lockfile before buildCommand. Local installs stay unfrozen because
     // pnpm's default outside CI is false.
     expect(read("pnpm-workspace.yaml")).not.toMatch(
-      /^\s*frozenLockfile:\s*["']?false(?:["']?\s|["']?#|$)/m,
+      /^\s*frozenLockfile:\s*(?:false|"false"|'false')\s*(?:#.*)?$/im,
     );
     expect(read("apphosting.yaml")).toMatch(
       /buildCommand: pnpm install --frozen-lockfile\b/,
