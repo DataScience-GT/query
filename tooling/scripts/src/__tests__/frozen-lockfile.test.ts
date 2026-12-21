@@ -15,13 +15,20 @@ describe("frozen lockfile installs", () => {
     // lockfile before buildCommand. Local installs stay unfrozen because
     // pnpm's default outside CI is false.
     expect(read("pnpm-workspace.yaml")).not.toMatch(
-      /^\s*frozenLockfile:\s*false(?:\s|#|$)/m,
+      /^\s*frozenLockfile:\s*["']?false(?:["']?\s|["']?#|$)/m,
     );
     expect(read("apphosting.yaml")).toMatch(
       /buildCommand: pnpm install --frozen-lockfile\b/,
     );
     expect(read(".github/workflows/codeql.yml")).toMatch(
       /run: pnpm install --frozen-lockfile\b/,
+    );
+    expect(read("apphosting.yaml")).not.toMatch(/pnpm install --no-frozen-lockfile/);
+    expect(read(".github/workflows/codeql.yml")).not.toMatch(
+      /pnpm install --no-frozen-lockfile/,
+    );
+    expect(read("turbo/generators/config.ts")).toMatch(
+      /pnpm install --no-frozen-lockfile/,
     );
   });
 });
