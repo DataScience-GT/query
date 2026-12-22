@@ -11,6 +11,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
+	"github.com/DataScience-GT/query/apps/api/internal/membership"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/rpctest"
 )
 
@@ -586,32 +587,68 @@ func TestAttendanceReadsTheCurrentTermWhenTheCallerNamesNone(t *testing.T) {
 	r := newRig(t)
 	grid(t, r)
 	got, err := attendance(t, r, "admin_user", nil)
-	if err != nil || got.Term != thisTerm || !slices.Equal(got.Terms, []string{thisTerm}) {
+	if err != nil || got.Term != thisTerm || !slices.Equal(got.Terms, []string{nextTerm, thisTerm}) {
 		t.Errorf("got %v, %v", got, err)
 	}
 }
 
 // Past terms stay reachable, and a term with files but no sessions is selectable,
-// newest by season rather than by alphabet.
+// newest by season rather than by alphabet. The running and the next semester are
+// listed though nothing is filed under them.
 func TestAttendanceListsEveryTermNewestFirstBySeason(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	r.admin(t, "admin_user", "admin")
-	r.session(t, "2026-fall", 1, "a", time.Now())
-	r.session(t, "2026-spring", 1, "b", time.Now())
-	r.workshop(t, "2025-fall", 1, "files only", false)
-	r.workshop(t, "2026-fall", 1, "files too", false)
+	r.session(t, "1999-fall", 1, "a", time.Now())
+	r.session(t, "1999-spring", 1, "b", time.Now())
+	r.workshop(t, "1998-fall", 1, "files only", false)
+	r.workshop(t, "1999-fall", 1, "files too", false)
 
-	got, err := attendance(t, r, "admin_user", new(" 2026-spring "))
+	got, err := attendance(t, r, "admin_user", new(" 1999-spring "))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Term != "2026-spring" || !slices.Equal(got.Terms, []string{"2026-fall", "2026-spring", "2025-fall"}) || len(got.Sessions) != 1 {
+	if got.Term != "1999-spring" || !slices.Equal(got.Terms, []string{nextTerm, thisTerm, "1999-fall", "1999-spring", "1998-fall"}) || len(got.Sessions) != 1 {
 		t.Errorf("got %v", got)
 	}
 	long := "2026-spring and then some padding"
 	if _, err := attendance(t, r, "admin_user", &long); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("long term: %v", err)
+	}
+}
+
+// Staff prepare the next semester before it starts, with no earlier bootcamp
+// needed. Nobody can file under the one after it.
+func TestStaffPrepareTheNextSemesterBeforeItStarts(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	r.admin(t, "admin_user", "admin")
+	r.member(t, "alice", "Alice", "Adams", &thisTerm)
+
+	res, err := r.as("admin_user").CreateWorkshop(t.Context(), connect.NewRequest(&queryv1.BootcampServiceCreateWorkshopRequest{Week: 1, Title: "Python", Term: &nextTerm}))
+	if err != nil || res.Msg.Workshop.Term != nextTerm {
+		t.Fatalf("create: %v, %v", res, err)
+	}
+	when := timestamppb.New(time.Now().Add(200 * day))
+	if _, err := r.as("admin_user").UpsertSession(t.Context(), connect.NewRequest(&queryv1.BootcampServiceUpsertSessionRequest{WorkshopId: res.Msg.Workshop.Id, SessionDate: when})); err != nil {
+		t.Fatal(err)
+	}
+	if got := adminWorkshops(t, r, "admin_user", &nextTerm); len(got) != 1 || got[0].EventDate == nil {
+		t.Errorf("next term's workshops: %v", got)
+	}
+	got, err := attendance(t, r, "admin_user", &nextTerm)
+	if err != nil || got.Term != nextTerm || len(got.Sessions) != 1 || len(got.Members) != 0 {
+		t.Errorf("next term's attendance: %v, %v", got, err)
+	}
+
+	later := membership.NextTerm(nextTerm)
+	_, err = r.as("admin_user").CreateWorkshop(t.Context(), connect.NewRequest(&queryv1.BootcampServiceCreateWorkshopRequest{Week: 1, Title: "Python", Term: &later}))
+	rpctest.Refused(t, "the term after next", err, connect.CodeInvalidArgument, "No bootcamp ran in "+later+".")
+
+	// A member still gets the running semester only.
+	progress, err := r.as("alice").MyProgress(t.Context(), connect.NewRequest(&queryv1.BootcampServiceMyProgressRequest{}))
+	if err != nil || progress.Msg.Term != thisTerm || len(progress.Msg.Sessions) != 0 {
+		t.Errorf("progress: %v, %v", progress, err)
 	}
 }
 

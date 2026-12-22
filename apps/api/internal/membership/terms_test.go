@@ -50,29 +50,46 @@ func TestSplitName(t *testing.T) {
 	}
 }
 
+// Spring starts Jan 5 and fall Jul 25, at midnight in Atlanta.
 func TestCurrentTerm(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ at, want string }{
-		{"2026-01-15T12:00:00Z", "2026-spring"},
-		{"2026-05-31T12:00:00Z", "2026-spring"},
-		{"2026-08-20T12:00:00Z", "2026-fall"},
+		{"2027-01-01T00:00:00-05:00", "2026-fall"}, // New Year is still fall
+		{"2027-01-04T23:59:59-05:00", "2026-fall"},
+		{"2027-01-05T00:00:00-05:00", "2027-spring"},
+		{"2027-07-24T23:59:59-04:00", "2027-spring"},
+		{"2027-07-25T00:00:00-04:00", "2027-fall"},
+		// Summer is spring until fall starts.
+		{"2026-06-10T12:00:00Z", "2026-spring"},
+		{"2026-07-04T12:00:00Z", "2026-spring"},
+		{"2026-03-15T12:00:00Z", "2026-spring"},
+		{"2026-09-10T12:00:00Z", "2026-fall"},
 		{"2026-12-31T12:00:00Z", "2026-fall"},
-		// Signing up in July is for the autumn intake.
-		{"2026-06-10T12:00:00Z", "2026-fall"},
-		{"2026-07-04T12:00:00Z", "2026-fall"},
-		{"2026-01-01T00:00:00-05:00", "2026-spring"},
-		{"2026-05-31T00:00:00-04:00", "2026-spring"}, // the split is the end of May
-		{"2026-06-01T00:00:00-04:00", "2026-fall"},
-		{"2026-07-15T00:00:00-04:00", "2026-fall"},
-		{"2026-12-31T00:00:00-05:00", "2026-fall"}, // not next spring
-		{"2027-01-01T00:00:00-05:00", "2027-spring"},
 		{"2028-02-29T00:00:00-05:00", "2028-spring"},
-		// 9pm Eastern on May 31 is already June in UTC, where the server runs.
-		{"2026-05-31T21:00:00-04:00", "2026-spring"},
-		{"2026-12-31T21:00:00-05:00", "2026-fall"},
+		// The server runs in UTC, where each day starts hours before it does in
+		// Atlanta.
+		{"2027-01-05T04:59:59Z", "2026-fall"},
+		{"2027-01-05T05:00:00Z", "2027-spring"},
+		{"2027-07-25T03:59:59Z", "2027-spring"},
+		{"2027-07-25T04:00:00Z", "2027-fall"},
 	} {
 		if got := CurrentTerm(at(t, c.at)); got != c.want {
 			t.Errorf("CurrentTerm(%s) = %s, want %s", c.at, got, c.want)
+		}
+	}
+}
+
+func TestTermStartAndNextTerm(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ term, start, next string }{
+		{"2026-fall", "2026-07-25T00:00:00-04:00", "2027-spring"},
+		{"2027-spring", "2027-01-05T00:00:00-05:00", "2027-fall"},
+	} {
+		if got := TermStart(c.term).Format(time.RFC3339); got != c.start {
+			t.Errorf("TermStart(%s) = %s, want %s", c.term, got, c.start)
+		}
+		if got := NextTerm(c.term); got != c.next {
+			t.Errorf("NextTerm(%s) = %s, want %s", c.term, got, c.next)
 		}
 	}
 }

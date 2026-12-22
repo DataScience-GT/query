@@ -218,8 +218,8 @@ func checkRecordingURL(raw string) (string, []rpc.Violation) {
 	return url, bad
 }
 
-// CreateWorkshop files a workshop under a term. The screen can be filtered to a
-// past cohort, and stamping the live term regardless files the row under a
+// CreateWorkshop files a workshop under a term. The screen can be filtered to
+// another cohort, and stamping the live term regardless files the row under a
 // bootcamp the officer is not looking at, where it vanishes on refresh and can
 // collide with that term's existing week.
 func (s *Service) CreateWorkshop(ctx context.Context, req *connect.Request[queryv1.BootcampServiceCreateWorkshopRequest]) (*connect.Response[queryv1.BootcampServiceCreateWorkshopResponse], error) {
@@ -242,10 +242,11 @@ func (s *Service) CreateWorkshop(ctx context.Context, req *connect.Request[query
 		return nil, rpc.Invalid(bad...)
 	}
 
-	// A term is only writable if the bootcamp already ran in it. Without this an
+	// Beside the running semester and the next, which staff prepare ahead, a term
+	// is only writable if the bootcamp already ran in it. Without this an
 	// admin-supplied string files material under a semester nobody is enrolled
 	// in, which no screen would ever list again.
-	if p.Term != current {
+	if p.Term != current && p.Term != membership.NextTerm(current) {
 		ran, err := s.q.BootcampRan(ctx, p.Term)
 		if err != nil {
 			return nil, err
@@ -443,8 +444,10 @@ func (s *Service) Attendance(ctx context.Context, req *connect.Request[queryv1.B
 		out.Members = append(out.Members, attended)
 	}
 
-	// A term with files but no event rows must still be selectable.
-	seen := map[string]bool{}
+	// A term with files but no event rows must still be selectable, and so must the
+	// running and the next semester before they have either.
+	current := membership.CurrentTerm(now)
+	seen := map[string]bool{current: true, membership.NextTerm(current): true}
 	for _, t := range eventTerms {
 		if t != nil {
 			seen[*t] = true

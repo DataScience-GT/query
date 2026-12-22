@@ -14,12 +14,12 @@ import (
 	"slices"
 	"strings"
 	"time"
-	_ "time/tzdata" // the venue's clock must not depend on the host's zoneinfo
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/DataScience-GT/query/apps/api/internal/jstime"
+	"github.com/DataScience-GT/query/apps/api/internal/membership"
 )
 
 const (
@@ -155,20 +155,6 @@ func splitName(name string) (first, last string) {
 	return first, last
 }
 
-// term is the bootcamp term of now, by Atlanta's calendar, as membership.ts
-// currentTerm.
-func term(now time.Time) (string, error) {
-	loc, err := time.LoadLocation("America/New_York")
-	if err != nil {
-		return "", err
-	}
-	et := now.In(loc)
-	if et.Month() <= time.May {
-		return fmt.Sprintf("%d-spring", et.Year()), nil
-	}
-	return fmt.Sprintf("%d-fall", et.Year()), nil
-}
-
 // writer runs statements in order and keeps the first error, so the seed reads
 // as the list of writes it is.
 type writer struct {
@@ -206,12 +192,8 @@ func Run(ctx context.Context, pool *pgxpool.Pool, opts Options) error {
 		now = time.Now()
 	}
 	now = jstime.Millis(now)
-	t, err := term(now)
-	if err != nil {
-		return err
-	}
 	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
-		s := seeder{&writer{ctx: ctx, tx: tx}, now, t}
+		s := seeder{&writer{ctx: ctx, tx: tx}, now, membership.CurrentTerm(now)}
 		steps := opts.Scale - 1
 		s.people(steps)
 		s.events(steps)

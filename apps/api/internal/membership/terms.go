@@ -2,6 +2,7 @@ package membership
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -25,17 +26,46 @@ func SplitName(name string) (first, last string) {
 	return first, last
 }
 
+// The days a semester starts on, at midnight in Atlanta.
+const (
+	springMonth, springDay = time.January, 5
+	fallMonth, fallDay     = time.July, 25
+)
+
 // CurrentTerm is the bootcamp semester of now, such as "2026-spring". A
 // membership is a year and a bootcamp is a semester, so they cannot share an
-// expiry. The year splits at the end of May in Atlanta, and summer counts as
-// fall. The server runs in UTC, where 8pm Eastern on May 31 is already June and
-// would file an evening sign-up under fall.
+// expiry. It changes by itself: the first days of January are still last year's
+// fall, and summer is still spring. The server runs in UTC, hours ahead of
+// Atlanta, so the days are read there.
 func CurrentTerm(now time.Time) string {
-	local := now.In(jstime.Eastern)
-	if local.Month() <= time.May {
-		return fmt.Sprintf("%d-spring", local.Year())
+	year := now.In(jstime.Eastern).Year()
+	switch {
+	case now.Before(TermStart(fmt.Sprintf("%d-spring", year))):
+		return fmt.Sprintf("%d-fall", year-1)
+	case now.Before(TermStart(fmt.Sprintf("%d-fall", year))):
+		return fmt.Sprintf("%d-spring", year)
 	}
-	return fmt.Sprintf("%d-fall", local.Year())
+	return fmt.Sprintf("%d-fall", year)
+}
+
+// TermStart is the first instant of term, a label such as "2027-spring".
+func TermStart(term string) time.Time {
+	year, season := termParts(term)
+	y, _ := strconv.Atoi(year)
+	if season == "spring" {
+		return time.Date(y, springMonth, springDay, 0, 0, 0, 0, jstime.Eastern)
+	}
+	return time.Date(y, fallMonth, fallDay, 0, 0, 0, 0, jstime.Eastern)
+}
+
+// NextTerm is the semester after term.
+func NextTerm(term string) string {
+	year, season := termParts(term)
+	if season == "spring" {
+		return year + "-fall"
+	}
+	y, _ := strconv.Atoi(year)
+	return fmt.Sprintf("%d-spring", y+1)
 }
 
 // CompareTerms orders "YYYY-spring" and "YYYY-fall" labels chronologically, as

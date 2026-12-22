@@ -3,13 +3,16 @@
 package publicsite
 
 import (
+	"cmp"
 	"context"
+	"time"
 
 	"connectrpc.com/connect"
 	"golang.org/x/sync/errgroup"
 
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
+	"github.com/DataScience-GT/query/apps/api/internal/membership"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 )
 
@@ -45,9 +48,11 @@ func (s *Service) Events(ctx context.Context, req *connect.Request[queryv1.Publi
 	return connect.NewResponse(res), nil
 }
 
-// BootcampSessions is one term's sessions, oldest first.
+// BootcampSessions is one term's sessions, oldest first. No term is the semester
+// running, which the response names.
 func (s *Service) BootcampSessions(ctx context.Context, req *connect.Request[queryv1.PublicSiteServiceBootcampSessionsRequest]) (*connect.Response[queryv1.PublicSiteServiceBootcampSessionsResponse], error) {
-	rows, err := s.q.PublicBootcampSessions(ctx, &req.Msg.Term)
+	term := cmp.Or(req.Msg.Term, membership.CurrentTerm(time.Now()))
+	rows, err := s.q.PublicBootcampSessions(ctx, &term)
 	if err != nil {
 		return nil, err
 	}
@@ -55,7 +60,7 @@ func (s *Service) BootcampSessions(ctx context.Context, req *connect.Request[que
 	for i, r := range rows {
 		items[i] = &queryv1.PublicSiteServiceBootcampSession{Id: r.ID, Title: r.Title, EventDate: rpc.TS(r.EventDate), BootcampWeek: r.BootcampWeek}
 	}
-	return connect.NewResponse(&queryv1.PublicSiteServiceBootcampSessionsResponse{Items: items}), nil
+	return connect.NewResponse(&queryv1.PublicSiteServiceBootcampSessionsResponse{Items: items, Term: term}), nil
 }
 
 // ClubProjects is every published project in display order.

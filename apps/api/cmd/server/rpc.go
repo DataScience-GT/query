@@ -43,6 +43,7 @@ import (
 	rpcpoints "github.com/DataScience-GT/query/apps/api/internal/rpc/points"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/publicsite"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/resume"
+	"github.com/DataScience-GT/query/apps/api/internal/rpc/semester"
 	rpcstatus "github.com/DataScience-GT/query/apps/api/internal/rpc/status"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/subteam"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/team"
@@ -95,6 +96,9 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewBootcampServiceHandler(bootcamp.New(pool), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return queryv1connect.NewSemesterServiceHandler(semester.New(pool, audit.New(pool)), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewHackathonContentServiceHandler(hackathoncontent.New(pool, mailer), opts...)
