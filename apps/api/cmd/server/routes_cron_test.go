@@ -23,6 +23,7 @@ const cronSecret = "s3cret-token-value"
 // fakeJobs counts the calls of the three jobs of the run.
 type fakeJobs struct {
 	reminded, swept, cleaned atomic.Int32
+	cleanedBeforeMail        atomic.Bool
 	fail                     bool
 	jobs                     *cronJobs
 }
@@ -32,6 +33,7 @@ func newFakeJobs() *fakeJobs {
 	f.jobs = &cronJobs{
 		reminders: func(context.Context) (reminders.Run, error) {
 			f.reminded.Add(1)
+			f.cleanedBeforeMail.Store(f.cleaned.Load() > 0)
 			if f.fail {
 				return reminders.Run{}, errors.New("connection string postgres://secret")
 			}
@@ -113,6 +115,9 @@ func TestTheCronRouteRunsTheRemindersAndReportsTheCountsOnAGoodToken(t *testing.
 	}
 	if f.reminded.Load() != 1 || f.swept.Load() != 1 || f.cleaned.Load() != 1 {
 		t.Errorf("reminders ran %d times, the sweep %d and the cleanup %d", f.reminded.Load(), f.swept.Load(), f.cleaned.Load())
+	}
+	if !f.cleanedBeforeMail.Load() {
+		t.Error("the mail went before the cleanup, which a hung mail server could then starve")
 	}
 }
 

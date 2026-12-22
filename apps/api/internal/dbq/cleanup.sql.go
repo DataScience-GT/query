@@ -23,8 +23,7 @@ type CleanupCodesParams struct {
 	Batch  int32
 }
 
-// Sign-in codes and links. No lock or rate limit is kept here: see
-// auth_code_throttle below.
+// Lockouts and rate limits are not read from here: see CleanupThrottles.
 func (q *Queries) CleanupCodes(ctx context.Context, arg CleanupCodesParams) (int64, error) {
 	result, err := q.db.Exec(ctx, cleanupCodes, arg.Before, arg.Batch)
 	if err != nil {
@@ -50,6 +49,7 @@ DELETE FROM hackathon_application_draft WHERE id = ANY(ARRAY(
   SELECT d.id FROM hackathon_application_draft d
   JOIN hackathon h ON h.id = d.hackathon_id
   WHERE h.end_date < $1::timestamp with time zone
+    AND d.updated_at < $1::timestamp with time zone
   LIMIT $2::int
   FOR UPDATE OF d SKIP LOCKED
   FOR SHARE OF h SKIP LOCKED))
@@ -60,6 +60,8 @@ type CleanupDraftsParams struct {
 	Batch  int32
 }
 
+// end_date is typed by hand, and an edition reopened with old dates still takes
+// drafts, so the draft has to be old too.
 func (q *Queries) CleanupDrafts(ctx context.Context, arg CleanupDraftsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, cleanupDrafts, arg.Before, arg.Batch)
 	if err != nil {
@@ -72,6 +74,7 @@ const cleanupDraftsDue = `-- name: CleanupDraftsDue :one
 SELECT count(*) FROM hackathon_application_draft d
 JOIN hackathon h ON h.id = d.hackathon_id
 WHERE h.end_date < $1::timestamp with time zone
+  AND d.updated_at < $1::timestamp with time zone
 `
 
 func (q *Queries) CleanupDraftsDue(ctx context.Context, before time.Time) (int64, error) {
@@ -101,8 +104,9 @@ type CleanupResumesParams struct {
 	Batch  int32
 }
 
-// The row stays; only the PDF goes. The initiative is locked too, so one being
-// restored from the archive is judged as it now is.
+// The row stays; only the PDF goes. The initiative is locked so that one being
+// restored is judged as it now is.
+// shortcut: scans the table, add a partial index if this takes seconds.
 func (q *Queries) CleanupResumes(ctx context.Context, arg CleanupResumesParams) (int64, error) {
 	result, err := q.db.Exec(ctx, cleanupResumes, arg.Before, arg.Batch)
 	if err != nil {
@@ -141,10 +145,9 @@ type CleanupSessionsParams struct {
 	Batch  int32
 }
 
-// The daily cleanup (internal/cleanup). Each rule is a removal of one batch and a
-// count of what is due, with the same WHERE. FOR UPDATE makes the removal judge
-// the newest version of a row, and SKIP LOCKED leaves a row somebody is using to
-// the next run, so no run waits on a lock and two at once do not collide.
+// Each cleanup rule is a removal of one batch and a count with the same WHERE.
+// FOR UPDATE judges the newest version of a row. SKIP LOCKED leaves a row in use
+// to the next run, so no run waits and two at once do not collide.
 func (q *Queries) CleanupSessions(ctx context.Context, arg CleanupSessionsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, cleanupSessions, arg.Before, arg.Batch)
 	if err != nil {
@@ -181,10 +184,8 @@ type CleanupThrottlesParams struct {
 	Batch  int32
 }
 
-// Only a row that reads the same as no row. The issue window is at most a UTC day
-// and the failure window 24 hours, so both are long over. lockouts never decays:
-// it doubles the address's next lock until a sign-in clears it, so a row holding
-// one is kept.
+// Only a row that reads the same as no row. lockouts never decays and doubles
+// the address's next lock until a sign-in clears it, so such a row is kept.
 func (q *Queries) CleanupThrottles(ctx context.Context, arg CleanupThrottlesParams) (int64, error) {
 	result, err := q.db.Exec(ctx, cleanupThrottles, arg.Before, arg.Batch)
 	if err != nil {

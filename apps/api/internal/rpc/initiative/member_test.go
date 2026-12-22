@@ -124,8 +124,8 @@ func TestApplyingAgainAfterWithdrawingReusesTheRow(t *testing.T) {
 	r.leader(t, "lead")
 	r.member(t, "m", time.Now().Add(30*day))
 	id := r.initiative(t, "lead", "open", 3)
-	r.exec(t, `INSERT INTO initiative_application (initiative_id, user_id, status, pitch, decided_at, decided_by_id, resume_file_name, resume_data)
-		VALUES ($1, 'm', 'withdrawn', 'old pitch', now(), 'lead2', 'old.pdf', 'data:application/pdf;base64,JVBERi0=')`, id)
+	r.exec(t, `INSERT INTO initiative_application (initiative_id, user_id, status, pitch, decided_at, decided_by_id, resume_file_name, resume_data, withdrawn_at)
+		VALUES ($1, 'm', 'withdrawn', 'old pitch', now(), 'lead2', 'old.pdf', 'data:application/pdf;base64,JVBERi0=', now())`, id)
 
 	// Left out, the resume already on file stays.
 	if err := r.join(t, "m", id, "  New pitch  ", nil); err != nil {
@@ -139,6 +139,10 @@ func TestApplyingAgainAfterWithdrawingReusesTheRow(t *testing.T) {
 	}
 	if n := r.count(t, `SELECT count(*) FROM initiative_application`); n != 1 {
 		t.Errorf("%d rows", n)
+	}
+	// Left over, the date would stand for a later withdrawal that recorded none.
+	if n := r.count(t, `SELECT count(*) FROM initiative_application WHERE withdrawn_at IS NULL`); n != 1 {
+		t.Error("applying again keeps the date of the withdrawal")
 	}
 
 	// Sent again, a new resume replaces it.

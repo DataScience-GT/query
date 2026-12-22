@@ -182,7 +182,8 @@ SET status = 'pending',
     resume_uploaded_at = COALESCE($6, resume_uploaded_at),
     applied_at = $3,
     decided_at = NULL,
-    decided_by_id = NULL
+    decided_by_id = NULL,
+    withdrawn_at = NULL
 WHERE id = $1
 `
 

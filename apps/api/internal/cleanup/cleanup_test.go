@@ -102,12 +102,13 @@ func (k *kit) apply(initiative, user, status string, decided, withdrawn *time.Ti
 		initiative, k.user(user), status, now.Add(-3*year), decided, withdrawn)
 }
 
-// draft is a draft by user of an edition of its own that ends at end.
-func (k *kit) draft(user, status string, end time.Time) {
+// draft is a draft by user, last saved at saved, of an edition of its own that
+// ends at end.
+func (k *kit) draft(user, status string, end, saved time.Time) {
 	k.t.Helper()
 	h := one[string](k, `INSERT INTO hackathon (name, start_date, end_date, status) VALUES ($1, $2, $3, $4) RETURNING id`,
 		"Cleanup "+user, end.Add(-2*day), end, status)
-	k.exec(`INSERT INTO hackathon_application_draft (user_id, hackathon_id, data) VALUES ($1, $2, '{}')`, k.user(user), h)
+	k.exec(`INSERT INTO hackathon_application_draft (user_id, hackathon_id, data, updated_at) VALUES ($1, $2, '{}', $3)`, k.user(user), h, saved)
 }
 
 // seed puts every rule's rows on both sides of its age.
@@ -144,10 +145,12 @@ func (k *kit) seed() {
 	k.apply(k.initiative("Archived long ago", &decidedDue), "archived-due", "pending", nil, nil)
 	k.apply(k.initiative("Archived lately", &decidedInside), "archived-inside", "pending", nil, nil)
 
-	k.draft("draft-due", "completed", due(year))
-	k.draft("draft-inside", "completed", inside(year))
-	k.draft("draft-running", "in_progress", now.Add(day))
-	k.draft("draft-future", "open", now.Add(90*day))
+	k.draft("draft-due", "completed", due(year), due(year))
+	k.draft("draft-inside", "completed", inside(year), long)
+	// An edition reopened with its old dates still takes drafts.
+	k.draft("draft-saved-lately", "open", long, inside(year))
+	k.draft("draft-running", "in_progress", now.Add(day), long)
+	k.draft("draft-future", "open", now.Add(90*day), long)
 }
 
 var (
@@ -166,7 +169,7 @@ func (k *kit) keptWhatIsStillUsed() {
 		WHERE resume_data IS NOT NULL AND resume_file_name IS NOT NULL AND resume_uploaded_at IS NOT NULL`, resumes...)
 	k.left("parts of resumes", `SELECT user_id FROM initiative_application
 		WHERE resume_data IS NOT NULL OR resume_file_name IS NOT NULL OR resume_uploaded_at IS NOT NULL`, resumes...)
-	k.left("drafts", `SELECT user_id FROM hackathon_application_draft`, "draft-inside", "draft-running", "draft-future")
+	k.left("drafts", `SELECT user_id FROM hackathon_application_draft`, "draft-inside", "draft-saved-lately", "draft-running", "draft-future")
 }
 
 func TestEachRuleRemovesOnlyWhatIsPastItsAgeAndASecondRunNothing(t *testing.T) {
@@ -174,6 +177,10 @@ func TestEachRuleRemovesOnlyWhatIsPastItsAgeAndASecondRunNothing(t *testing.T) {
 	k.seed()
 	users := one[int](k, `SELECT count(*) FROM "user"`)
 
+	// The preview comes first: had it removed anything, the run would count less.
+	if got, err := cleanup.Preview(t.Context(), k.pool, now); err != nil || !maps.Equal(got, seeded) {
+		t.Errorf("preview %v %v, want %v", got, err, seeded)
+	}
 	if got := cleanup.Run(t.Context(), k.pool, now); !maps.Equal(got, seeded) {
 		t.Errorf("removed %v, want %v", got, seeded)
 	}
@@ -182,8 +189,8 @@ func TestEachRuleRemovesOnlyWhatIsPastItsAgeAndASecondRunNothing(t *testing.T) {
 	if n := one[int](k, `SELECT count(*) FROM initiative_application WHERE pitch = 'Why me'`); n != 10 {
 		t.Errorf("%d applications, want 10", n)
 	}
-	if n := one[int](k, `SELECT count(*) FROM hackathon`); n != 4 {
-		t.Errorf("%d hackathons, want 4", n)
+	if n := one[int](k, `SELECT count(*) FROM hackathon`); n != 5 {
+		t.Errorf("%d hackathons, want 5", n)
 	}
 	if n := one[int](k, `SELECT count(*) FROM "user"`); n != users {
 		t.Errorf("%d users, want %d", n, users)
@@ -195,30 +202,13 @@ func TestEachRuleRemovesOnlyWhatIsPastItsAgeAndASecondRunNothing(t *testing.T) {
 	k.keptWhatIsStillUsed()
 }
 
-func TestPreviewCountsWhatARunRemovesAndChangesNothing(t *testing.T) {
-	k := newKit(t)
-	k.seed()
-	const rows = `SELECT (SELECT count(*) FROM session) + (SELECT count(*) FROM "verificationToken")
-		+ (SELECT count(*) FROM auth_code_throttle) + (SELECT count(resume_data) FROM initiative_application)
-		+ (SELECT count(*) FROM hackathon_application_draft)`
-	before := one[int](k, rows)
-
-	got, err := cleanup.Preview(t.Context(), k.pool, now)
-	if err != nil || !maps.Equal(got, seeded) {
-		t.Errorf("preview %v %v, want %v", got, err, seeded)
-	}
-	if after := one[int](k, rows); after != before {
-		t.Errorf("the preview left %d of %d rows", after, before)
-	}
-}
-
 func TestARunTakesManyBatchesAndLeavesWhatIsPastItsLimitForTheNext(t *testing.T) {
 	k := newKit(t)
 	// 20 batches of 500 is the most one run takes of a rule.
 	k.exec(`INSERT INTO session ("sessionToken", "userId", expires) SELECT 'old-' || n, $1::text, $2::timestamptz FROM generate_series(1, 10007) AS n`,
 		k.user("member"), due(week))
 	k.session("s-live", now.Add(day))
-	// Resumes go fifty at a time.
+	// Resumes go ten at a time.
 	initiative := k.initiative("Big", nil)
 	k.exec(`INSERT INTO "user" (id, email) SELECT 'a-' || n, 'a-' || n || '@example.test' FROM generate_series(1, 120) AS n`)
 	k.exec(`INSERT INTO initiative_application (initiative_id, user_id, status, resume_data, decided_at)

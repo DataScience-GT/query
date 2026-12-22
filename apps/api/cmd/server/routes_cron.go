@@ -32,7 +32,8 @@ type cronJobs struct {
 	// next day.
 	sweep func(context.Context) (checked, synced int)
 	// cleanup removes data with no further use and returns the rows removed by
-	// rule. It never fails, and gives up after 20 seconds.
+	// rule. It never fails, and gives up after 20 seconds, so it delays the other
+	// two by no more than that.
 	cleanup func(context.Context) map[string]int64
 }
 
@@ -46,10 +47,8 @@ func newCronJobs(pool *pgxpool.Pool, getenv func(string) string) *cronJobs {
 		reminders: func(ctx context.Context) (reminders.Run, error) {
 			return reminders.Send(ctx, pool, sender, time.Now())
 		},
-		sweep: func(ctx context.Context) (int, int) { return d.SweepExpired(ctx, domain.SweepOptions{}) },
-		cleanup: func(ctx context.Context) map[string]int64 {
-			return cleanup.Run(ctx, pool, time.Now())
-		},
+		sweep:   func(ctx context.Context) (int, int) { return d.SweepExpired(ctx, domain.SweepOptions{}) },
+		cleanup: func(ctx context.Context) map[string]int64 { return cleanup.Run(ctx, pool, time.Now()) },
 	}
 }
 
@@ -91,20 +90,22 @@ func mountCron(engine *gin.Engine, getenv func(string) string, jobs *cronJobs) {
 			return
 		}
 
-		// Every job runs whatever the others do. A Scheduler retry, or a run that
-		// overlaps the last, cannot mail a reminder twice: reminders.Send stamps each
-		// draft as taken in one UPDATE before anything is sent (so a crash loses a
-		// reminder, never doubles one), and a draft already stamped is not claimed
-		// again. The sweep is safe to overlap too: each person's Discord work takes a
-		// per-person lock. So is the cleanup, which only takes rows past their age.
+		// The cleanup goes first: it is bounded, and a mail server that hangs could
+		// otherwise use up the request before it ran. A job that fails does not stop
+		// the next. A Scheduler retry, or a run that overlaps the last, cannot mail
+		// a reminder twice: reminders.Send stamps each draft as taken in one UPDATE
+		// before anything is sent (so a crash loses a reminder, never doubles one),
+		// and a draft already stamped is not claimed again. The sweep is safe to
+		// overlap too: each person's Discord work takes a per-person lock. So is the
+		// cleanup, which only takes rows past their age.
 		ctx := c.Request.Context()
+		removed := jobs.cleanup(ctx)
 		run, err := jobs.reminders(ctx)
 		if err != nil {
 			// Logged here, not returned: the caller only needs to know it failed.
 			slog.ErrorContext(ctx, "application reminders run failed", "err", err)
 		}
 		checked, synced := jobs.sweep(ctx)
-		removed := jobs.cleanup(ctx)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Run failed"})
 			return

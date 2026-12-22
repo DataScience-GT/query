@@ -128,11 +128,11 @@ func TestUpBuildsTheSchemaAndRecordsTheBaseline(t *testing.T) {
 	assertIndexesMigrated(t, conn)
 }
 
-// assertIndexesMigrated is what the index migrations leave: the new indexes valid
-// (a concurrent build that failed leaves an invalid one) and the replaced ones gone.
+// assertIndexesMigrated is what 00002_indexes.sql leaves: its new indexes valid (a
+// concurrent build that failed leaves an invalid one) and the ones it replaced gone.
 func assertIndexesMigrated(t *testing.T, conn *sql.DB) {
 	t.Helper()
-	for _, name := range []string{"judging_evaluation_appointment_idx", "judging_entry_member_hackathon_lower_email_idx", "initiative_application_resume_idx"} {
+	for _, name := range []string{"judging_evaluation_appointment_idx", "judging_entry_member_hackathon_lower_email_idx"} {
 		if n := count(t, conn, `SELECT count(*) FROM pg_index WHERE indexrelid = to_regclass($1) AND indisvalid`, name); n != 1 {
 			t.Errorf("index %s is missing or invalid", name)
 		}

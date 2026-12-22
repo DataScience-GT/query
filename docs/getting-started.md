@@ -118,7 +118,6 @@ Database commands are `queryctl` subcommands, run from `apps/api`:
 go run ./cmd/queryctl migrate up
 go run ./cmd/queryctl migrate status
 go run ./cmd/queryctl seed
-go run ./cmd/queryctl cleanup   # counts what the daily cleanup would remove
 ```
 
 ## First-admin bootstrap
