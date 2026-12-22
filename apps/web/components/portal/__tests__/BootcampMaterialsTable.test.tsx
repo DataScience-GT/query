@@ -29,6 +29,7 @@ const week = (n: number, more: object = {}) => ({
 const headings = () =>
   [...host.querySelectorAll("thead th")].map((th) => th.textContent);
 const row = (n: number) => host.querySelectorAll("tbody tr")[n - 1];
+const phoneWeek = (n: number) => host.querySelectorAll("ol li")[n - 1];
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -70,6 +71,59 @@ describe("BootcampMaterialsTable", () => {
     expect(row(2)?.textContent).toBe("2Topic 2Opens January 26");
     expect(row(2)?.querySelector("a")).toBeNull();
     expect(host.textContent).not.toContain("after the workshop");
+  });
+
+  it("stacks a member's weeks for a phone, recording first", () => {
+    act(() =>
+      root.render(
+        <BootcampMaterialsTable
+          term="Fall 2026"
+          rows={[
+            week(1, {
+              opensAt: new Date("2027-01-05T05:00:00Z"),
+              recordingUrl: "https://example.com/r",
+              materialsFileName: "m.zip",
+              materialsSizeBytes: 2000,
+            }),
+            week(2, {
+              opensAt: new Date("2027-01-26T05:00:00Z"),
+              isPublished: false,
+            }),
+          ]}
+        />,
+      ),
+    );
+
+    expect(
+      [...(phoneWeek(1)?.querySelectorAll("dt") ?? [])].map(
+        (term) => term.textContent,
+      ),
+    ).toEqual(["Recording", "Materials", "Solution"]);
+    expect(
+      [...(phoneWeek(1)?.querySelectorAll("a") ?? [])].map((a) =>
+        a.getAttribute("href"),
+      ),
+    ).toEqual([
+      "https://example.com/r",
+      "/api/bootcamp/materials/w1/materials",
+    ]);
+    expect(phoneWeek(1)?.textContent).toContain("m.zip 2 KB");
+    expect(phoneWeek(2)?.textContent).toBe("Week 2Topic 2Opens January 26");
+  });
+
+  it("gives an officer the table alone", () => {
+    act(() =>
+      root.render(
+        <BootcampMaterialsTable
+          term="Fall 2026"
+          rows={[week(1)]}
+          onEdit={() => {}}
+        />,
+      ),
+    );
+
+    expect(host.querySelector("ol")).toBeNull();
+    expect(row(1)).toBeDefined();
   });
 
   it("keeps the dates of a spring's own sessions beside the recordings", () => {
