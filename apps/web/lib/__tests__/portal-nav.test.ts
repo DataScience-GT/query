@@ -43,12 +43,15 @@ function hrefsIn(sections: Section[], id: Section["id"]): string[] {
   return sections.find((s) => s.id === id)?.items.map((i) => i.href) ?? [];
 }
 
-const memberCtx = () =>
-  ctx({ member: { ...emptyMember, isMember: true, isActive: true } });
+const memberCtx = (overrides: Parameters<typeof ctx>[0] = {}) =>
+  ctx({
+    member: { ...emptyMember, isMember: true, isActive: true },
+    ...overrides,
+  });
 
 describe("portalNavSections", () => {
-  it("opens with an unlabelled Home for everyone, then Hackathon and Club", () => {
-    for (const viewer of [ctx(), memberCtx(), undefined, null]) {
+  it("opens with an unlabelled Home, then Hackathon and Club", () => {
+    for (const viewer of [memberCtx(), undefined, null]) {
       const sections = portalNavSections(viewer);
       expect(sections.map((s) => s.id)).toEqual(["home", "hackathon", "club"]);
       expect(sections[0]).toMatchObject({
@@ -60,8 +63,8 @@ describe("portalNavSections", () => {
     }
   });
 
-  it("gives a visitor Hackathons and the club basics, without Submit project", () => {
-    const sections = portalNavSections(ctx());
+  it("gives a member Hackathons and the club basics, without Submit project", () => {
+    const sections = portalNavSections(memberCtx());
     expect(names(sections, "hackathon")).toEqual(["Hackathons"]);
     expect(names(sections, "club")).toEqual([
       "Club",
@@ -75,12 +78,10 @@ describe("portalNavSections", () => {
     expect(hrefs(sections)).not.toContain("/settings");
   });
 
-  it("treats a member like anyone else: the club links never wait on membership", () => {
-    expect(portalNavSections(memberCtx())).toEqual(portalNavSections(ctx()));
-  });
-
   it("adds Judging and the check-in desk to Hackathon, and nothing to Club", () => {
-    const sections = portalNavSections(ctx({ isJudge: true, isScanner: true }));
+    const sections = portalNavSections(
+      memberCtx({ isJudge: true, isScanner: true }),
+    );
     expect(names(sections, "hackathon")).toEqual([
       "Hackathons",
       "Judging",
@@ -185,7 +186,7 @@ describe("portalNavSections", () => {
 
   it("keeps hackathon and club check-in apart in every nav", () => {
     const viewers = [
-      ctx({ isScanner: true, isJudge: true }),
+      memberCtx({ isScanner: true, isJudge: true }),
       ctx({ isAdmin: true, isScanner: true }),
       ctx({ isBugTester: true, isScanner: true }),
     ];
@@ -233,6 +234,78 @@ describe("portalNavSections", () => {
           expect(label).not.toMatch(/ [A-Z]/);
         }
       }
+    }
+  });
+});
+
+describe("portalNavSections: a section appears once you are on that side", () => {
+  const sectionsFor = (
+    viewer: PortalContext | undefined,
+    registrations?: unknown[],
+  ) => portalNavSections(viewer, null, registrations).map((s) => s.id);
+  const lapsed = ctx({ member: { ...emptyMember, hasLapsed: true } });
+  const leader = ctx({ isProjectLeader: true });
+
+  it("shows a new person only Home", () => {
+    expect(sectionsFor(ctx(), [])).toEqual(["home"]);
+  });
+
+  it("adds Club for a member, a lapsed member and a project leader", () => {
+    for (const viewer of [memberCtx(), lapsed, leader]) {
+      expect(sectionsFor(viewer, [])).toEqual(["home", "club"]);
+    }
+  });
+
+  it("adds Hackathon for any registration, past ones included", () => {
+    for (const registrationStatus of [
+      "pending",
+      "approved",
+      "checked_in",
+      "waitlisted",
+      "rejected",
+    ]) {
+      expect(sectionsFor(ctx(), [{ registrationStatus }])).toEqual([
+        "home",
+        "hackathon",
+      ]);
+    }
+  });
+
+  it("adds Hackathon for a judge or a scanner with no registration", () => {
+    for (const viewer of [ctx({ isJudge: true }), ctx({ isScanner: true })]) {
+      expect(sectionsFor(viewer, [])).toEqual(["home", "hackathon"]);
+    }
+  });
+
+  it("hides nothing when the portal context could not be read", () => {
+    for (const registrations of [undefined, []]) {
+      expect(sectionsFor(undefined, registrations)).toEqual([
+        "home",
+        "hackathon",
+        "club",
+      ]);
+    }
+  });
+
+  it("keeps Hackathon when the registrations could not be read", () => {
+    expect(sectionsFor(ctx())).toEqual(["home", "hackathon"]);
+    expect(sectionsFor(memberCtx())).toEqual(["home", "hackathon", "club"]);
+  });
+
+  it("leaves staff nav as it was, with no membership or registration", () => {
+    for (const viewer of [
+      ctx({ isAdmin: true, isScanner: true }),
+      ctx({ isBugTester: true, isScanner: true }),
+    ]) {
+      expect(sectionsFor(viewer, [])).toEqual([
+        "home",
+        "hackathon",
+        "club",
+        "admin",
+      ]);
+      expect(portalNavSections(viewer, null, [])).toEqual(
+        portalNavSections(viewer),
+      );
     }
   });
 });
@@ -299,7 +372,7 @@ describe("isPortalNavActive across a whole nav", () => {
   const admin = hrefs(
     portalNavSections(ctx({ isAdmin: true, isScanner: true })),
   );
-  const visitor = hrefs(portalNavSections(ctx({ isScanner: true })));
+  const visitor = hrefs(portalNavSections(memberCtx({ isScanner: true })));
 
   it("lights Club events for an /admin page no other item claims", () => {
     expect(isPortalNavActive("/admin/events/abc", "/admin", admin)).toBe(true);
@@ -431,7 +504,7 @@ describe("portalNavSections with a hackathon in progress", () => {
   });
 
   it("leaves every club link in place", () => {
-    for (const viewer of [ctx(), memberCtx()]) {
+    for (const viewer of [memberCtx(), ctx({ isProjectLeader: true })]) {
       const plain = portalNavSections(viewer);
       const focused = portalNavSections(viewer, hackathon);
       expect(names(focused, "club")).toEqual(names(plain, "club"));

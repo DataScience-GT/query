@@ -29,6 +29,7 @@ const mocks = vi.hoisted(() => ({
   transport: {} as Transport,
   fetchRecord: vi.fn(),
   invalidate: vi.fn(),
+  refresh: vi.fn(),
   // What each query answers, by method name. Unlisted queries have no data.
   queryData: {} as Record<string, unknown>,
   onSuccess: {} as Record<string, () => void>,
@@ -48,7 +49,7 @@ vi.mock("next-auth/react", () => ({
 }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh: vi.fn() }),
+  useRouter: () => ({ refresh: mocks.refresh }),
 }));
 
 vi.mock("next/link", () => ({
@@ -181,6 +182,7 @@ beforeEach(() => {
   localStorage.clear();
   mocks.fetchRecord.mockReset();
   mocks.invalidate.mockReset();
+  mocks.refresh.mockReset();
   mocks.queryData = {};
   for (const mutate of Object.values(mocks.mutate)) mutate.mockReset();
 });
@@ -244,6 +246,8 @@ describe("InfoTab registration form", () => {
 
     expect(host.textContent).toContain("Registration received");
     expect(host.textContent).not.toContain("Personal information");
+    // The server draws the sidebar, which gains the Hackathon section.
+    expect(mocks.refresh).toHaveBeenCalledTimes(1);
   });
 
   it("edits the saved application, seeding its fields and leaving the draft alone", async () => {
