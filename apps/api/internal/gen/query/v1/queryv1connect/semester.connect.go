@@ -35,9 +35,6 @@ const (
 const (
 	// SemesterServiceGetProcedure is the fully-qualified name of the SemesterService's Get RPC.
 	SemesterServiceGetProcedure = "/query.v1.SemesterService/Get"
-	// SemesterServiceSetStartProcedure is the fully-qualified name of the SemesterService's SetStart
-	// RPC.
-	SemesterServiceSetStartProcedure = "/query.v1.SemesterService/SetStart"
 	// SemesterServiceCopyBootcampProcedure is the fully-qualified name of the SemesterService's
 	// CopyBootcamp RPC.
 	SemesterServiceCopyBootcampProcedure = "/query.v1.SemesterService/CopyBootcamp"
@@ -47,10 +44,6 @@ const (
 type SemesterServiceClient interface {
 	// Get is the semester running, the one after it, and what is ready for it.
 	Get(context.Context, *connect.Request[v1.SemesterServiceGetRequest]) (*connect.Response[v1.SemesterServiceGetResponse], error)
-	// SetStart moves when a semester starts: the next one, or the one running,
-	// which a later date puts back to being next. The date has to be within 45 days
-	// of the calendar's, which keeps semesters in order.
-	SetStart(context.Context, *connect.Request[v1.SemesterServiceSetStartRequest]) (*connect.Response[v1.SemesterServiceSetStartResponse], error)
 	// CopyBootcamp gives the running or the next semester the weeks and titles of
 	// the newest earlier semester that has any, as unpublished drafts with no
 	// files, recording or dates. A week the semester already has is left alone, so
@@ -76,12 +69,6 @@ func NewSemesterServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
-		setStart: connect.NewClient[v1.SemesterServiceSetStartRequest, v1.SemesterServiceSetStartResponse](
-			httpClient,
-			baseURL+SemesterServiceSetStartProcedure,
-			connect.WithSchema(semesterServiceMethods.ByName("SetStart")),
-			connect.WithClientOptions(opts...),
-		),
 		copyBootcamp: connect.NewClient[v1.SemesterServiceCopyBootcampRequest, v1.SemesterServiceCopyBootcampResponse](
 			httpClient,
 			baseURL+SemesterServiceCopyBootcampProcedure,
@@ -94,18 +81,12 @@ func NewSemesterServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 // semesterServiceClient implements SemesterServiceClient.
 type semesterServiceClient struct {
 	get          *connect.Client[v1.SemesterServiceGetRequest, v1.SemesterServiceGetResponse]
-	setStart     *connect.Client[v1.SemesterServiceSetStartRequest, v1.SemesterServiceSetStartResponse]
 	copyBootcamp *connect.Client[v1.SemesterServiceCopyBootcampRequest, v1.SemesterServiceCopyBootcampResponse]
 }
 
 // Get calls query.v1.SemesterService.Get.
 func (c *semesterServiceClient) Get(ctx context.Context, req *connect.Request[v1.SemesterServiceGetRequest]) (*connect.Response[v1.SemesterServiceGetResponse], error) {
 	return c.get.CallUnary(ctx, req)
-}
-
-// SetStart calls query.v1.SemesterService.SetStart.
-func (c *semesterServiceClient) SetStart(ctx context.Context, req *connect.Request[v1.SemesterServiceSetStartRequest]) (*connect.Response[v1.SemesterServiceSetStartResponse], error) {
-	return c.setStart.CallUnary(ctx, req)
 }
 
 // CopyBootcamp calls query.v1.SemesterService.CopyBootcamp.
@@ -117,10 +98,6 @@ func (c *semesterServiceClient) CopyBootcamp(ctx context.Context, req *connect.R
 type SemesterServiceHandler interface {
 	// Get is the semester running, the one after it, and what is ready for it.
 	Get(context.Context, *connect.Request[v1.SemesterServiceGetRequest]) (*connect.Response[v1.SemesterServiceGetResponse], error)
-	// SetStart moves when a semester starts: the next one, or the one running,
-	// which a later date puts back to being next. The date has to be within 45 days
-	// of the calendar's, which keeps semesters in order.
-	SetStart(context.Context, *connect.Request[v1.SemesterServiceSetStartRequest]) (*connect.Response[v1.SemesterServiceSetStartResponse], error)
 	// CopyBootcamp gives the running or the next semester the weeks and titles of
 	// the newest earlier semester that has any, as unpublished drafts with no
 	// files, recording or dates. A week the semester already has is left alone, so
@@ -142,12 +119,6 @@ func NewSemesterServiceHandler(svc SemesterServiceHandler, opts ...connect.Handl
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
-	semesterServiceSetStartHandler := connect.NewUnaryHandler(
-		SemesterServiceSetStartProcedure,
-		svc.SetStart,
-		connect.WithSchema(semesterServiceMethods.ByName("SetStart")),
-		connect.WithHandlerOptions(opts...),
-	)
 	semesterServiceCopyBootcampHandler := connect.NewUnaryHandler(
 		SemesterServiceCopyBootcampProcedure,
 		svc.CopyBootcamp,
@@ -158,8 +129,6 @@ func NewSemesterServiceHandler(svc SemesterServiceHandler, opts ...connect.Handl
 		switch r.URL.Path {
 		case SemesterServiceGetProcedure:
 			semesterServiceGetHandler.ServeHTTP(w, r)
-		case SemesterServiceSetStartProcedure:
-			semesterServiceSetStartHandler.ServeHTTP(w, r)
 		case SemesterServiceCopyBootcampProcedure:
 			semesterServiceCopyBootcampHandler.ServeHTTP(w, r)
 		default:
@@ -173,10 +142,6 @@ type UnimplementedSemesterServiceHandler struct{}
 
 func (UnimplementedSemesterServiceHandler) Get(context.Context, *connect.Request[v1.SemesterServiceGetRequest]) (*connect.Response[v1.SemesterServiceGetResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("query.v1.SemesterService.Get is not implemented"))
-}
-
-func (UnimplementedSemesterServiceHandler) SetStart(context.Context, *connect.Request[v1.SemesterServiceSetStartRequest]) (*connect.Response[v1.SemesterServiceSetStartResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("query.v1.SemesterService.SetStart is not implemented"))
 }
 
 func (UnimplementedSemesterServiceHandler) CopyBootcamp(context.Context, *connect.Request[v1.SemesterServiceCopyBootcampRequest]) (*connect.Response[v1.SemesterServiceCopyBootcampResponse], error) {

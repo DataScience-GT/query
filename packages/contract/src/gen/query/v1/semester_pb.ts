@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file query/v1/semester.proto.
  */
 export const file_query_v1_semester: GenFile = /*@__PURE__*/
-  fileDesc("ChdxdWVyeS92MS9zZW1lc3Rlci5wcm90bxIIcXVlcnkudjEiGwoZU2VtZXN0ZXJTZXJ2aWNlR2V0UmVxdWVzdCKBAQoaU2VtZXN0ZXJTZXJ2aWNlR2V0UmVzcG9uc2USMgoHY3VycmVudBgBIAEoCzIhLnF1ZXJ5LnYxLlNlbWVzdGVyU2VydmljZVNlbWVzdGVyEi8KBG5leHQYAiABKAsyIS5xdWVyeS52MS5TZW1lc3RlclNlcnZpY2VTZW1lc3RlciKPAgoXU2VtZXN0ZXJTZXJ2aWNlU2VtZXN0ZXISDAoEdGVybRgBIAEoCRItCglzdGFydHNfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjYKEmNhbGVuZGFyX3N0YXJ0c19hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEQoJaXNfY3VzdG9tGAQgASgIEhEKCXdvcmtzaG9wcxgFIAEoBRIbChN3b3Jrc2hvcHNfcHVibGlzaGVkGAYgASgFEhYKDnNlc3Npb25zX2RhdGVkGAcgASgFEhYKCWNvcHlfZnJvbRgIIAEoCUgAiAEBQgwKCl9jb3B5X2Zyb20ivgEKHlNlbWVzdGVyU2VydmljZVNldFN0YXJ0UmVxdWVzdBItCgR0ZXJtGAEgASgJQh+6SBxyGjIYXlswLTldezR9LShzcHJpbmd8ZmFsbCkkEigKAmF0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEgAEhYKA25vdxgDIAEoCEIHukgEagIIAUgAEhsKCGNhbGVuZGFyGAQgASgIQge6SARqAggBSABCDgoFc3RhcnQSBbpIAggBIjcKH1NlbWVzdGVyU2VydmljZVNldFN0YXJ0UmVzcG9uc2USFAoMY3VycmVudF90ZXJtGAEgASgJIlMKIlNlbWVzdGVyU2VydmljZUNvcHlCb290Y2FtcFJlcXVlc3QSLQoEdGVybRgBIAEoCUIfukgcchoyGF5bMC05XXs0fS0oc3ByaW5nfGZhbGwpJCJICiNTZW1lc3RlclNlcnZpY2VDb3B5Qm9vdGNhbXBSZXNwb25zZRIOCgZjb3BpZWQYASABKAUSEQoJZnJvbV90ZXJtGAIgASgJMuwCCg9TZW1lc3RlclNlcnZpY2USWQoDR2V0EiMucXVlcnkudjEuU2VtZXN0ZXJTZXJ2aWNlR2V0UmVxdWVzdBokLnF1ZXJ5LnYxLlNlbWVzdGVyU2VydmljZUdldFJlc3BvbnNlIgeQAgGItRgFEn0KCFNldFN0YXJ0EigucXVlcnkudjEuU2VtZXN0ZXJTZXJ2aWNlU2V0U3RhcnRSZXF1ZXN0GikucXVlcnkudjEuU2VtZXN0ZXJTZXJ2aWNlU2V0U3RhcnRSZXNwb25zZSIciLUYBZK1GApib290Y2FtcDoqkrUYBmV2ZW50KhJ/CgxDb3B5Qm9vdGNhbXASLC5xdWVyeS52MS5TZW1lc3RlclNlcnZpY2VDb3B5Qm9vdGNhbXBSZXF1ZXN0Gi0ucXVlcnkudjEuU2VtZXN0ZXJTZXJ2aWNlQ29weUJvb3RjYW1wUmVzcG9uc2UiEoi1GAWStRgKYm9vdGNhbXA6KkKmAQoMY29tLnF1ZXJ5LnYxQg1TZW1lc3RlclByb3RvUAFaRmdpdGh1Yi5jb20vRGF0YVNjaWVuY2UtR1QvcXVlcnkvYXBwcy9hcGkvaW50ZXJuYWwvZ2VuL3F1ZXJ5L3YxO3F1ZXJ5djGiAgNRWFiqAghRdWVyeS5WMcoCCFF1ZXJ5XFYx4gIUUXVlcnlcVjFcR1BCTWV0YWRhdGHqAglRdWVyeTo6VjFiBnByb3RvMw", [file_buf_validate_validate, file_google_protobuf_timestamp, file_query_v1_options]);
+  fileDesc("ChdxdWVyeS92MS9zZW1lc3Rlci5wcm90bxIIcXVlcnkudjEiGwoZU2VtZXN0ZXJTZXJ2aWNlR2V0UmVxdWVzdCKBAQoaU2VtZXN0ZXJTZXJ2aWNlR2V0UmVzcG9uc2USMgoHY3VycmVudBgBIAEoCzIhLnF1ZXJ5LnYxLlNlbWVzdGVyU2VydmljZVNlbWVzdGVyEi8KBG5leHQYAiABKAsyIS5xdWVyeS52MS5TZW1lc3RlclNlcnZpY2VTZW1lc3RlciLEAQoXU2VtZXN0ZXJTZXJ2aWNlU2VtZXN0ZXISDAoEdGVybRgBIAEoCRItCglzdGFydHNfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhEKCXdvcmtzaG9wcxgDIAEoBRIbChN3b3Jrc2hvcHNfcHVibGlzaGVkGAQgASgFEhYKDnNlc3Npb25zX2RhdGVkGAUgASgFEhYKCWNvcHlfZnJvbRgGIAEoCUgAiAEBQgwKCl9jb3B5X2Zyb20iUwoiU2VtZXN0ZXJTZXJ2aWNlQ29weUJvb3RjYW1wUmVxdWVzdBItCgR0ZXJtGAEgASgJQh+6SBxyGjIYXlswLTldezR9LShzcHJpbmd8ZmFsbCkkIkgKI1NlbWVzdGVyU2VydmljZUNvcHlCb290Y2FtcFJlc3BvbnNlEg4KBmNvcGllZBgBIAEoBRIRCglmcm9tX3Rlcm0YAiABKAky7QEKD1NlbWVzdGVyU2VydmljZRJZCgNHZXQSIy5xdWVyeS52MS5TZW1lc3RlclNlcnZpY2VHZXRSZXF1ZXN0GiQucXVlcnkudjEuU2VtZXN0ZXJTZXJ2aWNlR2V0UmVzcG9uc2UiB5ACAYi1GAUSfwoMQ29weUJvb3RjYW1wEiwucXVlcnkudjEuU2VtZXN0ZXJTZXJ2aWNlQ29weUJvb3RjYW1wUmVxdWVzdBotLnF1ZXJ5LnYxLlNlbWVzdGVyU2VydmljZUNvcHlCb290Y2FtcFJlc3BvbnNlIhKItRgFkrUYCmJvb3RjYW1wOipCpgEKDGNvbS5xdWVyeS52MUINU2VtZXN0ZXJQcm90b1ABWkZnaXRodWIuY29tL0RhdGFTY2llbmNlLUdUL3F1ZXJ5L2FwcHMvYXBpL2ludGVybmFsL2dlbi9xdWVyeS92MTtxdWVyeXYxogIDUVhYqgIIUXVlcnkuVjHKAghRdWVyeVxWMeICFFF1ZXJ5XFYxXEdQQk1ldGFkYXRh6gIJUXVlcnk6OlYxYgZwcm90bzM", [file_buf_validate_validate, file_google_protobuf_timestamp, file_query_v1_options]);
 
 /**
  * @generated from message query.v1.SemesterServiceGetRequest
@@ -68,40 +68,26 @@ export type SemesterServiceSemester = Message<"query.v1.SemesterServiceSemester"
   startsAt?: Timestamp | undefined;
 
   /**
-   * The calendar's date, which applies when officers set none.
-   *
-   * @generated from field: google.protobuf.Timestamp calendar_starts_at = 3;
-   */
-  calendarStartsAt?: Timestamp | undefined;
-
-  /**
-   * Officers set starts_at.
-   *
-   * @generated from field: bool is_custom = 4;
-   */
-  isCustom: boolean;
-
-  /**
    * Bootcamp weeks it has, published ones, and sessions with a date.
    *
-   * @generated from field: int32 workshops = 5;
+   * @generated from field: int32 workshops = 3;
    */
   workshops: number;
 
   /**
-   * @generated from field: int32 workshops_published = 6;
+   * @generated from field: int32 workshops_published = 4;
    */
   workshopsPublished: number;
 
   /**
-   * @generated from field: int32 sessions_dated = 7;
+   * @generated from field: int32 sessions_dated = 5;
    */
   sessionsDated: number;
 
   /**
    * The semester CopyBootcamp would copy from, absent when there is none.
    *
-   * @generated from field: optional string copy_from = 8;
+   * @generated from field: optional string copy_from = 6;
    */
   copyFrom?: string | undefined;
 };
@@ -112,71 +98,6 @@ export type SemesterServiceSemester = Message<"query.v1.SemesterServiceSemester"
  */
 export const SemesterServiceSemesterSchema: GenMessage<SemesterServiceSemester> = /*@__PURE__*/
   messageDesc(file_query_v1_semester, 2);
-
-/**
- * @generated from message query.v1.SemesterServiceSetStartRequest
- */
-export type SemesterServiceSetStartRequest = Message<"query.v1.SemesterServiceSetStartRequest"> & {
-  /**
-   * The running or the next semester.
-   *
-   * @generated from field: string term = 1;
-   */
-  term: string;
-
-  /**
-   * @generated from oneof query.v1.SemesterServiceSetStartRequest.start
-   */
-  start: {
-    /**
-     * @generated from field: google.protobuf.Timestamp at = 2;
-     */
-    value: Timestamp;
-    case: "at";
-  } | {
-    /**
-     * Now, by the server's clock.
-     *
-     * @generated from field: bool now = 3;
-     */
-    value: boolean;
-    case: "now";
-  } | {
-    /**
-     * Back to the calendar's date.
-     *
-     * @generated from field: bool calendar = 4;
-     */
-    value: boolean;
-    case: "calendar";
-  } | { case: undefined; value?: undefined };
-};
-
-/**
- * Describes the message query.v1.SemesterServiceSetStartRequest.
- * Use `create(SemesterServiceSetStartRequestSchema)` to create a new message.
- */
-export const SemesterServiceSetStartRequestSchema: GenMessage<SemesterServiceSetStartRequest> = /*@__PURE__*/
-  messageDesc(file_query_v1_semester, 3);
-
-/**
- * @generated from message query.v1.SemesterServiceSetStartResponse
- */
-export type SemesterServiceSetStartResponse = Message<"query.v1.SemesterServiceSetStartResponse"> & {
-  /**
-   * The semester running once the change is saved.
-   *
-   * @generated from field: string current_term = 1;
-   */
-  currentTerm: string;
-};
-
-/**
- * Describes the message query.v1.SemesterServiceSetStartResponse.
- * Use `create(SemesterServiceSetStartResponseSchema)` to create a new message.
- */
-export const SemesterServiceSetStartResponseSchema: GenMessage<SemesterServiceSetStartResponse> = /*@__PURE__*/
-  messageDesc(file_query_v1_semester, 4);
 
 /**
  * @generated from message query.v1.SemesterServiceCopyBootcampRequest
@@ -195,7 +116,7 @@ export type SemesterServiceCopyBootcampRequest = Message<"query.v1.SemesterServi
  * Use `create(SemesterServiceCopyBootcampRequestSchema)` to create a new message.
  */
 export const SemesterServiceCopyBootcampRequestSchema: GenMessage<SemesterServiceCopyBootcampRequest> = /*@__PURE__*/
-  messageDesc(file_query_v1_semester, 5);
+  messageDesc(file_query_v1_semester, 3);
 
 /**
  * @generated from message query.v1.SemesterServiceCopyBootcampResponse
@@ -217,14 +138,14 @@ export type SemesterServiceCopyBootcampResponse = Message<"query.v1.SemesterServ
  * Use `create(SemesterServiceCopyBootcampResponseSchema)` to create a new message.
  */
 export const SemesterServiceCopyBootcampResponseSchema: GenMessage<SemesterServiceCopyBootcampResponse> = /*@__PURE__*/
-  messageDesc(file_query_v1_semester, 6);
+  messageDesc(file_query_v1_semester, 4);
 
 /**
- * SemesterService moves the club from one semester to the next. The portal
- * changes semester by itself on the calendar's date, Jan 1 for spring and Jun 1
- * for fall in Atlanta, unless officers set another. Changing semester switches
- * the bootcamp people can add and what counts as "this semester" in the staff
- * numbers. It never touches memberships, files, attendance or a past semester.
+ * SemesterService helps staff get the next semester ready. The portal changes
+ * semester by itself, on Jan 5 for spring and Jul 25 for fall in Atlanta. That
+ * switches the bootcamp people can add and what counts as "this semester" in the
+ * staff numbers. It never touches memberships, files, attendance or a past
+ * semester.
  *
  * @generated from service query.v1.SemesterService
  */
@@ -238,18 +159,6 @@ export const SemesterService: GenService<{
     methodKind: "unary";
     input: typeof SemesterServiceGetRequestSchema;
     output: typeof SemesterServiceGetResponseSchema;
-  },
-  /**
-   * SetStart moves when a semester starts: the next one, or the one running,
-   * which a later date puts back to being next. The date has to be within 45 days
-   * of the calendar's, which keeps semesters in order.
-   *
-   * @generated from rpc query.v1.SemesterService.SetStart
-   */
-  setStart: {
-    methodKind: "unary";
-    input: typeof SemesterServiceSetStartRequestSchema;
-    output: typeof SemesterServiceSetStartResponseSchema;
   },
   /**
    * CopyBootcamp gives the running or the next semester the weeks and titles of

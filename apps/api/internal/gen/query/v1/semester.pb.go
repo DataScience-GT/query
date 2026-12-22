@@ -116,16 +116,12 @@ type SemesterServiceSemester struct {
 	// Such as 2027-spring.
 	Term     string                 `protobuf:"bytes,1,opt,name=term,proto3" json:"term,omitempty"`
 	StartsAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
-	// The calendar's date, which applies when officers set none.
-	CalendarStartsAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=calendar_starts_at,json=calendarStartsAt,proto3" json:"calendar_starts_at,omitempty"`
-	// Officers set starts_at.
-	IsCustom bool `protobuf:"varint,4,opt,name=is_custom,json=isCustom,proto3" json:"is_custom,omitempty"`
 	// Bootcamp weeks it has, published ones, and sessions with a date.
-	Workshops          int32 `protobuf:"varint,5,opt,name=workshops,proto3" json:"workshops,omitempty"`
-	WorkshopsPublished int32 `protobuf:"varint,6,opt,name=workshops_published,json=workshopsPublished,proto3" json:"workshops_published,omitempty"`
-	SessionsDated      int32 `protobuf:"varint,7,opt,name=sessions_dated,json=sessionsDated,proto3" json:"sessions_dated,omitempty"`
+	Workshops          int32 `protobuf:"varint,3,opt,name=workshops,proto3" json:"workshops,omitempty"`
+	WorkshopsPublished int32 `protobuf:"varint,4,opt,name=workshops_published,json=workshopsPublished,proto3" json:"workshops_published,omitempty"`
+	SessionsDated      int32 `protobuf:"varint,5,opt,name=sessions_dated,json=sessionsDated,proto3" json:"sessions_dated,omitempty"`
 	// The semester CopyBootcamp would copy from, absent when there is none.
-	CopyFrom      *string `protobuf:"bytes,8,opt,name=copy_from,json=copyFrom,proto3,oneof" json:"copy_from,omitempty"`
+	CopyFrom      *string `protobuf:"bytes,6,opt,name=copy_from,json=copyFrom,proto3,oneof" json:"copy_from,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -174,20 +170,6 @@ func (x *SemesterServiceSemester) GetStartsAt() *timestamppb.Timestamp {
 	return nil
 }
 
-func (x *SemesterServiceSemester) GetCalendarStartsAt() *timestamppb.Timestamp {
-	if x != nil {
-		return x.CalendarStartsAt
-	}
-	return nil
-}
-
-func (x *SemesterServiceSemester) GetIsCustom() bool {
-	if x != nil {
-		return x.IsCustom
-	}
-	return false
-}
-
 func (x *SemesterServiceSemester) GetWorkshops() int32 {
 	if x != nil {
 		return x.Workshops
@@ -216,160 +198,6 @@ func (x *SemesterServiceSemester) GetCopyFrom() string {
 	return ""
 }
 
-type SemesterServiceSetStartRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// The running or the next semester.
-	Term string `protobuf:"bytes,1,opt,name=term,proto3" json:"term,omitempty"`
-	// Types that are valid to be assigned to Start:
-	//
-	//	*SemesterServiceSetStartRequest_At
-	//	*SemesterServiceSetStartRequest_Now
-	//	*SemesterServiceSetStartRequest_Calendar
-	Start         isSemesterServiceSetStartRequest_Start `protobuf_oneof:"start"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SemesterServiceSetStartRequest) Reset() {
-	*x = SemesterServiceSetStartRequest{}
-	mi := &file_query_v1_semester_proto_msgTypes[3]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SemesterServiceSetStartRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SemesterServiceSetStartRequest) ProtoMessage() {}
-
-func (x *SemesterServiceSetStartRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_semester_proto_msgTypes[3]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SemesterServiceSetStartRequest.ProtoReflect.Descriptor instead.
-func (*SemesterServiceSetStartRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_semester_proto_rawDescGZIP(), []int{3}
-}
-
-func (x *SemesterServiceSetStartRequest) GetTerm() string {
-	if x != nil {
-		return x.Term
-	}
-	return ""
-}
-
-func (x *SemesterServiceSetStartRequest) GetStart() isSemesterServiceSetStartRequest_Start {
-	if x != nil {
-		return x.Start
-	}
-	return nil
-}
-
-func (x *SemesterServiceSetStartRequest) GetAt() *timestamppb.Timestamp {
-	if x != nil {
-		if x, ok := x.Start.(*SemesterServiceSetStartRequest_At); ok {
-			return x.At
-		}
-	}
-	return nil
-}
-
-func (x *SemesterServiceSetStartRequest) GetNow() bool {
-	if x != nil {
-		if x, ok := x.Start.(*SemesterServiceSetStartRequest_Now); ok {
-			return x.Now
-		}
-	}
-	return false
-}
-
-func (x *SemesterServiceSetStartRequest) GetCalendar() bool {
-	if x != nil {
-		if x, ok := x.Start.(*SemesterServiceSetStartRequest_Calendar); ok {
-			return x.Calendar
-		}
-	}
-	return false
-}
-
-type isSemesterServiceSetStartRequest_Start interface {
-	isSemesterServiceSetStartRequest_Start()
-}
-
-type SemesterServiceSetStartRequest_At struct {
-	At *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=at,proto3,oneof"`
-}
-
-type SemesterServiceSetStartRequest_Now struct {
-	// Now, by the server's clock.
-	Now bool `protobuf:"varint,3,opt,name=now,proto3,oneof"`
-}
-
-type SemesterServiceSetStartRequest_Calendar struct {
-	// Back to the calendar's date.
-	Calendar bool `protobuf:"varint,4,opt,name=calendar,proto3,oneof"`
-}
-
-func (*SemesterServiceSetStartRequest_At) isSemesterServiceSetStartRequest_Start() {}
-
-func (*SemesterServiceSetStartRequest_Now) isSemesterServiceSetStartRequest_Start() {}
-
-func (*SemesterServiceSetStartRequest_Calendar) isSemesterServiceSetStartRequest_Start() {}
-
-type SemesterServiceSetStartResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// The semester running once the change is saved.
-	CurrentTerm   string `protobuf:"bytes,1,opt,name=current_term,json=currentTerm,proto3" json:"current_term,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SemesterServiceSetStartResponse) Reset() {
-	*x = SemesterServiceSetStartResponse{}
-	mi := &file_query_v1_semester_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SemesterServiceSetStartResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SemesterServiceSetStartResponse) ProtoMessage() {}
-
-func (x *SemesterServiceSetStartResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_semester_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SemesterServiceSetStartResponse.ProtoReflect.Descriptor instead.
-func (*SemesterServiceSetStartResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_semester_proto_rawDescGZIP(), []int{4}
-}
-
-func (x *SemesterServiceSetStartResponse) GetCurrentTerm() string {
-	if x != nil {
-		return x.CurrentTerm
-	}
-	return ""
-}
-
 type SemesterServiceCopyBootcampRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The running or the next semester.
@@ -380,7 +208,7 @@ type SemesterServiceCopyBootcampRequest struct {
 
 func (x *SemesterServiceCopyBootcampRequest) Reset() {
 	*x = SemesterServiceCopyBootcampRequest{}
-	mi := &file_query_v1_semester_proto_msgTypes[5]
+	mi := &file_query_v1_semester_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -392,7 +220,7 @@ func (x *SemesterServiceCopyBootcampRequest) String() string {
 func (*SemesterServiceCopyBootcampRequest) ProtoMessage() {}
 
 func (x *SemesterServiceCopyBootcampRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_semester_proto_msgTypes[5]
+	mi := &file_query_v1_semester_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -405,7 +233,7 @@ func (x *SemesterServiceCopyBootcampRequest) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use SemesterServiceCopyBootcampRequest.ProtoReflect.Descriptor instead.
 func (*SemesterServiceCopyBootcampRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_semester_proto_rawDescGZIP(), []int{5}
+	return file_query_v1_semester_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *SemesterServiceCopyBootcampRequest) GetTerm() string {
@@ -425,7 +253,7 @@ type SemesterServiceCopyBootcampResponse struct {
 
 func (x *SemesterServiceCopyBootcampResponse) Reset() {
 	*x = SemesterServiceCopyBootcampResponse{}
-	mi := &file_query_v1_semester_proto_msgTypes[6]
+	mi := &file_query_v1_semester_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -437,7 +265,7 @@ func (x *SemesterServiceCopyBootcampResponse) String() string {
 func (*SemesterServiceCopyBootcampResponse) ProtoMessage() {}
 
 func (x *SemesterServiceCopyBootcampResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_semester_proto_msgTypes[6]
+	mi := &file_query_v1_semester_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -450,7 +278,7 @@ func (x *SemesterServiceCopyBootcampResponse) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use SemesterServiceCopyBootcampResponse.ProtoReflect.Descriptor instead.
 func (*SemesterServiceCopyBootcampResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_semester_proto_rawDescGZIP(), []int{6}
+	return file_query_v1_semester_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *SemesterServiceCopyBootcampResponse) GetCopied() int32 {
@@ -475,35 +303,23 @@ const file_query_v1_semester_proto_rawDesc = "" +
 	"\x19SemesterServiceGetRequest\"\x90\x01\n" +
 	"\x1aSemesterServiceGetResponse\x12;\n" +
 	"\acurrent\x18\x01 \x01(\v2!.query.v1.SemesterServiceSemesterR\acurrent\x125\n" +
-	"\x04next\x18\x02 \x01(\v2!.query.v1.SemesterServiceSemesterR\x04next\"\xf3\x02\n" +
+	"\x04next\x18\x02 \x01(\v2!.query.v1.SemesterServiceSemesterR\x04next\"\x8c\x02\n" +
 	"\x17SemesterServiceSemester\x12\x12\n" +
 	"\x04term\x18\x01 \x01(\tR\x04term\x127\n" +
-	"\tstarts_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\bstartsAt\x12H\n" +
-	"\x12calendar_starts_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x10calendarStartsAt\x12\x1b\n" +
-	"\tis_custom\x18\x04 \x01(\bR\bisCustom\x12\x1c\n" +
-	"\tworkshops\x18\x05 \x01(\x05R\tworkshops\x12/\n" +
-	"\x13workshops_published\x18\x06 \x01(\x05R\x12workshopsPublished\x12%\n" +
-	"\x0esessions_dated\x18\a \x01(\x05R\rsessionsDated\x12 \n" +
-	"\tcopy_from\x18\b \x01(\tH\x00R\bcopyFrom\x88\x01\x01B\f\n" +
+	"\tstarts_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\bstartsAt\x12\x1c\n" +
+	"\tworkshops\x18\x03 \x01(\x05R\tworkshops\x12/\n" +
+	"\x13workshops_published\x18\x04 \x01(\x05R\x12workshopsPublished\x12%\n" +
+	"\x0esessions_dated\x18\x05 \x01(\x05R\rsessionsDated\x12 \n" +
+	"\tcopy_from\x18\x06 \x01(\tH\x00R\bcopyFrom\x88\x01\x01B\f\n" +
 	"\n" +
-	"_copy_from\"\xd7\x01\n" +
-	"\x1eSemesterServiceSetStartRequest\x123\n" +
-	"\x04term\x18\x01 \x01(\tB\x1f\xbaH\x1cr\x1a2\x18^[0-9]{4}-(spring|fall)$R\x04term\x12,\n" +
-	"\x02at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampH\x00R\x02at\x12\x1b\n" +
-	"\x03now\x18\x03 \x01(\bB\a\xbaH\x04j\x02\b\x01H\x00R\x03now\x12%\n" +
-	"\bcalendar\x18\x04 \x01(\bB\a\xbaH\x04j\x02\b\x01H\x00R\bcalendarB\x0e\n" +
-	"\x05start\x12\x05\xbaH\x02\b\x01\"D\n" +
-	"\x1fSemesterServiceSetStartResponse\x12!\n" +
-	"\fcurrent_term\x18\x01 \x01(\tR\vcurrentTerm\"Y\n" +
+	"_copy_from\"Y\n" +
 	"\"SemesterServiceCopyBootcampRequest\x123\n" +
 	"\x04term\x18\x01 \x01(\tB\x1f\xbaH\x1cr\x1a2\x18^[0-9]{4}-(spring|fall)$R\x04term\"Z\n" +
 	"#SemesterServiceCopyBootcampResponse\x12\x16\n" +
 	"\x06copied\x18\x01 \x01(\x05R\x06copied\x12\x1b\n" +
-	"\tfrom_term\x18\x02 \x01(\tR\bfromTerm2\xec\x02\n" +
+	"\tfrom_term\x18\x02 \x01(\tR\bfromTerm2\xed\x01\n" +
 	"\x0fSemesterService\x12Y\n" +
-	"\x03Get\x12#.query.v1.SemesterServiceGetRequest\x1a$.query.v1.SemesterServiceGetResponse\"\a\x88\xb5\x18\x05\x90\x02\x01\x12}\n" +
-	"\bSetStart\x12(.query.v1.SemesterServiceSetStartRequest\x1a).query.v1.SemesterServiceSetStartResponse\"\x1c\x88\xb5\x18\x05\x92\xb5\x18\n" +
-	"bootcamp:*\x92\xb5\x18\x06event*\x12\x7f\n" +
+	"\x03Get\x12#.query.v1.SemesterServiceGetRequest\x1a$.query.v1.SemesterServiceGetResponse\"\a\x88\xb5\x18\x05\x90\x02\x01\x12\x7f\n" +
 	"\fCopyBootcamp\x12,.query.v1.SemesterServiceCopyBootcampRequest\x1a-.query.v1.SemesterServiceCopyBootcampResponse\"\x12\x88\xb5\x18\x05\x92\xb5\x18\n" +
 	"bootcamp:*B\xa6\x01\n" +
 	"\fcom.query.v1B\rSemesterProtoP\x01ZFgithub.com/DataScience-GT/query/apps/api/internal/gen/query/v1;queryv1\xa2\x02\x03QXX\xaa\x02\bQuery.V1\xca\x02\bQuery\\V1\xe2\x02\x14Query\\V1\\GPBMetadata\xea\x02\tQuery::V1b\x06proto3"
@@ -520,34 +336,28 @@ func file_query_v1_semester_proto_rawDescGZIP() []byte {
 	return file_query_v1_semester_proto_rawDescData
 }
 
-var file_query_v1_semester_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_query_v1_semester_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_query_v1_semester_proto_goTypes = []any{
 	(*SemesterServiceGetRequest)(nil),           // 0: query.v1.SemesterServiceGetRequest
 	(*SemesterServiceGetResponse)(nil),          // 1: query.v1.SemesterServiceGetResponse
 	(*SemesterServiceSemester)(nil),             // 2: query.v1.SemesterServiceSemester
-	(*SemesterServiceSetStartRequest)(nil),      // 3: query.v1.SemesterServiceSetStartRequest
-	(*SemesterServiceSetStartResponse)(nil),     // 4: query.v1.SemesterServiceSetStartResponse
-	(*SemesterServiceCopyBootcampRequest)(nil),  // 5: query.v1.SemesterServiceCopyBootcampRequest
-	(*SemesterServiceCopyBootcampResponse)(nil), // 6: query.v1.SemesterServiceCopyBootcampResponse
-	(*timestamppb.Timestamp)(nil),               // 7: google.protobuf.Timestamp
+	(*SemesterServiceCopyBootcampRequest)(nil),  // 3: query.v1.SemesterServiceCopyBootcampRequest
+	(*SemesterServiceCopyBootcampResponse)(nil), // 4: query.v1.SemesterServiceCopyBootcampResponse
+	(*timestamppb.Timestamp)(nil),               // 5: google.protobuf.Timestamp
 }
 var file_query_v1_semester_proto_depIdxs = []int32{
 	2, // 0: query.v1.SemesterServiceGetResponse.current:type_name -> query.v1.SemesterServiceSemester
 	2, // 1: query.v1.SemesterServiceGetResponse.next:type_name -> query.v1.SemesterServiceSemester
-	7, // 2: query.v1.SemesterServiceSemester.starts_at:type_name -> google.protobuf.Timestamp
-	7, // 3: query.v1.SemesterServiceSemester.calendar_starts_at:type_name -> google.protobuf.Timestamp
-	7, // 4: query.v1.SemesterServiceSetStartRequest.at:type_name -> google.protobuf.Timestamp
-	0, // 5: query.v1.SemesterService.Get:input_type -> query.v1.SemesterServiceGetRequest
-	3, // 6: query.v1.SemesterService.SetStart:input_type -> query.v1.SemesterServiceSetStartRequest
-	5, // 7: query.v1.SemesterService.CopyBootcamp:input_type -> query.v1.SemesterServiceCopyBootcampRequest
-	1, // 8: query.v1.SemesterService.Get:output_type -> query.v1.SemesterServiceGetResponse
-	4, // 9: query.v1.SemesterService.SetStart:output_type -> query.v1.SemesterServiceSetStartResponse
-	6, // 10: query.v1.SemesterService.CopyBootcamp:output_type -> query.v1.SemesterServiceCopyBootcampResponse
-	8, // [8:11] is the sub-list for method output_type
-	5, // [5:8] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	5, // 2: query.v1.SemesterServiceSemester.starts_at:type_name -> google.protobuf.Timestamp
+	0, // 3: query.v1.SemesterService.Get:input_type -> query.v1.SemesterServiceGetRequest
+	3, // 4: query.v1.SemesterService.CopyBootcamp:input_type -> query.v1.SemesterServiceCopyBootcampRequest
+	1, // 5: query.v1.SemesterService.Get:output_type -> query.v1.SemesterServiceGetResponse
+	4, // 6: query.v1.SemesterService.CopyBootcamp:output_type -> query.v1.SemesterServiceCopyBootcampResponse
+	5, // [5:7] is the sub-list for method output_type
+	3, // [3:5] is the sub-list for method input_type
+	3, // [3:3] is the sub-list for extension type_name
+	3, // [3:3] is the sub-list for extension extendee
+	0, // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_query_v1_semester_proto_init() }
@@ -557,18 +367,13 @@ func file_query_v1_semester_proto_init() {
 	}
 	file_query_v1_options_proto_init()
 	file_query_v1_semester_proto_msgTypes[2].OneofWrappers = []any{}
-	file_query_v1_semester_proto_msgTypes[3].OneofWrappers = []any{
-		(*SemesterServiceSetStartRequest_At)(nil),
-		(*SemesterServiceSetStartRequest_Now)(nil),
-		(*SemesterServiceSetStartRequest_Calendar)(nil),
-	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_query_v1_semester_proto_rawDesc), len(file_query_v1_semester_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   7,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
