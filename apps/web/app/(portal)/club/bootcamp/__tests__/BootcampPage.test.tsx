@@ -32,16 +32,10 @@ vi.mock("next/link", () => ({
   default: ({
     href,
     children,
-    className,
   }: {
     href: string;
     children: React.ReactNode;
-    className?: string;
-  }) => (
-    <a href={href} className={className}>
-      {children}
-    </a>
-  ),
+  }) => <a href={href}>{children}</a>,
 }));
 vi.mock("@/lib/use-login-redirect", () => ({ useLoginRedirect: () => {} }));
 vi.mock("@/lib/use-invalidate-membership", () => ({
@@ -79,7 +73,6 @@ vi.mock("@connectrpc/connect-query", async () => {
       return {
         error,
         isPending: false,
-        reset: () => setError(null),
         mutate: (input: unknown) => {
           state.calls.push([method.localName, input]);
           if (state.refusal) setError(state.refusal);

@@ -1,5 +1,6 @@
 "use client";
 
+import type { DescMethodUnary } from "@bufbuild/protobuf";
 import { useState } from "react";
 import Link from "next/link";
 import SkillsInterestsInput from "@/components/portal/profile/SkillsInterestsInput";
@@ -90,25 +91,14 @@ export function MembershipTab() {
   const done = () => {
     setError(null);
     setSaved(true);
-    // The member pass shows the name.
-    queryClient.invalidateQueries({
-      queryKey: createConnectQueryKey({
-        schema: MemberService.method.myPass,
-        cardinality: undefined,
-      }),
-    });
-    queryClient.invalidateQueries({
-      queryKey: createConnectQueryKey({
-        schema: MemberService.method.me,
-        cardinality: undefined,
-      }),
-    });
-    queryClient.invalidateQueries({
-      queryKey: createConnectQueryKey({
-        schema: MemberService.method.history,
-        cardinality: undefined,
-      }),
-    });
+    // myPass too: the member pass shows the name.
+    const { me, history, myPass } = MemberService.method;
+    const reads: DescMethodUnary[] = [me, history, myPass];
+    for (const schema of reads) {
+      queryClient.invalidateQueries({
+        queryKey: createConnectQueryKey({ schema, cardinality: undefined }),
+      });
+    }
     setTimeout(() => setSaved(false), 3000);
   };
 
