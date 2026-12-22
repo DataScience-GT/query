@@ -21,7 +21,7 @@ Sized for **5000+ resumes, growing indefinitely**. That number drives every deci
 
 PDFs live in Cloud Storage under `resumes/<userId>.pdf`. Postgres holds metadata and the object key.
 
-5000 resumes is 1.5 GB at typical size and 10 GB at the per-file cap. The Neon instance is 0.5 GB and is shared with members, payments and sessions — bytea was never going to hold this. The key is deterministic, so a replacement overwrites rather than orphaning.
+5000 resumes is 1.5 GB at typical size and 10 GB at the per-file cap. The Neon instance is 0.5 GB and is shared with members and sessions — bytea was never going to hold this. The key is deterministic, so a replacement overwrites rather than orphaning.
 
 Write order is deliberate. Upload writes the object **before** the row: a failed write leaves the old row pointing at the old object, which is a stale resume. A row pointing at nothing is a 404 on a resume the member believes they uploaded. Delete reverses it — an orphaned object costs pennies, an orphaned row serves a resume somebody asked to remove.
 
@@ -39,7 +39,7 @@ Every ZIP contains `index.csv` (name, email, school, major, grad year, membershi
 
 `/admin/resumes` has one control that matters: **Members** or **All**.
 
-- **Members** — a paid membership whose end date has not passed. Same rule as `member.checkStatus`. This is the book a sponsor is promised.
+- **Members** — an active membership whose end date has not passed. Same rule as `member.checkStatus`. This is the book a sponsor is promised.
 - **All** — everyone with a resume: hackathon participants, lapsed members, judges.
 
 The table pages 100 at a time; the ZIP works from the *filters*, not the visible page, so "Download all 4,812" does not need 4,812 ids in a URL. Checkboxes are for hand-picking a subset, which goes over `?ids=` (the first 200 ids count).

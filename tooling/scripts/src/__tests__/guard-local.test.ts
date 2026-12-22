@@ -29,15 +29,6 @@ describe("guard-local", () => {
     expect(violations({ DATABASE_URL: "not a url" })).toHaveLength(1);
   });
 
-  it("refuses live Stripe keys outside production, with no override", () => {
-    for (const key of ["sk_live_abc", "rk_live_abc"]) {
-      const env = { STRIPE_SECRET_KEY: key, ALLOW_NON_LOCAL_SERVICES: "1" };
-      expect(violations(env)).toHaveLength(1);
-      expect(violations({ ...env, NODE_ENV: "production" })).toEqual([]);
-    }
-    expect(violations({ STRIPE_SECRET_KEY: "sk_test_abc" })).toEqual([]);
-  });
-
   it("refuses a remote SMTP host", () => {
     expect(
       violations({ EMAIL_SERVER_HOST: "smtp.example.invalid" }),
@@ -47,6 +38,6 @@ describe("guard-local", () => {
 
   it("runs only the checks asked for", () => {
     const env = { DATABASE_URL: "postgres://x:y@example.invalid/db" };
-    expect(violations(env, ["stripe"])).toEqual([]);
+    expect(violations(env, ["email"])).toEqual([]);
   });
 });

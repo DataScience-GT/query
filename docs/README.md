@@ -24,11 +24,10 @@ One page per feature of the site.
 
 | Document | What it covers |
 | --- | --- |
-| [Membership](./features/membership.md) | Accounts, profiles, membership, portal context |
+| [Membership](./features/membership.md) | Accounts, profiles, joining, the bootcamp add-on, portal context |
 | [Club events](./features/events.md) | Club events and check-in |
 | [Points](./features/points.md) | Points and the point store |
 | [Teams](./features/teams.md) | Teams, subteams, initiatives |
-| [Payments](./features/payments.md) | Stripe and pricing |
 | [Admin](./features/admin.md) | Admin tools |
 | [Email](./features/email.md) | Email fan-out and limits |
 | [Status](./features/status.md) | Status page, metrics, latency |

@@ -39,7 +39,7 @@ Code: `apps/api`. Config: the `deploy-backend` job in [`ci.yml`](../../.github/w
 | Service | `query-backend`, Cloud Run, `us-east4`, project `dsgt-website` |
 | Address | `https://query-backend-672446353769.us-east4.run.app` (the deterministic URL: name, project number, region). mainweb reads it from `BACKEND_URL` in `apphosting.yaml` |
 | Access | Private (`--no-allow-unauthenticated`). Go trusts the identity headers mainweb sets (session, judge guest, client IP), so a public service would let anyone set them. Only the App Hosting runtime service account (`firebase-app-hosting-compute@`, the account mainweb runs as) holds `roles/run.invoker`; mainweb sends a Google identity token in `X-Serverless-Authorization`. Project-level `roles/owner` and `roles/editor` (and the default compute account) still carry `run.routes.invoke`, so Cloud Run admits them; Go refuses them with 403 because the token's `sub` (the account's unique ID) is not `BACKEND_ALLOWED_CALLER` (`docs/operations/security.md`, Caller check). Set that variable on the service before or with the first deploy that has this code: unset, Go refuses everything but `/healthz*` |
-| Runs as | `query-backend@dsgt-website.iam.gserviceaccount.com`, an account of its own (created and switched to on 2026-12-12 with `gcloud run services update --service-account`; live from revision `query-backend-00004`). It has `roles/secretmanager.secretAccessor` on the nine secrets listed under Environment below (`AUTH_SECRET`, `CRON_SECRET`, `DATABASE_URL`, `discord-client-secret`, `EMAIL_SERVER_PASSWORD`, `METRICS_TOKEN`, `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`) and `roles/storage.objectAdmin` on `gs://dsgt-resumes` and `gs://dsgt-bootcamp`, and nothing else. It is deliberately not an invoker of the service: the account Go runs as must not be able to mint a token that Go accepts, so a bug in Go cannot call itself as mainweb. `ci.yml` `RUNTIME_SA` names it, so every deploy keeps it |
+| Runs as | `query-backend@dsgt-website.iam.gserviceaccount.com`, an account of its own (created and switched to on 2026-12-12 with `gcloud run services update --service-account`; live from revision `query-backend-00004`). It has `roles/secretmanager.secretAccessor` on the secrets listed under Environment below (`AUTH_SECRET`, `CRON_SECRET`, `DATABASE_URL`, `discord-client-secret`, `EMAIL_SERVER_PASSWORD`, `METRICS_TOKEN`) and `roles/storage.objectAdmin` on `gs://dsgt-resumes` and `gs://dsgt-bootcamp`, and nothing else. It is deliberately not an invoker of the service: the account Go runs as must not be able to mint a token that Go accepts, so a bug in Go cannot call itself as mainweb. `ci.yml` `RUNTIME_SA` names it, so every deploy keeps it |
 | Size | 1 CPU, 512 MiB, concurrency 80, 0 to 10 instances, 300 s request timeout |
 | Image | `us-east4-docker.pkg.dev/dsgt-website/query/backend:<commit sha>`, built from `apps/api/Dockerfile`. It holds `/server` (the entrypoint) and `/queryctl` |
 | Database | Neon (`DATABASE_URL`). Only this service connects to it: mainweb holds no database credential |
@@ -58,22 +58,24 @@ The schema now belongs to the goose migrations in `apps/api/db/migrations` (`que
 
 `00002_indexes.sql` is the first one after the baseline: it adds two indexes the Go queries need and drops three the baseline carried that they do not use, all `CONCURRENTLY`, so it takes no lock that blocks the app. It raises `lock_timeout` to 2 minutes for its own run (a concurrent build waits for older transactions, and the 3s default cancels it) and restores 3s at the end. A cancelled build leaves an invalid index that a rerun would skip: `SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid;`, `DROP INDEX CONCURRENTLY` it, then `queryctl migrate up` again. Goose is the only thing that creates or drops indexes.
 
-`00003_payment_grant.sql` adds `payment_grant`, one row per payment whose grant passes a `PaymentID`. The PaymentIntent webhook, the confirm call, reconcile, and verified-email linking (`LinkPaidPaymentByVerifiedEmail`: sign-in, verify-email and `queryctl link-payments`) each try the insert, and the primary key lets only one succeed. Checkout-session webhook grants, mock checkout and the other linking RPCs (`AttemptAutoLink`, `LinkAccount`, `LinkPaymentToUser`) do not claim a row, so a missing row does not mean a payment (including a linked payment) was never granted. It is expand-only: a new table, no backfill. Payments granted before it have no row.
+`00003_payment_grant.sql` adds `payment_grant`, one of the [historical tables](../features/membership.md#historical-tables).
 
 Google credentials come from Workload Identity Federation: GitHub's OIDC token for the run is traded for the deploy service account's short-lived credential, so no JSON key exists. The job reads two repository variables, `GCP_WORKLOAD_IDENTITY_PROVIDER` and `GCP_DEPLOY_SERVICE_ACCOUNT`. The provider accepts only the `main` branch of `DataScience-GT/query`, so a pull request or a feature branch cannot deploy.
 
 ### Environment
 
-Names only. The `Deploy the service` step of `ci.yml` is where they are set, and it replaces the service's whole configuration each time. The service's list is its own: `apphosting.yaml` holds only what mainweb reads, so Stripe, the database, the buckets, the flood limits and the metrics and cron secrets are set here and nowhere else. A name that both read (the auth, Discord and SMTP settings) takes the same value in both.
+Names only. The `Deploy the service` step of `ci.yml` is where they are set, and it replaces the service's whole configuration each time. The service's list is its own: `apphosting.yaml` holds only what mainweb reads, so the database, the buckets, the flood limits and the metrics and cron secrets are set here and nowhere else. A name that both read (the auth, Discord and SMTP settings) takes the same value in both.
 
 | Kind | Names |
 | --- | --- |
-| Secrets (Secret Manager, `latest`) | `DATABASE_URL`, `AUTH_SECRET` (also as `NEXTAUTH_SECRET`), `CRON_SECRET`, `METRICS_TOKEN`, `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`, `DISCORD_CLIENT_SECRET` (secret `discord-client-secret`), `EMAIL_SERVER_PASSWORD` |
+| Secrets (Secret Manager, `latest`) | `DATABASE_URL`, `AUTH_SECRET` (also as `NEXTAUTH_SECRET`), `CRON_SECRET`, `METRICS_TOKEN`, `DISCORD_CLIENT_SECRET` (secret `discord-client-secret`), `EMAIL_SERVER_PASSWORD` |
 | Values | `AUTH_URL`, `NEXTAUTH_URL`, `BOOTCAMP_BUCKET`, `RESUME_BUCKET`, `DISCORD_CLIENT_ID`, `DISCORD_INVITE_URL`, `EMAIL_SERVER_HOST`, `EMAIL_SERVER_PORT`, `EMAIL_SERVER_USER`, `EMAIL_FROM`, `UPSTASH_REDIS_FROM`, `DDOS_BURST_THRESHOLD`, `DDOS_MAX_REQUESTS_PER_MINUTE`, `DDOS_SUSPICIOUS_THRESHOLD`, `DDOS_BLOCK_DURATION_MS` |
 | Optional, not set | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `GITHUB_TOKEN`, `JUDGING_CPSAT_URL` (and `JUDGING_CPSAT_PYTHON`, `JUDGING_CPSAT_SCRIPT`), `CACHE_PREFIX`. These are settings of the Go service only. Add each to this step when you want it: a value set on the service by hand is dropped by the next deploy. Turning Redis on needs both `UPSTASH_REDIS_REST_*` secrets to exist first, because a reference to a missing secret fails the deploy |
-| Defaults | `EMAIL_MAX_CONNECTIONS`, `EMAIL_MAX_MESSAGES`, `DB_POOL_*`, `STRIPE_MOCK_MODE` (honoured only when `AUTH_URL` is `http://`). Cloud Run sets `PORT` and `K_SERVICE` |
+| Defaults | `EMAIL_MAX_CONNECTIONS`, `EMAIL_MAX_MESSAGES`, `DB_POOL_*`. Cloud Run sets `PORT` and `K_SERVICE` |
 
 mainweb's list lives in `apphosting.yaml` and the Go service's in `ci.yml`. When you change a name both read, change both.
+
+Nothing reads the `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` or `STRIPE_WEBHOOK_SECRET` secrets. They, and any access granted on them, can be removed from Secret Manager.
 
 ### One-time owner setup
 
@@ -104,8 +106,7 @@ gcloud artifacts repositories create query --project $PROJECT \
 gcloud iam service-accounts create query-backend --project $PROJECT \
   --display-name "query-backend runtime"
 for secret in AUTH_SECRET CRON_SECRET DATABASE_URL discord-client-secret \
-    EMAIL_SERVER_PASSWORD METRICS_TOKEN STRIPE_SECRET_KEY \
-    NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY STRIPE_WEBHOOK_SECRET; do
+    EMAIL_SERVER_PASSWORD METRICS_TOKEN; do
   gcloud secrets add-iam-policy-binding $secret --project $PROJECT \
     --member serviceAccount:$RUNTIME_SA --role roles/secretmanager.secretAccessor
 done
@@ -203,7 +204,7 @@ The Go backend is on `main` (it landed through `dev`). What is left is operation
 2. `queryctl migrate adopt` on production if `goose_db_version` does not yet record the baseline. Until then `migrate up` refuses the database and the job stops before it touches the service.
 3. A push to `main` then runs `deploy-backend` (migrate, then redeploy Go) and the App Hosting build of mainweb, which has `BACKEND_URL`.
 
-mainweb with `BACKEND_URL` set forwards the Stripe webhook, cron, judge activation and interest, Discord, bootcamp materials and `/api/rpc` to Go. Before Go is reachable and its schema adopted, those answer "Backend unavailable".
+mainweb with `BACKEND_URL` set forwards cron, judge activation and interest, Discord, bootcamp materials and `/api/rpc` to Go. Before Go is reachable and its schema adopted, those answer "Backend unavailable".
 
 To roll Go back, send its traffic to the previous revision: `gcloud run services update-traffic query-backend --project dsgt-website --region us-east4 --to-revisions <revision>=100`. That does not undo a migration. A revision before `query-backend-00004` ran as the App Hosting account, so it keeps working only while that account still has the secret and bucket access it had then.
 

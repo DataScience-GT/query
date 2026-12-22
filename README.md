@@ -29,7 +29,7 @@ Member-facing overview — what it is, what members use, current status, and how
 
 ### About the site
 
-Data Science at Georgia Tech runs on one codebase. The public club site (home, team, events, projects, history, bootcamp) needs no login. Behind it sits the member portal, where people sign in with Google, Discord or an emailed code, pay dues through Stripe, check in at events, follow bootcamp, apply to club projects (initiatives) and subteams, and upload a resume. Staff use the admin tools under `/admin`. Hackathons (interest, registration, teams, submissions, check-in, point store, room-based judging) live in the same portal, and the Hacklytics 2027 marketing site is a separate static site that sends visitors to the portal to register. Details: [`docs/club-project.md`](./docs/club-project.md).
+Data Science at Georgia Tech runs on one codebase. The public club site (home, team, events, projects, history, bootcamp) needs no login. Behind it sits the member portal, where people sign in with Google, Discord or an emailed code, join the club for free, check in at events, follow bootcamp, apply to club projects (initiatives) and subteams, and upload a resume. Staff use the admin tools under `/admin`. Hackathons (interest, registration, teams, submissions, check-in, point store, room-based judging) live in the same portal, and the Hacklytics 2027 marketing site is a separate static site that sends visitors to the portal to register. Details: [`docs/club-project.md`](./docs/club-project.md).
 
 ### System overview
 
@@ -42,7 +42,7 @@ flowchart LR
     pub["Public pages: / /team /events /projects /history /bootcamp"]
     portal["Portal: /login /dashboard /club /hacklytics /hackathons /judge /submit"]
     admin["Admin: /admin/*"]
-    routes["Route handlers: /api/rpc /api/auth /api/webhooks/stripe /api/resume /api/bootcamp/materials"]
+    routes["Route handlers: /api/rpc /api/auth /api/resume /api/bootcamp/materials"]
   end
 
   hack["apps/hacklytics-2027 (Astro static build)"]
@@ -50,7 +50,6 @@ flowchart LR
   auth["@query/auth (NextAuth)"]
   pg[("Postgres: Neon or local")]
 
-  stripe["Stripe"]
   smtp["SMTP email provider"]
   gcs["Cloud Storage buckets: resumes, bootcamp materials"]
   oauth["Google and Discord OAuth"]
@@ -72,8 +71,6 @@ flowchart LR
   auth -->|"6-digit sign-in code"| smtp
   go -->|"transactional mail"| smtp
   go --> gcs
-  stripe -->|"webhook (forwarded to Go)"| routes
-  go --> stripe
   devpost -.->|"imported by organisers"| go
 
   subgraph deploy["Deploy"]
@@ -97,7 +94,7 @@ flowchart TD
   v["Visitor browses the public site"]
   s["Signs in with Google, Discord or an emailed code"]
   p["Member portal"]
-  m["Optional: pay dues through Stripe and become a member"]
+  m["Optional: join the club for free and become a member"]
   e["Events check-in"]
   r["Resume book"]
   b["Bootcamp"]

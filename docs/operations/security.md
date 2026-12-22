@@ -61,7 +61,7 @@ Mainweb (`next.config.mjs` + `proxy.ts`):
 
 - HSTS preload
 - CSP enforced in production (`CSP_ENFORCE=true` in `apphosting.yaml`, build-time); Report-Only without it. Violations go to `report-uri /api/csp-report`, which forwards them to the Go service to be logged
-- Stripe hosts allowed in `script-src` / `connect-src` / `frame-src`; `wasm-unsafe-eval` + `fastly.jsdelivr.net` (connect) + `media-src data:` for the QR scanner
+- `wasm-unsafe-eval` + `fastly.jsdelivr.net` (connect) + `media-src data:` for the QR scanner
 - Authenticated route prefixes: `Cache-Control: private, no-store`
 - Proxy **does not** generate pathname ETags (that froze pages for a year after deploy)
 
@@ -69,14 +69,7 @@ Hacklytics Hosting sets `X-Content-Type-Options: nosniff` and long-cache for has
 
 ## Caller check
 
-Cloud Run admits any identity with `run.routes.invoke`, which includes every project owner and editor, and Go trusts the `x-query-*` identity headers and serves `/internal` (it can mint a session for any user). So `callerGate` (`cmd/server/caller.go`) refuses, with 403 and before any handler, every request whose `X-Serverless-Authorization` token is not from the service account in `BACKEND_ALLOWED_CALLER`. Cloud Run verifies that token and strips its signature before the container sees it, so Go reads the payload (`sub`, or a verified `email`) and relies on Cloud Run for the rest. `/healthz` and `/healthz/db` (answers only `ok` or `unavailable`) stay open for probes. Every other route, webhooks, cron and metrics included, arrives through mainweb with its token. A local run skips the check.
-
-## Payments
-
-- Amounts come from `apps/api/internal/membership/pricing.go`, not the client
-- Webhook and reconcile ignore charges above `MaxMembershipChargeCents`
-- One `user_account_link` per user and per payment (unique indexes) so double-tab linking cannot double-renew
-- Membership grant is server-side after a verified email or a verified Stripe customer email
+Cloud Run admits any identity with `run.routes.invoke`, which includes every project owner and editor, and Go trusts the `x-query-*` identity headers and serves `/internal` (it can mint a session for any user). So `callerGate` (`cmd/server/caller.go`) refuses, with 403 and before any handler, every request whose `X-Serverless-Authorization` token is not from the service account in `BACKEND_ALLOWED_CALLER`. Cloud Run verifies that token and strips its signature before the container sees it, so Go reads the payload (`sub`, or a verified `email`) and relies on Cloud Run for the rest. `/healthz` and `/healthz/db` (answers only `ok` or `unavailable`) stay open for probes. Every other route, cron and metrics included, arrives through mainweb with its token. A local run skips the check.
 
 ## Audit
 

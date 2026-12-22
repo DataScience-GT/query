@@ -36,7 +36,7 @@ Run from the repo root.
 | What is this symbol, and what touches it? | `graphify explain "prefetch"` |
 | What breaks if I change it? | `graphify affected "callerOf" --depth 3` |
 | How do two things connect? | `graphify path "forward.ts" "backend.ts"` |
-| Where is anything about a topic? | `graphify query "stripe payments" --budget 1500` |
+| Where is anything about a topic? | `graphify query "bootcamp enrollment" --budget 1500` |
 
 - `explain` and `affected` are the most reliable. They take a name exactly as it appears in the code.
 - `query` matches node labels by keyword, so it favours doc headings; phrase it with names from the code (`checkin`, `forward`), not prose.

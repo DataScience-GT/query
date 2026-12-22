@@ -1,4 +1,4 @@
--- Hackathon history. Same reason as the payment tables: aggregate it here,
+-- Hackathon history. Same reason as the membership table: aggregate it here,
 -- not on the 0.5 GB application database. `export:clickhouse` creates these
 -- too, so a volume that already ran 01-schema.sql still picks them up.
 

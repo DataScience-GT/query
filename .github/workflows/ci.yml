@@ -939,9 +939,6 @@ jobs:
             DISCORD_BOT_TOKEN=discord-bot-token:latest
             EMAIL_SERVER_PASSWORD=EMAIL_SERVER_PASSWORD:latest
             METRICS_TOKEN=METRICS_TOKEN:latest
-            STRIPE_SECRET_KEY=STRIPE_SECRET_KEY:latest
-            NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:latest
-            STRIPE_WEBHOOK_SECRET=STRIPE_WEBHOOK_SECRET:latest
           )
           join() { local IFS=,; echo "$*"; }
           gcloud run deploy query-backend \

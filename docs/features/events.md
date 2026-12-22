@@ -16,7 +16,7 @@ Both are rows in the `event` table, told apart by `kind`, which is `club` or `bo
 | `/club` history and `MyStats` | Both. History labels bootcamp sessions |
 
 - `/bootcamp` (`apps/web/app/bootcamp/page.tsx`) lists the current term's sessions (`currentTerm()`), up to 30, split into upcoming and past. It is a server page revalidated every 300 seconds, reading the sessions from Go (`PublicSiteService.BootcampSessions`, through `lib/bootcamp-sessions.server.ts`; [what happens when Go does not answer](../apps/web.md#public-routes)). The summary row comes from `bootcampSummary` in `lib/public-events.ts`: next session, time and room; or the last session once all have passed; or the planned start date and room before any are posted.
-- `/bootcamp` shows the syllabus only when the term has no sessions, and always shows a "Join in the portal" link to `/club/bootcamp` for the $10 add-on.
+- `/bootcamp` shows the syllabus only when the term has no sessions, and always shows a "Join in the portal" link to `/club/bootcamp`, where members add the bootcamp for free.
 - Sessions from earlier terms do not appear on either public page.
 
 ## Check-in flow
@@ -47,7 +47,7 @@ A scanned QR opens a confirm screen at `/checkin?code=<qrCode>`; the member taps
 | No event has that `qrCode` | `not_found` "Invalid QR code" |
 | `checkInEnabled` is false | `invalid_argument` "Check-in not enabled for this event" |
 | Event started more than 24 hours ago | `invalid_argument` "Check-in for this event has closed" |
-| `bootcampOnly` and the caller's `bootcampTerm` is not the session's term | `permission_denied` |
+| `bootcampOnly` and the caller's `bootcampTerm` is not the session's term | `permission_denied` "This session is for members in this semester's bootcamp. Add it for free on the Bootcamp page." |
 | Already has a row for this event | `already_exists` "Already checked in" |
 | Count of `event_check_in` rows `>= maxCheckIns` (event row locked `FOR UPDATE`, only when capped) | `invalid_argument` "Event is full" |
 
