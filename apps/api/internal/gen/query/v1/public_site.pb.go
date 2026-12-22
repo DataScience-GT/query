@@ -217,7 +217,7 @@ func (x *PublicSiteServiceEvent) GetCurrentCheckIns() int32 {
 
 type PublicSiteServiceBootcampSessionsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// A term such as 2026-fall.
+	// A term such as 2026-fall. Empty is the semester running.
 	Term          string `protobuf:"bytes,1,opt,name=term,proto3" json:"term,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -261,8 +261,10 @@ func (x *PublicSiteServiceBootcampSessionsRequest) GetTerm() string {
 }
 
 type PublicSiteServiceBootcampSessionsResponse struct {
-	state         protoimpl.MessageState              `protogen:"open.v1"`
-	Items         []*PublicSiteServiceBootcampSession `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	state protoimpl.MessageState              `protogen:"open.v1"`
+	Items []*PublicSiteServiceBootcampSession `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	// The semester the sessions are of.
+	Term          string `protobuf:"bytes,2,opt,name=term,proto3" json:"term,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -302,6 +304,13 @@ func (x *PublicSiteServiceBootcampSessionsResponse) GetItems() []*PublicSiteServ
 		return x.Items
 	}
 	return nil
+}
+
+func (x *PublicSiteServiceBootcampSessionsResponse) GetTerm() string {
+	if x != nil {
+		return x.Term
+	}
+	return ""
 }
 
 type PublicSiteServiceBootcampSession struct {
@@ -616,9 +625,10 @@ const file_query_v1_public_site_proto_rawDesc = "" +
 	"\t_locationB\x10\n" +
 	"\x0e_max_check_ins\">\n" +
 	"(PublicSiteServiceBootcampSessionsRequest\x12\x12\n" +
-	"\x04term\x18\x01 \x01(\tR\x04term\"m\n" +
+	"\x04term\x18\x01 \x01(\tR\x04term\"\x81\x01\n" +
 	")PublicSiteServiceBootcampSessionsResponse\x12@\n" +
-	"\x05items\x18\x01 \x03(\v2*.query.v1.PublicSiteServiceBootcampSessionR\x05items\"\xcf\x01\n" +
+	"\x05items\x18\x01 \x03(\v2*.query.v1.PublicSiteServiceBootcampSessionR\x05items\x12\x12\n" +
+	"\x04term\x18\x02 \x01(\tR\x04term\"\xcf\x01\n" +
 	" PublicSiteServiceBootcampSession\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x129\n" +

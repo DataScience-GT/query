@@ -1,0 +1,89 @@
+syntax = "proto3";
+
+package query.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "query/v1/options.proto";
+
+// SemesterService moves the club from one semester to the next. The portal
+// changes semester by itself on the calendar's date, Jan 1 for spring and Jun 1
+// for fall in Atlanta, unless officers set another. Changing semester switches
+// the bootcamp people can add and what counts as "this semester" in the staff
+// numbers. It never touches memberships, files, attendance or a past semester.
+service SemesterService {
+  // Get is the semester running, the one after it, and what is ready for it.
+  rpc Get(SemesterServiceGetRequest) returns (SemesterServiceGetResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // SetStart moves when a semester starts: the next one, or the one running,
+  // which a later date puts back to being next. The date has to be within 45 days
+  // of the calendar's, which keeps semesters in order.
+  rpc SetStart(SemesterServiceSetStartRequest) returns (SemesterServiceSetStartResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "bootcamp:*";
+    option (query.v1.evicts) = "event*";
+  }
+
+  // CopyBootcamp gives the running or the next semester the weeks and titles of
+  // the newest earlier semester that has any, as unpublished drafts with no
+  // files, recording or dates. A week the semester already has is left alone, so
+  // it is safe to repeat.
+  rpc CopyBootcamp(SemesterServiceCopyBootcampRequest) returns (SemesterServiceCopyBootcampResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "bootcamp:*";
+  }
+}
+
+message SemesterServiceGetRequest {}
+
+message SemesterServiceGetResponse {
+  SemesterServiceSemester current = 1;
+  SemesterServiceSemester next = 2;
+}
+
+message SemesterServiceSemester {
+  // Such as 2027-spring.
+  string term = 1;
+  google.protobuf.Timestamp starts_at = 2;
+  // The calendar's date, which applies when officers set none.
+  google.protobuf.Timestamp calendar_starts_at = 3;
+  // Officers set starts_at.
+  bool is_custom = 4;
+  // Bootcamp weeks it has, published ones, and sessions with a date.
+  int32 workshops = 5;
+  int32 workshops_published = 6;
+  int32 sessions_dated = 7;
+  // The semester CopyBootcamp would copy from, absent when there is none.
+  optional string copy_from = 8;
+}
+
+message SemesterServiceSetStartRequest {
+  // The running or the next semester.
+  string term = 1 [(buf.validate.field).string.pattern = "^[0-9]{4}-(spring|fall)$"];
+  oneof start {
+    option (buf.validate.oneof).required = true;
+    google.protobuf.Timestamp at = 2;
+    // Now, by the server's clock.
+    bool now = 3 [(buf.validate.field).bool.const = true];
+    // Back to the calendar's date.
+    bool calendar = 4 [(buf.validate.field).bool.const = true];
+  }
+}
+
+message SemesterServiceSetStartResponse {
+  // The semester running once the change is saved.
+  string current_term = 1;
+}
+
+message SemesterServiceCopyBootcampRequest {
+  // The running or the next semester.
+  string term = 1 [(buf.validate.field).string.pattern = "^[0-9]{4}-(spring|fall)$"];
+}
+
+message SemesterServiceCopyBootcampResponse {
+  int32 copied = 1;
+  string from_term = 2;
+}
