@@ -518,13 +518,13 @@ export default function AdminBootcampPage({
     return <PageLoading variant="admin" />;
   }
 
-  if (attendance.error || workshops.error) {
+  const loadError = attendance.error ?? workshops.error ?? semester.error;
+  if (loadError || !attendance.data) {
     return (
       <main className={adminPage}>
         <PageHeader variant="admin" title="Bootcamp" />
         <Alert>
-          The bootcamp did not load:{" "}
-          {errorText(attendance.error ?? workshops.error)} Reload the page to
+          The bootcamp did not load: {errorText(loadError)} Reload the page to
           try again.
         </Alert>
       </main>

@@ -26,6 +26,7 @@ vi.mock("@/components/portal/BootcampMaterialsTable", () => ({
 vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }));
+const failing = vi.hoisted(() => ({ semester: false }));
 // Fall 2026 is running and spring 2027 is next.
 vi.mock("@connectrpc/connect-query", () => ({
   createConnectQueryKey: () => ["key"],
@@ -44,7 +45,9 @@ vi.mock("@connectrpc/connect-query", () => ({
         next: { term: "2027-spring", materialTerm: "2026-fall" },
       },
     }[method.localName];
-    return { data, isPending: false, error: null };
+    return failing.semester && method.localName === "get"
+      ? { data: undefined, isPending: false, error: new Error("offline") }
+      : { data, isPending: false, error: null };
   },
   useMutation: () => ({
     mutate: vi.fn(),
@@ -98,6 +101,15 @@ describe("AdminBootcampPage", () => {
     expect(document.activeElement?.textContent).toBe("Workshop materials");
     expect(button("Add workshop")).toBeDefined();
     expect(host.textContent).toContain("Session check-in");
+  });
+
+  it("says so when the semester did not load, instead of guessing the controls", () => {
+    failing.semester = true;
+    render("2027-spring");
+    failing.semester = false;
+
+    expect(host.textContent).toContain("The bootcamp did not load");
+    expect(host.textContent).not.toContain("Add workshop");
   });
 
   it("adds weeks to a fall as before", () => {

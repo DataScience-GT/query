@@ -40,11 +40,9 @@ func clock(t *testing.T, s string) func() time.Time {
 	return func() time.Time { return now }
 }
 
-// thisTerm, nextTerm and lastTerm are the bootcamp running, the one staff are
-// preparing and one long past.
+// thisTerm and lastTerm are the bootcamp running and one long past.
 var (
 	thisTerm = membership.CurrentTerm(time.Now())
-	nextTerm = membership.NextTerm(thisTerm)
 	lastTerm = "1999-fall"
 )
 
