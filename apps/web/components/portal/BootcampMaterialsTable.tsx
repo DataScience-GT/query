@@ -67,6 +67,8 @@ const pending = "text-[13px] text-[var(--text-subtle)]";
 const cell = "py-3.5 pr-4 align-top";
 // A phone's link is a full touch target, and a long file name wraps inside it.
 const phoneLink = "min-h-11 min-w-0 py-2.5 break-words";
+// Lets a long file name wrap, so the recording beside it stays on screen.
+const tableFile = "[overflow-wrap:anywhere]";
 const nothingPosted = "No workshop materials have been posted yet.";
 
 /** A week's materials or solution ZIP, or why there is none. */
@@ -116,7 +118,7 @@ function RecordingLink({
 }
 
 /**
- * The member's weeks on a phone, where the table would put the recording off
+ * The member's weeks below xl, where the table would put the recording off
  * screen. CSS shows this or the table, so only one is ever read out.
  */
 function WeekStack({
@@ -132,13 +134,13 @@ function WeekStack({
 }) {
   if (rows.length === 0) {
     return (
-      <p className="py-8 text-[var(--text-muted)] md:hidden">{nothingPosted}</p>
+      <p className="py-8 text-[var(--text-muted)] xl:hidden">{nothingPosted}</p>
     );
   }
   return (
     <ol
       aria-label={`Bootcamp workshop materials for ${term}`}
-      className="border-t border-[var(--border-subtle)] text-[15px] md:hidden"
+      className="border-t border-[var(--border-subtle)] text-[15px] xl:hidden"
     >
       {rows.map((row) => (
         <li
@@ -207,7 +209,7 @@ export function BootcampMaterialsTable({
 
   const table = (
     <div
-      className={admin ? "overflow-x-auto" : "hidden overflow-x-auto md:block"}
+      className={admin ? "overflow-x-auto" : "hidden overflow-x-auto xl:block"}
     >
       <table className="w-full border-collapse text-[15px]">
         <caption className="sr-only">
@@ -275,10 +277,20 @@ export function BootcampMaterialsTable({
                 ) : (
                   <>
                     <td className={`${cell} min-w-48`}>
-                      <ZipLink row={row} kind="materials" notYet={notYet} />
+                      <ZipLink
+                        row={row}
+                        kind="materials"
+                        notYet={notYet}
+                        className={tableFile}
+                      />
                     </td>
                     <td className={`${cell} min-w-48`}>
-                      <ZipLink row={row} kind="solution" notYet={notYet} />
+                      <ZipLink
+                        row={row}
+                        kind="solution"
+                        notYet={notYet}
+                        className={tableFile}
+                      />
                     </td>
                     <td className={cell}>
                       <RecordingLink url={row.recordingUrl} notYet={notYet} />
