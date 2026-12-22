@@ -65,11 +65,13 @@ LIMIT 100;
 
 -- name: ListPublicEvents :many
 -- The fifty newest, counted in the same read. The id breaks ties, so the page
--- and its counts are the same fifty.
+-- and its counts are the same fifty. Staff prepare next_term ahead; its sessions
+-- are not public yet.
 SELECT e.id, e.title, e.description, e.location, e.event_date, e.check_in_enabled,
   e.max_check_ins, e.bootcamp_week, e.kind,
   (SELECT count(*) FROM event_check_in c WHERE c.event_id = e.id)::int AS current_check_ins
-FROM (SELECT * FROM event ORDER BY event_date DESC, id DESC LIMIT 50) e
+FROM (SELECT * FROM event WHERE bootcamp_term IS DISTINCT FROM sqlc.arg('next_term')::text
+  ORDER BY event_date DESC, id DESC LIMIT 50) e
 ORDER BY e.event_date DESC, e.id DESC;
 
 -- name: EventCheckInsWithPeople :many

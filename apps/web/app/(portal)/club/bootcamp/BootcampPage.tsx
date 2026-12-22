@@ -5,12 +5,7 @@ import { BootcampMaterialsTable } from "@/components/portal/BootcampMaterialsTab
 import { PageHeader } from "@/components/portal/page/PageHeader";
 import { PageLoading } from "@/components/portal/page/PageLoading";
 import { panelAction } from "@/components/portal/page/Panel";
-import {
-  BOOTCAMP_MEETING_TIME,
-  BOOTCAMP_ROOM,
-  BOOTCAMP_START_DATE,
-  BOOTCAMP_WORKSPACE_URL,
-} from "@/lib/bootcamp-schedule";
+import { BOOTCAMP_WORKSPACE_URL } from "@/lib/bootcamp-schedule";
 import {
   bootcampBreakNote,
   sessionTitle,
@@ -48,8 +43,7 @@ const TO_BE_ANNOUNCED = "To be announced";
 
 /**
  * Where and when it meets, and how far along you are: the things somebody
- * checks walking to class. Dates and the room come from the posted sessions;
- * the constants only stand in before a schedule is posted.
+ * checks walking to class. All of it comes from the posted sessions.
  */
 function MeetingCard({
   progress,
@@ -68,10 +62,7 @@ function MeetingCard({
   const rows: { label: string; value: string }[] = next?.eventDate
     ? [
         { label: "Next session", value: eventWhen(next.eventDate) },
-        {
-          label: "Room",
-          value: next.location ?? BOOTCAMP_ROOM ?? TO_BE_ANNOUNCED,
-        },
+        { label: "Room", value: next.location ?? TO_BE_ANNOUNCED },
       ]
     : last?.eventDate
       ? [
@@ -79,12 +70,9 @@ function MeetingCard({
           { label: "Status", value: "This term's sessions have ended" },
         ]
       : [
-          {
-            label: "First session",
-            value: BOOTCAMP_START_DATE ?? TO_BE_ANNOUNCED,
-          },
-          { label: "Time", value: BOOTCAMP_MEETING_TIME ?? TO_BE_ANNOUNCED },
-          { label: "Room", value: BOOTCAMP_ROOM ?? TO_BE_ANNOUNCED },
+          { label: "First session", value: TO_BE_ANNOUNCED },
+          { label: "Time", value: TO_BE_ANNOUNCED },
+          { label: "Room", value: TO_BE_ANNOUNCED },
         ];
   // 0 of 0 reads as a failure, so attendance waits for a first session.
   if (progress.held > 0) {

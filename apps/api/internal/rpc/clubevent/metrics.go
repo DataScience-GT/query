@@ -3,8 +3,6 @@ package clubevent
 import (
 	"cmp"
 	"context"
-	"strconv"
-	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -19,18 +17,6 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/ptr"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 )
-
-// termStart is the first instant of the term CurrentTerm names, in Atlanta:
-// spring opens Jan 1 and fall Jun 1, since summer sells fall. Jan 1 is always
-// standard time and Jun 1 always daylight time, so each has one fixed offset.
-func termStart(now time.Time) time.Time {
-	year, season, _ := strings.Cut(membership.CurrentTerm(now), "-")
-	y, _ := strconv.Atoi(year)
-	if season == "spring" {
-		return time.Date(y, time.January, 1, 0, 0, 0, 0, time.FixedZone("EST", -5*3600))
-	}
-	return time.Date(y, time.June, 1, 0, 0, 0, 0, time.FixedZone("EDT", -4*3600))
-}
 
 // metrics is what the three reads behind one range of attendanceMetrics hold.
 type metrics struct {
@@ -96,7 +82,7 @@ func (s *Service) measure(ctx context.Context, rng string, now time.Time) (metri
 	var m metrics
 	switch rng {
 	case "term":
-		from := termStart(now)
+		from := membership.TermStart(membership.CurrentTerm(now))
 		m.from = &from
 	case "90d":
 		from := now.Add(-90 * day)

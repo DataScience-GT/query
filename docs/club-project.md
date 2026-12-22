@@ -39,6 +39,8 @@ After sign-in (Google, Discord if configured, or email code):
 
 Hacklytics participation is open to non-members. Membership is not required to register for the hackathon.
 
+The portal changes semester by itself. What officers get ready for it is on one page: [New semester](./new-semester.md).
+
 Public pages (no login):
 
 | Path        | Page               |

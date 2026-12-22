@@ -72,24 +72,27 @@ const TBA = "To be announced";
 export const BOOTCAMP_ROOM_PUBLIC = "Shared once you join";
 
 /**
- * The facts row at the top of /bootcamp. Time comes from the session the date
- * comes from, since officers can move any one session. The constants only
- * stand in before a schedule is posted. Once every posted session is behind us
- * the row says so rather than showing a date that has passed.
+ * The facts row at the top of /bootcamp, read off the posted sessions. The day
+ * and time come from the session the date comes from, since officers can move
+ * any one session. Once every posted session is behind us the row says so rather
+ * than showing a date that has passed.
  */
-export function bootcampSummary(
-  { upcoming, past }: { upcoming: SummarySession[]; past: SummarySession[] },
-  fallback: {
-    startDate?: string | null;
-    time?: string | null;
-  },
-) {
+export function bootcampSummary({
+  upcoming,
+  past,
+}: {
+  upcoming: SummarySession[];
+  past: SummarySession[];
+}) {
   const next = upcoming[0];
   if (next) {
-    const { month, day, time } = eventDateParts(next.eventDate);
+    const { month, day, weekday, time } = eventDateParts(next.eventDate);
     return [
-      { label: "Next session", value: `${month} ${day}` },
-      { label: "Time", value: time },
+      {
+        label: past.length > 0 ? "Next session" : "First session",
+        value: `${month} ${day}`,
+      },
+      { label: "Time", value: `${weekday}, ${time}` },
       { label: "Room", value: BOOTCAMP_ROOM_PUBLIC },
     ];
   }
@@ -104,8 +107,8 @@ export function bootcampSummary(
   }
 
   return [
-    { label: "First session", value: fallback.startDate ?? TBA },
-    { label: "Time", value: fallback.time ?? TBA },
+    { label: "First session", value: TBA },
+    { label: "Time", value: TBA },
     { label: "Room", value: BOOTCAMP_ROOM_PUBLIC },
   ];
 }

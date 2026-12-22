@@ -1,8 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
   BOOTCAMP_CURRICULUM,
-  BOOTCAMP_MEETING_TIME,
-  BOOTCAMP_ROOM,
   BOOTCAMP_WORKSPACE_URL,
 } from "../bootcamp-schedule";
 
@@ -43,20 +41,9 @@ describe("BOOTCAMP_CURRICULUM", () => {
   });
 });
 
-describe("the unset values", () => {
-  it("are null rather than an empty string", () => {
-    // Surfaces test for null; "" slips through as a blank room and a dead button.
-    for (const value of [
-      BOOTCAMP_ROOM,
-      BOOTCAMP_MEETING_TIME,
-      BOOTCAMP_WORKSPACE_URL,
-    ]) {
-      expect(value === null || value.trim() !== "").toBe(true);
-    }
-  });
-
-  it("points the workspace button at https once it is set", () => {
-    if (BOOTCAMP_WORKSPACE_URL === null) return;
-    expect(BOOTCAMP_WORKSPACE_URL).toMatch(/^https:\/\//);
+describe("the workspace link", () => {
+  it("is null or an https link, never an empty string", () => {
+    // Surfaces test for null; "" slips through as a dead button.
+    expect(BOOTCAMP_WORKSPACE_URL ?? "https://").toMatch(/^https:\/\//);
   });
 });

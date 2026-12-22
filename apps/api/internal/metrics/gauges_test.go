@@ -3,7 +3,6 @@ package metrics_test
 
 import (
 	"os"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	"github.com/DataScience-GT/query/apps/api/internal/jstime"
+	"github.com/DataScience-GT/query/apps/api/internal/membership"
 	"github.com/DataScience-GT/query/apps/api/internal/metrics"
 	"github.com/DataScience-GT/query/apps/api/internal/testdb"
 )
@@ -163,18 +163,19 @@ func TestRefreshWithNoLiveEditionIsEmptyNotAnError(t *testing.T) {
 
 func TestRefreshSetsTheMembershipGauges(t *testing.T) {
 	pool, _ := testdb.New(t)
-	year := time.Now().In(jstime.Eastern).Year()
-	// Two with a running term, one lapsed, one with no end date (counted by
-	// neither). Three in each of two terms: only the current one has a series.
+	term := membership.CurrentTerm(time.Now())
+	next := membership.NextTerm(term)
+	// Two with a running membership, one lapsed, one with no end date (counted by
+	// neither). Three in the running semester and one in the next.
 	for i, m := range []struct{ end, term string }{
-		{"now() + interval '30 days'", "-spring"},
-		{"now() + interval '30 days'", "-spring"},
-		{"now() - interval '1 day'", "-spring"},
-		{"NULL", "-fall"},
+		{"now() + interval '30 days'", term},
+		{"now() + interval '30 days'", term},
+		{"now() - interval '1 day'", term},
+		{"NULL", next},
 	} {
 		id := string(rune('a' + i))
 		exec(t, pool, `INSERT INTO "user" (id, email) VALUES ($1, $2)`, id, id+"@example.com")
-		exec(t, pool, `INSERT INTO member (user_id, first_name, last_name, membership_start_date, membership_end_date, bootcamp_term) VALUES ($1, 'f', 'l', now(), `+m.end+`, $2)`, id, itoa(year)+m.term)
+		exec(t, pool, `INSERT INTO member (user_id, first_name, last_name, membership_start_date, membership_end_date, bootcamp_term) VALUES ($1, 'f', 'l', now(), `+m.end+`, $2)`, id, m.term)
 	}
 	exec(t, pool, `INSERT INTO member_resume (user_id, storage_key, file_name, size_bytes) VALUES ('a', 'k1', 'a.pdf', 100), ('b', 'k2', 'b.pdf', 50)`)
 
@@ -184,14 +185,10 @@ func TestRefreshSetsTheMembershipGauges(t *testing.T) {
 	wantGauge(t, "dsgt_members_lapsed", nil, 1)
 	wantGauge(t, "dsgt_resumes_stored", nil, 2)
 	wantGauge(t, "dsgt_resume_bytes_stored", nil, 150)
-	// The term is read in Eastern time: whichever is current, it is the only series.
-	spring := metric(t, "dsgt_bootcamp_enrolled", map[string]string{"term": itoa(year) + "-spring"})
-	fall := metric(t, "dsgt_bootcamp_enrolled", map[string]string{"term": itoa(year) + "-fall"})
-	if (spring == nil) == (fall == nil) {
-		t.Fatalf("want one term's series, got spring %v and fall %v", spring, fall)
-	}
-	if spring != nil && spring.GetGauge().GetValue() != 3 || fall != nil && fall.GetGauge().GetValue() != 1 {
-		t.Errorf("enrolled: spring %v, fall %v", spring, fall)
+	// Only the running semester has a series.
+	wantGauge(t, "dsgt_bootcamp_enrolled", map[string]string{"term": term}, 3)
+	if other := metric(t, "dsgt_bootcamp_enrolled", map[string]string{"term": next}); other != nil {
+		t.Errorf("the next semester has a series: %v", other)
 	}
 }
 
@@ -247,5 +244,3 @@ func TestHackathonRulesAlertOnIdleJudging(t *testing.T) {
 		}
 	}
 }
-
-func itoa(n int) string { return strconv.Itoa(n) }

@@ -10,20 +10,28 @@ export type BootcampSession = {
   bootcampWeek: number | null;
 };
 
-export async function loadBootcampSessions(
-  term: string,
-): Promise<BootcampSession[]> {
+/**
+ * The running semester's sessions, and which semester Go says that is. The term
+ * is empty when Go did not say, and pages then name no semester.
+ */
+export async function loadBootcampSessions(): Promise<{
+  term: string;
+  sessions: BootcampSession[];
+}> {
   try {
-    const { items } = await publicClient(PublicSiteService).bootcampSessions({
+    const { items, term } = await publicClient(
+      PublicSiteService,
+    ).bootcampSessions({});
+    return {
       term,
-    });
-    return items.map((item) => ({
-      id: item.id,
-      title: item.title,
-      eventDate: toDate(item.eventDate ?? 0),
-      bootcampWeek: item.bootcampWeek ?? null,
-    }));
+      sessions: items.map((item) => ({
+        id: item.id,
+        title: item.title,
+        eventDate: toDate(item.eventDate ?? 0),
+        bootcampWeek: item.bootcampWeek ?? null,
+      })),
+    };
   } catch (error) {
-    return unreachable(error, "bootcamp sessions", []);
+    return unreachable(error, "bootcamp sessions", { term: "", sessions: [] });
   }
 }

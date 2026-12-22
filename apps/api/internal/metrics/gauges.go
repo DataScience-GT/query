@@ -3,7 +3,6 @@ package metrics
 import (
 	"context"
 	"log/slog"
-	"strconv"
 	"sync"
 	"time"
 
@@ -12,6 +11,7 @@ import (
 
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	"github.com/DataScience-GT/query/apps/api/internal/jstime"
+	"github.com/DataScience-GT/query/apps/api/internal/membership"
 )
 
 // The database-derived gauges. Nothing collects them on its own: Refresher
@@ -209,7 +209,7 @@ func (r *Refresher) Refresh(ctx context.Context) {
 
 // run reads every count, then sets every gauge, so a failure sets none of them.
 func (r *Refresher) run(ctx context.Context, now time.Time) error {
-	term := currentTerm(now)
+	term := membership.CurrentTerm(now)
 	active, err := r.q.MembersActive(ctx, &now)
 	if err != nil {
 		return err
@@ -233,6 +233,7 @@ func (r *Refresher) run(ctx context.Context, now time.Time) error {
 
 	membersActive.Set(float64(active))
 	membersLapsed.Set(float64(lapsed))
+	bootcampEnrolled.Reset() // or last semester's series lingers
 	bootcampEnrolled.WithLabelValues(term).Set(float64(bootcamp))
 	resumesStored.Set(float64(resumes.Files))
 	resumeBytesStored.Set(float64(resumes.Bytes))
@@ -260,16 +261,4 @@ func boolFloat(b bool) float64 {
 		return 1
 	}
 	return 0
-}
-
-// currentTerm is the label of the term it is now in Eastern time, like the
-// portal's own: the label flips four hours early at the May and December
-// boundaries if it is read in UTC. If the two disagree the gauge is mislabelled,
-// nothing more.
-func currentTerm(now time.Time) string {
-	local := now.In(jstime.Eastern)
-	if local.Month() <= time.May {
-		return strconv.Itoa(local.Year()) + "-spring"
-	}
-	return strconv.Itoa(local.Year()) + "-fall"
 }

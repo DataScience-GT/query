@@ -4,11 +4,7 @@ import Link from "next/link";
 import lectureHall from "@/assets/images/photos/hacklytics-2025-lecture-hall.jpg";
 import Photo from "@/components/Photo";
 import PublicPage from "@/components/PublicPage";
-import {
-  BOOTCAMP_CURRICULUM,
-  BOOTCAMP_MEETING_TIME,
-  BOOTCAMP_START_DATE,
-} from "@/lib/bootcamp-schedule";
+import { BOOTCAMP_CURRICULUM } from "@/lib/bootcamp-schedule";
 import { loadBootcampSessions } from "@/lib/bootcamp-sessions.server";
 import {
   bootcampSummary,
@@ -19,7 +15,7 @@ import {
   termLabel,
 } from "@/lib/public-events";
 
-import { currentTerm, startOfEasternDay } from "@/lib/eastern-time";
+import { startOfEasternDay } from "@/lib/eastern-time";
 
 export const metadata: Metadata = {
   title: "Bootcamp",
@@ -76,23 +72,16 @@ function SessionRow({
 }
 
 export default async function BootcampPage() {
-  const term = currentTerm();
-  const sessions = await loadBootcampSessions(term);
+  const { term, sessions } = await loadBootcampSessions();
   const { upcoming, past } = splitByDay(
     sessions,
     startOfEasternDay(new Date()),
   );
-  const facts = bootcampSummary(
-    { upcoming, past },
-    {
-      startDate: BOOTCAMP_START_DATE,
-      time: BOOTCAMP_MEETING_TIME,
-    },
-  );
+  const facts = bootcampSummary({ upcoming, past });
 
   return (
     <PublicPage
-      eyebrow={termLabel(term)}
+      eyebrow={term && termLabel(term)}
       title="Python data science bootcamp"
       lede="Nine weeks, in person, from data wrangling to deep learning. The last three weeks go to a project of your own."
     >
@@ -123,12 +112,8 @@ export default async function BootcampPage() {
           </h2>
           {sessions.length === 0 ? (
             <p className="mt-6 max-w-xl text-neutral-300">
-              Dates for {termLabel(term)} have not been posted yet. They appear
-              here once the officers schedule them
-              {BOOTCAMP_START_DATE
-                ? `; the first session is planned for ${BOOTCAMP_START_DATE}`
-                : ""}
-              .
+              Dates{term && ` for ${termLabel(term)}`} have not been posted yet.
+              They appear here once the officers schedule them.
             </p>
           ) : (
             <div className="mt-8 space-y-14">

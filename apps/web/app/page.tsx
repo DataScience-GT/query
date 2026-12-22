@@ -17,7 +17,7 @@ import { groupClubProjects } from "@/lib/club-projects";
 import { loadClubProjects } from "@/lib/club-projects.server";
 import { splitByDay } from "@/lib/public-events";
 
-import { currentTerm, startOfEasternDay } from "@/lib/eastern-time";
+import { startOfEasternDay } from "@/lib/eastern-time";
 import { HACKLYTICS_URL, VERIFIED_MEMBERS_LABEL } from "@query/core";
 
 export const metadata: Metadata = {
@@ -43,9 +43,9 @@ const BOOTCAMP_ARC = BOOTCAMP_CURRICULUM.reduce<
 }, []);
 
 export default async function HomePage() {
-  const [projects, sessions] = await Promise.all([
+  const [projects, { sessions }] = await Promise.all([
     loadClubProjects(),
-    loadBootcampSessions(currentTerm()),
+    loadBootcampSessions(),
   ]);
   const { upcoming, past } = splitByDay(sessions, startOfEasternDay(new Date()));
   const { current: currentProjects } = groupClubProjects(projects);

@@ -16,7 +16,8 @@ service PublicSiteService {
     option (query.v1.access) = ACCESS_PUBLIC;
   }
 
-  // BootcampSessions is one term's bootcamp sessions, oldest first, at most 30.
+  // BootcampSessions is one semester's bootcamp sessions, oldest first, at most
+  // 30.
   rpc BootcampSessions(PublicSiteServiceBootcampSessionsRequest) returns (PublicSiteServiceBootcampSessionsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (query.v1.access) = ACCESS_PUBLIC;
@@ -54,12 +55,14 @@ message PublicSiteServiceEvent {
 }
 
 message PublicSiteServiceBootcampSessionsRequest {
-  // A term such as 2026-fall.
+  // A term such as 2026-fall. Empty is the semester running.
   string term = 1;
 }
 
 message PublicSiteServiceBootcampSessionsResponse {
   repeated PublicSiteServiceBootcampSession items = 1;
+  // The semester the sessions are of.
+  string term = 2;
 }
 
 message PublicSiteServiceBootcampSession {

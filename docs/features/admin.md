@@ -98,6 +98,7 @@ The sidebar for staff and bug testers is built in `apps/web/lib/portal-nav.ts`. 
 | `/admin/hackathons`, `/admin/hackathons/[id]` | Editions, attendees, waves, announcements, events, points and store | [Hackathons](./hackathons.md), [Points](./points.md), [Email](./email.md) |
 | `/admin/judging` | Room judging | [Judging](../judging/README.md) |
 | `/admin/bootcamp` | Bootcamp attendance and materials | [Bootcamp materials](../bootcamp-materials.md) |
+| `/admin/semester` | When the next semester starts and what to get ready | [New semester](../new-semester.md) |
 | `/admin/resumes` | Resume book | [Resume book](../resume-book.md) |
 | `/admin/setup` | Redirects to `/admin/judging` | none |
 | `/scan` | Hackathon door desk, open to volunteers | [Points](./points.md) |

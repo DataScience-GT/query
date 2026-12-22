@@ -163,13 +163,18 @@ const preloadModals = () => {
   void loadAttendanceModal();
 };
 
-export default function AdminBootcampPage() {
+export default function AdminBootcampPage({
+  initialTerm,
+}: {
+  /** `?term=`, which the Semester page links with. */
+  initialTerm?: string;
+}) {
   const { data: session, status } = useSession();
   useEffect(() => {
     const id = window.setTimeout(preloadModals, 1000);
     return () => window.clearTimeout(id);
   }, []);
-  const [term, setTerm] = useState<string | undefined>(undefined);
+  const [term, setTerm] = useState(initialTerm);
   const [modalOpen, setModalOpen] = useState(false);
   const [selected, setSelected] = useState<BootcampMaterialRow | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -278,10 +283,10 @@ export default function AdminBootcampPage() {
             // The server refuses an empty URL on create; absent means none.
             recordingUrl: fields.recordingUrl || undefined,
             week: Number(form.week),
-            // The term being viewed, not the live one: adding a week while
-            // filtered to a past cohort must land in that cohort. Undefined
-            // until the officer picks one, which the server reads as current.
-            term,
+            // The term on screen, not the live one: a week added while filtered
+            // to a past cohort, or from a tab left open across the semester
+            // change, lands where the officer sees it.
+            term: attendance.data?.term,
           });
       if (!saved.workshop) throw new Error("The workshop was not returned");
       workshopId = saved.workshop.id;
@@ -528,7 +533,8 @@ export default function AdminBootcampPage() {
         title="Bootcamp"
         dek="Who is enrolled, who turned up, and what each week hands out."
         actions={
-          /* Attendance outlives its semester, so past terms stay reachable. */
+          /* Attendance outlives its semester, so past terms stay reachable. The
+             next one is listed so its weeks can be prepared. */
           data.terms.length > 1 ? (
             <div className="w-full sm:w-48">
               <label htmlFor="bootcamp-term" className={fieldLabel}>

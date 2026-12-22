@@ -166,7 +166,11 @@ describe("portalNavSections", () => {
       "Club growth",
       "Club door scanner",
     ]);
-    expect(names(sections, "admin")).toEqual(["Staff and roles", "Docs"]);
+    expect(names(sections, "admin")).toEqual([
+      "Semester",
+      "Staff and roles",
+      "Docs",
+    ]);
     expect(hrefsIn(sections, "hackathon")).toEqual([
       "/admin/hackathons",
       "/scan",
@@ -251,7 +255,7 @@ describe("portalNavSections for bug testers", () => {
     // Pages whose queries refuse anyone but full staff.
     expect(hrefs(sections)).not.toContain("/admin/staff");
     expect(hrefs(sections)).not.toContain("/lead");
-    expect(names(sections, "admin")).toEqual(["Docs"]);
+    expect(names(sections, "admin")).toEqual(["Semester", "Docs"]);
   });
 });
 

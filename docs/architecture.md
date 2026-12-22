@@ -101,7 +101,7 @@ Year-round DSGT operations. **Not** scoped to a hackathon row.
 - Bootcamp sessions are `event` rows with `bootcamp_week` + `bootcamp_term`. The generated `event.kind` column (`club` or `bootcamp`) tells them apart
 - Bootcamp workshop material (`bootcamp_workshop`, one row per week) joins those events on `(term, week)`; the ZIPs are in Cloud Storage and downloads are gated on the workshop's own term — see [Bootcamp materials](./bootcamp-materials.md)
 - Initiatives (`initiative`, `initiative_application`) led by `project_leader`
-- The bootcamp add-on (`member.bootcamp_term`), free and chosen one semester at a time
+- The bootcamp add-on (`member.bootcamp_term`), free and chosen one semester at a time. The running semester comes from the date alone, see [New semester](./new-semester.md)
 
 Club benefits (portal `/club`, initiatives) gate on an **active, unexpired** membership. A `member` row that has lapsed is not treated as active. The bootcamp gates on the semester a member added ([Membership](./features/membership.md#the-bootcamp-add-on)).
 

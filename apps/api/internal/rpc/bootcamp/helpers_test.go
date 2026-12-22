@@ -17,9 +17,11 @@ import (
 
 const day = 24 * time.Hour
 
-// thisTerm and lastTerm are the bootcamp being sold and one long past.
+// thisTerm, nextTerm and lastTerm are the bootcamp running, the one staff are
+// preparing and one long past.
 var (
 	thisTerm = membership.CurrentTerm(time.Now())
+	nextTerm = membership.NextTerm(thisTerm)
 	lastTerm = "1999-fall"
 )
 
