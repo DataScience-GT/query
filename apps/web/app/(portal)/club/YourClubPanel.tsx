@@ -30,7 +30,7 @@ function BootcampRow({ progress }: { progress?: Progress }) {
           </p>
           <p className={`${body} mt-1 max-w-xl`}>
             {fall
-              ? `The ${termLabel(fall)} bootcamp as recordings, one more week each week.`
+              ? `The ${termLabel(fall)} bootcamp, as recordings and notebooks.`
               : "Nine weeks of Python and data science, taught in person."}
           </p>
         </div>

@@ -588,9 +588,10 @@ func TestAttendanceCountsEachSessionsTurnoutAndAveragesOnlyWhatHasBeenHeld(t *te
 func TestAttendanceReadsTheCurrentTermWhenTheCallerNamesNone(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
-	grid(t, r)
+	r.svc.Now = clock(t, midFall)
+	r.admin(t, "admin_user", "admin")
 	got, err := attendance(t, r, "admin_user", nil)
-	if err != nil || got.Term != thisTerm || !slices.Equal(got.Terms, []string{nextTerm, thisTerm}) {
+	if err != nil || got.Term != "2026-fall" || !slices.Equal(got.Terms, []string{"2027-spring", "2026-fall"}) {
 		t.Errorf("got %v, %v", got, err)
 	}
 }
@@ -601,6 +602,7 @@ func TestAttendanceReadsTheCurrentTermWhenTheCallerNamesNone(t *testing.T) {
 func TestAttendanceListsEveryTermNewestFirstBySeason(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
+	r.svc.Now = clock(t, midFall)
 	r.admin(t, "admin_user", "admin")
 	r.session(t, "1999-fall", 1, "a", time.Now())
 	r.session(t, "1999-spring", 1, "b", time.Now())
@@ -611,7 +613,7 @@ func TestAttendanceListsEveryTermNewestFirstBySeason(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Term != "1999-spring" || !slices.Equal(got.Terms, []string{nextTerm, thisTerm, "1999-fall", "1999-spring", "1998-fall"}) || len(got.Sessions) != 1 {
+	if got.Term != "1999-spring" || !slices.Equal(got.Terms, []string{"2027-spring", "2026-fall", "1999-fall", "1999-spring", "1998-fall"}) || len(got.Sessions) != 1 {
 		t.Errorf("got %v", got)
 	}
 	long := "2026-spring and then some padding"

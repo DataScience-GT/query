@@ -95,6 +95,7 @@ describe("AdminBootcampPage", () => {
 
     act(() => button("Open Fall 2026")?.click());
 
+    expect(document.activeElement?.textContent).toBe("Workshop materials");
     expect(button("Add workshop")).toBeDefined();
     expect(host.textContent).toContain("Session check-in");
   });

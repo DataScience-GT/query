@@ -32,7 +32,8 @@ const row = (n: number) => host.querySelectorAll("tbody tr")[n - 1];
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date("2027-01-20T17:00:00Z"));
+  // Past every opening day below: the browser's clock decides nothing.
+  vi.setSystemTime(new Date("2027-06-01T17:00:00Z"));
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -54,6 +55,7 @@ describe("BootcampMaterialsTable", () => {
             week(2, {
               opensAt: new Date("2027-01-26T05:00:00Z"),
               materialsKey: null,
+              isPublished: false,
             }),
           ]}
         />,
@@ -68,6 +70,23 @@ describe("BootcampMaterialsTable", () => {
     expect(row(2)?.textContent).toBe("2Topic 2Opens January 26");
     expect(row(2)?.querySelector("a")).toBeNull();
     expect(host.textContent).not.toContain("after the workshop");
+  });
+
+  it("keeps the dates of a spring's own sessions beside the recordings", () => {
+    act(() =>
+      root.render(
+        <BootcampMaterialsTable
+          term="Fall 2025"
+          rows={[
+            week(1, { eventDate: new Date("2026-02-02T23:00:00Z") }),
+            week(2, { opensAt: new Date("2026-01-12T05:00:00Z") }),
+          ]}
+        />,
+      ),
+    );
+
+    expect(headings()).toContain("Date");
+    expect(row(1)?.textContent).toContain("Feb 2");
   });
 
   it("keeps the session date for a cohort taught in person", () => {

@@ -20,7 +20,10 @@ export interface BootcampMaterialRow {
   solutionSizeBytes?: number | null;
   recordingUrl?: string | null;
   isPublished: boolean;
-  /** Set for a spring member: when this fall week reaches them. */
+  /**
+   * Set for a spring member: when this fall week reaches them. Until then the
+   * server leaves isPublished false.
+   */
   opensAt?: Date | null;
 }
 
@@ -73,10 +76,8 @@ export function BootcampMaterialsTable({
   const readOnly = useReadOnly();
   // A spring member's rows are recordings: no session date, and nothing is
   // waiting on a workshop.
-  const recordings = rows.some((row) => row.opensAt);
+  const recordings = rows.length > 0 && rows.every((row) => row.opensAt);
   const notYet = recordings ? "Not posted" : "Posted after the workshop";
-  // oxlint-disable-next-line react/purity
-  const now = Date.now();
 
   return (
     <div className="overflow-x-auto">
@@ -139,7 +140,7 @@ export function BootcampMaterialsTable({
                 >
                   {row.title}
                 </td>
-                {row.opensAt && row.opensAt.getTime() > now ? (
+                {row.opensAt && !row.isPublished ? (
                   <td colSpan={3} className={`${cell} ${pending}`}>
                     Opens {monthDay(row.opensAt)}
                   </td>

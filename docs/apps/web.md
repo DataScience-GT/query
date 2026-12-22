@@ -16,7 +16,7 @@ This is the club’s public site **and** the authenticated portal. There is no s
 | `/events` | Public club events (`kind` is `club`); bootcamp sessions are not listed here |
 | `/projects` | Club projects — current roster and past archive, read from `club_project` by the Go service |
 | `/history` | Club history |
-| `/bootcamp` | Public bootcamp page: the running semester's sessions, a link to join in the portal, and the syllabus when no sessions are posted |
+| `/bootcamp` | Public bootcamp page and a link to join in the portal. In fall, the running semester's sessions, or the syllabus when none are posted. In spring, always the syllabus, never sessions |
 | `/docs` | In-app docs UI |
 | `/status` | Uptime and latency from real traffic, see [Status page](../features/status.md) |
 | `/sitemap.xml` / `robots.txt` | Generated via `app/sitemap.ts`, `app/robots.ts` |
@@ -76,7 +76,7 @@ Unauthenticated and authenticated product UI. `proxy.ts` marks these prefixes `p
 | `/api/auth/[...nextauth]` | NextAuth handlers |
 | `/api/auth/verify-email` | Email-code verification |
 | `/api/bootcamp/materials/[workshopId]` | Delete a workshop and its ZIPs (`DELETE`, staff) |
-| `/api/bootcamp/materials/[workshopId]/[kind]` | Upload (`POST`, staff), download (`GET`, gated on the workshop's term and publish state) or clear (`DELETE`, staff) the `materials` or `solution` ZIP |
+| `/api/bootcamp/materials/[workshopId]/[kind]` | Upload (`POST`, staff), download (`GET`, gated on the workshop's term and publish state; in spring also the fall before, one week at a time) or clear (`DELETE`, staff) the `materials` or `solution` ZIP |
 
 ## Client data
 

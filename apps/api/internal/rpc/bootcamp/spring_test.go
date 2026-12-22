@@ -218,3 +218,20 @@ func TestCreateWorkshopRefusesASpringThatIsRunningOrComing(t *testing.T) {
 		t.Errorf("an earlier spring: %v", err)
 	}
 }
+
+// A fall nothing was ever filed under can still be given its weeks while spring
+// replays it.
+func TestStaffCanFillAnEmptyFallWhileSpringReplaysIt(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	r.svc.Now = clock(t, midSpring)
+	r.admin(t, "admin_user", "admin")
+
+	got, err := attendance(t, r, "admin_user", nil)
+	if err != nil || !slices.Equal(got.Terms, []string{"2027-fall", "2027-spring", "2026-fall"}) {
+		t.Errorf("terms: %v, %v", got.GetTerms(), err)
+	}
+	if _, err := r.as("admin_user").CreateWorkshop(t.Context(), connect.NewRequest(&queryv1.BootcampServiceCreateWorkshopRequest{Week: 1, Title: "Python", Term: new("2026-fall")})); err != nil {
+		t.Errorf("create: %v", err)
+	}
+}

@@ -328,15 +328,23 @@ func (s seeder) events(steps int) {
 			VALUES ($1, 'Fake event for local testing.', $2, $3, $4, $5) ON CONFLICT DO NOTHING`,
 			e.title, e.location, s.now.Add(time.Duration(e.days)*day), e.qr, adminID)
 	}
+	// The bootcamp is taught in the fall and spring replays it, so a seed run in
+	// spring files it under the fall before.
+	taught := membership.MaterialTerm(s.term)
+	// Week 3 is this week, so there is a past, a current and a future session. In
+	// spring the fall's sessions are long over.
+	first := s.now.Add(-14 * day)
+	if taught != s.term {
+		first = membership.TermStart(taught).Add(45*day + 18*time.Hour)
+	}
 	for week := 1; week <= 4; week++ {
-		// Week 3 is this week, so there is a past, a current and a future session.
 		s.exec(`INSERT INTO event (title, description, location, event_date, qr_code, bootcamp_week, bootcamp_term, bootcamp_only, created_by_id)
 			VALUES ($1, 'Fake bootcamp session for local testing.', 'Klaus 2443', $2, $3, $4, $5, true, $6) ON CONFLICT DO NOTHING`,
-			fmt.Sprintf("Bootcamp Week %d", week), s.now.Add(time.Duration(week-3)*7*day), s.bootcampQR(week), week, s.term, adminID)
+			fmt.Sprintf("Bootcamp Week %d", week), first.Add(time.Duration(week-1)*7*day), s.bootcampQR(week), week, taught, adminID)
 	}
 	for week := 1; week <= 4; week++ {
 		s.exec(`INSERT INTO bootcamp_workshop (term, week, title, is_published) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`,
-			s.term, week, bootcampTitles[week-1], week <= 3)
+			taught, week, bootcampTitles[week-1], week <= 3)
 	}
 
 	attendees := []string{adminID, "seed-member-new", "seed-member-cont"}
@@ -352,7 +360,9 @@ func (s seeder) events(steps int) {
 	}
 }
 
-func (s seeder) bootcampQR(week int) string { return fmt.Sprintf("seed-bootcamp-%s-w%d", s.term, week) }
+func (s seeder) bootcampQR(week int) string {
+	return fmt.Sprintf("seed-bootcamp-%s-w%d", membership.MaterialTerm(s.term), week)
+}
 
 // statusSamples is twelve hours of five-minute samples for the /status page.
 func (s seeder) statusSamples() {

@@ -18,7 +18,7 @@ The two semesters are not alike:
 
 On that day:
 
-- The bootcamp that members can add becomes the new semester's. Nobody is carried over: each member adds it again, for free.
+- The bootcamp that members can add becomes the new semester's. Nobody is carried over: each member adds it again, for free. In spring, whoever had the fall adds nothing, since they already have every week.
 - The public [bootcamp page](https://datasciencegt.org/bootcamp) shows the fall's sessions, or in spring says it is the fall's recordings and shows the syllabus.
 - Staff numbers that say "this semester" start counting the new one.
 

@@ -164,6 +164,9 @@ const preloadModals = () => {
   void loadAttendanceModal();
 };
 
+// Opening the fall removes the focused button, so the heading takes the focus.
+const focusOnMount = (heading: HTMLHeadingElement | null) => heading?.focus();
+
 export default function AdminBootcampPage({
   initialTerm,
 }: {
@@ -176,6 +179,8 @@ export default function AdminBootcampPage({
     return () => window.clearTimeout(id);
   }, []);
   const [term, setTerm] = useState(initialTerm);
+  /** The fall reached through its button, until another term is picked. */
+  const [openedFall, setOpenedFall] = useState<string>();
   const [modalOpen, setModalOpen] = useState(false);
   const [selected, setSelected] = useState<BootcampMaterialRow | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -563,7 +568,10 @@ export default function AdminBootcampPage({
               <select
                 id="bootcamp-term"
                 value={data.term}
-                onChange={(event) => setTerm(event.target.value)}
+                onChange={(event) => {
+                  setOpenedFall(undefined);
+                  setTerm(event.target.value);
+                }}
                 className={input}
               >
                 {data.terms.map((option) => (
@@ -597,7 +605,13 @@ export default function AdminBootcampPage({
       <section className="mt-12 border-t border-[var(--border-subtle)] pt-6">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h2 className={sectionTitle}>Workshop materials</h2>
+            <h2
+              ref={openedFall === data.term ? focusOnMount : undefined}
+              tabIndex={-1}
+              className={sectionTitle}
+            >
+              Workshop materials
+            </h2>
             <p className={`mt-1 ${meta}`}>
               {fallTerm
                 ? `Spring uses the recordings of ${termLabel(fallTerm)}. Add or change the weeks there.`
@@ -607,7 +621,10 @@ export default function AdminBootcampPage({
           {fallTerm ? (
             <button
               type="button"
-              onClick={() => setTerm(fallTerm)}
+              onClick={() => {
+                setOpenedFall(fallTerm);
+                setTerm(fallTerm);
+              }}
               className={`${textLink} min-h-11`}
             >
               Open {termLabel(fallTerm)}

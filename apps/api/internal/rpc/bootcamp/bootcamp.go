@@ -278,11 +278,11 @@ func (s *Service) CreateWorkshop(ctx context.Context, req *connect.Request[query
 		return nil, rpc.PreconditionFailed(fmt.Sprintf("Spring uses the recordings of %s. Add the week there.", membership.TermLabel(fall)))
 	}
 
-	// Beside the running semester and the next, which staff prepare ahead, a term
-	// is only writable if the bootcamp already ran in it. Without this an
-	// admin-supplied string files material under a semester nobody is enrolled
-	// in, which no screen would ever list again.
-	if !ahead {
+	// Beside the running semester, the next, which staff prepare ahead, and the
+	// fall a spring replays, a term is only writable if the bootcamp already ran
+	// in it. Without this an admin-supplied string files material under a semester
+	// nobody is enrolled in, which no screen would ever list again.
+	if !ahead && p.Term != membership.MaterialTerm(current) {
 		ran, err := s.q.BootcampRan(ctx, p.Term)
 		if err != nil {
 			return nil, err
@@ -481,9 +481,10 @@ func (s *Service) Attendance(ctx context.Context, req *connect.Request[queryv1.B
 	}
 
 	// A term with files but no event rows must still be selectable, and so must the
-	// running and the next semester before they have either.
+	// running and the next semester, and the fall a spring replays, before they
+	// have either.
 	current := membership.CurrentTerm(now)
-	seen := map[string]bool{current: true, membership.NextTerm(current): true}
+	seen := map[string]bool{current: true, membership.NextTerm(current): true, membership.MaterialTerm(current): true}
 	for _, t := range eventTerms {
 		if t != nil {
 			seen[*t] = true

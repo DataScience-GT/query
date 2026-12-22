@@ -119,10 +119,9 @@ function RecordingsCard({
       </p>
     );
   }
-  // oxlint-disable-next-line react/purity
-  const now = Date.now();
+  // The server leaves a week unpublished until it opens.
   const later = weeks
-    .filter((w) => w.opensAt && toDate(w.opensAt).getTime() > now)
+    .filter((w) => w.opensAt && !w.isPublished)
     .sort((a, b) => a.week - b.week);
   const next = later[0];
   const rows = [
@@ -201,7 +200,11 @@ function NotEnrolled({
 }) {
   const fall = recordingsFrom(term);
   const memberStatus = useQuery(MemberService.method.checkStatus);
-  const posted = useQuery(PublicSiteService.method.bootcampSessions, { term });
+  const posted = useQuery(
+    PublicSiteService.method.bootcampSessions,
+    { term },
+    { enabled: !fall },
+  );
   const invalidate = useInvalidateMembership();
   const add = useMutation(BootcampService.method.setEnrolled, {
     onSuccess: invalidate,
@@ -213,7 +216,8 @@ function NotEnrolled({
     );
   }
 
-  if (posted.isPending || memberStatus.isPending) {
+  // A disabled query stays pending, so spring does not wait on it.
+  if ((!fall && posted.isPending) || memberStatus.isPending) {
     return (
       <Skeleton className="h-40 w-full max-w-xl rounded-[var(--radius-md)]" />
     );

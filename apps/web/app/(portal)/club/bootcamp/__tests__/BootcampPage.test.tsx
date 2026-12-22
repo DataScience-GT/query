@@ -63,9 +63,14 @@ vi.mock("@connectrpc/connect-query", async () => {
       bootcampSessions: { items: state.posted },
     })[name];
   return {
-    useQuery: (method: { localName: string }) => ({
+    useQuery: (
+      method: { localName: string },
+      _input?: unknown,
+      options?: { enabled?: boolean },
+    ) => ({
       data: read(method.localName),
-      isPending: false,
+      // As react-query has it: a disabled query stays pending.
+      isPending: options?.enabled === false,
       error: null,
     }),
     useMutation: (
@@ -228,29 +233,26 @@ describe("BootcampPage once the bootcamp is added", () => {
 });
 
 // The nine fall weeks as a spring member gets them: week 1 opens January 5,
-// 2027 at midnight in Atlanta, then one more every seven days.
-const springWeeks = () =>
+// 2027 at midnight in Atlanta, then one more every seven days. The server
+// publishes only the ones that have opened.
+const springWeeks = (open: number) =>
   Array.from({ length: 9 }, (_, i) => ({
     id: `w${i + 1}`,
     term: "2026-fall",
     week: i + 1,
     title: `Topic ${i + 1}`,
     opensAt: timestampFromDate(new Date(Date.UTC(2027, 0, 5 + 7 * i, 5))),
+    isPublished: i < open,
   }));
 
 describe("BootcampPage in spring", () => {
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2027-01-20T17:00:00Z"));
     state.term = "2027-spring";
-  });
-  afterEach(() => {
-    vi.useRealTimers();
   });
 
   it("shows how far the recordings have opened, with no room or attendance", async () => {
     state.enrolled = true;
-    state.workshops = springWeeks();
+    state.workshops = springWeeks(3);
     render();
 
     expect(host.textContent).toContain("3 of 9 weeks open");
@@ -275,9 +277,8 @@ describe("BootcampPage in spring", () => {
   });
 
   it("names no next week once every week is open", () => {
-    vi.setSystemTime(new Date("2027-03-02T17:00:00Z"));
     state.enrolled = true;
-    state.workshops = springWeeks();
+    state.workshops = springWeeks(9);
     render();
 
     expect(host.textContent).toContain("9 of 9 weeks open");
