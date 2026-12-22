@@ -42,7 +42,7 @@ Unauthenticated and authenticated product UI. `proxy.ts` marks these prefixes `p
 
 | Path | Audience |
 | --- | --- |
-| `/dashboard` | Home for everyone: hackathon and club panels |
+| `/dashboard` | Home for everyone: hackathon and club panels. A new person starts here |
 | `/settings` | Profile / account |
 | `/club` | Club page: check in, membership, events, history |
 | `/club/bootcamp` | Bootcamp (free optional add-on, term-gated) |
@@ -83,7 +83,8 @@ Unauthenticated and authenticated product UI. `proxy.ts` marks these prefixes `p
 - `lib/rpc/client.tsx` — `RpcProvider` (the Connect transport to `/api/rpc`) and `RpcHydrate`; `lib/rpc/server.ts` — `prefetch` and `load`, which call Go from server components as the request's visitor
 - `lib/query-client.ts` — TanStack Query client
 - `lib/use-portal-context.ts` — `UserService.GetPortalContext`
-- `components/portal/portal-sidebar-sections.tsx` — the sidebar nav, drawn on the server by the `(portal)` layout from `loadPortalBootstrap`. Icons arrive as elements, so the sidebar does not read the portal context or registrations in the browser. After a change that moves either (membership, roles, a withdrawn registration), call `useInvalidatePortalContext` or `router.refresh()`, or the nav keeps showing the old state until the next page load.
+- `components/portal/portal-sidebar-sections.tsx` — the sidebar nav, drawn on the server by the `(portal)` layout from `loadPortalBootstrap`. Icons arrive as elements, so the sidebar does not read the portal context or registrations in the browser. After a change that moves either (membership, roles, a new or withdrawn registration), call `useInvalidatePortalContext` or `router.refresh()`, or the nav keeps showing the old state until the next page load.
+- Which sections a non-staff viewer gets (`portalNavSections` in `lib/portal-nav.ts`): Home always. Club for a member, a lapsed member or a project leader. Hackathon for anyone with a registration (any status, past editions included; the interest list is not one), a judge or a scanner. A read that failed shows the section. Only links are hidden, so direct URLs still work.
 - `(portal)/providers.tsx` — Query + Connect (`RpcProvider`) providers
 - `(auth)/layout.tsx` — theme and session only, for `/login` and `/verify`
 
