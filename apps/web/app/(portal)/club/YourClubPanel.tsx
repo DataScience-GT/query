@@ -31,7 +31,7 @@ function BootcampRow({ progress }: { progress?: Progress }) {
           <p className={`${body} mt-1 max-w-xl`}>
             {fall
               ? `The ${termLabel(fall)} bootcamp, as recordings and notebooks.`
-              : "Nine weeks of Python and data science, taught in person."}
+              : "Eight weeks of Python and data science, taught in person."}
           </p>
         </div>
         <Link href="/club/bootcamp" className={panelAction}>

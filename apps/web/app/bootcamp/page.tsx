@@ -91,8 +91,8 @@ export default async function BootcampPage() {
       title="Python data science bootcamp"
       lede={
         fall
-          ? "Nine weeks from data wrangling to deep learning. It is taught in person each fall. In spring you get the recordings and notebooks, one week at a time."
-          : "Nine weeks, in person, from data wrangling to deep learning. The last three weeks go to a project of your own."
+          ? "Eight weeks from data wrangling to deep learning. It is taught in person each fall. In spring you get the recordings and notebooks, one week at a time."
+          : "Eight weeks, in person, from data wrangling to deep learning. The last two weeks go to a project of your own."
       }
     >
       <Photo

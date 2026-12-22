@@ -239,7 +239,7 @@ function NotEnrolled({
       <p className={`${body} mt-3 max-w-2xl`}>
         {fall
           ? `These are the recordings and notebooks of the ${termLabel(fall)} bootcamp, with one week opening every week. It is free and optional.`
-          : "Nine weeks of Python and data science, taught in person, with the notebooks to keep. It is free, optional and runs for one semester."}
+          : "Eight weeks of Python and data science, taught in person, with the notebooks to keep. It is free, optional and runs for one semester."}
       </p>
 
       {!fall &&

@@ -103,7 +103,7 @@ func TestSpringReplaysTheFallBefore(t *testing.T) {
 }
 
 // Seven Atlanta days apart, so each week opens at midnight on both sides of the
-// March clock change. A week past the usual nine follows the same rule.
+// March clock change. A week past the usual eight follows the same rule.
 func TestWeekOpens(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

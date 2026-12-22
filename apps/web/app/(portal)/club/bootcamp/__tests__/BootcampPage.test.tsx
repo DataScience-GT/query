@@ -232,11 +232,11 @@ describe("BootcampPage once the bootcamp is added", () => {
   });
 });
 
-// The nine fall weeks as a spring member gets them: week 1 opens January 5,
+// The eight fall weeks as a spring member gets them: week 1 opens January 5,
 // 2027 at midnight in Atlanta, then one more every seven days. The server
 // publishes only the ones that have opened.
 const springWeeks = (open: number) =>
-  Array.from({ length: 9 }, (_, i) => ({
+  Array.from({ length: 8 }, (_, i) => ({
     id: `w${i + 1}`,
     term: "2026-fall",
     week: i + 1,
@@ -255,7 +255,7 @@ describe("BootcampPage in spring", () => {
     state.workshops = springWeeks(3);
     render();
 
-    expect(host.textContent).toContain("3 of 9 weeks open");
+    expect(host.textContent).toContain("3 of 8 weeks open");
     expect(host.textContent).toContain("Week 4, January 26");
     expect(host.textContent).not.toContain("Room");
     expect(host.textContent).not.toContain("Attended");
@@ -278,10 +278,10 @@ describe("BootcampPage in spring", () => {
 
   it("names no next week once every week is open", () => {
     state.enrolled = true;
-    state.workshops = springWeeks(9);
+    state.workshops = springWeeks(8);
     render();
 
-    expect(host.textContent).toContain("9 of 9 weeks open");
+    expect(host.textContent).toContain("8 of 8 weeks open");
     expect(host.textContent).not.toContain("Opens next");
   });
 

@@ -34,7 +34,7 @@ Do these before the start date. You need a staff role (`super_admin`, `admin` or
 
 In this order:
 
-1. **Copy the bootcamp weeks.** On the Semester page, press "Copy 9 weeks from ..." (the number is however many last semester had). You get the same week numbers and titles as drafts, with no files, recordings or dates. Fix any titles on the Bootcamp page. The button shows only while the semester has no weeks.
+1. **Copy the bootcamp weeks.** On the Semester page, press "Copy 8 weeks from ..." (the number is however many last semester had). You get the same week numbers and titles as drafts, with no files, recordings or dates. Fix any titles on the Bootcamp page. The button shows only while the semester has no weeks.
 2. **Set the session dates.** On the Bootcamp page, with the new semester picked under Term (the Semester page's link picks it for you), edit each week and give it a date and room.
 3. **Add materials and publish.** Upload each week's ZIP files and publish the week when it is ready. This can happen week by week during the semester. Members see only published weeks.
 
