@@ -57,7 +57,9 @@ The bootcamp is free and optional, one semester at a time. A member adds it from
 - Both directions are safe to repeat, lock the member row and clear the membership and bootcamp caches.
 - A staff revoke, or a grant that leaves no time, clears it.
 
-`membership.CurrentTerm` (`apps/api/internal/membership/terms.go`) returns `YYYY-spring` for January to May and `YYYY-fall` for June to December, in Eastern time. Bootcamp check-in compares `bootcampTerm` against the session's own term (`event.BootcampTerm`, else `CurrentTerm`, in `ClubEventService.CheckIn`), not the current term. What the enrollment opens is in [Bootcamp materials](../bootcamp-materials.md).
+The semester comes from the date alone. `membership.CurrentTerm` (`apps/api/internal/membership/terms.go`) returns `YYYY-spring` from January 5 and `YYYY-fall` from July 25, at midnight Atlanta time, so January 1 to 4 is still last year's fall and summer is still spring. Nothing is stored or scheduled, and a change of semester moves no member into the next bootcamp and resets no membership. Staff can prepare the next semester ahead ([New semester](../new-semester.md)).
+
+Bootcamp check-in compares `bootcampTerm` against the session's own term (`event.BootcampTerm`, else `CurrentTerm`, in `ClubEventService.CheckIn`), not the current term. What the enrollment opens is in [Bootcamp materials](../bootcamp-materials.md).
 
 ## Portal context
 

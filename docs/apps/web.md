@@ -16,7 +16,7 @@ This is the club’s public site **and** the authenticated portal. There is no s
 | `/events` | Public club events (`kind` is `club`); bootcamp sessions are not listed here |
 | `/projects` | Club projects — current roster and past archive, read from `club_project` by the Go service |
 | `/history` | Club history |
-| `/bootcamp` | Public bootcamp page: the current term's sessions, a link to join in the portal, and the syllabus when no sessions are posted |
+| `/bootcamp` | Public bootcamp page: the running semester's sessions, a link to join in the portal, and the syllabus when no sessions are posted |
 | `/docs` | In-app docs UI |
 | `/status` | Uptime and latency from real traffic, see [Status page](../features/status.md) |
 | `/sitemap.xml` / `robots.txt` | Generated via `app/sitemap.ts`, `app/robots.ts` |
@@ -60,7 +60,8 @@ Unauthenticated and authenticated product UI. `proxy.ts` marks these prefixes `p
 | `/admin/attendees` | Redirects to `/admin` (Club events), keeping `?event=` |
 | `/admin/judging`, `/admin/judging/[hackathonId]` | Pick an edition, then run its judging: import, rooms, schedule, results |
 | `/admin/initiatives` | Initiative / proposal review |
-| `/admin/bootcamp` | Bootcamp attendance grid and the weekly workshop table |
+| `/admin/bootcamp` | Bootcamp attendance grid and the weekly workshop table (`?term=` opens one semester) |
+| `/admin/semester` | When the next semester starts and what to get ready for it |
 | `/admin/staff` | Admin users |
 | `/admin/analytics` | Overview |
 | `/admin/audit` | Audit log |

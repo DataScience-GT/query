@@ -14,7 +14,7 @@ import { publicClient, unreachable } from "@/lib/rpc/public";
 import { toDate } from "@/lib/rpc/time";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 
-import { currentTerm, startOfEasternDay } from "@/lib/eastern-time";
+import { startOfEasternDay } from "@/lib/eastern-time";
 import { PublicSiteService } from "@query/contract/gen/query/v1/public_site_pb";
 
 export const metadata: Metadata = {
@@ -125,9 +125,9 @@ function EventRow({ event, past }: { event: ListedEvent; past?: boolean }) {
 
 export default async function EventsPage() {
   // Two independent reads; the slower one is the whole cost.
-  const [{ upcoming, past }, sessions] = await Promise.all([
+  const [{ upcoming, past }, { sessions }] = await Promise.all([
     loadEvents(),
-    loadBootcampSessions(currentTerm()),
+    loadBootcampSessions(),
   ]);
   const bootcamp = splitByDay(sessions, startOfToday());
   const nextSession = bootcamp.upcoming[0];

@@ -7,6 +7,7 @@ Members looking for a club-language overview should start at [Club project](./cl
 | Document | What it covers |
 | --- | --- |
 | [Club project](./club-project.md) | What the live site is, who uses it, current status, how to help |
+| [New semester](./new-semester.md) | For officers: what changes by itself each semester and what to get ready |
 | [Getting started](./getting-started.md) | Prerequisites, local Postgres, env vars, first `pnpm dev` |
 | [Architecture](./architecture.md) | How the sites and packages fit together |
 | [Contributing](./contributing.md) | Branches, scripts, tests, and review expectations |

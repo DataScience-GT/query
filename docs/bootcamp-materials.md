@@ -8,12 +8,15 @@ Sessions themselves are `event` rows with `kind` set to `bootcamp`, carrying `bo
 
 The bootcamp is a free optional add-on, chosen one semester at a time. An active member adds it on `/club/bootcamp` (`BootcampService.SetEnrolled`) or while joining (`MemberService.Join` with `bootcamp: true`); either way `member.bootcamp_term` holds the term, which is what every bootcamp read checks. Removing it (`SetEnrolled(false)`) only takes off the current semester. The rules are in [Membership](./features/membership.md#the-bootcamp-add-on).
 
+The current semester comes from the date alone: spring from January 5 and fall from July 25. Staff can prepare the next one before it starts, by picking it under Term on `/admin/bootcamp` or by copying the last semester's weeks on `/admin/semester`; see [New semester](./new-semester.md).
+
 ## Where things are
 
 | Piece | Path |
 | --- | --- |
 | Table (metadata only) | `apps/api/db/migrations/00001_baseline.sql` (`bootcamp_workshop`) |
 | API | `BootcampService` in `packages/contract/proto/query/v1/bootcamp.proto`, handler `apps/api/internal/rpc/bootcamp/bootcamp.go`, SQL `apps/api/db/queries/bootcamp.sql` (`Workshops`, `AdminWorkshops`, `CreateWorkshop`, `UpdateWorkshop`, `UpsertSession`, `SetPublished`) |
+| Copy last semester's weeks as drafts | `SemesterService.CopyBootcamp`, handler `apps/api/internal/rpc/semester/semester.go`, SQL `apps/api/db/queries/semester.sql` |
 | Upload / serve / clear one ZIP | `apps/web/app/(portal)/api/bootcamp/materials/[workshopId]/[kind]/route.ts`, which forwards to Go's `/files/bootcamp/:workshopId/:kind` (`Files.Upload`, `Download` and `Clear` in `apps/api/internal/rpc/bootcamp/files.go`, mounted in `apps/api/cmd/server/routes_bootcamp.go`) |
 | Delete a workshop | `apps/web/app/(portal)/api/bootcamp/materials/[workshopId]/route.ts`, forwarded to `Files.DeleteWorkshop` |
 | ZIP rules (signature, cap, names) | `zipBody`, `uploadedFileName` and `downloadName` in `files.go` |

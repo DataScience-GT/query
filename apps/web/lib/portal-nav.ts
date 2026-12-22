@@ -10,6 +10,7 @@ export type PortalNavIcon =
   | "BarChart3"
   | "BookOpen"
   | "Calendar"
+  | "CalendarClock"
   | "ClipboardList"
   | "Code"
   | "FileText"
@@ -177,6 +178,7 @@ export function portalNavSections(
         id: "admin",
         label: "Admin",
         items: [
+          { name: "Semester", href: "/admin/semester", icon: "CalendarClock" },
           {
             name: "Staff and roles",
             href: "/admin/staff",
