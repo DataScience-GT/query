@@ -35,10 +35,8 @@ import {
   page,
   sectionRule,
   sectionTitle,
-  textLink,
 } from "@query/ui/classes";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
-import { EmptyState } from "@query/ui/EmptyState";
 import { Skeleton } from "@query/ui/Skeleton";
 
 const TO_BE_ANNOUNCED = "To be announced";
@@ -142,9 +140,9 @@ function WeekList({
 }
 
 /**
- * What somebody who has not added this term's bootcamp sees. While the term runs
- * it lists the weeks, and a member adds it here; anyone else joins the club
- * first. Once every posted session is behind us it says so instead.
+ * What somebody who has not added this term's bootcamp sees: the posted weeks,
+ * and a button to add it. Anyone who is not a member joins the club first. It
+ * can be added all term, since officers may post dates one week at a time.
  */
 function NotEnrolled({
   term,
@@ -175,26 +173,6 @@ function NotEnrolled({
       date: toDate(row.eventDate ?? 0),
     }))
     .sort((a, b) => a.date.getTime() - b.date.getTime());
-  // The term is over once every posted session is behind us.
-  // oxlint-disable-next-line react/purity
-  const now = Date.now();
-  const termOver =
-    weeks.length > 0 && weeks.every((row) => row.date.getTime() <= now);
-
-  if (termOver) {
-    return (
-      <EmptyState
-        title={`The ${termLabel(term)} bootcamp has ended`}
-        action={
-          <Link href="/bootcamp" className={`${textLink} min-h-11`}>
-            About the bootcamp
-          </Link>
-        }
-      >
-        {bootcampBreakNote(true)}
-      </EmptyState>
-    );
-  }
 
   return (
     <div>
@@ -255,7 +233,7 @@ function RemoveBootcamp({ term }: { term: string }) {
         onClick={async () => {
           if (
             !(await confirmDialog({
-              body: `Remove the ${termLabel(term)} bootcamp? Its materials are hidden and your attendance is kept.`,
+              body: `Remove the ${termLabel(term)} bootcamp? Its materials are hidden and your attendance is kept. You can add it again while the term is running.`,
               confirmLabel: "Yes, remove it",
               tone: "danger",
             }))
