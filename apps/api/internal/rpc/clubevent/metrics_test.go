@@ -104,7 +104,7 @@ func TestAttendanceMetricsRangeNinetyDaysAndTermCutOldMeetings(t *testing.T) {
 	r := newRig(t)
 	r.admin(t, "admin_user", "admin")
 	now := time.Now()
-	r.event(t, seed{title: "recent", date: now.Add(-2 * day)})
+	r.event(t, seed{title: "recent", date: now.Add(-time.Minute)})
 	r.event(t, seed{title: "two months ago", date: now.Add(-60 * day)})
 	r.event(t, seed{title: "last year", date: now.Add(-400 * day)})
 

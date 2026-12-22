@@ -283,10 +283,10 @@ export default function AdminBootcampPage({
             // The server refuses an empty URL on create; absent means none.
             recordingUrl: fields.recordingUrl || undefined,
             week: Number(form.week),
-            // The term being viewed, not the live one: adding a week while
-            // filtered to a past cohort must land in that cohort. Undefined
-            // until the officer picks one, which the server reads as current.
-            term,
+            // The term on screen, not the live one: a week added while filtered
+            // to a past cohort, or from a tab left open across the semester
+            // change, lands where the officer sees it.
+            term: attendance.data?.term,
           });
       if (!saved.workshop) throw new Error("The workshop was not returned");
       workshopId = saved.workshop.id;

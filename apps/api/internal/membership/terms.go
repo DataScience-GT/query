@@ -34,9 +34,7 @@ const (
 
 // CurrentTerm is the bootcamp semester of now, such as "2026-spring". A
 // membership is a year and a bootcamp is a semester, so they cannot share an
-// expiry. It changes by itself: the first days of January are still last year's
-// fall, and summer is still spring. The server runs in UTC, hours ahead of
-// Atlanta, so the days are read there.
+// expiry. The days are read in Atlanta, not in the server's UTC.
 func CurrentTerm(now time.Time) string {
 	year := now.In(jstime.Eastern).Year()
 	switch {

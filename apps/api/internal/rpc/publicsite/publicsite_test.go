@@ -106,6 +106,8 @@ func TestBootcampSessionsWithNoTermAreTheRunningSemesters(t *testing.T) {
 	seed = append(seed, `UPDATE event SET bootcamp_term = '`+term+`'`)
 	seed = append(seed, event("00000000-0000-0000-0000-000000000022", "Old", "bootcamp", "1 day", 0)...)
 	seed = append(seed, `UPDATE event SET bootcamp_term = '1999-fall' WHERE title = 'Old'`)
+	seed = append(seed, event("00000000-0000-0000-0000-000000000023", "Later", "bootcamp", "1 day", 0)...)
+	seed = append(seed, `UPDATE event SET bootcamp_term = '`+membership.NextTerm(term)+`' WHERE title = 'Later'`)
 	c := client(t, seed...)
 	res, err := c.BootcampSessions(t.Context(), connect.NewRequest(&queryv1.PublicSiteServiceBootcampSessionsRequest{}))
 	if err != nil {
@@ -113,6 +115,11 @@ func TestBootcampSessionsWithNoTermAreTheRunningSemesters(t *testing.T) {
 	}
 	if res.Msg.Term != term || len(res.Msg.Items) != 1 || res.Msg.Items[0].Title != "Now" {
 		t.Fatalf("term %q, items %v", res.Msg.Term, res.Msg.Items)
+	}
+	// A semester not started yet is not public, even when asked for by name.
+	later, err := c.BootcampSessions(t.Context(), connect.NewRequest(&queryv1.PublicSiteServiceBootcampSessionsRequest{Term: membership.NextTerm(term)}))
+	if err != nil || len(later.Msg.Items) != 0 {
+		t.Fatalf("next term: %v, %v", later, err)
 	}
 }
 

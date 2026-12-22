@@ -233,6 +233,7 @@ func (r *Refresher) run(ctx context.Context, now time.Time) error {
 
 	membersActive.Set(float64(active))
 	membersLapsed.Set(float64(lapsed))
+	bootcampEnrolled.Reset() // or last semester's series lingers
 	bootcampEnrolled.WithLabelValues(term).Set(float64(bootcamp))
 	resumesStored.Set(float64(resumes.Files))
 	resumeBytesStored.Set(float64(resumes.Bytes))

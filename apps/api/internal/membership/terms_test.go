@@ -55,23 +55,16 @@ func TestCurrentTerm(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ at, want string }{
 		{"2027-01-01T00:00:00-05:00", "2026-fall"}, // New Year is still fall
-		{"2027-01-04T23:59:59-05:00", "2026-fall"},
-		{"2027-01-05T00:00:00-05:00", "2027-spring"},
-		{"2027-07-24T23:59:59-04:00", "2027-spring"},
-		{"2027-07-25T00:00:00-04:00", "2027-fall"},
-		// Summer is spring until fall starts.
-		{"2026-06-10T12:00:00Z", "2026-spring"},
-		{"2026-07-04T12:00:00Z", "2026-spring"},
-		{"2026-03-15T12:00:00Z", "2026-spring"},
-		{"2026-09-10T12:00:00Z", "2026-fall"},
-		{"2026-12-31T12:00:00Z", "2026-fall"},
-		{"2028-02-29T00:00:00-05:00", "2028-spring"},
-		// The server runs in UTC, where each day starts hours before it does in
-		// Atlanta.
+		// Midnight in Atlanta, which the server, in UTC, reaches hours early.
 		{"2027-01-05T04:59:59Z", "2026-fall"},
 		{"2027-01-05T05:00:00Z", "2027-spring"},
 		{"2027-07-25T03:59:59Z", "2027-spring"},
 		{"2027-07-25T04:00:00Z", "2027-fall"},
+		// Summer is spring until fall starts.
+		{"2026-06-10T12:00:00Z", "2026-spring"},
+		{"2026-07-04T12:00:00Z", "2026-spring"},
+		{"2026-12-31T12:00:00Z", "2026-fall"},
+		{"2028-02-29T00:00:00-05:00", "2028-spring"},
 	} {
 		if got := CurrentTerm(at(t, c.at)); got != c.want {
 			t.Errorf("CurrentTerm(%s) = %s, want %s", c.at, got, c.want)

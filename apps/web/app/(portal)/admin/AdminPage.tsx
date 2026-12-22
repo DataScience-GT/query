@@ -590,14 +590,7 @@ export default function AdminPage({
           variant="admin"
           title="Club events"
           dek="Club meetings and workshops: open check-in, show the QR code, see who came."
-          actions={
-            <>
-              <Link href="/admin/semester" className={`${textLink} min-h-11`}>
-                Semester
-              </Link>
-              {events?.length ? newEventButton(!featured) : null}
-            </>
-          }
+          actions={events?.length ? newEventButton(!featured) : undefined}
         />
 
         {nextSemester?.startsAt &&

@@ -25,7 +25,7 @@ Open **Semester** in the portal (`/admin/semester`, under Admin in the sidebar).
 
 Do these before the start date, in this order. You need a staff role (`super_admin`, `admin` or `moderator`).
 
-1. **Copy the bootcamp weeks.** On the Semester page, press "Copy 9 weeks from ..." (the number is however many last semester had). You get the same week numbers and titles as drafts, with no files, recordings or dates. Fix any titles on the Bootcamp page.
+1. **Copy the bootcamp weeks.** On the Semester page, press "Copy 9 weeks from ..." (the number is however many last semester had). You get the same week numbers and titles as drafts, with no files, recordings or dates. Fix any titles on the Bootcamp page. The button shows only while the semester has no weeks.
 2. **Set the session dates.** On the Bootcamp page, with the new semester picked under Term (the Semester page's link picks it for you), edit each week and give it a date and room.
 3. **Add materials and publish.** Upload each week's ZIP files and publish the week when it is ready. This can happen week by week during the semester. Members see only published weeks.
 4. **Open the subteams** that are taking applications, on the Subteams page.
@@ -36,7 +36,7 @@ The public bootcamp page lists the new dates only once the new semester starts.
 
 ## How to undo
 
-- Copied weeks: delete the drafts on the Bootcamp page. Copying again is safe, because it leaves alone any week you already have.
+- Copied weeks: delete the drafts on the Bootcamp page. If you gave a week a date, clear the date first, then delete the week.
 - A published week: set it back to draft.
 - A wrong date or room: edit the week. Clearing the date takes the session off the schedule and keeps its check-ins.
 - A staff role: add it back on the Staff and roles page.

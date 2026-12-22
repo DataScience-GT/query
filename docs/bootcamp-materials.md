@@ -8,7 +8,7 @@ Sessions themselves are `event` rows with `kind` set to `bootcamp`, carrying `bo
 
 The bootcamp is a free optional add-on, chosen one semester at a time. An active member adds it on `/club/bootcamp` (`BootcampService.SetEnrolled`) or while joining (`MemberService.Join` with `bootcamp: true`); either way `member.bootcamp_term` holds the term, which is what every bootcamp read checks. Removing it (`SetEnrolled(false)`) only takes off the current semester. The rules are in [Membership](./features/membership.md#the-bootcamp-add-on).
 
-The current semester comes from the date alone: spring from January 5 and fall from July 25. Staff can prepare the next one before it starts, by picking it under Term on `/admin/bootcamp` or by copying the last semester's weeks on `/admin/semester`; see [New semester](./new-semester.md).
+Staff can prepare the next semester before it starts, by picking it under Term on `/admin/bootcamp` or by copying the last semester's weeks on `/admin/semester`; see [New semester](./new-semester.md).
 
 ## Where things are
 

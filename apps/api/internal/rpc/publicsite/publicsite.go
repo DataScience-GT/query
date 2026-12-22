@@ -49,9 +49,13 @@ func (s *Service) Events(ctx context.Context, req *connect.Request[queryv1.Publi
 }
 
 // BootcampSessions is one term's sessions, oldest first. No term is the semester
-// running, which the response names.
+// running, which the response names. One not started yet shows none.
 func (s *Service) BootcampSessions(ctx context.Context, req *connect.Request[queryv1.PublicSiteServiceBootcampSessionsRequest]) (*connect.Response[queryv1.PublicSiteServiceBootcampSessionsResponse], error) {
-	term := cmp.Or(req.Msg.Term, membership.CurrentTerm(time.Now()))
+	current := membership.CurrentTerm(time.Now())
+	term := cmp.Or(req.Msg.Term, current)
+	if membership.CompareTerms(term, current) > 0 {
+		return connect.NewResponse(&queryv1.PublicSiteServiceBootcampSessionsResponse{Term: term}), nil
+	}
 	rows, err := s.q.PublicBootcampSessions(ctx, &term)
 	if err != nil {
 		return nil, err

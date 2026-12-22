@@ -34,10 +34,11 @@ func (q *Queries) CopyWorkshops(ctx context.Context, arg CopyWorkshopsParams) (i
 const semesterCounts = `-- name: SemesterCounts :one
 SELECT
   count(*)::int AS workshops,
-  count(*) FILTER (WHERE is_published)::int AS workshops_published,
-  (SELECT count(*) FROM event WHERE bootcamp_term = $1::text AND bootcamp_week IS NOT NULL)::int AS sessions_dated
-FROM bootcamp_workshop
-WHERE term = $1::text
+  count(*) FILTER (WHERE w.is_published)::int AS workshops_published,
+  count(e.id)::int AS sessions_dated
+FROM bootcamp_workshop w
+LEFT JOIN event e ON e.bootcamp_term = w.term AND e.bootcamp_week = w.week
+WHERE w.term = $1::text
 `
 
 type SemesterCountsRow struct {
@@ -46,8 +47,8 @@ type SemesterCountsRow struct {
 	SessionsDated      int32
 }
 
-// What a semester has so far. A session whose date was cleared keeps its term and
-// loses its week.
+// What a semester has so far. Only a week that still exists has a session: a
+// deleted week leaves its event behind.
 func (q *Queries) SemesterCounts(ctx context.Context, term string) (SemesterCountsRow, error) {
 	row := q.db.QueryRow(ctx, semesterCounts, term)
 	var i SemesterCountsRow

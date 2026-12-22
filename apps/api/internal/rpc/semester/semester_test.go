@@ -112,9 +112,11 @@ func TestGetCountsWhatEachSemesterHas(t *testing.T) {
 	r.workshop(t, "1999-fall", 1, "Old", true)
 	r.workshop(t, current, 1, "Python", true)
 	r.workshop(t, current, 2, "Draft", false)
-	// Week 2's date was cleared, which leaves the session its term and no week.
+	// Neither a cleared date, which leaves the session no week, nor the session of
+	// a week since deleted counts.
 	r.exec(t, `INSERT INTO event (title, event_date, qr_code, created_by_id, bootcamp_week, bootcamp_term) VALUES
-		('Python', now(), 'q1', 'officer', 1, $1), ('Cleared', now(), 'q2', 'officer', NULL, $1)`, current)
+		('Python', now(), 'q1', 'officer', 1, $1), ('Cleared', now(), 'q2', 'officer', NULL, $1),
+		('Deleted week', now(), 'q3', 'officer', 3, $1)`, current)
 
 	got := r.get(t, "officer")
 	if s := got.Current; s.Workshops != 2 || s.WorkshopsPublished != 1 || s.SessionsDated != 1 || s.GetCopyFrom() != "1999-fall" {

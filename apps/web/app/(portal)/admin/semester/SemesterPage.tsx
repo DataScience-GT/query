@@ -41,6 +41,9 @@ const SETUP_DAYS = 45;
 
 const weekCount = (n: number) => `${n} ${n === 1 ? "week" : "weeks"}`;
 
+// Copying removes the focused button, so its answer takes the focus.
+const focusOnMount = (answer: HTMLParagraphElement | null) => answer?.focus();
+
 /** One thing to get ready: where it stands and where to do it. */
 function Step({
   title,
@@ -52,7 +55,7 @@ function Step({
   /** Absent when the page cannot tell. */
   done?: boolean;
   state: string;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   return (
     <li className="flex flex-col gap-3 border-b border-[var(--border-subtle)] py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
@@ -82,10 +85,7 @@ function StepLink({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
-/**
- * The club's move from one semester to the next, for an officer who has not done
- * it before. The change itself needs nobody; this is what to prepare for it.
- */
+/** What an officer prepares for a semester. The change itself needs nobody. */
 export default function SemesterPage({
   serverNow,
 }: {
@@ -212,7 +212,12 @@ export default function SemesterPage({
           </Alert>
         )}
         {copy.data && (
-          <p className={`mt-3 ${statusDot("success")}`} role="status">
+          <p
+            ref={focusOnMount}
+            tabIndex={-1}
+            className={`mt-3 ${statusDot("success")}`}
+            role="status"
+          >
             Copied {weekCount(copy.data.copied)} from{" "}
             {termLabel(copy.data.fromTerm)} as drafts.
           </p>
@@ -225,7 +230,9 @@ export default function SemesterPage({
             state={
               workshops > 0
                 ? weekCount(workshops)
-                : "None yet. Copying brings week numbers and titles as drafts, with no files, recordings or dates."
+                : target.copyFrom
+                  ? "None yet. Copying brings week numbers and titles as drafts, with no files, recordings or dates."
+                  : "None yet. Add them on the Bootcamp page."
             }
           >
             {workshops === 0 && target.copyFrom ? (
@@ -305,7 +312,9 @@ export default function SemesterPage({
             title="Officers and roles"
             state="Check by hand: add new officers and end the roles of those who left."
           >
-            <StepLink href="/admin/staff">Staff and roles</StepLink>
+            {!readOnly && (
+              <StepLink href="/admin/staff">Staff and roles</StepLink>
+            )}
           </Step>
         </ul>
       </section>
