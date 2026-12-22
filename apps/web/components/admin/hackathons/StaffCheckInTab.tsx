@@ -57,12 +57,12 @@ type Method = "scan" | "manual";
 
 type Target = { kind: Kind; id: string };
 
-const APPLICATION_NOTE = {
+const APPLICATION_NOTE: Partial<Record<string, string>> = {
   none: "has not applied",
   pending: "application pending",
   declined: "application declined",
   withdrawn: "application withdrawn",
-} as const;
+};
 
 type Strip = { text: string; badge: string | null; repeat: boolean };
 

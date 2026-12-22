@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/DataScience-GT/query/apps/api/internal/auth"
+	"github.com/DataScience-GT/query/apps/api/internal/cleanup"
 	domain "github.com/DataScience-GT/query/apps/api/internal/discord"
 	"github.com/DataScience-GT/query/apps/api/internal/mail"
 	"github.com/DataScience-GT/query/apps/api/internal/ratelimit"
@@ -21,7 +22,7 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/upstash"
 )
 
-// cronJobs are the two jobs of the daily run. A nil *cronJobs is no database.
+// cronJobs are the three jobs of the daily run. A nil *cronJobs is no database.
 type cronJobs struct {
 	reminders func(context.Context) (reminders.Run, error)
 	// sweep takes the Discord volunteer role back from volunteers whose term has
@@ -30,6 +31,10 @@ type cronJobs struct {
 	// push a run past Scheduler's deadline; what it does not reach is picked up the
 	// next day.
 	sweep func(context.Context) (checked, synced int)
+	// cleanup removes data with no further use and returns the rows removed by
+	// rule. It never fails, and gives up after 20 seconds, so it delays the other
+	// two by no more than that.
+	cleanup func(context.Context) map[string]int64
 }
 
 // newCronJobs is the jobs on pool, which may be nil.
@@ -42,7 +47,8 @@ func newCronJobs(pool *pgxpool.Pool, getenv func(string) string) *cronJobs {
 		reminders: func(ctx context.Context) (reminders.Run, error) {
 			return reminders.Send(ctx, pool, sender, time.Now())
 		},
-		sweep: func(ctx context.Context) (int, int) { return d.SweepExpired(ctx, domain.SweepOptions{}) },
+		sweep:   func(ctx context.Context) (int, int) { return d.SweepExpired(ctx, domain.SweepOptions{}) },
+		cleanup: func(ctx context.Context) map[string]int64 { return cleanup.Run(ctx, pool, time.Now()) },
 	}
 }
 
@@ -51,8 +57,8 @@ func newCronJobs(pool *pgxpool.Pool, getenv func(string) string) *cronJobs {
 // Cloud Scheduler posts here with the shared secret.
 //
 // POST /cron/application-reminders is the daily nudge to finish an application,
-// and the daily sweep of Discord roles. Never cached: every call has to do the
-// work.
+// the daily sweep of Discord roles and the daily cleanup of old data. Never
+// cached: every call has to do the work.
 //
 // Without CRON_SECRET the route answers 404, as if it did not exist, so a deploy
 // that forgot the secret is not an open endpoint. A wrong or missing token is a
@@ -84,13 +90,16 @@ func mountCron(engine *gin.Engine, getenv func(string) string, jobs *cronJobs) {
 			return
 		}
 
-		// Both jobs run whatever the other does. A Scheduler retry, or a run that
-		// overlaps the last, cannot mail a reminder twice: reminders.Send stamps each
-		// draft as taken in one UPDATE before anything is sent (so a crash loses a
-		// reminder, never doubles one), and a draft already stamped is not claimed
-		// again. The sweep is safe to overlap too: each person's Discord work takes a
-		// per-person lock.
+		// The cleanup goes first: it is bounded, and a mail server that hangs could
+		// otherwise use up the request before it ran. A job that fails does not stop
+		// the next. A Scheduler retry, or a run that overlaps the last, cannot mail
+		// a reminder twice: reminders.Send stamps each draft as taken in one UPDATE
+		// before anything is sent (so a crash loses a reminder, never doubles one),
+		// and a draft already stamped is not claimed again. The sweep is safe to
+		// overlap too: each person's Discord work takes a per-person lock. So is the
+		// cleanup, which only takes rows past their age.
 		ctx := c.Request.Context()
+		removed := jobs.cleanup(ctx)
 		run, err := jobs.reminders(ctx)
 		if err != nil {
 			// Logged here, not returned: the caller only needs to know it failed.
@@ -104,6 +113,7 @@ func mountCron(engine *gin.Engine, getenv func(string) string, jobs *cronJobs) {
 		c.JSON(http.StatusOK, gin.H{
 			"claimed": run.Claimed, "sent": run.Sent, "failed": run.Failed,
 			"discord": gin.H{"checked": checked, "synced": synced},
+			"cleanup": removed,
 		})
 	})
 }

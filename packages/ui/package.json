@@ -31,6 +31,7 @@
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
     "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
     "jsdom": "31.0.0",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
