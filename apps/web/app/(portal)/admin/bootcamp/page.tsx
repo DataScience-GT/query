@@ -25,7 +25,8 @@ export default async function Page({
         ]);
       }}
     >
-      <AdminBootcampPage initialTerm={term} />
+      {/* Keyed, so a link to another term, or to none, starts the page over. */}
+      <AdminBootcampPage key={term} initialTerm={term} />
     </PrefetchedPage>
   );
 }

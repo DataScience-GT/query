@@ -11,11 +11,11 @@ import { eventWhen, venueDayNumber } from "@/lib/venue-time";
 
 import {
   body,
+  btnPrimary,
   btnSecondary,
   label,
   meta,
   status,
-  textLink,
 } from "@query/ui/classes";
 import { Skeleton } from "@query/ui/Skeleton";
 
@@ -113,17 +113,21 @@ function Membership({
   const daysLeft = daysLeftLabel(membership);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-      <span className={status(tone)}>{text}</span>
-      {membership.isMember ? (
-        daysLeft && (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <span className={status(tone)}>{text}</span>
+        {daysLeft && (
           <span className={`${meta} text-[var(--warning)]`}>{daysLeft}</span>
-        )
-      ) : (
-        <Link href="/club#membership" className={`min-h-11 ${textLink}`}>
+        )}
+      </div>
+      {!membership.isMember && (
+        <Link
+          href="/club#membership"
+          className={`mt-4 min-h-11 w-full ${btnPrimary}`}
+        >
           {membership.hasLapsed ? "Renew" : "Join the club"}
         </Link>
       )}
-    </div>
+    </>
   );
 }

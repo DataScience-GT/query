@@ -119,7 +119,7 @@ Text limits: name 100, bio 500, website 500, location 200.
 | Route | What |
 | --- | --- |
 | `/login` | Sign-in. One page for everyone, whatever `callbackUrl` says. Hides the Discord button when that provider is not registered |
-| `/dashboard` | Home: a hackathon panel and a club panel, never mixed. Membership state links to `/club#membership` |
+| `/dashboard` | Home: a hackathon panel and a club panel, never mixed. A non-member gets a "Join the club" (or "Renew") button to `/club#membership`. The sidebar adds Club once they are a member, lapsed or a project leader |
 | `/settings` | Tabs: profile (name, photo, bio, resume), membership, appearance, account. `?tab=membership` opens the membership tab. `MembershipTab` reads `MemberService` `Me` and `History` and calls `Register` and `Update`, which also sets the member's first and last name |
 | `/club` | The club page for everyone signed in: up next, check in (member pass for members, event QR scan for all), membership at `#membership` (status, plus the free join, or renewal in the last 30 days), your club, upcoming events, recent check-ins. `/checkin` redirects here and keeps `?code=` |
 | `/club/bootcamp` | Add or remove this semester's bootcamp. Then, in fall, the meeting details, attendance and materials; in spring, the recordings opened so far |

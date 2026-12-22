@@ -217,8 +217,8 @@ export function InfoTab({
             cardinality: undefined,
           }),
         });
-        // An accepted hacker has "My <edition>" in the sidebar, which the portal
-        // layout draws on the server from these registrations.
+        // The portal layout draws the sidebar's Hackathon section on the
+        // server from these registrations.
         router.refresh();
       },
       onError: (e) => setWithdrawError(errorText(e)),
@@ -611,6 +611,8 @@ export function InfoTab({
           onRegistered={() => {
             setSuccess(true);
             setForm(null);
+            // A first registration adds the sidebar's Hackathon section.
+            router.refresh();
           }}
           onUpdated={() => {
             setUpdated(true);

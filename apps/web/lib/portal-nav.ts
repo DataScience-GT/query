@@ -133,10 +133,18 @@ const HOME: PortalNavSection = {
  *
  * While a hacker's edition is on (see `navHackathon`), "My <edition>" leads
  * the Hackathon section and "Submit project" appears. Staff never get either.
+ *
+ * Everyone else gets a section once they are on that side, so a new person
+ * sees only Home. Club: a member, a lapsed one (they renew there) or a project
+ * leader. Hackathon: anyone with a registration (any status, any edition), a
+ * judge or a scanner. This hides links only; no page is blocked. A missing
+ * `ctx` or `registrations` is a read that failed or has not landed, not "none",
+ * so it never takes a section away.
  */
 export function portalNavSections(
   ctx: PortalContext | undefined | null,
   hackathon?: NavHackathon | null,
+  registrations?: readonly unknown[] | null,
 ): PortalNavSection[] {
   const f = flags(ctx);
 
@@ -231,11 +239,24 @@ export function portalNavSections(
     // the branch above. A volunteer is hackathon staff and has the Check-in desk.
   ];
 
-  return [
-    HOME,
-    { id: "hackathon", label: "Hackathon", items: hackathonItems },
-    { id: "club", label: "Club", items: clubItems },
-  ];
+  const onHackathon =
+    !ctx || f.isJudge || f.isScanner || registrations?.length !== 0;
+  const onClub =
+    !ctx ||
+    !!ctx.member?.isMember ||
+    !!ctx.member?.hasLapsed ||
+    f.isProjectLeader;
+
+  const sections: PortalNavSection[] = [HOME];
+  if (onHackathon) {
+    sections.push({
+      id: "hackathon",
+      label: "Hackathon",
+      items: hackathonItems,
+    });
+  }
+  if (onClub) sections.push({ id: "club", label: "Club", items: clubItems });
+  return sections;
 }
 
 /** Nav items that own child routes with items of their own, or with none. */

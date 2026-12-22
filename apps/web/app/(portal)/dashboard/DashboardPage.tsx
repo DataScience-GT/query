@@ -8,6 +8,7 @@ import {
   projectSubmitted,
 } from "@/lib/hackathon-next-step";
 import { hackathonSlug } from "@/lib/hackathon-slug";
+import { portalNavSections } from "@/lib/portal-nav";
 import { toDate } from "@/lib/rpc/time";
 import { useLoginRedirect } from "@/lib/use-login-redirect";
 import { useNextStep } from "@/lib/use-next-step";
@@ -144,6 +145,10 @@ export default function Dashboard() {
       place: event.location,
     }))[0];
 
+  // The menu holds only Home until they join the club or register.
+  const newcomer =
+    portalNavSections(portalContext, null, myRegs?.items).length === 1;
+
   const member = portalContext?.member;
   const venue = editions?.items.find(
     (e) => e.id === latestReg?.hackathonId,
@@ -153,7 +158,11 @@ export default function Dashboard() {
     <main className={page}>
       <PageHeader
         title="Home"
-        dek="Your hackathon and club activity, kept separate."
+        dek={
+          newcomer
+            ? "Join the club, a hackathon or both. Each one appears in the menu once you do."
+            : "Your hackathon and club activity, kept separate."
+        }
       />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">

@@ -41,6 +41,17 @@ const viewers: [string, PortalContext | undefined][] = [
 ];
 
 describe("portalSidebarSections", () => {
+  it("decides the sections from the registrations it is given", () => {
+    const ids = (registrations: Parameters<typeof portalSidebarSections>[1]) =>
+      portalSidebarSections(ctx(), registrations).map((s) => s.id);
+
+    expect(ids([])).toEqual(["home"]);
+    expect(ids([{ registrationStatus: "pending" }])).toEqual([
+      "home",
+      "hackathon",
+    ]);
+  });
+
   it.each(viewers)(
     "keeps the nav's links for a %s and draws an icon for each",
     (_viewer, portal) => {
