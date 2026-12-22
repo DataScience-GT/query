@@ -39,10 +39,8 @@ import {
   page,
   sectionRule,
   sectionTitle,
-  textLink,
 } from "@query/ui/classes";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
-import { EmptyState } from "@query/ui/EmptyState";
 import { Skeleton } from "@query/ui/Skeleton";
 
 const TO_BE_ANNOUNCED = "To be announced";
@@ -189,9 +187,9 @@ function WeekList({
 /**
  * What somebody who has not added this term's bootcamp sees. While the term runs
  * it lists the weeks, or in spring names the fall they were recorded in, and a
- * member adds it here; anyone else joins the club first. Once every posted
- * session is behind us it says so instead. In spring, somebody who added that
- * fall already has every week, so there is nothing to add.
+ * member adds it here; anyone else joins the club first. It can be added all
+ * term, since officers may post dates one week at a time. In spring, somebody
+ * who added that fall already has every week, so there is nothing to add.
  */
 function NotEnrolled({
   term,
@@ -230,26 +228,6 @@ function NotEnrolled({
       date: toDate(row.eventDate ?? 0),
     }))
     .sort((a, b) => a.date.getTime() - b.date.getTime());
-  // The term is over once every posted session is behind us.
-  // oxlint-disable-next-line react/purity
-  const now = Date.now();
-  const termOver =
-    weeks.length > 0 && weeks.every((row) => row.date.getTime() <= now);
-
-  if (termOver) {
-    return (
-      <EmptyState
-        title={`The ${termLabel(term)} bootcamp has ended`}
-        action={
-          <Link href="/bootcamp" className={`${textLink} min-h-11`}>
-            About the bootcamp
-          </Link>
-        }
-      >
-        {bootcampBreakNote(true)}
-      </EmptyState>
-    );
-  }
 
   return (
     <div>
@@ -360,12 +338,6 @@ export default function BootcampPortalPage() {
   const data = progress.data;
   const enrolled = !!data?.enrolled;
   const fall = data && recordingsFrom(data.term);
-  // In fall, once every posted session is behind us it cannot be added back, so
-  // it is not offered for removal either. Spring has no sessions.
-  const termOver =
-    !fall &&
-    !!data?.sessions.length &&
-    data.sessions.every((session) => session.past);
 
   let dek = "Weekly in-person workshops in Python and data science.";
   if (fall) {
@@ -443,7 +415,7 @@ export default function BootcampPortalPage() {
 
       <div className="mt-10 flex flex-wrap items-center justify-between gap-4">
         <WorkspaceLink />
-        {data && enrolled && !termOver && <RemoveBootcamp term={data.term} />}
+        {data && enrolled && <RemoveBootcamp term={data.term} />}
       </div>
     </main>
   );

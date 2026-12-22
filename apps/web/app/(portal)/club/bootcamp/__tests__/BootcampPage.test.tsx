@@ -220,21 +220,11 @@ describe("BootcampPage once the bootcamp is added", () => {
     );
   });
 
-  it("can be removed while a session is still to come", () => {
-    state.sessions = [
-      { id: "s1", title: "Week 1", past: true },
-      { id: "s2", title: "Week 2", past: false },
-    ];
-    render();
-
-    expect(button("Remove bootcamp")).toBeDefined();
-  });
-
-  it("cannot be removed once every session is behind us", () => {
+  it("can be removed between sessions, when no later date is posted yet", () => {
     state.sessions = [{ id: "s1", title: "Week 1", past: true }];
     render();
 
-    expect(button("Remove bootcamp")).toBeUndefined();
+    expect(button("Remove bootcamp")).toBeDefined();
   });
 });
 
