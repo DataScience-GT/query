@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf16"
 	"unicode/utf8"
 
@@ -20,6 +21,7 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/auth"
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	"github.com/DataScience-GT/query/apps/api/internal/jstext"
+	"github.com/DataScience-GT/query/apps/api/internal/membership"
 	"github.com/DataScience-GT/query/apps/api/internal/ratelimit"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 )
@@ -45,6 +47,8 @@ type Files struct {
 	Store Store
 	// Limit holds the per-user limits across instances.
 	Limit *ratelimit.Shared
+	// Now is the clock that opens spring's weeks. A test sets it; nil is time.Now.
+	Now func() time.Time
 }
 
 // fileLimit bounds every file method per signed-in user, not per shared address.
@@ -183,18 +187,25 @@ func downloadName(week int32, kind string) string {
 	return fmt.Sprintf("bootcamp-week-%d-%s.zip", week, kind)
 }
 
-// canDownload says whether a caller may read a workshop's file. Staff can inspect
-// drafts and archives. Members only receive a published file from the cohort they
-// are in: the workshop's own term, not the current one, so fall material stays
-// reachable in January. Callers see only a 404.
-func canDownload(staff bool, memberTerm *string, w dbq.BootcampWorkshop, hasMetadata bool) bool {
+// canDownload says whether a caller may read a workshop's file at now. Staff can
+// inspect drafts and archives. Members only receive a published file, from the
+// cohort they are in (the workshop's own term, not the current one, so fall
+// material stays reachable in January) or, for a spring cohort, from the fall
+// before once the week has opened. Callers see only a 404.
+func canDownload(staff bool, memberTerm *string, w dbq.BootcampWorkshop, hasMetadata bool, now time.Time) bool {
 	if !hasMetadata {
 		return false
 	}
 	if staff {
 		return true
 	}
-	return memberTerm != nil && *memberTerm == w.Term && w.IsPublished
+	if memberTerm == nil || !w.IsPublished {
+		return false
+	}
+	if *memberTerm == w.Term {
+		return true
+	}
+	return membership.MaterialTerm(*memberTerm) == w.Term && !now.Before(membership.WeekOpens(*memberTerm, w.Week))
 }
 
 // storageUnavailable is the 503 of a server with no bucket. Staff get the cause;
@@ -367,9 +378,13 @@ func (f *Files) Download(w http.ResponseWriter, r *http.Request, workshopID, kin
 	if kind == "solution" {
 		key = workshop.SolutionKey
 	}
+	now := time.Now
+	if f.Now != nil {
+		now = f.Now
+	}
 	// Staff may inspect every term and draft. Members get a deliberately opaque 404
-	// unless their cohort, publication, and metadata all agree.
-	if key == nil || !canDownload(staff, memberTerm, workshop, true) {
+	// unless their cohort, publication, opening and metadata all agree.
+	if key == nil || !canDownload(staff, memberTerm, workshop, true, now()) {
 		refuse(w, http.StatusNotFound, "Not found")
 		return
 	}

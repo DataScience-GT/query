@@ -35,6 +35,7 @@ const semesterCounts = `-- name: SemesterCounts :one
 SELECT
   count(*)::int AS workshops,
   count(*) FILTER (WHERE is_published)::int AS workshops_published,
+  count(*) FILTER (WHERE is_published AND recording_url IS NOT NULL)::int AS recordings,
   (SELECT count(*) FROM event WHERE bootcamp_term = $1::text AND bootcamp_week IS NOT NULL)::int AS sessions_dated
 FROM bootcamp_workshop
 WHERE term = $1::text
@@ -43,6 +44,7 @@ WHERE term = $1::text
 type SemesterCountsRow struct {
 	Workshops          int32
 	WorkshopsPublished int32
+	Recordings         int32
 	SessionsDated      int32
 }
 
@@ -51,6 +53,11 @@ type SemesterCountsRow struct {
 func (q *Queries) SemesterCounts(ctx context.Context, term string) (SemesterCountsRow, error) {
 	row := q.db.QueryRow(ctx, semesterCounts, term)
 	var i SemesterCountsRow
-	err := row.Scan(&i.Workshops, &i.WorkshopsPublished, &i.SessionsDated)
+	err := row.Scan(
+		&i.Workshops,
+		&i.WorkshopsPublished,
+		&i.Recordings,
+		&i.SessionsDated,
+	)
 	return i, err
 }

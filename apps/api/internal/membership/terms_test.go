@@ -94,6 +94,41 @@ func TestTermStartAndNextTerm(t *testing.T) {
 	}
 }
 
+func TestSpringReplaysTheFallBefore(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ term, material, label string }{
+		{"2027-spring", "2026-fall", "Fall 2026"},
+		{"2026-fall", "2026-fall", "Fall 2026"},
+	} {
+		if got := MaterialTerm(c.term); got != c.material {
+			t.Errorf("MaterialTerm(%s) = %s, want %s", c.term, got, c.material)
+		}
+		if got := TermLabel(c.material); got != c.label {
+			t.Errorf("TermLabel(%s) = %s, want %s", c.material, got, c.label)
+		}
+	}
+}
+
+// Seven Atlanta days apart, so each week opens at midnight on both sides of the
+// March clock change. A week past the usual nine follows the same rule.
+func TestWeekOpens(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		week int32
+		want string
+	}{
+		{1, "2027-01-05T00:00:00-05:00"},
+		{2, "2027-01-12T00:00:00-05:00"},
+		{10, "2027-03-09T00:00:00-05:00"},
+		{11, "2027-03-16T00:00:00-04:00"},
+		{30, "2027-07-27T00:00:00-04:00"},
+	} {
+		if got := WeekOpens("2027-spring", c.week).Format(time.RFC3339); got != c.want {
+			t.Errorf("WeekOpens(2027-spring, %d) = %s, want %s", c.week, got, c.want)
+		}
+	}
+}
+
 func TestCompareTermsOrdersSpringBeforeFallInTheSameYear(t *testing.T) {
 	t.Parallel()
 	terms := []string{"2026-fall", "2026-spring", "2025-fall"}

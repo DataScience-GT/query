@@ -17,6 +17,29 @@ import (
 
 const day = 24 * time.Hour
 
+// midFall and midSpring are instants inside 2026-fall and 2027-spring.
+const (
+	midFall   = "2026-09-10T12:00:00-04:00"
+	midSpring = "2027-03-01T12:00:00-05:00"
+)
+
+// instant reads an RFC 3339 string.
+func instant(t *testing.T, s string) time.Time {
+	t.Helper()
+	v, err := time.Parse(time.RFC3339, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+// clock is a clock stopped at the instant s.
+func clock(t *testing.T, s string) func() time.Time {
+	t.Helper()
+	now := instant(t, s)
+	return func() time.Time { return now }
+}
+
 // thisTerm, nextTerm and lastTerm are the bootcamp running, the one staff are
 // preparing and one long past.
 var (
@@ -29,15 +52,17 @@ var (
 type rig struct {
 	pool *pgxpool.Pool
 	srv  *rpctest.Server
+	svc  *bootcamp.Service
 }
 
 func newRig(t *testing.T) *rig {
 	t.Helper()
 	pool, _ := testdb.New(t)
+	svc := bootcamp.New(pool)
 	srv := rpctest.Start(t, pool, func(opts ...connect.HandlerOption) (string, http.Handler) {
-		return queryv1connect.NewBootcampServiceHandler(bootcamp.New(pool), opts...)
+		return queryv1connect.NewBootcampServiceHandler(svc, opts...)
 	})
-	return &rig{pool: pool, srv: srv}
+	return &rig{pool: pool, srv: srv, svc: svc}
 }
 
 // as is a client that calls as the user id, or anonymously when it is empty.
