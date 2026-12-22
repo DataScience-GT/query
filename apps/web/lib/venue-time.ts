@@ -94,6 +94,11 @@ export function eventWhen(value: DateLike): string {
   );
 }
 
+/** A day without its year, on the venue's calendar: "January 19". */
+export function monthDay(value: DateLike): string {
+  return venueFormat(value, { month: "long", day: "numeric" });
+}
+
 /** A date written out in full, on the venue's calendar: "October 19, 2027". */
 export function longDate(value: DateLike): string {
   return venueFormat(value, { month: "long", day: "numeric", year: "numeric" });

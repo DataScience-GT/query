@@ -1,4 +1,5 @@
 import { BootcampService } from "@query/contract/gen/query/v1/bootcamp_pb";
+import { SemesterService } from "@query/contract/gen/query/v1/semester_pb";
 import { PrefetchedPage } from "@/components/portal/PrefetchedPage";
 import { prefetch } from "@/lib/rpc/server";
 import AdminBootcampPage from "./AdminBootcampPage";
@@ -17,6 +18,7 @@ export default async function Page({
       reads={() => {
         prefetch(BootcampService.method.attendance, { term });
         prefetch(BootcampService.method.adminWorkshops, { term });
+        prefetch(SemesterService.method.get, {});
       }}
     >
       <AdminBootcampPage initialTerm={term} />

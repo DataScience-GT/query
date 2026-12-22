@@ -10,6 +10,8 @@ import {
   bootcampSummary,
   eventDateParts,
   eventWhenWhere,
+  recordingsFrom,
+  recordingsSummary,
   sessionTitle,
   splitByDay,
   termLabel,
@@ -31,7 +33,8 @@ export const metadata: Metadata = {
 
 /**
  * The current term's bootcamp: where and when it meets, the sessions the
- * officers have scheduled, and how to join.
+ * officers have scheduled, and how to join. Nothing meets in spring, so that
+ * page says the fall is being replayed and shows the syllabus.
  *
  * Read on the server like /events, since this page's audience is people who
  * are not signed in and the tRPC provider only exists inside the portal.
@@ -77,13 +80,20 @@ export default async function BootcampPage() {
     sessions,
     startOfEasternDay(new Date()),
   );
-  const facts = bootcampSummary({ upcoming, past });
+  const fall = recordingsFrom(term);
+  const facts = fall
+    ? recordingsSummary(fall)
+    : bootcampSummary({ upcoming, past });
 
   return (
     <PublicPage
       eyebrow={term && termLabel(term)}
       title="Python data science bootcamp"
-      lede="Nine weeks, in person, from data wrangling to deep learning. The last three weeks go to a project of your own."
+      lede={
+        fall
+          ? "Nine weeks from data wrangling to deep learning. It is taught in person each fall. In spring you get the recordings and notebooks, one week at a time."
+          : "Nine weeks, in person, from data wrangling to deep learning. The last three weeks go to a project of your own."
+      }
     >
       <Photo
         src={lectureHall}
@@ -106,46 +116,48 @@ export default async function BootcampPage() {
           ))}
         </dl>
 
-        <section className="mt-24" aria-labelledby="sessions">
-          <h2 id="sessions" className="text-3xl font-bold tracking-tight">
-            Sessions
-          </h2>
-          {sessions.length === 0 ? (
-            <p className="mt-6 max-w-xl text-neutral-300">
-              Dates{term && ` for ${termLabel(term)}`} have not been posted yet.
-              They appear here once the officers schedule them.
-            </p>
-          ) : (
-            <div className="mt-8 space-y-14">
-              {upcoming.length > 0 && (
-                <div>
-                  <h3 className="mb-6 font-mono text-xs tracking-[0.3em] text-neutral-300 uppercase">
-                    Upcoming
-                  </h3>
-                  <ul className="divide-y divide-white/5">
-                    {upcoming.map((session) => (
-                      <SessionRow key={session.id} session={session} />
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {past.length > 0 && (
-                <div>
-                  <h3 className="mb-6 font-mono text-xs tracking-[0.3em] text-neutral-400 uppercase">
-                    Past
-                  </h3>
-                  <ul className="divide-y divide-white/5">
-                    {past.map((session) => (
-                      <SessionRow key={session.id} session={session} past />
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          )}
-        </section>
+        {!fall && (
+          <section className="mt-24" aria-labelledby="sessions">
+            <h2 id="sessions" className="text-3xl font-bold tracking-tight">
+              Sessions
+            </h2>
+            {sessions.length === 0 ? (
+              <p className="mt-6 max-w-xl text-neutral-300">
+                Dates{term && ` for ${termLabel(term)}`} have not been posted
+                yet. They appear here once the officers schedule them.
+              </p>
+            ) : (
+              <div className="mt-8 space-y-14">
+                {upcoming.length > 0 && (
+                  <div>
+                    <h3 className="mb-6 font-mono text-xs tracking-[0.3em] text-neutral-300 uppercase">
+                      Upcoming
+                    </h3>
+                    <ul className="divide-y divide-white/5">
+                      {upcoming.map((session) => (
+                        <SessionRow key={session.id} session={session} />
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {past.length > 0 && (
+                  <div>
+                    <h3 className="mb-6 font-mono text-xs tracking-[0.3em] text-neutral-400 uppercase">
+                      Past
+                    </h3>
+                    <ul className="divide-y divide-white/5">
+                      {past.map((session) => (
+                        <SessionRow key={session.id} session={session} past />
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+        )}
 
-        {sessions.length === 0 && BOOTCAMP_CURRICULUM.length > 0 && (
+        {(fall || sessions.length === 0) && BOOTCAMP_CURRICULUM.length > 0 && (
           <section className="mt-24" aria-labelledby="syllabus">
             <h2 id="syllabus" className="text-3xl font-bold tracking-tight">
               Syllabus

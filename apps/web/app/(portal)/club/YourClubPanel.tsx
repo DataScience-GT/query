@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ApplicationChip } from "@/components/portal/initiatives/chips";
 import { Panel, panelAction } from "@/components/portal/page/Panel";
 import { SubteamApplicationChip } from "@/components/portal/subteams/chips";
-import { termLabel } from "@/lib/public-events";
+import { recordingsFrom, termLabel } from "@/lib/public-events";
 import { toDate } from "@/lib/rpc/time";
 import { eventWhen } from "@/lib/venue-time";
 
@@ -21,6 +21,7 @@ type SubteamApplication = SubteamServiceMyApplicationsResponse["items"][number];
 
 function BootcampRow({ progress }: { progress?: Progress }) {
   if (!progress?.enrolled) {
+    const fall = progress && recordingsFrom(progress.term);
     return (
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1">
         <div className="min-w-0">
@@ -28,7 +29,9 @@ function BootcampRow({ progress }: { progress?: Progress }) {
             Bootcamp
           </p>
           <p className={`${body} mt-1 max-w-xl`}>
-            Nine weeks of Python and data science, taught in person.
+            {fall
+              ? `The ${termLabel(fall)} bootcamp as recordings, one more week each week.`
+              : "Nine weeks of Python and data science, taught in person."}
           </p>
         </div>
         <Link href="/club/bootcamp" className={panelAction}>

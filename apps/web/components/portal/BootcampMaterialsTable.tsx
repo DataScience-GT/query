@@ -1,8 +1,9 @@
 "use client";
 
-import { venueFormat } from "@/lib/venue-time";
-import { ExternalLink, Pencil, Trash2 } from "lucide-react";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
+import { monthDay, venueFormat } from "@/lib/venue-time";
+import { ExternalLink, Pencil, Trash2 } from "lucide-react";
+
 import { status } from "@query/ui/classes";
 
 export interface BootcampMaterialRow {
@@ -19,6 +20,8 @@ export interface BootcampMaterialRow {
   solutionSizeBytes?: number | null;
   recordingUrl?: string | null;
   isPublished: boolean;
+  /** Set for a spring member: when this fall week reaches them. */
+  opensAt?: Date | null;
 }
 
 interface BootcampMaterialsTableProps {
@@ -68,6 +71,12 @@ export function BootcampMaterialsTable({
 }: BootcampMaterialsTableProps) {
   const admin = !!(onEdit || onDelete || onSetPublished);
   const readOnly = useReadOnly();
+  // A spring member's rows are recordings: no session date, and nothing is
+  // waiting on a workshop.
+  const recordings = rows.some((row) => row.opensAt);
+  const notYet = recordings ? "Not posted" : "Posted after the workshop";
+  // oxlint-disable-next-line react/purity
+  const now = Date.now();
 
   return (
     <div className="overflow-x-auto">
@@ -79,7 +88,7 @@ export function BootcampMaterialsTable({
           <tr className="border-b border-[var(--border-subtle)]">
             {[
               "Week",
-              "Date",
+              ...(recordings ? [] : ["Date"]),
               "Workshop",
               "Materials",
               "Solution",
@@ -114,65 +123,79 @@ export function BootcampMaterialsTable({
               >
                 <th
                   scope="row"
-                  className={`${cell} text-left font-semibold tabular-nums text-[var(--text-primary)]`}
+                  className={`${cell} text-left font-semibold text-[var(--text-primary)] tabular-nums`}
                 >
                   {row.week}
                 </th>
-                <td className={`${cell} whitespace-nowrap text-[var(--text-muted)]`}>
-                  {dateLabel(row.eventDate)}
-                </td>
-                <td className={`${cell} min-w-48 font-semibold text-[var(--text-primary)]`}>
+                {!recordings && (
+                  <td
+                    className={`${cell} whitespace-nowrap text-[var(--text-muted)]`}
+                  >
+                    {dateLabel(row.eventDate)}
+                  </td>
+                )}
+                <td
+                  className={`${cell} min-w-48 font-semibold text-[var(--text-primary)]`}
+                >
                   {row.title}
                 </td>
-                <td className={`${cell} min-w-48`}>
-                  {row.materialsKey ? (
-                    <a
-                      href={`/api/bootcamp/materials/${row.id}/materials`}
-                      className={fileLink}
-                    >
-                      {fileLabel(row.materialsFileName, row.materialsSizeBytes)}
-                    </a>
-                  ) : (
-                    <span className={pending}>
-                      Posted after the workshop
-                    </span>
-                  )}
-                </td>
-                <td className={`${cell} min-w-48`}>
-                  {row.solutionKey ? (
-                    <a
-                      href={`/api/bootcamp/materials/${row.id}/solution`}
-                      className={fileLink}
-                    >
-                      {fileLabel(row.solutionFileName, row.solutionSizeBytes)}
-                    </a>
-                  ) : (
-                    <span className={pending}>
-                      Posted after the workshop
-                    </span>
-                  )}
-                </td>
-                <td className={cell}>
-                  {row.recordingUrl ? (
-                    <a
-                      href={row.recordingUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`${fileLink} inline-flex items-center gap-1.5`}
-                    >
-                      Watch
-                      <ExternalLink
-                        aria-hidden="true"
-                        strokeWidth={1.75}
-                        className="h-4 w-4"
-                      />
-                    </a>
-                  ) : (
-                    <span className={pending}>
-                      Posted after the workshop
-                    </span>
-                  )}
-                </td>
+                {row.opensAt && row.opensAt.getTime() > now ? (
+                  <td colSpan={3} className={`${cell} ${pending}`}>
+                    Opens {monthDay(row.opensAt)}
+                  </td>
+                ) : (
+                  <>
+                    <td className={`${cell} min-w-48`}>
+                      {row.materialsKey ? (
+                        <a
+                          href={`/api/bootcamp/materials/${row.id}/materials`}
+                          className={fileLink}
+                        >
+                          {fileLabel(
+                            row.materialsFileName,
+                            row.materialsSizeBytes,
+                          )}
+                        </a>
+                      ) : (
+                        <span className={pending}>{notYet}</span>
+                      )}
+                    </td>
+                    <td className={`${cell} min-w-48`}>
+                      {row.solutionKey ? (
+                        <a
+                          href={`/api/bootcamp/materials/${row.id}/solution`}
+                          className={fileLink}
+                        >
+                          {fileLabel(
+                            row.solutionFileName,
+                            row.solutionSizeBytes,
+                          )}
+                        </a>
+                      ) : (
+                        <span className={pending}>{notYet}</span>
+                      )}
+                    </td>
+                    <td className={cell}>
+                      {row.recordingUrl ? (
+                        <a
+                          href={row.recordingUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`${fileLink} inline-flex items-center gap-1.5`}
+                        >
+                          Watch
+                          <ExternalLink
+                            aria-hidden="true"
+                            strokeWidth={1.75}
+                            className="h-4 w-4"
+                          />
+                        </a>
+                      ) : (
+                        <span className={pending}>{notYet}</span>
+                      )}
+                    </td>
+                  </>
+                )}
                 {admin && (
                   <>
                     <td className={cell}>
