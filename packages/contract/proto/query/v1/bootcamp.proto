@@ -12,18 +12,25 @@ import "query/v1/options.proto";
 // sessions are club events and attendance is their check-ins; the ZIP files are
 // served under /files/bootcamp.
 service BootcampService {
-  // MyProgress is the caller's own weeks. The bootcamp is open to every active
-  // member, and anyone else gets enrolled = false, not an error (tRPC
-  // bootcamp.myProgress).
+  // MyProgress is the caller's own weeks. Not being enrolled this term is
+  // enrolled = false, not an error (tRPC bootcamp.myProgress).
   rpc MyProgress(BootcampServiceMyProgressRequest) returns (BootcampServiceMyProgressResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (query.v1.access) = ACCESS_SIGNED_IN;
   }
 
-  // Workshops is the published material of the newest term that has any, for an
-  // active member, and empty for anyone else. Fall material so stays up in
-  // January until the first spring workshop is published (tRPC
-  // bootcamp.workshops).
+  // SetEnrolled adds this semester's bootcamp to the caller's membership, or
+  // takes it off. It is free and optional, and adding it needs an active
+  // membership. Both directions are safe to repeat. Taking it off leaves an
+  // earlier semester's enrollment alone.
+  rpc SetEnrolled(BootcampServiceSetEnrolledRequest) returns (BootcampServiceSetEnrolledResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "bootcamp:*";
+    option (query.v1.evicts) = "member:*";
+  }
+
+  // Workshops is the published material of the caller's own cohort, which may
+  // not be the current one (tRPC bootcamp.workshops).
   rpc Workshops(BootcampServiceWorkshopsRequest) returns (BootcampServiceWorkshopsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (query.v1.access) = ACCESS_SIGNED_IN;
@@ -64,8 +71,7 @@ service BootcampService {
     option (query.v1.evicts) = "bootcamp:*";
   }
 
-  // Attendance is everybody who took part in a term against every session: those
-  // who bought it when it was sold, and those who checked in to a session
+  // Attendance is everybody enrolled in a term against every session
   // (tRPC bootcamp.attendance).
   rpc Attendance(BootcampServiceAttendanceRequest) returns (BootcampServiceAttendanceResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -76,7 +82,6 @@ service BootcampService {
 message BootcampServiceMyProgressRequest {}
 
 message BootcampServiceMyProgressResponse {
-  // The caller is an active member.
   bool enrolled = 1;
   string term = 2;
   // Empty when not enrolled.
@@ -85,6 +90,16 @@ message BootcampServiceMyProgressResponse {
   int32 attended = 4;
   // Sessions that have started.
   int32 held = 5;
+}
+
+message BootcampServiceSetEnrolledRequest {
+  bool enrolled = 1;
+}
+
+message BootcampServiceSetEnrolledResponse {
+  bool enrolled = 1;
+  // The current semester, such as 2026-fall.
+  string term = 2;
 }
 
 message BootcampServiceProgressSession {

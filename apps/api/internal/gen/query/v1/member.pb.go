@@ -38,6 +38,8 @@ type MemberServiceMember struct {
 	Major               *string                `protobuf:"bytes,9,opt,name=major,proto3,oneof" json:"major,omitempty"`
 	GraduationYear      *int32                 `protobuf:"varint,10,opt,name=graduation_year,json=graduationYear,proto3,oneof" json:"graduation_year,omitempty"`
 	IsActive            bool                   `protobuf:"varint,11,opt,name=is_active,json=isActive,proto3" json:"is_active,omitempty"`
+	BootcampMember      bool                   `protobuf:"varint,12,opt,name=bootcamp_member,json=bootcampMember,proto3" json:"bootcamp_member,omitempty"`
+	BootcampTerm        *string                `protobuf:"bytes,13,opt,name=bootcamp_term,json=bootcampTerm,proto3,oneof" json:"bootcamp_term,omitempty"`
 	JoinedAt            *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=joined_at,json=joinedAt,proto3" json:"joined_at,omitempty"`
 	MembershipStartDate *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=membership_start_date,json=membershipStartDate,proto3" json:"membership_start_date,omitempty"`
 	MembershipEndDate   *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=membership_end_date,json=membershipEndDate,proto3,oneof" json:"membership_end_date,omitempty"`
@@ -158,6 +160,20 @@ func (x *MemberServiceMember) GetIsActive() bool {
 		return x.IsActive
 	}
 	return false
+}
+
+func (x *MemberServiceMember) GetBootcampMember() bool {
+	if x != nil {
+		return x.BootcampMember
+	}
+	return false
+}
+
+func (x *MemberServiceMember) GetBootcampTerm() string {
+	if x != nil && x.BootcampTerm != nil {
+		return *x.BootcampTerm
+	}
+	return ""
 }
 
 func (x *MemberServiceMember) GetJoinedAt() *timestamppb.Timestamp {
@@ -539,7 +555,9 @@ func (x *MemberServiceRegisterResponse) GetMember() *MemberServiceMember {
 }
 
 type MemberServiceJoinRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Also add this semester's bootcamp, as BootcampService.SetEnrolled does.
+	Bootcamp      bool `protobuf:"varint,1,opt,name=bootcamp,proto3" json:"bootcamp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -572,6 +590,13 @@ func (x *MemberServiceJoinRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use MemberServiceJoinRequest.ProtoReflect.Descriptor instead.
 func (*MemberServiceJoinRequest) Descriptor() ([]byte, []int) {
 	return file_query_v1_member_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *MemberServiceJoinRequest) GetBootcamp() bool {
+	if x != nil {
+		return x.Bootcamp
+	}
+	return false
 }
 
 type MemberServiceJoinResponse struct {
@@ -1816,6 +1841,7 @@ type MemberServiceSearchResult struct {
 	MembershipEndDate *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=membership_end_date,json=membershipEndDate,proto3,oneof" json:"membership_end_date,omitempty"`
 	MemberType        *string                `protobuf:"bytes,9,opt,name=member_type,json=memberType,proto3,oneof" json:"member_type,omitempty"`
 	RenewalCount      *int32                 `protobuf:"varint,10,opt,name=renewal_count,json=renewalCount,proto3,oneof" json:"renewal_count,omitempty"`
+	BootcampMember    *bool                  `protobuf:"varint,11,opt,name=bootcamp_member,json=bootcampMember,proto3,oneof" json:"bootcamp_member,omitempty"`
 	// Active and unexpired, the same rule as check_status.
 	IsCurrentMember bool `protobuf:"varint,12,opt,name=is_current_member,json=isCurrentMember,proto3" json:"is_current_member,omitempty"`
 	unknownFields   protoimpl.UnknownFields
@@ -1920,6 +1946,13 @@ func (x *MemberServiceSearchResult) GetRenewalCount() int32 {
 		return *x.RenewalCount
 	}
 	return 0
+}
+
+func (x *MemberServiceSearchResult) GetBootcampMember() bool {
+	if x != nil && x.BootcampMember != nil {
+		return *x.BootcampMember
+	}
+	return false
 }
 
 func (x *MemberServiceSearchResult) GetIsCurrentMember() bool {
@@ -2235,7 +2268,7 @@ var File_query_v1_member_proto protoreflect.FileDescriptor
 
 const file_query_v1_member_proto_rawDesc = "" +
 	"\n" +
-	"\x15query/v1/member.proto\x12\bquery.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16query/v1/options.proto\"\x94\b\n" +
+	"\x15query/v1/member.proto\x12\bquery.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16query/v1/options.proto\"\xed\b\n" +
 	"\x13MemberServiceMember\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x1f\n" +
@@ -2250,17 +2283,19 @@ const file_query_v1_member_proto_rawDesc = "" +
 	"\x05major\x18\t \x01(\tH\x02R\x05major\x88\x01\x01\x12,\n" +
 	"\x0fgraduation_year\x18\n" +
 	" \x01(\x05H\x03R\x0egraduationYear\x88\x01\x01\x12\x1b\n" +
-	"\tis_active\x18\v \x01(\bR\bisActive\x127\n" +
+	"\tis_active\x18\v \x01(\bR\bisActive\x12'\n" +
+	"\x0fbootcamp_member\x18\f \x01(\bR\x0ebootcampMember\x12(\n" +
+	"\rbootcamp_term\x18\r \x01(\tH\x04R\fbootcampTerm\x88\x01\x01\x127\n" +
 	"\tjoined_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\bjoinedAt\x12N\n" +
 	"\x15membership_start_date\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\x13membershipStartDate\x12O\n" +
-	"\x13membership_end_date\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampH\x04R\x11membershipEndDate\x88\x01\x01\x12#\n" +
+	"\x13membership_end_date\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampH\x05R\x11membershipEndDate\x88\x01\x01\x12#\n" +
 	"\rrenewal_count\x18\x11 \x01(\x05R\frenewalCount\x12\x16\n" +
 	"\x06skills\x18\x12 \x03(\tR\x06skills\x12\x1c\n" +
 	"\tinterests\x18\x13 \x03(\tR\tinterests\x12&\n" +
-	"\flinkedin_url\x18\x14 \x01(\tH\x05R\vlinkedinUrl\x88\x01\x01\x12\"\n" +
+	"\flinkedin_url\x18\x14 \x01(\tH\x06R\vlinkedinUrl\x88\x01\x01\x12\"\n" +
 	"\n" +
-	"github_url\x18\x15 \x01(\tH\x06R\tgithubUrl\x88\x01\x01\x12(\n" +
-	"\rportfolio_url\x18\x16 \x01(\tH\aR\fportfolioUrl\x88\x01\x01\x129\n" +
+	"github_url\x18\x15 \x01(\tH\aR\tgithubUrl\x88\x01\x01\x12(\n" +
+	"\rportfolio_url\x18\x16 \x01(\tH\bR\fportfolioUrl\x88\x01\x01\x129\n" +
 	"\n" +
 	"created_at\x18\x17 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
@@ -2268,11 +2303,12 @@ const file_query_v1_member_proto_rawDesc = "" +
 	"\r_phone_numberB\t\n" +
 	"\a_schoolB\b\n" +
 	"\x06_majorB\x12\n" +
-	"\x10_graduation_yearB\x16\n" +
+	"\x10_graduation_yearB\x10\n" +
+	"\x0e_bootcamp_termB\x16\n" +
 	"\x14_membership_end_dateB\x0f\n" +
 	"\r_linkedin_urlB\r\n" +
 	"\v_github_urlB\x10\n" +
-	"\x0e_portfolio_urlJ\x04\b\f\x10\rJ\x04\b\r\x10\x0e\"=\n" +
+	"\x0e_portfolio_url\"=\n" +
 	"\x15MemberServiceTextList\x12$\n" +
 	"\x05items\x18\x01 \x03(\tB\x0e\xbaH\v\x92\x01\b\x10\x14\"\x04r\x02\x182R\x05items\"\x18\n" +
 	"\x16MemberServiceMeRequest\"`\n" +
@@ -2302,8 +2338,9 @@ const file_query_v1_member_proto_rawDesc = "" +
 	"\v_github_urlB\x10\n" +
 	"\x0e_portfolio_url\"V\n" +
 	"\x1dMemberServiceRegisterResponse\x125\n" +
-	"\x06member\x18\x01 \x01(\v2\x1d.query.v1.MemberServiceMemberR\x06member\"\x1a\n" +
-	"\x18MemberServiceJoinRequest\"g\n" +
+	"\x06member\x18\x01 \x01(\v2\x1d.query.v1.MemberServiceMemberR\x06member\"6\n" +
+	"\x18MemberServiceJoinRequest\x12\x1a\n" +
+	"\bbootcamp\x18\x01 \x01(\bR\bbootcamp\"g\n" +
 	"\x19MemberServiceJoinResponse\x12J\n" +
 	"\x13membership_end_date\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x11membershipEndDate\"\xf4\x06\n" +
 	"\x1aMemberServiceUpdateRequest\x12\"\n" +
@@ -2424,7 +2461,7 @@ const file_query_v1_member_proto_rawDesc = "" +
 	"\x05limit\x18\x02 \x01(\x05B\t\xbaH\x06\x1a\x04\x182(\x01H\x00R\x05limit\x88\x01\x01B\b\n" +
 	"\x06_limit\"]\n" +
 	" MemberServiceAdminSearchResponse\x129\n" +
-	"\x05items\x18\x01 \x03(\v2#.query.v1.MemberServiceSearchResultR\x05items\"\xbc\x04\n" +
+	"\x05items\x18\x01 \x03(\v2#.query.v1.MemberServiceSearchResultR\x05items\"\xf8\x04\n" +
 	"\x19MemberServiceSearchResult\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x17\n" +
 	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x12\x14\n" +
@@ -2438,7 +2475,8 @@ const file_query_v1_member_proto_rawDesc = "" +
 	"\vmember_type\x18\t \x01(\tH\x06R\n" +
 	"memberType\x88\x01\x01\x12(\n" +
 	"\rrenewal_count\x18\n" +
-	" \x01(\x05H\aR\frenewalCount\x88\x01\x01\x12*\n" +
+	" \x01(\x05H\aR\frenewalCount\x88\x01\x01\x12,\n" +
+	"\x0fbootcamp_member\x18\v \x01(\bH\bR\x0ebootcampMember\x88\x01\x01\x12*\n" +
 	"\x11is_current_member\x18\f \x01(\bR\x0fisCurrentMemberB\a\n" +
 	"\x05_nameB\f\n" +
 	"\n" +
@@ -2450,7 +2488,8 @@ const file_query_v1_member_proto_rawDesc = "" +
 	"_is_activeB\x16\n" +
 	"\x14_membership_end_dateB\x0e\n" +
 	"\f_member_typeB\x10\n" +
-	"\x0e_renewal_countJ\x04\b\v\x10\f\"G\n" +
+	"\x0e_renewal_countB\x12\n" +
+	"\x10_bootcamp_member\"G\n" +
 	" MemberServiceAdminHistoryRequest\x12#\n" +
 	"\auser_id\x18\x01 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x06userId\"^\n" +

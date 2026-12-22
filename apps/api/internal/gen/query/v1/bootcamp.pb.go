@@ -60,10 +60,9 @@ func (*BootcampServiceMyProgressRequest) Descriptor() ([]byte, []int) {
 }
 
 type BootcampServiceMyProgressResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// The caller is an active member.
-	Enrolled bool   `protobuf:"varint,1,opt,name=enrolled,proto3" json:"enrolled,omitempty"`
-	Term     string `protobuf:"bytes,2,opt,name=term,proto3" json:"term,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Enrolled bool                   `protobuf:"varint,1,opt,name=enrolled,proto3" json:"enrolled,omitempty"`
+	Term     string                 `protobuf:"bytes,2,opt,name=term,proto3" json:"term,omitempty"`
 	// Empty when not enrolled.
 	Sessions []*BootcampServiceProgressSession `protobuf:"bytes,3,rep,name=sessions,proto3" json:"sessions,omitempty"`
 	// Sessions the caller made.
@@ -139,6 +138,103 @@ func (x *BootcampServiceMyProgressResponse) GetHeld() int32 {
 	return 0
 }
 
+type BootcampServiceSetEnrolledRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Enrolled      bool                   `protobuf:"varint,1,opt,name=enrolled,proto3" json:"enrolled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BootcampServiceSetEnrolledRequest) Reset() {
+	*x = BootcampServiceSetEnrolledRequest{}
+	mi := &file_query_v1_bootcamp_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BootcampServiceSetEnrolledRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BootcampServiceSetEnrolledRequest) ProtoMessage() {}
+
+func (x *BootcampServiceSetEnrolledRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_query_v1_bootcamp_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BootcampServiceSetEnrolledRequest.ProtoReflect.Descriptor instead.
+func (*BootcampServiceSetEnrolledRequest) Descriptor() ([]byte, []int) {
+	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *BootcampServiceSetEnrolledRequest) GetEnrolled() bool {
+	if x != nil {
+		return x.Enrolled
+	}
+	return false
+}
+
+type BootcampServiceSetEnrolledResponse struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Enrolled bool                   `protobuf:"varint,1,opt,name=enrolled,proto3" json:"enrolled,omitempty"`
+	// The current semester, such as 2026-fall.
+	Term          string `protobuf:"bytes,2,opt,name=term,proto3" json:"term,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BootcampServiceSetEnrolledResponse) Reset() {
+	*x = BootcampServiceSetEnrolledResponse{}
+	mi := &file_query_v1_bootcamp_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BootcampServiceSetEnrolledResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BootcampServiceSetEnrolledResponse) ProtoMessage() {}
+
+func (x *BootcampServiceSetEnrolledResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_query_v1_bootcamp_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BootcampServiceSetEnrolledResponse.ProtoReflect.Descriptor instead.
+func (*BootcampServiceSetEnrolledResponse) Descriptor() ([]byte, []int) {
+	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *BootcampServiceSetEnrolledResponse) GetEnrolled() bool {
+	if x != nil {
+		return x.Enrolled
+	}
+	return false
+}
+
+func (x *BootcampServiceSetEnrolledResponse) GetTerm() string {
+	if x != nil {
+		return x.Term
+	}
+	return ""
+}
+
 type BootcampServiceProgressSession struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -158,7 +254,7 @@ type BootcampServiceProgressSession struct {
 
 func (x *BootcampServiceProgressSession) Reset() {
 	*x = BootcampServiceProgressSession{}
-	mi := &file_query_v1_bootcamp_proto_msgTypes[2]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -170,7 +266,7 @@ func (x *BootcampServiceProgressSession) String() string {
 func (*BootcampServiceProgressSession) ProtoMessage() {}
 
 func (x *BootcampServiceProgressSession) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_bootcamp_proto_msgTypes[2]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -183,7 +279,7 @@ func (x *BootcampServiceProgressSession) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BootcampServiceProgressSession.ProtoReflect.Descriptor instead.
 func (*BootcampServiceProgressSession) Descriptor() ([]byte, []int) {
-	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{2}
+	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *BootcampServiceProgressSession) GetId() string {
@@ -276,7 +372,7 @@ type BootcampServiceWorkshop struct {
 
 func (x *BootcampServiceWorkshop) Reset() {
 	*x = BootcampServiceWorkshop{}
-	mi := &file_query_v1_bootcamp_proto_msgTypes[3]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -288,7 +384,7 @@ func (x *BootcampServiceWorkshop) String() string {
 func (*BootcampServiceWorkshop) ProtoMessage() {}
 
 func (x *BootcampServiceWorkshop) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_bootcamp_proto_msgTypes[3]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -301,7 +397,7 @@ func (x *BootcampServiceWorkshop) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BootcampServiceWorkshop.ProtoReflect.Descriptor instead.
 func (*BootcampServiceWorkshop) Descriptor() ([]byte, []int) {
-	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{3}
+	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *BootcampServiceWorkshop) GetId() string {
@@ -424,7 +520,7 @@ type BootcampServiceWorkshopsRequest struct {
 
 func (x *BootcampServiceWorkshopsRequest) Reset() {
 	*x = BootcampServiceWorkshopsRequest{}
-	mi := &file_query_v1_bootcamp_proto_msgTypes[4]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -436,7 +532,7 @@ func (x *BootcampServiceWorkshopsRequest) String() string {
 func (*BootcampServiceWorkshopsRequest) ProtoMessage() {}
 
 func (x *BootcampServiceWorkshopsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_bootcamp_proto_msgTypes[4]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -449,7 +545,7 @@ func (x *BootcampServiceWorkshopsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BootcampServiceWorkshopsRequest.ProtoReflect.Descriptor instead.
 func (*BootcampServiceWorkshopsRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{4}
+	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{6}
 }
 
 type BootcampServiceWorkshopsResponse struct {
@@ -461,7 +557,7 @@ type BootcampServiceWorkshopsResponse struct {
 
 func (x *BootcampServiceWorkshopsResponse) Reset() {
 	*x = BootcampServiceWorkshopsResponse{}
-	mi := &file_query_v1_bootcamp_proto_msgTypes[5]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -473,7 +569,7 @@ func (x *BootcampServiceWorkshopsResponse) String() string {
 func (*BootcampServiceWorkshopsResponse) ProtoMessage() {}
 
 func (x *BootcampServiceWorkshopsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_bootcamp_proto_msgTypes[5]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -486,7 +582,7 @@ func (x *BootcampServiceWorkshopsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BootcampServiceWorkshopsResponse.ProtoReflect.Descriptor instead.
 func (*BootcampServiceWorkshopsResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{5}
+	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *BootcampServiceWorkshopsResponse) GetItems() []*BootcampServiceWorkshop {
@@ -506,7 +602,7 @@ type BootcampServiceAdminWorkshopsRequest struct {
 
 func (x *BootcampServiceAdminWorkshopsRequest) Reset() {
 	*x = BootcampServiceAdminWorkshopsRequest{}
-	mi := &file_query_v1_bootcamp_proto_msgTypes[6]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -518,7 +614,7 @@ func (x *BootcampServiceAdminWorkshopsRequest) String() string {
 func (*BootcampServiceAdminWorkshopsRequest) ProtoMessage() {}
 
 func (x *BootcampServiceAdminWorkshopsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_bootcamp_proto_msgTypes[6]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -531,7 +627,7 @@ func (x *BootcampServiceAdminWorkshopsRequest) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use BootcampServiceAdminWorkshopsRequest.ProtoReflect.Descriptor instead.
 func (*BootcampServiceAdminWorkshopsRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{6}
+	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *BootcampServiceAdminWorkshopsRequest) GetTerm() string {
@@ -550,7 +646,7 @@ type BootcampServiceAdminWorkshopsResponse struct {
 
 func (x *BootcampServiceAdminWorkshopsResponse) Reset() {
 	*x = BootcampServiceAdminWorkshopsResponse{}
-	mi := &file_query_v1_bootcamp_proto_msgTypes[7]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -562,7 +658,7 @@ func (x *BootcampServiceAdminWorkshopsResponse) String() string {
 func (*BootcampServiceAdminWorkshopsResponse) ProtoMessage() {}
 
 func (x *BootcampServiceAdminWorkshopsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_bootcamp_proto_msgTypes[7]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -575,7 +671,7 @@ func (x *BootcampServiceAdminWorkshopsResponse) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use BootcampServiceAdminWorkshopsResponse.ProtoReflect.Descriptor instead.
 func (*BootcampServiceAdminWorkshopsResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{7}
+	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *BootcampServiceAdminWorkshopsResponse) GetItems() []*BootcampServiceWorkshop {
@@ -600,7 +696,7 @@ type BootcampServiceCreateWorkshopRequest struct {
 
 func (x *BootcampServiceCreateWorkshopRequest) Reset() {
 	*x = BootcampServiceCreateWorkshopRequest{}
-	mi := &file_query_v1_bootcamp_proto_msgTypes[8]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -612,7 +708,7 @@ func (x *BootcampServiceCreateWorkshopRequest) String() string {
 func (*BootcampServiceCreateWorkshopRequest) ProtoMessage() {}
 
 func (x *BootcampServiceCreateWorkshopRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_bootcamp_proto_msgTypes[8]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -625,7 +721,7 @@ func (x *BootcampServiceCreateWorkshopRequest) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use BootcampServiceCreateWorkshopRequest.ProtoReflect.Descriptor instead.
 func (*BootcampServiceCreateWorkshopRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{8}
+	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *BootcampServiceCreateWorkshopRequest) GetWeek() int32 {
@@ -665,7 +761,7 @@ type BootcampServiceCreateWorkshopResponse struct {
 
 func (x *BootcampServiceCreateWorkshopResponse) Reset() {
 	*x = BootcampServiceCreateWorkshopResponse{}
-	mi := &file_query_v1_bootcamp_proto_msgTypes[9]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -677,7 +773,7 @@ func (x *BootcampServiceCreateWorkshopResponse) String() string {
 func (*BootcampServiceCreateWorkshopResponse) ProtoMessage() {}
 
 func (x *BootcampServiceCreateWorkshopResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_bootcamp_proto_msgTypes[9]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -690,7 +786,7 @@ func (x *BootcampServiceCreateWorkshopResponse) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use BootcampServiceCreateWorkshopResponse.ProtoReflect.Descriptor instead.
 func (*BootcampServiceCreateWorkshopResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{9}
+	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *BootcampServiceCreateWorkshopResponse) GetWorkshop() *BootcampServiceWorkshop {
@@ -714,7 +810,7 @@ type BootcampServiceUpdateWorkshopRequest struct {
 
 func (x *BootcampServiceUpdateWorkshopRequest) Reset() {
 	*x = BootcampServiceUpdateWorkshopRequest{}
-	mi := &file_query_v1_bootcamp_proto_msgTypes[10]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -726,7 +822,7 @@ func (x *BootcampServiceUpdateWorkshopRequest) String() string {
 func (*BootcampServiceUpdateWorkshopRequest) ProtoMessage() {}
 
 func (x *BootcampServiceUpdateWorkshopRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_bootcamp_proto_msgTypes[10]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -739,7 +835,7 @@ func (x *BootcampServiceUpdateWorkshopRequest) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use BootcampServiceUpdateWorkshopRequest.ProtoReflect.Descriptor instead.
 func (*BootcampServiceUpdateWorkshopRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{10}
+	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *BootcampServiceUpdateWorkshopRequest) GetWorkshopId() string {
@@ -772,7 +868,7 @@ type BootcampServiceUpdateWorkshopResponse struct {
 
 func (x *BootcampServiceUpdateWorkshopResponse) Reset() {
 	*x = BootcampServiceUpdateWorkshopResponse{}
-	mi := &file_query_v1_bootcamp_proto_msgTypes[11]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -784,7 +880,7 @@ func (x *BootcampServiceUpdateWorkshopResponse) String() string {
 func (*BootcampServiceUpdateWorkshopResponse) ProtoMessage() {}
 
 func (x *BootcampServiceUpdateWorkshopResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_bootcamp_proto_msgTypes[11]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -797,7 +893,7 @@ func (x *BootcampServiceUpdateWorkshopResponse) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use BootcampServiceUpdateWorkshopResponse.ProtoReflect.Descriptor instead.
 func (*BootcampServiceUpdateWorkshopResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{11}
+	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *BootcampServiceUpdateWorkshopResponse) GetWorkshop() *BootcampServiceWorkshop {
@@ -822,7 +918,7 @@ type BootcampServiceUpsertSessionRequest struct {
 
 func (x *BootcampServiceUpsertSessionRequest) Reset() {
 	*x = BootcampServiceUpsertSessionRequest{}
-	mi := &file_query_v1_bootcamp_proto_msgTypes[12]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -834,7 +930,7 @@ func (x *BootcampServiceUpsertSessionRequest) String() string {
 func (*BootcampServiceUpsertSessionRequest) ProtoMessage() {}
 
 func (x *BootcampServiceUpsertSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_bootcamp_proto_msgTypes[12]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -847,7 +943,7 @@ func (x *BootcampServiceUpsertSessionRequest) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use BootcampServiceUpsertSessionRequest.ProtoReflect.Descriptor instead.
 func (*BootcampServiceUpsertSessionRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{12}
+	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *BootcampServiceUpsertSessionRequest) GetWorkshopId() string {
@@ -881,7 +977,7 @@ type BootcampServiceUpsertSessionResponse struct {
 
 func (x *BootcampServiceUpsertSessionResponse) Reset() {
 	*x = BootcampServiceUpsertSessionResponse{}
-	mi := &file_query_v1_bootcamp_proto_msgTypes[13]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -893,7 +989,7 @@ func (x *BootcampServiceUpsertSessionResponse) String() string {
 func (*BootcampServiceUpsertSessionResponse) ProtoMessage() {}
 
 func (x *BootcampServiceUpsertSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_bootcamp_proto_msgTypes[13]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -906,7 +1002,7 @@ func (x *BootcampServiceUpsertSessionResponse) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use BootcampServiceUpsertSessionResponse.ProtoReflect.Descriptor instead.
 func (*BootcampServiceUpsertSessionResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{13}
+	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *BootcampServiceUpsertSessionResponse) GetSession() *ClubEventServiceEvent {
@@ -926,7 +1022,7 @@ type BootcampServiceSetPublishedRequest struct {
 
 func (x *BootcampServiceSetPublishedRequest) Reset() {
 	*x = BootcampServiceSetPublishedRequest{}
-	mi := &file_query_v1_bootcamp_proto_msgTypes[14]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -938,7 +1034,7 @@ func (x *BootcampServiceSetPublishedRequest) String() string {
 func (*BootcampServiceSetPublishedRequest) ProtoMessage() {}
 
 func (x *BootcampServiceSetPublishedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_bootcamp_proto_msgTypes[14]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -951,7 +1047,7 @@ func (x *BootcampServiceSetPublishedRequest) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use BootcampServiceSetPublishedRequest.ProtoReflect.Descriptor instead.
 func (*BootcampServiceSetPublishedRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{14}
+	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *BootcampServiceSetPublishedRequest) GetWorkshopId() string {
@@ -977,7 +1073,7 @@ type BootcampServiceSetPublishedResponse struct {
 
 func (x *BootcampServiceSetPublishedResponse) Reset() {
 	*x = BootcampServiceSetPublishedResponse{}
-	mi := &file_query_v1_bootcamp_proto_msgTypes[15]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -989,7 +1085,7 @@ func (x *BootcampServiceSetPublishedResponse) String() string {
 func (*BootcampServiceSetPublishedResponse) ProtoMessage() {}
 
 func (x *BootcampServiceSetPublishedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_bootcamp_proto_msgTypes[15]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1002,7 +1098,7 @@ func (x *BootcampServiceSetPublishedResponse) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use BootcampServiceSetPublishedResponse.ProtoReflect.Descriptor instead.
 func (*BootcampServiceSetPublishedResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{15}
+	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *BootcampServiceSetPublishedResponse) GetWorkshop() *BootcampServiceWorkshop {
@@ -1022,7 +1118,7 @@ type BootcampServiceAttendanceRequest struct {
 
 func (x *BootcampServiceAttendanceRequest) Reset() {
 	*x = BootcampServiceAttendanceRequest{}
-	mi := &file_query_v1_bootcamp_proto_msgTypes[16]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1034,7 +1130,7 @@ func (x *BootcampServiceAttendanceRequest) String() string {
 func (*BootcampServiceAttendanceRequest) ProtoMessage() {}
 
 func (x *BootcampServiceAttendanceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_bootcamp_proto_msgTypes[16]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1047,7 +1143,7 @@ func (x *BootcampServiceAttendanceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BootcampServiceAttendanceRequest.ProtoReflect.Descriptor instead.
 func (*BootcampServiceAttendanceRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{16}
+	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *BootcampServiceAttendanceRequest) GetTerm() string {
@@ -1071,7 +1167,7 @@ type BootcampServiceAttendanceResponse struct {
 
 func (x *BootcampServiceAttendanceResponse) Reset() {
 	*x = BootcampServiceAttendanceResponse{}
-	mi := &file_query_v1_bootcamp_proto_msgTypes[17]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1083,7 +1179,7 @@ func (x *BootcampServiceAttendanceResponse) String() string {
 func (*BootcampServiceAttendanceResponse) ProtoMessage() {}
 
 func (x *BootcampServiceAttendanceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_bootcamp_proto_msgTypes[17]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1096,7 +1192,7 @@ func (x *BootcampServiceAttendanceResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use BootcampServiceAttendanceResponse.ProtoReflect.Descriptor instead.
 func (*BootcampServiceAttendanceResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{17}
+	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *BootcampServiceAttendanceResponse) GetTerm() string {
@@ -1155,7 +1251,7 @@ type BootcampServiceAttendanceSession struct {
 
 func (x *BootcampServiceAttendanceSession) Reset() {
 	*x = BootcampServiceAttendanceSession{}
-	mi := &file_query_v1_bootcamp_proto_msgTypes[18]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1167,7 +1263,7 @@ func (x *BootcampServiceAttendanceSession) String() string {
 func (*BootcampServiceAttendanceSession) ProtoMessage() {}
 
 func (x *BootcampServiceAttendanceSession) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_bootcamp_proto_msgTypes[18]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1180,7 +1276,7 @@ func (x *BootcampServiceAttendanceSession) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BootcampServiceAttendanceSession.ProtoReflect.Descriptor instead.
 func (*BootcampServiceAttendanceSession) Descriptor() ([]byte, []int) {
-	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{18}
+	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *BootcampServiceAttendanceSession) GetId() string {
@@ -1283,7 +1379,7 @@ type BootcampServiceAttendanceMember struct {
 
 func (x *BootcampServiceAttendanceMember) Reset() {
 	*x = BootcampServiceAttendanceMember{}
-	mi := &file_query_v1_bootcamp_proto_msgTypes[19]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1295,7 +1391,7 @@ func (x *BootcampServiceAttendanceMember) String() string {
 func (*BootcampServiceAttendanceMember) ProtoMessage() {}
 
 func (x *BootcampServiceAttendanceMember) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_bootcamp_proto_msgTypes[19]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1308,7 +1404,7 @@ func (x *BootcampServiceAttendanceMember) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BootcampServiceAttendanceMember.ProtoReflect.Descriptor instead.
 func (*BootcampServiceAttendanceMember) Descriptor() ([]byte, []int) {
-	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{19}
+	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *BootcampServiceAttendanceMember) GetUserId() string {
@@ -1380,7 +1476,7 @@ type BootcampServiceAttendanceStats struct {
 
 func (x *BootcampServiceAttendanceStats) Reset() {
 	*x = BootcampServiceAttendanceStats{}
-	mi := &file_query_v1_bootcamp_proto_msgTypes[20]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1392,7 +1488,7 @@ func (x *BootcampServiceAttendanceStats) String() string {
 func (*BootcampServiceAttendanceStats) ProtoMessage() {}
 
 func (x *BootcampServiceAttendanceStats) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_bootcamp_proto_msgTypes[20]
+	mi := &file_query_v1_bootcamp_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1405,7 +1501,7 @@ func (x *BootcampServiceAttendanceStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BootcampServiceAttendanceStats.ProtoReflect.Descriptor instead.
 func (*BootcampServiceAttendanceStats) Descriptor() ([]byte, []int) {
-	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{20}
+	return file_query_v1_bootcamp_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *BootcampServiceAttendanceStats) GetEnrolled() int32 {
@@ -1447,7 +1543,12 @@ const file_query_v1_bootcamp_proto_rawDesc = "" +
 	"\x04term\x18\x02 \x01(\tR\x04term\x12D\n" +
 	"\bsessions\x18\x03 \x03(\v2(.query.v1.BootcampServiceProgressSessionR\bsessions\x12\x1a\n" +
 	"\battended\x18\x04 \x01(\x05R\battended\x12\x12\n" +
-	"\x04held\x18\x05 \x01(\x05R\x04held\"\xe2\x02\n" +
+	"\x04held\x18\x05 \x01(\x05R\x04held\"?\n" +
+	"!BootcampServiceSetEnrolledRequest\x12\x1a\n" +
+	"\benrolled\x18\x01 \x01(\bR\benrolled\"T\n" +
+	"\"BootcampServiceSetEnrolledResponse\x12\x1a\n" +
+	"\benrolled\x18\x01 \x01(\bR\benrolled\x12\x12\n" +
+	"\x04term\x18\x02 \x01(\tR\x04term\"\xe2\x02\n" +
 	"\x1eBootcampServiceProgressSession\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\x04week\x18\x02 \x01(\x05H\x00R\x04week\x88\x01\x01\x12\x14\n" +
@@ -1580,10 +1681,12 @@ const file_query_v1_bootcamp_proto_rawDesc = "" +
 	"\benrolled\x18\x01 \x01(\x05R\benrolled\x12)\n" +
 	"\x10sessions_planned\x18\x02 \x01(\x05R\x0fsessionsPlanned\x12#\n" +
 	"\rsessions_held\x18\x03 \x01(\x05R\fsessionsHeld\x12-\n" +
-	"\x12average_attendance\x18\x04 \x01(\x01R\x11averageAttendance2\xfa\a\n" +
+	"\x12average_attendance\x18\x04 \x01(\x01R\x11averageAttendance2\x85\t\n" +
 	"\x0fBootcampService\x12n\n" +
 	"\n" +
-	"MyProgress\x12*.query.v1.BootcampServiceMyProgressRequest\x1a+.query.v1.BootcampServiceMyProgressResponse\"\a\x88\xb5\x18\x02\x90\x02\x01\x12k\n" +
+	"MyProgress\x12*.query.v1.BootcampServiceMyProgressRequest\x1a+.query.v1.BootcampServiceMyProgressResponse\"\a\x88\xb5\x18\x02\x90\x02\x01\x12\x88\x01\n" +
+	"\vSetEnrolled\x12+.query.v1.BootcampServiceSetEnrolledRequest\x1a,.query.v1.BootcampServiceSetEnrolledResponse\"\x1e\x88\xb5\x18\x02\x92\xb5\x18\n" +
+	"bootcamp:*\x92\xb5\x18\bmember:*\x12k\n" +
 	"\tWorkshops\x12).query.v1.BootcampServiceWorkshopsRequest\x1a*.query.v1.BootcampServiceWorkshopsResponse\"\a\x88\xb5\x18\x02\x90\x02\x01\x12z\n" +
 	"\x0eAdminWorkshops\x12..query.v1.BootcampServiceAdminWorkshopsRequest\x1a/.query.v1.BootcampServiceAdminWorkshopsResponse\"\a\x88\xb5\x18\x05\x90\x02\x01\x12\x85\x01\n" +
 	"\x0eCreateWorkshop\x12..query.v1.BootcampServiceCreateWorkshopRequest\x1a/.query.v1.BootcampServiceCreateWorkshopResponse\"\x12\x88\xb5\x18\x05\x92\xb5\x18\n" +
@@ -1610,67 +1713,71 @@ func file_query_v1_bootcamp_proto_rawDescGZIP() []byte {
 	return file_query_v1_bootcamp_proto_rawDescData
 }
 
-var file_query_v1_bootcamp_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_query_v1_bootcamp_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_query_v1_bootcamp_proto_goTypes = []any{
 	(*BootcampServiceMyProgressRequest)(nil),      // 0: query.v1.BootcampServiceMyProgressRequest
 	(*BootcampServiceMyProgressResponse)(nil),     // 1: query.v1.BootcampServiceMyProgressResponse
-	(*BootcampServiceProgressSession)(nil),        // 2: query.v1.BootcampServiceProgressSession
-	(*BootcampServiceWorkshop)(nil),               // 3: query.v1.BootcampServiceWorkshop
-	(*BootcampServiceWorkshopsRequest)(nil),       // 4: query.v1.BootcampServiceWorkshopsRequest
-	(*BootcampServiceWorkshopsResponse)(nil),      // 5: query.v1.BootcampServiceWorkshopsResponse
-	(*BootcampServiceAdminWorkshopsRequest)(nil),  // 6: query.v1.BootcampServiceAdminWorkshopsRequest
-	(*BootcampServiceAdminWorkshopsResponse)(nil), // 7: query.v1.BootcampServiceAdminWorkshopsResponse
-	(*BootcampServiceCreateWorkshopRequest)(nil),  // 8: query.v1.BootcampServiceCreateWorkshopRequest
-	(*BootcampServiceCreateWorkshopResponse)(nil), // 9: query.v1.BootcampServiceCreateWorkshopResponse
-	(*BootcampServiceUpdateWorkshopRequest)(nil),  // 10: query.v1.BootcampServiceUpdateWorkshopRequest
-	(*BootcampServiceUpdateWorkshopResponse)(nil), // 11: query.v1.BootcampServiceUpdateWorkshopResponse
-	(*BootcampServiceUpsertSessionRequest)(nil),   // 12: query.v1.BootcampServiceUpsertSessionRequest
-	(*BootcampServiceUpsertSessionResponse)(nil),  // 13: query.v1.BootcampServiceUpsertSessionResponse
-	(*BootcampServiceSetPublishedRequest)(nil),    // 14: query.v1.BootcampServiceSetPublishedRequest
-	(*BootcampServiceSetPublishedResponse)(nil),   // 15: query.v1.BootcampServiceSetPublishedResponse
-	(*BootcampServiceAttendanceRequest)(nil),      // 16: query.v1.BootcampServiceAttendanceRequest
-	(*BootcampServiceAttendanceResponse)(nil),     // 17: query.v1.BootcampServiceAttendanceResponse
-	(*BootcampServiceAttendanceSession)(nil),      // 18: query.v1.BootcampServiceAttendanceSession
-	(*BootcampServiceAttendanceMember)(nil),       // 19: query.v1.BootcampServiceAttendanceMember
-	(*BootcampServiceAttendanceStats)(nil),        // 20: query.v1.BootcampServiceAttendanceStats
-	(*timestamppb.Timestamp)(nil),                 // 21: google.protobuf.Timestamp
-	(*ClubEventServiceEvent)(nil),                 // 22: query.v1.ClubEventServiceEvent
+	(*BootcampServiceSetEnrolledRequest)(nil),     // 2: query.v1.BootcampServiceSetEnrolledRequest
+	(*BootcampServiceSetEnrolledResponse)(nil),    // 3: query.v1.BootcampServiceSetEnrolledResponse
+	(*BootcampServiceProgressSession)(nil),        // 4: query.v1.BootcampServiceProgressSession
+	(*BootcampServiceWorkshop)(nil),               // 5: query.v1.BootcampServiceWorkshop
+	(*BootcampServiceWorkshopsRequest)(nil),       // 6: query.v1.BootcampServiceWorkshopsRequest
+	(*BootcampServiceWorkshopsResponse)(nil),      // 7: query.v1.BootcampServiceWorkshopsResponse
+	(*BootcampServiceAdminWorkshopsRequest)(nil),  // 8: query.v1.BootcampServiceAdminWorkshopsRequest
+	(*BootcampServiceAdminWorkshopsResponse)(nil), // 9: query.v1.BootcampServiceAdminWorkshopsResponse
+	(*BootcampServiceCreateWorkshopRequest)(nil),  // 10: query.v1.BootcampServiceCreateWorkshopRequest
+	(*BootcampServiceCreateWorkshopResponse)(nil), // 11: query.v1.BootcampServiceCreateWorkshopResponse
+	(*BootcampServiceUpdateWorkshopRequest)(nil),  // 12: query.v1.BootcampServiceUpdateWorkshopRequest
+	(*BootcampServiceUpdateWorkshopResponse)(nil), // 13: query.v1.BootcampServiceUpdateWorkshopResponse
+	(*BootcampServiceUpsertSessionRequest)(nil),   // 14: query.v1.BootcampServiceUpsertSessionRequest
+	(*BootcampServiceUpsertSessionResponse)(nil),  // 15: query.v1.BootcampServiceUpsertSessionResponse
+	(*BootcampServiceSetPublishedRequest)(nil),    // 16: query.v1.BootcampServiceSetPublishedRequest
+	(*BootcampServiceSetPublishedResponse)(nil),   // 17: query.v1.BootcampServiceSetPublishedResponse
+	(*BootcampServiceAttendanceRequest)(nil),      // 18: query.v1.BootcampServiceAttendanceRequest
+	(*BootcampServiceAttendanceResponse)(nil),     // 19: query.v1.BootcampServiceAttendanceResponse
+	(*BootcampServiceAttendanceSession)(nil),      // 20: query.v1.BootcampServiceAttendanceSession
+	(*BootcampServiceAttendanceMember)(nil),       // 21: query.v1.BootcampServiceAttendanceMember
+	(*BootcampServiceAttendanceStats)(nil),        // 22: query.v1.BootcampServiceAttendanceStats
+	(*timestamppb.Timestamp)(nil),                 // 23: google.protobuf.Timestamp
+	(*ClubEventServiceEvent)(nil),                 // 24: query.v1.ClubEventServiceEvent
 }
 var file_query_v1_bootcamp_proto_depIdxs = []int32{
-	2,  // 0: query.v1.BootcampServiceMyProgressResponse.sessions:type_name -> query.v1.BootcampServiceProgressSession
-	21, // 1: query.v1.BootcampServiceProgressSession.event_date:type_name -> google.protobuf.Timestamp
-	21, // 2: query.v1.BootcampServiceWorkshop.created_at:type_name -> google.protobuf.Timestamp
-	21, // 3: query.v1.BootcampServiceWorkshop.updated_at:type_name -> google.protobuf.Timestamp
-	21, // 4: query.v1.BootcampServiceWorkshop.event_date:type_name -> google.protobuf.Timestamp
-	3,  // 5: query.v1.BootcampServiceWorkshopsResponse.items:type_name -> query.v1.BootcampServiceWorkshop
-	3,  // 6: query.v1.BootcampServiceAdminWorkshopsResponse.items:type_name -> query.v1.BootcampServiceWorkshop
-	3,  // 7: query.v1.BootcampServiceCreateWorkshopResponse.workshop:type_name -> query.v1.BootcampServiceWorkshop
-	3,  // 8: query.v1.BootcampServiceUpdateWorkshopResponse.workshop:type_name -> query.v1.BootcampServiceWorkshop
-	21, // 9: query.v1.BootcampServiceUpsertSessionRequest.session_date:type_name -> google.protobuf.Timestamp
-	22, // 10: query.v1.BootcampServiceUpsertSessionResponse.session:type_name -> query.v1.ClubEventServiceEvent
-	3,  // 11: query.v1.BootcampServiceSetPublishedResponse.workshop:type_name -> query.v1.BootcampServiceWorkshop
-	18, // 12: query.v1.BootcampServiceAttendanceResponse.sessions:type_name -> query.v1.BootcampServiceAttendanceSession
-	19, // 13: query.v1.BootcampServiceAttendanceResponse.members:type_name -> query.v1.BootcampServiceAttendanceMember
-	20, // 14: query.v1.BootcampServiceAttendanceResponse.stats:type_name -> query.v1.BootcampServiceAttendanceStats
-	21, // 15: query.v1.BootcampServiceAttendanceSession.event_date:type_name -> google.protobuf.Timestamp
+	4,  // 0: query.v1.BootcampServiceMyProgressResponse.sessions:type_name -> query.v1.BootcampServiceProgressSession
+	23, // 1: query.v1.BootcampServiceProgressSession.event_date:type_name -> google.protobuf.Timestamp
+	23, // 2: query.v1.BootcampServiceWorkshop.created_at:type_name -> google.protobuf.Timestamp
+	23, // 3: query.v1.BootcampServiceWorkshop.updated_at:type_name -> google.protobuf.Timestamp
+	23, // 4: query.v1.BootcampServiceWorkshop.event_date:type_name -> google.protobuf.Timestamp
+	5,  // 5: query.v1.BootcampServiceWorkshopsResponse.items:type_name -> query.v1.BootcampServiceWorkshop
+	5,  // 6: query.v1.BootcampServiceAdminWorkshopsResponse.items:type_name -> query.v1.BootcampServiceWorkshop
+	5,  // 7: query.v1.BootcampServiceCreateWorkshopResponse.workshop:type_name -> query.v1.BootcampServiceWorkshop
+	5,  // 8: query.v1.BootcampServiceUpdateWorkshopResponse.workshop:type_name -> query.v1.BootcampServiceWorkshop
+	23, // 9: query.v1.BootcampServiceUpsertSessionRequest.session_date:type_name -> google.protobuf.Timestamp
+	24, // 10: query.v1.BootcampServiceUpsertSessionResponse.session:type_name -> query.v1.ClubEventServiceEvent
+	5,  // 11: query.v1.BootcampServiceSetPublishedResponse.workshop:type_name -> query.v1.BootcampServiceWorkshop
+	20, // 12: query.v1.BootcampServiceAttendanceResponse.sessions:type_name -> query.v1.BootcampServiceAttendanceSession
+	21, // 13: query.v1.BootcampServiceAttendanceResponse.members:type_name -> query.v1.BootcampServiceAttendanceMember
+	22, // 14: query.v1.BootcampServiceAttendanceResponse.stats:type_name -> query.v1.BootcampServiceAttendanceStats
+	23, // 15: query.v1.BootcampServiceAttendanceSession.event_date:type_name -> google.protobuf.Timestamp
 	0,  // 16: query.v1.BootcampService.MyProgress:input_type -> query.v1.BootcampServiceMyProgressRequest
-	4,  // 17: query.v1.BootcampService.Workshops:input_type -> query.v1.BootcampServiceWorkshopsRequest
-	6,  // 18: query.v1.BootcampService.AdminWorkshops:input_type -> query.v1.BootcampServiceAdminWorkshopsRequest
-	8,  // 19: query.v1.BootcampService.CreateWorkshop:input_type -> query.v1.BootcampServiceCreateWorkshopRequest
-	10, // 20: query.v1.BootcampService.UpdateWorkshop:input_type -> query.v1.BootcampServiceUpdateWorkshopRequest
-	12, // 21: query.v1.BootcampService.UpsertSession:input_type -> query.v1.BootcampServiceUpsertSessionRequest
-	14, // 22: query.v1.BootcampService.SetPublished:input_type -> query.v1.BootcampServiceSetPublishedRequest
-	16, // 23: query.v1.BootcampService.Attendance:input_type -> query.v1.BootcampServiceAttendanceRequest
-	1,  // 24: query.v1.BootcampService.MyProgress:output_type -> query.v1.BootcampServiceMyProgressResponse
-	5,  // 25: query.v1.BootcampService.Workshops:output_type -> query.v1.BootcampServiceWorkshopsResponse
-	7,  // 26: query.v1.BootcampService.AdminWorkshops:output_type -> query.v1.BootcampServiceAdminWorkshopsResponse
-	9,  // 27: query.v1.BootcampService.CreateWorkshop:output_type -> query.v1.BootcampServiceCreateWorkshopResponse
-	11, // 28: query.v1.BootcampService.UpdateWorkshop:output_type -> query.v1.BootcampServiceUpdateWorkshopResponse
-	13, // 29: query.v1.BootcampService.UpsertSession:output_type -> query.v1.BootcampServiceUpsertSessionResponse
-	15, // 30: query.v1.BootcampService.SetPublished:output_type -> query.v1.BootcampServiceSetPublishedResponse
-	17, // 31: query.v1.BootcampService.Attendance:output_type -> query.v1.BootcampServiceAttendanceResponse
-	24, // [24:32] is the sub-list for method output_type
-	16, // [16:24] is the sub-list for method input_type
+	2,  // 17: query.v1.BootcampService.SetEnrolled:input_type -> query.v1.BootcampServiceSetEnrolledRequest
+	6,  // 18: query.v1.BootcampService.Workshops:input_type -> query.v1.BootcampServiceWorkshopsRequest
+	8,  // 19: query.v1.BootcampService.AdminWorkshops:input_type -> query.v1.BootcampServiceAdminWorkshopsRequest
+	10, // 20: query.v1.BootcampService.CreateWorkshop:input_type -> query.v1.BootcampServiceCreateWorkshopRequest
+	12, // 21: query.v1.BootcampService.UpdateWorkshop:input_type -> query.v1.BootcampServiceUpdateWorkshopRequest
+	14, // 22: query.v1.BootcampService.UpsertSession:input_type -> query.v1.BootcampServiceUpsertSessionRequest
+	16, // 23: query.v1.BootcampService.SetPublished:input_type -> query.v1.BootcampServiceSetPublishedRequest
+	18, // 24: query.v1.BootcampService.Attendance:input_type -> query.v1.BootcampServiceAttendanceRequest
+	1,  // 25: query.v1.BootcampService.MyProgress:output_type -> query.v1.BootcampServiceMyProgressResponse
+	3,  // 26: query.v1.BootcampService.SetEnrolled:output_type -> query.v1.BootcampServiceSetEnrolledResponse
+	7,  // 27: query.v1.BootcampService.Workshops:output_type -> query.v1.BootcampServiceWorkshopsResponse
+	9,  // 28: query.v1.BootcampService.AdminWorkshops:output_type -> query.v1.BootcampServiceAdminWorkshopsResponse
+	11, // 29: query.v1.BootcampService.CreateWorkshop:output_type -> query.v1.BootcampServiceCreateWorkshopResponse
+	13, // 30: query.v1.BootcampService.UpdateWorkshop:output_type -> query.v1.BootcampServiceUpdateWorkshopResponse
+	15, // 31: query.v1.BootcampService.UpsertSession:output_type -> query.v1.BootcampServiceUpsertSessionResponse
+	17, // 32: query.v1.BootcampService.SetPublished:output_type -> query.v1.BootcampServiceSetPublishedResponse
+	19, // 33: query.v1.BootcampService.Attendance:output_type -> query.v1.BootcampServiceAttendanceResponse
+	25, // [25:34] is the sub-list for method output_type
+	16, // [16:25] is the sub-list for method input_type
 	16, // [16:16] is the sub-list for extension type_name
 	16, // [16:16] is the sub-list for extension extendee
 	0,  // [0:16] is the sub-list for field type_name
@@ -1683,23 +1790,23 @@ func file_query_v1_bootcamp_proto_init() {
 	}
 	file_query_v1_club_event_proto_init()
 	file_query_v1_options_proto_init()
-	file_query_v1_bootcamp_proto_msgTypes[2].OneofWrappers = []any{}
-	file_query_v1_bootcamp_proto_msgTypes[3].OneofWrappers = []any{}
-	file_query_v1_bootcamp_proto_msgTypes[6].OneofWrappers = []any{}
+	file_query_v1_bootcamp_proto_msgTypes[4].OneofWrappers = []any{}
+	file_query_v1_bootcamp_proto_msgTypes[5].OneofWrappers = []any{}
 	file_query_v1_bootcamp_proto_msgTypes[8].OneofWrappers = []any{}
 	file_query_v1_bootcamp_proto_msgTypes[10].OneofWrappers = []any{}
 	file_query_v1_bootcamp_proto_msgTypes[12].OneofWrappers = []any{}
-	file_query_v1_bootcamp_proto_msgTypes[13].OneofWrappers = []any{}
-	file_query_v1_bootcamp_proto_msgTypes[16].OneofWrappers = []any{}
+	file_query_v1_bootcamp_proto_msgTypes[14].OneofWrappers = []any{}
+	file_query_v1_bootcamp_proto_msgTypes[15].OneofWrappers = []any{}
 	file_query_v1_bootcamp_proto_msgTypes[18].OneofWrappers = []any{}
-	file_query_v1_bootcamp_proto_msgTypes[19].OneofWrappers = []any{}
+	file_query_v1_bootcamp_proto_msgTypes[20].OneofWrappers = []any{}
+	file_query_v1_bootcamp_proto_msgTypes[21].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_query_v1_bootcamp_proto_rawDesc), len(file_query_v1_bootcamp_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   21,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

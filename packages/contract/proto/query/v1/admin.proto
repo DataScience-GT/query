@@ -143,15 +143,14 @@ message AdminServiceGrowthMonth {
   // "2026-09".
   string month = 1;
   int32 joined = 2;
-  reserved 3, 5;
+  int32 joined_bootcamp = 3;
   // Everyone who had joined by the end of the month.
   int32 members = 4;
+  int32 bootcamp_members = 5;
 }
 
 message AdminServiceTermEnrollment {
   string term = 1;
-  // People who bought that term's bootcamp when it was sold, or checked in to one
-  // of its sessions.
   int32 enrolled = 2;
 }
 
@@ -159,7 +158,7 @@ message AdminServiceGrowthTotals {
   int32 members = 1;
   // Switched on and not past the end date.
   int32 active_members = 2;
-  reserved 3;
+  int32 bootcamp_all_time = 3;
   int32 bootcamp_this_term = 4;
   string current_term = 5;
 }

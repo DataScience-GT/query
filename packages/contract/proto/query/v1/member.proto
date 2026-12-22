@@ -132,7 +132,8 @@ message MemberServiceMember {
   optional string major = 9;
   optional int32 graduation_year = 10;
   bool is_active = 11;
-  reserved 12, 13;
+  bool bootcamp_member = 12;
+  optional string bootcamp_term = 13;
   google.protobuf.Timestamp joined_at = 14;
   google.protobuf.Timestamp membership_start_date = 15;
   optional google.protobuf.Timestamp membership_end_date = 16;
@@ -195,7 +196,10 @@ message MemberServiceRegisterResponse {
   MemberServiceMember member = 1;
 }
 
-message MemberServiceJoinRequest {}
+message MemberServiceJoinRequest {
+  // Also add this semester's bootcamp, as BootcampService.SetEnrolled does.
+  bool bootcamp = 1;
+}
 
 message MemberServiceJoinResponse {
   google.protobuf.Timestamp membership_end_date = 1;
@@ -371,7 +375,7 @@ message MemberServiceSearchResult {
   optional google.protobuf.Timestamp membership_end_date = 8;
   optional string member_type = 9;
   optional int32 renewal_count = 10;
-  reserved 11;
+  optional bool bootcamp_member = 11;
   // Active and unexpired, the same rule as check_status.
   bool is_current_member = 12;
 }

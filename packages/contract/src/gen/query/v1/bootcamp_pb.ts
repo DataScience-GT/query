@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file query/v1/bootcamp.proto.
  */
 export const file_query_v1_bootcamp: GenFile = /*@__PURE__*/
-  fileDesc("ChdxdWVyeS92MS9ib290Y2FtcC5wcm90bxIIcXVlcnkudjEiIgogQm9vdGNhbXBTZXJ2aWNlTXlQcm9ncmVzc1JlcXVlc3QinwEKIUJvb3RjYW1wU2VydmljZU15UHJvZ3Jlc3NSZXNwb25zZRIQCghlbnJvbGxlZBgBIAEoCBIMCgR0ZXJtGAIgASgJEjoKCHNlc3Npb25zGAMgAygLMigucXVlcnkudjEuQm9vdGNhbXBTZXJ2aWNlUHJvZ3Jlc3NTZXNzaW9uEhAKCGF0dGVuZGVkGAQgASgFEgwKBGhlbGQYBSABKAUijwIKHkJvb3RjYW1wU2VydmljZVByb2dyZXNzU2Vzc2lvbhIKCgJpZBgBIAEoCRIRCgR3ZWVrGAIgASgFSACIAQESDQoFdGl0bGUYAyABKAkSGAoLZGVzY3JpcHRpb24YBCABKAlIAYgBARIVCghsb2NhdGlvbhgFIAEoCUgCiAEBEi4KCmV2ZW50X2RhdGUYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhgKEGNoZWNrX2luX2VuYWJsZWQYByABKAgSEAoIYXR0ZW5kZWQYCCABKAgSDAoEcGFzdBgJIAEoCEIHCgVfd2Vla0IOCgxfZGVzY3JpcHRpb25CCwoJX2xvY2F0aW9uIp4FChdCb290Y2FtcFNlcnZpY2VXb3Jrc2hvcBIKCgJpZBgBIAEoCRIMCgR0ZXJtGAIgASgJEgwKBHdlZWsYAyABKAUSDQoFdGl0bGUYBCABKAkSGgoNbWF0ZXJpYWxzX2tleRgFIAEoCUgAiAEBEiAKE21hdGVyaWFsc19maWxlX25hbWUYBiABKAlIAYgBARIhChRtYXRlcmlhbHNfc2l6ZV9ieXRlcxgHIAEoBUgCiAEBEhkKDHNvbHV0aW9uX2tleRgIIAEoCUgDiAEBEh8KEnNvbHV0aW9uX2ZpbGVfbmFtZRgJIAEoCUgEiAEBEiAKE3NvbHV0aW9uX3NpemVfYnl0ZXMYCiABKAVIBYgBARIaCg1yZWNvcmRpbmdfdXJsGAsgASgJSAaIAQESFAoMaXNfcHVibGlzaGVkGAwgASgIEi4KCmNyZWF0ZWRfYXQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjMKCmV2ZW50X2RhdGUYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wSAeIAQESFQoIbG9jYXRpb24YECABKAlICIgBAUIQCg5fbWF0ZXJpYWxzX2tleUIWChRfbWF0ZXJpYWxzX2ZpbGVfbmFtZUIXChVfbWF0ZXJpYWxzX3NpemVfYnl0ZXNCDwoNX3NvbHV0aW9uX2tleUIVChNfc29sdXRpb25fZmlsZV9uYW1lQhYKFF9zb2x1dGlvbl9zaXplX2J5dGVzQhAKDl9yZWNvcmRpbmdfdXJsQg0KC19ldmVudF9kYXRlQgsKCV9sb2NhdGlvbiIhCh9Cb290Y2FtcFNlcnZpY2VXb3Jrc2hvcHNSZXF1ZXN0IlQKIEJvb3RjYW1wU2VydmljZVdvcmtzaG9wc1Jlc3BvbnNlEjAKBWl0ZW1zGAEgAygLMiEucXVlcnkudjEuQm9vdGNhbXBTZXJ2aWNlV29ya3Nob3AiQgokQm9vdGNhbXBTZXJ2aWNlQWRtaW5Xb3Jrc2hvcHNSZXF1ZXN0EhEKBHRlcm0YASABKAlIAIgBAUIHCgVfdGVybSJZCiVCb290Y2FtcFNlcnZpY2VBZG1pbldvcmtzaG9wc1Jlc3BvbnNlEjAKBWl0ZW1zGAEgAygLMiEucXVlcnkudjEuQm9vdGNhbXBTZXJ2aWNlV29ya3Nob3AimAEKJEJvb3RjYW1wU2VydmljZUNyZWF0ZVdvcmtzaG9wUmVxdWVzdBIXCgR3ZWVrGAEgASgFQgm6SAYaBBg0KAESDQoFdGl0bGUYAiABKAkSGgoNcmVjb3JkaW5nX3VybBgDIAEoCUgAiAEBEhEKBHRlcm0YBCABKAlIAYgBAUIQCg5fcmVjb3JkaW5nX3VybEIHCgVfdGVybSJcCiVCb290Y2FtcFNlcnZpY2VDcmVhdGVXb3Jrc2hvcFJlc3BvbnNlEjMKCHdvcmtzaG9wGAEgASgLMiEucXVlcnkudjEuQm9vdGNhbXBTZXJ2aWNlV29ya3Nob3AikQEKJEJvb3RjYW1wU2VydmljZVVwZGF0ZVdvcmtzaG9wUmVxdWVzdBIdCgt3b3Jrc2hvcF9pZBgBIAEoCUIIukgFcgOwAQESEgoFdGl0bGUYAiABKAlIAIgBARIaCg1yZWNvcmRpbmdfdXJsGAMgASgJSAGIAQFCCAoGX3RpdGxlQhAKDl9yZWNvcmRpbmdfdXJsIlwKJUJvb3RjYW1wU2VydmljZVVwZGF0ZVdvcmtzaG9wUmVzcG9uc2USMwoId29ya3Nob3AYASABKAsyIS5xdWVyeS52MS5Cb290Y2FtcFNlcnZpY2VXb3Jrc2hvcCKwAQojQm9vdGNhbXBTZXJ2aWNlVXBzZXJ0U2Vzc2lvblJlcXVlc3QSHQoLd29ya3Nob3BfaWQYASABKAlCCLpIBXIDsAEBEjUKDHNlc3Npb25fZGF0ZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBIAIgBARIVCghsb2NhdGlvbhgDIAEoCUgBiAEBQg8KDV9zZXNzaW9uX2RhdGVCCwoJX2xvY2F0aW9uImkKJEJvb3RjYW1wU2VydmljZVVwc2VydFNlc3Npb25SZXNwb25zZRI1CgdzZXNzaW9uGAEgASgLMh8ucXVlcnkudjEuQ2x1YkV2ZW50U2VydmljZUV2ZW50SACIAQFCCgoIX3Nlc3Npb24iWQoiQm9vdGNhbXBTZXJ2aWNlU2V0UHVibGlzaGVkUmVxdWVzdBIdCgt3b3Jrc2hvcF9pZBgBIAEoCUIIukgFcgOwAQESFAoMaXNfcHVibGlzaGVkGAIgASgIIloKI0Jvb3RjYW1wU2VydmljZVNldFB1Ymxpc2hlZFJlc3BvbnNlEjMKCHdvcmtzaG9wGAEgASgLMiEucXVlcnkudjEuQm9vdGNhbXBTZXJ2aWNlV29ya3Nob3AiPgogQm9vdGNhbXBTZXJ2aWNlQXR0ZW5kYW5jZVJlcXVlc3QSEQoEdGVybRgBIAEoCUgAiAEBQgcKBV90ZXJtIvMBCiFCb290Y2FtcFNlcnZpY2VBdHRlbmRhbmNlUmVzcG9uc2USDAoEdGVybRgBIAEoCRINCgV0ZXJtcxgCIAMoCRI8CghzZXNzaW9ucxgDIAMoCzIqLnF1ZXJ5LnYxLkJvb3RjYW1wU2VydmljZUF0dGVuZGFuY2VTZXNzaW9uEjoKB21lbWJlcnMYBCADKAsyKS5xdWVyeS52MS5Cb290Y2FtcFNlcnZpY2VBdHRlbmRhbmNlTWVtYmVyEjcKBXN0YXRzGAUgASgLMigucXVlcnkudjEuQm9vdGNhbXBTZXJ2aWNlQXR0ZW5kYW5jZVN0YXRzIu0CCiBCb290Y2FtcFNlcnZpY2VBdHRlbmRhbmNlU2Vzc2lvbhIKCgJpZBgBIAEoCRIRCgR3ZWVrGAIgASgFSACIAQESDQoFdGl0bGUYAyABKAkSGAoLZGVzY3JpcHRpb24YBCABKAlIAYgBARIVCghsb2NhdGlvbhgFIAEoCUgCiAEBEi4KCmV2ZW50X2RhdGUYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhgKEGNoZWNrX2luX2VuYWJsZWQYByABKAgSDwoHcXJfY29kZRgIIAEoCRIaCg1tYXhfY2hlY2tfaW5zGAkgASgFSAOIAQESGQoRY3VycmVudF9jaGVja19pbnMYCiABKAUSEgoKYXR0ZW5kYW5jZRgLIAEoBRIMCgRwYXN0GAwgASgIQgcKBV93ZWVrQg4KDF9kZXNjcmlwdGlvbkILCglfbG9jYXRpb25CEAoOX21heF9jaGVja19pbnMiygEKH0Jvb3RjYW1wU2VydmljZUF0dGVuZGFuY2VNZW1iZXISDwoHdXNlcl9pZBgBIAEoCRISCgpmaXJzdF9uYW1lGAIgASgJEhEKCWxhc3RfbmFtZRgDIAEoCRINCgVlbWFpbBgEIAEoCRITCgZzY2hvb2wYBSABKAlIAIgBARIMCgRuYW1lGAYgASgJEhoKEmF0dGVuZGVkX2V2ZW50X2lkcxgHIAMoCRIWCg5hdHRlbmRlZF9jb3VudBgIIAEoBUIJCgdfc2Nob29sIn8KHkJvb3RjYW1wU2VydmljZUF0dGVuZGFuY2VTdGF0cxIQCghlbnJvbGxlZBgBIAEoBRIYChBzZXNzaW9uc19wbGFubmVkGAIgASgFEhUKDXNlc3Npb25zX2hlbGQYAyABKAUSGgoSYXZlcmFnZV9hdHRlbmRhbmNlGAQgASgBMvoHCg9Cb290Y2FtcFNlcnZpY2USbgoKTXlQcm9ncmVzcxIqLnF1ZXJ5LnYxLkJvb3RjYW1wU2VydmljZU15UHJvZ3Jlc3NSZXF1ZXN0GisucXVlcnkudjEuQm9vdGNhbXBTZXJ2aWNlTXlQcm9ncmVzc1Jlc3BvbnNlIgeQAgGItRgCEmsKCVdvcmtzaG9wcxIpLnF1ZXJ5LnYxLkJvb3RjYW1wU2VydmljZVdvcmtzaG9wc1JlcXVlc3QaKi5xdWVyeS52MS5Cb290Y2FtcFNlcnZpY2VXb3Jrc2hvcHNSZXNwb25zZSIHkAIBiLUYAhJ6Cg5BZG1pbldvcmtzaG9wcxIuLnF1ZXJ5LnYxLkJvb3RjYW1wU2VydmljZUFkbWluV29ya3Nob3BzUmVxdWVzdBovLnF1ZXJ5LnYxLkJvb3RjYW1wU2VydmljZUFkbWluV29ya3Nob3BzUmVzcG9uc2UiB5ACAYi1GAUShQEKDkNyZWF0ZVdvcmtzaG9wEi4ucXVlcnkudjEuQm9vdGNhbXBTZXJ2aWNlQ3JlYXRlV29ya3Nob3BSZXF1ZXN0Gi8ucXVlcnkudjEuQm9vdGNhbXBTZXJ2aWNlQ3JlYXRlV29ya3Nob3BSZXNwb25zZSISiLUYBZK1GApib290Y2FtcDoqEoUBCg5VcGRhdGVXb3Jrc2hvcBIuLnF1ZXJ5LnYxLkJvb3RjYW1wU2VydmljZVVwZGF0ZVdvcmtzaG9wUmVxdWVzdBovLnF1ZXJ5LnYxLkJvb3RjYW1wU2VydmljZVVwZGF0ZVdvcmtzaG9wUmVzcG9uc2UiEoi1GAWStRgKYm9vdGNhbXA6KhKMAQoNVXBzZXJ0U2Vzc2lvbhItLnF1ZXJ5LnYxLkJvb3RjYW1wU2VydmljZVVwc2VydFNlc3Npb25SZXF1ZXN0Gi4ucXVlcnkudjEuQm9vdGNhbXBTZXJ2aWNlVXBzZXJ0U2Vzc2lvblJlc3BvbnNlIhyItRgFkrUYBmV2ZW50KpK1GApib290Y2FtcDoqEn8KDFNldFB1Ymxpc2hlZBIsLnF1ZXJ5LnYxLkJvb3RjYW1wU2VydmljZVNldFB1Ymxpc2hlZFJlcXVlc3QaLS5xdWVyeS52MS5Cb290Y2FtcFNlcnZpY2VTZXRQdWJsaXNoZWRSZXNwb25zZSISiLUYBZK1GApib290Y2FtcDoqEm4KCkF0dGVuZGFuY2USKi5xdWVyeS52MS5Cb290Y2FtcFNlcnZpY2VBdHRlbmRhbmNlUmVxdWVzdBorLnF1ZXJ5LnYxLkJvb3RjYW1wU2VydmljZUF0dGVuZGFuY2VSZXNwb25zZSIHkAIBiLUYBUKmAQoMY29tLnF1ZXJ5LnYxQg1Cb290Y2FtcFByb3RvUAFaRmdpdGh1Yi5jb20vRGF0YVNjaWVuY2UtR1QvcXVlcnkvYXBwcy9hcGkvaW50ZXJuYWwvZ2VuL3F1ZXJ5L3YxO3F1ZXJ5djGiAgNRWFiqAghRdWVyeS5WMcoCCFF1ZXJ5XFYx4gIUUXVlcnlcVjFcR1BCTWV0YWRhdGHqAglRdWVyeTo6VjFiBnByb3RvMw", [file_buf_validate_validate, file_google_protobuf_timestamp, file_query_v1_club_event, file_query_v1_options]);
+  fileDesc("ChdxdWVyeS92MS9ib290Y2FtcC5wcm90bxIIcXVlcnkudjEiIgogQm9vdGNhbXBTZXJ2aWNlTXlQcm9ncmVzc1JlcXVlc3QinwEKIUJvb3RjYW1wU2VydmljZU15UHJvZ3Jlc3NSZXNwb25zZRIQCghlbnJvbGxlZBgBIAEoCBIMCgR0ZXJtGAIgASgJEjoKCHNlc3Npb25zGAMgAygLMigucXVlcnkudjEuQm9vdGNhbXBTZXJ2aWNlUHJvZ3Jlc3NTZXNzaW9uEhAKCGF0dGVuZGVkGAQgASgFEgwKBGhlbGQYBSABKAUiNQohQm9vdGNhbXBTZXJ2aWNlU2V0RW5yb2xsZWRSZXF1ZXN0EhAKCGVucm9sbGVkGAEgASgIIkQKIkJvb3RjYW1wU2VydmljZVNldEVucm9sbGVkUmVzcG9uc2USEAoIZW5yb2xsZWQYASABKAgSDAoEdGVybRgCIAEoCSKPAgoeQm9vdGNhbXBTZXJ2aWNlUHJvZ3Jlc3NTZXNzaW9uEgoKAmlkGAEgASgJEhEKBHdlZWsYAiABKAVIAIgBARINCgV0aXRsZRgDIAEoCRIYCgtkZXNjcmlwdGlvbhgEIAEoCUgBiAEBEhUKCGxvY2F0aW9uGAUgASgJSAKIAQESLgoKZXZlbnRfZGF0ZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGAoQY2hlY2tfaW5fZW5hYmxlZBgHIAEoCBIQCghhdHRlbmRlZBgIIAEoCBIMCgRwYXN0GAkgASgIQgcKBV93ZWVrQg4KDF9kZXNjcmlwdGlvbkILCglfbG9jYXRpb24ingUKF0Jvb3RjYW1wU2VydmljZVdvcmtzaG9wEgoKAmlkGAEgASgJEgwKBHRlcm0YAiABKAkSDAoEd2VlaxgDIAEoBRINCgV0aXRsZRgEIAEoCRIaCg1tYXRlcmlhbHNfa2V5GAUgASgJSACIAQESIAoTbWF0ZXJpYWxzX2ZpbGVfbmFtZRgGIAEoCUgBiAEBEiEKFG1hdGVyaWFsc19zaXplX2J5dGVzGAcgASgFSAKIAQESGQoMc29sdXRpb25fa2V5GAggASgJSAOIAQESHwoSc29sdXRpb25fZmlsZV9uYW1lGAkgASgJSASIAQESIAoTc29sdXRpb25fc2l6ZV9ieXRlcxgKIAEoBUgFiAEBEhoKDXJlY29yZGluZ191cmwYCyABKAlIBogBARIUCgxpc19wdWJsaXNoZWQYDCABKAgSLgoKY3JlYXRlZF9hdBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdXBkYXRlZF9hdBgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMwoKZXZlbnRfZGF0ZRgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBIB4gBARIVCghsb2NhdGlvbhgQIAEoCUgIiAEBQhAKDl9tYXRlcmlhbHNfa2V5QhYKFF9tYXRlcmlhbHNfZmlsZV9uYW1lQhcKFV9tYXRlcmlhbHNfc2l6ZV9ieXRlc0IPCg1fc29sdXRpb25fa2V5QhUKE19zb2x1dGlvbl9maWxlX25hbWVCFgoUX3NvbHV0aW9uX3NpemVfYnl0ZXNCEAoOX3JlY29yZGluZ191cmxCDQoLX2V2ZW50X2RhdGVCCwoJX2xvY2F0aW9uIiEKH0Jvb3RjYW1wU2VydmljZVdvcmtzaG9wc1JlcXVlc3QiVAogQm9vdGNhbXBTZXJ2aWNlV29ya3Nob3BzUmVzcG9uc2USMAoFaXRlbXMYASADKAsyIS5xdWVyeS52MS5Cb290Y2FtcFNlcnZpY2VXb3Jrc2hvcCJCCiRCb290Y2FtcFNlcnZpY2VBZG1pbldvcmtzaG9wc1JlcXVlc3QSEQoEdGVybRgBIAEoCUgAiAEBQgcKBV90ZXJtIlkKJUJvb3RjYW1wU2VydmljZUFkbWluV29ya3Nob3BzUmVzcG9uc2USMAoFaXRlbXMYASADKAsyIS5xdWVyeS52MS5Cb290Y2FtcFNlcnZpY2VXb3Jrc2hvcCKYAQokQm9vdGNhbXBTZXJ2aWNlQ3JlYXRlV29ya3Nob3BSZXF1ZXN0EhcKBHdlZWsYASABKAVCCbpIBhoEGDQoARINCgV0aXRsZRgCIAEoCRIaCg1yZWNvcmRpbmdfdXJsGAMgASgJSACIAQESEQoEdGVybRgEIAEoCUgBiAEBQhAKDl9yZWNvcmRpbmdfdXJsQgcKBV90ZXJtIlwKJUJvb3RjYW1wU2VydmljZUNyZWF0ZVdvcmtzaG9wUmVzcG9uc2USMwoId29ya3Nob3AYASABKAsyIS5xdWVyeS52MS5Cb290Y2FtcFNlcnZpY2VXb3Jrc2hvcCKRAQokQm9vdGNhbXBTZXJ2aWNlVXBkYXRlV29ya3Nob3BSZXF1ZXN0Eh0KC3dvcmtzaG9wX2lkGAEgASgJQgi6SAVyA7ABARISCgV0aXRsZRgCIAEoCUgAiAEBEhoKDXJlY29yZGluZ191cmwYAyABKAlIAYgBAUIICgZfdGl0bGVCEAoOX3JlY29yZGluZ191cmwiXAolQm9vdGNhbXBTZXJ2aWNlVXBkYXRlV29ya3Nob3BSZXNwb25zZRIzCgh3b3Jrc2hvcBgBIAEoCzIhLnF1ZXJ5LnYxLkJvb3RjYW1wU2VydmljZVdvcmtzaG9wIrABCiNCb290Y2FtcFNlcnZpY2VVcHNlcnRTZXNzaW9uUmVxdWVzdBIdCgt3b3Jrc2hvcF9pZBgBIAEoCUIIukgFcgOwAQESNQoMc2Vzc2lvbl9kYXRlGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEgAiAEBEhUKCGxvY2F0aW9uGAMgASgJSAGIAQFCDwoNX3Nlc3Npb25fZGF0ZUILCglfbG9jYXRpb24iaQokQm9vdGNhbXBTZXJ2aWNlVXBzZXJ0U2Vzc2lvblJlc3BvbnNlEjUKB3Nlc3Npb24YASABKAsyHy5xdWVyeS52MS5DbHViRXZlbnRTZXJ2aWNlRXZlbnRIAIgBAUIKCghfc2Vzc2lvbiJZCiJCb290Y2FtcFNlcnZpY2VTZXRQdWJsaXNoZWRSZXF1ZXN0Eh0KC3dvcmtzaG9wX2lkGAEgASgJQgi6SAVyA7ABARIUCgxpc19wdWJsaXNoZWQYAiABKAgiWgojQm9vdGNhbXBTZXJ2aWNlU2V0UHVibGlzaGVkUmVzcG9uc2USMwoId29ya3Nob3AYASABKAsyIS5xdWVyeS52MS5Cb290Y2FtcFNlcnZpY2VXb3Jrc2hvcCI+CiBCb290Y2FtcFNlcnZpY2VBdHRlbmRhbmNlUmVxdWVzdBIRCgR0ZXJtGAEgASgJSACIAQFCBwoFX3Rlcm0i8wEKIUJvb3RjYW1wU2VydmljZUF0dGVuZGFuY2VSZXNwb25zZRIMCgR0ZXJtGAEgASgJEg0KBXRlcm1zGAIgAygJEjwKCHNlc3Npb25zGAMgAygLMioucXVlcnkudjEuQm9vdGNhbXBTZXJ2aWNlQXR0ZW5kYW5jZVNlc3Npb24SOgoHbWVtYmVycxgEIAMoCzIpLnF1ZXJ5LnYxLkJvb3RjYW1wU2VydmljZUF0dGVuZGFuY2VNZW1iZXISNwoFc3RhdHMYBSABKAsyKC5xdWVyeS52MS5Cb290Y2FtcFNlcnZpY2VBdHRlbmRhbmNlU3RhdHMi7QIKIEJvb3RjYW1wU2VydmljZUF0dGVuZGFuY2VTZXNzaW9uEgoKAmlkGAEgASgJEhEKBHdlZWsYAiABKAVIAIgBARINCgV0aXRsZRgDIAEoCRIYCgtkZXNjcmlwdGlvbhgEIAEoCUgBiAEBEhUKCGxvY2F0aW9uGAUgASgJSAKIAQESLgoKZXZlbnRfZGF0ZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGAoQY2hlY2tfaW5fZW5hYmxlZBgHIAEoCBIPCgdxcl9jb2RlGAggASgJEhoKDW1heF9jaGVja19pbnMYCSABKAVIA4gBARIZChFjdXJyZW50X2NoZWNrX2lucxgKIAEoBRISCgphdHRlbmRhbmNlGAsgASgFEgwKBHBhc3QYDCABKAhCBwoFX3dlZWtCDgoMX2Rlc2NyaXB0aW9uQgsKCV9sb2NhdGlvbkIQCg5fbWF4X2NoZWNrX2lucyLKAQofQm9vdGNhbXBTZXJ2aWNlQXR0ZW5kYW5jZU1lbWJlchIPCgd1c2VyX2lkGAEgASgJEhIKCmZpcnN0X25hbWUYAiABKAkSEQoJbGFzdF9uYW1lGAMgASgJEg0KBWVtYWlsGAQgASgJEhMKBnNjaG9vbBgFIAEoCUgAiAEBEgwKBG5hbWUYBiABKAkSGgoSYXR0ZW5kZWRfZXZlbnRfaWRzGAcgAygJEhYKDmF0dGVuZGVkX2NvdW50GAggASgFQgkKB19zY2hvb2wifwoeQm9vdGNhbXBTZXJ2aWNlQXR0ZW5kYW5jZVN0YXRzEhAKCGVucm9sbGVkGAEgASgFEhgKEHNlc3Npb25zX3BsYW5uZWQYAiABKAUSFQoNc2Vzc2lvbnNfaGVsZBgDIAEoBRIaChJhdmVyYWdlX2F0dGVuZGFuY2UYBCABKAEyhQkKD0Jvb3RjYW1wU2VydmljZRJuCgpNeVByb2dyZXNzEioucXVlcnkudjEuQm9vdGNhbXBTZXJ2aWNlTXlQcm9ncmVzc1JlcXVlc3QaKy5xdWVyeS52MS5Cb290Y2FtcFNlcnZpY2VNeVByb2dyZXNzUmVzcG9uc2UiB5ACAYi1GAISiAEKC1NldEVucm9sbGVkEisucXVlcnkudjEuQm9vdGNhbXBTZXJ2aWNlU2V0RW5yb2xsZWRSZXF1ZXN0GiwucXVlcnkudjEuQm9vdGNhbXBTZXJ2aWNlU2V0RW5yb2xsZWRSZXNwb25zZSIeiLUYApK1GApib290Y2FtcDoqkrUYCG1lbWJlcjoqEmsKCVdvcmtzaG9wcxIpLnF1ZXJ5LnYxLkJvb3RjYW1wU2VydmljZVdvcmtzaG9wc1JlcXVlc3QaKi5xdWVyeS52MS5Cb290Y2FtcFNlcnZpY2VXb3Jrc2hvcHNSZXNwb25zZSIHkAIBiLUYAhJ6Cg5BZG1pbldvcmtzaG9wcxIuLnF1ZXJ5LnYxLkJvb3RjYW1wU2VydmljZUFkbWluV29ya3Nob3BzUmVxdWVzdBovLnF1ZXJ5LnYxLkJvb3RjYW1wU2VydmljZUFkbWluV29ya3Nob3BzUmVzcG9uc2UiB5ACAYi1GAUShQEKDkNyZWF0ZVdvcmtzaG9wEi4ucXVlcnkudjEuQm9vdGNhbXBTZXJ2aWNlQ3JlYXRlV29ya3Nob3BSZXF1ZXN0Gi8ucXVlcnkudjEuQm9vdGNhbXBTZXJ2aWNlQ3JlYXRlV29ya3Nob3BSZXNwb25zZSISiLUYBZK1GApib290Y2FtcDoqEoUBCg5VcGRhdGVXb3Jrc2hvcBIuLnF1ZXJ5LnYxLkJvb3RjYW1wU2VydmljZVVwZGF0ZVdvcmtzaG9wUmVxdWVzdBovLnF1ZXJ5LnYxLkJvb3RjYW1wU2VydmljZVVwZGF0ZVdvcmtzaG9wUmVzcG9uc2UiEoi1GAWStRgKYm9vdGNhbXA6KhKMAQoNVXBzZXJ0U2Vzc2lvbhItLnF1ZXJ5LnYxLkJvb3RjYW1wU2VydmljZVVwc2VydFNlc3Npb25SZXF1ZXN0Gi4ucXVlcnkudjEuQm9vdGNhbXBTZXJ2aWNlVXBzZXJ0U2Vzc2lvblJlc3BvbnNlIhyItRgFkrUYBmV2ZW50KpK1GApib290Y2FtcDoqEn8KDFNldFB1Ymxpc2hlZBIsLnF1ZXJ5LnYxLkJvb3RjYW1wU2VydmljZVNldFB1Ymxpc2hlZFJlcXVlc3QaLS5xdWVyeS52MS5Cb290Y2FtcFNlcnZpY2VTZXRQdWJsaXNoZWRSZXNwb25zZSISiLUYBZK1GApib290Y2FtcDoqEm4KCkF0dGVuZGFuY2USKi5xdWVyeS52MS5Cb290Y2FtcFNlcnZpY2VBdHRlbmRhbmNlUmVxdWVzdBorLnF1ZXJ5LnYxLkJvb3RjYW1wU2VydmljZUF0dGVuZGFuY2VSZXNwb25zZSIHkAIBiLUYBUKmAQoMY29tLnF1ZXJ5LnYxQg1Cb290Y2FtcFByb3RvUAFaRmdpdGh1Yi5jb20vRGF0YVNjaWVuY2UtR1QvcXVlcnkvYXBwcy9hcGkvaW50ZXJuYWwvZ2VuL3F1ZXJ5L3YxO3F1ZXJ5djGiAgNRWFiqAghRdWVyeS5WMcoCCFF1ZXJ5XFYx4gIUUXVlcnlcVjFcR1BCTWV0YWRhdGHqAglRdWVyeTo6VjFiBnByb3RvMw", [file_buf_validate_validate, file_google_protobuf_timestamp, file_query_v1_club_event, file_query_v1_options]);
 
 /**
  * @generated from message query.v1.BootcampServiceMyProgressRequest
@@ -36,8 +36,6 @@ export const BootcampServiceMyProgressRequestSchema: GenMessage<BootcampServiceM
  */
 export type BootcampServiceMyProgressResponse = Message<"query.v1.BootcampServiceMyProgressResponse"> & {
   /**
-   * The caller is an active member.
-   *
    * @generated from field: bool enrolled = 1;
    */
   enrolled: boolean;
@@ -75,6 +73,47 @@ export type BootcampServiceMyProgressResponse = Message<"query.v1.BootcampServic
  */
 export const BootcampServiceMyProgressResponseSchema: GenMessage<BootcampServiceMyProgressResponse> = /*@__PURE__*/
   messageDesc(file_query_v1_bootcamp, 1);
+
+/**
+ * @generated from message query.v1.BootcampServiceSetEnrolledRequest
+ */
+export type BootcampServiceSetEnrolledRequest = Message<"query.v1.BootcampServiceSetEnrolledRequest"> & {
+  /**
+   * @generated from field: bool enrolled = 1;
+   */
+  enrolled: boolean;
+};
+
+/**
+ * Describes the message query.v1.BootcampServiceSetEnrolledRequest.
+ * Use `create(BootcampServiceSetEnrolledRequestSchema)` to create a new message.
+ */
+export const BootcampServiceSetEnrolledRequestSchema: GenMessage<BootcampServiceSetEnrolledRequest> = /*@__PURE__*/
+  messageDesc(file_query_v1_bootcamp, 2);
+
+/**
+ * @generated from message query.v1.BootcampServiceSetEnrolledResponse
+ */
+export type BootcampServiceSetEnrolledResponse = Message<"query.v1.BootcampServiceSetEnrolledResponse"> & {
+  /**
+   * @generated from field: bool enrolled = 1;
+   */
+  enrolled: boolean;
+
+  /**
+   * The current semester, such as 2026-fall.
+   *
+   * @generated from field: string term = 2;
+   */
+  term: string;
+};
+
+/**
+ * Describes the message query.v1.BootcampServiceSetEnrolledResponse.
+ * Use `create(BootcampServiceSetEnrolledResponseSchema)` to create a new message.
+ */
+export const BootcampServiceSetEnrolledResponseSchema: GenMessage<BootcampServiceSetEnrolledResponse> = /*@__PURE__*/
+  messageDesc(file_query_v1_bootcamp, 3);
 
 /**
  * @generated from message query.v1.BootcampServiceProgressSession
@@ -134,7 +173,7 @@ export type BootcampServiceProgressSession = Message<"query.v1.BootcampServicePr
  * Use `create(BootcampServiceProgressSessionSchema)` to create a new message.
  */
 export const BootcampServiceProgressSessionSchema: GenMessage<BootcampServiceProgressSession> = /*@__PURE__*/
-  messageDesc(file_query_v1_bootcamp, 2);
+  messageDesc(file_query_v1_bootcamp, 4);
 
 /**
  * BootcampServiceWorkshop is a workshop joined to its session by term and week.
@@ -231,7 +270,7 @@ export type BootcampServiceWorkshop = Message<"query.v1.BootcampServiceWorkshop"
  * Use `create(BootcampServiceWorkshopSchema)` to create a new message.
  */
 export const BootcampServiceWorkshopSchema: GenMessage<BootcampServiceWorkshop> = /*@__PURE__*/
-  messageDesc(file_query_v1_bootcamp, 3);
+  messageDesc(file_query_v1_bootcamp, 5);
 
 /**
  * @generated from message query.v1.BootcampServiceWorkshopsRequest
@@ -244,7 +283,7 @@ export type BootcampServiceWorkshopsRequest = Message<"query.v1.BootcampServiceW
  * Use `create(BootcampServiceWorkshopsRequestSchema)` to create a new message.
  */
 export const BootcampServiceWorkshopsRequestSchema: GenMessage<BootcampServiceWorkshopsRequest> = /*@__PURE__*/
-  messageDesc(file_query_v1_bootcamp, 4);
+  messageDesc(file_query_v1_bootcamp, 6);
 
 /**
  * @generated from message query.v1.BootcampServiceWorkshopsResponse
@@ -261,7 +300,7 @@ export type BootcampServiceWorkshopsResponse = Message<"query.v1.BootcampService
  * Use `create(BootcampServiceWorkshopsResponseSchema)` to create a new message.
  */
 export const BootcampServiceWorkshopsResponseSchema: GenMessage<BootcampServiceWorkshopsResponse> = /*@__PURE__*/
-  messageDesc(file_query_v1_bootcamp, 5);
+  messageDesc(file_query_v1_bootcamp, 7);
 
 /**
  * @generated from message query.v1.BootcampServiceAdminWorkshopsRequest
@@ -280,7 +319,7 @@ export type BootcampServiceAdminWorkshopsRequest = Message<"query.v1.BootcampSer
  * Use `create(BootcampServiceAdminWorkshopsRequestSchema)` to create a new message.
  */
 export const BootcampServiceAdminWorkshopsRequestSchema: GenMessage<BootcampServiceAdminWorkshopsRequest> = /*@__PURE__*/
-  messageDesc(file_query_v1_bootcamp, 6);
+  messageDesc(file_query_v1_bootcamp, 8);
 
 /**
  * @generated from message query.v1.BootcampServiceAdminWorkshopsResponse
@@ -297,7 +336,7 @@ export type BootcampServiceAdminWorkshopsResponse = Message<"query.v1.BootcampSe
  * Use `create(BootcampServiceAdminWorkshopsResponseSchema)` to create a new message.
  */
 export const BootcampServiceAdminWorkshopsResponseSchema: GenMessage<BootcampServiceAdminWorkshopsResponse> = /*@__PURE__*/
-  messageDesc(file_query_v1_bootcamp, 7);
+  messageDesc(file_query_v1_bootcamp, 9);
 
 /**
  * @generated from message query.v1.BootcampServiceCreateWorkshopRequest
@@ -335,7 +374,7 @@ export type BootcampServiceCreateWorkshopRequest = Message<"query.v1.BootcampSer
  * Use `create(BootcampServiceCreateWorkshopRequestSchema)` to create a new message.
  */
 export const BootcampServiceCreateWorkshopRequestSchema: GenMessage<BootcampServiceCreateWorkshopRequest> = /*@__PURE__*/
-  messageDesc(file_query_v1_bootcamp, 8);
+  messageDesc(file_query_v1_bootcamp, 10);
 
 /**
  * @generated from message query.v1.BootcampServiceCreateWorkshopResponse
@@ -352,7 +391,7 @@ export type BootcampServiceCreateWorkshopResponse = Message<"query.v1.BootcampSe
  * Use `create(BootcampServiceCreateWorkshopResponseSchema)` to create a new message.
  */
 export const BootcampServiceCreateWorkshopResponseSchema: GenMessage<BootcampServiceCreateWorkshopResponse> = /*@__PURE__*/
-  messageDesc(file_query_v1_bootcamp, 9);
+  messageDesc(file_query_v1_bootcamp, 11);
 
 /**
  * @generated from message query.v1.BootcampServiceUpdateWorkshopRequest
@@ -384,7 +423,7 @@ export type BootcampServiceUpdateWorkshopRequest = Message<"query.v1.BootcampSer
  * Use `create(BootcampServiceUpdateWorkshopRequestSchema)` to create a new message.
  */
 export const BootcampServiceUpdateWorkshopRequestSchema: GenMessage<BootcampServiceUpdateWorkshopRequest> = /*@__PURE__*/
-  messageDesc(file_query_v1_bootcamp, 10);
+  messageDesc(file_query_v1_bootcamp, 12);
 
 /**
  * @generated from message query.v1.BootcampServiceUpdateWorkshopResponse
@@ -401,7 +440,7 @@ export type BootcampServiceUpdateWorkshopResponse = Message<"query.v1.BootcampSe
  * Use `create(BootcampServiceUpdateWorkshopResponseSchema)` to create a new message.
  */
 export const BootcampServiceUpdateWorkshopResponseSchema: GenMessage<BootcampServiceUpdateWorkshopResponse> = /*@__PURE__*/
-  messageDesc(file_query_v1_bootcamp, 11);
+  messageDesc(file_query_v1_bootcamp, 13);
 
 /**
  * @generated from message query.v1.BootcampServiceUpsertSessionRequest
@@ -434,7 +473,7 @@ export type BootcampServiceUpsertSessionRequest = Message<"query.v1.BootcampServ
  * Use `create(BootcampServiceUpsertSessionRequestSchema)` to create a new message.
  */
 export const BootcampServiceUpsertSessionRequestSchema: GenMessage<BootcampServiceUpsertSessionRequest> = /*@__PURE__*/
-  messageDesc(file_query_v1_bootcamp, 12);
+  messageDesc(file_query_v1_bootcamp, 14);
 
 /**
  * @generated from message query.v1.BootcampServiceUpsertSessionResponse
@@ -453,7 +492,7 @@ export type BootcampServiceUpsertSessionResponse = Message<"query.v1.BootcampSer
  * Use `create(BootcampServiceUpsertSessionResponseSchema)` to create a new message.
  */
 export const BootcampServiceUpsertSessionResponseSchema: GenMessage<BootcampServiceUpsertSessionResponse> = /*@__PURE__*/
-  messageDesc(file_query_v1_bootcamp, 13);
+  messageDesc(file_query_v1_bootcamp, 15);
 
 /**
  * @generated from message query.v1.BootcampServiceSetPublishedRequest
@@ -475,7 +514,7 @@ export type BootcampServiceSetPublishedRequest = Message<"query.v1.BootcampServi
  * Use `create(BootcampServiceSetPublishedRequestSchema)` to create a new message.
  */
 export const BootcampServiceSetPublishedRequestSchema: GenMessage<BootcampServiceSetPublishedRequest> = /*@__PURE__*/
-  messageDesc(file_query_v1_bootcamp, 14);
+  messageDesc(file_query_v1_bootcamp, 16);
 
 /**
  * @generated from message query.v1.BootcampServiceSetPublishedResponse
@@ -492,7 +531,7 @@ export type BootcampServiceSetPublishedResponse = Message<"query.v1.BootcampServ
  * Use `create(BootcampServiceSetPublishedResponseSchema)` to create a new message.
  */
 export const BootcampServiceSetPublishedResponseSchema: GenMessage<BootcampServiceSetPublishedResponse> = /*@__PURE__*/
-  messageDesc(file_query_v1_bootcamp, 15);
+  messageDesc(file_query_v1_bootcamp, 17);
 
 /**
  * @generated from message query.v1.BootcampServiceAttendanceRequest
@@ -511,7 +550,7 @@ export type BootcampServiceAttendanceRequest = Message<"query.v1.BootcampService
  * Use `create(BootcampServiceAttendanceRequestSchema)` to create a new message.
  */
 export const BootcampServiceAttendanceRequestSchema: GenMessage<BootcampServiceAttendanceRequest> = /*@__PURE__*/
-  messageDesc(file_query_v1_bootcamp, 16);
+  messageDesc(file_query_v1_bootcamp, 18);
 
 /**
  * @generated from message query.v1.BootcampServiceAttendanceResponse
@@ -550,7 +589,7 @@ export type BootcampServiceAttendanceResponse = Message<"query.v1.BootcampServic
  * Use `create(BootcampServiceAttendanceResponseSchema)` to create a new message.
  */
 export const BootcampServiceAttendanceResponseSchema: GenMessage<BootcampServiceAttendanceResponse> = /*@__PURE__*/
-  messageDesc(file_query_v1_bootcamp, 17);
+  messageDesc(file_query_v1_bootcamp, 19);
 
 /**
  * @generated from message query.v1.BootcampServiceAttendanceSession
@@ -624,7 +663,7 @@ export type BootcampServiceAttendanceSession = Message<"query.v1.BootcampService
  * Use `create(BootcampServiceAttendanceSessionSchema)` to create a new message.
  */
 export const BootcampServiceAttendanceSessionSchema: GenMessage<BootcampServiceAttendanceSession> = /*@__PURE__*/
-  messageDesc(file_query_v1_bootcamp, 18);
+  messageDesc(file_query_v1_bootcamp, 20);
 
 /**
  * @generated from message query.v1.BootcampServiceAttendanceMember
@@ -676,7 +715,7 @@ export type BootcampServiceAttendanceMember = Message<"query.v1.BootcampServiceA
  * Use `create(BootcampServiceAttendanceMemberSchema)` to create a new message.
  */
 export const BootcampServiceAttendanceMemberSchema: GenMessage<BootcampServiceAttendanceMember> = /*@__PURE__*/
-  messageDesc(file_query_v1_bootcamp, 19);
+  messageDesc(file_query_v1_bootcamp, 21);
 
 /**
  * @generated from message query.v1.BootcampServiceAttendanceStats
@@ -710,7 +749,7 @@ export type BootcampServiceAttendanceStats = Message<"query.v1.BootcampServiceAt
  * Use `create(BootcampServiceAttendanceStatsSchema)` to create a new message.
  */
 export const BootcampServiceAttendanceStatsSchema: GenMessage<BootcampServiceAttendanceStats> = /*@__PURE__*/
-  messageDesc(file_query_v1_bootcamp, 20);
+  messageDesc(file_query_v1_bootcamp, 22);
 
 /**
  * BootcampService is the bootcamp: a member's weeks, the workshop material
@@ -722,9 +761,8 @@ export const BootcampServiceAttendanceStatsSchema: GenMessage<BootcampServiceAtt
  */
 export const BootcampService: GenService<{
   /**
-   * MyProgress is the caller's own weeks. The bootcamp is open to every active
-   * member, and anyone else gets enrolled = false, not an error (tRPC
-   * bootcamp.myProgress).
+   * MyProgress is the caller's own weeks. Not being enrolled this term is
+   * enrolled = false, not an error (tRPC bootcamp.myProgress).
    *
    * @generated from rpc query.v1.BootcampService.MyProgress
    */
@@ -734,10 +772,21 @@ export const BootcampService: GenService<{
     output: typeof BootcampServiceMyProgressResponseSchema;
   },
   /**
-   * Workshops is the published material of the newest term that has any, for an
-   * active member, and empty for anyone else. Fall material so stays up in
-   * January until the first spring workshop is published (tRPC
-   * bootcamp.workshops).
+   * SetEnrolled adds this semester's bootcamp to the caller's membership, or
+   * takes it off. It is free and optional, and adding it needs an active
+   * membership. Both directions are safe to repeat. Taking it off leaves an
+   * earlier semester's enrollment alone.
+   *
+   * @generated from rpc query.v1.BootcampService.SetEnrolled
+   */
+  setEnrolled: {
+    methodKind: "unary";
+    input: typeof BootcampServiceSetEnrolledRequestSchema;
+    output: typeof BootcampServiceSetEnrolledResponseSchema;
+  },
+  /**
+   * Workshops is the published material of the caller's own cohort, which may
+   * not be the current one (tRPC bootcamp.workshops).
    *
    * @generated from rpc query.v1.BootcampService.Workshops
    */
@@ -801,8 +850,7 @@ export const BootcampService: GenService<{
     output: typeof BootcampServiceSetPublishedResponseSchema;
   },
   /**
-   * Attendance is everybody who took part in a term against every session: those
-   * who bought it when it was sold, and those who checked in to a session
+   * Attendance is everybody enrolled in a term against every session
    * (tRPC bootcamp.attendance).
    *
    * @generated from rpc query.v1.BootcampService.Attendance

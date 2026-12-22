@@ -36,6 +36,9 @@ const (
 	// BootcampServiceMyProgressProcedure is the fully-qualified name of the BootcampService's
 	// MyProgress RPC.
 	BootcampServiceMyProgressProcedure = "/query.v1.BootcampService/MyProgress"
+	// BootcampServiceSetEnrolledProcedure is the fully-qualified name of the BootcampService's
+	// SetEnrolled RPC.
+	BootcampServiceSetEnrolledProcedure = "/query.v1.BootcampService/SetEnrolled"
 	// BootcampServiceWorkshopsProcedure is the fully-qualified name of the BootcampService's Workshops
 	// RPC.
 	BootcampServiceWorkshopsProcedure = "/query.v1.BootcampService/Workshops"
@@ -61,14 +64,16 @@ const (
 
 // BootcampServiceClient is a client for the query.v1.BootcampService service.
 type BootcampServiceClient interface {
-	// MyProgress is the caller's own weeks. The bootcamp is open to every active
-	// member, and anyone else gets enrolled = false, not an error (tRPC
-	// bootcamp.myProgress).
+	// MyProgress is the caller's own weeks. Not being enrolled this term is
+	// enrolled = false, not an error (tRPC bootcamp.myProgress).
 	MyProgress(context.Context, *connect.Request[v1.BootcampServiceMyProgressRequest]) (*connect.Response[v1.BootcampServiceMyProgressResponse], error)
-	// Workshops is the published material of the newest term that has any, for an
-	// active member, and empty for anyone else. Fall material so stays up in
-	// January until the first spring workshop is published (tRPC
-	// bootcamp.workshops).
+	// SetEnrolled adds this semester's bootcamp to the caller's membership, or
+	// takes it off. It is free and optional, and adding it needs an active
+	// membership. Both directions are safe to repeat. Taking it off leaves an
+	// earlier semester's enrollment alone.
+	SetEnrolled(context.Context, *connect.Request[v1.BootcampServiceSetEnrolledRequest]) (*connect.Response[v1.BootcampServiceSetEnrolledResponse], error)
+	// Workshops is the published material of the caller's own cohort, which may
+	// not be the current one (tRPC bootcamp.workshops).
 	Workshops(context.Context, *connect.Request[v1.BootcampServiceWorkshopsRequest]) (*connect.Response[v1.BootcampServiceWorkshopsResponse], error)
 	// AdminWorkshops is every workshop of a term, drafts included
 	// (tRPC bootcamp.adminWorkshops).
@@ -84,8 +89,7 @@ type BootcampServiceClient interface {
 	UpsertSession(context.Context, *connect.Request[v1.BootcampServiceUpsertSessionRequest]) (*connect.Response[v1.BootcampServiceUpsertSessionResponse], error)
 	// SetPublished shows or hides a workshop's material (tRPC bootcamp.setPublished).
 	SetPublished(context.Context, *connect.Request[v1.BootcampServiceSetPublishedRequest]) (*connect.Response[v1.BootcampServiceSetPublishedResponse], error)
-	// Attendance is everybody who took part in a term against every session: those
-	// who bought it when it was sold, and those who checked in to a session
+	// Attendance is everybody enrolled in a term against every session
 	// (tRPC bootcamp.attendance).
 	Attendance(context.Context, *connect.Request[v1.BootcampServiceAttendanceRequest]) (*connect.Response[v1.BootcampServiceAttendanceResponse], error)
 }
@@ -106,6 +110,12 @@ func NewBootcampServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			baseURL+BootcampServiceMyProgressProcedure,
 			connect.WithSchema(bootcampServiceMethods.ByName("MyProgress")),
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		setEnrolled: connect.NewClient[v1.BootcampServiceSetEnrolledRequest, v1.BootcampServiceSetEnrolledResponse](
+			httpClient,
+			baseURL+BootcampServiceSetEnrolledProcedure,
+			connect.WithSchema(bootcampServiceMethods.ByName("SetEnrolled")),
 			connect.WithClientOptions(opts...),
 		),
 		workshops: connect.NewClient[v1.BootcampServiceWorkshopsRequest, v1.BootcampServiceWorkshopsResponse](
@@ -159,6 +169,7 @@ func NewBootcampServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 // bootcampServiceClient implements BootcampServiceClient.
 type bootcampServiceClient struct {
 	myProgress     *connect.Client[v1.BootcampServiceMyProgressRequest, v1.BootcampServiceMyProgressResponse]
+	setEnrolled    *connect.Client[v1.BootcampServiceSetEnrolledRequest, v1.BootcampServiceSetEnrolledResponse]
 	workshops      *connect.Client[v1.BootcampServiceWorkshopsRequest, v1.BootcampServiceWorkshopsResponse]
 	adminWorkshops *connect.Client[v1.BootcampServiceAdminWorkshopsRequest, v1.BootcampServiceAdminWorkshopsResponse]
 	createWorkshop *connect.Client[v1.BootcampServiceCreateWorkshopRequest, v1.BootcampServiceCreateWorkshopResponse]
@@ -171,6 +182,11 @@ type bootcampServiceClient struct {
 // MyProgress calls query.v1.BootcampService.MyProgress.
 func (c *bootcampServiceClient) MyProgress(ctx context.Context, req *connect.Request[v1.BootcampServiceMyProgressRequest]) (*connect.Response[v1.BootcampServiceMyProgressResponse], error) {
 	return c.myProgress.CallUnary(ctx, req)
+}
+
+// SetEnrolled calls query.v1.BootcampService.SetEnrolled.
+func (c *bootcampServiceClient) SetEnrolled(ctx context.Context, req *connect.Request[v1.BootcampServiceSetEnrolledRequest]) (*connect.Response[v1.BootcampServiceSetEnrolledResponse], error) {
+	return c.setEnrolled.CallUnary(ctx, req)
 }
 
 // Workshops calls query.v1.BootcampService.Workshops.
@@ -210,14 +226,16 @@ func (c *bootcampServiceClient) Attendance(ctx context.Context, req *connect.Req
 
 // BootcampServiceHandler is an implementation of the query.v1.BootcampService service.
 type BootcampServiceHandler interface {
-	// MyProgress is the caller's own weeks. The bootcamp is open to every active
-	// member, and anyone else gets enrolled = false, not an error (tRPC
-	// bootcamp.myProgress).
+	// MyProgress is the caller's own weeks. Not being enrolled this term is
+	// enrolled = false, not an error (tRPC bootcamp.myProgress).
 	MyProgress(context.Context, *connect.Request[v1.BootcampServiceMyProgressRequest]) (*connect.Response[v1.BootcampServiceMyProgressResponse], error)
-	// Workshops is the published material of the newest term that has any, for an
-	// active member, and empty for anyone else. Fall material so stays up in
-	// January until the first spring workshop is published (tRPC
-	// bootcamp.workshops).
+	// SetEnrolled adds this semester's bootcamp to the caller's membership, or
+	// takes it off. It is free and optional, and adding it needs an active
+	// membership. Both directions are safe to repeat. Taking it off leaves an
+	// earlier semester's enrollment alone.
+	SetEnrolled(context.Context, *connect.Request[v1.BootcampServiceSetEnrolledRequest]) (*connect.Response[v1.BootcampServiceSetEnrolledResponse], error)
+	// Workshops is the published material of the caller's own cohort, which may
+	// not be the current one (tRPC bootcamp.workshops).
 	Workshops(context.Context, *connect.Request[v1.BootcampServiceWorkshopsRequest]) (*connect.Response[v1.BootcampServiceWorkshopsResponse], error)
 	// AdminWorkshops is every workshop of a term, drafts included
 	// (tRPC bootcamp.adminWorkshops).
@@ -233,8 +251,7 @@ type BootcampServiceHandler interface {
 	UpsertSession(context.Context, *connect.Request[v1.BootcampServiceUpsertSessionRequest]) (*connect.Response[v1.BootcampServiceUpsertSessionResponse], error)
 	// SetPublished shows or hides a workshop's material (tRPC bootcamp.setPublished).
 	SetPublished(context.Context, *connect.Request[v1.BootcampServiceSetPublishedRequest]) (*connect.Response[v1.BootcampServiceSetPublishedResponse], error)
-	// Attendance is everybody who took part in a term against every session: those
-	// who bought it when it was sold, and those who checked in to a session
+	// Attendance is everybody enrolled in a term against every session
 	// (tRPC bootcamp.attendance).
 	Attendance(context.Context, *connect.Request[v1.BootcampServiceAttendanceRequest]) (*connect.Response[v1.BootcampServiceAttendanceResponse], error)
 }
@@ -251,6 +268,12 @@ func NewBootcampServiceHandler(svc BootcampServiceHandler, opts ...connect.Handl
 		svc.MyProgress,
 		connect.WithSchema(bootcampServiceMethods.ByName("MyProgress")),
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	bootcampServiceSetEnrolledHandler := connect.NewUnaryHandler(
+		BootcampServiceSetEnrolledProcedure,
+		svc.SetEnrolled,
+		connect.WithSchema(bootcampServiceMethods.ByName("SetEnrolled")),
 		connect.WithHandlerOptions(opts...),
 	)
 	bootcampServiceWorkshopsHandler := connect.NewUnaryHandler(
@@ -302,6 +325,8 @@ func NewBootcampServiceHandler(svc BootcampServiceHandler, opts ...connect.Handl
 		switch r.URL.Path {
 		case BootcampServiceMyProgressProcedure:
 			bootcampServiceMyProgressHandler.ServeHTTP(w, r)
+		case BootcampServiceSetEnrolledProcedure:
+			bootcampServiceSetEnrolledHandler.ServeHTTP(w, r)
 		case BootcampServiceWorkshopsProcedure:
 			bootcampServiceWorkshopsHandler.ServeHTTP(w, r)
 		case BootcampServiceAdminWorkshopsProcedure:
@@ -327,6 +352,10 @@ type UnimplementedBootcampServiceHandler struct{}
 
 func (UnimplementedBootcampServiceHandler) MyProgress(context.Context, *connect.Request[v1.BootcampServiceMyProgressRequest]) (*connect.Response[v1.BootcampServiceMyProgressResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("query.v1.BootcampService.MyProgress is not implemented"))
+}
+
+func (UnimplementedBootcampServiceHandler) SetEnrolled(context.Context, *connect.Request[v1.BootcampServiceSetEnrolledRequest]) (*connect.Response[v1.BootcampServiceSetEnrolledResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("query.v1.BootcampService.SetEnrolled is not implemented"))
 }
 
 func (UnimplementedBootcampServiceHandler) Workshops(context.Context, *connect.Request[v1.BootcampServiceWorkshopsRequest]) (*connect.Response[v1.BootcampServiceWorkshopsResponse], error) {

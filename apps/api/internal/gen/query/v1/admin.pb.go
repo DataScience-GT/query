@@ -530,12 +530,14 @@ func (x *AdminServiceGrowthResponse) GetTotals() *AdminServiceGrowthTotals {
 type AdminServiceGrowthMonth struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// "2026-09".
-	Month  string `protobuf:"bytes,1,opt,name=month,proto3" json:"month,omitempty"`
-	Joined int32  `protobuf:"varint,2,opt,name=joined,proto3" json:"joined,omitempty"`
+	Month          string `protobuf:"bytes,1,opt,name=month,proto3" json:"month,omitempty"`
+	Joined         int32  `protobuf:"varint,2,opt,name=joined,proto3" json:"joined,omitempty"`
+	JoinedBootcamp int32  `protobuf:"varint,3,opt,name=joined_bootcamp,json=joinedBootcamp,proto3" json:"joined_bootcamp,omitempty"`
 	// Everyone who had joined by the end of the month.
-	Members       int32 `protobuf:"varint,4,opt,name=members,proto3" json:"members,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Members         int32 `protobuf:"varint,4,opt,name=members,proto3" json:"members,omitempty"`
+	BootcampMembers int32 `protobuf:"varint,5,opt,name=bootcamp_members,json=bootcampMembers,proto3" json:"bootcamp_members,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *AdminServiceGrowthMonth) Reset() {
@@ -582,6 +584,13 @@ func (x *AdminServiceGrowthMonth) GetJoined() int32 {
 	return 0
 }
 
+func (x *AdminServiceGrowthMonth) GetJoinedBootcamp() int32 {
+	if x != nil {
+		return x.JoinedBootcamp
+	}
+	return 0
+}
+
 func (x *AdminServiceGrowthMonth) GetMembers() int32 {
 	if x != nil {
 		return x.Members
@@ -589,12 +598,17 @@ func (x *AdminServiceGrowthMonth) GetMembers() int32 {
 	return 0
 }
 
+func (x *AdminServiceGrowthMonth) GetBootcampMembers() int32 {
+	if x != nil {
+		return x.BootcampMembers
+	}
+	return 0
+}
+
 type AdminServiceTermEnrollment struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Term  string                 `protobuf:"bytes,1,opt,name=term,proto3" json:"term,omitempty"`
-	// People who bought that term's bootcamp when it was sold, or checked in to one
-	// of its sessions.
-	Enrolled      int32 `protobuf:"varint,2,opt,name=enrolled,proto3" json:"enrolled,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Term          string                 `protobuf:"bytes,1,opt,name=term,proto3" json:"term,omitempty"`
+	Enrolled      int32                  `protobuf:"varint,2,opt,name=enrolled,proto3" json:"enrolled,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -648,6 +662,7 @@ type AdminServiceGrowthTotals struct {
 	Members int32                  `protobuf:"varint,1,opt,name=members,proto3" json:"members,omitempty"`
 	// Switched on and not past the end date.
 	ActiveMembers    int32  `protobuf:"varint,2,opt,name=active_members,json=activeMembers,proto3" json:"active_members,omitempty"`
+	BootcampAllTime  int32  `protobuf:"varint,3,opt,name=bootcamp_all_time,json=bootcampAllTime,proto3" json:"bootcamp_all_time,omitempty"`
 	BootcampThisTerm int32  `protobuf:"varint,4,opt,name=bootcamp_this_term,json=bootcampThisTerm,proto3" json:"bootcamp_this_term,omitempty"`
 	CurrentTerm      string `protobuf:"bytes,5,opt,name=current_term,json=currentTerm,proto3" json:"current_term,omitempty"`
 	unknownFields    protoimpl.UnknownFields
@@ -694,6 +709,13 @@ func (x *AdminServiceGrowthTotals) GetMembers() int32 {
 func (x *AdminServiceGrowthTotals) GetActiveMembers() int32 {
 	if x != nil {
 		return x.ActiveMembers
+	}
+	return 0
+}
+
+func (x *AdminServiceGrowthTotals) GetBootcampAllTime() int32 {
+	if x != nil {
+		return x.BootcampAllTime
 	}
 	return 0
 }
@@ -1740,19 +1762,22 @@ const file_query_v1_admin_proto_rawDesc = "" +
 	"\x1aAdminServiceGrowthResponse\x129\n" +
 	"\x06months\x18\x01 \x03(\v2!.query.v1.AdminServiceGrowthMonthR\x06months\x12:\n" +
 	"\x05terms\x18\x02 \x03(\v2$.query.v1.AdminServiceTermEnrollmentR\x05terms\x12:\n" +
-	"\x06totals\x18\x03 \x01(\v2\".query.v1.AdminServiceGrowthTotalsR\x06totals\"m\n" +
+	"\x06totals\x18\x03 \x01(\v2\".query.v1.AdminServiceGrowthTotalsR\x06totals\"\xb5\x01\n" +
 	"\x17AdminServiceGrowthMonth\x12\x14\n" +
 	"\x05month\x18\x01 \x01(\tR\x05month\x12\x16\n" +
-	"\x06joined\x18\x02 \x01(\x05R\x06joined\x12\x18\n" +
-	"\amembers\x18\x04 \x01(\x05R\amembersJ\x04\b\x03\x10\x04J\x04\b\x05\x10\x06\"L\n" +
+	"\x06joined\x18\x02 \x01(\x05R\x06joined\x12'\n" +
+	"\x0fjoined_bootcamp\x18\x03 \x01(\x05R\x0ejoinedBootcamp\x12\x18\n" +
+	"\amembers\x18\x04 \x01(\x05R\amembers\x12)\n" +
+	"\x10bootcamp_members\x18\x05 \x01(\x05R\x0fbootcampMembers\"L\n" +
 	"\x1aAdminServiceTermEnrollment\x12\x12\n" +
 	"\x04term\x18\x01 \x01(\tR\x04term\x12\x1a\n" +
-	"\benrolled\x18\x02 \x01(\x05R\benrolled\"\xb2\x01\n" +
+	"\benrolled\x18\x02 \x01(\x05R\benrolled\"\xd8\x01\n" +
 	"\x18AdminServiceGrowthTotals\x12\x18\n" +
 	"\amembers\x18\x01 \x01(\x05R\amembers\x12%\n" +
-	"\x0eactive_members\x18\x02 \x01(\x05R\ractiveMembers\x12,\n" +
+	"\x0eactive_members\x18\x02 \x01(\x05R\ractiveMembers\x12*\n" +
+	"\x11bootcamp_all_time\x18\x03 \x01(\x05R\x0fbootcampAllTime\x12,\n" +
 	"\x12bootcamp_this_term\x18\x04 \x01(\x05R\x10bootcampThisTerm\x12!\n" +
-	"\fcurrent_term\x18\x05 \x01(\tR\vcurrentTermJ\x04\b\x03\x10\x04\"\x19\n" +
+	"\fcurrent_term\x18\x05 \x01(\tR\vcurrentTerm\"\x19\n" +
 	"\x17AdminServiceListRequest\"S\n" +
 	"\x18AdminServiceListResponse\x127\n" +
 	"\x05items\x18\x01 \x03(\v2!.query.v1.AdminServiceListedAdminR\x05items\"\x8a\x03\n" +
