@@ -15,6 +15,7 @@ import (
 // commands is every subcommand, by name. Each prints to out and returns its own
 // usage as an error when it is called wrong.
 var commands = map[string]func(ctx context.Context, args []string, out io.Writer) error{
+	"cleanup":           cleanupCommand,
 	"export-clickhouse": exportClickhouseCommand,
 	"migrate":           migrateCommand,
 	"seed":              seedCommand,

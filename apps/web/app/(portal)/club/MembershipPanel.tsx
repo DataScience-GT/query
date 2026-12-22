@@ -2,18 +2,27 @@
 
 import type { MembershipState } from "@/components/portal/MembershipStatus";
 import { useState } from "react";
+import Link from "next/link";
 import {
   daysLeftLabel,
   MembershipStatus,
 } from "@/components/portal/MembershipStatus";
 import { Panel } from "@/components/portal/page/Panel";
+import { termLabel } from "@/lib/public-events";
 import { errorText } from "@/lib/rpc/errors";
 import { useInvalidateMembership } from "@/lib/use-invalidate-membership";
-import { useMutation } from "@connectrpc/connect-query";
+import { useMutation, useQuery } from "@connectrpc/connect-query";
+import { useSession } from "next-auth/react";
 
 import { MemberService } from "@query/contract/gen/query/v1/member_pb";
 import { Alert } from "@query/ui/Alert";
-import { body, btnPrimary, btnSecondary, meta } from "@query/ui/classes";
+import {
+  body,
+  btnPrimary,
+  btnSecondary,
+  meta,
+  textLink,
+} from "@query/ui/classes";
 
 /**
  * A link from another page (/club#membership) scrolls here when the page
@@ -27,15 +36,18 @@ function scrollIfTargeted(marker: HTMLElement | null) {
   }
 }
 
-/** Joins or renews for free, with the optional bootcamp beside the button. */
+/**
+ * Joins or renews for free. `bootcampTerm` offers that semester's optional
+ * bootcamp beside the button.
+ */
 function JoinForm({
   action,
   buttonClass,
-  offerBootcamp,
+  bootcampTerm,
 }: {
   action: string;
   buttonClass: string;
-  offerBootcamp: boolean;
+  bootcampTerm?: string;
 }) {
   const [bootcamp, setBootcamp] = useState(false);
   const invalidate = useInvalidateMembership();
@@ -45,7 +57,7 @@ function JoinForm({
 
   return (
     <>
-      {offerBootcamp && (
+      {bootcampTerm && (
         <label className="mt-3 flex min-h-11 cursor-pointer items-start gap-3">
           <input
             type="checkbox"
@@ -55,7 +67,7 @@ function JoinForm({
           />
           <span className={body}>
             <span className="font-semibold text-[var(--text-primary)]">
-              Add this semester&apos;s bootcamp
+              Add the {termLabel(bootcampTerm)} bootcamp
             </span>
             <span className={`block ${meta}`}>
               Free and optional. You can change it later.
@@ -65,7 +77,7 @@ function JoinForm({
       )}
       <button
         type="button"
-        onClick={() => join.mutate({ bootcamp })}
+        onClick={() => join.mutate({ bootcamp: !!bootcampTerm && bootcamp })}
         disabled={join.isPending}
         className={`mt-3 w-full sm:w-auto ${buttonClass}`}
       >
@@ -81,17 +93,48 @@ function JoinForm({
 }
 
 /**
+ * An account made by email code has no name, and joined as "Member Member".
+ * The line goes once the member row has a name of its own.
+ */
+function NameReminder() {
+  const { data: session } = useSession();
+  const nameless = !!session && !session.user?.name;
+  const me = useQuery(MemberService.method.me, undefined, {
+    enabled: nameless,
+  });
+  const member = me.data?.member;
+
+  if (
+    !nameless ||
+    member?.firstName !== "Member" ||
+    member.lastName !== "Member"
+  ) {
+    return null;
+  }
+
+  return (
+    <p className="mt-3">
+      <Link href="/settings?tab=membership" className={`${textLink} min-h-11`}>
+        Add your name so officers can recognise you.
+      </Link>
+    </p>
+  );
+}
+
+/**
  * Membership, anchored at /club#membership. It is free: somebody who is not a
  * member joins with one button, and a member sees their status until the last
- * 30 days, when they can renew. `bootcampAdded` hides the bootcamp checkbox
- * from somebody who already has this semester's.
+ * 30 days, when they can renew. Only a first join offers the bootcamp: a renewal
+ * that added it could replace an earlier semester's materials unwarned.
+ * `bootcampTerm` is the semester to offer, undefined while it is unknown or
+ * already added.
  */
 export function MembershipPanel({
   state,
-  bootcampAdded,
+  bootcampTerm,
 }: {
   state: MembershipState;
-  bootcampAdded: boolean;
+  bootcampTerm?: string;
 }) {
   const { isMember, hasLapsed } = state;
   const neverJoined = !isMember && !hasLapsed;
@@ -100,6 +143,7 @@ export function MembershipPanel({
     <Panel id="membership" title="Membership">
       <span ref={scrollIfTargeted} hidden />
       <MembershipStatus state={state} />
+      {isMember && <NameReminder />}
       {neverJoined && (
         <>
           <p className={`${body} mt-3 max-w-xl`}>
@@ -114,7 +158,7 @@ export function MembershipPanel({
           action={neverJoined ? "Join the club" : "Renew for free"}
           // A member's "Show my pass" stays the page's teal button.
           buttonClass={isMember ? btnSecondary : btnPrimary}
-          offerBootcamp={!bootcampAdded}
+          bootcampTerm={neverJoined ? bootcampTerm : undefined}
         />
       )}
     </Panel>

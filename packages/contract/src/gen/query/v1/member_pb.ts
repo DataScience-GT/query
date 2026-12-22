@@ -1021,7 +1021,7 @@ export type MemberServiceAdminGrantRequest = Message<"query.v1.MemberServiceAdmi
 
   /**
    * Added to whatever term is left, so comping mid-term shortens nobody. A
-   * negative number walks back a refund or a mistake.
+   * negative number walks back a mistake.
    *
    * @generated from field: int32 months = 2;
    */

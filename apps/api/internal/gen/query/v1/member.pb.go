@@ -2055,7 +2055,7 @@ type MemberServiceAdminGrantRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	UserId string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	// Added to whatever term is left, so comping mid-term shortens nobody. A
-	// negative number walks back a refund or a mistake.
+	// negative number walks back a mistake.
 	Months int32 `protobuf:"varint,2,opt,name=months,proto3" json:"months,omitempty"`
 	// Recorded on the history row, so the reason survives the person. 1 to 500
 	// characters once trimmed.

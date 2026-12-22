@@ -314,7 +314,7 @@ func TestGrantWalksAMistakeBackWithNegativeMonths(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got.IsActive || got.MembershipEndDate.AsTime().After(time.Now()) {
-		t.Errorf("after refunding a year of twenty days: %v active %v", got.MembershipEndDate.AsTime(), got.IsActive)
+		t.Errorf("after removing a year from twenty days: %v active %v", got.MembershipEndDate.AsTime(), got.IsActive)
 	}
 	if row := r.term(t, "ada"); row.active || row.end == nil || row.end.After(time.Now()) {
 		t.Errorf("row = %+v", row)

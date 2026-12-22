@@ -189,7 +189,8 @@ SELECT m.id, m.first_name, m.last_name, m.school, m.major, m.skills, m.interests
        u.id AS user_id, u.name AS user_name, u.image AS user_image
 FROM member m
 JOIN "user" u ON u.id = m.user_id
-WHERE m.is_active AND ($1::text IS NULL OR m.member_type = $1)
+WHERE m.is_active AND m.membership_end_date > now()
+  AND ($1::text IS NULL OR m.member_type = $1)
 ORDER BY m.joined_at, m.id
 LIMIT $3 OFFSET $2
 `

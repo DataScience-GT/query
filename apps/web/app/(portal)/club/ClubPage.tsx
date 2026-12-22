@@ -113,28 +113,33 @@ export default function ClubPage() {
   );
 
   const isMember = !!memberStatus.data?.isMember;
+  // Keyed, so joining reorders these rather than remounting them: a remounted
+  // membership status is a new live region, which announces nothing.
   const membership = (
     <MembershipPanel
+      key="membership"
       state={{
         isMember,
         hasLapsed: !!memberStatus.data?.hasLapsed,
         expiresAt: memberStatus.data?.expiresAt,
         daysRemaining: memberStatus.data?.daysRemaining,
       }}
-      bootcampAdded={!!bootcamp.data?.enrolled}
+      bootcampTerm={bootcamp.data?.enrolled ? undefined : bootcamp.data?.term}
     />
   );
   const yourClub = (
     <YourClubPanel
+      key="your-club"
       progress={bootcamp.data}
       projects={projects.data?.items ?? []}
       subteams={subteams.data?.items ?? []}
       isMember={isMember}
     />
   );
-  const upcomingEvents = <UpcomingPanel events={upcoming} />;
+  const upcomingEvents = <UpcomingPanel key="upcoming" events={upcoming} />;
   const recentCheckIns = (
     <RecentCheckInsPanel
+      key="recent"
       checkIns={checkIns}
       total={myStats.data?.totalEvents ?? 0}
     />
