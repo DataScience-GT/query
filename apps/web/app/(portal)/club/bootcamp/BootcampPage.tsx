@@ -255,7 +255,7 @@ function RemoveBootcamp({ term }: { term: string }) {
         onClick={async () => {
           if (
             !(await confirmDialog({
-              body: `Remove the ${termLabel(term)} bootcamp? Its materials are hidden and your attendance is kept. You can add it again while the term is running.`,
+              body: `Remove the ${termLabel(term)} bootcamp? Its materials are hidden and your attendance is kept.`,
               confirmLabel: "Yes, remove it",
               tone: "danger",
             }))
@@ -298,10 +298,6 @@ export default function BootcampPortalPage() {
 
   const data = progress.data;
   const enrolled = !!data?.enrolled;
-  // Once every posted session is behind us it cannot be added back, so it is
-  // not offered for removal either.
-  const termOver =
-    !!data?.sessions.length && data.sessions.every((session) => session.past);
 
   return (
     <main className={page}>
@@ -368,7 +364,7 @@ export default function BootcampPortalPage() {
 
       <div className="mt-10 flex flex-wrap items-center justify-between gap-4">
         <WorkspaceLink />
-        {data && enrolled && !termOver && <RemoveBootcamp term={data.term} />}
+        {data && enrolled && <RemoveBootcamp term={data.term} />}
       </div>
     </main>
   );
