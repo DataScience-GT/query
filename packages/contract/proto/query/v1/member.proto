@@ -398,7 +398,7 @@ message MemberServiceAdminGrantRequest {
     max_len: 255
   }];
   // Added to whatever term is left, so comping mid-term shortens nobody. A
-  // negative number walks back a refund or a mistake.
+  // negative number walks back a mistake.
   int32 months = 2 [
     (buf.validate.field).int32 = {
       gte: -24

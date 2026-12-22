@@ -484,7 +484,8 @@ const listPublicEvents = `-- name: ListPublicEvents :many
 SELECT e.id, e.title, e.description, e.location, e.event_date, e.check_in_enabled,
   e.max_check_ins, e.bootcamp_week, e.kind,
   (SELECT count(*) FROM event_check_in c WHERE c.event_id = e.id)::int AS current_check_ins
-FROM (SELECT id, title, description, location, event_date, qr_code, check_in_enabled, bootcamp_week, bootcamp_term, bootcamp_only, kind, max_check_ins, created_by_id, created_at, updated_at FROM event ORDER BY event_date DESC, id DESC LIMIT 50) e
+FROM (SELECT id, title, description, location, event_date, qr_code, check_in_enabled, bootcamp_week, bootcamp_term, bootcamp_only, kind, max_check_ins, created_by_id, created_at, updated_at FROM event WHERE bootcamp_term IS DISTINCT FROM $1::text
+  ORDER BY event_date DESC, id DESC LIMIT 50) e
 ORDER BY e.event_date DESC, e.id DESC
 `
 
@@ -502,9 +503,10 @@ type ListPublicEventsRow struct {
 }
 
 // The fifty newest, counted in the same read. The id breaks ties, so the page
-// and its counts are the same fifty.
-func (q *Queries) ListPublicEvents(ctx context.Context) ([]ListPublicEventsRow, error) {
-	rows, err := q.db.Query(ctx, listPublicEvents)
+// and its counts are the same fifty. Staff prepare next_term ahead; its sessions
+// are not public yet.
+func (q *Queries) ListPublicEvents(ctx context.Context, nextTerm string) ([]ListPublicEventsRow, error) {
+	rows, err := q.db.Query(ctx, listPublicEvents, nextTerm)
 	if err != nil {
 		return nil, err
 	}

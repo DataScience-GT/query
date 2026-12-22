@@ -21,20 +21,24 @@ func (r *rig) list(t *testing.T, req *queryv1.MemberServiceListRequest) []*query
 	return res.Msg.Items
 }
 
-// directory makes four members, joined a day apart, oldest first: a and b are new,
-// c is continuous, and d is not active.
+// directory makes five members, joined a day apart, oldest first: a and b are new,
+// c is continuous, d is switched off and e's term has passed.
 func (r *rig) directory(t *testing.T) {
 	t.Helper()
 	r.staff(t, "staff", "admin")
-	for i, id := range []string{"a", "b", "c", "d"} {
+	for i, id := range []string{"a", "b", "c", "d", "e"} {
 		r.users(t, id)
 		memberType := "new"
 		if id == "c" {
 			memberType = "continuous"
 		}
-		r.exec(t, `INSERT INTO member (user_id, first_name, last_name, member_type, is_active, phone_number, school, skills, membership_start_date, joined_at)
-			VALUES ($1, $2, 'Lovelace', $3, $4, '+14045550123', 'Georgia Tech', '{go}', now(), now() - ($5 * interval '1 day'))`,
-			id, "First-"+id, memberType, id != "d", 10-i)
+		end := in(365 * day)
+		if id == "e" {
+			end = in(-day)
+		}
+		r.exec(t, `INSERT INTO member (user_id, first_name, last_name, member_type, is_active, phone_number, school, skills, membership_start_date, joined_at, membership_end_date)
+			VALUES ($1, $2, 'Lovelace', $3, $4, '+14045550123', 'Georgia Tech', '{go}', now(), now() - ($5 * interval '1 day'), $6)`,
+			id, "First-"+id, memberType, id != "d", 10-i, end)
 		r.exec(t, `UPDATE "user" SET name = $2, image = 'https://img.test/' || id WHERE id = $1`, id, "Name "+id)
 	}
 }

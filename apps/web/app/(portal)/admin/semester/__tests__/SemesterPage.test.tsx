@@ -231,9 +231,11 @@ describe("SemesterPage", () => {
 
     expect(state.calls).toEqual([["copyBootcamp", { term: "2027-fall" }]]);
     expect(state.invalidate).toHaveBeenCalledTimes(3);
-    expect(host.querySelector('[role="status"]')?.textContent).toBe(
+    const answer = host.querySelector('[role="status"]');
+    expect(answer?.textContent).toBe(
       "Copied 9 weeks from Fall 2026 as drafts.",
     );
+    expect(document.activeElement).toBe(answer);
   });
 
   it("shows why copying was refused", async () => {
@@ -303,15 +305,20 @@ describe("SemesterPage", () => {
     vi.setSystemTime(new Date("2027-02-19T17:00:00Z"));
     render();
     expect(heading()).toBe("Get Fall 2027 ready");
+    // Nothing to copy from, so the page says where weeks are added.
+    expect(step("Bootcamp weeks")?.textContent).toContain(
+      "None yet. Add them on the Bootcamp page.",
+    );
   });
 
-  it("greys out copying for a read-only bug tester", () => {
+  it("gives a read-only bug tester no copying and no staff link", () => {
     beforeFall2027();
     state.readOnly = true;
     render();
 
     expect(button()?.disabled).toBe(true);
     expect(button()?.title).toBe("Read-only");
+    expect(step("Officers and roles")?.querySelector("a")).toBeNull();
   });
 
   it("says so when the semester does not load", () => {

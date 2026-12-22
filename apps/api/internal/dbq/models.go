@@ -506,6 +506,7 @@ type InitiativeApplication struct {
 	AppliedAt        time.Time
 	DecidedAt        *time.Time
 	DecidedByID      *string
+	WithdrawnAt      *time.Time
 }
 
 type Judge struct {

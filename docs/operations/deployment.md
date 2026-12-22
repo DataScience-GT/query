@@ -75,7 +75,7 @@ Names only. The `Deploy the service` step of `ci.yml` is where they are set, and
 
 mainweb's list lives in `apphosting.yaml` and the Go service's in `ci.yml`. When you change a name both read, change both.
 
-Nothing reads the `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` or `STRIPE_WEBHOOK_SECRET` secrets. They, and any access granted on them, can be removed from Secret Manager.
+Before the first deploy without payments, deactivate the Stripe payment links and products. After it, cancel open payment intents and disable the webhook endpoint. Delete the `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` and `STRIPE_WEBHOOK_SECRET` secrets, and any access granted on them, only once a rollback is no longer wanted: the previous Cloud Run revision still references them.
 
 ### One-time owner setup
 

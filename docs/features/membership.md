@@ -49,7 +49,7 @@ A membership is keyed on the person, not on a hackathon edition. An older design
 
 ## The bootcamp add-on
 
-The bootcamp is free and optional, one semester at a time. A member adds it from `/club/bootcamp`, or with the join itself. Fall is taught in person. Spring is the recordings of the fall before, one week opening every week; see [Fall and spring](../bootcamp-materials.md#fall-and-spring).
+The bootcamp is free and optional, one semester at a time. A member adds it from `/club/bootcamp`, or with their first join. Fall is taught in person. Spring is the recordings of the fall before, one week opening every week; see [Fall and spring](../bootcamp-materials.md#fall-and-spring).
 
 - `BootcampService.SetEnrolled(true)` needs an active membership, else `permission_denied` "Join the club first. It is free." It sets `member.bootcamp_member` and stamps `member.bootcamp_term` with the current term.
 - `BootcampService.SetEnrolled(false)` takes off this semester's enrollment: it clears both columns when `bootcamp_term` is the current term, and otherwise changes nothing, so an earlier semester's material stays.
@@ -106,7 +106,7 @@ Text limits: name 100, bio 500, website 500, location 200.
 | `History` | signed in | Own last 50 `membership_history` rows. Cached 60s |
 | `MyPass` | signed in | `passCode`, the UUID in the member's QR |
 | `RotatePass` | signed in | New `passCode` via `gen_random_uuid()`. Kills a shared or photographed pass |
-| `List`, `GetById` | admin | `List` is the active members directory (filters `isActive`), cached 60s per page, max 100 per page. `GetById` returns any member row, active or not. Both omit phone numbers |
+| `List`, `GetById` | admin | `List` is the active members directory (`isActive` and `membershipEndDate` in the future), cached 60s per page, max 100 per page. `GetById` returns any member row, active or not. Both omit phone numbers |
 | `AdminSearch` | admin | By email or name, up to 50 results. Refuses bug testers, since a hit confirms an account exists |
 | `AdminHistory` | admin | Up to 100 history rows for one user |
 | `AdminGrant` | admin | `months` from -24 to 24 (not 0) and a required `note`. Adds to whatever term is left. In one transaction under a row lock. Audit severity `critical` |
@@ -120,7 +120,7 @@ Text limits: name 100, bio 500, website 500, location 200.
 | --- | --- |
 | `/login` | Sign-in. One page for everyone, whatever `callbackUrl` says. Hides the Discord button when that provider is not registered |
 | `/dashboard` | Home: a hackathon panel and a club panel, never mixed. Membership state links to `/club#membership` |
-| `/settings` | Tabs: profile (name, photo, bio, resume), membership, appearance, account. `MembershipTab` reads `MemberService` `Me` and `History` and calls `Register` and `Update` |
+| `/settings` | Tabs: profile (name, photo, bio, resume), membership, appearance, account. `?tab=membership` opens the membership tab. `MembershipTab` reads `MemberService` `Me` and `History` and calls `Register` and `Update`, which also sets the member's first and last name |
 | `/club` | The club page for everyone signed in: up next, check in (member pass for members, event QR scan for all), membership at `#membership` (status, plus the free join, or renewal in the last 30 days), your club, upcoming events, recent check-ins. `/checkin` redirects here and keeps `?code=` |
 | `/club/bootcamp` | Add or remove this semester's bootcamp. Then, in fall, the meeting details, attendance and materials; in spring, the recordings opened so far |
 | `/admin/members` | Staff search, history, grant and revoke (`app/(portal)/admin/members/page.tsx`) |
@@ -133,6 +133,8 @@ Resume upload and the resume book are in [Resume book](../resume-book.md).
 - Months removed by `AdminGrant` can leave the term in the past. The row is then switched off.
 - A person can have one `member` row (`unique_member_per_user`).
 - Staff reads of the member table drop `phoneNumber`.
+- Officers who want someone out use "End membership". Shortening a term to a few days instead lets the person renew.
+- Ending a membership is per account.
 
 ## Historical tables
 

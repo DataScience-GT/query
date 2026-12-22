@@ -15,10 +15,14 @@ export default function Page() {
   const serverNow = Date.now();
   return (
     <PrefetchedPage
-      reads={() => {
-        prefetch(SemesterService.method.get, {});
-        prefetch(SubteamService.method.adminList, {});
-        prefetch(InitiativeService.method.listProposals, {});
+      // Awaited, not streamed: the page renders a loading state while a read is
+      // pending, so a read that lands mid-stream fails hydration.
+      reads={async () => {
+        await Promise.all([
+          prefetch(SemesterService.method.get, {}),
+          prefetch(SubteamService.method.adminList, {}),
+          prefetch(InitiativeService.method.listProposals, {}),
+        ]);
       }}
     >
       <SemesterPage serverNow={serverNow} />

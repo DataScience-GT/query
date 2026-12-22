@@ -14,6 +14,7 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/cache"
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
+	"github.com/DataScience-GT/query/apps/api/internal/membership"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 )
 
@@ -59,7 +60,9 @@ func (s *Service) ListAll(ctx context.Context, _ *connect.Request[queryv1.ClubEv
 // List is the latest 50 events as the public pages render them, kept for 30
 // seconds on one key for every visitor. Its status is judged per call.
 func (s *Service) List(ctx context.Context, _ *connect.Request[queryv1.ClubEventServiceListRequest]) (*connect.Response[queryv1.ClubEventServiceListResponse], error) {
-	rows, err := cache.GetOrSet(ctx, rpc.CacheFrom(ctx), publicKey, listTTL, s.q.ListPublicEvents)
+	rows, err := cache.GetOrSet(ctx, rpc.CacheFrom(ctx), publicKey, listTTL, func(ctx context.Context) ([]dbq.ListPublicEventsRow, error) {
+		return s.q.ListPublicEvents(ctx, membership.NextTerm(membership.CurrentTerm(time.Now())))
+	})
 	if err != nil {
 		return nil, err
 	}

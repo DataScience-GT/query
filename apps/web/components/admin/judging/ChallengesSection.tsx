@@ -23,7 +23,6 @@ import {
 import { FormInput } from "@query/ui/FormInput";
 import {
   ErrorLine,
-  MODE_HINT,
   MODE_LABEL,
   modeHint,
   modeLabel,
@@ -512,7 +511,7 @@ function ChallengeForm({
           >
             {(Object.keys(MODE_LABEL) as Mode[]).map((mode) => (
               <option key={mode} value={mode}>
-                {MODE_LABEL[mode]}: {MODE_HINT[mode].toLowerCase()}
+                {modeLabel(mode)}: {modeHint(mode).toLowerCase()}
               </option>
             ))}
           </select>

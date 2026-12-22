@@ -93,7 +93,7 @@ A bootcamp week is unique per term (`event_bootcamp_session_idx` on `bootcamp_we
 
 | Method | Gate | Returns |
 | --- | --- | --- |
-| `List` | public | Up to 50 events of both kinds, newest first, with `status` of `open` or `closed`. `qrCode` is stripped. Cached 30s, one key for all visitors |
+| `List` | public | Up to 50 events of both kinds, newest first, without the sessions of a semester not started, with `status` of `open` or `closed`. `qrCode` is stripped. Cached 30s, one key for all visitors |
 | `MyEvents` | signed in | Own last 50 check-ins with event details. Cached 60s |
 | `MyStats` | signed in | `total_events`. Cached 60s |
 

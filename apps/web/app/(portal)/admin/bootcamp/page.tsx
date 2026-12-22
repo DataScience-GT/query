@@ -15,10 +15,14 @@ export default async function Page({
   const term = typeof raw === "string" ? raw : undefined;
   return (
     <PrefetchedPage
-      reads={() => {
-        prefetch(BootcampService.method.attendance, { term });
-        prefetch(BootcampService.method.adminWorkshops, { term });
-        prefetch(SemesterService.method.get, {});
+      // Awaited, not streamed: the page renders a loading state while a read is
+      // pending, so a read that lands mid-stream fails hydration.
+      reads={async () => {
+        await Promise.all([
+          prefetch(BootcampService.method.attendance, { term }),
+          prefetch(BootcampService.method.adminWorkshops, { term }),
+          prefetch(SemesterService.method.get, {}),
+        ]);
       }}
     >
       <AdminBootcampPage initialTerm={term} />

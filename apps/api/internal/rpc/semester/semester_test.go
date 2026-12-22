@@ -124,9 +124,11 @@ func TestGetCountsWhatEachSemesterHas(t *testing.T) {
 	r.workshop(t, current, 2, "Draft", false)
 	// Only a published week's recording counts.
 	r.exec(t, `UPDATE bootcamp_workshop SET recording_url = 'https://example.com/v' WHERE term = $1`, current)
-	// Week 2's date was cleared, which leaves the session its term and no week.
+	// Neither a cleared date, which leaves the session no week, nor the session of
+	// a week since deleted counts.
 	r.exec(t, `INSERT INTO event (title, event_date, qr_code, created_by_id, bootcamp_week, bootcamp_term) VALUES
-		('Python', now(), 'q1', 'officer', 1, $1), ('Cleared', now(), 'q2', 'officer', NULL, $1)`, current)
+		('Python', now(), 'q1', 'officer', 1, $1), ('Cleared', now(), 'q2', 'officer', NULL, $1),
+		('Deleted week', now(), 'q3', 'officer', 3, $1)`, current)
 
 	// A fall counts itself, a spring the fall before it.
 	counts := func(what, term string, s *queryv1.SemesterServiceSemester) {

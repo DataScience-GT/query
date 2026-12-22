@@ -7,6 +7,8 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ConfirmHost } from "@query/ui/ConfirmDialog";
+
 import BootcampPage from "../BootcampPage";
 
 Object.assign(globalThis, { React, IS_REACT_ACT_ENVIRONMENT: true });
@@ -17,6 +19,8 @@ const state = vi.hoisted(() => ({
   isMember: true,
   posted: [] as { id: string; title: string; eventDate: Date }[],
   workshops: [] as object[],
+  // The enrolled member's sessions.
+  sessions: [] as { id: string; title: string; past: boolean }[],
   // Every write made, as [method, input].
   calls: [] as [string, unknown][],
   // What the next write is refused with, when a test wants one to fail.
@@ -31,16 +35,10 @@ vi.mock("next/link", () => ({
   default: ({
     href,
     children,
-    className,
   }: {
     href: string;
     children: React.ReactNode;
-    className?: string;
-  }) => (
-    <a href={href} className={className}>
-      {children}
-    </a>
-  ),
+  }) => <a href={href}>{children}</a>,
 }));
 vi.mock("@/lib/use-login-redirect", () => ({ useLoginRedirect: () => {} }));
 vi.mock("@/lib/use-invalidate-membership", () => ({
@@ -56,7 +54,7 @@ vi.mock("@connectrpc/connect-query", async () => {
       myProgress: {
         enrolled: state.enrolled,
         term: state.term,
-        sessions: [],
+        sessions: state.sessions,
         attended: 0,
         held: 0,
       },
@@ -78,7 +76,6 @@ vi.mock("@connectrpc/connect-query", async () => {
       return {
         error,
         isPending: false,
-        reset: () => setError(null),
         mutate: (input: unknown) => {
           state.calls.push([method.localName, input]);
           if (state.refusal) setError(state.refusal);
@@ -92,12 +89,26 @@ vi.mock("@connectrpc/connect-query", async () => {
 let root: Root;
 let host: HTMLDivElement;
 
-const render = () => act(() => root.render(<BootcampPage />));
+const render = () =>
+  act(() =>
+    root.render(
+      <>
+        <BootcampPage />
+        <ConfirmHost />
+      </>,
+    ),
+  );
 const button = (name: string) =>
   [...host.querySelectorAll("button")].find(
     (candidate) => candidate.textContent === name,
   );
-const click = (name: string) => act(() => button(name)?.click());
+// A real click focuses the button it lands on; `click()` alone does not.
+const click = (name: string) =>
+  act(async () => {
+    button(name)?.focus();
+    button(name)?.click();
+  });
+const dialog = () => host.querySelector('[role="dialog"]');
 
 beforeEach(() => {
   state.term = "2026-fall";
@@ -105,6 +116,7 @@ beforeEach(() => {
   state.isMember = true;
   state.posted = [];
   state.workshops = [];
+  state.sessions = [];
   state.calls = [];
   state.refusal = null;
   state.invalidate.mockClear();
@@ -118,24 +130,24 @@ afterEach(() => {
 });
 
 describe("BootcampPage before the bootcamp is added", () => {
-  it("lets a member add it", () => {
+  it("lets a member add it", async () => {
     render();
 
     expect(button("Remove bootcamp")).toBeUndefined();
-    click("Add the bootcamp");
+    await click("Add the bootcamp");
 
     expect(state.calls).toEqual([["setEnrolled", { enrolled: true }]]);
     expect(state.invalidate).toHaveBeenCalledTimes(1);
   });
 
-  it("shows why adding it was refused", () => {
+  it("shows why adding it was refused", async () => {
     state.refusal = new ConnectError(
       "Join the club first. It is free.",
       Code.PermissionDenied,
     );
     render();
 
-    click("Add the bootcamp");
+    await click("Add the bootcamp");
 
     expect(host.querySelector('[role="alert"]')?.textContent).toBe(
       "Join the club first. It is free.",
@@ -169,30 +181,60 @@ describe("BootcampPage once the bootcamp is added", () => {
     state.enrolled = true;
   });
 
-  it("removes it only after a confirm step", () => {
+  it("removes it only after a confirm dialog", async () => {
     render();
 
-    click("Remove bootcamp");
+    await click("Remove bootcamp");
 
-    expect(host.textContent).toContain("attendance is kept");
-    expect(document.activeElement).toBe(button("Keep it"));
+    expect(dialog()?.textContent).toContain("Remove the Fall 2026 bootcamp?");
+    expect(dialog()?.textContent).toContain("attendance is kept");
     expect(state.calls).toEqual([]);
 
-    click("Yes, remove it");
+    await click("Yes, remove it");
 
+    expect(dialog()).toBeNull();
     expect(state.calls).toEqual([["setEnrolled", { enrolled: false }]]);
     expect(state.invalidate).toHaveBeenCalledTimes(1);
   });
 
-  it("leaves it alone when the removal is cancelled", () => {
+  it("leaves it alone when cancelled, and gives focus back", async () => {
     render();
 
-    click("Remove bootcamp");
-    click("Keep it");
+    await click("Remove bootcamp");
+    await click("Cancel");
 
-    expect(button("Yes, remove it")).toBeUndefined();
-    expect(button("Remove bootcamp")).toBeDefined();
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(button("Remove bootcamp"));
     expect(state.calls).toEqual([]);
+  });
+
+  it("shows why removing it failed", async () => {
+    state.refusal = new ConnectError("Try again.", Code.Unavailable);
+    render();
+
+    await click("Remove bootcamp");
+    await click("Yes, remove it");
+
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(
+      "Try again.",
+    );
+  });
+
+  it("can be removed while a session is still to come", () => {
+    state.sessions = [
+      { id: "s1", title: "Week 1", past: true },
+      { id: "s2", title: "Week 2", past: false },
+    ];
+    render();
+
+    expect(button("Remove bootcamp")).toBeDefined();
+  });
+
+  it("cannot be removed once every session is behind us", () => {
+    state.sessions = [{ id: "s1", title: "Week 1", past: true }];
+    render();
+
+    expect(button("Remove bootcamp")).toBeUndefined();
   });
 });
 
@@ -217,7 +259,7 @@ describe("BootcampPage in spring", () => {
     vi.useRealTimers();
   });
 
-  it("shows how far the recordings have opened, with no room or attendance", () => {
+  it("shows how far the recordings have opened, with no room or attendance", async () => {
     state.enrolled = true;
     state.workshops = springWeeks();
     render();
@@ -228,10 +270,19 @@ describe("BootcampPage in spring", () => {
     expect(host.textContent).not.toContain("Attended");
     expect(host.textContent).not.toContain("To be announced");
 
-    click("Remove bootcamp");
+    await click("Remove bootcamp");
 
-    expect(host.textContent).toContain("Its materials are hidden.");
+    expect(dialog()?.textContent).toContain("Its materials are hidden.");
     expect(host.textContent).not.toContain("attendance");
+    await click("Cancel");
+  });
+
+  it("can still be removed when a session filed under the spring is past", () => {
+    state.enrolled = true;
+    state.sessions = [{ id: "s1", title: "Week 1", past: true }];
+    render();
+
+    expect(button("Remove bootcamp")).toBeDefined();
   });
 
   it("names no next week once every week is open", () => {
@@ -244,14 +295,14 @@ describe("BootcampPage in spring", () => {
     expect(host.textContent).not.toContain("Opens next");
   });
 
-  it("offers the fall recordings to a member who has not added it", () => {
+  it("offers the fall recordings to a member who has not added it", async () => {
     render();
 
     expect(host.textContent).toContain(
       "These are the recordings and notebooks of the Fall 2026 bootcamp, with one week opening every week. It is free and optional.",
     );
     expect(host.textContent).not.toContain("not posted");
-    click("Add the bootcamp");
+    await click("Add the bootcamp");
 
     expect(state.calls).toEqual([["setEnrolled", { enrolled: true }]]);
   });

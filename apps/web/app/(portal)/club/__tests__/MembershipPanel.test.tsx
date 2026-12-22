@@ -16,6 +16,21 @@ const state = vi.hoisted(() => ({
   // What the next call is refused with, when a test wants one to fail.
   refusal: null as unknown,
   invalidate: vi.fn(),
+  sessionName: "Ada Lovelace" as string | null,
+  member: { firstName: "Member", lastName: "Member" },
+}));
+
+vi.mock("next-auth/react", () => ({
+  useSession: () => ({ data: { user: { name: state.sessionName } } }),
+}));
+vi.mock("next/link", () => ({
+  default: ({
+    href,
+    children,
+  }: {
+    href: string;
+    children: React.ReactNode;
+  }) => <a href={href}>{children}</a>,
 }));
 
 vi.mock("@/lib/use-invalidate-membership", () => ({
@@ -24,6 +39,13 @@ vi.mock("@/lib/use-invalidate-membership", () => ({
 vi.mock("@connectrpc/connect-query", async () => {
   const { useState } = await import("react");
   return {
+    useQuery: (
+      _method: unknown,
+      _input: unknown,
+      options: { enabled: boolean },
+    ) => ({
+      data: options.enabled ? { member: state.member } : undefined,
+    }),
     useMutation: (
       method: { localName: string },
       options: { onSuccess: () => void },
@@ -51,13 +73,15 @@ let host: HTMLDivElement;
 
 const render = (
   membership: React.ComponentProps<typeof MembershipPanel>["state"],
-  bootcampAdded = false,
+  { bootcampTerm }: { bootcampTerm?: string } = { bootcampTerm: "2026-fall" },
 ) =>
   act(() =>
     root.render(
-      <MembershipPanel state={membership} bootcampAdded={bootcampAdded} />,
+      <MembershipPanel state={membership} bootcampTerm={bootcampTerm} />,
     ),
   );
+const reminder = () =>
+  host.querySelector('a[href="/settings?tab=membership"]')?.textContent;
 const buttons = () => [...host.querySelectorAll("button")];
 const checkbox = () =>
   host.querySelector<HTMLInputElement>('input[type="checkbox"]');
@@ -68,6 +92,8 @@ beforeEach(() => {
   state.calls = [];
   state.refusal = null;
   state.invalidate.mockClear();
+  state.sessionName = "Ada Lovelace";
+  state.member = { firstName: "Member", lastName: "Member" };
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -95,14 +121,36 @@ describe("MembershipPanel", () => {
   it("adds the bootcamp with the join when the box is ticked", () => {
     render(NEVER_JOINED);
 
+    expect(host.textContent).toContain("Add the Fall 2026 bootcamp");
     click(checkbox());
     click(buttons()[0]);
 
     expect(state.calls).toEqual([["join", { bootcamp: true }]]);
   });
 
-  it("lets a lapsed member renew", () => {
+  it("offers the fall's recordings when the semester is a spring", () => {
+    render(NEVER_JOINED, { bootcampTerm: "2027-spring" });
+
+    expect(host.textContent).toContain("Add the Fall 2026 bootcamp recordings");
+    expect(host.textContent).toContain(
+      "One week opens every week. Free and optional.",
+    );
+    click(checkbox());
+    click(buttons()[0]);
+
+    expect(state.calls).toEqual([["join", { bootcamp: true }]]);
+  });
+
+  it("offers no bootcamp while the semester is unknown", () => {
+    render(NEVER_JOINED, {});
+
+    expect(checkbox()).toBeNull();
+  });
+
+  it("lets a lapsed member renew, without offering the bootcamp", () => {
     render(LAPSED);
+
+    expect(checkbox()).toBeNull();
 
     expect(buttons().map((b) => b.textContent)).toEqual(["Renew for free"]);
     expect(host.textContent).not.toContain("Free for everyone");
@@ -119,11 +167,42 @@ describe("MembershipPanel", () => {
     expect(checkbox()).toBeNull();
   });
 
-  it("offers a renewal in the last 30 days, and no bootcamp already added", () => {
-    render({ ...MEMBER, daysRemaining: 30 }, true);
+  it("offers a renewal in the last 30 days, without the bootcamp", () => {
+    render({ ...MEMBER, daysRemaining: 30 });
 
     expect(buttons().map((b) => b.textContent)).toEqual(["Renew for free"]);
     expect(checkbox()).toBeNull();
+  });
+
+  it("asks a member with no name to add one", () => {
+    state.sessionName = null;
+    render(MEMBER);
+
+    expect(reminder()).toBe("Add your name so officers can recognise you.");
+  });
+
+  it("asks once a first join by somebody with no name has gone through", () => {
+    state.sessionName = null;
+    render(NEVER_JOINED);
+    expect(reminder()).toBeUndefined();
+
+    render(MEMBER);
+
+    expect(reminder()).toBeDefined();
+  });
+
+  it("stops asking once the member row has a name", () => {
+    state.sessionName = null;
+    state.member = { firstName: "Ada", lastName: "Lovelace" };
+    render(MEMBER);
+
+    expect(reminder()).toBeUndefined();
+  });
+
+  it("asks nothing of an account that has a name", () => {
+    render(MEMBER);
+
+    expect(reminder()).toBeUndefined();
   });
 
   it("shows why a join was refused", () => {
