@@ -1,10 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { BootcampAddOn } from "@/components/portal/BootcampAddOn";
 import { BootcampMaterialsTable } from "@/components/portal/BootcampMaterialsTable";
 import { PageHeader } from "@/components/portal/page/PageHeader";
 import { PageLoading } from "@/components/portal/page/PageLoading";
+import { panelAction } from "@/components/portal/page/Panel";
 import {
   BOOTCAMP_MEETING_TIME,
   BOOTCAMP_ROOM,
@@ -12,21 +13,16 @@ import {
   BOOTCAMP_WORKSPACE_URL,
 } from "@/lib/bootcamp-schedule";
 import {
-  BOOTCAMP_ADDON_CENTS,
-  formatCents,
-  MEMBERSHIP_CENTS,
-  SEMESTER_MEMBERSHIP_CENTS,
-} from "@/lib/pricing";
-import {
   bootcampBreakNote,
   sessionTitle,
   termLabel,
 } from "@/lib/public-events";
 import { errorText } from "@/lib/rpc/errors";
 import { toDate } from "@/lib/rpc/time";
+import { useInvalidateMembership } from "@/lib/use-invalidate-membership";
 import { useLoginRedirect } from "@/lib/use-login-redirect";
 import { eventWhen } from "@/lib/venue-time";
-import { useQuery } from "@connectrpc/connect-query";
+import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { ExternalLink } from "lucide-react";
 import { useSession } from "next-auth/react";
 
@@ -37,8 +33,10 @@ import { PublicSiteService } from "@query/contract/gen/query/v1/public_site_pb";
 import { Alert } from "@query/ui/Alert";
 import {
   body,
+  btnDanger,
   btnPrimary,
   btnSecondary,
+  fieldHint,
   label,
   meta,
   page,
@@ -130,7 +128,7 @@ function WorkspaceLink() {
   );
 }
 
-/** The posted weeks, so the offer can be judged before paying for it. */
+/** The posted weeks, so somebody can see what they would be adding. */
 function WeekList({
   weeks,
 }: {
@@ -157,16 +155,25 @@ function WeekList({
 }
 
 /**
- * What a member who is not in this term's bootcamp sees. While the term runs it
- * is the offer, with its weeks listed. Once every posted session is behind us it
- * says so instead of selling a term that is over.
+ * What somebody who has not added this term's bootcamp sees. While the term runs
+ * it lists the weeks, and a member adds it here; anyone else joins the club
+ * first. Once every posted session is behind us it says so instead.
  */
-function NotEnrolled({ term }: { term: string }) {
+function NotEnrolled({
+  term,
+  hasEarlierMaterials,
+}: {
+  term: string;
+  hasEarlierMaterials: boolean;
+}) {
   const memberStatus = useQuery(MemberService.method.checkStatus);
   const posted = useQuery(PublicSiteService.method.bootcampSessions, { term });
-  const isMember = !!memberStatus.data?.isActive;
+  const invalidate = useInvalidateMembership();
+  const add = useMutation(BootcampService.method.setEnrolled, {
+    onSuccess: invalidate,
+  });
 
-  if (posted.isPending) {
+  if (posted.isPending || memberStatus.isPending) {
     return (
       <Skeleton className="h-40 w-full max-w-xl rounded-[var(--radius-md)]" />
     );
@@ -207,21 +214,100 @@ function NotEnrolled({ term }: { term: string }) {
       <h2 className={sectionTitle}>Join the {termLabel(term)} bootcamp</h2>
       <p className={`${body} mt-3 max-w-2xl`}>
         Nine weeks of Python and data science, taught in person, with the
-        notebooks to keep. It runs for one semester, so joining covers this term
-        {isMember
-          ? ""
-          : ` — ${formatCents(BOOTCAMP_ADDON_CENTS)} on top of a membership (${formatCents(MEMBERSHIP_CENTS)} a year or ${formatCents(SEMESTER_MEMBERSHIP_CENTS)} a semester)`}
-        .
+        notebooks to keep. It is free, optional and runs for one semester.
       </p>
 
-      {weeks.length > 0 && <WeekList weeks={weeks} />}
+      {weeks.length > 0 ? (
+        <WeekList weeks={weeks} />
+      ) : (
+        <p className={`${meta} mt-3`}>{bootcampBreakNote(false)}</p>
+      )}
 
-      {isMember ? (
-        <BootcampAddOn term={termLabel(term)} />
+      {memberStatus.data?.isMember ? (
+        <>
+          <button
+            type="button"
+            disabled={add.isPending}
+            onClick={() => add.mutate({ enrolled: true })}
+            className={`${btnPrimary} mt-6 min-h-11`}
+          >
+            {add.isPending ? "Adding…" : "Add the bootcamp"}
+          </button>
+          <p className={fieldHint}>
+            Free. You can remove it later.
+            {hasEarlierMaterials &&
+              " It replaces the earlier semester's materials below, so download what you want to keep first."}
+          </p>
+          {add.error && (
+            <Alert size={14} className="mt-3">
+              {errorText(add.error)}
+            </Alert>
+          )}
+        </>
       ) : (
         <Link href="/club#membership" className={`${btnPrimary} mt-6 min-h-11`}>
-          Become a member
+          Join the club, it is free
         </Link>
+      )}
+    </div>
+  );
+}
+
+// A stable identity, so it runs once as the confirm step appears and keeps
+// keyboard users there.
+const focusOnMount = (button: HTMLButtonElement | null) => button?.focus();
+
+/** Takes this term's bootcamp off, after a confirm step in place of the button. */
+function RemoveBootcamp({ term }: { term: string }) {
+  const [confirming, setConfirming] = useState(false);
+  const invalidate = useInvalidateMembership();
+  const remove = useMutation(BootcampService.method.setEnrolled, {
+    onSuccess: invalidate,
+  });
+
+  if (!confirming) {
+    return (
+      <button
+        type="button"
+        onClick={() => setConfirming(true)}
+        className={panelAction}
+      >
+        Remove bootcamp
+      </button>
+    );
+  }
+
+  return (
+    <div className="w-full max-w-xl">
+      <p className={body}>
+        Remove the {termLabel(term)} bootcamp? Its materials are hidden and your
+        attendance is kept. You can add it again while the term is running.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-3">
+        <button
+          type="button"
+          disabled={remove.isPending}
+          onClick={() => remove.mutate({ enrolled: false })}
+          className={`min-h-11 ${btnDanger}`}
+        >
+          {remove.isPending ? "Removing…" : "Yes, remove it"}
+        </button>
+        <button
+          type="button"
+          ref={focusOnMount}
+          onClick={() => {
+            setConfirming(false);
+            remove.reset();
+          }}
+          className={`min-h-11 ${btnSecondary}`}
+        >
+          Keep it
+        </button>
+      </div>
+      {remove.error && (
+        <Alert size={14} className="mt-3">
+          {errorText(remove.error)}
+        </Alert>
       )}
     </div>
   );
@@ -278,13 +364,16 @@ export default function BootcampPortalPage() {
         </Alert>
       )}
 
-      {/* Enrolled members came for the room and time; everyone else needs the offer. */}
+      {/* Enrolled members came for the room and time; everyone else, the add-on. */}
       {data && (
         <section className={sectionRule}>
           {enrolled ? (
             <MeetingCard progress={data} />
           ) : (
-            <NotEnrolled term={data.term} />
+            <NotEnrolled
+              term={data.term}
+              hasEarlierMaterials={(workshops.data?.items.length ?? 0) > 0}
+            />
           )}
         </section>
       )}
@@ -310,8 +399,9 @@ export default function BootcampPortalPage() {
         </section>
       )}
 
-      <div className="mt-10">
+      <div className="mt-10 flex flex-wrap items-center justify-between gap-4">
         <WorkspaceLink />
+        {data && enrolled && <RemoveBootcamp term={data.term} />}
       </div>
     </main>
   );

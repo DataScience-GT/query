@@ -127,7 +127,7 @@ export default function AdminResumesPage() {
           </div>
           <p className={`${meta} mt-2`}>
             {scope === "members"
-              ? "Paid, unexpired memberships only."
+              ? "Active, unexpired memberships only."
               : "Everyone with a resume on file, membership or not."}
           </p>
         </div>

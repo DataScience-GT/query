@@ -34,9 +34,9 @@ import { FormInput } from "@query/ui/FormInput";
  * calling any of them — the data was collectable in principle and reachable
  * from nowhere. This is the screen that closes that loop.
  *
- * Membership itself is not shown or edited here: a term comes from a payment,
- * and status, renewal and payment live on the Club page. The only things this
- * writes are the profile fields.
+ * Membership itself is not shown or edited here: a term comes from joining, and
+ * status and renewal live on the Club page. The only things this writes are the
+ * profile fields.
  */
 
 export function MembershipTab() {
@@ -177,8 +177,8 @@ export function MembershipTab() {
       <div>
         <h2 className={sectionTitle}>Membership</h2>
         <p className={`${body} mt-2 max-w-xl`}>
-          Your school, links and membership history. Your term, payment and
-          renewal are on the Club page.
+          Your school, links and membership history. Your term and renewal are
+          on the Club page.
         </p>
         <Link href="/club#membership" className={`${textLink} mt-3 min-h-11`}>
           Manage membership

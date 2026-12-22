@@ -15,7 +15,7 @@ import {
 } from "./sign-in-attempt";
 import { isMailLimited } from "./mail-limit";
 import { escapeHtml, renderShell } from "./email-shell";
-import { authService, signInService } from "./backend";
+import { authService } from "./backend";
 
 // The sign-in code in the shared shell (email-shell.ts), so it looks like the
 // rest of the club's mail. The code is one run of text, not a box per digit:
@@ -213,26 +213,15 @@ export const authConfig: NextAuthConfig = {
     },
   },
   events: {
-    // Claim a paid-but-unlinked payment on every sign-in. Linking used to happen
-    // only inside the membership page via a mutation the client fired on mount,
-    // so anyone who paid and never opened that page stayed unlinked forever.
-    // Sign-in is the one place every member passes through and the address here
-    // is provider-verified. Failures are swallowed: a membership that cannot be
-    // granted must never block the sign-in.
     async signIn({ user }) {
-      if (!backendUrl() || !user?.id || !user.email) return;
+      if (!backendUrl() || !user?.email) return;
       // Someone who got in this way owns the address, so guesses at its code
       // by anyone else stop counting against them. Go folds the spelling the
       // way the code route keys its rows.
       try {
         await authService().clearFailures({ email: user.email });
       } catch {
-        // Nothing here may break sign-in either.
-      }
-      try {
-        await signInService().claimPayments({ userId: user.id });
-      } catch {
-        // Swallowed deliberately — see above. Nothing here may break sign-in.
+        // Nothing here may break sign-in.
       }
     },
   },

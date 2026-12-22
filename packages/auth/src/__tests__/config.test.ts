@@ -7,9 +7,7 @@ const state = vi.hoisted(() => ({
   issued: [] as { identifier: string; code: string; clientIp?: string }[],
   discarded: [] as { identifier: string; code: string }[],
   cleared: [] as string[],
-  claimed: [] as string[],
   clearError: null as unknown,
-  claimError: null as unknown,
   // What the next send throws, when a test wants the provider to refuse.
   sendError: null as unknown,
   mail: [] as { subject: string; text: string; html: string }[],
@@ -34,12 +32,6 @@ vi.mock("../backend", () => ({
     clearFailures: async ({ email }: { email: string }) => {
       if (state.clearError) throw state.clearError;
       state.cleared.push(email);
-    },
-  }),
-  signInService: () => ({
-    claimPayments: async ({ userId }: { userId: string }) => {
-      if (state.claimError) throw state.claimError;
-      state.claimed.push(userId);
     },
   }),
 }));
@@ -227,9 +219,7 @@ describe("email code send when the mail account refuses", () => {
 describe("a successful sign-in", () => {
   beforeEach(() => {
     state.cleared = [];
-    state.claimed = [];
     state.clearError = null;
-    state.claimError = null;
   });
 
   it("lifts the address's lock on code guesses, whichever way it signed in", async () => {
@@ -244,20 +234,8 @@ describe("a successful sign-in", () => {
     expect(state.cleared).toEqual([" Mixed.Case@X.test ", " Mixed.Case@X.test "]);
   });
 
-  it("claims a paid payment for the user", async () => {
-    await onSignIn({ user: { id: "u1", email: "m@x.test" }, account: {} });
-
-    expect(state.claimed).toEqual(["u1"]);
-  });
-
-  it("never lets either step break the sign-in, or stop the other", async () => {
+  it("never lets a failure break the sign-in", async () => {
     state.clearError = new Error("down");
-    await expect(
-      onSignIn({ user: { id: "u1", email: "m@x.test" }, account: {} }),
-    ).resolves.toBeUndefined();
-    expect(state.claimed).toEqual(["u1"]);
-
-    state.claimError = new Error("down");
     await expect(
       onSignIn({ user: { id: "u1", email: "m@x.test" }, account: {} }),
     ).resolves.toBeUndefined();
@@ -267,7 +245,6 @@ describe("a successful sign-in", () => {
     await onSignIn({ user: { id: "u1", email: undefined }, account: {} });
 
     expect(state.cleared).toEqual([]);
-    expect(state.claimed).toEqual([]);
   });
 });
 
@@ -276,7 +253,6 @@ describe("Discord sign-in", () => {
 
   beforeEach(() => {
     state.cleared = [];
-    state.claimed = [];
   });
 
   it("accepts a profile whose email Discord has verified", async () => {
@@ -327,6 +303,5 @@ describe("Discord sign-in", () => {
     }
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(state.cleared).toEqual([]);
-    expect(state.claimed).toEqual([]);
   });
 });

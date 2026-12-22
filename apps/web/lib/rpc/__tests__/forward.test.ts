@@ -204,32 +204,26 @@ describe("forward", () => {
     await forward(
       request({
         headers: {
-          "stripe-signature": "t=1,v1=abc",
+          authorization: "Bearer abc",
           "x-anything": "1",
           "user-agent": "curl",
         },
       }),
-      "/webhooks/stripe",
-      { headers: ["content-type", "stripe-signature"] },
+      "/metrics",
+      { headers: ["content-type", "authorization"] },
     );
 
     const headers = sent[0]?.init.headers;
-    expect(headers?.get("stripe-signature")).toBe("t=1,v1=abc");
+    expect(headers?.get("authorization")).toBe("Bearer abc");
     expect(headers?.get("content-type")).toBe("application/json");
     expect(headers?.get("x-anything")).toBeNull();
     expect(headers?.get("user-agent")).toBeNull();
   });
 
-  it("keeps the raw body and the method, so a signature over the body still holds", async () => {
+  it("keeps the raw body and the method", async () => {
     const raw = '{ "id" : "evt_1",\n  "name": "Zoë   ✓"  }';
 
-    await forward(
-      request({ body: raw, headers: { "stripe-signature": "t=1,v1=abc" } }),
-      "/webhooks/stripe",
-      {
-        headers: ["content-type", "stripe-signature"],
-      },
-    );
+    await forward(request({ body: raw }), "/csp-report");
 
     expect(sent[0]?.init.method).toBe("POST");
     expect(await sentBody(sent[0])).toBe(raw);

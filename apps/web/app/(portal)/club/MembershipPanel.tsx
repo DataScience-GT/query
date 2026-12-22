@@ -2,16 +2,18 @@
 
 import type { MembershipState } from "@/components/portal/MembershipStatus";
 import { useState } from "react";
-import LinkStripeAccount, {
-  formatPlanPrice,
-} from "@/components/portal/LinkStripeAccount";
-import { MembershipStatus } from "@/components/portal/MembershipStatus";
-import { Panel, panelAction } from "@/components/portal/page/Panel";
-import { MEMBERSHIP_CENTS, SEMESTER_MEMBERSHIP_CENTS } from "@/lib/pricing";
+import {
+  daysLeftLabel,
+  MembershipStatus,
+} from "@/components/portal/MembershipStatus";
+import { Panel } from "@/components/portal/page/Panel";
+import { errorText } from "@/lib/rpc/errors";
+import { useInvalidateMembership } from "@/lib/use-invalidate-membership";
+import { useMutation } from "@connectrpc/connect-query";
 
-import { body, btnSecondary, meta } from "@query/ui/classes";
-
-const PAY_BLOCK_ID = "membership-pay";
+import { MemberService } from "@query/contract/gen/query/v1/member_pb";
+import { Alert } from "@query/ui/Alert";
+import { body, btnPrimary, btnSecondary, meta } from "@query/ui/classes";
 
 /**
  * A link from another page (/club#membership) scrolls here when the page
@@ -24,114 +26,96 @@ function scrollIfTargeted(marker: HTMLElement | null) {
     marker.closest("section")?.scrollIntoView();
   }
 }
-const payBlock = "mt-5 max-w-md border-t border-[var(--border-subtle)] pt-5";
+
+/** Joins or renews for free, with the optional bootcamp beside the button. */
+function JoinForm({
+  action,
+  buttonClass,
+  offerBootcamp,
+}: {
+  action: string;
+  buttonClass: string;
+  offerBootcamp: boolean;
+}) {
+  const [bootcamp, setBootcamp] = useState(false);
+  const invalidate = useInvalidateMembership();
+  const join = useMutation(MemberService.method.join, {
+    onSuccess: invalidate,
+  });
+
+  return (
+    <>
+      {offerBootcamp && (
+        <label className="mt-3 flex min-h-11 cursor-pointer items-start gap-3">
+          <input
+            type="checkbox"
+            checked={bootcamp}
+            onChange={(e) => setBootcamp(e.target.checked)}
+            className="mt-1 h-4 w-4 flex-shrink-0 accent-[var(--accent)]"
+          />
+          <span className={body}>
+            <span className="font-semibold text-[var(--text-primary)]">
+              Add this semester&apos;s bootcamp
+            </span>
+            <span className={`block ${meta}`}>
+              Free and optional. You can change it later.
+            </span>
+          </span>
+        </label>
+      )}
+      <button
+        type="button"
+        onClick={() => join.mutate({ bootcamp })}
+        disabled={join.isPending}
+        className={`mt-3 w-full sm:w-auto ${buttonClass}`}
+      >
+        {join.isPending ? "Saving…" : action}
+      </button>
+      {join.error && (
+        <Alert size={14} className="mt-3">
+          {errorText(join.error)}
+        </Alert>
+      )}
+    </>
+  );
+}
 
 /**
- * Membership, anchored at /club#membership.
- *
- * A member sees their status and a "Renew" link that opens the payment block.
- * Everyone else sees why to join and what it costs: two short lines and a
- * "Become a member" button, so the plan picker and Pay do not push the rest of
- * the page down. The button (or a /club#membership link) opens the picker in
- * place, at every width, so the page has one teal button until somebody
- * chooses to pay. The picker stays mounted while folded, so a
- * payment made through Stripe but not yet linked still reconciles on load.
- *
- * `joinOpen` is held by the page because other links on it open this block too;
- * it also opens a member's renew block, as a /club#membership link means "pay".
+ * Membership, anchored at /club#membership. It is free: somebody who is not a
+ * member joins with one button, and a member sees their status until the last
+ * 30 days, when they can renew. `bootcampAdded` hides the bootcamp checkbox
+ * from somebody who already has this semester's.
  */
 export function MembershipPanel({
   state,
-  joinOpen,
-  onJoinOpenChange,
+  bootcampAdded,
 }: {
   state: MembershipState;
-  joinOpen: boolean;
-  onJoinOpenChange: (open: boolean) => void;
+  bootcampAdded: boolean;
 }) {
-  // A member's payment block stays folded, so "Show my pass" is the only
-  // teal button on load, even in the last 30 days (the status line says how
-  // many are left and "Renew" is one tap). It opens for a "Renew" link
-  // (/club#membership); their own choice wins after that.
-  const [renewChoice, setRenewChoice] = useState<boolean | null>(null);
-  const renewing = renewChoice ?? joinOpen;
-
-  if (!state.isMember) {
-    return (
-      <Panel
-        id="membership"
-        title="Membership"
-        action={
-          joinOpen ? (
-            <button
-              type="button"
-              onClick={() => onJoinOpenChange(false)}
-              aria-expanded
-              aria-controls={PAY_BLOCK_ID}
-              className={panelAction}
-            >
-              Close
-            </button>
-          ) : undefined
-        }
-      >
-        <span ref={scrollIfTargeted} hidden />
-        <MembershipStatus state={state} />
-        {!state.hasLapsed && (
-          <p className={`${body} mt-3 max-w-xl`}>
-            Members join club projects, subteams and the bootcamp. Check-in is
-            open to everyone.
-          </p>
-        )}
-
-        {!joinOpen && (
-          <div className="mt-4">
-            <p className={meta}>
-              {formatPlanPrice(SEMESTER_MEMBERSHIP_CENTS)} per term ·{" "}
-              {formatPlanPrice(MEMBERSHIP_CENTS)} per year
-            </p>
-            <button
-              type="button"
-              onClick={() => onJoinOpenChange(true)}
-              aria-expanded={false}
-              aria-controls={PAY_BLOCK_ID}
-              className={`mt-3 w-full sm:w-auto ${btnSecondary}`}
-            >
-              Become a member
-            </button>
-          </div>
-        )}
-
-        <div
-          id={PAY_BLOCK_ID}
-          className={`${payBlock} ${joinOpen ? "" : "hidden"}`}
-        >
-          <LinkStripeAccount />
-        </div>
-      </Panel>
-    );
-  }
+  const { isMember, hasLapsed } = state;
+  const neverJoined = !isMember && !hasLapsed;
 
   return (
     <Panel id="membership" title="Membership">
       <span ref={scrollIfTargeted} hidden />
-      <MembershipStatus
-        state={state}
-        action={
-          <button
-            type="button"
-            onClick={() => setRenewChoice(!renewing)}
-            aria-expanded={renewing}
-            className={panelAction}
-          >
-            {renewing ? "Close" : "Renew"}
-          </button>
-        }
-      />
-      {renewing && (
-        <div className={payBlock}>
-          <LinkStripeAccount />
-        </div>
+      <MembershipStatus state={state} />
+      {neverJoined && (
+        <>
+          <p className={`${body} mt-3 max-w-xl`}>
+            Members join club projects, subteams and the bootcamp. Check-in is
+            open to everyone.
+          </p>
+          <p className={`${meta} mt-4`}>Free for everyone</p>
+        </>
+      )}
+      {(!isMember || daysLeftLabel(state)) && (
+        <JoinForm
+          action={neverJoined ? "Join the club" : "Renew for free"}
+          // A member's "Show my pass" stays the page's teal button.
+          buttonClass={isMember ? btnSecondary : btnPrimary}
+          offerBootcamp={!bootcampAdded}
+        />
       )}
     </Panel>
   );

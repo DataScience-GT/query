@@ -11,7 +11,7 @@ web
 Three groups, weighted equally:
 
 - **Hackathon participants.** Students, many from other schools, applying to and attending Hacklytics, DS@GT's 36-hour data science hackathon in Atlanta. Jobs: apply, form or join a team, get accepted, check in at the door, follow the schedule and announcements, submit a project, see results. Many are first-time users on a phone.
-- **Club members.** Georgia Tech students in Data Science at Georgia Tech (DS@GT). Jobs: pay dues, check in at club meetings and workshops, follow the bootcamp, apply to club projects and subteams, keep a resume in the resume book.
+- **Club members.** Georgia Tech students in Data Science at Georgia Tech (DS@GT). Jobs: join for free, check in at club meetings and workshops, add and follow the bootcamp, apply to club projects and subteams, keep a resume in the resume book.
 - **Staff.** Club officers and hackathon organisers (admins), judges and volunteers. Jobs: run club events and attendance, approve members, project leaders and subteam applicants, run a hackathon edition (registrations, check-in desk, announcements, store, points), and run judging (rooms, schedules, scoring, results).
 
 ## Product Purpose
