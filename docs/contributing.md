@@ -13,10 +13,9 @@ Code owners: `.github/CODEOWNERS` assigns `*` to `@aamoghS`.
 
 1. Branch from `dev` unless you are fixing production.
 2. Keep club and hackathon concerns separate. Do not add `hackathon_id` to club tables.
-3. Put shared rules in the package that every caller can import. Membership grant/link logic belongs in `apps/api/internal/membership`, not copied into the auth, Stripe and sign-in handlers.
+3. Put shared rules in the package that every caller can import. Membership rules belong in `apps/api/internal/membership`, not copied into each handler.
 4. Every RPC method sets its `access` option in the proto (`ACCESS_ADMIN`, `ACCESS_SCANNER`, `ACCESS_PROJECT_LEADER`, `ACCESS_SUPER_ADMIN`, ...), and the server refuses to start with a method that has none. Do not give a role-gated method `ACCESS_SIGNED_IN`.
 5. Dangerous HTML in RPC input is **rejected**, not stripped. See [Security](./operations/security.md).
-6. Prices live in `apps/api/internal/membership/pricing.go`. Do not hard-code dollar amounts in UI or Stripe calls.
 
 ## Scripts
 

@@ -6,7 +6,7 @@ Root script:
 pnpm test
 ```
 
-That is `query-guard-local && vitest run`: every `*.test.ts` and `*.test.tsx` file in the repo (kept in a `__tests__/` folder beside the code they test), from the root `vitest.config.ts`. It first runs `tooling/scripts/src/guard-local.ts`, which refuses a non-local `DATABASE_URL` or a Stripe live key. The TypeScript suites need no database, because mainweb never connects to one. The Go suites, below, do.
+That is `query-guard-local && vitest run`: every `*.test.ts` and `*.test.tsx` file in the repo (kept in a `__tests__/` folder beside the code they test), from the root `vitest.config.ts`. It first runs `tooling/scripts/src/guard-local.ts`, which refuses a non-local `DATABASE_URL`. The TypeScript suites need no database, because mainweb never connects to one. The Go suites, below, do.
 
 Files run in parallel in two groups, set up in the root `vitest.config.ts`. A file that calls `vi.mock`, `vi.doMock`, `vi.stubEnv` or `vi.stubGlobal`, or assigns to `process.env`, gets a fresh worker, because that state would leak into the next file. Every other file shares workers, so it does not reload the app. The grouping is read from the source, so a new test needs no config. Tests inside one file still run one at a time: they share their file's mocks.
 
@@ -29,16 +29,16 @@ TEST_DATABASE_URL=$(pgboxdb url query_local) go test ./...
 | Input scrub, security events | `internal/guard/*_test.go` |
 | Rate limits, flood guard | `internal/ratelimit/ratelimit_test.go` |
 | Check-in rules and rule-break flags | `internal/points/attendance_test.go`, `internal/checkin/*_test.go` |
-| Membership grant, pricing, current edition | `internal/membership/*_test.go` |
+| Membership rules, current edition | `internal/membership/*_test.go` |
 | Judging, scheduling, scoring | `internal/judging/**/*_test.go` (golden files in `testdata/`) |
-| HTTP routes: webhooks, cron, forms, resume, bootcamp files, metrics | `cmd/server/routes_*_test.go` |
+| HTTP routes: cron, forms, resume, bootcamp files, metrics | `cmd/server/routes_*_test.go` |
 | Migrations | `internal/migrate/migrate_test.go`, `internal/testdb/testdb_test.go` |
 
 Some suites count database round trips (`testdb.CountQueries`) to pin a batched read. Those counts depend on timing, so they can flake on a busy machine: rerun one alone before assuming a regression.
 
 ## Mainweb
 
-`apps/web/lib/__tests__/` and the `__tests__/` folders beside the route handlers under `app/` — phone formatting, hackathon slugs, `safe-callback`, pricing labels, the next-step and nav helpers, and the routes that only forward to Go (`bootcamp-routes.test.ts`, `discord-route.test.ts`, `nextauth-route.test.ts`: what the request carries and where it goes). The rules behind those routes (who may upload, the ZIP checks, the bucket) are Go's and are tested in `apps/api`. The root script globs all of them.
+`apps/web/lib/__tests__/` and the `__tests__/` folders beside the route handlers under `app/` — phone formatting, hackathon slugs, `safe-callback`, the next-step and nav helpers, and the routes that only forward to Go (`bootcamp-routes.test.ts`, `discord-route.test.ts`, `nextauth-route.test.ts`: what the request carries and where it goes). The rules behind those routes (who may upload, the ZIP checks, the bucket) are Go's and are tested in `apps/api`. The root script globs all of them.
 
 ## Hacklytics
 

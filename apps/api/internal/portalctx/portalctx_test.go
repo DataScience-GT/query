@@ -35,7 +35,7 @@ func TestMemberIsEmptyWhenThereIsNoRow(t *testing.T) {
 	}
 }
 
-// A row that outlived the year it paid for is not a membership: reporting it as
+// A row that outlived its year is not a membership: reporting it as
 // one is what greeted a lapsed member as active and hid the only renew button
 // behind the same flag.
 func TestMemberMarksAnExpiredMembershipLapsedNotCurrent(t *testing.T) {
@@ -289,7 +289,7 @@ func TestGetCachesTheResult(t *testing.T) {
 		t.Errorf("queries after the first call %d, after the second %d", afterFirst, db.n.Load())
 	}
 
-	// A membership change evicts it, so a member who just paid is not told to pay.
+	// A membership change evicts it, so a member who just joined is not told to join.
 	ClearMembershipCaches(c, "u1")
 	if _, err := Get(t.Context(), c, q, "u1"); err != nil || db.n.Load() == afterFirst {
 		t.Errorf("queries after the clear %d, err %v", db.n.Load(), err)

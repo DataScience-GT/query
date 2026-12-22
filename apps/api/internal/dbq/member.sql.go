@@ -19,8 +19,8 @@ type MemberAdminEndParams struct {
 	ID string
 }
 
-// Ends a membership at the given instant and keeps the row. The bootcamp add-on
-// went with the payment, so it goes too.
+// Ends a membership at the given instant and keeps the row. The bootcamp goes
+// with it.
 func (q *Queries) MemberAdminEnd(ctx context.Context, arg MemberAdminEndParams) error {
 	_, err := q.db.Exec(ctx, memberAdminEnd, arg.At, arg.ID)
 	return err
@@ -189,7 +189,8 @@ SELECT m.id, m.first_name, m.last_name, m.school, m.major, m.skills, m.interests
        u.id AS user_id, u.name AS user_name, u.image AS user_image
 FROM member m
 JOIN "user" u ON u.id = m.user_id
-WHERE m.is_active AND ($1::text IS NULL OR m.member_type = $1)
+WHERE m.is_active AND m.membership_end_date > now()
+  AND ($1::text IS NULL OR m.member_type = $1)
 ORDER BY m.joined_at, m.id
 LIMIT $3 OFFSET $2
 `
@@ -384,7 +385,7 @@ type MemberProfileInsertParams struct {
 	MembershipStartDate time.Time
 }
 
-// A profile, not a membership: no term, and not active. Only a payment, or staff
+// A profile, not a membership: no term, and not active. Only joining, or staff
 // granting one, gives it a term.
 func (q *Queries) MemberProfileInsert(ctx context.Context, arg MemberProfileInsertParams) (Member, error) {
 	row := q.db.QueryRow(ctx, memberProfileInsert,

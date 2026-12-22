@@ -38,7 +38,7 @@ message ResumeServiceFile {
 }
 
 message ResumeServiceAdminListRequest {
-  // members is a paid, unexpired membership; all is everyone who uploaded. Left
+  // members is an active, unexpired membership; all is everyone who uploaded. Left
   // out, members.
   optional string scope = 1 [(buf.validate.field).string = {
     in: [
@@ -89,7 +89,7 @@ message ResumeServiceRow {
   string file_name = 12;
   int32 size_bytes = 13;
   google.protobuf.Timestamp uploaded_at = 14;
-  // Paid and unexpired, the same rule as member check_status.
+  // Active and unexpired, the same rule as member check_status.
   bool is_current_member = 15;
   // First and last name when the member row has both, else the account's name or
   // email.

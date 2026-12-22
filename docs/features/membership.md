@@ -1,8 +1,8 @@
 # Accounts, profiles and membership
 
-Every person who signs in gets an account. Members are the subset who paid dues and still have time left on them. Signed-in users manage their profile in Settings. Staff grant or revoke memberships by hand when someone pays another way. The portal reads one cached payload, the portal context, to decide what each person sees.
+Every person who signs in gets an account. Members are the subset who joined the club and still have time left on their membership. Membership is free: a signed-in person joins with one click, and the bootcamp is a free optional add-on. Signed-in users manage their profile in Settings, and staff can grant or revoke a membership by hand. The portal reads one cached payload, the portal context, to decide what each person sees.
 
-Sign-in itself (Google, Discord, email code, sessions) is in [`@query/auth`](../packages/auth.md). Paying for dues is in [Payments](./payments.md). Tables are in the goose migrations in `apps/api/db/migrations` (`00001_baseline.sql`).
+Sign-in itself (Google, Discord, email code, sessions) is in [`@query/auth`](../packages/auth.md). Tables are in the goose migrations in `apps/api/db/migrations` (`00001_baseline.sql`).
 
 ## Three separate things
 
@@ -10,52 +10,54 @@ Sign-in itself (Google, Discord, email code, sessions) is in [`@query/auth`](../
 | --- | --- | --- | --- |
 | Account | `user`, `account`, `session` | Sign-in | You can use the portal and the hackathon side |
 | Profile | `user_profile` (bio, website, location, `gt_email`) | `UserService.UpdateProfile` | Optional extras, nothing is gated on them |
-| Membership | `member`, `membership_history` | A completed payment, or staff | Club benefits |
+| Membership | `member`, `membership_history` | `MemberService.Join`, or staff | Club benefits |
 
-`MemberService.Register` writes a member row with `isActive: false` and no end date. It is a profile, not a membership. Only `membership.CreateOrUpdateMembership` (called after a payment) or a staff grant sets a term. A free `renew` method once let any signed-in user extend themselves, so there is none.
+`MemberService.Register` writes a member row with `isActive: false` and no end date. It is a profile, not a membership. Only `MemberService.Join` or a staff grant sets a term.
 
-A person is a member when `isActive` is true and `membershipEndDate` is in the future. At least five places compute this and must agree: `portalctx.Fetch` (`apps/api/internal/portalctx/portalctx.go`), `MemberService.CheckStatus`, `MemberService.AdminSearch`, `ClubEventService.ScanMemberPass` and `ClubEventService.AttendanceMetrics`. A row whose date has passed is `hasLapsed`. A row switched off with a future date is a staff action, not a lapse.
+A person is a member when `isActive` is true and `membershipEndDate` is in the future. At least five places compute this and must agree: `portalctx.Fetch` (`apps/api/internal/portalctx/portalctx.go`), `MemberService.CheckStatus`, `MemberService.AdminSearch`, `ClubEventService.ScanMemberPass` and `ClubEventService.AttendanceMetrics`. A row whose date has passed is `hasLapsed`. A row switched off by staff is not a lapse.
 
 Hackathon participation does not need membership. See [Hackathons](./hackathons.md).
 
-## Joining and paying
+## Joining
 
 ```mermaid
 flowchart TD
-  A["Sign in: Google, Discord or email code"] --> B["MemberService.Register writes a profile<br/>isActive false, no end date"]
-  B --> C["StripeService.CreatePaymentIntent<br/>price decided on the server"]
-  C --> D["Stripe Payment Element in the browser"]
-  D --> E["StripeService.ConfirmMembershipAfterPayment"]
-  D --> F["Stripe webhook payment_intent.succeeded"]
-  E --> G["stripe_payment row<br/>unique on session id"]
-  F --> G
-  G --> H["CreateOrUpdateMembership<br/>sets end date, history row"]
-  H --> I["ClearMembershipCaches<br/>portal context refreshes"]
-  J["Browser closed before confirm"] --> K["StripeService.ReconcileMyPayments<br/>searches Stripe by user id"]
-  K --> G
-  L["Paid as a guest or with another email"] --> M["SignInService.ClaimPayments,<br/>StripeService.AttemptAutoLink<br/>or LinkAccount"]
-  M --> H
+  A["Sign in: Google, Discord or email code"] --> B["MemberService.Join<br/>one click, bootcamp optional"]
+  B --> C{"Member row"}
+  C -->|"none"| D["Insert the row, a year from today<br/>history: joined"]
+  C -->|"profile only"| E["Switch it on, a year from today<br/>history: joined"]
+  C -->|"lapsed"| F["A year from today<br/>history: renewed"]
+  C -->|"running, 30 days or less left"| G["A year from the current end<br/>history: renewed"]
+  C -->|"running, more than 30 days left"| H["Term unchanged<br/>returns the end date held"]
+  C -->|"ended by staff"| I["permission_denied"]
 ```
 
-The confirm call and the webhook race on purpose. Both write the same synthetic session id (`pi_<intent id>`), so the unique index lets one win and the other do nothing. `PaymentGrantClaim` then inserts one `payment_grant` row per payment (`00003_payment_grant.sql`) and does nothing on conflict, so only one of those paths extends the term. Payments granted before that table existed have no row; reconcile still refuses a second grant of those through the `membership_history` check. Details of each path are in [Payments](./payments.md).
-
-### What a payment grants
-
-`membership.CreateOrUpdateMembership` in `apps/api/internal/membership/grant.go` is the one place a payment sets a term; staff grant/revoke (`MemberService.AdminGrant`, `MemberService.AdminRevoke`) are the only other writers. The sign-in claim (`SignInService.ClaimPayments`, through `LinkPaidPaymentByVerifiedEmail`), the email-code sign-in (`apps/api/internal/rpc/authjs/code.go`), `StripeService` and the Stripe webhook all reach it.
-
-| Rule | Behaviour |
+| State of the member row | What `Join` does |
 | --- | --- |
-| Annual plan | End date is one year after the term start |
-| Semester plan | End date is the end of the current semester (31 May or 31 Dec, 23:59:59.999 Eastern) |
-| Renewing early | The new term starts where the old one ends, so no time is lost |
-| Renewing after a lapse | The term starts today, with no credit for the gap |
-| `AddOnOnly` ($10 bootcamp) | Stamps `bootcampMember` and `bootcampTerm` only. No new term, no history row. A no-op when there is no member row |
-| No member row | Inserts the row with `memberType: "new"` and a `joined` history row |
-| Any existing row, including a profile-only one from `MemberService.Register` | Sets `memberType: "continuous"`, adds 1 to `renewalCount`, adds a `renewed` history row |
+| No row | Inserts one with `memberType: "new"`, the names split from the account name by `membership.SplitName`, and a `joined` history row |
+| Profile only (`isActive` false, no end date) | Switches it on. This is a first membership: `joined`, `memberType: "new"`, `renewalCount` unchanged |
+| Lapsed | The new term starts today, with no credit for the gap. `renewed` history row, `memberType: "continuous"`, `renewalCount` up by one |
+| Running, 30 days or less left | Adds a year to the current end date, so no time is lost. `renewed` history row, `memberType: "continuous"`, `renewalCount` up by one |
+| Running, more than 30 days left | Leaves the term alone and returns the end date already held, so a double click cannot stack years |
+| Ended by staff (`isActive` false with an end date) | Refused with `permission_denied` "An officer ended this membership. Contact an officer to rejoin." |
+
+The rules are `membership.Join` in `apps/api/internal/membership/grant.go`. It is one transaction with the member row locked, and two first joins at once still produce one row and one history row. A successful call clears the membership caches.
+
+Staff grant and revoke (`MemberService.AdminGrant`, `MemberService.AdminRevoke`) are the other writers of a term. A revoke, or a grant of negative months that leaves no time, switches the row off, so `Join` refuses it until staff grant months again.
 
 A membership is keyed on the person, not on a hackathon edition. An older design tied it to an edition and every member read as lapsed the day a new edition opened. `membership_history` is the only record of which years someone was a member, because renewals overwrite `membershipEndDate`.
 
-Bootcamp access is per semester. `membership.CurrentTerm` (`apps/api/internal/membership/terms.go`) returns `YYYY-spring` for January to May and `YYYY-fall` for June to December, in Eastern time. Bootcamp check-in compares `bootcampTerm` against the session's own term (`event.BootcampTerm`, else `CurrentTerm`, in `ClubEventService.CheckIn`), not the current term. See [Bootcamp materials](../bootcamp-materials.md).
+## The bootcamp add-on
+
+The bootcamp is free and optional, one semester at a time. A member adds it from `/club/bootcamp`, or with their first join.
+
+- `BootcampService.SetEnrolled(true)` needs an active membership, else `permission_denied` "Join the club first. It is free." It sets `member.bootcamp_member` and stamps `member.bootcamp_term` with the current term.
+- `BootcampService.SetEnrolled(false)` takes off this semester's enrollment: it clears both columns when `bootcamp_term` is the current term, and otherwise changes nothing, so an earlier semester's material stays.
+- `MemberService.Join` with `bootcamp: true` adds it in the same transaction, including when the term is left unchanged. `bootcamp: false` never removes it.
+- Both directions are safe to repeat, lock the member row and clear the membership and bootcamp caches.
+- A staff revoke, or a grant that leaves no time, clears it.
+
+`membership.CurrentTerm` (`apps/api/internal/membership/terms.go`) returns `YYYY-spring` for January to May and `YYYY-fall` for June to December, in Eastern time. Bootcamp check-in compares `bootcampTerm` against the session's own term (`event.BootcampTerm`, else `CurrentTerm`, in `ClubEventService.CheckIn`), not the current term. What the enrollment opens is in [Bootcamp materials](../bootcamp-materials.md).
 
 ## Portal context
 
@@ -70,7 +72,7 @@ Bootcamp access is per semester. `membership.CurrentTerm` (`apps/api/internal/me
 | `isProjectLeader` | Active `project_leader` row, or staff |
 | `member` | `isMember`, `isActive`, `hasLapsed`, `expiresAt`, `daysRemaining`, `memberType`, `renewalCount` |
 
-It is cached 300 seconds per user under `portalctx.Key` (`user:<id>:portal`). Every method that changes membership, a staff role or a leader appointment evicts it: the membership writers (`MemberService`, `StripeService`, the Stripe webhook) call `portalctx.ClearMembershipCaches`, and `AdminService`, `JudgeService` and `InitiativeService` delete `portalctx.Key(userID)` themselves. The sign-in hook reaches Go through `SignInService.ClaimPayments`, which calls `ClearMembershipCaches` itself after it links a payment.
+It is cached 300 seconds per user under `portalctx.Key` (`user:<id>:portal`). Every method that changes membership, a staff role or a leader appointment evicts it: the membership writers call `portalctx.ClearMembershipCaches`, and `AdminService`, `JudgeService` and `InitiativeService` delete `portalctx.Key(userID)` themselves.
 
 `portalctx.ResolveHackathonID` (same file) picks the default hackathon when none is named: the edition running now (status not draft or announced, start <= now <= end), else the newest by start date whose status is not draft or announced, cached 60 seconds.
 
@@ -95,16 +97,17 @@ Text limits: name 100, bio 500, website 500, location 200.
 | --- | --- | --- |
 | `Me` | signed in | Own member row or `null`. Cached 60s, negatives included |
 | `Register` | signed in | Creates the profile row. `invalid_argument` if one exists. Names allow letters from any script, spaces, hyphens, apostrophes. Graduation year 2024 to 2035. Up to 20 skills and 20 interests, 50 chars each |
+| `Join` | signed in | See [Joining](#joining). Takes `bootcamp`, returns `membership_end_date` |
 | `Update` | signed in | Phone, school, major and the URLs clear with an empty string and graduation year with `clear_graduation_year`; names, skills and interests are optional only |
 | `CheckStatus` | signed in | The status object, cached 30s |
 | `History` | signed in | Own last 50 `membership_history` rows. Cached 60s |
 | `MyPass` | signed in | `passCode`, the UUID in the member's QR |
 | `RotatePass` | signed in | New `passCode` via `gen_random_uuid()`. Kills a shared or photographed pass |
-| `List`, `GetById` | admin | `List` is the active members directory (filters `isActive`), cached 60s per page, max 100 per page. `GetById` returns any member row, active or not. Both omit phone numbers |
+| `List`, `GetById` | admin | `List` is the active members directory (`isActive` and `membershipEndDate` in the future), cached 60s per page, max 100 per page. `GetById` returns any member row, active or not. Both omit phone numbers |
 | `AdminSearch` | admin | By email or name, up to 50 results. Refuses bug testers, since a hit confirms an account exists |
 | `AdminHistory` | admin | Up to 100 history rows for one user |
 | `AdminGrant` | admin | `months` from -24 to 24 (not 0) and a required `note`. Adds to whatever term is left. In one transaction under a row lock. Audit severity `critical` |
-| `AdminRevoke` | admin | Sets `isActive` false and the end date to now. The row and history stay. Audit severity `critical` |
+| `AdminRevoke` | admin | Sets `isActive` false and the end date to now, and takes off the bootcamp. The row and history stay. Audit severity `critical` |
 
 "admin" means `ACCESS_ADMIN`: full staff, plus read-only bug testers on reads (methods marked `NO_SIDE_EFFECTS`). Volunteers are rejected. `AdminGrant` on a user with no member row creates one (`firstName` and `lastName` are split from the account name by `membership.SplitName`) and refuses a negative `months` there.
 
@@ -113,9 +116,10 @@ Text limits: name 100, bio 500, website 500, location 200.
 | Route | What |
 | --- | --- |
 | `/login` | Sign-in. One page for everyone, whatever `callbackUrl` says. Hides the Discord button when that provider is not registered |
-| `/dashboard` | Home: a hackathon panel and a club panel, never mixed. Membership state links to `/club#membership`; no payment here |
-| `/settings` | Tabs: profile (name, photo, bio, resume), membership, appearance, account. `MembershipTab` reads `MemberService` `Me`, `CheckStatus` and `History` and calls `Register` and `Update` |
-| `/club` | The club page for everyone signed in: up next, check in (member pass for members, event QR scan for all), membership at `#membership` (status, or the folded pay or link block, `LinkStripeAccount`, which calls `StripeService.AttemptAutoLink`), your club, upcoming events, recent check-ins. `/checkin` redirects here and keeps `?code=` |
+| `/dashboard` | Home: a hackathon panel and a club panel, never mixed. Membership state links to `/club#membership` |
+| `/settings` | Tabs: profile (name, photo, bio, resume), membership, appearance, account. `?tab=membership` opens the membership tab. `MembershipTab` reads `MemberService` `Me` and `History` and calls `Register` and `Update`, which also sets the member's first and last name |
+| `/club` | The club page for everyone signed in: up next, check in (member pass for members, event QR scan for all), membership at `#membership` (status, plus the free join, or renewal in the last 30 days), your club, upcoming events, recent check-ins. `/checkin` redirects here and keeps `?code=` |
+| `/club/bootcamp` | Add or remove this semester's bootcamp, then weeks, attendance and materials |
 | `/admin/members` | Staff search, history, grant and revoke (`app/(portal)/admin/members/page.tsx`) |
 
 Resume upload and the resume book are in [Resume book](../resume-book.md).
@@ -123,17 +127,22 @@ Resume upload and the resume book are in [Resume book](../resume-book.md).
 ## Limits and edge cases
 
 - A lapsed member keeps the member row and history. They see a renew prompt, not a join prompt.
-- Months removed by `AdminGrant` can leave the term in the past. The row then reads as lapsed.
-- A member with a year left who buys the bootcamp pays $10 and gets no extension. The server decides this from their own row, never from a client flag.
+- Months removed by `AdminGrant` can leave the term in the past. The row is then switched off.
 - A person can have one `member` row (`unique_member_per_user`).
 - Staff reads of the member table drop `phoneNumber`.
+- Officers who want someone out use "End membership". Shortening a term to a few days instead lets the person renew.
+- Ending a membership is per account.
+
+## Historical tables
+
+`stripe_payment`, `payment_grant` and `user_account_link` are in the database with their rows. No code reads or writes them. They are the record of money the club has taken, so no migration drops them.
 
 ## Code and tests
 
 | What | Where |
 | --- | --- |
-| Protos and handlers | `packages/contract/proto/query/v1/user.proto` and `member.proto`; `apps/api/internal/rpc/user/` and `apps/api/internal/rpc/member/` |
+| Protos and handlers | `packages/contract/proto/query/v1/user.proto`, `member.proto` and `bootcamp.proto`; `apps/api/internal/rpc/user/`, `member/` and `bootcamp/` |
 | Portal context | `apps/api/internal/portalctx/portalctx.go`, query `PortalContextRows` in `apps/api/db/queries/user.sql` |
 | Membership rules | `apps/api/internal/membership/` (`grant.go`, `terms.go`, `hackathon.go`), queries in `apps/api/db/queries/membership.sql` and `member.sql` |
 | Schema | `apps/api/db/migrations/00001_baseline.sql` (`user`, `member`, `membership_history` and the rest) |
-| Tests | Go tests next to the code under `apps/api/internal/`: `portalctx/portalctx_test.go`, `rpc/user/portal_test.go`, `membership/` (`grant_test.go`, `terms_test.go`, `link_test.go`), `rpc/member/` (`status_test.go`, `admin_test.go`, `profile_test.go`, `pass_test.go`, `directory_test.go`), `rpc/stripe/` (`webhook_test.go`, `reconcile_test.go`, `linking_test.go`, `race_test.go`) |
+| Tests | Go tests next to the code under `apps/api/internal/`: `portalctx/portalctx_test.go`, `rpc/user/portal_test.go`, `membership/`, `rpc/member/`, `rpc/bootcamp/` |

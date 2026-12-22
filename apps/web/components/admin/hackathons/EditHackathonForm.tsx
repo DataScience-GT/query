@@ -114,8 +114,8 @@ export function EditHackathonForm({
     onSuccess: () => onSaved(),
     onError: (e) => setError(errorText(e)),
   });
-  // A mistyped name and a blocking paid-membership reference both come back as
-  // an error here; it shows in the form, so a refusal never reads as "deleted".
+  // A mistyped name and a blocking membership reference both come back as an
+  // error here; it shows in the form, so a refusal never reads as "deleted".
   const deleteMutation = useMutation(HackathonService.method.delete, {
     onSuccess: () => {
       queryClient.invalidateQueries({

@@ -80,7 +80,7 @@ export const ResumeServiceFileSchema: GenMessage<ResumeServiceFile> = /*@__PURE_
  */
 export type ResumeServiceAdminListRequest = Message<"query.v1.ResumeServiceAdminListRequest"> & {
   /**
-   * members is a paid, unexpired membership; all is everyone who uploaded. Left
+   * members is an active, unexpired membership; all is everyone who uploaded. Left
    * out, members.
    *
    * @generated from field: optional string scope = 1;
@@ -225,7 +225,7 @@ export type ResumeServiceRow = Message<"query.v1.ResumeServiceRow"> & {
   uploadedAt?: Timestamp | undefined;
 
   /**
-   * Paid and unexpired, the same rule as member check_status.
+   * Active and unexpired, the same rule as member check_status.
    *
    * @generated from field: bool is_current_member = 15;
    */

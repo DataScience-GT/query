@@ -14,7 +14,7 @@
 │  Public pages          Portal route group `(portal)`        │
 │  / /team /events       /login /dashboard /admin /judge …    │
 │                             │                               │
-│                    /api/rpc   /api/auth  /api/webhooks      │
+│                    /api/rpc   /api/auth                     │
 └──────────┬──────────────────┴───────────────┬───────────────┘
            │                                  │
     ┌──────▼──────┐                    ┌──────▼──────┐
@@ -96,14 +96,14 @@ The schema is split on purpose. Mixing them previously made membership vanish wh
 
 Year-round DSGT operations. **Not** scoped to a hackathon row.
 
-- Membership (`member`, `membership_history`) — one paid year per person, defined by start/end dates
+- Membership (`member`, `membership_history`) — free, one year per person, defined by start/end dates
 - Club events and QR check-in (`event`, `event_check_in`)
 - Bootcamp sessions are `event` rows with `bootcamp_week` + `bootcamp_term`. The generated `event.kind` column (`club` or `bootcamp`) tells them apart
 - Bootcamp workshop material (`bootcamp_workshop`, one row per week) joins those events on `(term, week)`; the ZIPs are in Cloud Storage and downloads are gated on the workshop's own term — see [Bootcamp materials](./bootcamp-materials.md)
 - Initiatives (`initiative`, `initiative_application`) led by `project_leader`
-- Stripe payments and account linking
+- The bootcamp add-on (`member.bootcamp_term`), free and chosen one semester at a time
 
-Club benefits (portal `/club`, bootcamp, initiatives) gate on a **paid, unexpired** membership. A `member` row that has lapsed is not treated as active.
+Club benefits (portal `/club`, initiatives) gate on an **active, unexpired** membership. A `member` row that has lapsed is not treated as active. The bootcamp gates on the semester a member added ([Membership](./features/membership.md#the-bootcamp-add-on)).
 
 ### Hackathon
 
@@ -167,20 +167,6 @@ Providers:
 - Google (always registered; PKCE + state)
 - Discord (only if both client id and secret are set; `identify email` scope, verified email only, no roles)
 - Email 6-digit code via nodemailer (CSPRNG, 10-minute TTL, previous codes deleted)
-
-On every successful sign-in, `membership.LinkPaidPaymentByVerifiedEmail` (`apps/api/internal/membership/grant.go`) claims a paid-but-unlinked Stripe payment for that verified address and grants membership. Failures are swallowed so a membership glitch cannot block login.
-
-## Payments
-
-Stripe Checkout and Payment Intents both exist. Amounts are defined in Go (`apps/api/internal/membership/pricing.go`), which checks them on the claim paths; `apps/web/lib/pricing.ts` only labels them in the UI:
-
-| Product | Cents |
-| --- | --- |
-| Annual membership | `2500` ($25) |
-| Bootcamp add-on (on top of membership) | `1000` ($10) |
-| Max charge treated as membership | `10000` |
-
-The webhook is `apps/web/app/(portal)/api/webhooks/stripe/route.ts`. Linking can also happen from the portal (`StripeService.LinkAccount`, `StripeService.AttemptAutoLink`) and at sign-in.
 
 ## Caching
 

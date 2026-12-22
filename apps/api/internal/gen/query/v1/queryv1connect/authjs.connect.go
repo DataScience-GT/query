@@ -110,8 +110,8 @@ type AuthServiceClient interface {
 	// DiscardCode takes back a code whose email could not be sent.
 	DiscardCode(context.Context, *connect.Request[v1.AuthServiceDiscardCodeRequest]) (*connect.Response[v1.AuthServiceDiscardCodeResponse], error)
 	// VerifyCode checks a typed code, and on a match signs the address in: finds
-	// or creates the user, links the email account, stores a session and claims a
-	// paid payment. A wrong guess is charged to the address.
+	// or creates the user, links the email account and stores a session.
+	// A wrong guess is charged to the address.
 	VerifyCode(context.Context, *connect.Request[v1.AuthServiceVerifyCodeRequest]) (*connect.Response[v1.AuthServiceVerifyCodeResponse], error)
 	// ClearFailures forgets an address's wrong guesses and any lock, after it
 	// signed in some other way.
@@ -384,8 +384,8 @@ type AuthServiceHandler interface {
 	// DiscardCode takes back a code whose email could not be sent.
 	DiscardCode(context.Context, *connect.Request[v1.AuthServiceDiscardCodeRequest]) (*connect.Response[v1.AuthServiceDiscardCodeResponse], error)
 	// VerifyCode checks a typed code, and on a match signs the address in: finds
-	// or creates the user, links the email account, stores a session and claims a
-	// paid payment. A wrong guess is charged to the address.
+	// or creates the user, links the email account and stores a session.
+	// A wrong guess is charged to the address.
 	VerifyCode(context.Context, *connect.Request[v1.AuthServiceVerifyCodeRequest]) (*connect.Response[v1.AuthServiceVerifyCodeResponse], error)
 	// ClearFailures forgets an address's wrong guesses and any lock, after it
 	// signed in some other way.

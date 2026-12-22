@@ -155,8 +155,8 @@ func splitName(name string) (first, last string) {
 	return first, last
 }
 
-// term is the bootcamp term a purchase made at now buys into, by Atlanta's
-// calendar, as membership.ts currentTerm.
+// term is the bootcamp term of now, by Atlanta's calendar, as membership.ts
+// currentTerm.
 func term(now time.Time) (string, error) {
 	loc, err := time.LoadLocation("America/New_York")
 	if err != nil {

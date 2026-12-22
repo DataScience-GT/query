@@ -65,7 +65,7 @@ message PublicSiteServiceBootcampSessionsResponse {
 message PublicSiteServiceBootcampSession {
   string id = 1;
   string title = 2;
-  // No location: a bootcamp session is paid, and its room is for enrolled
+  // No location: a bootcamp session is for members, and its room is for enrolled
   // members, who read it in the portal.
   reserved 3;
   reserved "location";

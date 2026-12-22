@@ -20,7 +20,6 @@ import {
 } from "@/lib/public-events";
 
 import { currentTerm, startOfEasternDay } from "@/lib/eastern-time";
-import { BOOTCAMP_ADDON_CENTS, formatCents } from "@/lib/pricing";
 
 export const metadata: Metadata = {
   title: "Bootcamp",
@@ -68,7 +67,7 @@ function SessionRow({
           {sessionTitle(session.title)}
         </h3>
         <p className="mt-1 text-sm text-neutral-400">
-          {/* No room: the bootcamp is paid, enrolled members see it in the portal. */}
+          {/* No room: enrolled members see it in the portal. */}
           {eventWhenWhere(session.eventDate, null)}
         </p>
       </div>
@@ -190,9 +189,9 @@ export default async function BootcampPage() {
             Join the bootcamp
           </h2>
           <p className="mt-4 max-w-xl leading-relaxed text-neutral-300">
-            The bootcamp is a {formatCents(BOOTCAMP_ADDON_CENTS)} add-on to a
-            DS@GT membership and covers one semester. Sign in to the portal to
-            add it, or become a member first.
+            The bootcamp is a free, optional add-on to a DS@GT membership, which
+            is free too. It covers one semester. Sign in to the portal to join
+            the club and add it.
           </p>
           <Link
             href="/club/bootcamp"

@@ -10,39 +10,6 @@ import (
 	"time"
 )
 
-const claimPayment = `-- name: ClaimPayment :execrows
-UPDATE stripe_payment
-SET linked_user_id = $2, linked_at = $3, updated_at = $3
-WHERE id = $1 AND linked_user_id IS NULL
-`
-
-type ClaimPaymentParams struct {
-	ID           string
-	LinkedUserID *string
-	LinkedAt     *time.Time
-}
-
-// `linked_user_id IS NULL` carries the read into the write, so two sign-ins racing
-// for one payment cannot both claim it.
-func (q *Queries) ClaimPayment(ctx context.Context, arg ClaimPaymentParams) (int64, error) {
-	result, err := q.db.Exec(ctx, claimPayment, arg.ID, arg.LinkedUserID, arg.LinkedAt)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const countUnlinkedPaidPayments = `-- name: CountUnlinkedPaidPayments :one
-SELECT count(*)::int FROM stripe_payment WHERE linked_user_id IS NULL AND payment_status = 'paid'
-`
-
-func (q *Queries) CountUnlinkedPaidPayments(ctx context.Context) (int32, error) {
-	row := q.db.QueryRow(ctx, countUnlinkedPaidPayments)
-	var column_1 int32
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const currentHackathonID = `-- name: CurrentHackathonID :one
 SELECT id FROM hackathon
 WHERE status NOT IN ('draft', 'announced')
@@ -64,70 +31,31 @@ func (q *Queries) CurrentHackathonID(ctx context.Context, startDate time.Time) (
 const extendMember = `-- name: ExtendMember :exec
 UPDATE member
 SET is_active = true,
-    membership_end_date = $2,
-    renewal_count = $3,
-    member_type = 'continuous',
-    phone_number = $4,
-    bootcamp_member = $5,
-    bootcamp_term = $6,
-    updated_at = $7
+    membership_start_date = $2,
+    membership_end_date = $3,
+    renewal_count = $4,
+    member_type = $5,
+    updated_at = $6
 WHERE id = $1
 `
 
 type ExtendMemberParams struct {
-	ID                string
-	MembershipEndDate *time.Time
-	RenewalCount      int32
-	PhoneNumber       *string
-	BootcampMember    bool
-	BootcampTerm      *string
-	UpdatedAt         time.Time
+	ID                  string
+	MembershipStartDate time.Time
+	MembershipEndDate   *time.Time
+	RenewalCount        int32
+	MemberType          string
+	UpdatedAt           time.Time
 }
 
 func (q *Queries) ExtendMember(ctx context.Context, arg ExtendMemberParams) error {
 	_, err := q.db.Exec(ctx, extendMember,
 		arg.ID,
+		arg.MembershipStartDate,
 		arg.MembershipEndDate,
 		arg.RenewalCount,
-		arg.PhoneNumber,
-		arg.BootcampMember,
-		arg.BootcampTerm,
+		arg.MemberType,
 		arg.UpdatedAt,
-	)
-	return err
-}
-
-const hasAccountLink = `-- name: HasAccountLink :one
-SELECT EXISTS (SELECT 1 FROM user_account_link WHERE user_id = $1)
-`
-
-func (q *Queries) HasAccountLink(ctx context.Context, userID string) (bool, error) {
-	row := q.db.QueryRow(ctx, hasAccountLink, userID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
-const insertAccountLink = `-- name: InsertAccountLink :exec
-INSERT INTO user_account_link (user_id, stripe_payment_id, provided_first_name, provided_last_name, provided_email)
-VALUES ($1, $2, $3, $4, $5)
-`
-
-type InsertAccountLinkParams struct {
-	UserID            string
-	StripePaymentID   string
-	ProvidedFirstName string
-	ProvidedLastName  string
-	ProvidedEmail     string
-}
-
-func (q *Queries) InsertAccountLink(ctx context.Context, arg InsertAccountLinkParams) error {
-	_, err := q.db.Exec(ctx, insertAccountLink,
-		arg.UserID,
-		arg.StripePaymentID,
-		arg.ProvidedFirstName,
-		arg.ProvidedLastName,
-		arg.ProvidedEmail,
 	)
 	return err
 }
@@ -135,9 +63,9 @@ func (q *Queries) InsertAccountLink(ctx context.Context, arg InsertAccountLinkPa
 const insertMember = `-- name: InsertMember :one
 INSERT INTO member (
   user_id, first_name, last_name, member_type, is_active, membership_start_date,
-  membership_end_date, renewal_count, phone_number, bootcamp_member, bootcamp_term
+  membership_end_date, renewal_count
 )
-VALUES ($1, $2, $3, 'new', true, $4, $5, 0, $6, $7, $8)
+VALUES ($1, $2, $3, 'new', true, $4, $5, 0)
 ON CONFLICT (user_id) DO NOTHING
 RETURNING id
 `
@@ -148,13 +76,10 @@ type InsertMemberParams struct {
 	LastName            string
 	MembershipStartDate time.Time
 	MembershipEndDate   *time.Time
-	PhoneNumber         *string
-	BootcampMember      bool
-	BootcampTerm        *string
 }
 
-// No row back means a concurrent first grant for the same person committed
-// first (unique_member_per_user), and the caller extends that row instead.
+// No row back means a concurrent first join or grant for the same person
+// committed first (unique_member_per_user).
 func (q *Queries) InsertMember(ctx context.Context, arg InsertMemberParams) (string, error) {
 	row := q.db.QueryRow(ctx, insertMember,
 		arg.UserID,
@@ -162,9 +87,6 @@ func (q *Queries) InsertMember(ctx context.Context, arg InsertMemberParams) (str
 		arg.LastName,
 		arg.MembershipStartDate,
 		arg.MembershipEndDate,
-		arg.PhoneNumber,
-		arg.BootcampMember,
-		arg.BootcampTerm,
 	)
 	var id string
 	err := row.Scan(&id)
@@ -204,7 +126,7 @@ type MemberClearBootcampParams struct {
 	UpdatedAt time.Time
 }
 
-// Takes the bootcamp add-on back: the term gates every bootcamp read. Staff reversals use it.
+// Takes the bootcamp off: the term gates every bootcamp read.
 func (q *Queries) MemberClearBootcamp(ctx context.Context, arg MemberClearBootcampParams) error {
 	_, err := q.db.Exec(ctx, memberClearBootcamp, arg.ID, arg.UpdatedAt)
 	return err
@@ -214,8 +136,8 @@ const memberForUpdate = `-- name: MemberForUpdate :one
 SELECT id, user_id, member_type, pass_code, first_name, last_name, phone_number, school, major, graduation_year, is_active, bootcamp_member, bootcamp_term, joined_at, membership_start_date, membership_end_date, renewal_count, skills, interests, linkedin_url, github_url, portfolio_url, created_at, updated_at FROM member WHERE user_id = $1 FOR UPDATE
 `
 
-// The member row of a person, locked: two payments for one person cannot both
-// read the same end date and both extend from it, which lost a paid term.
+// The member row of a person, locked: two joins or grants for one person cannot
+// both read the same end date and both extend from it.
 func (q *Queries) MemberForUpdate(ctx context.Context, userID string) (Member, error) {
 	row := q.db.QueryRow(ctx, memberForUpdate, userID)
 	var i Member
@@ -248,21 +170,6 @@ func (q *Queries) MemberForUpdate(ctx context.Context, userID string) (Member, e
 	return i, err
 }
 
-const paymentGrantClaim = `-- name: PaymentGrantClaim :execrows
-INSERT INTO payment_grant (stripe_payment_id)
-VALUES ($1)
-ON CONFLICT (stripe_payment_id) DO NOTHING
-`
-
-// Claims a payment's one grant. No row back means it was granted already.
-func (q *Queries) PaymentGrantClaim(ctx context.Context, stripePaymentID string) (int64, error) {
-	result, err := q.db.Exec(ctx, paymentGrantClaim, stripePaymentID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const stampBootcamp = `-- name: StampBootcamp :exec
 UPDATE member
 SET bootcamp_member = true, bootcamp_term = $2, updated_at = $3
@@ -275,96 +182,10 @@ type StampBootcampParams struct {
 	UpdatedAt    time.Time
 }
 
-// A bootcamp add-on bought alone: the term and the flag, never the year.
+// The free bootcamp of one semester: the term and the flag, never the year.
 func (q *Queries) StampBootcamp(ctx context.Context, arg StampBootcampParams) error {
 	_, err := q.db.Exec(ctx, stampBootcamp, arg.ID, arg.BootcampTerm, arg.UpdatedAt)
 	return err
-}
-
-const unlinkedPaidPayments = `-- name: UnlinkedPaidPayments :many
-SELECT id, stripe_session_id, stripe_customer_id, stripe_payment_intent_id, customer_email, customer_name, amount_total, currency, payment_status, linked_user_id, linked_at, metadata, created_at, updated_at FROM stripe_payment
-WHERE customer_email = $1 AND linked_user_id IS NULL AND payment_status = 'paid'
-ORDER BY created_at, id
-`
-
-// Oldest first, so the claim is repeatable. customer_email is stored lowercased
-// by every writer; $1 is lowercased too.
-func (q *Queries) UnlinkedPaidPayments(ctx context.Context, customerEmail string) ([]StripePayment, error) {
-	rows, err := q.db.Query(ctx, unlinkedPaidPayments, customerEmail)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []StripePayment
-	for rows.Next() {
-		var i StripePayment
-		if err := rows.Scan(
-			&i.ID,
-			&i.StripeSessionID,
-			&i.StripeCustomerID,
-			&i.StripePaymentIntentID,
-			&i.CustomerEmail,
-			&i.CustomerName,
-			&i.AmountTotal,
-			&i.Currency,
-			&i.PaymentStatus,
-			&i.LinkedUserID,
-			&i.LinkedAt,
-			&i.Metadata,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const unlinkedPaidPaymentsByEmail = `-- name: UnlinkedPaidPaymentsByEmail :many
-SELECT sp.id AS payment_id, sp.customer_email, sp.amount_total, u.id AS user_id, u.name AS user_name
-FROM stripe_payment sp
-JOIN "user" u ON lower(u.email) = lower(sp.customer_email)
-WHERE sp.linked_user_id IS NULL AND sp.payment_status = 'paid'
-ORDER BY sp.created_at, sp.id
-`
-
-type UnlinkedPaidPaymentsByEmailRow struct {
-	PaymentID     string
-	CustomerEmail string
-	AmountTotal   *int32
-	UserID        string
-	UserName      *string
-}
-
-// link-payments: every paid, unlinked payment whose email is some account's.
-func (q *Queries) UnlinkedPaidPaymentsByEmail(ctx context.Context) ([]UnlinkedPaidPaymentsByEmailRow, error) {
-	rows, err := q.db.Query(ctx, unlinkedPaidPaymentsByEmail)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []UnlinkedPaidPaymentsByEmailRow
-	for rows.Next() {
-		var i UnlinkedPaidPaymentsByEmailRow
-		if err := rows.Scan(
-			&i.PaymentID,
-			&i.CustomerEmail,
-			&i.AmountTotal,
-			&i.UserID,
-			&i.UserName,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const userEmailName = `-- name: UserEmailName :one

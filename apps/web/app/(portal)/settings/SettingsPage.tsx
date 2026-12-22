@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import { useSearchParams } from "next/navigation";
 import { MembershipTab } from "@/components/portal/MembershipTab";
 import { PageHeader } from "@/components/portal/page/PageHeader";
 import { PageLoading } from "@/components/portal/page/PageLoading";
@@ -47,9 +48,11 @@ export default function SettingsPage() {
   const { data: session, status } = useSession();
   const { theme, setTheme } = useTheme();
   const mounted = useIsClient();
+  // ?tab=membership opens that tab, for the Club page's link to it.
+  const searchParams = useSearchParams();
   const [activeTab, setActiveTab] = useState<
     "profile" | "membership" | "appearance" | "account"
-  >("profile");
+  >(searchParams.get("tab") === "membership" ? "membership" : "profile");
   const [isSaving, setIsSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [isUploadingImage, setIsUploadingImage] = useState(false);

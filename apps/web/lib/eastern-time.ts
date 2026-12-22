@@ -35,7 +35,7 @@ export function startOfEasternDay(now: Date): Date {
 }
 
 // Year and month in Atlanta. The server runs in UTC, where 8pm Eastern on
-// May 31 is already June and would file an evening purchase under fall.
+// May 31 is already June and would file an evening sign-up under fall.
 const easternYearMonth = (date: Date) => {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: VENUE_TZ,
@@ -47,8 +47,8 @@ const easternYearMonth = (date: Date) => {
   return { year: part("year"), month: part("month") - 1 };
 };
 
-// Which bootcamp a purchase made today buys into. A membership is a year and
-// a bootcamp is a semester, so they cannot share an expiry. Summer sells fall.
+// Which bootcamp somebody adding it today gets. A membership is a year and a
+// bootcamp is a semester, so they cannot share an expiry. Summer means fall.
 export const currentTerm = (now = new Date()) => {
   const { year, month } = easternYearMonth(now);
   return month <= 4 ? `${year}-spring` : `${year}-fall`;

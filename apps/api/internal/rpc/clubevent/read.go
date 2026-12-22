@@ -75,7 +75,7 @@ func (s *Service) List(ctx context.Context, _ *connect.Request[queryv1.ClubEvent
 			EventDate: rpc.TS(row.EventDate), CheckInEnabled: row.CheckInEnabled, MaxCheckIns: row.MaxCheckIns,
 			BootcampWeek: row.BootcampWeek, Kind: row.Kind, CurrentCheckIns: row.CurrentCheckIns, Status: status,
 		}
-		// A bootcamp session is paid; its room is for enrolled members, who read it
+		// A bootcamp session is for members; its room is for enrolled members, who read it
 		// from their own check-in history, not from this public list.
 		if row.Kind != nil && *row.Kind == "bootcamp" {
 			items[i].Location = nil

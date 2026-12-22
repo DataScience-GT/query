@@ -38,7 +38,7 @@ const (
 	maxWaitingProposals = 3
 )
 
-// List is the open initiatives. It is visible to any signed-in user, not just paid
+// List is the open initiatives. It is visible to any signed-in user, not just
 // members: somebody deciding whether to join should see what they would get.
 // Applying is where the membership check bites.
 func (s *Service) List(ctx context.Context, _ *connect.Request[queryv1.InitiativeServiceListRequest]) (*connect.Response[queryv1.InitiativeServiceListResponse], error) {

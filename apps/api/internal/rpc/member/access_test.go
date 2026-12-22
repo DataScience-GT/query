@@ -128,6 +128,8 @@ func TestMethodsRefuseTheCallersWithoutTheRole(t *testing.T) {
 	// The writes of a signed-in user are theirs alone: with no profile, each says so.
 	_, err := r.as("").Register(ctx, connect.NewRequest(&queryv1.MemberServiceRegisterRequest{FirstName: "Ada", LastName: "Lovelace"}))
 	rpctest.Refused(t, "Register anonymous", err, connect.CodeUnauthenticated, noSession)
+	_, err = r.as("").Join(ctx, connect.NewRequest(&queryv1.MemberServiceJoinRequest{}))
+	rpctest.Refused(t, "Join anonymous", err, connect.CodeUnauthenticated, noSession)
 	_, err = r.as("").Update(ctx, connect.NewRequest(&queryv1.MemberServiceUpdateRequest{}))
 	rpctest.Refused(t, "Update anonymous", err, connect.CodeUnauthenticated, noSession)
 	_, err = r.as("").RotatePass(ctx, connect.NewRequest(&queryv1.MemberServiceRotatePassRequest{}))

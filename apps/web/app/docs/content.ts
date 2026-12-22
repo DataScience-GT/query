@@ -40,10 +40,6 @@ export const STACK: Row[] = [
     body: "Google, Discord and a 6-digit code sent by email. Database sessions.",
   },
   {
-    term: "Stripe",
-    body: "Membership and bootcamp payments through Checkout, Payment Intents and a webhook.",
-  },
-  {
     term: "pnpm and Turborepo",
     body: "One workspace, cached `lint`, `typecheck` and `build` tasks.",
   },
@@ -136,19 +132,21 @@ export const REQUEST_PATH: string[] = [
 
 export const ROUTERS: Row[] = [
   { term: "user", body: "Session user, portal context, profile and image." },
-  { term: "member", body: "Membership profile, pass, staff grant and revoke." },
+  {
+    term: "member",
+    body: "Joining, membership profile, pass, staff grant and revoke.",
+  },
   { term: "events", body: "Club events and QR check-in." },
-  { term: "bootcamp", body: "Member progress and staff attendance." },
+  {
+    term: "bootcamp",
+    body: "Adding the bootcamp, member progress and staff attendance.",
+  },
   {
     term: "initiative",
     body: "Club projects: applications, proposals, leaders.",
   },
   { term: "subteam", body: "Subteams, applications and rosters." },
   { term: "resume", body: "A member's own resume and the staff list." },
-  {
-    term: "stripe",
-    body: "Checkout, Payment Intents, account linking, reconcile.",
-  },
   {
     term: "hackathon",
     body: "Editions, registration, interest, events, content, announcements.",

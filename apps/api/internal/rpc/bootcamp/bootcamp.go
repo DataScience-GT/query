@@ -26,15 +26,19 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/jstext"
 	"github.com/DataScience-GT/query/apps/api/internal/jstime"
 	"github.com/DataScience-GT/query/apps/api/internal/membership"
+	"github.com/DataScience-GT/query/apps/api/internal/portalctx"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/clubevent"
 )
 
 // Service is query.v1.BootcampService.
-type Service struct{ q *dbq.Queries }
+type Service struct {
+	db membership.DB
+	q  *dbq.Queries
+}
 
-// New reads and writes through db.
-func New(db dbq.DBTX) *Service { return &Service{q: dbq.New(db)} }
+// New reads and writes through db, which is the pool.
+func New(db membership.DB) *Service { return &Service{db: db, q: dbq.New(db)} }
 
 func workshopMessage(w dbq.BootcampWorkshop) *queryv1.BootcampServiceWorkshop {
 	return &queryv1.BootcampServiceWorkshop{
@@ -58,7 +62,7 @@ func workshopMessages(rows []dbq.WorkshopsForTermRow) []*queryv1.BootcampService
 	return items
 }
 
-// memberTerm is the bootcamp term the user bought, or nil when they bought none.
+// memberTerm is the bootcamp term the user added, or nil when they added none.
 func (s *Service) memberTerm(ctx context.Context, userID string) (*string, error) {
 	term, err := s.q.MemberBootcampTerm(ctx, userID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -68,17 +72,17 @@ func (s *Service) memberTerm(ctx context.Context, userID string) (*string, error
 }
 
 // MyProgress is the caller's own weeks. Not being enrolled reports enrolled =
-// false rather than failing: it is the state the page turns into an upsell.
+// false rather than failing: it is the state the page offers the bootcamp from.
 func (s *Service) MyProgress(ctx context.Context, _ *connect.Request[queryv1.BootcampServiceMyProgressRequest]) (*connect.Response[queryv1.BootcampServiceMyProgressResponse], error) {
 	userID := rpc.CallerFrom(ctx).ID
 	now := time.Now()
 	term := membership.CurrentTerm(now)
-	bought, err := s.memberTerm(ctx, userID)
+	added, err := s.memberTerm(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
 	out := &queryv1.BootcampServiceMyProgressResponse{Term: term}
-	if bought == nil || *bought != term {
+	if added == nil || *added != term {
 		return connect.NewResponse(out), nil
 	}
 	out.Enrolled = true
@@ -118,8 +122,23 @@ func (s *Service) MyProgress(ctx context.Context, _ *connect.Request[queryv1.Boo
 	return connect.NewResponse(out), nil
 }
 
+// SetEnrolled adds this semester's bootcamp to the caller's membership, or takes
+// it off.
+func (s *Service) SetEnrolled(ctx context.Context, req *connect.Request[queryv1.BootcampServiceSetEnrolledRequest]) (*connect.Response[queryv1.BootcampServiceSetEnrolledResponse], error) {
+	userID := rpc.CallerFrom(ctx).ID
+	term, err := membership.SetBootcamp(ctx, s.db, userID, req.Msg.Enrolled, rpc.Now())
+	if errors.Is(err, membership.ErrNotActive) {
+		return nil, rpc.Forbidden("Join the club first. It is free.")
+	}
+	if err != nil {
+		return nil, err
+	}
+	portalctx.ClearMembershipCaches(rpc.CacheFrom(ctx), userID)
+	return connect.NewResponse(&queryv1.BootcampServiceSetEnrolledResponse{Enrolled: req.Msg.Enrolled, Term: term}), nil
+}
+
 // Workshops is the published material of the caller's own cohort, not the
-// current one: whoever bought the fall bootcamp keeps its material in January.
+// current one: whoever added the fall bootcamp keeps its material in January.
 // Not being enrolled is ordinary page state, not an authorization error.
 func (s *Service) Workshops(ctx context.Context, _ *connect.Request[queryv1.BootcampServiceWorkshopsRequest]) (*connect.Response[queryv1.BootcampServiceWorkshopsResponse], error) {
 	term, err := s.memberTerm(ctx, rpc.CallerFrom(ctx).ID)

@@ -48,7 +48,7 @@ func TestWorkshopsIsEmptyForACallerWhoIsNotEnrolled(t *testing.T) {
 	}
 }
 
-// Whoever bought the fall bootcamp keeps its material in January.
+// Whoever added the fall bootcamp keeps its material in January.
 func TestWorkshopsStillServesAPastCohortItsOwnPublishedMaterial(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
@@ -397,7 +397,7 @@ func TestMyProgressReportsNotEnrolledRatherThanFailing(t *testing.T) {
 	r.session(t, thisTerm, 1, "Python Basics", time.Now().Add(-day))
 	rpctest.User(t, r.pool, "visitor")
 
-	// Has to be renderable state, not an error: the page shows an upsell. Last
+	// Has to be renderable state, not an error: the page offers the bootcamp. Last
 	// semester's intake does not carry into this one.
 	for _, as := range []string{"alice", "bob", "visitor"} {
 		res, err := r.as(as).MyProgress(t.Context(), connect.NewRequest(&queryv1.BootcampServiceMyProgressRequest{}))
@@ -437,6 +437,63 @@ func TestMyProgressSeparatesAttendedMissedAndStillToCome(t *testing.T) {
 	}
 	if s := res.Msg.Sessions[0]; s.Title != "Python Basics" || s.GetLocation() != "Klaus 1443" || !s.CheckInEnabled || s.Id != week1 {
 		t.Errorf("first session %v", s)
+	}
+}
+
+func setEnrolled(t *testing.T, r *rig, as string, enrolled bool) (*queryv1.BootcampServiceSetEnrolledResponse, error) {
+	t.Helper()
+	res, err := r.as(as).SetEnrolled(t.Context(), connect.NewRequest(&queryv1.BootcampServiceSetEnrolledRequest{Enrolled: enrolled}))
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg, nil
+}
+
+// The rules are membership.SetBootcamp's; this is what the caller sees of them.
+func TestSetEnrolledOpensAndClosesTheCallersBootcamp(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	r.member(t, "alice", "Alice", "Adams", nil)
+	r.member(t, "bob", "Bob", "Brown", nil)
+	published := r.workshop(t, thisTerm, 1, "Python Basics", true)
+
+	for _, enrolled := range []bool{true, true, false, false} {
+		res, err := setEnrolled(t, r, "alice", enrolled)
+		if err != nil || res.Enrolled != enrolled || res.Term != thisTerm {
+			t.Fatalf("set %v: %v, %v", enrolled, res, err)
+		}
+		progress, err := r.as("alice").MyProgress(t.Context(), connect.NewRequest(&queryv1.BootcampServiceMyProgressRequest{}))
+		if err != nil || progress.Msg.Enrolled != enrolled {
+			t.Errorf("progress after %v: %v, %v", enrolled, progress, err)
+		}
+		if got := workshops(t, r, "alice"); enrolled != (len(got) == 1 && got[0].Id == published) {
+			t.Errorf("workshops after %v: %v", enrolled, got)
+		}
+		if got := workshops(t, r, "bob"); len(got) != 0 {
+			t.Errorf("another member got %v", got)
+		}
+	}
+}
+
+func TestSetEnrolledNeedsASessionAndAMembership(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	rpctest.User(t, r.pool, "visitor")
+	r.member(t, "lapsed", "Lee", "Lapsed", &lastTerm)
+	r.exec(t, `UPDATE member SET membership_end_date = now() - interval '1 day' WHERE user_id = 'lapsed'`)
+
+	_, err := setEnrolled(t, r, "", true)
+	rpctest.Refused(t, "anonymous", err, connect.CodeUnauthenticated, "Not authenticated")
+	for _, as := range []string{"visitor", "lapsed"} {
+		_, err := setEnrolled(t, r, as, true)
+		rpctest.Refused(t, as, err, connect.CodePermissionDenied, "Join the club first. It is free.")
+		if res, err := setEnrolled(t, r, as, false); err != nil || res.Enrolled {
+			t.Errorf("%s removing: %v, %v", as, res, err)
+		}
+	}
+	var term string
+	if err := r.pool.QueryRow(t.Context(), `SELECT bootcamp_term FROM member WHERE user_id = 'lapsed'`).Scan(&term); err != nil || term != lastTerm {
+		t.Errorf("an earlier semester became %q, %v", term, err)
 	}
 }
 

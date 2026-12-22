@@ -247,7 +247,7 @@ func (s *Service) CheckIn(ctx context.Context, req *connect.Request[queryv1.Club
 		if err != nil {
 			return err
 		}
-		// Bought per semester, so last term's seat is not this term's. Measured
+		// Added per semester, so last term's seat is not this term's. Measured
 		// against the session's own term, not the wall clock, so the answer cannot
 		// change with the day a session happens to fall on.
 		sessionTerm := membership.CurrentTerm(now)
@@ -255,7 +255,7 @@ func (s *Service) CheckIn(ctx context.Context, req *connect.Request[queryv1.Club
 			sessionTerm = *event.BootcampTerm
 		}
 		if event.BootcampOnly && (state.MemberBootcampTerm == nil || *state.MemberBootcampTerm != sessionTerm) {
-			return rpc.Refuse(connect.CodePermissionDenied, "This session is for bootcamp members this semester")
+			return rpc.Refuse(connect.CodePermissionDenied, "This session is for members in this semester's bootcamp. Add it for free on the Bootcamp page.")
 		}
 		if state.CheckedIn {
 			return rpc.Conflict("Already checked in")

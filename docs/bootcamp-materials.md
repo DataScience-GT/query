@@ -1,8 +1,12 @@
 # Bootcamp materials
 
-Each week of a bootcamp has one workshop row: a title, a materials ZIP, a solution ZIP and a recording link. Staff manage the rows at `/admin/bootcamp` and publish each one when it's ready. Members download from `/club/bootcamp`. Nobody else can download, including members who didn't buy the bootcamp.
+Each week of a bootcamp has one workshop row: a title, a materials ZIP, a solution ZIP and a recording link. Staff manage the rows at `/admin/bootcamp` and publish each one when it's ready. Members download from `/club/bootcamp`. Nobody else can download, including members who haven't added the bootcamp.
 
 Sessions themselves are `event` rows with `kind` set to `bootcamp`, carrying `bootcamp_week` and `bootcamp_term`; see [Architecture](./architecture.md). A workshop row finds its session by `(term, week)`. There is no foreign key, so deleting a session never deletes the notebooks.
+
+## Getting in
+
+The bootcamp is a free optional add-on, chosen one semester at a time. An active member adds it on `/club/bootcamp` (`BootcampService.SetEnrolled`) or while joining (`MemberService.Join` with `bootcamp: true`); either way `member.bootcamp_term` holds the term, which is what every bootcamp read checks. Removing it (`SetEnrolled(false)`) only takes off the current semester. The rules are in [Membership](./features/membership.md#the-bootcamp-add-on).
 
 ## Where things are
 
@@ -21,7 +25,7 @@ Sessions themselves are `event` rows with `kind` set to `bootcamp`, carrying `bo
 ## Who can download a file
 
 - Staff can download anything, drafts and past terms included.
-- A member can download a **published** file when their `member.bootcamp_term` equals the **workshop's term**, not the current term. Someone who bought the fall bootcamp keeps the fall notebooks in January. They don't get the spring ones.
+- A member can download a **published** file when their `member.bootcamp_term` equals the **workshop's term**, not the current term. Someone who added the fall bootcamp keeps the fall notebooks in January. They don't get the spring ones.
 - Everyone else gets **404, not 403**, so a guessed workshop id can't confirm that a draft exists.
 
 Publishing is its own method (`SetPublished`), separate from saving. That keeps a row hidden until its uploads have landed, and a failed upload can't leave it visible.

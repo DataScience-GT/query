@@ -19,7 +19,7 @@ import (
 
 func rules(t *testing.T) string {
 	t.Helper()
-	b, err := os.ReadFile("../../../../monitoring/rules/payments.yml")
+	b, err := os.ReadFile("../../../../monitoring/rules/app.yml")
 	if err != nil {
 		t.Fatal(err)
 	}

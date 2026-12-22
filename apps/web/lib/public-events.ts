@@ -68,7 +68,7 @@ export function bootcampBreakNote(termOver: boolean) {
 
 type SummarySession = { eventDate: Date };
 const TBA = "To be announced";
-/** The bootcamp is paid, so the room is only shown in the portal to people enrolled. */
+/** The room is only shown in the portal, to people in the bootcamp. */
 export const BOOTCAMP_ROOM_PUBLIC = "Shared once you join";
 
 /**

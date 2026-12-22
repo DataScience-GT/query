@@ -736,8 +736,8 @@ export default function AdminBootcampPage() {
           </EmptyState>
         ) : members.length === 0 ? (
           <EmptyState title="Nobody enrolled yet" className="mt-4 max-w-2xl">
-            Members enroll by adding the bootcamp to their membership payment,
-            and they appear here as soon as it clears.
+            Members add the bootcamp for free when they join or on the Bootcamp
+            page, and they appear here right away.
           </EmptyState>
         ) : (
           /* Twelve weeks will not fit a phone; scrolling beats squeezing. */

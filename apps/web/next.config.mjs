@@ -25,9 +25,6 @@ const build = appBuild(__dirname);
  *   every rendered route.
  * - `'unsafe-eval'`: development only — the dev overlay and fast refresh use
  *   it. Production drops it.
- * - The Stripe hosts: js.stripe.com serves the Payment Element, api.stripe.com
- *   takes the confirmation call, and hooks.stripe.com is the 3-D Secure frame.
- *   Miss any one and payments fail at the last step, for everyone.
  */
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -35,7 +32,7 @@ const CSP_DIRECTIVES = [
   "default-src 'self'",
   // 'wasm-unsafe-eval': the QR scanner decodes with zxing-wasm. It permits
   // compiling WebAssembly only, not eval() or new Function().
-  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${isDev ? " 'unsafe-eval'" : ""} https://js.stripe.com`,
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   // data: for inline SVG and generated QR codes; blob: for the QR canvas.
   "img-src 'self' data: blob: https:",
@@ -43,7 +40,7 @@ const CSP_DIRECTIVES = [
   // fastly.jsdelivr.net: @yudiel/react-qr-scanner fetches zxing_reader.wasm from
   // there at runtime (zxing-wasm's default). Host-only, not the pinned path, so
   // a library bump does not silently break check-in at the door.
-  `connect-src 'self' https://api.stripe.com https://fastly.jsdelivr.net${isDev ? " ws: wss:" : ""}`,
+  `connect-src 'self' https://fastly.jsdelivr.net${isDev ? " ws: wss:" : ""}`,
   // data: is the scanner's built-in beep, an inline audio clip.
   "media-src 'self' data:",
   // 'self' for the resume previews on /settings and /admin/resumes. Without
@@ -51,7 +48,7 @@ const CSP_DIRECTIVES = [
   // report-only means nothing would say so until then.
   // blob: is the resume preview: the PDF is fetched, then framed as an object
   // URL so X-Frame-Options on /api/resume cannot blank the viewer.
-  "frame-src 'self' blob: https://js.stripe.com https://hooks.stripe.com",
+  "frame-src 'self' blob:",
   "frame-ancestors 'self'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -116,8 +113,7 @@ const nextConfig = {
           // the door with a permissions error nobody could act on.
           {
             key: "Permissions-Policy",
-            value:
-              "geolocation=(), microphone=(), usb=(), midi=(), payment=(self)",
+            value: "geolocation=(), microphone=(), usb=(), midi=(), payment=()",
           },
           { key: cspHeaderName, value: CSP_DIRECTIVES },
         ],

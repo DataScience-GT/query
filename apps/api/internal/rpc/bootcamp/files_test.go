@@ -557,7 +557,7 @@ func TestCanDownload(t *testing.T) {
 		{"another cohort's material is hidden", false, fall, "2026-spring", true, true, false},
 		// Nothing here reads the clock: January is the same answer as October.
 		{"a member's own cohort stays reachable", false, fall, "2026-fall", true, true, true},
-		{"a member who bought no bootcamp never matches", false, nil, "2026-fall", true, true, false},
+		{"a member who added no bootcamp never matches", false, nil, "2026-fall", true, true, false},
 		{"metadata is required even for staff", true, nil, "2026-fall", true, false, false},
 	} {
 		if got := bootcamp.CanDownload(tc.staff, tc.memberTerm, tc.term, tc.published, tc.hasMetadata); got != tc.want {

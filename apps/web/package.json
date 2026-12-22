@@ -5,7 +5,7 @@
   "private": true,
   "license": "Apache-2.0",
   "scripts": {
-    "dev": "query-guard-local --stripe --email && node scripts/build-photos.ts && next dev --port 3001",
+    "dev": "query-guard-local --email && node scripts/build-photos.ts && next dev --port 3001",
     "build": "node scripts/build-photos.ts && next build",
     "start": "next start",
     "lint": "oxlint .",
@@ -20,8 +20,6 @@
     "@query/contract": "workspace:*",
     "@query/core": "workspace:*",
     "@query/ui": "workspace:*",
-    "@stripe/react-stripe-js": "^7.0.1",
-    "@stripe/stripe-js": "^10.2.1",
     "@tanstack/react-query": "catalog:",
     "@ui-sdk/core": "0.1.0-beta.16",
     "@ui-sdk/react": "0.1.0-beta.16",

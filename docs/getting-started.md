@@ -42,9 +42,7 @@ pnpm dev
 
 **What the seed holds.** An admin, three members (one with the current bootcamp, one lapsed) and non-members; club events and four bootcamp sessions for the current term with workshops and check-ins; an in-progress hackathon edition with eight registrations in every status, two teams and submitted projects; an open judging setup (challenges, rooms, rubric, judges, entries); 144 `status_sample` rows for `/status`; and the club project roster. `go run ./cmd/queryctl seed` (from `apps/api`; `--scale N` adds more people) is safe to re-run.
 
-**Payments.** `STRIPE_MOCK_MODE=true` (the default in `.env.example`) records a paid membership with no network call. To try real Checkout, switch it off and set **test-mode** keys (`sk_test_`, `pk_test_`); see [Stripe test cards](https://docs.stripe.com/testing), e.g. `4242 4242 4242 4242`.
-
-**Guardrails.** `tooling/scripts/src/guard-local.ts` runs before `pnpm test`, `pnpm local:up` and the mainweb `dev` script (which checks only Stripe keys and the SMTP host). `queryctl seed` applies the same local-database check itself (`apps/api/internal/seed/guard.go`), and `local:up` also checks it first. It refuses a `DATABASE_URL` that is not `localhost`, `127.0.0.1`, `::1`, `db` or `postgres`, and an SMTP host that is not local, unless `ALLOW_NON_LOCAL_SERVICES=1` is set. It refuses Stripe live keys (`sk_live_`, `rk_live_`, `pk_live_`) whenever `NODE_ENV` is not `production`, with no override. An unset `DATABASE_URL` passes, which is how CI runs. Deploys run `queryctl migrate up` directly and are unaffected. The resume and bootcamp buckets are unset locally, so uploads return 503 rather than touching Cloud Storage.
+**Guardrails.** `tooling/scripts/src/guard-local.ts` runs before `pnpm test`, `pnpm local:up` and the mainweb `dev` script (which checks only the SMTP host). `queryctl seed` applies the same local-database check itself (`apps/api/internal/seed/guard.go`), and `local:up` also checks it first. It refuses a `DATABASE_URL` that is not `localhost`, `127.0.0.1`, `::1`, `db` or `postgres`, and an SMTP host that is not local, unless `ALLOW_NON_LOCAL_SERVICES=1` is set. An unset `DATABASE_URL` passes, which is how CI runs. Deploys run `queryctl migrate up` directly and are unaffected. The resume and bootcamp buckets are unset locally, so uploads return 503 rather than touching Cloud Storage.
 
 ## Local database
 
@@ -72,7 +70,7 @@ AUTH_URL=http://localhost:3001
 NEXTAUTH_URL=http://localhost:3001
 ```
 
-Google / Discord OAuth, SMTP, and Stripe are optional for browsing public pages. Login, membership checkout, and email codes need the corresponding secrets.
+Google / Discord OAuth and SMTP are optional for browsing public pages. Login and email codes need the corresponding secrets.
 
 If you have GCP access to project `dsgt-website`, you can pull secrets instead of typing them. See [GCP setup](./operations/gcp-setup.md) and [Deployment](./operations/deployment.md).
 

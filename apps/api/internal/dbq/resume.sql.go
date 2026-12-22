@@ -87,8 +87,8 @@ type ResumeAdminListRow struct {
 	UploadedAt        time.Time
 }
 
-// One page of the resume book. A paid, unexpired membership is is_active with an
-// end date after now; pattern is a LIKE pattern, or NULL for no search.
+// One page of the resume book. A current membership is is_active with an end
+// date after now; pattern is a LIKE pattern, or NULL for no search.
 // Members with no club profile sort after the named ones.
 func (q *Queries) ResumeAdminList(ctx context.Context, arg ResumeAdminListParams) ([]ResumeAdminListRow, error) {
 	rows, err := q.db.Query(ctx, resumeAdminList,

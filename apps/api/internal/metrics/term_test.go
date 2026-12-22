@@ -27,27 +27,3 @@ func TestCurrentTermIsReadInEasternTime(t *testing.T) {
 		}
 	}
 }
-
-func TestPlanFromMetadata(t *testing.T) {
-	t.Parallel()
-	s := func(v string) *string { return &v }
-	for _, c := range []struct {
-		name     string
-		metadata *string
-		want     string
-		wantErr  bool
-	}{
-		{"none is a year", nil, "annual", false},
-		{"no plan is a year", s(`{}`), "annual", false},
-		{"an empty plan is a year", s(`{"plan":""}`), "annual", false},
-		{"a plan that is not text is a year", s(`{"plan":3}`), "annual", false},
-		{"the plan it names", s(`{"plan":"semester"}`), "semester", false},
-		{"text that is not an object is left out", s(`not json`), "", false},
-		{"an object that does not parse fails", s(`{oops`), "", true},
-	} {
-		got, err := planFromMetadata(c.metadata)
-		if got != c.want || (err != nil) != c.wantErr {
-			t.Errorf("%s: got %q, %v", c.name, got, err)
-		}
-	}
-}

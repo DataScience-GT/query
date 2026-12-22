@@ -5,7 +5,6 @@ import {
   INTERNAL_PREFIX,
 } from "@query/contract/backend";
 import { AuthService } from "@query/contract/gen/query/v1/authjs_pb";
-import { SignInService } from "@query/contract/gen/query/v1/signin_pb";
 
 /** How long a call to Go waits. Sign-in is interactive, so a stuck call fails soon. */
 const TIMEOUT_MS = 15_000;
@@ -27,12 +26,4 @@ let client: ReturnType<typeof createClient<typeof AuthService>> | undefined;
 export function authService() {
   client ??= createClient(AuthService, internalTransport());
   return client;
-}
-
-let signIn: ReturnType<typeof createClient<typeof SignInService>> | undefined;
-
-/** SignInService, on the same internal transport: claims a paid payment after a sign-in. */
-export function signInService() {
-  signIn ??= createClient(SignInService, internalTransport());
-  return signIn;
 }

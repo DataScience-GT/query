@@ -70,7 +70,7 @@ Production currently uses consumer Gmail (~500 recipients/day, shared with accep
 
 ## Sign-in event
 
-`events.signIn` calls `SignInService.ClaimPayments` (`apps/api/internal/rpc/signin/signin.go`), which runs `membership.LinkPaidPaymentByVerifiedEmail` (`apps/api/internal/membership/grant.go`). The address is provider-verified, which is enough proof to claim a paid Stripe row. Errors are swallowed so membership never blocks login. The same event calls `AuthService.ClearFailures`, which ends the address's code lockout.
+`events.signIn` calls `AuthService.ClearFailures`, which ends the address's code lockout.
 
 ## Mail limits
 

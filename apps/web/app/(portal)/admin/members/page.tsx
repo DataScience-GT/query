@@ -40,7 +40,6 @@ import { FormInput } from "@query/ui/FormInput";
 
 import type { Person } from "../PersonPicker";
 import { personName, PersonPicker } from "../PersonPicker";
-import { UnlinkedPayments } from "./UnlinkedPayments";
 
 const HISTORY_ACTIONS: Record<string, string> = {
   joined: "Joined",
@@ -340,7 +339,7 @@ function ManageMember({
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Comped for running the fall workshop"
+              placeholder="Extended for running the fall workshop"
               maxLength={500}
               className={`${input} min-h-11`}
             />
@@ -427,9 +426,8 @@ function ManageMember({
 /**
  * Membership operations for staff.
  *
- * Cash at a table, a comped officer, a refund that has to be honoured — none of
- * these arrive through Stripe, and until now none had any path but SQL against
- * production. Every action here is audit-logged as critical.
+ * Adding, extending or ending somebody's membership by hand. Every action here
+ * is audit-logged as critical.
  */
 export default function AdminMembersPage() {
   const [selected, setSelected] = useState<Selected | null>(null);
@@ -477,7 +475,6 @@ export default function AdminMembersPage() {
             </section>
           )}
           <ActiveMembers onManage={readOnly ? undefined : setSelected} />
-          <UnlinkedPayments />
         </>
       )}
     </main>

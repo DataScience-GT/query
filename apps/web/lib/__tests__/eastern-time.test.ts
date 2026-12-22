@@ -24,8 +24,8 @@ describe("currentTerm", () => {
     expect(currentTerm(new Date("2026-12-31T12:00:00"))).toBe("2026-fall");
   });
 
-  // What is on sale in July is the autumn intake.
-  it("sells the autumn bootcamp over the summer", () => {
+  // What is open in July is the autumn intake.
+  it("opens the autumn bootcamp over the summer", () => {
     expect(currentTerm(new Date("2026-06-10T12:00:00"))).toBe("2026-fall");
     expect(currentTerm(new Date("2026-07-04T12:00:00"))).toBe("2026-fall");
   });

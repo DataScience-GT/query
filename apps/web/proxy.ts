@@ -102,7 +102,7 @@ const securityHeaders = {
 };
 
 export const config = {
-  matcher: ["/((?!_next/static|favicon.ico|api/trpc|api/auth|api/webhooks).*)"],
+  matcher: ["/((?!_next/static|favicon.ico|api/trpc|api/auth).*)"],
   headers: true,
 };
 

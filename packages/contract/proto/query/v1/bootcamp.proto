@@ -19,6 +19,16 @@ service BootcampService {
     option (query.v1.access) = ACCESS_SIGNED_IN;
   }
 
+  // SetEnrolled adds this semester's bootcamp to the caller's membership, or
+  // takes it off. It is free and optional, and adding it needs an active
+  // membership. Both directions are safe to repeat. Taking it off leaves an
+  // earlier semester's enrollment alone.
+  rpc SetEnrolled(BootcampServiceSetEnrolledRequest) returns (BootcampServiceSetEnrolledResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "bootcamp:*";
+    option (query.v1.evicts) = "member:*";
+  }
+
   // Workshops is the published material of the caller's own cohort, which may
   // not be the current one (tRPC bootcamp.workshops).
   rpc Workshops(BootcampServiceWorkshopsRequest) returns (BootcampServiceWorkshopsResponse) {
@@ -80,6 +90,16 @@ message BootcampServiceMyProgressResponse {
   int32 attended = 4;
   // Sessions that have started.
   int32 held = 5;
+}
+
+message BootcampServiceSetEnrolledRequest {
+  bool enrolled = 1;
+}
+
+message BootcampServiceSetEnrolledResponse {
+  bool enrolled = 1;
+  // The current semester, such as 2026-fall.
+  string term = 2;
 }
 
 message BootcampServiceProgressSession {

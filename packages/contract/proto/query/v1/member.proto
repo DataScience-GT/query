@@ -7,10 +7,10 @@ import "google/protobuf/timestamp.proto";
 import "query/v1/options.proto";
 
 // MemberService is a person's club membership: their profile and pass, and what
-// staff can do to a membership without a payment.
+// staff can do to a membership.
 //
 // A profile is not a membership. Registering writes a profile with no term, and
-// only a completed payment, or staff granting one, gives it a term.
+// only joining, or staff granting one, gives it a term. Membership is free.
 //
 // A request's names, phone number and links are checked in the handler, with the
 // rules zod had. A text field a request may leave out is cleared by sending it
@@ -26,6 +26,16 @@ service MemberService {
   // Register creates the caller's profile, with no membership term (tRPC
   // member.register).
   rpc Register(MemberServiceRegisterRequest) returns (MemberServiceRegisterResponse) {
+    option (query.v1.access) = ACCESS_SIGNED_IN;
+    option (query.v1.evicts) = "member:*";
+  }
+
+  // Join gives the caller a free year of membership, creating their member row
+  // when they have none. A renewal in the last 30 days starts where the running
+  // term ends. With more time left than that it changes nothing and returns the
+  // end date already held, so a double click cannot stack years. A membership
+  // staff ended is refused with permission_denied.
+  rpc Join(MemberServiceJoinRequest) returns (MemberServiceJoinResponse) {
     option (query.v1.access) = ACCESS_SIGNED_IN;
     option (query.v1.evicts) = "member:*";
   }
@@ -71,7 +81,7 @@ service MemberService {
     option (query.v1.evicts) = "member:*";
   }
 
-  // CheckStatus is whether the caller's membership is paid and unexpired, and
+  // CheckStatus is whether the caller's membership is active and unexpired, and
   // when it runs out (tRPC member.checkStatus).
   rpc CheckStatus(MemberServiceCheckStatusRequest) returns (MemberServiceCheckStatusResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -93,7 +103,7 @@ service MemberService {
     option (query.v1.access) = ACCESS_ADMIN;
   }
 
-  // AdminGrant adds months to a membership without a payment, or takes them off,
+  // AdminGrant adds months to a membership, or takes them off,
   // and records why (tRPC member.adminGrant).
   rpc AdminGrant(MemberServiceAdminGrantRequest) returns (MemberServiceAdminGrantResponse) {
     option (query.v1.access) = ACCESS_ADMIN;
@@ -184,6 +194,15 @@ message MemberServiceRegisterRequest {
 // The new profile.
 message MemberServiceRegisterResponse {
   MemberServiceMember member = 1;
+}
+
+message MemberServiceJoinRequest {
+  // Also add this semester's bootcamp, as BootcampService.SetEnrolled does.
+  bool bootcamp = 1;
+}
+
+message MemberServiceJoinResponse {
+  google.protobuf.Timestamp membership_end_date = 1;
 }
 
 message MemberServiceUpdateRequest {
@@ -316,7 +335,7 @@ message MemberServiceRotatePassResponse {
 message MemberServiceCheckStatusRequest {}
 
 message MemberServiceCheckStatusResponse {
-  // Paid and unexpired. A profile with no payment and a row whose year ran out
+  // Active and unexpired. A profile that never joined and a row whose year ran out
   // both answer false.
   bool is_member = 1;
   bool is_active = 2;
@@ -357,7 +376,7 @@ message MemberServiceSearchResult {
   optional string member_type = 9;
   optional int32 renewal_count = 10;
   optional bool bootcamp_member = 11;
-  // Paid and unexpired, the same rule as check_status.
+  // Active and unexpired, the same rule as check_status.
   bool is_current_member = 12;
 }
 
@@ -379,7 +398,7 @@ message MemberServiceAdminGrantRequest {
     max_len: 255
   }];
   // Added to whatever term is left, so comping mid-term shortens nobody. A
-  // negative number walks back a refund or a mistake.
+  // negative number walks back a mistake.
   int32 months = 2 [
     (buf.validate.field).int32 = {
       gte: -24

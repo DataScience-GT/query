@@ -17,7 +17,6 @@ import (
 var commands = map[string]func(ctx context.Context, args []string, out io.Writer) error{
 	"cleanup":           cleanupCommand,
 	"export-clickhouse": exportClickhouseCommand,
-	"link-payments":     linkPaymentsCommand,
 	"migrate":           migrateCommand,
 	"seed":              seedCommand,
 	"session":           sessionCommand,

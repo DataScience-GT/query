@@ -23,6 +23,16 @@ describe("MembershipStatus", () => {
     expect(html).toContain("Active until October 19, 2027");
   });
 
+  it("marks the status line as a live region in every state", () => {
+    for (const state of [
+      { isMember: true, hasLapsed: false, expiresAt: ENDS },
+      { isMember: false, hasLapsed: true, expiresAt: ENDS },
+      { isMember: false, hasLapsed: false },
+    ]) {
+      expect(render(state).match(/role="status"/g)).toHaveLength(1);
+    }
+  });
+
   it("says nothing about days left while the term is long", () => {
     const html = render({
       isMember: true,

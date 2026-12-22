@@ -45,7 +45,7 @@ Unauthenticated and authenticated product UI. `proxy.ts` marks these prefixes `p
 | `/dashboard` | Home for everyone: hackathon and club panels |
 | `/settings` | Profile / account |
 | `/club` | Club page: check in, membership, events, history |
-| `/club/bootcamp` | Bootcamp (paid add-on, term-gated) |
+| `/club/bootcamp` | Bootcamp (free optional add-on, term-gated) |
 | `/initiatives` | Browse / apply |
 | `/lead`, `/lead/[id]` | Project leader |
 | `/hackathons`, `/hackathons/[id]` | Edition pages (info, schedule, teams, projects, judging, points, results) |
@@ -74,7 +74,6 @@ Unauthenticated and authenticated product UI. `proxy.ts` marks these prefixes `p
 | `/api/rpc/[...path]` | The browser's way to Go: `POST /api/rpc/query.v1.<Service>/<Method>`, Connect over JSON. It checks the origin and the method name, then forwards to Go with the session (`app/api/rpc/[...path]/route.ts`) |
 | `/api/auth/[...nextauth]` | NextAuth handlers |
 | `/api/auth/verify-email` | Email-code verification |
-| `/api/webhooks/stripe` | Stripe webhooks, forwarded to Go |
 | `/api/bootcamp/materials/[workshopId]` | Delete a workshop and its ZIPs (`DELETE`, staff) |
 | `/api/bootcamp/materials/[workshopId]/[kind]` | Upload (`POST`, staff), download (`GET`, gated on the workshop's term and publish state) or clear (`DELETE`, staff) the `materials` or `solution` ZIP |
 
@@ -100,7 +99,7 @@ Helpers: `lib/hackathon-slug.ts`, `lib/phone.ts`, `lib/bootcamp-schedule.ts`, `l
 
 ## UI stack
 
-Portal: `@query/ui` tokens and primitives, Lucide icons, Stripe React, QR scanner (`@yudiel/react-qr-scanner`), Chart.js on admin analytics. Public marketing: custom Hero/Section/Navbar/Footer.
+Portal: `@query/ui` tokens and primitives, Lucide icons, QR scanner (`@yudiel/react-qr-scanner`), Chart.js on admin analytics. Public marketing: custom Hero/Section/Navbar/Footer.
 
 ## Fonts
 

@@ -487,7 +487,7 @@ export default function AnalyticsPage() {
               </div>
               <p className={`mt-3 max-w-2xl ${meta}`}>
                 A bootcamp member counts from the month they joined the club,
-                not the month they bought the add-on. Only the term they bought
+                not the month they added the bootcamp. Only the term they added
                 is recorded.
               </p>
             </div>
