@@ -20,11 +20,13 @@ import (
 type Service struct {
 	q     *dbq.Queries
 	audit *audit.Recorder
+	// Now is the clock. A test sets it; New leaves time.Now.
+	Now func() time.Time
 }
 
 // New reads and writes through db, and records each copy with recorder.
 func New(db dbq.DBTX, recorder *audit.Recorder) *Service {
-	return &Service{q: dbq.New(db), audit: recorder}
+	return &Service{q: dbq.New(db), audit: recorder, Now: time.Now}
 }
 
 // Get is the semester running, the one after it, and what is ready for each.
@@ -33,7 +35,7 @@ func (s *Service) Get(ctx context.Context, _ *connect.Request[queryv1.SemesterSe
 	if err != nil {
 		return nil, err
 	}
-	current := membership.CurrentTerm(time.Now())
+	current := membership.CurrentTerm(s.Now())
 	out := &queryv1.SemesterServiceGetResponse{}
 	if out.Current, err = s.semester(ctx, current, terms); err != nil {
 		return nil, err
@@ -44,17 +46,20 @@ func (s *Service) Get(ctx context.Context, _ *connect.Request[queryv1.SemesterSe
 	return connect.NewResponse(out), nil
 }
 
-// semester is what term has so far. terms are those with workshops.
+// semester is what term has so far: for a spring, what the fall it replays has.
+// terms are those with workshops.
 func (s *Service) semester(ctx context.Context, term string, terms []string) (*queryv1.SemesterServiceSemester, error) {
-	n, err := s.q.SemesterCounts(ctx, term)
+	material := membership.MaterialTerm(term)
+	n, err := s.q.SemesterCounts(ctx, material)
 	if err != nil {
 		return nil, err
 	}
 	out := &queryv1.SemesterServiceSemester{
-		Term: term, StartsAt: rpc.TS(membership.TermStart(term)),
-		Workshops: n.Workshops, WorkshopsPublished: n.WorkshopsPublished, SessionsDated: n.SessionsDated,
+		Term: term, StartsAt: rpc.TS(membership.TermStart(term)), MaterialTerm: material,
+		Workshops: n.Workshops, WorkshopsPublished: n.WorkshopsPublished, SessionsDated: n.SessionsDated, Recordings: n.Recordings,
 	}
-	if from := copySource(terms, term); from != "" {
+	// Spring copies nothing.
+	if from := copySource(terms, term); material == term && from != "" {
 		out.CopyFrom = &from
 	}
 	return out, nil
@@ -71,13 +76,16 @@ func copySource(terms []string, term string) string {
 	return from
 }
 
-// CopyBootcamp gives the running or the next semester the weeks and titles of the
-// newest earlier one, as drafts.
+// CopyBootcamp gives the running or the next fall the weeks and titles of the
+// newest earlier semester, as drafts.
 func (s *Service) CopyBootcamp(ctx context.Context, req *connect.Request[queryv1.SemesterServiceCopyBootcampRequest]) (*connect.Response[queryv1.SemesterServiceCopyBootcampResponse], error) {
 	term := req.Msg.Term
-	current := membership.CurrentTerm(time.Now())
+	current := membership.CurrentTerm(s.Now())
 	if term != current && term != membership.NextTerm(current) {
 		return nil, rpc.BadRequest("Only the running or the next semester can be copied into.")
+	}
+	if fall := membership.MaterialTerm(term); fall != term {
+		return nil, rpc.PreconditionFailed("Spring uses the recordings of " + membership.TermLabel(fall) + ". Add the week there.")
 	}
 	terms, err := s.q.WorkshopTerms(ctx)
 	if err != nil {

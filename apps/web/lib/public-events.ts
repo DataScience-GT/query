@@ -14,6 +14,20 @@ export function termLabel(term: string) {
   return `${season.charAt(0).toUpperCase()}${season.slice(1)} ${year}`;
 }
 
+/**
+ * Fall is taught in person. Spring is the recordings of the fall before it, so
+ * this is that fall for a spring term, and nothing for any other.
+ */
+export function recordingsFrom(term: string) {
+  const [year, season] = term.split("-");
+  return season === "spring" ? `${Number(year) - 1}-fall` : undefined;
+}
+
+/** What the public pages say about the bootcamp while a spring runs. */
+export function recordingsNote(fall: string) {
+  return `The ${termLabel(fall)} bootcamp recordings open one week at a time.`;
+}
+
 /** The pieces of a date a row lays out separately, in Atlanta time. */
 export function eventDateParts(date: Date) {
   const part = (options: Intl.DateTimeFormatOptions) =>
@@ -57,6 +71,15 @@ export function splitByDay<T extends { eventDate: Date }>(rows: T[], from: Date)
       .filter((row) => time(row) < from.getTime())
       .sort((a, b) => time(b) - time(a)),
   };
+}
+
+/** The facts row at the top of /bootcamp while a spring runs. */
+export function recordingsSummary(fall: string) {
+  return [
+    { label: "This spring", value: `${termLabel(fall)} recordings` },
+    { label: "Pace", value: "One more week every week" },
+    { label: "In person", value: "Every fall" },
+  ];
 }
 
 /** One sentence on where the bootcamp stands when no session is coming up. */

@@ -56,6 +56,33 @@ func TermStart(term string) time.Time {
 	return time.Date(y, fallMonth, fallDay, 0, 0, 0, 0, jstime.Eastern)
 }
 
+// MaterialTerm is the semester whose workshops term reads. Fall is taught in
+// person and reads its own. Spring is the recordings of the fall before.
+func MaterialTerm(term string) string {
+	year, season := termParts(term)
+	if season != "spring" {
+		return term
+	}
+	y, _ := strconv.Atoi(year)
+	return fmt.Sprintf("%d-fall", y-1)
+}
+
+// WeekOpens is when spring, a label such as "2027-spring", opens a week of the
+// fall before: week 1 as it starts and one more every seven days. The days are
+// Atlanta's, so daylight saving does not move the hour.
+func WeekOpens(spring string, week int32) time.Time {
+	return TermStart(spring).AddDate(0, 0, 7*(int(week)-1))
+}
+
+// TermLabel is a term as people read it, such as "Fall 2026".
+func TermLabel(term string) string {
+	year, season := termParts(term)
+	if season == "spring" {
+		return "Spring " + year
+	}
+	return "Fall " + year
+}
+
 // NextTerm is the semester after term.
 func NextTerm(term string) string {
 	year, season := termParts(term)

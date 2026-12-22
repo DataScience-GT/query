@@ -116,12 +116,18 @@ type SemesterServiceSemester struct {
 	// Such as 2027-spring.
 	Term     string                 `protobuf:"bytes,1,opt,name=term,proto3" json:"term,omitempty"`
 	StartsAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
-	// Bootcamp weeks it has, published ones, and sessions with a date.
+	// Bootcamp weeks it has, published ones, and sessions with a date. A spring
+	// has the weeks of the fall before it, so these count that fall's.
 	Workshops          int32 `protobuf:"varint,3,opt,name=workshops,proto3" json:"workshops,omitempty"`
 	WorkshopsPublished int32 `protobuf:"varint,4,opt,name=workshops_published,json=workshopsPublished,proto3" json:"workshops_published,omitempty"`
 	SessionsDated      int32 `protobuf:"varint,5,opt,name=sessions_dated,json=sessionsDated,proto3" json:"sessions_dated,omitempty"`
-	// The semester CopyBootcamp would copy from, absent when there is none.
-	CopyFrom      *string `protobuf:"bytes,6,opt,name=copy_from,json=copyFrom,proto3,oneof" json:"copy_from,omitempty"`
+	// The semester CopyBootcamp would copy from, absent when there is none
+	// and in spring, which copies nothing.
+	CopyFrom *string `protobuf:"bytes,6,opt,name=copy_from,json=copyFrom,proto3,oneof" json:"copy_from,omitempty"`
+	// The term whose weeks it uses: itself in fall, the fall before in spring.
+	MaterialTerm string `protobuf:"bytes,7,opt,name=material_term,json=materialTerm,proto3" json:"material_term,omitempty"`
+	// Published weeks with a recording.
+	Recordings    int32 `protobuf:"varint,8,opt,name=recordings,proto3" json:"recordings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -198,9 +204,23 @@ func (x *SemesterServiceSemester) GetCopyFrom() string {
 	return ""
 }
 
+func (x *SemesterServiceSemester) GetMaterialTerm() string {
+	if x != nil {
+		return x.MaterialTerm
+	}
+	return ""
+}
+
+func (x *SemesterServiceSemester) GetRecordings() int32 {
+	if x != nil {
+		return x.Recordings
+	}
+	return 0
+}
+
 type SemesterServiceCopyBootcampRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The running or the next semester.
+	// The running or the next semester. Only a fall is copied into.
 	Term          string `protobuf:"bytes,1,opt,name=term,proto3" json:"term,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -303,14 +323,18 @@ const file_query_v1_semester_proto_rawDesc = "" +
 	"\x19SemesterServiceGetRequest\"\x90\x01\n" +
 	"\x1aSemesterServiceGetResponse\x12;\n" +
 	"\acurrent\x18\x01 \x01(\v2!.query.v1.SemesterServiceSemesterR\acurrent\x125\n" +
-	"\x04next\x18\x02 \x01(\v2!.query.v1.SemesterServiceSemesterR\x04next\"\x8c\x02\n" +
+	"\x04next\x18\x02 \x01(\v2!.query.v1.SemesterServiceSemesterR\x04next\"\xd1\x02\n" +
 	"\x17SemesterServiceSemester\x12\x12\n" +
 	"\x04term\x18\x01 \x01(\tR\x04term\x127\n" +
 	"\tstarts_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\bstartsAt\x12\x1c\n" +
 	"\tworkshops\x18\x03 \x01(\x05R\tworkshops\x12/\n" +
 	"\x13workshops_published\x18\x04 \x01(\x05R\x12workshopsPublished\x12%\n" +
 	"\x0esessions_dated\x18\x05 \x01(\x05R\rsessionsDated\x12 \n" +
-	"\tcopy_from\x18\x06 \x01(\tH\x00R\bcopyFrom\x88\x01\x01B\f\n" +
+	"\tcopy_from\x18\x06 \x01(\tH\x00R\bcopyFrom\x88\x01\x01\x12#\n" +
+	"\rmaterial_term\x18\a \x01(\tR\fmaterialTerm\x12\x1e\n" +
+	"\n" +
+	"recordings\x18\b \x01(\x05R\n" +
+	"recordingsB\f\n" +
 	"\n" +
 	"_copy_from\"Y\n" +
 	"\"SemesterServiceCopyBootcampRequest\x123\n" +

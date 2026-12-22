@@ -30,12 +30,16 @@ var (
 	ErrEnded = errors.New("membership: ended by staff")
 	// ErrNotActive refuses the bootcamp to somebody with no running membership.
 	ErrNotActive = errors.New("membership: not active")
+	// ErrHasEveryWeek refuses spring's bootcamp to somebody who added the fall
+	// before it: they already have every week it would open.
+	ErrHasEveryWeek = errors.New("membership: already has every week")
 )
 
 // Join gives the person a year of membership as of now and returns when their
 // membership ends. With more than renewalWindow left it gives nothing, so a
 // repeat cannot stack years; inside it the year starts where the running term
-// ends. bootcamp also adds this semester's bootcamp.
+// ends. bootcamp also adds this semester's bootcamp, unless they hold the fall
+// it replays.
 //
 // It runs in one transaction behind a lock on the member row, so two joins
 // cannot both read the same end date and both extend from it.
@@ -120,8 +124,9 @@ func extend(ctx context.Context, q *dbq.Queries, m dbq.Member, now time.Time) (t
 
 // SetBootcamp adds the bootcamp of the semester now falls in to the person's
 // membership, or takes it off, and returns that semester. Adding it needs a
-// running membership. Taking it off leaves an earlier semester alone. Repeating
-// either writes nothing.
+// running membership, and in spring is refused to somebody who added the fall
+// before. Taking it off leaves an earlier semester alone. Repeating either
+// writes nothing.
 func SetBootcamp(ctx context.Context, db DB, userID string, enrolled bool, now time.Time) (string, error) {
 	now = jstime.Millis(now)
 	term := CurrentTerm(now)
@@ -136,6 +141,9 @@ func SetBootcamp(ctx context.Context, db DB, userID string, enrolled bool, now t
 			if !m.IsActive || m.MembershipEndDate == nil || !jstime.Millis(*m.MembershipEndDate).After(now) {
 				return ErrNotActive
 			}
+			if hasEveryWeek(m, term) {
+				return ErrHasEveryWeek
+			}
 			return addBootcamp(ctx, q, m, now)
 		}
 		if m.BootcampTerm == nil || *m.BootcampTerm != term {
@@ -146,11 +154,18 @@ func SetBootcamp(ctx context.Context, db DB, userID string, enrolled bool, now t
 	return term, err
 }
 
+// hasEveryWeek says whether m added the fall that term, a spring, replays.
+func hasEveryWeek(m dbq.Member, term string) bool {
+	fall := MaterialTerm(term)
+	return fall != term && m.BootcampTerm != nil && *m.BootcampTerm == fall
+}
+
 // addBootcamp stamps this semester's bootcamp on a locked member row that does
-// not have it yet.
+// not have it yet. Spring over the fall it replays would only take away the
+// weeks still closed, so that row is left as it is.
 func addBootcamp(ctx context.Context, q *dbq.Queries, m dbq.Member, now time.Time) error {
 	term := CurrentTerm(now)
-	if m.BootcampTerm != nil && *m.BootcampTerm == term {
+	if (m.BootcampTerm != nil && *m.BootcampTerm == term) || hasEveryWeek(m, term) {
 		return nil
 	}
 	return q.StampBootcamp(ctx, dbq.StampBootcampParams{ID: m.ID, BootcampTerm: &term, UpdatedAt: now})

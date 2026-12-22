@@ -177,7 +177,10 @@ export const PUBLIC_ROUTES: Row[] = [
   },
   { term: "/projects", body: "Current and past club projects." },
   { term: "/history", body: "Club history." },
-  { term: "/bootcamp", body: "The current term's sessions and how to join." },
+  {
+    term: "/bootcamp",
+    body: "Fall sessions, or in spring the syllabus, and how to join.",
+  },
   { term: "/status", body: "Uptime and latency from real traffic." },
   { term: "/docs", body: "This page. Requires a signed-in session." },
 ];

@@ -128,6 +128,19 @@ describe("MembershipPanel", () => {
     expect(state.calls).toEqual([["join", { bootcamp: true }]]);
   });
 
+  it("offers the fall's recordings when the semester is a spring", () => {
+    render(NEVER_JOINED, { bootcampTerm: "2027-spring" });
+
+    expect(host.textContent).toContain("Add the Fall 2026 bootcamp recordings");
+    expect(host.textContent).toContain(
+      "One week opens every week. Free and optional.",
+    );
+    click(checkbox());
+    click(buttons()[0]);
+
+    expect(state.calls).toEqual([["join", { bootcamp: true }]]);
+  });
+
   it("offers no bootcamp while the semester is unknown", () => {
     render(NEVER_JOINED, {});
 

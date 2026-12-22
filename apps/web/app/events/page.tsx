@@ -8,6 +8,8 @@ import {
   bootcampBreakNote,
   eventDateParts,
   eventWhenWhere,
+  recordingsFrom,
+  recordingsNote,
   splitByDay,
 } from "@/lib/public-events";
 import { publicClient, unreachable } from "@/lib/rpc/public";
@@ -125,24 +127,28 @@ function EventRow({ event, past }: { event: ListedEvent; past?: boolean }) {
 
 export default async function EventsPage() {
   // Two independent reads; the slower one is the whole cost.
-  const [{ upcoming, past }, { sessions }] = await Promise.all([
+  const [{ upcoming, past }, { term, sessions }] = await Promise.all([
     loadEvents(),
     loadBootcampSessions(),
   ]);
   const bootcamp = splitByDay(sessions, startOfToday());
   const nextSession = bootcamp.upcoming[0];
   const nextParts = nextSession && eventDateParts(nextSession.eventDate);
-  const bootcampNote = nextParts
-    ? `The next bootcamp session is ${nextParts.month} ${nextParts.day}.`
-    : bootcampBreakNote(bootcamp.past.length > 0);
+  const fall = recordingsFrom(term);
+  let bootcampNote = bootcampBreakNote(bootcamp.past.length > 0);
+  if (fall) bootcampNote = recordingsNote(fall);
+  else if (nextParts)
+    bootcampNote = `The next bootcamp session is ${nextParts.month} ${nextParts.day}.`;
 
   return (
     <PublicPage
       title="Club events"
       lede={
         <>
-          Meetings, workshops and talks open to DS@GT members. The weekly
-          bootcamp sessions are on the{" "}
+          Meetings, workshops and talks open to DS@GT members.{" "}
+          {fall
+            ? "This spring's bootcamp recordings are on the"
+            : "The weekly bootcamp sessions are on the"}{" "}
           <Link
             href="/bootcamp"
             className="text-dsgt-teal underline underline-offset-4"

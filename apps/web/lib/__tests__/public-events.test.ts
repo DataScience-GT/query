@@ -4,6 +4,9 @@ import {
   bootcampSummary,
   eventDateParts,
   eventWhenWhere,
+  recordingsFrom,
+  recordingsNote,
+  recordingsSummary,
   sessionTitle,
   splitByDay,
   termLabel,
@@ -17,6 +20,27 @@ describe("termLabel", () => {
 
   it("leaves an unreadable term as written", () => {
     expect(termLabel("fall")).toBe("fall");
+  });
+});
+
+describe("recordingsFrom", () => {
+  it("gives a spring the fall before it", () => {
+    expect(recordingsFrom("2027-spring")).toBe("2026-fall");
+  });
+
+  it("gives a fall, or no term, nothing", () => {
+    expect(recordingsFrom("2026-fall")).toBeUndefined();
+    expect(recordingsFrom("")).toBeUndefined();
+  });
+
+  it("names that fall in what the public pages say", () => {
+    expect(recordingsNote("2026-fall")).toBe(
+      "The Fall 2026 bootcamp recordings open one week at a time.",
+    );
+    expect(recordingsSummary("2026-fall")[0]).toEqual({
+      label: "This spring",
+      value: "Fall 2026 recordings",
+    });
   });
 });
 

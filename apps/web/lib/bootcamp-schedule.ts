@@ -25,5 +25,4 @@ export const BOOTCAMP_CURRICULUM: BootcampWeek[] = [
   { week: 6, title: "Deep learning" },
   { week: 7, title: "Creative projects" },
   { week: 8, title: "Creative projects" },
-  { week: 9, title: "Creative projects" },
 ];

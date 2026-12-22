@@ -4,7 +4,12 @@ import { VERIFIED_MEMBERS_LABEL } from "@query/core";
 import Mini from "../Text/Mini";
 
 import type { BootcampSession } from "@/lib/bootcamp-sessions.server";
-import { bootcampBreakNote, eventDateParts, sessionTitle } from "@/lib/public-events";
+import {
+  bootcampBreakNote,
+  eventDateParts,
+  recordingsNote,
+  sessionTitle,
+} from "@/lib/public-events";
 
 import hero3 from "@/assets/images/blobs/hero3--export.svg";
 import hero2mobile from "@/assets/images/blobs/hero2-mobile--export.svg";
@@ -26,15 +31,15 @@ function NextSession({ session }: { session: BootcampSession }) {
   );
 }
 
-function NoSession({ termOver }: { termOver: boolean }) {
+function BootcampNote({ note, link }: { note: string; link: string }) {
   return (
     <p className="text-lg font-semibold leading-snug text-white">
-      {bootcampBreakNote(termOver)}{" "}
+      {note}{" "}
       <Link
         href="/bootcamp"
         className="whitespace-nowrap text-white underline underline-offset-4 transition-colors hover:text-white/80 min-[1000px]:text-dsgt-teal min-[1000px]:no-underline min-[1000px]:hover:text-white"
       >
-        See the schedule →
+        {link}
       </Link>
     </p>
   );
@@ -43,9 +48,12 @@ function NoSession({ termOver }: { termOver: boolean }) {
 const Hero = ({
   nextSession,
   termOver,
+  recordings,
 }: {
   nextSession: BootcampSession | null;
   termOver: boolean;
+  /** In spring, the fall whose recordings are the bootcamp. */
+  recordings?: string;
 }) => {
   return (
     <section
@@ -103,13 +111,21 @@ const Hero = ({
             </div>
             <div>
               <dt className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#E3EFEE] min-[1000px]:text-neutral-400">
-                Next bootcamp session
+                {recordings ? "Spring bootcamp" : "Next bootcamp session"}
               </dt>
               <dd className="mt-2">
-                {nextSession ? (
+                {recordings ? (
+                  <BootcampNote
+                    note={recordingsNote(recordings)}
+                    link="See the syllabus →"
+                  />
+                ) : nextSession ? (
                   <NextSession session={nextSession} />
                 ) : (
-                  <NoSession termOver={termOver} />
+                  <BootcampNote
+                    note={bootcampBreakNote(termOver)}
+                    link="See the schedule →"
+                  />
                 )}
               </dd>
             </div>

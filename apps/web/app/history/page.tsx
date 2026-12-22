@@ -149,7 +149,7 @@ const YEARS: Year[] = [
   {
     year: "2026-2027",
     title: "Digital Bloom",
-    story: `${VERIFIED_MEMBERS_LABEL} verified members, a nine-week Python bootcamp that meets every Tuesday, and club projects run by members. Hacklytics 2027, “Digital Bloom”, is set for the end of February.`,
+    story: `${VERIFIED_MEMBERS_LABEL} verified members, an eight-week Python bootcamp that meets every Tuesday, and club projects run by members. Hacklytics 2027, “Digital Bloom”, is set for the end of February.`,
     facts: [
       [
         "Hacklytics 2027",

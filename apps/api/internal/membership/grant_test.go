@@ -454,6 +454,40 @@ func TestSetBootcampOffLeavesAnEarlierSemesterAlone(t *testing.T) {
 	}
 }
 
+// Spring replays the fall before, so whoever added that fall keeps it: stamping
+// spring over it would close the weeks still to open.
+func TestSpringLeavesTheFallJustBeforeInPlace(t *testing.T) {
+	t.Parallel()
+	pool, q := newDB(t)
+	spring := time.Date(2027, time.February, 1, 15, 0, 0, 0, time.UTC)
+	fall := "2026-fall"
+	existing(t, pool, "u1", spring.Add(day), 1, &fall)
+
+	if _, err := membership.SetBootcamp(t.Context(), pool, "u1", true, spring); !errors.Is(err, membership.ErrHasEveryWeek) {
+		t.Errorf("adding: %v, want ErrHasEveryWeek", err)
+	}
+	// A join that asks for the bootcamp still renews.
+	if end, err := membership.Join(t.Context(), pool, "u1", true, spring); err != nil || !end.Equal(spring.Add(day).AddDate(1, 0, 0)) {
+		t.Errorf("joining: %v, %v", end, err)
+	}
+	if _, err := membership.SetBootcamp(t.Context(), pool, "u1", false, spring); err != nil {
+		t.Errorf("removing: %v", err)
+	}
+	if m, _ := memberRow(t, q, "u1"); !inBootcamp(m, fall) {
+		t.Errorf("member = %+v", m)
+	}
+
+	// The fall before that one holds none of these weeks.
+	older := "2025-fall"
+	existing(t, pool, "u2", spring.Add(100*day), 1, &older)
+	if _, err := membership.SetBootcamp(t.Context(), pool, "u2", true, spring); err != nil {
+		t.Fatal(err)
+	}
+	if m, _ := memberRow(t, q, "u2"); !inBootcamp(m, "2027-spring") {
+		t.Errorf("member = %+v", m)
+	}
+}
+
 func concurrently(t *testing.T, n int, f func()) {
 	t.Helper()
 	var wg sync.WaitGroup

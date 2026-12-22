@@ -8,6 +8,7 @@ import { panelAction } from "@/components/portal/page/Panel";
 import { BOOTCAMP_WORKSPACE_URL } from "@/lib/bootcamp-schedule";
 import {
   bootcampBreakNote,
+  recordingsFrom,
   sessionTitle,
   termLabel,
 } from "@/lib/public-events";
@@ -15,12 +16,15 @@ import { errorText } from "@/lib/rpc/errors";
 import { toDate } from "@/lib/rpc/time";
 import { useInvalidateMembership } from "@/lib/use-invalidate-membership";
 import { useLoginRedirect } from "@/lib/use-login-redirect";
-import { eventWhen } from "@/lib/venue-time";
+import { eventWhen, monthDay } from "@/lib/venue-time";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { ExternalLink } from "lucide-react";
 import { useSession } from "next-auth/react";
 
-import type { BootcampServiceMyProgressResponse } from "@query/contract/gen/query/v1/bootcamp_pb";
+import type {
+  BootcampServiceMyProgressResponse,
+  BootcampServiceWorkshop,
+} from "@query/contract/gen/query/v1/bootcamp_pb";
 import { BootcampService } from "@query/contract/gen/query/v1/bootcamp_pb";
 import { MemberService } from "@query/contract/gen/query/v1/member_pb";
 import { PublicSiteService } from "@query/contract/gen/query/v1/public_site_pb";
@@ -40,6 +44,21 @@ import { confirmDialog } from "@query/ui/ConfirmDialog";
 import { Skeleton } from "@query/ui/Skeleton";
 
 const TO_BE_ANNOUNCED = "To be announced";
+
+function Facts({ rows }: { rows: { label: string; value: string }[] }) {
+  return (
+    <dl className="grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-4">
+      {rows.map((row) => (
+        <div key={row.label}>
+          <dt className={label}>{row.label}</dt>
+          <dd className="mt-1 text-[17px] font-semibold text-[var(--text-primary)]">
+            {row.value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 /**
  * Where and when it meets, and how far along you are: the things somebody
@@ -82,18 +101,43 @@ function MeetingCard({
     });
   }
 
-  return (
-    <dl className="grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-4">
-      {rows.map((row) => (
-        <div key={row.label}>
-          <dt className={label}>{row.label}</dt>
-          <dd className="mt-1 text-[17px] font-semibold text-[var(--text-primary)]">
-            {row.value}
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
+  return <Facts rows={rows} />;
+}
+
+/** Spring's stand-in for the meeting card: how far the recordings have opened. */
+function RecordingsCard({
+  weeks,
+  fall,
+}: {
+  weeks: BootcampServiceWorkshop[];
+  fall: string;
+}) {
+  if (weeks.length === 0) {
+    return (
+      <p className={body}>
+        No {termLabel(fall)} weeks are posted yet. They open here one a week.
+      </p>
+    );
+  }
+  // The server leaves a week unpublished until it opens.
+  const later = weeks
+    .filter((w) => w.opensAt && !w.isPublished)
+    .sort((a, b) => a.week - b.week);
+  const next = later[0];
+  const rows = [
+    {
+      label: "Open so far",
+      value: `${weeks.length - later.length} of ${weeks.length} weeks open`,
+    },
+  ];
+  if (next?.opensAt) {
+    rows.push({
+      label: "Opens next",
+      value: `Week ${next.week}, ${monthDay(next.opensAt)}`,
+    });
+  }
+
+  return <Facts rows={rows} />;
 }
 
 /** Hidden until the URL is set — a button that goes nowhere is worse. */
@@ -140,25 +184,40 @@ function WeekList({
 }
 
 /**
- * What somebody who has not added this term's bootcamp sees: the posted weeks,
- * and a button to add it. Anyone who is not a member joins the club first. It
- * can be added all term, since officers may post dates one week at a time.
+ * What somebody who has not added this term's bootcamp sees. While the term runs
+ * it lists the weeks, or in spring names the fall they were recorded in, and a
+ * member adds it here; anyone else joins the club first. It can be added all
+ * term, since officers may post dates one week at a time. In spring, somebody
+ * who added that fall already has every week, so there is nothing to add.
  */
 function NotEnrolled({
   term,
-  hasEarlierMaterials,
+  materialsTerm,
 }: {
   term: string;
-  hasEarlierMaterials: boolean;
+  /** The term whose materials they hold, when they hold any. */
+  materialsTerm?: string;
 }) {
+  const fall = recordingsFrom(term);
   const memberStatus = useQuery(MemberService.method.checkStatus);
-  const posted = useQuery(PublicSiteService.method.bootcampSessions, { term });
+  const posted = useQuery(
+    PublicSiteService.method.bootcampSessions,
+    { term },
+    { enabled: !fall },
+  );
   const invalidate = useInvalidateMembership();
   const add = useMutation(BootcampService.method.setEnrolled, {
     onSuccess: invalidate,
   });
 
-  if (posted.isPending || memberStatus.isPending) {
+  if (fall && materialsTerm === fall) {
+    return (
+      <p className={body}>You already have every {termLabel(fall)} week.</p>
+    );
+  }
+
+  // A disabled query stays pending, so spring does not wait on it.
+  if ((!fall && posted.isPending) || memberStatus.isPending) {
     return (
       <Skeleton className="h-40 w-full max-w-xl rounded-[var(--radius-md)]" />
     );
@@ -178,15 +237,17 @@ function NotEnrolled({
     <div>
       <h2 className={sectionTitle}>Join the {termLabel(term)} bootcamp</h2>
       <p className={`${body} mt-3 max-w-2xl`}>
-        Nine weeks of Python and data science, taught in person, with the
-        notebooks to keep. It is free, optional and runs for one semester.
+        {fall
+          ? `These are the recordings and notebooks of the ${termLabel(fall)} bootcamp, with one week opening every week. It is free and optional.`
+          : "Eight weeks of Python and data science, taught in person, with the notebooks to keep. It is free, optional and runs for one semester."}
       </p>
 
-      {weeks.length > 0 ? (
-        <WeekList weeks={weeks} />
-      ) : (
-        <p className={`${meta} mt-3`}>{bootcampBreakNote(false)}</p>
-      )}
+      {!fall &&
+        (weeks.length > 0 ? (
+          <WeekList weeks={weeks} />
+        ) : (
+          <p className={`${meta} mt-3`}>{bootcampBreakNote(false)}</p>
+        ))}
 
       {memberStatus.data?.isMember ? (
         <>
@@ -200,7 +261,7 @@ function NotEnrolled({
           </button>
           <p className={fieldHint}>
             Free. You can remove it later.
-            {hasEarlierMaterials &&
+            {materialsTerm &&
               " It replaces the earlier semester's materials below, so download what you want to keep first."}
           </p>
           {add.error && (
@@ -224,6 +285,10 @@ function RemoveBootcamp({ term }: { term: string }) {
   const remove = useMutation(BootcampService.method.setEnrolled, {
     onSuccess: invalidate,
   });
+  // Spring has no attendance to keep.
+  const effect = recordingsFrom(term)
+    ? "Its materials are hidden."
+    : "Its materials are hidden and your attendance is kept.";
 
   return (
     <div>
@@ -233,7 +298,7 @@ function RemoveBootcamp({ term }: { term: string }) {
         onClick={async () => {
           if (
             !(await confirmDialog({
-              body: `Remove the ${termLabel(term)} bootcamp? Its materials are hidden and your attendance is kept. You can add it again while the term is running.`,
+              body: `Remove the ${termLabel(term)} bootcamp? ${effect} You can add it again while the term is running.`,
               confirmLabel: "Yes, remove it",
               tone: "danger",
             }))
@@ -276,6 +341,16 @@ export default function BootcampPortalPage() {
 
   const data = progress.data;
   const enrolled = !!data?.enrolled;
+  const fall = data && recordingsFrom(data.term);
+
+  let dek = "Weekly in-person workshops in Python and data science.";
+  if (fall) {
+    dek = enrolled
+      ? `Recordings, notebooks and solutions from the ${termLabel(fall)} bootcamp. One more week opens every week, and open weeks stay open.`
+      : `The ${termLabel(fall)} bootcamp in Python and data science, as recordings and notebooks.`;
+  } else if (enrolled && data) {
+    dek = `Meeting details, notebooks, datasets, solutions and recordings for the ${termLabel(data.term)} cohort. Solutions and recordings go up after each in-person workshop.`;
+  }
 
   return (
     <main className={page}>
@@ -286,11 +361,7 @@ export default function BootcampPortalPage() {
             ? `${termLabel(data.term)}${enrolled ? " · Enrolled" : ""}`
             : undefined
         }
-        dek={
-          enrolled && data
-            ? `Meeting details, notebooks, datasets, solutions and recordings for the ${termLabel(data.term)} cohort. Solutions and recordings go up after each in-person workshop.`
-            : "Weekly in-person workshops in Python and data science."
-        }
+        dek={dek}
       />
 
       {progress.error && (
@@ -305,16 +376,21 @@ export default function BootcampPortalPage() {
         </Alert>
       )}
 
-      {/* Enrolled members came for the room and time; everyone else, the add-on. */}
+      {/* Enrolled members came for the room and time, or in spring for what has
+          opened; everyone else, the add-on. */}
       {data && (
         <section className={sectionRule}>
-          {enrolled ? (
-            <MeetingCard progress={data} />
-          ) : (
+          {!enrolled ? (
             <NotEnrolled
               term={data.term}
-              hasEarlierMaterials={(workshops.data?.items.length ?? 0) > 0}
+              materialsTerm={workshops.data?.items[0]?.term}
             />
+          ) : !fall ? (
+            <MeetingCard progress={data} />
+          ) : (
+            workshops.data && (
+              <RecordingsCard weeks={workshops.data.items} fall={fall} />
+            )
           )}
         </section>
       )}
@@ -329,6 +405,7 @@ export default function BootcampPortalPage() {
               rows={(workshops.data?.items ?? []).map((w) => ({
                 ...w,
                 eventDate: w.eventDate ? toDate(w.eventDate) : null,
+                opensAt: w.opensAt ? toDate(w.opensAt) : null,
               }))}
               term={
                 data

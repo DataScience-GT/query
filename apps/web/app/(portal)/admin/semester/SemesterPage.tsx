@@ -167,8 +167,11 @@ export default function SemesterPage({
     );
   }
 
-  const { workshops, workshopsPublished, sessionsDated } = target;
-  const bootcampHref = `/admin/bootcamp?term=${target.term}`;
+  const { workshops, workshopsPublished, sessionsDated, recordings } = target;
+  // A spring's weeks are the recordings of a fall, filed under that fall.
+  const materialTerm = target.materialTerm || target.term;
+  const spring = materialTerm !== target.term;
+  const bootcampHref = `/admin/bootcamp?term=${materialTerm}`;
   const weeksToCopy = sourceWeeks.data?.items.length;
   const openSubteams = subteams.data?.items.filter(
     (subteam) => subteam.isOpen && subteam.archivedAt === undefined,
@@ -205,6 +208,12 @@ export default function SemesterPage({
 
       <section className={`${sectionRule} mt-12`}>
         <h2 className={sectionTitle}>Get {termLabel(target.term)} ready</h2>
+        {spring && target.startsAt && (
+          <p className={`${body} mt-3 max-w-2xl`}>
+            The spring bootcamp is the recordings of {termLabel(materialTerm)}.
+            From {longDate(target.startsAt)} a week opens every week by itself.
+          </p>
+        )}
 
         {copy.error && (
           <Alert size={13} className="mt-3">
@@ -224,57 +233,89 @@ export default function SemesterPage({
         )}
 
         <ul className="mt-4 border-t border-[var(--border-subtle)]">
-          <Step
-            title="Bootcamp weeks"
-            done={workshops > 0}
-            state={
-              workshops > 0
-                ? weekCount(workshops)
-                : target.copyFrom
-                  ? "None yet. Copying brings week numbers and titles as drafts, with no files, recordings or dates."
-                  : "None yet. Add them on the Bootcamp page."
-            }
-          >
-            {workshops === 0 && target.copyFrom ? (
-              <button
-                type="button"
-                onClick={() => copy.mutate({ term: target.term })}
-                disabled={readOnly || copy.isPending}
-                title={readOnly ? READ_ONLY_TITLE : undefined}
-                className={`${btnPrimary} min-h-11`}
+          {spring ? (
+            <>
+              <Step
+                title="Recordings"
+                done={
+                  workshopsPublished > 0 && recordings >= workshopsPublished
+                }
+                state={
+                  workshopsPublished > 0
+                    ? `${recordings} of ${workshopsPublished} ${workshopsPublished < workshops ? "published " : ""}fall weeks have a recording`
+                    : "No fall week is published yet."
+                }
               >
-                {copy.isPending
-                  ? "Copying…"
-                  : `Copy ${weeksToCopy ? weekCount(weeksToCopy) : "weeks"} from ${termLabel(target.copyFrom)}`}
-              </button>
-            ) : (
-              <StepLink href={bootcampHref}>Bootcamp</StepLink>
-            )}
-          </Step>
+                <StepLink href={bootcampHref}>Bootcamp</StepLink>
+              </Step>
 
-          <Step
-            title="Session dates"
-            done={workshops > 0 && sessionsDated >= workshops}
-            state={
-              workshops > 0
-                ? `${sessionsDated} of ${workshops} set`
-                : "Add the weeks first."
-            }
-          >
-            <StepLink href={bootcampHref}>Bootcamp</StepLink>
-          </Step>
+              <Step
+                title="Materials published"
+                done={workshops > 0 && workshopsPublished >= workshops}
+                state={
+                  workshops > 0
+                    ? `${workshopsPublished} of ${workshops} published`
+                    : `${termLabel(materialTerm)} has no weeks.`
+                }
+              >
+                <StepLink href={bootcampHref}>Bootcamp</StepLink>
+              </Step>
+            </>
+          ) : (
+            <>
+              <Step
+                title="Bootcamp weeks"
+                done={workshops > 0}
+                state={
+                  workshops > 0
+                    ? weekCount(workshops)
+                    : target.copyFrom
+                      ? "None yet. Copying brings week numbers and titles as drafts, with no files, recordings or dates."
+                      : "None yet. Add them on the Bootcamp page."
+                }
+              >
+                {workshops === 0 && target.copyFrom ? (
+                  <button
+                    type="button"
+                    onClick={() => copy.mutate({ term: target.term })}
+                    disabled={readOnly || copy.isPending}
+                    title={readOnly ? READ_ONLY_TITLE : undefined}
+                    className={`${btnPrimary} min-h-11`}
+                  >
+                    {copy.isPending
+                      ? "Copying…"
+                      : `Copy ${weeksToCopy ? weekCount(weeksToCopy) : "weeks"} from ${termLabel(target.copyFrom)}`}
+                  </button>
+                ) : (
+                  <StepLink href={bootcampHref}>Bootcamp</StepLink>
+                )}
+              </Step>
 
-          <Step
-            title="Materials published"
-            done={workshops > 0 && workshopsPublished >= workshops}
-            state={
-              workshops > 0
-                ? `${workshopsPublished} of ${workshops} published. A week can wait until it is taught.`
-                : "Add the weeks first."
-            }
-          >
-            <StepLink href={bootcampHref}>Bootcamp</StepLink>
-          </Step>
+              <Step
+                title="Session dates"
+                done={workshops > 0 && sessionsDated >= workshops}
+                state={
+                  workshops > 0
+                    ? `${sessionsDated} of ${workshops} set`
+                    : "Add the weeks first."
+                }
+              >
+                <StepLink href={bootcampHref}>Bootcamp</StepLink>
+              </Step>
+
+              <Step
+                title="Materials published"
+                done={workshops > 0 && workshopsPublished >= workshops}
+                state={
+                  workshops > 0
+                    ? `${workshopsPublished} of ${workshops} published. A week can wait until it is taught.`
+                    : "Add the weeks first."
+                }
+              >
+                <StepLink href={bootcampHref}>Bootcamp</StepLink>
+              </Step>
+            </>
+          )}
 
           <Step
             title="Subteams open"

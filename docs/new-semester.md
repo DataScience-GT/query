@@ -11,10 +11,15 @@ The portal changes semester on two fixed dates, at midnight Atlanta time:
 
 So January 1 to 4 still counts as last fall, and summer up to July 24 still counts as spring. Nobody has to press anything.
 
+The two semesters are not alike:
+
+- **Fall** is the bootcamp taught in person.
+- **Spring** is that fall's recordings and notebooks. One week opens on January 5 and one more every seven days, by itself.
+
 On that day:
 
-- The bootcamp that members can add becomes the new semester's. Nobody is carried over: each member adds it again, for free.
-- The public [bootcamp page](https://datasciencegt.org/bootcamp) shows the new semester's sessions.
+- The bootcamp that members can add becomes the new semester's. Nobody is carried over: each member adds it again, for free. In spring, whoever had the fall adds nothing, since they already have every week.
+- The public [bootcamp page](https://datasciencegt.org/bootcamp) shows the fall's sessions, or in spring says it is the fall's recordings and shows the syllabus.
 - Staff numbers that say "this semester" start counting the new one.
 
 Memberships never reset at a new semester: each lasts a year from when the person joined or renewed. Files, recordings, attendance and past semesters stay. A member keeps last semester's bootcamp files until they add the new semester's.
@@ -23,21 +28,32 @@ Memberships never reset at a new semester: each lasts a year from when the perso
 
 Open **Semester** in the portal (`/admin/semester`, under Admin in the sidebar). It shows when the next semester starts and where each step stands. The admin home also reminds you 30 days before.
 
-Do these before the start date, in this order. You need a staff role (`super_admin`, `admin` or `moderator`).
+Do these before the start date. You need a staff role (`super_admin`, `admin` or `moderator`).
 
-1. **Copy the bootcamp weeks.** On the Semester page, press "Copy 9 weeks from ..." (the number is however many last semester had). You get the same week numbers and titles as drafts, with no files, recordings or dates. Fix any titles on the Bootcamp page. The button shows only while the semester has no weeks.
+### Before fall (July 25)
+
+In this order:
+
+1. **Copy the bootcamp weeks.** On the Semester page, press "Copy 8 weeks from ..." (the number is however many last semester had). You get the same week numbers and titles as drafts, with no files, recordings or dates. Fix any titles on the Bootcamp page. The button shows only while the semester has no weeks.
 2. **Set the session dates.** On the Bootcamp page, with the new semester picked under Term (the Semester page's link picks it for you), edit each week and give it a date and room.
 3. **Add materials and publish.** Upload each week's ZIP files and publish the week when it is ready. This can happen week by week during the semester. Members see only published weeks.
-4. **Open the subteams** that are taking applications, on the Subteams page.
-5. **Answer project proposals** on the Club projects page.
-6. **Update staff roles** on the Staff and roles page: add new officers and end the roles of people who have left. Only a super admin can change roles other than volunteer.
 
-The public bootcamp page lists the new dates only once the new semester starts.
+The public bootcamp page lists the new dates only once fall starts.
+
+### Before spring (January 5)
+
+There is nothing to copy and there are no dates to set. **Make sure each fall week has its recording link and is published.** The Semester page counts both, and its link opens the fall on the Bootcamp page. A draft week does not show in spring. A week you finish later shows once it is published, if its opening day has passed.
+
+### Before either one
+
+1. **Open the subteams** that are taking applications, on the Subteams page.
+2. **Answer project proposals** on the Club projects page.
+3. **Update staff roles** on the Staff and roles page: add new officers and end the roles of people who have left. Only a super admin can change roles other than volunteer.
 
 ## How to undo
 
 - Copied weeks: delete the drafts on the Bootcamp page. If you gave a week a date, clear the date first, then delete the week.
-- A published week: set it back to draft.
+- A published week: set it back to draft. For a fall week, this hides it from spring too.
 - A wrong date or room: edit the week. Clearing the date takes the session off the schedule and keeps its check-ins.
 - A staff role: add it back on the Staff and roles page.
 

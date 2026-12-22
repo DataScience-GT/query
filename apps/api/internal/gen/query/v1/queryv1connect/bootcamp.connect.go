@@ -72,8 +72,9 @@ type BootcampServiceClient interface {
 	// membership. Both directions are safe to repeat. Taking it off leaves an
 	// earlier semester's enrollment alone.
 	SetEnrolled(context.Context, *connect.Request[v1.BootcampServiceSetEnrolledRequest]) (*connect.Response[v1.BootcampServiceSetEnrolledResponse], error)
-	// Workshops is the published material of the caller's own cohort, which may
-	// not be the current one (tRPC bootcamp.workshops).
+	// Workshops is the published material of the caller's own cohort. Fall is
+	// taught in person. Spring gets the weeks of the fall before it, one more
+	// opening each week. The cohort may not be the current one (tRPC bootcamp.workshops).
 	Workshops(context.Context, *connect.Request[v1.BootcampServiceWorkshopsRequest]) (*connect.Response[v1.BootcampServiceWorkshopsResponse], error)
 	// AdminWorkshops is every workshop of a term, drafts included
 	// (tRPC bootcamp.adminWorkshops).
@@ -234,8 +235,9 @@ type BootcampServiceHandler interface {
 	// membership. Both directions are safe to repeat. Taking it off leaves an
 	// earlier semester's enrollment alone.
 	SetEnrolled(context.Context, *connect.Request[v1.BootcampServiceSetEnrolledRequest]) (*connect.Response[v1.BootcampServiceSetEnrolledResponse], error)
-	// Workshops is the published material of the caller's own cohort, which may
-	// not be the current one (tRPC bootcamp.workshops).
+	// Workshops is the published material of the caller's own cohort. Fall is
+	// taught in person. Spring gets the weeks of the fall before it, one more
+	// opening each week. The cohort may not be the current one (tRPC bootcamp.workshops).
 	Workshops(context.Context, *connect.Request[v1.BootcampServiceWorkshopsRequest]) (*connect.Response[v1.BootcampServiceWorkshopsResponse], error)
 	// AdminWorkshops is every workshop of a term, drafts included
 	// (tRPC bootcamp.adminWorkshops).

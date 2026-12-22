@@ -76,6 +76,25 @@ func TestScaleTwentyHasTwentyTimesTheParticipants(t *testing.T) {
 	}
 }
 
+// Spring has no bootcamp of its own, so the seed files one under the fall it
+// replays.
+func TestASpringSeedFilesTheBootcampUnderTheFallBefore(t *testing.T) {
+	t.Parallel()
+	pool, _ := testdb.New(t)
+	if err := seed.Run(t.Context(), pool, seed.Options{Scale: 1, Now: time.Date(2027, 2, 1, 15, 0, 0, 0, time.UTC)}); err != nil {
+		t.Fatal(err)
+	}
+	var workshops, sessions, elsewhere, checkIns int
+	err := pool.QueryRow(t.Context(), `SELECT
+		(SELECT count(*) FROM bootcamp_workshop WHERE term = '2026-fall'),
+		(SELECT count(*) FROM event WHERE bootcamp_term = '2026-fall' AND event_date < '2027-01-01'),
+		(SELECT count(*) FROM bootcamp_workshop WHERE term <> '2026-fall') + (SELECT count(*) FROM event WHERE bootcamp_term <> '2026-fall'),
+		(SELECT count(*) FROM event_check_in c JOIN event e ON e.id = c.event_id WHERE e.bootcamp_term = '2026-fall')`).Scan(&workshops, &sessions, &elsewhere, &checkIns)
+	if err != nil || workshops != 4 || sessions != 4 || elsewhere != 0 || checkIns == 0 {
+		t.Errorf("fall workshops %d, past sessions %d, other terms %d, check-ins %d, %v", workshops, sessions, elsewhere, checkIns, err)
+	}
+}
+
 // extraRows are what the Go seed writes beyond packages/db/scripts/seed-local.ts,
 // whose row counts testdata/ts-seed-row-counts.json holds (it ran on a migrated
 // database): the staff tiers and the ban that the other checks need.

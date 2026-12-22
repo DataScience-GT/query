@@ -39,16 +39,22 @@ message SemesterServiceSemester {
   // Such as 2027-spring.
   string term = 1;
   google.protobuf.Timestamp starts_at = 2;
-  // Bootcamp weeks it has, published ones, and sessions with a date.
+  // Bootcamp weeks it has, published ones, and sessions with a date. A spring
+  // has the weeks of the fall before it, so these count that fall's.
   int32 workshops = 3;
   int32 workshops_published = 4;
   int32 sessions_dated = 5;
-  // The semester CopyBootcamp would copy from, absent when there is none.
+  // The semester CopyBootcamp would copy from, absent when there is none
+  // and in spring, which copies nothing.
   optional string copy_from = 6;
+  // The term whose weeks it uses: itself in fall, the fall before in spring.
+  string material_term = 7;
+  // Published weeks with a recording.
+  int32 recordings = 8;
 }
 
 message SemesterServiceCopyBootcampRequest {
-  // The running or the next semester.
+  // The running or the next semester. Only a fall is copied into.
   string term = 1 [(buf.validate.field).string.pattern = "^[0-9]{4}-(spring|fall)$"];
 }
 

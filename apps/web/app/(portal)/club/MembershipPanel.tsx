@@ -8,7 +8,7 @@ import {
   MembershipStatus,
 } from "@/components/portal/MembershipStatus";
 import { Panel } from "@/components/portal/page/Panel";
-import { termLabel } from "@/lib/public-events";
+import { recordingsFrom, termLabel } from "@/lib/public-events";
 import { errorText } from "@/lib/rpc/errors";
 import { useInvalidateMembership } from "@/lib/use-invalidate-membership";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
@@ -50,6 +50,7 @@ function JoinForm({
   bootcampTerm?: string;
 }) {
   const [bootcamp, setBootcamp] = useState(false);
+  const fall = bootcampTerm && recordingsFrom(bootcampTerm);
   const invalidate = useInvalidateMembership();
   const join = useMutation(MemberService.method.join, {
     onSuccess: invalidate,
@@ -67,10 +68,14 @@ function JoinForm({
           />
           <span className={body}>
             <span className="font-semibold text-[var(--text-primary)]">
-              Add the {termLabel(bootcampTerm)} bootcamp
+              {fall
+                ? `Add the ${termLabel(fall)} bootcamp recordings`
+                : `Add the ${termLabel(bootcampTerm)} bootcamp`}
             </span>
             <span className={`block ${meta}`}>
-              Free and optional. You can change it later.
+              {fall
+                ? "One week opens every week. Free and optional."
+                : "Free and optional. You can change it later."}
             </span>
           </span>
         </label>

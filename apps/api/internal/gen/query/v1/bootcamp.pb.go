@@ -364,8 +364,11 @@ type BootcampServiceWorkshop struct {
 	UpdatedAt          *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	// The session's date and room. Absent for a workshop with no session, and for
 	// the row a write returns.
-	EventDate     *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=event_date,json=eventDate,proto3,oneof" json:"event_date,omitempty"`
-	Location      *string                `protobuf:"bytes,16,opt,name=location,proto3,oneof" json:"location,omitempty"`
+	EventDate *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=event_date,json=eventDate,proto3,oneof" json:"event_date,omitempty"`
+	Location  *string                `protobuf:"bytes,16,opt,name=location,proto3,oneof" json:"location,omitempty"`
+	// When a spring member gets this fall week. Set only for them. Until then the
+	// week has its number and title and no files or recording.
+	OpensAt       *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=opens_at,json=opensAt,proto3,oneof" json:"opens_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -510,6 +513,13 @@ func (x *BootcampServiceWorkshop) GetLocation() string {
 		return *x.Location
 	}
 	return ""
+}
+
+func (x *BootcampServiceWorkshop) GetOpensAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.OpensAt
+	}
+	return nil
 }
 
 type BootcampServiceWorkshopsRequest struct {
@@ -1562,7 +1572,7 @@ const file_query_v1_bootcamp_proto_rawDesc = "" +
 	"\x04past\x18\t \x01(\bR\x04pastB\a\n" +
 	"\x05_weekB\x0e\n" +
 	"\f_descriptionB\v\n" +
-	"\t_location\"\xe2\x06\n" +
+	"\t_location\"\xab\a\n" +
 	"\x17BootcampServiceWorkshop\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04term\x18\x02 \x01(\tR\x04term\x12\x12\n" +
@@ -1583,7 +1593,8 @@ const file_query_v1_bootcamp_proto_rawDesc = "" +
 	"updated_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12>\n" +
 	"\n" +
 	"event_date\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampH\aR\teventDate\x88\x01\x01\x12\x1f\n" +
-	"\blocation\x18\x10 \x01(\tH\bR\blocation\x88\x01\x01B\x10\n" +
+	"\blocation\x18\x10 \x01(\tH\bR\blocation\x88\x01\x01\x12:\n" +
+	"\bopens_at\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampH\tR\aopensAt\x88\x01\x01B\x10\n" +
 	"\x0e_materials_keyB\x16\n" +
 	"\x14_materials_file_nameB\x17\n" +
 	"\x15_materials_size_bytesB\x0f\n" +
@@ -1592,7 +1603,8 @@ const file_query_v1_bootcamp_proto_rawDesc = "" +
 	"\x14_solution_size_bytesB\x10\n" +
 	"\x0e_recording_urlB\r\n" +
 	"\v_event_dateB\v\n" +
-	"\t_location\"!\n" +
+	"\t_locationB\v\n" +
+	"\t_opens_at\"!\n" +
 	"\x1fBootcampServiceWorkshopsRequest\"[\n" +
 	" BootcampServiceWorkshopsResponse\x127\n" +
 	"\x05items\x18\x01 \x03(\v2!.query.v1.BootcampServiceWorkshopR\x05items\"H\n" +
@@ -1747,40 +1759,41 @@ var file_query_v1_bootcamp_proto_depIdxs = []int32{
 	23, // 2: query.v1.BootcampServiceWorkshop.created_at:type_name -> google.protobuf.Timestamp
 	23, // 3: query.v1.BootcampServiceWorkshop.updated_at:type_name -> google.protobuf.Timestamp
 	23, // 4: query.v1.BootcampServiceWorkshop.event_date:type_name -> google.protobuf.Timestamp
-	5,  // 5: query.v1.BootcampServiceWorkshopsResponse.items:type_name -> query.v1.BootcampServiceWorkshop
-	5,  // 6: query.v1.BootcampServiceAdminWorkshopsResponse.items:type_name -> query.v1.BootcampServiceWorkshop
-	5,  // 7: query.v1.BootcampServiceCreateWorkshopResponse.workshop:type_name -> query.v1.BootcampServiceWorkshop
-	5,  // 8: query.v1.BootcampServiceUpdateWorkshopResponse.workshop:type_name -> query.v1.BootcampServiceWorkshop
-	23, // 9: query.v1.BootcampServiceUpsertSessionRequest.session_date:type_name -> google.protobuf.Timestamp
-	24, // 10: query.v1.BootcampServiceUpsertSessionResponse.session:type_name -> query.v1.ClubEventServiceEvent
-	5,  // 11: query.v1.BootcampServiceSetPublishedResponse.workshop:type_name -> query.v1.BootcampServiceWorkshop
-	20, // 12: query.v1.BootcampServiceAttendanceResponse.sessions:type_name -> query.v1.BootcampServiceAttendanceSession
-	21, // 13: query.v1.BootcampServiceAttendanceResponse.members:type_name -> query.v1.BootcampServiceAttendanceMember
-	22, // 14: query.v1.BootcampServiceAttendanceResponse.stats:type_name -> query.v1.BootcampServiceAttendanceStats
-	23, // 15: query.v1.BootcampServiceAttendanceSession.event_date:type_name -> google.protobuf.Timestamp
-	0,  // 16: query.v1.BootcampService.MyProgress:input_type -> query.v1.BootcampServiceMyProgressRequest
-	2,  // 17: query.v1.BootcampService.SetEnrolled:input_type -> query.v1.BootcampServiceSetEnrolledRequest
-	6,  // 18: query.v1.BootcampService.Workshops:input_type -> query.v1.BootcampServiceWorkshopsRequest
-	8,  // 19: query.v1.BootcampService.AdminWorkshops:input_type -> query.v1.BootcampServiceAdminWorkshopsRequest
-	10, // 20: query.v1.BootcampService.CreateWorkshop:input_type -> query.v1.BootcampServiceCreateWorkshopRequest
-	12, // 21: query.v1.BootcampService.UpdateWorkshop:input_type -> query.v1.BootcampServiceUpdateWorkshopRequest
-	14, // 22: query.v1.BootcampService.UpsertSession:input_type -> query.v1.BootcampServiceUpsertSessionRequest
-	16, // 23: query.v1.BootcampService.SetPublished:input_type -> query.v1.BootcampServiceSetPublishedRequest
-	18, // 24: query.v1.BootcampService.Attendance:input_type -> query.v1.BootcampServiceAttendanceRequest
-	1,  // 25: query.v1.BootcampService.MyProgress:output_type -> query.v1.BootcampServiceMyProgressResponse
-	3,  // 26: query.v1.BootcampService.SetEnrolled:output_type -> query.v1.BootcampServiceSetEnrolledResponse
-	7,  // 27: query.v1.BootcampService.Workshops:output_type -> query.v1.BootcampServiceWorkshopsResponse
-	9,  // 28: query.v1.BootcampService.AdminWorkshops:output_type -> query.v1.BootcampServiceAdminWorkshopsResponse
-	11, // 29: query.v1.BootcampService.CreateWorkshop:output_type -> query.v1.BootcampServiceCreateWorkshopResponse
-	13, // 30: query.v1.BootcampService.UpdateWorkshop:output_type -> query.v1.BootcampServiceUpdateWorkshopResponse
-	15, // 31: query.v1.BootcampService.UpsertSession:output_type -> query.v1.BootcampServiceUpsertSessionResponse
-	17, // 32: query.v1.BootcampService.SetPublished:output_type -> query.v1.BootcampServiceSetPublishedResponse
-	19, // 33: query.v1.BootcampService.Attendance:output_type -> query.v1.BootcampServiceAttendanceResponse
-	25, // [25:34] is the sub-list for method output_type
-	16, // [16:25] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	23, // 5: query.v1.BootcampServiceWorkshop.opens_at:type_name -> google.protobuf.Timestamp
+	5,  // 6: query.v1.BootcampServiceWorkshopsResponse.items:type_name -> query.v1.BootcampServiceWorkshop
+	5,  // 7: query.v1.BootcampServiceAdminWorkshopsResponse.items:type_name -> query.v1.BootcampServiceWorkshop
+	5,  // 8: query.v1.BootcampServiceCreateWorkshopResponse.workshop:type_name -> query.v1.BootcampServiceWorkshop
+	5,  // 9: query.v1.BootcampServiceUpdateWorkshopResponse.workshop:type_name -> query.v1.BootcampServiceWorkshop
+	23, // 10: query.v1.BootcampServiceUpsertSessionRequest.session_date:type_name -> google.protobuf.Timestamp
+	24, // 11: query.v1.BootcampServiceUpsertSessionResponse.session:type_name -> query.v1.ClubEventServiceEvent
+	5,  // 12: query.v1.BootcampServiceSetPublishedResponse.workshop:type_name -> query.v1.BootcampServiceWorkshop
+	20, // 13: query.v1.BootcampServiceAttendanceResponse.sessions:type_name -> query.v1.BootcampServiceAttendanceSession
+	21, // 14: query.v1.BootcampServiceAttendanceResponse.members:type_name -> query.v1.BootcampServiceAttendanceMember
+	22, // 15: query.v1.BootcampServiceAttendanceResponse.stats:type_name -> query.v1.BootcampServiceAttendanceStats
+	23, // 16: query.v1.BootcampServiceAttendanceSession.event_date:type_name -> google.protobuf.Timestamp
+	0,  // 17: query.v1.BootcampService.MyProgress:input_type -> query.v1.BootcampServiceMyProgressRequest
+	2,  // 18: query.v1.BootcampService.SetEnrolled:input_type -> query.v1.BootcampServiceSetEnrolledRequest
+	6,  // 19: query.v1.BootcampService.Workshops:input_type -> query.v1.BootcampServiceWorkshopsRequest
+	8,  // 20: query.v1.BootcampService.AdminWorkshops:input_type -> query.v1.BootcampServiceAdminWorkshopsRequest
+	10, // 21: query.v1.BootcampService.CreateWorkshop:input_type -> query.v1.BootcampServiceCreateWorkshopRequest
+	12, // 22: query.v1.BootcampService.UpdateWorkshop:input_type -> query.v1.BootcampServiceUpdateWorkshopRequest
+	14, // 23: query.v1.BootcampService.UpsertSession:input_type -> query.v1.BootcampServiceUpsertSessionRequest
+	16, // 24: query.v1.BootcampService.SetPublished:input_type -> query.v1.BootcampServiceSetPublishedRequest
+	18, // 25: query.v1.BootcampService.Attendance:input_type -> query.v1.BootcampServiceAttendanceRequest
+	1,  // 26: query.v1.BootcampService.MyProgress:output_type -> query.v1.BootcampServiceMyProgressResponse
+	3,  // 27: query.v1.BootcampService.SetEnrolled:output_type -> query.v1.BootcampServiceSetEnrolledResponse
+	7,  // 28: query.v1.BootcampService.Workshops:output_type -> query.v1.BootcampServiceWorkshopsResponse
+	9,  // 29: query.v1.BootcampService.AdminWorkshops:output_type -> query.v1.BootcampServiceAdminWorkshopsResponse
+	11, // 30: query.v1.BootcampService.CreateWorkshop:output_type -> query.v1.BootcampServiceCreateWorkshopResponse
+	13, // 31: query.v1.BootcampService.UpdateWorkshop:output_type -> query.v1.BootcampServiceUpdateWorkshopResponse
+	15, // 32: query.v1.BootcampService.UpsertSession:output_type -> query.v1.BootcampServiceUpsertSessionResponse
+	17, // 33: query.v1.BootcampService.SetPublished:output_type -> query.v1.BootcampServiceSetPublishedResponse
+	19, // 34: query.v1.BootcampService.Attendance:output_type -> query.v1.BootcampServiceAttendanceResponse
+	26, // [26:35] is the sub-list for method output_type
+	17, // [17:26] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_query_v1_bootcamp_proto_init() }

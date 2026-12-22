@@ -117,8 +117,9 @@ func TestAdminWorkshopsReturnsTheJoinedSessionDateAndRoom(t *testing.T) {
 func TestCreateWorkshopConflictsOnADuplicateWeekAndUpdateOnAnotherRowsWeek(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
+	r.svc.Now = clock(t, midFall)
 	r.admin(t, "admin_user", "admin")
-	r.workshop(t, thisTerm, 1, "Python", false)
+	r.workshop(t, "2026-fall", 1, "Python", false)
 
 	_, err := r.as("admin_user").CreateWorkshop(t.Context(), connect.NewRequest(&queryv1.BootcampServiceCreateWorkshopRequest{Week: 1, Title: "Python"}))
 	rpctest.Refused(t, "create", err, connect.CodeAlreadyExists, "Week 1 of this bootcamp already has workshop material. Edit that row instead.")
@@ -127,6 +128,7 @@ func TestCreateWorkshopConflictsOnADuplicateWeekAndUpdateOnAnotherRowsWeek(t *te
 func TestCreateWorkshopFilesItUnderTheTermBeingViewed(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
+	r.svc.Now = clock(t, midFall)
 	r.admin(t, "admin_user", "admin")
 	// The past cohort is known, so writing to it is allowed.
 	r.workshop(t, "2025-fall", 5, "Known", true)
@@ -140,7 +142,7 @@ func TestCreateWorkshopFilesItUnderTheTermBeingViewed(t *testing.T) {
 		t.Errorf("got %v", w)
 	}
 	// With no term, the current one.
-	if res, err = r.as("admin_user").CreateWorkshop(t.Context(), connect.NewRequest(&queryv1.BootcampServiceCreateWorkshopRequest{Week: 1, Title: "Python"})); err != nil || res.Msg.Workshop.Term != thisTerm {
+	if res, err = r.as("admin_user").CreateWorkshop(t.Context(), connect.NewRequest(&queryv1.BootcampServiceCreateWorkshopRequest{Week: 1, Title: "Python"})); err != nil || res.Msg.Workshop.Term != "2026-fall" {
 		t.Errorf("default term: %v, %v", res, err)
 	}
 }
@@ -213,6 +215,7 @@ func TestCreateWorkshopNamesTheSchemeRule(t *testing.T) {
 func TestCreateWorkshopAllowsAWebRecording(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
+	r.svc.Now = clock(t, midFall)
 	r.admin(t, "admin_user", "admin")
 	res, err := r.as("admin_user").CreateWorkshop(t.Context(), connect.NewRequest(&queryv1.BootcampServiceCreateWorkshopRequest{Week: 1, Title: "Python", RecordingUrl: new(" https://example.com/recording ")}))
 	if err != nil || res.Msg.Workshop.GetRecordingUrl() != "https://example.com/recording" {
@@ -585,9 +588,10 @@ func TestAttendanceCountsEachSessionsTurnoutAndAveragesOnlyWhatHasBeenHeld(t *te
 func TestAttendanceReadsTheCurrentTermWhenTheCallerNamesNone(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
-	grid(t, r)
+	r.svc.Now = clock(t, midFall)
+	r.admin(t, "admin_user", "admin")
 	got, err := attendance(t, r, "admin_user", nil)
-	if err != nil || got.Term != thisTerm || !slices.Equal(got.Terms, []string{nextTerm, thisTerm}) {
+	if err != nil || got.Term != "2026-fall" || !slices.Equal(got.Terms, []string{"2027-spring", "2026-fall"}) {
 		t.Errorf("got %v, %v", got, err)
 	}
 }
@@ -598,6 +602,7 @@ func TestAttendanceReadsTheCurrentTermWhenTheCallerNamesNone(t *testing.T) {
 func TestAttendanceListsEveryTermNewestFirstBySeason(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
+	r.svc.Now = clock(t, midFall)
 	r.admin(t, "admin_user", "admin")
 	r.session(t, "1999-fall", 1, "a", time.Now())
 	r.session(t, "1999-spring", 1, "b", time.Now())
@@ -608,7 +613,7 @@ func TestAttendanceListsEveryTermNewestFirstBySeason(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Term != "1999-spring" || !slices.Equal(got.Terms, []string{nextTerm, thisTerm, "1999-fall", "1999-spring", "1998-fall"}) || len(got.Sessions) != 1 {
+	if got.Term != "1999-spring" || !slices.Equal(got.Terms, []string{"2027-spring", "2026-fall", "1999-fall", "1999-spring", "1998-fall"}) || len(got.Sessions) != 1 {
 		t.Errorf("got %v", got)
 	}
 	long := "2026-spring and then some padding"
@@ -617,11 +622,13 @@ func TestAttendanceListsEveryTermNewestFirstBySeason(t *testing.T) {
 	}
 }
 
-// Staff prepare the next semester before it starts, with no earlier bootcamp
+// Staff prepare the next fall before it starts, with no earlier bootcamp
 // needed. Nobody can file under the one after it.
 func TestStaffPrepareTheNextSemesterBeforeItStarts(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
+	r.svc.Now = clock(t, midSpring)
+	thisTerm, nextTerm := "2027-spring", "2027-fall"
 	r.admin(t, "admin_user", "admin")
 	r.member(t, "alice", "Alice", "Adams", &thisTerm)
 

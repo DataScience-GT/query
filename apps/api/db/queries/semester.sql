@@ -4,6 +4,7 @@
 SELECT
   count(*)::int AS workshops,
   count(*) FILTER (WHERE w.is_published)::int AS workshops_published,
+  count(*) FILTER (WHERE w.is_published AND w.recording_url IS NOT NULL)::int AS recordings,
   count(e.id)::int AS sessions_dated
 FROM bootcamp_workshop w
 LEFT JOIN event e ON e.bootcamp_term = w.term AND e.bootcamp_week = w.week

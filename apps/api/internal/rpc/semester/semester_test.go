@@ -20,9 +20,13 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/testdb"
 )
 
+// fallNow and springNow are the instants the tests act at. current and next are
+// the semesters around fallNow, where a rig's clock starts.
 var (
-	current = membership.CurrentTerm(time.Now())
-	next    = membership.NextTerm(current)
+	fallNow   = time.Date(2026, time.September, 10, 15, 0, 0, 0, time.UTC)
+	springNow = time.Date(2027, time.March, 1, 15, 0, 0, 0, time.UTC)
+	current   = membership.CurrentTerm(fallNow) // 2026-fall
+	next      = membership.NextTerm(current)    // 2027-spring
 )
 
 // rig is the semester service behind the real mux, over a fresh database, with
@@ -30,6 +34,8 @@ var (
 type rig struct {
 	pool *pgxpool.Pool
 	srv  *rpctest.Server
+	// now is the service's clock.
+	now time.Time
 }
 
 func newRig(t *testing.T) *rig {
@@ -37,10 +43,13 @@ func newRig(t *testing.T) *rig {
 	pool, _ := testdb.New(t)
 	rpctest.User(t, pool, "officer")
 	rpctest.Admin(t, pool, "officer", "admin")
-	srv := rpctest.Start(t, pool, func(opts ...connect.HandlerOption) (string, http.Handler) {
-		return queryv1connect.NewSemesterServiceHandler(semester.New(pool, audit.New(pool)), opts...)
+	r := &rig{pool: pool, now: fallNow}
+	svc := semester.New(pool, audit.New(pool))
+	svc.Now = func() time.Time { return r.now }
+	r.srv = rpctest.Start(t, pool, func(opts ...connect.HandlerOption) (string, http.Handler) {
+		return queryv1connect.NewSemesterServiceHandler(svc, opts...)
 	})
-	return &rig{pool: pool, srv: srv}
+	return r
 }
 
 func (r *rig) as(id string) queryv1connect.SemesterServiceClient {
@@ -100,7 +109,8 @@ func TestGetNamesTheRunningAndTheNextSemesterOfAnEmptyClub(t *testing.T) {
 		got  *queryv1.SemesterServiceSemester
 	}{{current, got.Current}, {next, got.Next}} {
 		s := c.got
-		if s.Term != c.term || !s.StartsAt.AsTime().Equal(membership.TermStart(c.term)) || s.Workshops != 0 || s.WorkshopsPublished != 0 || s.SessionsDated != 0 || s.CopyFrom != nil {
+		// The next one is a spring, which uses this fall's weeks.
+		if s.Term != c.term || !s.StartsAt.AsTime().Equal(membership.TermStart(c.term)) || s.MaterialTerm != current || s.Workshops != 0 || s.WorkshopsPublished != 0 || s.Recordings != 0 || s.SessionsDated != 0 || s.CopyFrom != nil {
 			t.Errorf("%s: %v", c.term, s)
 		}
 	}
@@ -112,18 +122,36 @@ func TestGetCountsWhatEachSemesterHas(t *testing.T) {
 	r.workshop(t, "1999-fall", 1, "Old", true)
 	r.workshop(t, current, 1, "Python", true)
 	r.workshop(t, current, 2, "Draft", false)
+	// Only a published week's recording counts.
+	r.exec(t, `UPDATE bootcamp_workshop SET recording_url = 'https://example.com/v' WHERE term = $1`, current)
 	// Neither a cleared date, which leaves the session no week, nor the session of
 	// a week since deleted counts.
 	r.exec(t, `INSERT INTO event (title, event_date, qr_code, created_by_id, bootcamp_week, bootcamp_term) VALUES
 		('Python', now(), 'q1', 'officer', 1, $1), ('Cleared', now(), 'q2', 'officer', NULL, $1),
 		('Deleted week', now(), 'q3', 'officer', 3, $1)`, current)
 
-	got := r.get(t, "officer")
-	if s := got.Current; s.Workshops != 2 || s.WorkshopsPublished != 1 || s.SessionsDated != 1 || s.GetCopyFrom() != "1999-fall" {
-		t.Errorf("current: %v", s)
+	// A fall counts itself, a spring the fall before it.
+	counts := func(what, term string, s *queryv1.SemesterServiceSemester) {
+		t.Helper()
+		if s.Term != term || s.MaterialTerm != current || s.Workshops != 2 || s.WorkshopsPublished != 1 || s.Recordings != 1 || s.SessionsDated != 1 {
+			t.Errorf("%s: %v", what, s)
+		}
 	}
-	if s := got.Next; s.Workshops != 0 || s.WorkshopsPublished != 0 || s.SessionsDated != 0 || s.GetCopyFrom() != current {
-		t.Errorf("next: %v", s)
+	got := r.get(t, "officer")
+	counts("running fall", current, got.Current)
+	counts("coming spring", next, got.Next)
+	if got.Current.GetCopyFrom() != "1999-fall" || got.Next.CopyFrom != nil {
+		t.Errorf("copy from %q and %q", got.Current.GetCopyFrom(), got.Next.GetCopyFrom())
+	}
+
+	r.now = springNow
+	got = r.get(t, "officer")
+	counts("running spring", next, got.Current)
+	if got.Current.CopyFrom != nil {
+		t.Errorf("a spring copies from %q", got.Current.GetCopyFrom())
+	}
+	if s := got.Next; s.Term != "2027-fall" || s.MaterialTerm != "2027-fall" || s.Workshops != 0 || s.WorkshopsPublished != 0 || s.Recordings != 0 || s.SessionsDated != 0 || s.GetCopyFrom() != current {
+		t.Errorf("coming fall: %v", s)
 	}
 }
 
@@ -137,6 +165,9 @@ func TestCopyBootcampCopiesWeeksAndTitlesAsDraftsFromTheNewestEarlierSemester(t 
 	r.workshop(t, "1999-fall", 2, "Pandas", false)
 	r.exec(t, `UPDATE bootcamp_workshop SET recording_url = 'https://example.com/v', materials_key = 'k', materials_file_name = 'a.zip', materials_size_bytes = 1
 		WHERE term = '1999-fall'`)
+	// From a spring, the next semester is a fall.
+	r.now = springNow
+	next := "2027-fall"
 
 	got, err := r.copyInto(t, "officer", next)
 	if err != nil || got.Copied != 2 || got.FromTerm != "1999-fall" {
@@ -196,6 +227,23 @@ func TestCopyBootcampRefusesWithNothingEarlierOrAnotherSemester(t *testing.T) {
 	}
 	if _, err = r.copyInto(t, "officer", "next spring"); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("not a term: %v", err)
+	}
+}
+
+// A spring is the recordings of the fall before, so there is nothing to copy
+// into one, whether it is coming or running.
+func TestCopyBootcampRefusesASpring(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	r.workshop(t, "1999-fall", 1, "Python", true)
+
+	for _, now := range []time.Time{fallNow, springNow} {
+		r.now = now
+		_, err := r.copyInto(t, "officer", "2027-spring")
+		rpctest.Refused(t, now.String(), err, connect.CodeFailedPrecondition, "Spring uses the recordings of Fall 2026. Add the week there.")
+	}
+	if weeks := r.weeks(t, "2027-spring"); len(weeks) != 0 {
+		t.Errorf("weeks %v", weeks)
 	}
 }
 
