@@ -44,7 +44,7 @@ From the root: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`. Lint, t
 
 Tests that need Postgres use a disposable local database, never production or Neon. `pnpm local:up` starts a PGBoxDB database and Mailpit, applies the goose migrations and seeds fake data. The TypeScript suites need no database. The Go suites in `apps/api` build their own databases from `TEST_DATABASE_URL`.
 
-`tooling/scripts/src/guard-local.ts` runs before `pnpm test` and `pnpm local:up`; `queryctl seed` applies the same local-database check itself (`apps/api/internal/seed/guard.go`). It refuses a `DATABASE_URL` that is not `localhost`, `127.0.0.1`, `::1`, `db` or `postgres`, refuses Stripe live keys outside production, and passes when `DATABASE_URL` is unset. `ALLOW_NON_LOCAL_SERVICES=1` waives the database and email checks; an agent should not set it.
+`tooling/scripts/src/guard-local.ts` runs before `pnpm test` and `pnpm local:up`; `queryctl seed` applies the same local-database check itself (`apps/api/internal/seed/guard.go`). It refuses a `DATABASE_URL` that is not `localhost`, `127.0.0.1`, `::1`, `db` or `postgres`, and passes when `DATABASE_URL` is unset. `ALLOW_NON_LOCAL_SERVICES=1` waives the database and email checks; an agent should not set it.
 
 Detail: [Testing](./operations/testing.md), [Getting started](./getting-started.md#local-test-environment-one-command).
 
@@ -58,7 +58,6 @@ Detail: [Testing](./operations/testing.md), [Getting started](./getting-started.
 
 - Every RPC method sets its `access` option in the proto (`ACCESS_ADMIN`, `ACCESS_SCANNER`, `ACCESS_PROJECT_LEADER`, `ACCESS_SUPER_ADMIN`, ...). Do not give a role-gated method `ACCESS_SIGNED_IN`.
 - Dangerous HTML in RPC input is rejected, not stripped. See [Security](./operations/security.md).
-- Prices live in `apps/api/internal/membership/pricing.go`.
 - Keep club and hackathon tables apart. Do not add `hackathon_id` to a club table.
 - Shared rules go in the package every caller can import, for example membership logic in `apps/api/internal/membership`.
 - Package layers are enforced by `boundaries` in `turbo.json`. See [Architecture](./architecture.md).
@@ -72,7 +71,7 @@ Add a numbered goose migration in `apps/api/db/migrations` and apply it from `ap
 | Looking for                                         | Look in                                                                                   |
 | --------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | Public site and member portal pages, route handlers | `apps/web/app` (Next.js App Router; `(portal)` and `(auth)` are route groups)        |
-| RPC services, SQL, migrations, pricing, membership  | `apps/api` (`internal/rpc/<service>`, `db/queries`, `db/migrations`, `internal/membership`) |
+| RPC services, SQL, migrations, membership           | `apps/api` (`internal/rpc/<service>`, `db/queries`, `db/migrations`, `internal/membership`) |
 | Auth (NextAuth, email codes)                        | `packages/auth`                                                                           |
 | RPC contract (protos, generated clients)            | `packages/contract` (`proto/query/v1`)                                                    |
 | Org, site and time constants                        | `packages/core`                                                                           |

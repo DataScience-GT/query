@@ -109,32 +109,6 @@ func stampOrNull(t *time.Time) any {
 	return stamp(t)
 }
 
-func flag01(b bool) int {
-	if b {
-		return 1
-	}
-	return 0
-}
-
-// readMeta is the Stripe metadata of a payment as text pairs. Free-form: what is
-// not a JSON object reads as empty, and a value that is not text matches nothing.
-func readMeta(raw *string) map[string]string {
-	meta := map[string]string{}
-	if raw == nil {
-		return meta
-	}
-	var parsed map[string]any
-	if json.Unmarshal([]byte(*raw), &parsed) != nil {
-		return meta
-	}
-	for k, v := range parsed {
-		if s, ok := v.(string); ok {
-			meta[k] = s
-		}
-	}
-	return meta
-}
-
 // export is one ClickHouse table, the Postgres query that feeds it and how a
 // row of that query becomes a row of the table.
 type export struct {
@@ -143,36 +117,6 @@ type export struct {
 }
 
 var exports = []export{
-	{"payments", "payments", `SELECT id::text, created_at, updated_at, amount_total, currency, payment_status, metadata, linked_user_id, customer_email
-		FROM stripe_payment`,
-		func(r pgx.CollectableRow) (map[string]any, error) {
-			var (
-				id, status, email          string
-				created, updated           time.Time
-				amount                     *int32
-				currency, metadata, linked *string
-			)
-			if err := r.Scan(&id, &created, &updated, &amount, &currency, &status, &metadata, &linked, &email); err != nil {
-				return nil, err
-			}
-			meta := readMeta(metadata)
-			plan := "annual" // rows written before the plan existed bought the only thing on offer
-			if meta["plan"] == "semester" {
-				plan = "semester"
-			}
-			row := map[string]any{
-				"id": id, "created_at": stamp(&created), "updated_at": stamp(&updated), "amount_cents": 0, "currency": "usd",
-				"payment_status": status, "plan": plan, "bootcamp": flag01(meta["bootcamp"] == "true"),
-				"addon_only": flag01(meta["type"] == "bootcamp_addon"), "linked": flag01(linked != nil), "customer_email": email,
-			}
-			if amount != nil {
-				row["amount_cents"] = *amount
-			}
-			if currency != nil {
-				row["currency"] = *currency
-			}
-			return row, nil
-		}},
 	{"membership_events", "membership events", `SELECT id::text, member_id::text, action, start_date, end_date, created_at FROM membership_history`,
 		func(r pgx.CollectableRow) (map[string]any, error) {
 			var (
@@ -244,11 +188,11 @@ var exports = []export{
 		}},
 }
 
-// exportClickhouse copies payment, membership and hackathon history from
-// Postgres into ClickHouse. It only reads Postgres, so production is a fine
-// source. The ClickHouse tables are ReplacingMergeTree keyed on the row id: a
-// second run replaces rows rather than duplicating them. Hackathon rows are ids,
-// edition names and statuses; names and emails stay in Postgres.
+// exportClickhouse copies membership and hackathon history from Postgres into
+// ClickHouse. It only reads Postgres, so production is a fine source. The
+// ClickHouse tables are ReplacingMergeTree keyed on the row id: a second run
+// replaces rows rather than duplicating them. Hackathon rows are ids, edition
+// names and statuses; names and emails stay in Postgres.
 func exportClickhouse(ctx context.Context, pool *pgxpool.Pool, c clickhouse, hackathonSQL string, out io.Writer) error {
 	if err := c.ensureHackathonTables(ctx, hackathonSQL); err != nil {
 		return err

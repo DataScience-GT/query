@@ -335,15 +335,17 @@ describe("ClubPanel", () => {
   it("invites a non-member to join, linking to the membership block on /club", () => {
     mount(clubPanel({ membership: { isMember: false, hasLapsed: false } }));
     expect(host.textContent).toContain("Not a member");
-    expect(link("Join the club")?.getAttribute("href")).toBe(
-      "/club#membership",
-    );
+    const join = link("Join the club");
+    expect(join?.getAttribute("href")).toBe("/club#membership");
+    expect(join?.className).toContain("bg-accent");
+    expect(join?.className).toContain("w-full");
   });
 
   it("offers a lapsed member Renew on the same block", () => {
     mount(clubPanel({ membership: { isMember: false, hasLapsed: true } }));
     expect(host.textContent).toContain("Lapsed");
     expect(link("Renew")?.getAttribute("href")).toBe("/club#membership");
+    expect(link("Renew")?.className).toContain("bg-accent");
   });
 
   it("keeps Check in open to a member as a secondary button", () => {
@@ -359,6 +361,7 @@ describe("ClubPanel", () => {
   it("keeps Check in open to someone who is not a member", () => {
     mount(clubPanel({ membership: { isMember: false, hasLapsed: false } }));
     expect(link("Check in")?.getAttribute("href")).toBe("/club#checkin");
+    expect(link("Check in")?.className).not.toContain("bg-accent");
   });
 
   it("never mentions the hackathon", () => {

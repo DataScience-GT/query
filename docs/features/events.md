@@ -15,8 +15,8 @@ Both are rows in the `event` table, told apart by `kind`, which is `club` or `bo
 | `/scan/club` and `/admin` (Club events) pickers | Both, in separate groups, because officers work the door at both |
 | `/club` history and `MyStats` | Both. History labels bootcamp sessions |
 
-- `/bootcamp` (`apps/web/app/bootcamp/page.tsx`) lists the current term's sessions (`currentTerm()`), up to 30, split into upcoming and past. It is a server page revalidated every 300 seconds, reading the sessions from Go (`PublicSiteService.BootcampSessions`, through `lib/bootcamp-sessions.server.ts`; [what happens when Go does not answer](../apps/web.md#public-routes)). The summary row comes from `bootcampSummary` in `lib/public-events.ts`: next session, time and room; or the last session once all have passed; or the planned start date and room before any are posted.
-- `/bootcamp` shows the syllabus only when the term has no sessions, and always shows a "Join in the portal" link to `/club/bootcamp` for the $10 add-on.
+- `/bootcamp` (`apps/web/app/bootcamp/page.tsx`) lists the running fall's sessions, up to 30, split into upcoming and past. In spring it says the fall is being replayed and shows the syllabus instead, never sessions. It is a server page revalidated every 300 seconds, reading the sessions from Go (`PublicSiteService.BootcampSessions` with an empty term, which answers with the term it used, through `lib/bootcamp-sessions.server.ts`; [what happens when Go does not answer](../apps/web.md#public-routes)). The summary row comes from `bootcampSummary` in `lib/public-events.ts`: the first or next session with its day and time, read off the scheduled sessions; or the last session once all have passed; or "To be announced" before any are posted. The room is only shown in the portal.
+- In fall, `/bootcamp` shows the syllabus only when the term has no sessions. It always shows a "Join in the portal" link to `/club/bootcamp`, where members add the bootcamp for free.
 - Sessions from earlier terms do not appear on either public page.
 
 ## Check-in flow
@@ -47,7 +47,7 @@ A scanned QR opens a confirm screen at `/checkin?code=<qrCode>`; the member taps
 | No event has that `qrCode` | `not_found` "Invalid QR code" |
 | `checkInEnabled` is false | `invalid_argument` "Check-in not enabled for this event" |
 | Event started more than 24 hours ago | `invalid_argument` "Check-in for this event has closed" |
-| `bootcampOnly` and the caller's `bootcampTerm` is not the session's term | `permission_denied` |
+| `bootcampOnly` and the caller's `bootcampTerm` is not the session's term | `permission_denied` "This session is for members in this semester's bootcamp. Add it for free on the Bootcamp page." |
 | Already has a row for this event | `already_exists` "Already checked in" |
 | Count of `event_check_in` rows `>= maxCheckIns` (event row locked `FOR UPDATE`, only when capped) | `invalid_argument` "Event is full" |
 
@@ -87,13 +87,13 @@ Staff gate is `ACCESS_ADMIN` (full staff; bug testers read only).
 
 A bootcamp week is unique per term (`event_bootcamp_session_idx` on `bootcamp_week, bootcamp_term`). Creating week 3 twice returns `already_exists` "Week 3 of this bootcamp already has a session." Bootcamp sessions are rows of the same table, so their attendance is the same `event_check_in` data. See [Bootcamp materials](../bootcamp-materials.md).
 
-`AttendanceMetrics` treats the term as starting 1 January (spring) or 1 June (fall) in Eastern time.
+`AttendanceMetrics` counts the `term` range from the running semester's start, January 5 or July 25 in Eastern time (`membership.TermStart`).
 
 ## Reads for attendees
 
 | Method | Gate | Returns |
 | --- | --- | --- |
-| `List` | public | Up to 50 events of both kinds, newest first, with `status` of `open` or `closed`. `qrCode` is stripped. Cached 30s, one key for all visitors |
+| `List` | public | Up to 50 events of both kinds, newest first, without the sessions of a semester not started, with `status` of `open` or `closed`. `qrCode` is stripped. Cached 30s, one key for all visitors |
 | `MyEvents` | signed in | Own last 50 check-ins with event details. Cached 60s |
 | `MyStats` | signed in | `total_events`. Cached 60s |
 

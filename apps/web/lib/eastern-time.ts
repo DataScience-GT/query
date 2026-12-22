@@ -1,7 +1,7 @@
 import { VENUE_TZ } from "@query/core";
 
-// Pages that decide what "today" or "this term" is have to agree with the
-// backend, and the server runs in UTC.
+// Pages that decide what "today" is have to agree with the backend, and the
+// server runs in UTC.
 
 const easternDate = new Intl.DateTimeFormat("en-CA", {
   timeZone: VENUE_TZ,
@@ -33,23 +33,3 @@ export function startOfEasternDay(now: Date): Date {
     ) ?? est
   );
 }
-
-// Year and month in Atlanta. The server runs in UTC, where 8pm Eastern on
-// May 31 is already June and would file an evening purchase under fall.
-const easternYearMonth = (date: Date) => {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: VENUE_TZ,
-    year: "numeric",
-    month: "numeric",
-  }).formatToParts(date);
-  const part = (type: "year" | "month") =>
-    Number(parts.find((p) => p.type === type)?.value);
-  return { year: part("year"), month: part("month") - 1 };
-};
-
-// Which bootcamp a purchase made today buys into. A membership is a year and
-// a bootcamp is a semester, so they cannot share an expiry. Summer sells fall.
-export const currentTerm = (now = new Date()) => {
-  const { year, month } = easternYearMonth(now);
-  return month <= 4 ? `${year}-spring` : `${year}-fall`;
-};

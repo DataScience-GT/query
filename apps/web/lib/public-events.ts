@@ -14,6 +14,20 @@ export function termLabel(term: string) {
   return `${season.charAt(0).toUpperCase()}${season.slice(1)} ${year}`;
 }
 
+/**
+ * Fall is taught in person. Spring is the recordings of the fall before it, so
+ * this is that fall for a spring term, and nothing for any other.
+ */
+export function recordingsFrom(term: string) {
+  const [year, season] = term.split("-");
+  return season === "spring" ? `${Number(year) - 1}-fall` : undefined;
+}
+
+/** What the public pages say about the bootcamp while a spring runs. */
+export function recordingsNote(fall: string) {
+  return `The ${termLabel(fall)} bootcamp recordings open one week at a time.`;
+}
+
 /** The pieces of a date a row lays out separately, in Atlanta time. */
 export function eventDateParts(date: Date) {
   const part = (options: Intl.DateTimeFormatOptions) =>
@@ -59,6 +73,15 @@ export function splitByDay<T extends { eventDate: Date }>(rows: T[], from: Date)
   };
 }
 
+/** The facts row at the top of /bootcamp while a spring runs. */
+export function recordingsSummary(fall: string) {
+  return [
+    { label: "This spring", value: `${termLabel(fall)} recordings` },
+    { label: "Pace", value: "One more week every week" },
+    { label: "In person", value: "Every fall" },
+  ];
+}
+
 /** One sentence on where the bootcamp stands when no session is coming up. */
 export function bootcampBreakNote(termOver: boolean) {
   return termOver
@@ -68,28 +91,31 @@ export function bootcampBreakNote(termOver: boolean) {
 
 type SummarySession = { eventDate: Date };
 const TBA = "To be announced";
-/** The bootcamp is paid, so the room is only shown in the portal to people enrolled. */
+/** The room is only shown in the portal, to people in the bootcamp. */
 export const BOOTCAMP_ROOM_PUBLIC = "Shared once you join";
 
 /**
- * The facts row at the top of /bootcamp. Time comes from the session the date
- * comes from, since officers can move any one session. The constants only
- * stand in before a schedule is posted. Once every posted session is behind us
- * the row says so rather than showing a date that has passed.
+ * The facts row at the top of /bootcamp, read off the posted sessions. The day
+ * and time come from the session the date comes from, since officers can move
+ * any one session. Once every posted session is behind us the row says so rather
+ * than showing a date that has passed.
  */
-export function bootcampSummary(
-  { upcoming, past }: { upcoming: SummarySession[]; past: SummarySession[] },
-  fallback: {
-    startDate?: string | null;
-    time?: string | null;
-  },
-) {
+export function bootcampSummary({
+  upcoming,
+  past,
+}: {
+  upcoming: SummarySession[];
+  past: SummarySession[];
+}) {
   const next = upcoming[0];
   if (next) {
-    const { month, day, time } = eventDateParts(next.eventDate);
+    const { month, day, weekday, time } = eventDateParts(next.eventDate);
     return [
-      { label: "Next session", value: `${month} ${day}` },
-      { label: "Time", value: time },
+      {
+        label: past.length > 0 ? "Next session" : "First session",
+        value: `${month} ${day}`,
+      },
+      { label: "Time", value: `${weekday}, ${time}` },
       { label: "Room", value: BOOTCAMP_ROOM_PUBLIC },
     ];
   }
@@ -104,8 +130,8 @@ export function bootcampSummary(
   }
 
   return [
-    { label: "First session", value: fallback.startDate ?? TBA },
-    { label: "Time", value: fallback.time ?? TBA },
+    { label: "First session", value: TBA },
+    { label: "Time", value: TBA },
     { label: "Room", value: BOOTCAMP_ROOM_PUBLIC },
   ];
 }

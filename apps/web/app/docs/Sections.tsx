@@ -163,8 +163,8 @@ function Overview() {
       <Heading>Run it locally</Heading>
       <CodeBlock label="terminal" code={QUICK_START} />
       <Prose>
-        Google sign-in, email codes and Stripe need their own credentials;
-        public pages do not. The full walkthrough, including the first admin
+        Google sign-in and email codes need their own credentials; public
+        pages do not. The full walkthrough, including the first admin
         account, is in{" "}
         <GithubLink path="docs/getting-started.md">Getting started</GithubLink>.
       </Prose>
@@ -185,8 +185,8 @@ function Architecture() {
       <CodeBlock label="layout" code={TREE} />
       <Heading>Two products, one database</Heading>
       <Prose>
-        The club side is year-round: membership, events, bootcamp, initiatives
-        and payments. It is not tied to any hackathon. The hackathon side is
+        The club side is year-round: membership, events, bootcamp and
+        initiatives. It is not tied to any hackathon. The hackathon side is
         scoped to an edition: registration, teams, submissions, check-in, points
         and judging. Hackathon registration is open to non-members. They share
         Postgres but are modeled apart, so drafting next year&apos;s edition
@@ -197,9 +197,8 @@ function Architecture() {
       <Heading>Request path</Heading>
       <Steps items={REQUEST_PATH} />
       <Prose>
-        The cache is in-memory and per server instance, not Redis. Pricing is
-        defined in the Go backend. Auth, payments and caching are
-        covered in{" "}
+        The cache is in-memory and per server instance, not Redis. Auth and
+        caching are covered in{" "}
         <GithubLink path="docs/architecture.md">Architecture</GithubLink>.
       </Prose>
     </>

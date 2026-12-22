@@ -169,7 +169,7 @@ export const UserServiceGetPortalContextResponseSchema: GenMessage<UserServiceGe
  */
 export type UserServiceMemberContext = Message<"query.v1.UserServiceMemberContext"> & {
   /**
-   * Paid and unexpired. Club benefits gate on this.
+   * Active and unexpired. Club benefits gate on this.
    *
    * @generated from field: bool is_member = 1;
    */

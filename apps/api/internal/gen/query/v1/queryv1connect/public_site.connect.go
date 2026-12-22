@@ -49,7 +49,8 @@ type PublicSiteServiceClient interface {
 	// Events is the club's events on both sides of `since`: the next 20 and the
 	// last 20. Bootcamp sessions are listed by BootcampSessions instead.
 	Events(context.Context, *connect.Request[v1.PublicSiteServiceEventsRequest]) (*connect.Response[v1.PublicSiteServiceEventsResponse], error)
-	// BootcampSessions is one term's bootcamp sessions, oldest first, at most 30.
+	// BootcampSessions is one semester's bootcamp sessions, oldest first, at most
+	// 30.
 	BootcampSessions(context.Context, *connect.Request[v1.PublicSiteServiceBootcampSessionsRequest]) (*connect.Response[v1.PublicSiteServiceBootcampSessionsResponse], error)
 	// ClubProjects is the published project roster in display order.
 	ClubProjects(context.Context, *connect.Request[v1.PublicSiteServiceClubProjectsRequest]) (*connect.Response[v1.PublicSiteServiceClubProjectsResponse], error)
@@ -117,7 +118,8 @@ type PublicSiteServiceHandler interface {
 	// Events is the club's events on both sides of `since`: the next 20 and the
 	// last 20. Bootcamp sessions are listed by BootcampSessions instead.
 	Events(context.Context, *connect.Request[v1.PublicSiteServiceEventsRequest]) (*connect.Response[v1.PublicSiteServiceEventsResponse], error)
-	// BootcampSessions is one term's bootcamp sessions, oldest first, at most 30.
+	// BootcampSessions is one semester's bootcamp sessions, oldest first, at most
+	// 30.
 	BootcampSessions(context.Context, *connect.Request[v1.PublicSiteServiceBootcampSessionsRequest]) (*connect.Response[v1.PublicSiteServiceBootcampSessionsResponse], error)
 	// ClubProjects is the published project roster in display order.
 	ClubProjects(context.Context, *connect.Request[v1.PublicSiteServiceClubProjectsRequest]) (*connect.Response[v1.PublicSiteServiceClubProjectsResponse], error)

@@ -4,6 +4,9 @@ import {
   bootcampSummary,
   eventDateParts,
   eventWhenWhere,
+  recordingsFrom,
+  recordingsNote,
+  recordingsSummary,
   sessionTitle,
   splitByDay,
   termLabel,
@@ -17,6 +20,27 @@ describe("termLabel", () => {
 
   it("leaves an unreadable term as written", () => {
     expect(termLabel("fall")).toBe("fall");
+  });
+});
+
+describe("recordingsFrom", () => {
+  it("gives a spring the fall before it", () => {
+    expect(recordingsFrom("2027-spring")).toBe("2026-fall");
+  });
+
+  it("gives a fall, or no term, nothing", () => {
+    expect(recordingsFrom("2026-fall")).toBeUndefined();
+    expect(recordingsFrom("")).toBeUndefined();
+  });
+
+  it("names that fall in what the public pages say", () => {
+    expect(recordingsNote("2026-fall")).toBe(
+      "The Fall 2026 bootcamp recordings open one week at a time.",
+    );
+    expect(recordingsSummary("2026-fall")[0]).toEqual({
+      label: "This spring",
+      value: "Fall 2026 recordings",
+    });
   });
 });
 
@@ -97,33 +121,44 @@ describe("splitByDay", () => {
 });
 
 describe("bootcampSummary", () => {
-  const fallback = { startDate: "Oct 6", time: "6:30 PM" };
   // 22:30 UTC is 6:30 PM EDT in October.
-  const moved = { eventDate: new Date("2026-10-29T22:30:00Z"), location: "Klaus 1456" };
-  const old = { eventDate: new Date("2026-10-13T22:30:00Z"), location: "Klaus 1456" };
+  const moved = {
+    eventDate: new Date("2026-10-29T22:30:00Z"),
+    location: "Klaus 1456",
+  };
+  const old = {
+    eventDate: new Date("2026-10-13T22:30:00Z"),
+    location: "Klaus 1456",
+  };
 
-  it("shows the fallbacks as the first session before any is posted", () => {
-    const facts = bootcampSummary({ upcoming: [], past: [] }, fallback);
-    expect(facts).toEqual([
-      { label: "First session", value: "Oct 6" },
-      { label: "Time", value: "6:30 PM" },
+  it("says to be announced before any session is posted", () => {
+    expect(bootcampSummary({ upcoming: [], past: [] })).toEqual([
+      { label: "First session", value: "To be announced" },
+      { label: "Time", value: "To be announced" },
+      { label: "Room", value: BOOTCAMP_ROOM_PUBLIC },
+    ]);
+  });
+
+  it("takes the start date, day and time from the first session", () => {
+    expect(bootcampSummary({ upcoming: [moved], past: [] })).toEqual([
+      { label: "First session", value: "Oct 29" },
+      { label: "Time", value: "Thursday, 6:30 PM EDT" },
       { label: "Room", value: BOOTCAMP_ROOM_PUBLIC },
     ]);
   });
 
   it("takes date and time from the next session but never its room", () => {
-    const facts = bootcampSummary({ upcoming: [moved], past: [old] }, fallback);
+    const facts = bootcampSummary({ upcoming: [moved], past: [old] });
     expect(facts).toEqual([
       { label: "Next session", value: "Oct 29" },
-      { label: "Time", value: "6:30 PM EDT" },
+      { label: "Time", value: "Thursday, 6:30 PM EDT" },
       { label: "Room", value: BOOTCAMP_ROOM_PUBLIC },
     ]);
     expect(JSON.stringify(facts)).not.toContain("Klaus");
   });
 
   it("says the sessions have ended instead of showing a stale date", () => {
-    const facts = bootcampSummary({ upcoming: [], past: [old] }, fallback);
-    expect(facts).toEqual([
+    expect(bootcampSummary({ upcoming: [], past: [old] })).toEqual([
       { label: "Last session", value: "Oct 13" },
       { label: "Status", value: "This term's sessions have ended" },
     ]);

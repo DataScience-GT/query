@@ -1,11 +1,11 @@
 # Environment variables
 
-Names the processes actually read. Do not commit values. Two services read them. mainweb runs on App Hosting and gets its settings from `apphosting.yaml`, mapping secrets from GCP Secret Manager. The Go service (`query-backend`, Cloud Run) gets its own from the `Deploy the service` step of `ci.yml`, which replaces the service's whole configuration on each deploy. mainweb never connects to the database and holds no Stripe, bucket, flood-limit, metrics or cron settings.
+Names the processes actually read. Do not commit values. Two services read them. mainweb runs on App Hosting and gets its settings from `apphosting.yaml`, mapping secrets from GCP Secret Manager. The Go service (`query-backend`, Cloud Run) gets its own from the `Deploy the service` step of `ci.yml`, which replaces the service's whole configuration on each deploy. mainweb never connects to the database and holds no bucket, flood-limit, metrics or cron settings.
 
 | Service | Reads |
 | --- | --- |
 | mainweb (`apphosting.yaml`) | `AUTH_SECRET` and `NEXTAUTH_SECRET`, `AUTH_URL` and `NEXTAUTH_URL`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`, `EMAIL_SERVER_*` and `EMAIL_FROM` (sign-in codes), `BACKEND_URL`, `CSP_ENFORCE`, `TRUSTED_PROXY_HOPS`, `UPSTASH_REDIS_FROM` (only for the `cache` field of `/api/ping`), `PORT`, `HOSTNAME`, `NODE_ENV` |
-| Go service (`ci.yml`) | `BACKEND_ALLOWED_CALLER`, `DATABASE_URL`, `AUTH_SECRET` and `NEXTAUTH_SECRET`, `AUTH_URL` and `NEXTAUTH_URL`, `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`, `RESUME_BUCKET`, `BOOTCAMP_BUCKET`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` and `DISCORD_INVITE_URL`, `EMAIL_SERVER_*` and `EMAIL_FROM`, `CRON_SECRET`, `METRICS_TOKEN`, `DDOS_*`, `UPSTASH_REDIS_FROM`. Optional, not set today: `UPSTASH_REDIS_REST_URL` and `_TOKEN`, `CACHE_PREFIX`, `GITHUB_TOKEN`, `JUDGING_CPSAT_URL`, `JUDGING_CPSAT_PYTHON`, `JUDGING_CPSAT_SCRIPT`, `DB_POOL_*`, `EMAIL_MAX_*`, `STRIPE_MOCK_MODE` |
+| Go service (`ci.yml`) | `BACKEND_ALLOWED_CALLER`, `DATABASE_URL`, `AUTH_SECRET` and `NEXTAUTH_SECRET`, `AUTH_URL` and `NEXTAUTH_URL`, `RESUME_BUCKET`, `BOOTCAMP_BUCKET`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` and `DISCORD_INVITE_URL`, `EMAIL_SERVER_*` and `EMAIL_FROM`, `CRON_SECRET`, `METRICS_TOKEN`, `DDOS_*`, `UPSTASH_REDIS_FROM`. Optional, not set today: `UPSTASH_REDIS_REST_URL` and `_TOKEN`, `CACHE_PREFIX`, `GITHUB_TOKEN`, `JUDGING_CPSAT_URL`, `JUDGING_CPSAT_PYTHON`, `JUDGING_CPSAT_SCRIPT`, `DB_POOL_*`, `EMAIL_MAX_*` |
 
 Turbo `globalEnv` lists the ones that must invalidate the build cache when they change.
 
@@ -23,7 +23,8 @@ Without `DATABASE_URL` the Go service starts but refuses every call that needs t
 
 | Variable | Notes |
 | --- | --- |
-| `BACKEND_URL` | Address of the Go service in `apps/api`, no path: `https://query-backend-672446353769.us-east4.run.app` in `apphosting.yaml`, RUNTIME only. mainweb forwards the Stripe webhook, cron, judge activation and interest, Discord, bootcamp materials and `/api/rpc` to it, and the prerendered public pages (`/`, `/events`, `/projects`, `/bootcamp`) call it as they regenerate, while `/status` calls it on every request; `next build` has no identity token for it, so the prerendered pages render their empty state there ([Public routes](../apps/web.md#public-routes)). The service is private, so each call carries a Google identity token for this address, fetched from the metadata server (the host needs one, and its service account needs `roles/run.invoker` on the service). Unset or not an `http(s)` address, those routes answer 503 "Backend unavailable". A local `http://` address gets no token. See [Go backend — Cloud Run](./deployment.md#go-backend--cloud-run), which also lists what the Go service itself reads |
+| `BACKEND_URL` | Address of the Go service in `apps/api`, no path: `https://query-backend-672446353769.us-east4.run.app` in `apphosting.yaml`, RUNTIME only. mainweb forwards cron, judge activation and interest, Discord, bootcamp materials and `/api/rpc` to it, and the prerendered public pages (`/`, `/events`, `/projects`, `/bootcamp`) call it as they regenerate, while `/status` calls it on every request; `next build` has no identity token for it, so the prerendered pages render their empty state there ([Public routes](../apps/web.md#public-routes)). The service is private, so each call carries a Google identity token for this address, fetched from the metadata server (the host needs one, and its service account needs `roles/run.invoker` on the service). Unset or not an `http(s)` address, those routes answer 503 "Backend unavailable". A local `http://` address gets no token. See [Go backend — Cloud Run](./deployment.md#go-backend--cloud-run), which also lists what the Go service itself reads |
+| `BACKEND_ALLOWED_CALLER` | Read by the Go service. The one service account it answers: `111149117949457600139`, the unique ID of `firebase-app-hosting-compute@dsgt-website.iam.gserviceaccount.com` (`gcloud iam service-accounts describe <email> --format='value(uniqueId)'`). Matched against the token's `sub`, which every identity token carries; a verified `email` equal to the value also matches. Unset with a non-`http://` `AUTH_URL`, Go refuses every request except `/healthz*`; a local run (`AUTH_URL` is `http://`) skips the check |
 | `RESUME_BUCKET` | Read by the Go service, not by mainweb: the Cloud Storage bucket for resume PDFs, `dsgt-resumes` in the deploy step. Unset, the resume upload, download and ZIP routes answer 503. Details under [Resume book](#resume-book) |
 
 ## OAuth
@@ -47,16 +48,6 @@ Without `DATABASE_URL` the Go service starts but refuses every call that needs t
 | `EMAIL_FROM` | From address; must be verified with the provider |
 | `EMAIL_MAX_CONNECTIONS` | `5` |
 | `EMAIL_MAX_MESSAGES` | `100` |
-
-## Stripe
-
-| Variable | Notes |
-| --- | --- |
-| `STRIPE_SECRET_KEY` | Go service only |
-| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Browser Payment Element. The Go service holds it and serves it to the page; mainweb no longer does |
-| `STRIPE_WEBHOOK_SECRET` | Webhook signature, checked by the Go service (mainweb forwards the webhook) |
-| `BACKEND_ALLOWED_CALLER` | Go service | The one service account Go answers: `111149117949457600139`, the unique ID of `firebase-app-hosting-compute@dsgt-website.iam.gserviceaccount.com` (`gcloud iam service-accounts describe <email> --format='value(uniqueId)'`). Matched against the token's `sub`, which every identity token carries; a verified `email` equal to the value also matches. Unset with a non-`http://` `AUTH_URL`, Go refuses every request except `/healthz*`; a local run (`AUTH_URL` is `http://`) skips the check |
-| `STRIPE_MOCK_MODE` | Test helper, read by the Go service; honoured only when `AUTH_URL` is `http://` |
 
 ## Database pool
 
@@ -95,7 +86,7 @@ Read by the Go service (`apps/api/internal/db`).
 | `DDOS_BURST_WINDOW_MS` | Code default if unset |
 | `DDOS_CLEANUP_INTERVAL_MS` | Code default if unset |
 | `CSP_ENFORCE` | `true` makes the CSP enforcing; unset it is Report-Only. Read at BUILD (headers are baked into the routes manifest), so `apphosting.yaml` sets it for BUILD and RUNTIME. Production sets it |
-| `CRON_SECRET` | Bearer token for `POST /api/cron/application-reminders`, which mainweb forwards to the Go service's `/cron/application-reminders`. The Go service reads it. Unset, the route answers 404 and no reminder is sent. Secret Manager secret `CRON_SECRET`, set on the Go service by `deploy-backend`, and the same value as in the Cloud Scheduler job's Authorization header. See [Hackathons: Reminder setup](../features/hackathons.md#reminder-setup) |
+| `CRON_SECRET` | Bearer token for `POST /api/cron/application-reminders`, which mainweb forwards to the Go service's `/cron/application-reminders`. The Go service reads it. Unset, the route answers 404, no reminder is sent and no old data is [cleaned up](./data-retention.md). Secret Manager secret `CRON_SECRET`, set on the Go service by `deploy-backend`, and the same value as in the Cloud Scheduler job's Authorization header. See [Hackathons: Reminder setup](../features/hackathons.md#reminder-setup) |
 
 ## Shared Redis
 
@@ -130,6 +121,6 @@ See [Architecture: Caching](../architecture.md#caching) for what is shared and w
 
 ## Local files
 
-`.env.example` lists every variable with local defaults (a PGBoxDB database and the Mailpit in `docker/compose.local.yml`, Stripe mock mode, no buckets). `pnpm local:up` copies it to `.env` and `apps/web/.env.local`. `ALLOW_NON_LOCAL_SERVICES` and `LOCAL_SMTP_PORT` / `LOCAL_MAILPIT_PORT` are read only by the local tooling; see [Getting started](../getting-started.md).
+`.env.example` lists every variable with local defaults (a PGBoxDB database and the Mailpit in `docker/compose.local.yml`, no buckets). `pnpm local:up` copies it to `.env` and `apps/web/.env.local`. `ALLOW_NON_LOCAL_SERVICES` and `LOCAL_SMTP_PORT` / `LOCAL_MAILPIT_PORT` are read only by the local tooling; see [Getting started](../getting-started.md).
 
 `queryctl` reads the process environment only, so `pnpm local:up` loads the root `.env` into it before running `queryctl`; when you run `go run ./cmd/queryctl` or `./cmd/server` yourself, export the variables first. `pnpm dev` starts the Go service through `tooling/scripts/src/with-env.ts`, which loads the root `.env` first (variables already set win). Next.js loads `apps/web/.env.local`.

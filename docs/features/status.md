@@ -1,8 +1,8 @@
 # Status page, metrics and latency
 
-Two things share the word status. The public `/status` page shows uptime and latency recorded from real traffic, for anyone. The Prometheus metrics endpoint, the alert rules and the Grafana dashboard are the deeper view officers and developers use to see whether dues are being granted and whether the API is slow. This page covers both.
+Two things share the word status. The public `/status` page shows uptime and latency recorded from real traffic, for anyone. The Prometheus metrics endpoint, the alert rules and the Grafana dashboard are the deeper view officers and developers use to see how many members there are and whether the API is slow. This page covers both.
 
-Running the monitoring stack locally and scraping production is in the repo's `monitoring/README.md`. Payment-specific counters are explained in [Payments](./payments.md).
+Running the monitoring stack locally and scraping production is in the repo's `monitoring/README.md`.
 
 ## The `/status` page
 
@@ -108,9 +108,7 @@ The handler calls `Refresher.Refresh` and serves the registry as Prometheus text
 ```mermaid
 flowchart LR
   A["Any API call to Go"] --> B["metrics.Interceptor<br/>dsgt_rpc_duration_seconds"]
-  C["Stripe grant paths"] --> D["Counters in the registry"]
   B --> E["Prometheus registry<br/>in process memory"]
-  D --> E
   F["Prometheus scrape every 30s<br/>GET /api/metrics with Bearer token<br/>forwarded to Go /metrics"] --> G["Refresher<br/>count queries, 60s cache"]
   G --> E
   E --> H["Prometheus text response"]
@@ -126,24 +124,16 @@ Production runs several instances that autoscale and get discarded. That splits 
 
 | Metric | Meaning |
 | --- | --- |
-| `dsgt_members_active`, `dsgt_members_lapsed` | Paid term not ended, and term ended |
+| `dsgt_members_active`, `dsgt_members_lapsed` | Membership term not ended, and term ended |
 | `dsgt_bootcamp_enrolled{term}` | Members whose `bootcamp_term` is the current term |
-| `dsgt_payments_by_plan{plan}` | Paid payments by plan in their metadata |
-| `dsgt_payments_unlinked` | Paid, claimed by nobody |
 | `dsgt_resumes_stored`, `dsgt_resume_bytes_stored` | Resume book size |
 | `dsgt_hackathon_participants{edition,phase,status}` | Registrations per live edition |
 | `dsgt_hackathon_projects`, `_checkins_today`, `_judging_projects`, `_votes`, `_judging_active` | Per live edition. Live means status `open`, `closed` or `in_progress`; a finished edition drops out on the next refresh. Check-ins are hackathon badge scans since midnight Eastern, not club door check-ins |
-
-`dsgt_payments_unlinked` is not zero and is not meant to be: most paid rows are people who paid through Stripe and have not signed in since, and the sign-in link claims them when they do. Watch the 24 hour change, not the total.
 
 **In-process counters and histograms. A sample in production.** Each scrape hits one arbitrary instance, and a scale-down throws its numbers away. Read them as "at least this often".
 
 | Metric | Meaning |
 | --- | --- |
-| `dsgt_payment_intents_total{plan,bootcamp,addon_only}` | Intents minted, by what the server charged |
-| `dsgt_membership_grants_total{source,plan}` | Grants by the path that made them |
-| `dsgt_membership_grant_failures_total{source}` | A grant threw after the payment was recorded |
-| `dsgt_payments_recovered_total` | Charges `reconcileMyPayments` found unrecorded |
 | `dsgt_rpc_duration_seconds{procedure,code}` | Histogram of every API call; `code` is the Connect code, or `ok` |
 | `dsgt_process_*`, `dsgt_go_*` | Default process and Go runtime metrics: memory, goroutines, GC |
 
@@ -153,7 +143,7 @@ A local `go run ./cmd/server` is one process, so these are exact there.
 
 `metrics.Interceptor` (`apps/api/internal/metrics/observe.go`) is the outermost interceptor on every Connect service. It times the call and labels it with the procedure and the Connect code (`ok` when there is none). It is outermost on purpose: a request the rate limiter rejects is still a request, and a spike of cheap rejections is what an incident looks like. The procedures are a fixed set, so label cardinality is bounded.
 
-Buckets (seconds): 0.01, 0.05, 0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 5, 10. A p95 or p99 is interpolated inside whichever bucket it lands in, so a threshold with no bucket edge near it is a straight line across a range. Between 5 and 10 seconds the figure is an estimate, not a measurement, and nothing above 10 is reported at all. `internal/metrics/latency_test.go` holds three things together: the bucket edges, the quantile arithmetic, and the rules in `monitoring/rules/payments.yml`. It fails if an alerted threshold has no edge or if a rule reads a recording that does not exist. `observe_test.go` covers the interceptor itself.
+Buckets (seconds): 0.01, 0.05, 0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 5, 10. A p95 or p99 is interpolated inside whichever bucket it lands in, so a threshold with no bucket edge near it is a straight line across a range. Between 5 and 10 seconds the figure is an estimate, not a measurement, and nothing above 10 is reported at all. `internal/metrics/latency_test.go` holds three things together: the bucket edges, the quantile arithmetic, and the rules in `monitoring/rules/app.yml`. It fails if an alerted threshold has no edge or if a rule reads a recording that does not exist. `observe_test.go` covers the interceptor itself.
 
 ## Alerts
 
@@ -161,9 +151,6 @@ Evaluated by Prometheus from `monitoring/rules/`. There is no Alertmanager in th
 
 | Alert | Fires when | Means |
 | --- | --- | --- |
-| `MembershipGrantFailing` | Any grant failure in 15 minutes | Money taken, membership not granted. `reconcileMyPayments` repairs it on the member's next dashboard load |
-| `UnlinkedPaymentsClimbing` | `dsgt_payments_unlinked` up by more than 5 in 24 hours, held 1 hour | Link paths are not claiming payments |
-| `ReconcileRecoveringOften` | More than 3 recoveries in an hour | The webhook or the confirm call is dropping payments. Check that `payment_intent.succeeded` is subscribed in Stripe |
 | `PortalApiErrorRate` | More than 10% of calls end in any code but `ok` for 10 minutes | Client errors such as `unauthenticated` and `invalid_argument` count, as `ok="false"` did before the Go service. It is not the status page's server-error rule |
 | `PortalApiSlow` | p95 above 2s for 10 minutes | |
 | `PortalApiTailSlow` | p99 above 5s for 10 minutes | One call in a hundred is slow. Sort `procedure:dsgt_rpc_duration_seconds:p99` to find which, and compare event loop lag |
@@ -201,5 +188,5 @@ See [Admin tools](./admin.md).
 | Status summary | `packages/contract/proto/query/v1/status.proto`, `apps/api/internal/rpc/status/`, `apps/api/internal/status/summary.go`, `apps/api/db/queries/status.sql` |
 | External probe | `.github/workflows/uptime.yml`, `tooling/scripts/src/uptime-probe.ts`, `apps/web/app/api/ping/route.ts` |
 | Status samples | `apps/api/internal/status/recorder.go`, `apps/api/db/queries/status.sql`, table from the goose migrations |
-| Stack and rules | `monitoring/` (`prometheus.yml`, `rules/payments.yml`, `rules/hackathon.yml`, `grafana/dashboards/dsgt-portal.json`, `README.md`) |
+| Stack and rules | `monitoring/` (`prometheus.yml`, `rules/app.yml`, `rules/hackathon.yml`, `grafana/dashboards/dsgt-portal.json`, `README.md`) |
 | Tests | `apps/api/internal/metrics/` (`latency_test.go`, `gauges_test.go`, `observe_test.go`), `apps/api/cmd/server/routes_metrics_test.go`, `apps/api/internal/status/` (`recorder_test.go`, `summary_test.go`), `apps/api/internal/rpc/status/status_test.go`, `apps/web/lib/__tests__/status.test.ts`, `apps/web/lib/__tests__/uptime.test.ts`, `apps/web/app/status/__tests__/load.test.ts`, `apps/web/app/status/__tests__/uptime.test.ts`, `tooling/scripts/src/__tests__/uptime-probe.test.ts` |

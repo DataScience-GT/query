@@ -1,8 +1,25 @@
 # Bootcamp materials
 
-Each week of a bootcamp has one workshop row: a title, a materials ZIP, a solution ZIP and a recording link. Staff manage the rows at `/admin/bootcamp` and publish each one when it's ready. Members download from `/club/bootcamp`. Nobody else can download, including members who didn't buy the bootcamp.
+Each week of a bootcamp has one workshop row: a title, a materials ZIP, a solution ZIP and a recording link. Staff manage the rows at `/admin/bootcamp` and publish each one when it's ready. Members download from `/club/bootcamp`. Nobody else can download, including members who haven't added the bootcamp.
 
 Sessions themselves are `event` rows with `kind` set to `bootcamp`, carrying `bootcamp_week` and `bootcamp_term`; see [Architecture](./architecture.md). A workshop row finds its session by `(term, week)`. There is no foreign key, so deleting a session never deletes the notebooks.
+
+## Fall and spring
+
+Fall is the bootcamp taught in person: sessions with a room, check-in, and each week's files as officers publish them. Spring is the same weeks as recordings. Nothing is copied and officers do nothing.
+
+- A spring member (`member.bootcamp_term` is `YYYY-spring`) reads the published workshops of the fall before: the same rows and the same files.
+- Week 1 opens as spring starts, on January 5, and each later week seven days after the one before, at midnight Atlanta time. A week added late follows the same rule, and an open week stays open.
+- Until a week opens, a spring member gets its number, title and opening day. File names, sizes, files and the recording link stay on the server. They never get the fall session's date or room.
+- Somebody who added the fall just before already has every week. Adding the spring is refused with "You already have every Fall 2026 week.", and joining with the bootcamp ticked leaves their fall as it is.
+- No week can be added to, or copied into, the running or next spring. Add it to the fall. Workshops filed under an older spring term still work for that term's members.
+- Setting a fall week back to draft hides it from spring too.
+
+## Getting in
+
+The bootcamp is a free optional add-on, chosen one semester at a time. An active member adds it on `/club/bootcamp` (`BootcampService.SetEnrolled`) or while joining (`MemberService.Join` with `bootcamp: true`); either way `member.bootcamp_term` holds the term, which is what every bootcamp read checks. Removing it (`SetEnrolled(false)`) only takes off the current semester. The rules are in [Membership](./features/membership.md#the-bootcamp-add-on).
+
+Staff can prepare the next fall before it starts, by picking it under Term on `/admin/bootcamp` or by copying the last semester's weeks on `/admin/semester`. A spring only needs the fall's recordings; see [New semester](./new-semester.md).
 
 ## Where things are
 
@@ -10,6 +27,8 @@ Sessions themselves are `event` rows with `kind` set to `bootcamp`, carrying `bo
 | --- | --- |
 | Table (metadata only) | `apps/api/db/migrations/00001_baseline.sql` (`bootcamp_workshop`) |
 | API | `BootcampService` in `packages/contract/proto/query/v1/bootcamp.proto`, handler `apps/api/internal/rpc/bootcamp/bootcamp.go`, SQL `apps/api/db/queries/bootcamp.sql` (`Workshops`, `AdminWorkshops`, `CreateWorkshop`, `UpdateWorkshop`, `UpsertSession`, `SetPublished`) |
+| Which fall a spring reads, and when a week opens | `MaterialTerm` and `WeekOpens` in `apps/api/internal/membership/terms.go`; in the browser, `recordingsFrom` in `apps/web/lib/public-events.ts` |
+| Copy last semester's weeks into a fall, as drafts | `SemesterService.CopyBootcamp`, handler `apps/api/internal/rpc/semester/semester.go`, SQL `apps/api/db/queries/semester.sql` |
 | Upload / serve / clear one ZIP | `apps/web/app/(portal)/api/bootcamp/materials/[workshopId]/[kind]/route.ts`, which forwards to Go's `/files/bootcamp/:workshopId/:kind` (`Files.Upload`, `Download` and `Clear` in `apps/api/internal/rpc/bootcamp/files.go`, mounted in `apps/api/cmd/server/routes_bootcamp.go`) |
 | Delete a workshop | `apps/web/app/(portal)/api/bootcamp/materials/[workshopId]/route.ts`, forwarded to `Files.DeleteWorkshop` |
 | ZIP rules (signature, cap, names) | `zipBody`, `uploadedFileName` and `downloadName` in `files.go` |
@@ -21,7 +40,8 @@ Sessions themselves are `event` rows with `kind` set to `bootcamp`, carrying `bo
 ## Who can download a file
 
 - Staff can download anything, drafts and past terms included.
-- A member can download a **published** file when their `member.bootcamp_term` equals the **workshop's term**, not the current term. Someone who bought the fall bootcamp keeps the fall notebooks in January. They don't get the spring ones.
+- A member can download a **published** file when their `member.bootcamp_term` equals the **workshop's term**, not the current term. Someone who added the fall bootcamp keeps the fall notebooks in January. They don't get the spring ones.
+- A spring member can also download a published file of the fall before, once its week has opened.
 - Everyone else gets **404, not 403**, so a guessed workshop id can't confirm that a draft exists.
 
 Publishing is its own method (`SetPublished`), separate from saving. That keeps a row hidden until its uploads have landed, and a failed upload can't leave it visible.

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/DataScience-GT/query/apps/api/internal/auth"
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
@@ -542,25 +543,34 @@ func TestZipBody(t *testing.T) {
 
 func TestCanDownload(t *testing.T) {
 	t.Parallel()
-	fall := new("2026-fall")
+	fall, spring := new("2026-fall"), new("2027-spring")
+	start := instant(t, "2027-01-05T00:00:00-05:00")
 	for _, tc := range []struct {
 		name        string
 		staff       bool
 		memberTerm  *string
 		term        string
+		week        int32
 		published   bool
 		hasMetadata bool
+		now         time.Time
 		want        bool
 	}{
-		{"a draft is hidden from a member", false, fall, "2026-fall", false, true, false},
-		{"staff can inspect a draft", true, nil, "2026-fall", false, true, true},
-		{"another cohort's material is hidden", false, fall, "2026-spring", true, true, false},
-		// Nothing here reads the clock: January is the same answer as October.
-		{"a member's own cohort stays reachable", false, fall, "2026-fall", true, true, true},
-		{"a member who bought no bootcamp never matches", false, nil, "2026-fall", true, true, false},
-		{"metadata is required even for staff", true, nil, "2026-fall", true, false, false},
+		{"a draft is hidden from a member", false, fall, "2026-fall", 1, false, true, start, false},
+		{"staff can inspect a draft", true, nil, "2026-fall", 1, false, true, start, true},
+		{"another cohort's material is hidden", false, fall, "2026-spring", 1, true, true, start, false},
+		// A cohort's own weeks never wait for the clock.
+		{"a member's own cohort stays reachable", false, fall, "2026-fall", 9, true, true, start, true},
+		{"a member who added no bootcamp never matches", false, nil, "2026-fall", 1, true, true, start, false},
+		{"metadata is required even for staff", true, nil, "2026-fall", 1, true, false, start, false},
+		{"spring has week 1 as it starts", false, spring, "2026-fall", 1, true, true, start, true},
+		{"and not a moment before", false, spring, "2026-fall", 1, true, true, start.Add(-time.Second), false},
+		{"week 2 is still closed", false, spring, "2026-fall", 2, true, true, start, false},
+		{"a draft stays hidden once its week opens", false, spring, "2026-fall", 1, false, true, start, false},
+		{"spring gets only the fall just before", false, spring, "2025-fall", 1, true, true, start, false},
+		{"and not the spring before", false, spring, "2026-spring", 1, true, true, start, false},
 	} {
-		if got := bootcamp.CanDownload(tc.staff, tc.memberTerm, tc.term, tc.published, tc.hasMetadata); got != tc.want {
+		if got := bootcamp.CanDownload(tc.staff, tc.memberTerm, tc.term, tc.week, tc.published, tc.hasMetadata, tc.now); got != tc.want {
 			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
 		}
 	}

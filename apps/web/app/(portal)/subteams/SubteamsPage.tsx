@@ -396,7 +396,7 @@ export default function SubteamsPage() {
             href="/club#membership"
             className={`${inlineLink} inline-flex min-h-11 items-center`}
           >
-            Become a member
+            Join the club
           </Link>
         </p>
       )}

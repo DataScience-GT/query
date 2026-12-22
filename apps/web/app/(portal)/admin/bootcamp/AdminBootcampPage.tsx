@@ -27,6 +27,7 @@ import { useSession } from "next-auth/react";
 import type { BootcampServiceWorkshop } from "@query/contract/gen/query/v1/bootcamp_pb";
 import { BootcampService } from "@query/contract/gen/query/v1/bootcamp_pb";
 import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
+import { SemesterService } from "@query/contract/gen/query/v1/semester_pb";
 import { Alert } from "@query/ui/Alert";
 import {
   adminPage,
@@ -163,13 +164,23 @@ const preloadModals = () => {
   void loadAttendanceModal();
 };
 
-export default function AdminBootcampPage() {
+// Opening the fall removes the focused button, so the heading takes the focus.
+const focusOnMount = (heading: HTMLHeadingElement | null) => heading?.focus();
+
+export default function AdminBootcampPage({
+  initialTerm,
+}: {
+  /** `?term=`, which the Semester page links with. */
+  initialTerm?: string;
+}) {
   const { data: session, status } = useSession();
   useEffect(() => {
     const id = window.setTimeout(preloadModals, 1000);
     return () => window.clearTimeout(id);
   }, []);
-  const [term, setTerm] = useState<string | undefined>(undefined);
+  const [term, setTerm] = useState(initialTerm);
+  /** The fall reached through its button, until another term is picked. */
+  const [openedFall, setOpenedFall] = useState<string>();
   const [modalOpen, setModalOpen] = useState(false);
   const [selected, setSelected] = useState<BootcampMaterialRow | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -188,6 +199,10 @@ export default function AdminBootcampPage() {
     { term },
     { enabled: !!session },
   );
+  // Which term's weeks the running and the next semester use.
+  const semester = useQuery(SemesterService.method.get, undefined, {
+    enabled: !!session,
+  });
   const createWorkshop = useMutation(BootcampService.method.createWorkshop);
   const updateWorkshop = useMutation(BootcampService.method.updateWorkshop);
   const upsertSession = useMutation(BootcampService.method.upsertSession);
@@ -278,10 +293,10 @@ export default function AdminBootcampPage() {
             // The server refuses an empty URL on create; absent means none.
             recordingUrl: fields.recordingUrl || undefined,
             week: Number(form.week),
-            // The term being viewed, not the live one: adding a week while
-            // filtered to a past cohort must land in that cohort. Undefined
-            // until the officer picks one, which the server reads as current.
-            term,
+            // The term on screen, not the live one: a week added while filtered
+            // to a past cohort, or from a tab left open across the semester
+            // change, lands where the officer sees it.
+            term: attendance.data?.term,
           });
       if (!saved.workshop) throw new Error("The workshop was not returned");
       workshopId = saved.workshop.id;
@@ -494,17 +509,22 @@ export default function AdminBootcampPage() {
     setNotice(`Week ${row.week} deleted.`);
   };
 
-  if (status === "loading" || attendance.isPending || workshops.isPending) {
+  if (
+    status === "loading" ||
+    attendance.isPending ||
+    workshops.isPending ||
+    semester.isPending
+  ) {
     return <PageLoading variant="admin" />;
   }
 
-  if (attendance.error || workshops.error) {
+  const loadError = attendance.error ?? workshops.error ?? semester.error;
+  if (loadError || !attendance.data) {
     return (
       <main className={adminPage}>
         <PageHeader variant="admin" title="Bootcamp" />
         <Alert>
-          The bootcamp did not load:{" "}
-          {errorText(attendance.error ?? workshops.error)} Reload the page to
+          The bootcamp did not load: {errorText(loadError)} Reload the page to
           try again.
         </Alert>
       </main>
@@ -520,6 +540,16 @@ export default function AdminBootcampPage() {
     averageAttendance: 0,
   };
 
+  // Set for a running or next spring, which takes no weeks of its own: the fall
+  // whose recordings it uses.
+  const viewed = [semester.data?.current, semester.data?.next].find(
+    (s) => s?.term === data.term,
+  );
+  const fallTerm =
+    viewed?.materialTerm && viewed.materialTerm !== data.term
+      ? viewed.materialTerm
+      : undefined;
+
   return (
     <main className={adminPage}>
       <PageHeader
@@ -528,7 +558,8 @@ export default function AdminBootcampPage() {
         title="Bootcamp"
         dek="Who is enrolled, who turned up, and what each week hands out."
         actions={
-          /* Attendance outlives its semester, so past terms stay reachable. */
+          /* Attendance outlives its semester, so past terms stay reachable. The
+             next one is listed so its weeks can be prepared. */
           data.terms.length > 1 ? (
             <div className="w-full sm:w-48">
               <label htmlFor="bootcamp-term" className={fieldLabel}>
@@ -537,7 +568,10 @@ export default function AdminBootcampPage() {
               <select
                 id="bootcamp-term"
                 value={data.term}
-                onChange={(event) => setTerm(event.target.value)}
+                onChange={(event) => {
+                  setOpenedFall(undefined);
+                  setTerm(event.target.value);
+                }}
                 className={input}
               >
                 {data.terms.map((option) => (
@@ -571,24 +605,45 @@ export default function AdminBootcampPage() {
       <section className="mt-12 border-t border-[var(--border-subtle)] pt-6">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h2 className={sectionTitle}>Workshop materials</h2>
+            <h2
+              ref={openedFall === data.term ? focusOnMount : undefined}
+              tabIndex={-1}
+              className={sectionTitle}
+            >
+              Workshop materials
+            </h2>
             <p className={`mt-1 ${meta}`}>
-              What members download each week. New weeks start as drafts.
+              {fallTerm
+                ? `Spring uses the recordings of ${termLabel(fallTerm)}. Add or change the weeks there.`
+                : "What members download each week. New weeks start as drafts."}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setSelected(null);
-              setError(null);
-              setModalOpen(true);
-            }}
-            disabled={readOnly}
-            title={readOnly ? READ_ONLY_TITLE : undefined}
-            className={btnPrimary}
-          >
-            Add workshop
-          </button>
+          {fallTerm ? (
+            <button
+              type="button"
+              onClick={() => {
+                setOpenedFall(fallTerm);
+                setTerm(fallTerm);
+              }}
+              className={`${textLink} min-h-11`}
+            >
+              Open {termLabel(fallTerm)}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setSelected(null);
+                setError(null);
+                setModalOpen(true);
+              }}
+              disabled={readOnly}
+              title={readOnly ? READ_ONLY_TITLE : undefined}
+              className={btnPrimary}
+            >
+              Add workshop
+            </button>
+          )}
         </div>
 
         {error && !modalOpen && <Alert className="mb-4">{error}</Alert>}
@@ -598,36 +653,38 @@ export default function AdminBootcampPage() {
           </p>
         )}
 
-        <BootcampMaterialsTable
-          rows={workshops.data?.items.map(toRow) ?? []}
-          term={termLabel(data.term)}
-          isUpdating={setPublished.isPending}
-          onEdit={(row) => {
-            setSelected(row);
-            setError(null);
-            setModalOpen(true);
-          }}
-          onDelete={deleteWorkshop}
-          onSetPublished={async (row, isPublished) => {
-            setError(null);
-            setNotice(null);
-            try {
-              await setPublished.mutateAsync({
-                workshopId: row.id,
-                isPublished,
-              });
-              setNotice(
-                `Week ${row.week} ${isPublished ? "published" : "returned to draft"}.`,
-              );
-            } catch (cause) {
-              setError(
-                cause instanceof Error
-                  ? errorText(cause)
-                  : "Could not change publication status.",
-              );
-            }
-          }}
-        />
+        {(!fallTerm || !!workshops.data?.items.length) && (
+          <BootcampMaterialsTable
+            rows={workshops.data?.items.map(toRow) ?? []}
+            term={termLabel(data.term)}
+            isUpdating={setPublished.isPending}
+            onEdit={(row) => {
+              setSelected(row);
+              setError(null);
+              setModalOpen(true);
+            }}
+            onDelete={deleteWorkshop}
+            onSetPublished={async (row, isPublished) => {
+              setError(null);
+              setNotice(null);
+              try {
+                await setPublished.mutateAsync({
+                  workshopId: row.id,
+                  isPublished,
+                });
+                setNotice(
+                  `Week ${row.week} ${isPublished ? "published" : "returned to draft"}.`,
+                );
+              } catch (cause) {
+                setError(
+                  cause instanceof Error
+                    ? errorText(cause)
+                    : "Could not change publication status.",
+                );
+              }
+            }}
+          />
+        )}
       </section>
 
       {members.length > 0 && (
@@ -643,218 +700,251 @@ export default function AdminBootcampPage() {
         />
       )}
 
-      <section className="mt-12 border-t border-[var(--border-subtle)] pt-6">
-        <h2 className={sectionTitle}>Session check-in</h2>
-        <p className={`mt-1 ${meta}`}>
-          Show the QR code at the door, then close check-in when the session
-          ends.
-        </p>
-
-        {sessions.length > 0 && (
-          <ul className="mt-5 border-t border-[var(--border-subtle)]">
-            {sessions.map((row) => (
-              <li
-                key={row.id}
-                className="flex flex-col gap-3 border-b border-[var(--border-subtle)] py-4 lg:flex-row lg:items-center lg:justify-between"
-              >
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <span className={`${label} tabular-nums`}>
-                      Week {row.week}
-                    </span>
-                    <span className="text-[17px] font-semibold text-[var(--text-primary)]">
-                      {row.title}
-                    </span>
-                    <span
-                      className={statusDot(
-                        row.checkInEnabled ? "accent" : "neutral",
-                      )}
-                    >
-                      {row.checkInEnabled ? "Check-in open" : "Check-in closed"}
-                    </span>
-                  </div>
-                  <p className={`mt-1 ${meta}`}>
-                    {row.location || "No room set"} ·{" "}
-                    {row.eventDate ? venueFormat(row.eventDate) : "No date"} ·{" "}
-                    <span className="tabular-nums">{row.attendance}</span>{" "}
-                    checked in
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void qr.show({
-                        ...row,
-                        maxCheckIns: row.maxCheckIns ?? null,
-                      })
-                    }
-                    disabled={qr.generatingFor === row.qrCode}
-                    className={`${btnSecondary} min-h-11`}
-                  >
-                    {qr.generatingFor === row.qrCode
-                      ? "Generating…"
-                      : "Show QR code"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      toggleCheckIn.mutate({
-                        eventId: row.id,
-                        enabled: !row.checkInEnabled,
-                      })
-                    }
-                    disabled={readOnly || toggleCheckIn.isPending}
-                    title={readOnly ? READ_ONLY_TITLE : undefined}
-                    className={`${btnSecondary} min-h-11`}
-                  >
-                    {row.checkInEnabled ? "Close check-in" : "Open check-in"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setAttendanceFor({ id: row.id, title: row.title })
-                    }
-                    className={`${textLink} min-h-11`}
-                  >
-                    Attendance
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        <h3 className={`mt-10 ${itemTitle}`}>Attendance by member</h3>
-
-        {sessions.length === 0 ? (
-          <EmptyState title="No sessions scheduled" className="mt-4 max-w-2xl">
-            Nothing is scheduled for {termLabel(data.term)}. Give a workshop a
-            session date under Workshop materials, and its QR code, check-in
-            controls and attendance column appear here.
-          </EmptyState>
-        ) : members.length === 0 ? (
-          <EmptyState title="Nobody enrolled yet" className="mt-4 max-w-2xl">
-            Members enroll by adding the bootcamp to their membership payment,
-            and they appear here as soon as it clears.
-          </EmptyState>
-        ) : (
-          /* Twelve weeks will not fit a phone; scrolling beats squeezing. */
-          <div className={`${tableWrap} mt-4`}>
-            <table className={`${table} min-w-[640px]`}>
-              <caption className="sr-only">
-                Bootcamp attendance for {termLabel(data.term)}: one row per
-                enrolled member, one column per session.
-              </caption>
-              <thead className="border-b border-[var(--border-subtle)]">
-                <tr>
-                  <th
-                    scope="col"
-                    className={`sticky left-0 z-10 bg-[var(--bg-primary)] text-left ${th}`}
-                  >
-                    Member
-                  </th>
-                  {sessions.map((row) => (
-                    <th
-                      key={row.id}
-                      scope="col"
-                      title={`${row.title} · ${row.attendance} checked in`}
-                      className={`text-center tabular-nums ${th}`}
-                    >
-                      W{row.week}
-                    </th>
-                  ))}
-                  <th scope="col" className={`text-right ${th}`}>
-                    Total
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {members.map((member) => {
-                  const attended = new Set(member.attendedEventIds);
-                  return (
-                    <tr key={member.userId} className={`group ${tableRow}`}>
-                      <th
-                        scope="row"
-                        className={`sticky left-0 z-10 bg-[var(--bg-primary)] text-left font-normal transition-colors group-hover:bg-[var(--bg-secondary)] ${td}`}
-                      >
-                        <span className="block font-semibold text-[var(--text-primary)]">
-                          {member.name}
-                        </span>
-                        <span className={`${meta} block`}>{member.email}</span>
-                      </th>
-
-                      {sessions.map((row) => (
-                        <td key={row.id} className={`${td} text-center`}>
-                          {attended.has(row.id) ? (
-                            <>
-                              <Check
-                                aria-hidden="true"
-                                strokeWidth={1.75}
-                                className="mx-auto h-4 w-4 text-[var(--success)]"
-                              />
-                              <span className="sr-only">
-                                Attended week {row.week}
-                              </span>
-                            </>
-                          ) : (
-                            <>
-                              <span
-                                aria-hidden="true"
-                                className="text-[var(--text-subtle)]"
-                              >
-                                ·
-                              </span>
-                              <span className="sr-only">
-                                {row.past ? "Missed" : "Not held yet"} week{" "}
-                                {row.week}
-                              </span>
-                            </>
-                          )}
-                        </td>
-                      ))}
-
-                      <td
-                        className={`${td} text-right font-semibold text-[var(--text-primary)] tabular-nums`}
-                      >
-                        {member.attendedCount}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-              <tfoot>
-                <tr className="border-t border-[var(--border-subtle)]">
-                  <th
-                    scope="row"
-                    className={`sticky left-0 z-10 bg-[var(--bg-primary)] text-left ${th}`}
-                  >
-                    Checked in
-                  </th>
-                  {sessions.map((row) => (
-                    <td
-                      key={row.id}
-                      className={`${td} text-center text-[13px] text-[var(--text-muted)] tabular-nums`}
-                    >
-                      {row.attendance}
-                    </td>
-                  ))}
-                  <td />
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        )}
-
-        {sessions.length > 0 && (
-          <p className={`mt-4 max-w-2xl ${meta}`}>
-            A session counts anyone who scanned in, member of this bootcamp or
-            not, so a per-session total can run ahead of the rows above. Fix a
-            wrong check-in from that session&rsquo;s Attendance list.
+      {fallTerm && sessions.length === 0 ? (
+        <section className="mt-12 border-t border-[var(--border-subtle)] pt-6">
+          <h2 className={sectionTitle}>Enrolled members</h2>
+          {members.length === 0 ? (
+            <EmptyState title="Nobody enrolled yet" className="mt-4 max-w-2xl">
+              Members add the bootcamp for free when they join or on the
+              Bootcamp page, and they appear here right away.
+            </EmptyState>
+          ) : (
+            <ul className="mt-5 border-t border-[var(--border-subtle)]">
+              {members.map((member) => (
+                <li
+                  key={member.userId}
+                  className="border-b border-[var(--border-subtle)] py-3"
+                >
+                  <span className="block font-semibold text-[var(--text-primary)]">
+                    {member.name}
+                  </span>
+                  <span className={`${meta} block`}>{member.email}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : (
+        <section className="mt-12 border-t border-[var(--border-subtle)] pt-6">
+          <h2 className={sectionTitle}>Session check-in</h2>
+          <p className={`mt-1 ${meta}`}>
+            Show the QR code at the door, then close check-in when the session
+            ends.
           </p>
-        )}
-      </section>
+
+          {sessions.length > 0 && (
+            <ul className="mt-5 border-t border-[var(--border-subtle)]">
+              {sessions.map((row) => (
+                <li
+                  key={row.id}
+                  className="flex flex-col gap-3 border-b border-[var(--border-subtle)] py-4 lg:flex-row lg:items-center lg:justify-between"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <span className={`${label} tabular-nums`}>
+                        Week {row.week}
+                      </span>
+                      <span className="text-[17px] font-semibold text-[var(--text-primary)]">
+                        {row.title}
+                      </span>
+                      <span
+                        className={statusDot(
+                          row.checkInEnabled ? "accent" : "neutral",
+                        )}
+                      >
+                        {row.checkInEnabled
+                          ? "Check-in open"
+                          : "Check-in closed"}
+                      </span>
+                    </div>
+                    <p className={`mt-1 ${meta}`}>
+                      {row.location || "No room set"} ·{" "}
+                      {row.eventDate ? venueFormat(row.eventDate) : "No date"} ·{" "}
+                      <span className="tabular-nums">{row.attendance}</span>{" "}
+                      checked in
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void qr.show({
+                          ...row,
+                          maxCheckIns: row.maxCheckIns ?? null,
+                        })
+                      }
+                      disabled={qr.generatingFor === row.qrCode}
+                      className={`${btnSecondary} min-h-11`}
+                    >
+                      {qr.generatingFor === row.qrCode
+                        ? "Generating…"
+                        : "Show QR code"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        toggleCheckIn.mutate({
+                          eventId: row.id,
+                          enabled: !row.checkInEnabled,
+                        })
+                      }
+                      disabled={readOnly || toggleCheckIn.isPending}
+                      title={readOnly ? READ_ONLY_TITLE : undefined}
+                      className={`${btnSecondary} min-h-11`}
+                    >
+                      {row.checkInEnabled ? "Close check-in" : "Open check-in"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAttendanceFor({ id: row.id, title: row.title })
+                      }
+                      className={`${textLink} min-h-11`}
+                    >
+                      Attendance
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <h3 className={`mt-10 ${itemTitle}`}>Attendance by member</h3>
+
+          {sessions.length === 0 ? (
+            <EmptyState
+              title="No sessions scheduled"
+              className="mt-4 max-w-2xl"
+            >
+              Nothing is scheduled for {termLabel(data.term)}. Give a workshop a
+              session date under Workshop materials, and its QR code, check-in
+              controls and attendance column appear here.
+            </EmptyState>
+          ) : members.length === 0 ? (
+            <EmptyState title="Nobody enrolled yet" className="mt-4 max-w-2xl">
+              Members add the bootcamp for free when they join or on the
+              Bootcamp page, and they appear here right away.
+            </EmptyState>
+          ) : (
+            /* Twelve weeks will not fit a phone; scrolling beats squeezing. */
+            <div className={`${tableWrap} mt-4`}>
+              <table className={`${table} min-w-[640px]`}>
+                <caption className="sr-only">
+                  Bootcamp attendance for {termLabel(data.term)}: one row per
+                  enrolled member, one column per session.
+                </caption>
+                <thead className="border-b border-[var(--border-subtle)]">
+                  <tr>
+                    <th
+                      scope="col"
+                      className={`sticky left-0 z-10 bg-[var(--bg-primary)] text-left ${th}`}
+                    >
+                      Member
+                    </th>
+                    {sessions.map((row) => (
+                      <th
+                        key={row.id}
+                        scope="col"
+                        title={`${row.title} · ${row.attendance} checked in`}
+                        className={`text-center tabular-nums ${th}`}
+                      >
+                        W{row.week}
+                      </th>
+                    ))}
+                    <th scope="col" className={`text-right ${th}`}>
+                      Total
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {members.map((member) => {
+                    const attended = new Set(member.attendedEventIds);
+                    return (
+                      <tr key={member.userId} className={`group ${tableRow}`}>
+                        <th
+                          scope="row"
+                          className={`sticky left-0 z-10 bg-[var(--bg-primary)] text-left font-normal transition-colors group-hover:bg-[var(--bg-secondary)] ${td}`}
+                        >
+                          <span className="block font-semibold text-[var(--text-primary)]">
+                            {member.name}
+                          </span>
+                          <span className={`${meta} block`}>
+                            {member.email}
+                          </span>
+                        </th>
+
+                        {sessions.map((row) => (
+                          <td key={row.id} className={`${td} text-center`}>
+                            {attended.has(row.id) ? (
+                              <>
+                                <Check
+                                  aria-hidden="true"
+                                  strokeWidth={1.75}
+                                  className="mx-auto h-4 w-4 text-[var(--success)]"
+                                />
+                                <span className="sr-only">
+                                  Attended week {row.week}
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <span
+                                  aria-hidden="true"
+                                  className="text-[var(--text-subtle)]"
+                                >
+                                  ·
+                                </span>
+                                <span className="sr-only">
+                                  {row.past ? "Missed" : "Not held yet"} week{" "}
+                                  {row.week}
+                                </span>
+                              </>
+                            )}
+                          </td>
+                        ))}
+
+                        <td
+                          className={`${td} text-right font-semibold text-[var(--text-primary)] tabular-nums`}
+                        >
+                          {member.attendedCount}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr className="border-t border-[var(--border-subtle)]">
+                    <th
+                      scope="row"
+                      className={`sticky left-0 z-10 bg-[var(--bg-primary)] text-left ${th}`}
+                    >
+                      Checked in
+                    </th>
+                    {sessions.map((row) => (
+                      <td
+                        key={row.id}
+                        className={`${td} text-center text-[13px] text-[var(--text-muted)] tabular-nums`}
+                      >
+                        {row.attendance}
+                      </td>
+                    ))}
+                    <td />
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          )}
+
+          {sessions.length > 0 && (
+            <p className={`mt-4 max-w-2xl ${meta}`}>
+              A session counts anyone who scanned in, member of this bootcamp or
+              not, so a per-session total can run ahead of the rows above. Fix a
+              wrong check-in from that session&rsquo;s Attendance list.
+            </p>
+          )}
+        </section>
+      )}
 
       {modalOpen && (
         <BootcampWorkshopModal

@@ -1,5 +1,5 @@
 // Package member serves query.v1.MemberService: a person's club membership, their
-// profile and pass, and what staff can do to a membership without a payment.
+// profile and pass, and what staff can do to a membership.
 package member
 
 import (
@@ -190,9 +190,7 @@ func (s *Service) Me(ctx context.Context, _ *connect.Request[queryv1.MemberServi
 }
 
 // Register writes a profile, not a membership: it has no term and is not active.
-// A profile that grants a term would hand any signed-in caller a paid membership
-// for nothing, so only createOrUpdateMembership, driven by a completed payment, or
-// staff may set one.
+// Only Join, or staff, give one.
 func (s *Service) Register(ctx context.Context, req *connect.Request[queryv1.MemberServiceRegisterRequest]) (*connect.Response[queryv1.MemberServiceRegisterResponse], error) {
 	m, c := req.Msg, rpc.CallerFrom(ctx)
 	p, err := checkProfile(&m.FirstName, &m.LastName, m.PhoneNumber, m.School, m.Major, m.LinkedinUrl, m.GithubUrl, m.PortfolioUrl)
@@ -221,6 +219,21 @@ func (s *Service) Register(ctx context.Context, req *connect.Request[queryv1.Mem
 	}
 	rpc.CacheFrom(ctx).Delete(portalctx.Key(c.ID))
 	return connect.NewResponse(&queryv1.MemberServiceRegisterResponse{Member: memberOf(&row)}), nil
+}
+
+// Join gives the caller a year of membership, and this semester's bootcamp when
+// they ask for it. membership.Join says what a repeat does.
+func (s *Service) Join(ctx context.Context, req *connect.Request[queryv1.MemberServiceJoinRequest]) (*connect.Response[queryv1.MemberServiceJoinResponse], error) {
+	id := rpc.CallerFrom(ctx).ID
+	end, err := membership.Join(ctx, s.db, id, req.Msg.Bootcamp, rpc.Now())
+	if errors.Is(err, membership.ErrEnded) {
+		return nil, rpc.Forbidden("An officer ended this membership. Contact an officer to rejoin.")
+	}
+	if err != nil {
+		return nil, err
+	}
+	portalctx.ClearMembershipCaches(rpc.CacheFrom(ctx), id)
+	return connect.NewResponse(&queryv1.MemberServiceJoinResponse{MembershipEndDate: rpc.TS(end)}), nil
 }
 
 // Update writes the fields the request names, and clears the ones it empties.
@@ -351,9 +364,9 @@ func (s *Service) RotatePass(ctx context.Context, _ *connect.Request[queryv1.Mem
 	return connect.NewResponse(&queryv1.MemberServiceRotatePassResponse{PassCode: pass}), nil
 }
 
-// CheckStatus is whether the caller's membership is paid and unexpired, kept for
-// 30 seconds. A profile with no payment and a row whose year ran out both answer
-// false, the same rule the portal context uses.
+// CheckStatus is whether the caller's membership is active and unexpired, kept
+// for 30 seconds. A profile that never joined and a row whose year ran out both
+// answer false, the same rule the portal context uses.
 func (s *Service) CheckStatus(ctx context.Context, _ *connect.Request[queryv1.MemberServiceCheckStatusRequest]) (*connect.Response[queryv1.MemberServiceCheckStatusResponse], error) {
 	id := rpc.CallerFrom(ctx).ID
 	status, err := cache.GetOrSet(ctx, rpc.CacheFrom(ctx), "member:status:"+id, 30*time.Second, func(ctx context.Context) (*queryv1.MemberServiceCheckStatusResponse, error) {
@@ -409,7 +422,7 @@ func (s *Service) AdminSearch(ctx context.Context, req *connect.Request[queryv1.
 			UserId: r.UserID, Name: r.Name, Email: r.Email, MemberId: r.MemberID, FirstName: r.FirstName, LastName: r.LastName,
 			IsActive: r.IsActive, MembershipEndDate: rpc.TSPtr(r.MembershipEndDate), MemberType: r.MemberType,
 			RenewalCount: r.RenewalCount, BootcampMember: r.BootcampMember,
-			// Paid and unexpired, as CheckStatus and the portal context read it.
+			// Active and unexpired, as CheckStatus and the portal context read it.
 			IsCurrentMember: ptr.Deref(r.IsActive) && r.MembershipEndDate != nil && jstime.Millis(*r.MembershipEndDate).After(at),
 		}
 	}
@@ -465,7 +478,7 @@ func (s *Service) AdminGrant(ctx context.Context, req *connect.Request[queryv1.M
 			return err
 		}
 		at := rpc.Now()
-		// Extending measures from the end of the current term, so a comp added
+		// Extending measures from the end of the current term, so a year added
 		// mid-year is a year on top rather than a year from today.
 		base := at
 		if !missing && locked.MembershipEndDate != nil && jstime.Millis(*locked.MembershipEndDate).After(at) {
@@ -513,8 +526,8 @@ func (s *Service) AdminGrant(ctx context.Context, req *connect.Request[queryv1.M
 	}
 	portalctx.ClearMembershipCaches(rpc.CacheFrom(ctx), m.UserId)
 	// After the writes, never inside the transaction: a failed audit insert would
-	// abort it and turn COMMIT into a silent ROLLBACK. Handing out a paid
-	// membership for nothing is exactly what somebody may later need to account for.
+	// abort it and turn COMMIT into a silent ROLLBACK. Changing somebody's
+	// membership by hand is exactly what somebody may later need to account for.
 	s.audit.Record(context.WithoutCancel(ctx), audit.Entry{
 		UserID: actor, Action: "member.adminGrant", ResourceID: m.UserId, Severity: dbq.SecuritySeverityCritical,
 		Metadata: map[string]any{"months": m.Months, "note": note},

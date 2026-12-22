@@ -1,5 +1,6 @@
 query.v1.MemberService.Me ACCESS_SIGNED_IN read INPUT_UNSPECIFIED evicts=
 query.v1.MemberService.Register ACCESS_SIGNED_IN write INPUT_UNSPECIFIED evicts=member:*
+query.v1.MemberService.Join ACCESS_SIGNED_IN write INPUT_UNSPECIFIED evicts=member:*
 query.v1.MemberService.Update ACCESS_SIGNED_IN write INPUT_UNSPECIFIED evicts=member:*,user:*:profile
 query.v1.MemberService.List ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
 query.v1.MemberService.GetById ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=

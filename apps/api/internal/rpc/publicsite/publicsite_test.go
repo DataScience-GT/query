@@ -16,6 +16,7 @@ import (
 
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/gen/query/v1/queryv1connect"
+	"github.com/DataScience-GT/query/apps/api/internal/membership"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/publicsite"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/rpctest"
 	"github.com/DataScience-GT/query/apps/api/internal/testdb"
@@ -89,12 +90,36 @@ func TestBootcampSessionsAreOneTermsOldestFirst(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Msg.Items) != 2 || res.Msg.Items[0].Title != "A" || res.Msg.Items[1].Title != "B" || res.Msg.Items[0].GetBootcampWeek() != 2 {
+	if len(res.Msg.Items) != 2 || res.Msg.Items[0].Title != "A" || res.Msg.Items[1].Title != "B" || res.Msg.Items[0].GetBootcampWeek() != 2 || res.Msg.Term != "2026-fall" {
 		t.Fatalf("items = %v", res.Msg.Items)
 	}
 	other, err := c.BootcampSessions(t.Context(), connect.NewRequest(&queryv1.PublicSiteServiceBootcampSessionsRequest{Term: "2025-fall"}))
 	if err != nil || len(other.Msg.Items) != 0 {
 		t.Fatalf("other term: %v, %v", other, err)
+	}
+}
+
+func TestBootcampSessionsWithNoTermAreTheRunningSemesters(t *testing.T) {
+	term := membership.CurrentTerm(time.Now())
+	var seed []string
+	seed = append(seed, event("00000000-0000-0000-0000-000000000021", "Now", "bootcamp", "1 day", 0)...)
+	seed = append(seed, `UPDATE event SET bootcamp_term = '`+term+`'`)
+	seed = append(seed, event("00000000-0000-0000-0000-000000000022", "Old", "bootcamp", "1 day", 0)...)
+	seed = append(seed, `UPDATE event SET bootcamp_term = '1999-fall' WHERE title = 'Old'`)
+	seed = append(seed, event("00000000-0000-0000-0000-000000000023", "Later", "bootcamp", "1 day", 0)...)
+	seed = append(seed, `UPDATE event SET bootcamp_term = '`+membership.NextTerm(term)+`' WHERE title = 'Later'`)
+	c := client(t, seed...)
+	res, err := c.BootcampSessions(t.Context(), connect.NewRequest(&queryv1.PublicSiteServiceBootcampSessionsRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Msg.Term != term || len(res.Msg.Items) != 1 || res.Msg.Items[0].Title != "Now" {
+		t.Fatalf("term %q, items %v", res.Msg.Term, res.Msg.Items)
+	}
+	// A semester not started yet is not public, even when asked for by name.
+	later, err := c.BootcampSessions(t.Context(), connect.NewRequest(&queryv1.PublicSiteServiceBootcampSessionsRequest{Term: membership.NextTerm(term)}))
+	if err != nil || len(later.Msg.Items) != 0 {
+		t.Fatalf("next term: %v, %v", later, err)
 	}
 }
 

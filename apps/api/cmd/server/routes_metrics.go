@@ -15,12 +15,12 @@ import (
 // mountMetrics serves the Prometheus scrape target at /metrics, never cached: the
 // point is a fresh read.
 //
-// It exposes member counts, payment counts and process internals: not personal
-// data, but not a public page either. A token is mandatory, and a request
-// without it gets a 404 rather than a 401, so the endpoint does not announce
-// itself to anyone probing for it. The one exception is a local run, where
-// AUTH_URL is http:// and a Prometheus pointed at the server is the common case.
-// A nil pool leaves the database gauges as they were.
+// It exposes member counts and process internals: not personal data, but not a
+// public page either. A token is mandatory, and a request without it gets a 404
+// rather than a 401, so the endpoint does not announce itself to anyone probing
+// for it. The one exception is a local run, where AUTH_URL is http:// and a
+// Prometheus pointed at the server is the common case. A nil pool leaves the
+// database gauges as they were.
 func mountMetrics(engine *gin.Engine, pool *pgxpool.Pool, getenv func(string) string) {
 	token := getenv("METRICS_TOKEN")
 	local := strings.HasPrefix(getenv("AUTH_URL"), "http://")

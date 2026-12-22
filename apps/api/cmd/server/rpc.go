@@ -43,9 +43,8 @@ import (
 	rpcpoints "github.com/DataScience-GT/query/apps/api/internal/rpc/points"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/publicsite"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/resume"
-	"github.com/DataScience-GT/query/apps/api/internal/rpc/signin"
+	"github.com/DataScience-GT/query/apps/api/internal/rpc/semester"
 	rpcstatus "github.com/DataScience-GT/query/apps/api/internal/rpc/status"
-	rpcstripe "github.com/DataScience-GT/query/apps/api/internal/rpc/stripe"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/subteam"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/team"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/user"
@@ -69,9 +68,6 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 			return queryv1connect.NewUserServiceHandler(user.New(pool), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
-			return queryv1connect.NewSignInServiceHandler(signin.New(pool), opts...)
-		},
-		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewAuthServiceHandler(authjs.New(pool), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
@@ -93,9 +89,6 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 			return queryv1connect.NewAdminServiceHandler(admin.New(pool, d), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
-			return queryv1connect.NewStripeServiceHandler(rpcstripe.New(pool, rpcstripe.ConfigFromEnv(os.Getenv)), opts...)
-		},
-		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewHackathonServiceHandler(hackathon.New(pool, d, mailer, os.Getenv), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
@@ -103,6 +96,9 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewBootcampServiceHandler(bootcamp.New(pool), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return queryv1connect.NewSemesterServiceHandler(semester.New(pool, audit.New(pool)), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewHackathonContentServiceHandler(hackathoncontent.New(pool, mailer), opts...)

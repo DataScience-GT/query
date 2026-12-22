@@ -1148,8 +1148,8 @@ export const AuthService: GenService<{
   },
   /**
    * VerifyCode checks a typed code, and on a match signs the address in: finds
-   * or creates the user, links the email account, stores a session and claims a
-   * paid payment. A wrong guess is charged to the address.
+   * or creates the user, links the email account and stores a session.
+   * A wrong guess is charged to the address.
    *
    * @generated from rpc query.v1.AuthService.VerifyCode
    */

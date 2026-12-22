@@ -1,7 +1,6 @@
 "use client";
 
 import type { DateLike } from "@/lib/rpc/time";
-import { useState, useSyncExternalStore } from "react";
 import { PageHeader } from "@/components/portal/page/PageHeader";
 import { PageLoading } from "@/components/portal/page/PageLoading";
 import { toDate } from "@/lib/rpc/time";
@@ -26,38 +25,18 @@ const UPCOMING_LIMIT = 5;
 
 const time = (date?: DateLike) => (date ? toDate(date).getTime() : 0);
 
-// The location hash is an external store: reading it this way keeps the first
-// render the same on server and client, and picks up /club#membership however
-// the person arrived (typed, a link from another page, or back/forward).
-const subscribeToHash = (onChange: () => void) => {
-  window.addEventListener("hashchange", onChange);
-  return () => window.removeEventListener("hashchange", onChange);
-};
-const hashIsMembership = () => window.location.hash === "#membership";
-const neverMembership = () => false;
-
 /**
  * The Club page, for everyone signed in: attending a meeting needs no
  * membership. A member reads top to bottom: what is next, how to check in,
  * membership, your place in the club, what is coming, and what you attended.
  * Somebody who is not a member gets the door job and what is happening first
- * and the membership pitch after, so selling never sits between them and the
- * scanner. Hackathons are a separate system and appear nowhere here.
+ * and membership after, so it never sits between them and the scanner.
+ * Hackathons are a separate system and appear nowhere here.
  */
 export default function ClubPage() {
   const { data: session, status } = useSession();
   useLoginRedirect(status);
   const enabled = !!session;
-
-  // Whether a non-member has the plan picker open. Until they choose, a
-  // /club#membership link decides.
-  const hashOpensJoin = useSyncExternalStore(
-    subscribeToHash,
-    hashIsMembership,
-    neverMembership,
-  );
-  const [joinChoice, setJoinChoice] = useState<boolean | null>(null);
-  const joinOpen = joinChoice ?? hashOpensJoin;
 
   const memberStatus = useQuery(MemberService.method.checkStatus, undefined, {
     enabled,
@@ -134,33 +113,6 @@ export default function ClubPage() {
   );
 
   const isMember = !!memberStatus.data?.isMember;
-  const membership = (
-    <MembershipPanel
-      state={{
-        isMember,
-        hasLapsed: !!memberStatus.data?.hasLapsed,
-        expiresAt: memberStatus.data?.expiresAt,
-        daysRemaining: memberStatus.data?.daysRemaining,
-      }}
-      joinOpen={joinOpen}
-      onJoinOpenChange={setJoinChoice}
-    />
-  );
-  const yourClub = (
-    <YourClubPanel
-      progress={bootcamp.data}
-      projects={projects.data?.items ?? []}
-      subteams={subteams.data?.items ?? []}
-      isMember={isMember}
-    />
-  );
-  const upcomingEvents = <UpcomingPanel events={upcoming} />;
-  const recentCheckIns = (
-    <RecentCheckInsPanel
-      checkIns={checkIns}
-      total={myStats.data?.totalEvents ?? 0}
-    />
-  );
 
   return (
     <main className={page}>
@@ -172,21 +124,28 @@ export default function ClubPage() {
       <div className="space-y-5">
         <UpNextPanel next={next} />
         <CheckInPanel hasPass={!!pass.data?.pass?.passCode} />
-        {isMember ? (
-          <>
-            {membership}
-            {yourClub}
-            {upcomingEvents}
-            {recentCheckIns}
-          </>
-        ) : (
-          <>
-            {upcomingEvents}
-            {recentCheckIns}
-            {membership}
-            {yourClub}
-          </>
-        )}
+        <MembershipPanel
+          state={{
+            isMember,
+            hasLapsed: !!memberStatus.data?.hasLapsed,
+            expiresAt: memberStatus.data?.expiresAt,
+            daysRemaining: memberStatus.data?.daysRemaining,
+          }}
+          bootcampTerm={
+            bootcamp.data?.enrolled ? undefined : bootcamp.data?.term
+          }
+        />
+        <YourClubPanel
+          progress={bootcamp.data}
+          projects={projects.data?.items ?? []}
+          subteams={subteams.data?.items ?? []}
+          isMember={isMember}
+        />
+        <UpcomingPanel events={upcoming} />
+        <RecentCheckInsPanel
+          checkIns={checkIns}
+          total={myStats.data?.totalEvents ?? 0}
+        />
       </div>
     </main>
   );

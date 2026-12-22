@@ -7,6 +7,7 @@ Members looking for a club-language overview should start at [Club project](./cl
 | Document | What it covers |
 | --- | --- |
 | [Club project](./club-project.md) | What the live site is, who uses it, current status, how to help |
+| [New semester](./new-semester.md) | For officers: what changes by itself each semester and what to get ready |
 | [Getting started](./getting-started.md) | Prerequisites, local Postgres, env vars, first `pnpm dev` |
 | [Architecture](./architecture.md) | How the sites and packages fit together |
 | [Contributing](./contributing.md) | Branches, scripts, tests, and review expectations |
@@ -15,6 +16,7 @@ Members looking for a club-language overview should start at [Club project](./cl
 | [Deployment](./operations/deployment.md) | Firebase App Hosting, the Go service on Cloud Run, Firebase Hosting, GCP secrets |
 | [CI/CD](./operations/ci-cd.md) | GitHub Actions, Dependabot, branch automation |
 | [Security](./operations/security.md) | Auth gates, rate limits, CSP, input scrubbing |
+| [Data retention](./operations/data-retention.md) | What is kept, for how long, and the daily cleanup |
 | [Testing](./operations/testing.md) | Vitest, Playwright, and what each suite protects |
 | [Glossary](./glossary.md) | Club vs hackathon vocabulary |
 
@@ -24,11 +26,10 @@ One page per feature of the site.
 
 | Document | What it covers |
 | --- | --- |
-| [Membership](./features/membership.md) | Accounts, profiles, membership, portal context |
+| [Membership](./features/membership.md) | Accounts, profiles, joining, the bootcamp add-on, portal context |
 | [Club events](./features/events.md) | Club events and check-in |
 | [Points](./features/points.md) | Points and the point store |
 | [Teams](./features/teams.md) | Teams, subteams, initiatives |
-| [Payments](./features/payments.md) | Stripe and pricing |
 | [Admin](./features/admin.md) | Admin tools |
 | [Email](./features/email.md) | Email fan-out and limits |
 | [Status](./features/status.md) | Status page, metrics, latency |

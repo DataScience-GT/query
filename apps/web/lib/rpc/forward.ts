@@ -145,9 +145,9 @@ type ForwardOptions = {
 
 /**
  * Sends the request to Go at `path` and answers with what Go answers. The method,
- * the query string and the raw body go as they came, so a signature over the body
- * still holds. The identity headers are built here from the request's cookies, and
- * the address is `BACKEND_URL`, which only the environment sets.
+ * the query string and the raw body go as they came. The identity headers are
+ * built here from the request's cookies, and the address is `BACKEND_URL`, which
+ * only the environment sets.
  */
 export async function forward(
   req: Request,

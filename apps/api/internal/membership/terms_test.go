@@ -1,4 +1,4 @@
-// ports: packages/db/src/services/membership.test.ts (splitName, isBootcampAddOnOnly, currentTerm, compareTerms, semesterEndDate, readPlan and planFromMetadata), packages/db/src/services/membership-edge.test.ts
+// ports: packages/db/src/services/membership.test.ts (splitName, currentTerm, compareTerms), packages/db/src/services/membership-edge.test.ts
 package membership
 
 import (
@@ -50,44 +50,74 @@ func TestSplitName(t *testing.T) {
 	}
 }
 
-func TestMetadataReaders(t *testing.T) {
-	t.Parallel()
-	t.Run("readPlan reads the semester plan exactly", func(t *testing.T) {
-		t.Parallel()
-		for in, want := range map[string]Plan{
-			"semester": Semester, "annual": Annual, "": Annual, "lifetime": Annual,
-			"SEMESTER": Annual, "Semester": Annual, " semester": Annual, "semester ": Annual,
-		} {
-			if got := ReadPlan(in); got != want {
-				t.Errorf("ReadPlan(%q) = %s, want %s", in, got, want)
-			}
-		}
-	})
-}
-
+// Spring starts Jan 5 and fall Jul 25, at midnight in Atlanta.
 func TestCurrentTerm(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ at, want string }{
-		{"2026-01-15T12:00:00Z", "2026-spring"},
-		{"2026-05-31T12:00:00Z", "2026-spring"},
-		{"2026-08-20T12:00:00Z", "2026-fall"},
+		{"2027-01-01T00:00:00-05:00", "2026-fall"}, // New Year is still fall
+		// Midnight in Atlanta, which the server, in UTC, reaches hours early.
+		{"2027-01-05T04:59:59Z", "2026-fall"},
+		{"2027-01-05T05:00:00Z", "2027-spring"},
+		{"2027-07-25T03:59:59Z", "2027-spring"},
+		{"2027-07-25T04:00:00Z", "2027-fall"},
+		// Summer is spring until fall starts.
+		{"2026-06-10T12:00:00Z", "2026-spring"},
+		{"2026-07-04T12:00:00Z", "2026-spring"},
 		{"2026-12-31T12:00:00Z", "2026-fall"},
-		// What is on sale in July is the autumn intake.
-		{"2026-06-10T12:00:00Z", "2026-fall"},
-		{"2026-07-04T12:00:00Z", "2026-fall"},
-		{"2026-01-01T00:00:00-05:00", "2026-spring"},
-		{"2026-05-31T00:00:00-04:00", "2026-spring"}, // the split is the end of May
-		{"2026-06-01T00:00:00-04:00", "2026-fall"},
-		{"2026-07-15T00:00:00-04:00", "2026-fall"},
-		{"2026-12-31T00:00:00-05:00", "2026-fall"}, // not next spring
-		{"2027-01-01T00:00:00-05:00", "2027-spring"},
 		{"2028-02-29T00:00:00-05:00", "2028-spring"},
-		// 9pm Eastern on May 31 is already June in UTC, where the server runs.
-		{"2026-05-31T21:00:00-04:00", "2026-spring"},
-		{"2026-12-31T21:00:00-05:00", "2026-fall"},
 	} {
 		if got := CurrentTerm(at(t, c.at)); got != c.want {
 			t.Errorf("CurrentTerm(%s) = %s, want %s", c.at, got, c.want)
+		}
+	}
+}
+
+func TestTermStartAndNextTerm(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ term, start, next string }{
+		{"2026-fall", "2026-07-25T00:00:00-04:00", "2027-spring"},
+		{"2027-spring", "2027-01-05T00:00:00-05:00", "2027-fall"},
+	} {
+		if got := TermStart(c.term).Format(time.RFC3339); got != c.start {
+			t.Errorf("TermStart(%s) = %s, want %s", c.term, got, c.start)
+		}
+		if got := NextTerm(c.term); got != c.next {
+			t.Errorf("NextTerm(%s) = %s, want %s", c.term, got, c.next)
+		}
+	}
+}
+
+func TestSpringReplaysTheFallBefore(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ term, material, label string }{
+		{"2027-spring", "2026-fall", "Fall 2026"},
+		{"2026-fall", "2026-fall", "Fall 2026"},
+	} {
+		if got := MaterialTerm(c.term); got != c.material {
+			t.Errorf("MaterialTerm(%s) = %s, want %s", c.term, got, c.material)
+		}
+		if got := TermLabel(c.material); got != c.label {
+			t.Errorf("TermLabel(%s) = %s, want %s", c.material, got, c.label)
+		}
+	}
+}
+
+// Seven Atlanta days apart, so each week opens at midnight on both sides of the
+// March clock change. A week past the usual eight follows the same rule.
+func TestWeekOpens(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		week int32
+		want string
+	}{
+		{1, "2027-01-05T00:00:00-05:00"},
+		{2, "2027-01-12T00:00:00-05:00"},
+		{10, "2027-03-09T00:00:00-05:00"},
+		{11, "2027-03-16T00:00:00-04:00"},
+		{30, "2027-07-27T00:00:00-04:00"},
+	} {
+		if got := WeekOpens("2027-spring", c.week).Format(time.RFC3339); got != c.want {
+			t.Errorf("WeekOpens(2027-spring, %d) = %s, want %s", c.week, got, c.want)
 		}
 	}
 }
@@ -98,44 +128,5 @@ func TestCompareTermsOrdersSpringBeforeFallInTheSameYear(t *testing.T) {
 	slices.SortFunc(terms, CompareTerms)
 	if want := []string{"2025-fall", "2026-spring", "2026-fall"}; !slices.Equal(terms, want) {
 		t.Errorf("sorted = %v, want %v", terms, want)
-	}
-}
-
-func TestSemesterEndDate(t *testing.T) {
-	t.Parallel()
-	const (
-		spring26 = "2026-05-31T23:59:59.999-04:00"
-		fall26   = "2026-12-31T23:59:59.999-05:00"
-		spring27 = "2027-05-31T23:59:59.999-04:00"
-	)
-	for _, c := range []struct{ name, from, want string }{
-		{"spring runs out at the end of May", "2026-02-10T12:00:00-05:00", spring26},
-		{"fall runs out at the end of December", "2026-09-03T12:00:00-04:00", fall26},
-		{"summer sells fall", "2026-06-20T12:00:00-04:00", fall26},
-		{"renewing on the last day of a term buys the next", fall26, spring27},
-		{"a January date", "2026-01-15T00:00:00-05:00", spring26},
-		{"just outside the last six hours of spring", "2026-05-31T17:00:00-04:00", spring26},
-		{"inside the last six hours of spring", "2026-05-31T23:59:59.998-04:00", fall26},
-		{"the spring boundary exactly", spring26, fall26},
-		{"a July date", "2026-07-04T00:00:00-04:00", fall26},
-		{"inside the last six hours of fall", "2026-12-31T23:59:59.998-05:00", spring27},
-		// Memberships written before the boundary was Eastern end on the UTC one. Renewing
-		// from there must buy the next semester, not the missing hours.
-		{"the old UTC spring boundary", "2026-05-31T23:59:59.999Z", fall26},
-		{"the old UTC fall boundary", "2026-12-31T23:59:59.999Z", spring27},
-		{"a leap day", "2028-02-29T00:00:00-05:00", "2028-05-31T23:59:59.999-04:00"},
-	} {
-		if got := SemesterEndDate(at(t, c.from)); !got.Equal(at(t, c.want)) {
-			t.Errorf("%s: SemesterEndDate(%s) = %s, want %s", c.name, c.from, got.Format(time.RFC3339Nano), c.want)
-		}
-	}
-	// Midnight in Atlanta, not in UTC, where a semester used to end at 8pm.
-	if got := SemesterEndDate(at(t, "2026-03-01T12:00:00-05:00")).UTC().Format("2006-01-02T15:04:05.000Z"); got != "2026-06-01T03:59:59.999Z" {
-		t.Errorf("spring ends at %s", got)
-	}
-	for _, from := range []string{"2026-01-01T00:00:00-05:00", "2026-05-31T12:00:00-04:00", "2026-06-01T00:00:00-04:00", "2026-12-31T23:59:59.999-05:00", "2028-02-29T00:00:00-05:00"} {
-		if got := SemesterEndDate(at(t, from)); !got.After(at(t, from)) {
-			t.Errorf("SemesterEndDate(%s) = %s, not after it", from, got)
-		}
 	}
 }

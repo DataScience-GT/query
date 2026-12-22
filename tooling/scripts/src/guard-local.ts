@@ -2,7 +2,7 @@
 /**
  * Refuses to run a command that could touch production from a dev machine.
  *
- *   node tooling/scripts/src/guard-local.ts [--db] [--stripe] [--email]
+ *   node tooling/scripts/src/guard-local.ts [--db] [--email]
  *
  * No flag runs every check. It sits in front of `migrate:push`, the seed
  * scripts, `pnpm test` and `pnpm local:up`:
@@ -10,8 +10,6 @@
  *   --db      DATABASE_URL must point at localhost, 127.0.0.1, ::1 or a compose
  *             service name (db, postgres). An unset URL passes: there is
  *             nothing to hit.
- *   --stripe  Live keys (sk_live_, rk_live_, pk_live_) are refused unless
- *             NODE_ENV is production. No override: test mode is always enough.
  *   --email   EMAIL_SERVER_HOST must be local, so a stray SMTP login cannot
  *             mail real people from a dev machine.
  *
@@ -34,9 +32,8 @@ const LOCAL_HOSTS = new Set([
   "postgres",
 ]);
 const OVERRIDE = "ALLOW_NON_LOCAL_SERVICES";
-const LIVE_KEY = /^(sk|rk|pk)_live_/;
 
-type Check = "db" | "stripe" | "email";
+type Check = "db" | "email";
 type Env = Record<string, string | undefined>;
 
 const hostOf = (value: string) => {
@@ -50,7 +47,7 @@ const hostOf = (value: string) => {
 /** Returns the reasons a run must be refused; empty means go ahead. */
 export function violations(
   env: Env,
-  checks: Check[] = ["db", "stripe", "email"],
+  checks: Check[] = ["db", "email"],
 ): string[] {
   const problems: string[] = [];
   const overridden = env[OVERRIDE] === "1";
@@ -61,17 +58,6 @@ export function violations(
       problems.push(
         `DATABASE_URL points at "${host ?? "an unparseable URL"}", not a local database.`,
       );
-    }
-  }
-
-  if (checks.includes("stripe") && env.NODE_ENV !== "production") {
-    for (const name of [
-      "STRIPE_SECRET_KEY",
-      "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY",
-    ]) {
-      if (LIVE_KEY.test(env[name] ?? "")) {
-        problems.push(`${name} is a live Stripe key. Use a test-mode key.`);
-      }
     }
   }
 
@@ -131,11 +117,9 @@ if (import.meta.main) {
       "Refusing to run: this looks like it could reach production.",
     );
     for (const problem of problems) console.error(`  - ${problem}`);
-    if (problems.some((problem) => !problem.includes("Stripe"))) {
-      console.error(
-        `Point DATABASE_URL at the local PGBoxDB database (pnpm local:up), or set ${OVERRIDE}=1 if you really mean it.`,
-      );
-    }
+    console.error(
+      `Point DATABASE_URL at the local PGBoxDB database (pnpm local:up), or set ${OVERRIDE}=1 if you really mean it.`,
+    );
     process.exit(1);
   }
 }

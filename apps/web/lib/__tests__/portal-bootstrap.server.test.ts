@@ -142,6 +142,15 @@ describe("loadPortalBootstrap navFailed", () => {
     mocks.registrations.mockRejectedValue(new Error("db down"));
     expect((await loadPortalBootstrap()).navFailed).toBe(true);
   });
+
+  it("tells a failed registrations read from having none", async () => {
+    // The sidebar hides Hackathon for an empty list, never for a missing one.
+    expect((await loadPortalBootstrap()).registrations).toEqual([]);
+
+    client = new QueryClient();
+    mocks.registrations.mockRejectedValue(new Error("db down"));
+    expect((await loadPortalBootstrap()).registrations).toBeUndefined();
+  });
 });
 
 describe("what the portal bootstrap prefetches", () => {

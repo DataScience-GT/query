@@ -153,7 +153,7 @@ describe("POST /api/rpc", () => {
 
   it("names only a Connect call under /rpc", async () => {
     for (const path of [
-      ["..", "internal", "query.v1.SignInService", "ClaimPayments"],
+      ["..", "internal", "query.v1.AuthService", "VerifyCode"],
       ["query.v1.UserService"],
       ["query.v1.UserService", "Me", "extra"],
       ["query.v1.UserService", "Me.json"],

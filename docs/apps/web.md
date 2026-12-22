@@ -16,7 +16,7 @@ This is the club’s public site **and** the authenticated portal. There is no s
 | `/events` | Public club events (`kind` is `club`); bootcamp sessions are not listed here |
 | `/projects` | Club projects — current roster and past archive, read from `club_project` by the Go service |
 | `/history` | Club history |
-| `/bootcamp` | Public bootcamp page: the current term's sessions, a link to join in the portal, and the syllabus when no sessions are posted |
+| `/bootcamp` | Public bootcamp page and a link to join in the portal. In fall, the running semester's sessions, or the syllabus when none are posted. In spring, always the syllabus, never sessions |
 | `/docs` | In-app docs UI |
 | `/status` | Uptime and latency from real traffic, see [Status page](../features/status.md) |
 | `/sitemap.xml` / `robots.txt` | Generated via `app/sitemap.ts`, `app/robots.ts` |
@@ -42,10 +42,10 @@ Unauthenticated and authenticated product UI. `proxy.ts` marks these prefixes `p
 
 | Path | Audience |
 | --- | --- |
-| `/dashboard` | Home for everyone: hackathon and club panels |
+| `/dashboard` | Home for everyone: hackathon and club panels. A new person starts here |
 | `/settings` | Profile / account |
 | `/club` | Club page: check in, membership, events, history |
-| `/club/bootcamp` | Bootcamp (paid add-on, term-gated) |
+| `/club/bootcamp` | Bootcamp (free optional add-on, term-gated) |
 | `/initiatives` | Browse / apply |
 | `/lead`, `/lead/[id]` | Project leader |
 | `/hackathons`, `/hackathons/[id]` | Edition pages (info, schedule, teams, projects, judging, points, results) |
@@ -60,7 +60,8 @@ Unauthenticated and authenticated product UI. `proxy.ts` marks these prefixes `p
 | `/admin/attendees` | Redirects to `/admin` (Club events), keeping `?event=` |
 | `/admin/judging`, `/admin/judging/[hackathonId]` | Pick an edition, then run its judging: import, rooms, schedule, results |
 | `/admin/initiatives` | Initiative / proposal review |
-| `/admin/bootcamp` | Bootcamp attendance grid and the weekly workshop table |
+| `/admin/bootcamp` | Bootcamp attendance grid and the weekly workshop table (`?term=` opens one semester) |
+| `/admin/semester` | When the next semester starts and what to get ready for it |
 | `/admin/staff` | Admin users |
 | `/admin/analytics` | Overview |
 | `/admin/audit` | Audit log |
@@ -74,16 +75,16 @@ Unauthenticated and authenticated product UI. `proxy.ts` marks these prefixes `p
 | `/api/rpc/[...path]` | The browser's way to Go: `POST /api/rpc/query.v1.<Service>/<Method>`, Connect over JSON. It checks the origin and the method name, then forwards to Go with the session (`app/api/rpc/[...path]/route.ts`) |
 | `/api/auth/[...nextauth]` | NextAuth handlers |
 | `/api/auth/verify-email` | Email-code verification |
-| `/api/webhooks/stripe` | Stripe webhooks, forwarded to Go |
 | `/api/bootcamp/materials/[workshopId]` | Delete a workshop and its ZIPs (`DELETE`, staff) |
-| `/api/bootcamp/materials/[workshopId]/[kind]` | Upload (`POST`, staff), download (`GET`, gated on the workshop's term and publish state) or clear (`DELETE`, staff) the `materials` or `solution` ZIP |
+| `/api/bootcamp/materials/[workshopId]/[kind]` | Upload (`POST`, staff), download (`GET`, gated on the workshop's term and publish state; in spring also the fall before, one week at a time) or clear (`DELETE`, staff) the `materials` or `solution` ZIP |
 
 ## Client data
 
 - `lib/rpc/client.tsx` — `RpcProvider` (the Connect transport to `/api/rpc`) and `RpcHydrate`; `lib/rpc/server.ts` — `prefetch` and `load`, which call Go from server components as the request's visitor
 - `lib/query-client.ts` — TanStack Query client
 - `lib/use-portal-context.ts` — `UserService.GetPortalContext`
-- `components/portal/portal-sidebar-sections.tsx` — the sidebar nav, drawn on the server by the `(portal)` layout from `loadPortalBootstrap`. Icons arrive as elements, so the sidebar does not read the portal context or registrations in the browser. After a change that moves either (membership, roles, a withdrawn registration), call `useInvalidatePortalContext` or `router.refresh()`, or the nav keeps showing the old state until the next page load.
+- `components/portal/portal-sidebar-sections.tsx` — the sidebar nav, drawn on the server by the `(portal)` layout from `loadPortalBootstrap`. Icons arrive as elements, so the sidebar does not read the portal context or registrations in the browser. After a change that moves either (membership, roles, a new or withdrawn registration), call `useInvalidatePortalContext` or `router.refresh()`, or the nav keeps showing the old state until the next page load.
+- Which sections a non-staff viewer gets (`portalNavSections` in `lib/portal-nav.ts`): Home always. Club for a member, a lapsed member or a project leader. Hackathon for anyone with a registration (any status, past editions included; the interest list is not one), a judge or a scanner. A read that failed shows the section. Only links are hidden, so direct URLs still work.
 - `(portal)/providers.tsx` — Query + Connect (`RpcProvider`) providers
 - `(auth)/layout.tsx` — theme and session only, for `/login` and `/verify`
 
@@ -100,7 +101,7 @@ Helpers: `lib/hackathon-slug.ts`, `lib/phone.ts`, `lib/bootcamp-schedule.ts`, `l
 
 ## UI stack
 
-Portal: `@query/ui` tokens and primitives, Lucide icons, Stripe React, QR scanner (`@yudiel/react-qr-scanner`), Chart.js on admin analytics. Public marketing: custom Hero/Section/Navbar/Footer.
+Portal: `@query/ui` tokens and primitives, Lucide icons, QR scanner (`@yudiel/react-qr-scanner`), Chart.js on admin analytics. Public marketing: custom Hero/Section/Navbar/Footer.
 
 ## Fonts
 

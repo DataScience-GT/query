@@ -124,8 +124,8 @@ func TestApplyingAgainAfterWithdrawingReusesTheRow(t *testing.T) {
 	r.leader(t, "lead")
 	r.member(t, "m", time.Now().Add(30*day))
 	id := r.initiative(t, "lead", "open", 3)
-	r.exec(t, `INSERT INTO initiative_application (initiative_id, user_id, status, pitch, decided_at, decided_by_id, resume_file_name, resume_data)
-		VALUES ($1, 'm', 'withdrawn', 'old pitch', now(), 'lead2', 'old.pdf', 'data:application/pdf;base64,JVBERi0=')`, id)
+	r.exec(t, `INSERT INTO initiative_application (initiative_id, user_id, status, pitch, decided_at, decided_by_id, resume_file_name, resume_data, withdrawn_at)
+		VALUES ($1, 'm', 'withdrawn', 'old pitch', now(), 'lead2', 'old.pdf', 'data:application/pdf;base64,JVBERi0=', now())`, id)
 
 	// Left out, the resume already on file stays.
 	if err := r.join(t, "m", id, "  New pitch  ", nil); err != nil {
@@ -139,6 +139,10 @@ func TestApplyingAgainAfterWithdrawingReusesTheRow(t *testing.T) {
 	}
 	if n := r.count(t, `SELECT count(*) FROM initiative_application`); n != 1 {
 		t.Errorf("%d rows", n)
+	}
+	// Left over, the date would stand for a later withdrawal that recorded none.
+	if n := r.count(t, `SELECT count(*) FROM initiative_application WHERE withdrawn_at IS NULL`); n != 1 {
+		t.Error("applying again keeps the date of the withdrawal")
 	}
 
 	// Sent again, a new resume replaces it.
@@ -239,7 +243,7 @@ func TestListShowsOpenInitiativesWithTheCallersStanding(t *testing.T) {
 	archived := r.initiative(t, "lead", "open", 0)
 	r.exec(t, `UPDATE initiative SET archived_at = now() WHERE id = $1`, archived)
 
-	// Any signed-in user may look, paid or not.
+	// Any signed-in user may look, member or not.
 	res, err := r.as("m").List(t.Context(), connect.NewRequest(&queryv1.InitiativeServiceListRequest{}))
 	if err != nil {
 		t.Fatal(err)
@@ -302,6 +306,10 @@ func TestWithdrawIsANoOpTheSecondTime(t *testing.T) {
 	r.scan(t, `SELECT decided_at::text, decided_by_id FROM initiative_application`)(&decidedAt, &by)
 	if r.status(t, id, "m") != "withdrawn" || decidedAt != nil || by != nil {
 		t.Errorf("withdrawn row keeps a decision: %v %v", decidedAt, by)
+	}
+	// The daily cleanup keeps a resume for a year from this.
+	if n := r.count(t, `SELECT count(*) FROM initiative_application WHERE withdrawn_at > now() - interval '1 minute'`); n != 1 {
+		t.Errorf("%d applications record when they were withdrawn", n)
 	}
 	// Nothing of another member's can be withdrawn.
 	r.users(t, "x")

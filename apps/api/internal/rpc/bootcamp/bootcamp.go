@@ -26,15 +26,21 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/jstext"
 	"github.com/DataScience-GT/query/apps/api/internal/jstime"
 	"github.com/DataScience-GT/query/apps/api/internal/membership"
+	"github.com/DataScience-GT/query/apps/api/internal/portalctx"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/clubevent"
 )
 
 // Service is query.v1.BootcampService.
-type Service struct{ q *dbq.Queries }
+type Service struct {
+	db membership.DB
+	q  *dbq.Queries
+	// Now is the clock. A test sets it; New leaves time.Now.
+	Now func() time.Time
+}
 
-// New reads and writes through db.
-func New(db dbq.DBTX) *Service { return &Service{q: dbq.New(db)} }
+// New reads and writes through db, which is the pool.
+func New(db membership.DB) *Service { return &Service{db: db, q: dbq.New(db), Now: time.Now} }
 
 func workshopMessage(w dbq.BootcampWorkshop) *queryv1.BootcampServiceWorkshop {
 	return &queryv1.BootcampServiceWorkshop{
@@ -58,7 +64,20 @@ func workshopMessages(rows []dbq.WorkshopsForTermRow) []*queryv1.BootcampService
 	return items
 }
 
-// memberTerm is the bootcamp term the user bought, or nil when they bought none.
+// springWeek is a fall workshop as a spring cohort gets it. It never carries the
+// fall session's date and room, and until it opens it carries nothing but which
+// week it is and what it is called.
+func springWeek(spring string, w dbq.BootcampWorkshop, now time.Time) *queryv1.BootcampServiceWorkshop {
+	opens := membership.WeekOpens(spring, w.Week)
+	item := &queryv1.BootcampServiceWorkshop{Id: w.ID, Term: w.Term, Week: w.Week, Title: w.Title}
+	if !now.Before(opens) {
+		item = workshopMessage(w)
+	}
+	item.OpensAt = rpc.TS(opens)
+	return item
+}
+
+// memberTerm is the bootcamp term the user added, or nil when they added none.
 func (s *Service) memberTerm(ctx context.Context, userID string) (*string, error) {
 	term, err := s.q.MemberBootcampTerm(ctx, userID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -68,17 +87,17 @@ func (s *Service) memberTerm(ctx context.Context, userID string) (*string, error
 }
 
 // MyProgress is the caller's own weeks. Not being enrolled reports enrolled =
-// false rather than failing: it is the state the page turns into an upsell.
+// false rather than failing: it is the state the page offers the bootcamp from.
 func (s *Service) MyProgress(ctx context.Context, _ *connect.Request[queryv1.BootcampServiceMyProgressRequest]) (*connect.Response[queryv1.BootcampServiceMyProgressResponse], error) {
 	userID := rpc.CallerFrom(ctx).ID
-	now := time.Now()
+	now := s.Now()
 	term := membership.CurrentTerm(now)
-	bought, err := s.memberTerm(ctx, userID)
+	added, err := s.memberTerm(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
 	out := &queryv1.BootcampServiceMyProgressResponse{Term: term}
-	if bought == nil || *bought != term {
+	if added == nil || *added != term {
 		return connect.NewResponse(out), nil
 	}
 	out.Enrolled = true
@@ -118,9 +137,28 @@ func (s *Service) MyProgress(ctx context.Context, _ *connect.Request[queryv1.Boo
 	return connect.NewResponse(out), nil
 }
 
+// SetEnrolled adds this semester's bootcamp to the caller's membership, or takes
+// it off.
+func (s *Service) SetEnrolled(ctx context.Context, req *connect.Request[queryv1.BootcampServiceSetEnrolledRequest]) (*connect.Response[queryv1.BootcampServiceSetEnrolledResponse], error) {
+	userID := rpc.CallerFrom(ctx).ID
+	term, err := membership.SetBootcamp(ctx, s.db, userID, req.Msg.Enrolled, s.Now())
+	if errors.Is(err, membership.ErrNotActive) {
+		return nil, rpc.Forbidden("Join the club first. It is free.")
+	}
+	if errors.Is(err, membership.ErrHasEveryWeek) {
+		return nil, rpc.PreconditionFailed(fmt.Sprintf("You already have every %s week.", membership.TermLabel(membership.MaterialTerm(term))))
+	}
+	if err != nil {
+		return nil, err
+	}
+	portalctx.ClearMembershipCaches(rpc.CacheFrom(ctx), userID)
+	return connect.NewResponse(&queryv1.BootcampServiceSetEnrolledResponse{Enrolled: req.Msg.Enrolled, Term: term}), nil
+}
+
 // Workshops is the published material of the caller's own cohort, not the
-// current one: whoever bought the fall bootcamp keeps its material in January.
-// Not being enrolled is ordinary page state, not an authorization error.
+// current one: whoever added the fall bootcamp keeps its material in January.
+// A spring cohort also gets the weeks of the fall before, one more opening each
+// week. Not being enrolled is ordinary page state, not an authorization error.
 func (s *Service) Workshops(ctx context.Context, _ *connect.Request[queryv1.BootcampServiceWorkshopsRequest]) (*connect.Response[queryv1.BootcampServiceWorkshopsResponse], error) {
 	term, err := s.memberTerm(ctx, rpc.CallerFrom(ctx).ID)
 	if err != nil {
@@ -135,23 +173,33 @@ func (s *Service) Workshops(ctx context.Context, _ *connect.Request[queryv1.Boot
 		return nil, err
 	}
 	out.Items = workshopMessages(rows)
+	if fall := membership.MaterialTerm(*term); fall != *term {
+		weeks, err := s.q.WorkshopsForTerm(ctx, dbq.WorkshopsForTermParams{Term: fall, PublishedOnly: true})
+		if err != nil {
+			return nil, err
+		}
+		now := s.Now()
+		for _, w := range weeks {
+			out.Items = append(out.Items, springWeek(*term, w.BootcampWorkshop, now))
+		}
+	}
 	return connect.NewResponse(out), nil
 }
 
 // termOf is the term a staff read names, trimmed, or the current one. Staff can
 // inspect drafts and past terms while preparing or correcting a cohort, so unlike
 // a member read this does not force the current term.
-func termOf(requested string) (string, error) {
+func (s *Service) termOf(requested string) (string, error) {
 	term := jstext.Trim(requested)
 	if jstext.UTF16Len(term) > 20 {
 		return "", rpc.Invalid(rpc.Violation{Field: "term", Message: "value length must be at most 20 characters"})
 	}
-	return cmp.Or(term, membership.CurrentTerm(time.Now())), nil
+	return cmp.Or(term, membership.CurrentTerm(s.Now())), nil
 }
 
 // AdminWorkshops is every workshop of a term, drafts included.
 func (s *Service) AdminWorkshops(ctx context.Context, req *connect.Request[queryv1.BootcampServiceAdminWorkshopsRequest]) (*connect.Response[queryv1.BootcampServiceAdminWorkshopsResponse], error) {
-	term, err := termOf(req.Msg.GetTerm())
+	term, err := s.termOf(req.Msg.GetTerm())
 	if err != nil {
 		return nil, err
 	}
@@ -199,8 +247,8 @@ func checkRecordingURL(raw string) (string, []rpc.Violation) {
 	return url, bad
 }
 
-// CreateWorkshop files a workshop under a term. The screen can be filtered to a
-// past cohort, and stamping the live term regardless files the row under a
+// CreateWorkshop files a workshop under a term. The screen can be filtered to
+// another cohort, and stamping the live term regardless files the row under a
 // bootcamp the officer is not looking at, where it vanishes on refresh and can
 // collide with that term's existing week.
 func (s *Service) CreateWorkshop(ctx context.Context, req *connect.Request[queryv1.BootcampServiceCreateWorkshopRequest]) (*connect.Response[queryv1.BootcampServiceCreateWorkshopResponse], error) {
@@ -211,7 +259,7 @@ func (s *Service) CreateWorkshop(ctx context.Context, req *connect.Request[query
 		url, more := checkRecordingURL(*m.RecordingUrl)
 		p.RecordingUrl, bad = &url, append(bad, more...)
 	}
-	current := membership.CurrentTerm(time.Now())
+	current := membership.CurrentTerm(s.Now())
 	p.Term = current
 	if m.Term != nil {
 		p.Term = jstext.Trim(*m.Term)
@@ -223,10 +271,18 @@ func (s *Service) CreateWorkshop(ctx context.Context, req *connect.Request[query
 		return nil, rpc.Invalid(bad...)
 	}
 
-	// A term is only writable if the bootcamp already ran in it. Without this an
-	// admin-supplied string files material under a semester nobody is enrolled
-	// in, which no screen would ever list again.
-	if p.Term != current {
+	// Nothing is filed under a spring that is running or being prepared: it shows
+	// the fall before, and a row of its own would skip the weekly opening.
+	ahead := p.Term == current || p.Term == membership.NextTerm(current)
+	if fall := membership.MaterialTerm(p.Term); ahead && fall != p.Term {
+		return nil, rpc.PreconditionFailed(fmt.Sprintf("Spring uses the recordings of %s. Add the week there.", membership.TermLabel(fall)))
+	}
+
+	// Beside the running semester, the next, which staff prepare ahead, and the
+	// fall a spring replays, a term is only writable if the bootcamp already ran
+	// in it. Without this an admin-supplied string files material under a semester
+	// nobody is enrolled in, which no screen would ever list again.
+	if !ahead && p.Term != membership.MaterialTerm(current) {
 		ran, err := s.q.BootcampRan(ctx, p.Term)
 		if err != nil {
 			return nil, err
@@ -349,7 +405,7 @@ func (s *Service) SetPublished(ctx context.Context, req *connect.Request[queryv1
 // rather than roster, grid and stats: they read the same three tables. Counts come
 // from the attendance rows, so corrections show.
 func (s *Service) Attendance(ctx context.Context, req *connect.Request[queryv1.BootcampServiceAttendanceRequest]) (*connect.Response[queryv1.BootcampServiceAttendanceResponse], error) {
-	term, err := termOf(req.Msg.GetTerm())
+	term, err := s.termOf(req.Msg.GetTerm())
 	if err != nil {
 		return nil, err
 	}
@@ -389,7 +445,7 @@ func (s *Service) Attendance(ctx context.Context, req *connect.Request[queryv1.B
 		}
 	}
 
-	now := time.Now()
+	now := s.Now()
 	noQR := rpc.CallerFrom(ctx).Admin != nil && auth.IsBugTester(rpc.CallerFrom(ctx).Admin.Role)
 	out := &queryv1.BootcampServiceAttendanceResponse{Term: term}
 	var held, totalAttendances int32
@@ -424,8 +480,11 @@ func (s *Service) Attendance(ctx context.Context, req *connect.Request[queryv1.B
 		out.Members = append(out.Members, attended)
 	}
 
-	// A term with files but no event rows must still be selectable.
-	seen := map[string]bool{}
+	// A term with files but no event rows must still be selectable, and so must the
+	// running and the next semester, and the fall a spring replays, before they
+	// have either.
+	current := membership.CurrentTerm(now)
+	seen := map[string]bool{current: true, membership.NextTerm(current): true, membership.MaterialTerm(current): true}
 	for _, t := range eventTerms {
 		if t != nil {
 			seen[*t] = true

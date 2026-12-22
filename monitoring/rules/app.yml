@@ -1,0 +1,66 @@
+# Alerts, evaluated by Prometheus and visible at http://localhost:9090/alerts.
+#
+# There is no Alertmanager in this stack, so nothing routes these anywhere on
+# its own — they fire in the Prometheus UI and in Grafana's alert list. Piping a
+# firing alert into ClickUp is one webhook away; see monitoring/README.md.
+
+groups:
+  - name: app
+    rules:
+      - alert: PortalApiErrorRate
+        expr: >-
+          sum(rate(dsgt_rpc_duration_seconds_count{code!="ok"}[5m]))
+            /
+          sum(rate(dsgt_rpc_duration_seconds_count[5m]))
+            > 0.1
+        for: 10m
+        annotations:
+          summary: "More than 10% of portal API calls are failing"
+
+      - alert: PortalApiSlow
+        expr: >-
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(dsgt_rpc_duration_seconds_bucket[5m]))
+          ) > 2
+        for: 10m
+        annotations:
+          summary: "p95 portal API latency above 2s"
+
+  # Tail latency. The p95 alert above says the median experience held; this is
+  # the one that catches a slow path only a fraction of calls take — a cold
+  # pool, a cache key expiring under load, one procedure scanning a table.
+  #
+  # Recorded, not only alerted on: histogram_quantile over a 5m rate is the
+  # most expensive expression on the dashboard, and both the alert and the
+  # per-procedure panel want it. Read it against the bucket edges — the top
+  # ones are 1s, 1.5s, 2.5s, 5s, 10s, so a p99 quoted between them is an
+  # interpolation, not a measurement.
+  - name: latency
+    rules:
+      - record: job:dsgt_rpc_duration_seconds:p99
+        expr: >-
+          histogram_quantile(
+            0.99,
+            sum by (le) (rate(dsgt_rpc_duration_seconds_bucket[5m]))
+          )
+
+      # Which procedure to open first. Same expression, kept by name.
+      - record: procedure:dsgt_rpc_duration_seconds:p99
+        expr: >-
+          histogram_quantile(
+            0.99,
+            sum by (le, procedure) (rate(dsgt_rpc_duration_seconds_bucket[5m]))
+          )
+
+      - alert: PortalApiTailSlow
+        expr: job:dsgt_rpc_duration_seconds:p99 > 5
+        for: 10m
+        annotations:
+          summary: "p99 portal API latency above 5s"
+          description: >-
+            One call in a hundred is taking over five seconds. Sort
+            procedure:dsgt_rpc_duration_seconds:p99 to see which, and check
+            dsgt_go_goroutines and dsgt_go_gc_duration_seconds alongside it — a
+            stall in the instance moves every procedure at once, a slow query
+            moves one.

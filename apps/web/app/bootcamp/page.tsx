@@ -4,23 +4,20 @@ import Link from "next/link";
 import lectureHall from "@/assets/images/photos/hacklytics-2025-lecture-hall.jpg";
 import Photo from "@/components/Photo";
 import PublicPage from "@/components/PublicPage";
-import {
-  BOOTCAMP_CURRICULUM,
-  BOOTCAMP_MEETING_TIME,
-  BOOTCAMP_START_DATE,
-} from "@/lib/bootcamp-schedule";
+import { BOOTCAMP_CURRICULUM } from "@/lib/bootcamp-schedule";
 import { loadBootcampSessions } from "@/lib/bootcamp-sessions.server";
 import {
   bootcampSummary,
   eventDateParts,
   eventWhenWhere,
+  recordingsFrom,
+  recordingsSummary,
   sessionTitle,
   splitByDay,
   termLabel,
 } from "@/lib/public-events";
 
-import { currentTerm, startOfEasternDay } from "@/lib/eastern-time";
-import { BOOTCAMP_ADDON_CENTS, formatCents } from "@/lib/pricing";
+import { startOfEasternDay } from "@/lib/eastern-time";
 
 export const metadata: Metadata = {
   title: "Bootcamp",
@@ -36,7 +33,8 @@ export const metadata: Metadata = {
 
 /**
  * The current term's bootcamp: where and when it meets, the sessions the
- * officers have scheduled, and how to join.
+ * officers have scheduled, and how to join. Nothing meets in spring, so that
+ * page says the fall is being replayed and shows the syllabus.
  *
  * Read on the server like /events, since this page's audience is people who
  * are not signed in and the tRPC provider only exists inside the portal.
@@ -68,7 +66,7 @@ function SessionRow({
           {sessionTitle(session.title)}
         </h3>
         <p className="mt-1 text-sm text-neutral-400">
-          {/* No room: the bootcamp is paid, enrolled members see it in the portal. */}
+          {/* No room: enrolled members see it in the portal. */}
           {eventWhenWhere(session.eventDate, null)}
         </p>
       </div>
@@ -77,25 +75,25 @@ function SessionRow({
 }
 
 export default async function BootcampPage() {
-  const term = currentTerm();
-  const sessions = await loadBootcampSessions(term);
+  const { term, sessions } = await loadBootcampSessions();
   const { upcoming, past } = splitByDay(
     sessions,
     startOfEasternDay(new Date()),
   );
-  const facts = bootcampSummary(
-    { upcoming, past },
-    {
-      startDate: BOOTCAMP_START_DATE,
-      time: BOOTCAMP_MEETING_TIME,
-    },
-  );
+  const fall = recordingsFrom(term);
+  const facts = fall
+    ? recordingsSummary(fall)
+    : bootcampSummary({ upcoming, past });
 
   return (
     <PublicPage
-      eyebrow={termLabel(term)}
+      eyebrow={term && termLabel(term)}
       title="Python data science bootcamp"
-      lede="Nine weeks, in person, from data wrangling to deep learning. The last three weeks go to a project of your own."
+      lede={
+        fall
+          ? "Eight weeks from data wrangling to deep learning. It is taught in person each fall. In spring you get the recordings and notebooks, one week at a time."
+          : "Eight weeks, in person, from data wrangling to deep learning. The last two weeks go to a project of your own."
+      }
     >
       <Photo
         src={lectureHall}
@@ -118,50 +116,48 @@ export default async function BootcampPage() {
           ))}
         </dl>
 
-        <section className="mt-24" aria-labelledby="sessions">
-          <h2 id="sessions" className="text-3xl font-bold tracking-tight">
-            Sessions
-          </h2>
-          {sessions.length === 0 ? (
-            <p className="mt-6 max-w-xl text-neutral-300">
-              Dates for {termLabel(term)} have not been posted yet. They appear
-              here once the officers schedule them
-              {BOOTCAMP_START_DATE
-                ? `; the first session is planned for ${BOOTCAMP_START_DATE}`
-                : ""}
-              .
-            </p>
-          ) : (
-            <div className="mt-8 space-y-14">
-              {upcoming.length > 0 && (
-                <div>
-                  <h3 className="mb-6 font-mono text-xs tracking-[0.3em] text-neutral-300 uppercase">
-                    Upcoming
-                  </h3>
-                  <ul className="divide-y divide-white/5">
-                    {upcoming.map((session) => (
-                      <SessionRow key={session.id} session={session} />
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {past.length > 0 && (
-                <div>
-                  <h3 className="mb-6 font-mono text-xs tracking-[0.3em] text-neutral-400 uppercase">
-                    Past
-                  </h3>
-                  <ul className="divide-y divide-white/5">
-                    {past.map((session) => (
-                      <SessionRow key={session.id} session={session} past />
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          )}
-        </section>
+        {!fall && (
+          <section className="mt-24" aria-labelledby="sessions">
+            <h2 id="sessions" className="text-3xl font-bold tracking-tight">
+              Sessions
+            </h2>
+            {sessions.length === 0 ? (
+              <p className="mt-6 max-w-xl text-neutral-300">
+                Dates{term && ` for ${termLabel(term)}`} have not been posted
+                yet. They appear here once the officers schedule them.
+              </p>
+            ) : (
+              <div className="mt-8 space-y-14">
+                {upcoming.length > 0 && (
+                  <div>
+                    <h3 className="mb-6 font-mono text-xs tracking-[0.3em] text-neutral-300 uppercase">
+                      Upcoming
+                    </h3>
+                    <ul className="divide-y divide-white/5">
+                      {upcoming.map((session) => (
+                        <SessionRow key={session.id} session={session} />
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {past.length > 0 && (
+                  <div>
+                    <h3 className="mb-6 font-mono text-xs tracking-[0.3em] text-neutral-400 uppercase">
+                      Past
+                    </h3>
+                    <ul className="divide-y divide-white/5">
+                      {past.map((session) => (
+                        <SessionRow key={session.id} session={session} past />
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+        )}
 
-        {sessions.length === 0 && BOOTCAMP_CURRICULUM.length > 0 && (
+        {(fall || sessions.length === 0) && BOOTCAMP_CURRICULUM.length > 0 && (
           <section className="mt-24" aria-labelledby="syllabus">
             <h2 id="syllabus" className="text-3xl font-bold tracking-tight">
               Syllabus
@@ -190,9 +186,9 @@ export default async function BootcampPage() {
             Join the bootcamp
           </h2>
           <p className="mt-4 max-w-xl leading-relaxed text-neutral-300">
-            The bootcamp is a {formatCents(BOOTCAMP_ADDON_CENTS)} add-on to a
-            DS@GT membership and covers one semester. Sign in to the portal to
-            add it, or become a member first.
+            The bootcamp is a free, optional add-on to a DS@GT membership, which
+            is free too. It covers one semester. Sign in to the portal to join
+            the club and add it.
           </p>
           <Link
             href="/club/bootcamp"

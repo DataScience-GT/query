@@ -12,7 +12,7 @@ Each linted package has an `oxlint.config.mts`, and warnings fail the run. `base
 
 ## Turbo
 
-Root `turbo.json` defines `build`, `dev`, `lint`, `typecheck`, `test`, `format`, and `clean`. `globalPassThroughEnv` hands secrets and tunables (database, auth, Stripe, email, DDoS, proxy hops) to every task without hashing them, so changing one does not bust the cache. `test` hashes `DATABASE_URL` on its own.
+Root `turbo.json` defines `build`, `dev`, `lint`, `typecheck`, `test`, `format`, and `clean`. `globalPassThroughEnv` hands secrets and tunables (database, auth, email, DDoS, proxy hops) to every task without hashing them, so changing one does not bust the cache. `test` hashes `DATABASE_URL` on its own.
 
 `apps/web/turbo.json` extends the root and sets Next `.next/**` build outputs.
 
@@ -61,7 +61,7 @@ The versions before 3.4 were assigned after the fact, from the repo history.
 | Version | Since   | What changed                                                                                                                                                                  |
 | ------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1.x     | 2025-06 | Single Next.js club site                                                                                                                                                      |
-| 2.x     | 2025-12 | pnpm and turbo monorepo with `db`, `auth`, `api`; live on App Hosting with Stripe in 2026-01                                                                                  |
+| 2.x     | 2025-12 | pnpm and turbo monorepo with `db`, `auth`, `api`; live on App Hosting in 2026-01                                                                                              |
 | 3.0     | 2026-02 | Member portal: login, dashboards, admin, judge                                                                                                                                |
 | 3.1     | 2026-03 | Hacklytics 2027 event site                                                                                                                                                    |
 | 3.2     | 2026-05 | Public status page                                                                                                                                                            |

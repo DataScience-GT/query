@@ -41,30 +41,21 @@ number of instances is irrelevant:
 
 - `dsgt_members_active`, `dsgt_members_lapsed`
 - `dsgt_bootcamp_enrolled{term}`
-- `dsgt_payments_by_plan{plan}` — the yearly/semester split
 - `dsgt_hackathon_participants{edition,phase,status}`, `dsgt_hackathon_projects`,
   `dsgt_hackathon_checkins_today`, `dsgt_hackathon_judging_projects`,
   `dsgt_hackathon_votes`, `dsgt_hackathon_judging_active` — only editions that
   are `open`, `closed`, or `in_progress`. A completed edition disappears on
   the next refresh. Badge scans are hackathon QR rows since midnight Eastern,
   not club door check-ins.
-- `dsgt_payments_unlinked` — paid, claimed by nobody. This is **not** zero and
-  is not supposed to be: as of August 2026 it sits around 428 of 443 paid rows,
-  nearly all from the August–September 2025 and January 2026 drives. Those are
-  people who paid through Stripe and have not signed into the portal since; the
-  link paths claim their payment the moment they do. Watch the 24-hour change,
-  not the total — that is what the alert does.
 
 **A sample, in production** — in-process counters and histograms. Each scrape
 reads one arbitrary instance, and a scale-down throws its numbers away:
 
-- `dsgt_payment_intents_total`, `dsgt_membership_grants_total`
-- `dsgt_membership_grant_failures_total`, `dsgt_payments_recovered_total`
 - `dsgt_rpc_duration_seconds`, and everything `dsgt_process_*` / `dsgt_go_*`
 
 Locally, where one `next dev` process serves everything, they are exact. In
-production read them as "this happened at least this often" — a non-zero grant
-failure count is still worth acting on, the exact total is not.
+production read them as "this happened at least this often" — a non-zero error
+count is still worth acting on, the exact total is not.
 
 ## Scraping production
 
@@ -91,16 +82,15 @@ free tier takes remote-write) instead of this container.
 
 ## Alerts
 
-`rules/payments.yml` is evaluated by Prometheus and shows at
-http://localhost:9090/alerts. There is **no Alertmanager in this stack**, so
+`rules/app.yml` and `rules/hackathon.yml` are evaluated by Prometheus and show
+at http://localhost:9090/alerts. There is **no Alertmanager in this stack**, so
 nothing routes a firing alert anywhere on its own — you have to look, or add
 one.
 
 The alerts that matter:
 
-- `MembershipGrantFailing` — a payment was recorded and the membership was not.
-- `UnlinkedPaymentsClimbing` — the link paths are not claiming payments.
-- `ReconcileRecoveringOften` — the backstop is carrying the fast path.
+- `PortalApiErrorRate` — more than one portal API call in ten is failing.
+- `PortalApiSlow` and `PortalApiTailSlow` — p95 above 2s, or p99 above 5s.
 - `HackathonJudgingIdle` — judging is on, tables are assigned, and no scores
   have landed for 30 minutes.
 
@@ -119,16 +109,10 @@ cd apps/api && CLICKHOUSE_URL=http://localhost:8123 go run ./cmd/queryctl export
 ```
 
 Reads Postgres, writes ClickHouse, and is safe against production `DATABASE_URL`
-— it only SELECTs. Both tables are `ReplacingMergeTree` keyed on row id, so
-re-running replaces rather than duplicates once ClickHouse merges; the views
-read with `FINAL`, so their totals are right before that. Put it on a daily
+— it only SELECTs. The tables are `ReplacingMergeTree` keyed on row id, so
+re-running replaces rather than duplicates once ClickHouse merges; the view
+reads with `FINAL`, so its totals are right before that. Put it on a daily
 cron if you want.
-
-`dsgt.plan_mix_monthly` answers the question the $15 plan was added to test:
-
-```sql
-SELECT * FROM dsgt.plan_mix_monthly;
-```
 
 ## ClickUp
 

@@ -1,16 +1,15 @@
+// Package membership holds the membership rules: what joining does to a term,
+// and who is in a semester's bootcamp. Both are free.
 package membership
 
 import (
 	"context"
 	"errors"
-	"log/slog"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
-	"github.com/DataScience-GT/query/apps/api/internal/jstext"
 	"github.com/DataScience-GT/query/apps/api/internal/jstime"
 	"github.com/DataScience-GT/query/apps/api/internal/ptr"
 )
@@ -22,258 +21,152 @@ type DB interface {
 	Begin(context.Context) (pgx.Tx, error)
 }
 
-// Grant is one paid term to give a person.
-type Grant struct {
-	UserID      string
-	FirstName   string
-	LastName    string
-	PhoneNumber *string
-	// BootcampMember says the payment included the bootcamp add-on. It is sticky
-	// once set, but the term it stamps is not, since access runs out with the
-	// semester.
-	BootcampMember bool
-	// AddOnOnly says the payment bought the bootcamp alone, so it must not extend
-	// the membership year.
-	AddOnOnly bool
-	// Plan is how long this payment bought. The zero value is the year.
-	Plan Plan
-	// PaymentID is the stripe_payment row being granted, when there is one. The
-	// grant claims it first, so a payment buys a term once however the webhook, the
-	// confirm call and reconcile race.
-	PaymentID string
-}
+// renewalWindow is how much of a running term may be left for a join to add a
+// year to it.
+const renewalWindow = 30 * 24 * time.Hour
 
-// CreateOrUpdateMembership gives the person a paid term, as of now. It is keyed on
-// the person, not on an edition: it once looked for (user, hackathon), so on the
-// day the next edition opened an existing member matched nothing, took the insert
-// branch and had their remaining months replaced by a term starting today.
+var (
+	// ErrEnded refuses a join of a membership staff ended.
+	ErrEnded = errors.New("membership: ended by staff")
+	// ErrNotActive refuses the bootcamp to somebody with no running membership.
+	ErrNotActive = errors.New("membership: not active")
+	// ErrHasEveryWeek refuses spring's bootcamp to somebody who added the fall
+	// before it: they already have every week it would open.
+	ErrHasEveryWeek = errors.New("membership: already has every week")
+)
+
+// Join gives the person a year of membership as of now and returns when their
+// membership ends. With more than renewalWindow left it gives nothing, so a
+// repeat cannot stack years; inside it the year starts where the running term
+// ends. bootcamp also adds this semester's bootcamp, unless they hold the fall
+// it replays.
 //
-// It runs in a transaction, a savepoint when db is one already, so the member row
-// lock taken first is held until the grant is committed. Two payments for one
-// person then cannot both read the same end date and both extend from it. The
-// second grant waits for the first and extends from its result.
-func CreateOrUpdateMembership(ctx context.Context, db DB, g Grant, now time.Time) error {
-	return pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
-		return grant(ctx, dbq.New(tx), g, jstime.Millis(now))
-	})
-}
-
-func grant(ctx context.Context, q *dbq.Queries, g Grant, now time.Time) error {
-	// claim takes the payment's one grant: false means it was granted already.
-	claim := func() (bool, error) {
-		if g.PaymentID == "" {
-			return true, nil
+// It runs in one transaction behind a lock on the member row, so two joins
+// cannot both read the same end date and both extend from it.
+func Join(ctx context.Context, db DB, userID string, bootcamp bool, now time.Time) (time.Time, error) {
+	now = jstime.Millis(now)
+	var end time.Time
+	err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+		q := dbq.New(tx)
+		m, err := q.MemberForUpdate(ctx, userID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			m, err = insertMember(ctx, q, userID, now)
 		}
-		n, err := q.PaymentGrantClaim(ctx, g.PaymentID)
-		return n > 0, err
-	}
-	// Claimed ahead of the member lock, so two grants of one payment settle on the
-	// claim even when there is no member row to lock. An add-on claims later, once
-	// it is known to grant something.
-	if !g.AddOnOnly {
-		if ok, err := claim(); err != nil || !ok {
+		if err != nil {
 			return err
 		}
-	}
-	existing, err := q.MemberForUpdate(ctx, g.UserID)
-	missing := errors.Is(err, pgx.ErrNoRows)
-	if err != nil && !missing {
-		return err
-	}
-
-	// $10 buys the semester and nothing else: no extra year, no renewal, no
-	// history row. With no member row there is nothing to stamp, and doing
-	// nothing leaves the paid row for staff rather than minting a year for $10.
-	// The same goes for a lapsed member: the add-on price was set while the year
-	// was running, an intent can be paid long after, and stamping the current term
-	// would sell next semester's bootcamp for $10.
-	if g.AddOnOnly {
-		if missing || !existing.IsActive || existing.MembershipEndDate == nil || !jstime.Millis(*existing.MembershipEndDate).After(now) {
-			// Not claimed, so the payment stays visible to reconcile and to staff.
-			slog.Warn("membership: bootcamp add-on paid with no running membership, nothing granted", "payment", g.PaymentID, "user", g.UserID)
-			return nil
+		if !m.IsActive && m.MembershipEndDate != nil {
+			return ErrEnded
 		}
-		if ok, err := claim(); err != nil || !ok {
+		if end, err = extend(ctx, q, m, now); err != nil || !bootcamp {
 			return err
 		}
-		return q.StampBootcamp(ctx, dbq.StampBootcampParams{ID: existing.ID, BootcampTerm: new(CurrentTerm(now)), UpdatedAt: now})
-	}
-
-	// A membership is one paid year or one paid semester. Renewing early extends
-	// the term, so the new one starts where the old ends: measuring from today
-	// would throw away whatever time was left. A lapsed membership restarts from
-	// today, with no credit for the gap.
-	termStart, termEnd := term(now, g.Plan, existing.MembershipEndDate)
-
-	if missing {
-		memberID, err := q.InsertMember(ctx, dbq.InsertMemberParams{
-			UserID:              g.UserID,
-			FirstName:           g.FirstName,
-			LastName:            g.LastName,
-			MembershipStartDate: now,
-			MembershipEndDate:   &termEnd,
-			PhoneNumber:         g.PhoneNumber,
-			BootcampMember:      g.BootcampMember,
-			BootcampTerm:        bootcampTerm(g.BootcampMember, now, nil),
-		})
-		if err == nil {
-			return q.InsertMembershipHistory(ctx, dbq.InsertMembershipHistoryParams{MemberID: memberID, Action: "joined", StartDate: now, EndDate: &termEnd})
-		}
-		if !errors.Is(err, pgx.ErrNoRows) {
-			return err
-		}
-		// A concurrent first grant for the same person committed between the
-		// locked read and this insert. unique_member_per_user would fail the second
-		// one and lose its payment, so take the conflict as "someone joined first",
-		// read their row under the lock and extend it instead.
-		if existing, err = q.MemberForUpdate(ctx, g.UserID); err != nil {
-			return err
-		}
-		termStart, termEnd = term(now, g.Plan, existing.MembershipEndDate)
-	}
-
-	phone := existing.PhoneNumber
-	if g.PhoneNumber != nil && *g.PhoneNumber != "" {
-		phone = g.PhoneNumber
-	}
-	err = q.ExtendMember(ctx, dbq.ExtendMemberParams{
-		ID:                existing.ID,
-		MembershipEndDate: &termEnd,
-		RenewalCount:      existing.RenewalCount + 1,
-		PhoneNumber:       phone,
-		BootcampMember:    existing.BootcampMember || g.BootcampMember,
-		BootcampTerm:      bootcampTerm(g.BootcampMember, now, existing.BootcampTerm),
-		UpdatedAt:         now,
+		return addBootcamp(ctx, q, m, now)
 	})
 	if err != nil {
-		return err
+		return time.Time{}, err
+	}
+	return end, nil
+}
+
+// insertMember writes the member row and history of a first join, named after
+// the account, and returns the row locked.
+func insertMember(ctx context.Context, q *dbq.Queries, userID string, now time.Time) (dbq.Member, error) {
+	user, err := q.UserEmailName(ctx, userID)
+	if err != nil {
+		return dbq.Member{}, err
+	}
+	first, last := SplitName(ptr.Deref(user.Name))
+	end := now.AddDate(1, 0, 0)
+	id, err := q.InsertMember(ctx, dbq.InsertMemberParams{
+		UserID: userID, FirstName: first, LastName: last, MembershipStartDate: now, MembershipEndDate: &end,
+	})
+	if err == nil {
+		err = q.InsertMembershipHistory(ctx, dbq.InsertMembershipHistoryParams{MemberID: id, Action: "joined", StartDate: now, EndDate: &end})
+	}
+	// No row from the insert means a concurrent first join committed first
+	// (unique_member_per_user), and the read below finds that one.
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return dbq.Member{}, err
+	}
+	return q.MemberForUpdate(ctx, userID)
+}
+
+// extend gives the locked row the year a join at now earns it, if any, and
+// returns when the membership ends. A row with no end date has never been a
+// member.
+func extend(ctx context.Context, q *dbq.Queries, m dbq.Member, now time.Time) (time.Time, error) {
+	start, action := now, "joined"
+	update := dbq.ExtendMemberParams{
+		ID: m.ID, MembershipStartDate: now, RenewalCount: m.RenewalCount, MemberType: "new", UpdatedAt: now,
+	}
+	if m.MembershipEndDate != nil {
+		held := jstime.Millis(*m.MembershipEndDate)
+		if held.Sub(now) > renewalWindow {
+			return held, nil
+		}
+		// A lapsed term restarts today, with no credit for the gap.
+		if held.After(now) {
+			start = held
+		}
+		action = "renewed"
+		update.MembershipStartDate, update.RenewalCount, update.MemberType = m.MembershipStartDate, m.RenewalCount+1, "continuous"
+	}
+	end := start.AddDate(1, 0, 0)
+	update.MembershipEndDate = &end
+	if err := q.ExtendMember(ctx, update); err != nil {
+		return time.Time{}, err
 	}
 	// The renewal overwrites the end date in place, so without this row the
 	// previous term leaves no trace.
-	return q.InsertMembershipHistory(ctx, dbq.InsertMembershipHistoryParams{MemberID: existing.ID, Action: "renewed", StartDate: termStart, EndDate: &termEnd})
+	return end, q.InsertMembershipHistory(ctx, dbq.InsertMembershipHistoryParams{MemberID: m.ID, Action: action, StartDate: start, EndDate: &end})
 }
 
-// term is the term a payment at now buys, given the end of the one held, which is
-// nil for a person with none. The semester plan expires with the semester rather
-// than a fixed number of months out, which is what the bootcamp and the roster
-// already treat as one.
-func term(now time.Time, plan Plan, heldUntil *time.Time) (start, end time.Time) {
-	start = now
-	if heldUntil != nil && jstime.Millis(*heldUntil).After(now) {
-		start = jstime.Millis(*heldUntil)
-	}
-	if plan == Semester {
-		return start, SemesterEndDate(start)
-	}
-	return start, start.AddDate(1, 0, 0)
-}
-
-// bootcampTerm is the term a grant stamps: this one when the payment bought the
-// bootcamp, otherwise the term the member already had. Only a purchase moves it,
-// and a plain renewal leaves last semester's, which is what expires the access.
-func bootcampTerm(bought bool, now time.Time, current *string) *string {
-	if bought {
-		return new(CurrentTerm(now))
-	}
-	return current
-}
-
-// LinkOutcome is the result of a claim. Reason is empty when a payment was
-// linked, and else says why not: "no-email", "already-linked" or "no-payment".
-type LinkOutcome struct {
-	Linked    bool
-	Reason    string
-	PaymentID string
-}
-
-// LinkPaidPaymentByVerifiedEmail claims a paid but unlinked payment for a user
-// whose email the identity provider already verified, and grants the membership
-// it paid for. Email is sufficient proof here and nowhere else: this runs against
-// the address on the signed-in account. The manual link form takes a typed
-// address, which proves nothing, and so demands a name match too. It is safe on
-// every sign-in: it does nothing when the user is already linked or nothing
-// matches.
-//
-// name is the account's name, and a nil name falls back to the payer's.
-func LinkPaidPaymentByVerifiedEmail(ctx context.Context, db DB, userID, email string, name *string, now time.Time) (LinkOutcome, error) {
-	if email == "" {
-		return LinkOutcome{Reason: "no-email"}, nil
-	}
-	// customer_email is stored lowercased by every writer, so the comparison has to
-	// be too: a capitalised address matched nothing before.
-	email = strings.ToLower(jstext.Trim(email))
+// SetBootcamp adds the bootcamp of the semester now falls in to the person's
+// membership, or takes it off, and returns that semester. Adding it needs a
+// running membership, and in spring is refused to somebody who added the fall
+// before. Taking it off leaves an earlier semester alone. Repeating either
+// writes nothing.
+func SetBootcamp(ctx context.Context, db DB, userID string, enrolled bool, now time.Time) (string, error) {
 	now = jstime.Millis(now)
-
-	var out LinkOutcome
+	term := CurrentTerm(now)
 	err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
 		q := dbq.New(tx)
-		linked, err := q.HasAccountLink(ctx, userID)
-		if err != nil {
+		// No row reads as the zero member: not active, and in no bootcamp.
+		m, err := q.MemberForUpdate(ctx, userID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
-		if linked {
-			out.Reason = "already-linked"
-			return nil
-		}
-		// Only a payment whose amount buys something is claimable. A $1 payment link
-		// or an odd Dashboard charge is skipped rather than linked, so it can neither
-		// be granted as a year nor use up the account's one link ahead of a real
-		// payment.
-		candidates, err := q.UnlinkedPaidPayments(ctx, email)
-		if err != nil {
-			return err
-		}
-		var payment dbq.StripePayment
-		var entitlement *Entitlement
-		for _, c := range candidates {
-			if entitlement = EntitlementForPayment(c.Metadata, c.AmountTotal); entitlement != nil {
-				payment = c
-				break
+		if enrolled {
+			if !m.IsActive || m.MembershipEndDate == nil || !jstime.Millis(*m.MembershipEndDate).After(now) {
+				return ErrNotActive
 			}
+			if hasEveryWeek(m, term) {
+				return ErrHasEveryWeek
+			}
+			return addBootcamp(ctx, q, m, now)
 		}
-		if entitlement == nil {
-			out.Reason = "no-payment"
+		if m.BootcampTerm == nil || *m.BootcampTerm != term {
 			return nil
 		}
-
-		payer := payment.CustomerName
-		if name != nil {
-			payer = name
-		}
-		first, last := SplitName(ptr.Deref(payer))
-
-		// Claim the payment first, then write the link row. `linked_user_id IS NULL`
-		// carries the read into the write, so two sign-ins racing for the same
-		// payment cannot both claim it.
-		claimed, err := q.ClaimPayment(ctx, dbq.ClaimPaymentParams{ID: payment.ID, LinkedUserID: &userID, LinkedAt: &now})
-		if err != nil {
-			return err
-		}
-		if claimed == 0 {
-			out.Reason = "no-payment"
-			return nil
-		}
-		err = q.InsertAccountLink(ctx, dbq.InsertAccountLinkParams{
-			UserID: userID, StripePaymentID: payment.ID, ProvidedFirstName: first, ProvidedLastName: last, ProvidedEmail: email,
-		})
-		if err != nil {
-			return err
-		}
-		// What they paid for is recorded on the payment, so the add-on survives being
-		// claimed later by the sign-in or the backfill.
-		err = grant(ctx, q, Grant{
-			UserID: userID, FirstName: first, LastName: last,
-			BootcampMember: entitlement.Bootcamp, AddOnOnly: entitlement.AddOnOnly, Plan: entitlement.Plan,
-			PaymentID: payment.ID,
-		}, now)
-		if err != nil {
-			return err
-		}
-		out = LinkOutcome{Linked: true, PaymentID: payment.ID}
-		return nil
+		return q.MemberClearBootcamp(ctx, dbq.MemberClearBootcampParams{ID: m.ID, UpdatedAt: now})
 	})
-	if err != nil {
-		return LinkOutcome{}, err
+	return term, err
+}
+
+// hasEveryWeek says whether m added the fall that term, a spring, replays.
+func hasEveryWeek(m dbq.Member, term string) bool {
+	fall := MaterialTerm(term)
+	return fall != term && m.BootcampTerm != nil && *m.BootcampTerm == fall
+}
+
+// addBootcamp stamps this semester's bootcamp on a locked member row that does
+// not have it yet. Spring over the fall it replays would only take away the
+// weeks still closed, so that row is left as it is.
+func addBootcamp(ctx context.Context, q *dbq.Queries, m dbq.Member, now time.Time) error {
+	term := CurrentTerm(now)
+	if (m.BootcampTerm != nil && *m.BootcampTerm == term) || hasEveryWeek(m, term) {
+		return nil
 	}
-	return out, nil
+	return q.StampBootcamp(ctx, dbq.StampBootcampParams{ID: m.ID, BootcampTerm: &term, UpdatedAt: now})
 }

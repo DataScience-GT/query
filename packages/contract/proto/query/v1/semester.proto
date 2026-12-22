@@ -1,0 +1,64 @@
+syntax = "proto3";
+
+package query.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "query/v1/options.proto";
+
+// SemesterService helps staff get the next semester ready. The portal changes
+// semester by itself, on Jan 5 for spring and Jul 25 for fall in Atlanta. That
+// switches the bootcamp people can add and what counts as "this semester" in the
+// staff numbers. It never touches memberships, files, attendance or a past
+// semester.
+service SemesterService {
+  // Get is the semester running, the one after it, and what is ready for it.
+  rpc Get(SemesterServiceGetRequest) returns (SemesterServiceGetResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // CopyBootcamp gives the running or the next semester the weeks and titles of
+  // the newest earlier semester that has any, as unpublished drafts with no
+  // files, recording or dates. A week the semester already has is left alone, so
+  // it is safe to repeat.
+  rpc CopyBootcamp(SemesterServiceCopyBootcampRequest) returns (SemesterServiceCopyBootcampResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "bootcamp:*";
+  }
+}
+
+message SemesterServiceGetRequest {}
+
+message SemesterServiceGetResponse {
+  SemesterServiceSemester current = 1;
+  SemesterServiceSemester next = 2;
+}
+
+message SemesterServiceSemester {
+  // Such as 2027-spring.
+  string term = 1;
+  google.protobuf.Timestamp starts_at = 2;
+  // Bootcamp weeks it has, published ones, and sessions with a date. A spring
+  // has the weeks of the fall before it, so these count that fall's.
+  int32 workshops = 3;
+  int32 workshops_published = 4;
+  int32 sessions_dated = 5;
+  // The semester CopyBootcamp would copy from, absent when there is none
+  // and in spring, which copies nothing.
+  optional string copy_from = 6;
+  // The term whose weeks it uses: itself in fall, the fall before in spring.
+  string material_term = 7;
+  // Published weeks with a recording.
+  int32 recordings = 8;
+}
+
+message SemesterServiceCopyBootcampRequest {
+  // The running or the next semester. Only a fall is copied into.
+  string term = 1 [(buf.validate.field).string.pattern = "^[0-9]{4}-(spring|fall)$"];
+}
+
+message SemesterServiceCopyBootcampResponse {
+  int32 copied = 1;
+  string from_term = 2;
+}

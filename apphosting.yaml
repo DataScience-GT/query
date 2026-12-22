@@ -7,8 +7,8 @@
 # `queryctl migrate up` before each Go deploy (docs/operations/deployment.md,
 # "Go backend — Cloud Run"). This app never connects to the database: every
 # read and write goes through the Go service at BACKEND_URL, so the settings
-# only Go reads (database, Stripe keys, buckets, flood limits, metrics and
-# cron secrets) live on that service, set by deploy-backend.
+# only Go reads (database, buckets, flood limits, metrics and cron secrets)
+# live on that service, set by deploy-backend.
 scripts:
   buildCommand: pnpm install --frozen-lockfile && pnpm turbo run build --filter=web && mkdir -p apps/web/.next/standalone/apps/web/.next && cp -r apps/web/.next/static apps/web/.next/standalone/apps/web/.next/static && (cp -r apps/web/public apps/web/.next/standalone/apps/web/public || true)
   runCommand: node apps/web/.next/standalone/apps/web/server.js

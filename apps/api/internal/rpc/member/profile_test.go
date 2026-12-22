@@ -47,7 +47,7 @@ func (r *rig) me(t *testing.T, id string) *queryv1.MemberServiceMember {
 
 // Registering writes a profile and no membership: it has no term, is not active,
 // and nothing was joined, so no history row either. A profile that came with a term
-// handed any signed-in caller a paid membership for nothing.
+// handed a membership to anyone who filled in a form.
 func TestRegisteringGrantsNoMembershipTerm(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)

@@ -1,7 +1,6 @@
 "use client";
 
 import type { DateLike } from "@/lib/rpc/time";
-import { useEffect, useRef } from "react";
 import { PageHeader } from "@/components/portal/page/PageHeader";
 import { PageLoading } from "@/components/portal/page/PageLoading";
 import {
@@ -9,27 +8,18 @@ import {
   projectSubmitted,
 } from "@/lib/hackathon-next-step";
 import { hackathonSlug } from "@/lib/hackathon-slug";
+import { portalNavSections } from "@/lib/portal-nav";
 import { toDate } from "@/lib/rpc/time";
 import { useLoginRedirect } from "@/lib/use-login-redirect";
 import { useNextStep } from "@/lib/use-next-step";
-import {
-  useInvalidatePortalContext,
-  usePortalContext,
-} from "@/lib/use-portal-context";
+import { usePortalContext } from "@/lib/use-portal-context";
 import { venueDayNumber } from "@/lib/venue-time";
-import {
-  createConnectQueryKey,
-  useMutation,
-  useQuery,
-} from "@connectrpc/connect-query";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@connectrpc/connect-query";
 import { useSession } from "next-auth/react";
 
 import type { HackathonServiceRegistration } from "@query/contract/gen/query/v1/hackathon_pb";
 import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
 import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
-import { MemberService } from "@query/contract/gen/query/v1/member_pb";
-import { StripeService } from "@query/contract/gen/query/v1/stripe_pb";
 import { TeamService } from "@query/contract/gen/query/v1/team_pb";
 import { page } from "@query/ui/classes";
 
@@ -61,8 +51,8 @@ const time = (date?: DateLike) => (date ? toDate(date).getTime() : 0);
 
 /**
  * Home. Two panels, hackathon first and club second, that never mix: the
- * hackathon is open to anyone with an account, the club is the paid
- * membership. Each leads with what this person does next.
+ * hackathon is open to anyone with an account, the club to its members. Each
+ * leads with what this person does next.
  */
 export default function Dashboard() {
   const { data: session, status } = useSession();
@@ -134,33 +124,6 @@ export default function Dashboard() {
     !!latestReg?.hasSubmittedProject ||
     projectSubmitted(mySubmission.data?.value);
 
-  // A link made here changes membership, so the page has to re-read it, or
-  // the club panel keeps offering to join to somebody who has already paid.
-  const queryClient = useQueryClient();
-  const invalidatePortalContext = useInvalidatePortalContext();
-  const { mutate: attemptAutoLink } = useMutation(
-    StripeService.method.attemptAutoLink,
-    {
-      onSuccess: (data) => {
-        if (!data.success) return;
-        void queryClient.invalidateQueries({
-          queryKey: createConnectQueryKey({
-            schema: MemberService.method.checkStatus,
-            cardinality: undefined,
-          }),
-        });
-        invalidatePortalContext();
-      },
-    },
-  );
-  // Once per visit. `session` changes identity on every refetch (window focus),
-  // and each re-fire past the first only hits the server's 10s throttle.
-  const autoLinkFired = useRef(false);
-  useEffect(() => {
-    if (status !== "authenticated" || autoLinkFired.current) return;
-    autoLinkFired.current = true;
-    attemptAutoLink({});
-  }, [status, attemptAutoLink]);
   useLoginRedirect(status);
 
   if (status === "loading") return <PageLoading />;
@@ -182,6 +145,10 @@ export default function Dashboard() {
       place: event.location,
     }))[0];
 
+  // The menu holds only Home until they join the club or register.
+  const newcomer =
+    portalNavSections(portalContext, null, myRegs?.items).length === 1;
+
   const member = portalContext?.member;
   const venue = editions?.items.find(
     (e) => e.id === latestReg?.hackathonId,
@@ -191,7 +158,11 @@ export default function Dashboard() {
     <main className={page}>
       <PageHeader
         title="Home"
-        dek="Your hackathon and club activity, kept separate."
+        dek={
+          newcomer
+            ? "Join the club, a hackathon or both. Each one appears in the menu once you do."
+            : "Your hackathon and club activity, kept separate."
+        }
       />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">

@@ -8,7 +8,7 @@ import (
 	"connectrpc.com/connect"
 
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
-	"github.com/DataScience-GT/query/apps/api/internal/rpc/clubevent"
+	"github.com/DataScience-GT/query/apps/api/internal/membership"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/rpctest"
 )
 
@@ -94,8 +94,8 @@ func TestAttendanceMetricsDefaultsToThisTermAndStartsAtItsFirstDay(t *testing.T)
 	if got.From == nil || got.From.AsTime().After(time.Now()) || got.Summary.EventsHeld != 0 || got.Summary.AveragePerEvent != 0 {
 		t.Errorf("got %v", got)
 	}
-	if got.From.AsTime().Equal(clubevent.TermStart(time.Now())) != true {
-		t.Errorf("from %v, want %v", got.From.AsTime(), clubevent.TermStart(time.Now()))
+	if want := membership.TermStart(membership.CurrentTerm(time.Now())); !got.From.AsTime().Equal(want) {
+		t.Errorf("from %v, want %v", got.From.AsTime(), want)
 	}
 }
 
@@ -104,7 +104,7 @@ func TestAttendanceMetricsRangeNinetyDaysAndTermCutOldMeetings(t *testing.T) {
 	r := newRig(t)
 	r.admin(t, "admin_user", "admin")
 	now := time.Now()
-	r.event(t, seed{title: "recent", date: now.Add(-2 * day)})
+	r.event(t, seed{title: "recent", date: now.Add(-time.Minute)})
 	r.event(t, seed{title: "two months ago", date: now.Add(-60 * day)})
 	r.event(t, seed{title: "last year", date: now.Add(-400 * day)})
 
@@ -159,30 +159,5 @@ func TestAttendanceMetricsRejectsAnUnknownRange(t *testing.T) {
 	_, err := metrics(t, r, "admin_user", new("forever"))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("got %v, want invalid_argument", err)
-	}
-}
-
-// The term starts when the term CurrentTerm names does, in Atlanta: spring on Jan 1
-// and fall on Jun 1, each at its own fixed offset.
-func TestTermStart(t *testing.T) {
-	t.Parallel()
-	eastern, err := time.LoadLocation("America/New_York")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, tc := range []struct {
-		now  time.Time
-		want string
-	}{
-		{time.Date(2026, 3, 10, 12, 0, 0, 0, eastern), "2026-01-01T00:00:00-05:00"},
-		{time.Date(2026, 5, 31, 23, 59, 0, 0, eastern), "2026-01-01T00:00:00-05:00"},
-		// 8pm Eastern on May 31 is already June in UTC, and still spring.
-		{time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC).Add(-time.Second), "2026-01-01T00:00:00-05:00"},
-		{time.Date(2026, 6, 1, 0, 0, 0, 0, eastern), "2026-06-01T00:00:00-04:00"},
-		{time.Date(2026, 12, 31, 12, 0, 0, 0, eastern), "2026-06-01T00:00:00-04:00"},
-	} {
-		if got := clubevent.TermStart(tc.now).Format(time.RFC3339); got != tc.want {
-			t.Errorf("TermStart(%v) = %s, want %s", tc.now, got, tc.want)
-		}
 	}
 }

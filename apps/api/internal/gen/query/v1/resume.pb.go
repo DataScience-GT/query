@@ -166,7 +166,7 @@ func (x *ResumeServiceFile) GetUploadedAt() *timestamppb.Timestamp {
 
 type ResumeServiceAdminListRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// members is a paid, unexpired membership; all is everyone who uploaded. Left
+	// members is an active, unexpired membership; all is everyone who uploaded. Left
 	// out, members.
 	Scope *string `protobuf:"bytes,1,opt,name=scope,proto3,oneof" json:"scope,omitempty"`
 	// Matches the name, email, first and last name and major, ignoring case. At
@@ -318,7 +318,7 @@ type ResumeServiceRow struct {
 	FileName          string                 `protobuf:"bytes,12,opt,name=file_name,json=fileName,proto3" json:"file_name,omitempty"`
 	SizeBytes         int32                  `protobuf:"varint,13,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
 	UploadedAt        *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=uploaded_at,json=uploadedAt,proto3" json:"uploaded_at,omitempty"`
-	// Paid and unexpired, the same rule as member check_status.
+	// Active and unexpired, the same rule as member check_status.
 	IsCurrentMember bool `protobuf:"varint,15,opt,name=is_current_member,json=isCurrentMember,proto3" json:"is_current_member,omitempty"`
 	// First and last name when the member row has both, else the account's name or
 	// email.

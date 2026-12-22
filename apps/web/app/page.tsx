@@ -15,9 +15,9 @@ import { BOOTCAMP_CURRICULUM } from "@/lib/bootcamp-schedule";
 import { loadBootcampSessions } from "@/lib/bootcamp-sessions.server";
 import { groupClubProjects } from "@/lib/club-projects";
 import { loadClubProjects } from "@/lib/club-projects.server";
-import { splitByDay } from "@/lib/public-events";
+import { recordingsFrom, splitByDay } from "@/lib/public-events";
 
-import { currentTerm, startOfEasternDay } from "@/lib/eastern-time";
+import { startOfEasternDay } from "@/lib/eastern-time";
 import { HACKLYTICS_URL, VERIFIED_MEMBERS_LABEL } from "@query/core";
 
 export const metadata: Metadata = {
@@ -43,12 +43,13 @@ const BOOTCAMP_ARC = BOOTCAMP_CURRICULUM.reduce<
 }, []);
 
 export default async function HomePage() {
-  const [projects, sessions] = await Promise.all([
+  const [projects, { term, sessions }] = await Promise.all([
     loadClubProjects(),
-    loadBootcampSessions(currentTerm()),
+    loadBootcampSessions(),
   ]);
   const { upcoming, past } = splitByDay(sessions, startOfEasternDay(new Date()));
   const { current: currentProjects } = groupClubProjects(projects);
+  const fall = recordingsFrom(term);
 
   return (
     <div
@@ -56,7 +57,11 @@ export default async function HomePage() {
       className="selection:bg-dsgt-teal/30 relative overflow-x-hidden bg-[#050505] text-neutral-400"
     >
       <Navbar />
-      <Hero nextSession={upcoming[0] ?? null} termOver={past.length > 0} />
+      <Hero
+        nextSession={upcoming[0] ?? null}
+        termOver={past.length > 0}
+        recordings={fall}
+      />
 
       {/* ABOUT SECTION */}
       <Section
@@ -130,8 +135,9 @@ export default async function HomePage() {
               Bootcamp.
             </h2>
             <p className="max-w-md leading-relaxed text-neutral-300">
-              One session a week, from data wrangling to deep learning. The last
-              weeks are yours to spend on a project of your own.
+              {fall
+                ? "Taught in person each fall. In spring the recordings and notebooks open one week at a time, from data wrangling to deep learning."
+                : "One session a week, from data wrangling to deep learning. The last weeks are yours to spend on a project of your own."}
             </p>
             <Link
               href="/bootcamp"

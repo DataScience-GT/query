@@ -14,6 +14,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
+	"github.com/DataScience-GT/query/apps/api/internal/membership"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/rpctest"
 	"github.com/DataScience-GT/query/apps/api/internal/testdb"
 )
@@ -74,6 +75,26 @@ func TestListKeepsTheBootcampRoomOutOfThePublicList(t *testing.T) {
 	}
 	if got := byTitle(items, "Club night"); got == nil || got.GetLocation() != "Student Center" || got.GetKind() != "club" {
 		t.Errorf("club event: %v", got)
+	}
+}
+
+// Staff date the next semester's sessions ahead. The public list shows them once
+// it starts.
+func TestListLeavesOutTheSessionsOfASemesterNotStarted(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	r.admin(t, "admin_user", "admin")
+	current := membership.CurrentTerm(time.Now())
+	next := membership.NextTerm(current)
+	r.event(t, seed{title: "running", week: new(1), term: &current})
+	r.event(t, seed{title: "later", week: new(1), term: &next})
+
+	if items := list(t, r, ""); len(items) != 1 || items[0].Title != "running" {
+		t.Errorf("public list %v", items)
+	}
+	all, err := r.as("admin_user").ListAll(t.Context(), connect.NewRequest(&queryv1.ClubEventServiceListAllRequest{}))
+	if err != nil || len(all.Msg.Items) != 2 {
+		t.Errorf("staff list %v, %v", all, err)
 	}
 }
 

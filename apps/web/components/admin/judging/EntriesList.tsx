@@ -54,11 +54,11 @@ const STATUSES = [
   { id: "all", label: "Both" },
 ] as const;
 
-const FLAG_METHOD = {
+const FLAG_METHOD: Partial<Record<string, string>> = {
   code: "poster QR",
   scan: "badge scan",
   manual: "manual check-in",
-} as const;
+};
 
 /**
  * One refused check-in as an organiser reads it. The data does not keep how

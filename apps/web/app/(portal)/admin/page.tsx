@@ -2,6 +2,7 @@ import { PrefetchedPage } from "@/components/portal/PrefetchedPage";
 import { prefetch } from "@/lib/rpc/server";
 
 import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
+import { SemesterService } from "@query/contract/gen/query/v1/semester_pb";
 
 import AdminPage from "./AdminPage";
 
@@ -20,8 +21,14 @@ export default async function Page({
   return (
     <PrefetchedPage
       // Awaited, not streamed: the list renders a loading state while the read
-      // is pending, so a read that lands mid-stream fails hydration.
-      reads={() => prefetch(ClubEventService.method.listAll, {})}
+      // is pending, so a read that lands mid-stream fails hydration. The semester
+      // notice sits above the list and would push it down if it came later.
+      reads={async () => {
+        await Promise.all([
+          prefetch(ClubEventService.method.listAll, {}),
+          prefetch(SemesterService.method.get, {}),
+        ]);
+      }}
     >
       <AdminPage eventId={eventId} serverNow={serverNow} />
     </PrefetchedPage>

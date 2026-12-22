@@ -8,6 +8,7 @@ import { DialogLoading } from "@/components/portal/DialogLoading";
 import { EventAttendancePanel } from "@/components/portal/EventAttendanceModal";
 import { useEventQR } from "@/components/portal/EventQR";
 import { PageHeader } from "@/components/portal/page/PageHeader";
+import { termLabel } from "@/lib/public-events";
 import { errorText } from "@/lib/rpc/errors";
 import { toDate } from "@/lib/rpc/time";
 import {
@@ -16,7 +17,7 @@ import {
   usePortalContext,
   useReadOnly,
 } from "@/lib/use-portal-context";
-import { eventWhen } from "@/lib/venue-time";
+import { eventWhen, longDate, venueDayNumber } from "@/lib/venue-time";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import {
   createConnectQueryKey,
@@ -28,6 +29,7 @@ import { useSession } from "next-auth/react";
 
 import type { ClubEventServiceEvent } from "@query/contract/gen/query/v1/club_event_pb";
 import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
+import { SemesterService } from "@query/contract/gen/query/v1/semester_pb";
 import { Alert } from "@query/ui/Alert";
 import {
   adminPage,
@@ -43,6 +45,7 @@ import {
   tableRow,
   tableWrap,
   td,
+  textLink,
   th,
 } from "@query/ui/classes";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
@@ -77,6 +80,9 @@ const toEvent = (e: ClubEventServiceEvent): ClubEvent => ({
   currentCheckIns: e.currentCheckIns ?? 0,
   maxCheckIns: e.maxCheckIns ?? null,
 });
+
+/** How long before a semester starts the home page says so. */
+const SEMESTER_NOTICE_DAYS = 30;
 
 // The event form opens only on a click, so it loads then. The browser fetches
 // it once the page settles, so the click finds it ready.
@@ -290,6 +296,10 @@ export default function AdminPage({
   } = useQuery(ClubEventService.method.listAll, undefined, {
     enabled: !!session && canViewAdmin(portalContext),
   });
+  const semester = useQuery(SemesterService.method.get, undefined, {
+    enabled: !!session && canViewAdmin(portalContext),
+  });
+  const nextSemester = semester.data?.next;
   // Bootcamp sessions have their own check-in controls on /admin/bootcamp.
   const events = allEvents?.items.filter((e) => e.kind === "club").map(toEvent);
 
@@ -582,6 +592,19 @@ export default function AdminPage({
           dek="Club meetings and workshops: open check-in, show the QR code, see who came."
           actions={events?.length ? newEventButton(!featured) : undefined}
         />
+
+        {nextSemester?.startsAt &&
+          venueDayNumber(nextSemester.startsAt) - venueDayNumber(now) <=
+            SEMESTER_NOTICE_DAYS && (
+            <p className={`${body} mb-8`}>
+              {termLabel(nextSemester.term)} starts by itself on{" "}
+              {longDate(nextSemester.startsAt)}. Get it ready on the{" "}
+              <Link href="/admin/semester" className={textLink}>
+                Semester
+              </Link>{" "}
+              page.
+            </p>
+          )}
 
         {eventsError && !events ? (
           <Alert size={13}>{errorText(eventsError)}</Alert>

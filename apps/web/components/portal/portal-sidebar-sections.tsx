@@ -5,6 +5,7 @@ import {
   BarChart3,
   BookOpen,
   Calendar,
+  CalendarClock,
   ClipboardList,
   Code,
   FileText,
@@ -30,6 +31,7 @@ const ICONS = {
   BarChart3,
   BookOpen,
   Calendar,
+  CalendarClock,
   ClipboardList,
   Code,
   FileText,
@@ -56,21 +58,23 @@ export function portalSidebarSections(
   portal: PortalContext | undefined,
   registrations: Parameters<typeof navHackathon>[0],
 ): PortalSidebarSection[] {
-  return portalNavSections(portal, navHackathon(registrations, new Date())).map(
-    (section) => ({
-      ...section,
-      items: section.items.map(({ icon, ...item }) => {
-        const Icon = ICONS[icon];
-        return {
-          ...item,
-          icon: (
-            <Icon
-              strokeWidth={1.75}
-              className="h-4 w-4 flex-shrink-0 text-[var(--nav-icon)]"
-            />
-          ),
-        };
-      }),
+  return portalNavSections(
+    portal,
+    navHackathon(registrations, new Date()),
+    registrations,
+  ).map((section) => ({
+    ...section,
+    items: section.items.map(({ icon, ...item }) => {
+      const Icon = ICONS[icon];
+      return {
+        ...item,
+        icon: (
+          <Icon
+            strokeWidth={1.75}
+            className="h-4 w-4 flex-shrink-0 text-[var(--nav-icon)]"
+          />
+        ),
+      };
     }),
-  );
+  }));
 }

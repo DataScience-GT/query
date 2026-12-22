@@ -25,7 +25,7 @@ async function latestVersion(pkg: string): Promise<string> {
   const res = await fetch(
     `https://registry.npmjs.org/-/package/${pkg}/dist-tags`,
   );
-  const json = await res.json();
+  const json = (await res.json()) as { latest: string };
   return `^${json.latest}`;
 }
 

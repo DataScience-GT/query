@@ -37,6 +37,8 @@ const (
 	MemberServiceMeProcedure = "/query.v1.MemberService/Me"
 	// MemberServiceRegisterProcedure is the fully-qualified name of the MemberService's Register RPC.
 	MemberServiceRegisterProcedure = "/query.v1.MemberService/Register"
+	// MemberServiceJoinProcedure is the fully-qualified name of the MemberService's Join RPC.
+	MemberServiceJoinProcedure = "/query.v1.MemberService/Join"
 	// MemberServiceUpdateProcedure is the fully-qualified name of the MemberService's Update RPC.
 	MemberServiceUpdateProcedure = "/query.v1.MemberService/Update"
 	// MemberServiceListProcedure is the fully-qualified name of the MemberService's List RPC.
@@ -75,6 +77,12 @@ type MemberServiceClient interface {
 	// Register creates the caller's profile, with no membership term (tRPC
 	// member.register).
 	Register(context.Context, *connect.Request[v1.MemberServiceRegisterRequest]) (*connect.Response[v1.MemberServiceRegisterResponse], error)
+	// Join gives the caller a free year of membership, creating their member row
+	// when they have none. A renewal in the last 30 days starts where the running
+	// term ends. With more time left than that it changes nothing and returns the
+	// end date already held, so a double click cannot stack years. A membership
+	// staff ended is refused with permission_denied.
+	Join(context.Context, *connect.Request[v1.MemberServiceJoinRequest]) (*connect.Response[v1.MemberServiceJoinResponse], error)
 	// Update changes the profile fields it names (tRPC member.update).
 	Update(context.Context, *connect.Request[v1.MemberServiceUpdateRequest]) (*connect.Response[v1.MemberServiceUpdateResponse], error)
 	// List is the active members, as the staff directory shows them (tRPC
@@ -91,7 +99,7 @@ type MemberServiceClient interface {
 	// RotatePass replaces the caller's pass, which kills one that was photographed
 	// or shared (tRPC member.rotatePass).
 	RotatePass(context.Context, *connect.Request[v1.MemberServiceRotatePassRequest]) (*connect.Response[v1.MemberServiceRotatePassResponse], error)
-	// CheckStatus is whether the caller's membership is paid and unexpired, and
+	// CheckStatus is whether the caller's membership is active and unexpired, and
 	// when it runs out (tRPC member.checkStatus).
 	CheckStatus(context.Context, *connect.Request[v1.MemberServiceCheckStatusRequest]) (*connect.Response[v1.MemberServiceCheckStatusResponse], error)
 	// AdminSearch finds people by name or email, with their membership. A bug
@@ -101,7 +109,7 @@ type MemberServiceClient interface {
 	// AdminHistory is one person's last 100 membership changes, newest first, for
 	// staff resolving a dispute (tRPC member.adminHistory).
 	AdminHistory(context.Context, *connect.Request[v1.MemberServiceAdminHistoryRequest]) (*connect.Response[v1.MemberServiceAdminHistoryResponse], error)
-	// AdminGrant adds months to a membership without a payment, or takes them off,
+	// AdminGrant adds months to a membership, or takes them off,
 	// and records why (tRPC member.adminGrant).
 	AdminGrant(context.Context, *connect.Request[v1.MemberServiceAdminGrantRequest]) (*connect.Response[v1.MemberServiceAdminGrantResponse], error)
 	// AdminRevoke ends a membership now and keeps the row and its history (tRPC
@@ -131,6 +139,12 @@ func NewMemberServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			httpClient,
 			baseURL+MemberServiceRegisterProcedure,
 			connect.WithSchema(memberServiceMethods.ByName("Register")),
+			connect.WithClientOptions(opts...),
+		),
+		join: connect.NewClient[v1.MemberServiceJoinRequest, v1.MemberServiceJoinResponse](
+			httpClient,
+			baseURL+MemberServiceJoinProcedure,
+			connect.WithSchema(memberServiceMethods.ByName("Join")),
 			connect.WithClientOptions(opts...),
 		),
 		update: connect.NewClient[v1.MemberServiceUpdateRequest, v1.MemberServiceUpdateResponse](
@@ -213,6 +227,7 @@ func NewMemberServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 type memberServiceClient struct {
 	me           *connect.Client[v1.MemberServiceMeRequest, v1.MemberServiceMeResponse]
 	register     *connect.Client[v1.MemberServiceRegisterRequest, v1.MemberServiceRegisterResponse]
+	join         *connect.Client[v1.MemberServiceJoinRequest, v1.MemberServiceJoinResponse]
 	update       *connect.Client[v1.MemberServiceUpdateRequest, v1.MemberServiceUpdateResponse]
 	list         *connect.Client[v1.MemberServiceListRequest, v1.MemberServiceListResponse]
 	getById      *connect.Client[v1.MemberServiceGetByIdRequest, v1.MemberServiceGetByIdResponse]
@@ -234,6 +249,11 @@ func (c *memberServiceClient) Me(ctx context.Context, req *connect.Request[v1.Me
 // Register calls query.v1.MemberService.Register.
 func (c *memberServiceClient) Register(ctx context.Context, req *connect.Request[v1.MemberServiceRegisterRequest]) (*connect.Response[v1.MemberServiceRegisterResponse], error) {
 	return c.register.CallUnary(ctx, req)
+}
+
+// Join calls query.v1.MemberService.Join.
+func (c *memberServiceClient) Join(ctx context.Context, req *connect.Request[v1.MemberServiceJoinRequest]) (*connect.Response[v1.MemberServiceJoinResponse], error) {
+	return c.join.CallUnary(ctx, req)
 }
 
 // Update calls query.v1.MemberService.Update.
@@ -299,6 +319,12 @@ type MemberServiceHandler interface {
 	// Register creates the caller's profile, with no membership term (tRPC
 	// member.register).
 	Register(context.Context, *connect.Request[v1.MemberServiceRegisterRequest]) (*connect.Response[v1.MemberServiceRegisterResponse], error)
+	// Join gives the caller a free year of membership, creating their member row
+	// when they have none. A renewal in the last 30 days starts where the running
+	// term ends. With more time left than that it changes nothing and returns the
+	// end date already held, so a double click cannot stack years. A membership
+	// staff ended is refused with permission_denied.
+	Join(context.Context, *connect.Request[v1.MemberServiceJoinRequest]) (*connect.Response[v1.MemberServiceJoinResponse], error)
 	// Update changes the profile fields it names (tRPC member.update).
 	Update(context.Context, *connect.Request[v1.MemberServiceUpdateRequest]) (*connect.Response[v1.MemberServiceUpdateResponse], error)
 	// List is the active members, as the staff directory shows them (tRPC
@@ -315,7 +341,7 @@ type MemberServiceHandler interface {
 	// RotatePass replaces the caller's pass, which kills one that was photographed
 	// or shared (tRPC member.rotatePass).
 	RotatePass(context.Context, *connect.Request[v1.MemberServiceRotatePassRequest]) (*connect.Response[v1.MemberServiceRotatePassResponse], error)
-	// CheckStatus is whether the caller's membership is paid and unexpired, and
+	// CheckStatus is whether the caller's membership is active and unexpired, and
 	// when it runs out (tRPC member.checkStatus).
 	CheckStatus(context.Context, *connect.Request[v1.MemberServiceCheckStatusRequest]) (*connect.Response[v1.MemberServiceCheckStatusResponse], error)
 	// AdminSearch finds people by name or email, with their membership. A bug
@@ -325,7 +351,7 @@ type MemberServiceHandler interface {
 	// AdminHistory is one person's last 100 membership changes, newest first, for
 	// staff resolving a dispute (tRPC member.adminHistory).
 	AdminHistory(context.Context, *connect.Request[v1.MemberServiceAdminHistoryRequest]) (*connect.Response[v1.MemberServiceAdminHistoryResponse], error)
-	// AdminGrant adds months to a membership without a payment, or takes them off,
+	// AdminGrant adds months to a membership, or takes them off,
 	// and records why (tRPC member.adminGrant).
 	AdminGrant(context.Context, *connect.Request[v1.MemberServiceAdminGrantRequest]) (*connect.Response[v1.MemberServiceAdminGrantResponse], error)
 	// AdminRevoke ends a membership now and keeps the row and its history (tRPC
@@ -351,6 +377,12 @@ func NewMemberServiceHandler(svc MemberServiceHandler, opts ...connect.HandlerOp
 		MemberServiceRegisterProcedure,
 		svc.Register,
 		connect.WithSchema(memberServiceMethods.ByName("Register")),
+		connect.WithHandlerOptions(opts...),
+	)
+	memberServiceJoinHandler := connect.NewUnaryHandler(
+		MemberServiceJoinProcedure,
+		svc.Join,
+		connect.WithSchema(memberServiceMethods.ByName("Join")),
 		connect.WithHandlerOptions(opts...),
 	)
 	memberServiceUpdateHandler := connect.NewUnaryHandler(
@@ -432,6 +464,8 @@ func NewMemberServiceHandler(svc MemberServiceHandler, opts ...connect.HandlerOp
 			memberServiceMeHandler.ServeHTTP(w, r)
 		case MemberServiceRegisterProcedure:
 			memberServiceRegisterHandler.ServeHTTP(w, r)
+		case MemberServiceJoinProcedure:
+			memberServiceJoinHandler.ServeHTTP(w, r)
 		case MemberServiceUpdateProcedure:
 			memberServiceUpdateHandler.ServeHTTP(w, r)
 		case MemberServiceListProcedure:
@@ -469,6 +503,10 @@ func (UnimplementedMemberServiceHandler) Me(context.Context, *connect.Request[v1
 
 func (UnimplementedMemberServiceHandler) Register(context.Context, *connect.Request[v1.MemberServiceRegisterRequest]) (*connect.Response[v1.MemberServiceRegisterResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("query.v1.MemberService.Register is not implemented"))
+}
+
+func (UnimplementedMemberServiceHandler) Join(context.Context, *connect.Request[v1.MemberServiceJoinRequest]) (*connect.Response[v1.MemberServiceJoinResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("query.v1.MemberService.Join is not implemented"))
 }
 
 func (UnimplementedMemberServiceHandler) Update(context.Context, *connect.Request[v1.MemberServiceUpdateRequest]) (*connect.Response[v1.MemberServiceUpdateResponse], error) {

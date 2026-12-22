@@ -126,7 +126,7 @@ const YEARS: Year[] = [
     year: "2025-2026",
     title: "Golden Byte and the member portal",
     story:
-      "The fall opens with a kickoff, the org fair, a Databricks night, a Sphinx AI event and a lecture on Bayesian data analysis. In February, Hacklytics 2026 takes a Willy Wonka theme, handing out golden tickets to innovation, and a University of South Florida team, “Alleaf”, takes first place. The club also launches its own member portal for dues, event check-in and judging.",
+      "The fall opens with a kickoff, the org fair, a Databricks night, a Sphinx AI event and a lecture on Bayesian data analysis. In February, Hacklytics 2026 takes a Willy Wonka theme, handing out golden tickets to innovation, and a University of South Florida team, “Alleaf”, takes first place. The club also launches its own member portal for membership, event check-in and judging.",
     facts: [
       ["When", "February 20-22, 2026, Klaus Advanced Computing Building"],
       ["Sign-ups", "More than 1,200 students from over 200 universities"],
@@ -149,7 +149,7 @@ const YEARS: Year[] = [
   {
     year: "2026-2027",
     title: "Digital Bloom",
-    story: `${VERIFIED_MEMBERS_LABEL} verified members, a nine-week Python bootcamp that meets every Tuesday, and club projects run by members. Hacklytics 2027, “Digital Bloom”, is set for the end of February.`,
+    story: `${VERIFIED_MEMBERS_LABEL} verified members, an eight-week Python bootcamp that meets every Tuesday, and club projects run by members. Hacklytics 2027, “Digital Bloom”, is set for the end of February.`,
     facts: [
       [
         "Hacklytics 2027",

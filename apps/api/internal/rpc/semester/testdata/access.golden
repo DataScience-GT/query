@@ -1,0 +1,2 @@
+query.v1.SemesterService.Get ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
+query.v1.SemesterService.CopyBootcamp ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=bootcamp:*
