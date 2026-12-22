@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file query/v1/member.proto.
  */
 export const file_query_v1_member: GenFile = /*@__PURE__*/
-  fileDesc("ChVxdWVyeS92MS9tZW1iZXIucHJvdG8SCHF1ZXJ5LnYxItMGChNNZW1iZXJTZXJ2aWNlTWVtYmVyEgoKAmlkGAEgASgJEg8KB3VzZXJfaWQYAiABKAkSEwoLbWVtYmVyX3R5cGUYAyABKAkSEQoJcGFzc19jb2RlGAQgASgJEhIKCmZpcnN0X25hbWUYBSABKAkSEQoJbGFzdF9uYW1lGAYgASgJEhkKDHBob25lX251bWJlchgHIAEoCUgAiAEBEhMKBnNjaG9vbBgIIAEoCUgBiAEBEhIKBW1ham9yGAkgASgJSAKIAQESHAoPZ3JhZHVhdGlvbl95ZWFyGAogASgFSAOIAQESEQoJaXNfYWN0aXZlGAsgASgIEhcKD2Jvb3RjYW1wX21lbWJlchgMIAEoCBIaCg1ib290Y2FtcF90ZXJtGA0gASgJSASIAQESLQoJam9pbmVkX2F0GA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI5ChVtZW1iZXJzaGlwX3N0YXJ0X2RhdGUYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjwKE21lbWJlcnNoaXBfZW5kX2RhdGUYECABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wSAWIAQESFQoNcmVuZXdhbF9jb3VudBgRIAEoBRIOCgZza2lsbHMYEiADKAkSEQoJaW50ZXJlc3RzGBMgAygJEhkKDGxpbmtlZGluX3VybBgUIAEoCUgGiAEBEhcKCmdpdGh1Yl91cmwYFSABKAlIB4gBARIaCg1wb3J0Zm9saW9fdXJsGBYgASgJSAiIAQESLgoKY3JlYXRlZF9hdBgXIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdXBkYXRlZF9hdBgYIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCDwoNX3Bob25lX251bWJlckIJCgdfc2Nob29sQggKBl9tYWpvckISChBfZ3JhZHVhdGlvbl95ZWFyQhAKDl9ib290Y2FtcF90ZXJtQhYKFF9tZW1iZXJzaGlwX2VuZF9kYXRlQg8KDV9saW5rZWRpbl91cmxCDQoLX2dpdGh1Yl91cmxCEAoOX3BvcnRmb2xpb191cmwiNgoVTWVtYmVyU2VydmljZVRleHRMaXN0Eh0KBWl0ZW1zGAEgAygJQg66SAuSAQgQFCIEcgIYMiIYChZNZW1iZXJTZXJ2aWNlTWVSZXF1ZXN0IlgKF01lbWJlclNlcnZpY2VNZVJlc3BvbnNlEjIKBm1lbWJlchgBIAEoCzIdLnF1ZXJ5LnYxLk1lbWJlclNlcnZpY2VNZW1iZXJIAIgBAUIJCgdfbWVtYmVyIscDChxNZW1iZXJTZXJ2aWNlUmVnaXN0ZXJSZXF1ZXN0EhIKCmZpcnN0X25hbWUYASABKAkSEQoJbGFzdF9uYW1lGAIgASgJEhkKDHBob25lX251bWJlchgDIAEoCUgAiAEBEh0KBnNjaG9vbBgEIAEoCUIIukgFcgMYyAFIAYgBARIcCgVtYWpvchgFIAEoCUIIukgFcgMYyAFIAogBARIpCg9ncmFkdWF0aW9uX3llYXIYBiABKAVCC7pICBoGGPMPKOgPSAOIAQESHgoGc2tpbGxzGAcgAygJQg66SAuSAQgQFCIEcgIYMhIhCglpbnRlcmVzdHMYCCADKAlCDrpIC5IBCBAUIgRyAhgyEhkKDGxpbmtlZGluX3VybBgJIAEoCUgEiAEBEhcKCmdpdGh1Yl91cmwYCiABKAlIBYgBARIaCg1wb3J0Zm9saW9fdXJsGAsgASgJSAaIAQFCDwoNX3Bob25lX251bWJlckIJCgdfc2Nob29sQggKBl9tYWpvckISChBfZ3JhZHVhdGlvbl95ZWFyQg8KDV9saW5rZWRpbl91cmxCDQoLX2dpdGh1Yl91cmxCEAoOX3BvcnRmb2xpb191cmwiTgodTWVtYmVyU2VydmljZVJlZ2lzdGVyUmVzcG9uc2USLQoGbWVtYmVyGAEgASgLMh0ucXVlcnkudjEuTWVtYmVyU2VydmljZU1lbWJlciLlBQoaTWVtYmVyU2VydmljZVVwZGF0ZVJlcXVlc3QSFwoKZmlyc3RfbmFtZRgBIAEoCUgAiAEBEhYKCWxhc3RfbmFtZRgCIAEoCUgBiAEBEhkKDHBob25lX251bWJlchgDIAEoCUgCiAEBEh0KBnNjaG9vbBgEIAEoCUIIukgFcgMYyAFIA4gBARIcCgVtYWpvchgFIAEoCUIIukgFcgMYyAFIBIgBARIpCg9ncmFkdWF0aW9uX3llYXIYBiABKAVCC7pICBoGGPMPKOgPSAWIAQESHQoVY2xlYXJfZ3JhZHVhdGlvbl95ZWFyGAcgASgIEjQKBnNraWxscxgIIAEoCzIfLnF1ZXJ5LnYxLk1lbWJlclNlcnZpY2VUZXh0TGlzdEgGiAEBEjcKCWludGVyZXN0cxgJIAEoCzIfLnF1ZXJ5LnYxLk1lbWJlclNlcnZpY2VUZXh0TGlzdEgHiAEBEhkKDGxpbmtlZGluX3VybBgKIAEoCUgIiAEBEhcKCmdpdGh1Yl91cmwYCyABKAlICYgBARIaCg1wb3J0Zm9saW9fdXJsGAwgASgJSAqIAQE6kgG6SI4BGosBCh9tZW1iZXIuZ3JhZHVhdGlvbl95ZWFyX29yX2NsZWFyEixOYW1lIGEgZ3JhZHVhdGlvbiB5ZWFyIG9yIGNsZWFyIGl0LCBub3QgYm90aBo6IShoYXModGhpcy5ncmFkdWF0aW9uX3llYXIpICYmIHRoaXMuY2xlYXJfZ3JhZHVhdGlvbl95ZWFyKUINCgtfZmlyc3RfbmFtZUIMCgpfbGFzdF9uYW1lQg8KDV9waG9uZV9udW1iZXJCCQoHX3NjaG9vbEIICgZfbWFqb3JCEgoQX2dyYWR1YXRpb25feWVhckIJCgdfc2tpbGxzQgwKCl9pbnRlcmVzdHNCDwoNX2xpbmtlZGluX3VybEINCgtfZ2l0aHViX3VybEIQCg5fcG9ydGZvbGlvX3VybCJMChtNZW1iZXJTZXJ2aWNlVXBkYXRlUmVzcG9uc2USLQoGbWVtYmVyGAEgASgLMh0ucXVlcnkudjEuTWVtYmVyU2VydmljZU1lbWJlciKxAQoYTWVtYmVyU2VydmljZUxpc3RSZXF1ZXN0EjAKC21lbWJlcl90eXBlGAEgASgJQha6SBNyEVIDbmV3Ugpjb250aW51b3VzSACIAQESHQoFbGltaXQYAiABKAVCCbpIBhoEGGQoAUgBiAEBEh8KBm9mZnNldBgDIAEoBUIKukgHGgUYkE4oAEgCiAEBQg4KDF9tZW1iZXJfdHlwZUIICgZfbGltaXRCCQoHX29mZnNldCJRChlNZW1iZXJTZXJ2aWNlTGlzdFJlc3BvbnNlEjQKBWl0ZW1zGAEgAygLMiUucXVlcnkudjEuTWVtYmVyU2VydmljZURpcmVjdG9yeUVudHJ5IqkCChtNZW1iZXJTZXJ2aWNlRGlyZWN0b3J5RW50cnkSCgoCaWQYASABKAkSEgoKZmlyc3RfbmFtZRgCIAEoCRIRCglsYXN0X25hbWUYAyABKAkSEwoGc2Nob29sGAQgASgJSACIAQESEgoFbWFqb3IYBSABKAlIAYgBARIOCgZza2lsbHMYBiADKAkSEQoJaW50ZXJlc3RzGAcgAygJEi0KCWpvaW5lZF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEwoLbWVtYmVyX3R5cGUYCSABKAkSMgoEdXNlchgKIAEoCzIkLnF1ZXJ5LnYxLk1lbWJlclNlcnZpY2VEaXJlY3RvcnlVc2VyQgkKB19zY2hvb2xCCAoGX21ham9yImIKGk1lbWJlclNlcnZpY2VEaXJlY3RvcnlVc2VyEgoKAmlkGAEgASgJEhEKBG5hbWUYAiABKAlIAIgBARISCgVpbWFnZRgDIAEoCUgBiAEBQgcKBV9uYW1lQggKBl9pbWFnZSIzChtNZW1iZXJTZXJ2aWNlR2V0QnlJZFJlcXVlc3QSFAoCaWQYASABKAlCCLpIBXIDsAEBIlUKHE1lbWJlclNlcnZpY2VHZXRCeUlkUmVzcG9uc2USNQoGbWVtYmVyGAEgASgLMiUucXVlcnkudjEuTWVtYmVyU2VydmljZURpcmVjdG9yeUVudHJ5Ih0KG01lbWJlclNlcnZpY2VIaXN0b3J5UmVxdWVzdCJSChxNZW1iZXJTZXJ2aWNlSGlzdG9yeVJlc3BvbnNlEjIKBWl0ZW1zGAEgAygLMiMucXVlcnkudjEuTWVtYmVyU2VydmljZUhpc3RvcnlFbnRyeSKIAgoZTWVtYmVyU2VydmljZUhpc3RvcnlFbnRyeRIKCgJpZBgBIAEoCRIRCgltZW1iZXJfaWQYAiABKAkSDgoGYWN0aW9uGAMgASgJEi4KCnN0YXJ0X2RhdGUYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjEKCGVuZF9kYXRlGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEgAiAEBEhIKBW5vdGVzGAYgASgJSAGIAQESLgoKY3JlYXRlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCCwoJX2VuZF9kYXRlQggKBl9ub3RlcyIcChpNZW1iZXJTZXJ2aWNlTXlQYXNzUmVxdWVzdCJWChtNZW1iZXJTZXJ2aWNlTXlQYXNzUmVzcG9uc2USLgoEcGFzcxgBIAEoCzIbLnF1ZXJ5LnYxLk1lbWJlclNlcnZpY2VQYXNzSACIAQFCBwoFX3Bhc3MiTQoRTWVtYmVyU2VydmljZVBhc3MSEQoJcGFzc19jb2RlGAEgASgJEhIKCmZpcnN0X25hbWUYAiABKAkSEQoJbGFzdF9uYW1lGAMgASgJIiAKHk1lbWJlclNlcnZpY2VSb3RhdGVQYXNzUmVxdWVzdCI0Ch9NZW1iZXJTZXJ2aWNlUm90YXRlUGFzc1Jlc3BvbnNlEhEKCXBhc3NfY29kZRgBIAEoCSIhCh9NZW1iZXJTZXJ2aWNlQ2hlY2tTdGF0dXNSZXF1ZXN0IpECCiBNZW1iZXJTZXJ2aWNlQ2hlY2tTdGF0dXNSZXNwb25zZRIRCglpc19tZW1iZXIYASABKAgSEQoJaXNfYWN0aXZlGAIgASgIEhIKCmhhc19sYXBzZWQYAyABKAgSMwoKZXhwaXJlc19hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBIAIgBARIbCg5kYXlzX3JlbWFpbmluZxgFIAEoBUgBiAEBEhgKC21lbWJlcl90eXBlGAYgASgJSAKIAQESFQoNcmVuZXdhbF9jb3VudBgHIAEoBUINCgtfZXhwaXJlc19hdEIRCg9fZGF5c19yZW1haW5pbmdCDgoMX21lbWJlcl90eXBlIlkKH01lbWJlclNlcnZpY2VBZG1pblNlYXJjaFJlcXVlc3QSDQoFcXVlcnkYASABKAkSHQoFbGltaXQYAiABKAVCCbpIBhoEGDIoAUgAiAEBQggKBl9saW1pdCJWCiBNZW1iZXJTZXJ2aWNlQWRtaW5TZWFyY2hSZXNwb25zZRIyCgVpdGVtcxgBIAMoCzIjLnF1ZXJ5LnYxLk1lbWJlclNlcnZpY2VTZWFyY2hSZXN1bHQi7AMKGU1lbWJlclNlcnZpY2VTZWFyY2hSZXN1bHQSDwoHdXNlcl9pZBgBIAEoCRIRCgRuYW1lGAIgASgJSACIAQESDQoFZW1haWwYAyABKAkSFgoJbWVtYmVyX2lkGAQgASgJSAGIAQESFwoKZmlyc3RfbmFtZRgFIAEoCUgCiAEBEhYKCWxhc3RfbmFtZRgGIAEoCUgDiAEBEhYKCWlzX2FjdGl2ZRgHIAEoCEgEiAEBEjwKE21lbWJlcnNoaXBfZW5kX2RhdGUYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wSAWIAQESGAoLbWVtYmVyX3R5cGUYCSABKAlIBogBARIaCg1yZW5ld2FsX2NvdW50GAogASgFSAeIAQESHAoPYm9vdGNhbXBfbWVtYmVyGAsgASgISAiIAQESGQoRaXNfY3VycmVudF9tZW1iZXIYDCABKAhCBwoFX25hbWVCDAoKX21lbWJlcl9pZEINCgtfZmlyc3RfbmFtZUIMCgpfbGFzdF9uYW1lQgwKCl9pc19hY3RpdmVCFgoUX21lbWJlcnNoaXBfZW5kX2RhdGVCDgoMX21lbWJlcl90eXBlQhAKDl9yZW5ld2FsX2NvdW50QhIKEF9ib290Y2FtcF9tZW1iZXIiPwogTWVtYmVyU2VydmljZUFkbWluSGlzdG9yeVJlcXVlc3QSGwoHdXNlcl9pZBgBIAEoCUIKukgHcgUQARj/ASJXCiFNZW1iZXJTZXJ2aWNlQWRtaW5IaXN0b3J5UmVzcG9uc2USMgoFaXRlbXMYASADKAsyIy5xdWVyeS52MS5NZW1iZXJTZXJ2aWNlSGlzdG9yeUVudHJ5IsIBCh5NZW1iZXJTZXJ2aWNlQWRtaW5HcmFudFJlcXVlc3QSGwoHdXNlcl9pZBgBIAEoCUIKukgHcgUQARj/ARJ1CgZtb250aHMYAiABKAVCZbpIYroBUAoWbWVtYmVyLm1vbnRoc19ub3RfemVybxIrQ2hvb3NlIGEgbnVtYmVyIG9mIG1vbnRocyB0byBhZGQgb3IgcmVtb3ZlLhoJdGhpcyAhPSAwGg0YGCjo//////////8BEgwKBG5vdGUYAyABKAkibQofTWVtYmVyU2VydmljZUFkbWluR3JhbnRSZXNwb25zZRI3ChNtZW1iZXJzaGlwX2VuZF9kYXRlGAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIRCglpc19hY3RpdmUYAiABKAgiTAofTWVtYmVyU2VydmljZUFkbWluUmV2b2tlUmVxdWVzdBIbCgd1c2VyX2lkGAEgASgJQgq6SAdyBRABGP8BEgwKBG5vdGUYAiABKAkiMwogTWVtYmVyU2VydmljZUFkbWluUmV2b2tlUmVzcG9uc2USDwoHc3VjY2VzcxgBIAEoCDL/CgoNTWVtYmVyU2VydmljZRJSCgJNZRIgLnF1ZXJ5LnYxLk1lbWJlclNlcnZpY2VNZVJlcXVlc3QaIS5xdWVyeS52MS5NZW1iZXJTZXJ2aWNlTWVSZXNwb25zZSIHkAIBiLUYAhJtCghSZWdpc3RlchImLnF1ZXJ5LnYxLk1lbWJlclNlcnZpY2VSZWdpc3RlclJlcXVlc3QaJy5xdWVyeS52MS5NZW1iZXJTZXJ2aWNlUmVnaXN0ZXJSZXNwb25zZSIQiLUYApK1GAhtZW1iZXI6KhJ5CgZVcGRhdGUSJC5xdWVyeS52MS5NZW1iZXJTZXJ2aWNlVXBkYXRlUmVxdWVzdBolLnF1ZXJ5LnYxLk1lbWJlclNlcnZpY2VVcGRhdGVSZXNwb25zZSIiiLUYApK1GAhtZW1iZXI6KpK1GA51c2VyOio6cHJvZmlsZRJYCgRMaXN0EiIucXVlcnkudjEuTWVtYmVyU2VydmljZUxpc3RSZXF1ZXN0GiMucXVlcnkudjEuTWVtYmVyU2VydmljZUxpc3RSZXNwb25zZSIHkAIBiLUYBRJhCgdHZXRCeUlkEiUucXVlcnkudjEuTWVtYmVyU2VydmljZUdldEJ5SWRSZXF1ZXN0GiYucXVlcnkudjEuTWVtYmVyU2VydmljZUdldEJ5SWRSZXNwb25zZSIHkAIBiLUYBRJhCgdIaXN0b3J5EiUucXVlcnkudjEuTWVtYmVyU2VydmljZUhpc3RvcnlSZXF1ZXN0GiYucXVlcnkudjEuTWVtYmVyU2VydmljZUhpc3RvcnlSZXNwb25zZSIHkAIBiLUYAhJeCgZNeVBhc3MSJC5xdWVyeS52MS5NZW1iZXJTZXJ2aWNlTXlQYXNzUmVxdWVzdBolLnF1ZXJ5LnYxLk1lbWJlclNlcnZpY2VNeVBhc3NSZXNwb25zZSIHkAIBiLUYAhJzCgpSb3RhdGVQYXNzEigucXVlcnkudjEuTWVtYmVyU2VydmljZVJvdGF0ZVBhc3NSZXF1ZXN0GikucXVlcnkudjEuTWVtYmVyU2VydmljZVJvdGF0ZVBhc3NSZXNwb25zZSIQiLUYApK1GAhtZW1iZXI6KhJtCgtDaGVja1N0YXR1cxIpLnF1ZXJ5LnYxLk1lbWJlclNlcnZpY2VDaGVja1N0YXR1c1JlcXVlc3QaKi5xdWVyeS52MS5NZW1iZXJTZXJ2aWNlQ2hlY2tTdGF0dXNSZXNwb25zZSIHkAIBiLUYAhJtCgtBZG1pblNlYXJjaBIpLnF1ZXJ5LnYxLk1lbWJlclNlcnZpY2VBZG1pblNlYXJjaFJlcXVlc3QaKi5xdWVyeS52MS5NZW1iZXJTZXJ2aWNlQWRtaW5TZWFyY2hSZXNwb25zZSIHkAIBiLUYBRJwCgxBZG1pbkhpc3RvcnkSKi5xdWVyeS52MS5NZW1iZXJTZXJ2aWNlQWRtaW5IaXN0b3J5UmVxdWVzdBorLnF1ZXJ5LnYxLk1lbWJlclNlcnZpY2VBZG1pbkhpc3RvcnlSZXNwb25zZSIHkAIBiLUYBRJzCgpBZG1pbkdyYW50EigucXVlcnkudjEuTWVtYmVyU2VydmljZUFkbWluR3JhbnRSZXF1ZXN0GikucXVlcnkudjEuTWVtYmVyU2VydmljZUFkbWluR3JhbnRSZXNwb25zZSIQiLUYBZK1GAhtZW1iZXI6KhJ2CgtBZG1pblJldm9rZRIpLnF1ZXJ5LnYxLk1lbWJlclNlcnZpY2VBZG1pblJldm9rZVJlcXVlc3QaKi5xdWVyeS52MS5NZW1iZXJTZXJ2aWNlQWRtaW5SZXZva2VSZXNwb25zZSIQiLUYBZK1GAhtZW1iZXI6KkKkAQoMY29tLnF1ZXJ5LnYxQgtNZW1iZXJQcm90b1ABWkZnaXRodWIuY29tL0RhdGFTY2llbmNlLUdUL3F1ZXJ5L2FwcHMvYXBpL2ludGVybmFsL2dlbi9xdWVyeS92MTtxdWVyeXYxogIDUVhYqgIIUXVlcnkuVjHKAghRdWVyeVxWMeICFFF1ZXJ5XFYxXEdQQk1ldGFkYXRh6gIJUXVlcnk6OlYxYgZwcm90bzM", [file_buf_validate_validate, file_google_protobuf_timestamp, file_query_v1_options]);
+  fileDesc("ChVxdWVyeS92MS9tZW1iZXIucHJvdG8SCHF1ZXJ5LnYxIpgGChNNZW1iZXJTZXJ2aWNlTWVtYmVyEgoKAmlkGAEgASgJEg8KB3VzZXJfaWQYAiABKAkSEwoLbWVtYmVyX3R5cGUYAyABKAkSEQoJcGFzc19jb2RlGAQgASgJEhIKCmZpcnN0X25hbWUYBSABKAkSEQoJbGFzdF9uYW1lGAYgASgJEhkKDHBob25lX251bWJlchgHIAEoCUgAiAEBEhMKBnNjaG9vbBgIIAEoCUgBiAEBEhIKBW1ham9yGAkgASgJSAKIAQESHAoPZ3JhZHVhdGlvbl95ZWFyGAogASgFSAOIAQESEQoJaXNfYWN0aXZlGAsgASgIEi0KCWpvaW5lZF9hdBgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASOQoVbWVtYmVyc2hpcF9zdGFydF9kYXRlGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI8ChNtZW1iZXJzaGlwX2VuZF9kYXRlGBAgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEgEiAEBEhUKDXJlbmV3YWxfY291bnQYESABKAUSDgoGc2tpbGxzGBIgAygJEhEKCWludGVyZXN0cxgTIAMoCRIZCgxsaW5rZWRpbl91cmwYFCABKAlIBYgBARIXCgpnaXRodWJfdXJsGBUgASgJSAaIAQESGgoNcG9ydGZvbGlvX3VybBgWIAEoCUgHiAEBEi4KCmNyZWF0ZWRfYXQYFyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYGCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQg8KDV9waG9uZV9udW1iZXJCCQoHX3NjaG9vbEIICgZfbWFqb3JCEgoQX2dyYWR1YXRpb25feWVhckIWChRfbWVtYmVyc2hpcF9lbmRfZGF0ZUIPCg1fbGlua2VkaW5fdXJsQg0KC19naXRodWJfdXJsQhAKDl9wb3J0Zm9saW9fdXJsSgQIDBANSgQIDRAOIjYKFU1lbWJlclNlcnZpY2VUZXh0TGlzdBIdCgVpdGVtcxgBIAMoCUIOukgLkgEIEBQiBHICGDIiGAoWTWVtYmVyU2VydmljZU1lUmVxdWVzdCJYChdNZW1iZXJTZXJ2aWNlTWVSZXNwb25zZRIyCgZtZW1iZXIYASABKAsyHS5xdWVyeS52MS5NZW1iZXJTZXJ2aWNlTWVtYmVySACIAQFCCQoHX21lbWJlciLHAwocTWVtYmVyU2VydmljZVJlZ2lzdGVyUmVxdWVzdBISCgpmaXJzdF9uYW1lGAEgASgJEhEKCWxhc3RfbmFtZRgCIAEoCRIZCgxwaG9uZV9udW1iZXIYAyABKAlIAIgBARIdCgZzY2hvb2wYBCABKAlCCLpIBXIDGMgBSAGIAQESHAoFbWFqb3IYBSABKAlCCLpIBXIDGMgBSAKIAQESKQoPZ3JhZHVhdGlvbl95ZWFyGAYgASgFQgu6SAgaBhjzDyjoD0gDiAEBEh4KBnNraWxscxgHIAMoCUIOukgLkgEIEBQiBHICGDISIQoJaW50ZXJlc3RzGAggAygJQg66SAuSAQgQFCIEcgIYMhIZCgxsaW5rZWRpbl91cmwYCSABKAlIBIgBARIXCgpnaXRodWJfdXJsGAogASgJSAWIAQESGgoNcG9ydGZvbGlvX3VybBgLIAEoCUgGiAEBQg8KDV9waG9uZV9udW1iZXJCCQoHX3NjaG9vbEIICgZfbWFqb3JCEgoQX2dyYWR1YXRpb25feWVhckIPCg1fbGlua2VkaW5fdXJsQg0KC19naXRodWJfdXJsQhAKDl9wb3J0Zm9saW9fdXJsIk4KHU1lbWJlclNlcnZpY2VSZWdpc3RlclJlc3BvbnNlEi0KBm1lbWJlchgBIAEoCzIdLnF1ZXJ5LnYxLk1lbWJlclNlcnZpY2VNZW1iZXIiGgoYTWVtYmVyU2VydmljZUpvaW5SZXF1ZXN0IlQKGU1lbWJlclNlcnZpY2VKb2luUmVzcG9uc2USNwoTbWVtYmVyc2hpcF9lbmRfZGF0ZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAi5QUKGk1lbWJlclNlcnZpY2VVcGRhdGVSZXF1ZXN0EhcKCmZpcnN0X25hbWUYASABKAlIAIgBARIWCglsYXN0X25hbWUYAiABKAlIAYgBARIZCgxwaG9uZV9udW1iZXIYAyABKAlIAogBARIdCgZzY2hvb2wYBCABKAlCCLpIBXIDGMgBSAOIAQESHAoFbWFqb3IYBSABKAlCCLpIBXIDGMgBSASIAQESKQoPZ3JhZHVhdGlvbl95ZWFyGAYgASgFQgu6SAgaBhjzDyjoD0gFiAEBEh0KFWNsZWFyX2dyYWR1YXRpb25feWVhchgHIAEoCBI0CgZza2lsbHMYCCABKAsyHy5xdWVyeS52MS5NZW1iZXJTZXJ2aWNlVGV4dExpc3RIBogBARI3CglpbnRlcmVzdHMYCSABKAsyHy5xdWVyeS52MS5NZW1iZXJTZXJ2aWNlVGV4dExpc3RIB4gBARIZCgxsaW5rZWRpbl91cmwYCiABKAlICIgBARIXCgpnaXRodWJfdXJsGAsgASgJSAmIAQESGgoNcG9ydGZvbGlvX3VybBgMIAEoCUgKiAEBOpIBukiOARqLAQofbWVtYmVyLmdyYWR1YXRpb25feWVhcl9vcl9jbGVhchIsTmFtZSBhIGdyYWR1YXRpb24geWVhciBvciBjbGVhciBpdCwgbm90IGJvdGgaOiEoaGFzKHRoaXMuZ3JhZHVhdGlvbl95ZWFyKSAmJiB0aGlzLmNsZWFyX2dyYWR1YXRpb25feWVhcilCDQoLX2ZpcnN0X25hbWVCDAoKX2xhc3RfbmFtZUIPCg1fcGhvbmVfbnVtYmVyQgkKB19zY2hvb2xCCAoGX21ham9yQhIKEF9ncmFkdWF0aW9uX3llYXJCCQoHX3NraWxsc0IMCgpfaW50ZXJlc3RzQg8KDV9saW5rZWRpbl91cmxCDQoLX2dpdGh1Yl91cmxCEAoOX3BvcnRmb2xpb191cmwiTAobTWVtYmVyU2VydmljZVVwZGF0ZVJlc3BvbnNlEi0KBm1lbWJlchgBIAEoCzIdLnF1ZXJ5LnYxLk1lbWJlclNlcnZpY2VNZW1iZXIisQEKGE1lbWJlclNlcnZpY2VMaXN0UmVxdWVzdBIwCgttZW1iZXJfdHlwZRgBIAEoCUIWukgTchFSA25ld1IKY29udGludW91c0gAiAEBEh0KBWxpbWl0GAIgASgFQgm6SAYaBBhkKAFIAYgBARIfCgZvZmZzZXQYAyABKAVCCrpIBxoFGJBOKABIAogBAUIOCgxfbWVtYmVyX3R5cGVCCAoGX2xpbWl0QgkKB19vZmZzZXQiUQoZTWVtYmVyU2VydmljZUxpc3RSZXNwb25zZRI0CgVpdGVtcxgBIAMoCzIlLnF1ZXJ5LnYxLk1lbWJlclNlcnZpY2VEaXJlY3RvcnlFbnRyeSKpAgobTWVtYmVyU2VydmljZURpcmVjdG9yeUVudHJ5EgoKAmlkGAEgASgJEhIKCmZpcnN0X25hbWUYAiABKAkSEQoJbGFzdF9uYW1lGAMgASgJEhMKBnNjaG9vbBgEIAEoCUgAiAEBEhIKBW1ham9yGAUgASgJSAGIAQESDgoGc2tpbGxzGAYgAygJEhEKCWludGVyZXN0cxgHIAMoCRItCglqb2luZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhMKC21lbWJlcl90eXBlGAkgASgJEjIKBHVzZXIYCiABKAsyJC5xdWVyeS52MS5NZW1iZXJTZXJ2aWNlRGlyZWN0b3J5VXNlckIJCgdfc2Nob29sQggKBl9tYWpvciJiChpNZW1iZXJTZXJ2aWNlRGlyZWN0b3J5VXNlchIKCgJpZBgBIAEoCRIRCgRuYW1lGAIgASgJSACIAQESEgoFaW1hZ2UYAyABKAlIAYgBAUIHCgVfbmFtZUIICgZfaW1hZ2UiMwobTWVtYmVyU2VydmljZUdldEJ5SWRSZXF1ZXN0EhQKAmlkGAEgASgJQgi6SAVyA7ABASJVChxNZW1iZXJTZXJ2aWNlR2V0QnlJZFJlc3BvbnNlEjUKBm1lbWJlchgBIAEoCzIlLnF1ZXJ5LnYxLk1lbWJlclNlcnZpY2VEaXJlY3RvcnlFbnRyeSIdChtNZW1iZXJTZXJ2aWNlSGlzdG9yeVJlcXVlc3QiUgocTWVtYmVyU2VydmljZUhpc3RvcnlSZXNwb25zZRIyCgVpdGVtcxgBIAMoCzIjLnF1ZXJ5LnYxLk1lbWJlclNlcnZpY2VIaXN0b3J5RW50cnkiiAIKGU1lbWJlclNlcnZpY2VIaXN0b3J5RW50cnkSCgoCaWQYASABKAkSEQoJbWVtYmVyX2lkGAIgASgJEg4KBmFjdGlvbhgDIAEoCRIuCgpzdGFydF9kYXRlGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIxCghlbmRfZGF0ZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBIAIgBARISCgVub3RlcxgGIAEoCUgBiAEBEi4KCmNyZWF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgsKCV9lbmRfZGF0ZUIICgZfbm90ZXMiHAoaTWVtYmVyU2VydmljZU15UGFzc1JlcXVlc3QiVgobTWVtYmVyU2VydmljZU15UGFzc1Jlc3BvbnNlEi4KBHBhc3MYASABKAsyGy5xdWVyeS52MS5NZW1iZXJTZXJ2aWNlUGFzc0gAiAEBQgcKBV9wYXNzIk0KEU1lbWJlclNlcnZpY2VQYXNzEhEKCXBhc3NfY29kZRgBIAEoCRISCgpmaXJzdF9uYW1lGAIgASgJEhEKCWxhc3RfbmFtZRgDIAEoCSIgCh5NZW1iZXJTZXJ2aWNlUm90YXRlUGFzc1JlcXVlc3QiNAofTWVtYmVyU2VydmljZVJvdGF0ZVBhc3NSZXNwb25zZRIRCglwYXNzX2NvZGUYASABKAkiIQofTWVtYmVyU2VydmljZUNoZWNrU3RhdHVzUmVxdWVzdCKRAgogTWVtYmVyU2VydmljZUNoZWNrU3RhdHVzUmVzcG9uc2USEQoJaXNfbWVtYmVyGAEgASgIEhEKCWlzX2FjdGl2ZRgCIAEoCBISCgpoYXNfbGFwc2VkGAMgASgIEjMKCmV4cGlyZXNfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wSACIAQESGwoOZGF5c19yZW1haW5pbmcYBSABKAVIAYgBARIYCgttZW1iZXJfdHlwZRgGIAEoCUgCiAEBEhUKDXJlbmV3YWxfY291bnQYByABKAVCDQoLX2V4cGlyZXNfYXRCEQoPX2RheXNfcmVtYWluaW5nQg4KDF9tZW1iZXJfdHlwZSJZCh9NZW1iZXJTZXJ2aWNlQWRtaW5TZWFyY2hSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEh0KBWxpbWl0GAIgASgFQgm6SAYaBBgyKAFIAIgBAUIICgZfbGltaXQiVgogTWVtYmVyU2VydmljZUFkbWluU2VhcmNoUmVzcG9uc2USMgoFaXRlbXMYASADKAsyIy5xdWVyeS52MS5NZW1iZXJTZXJ2aWNlU2VhcmNoUmVzdWx0IsADChlNZW1iZXJTZXJ2aWNlU2VhcmNoUmVzdWx0Eg8KB3VzZXJfaWQYASABKAkSEQoEbmFtZRgCIAEoCUgAiAEBEg0KBWVtYWlsGAMgASgJEhYKCW1lbWJlcl9pZBgEIAEoCUgBiAEBEhcKCmZpcnN0X25hbWUYBSABKAlIAogBARIWCglsYXN0X25hbWUYBiABKAlIA4gBARIWCglpc19hY3RpdmUYByABKAhIBIgBARI8ChNtZW1iZXJzaGlwX2VuZF9kYXRlGAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEgFiAEBEhgKC21lbWJlcl90eXBlGAkgASgJSAaIAQESGgoNcmVuZXdhbF9jb3VudBgKIAEoBUgHiAEBEhkKEWlzX2N1cnJlbnRfbWVtYmVyGAwgASgIQgcKBV9uYW1lQgwKCl9tZW1iZXJfaWRCDQoLX2ZpcnN0X25hbWVCDAoKX2xhc3RfbmFtZUIMCgpfaXNfYWN0aXZlQhYKFF9tZW1iZXJzaGlwX2VuZF9kYXRlQg4KDF9tZW1iZXJfdHlwZUIQCg5fcmVuZXdhbF9jb3VudEoECAsQDCI/CiBNZW1iZXJTZXJ2aWNlQWRtaW5IaXN0b3J5UmVxdWVzdBIbCgd1c2VyX2lkGAEgASgJQgq6SAdyBRABGP8BIlcKIU1lbWJlclNlcnZpY2VBZG1pbkhpc3RvcnlSZXNwb25zZRIyCgVpdGVtcxgBIAMoCzIjLnF1ZXJ5LnYxLk1lbWJlclNlcnZpY2VIaXN0b3J5RW50cnkiwgEKHk1lbWJlclNlcnZpY2VBZG1pbkdyYW50UmVxdWVzdBIbCgd1c2VyX2lkGAEgASgJQgq6SAdyBRABGP8BEnUKBm1vbnRocxgCIAEoBUJlukhiugFQChZtZW1iZXIubW9udGhzX25vdF96ZXJvEitDaG9vc2UgYSBudW1iZXIgb2YgbW9udGhzIHRvIGFkZCBvciByZW1vdmUuGgl0aGlzICE9IDAaDRgYKOj//////////wESDAoEbm90ZRgDIAEoCSJtCh9NZW1iZXJTZXJ2aWNlQWRtaW5HcmFudFJlc3BvbnNlEjcKE21lbWJlcnNoaXBfZW5kX2RhdGUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhEKCWlzX2FjdGl2ZRgCIAEoCCJMCh9NZW1iZXJTZXJ2aWNlQWRtaW5SZXZva2VSZXF1ZXN0EhsKB3VzZXJfaWQYASABKAlCCrpIB3IFEAEY/wESDAoEbm90ZRgCIAEoCSIzCiBNZW1iZXJTZXJ2aWNlQWRtaW5SZXZva2VSZXNwb25zZRIPCgdzdWNjZXNzGAEgASgIMuILCg1NZW1iZXJTZXJ2aWNlElIKAk1lEiAucXVlcnkudjEuTWVtYmVyU2VydmljZU1lUmVxdWVzdBohLnF1ZXJ5LnYxLk1lbWJlclNlcnZpY2VNZVJlc3BvbnNlIgeQAgGItRgCEm0KCFJlZ2lzdGVyEiYucXVlcnkudjEuTWVtYmVyU2VydmljZVJlZ2lzdGVyUmVxdWVzdBonLnF1ZXJ5LnYxLk1lbWJlclNlcnZpY2VSZWdpc3RlclJlc3BvbnNlIhCItRgCkrUYCG1lbWJlcjoqEmEKBEpvaW4SIi5xdWVyeS52MS5NZW1iZXJTZXJ2aWNlSm9pblJlcXVlc3QaIy5xdWVyeS52MS5NZW1iZXJTZXJ2aWNlSm9pblJlc3BvbnNlIhCItRgCkrUYCG1lbWJlcjoqEnkKBlVwZGF0ZRIkLnF1ZXJ5LnYxLk1lbWJlclNlcnZpY2VVcGRhdGVSZXF1ZXN0GiUucXVlcnkudjEuTWVtYmVyU2VydmljZVVwZGF0ZVJlc3BvbnNlIiKItRgCkrUYCG1lbWJlcjoqkrUYDnVzZXI6Kjpwcm9maWxlElgKBExpc3QSIi5xdWVyeS52MS5NZW1iZXJTZXJ2aWNlTGlzdFJlcXVlc3QaIy5xdWVyeS52MS5NZW1iZXJTZXJ2aWNlTGlzdFJlc3BvbnNlIgeQAgGItRgFEmEKB0dldEJ5SWQSJS5xdWVyeS52MS5NZW1iZXJTZXJ2aWNlR2V0QnlJZFJlcXVlc3QaJi5xdWVyeS52MS5NZW1iZXJTZXJ2aWNlR2V0QnlJZFJlc3BvbnNlIgeQAgGItRgFEmEKB0hpc3RvcnkSJS5xdWVyeS52MS5NZW1iZXJTZXJ2aWNlSGlzdG9yeVJlcXVlc3QaJi5xdWVyeS52MS5NZW1iZXJTZXJ2aWNlSGlzdG9yeVJlc3BvbnNlIgeQAgGItRgCEl4KBk15UGFzcxIkLnF1ZXJ5LnYxLk1lbWJlclNlcnZpY2VNeVBhc3NSZXF1ZXN0GiUucXVlcnkudjEuTWVtYmVyU2VydmljZU15UGFzc1Jlc3BvbnNlIgeQAgGItRgCEnMKClJvdGF0ZVBhc3MSKC5xdWVyeS52MS5NZW1iZXJTZXJ2aWNlUm90YXRlUGFzc1JlcXVlc3QaKS5xdWVyeS52MS5NZW1iZXJTZXJ2aWNlUm90YXRlUGFzc1Jlc3BvbnNlIhCItRgCkrUYCG1lbWJlcjoqEm0KC0NoZWNrU3RhdHVzEikucXVlcnkudjEuTWVtYmVyU2VydmljZUNoZWNrU3RhdHVzUmVxdWVzdBoqLnF1ZXJ5LnYxLk1lbWJlclNlcnZpY2VDaGVja1N0YXR1c1Jlc3BvbnNlIgeQAgGItRgCEm0KC0FkbWluU2VhcmNoEikucXVlcnkudjEuTWVtYmVyU2VydmljZUFkbWluU2VhcmNoUmVxdWVzdBoqLnF1ZXJ5LnYxLk1lbWJlclNlcnZpY2VBZG1pblNlYXJjaFJlc3BvbnNlIgeQAgGItRgFEnAKDEFkbWluSGlzdG9yeRIqLnF1ZXJ5LnYxLk1lbWJlclNlcnZpY2VBZG1pbkhpc3RvcnlSZXF1ZXN0GisucXVlcnkudjEuTWVtYmVyU2VydmljZUFkbWluSGlzdG9yeVJlc3BvbnNlIgeQAgGItRgFEnMKCkFkbWluR3JhbnQSKC5xdWVyeS52MS5NZW1iZXJTZXJ2aWNlQWRtaW5HcmFudFJlcXVlc3QaKS5xdWVyeS52MS5NZW1iZXJTZXJ2aWNlQWRtaW5HcmFudFJlc3BvbnNlIhCItRgFkrUYCG1lbWJlcjoqEnYKC0FkbWluUmV2b2tlEikucXVlcnkudjEuTWVtYmVyU2VydmljZUFkbWluUmV2b2tlUmVxdWVzdBoqLnF1ZXJ5LnYxLk1lbWJlclNlcnZpY2VBZG1pblJldm9rZVJlc3BvbnNlIhCItRgFkrUYCG1lbWJlcjoqQqQBCgxjb20ucXVlcnkudjFCC01lbWJlclByb3RvUAFaRmdpdGh1Yi5jb20vRGF0YVNjaWVuY2UtR1QvcXVlcnkvYXBwcy9hcGkvaW50ZXJuYWwvZ2VuL3F1ZXJ5L3YxO3F1ZXJ5djGiAgNRWFiqAghRdWVyeS5WMcoCCFF1ZXJ5XFYx4gIUUXVlcnlcVjFcR1BCTWV0YWRhdGHqAglRdWVyeTo6VjFiBnByb3RvMw", [file_buf_validate_validate, file_google_protobuf_timestamp, file_query_v1_options]);
 
 /**
  * MemberServiceMember is the caller's own member row, pass included. A list the
@@ -77,16 +77,6 @@ export type MemberServiceMember = Message<"query.v1.MemberServiceMember"> & {
    * @generated from field: bool is_active = 11;
    */
   isActive: boolean;
-
-  /**
-   * @generated from field: bool bootcamp_member = 12;
-   */
-  bootcampMember: boolean;
-
-  /**
-   * @generated from field: optional string bootcamp_term = 13;
-   */
-  bootcampTerm?: string | undefined;
 
   /**
    * @generated from field: google.protobuf.Timestamp joined_at = 14;
@@ -300,6 +290,36 @@ export const MemberServiceRegisterResponseSchema: GenMessage<MemberServiceRegist
   messageDesc(file_query_v1_member, 5);
 
 /**
+ * @generated from message query.v1.MemberServiceJoinRequest
+ */
+export type MemberServiceJoinRequest = Message<"query.v1.MemberServiceJoinRequest"> & {
+};
+
+/**
+ * Describes the message query.v1.MemberServiceJoinRequest.
+ * Use `create(MemberServiceJoinRequestSchema)` to create a new message.
+ */
+export const MemberServiceJoinRequestSchema: GenMessage<MemberServiceJoinRequest> = /*@__PURE__*/
+  messageDesc(file_query_v1_member, 6);
+
+/**
+ * @generated from message query.v1.MemberServiceJoinResponse
+ */
+export type MemberServiceJoinResponse = Message<"query.v1.MemberServiceJoinResponse"> & {
+  /**
+   * @generated from field: google.protobuf.Timestamp membership_end_date = 1;
+   */
+  membershipEndDate?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message query.v1.MemberServiceJoinResponse.
+ * Use `create(MemberServiceJoinResponseSchema)` to create a new message.
+ */
+export const MemberServiceJoinResponseSchema: GenMessage<MemberServiceJoinResponse> = /*@__PURE__*/
+  messageDesc(file_query_v1_member, 7);
+
+/**
  * @generated from message query.v1.MemberServiceUpdateRequest
  */
 export type MemberServiceUpdateRequest = Message<"query.v1.MemberServiceUpdateRequest"> & {
@@ -385,7 +405,7 @@ export type MemberServiceUpdateRequest = Message<"query.v1.MemberServiceUpdateRe
  * Use `create(MemberServiceUpdateRequestSchema)` to create a new message.
  */
 export const MemberServiceUpdateRequestSchema: GenMessage<MemberServiceUpdateRequest> = /*@__PURE__*/
-  messageDesc(file_query_v1_member, 6);
+  messageDesc(file_query_v1_member, 8);
 
 /**
  * The updated profile.
@@ -404,7 +424,7 @@ export type MemberServiceUpdateResponse = Message<"query.v1.MemberServiceUpdateR
  * Use `create(MemberServiceUpdateResponseSchema)` to create a new message.
  */
 export const MemberServiceUpdateResponseSchema: GenMessage<MemberServiceUpdateResponse> = /*@__PURE__*/
-  messageDesc(file_query_v1_member, 7);
+  messageDesc(file_query_v1_member, 9);
 
 /**
  * @generated from message query.v1.MemberServiceListRequest
@@ -435,7 +455,7 @@ export type MemberServiceListRequest = Message<"query.v1.MemberServiceListReques
  * Use `create(MemberServiceListRequestSchema)` to create a new message.
  */
 export const MemberServiceListRequestSchema: GenMessage<MemberServiceListRequest> = /*@__PURE__*/
-  messageDesc(file_query_v1_member, 8);
+  messageDesc(file_query_v1_member, 10);
 
 /**
  * @generated from message query.v1.MemberServiceListResponse
@@ -452,7 +472,7 @@ export type MemberServiceListResponse = Message<"query.v1.MemberServiceListRespo
  * Use `create(MemberServiceListResponseSchema)` to create a new message.
  */
 export const MemberServiceListResponseSchema: GenMessage<MemberServiceListResponse> = /*@__PURE__*/
-  messageDesc(file_query_v1_member, 9);
+  messageDesc(file_query_v1_member, 11);
 
 /**
  * MemberServiceDirectoryEntry is what the staff directory shows of a member. The
@@ -517,7 +537,7 @@ export type MemberServiceDirectoryEntry = Message<"query.v1.MemberServiceDirecto
  * Use `create(MemberServiceDirectoryEntrySchema)` to create a new message.
  */
 export const MemberServiceDirectoryEntrySchema: GenMessage<MemberServiceDirectoryEntry> = /*@__PURE__*/
-  messageDesc(file_query_v1_member, 10);
+  messageDesc(file_query_v1_member, 12);
 
 /**
  * @generated from message query.v1.MemberServiceDirectoryUser
@@ -544,7 +564,7 @@ export type MemberServiceDirectoryUser = Message<"query.v1.MemberServiceDirector
  * Use `create(MemberServiceDirectoryUserSchema)` to create a new message.
  */
 export const MemberServiceDirectoryUserSchema: GenMessage<MemberServiceDirectoryUser> = /*@__PURE__*/
-  messageDesc(file_query_v1_member, 11);
+  messageDesc(file_query_v1_member, 13);
 
 /**
  * @generated from message query.v1.MemberServiceGetByIdRequest
@@ -561,7 +581,7 @@ export type MemberServiceGetByIdRequest = Message<"query.v1.MemberServiceGetById
  * Use `create(MemberServiceGetByIdRequestSchema)` to create a new message.
  */
 export const MemberServiceGetByIdRequestSchema: GenMessage<MemberServiceGetByIdRequest> = /*@__PURE__*/
-  messageDesc(file_query_v1_member, 12);
+  messageDesc(file_query_v1_member, 14);
 
 /**
  * @generated from message query.v1.MemberServiceGetByIdResponse
@@ -578,7 +598,7 @@ export type MemberServiceGetByIdResponse = Message<"query.v1.MemberServiceGetByI
  * Use `create(MemberServiceGetByIdResponseSchema)` to create a new message.
  */
 export const MemberServiceGetByIdResponseSchema: GenMessage<MemberServiceGetByIdResponse> = /*@__PURE__*/
-  messageDesc(file_query_v1_member, 13);
+  messageDesc(file_query_v1_member, 15);
 
 /**
  * @generated from message query.v1.MemberServiceHistoryRequest
@@ -591,7 +611,7 @@ export type MemberServiceHistoryRequest = Message<"query.v1.MemberServiceHistory
  * Use `create(MemberServiceHistoryRequestSchema)` to create a new message.
  */
 export const MemberServiceHistoryRequestSchema: GenMessage<MemberServiceHistoryRequest> = /*@__PURE__*/
-  messageDesc(file_query_v1_member, 14);
+  messageDesc(file_query_v1_member, 16);
 
 /**
  * @generated from message query.v1.MemberServiceHistoryResponse
@@ -608,7 +628,7 @@ export type MemberServiceHistoryResponse = Message<"query.v1.MemberServiceHistor
  * Use `create(MemberServiceHistoryResponseSchema)` to create a new message.
  */
 export const MemberServiceHistoryResponseSchema: GenMessage<MemberServiceHistoryResponse> = /*@__PURE__*/
-  messageDesc(file_query_v1_member, 15);
+  messageDesc(file_query_v1_member, 17);
 
 /**
  * MemberServiceHistoryEntry is one change to a membership: joined, renewed,
@@ -658,7 +678,7 @@ export type MemberServiceHistoryEntry = Message<"query.v1.MemberServiceHistoryEn
  * Use `create(MemberServiceHistoryEntrySchema)` to create a new message.
  */
 export const MemberServiceHistoryEntrySchema: GenMessage<MemberServiceHistoryEntry> = /*@__PURE__*/
-  messageDesc(file_query_v1_member, 16);
+  messageDesc(file_query_v1_member, 18);
 
 /**
  * @generated from message query.v1.MemberServiceMyPassRequest
@@ -671,7 +691,7 @@ export type MemberServiceMyPassRequest = Message<"query.v1.MemberServiceMyPassRe
  * Use `create(MemberServiceMyPassRequestSchema)` to create a new message.
  */
 export const MemberServiceMyPassRequestSchema: GenMessage<MemberServiceMyPassRequest> = /*@__PURE__*/
-  messageDesc(file_query_v1_member, 17);
+  messageDesc(file_query_v1_member, 19);
 
 /**
  * @generated from message query.v1.MemberServiceMyPassResponse
@@ -690,7 +710,7 @@ export type MemberServiceMyPassResponse = Message<"query.v1.MemberServiceMyPassR
  * Use `create(MemberServiceMyPassResponseSchema)` to create a new message.
  */
 export const MemberServiceMyPassResponseSchema: GenMessage<MemberServiceMyPassResponse> = /*@__PURE__*/
-  messageDesc(file_query_v1_member, 18);
+  messageDesc(file_query_v1_member, 20);
 
 /**
  * @generated from message query.v1.MemberServicePass
@@ -717,7 +737,7 @@ export type MemberServicePass = Message<"query.v1.MemberServicePass"> & {
  * Use `create(MemberServicePassSchema)` to create a new message.
  */
 export const MemberServicePassSchema: GenMessage<MemberServicePass> = /*@__PURE__*/
-  messageDesc(file_query_v1_member, 19);
+  messageDesc(file_query_v1_member, 21);
 
 /**
  * @generated from message query.v1.MemberServiceRotatePassRequest
@@ -730,7 +750,7 @@ export type MemberServiceRotatePassRequest = Message<"query.v1.MemberServiceRota
  * Use `create(MemberServiceRotatePassRequestSchema)` to create a new message.
  */
 export const MemberServiceRotatePassRequestSchema: GenMessage<MemberServiceRotatePassRequest> = /*@__PURE__*/
-  messageDesc(file_query_v1_member, 20);
+  messageDesc(file_query_v1_member, 22);
 
 /**
  * @generated from message query.v1.MemberServiceRotatePassResponse
@@ -749,7 +769,7 @@ export type MemberServiceRotatePassResponse = Message<"query.v1.MemberServiceRot
  * Use `create(MemberServiceRotatePassResponseSchema)` to create a new message.
  */
 export const MemberServiceRotatePassResponseSchema: GenMessage<MemberServiceRotatePassResponse> = /*@__PURE__*/
-  messageDesc(file_query_v1_member, 21);
+  messageDesc(file_query_v1_member, 23);
 
 /**
  * @generated from message query.v1.MemberServiceCheckStatusRequest
@@ -762,14 +782,14 @@ export type MemberServiceCheckStatusRequest = Message<"query.v1.MemberServiceChe
  * Use `create(MemberServiceCheckStatusRequestSchema)` to create a new message.
  */
 export const MemberServiceCheckStatusRequestSchema: GenMessage<MemberServiceCheckStatusRequest> = /*@__PURE__*/
-  messageDesc(file_query_v1_member, 22);
+  messageDesc(file_query_v1_member, 24);
 
 /**
  * @generated from message query.v1.MemberServiceCheckStatusResponse
  */
 export type MemberServiceCheckStatusResponse = Message<"query.v1.MemberServiceCheckStatusResponse"> & {
   /**
-   * Paid and unexpired. A profile with no payment and a row whose year ran out
+   * Active and unexpired. A profile that never joined and a row whose year ran out
    * both answer false.
    *
    * @generated from field: bool is_member = 1;
@@ -816,7 +836,7 @@ export type MemberServiceCheckStatusResponse = Message<"query.v1.MemberServiceCh
  * Use `create(MemberServiceCheckStatusResponseSchema)` to create a new message.
  */
 export const MemberServiceCheckStatusResponseSchema: GenMessage<MemberServiceCheckStatusResponse> = /*@__PURE__*/
-  messageDesc(file_query_v1_member, 23);
+  messageDesc(file_query_v1_member, 25);
 
 /**
  * @generated from message query.v1.MemberServiceAdminSearchRequest
@@ -843,7 +863,7 @@ export type MemberServiceAdminSearchRequest = Message<"query.v1.MemberServiceAdm
  * Use `create(MemberServiceAdminSearchRequestSchema)` to create a new message.
  */
 export const MemberServiceAdminSearchRequestSchema: GenMessage<MemberServiceAdminSearchRequest> = /*@__PURE__*/
-  messageDesc(file_query_v1_member, 24);
+  messageDesc(file_query_v1_member, 26);
 
 /**
  * @generated from message query.v1.MemberServiceAdminSearchResponse
@@ -860,7 +880,7 @@ export type MemberServiceAdminSearchResponse = Message<"query.v1.MemberServiceAd
  * Use `create(MemberServiceAdminSearchResponseSchema)` to create a new message.
  */
 export const MemberServiceAdminSearchResponseSchema: GenMessage<MemberServiceAdminSearchResponse> = /*@__PURE__*/
-  messageDesc(file_query_v1_member, 25);
+  messageDesc(file_query_v1_member, 27);
 
 /**
  * MemberServiceSearchResult is a user, with their member row when they have one.
@@ -919,12 +939,7 @@ export type MemberServiceSearchResult = Message<"query.v1.MemberServiceSearchRes
   renewalCount?: number | undefined;
 
   /**
-   * @generated from field: optional bool bootcamp_member = 11;
-   */
-  bootcampMember?: boolean | undefined;
-
-  /**
-   * Paid and unexpired, the same rule as check_status.
+   * Active and unexpired, the same rule as check_status.
    *
    * @generated from field: bool is_current_member = 12;
    */
@@ -936,7 +951,7 @@ export type MemberServiceSearchResult = Message<"query.v1.MemberServiceSearchRes
  * Use `create(MemberServiceSearchResultSchema)` to create a new message.
  */
 export const MemberServiceSearchResultSchema: GenMessage<MemberServiceSearchResult> = /*@__PURE__*/
-  messageDesc(file_query_v1_member, 26);
+  messageDesc(file_query_v1_member, 28);
 
 /**
  * @generated from message query.v1.MemberServiceAdminHistoryRequest
@@ -953,7 +968,7 @@ export type MemberServiceAdminHistoryRequest = Message<"query.v1.MemberServiceAd
  * Use `create(MemberServiceAdminHistoryRequestSchema)` to create a new message.
  */
 export const MemberServiceAdminHistoryRequestSchema: GenMessage<MemberServiceAdminHistoryRequest> = /*@__PURE__*/
-  messageDesc(file_query_v1_member, 27);
+  messageDesc(file_query_v1_member, 29);
 
 /**
  * Empty when the person has no member row.
@@ -972,7 +987,7 @@ export type MemberServiceAdminHistoryResponse = Message<"query.v1.MemberServiceA
  * Use `create(MemberServiceAdminHistoryResponseSchema)` to create a new message.
  */
 export const MemberServiceAdminHistoryResponseSchema: GenMessage<MemberServiceAdminHistoryResponse> = /*@__PURE__*/
-  messageDesc(file_query_v1_member, 28);
+  messageDesc(file_query_v1_member, 30);
 
 /**
  * @generated from message query.v1.MemberServiceAdminGrantRequest
@@ -1005,7 +1020,7 @@ export type MemberServiceAdminGrantRequest = Message<"query.v1.MemberServiceAdmi
  * Use `create(MemberServiceAdminGrantRequestSchema)` to create a new message.
  */
 export const MemberServiceAdminGrantRequestSchema: GenMessage<MemberServiceAdminGrantRequest> = /*@__PURE__*/
-  messageDesc(file_query_v1_member, 29);
+  messageDesc(file_query_v1_member, 31);
 
 /**
  * @generated from message query.v1.MemberServiceAdminGrantResponse
@@ -1027,7 +1042,7 @@ export type MemberServiceAdminGrantResponse = Message<"query.v1.MemberServiceAdm
  * Use `create(MemberServiceAdminGrantResponseSchema)` to create a new message.
  */
 export const MemberServiceAdminGrantResponseSchema: GenMessage<MemberServiceAdminGrantResponse> = /*@__PURE__*/
-  messageDesc(file_query_v1_member, 30);
+  messageDesc(file_query_v1_member, 32);
 
 /**
  * @generated from message query.v1.MemberServiceAdminRevokeRequest
@@ -1051,7 +1066,7 @@ export type MemberServiceAdminRevokeRequest = Message<"query.v1.MemberServiceAdm
  * Use `create(MemberServiceAdminRevokeRequestSchema)` to create a new message.
  */
 export const MemberServiceAdminRevokeRequestSchema: GenMessage<MemberServiceAdminRevokeRequest> = /*@__PURE__*/
-  messageDesc(file_query_v1_member, 31);
+  messageDesc(file_query_v1_member, 33);
 
 /**
  * @generated from message query.v1.MemberServiceAdminRevokeResponse
@@ -1068,14 +1083,14 @@ export type MemberServiceAdminRevokeResponse = Message<"query.v1.MemberServiceAd
  * Use `create(MemberServiceAdminRevokeResponseSchema)` to create a new message.
  */
 export const MemberServiceAdminRevokeResponseSchema: GenMessage<MemberServiceAdminRevokeResponse> = /*@__PURE__*/
-  messageDesc(file_query_v1_member, 32);
+  messageDesc(file_query_v1_member, 34);
 
 /**
  * MemberService is a person's club membership: their profile and pass, and what
- * staff can do to a membership without a payment.
+ * staff can do to a membership.
  *
  * A profile is not a membership. Registering writes a profile with no term, and
- * only a completed payment, or staff granting one, gives it a term.
+ * only joining, or staff granting one, gives it a term. Membership is free.
  *
  * A request's names, phone number and links are checked in the handler, with the
  * rules zod had. A text field a request may leave out is cleared by sending it
@@ -1105,6 +1120,20 @@ export const MemberService: GenService<{
     methodKind: "unary";
     input: typeof MemberServiceRegisterRequestSchema;
     output: typeof MemberServiceRegisterResponseSchema;
+  },
+  /**
+   * Join gives the caller a free year of membership, creating their member row
+   * when they have none. A renewal in the last 30 days starts where the running
+   * term ends. With more time left than that it changes nothing and returns the
+   * end date already held, so a double click cannot stack years. A membership
+   * staff ended is refused with permission_denied.
+   *
+   * @generated from rpc query.v1.MemberService.Join
+   */
+  join: {
+    methodKind: "unary";
+    input: typeof MemberServiceJoinRequestSchema;
+    output: typeof MemberServiceJoinResponseSchema;
   },
   /**
    * Update changes the profile fields it names (tRPC member.update).
@@ -1171,7 +1200,7 @@ export const MemberService: GenService<{
     output: typeof MemberServiceRotatePassResponseSchema;
   },
   /**
-   * CheckStatus is whether the caller's membership is paid and unexpired, and
+   * CheckStatus is whether the caller's membership is active and unexpired, and
    * when it runs out (tRPC member.checkStatus).
    *
    * @generated from rpc query.v1.MemberService.CheckStatus
@@ -1205,7 +1234,7 @@ export const MemberService: GenService<{
     output: typeof MemberServiceAdminHistoryResponseSchema;
   },
   /**
-   * AdminGrant adds months to a membership without a payment, or takes them off,
+   * AdminGrant adds months to a membership, or takes them off,
    * and records why (tRPC member.adminGrant).
    *
    * @generated from rpc query.v1.MemberService.AdminGrant

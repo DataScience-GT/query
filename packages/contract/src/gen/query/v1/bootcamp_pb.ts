@@ -36,6 +36,8 @@ export const BootcampServiceMyProgressRequestSchema: GenMessage<BootcampServiceM
  */
 export type BootcampServiceMyProgressResponse = Message<"query.v1.BootcampServiceMyProgressResponse"> & {
   /**
+   * The caller is an active member.
+   *
    * @generated from field: bool enrolled = 1;
    */
   enrolled: boolean;
@@ -720,8 +722,9 @@ export const BootcampServiceAttendanceStatsSchema: GenMessage<BootcampServiceAtt
  */
 export const BootcampService: GenService<{
   /**
-   * MyProgress is the caller's own weeks. Not being enrolled this term is
-   * enrolled = false, not an error (tRPC bootcamp.myProgress).
+   * MyProgress is the caller's own weeks. The bootcamp is open to every active
+   * member, and anyone else gets enrolled = false, not an error (tRPC
+   * bootcamp.myProgress).
    *
    * @generated from rpc query.v1.BootcampService.MyProgress
    */
@@ -731,8 +734,10 @@ export const BootcampService: GenService<{
     output: typeof BootcampServiceMyProgressResponseSchema;
   },
   /**
-   * Workshops is the published material of the caller's own cohort, which may
-   * not be the current one (tRPC bootcamp.workshops).
+   * Workshops is the published material of the newest term that has any, for an
+   * active member, and empty for anyone else. Fall material so stays up in
+   * January until the first spring workshop is published (tRPC
+   * bootcamp.workshops).
    *
    * @generated from rpc query.v1.BootcampService.Workshops
    */
@@ -796,7 +801,8 @@ export const BootcampService: GenService<{
     output: typeof BootcampServiceSetPublishedResponseSchema;
   },
   /**
-   * Attendance is everybody enrolled in a term against every session
+   * Attendance is everybody who took part in a term against every session: those
+   * who bought it when it was sold, and those who checked in to a session
    * (tRPC bootcamp.attendance).
    *
    * @generated from rpc query.v1.BootcampService.Attendance

@@ -69,7 +69,7 @@ message UserServiceGetPortalContextResponse {
 }
 
 message UserServiceMemberContext {
-  // Paid and unexpired. Club benefits gate on this.
+  // Active and unexpired. Club benefits gate on this.
   bool is_member = 1;
   bool is_active = 2;
   // Had a membership and it ran out.

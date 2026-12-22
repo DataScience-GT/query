@@ -61,11 +61,14 @@ const (
 
 // BootcampServiceClient is a client for the query.v1.BootcampService service.
 type BootcampServiceClient interface {
-	// MyProgress is the caller's own weeks. Not being enrolled this term is
-	// enrolled = false, not an error (tRPC bootcamp.myProgress).
+	// MyProgress is the caller's own weeks. The bootcamp is open to every active
+	// member, and anyone else gets enrolled = false, not an error (tRPC
+	// bootcamp.myProgress).
 	MyProgress(context.Context, *connect.Request[v1.BootcampServiceMyProgressRequest]) (*connect.Response[v1.BootcampServiceMyProgressResponse], error)
-	// Workshops is the published material of the caller's own cohort, which may
-	// not be the current one (tRPC bootcamp.workshops).
+	// Workshops is the published material of the newest term that has any, for an
+	// active member, and empty for anyone else. Fall material so stays up in
+	// January until the first spring workshop is published (tRPC
+	// bootcamp.workshops).
 	Workshops(context.Context, *connect.Request[v1.BootcampServiceWorkshopsRequest]) (*connect.Response[v1.BootcampServiceWorkshopsResponse], error)
 	// AdminWorkshops is every workshop of a term, drafts included
 	// (tRPC bootcamp.adminWorkshops).
@@ -81,7 +84,8 @@ type BootcampServiceClient interface {
 	UpsertSession(context.Context, *connect.Request[v1.BootcampServiceUpsertSessionRequest]) (*connect.Response[v1.BootcampServiceUpsertSessionResponse], error)
 	// SetPublished shows or hides a workshop's material (tRPC bootcamp.setPublished).
 	SetPublished(context.Context, *connect.Request[v1.BootcampServiceSetPublishedRequest]) (*connect.Response[v1.BootcampServiceSetPublishedResponse], error)
-	// Attendance is everybody enrolled in a term against every session
+	// Attendance is everybody who took part in a term against every session: those
+	// who bought it when it was sold, and those who checked in to a session
 	// (tRPC bootcamp.attendance).
 	Attendance(context.Context, *connect.Request[v1.BootcampServiceAttendanceRequest]) (*connect.Response[v1.BootcampServiceAttendanceResponse], error)
 }
@@ -206,11 +210,14 @@ func (c *bootcampServiceClient) Attendance(ctx context.Context, req *connect.Req
 
 // BootcampServiceHandler is an implementation of the query.v1.BootcampService service.
 type BootcampServiceHandler interface {
-	// MyProgress is the caller's own weeks. Not being enrolled this term is
-	// enrolled = false, not an error (tRPC bootcamp.myProgress).
+	// MyProgress is the caller's own weeks. The bootcamp is open to every active
+	// member, and anyone else gets enrolled = false, not an error (tRPC
+	// bootcamp.myProgress).
 	MyProgress(context.Context, *connect.Request[v1.BootcampServiceMyProgressRequest]) (*connect.Response[v1.BootcampServiceMyProgressResponse], error)
-	// Workshops is the published material of the caller's own cohort, which may
-	// not be the current one (tRPC bootcamp.workshops).
+	// Workshops is the published material of the newest term that has any, for an
+	// active member, and empty for anyone else. Fall material so stays up in
+	// January until the first spring workshop is published (tRPC
+	// bootcamp.workshops).
 	Workshops(context.Context, *connect.Request[v1.BootcampServiceWorkshopsRequest]) (*connect.Response[v1.BootcampServiceWorkshopsResponse], error)
 	// AdminWorkshops is every workshop of a term, drafts included
 	// (tRPC bootcamp.adminWorkshops).
@@ -226,7 +233,8 @@ type BootcampServiceHandler interface {
 	UpsertSession(context.Context, *connect.Request[v1.BootcampServiceUpsertSessionRequest]) (*connect.Response[v1.BootcampServiceUpsertSessionResponse], error)
 	// SetPublished shows or hides a workshop's material (tRPC bootcamp.setPublished).
 	SetPublished(context.Context, *connect.Request[v1.BootcampServiceSetPublishedRequest]) (*connect.Response[v1.BootcampServiceSetPublishedResponse], error)
-	// Attendance is everybody enrolled in a term against every session
+	// Attendance is everybody who took part in a term against every session: those
+	// who bought it when it was sold, and those who checked in to a session
 	// (tRPC bootcamp.attendance).
 	Attendance(context.Context, *connect.Request[v1.BootcampServiceAttendanceRequest]) (*connect.Response[v1.BootcampServiceAttendanceResponse], error)
 }

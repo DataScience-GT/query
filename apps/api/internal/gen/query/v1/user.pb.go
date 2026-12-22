@@ -317,7 +317,7 @@ func (x *UserServiceGetPortalContextResponse) GetMember() *UserServiceMemberCont
 
 type UserServiceMemberContext struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Paid and unexpired. Club benefits gate on this.
+	// Active and unexpired. Club benefits gate on this.
 	IsMember bool `protobuf:"varint,1,opt,name=is_member,json=isMember,proto3" json:"is_member,omitempty"`
 	IsActive bool `protobuf:"varint,2,opt,name=is_active,json=isActive,proto3" json:"is_active,omitempty"`
 	// Had a membership and it ran out.

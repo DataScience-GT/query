@@ -60,9 +60,10 @@ func (*BootcampServiceMyProgressRequest) Descriptor() ([]byte, []int) {
 }
 
 type BootcampServiceMyProgressResponse struct {
-	state    protoimpl.MessageState `protogen:"open.v1"`
-	Enrolled bool                   `protobuf:"varint,1,opt,name=enrolled,proto3" json:"enrolled,omitempty"`
-	Term     string                 `protobuf:"bytes,2,opt,name=term,proto3" json:"term,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The caller is an active member.
+	Enrolled bool   `protobuf:"varint,1,opt,name=enrolled,proto3" json:"enrolled,omitempty"`
+	Term     string `protobuf:"bytes,2,opt,name=term,proto3" json:"term,omitempty"`
 	// Empty when not enrolled.
 	Sessions []*BootcampServiceProgressSession `protobuf:"bytes,3,rep,name=sessions,proto3" json:"sessions,omitempty"`
 	// Sessions the caller made.
