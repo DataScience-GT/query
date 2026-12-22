@@ -15,6 +15,7 @@ Members looking for a club-language overview should start at [Club project](./cl
 | [Deployment](./operations/deployment.md) | Firebase App Hosting, the Go service on Cloud Run, Firebase Hosting, GCP secrets |
 | [CI/CD](./operations/ci-cd.md) | GitHub Actions, Dependabot, branch automation |
 | [Security](./operations/security.md) | Auth gates, rate limits, CSP, input scrubbing |
+| [Data retention](./operations/data-retention.md) | What is kept, for how long, and the daily cleanup |
 | [Testing](./operations/testing.md) | Vitest, Playwright, and what each suite protects |
 | [Glossary](./glossary.md) | Club vs hackathon vocabulary |
 
