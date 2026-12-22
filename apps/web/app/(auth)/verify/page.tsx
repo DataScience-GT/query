@@ -146,7 +146,11 @@ function VerifyContent() {
         body: JSON.stringify({ code: fullCode, email }),
       });
 
-      const data = await res.json();
+      const data: {
+        success?: boolean;
+        redirectUrl?: string;
+        error?: string;
+      } = await res.json();
 
       if (data.success) {
         // Redirect — session cookie is set by the API.

@@ -47,7 +47,7 @@ const unavailable = () =>
 function expiryOf(jwt: string): number {
   try {
     const payload = jwt.split(".")[1] ?? "";
-    const claims = JSON.parse(
+    const claims: { exp?: unknown } = JSON.parse(
       atob(payload.replace(/-/g, "+").replace(/_/g, "/")),
     );
     return typeof claims.exp === "number" ? claims.exp * 1000 : 0;

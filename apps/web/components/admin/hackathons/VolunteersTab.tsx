@@ -496,6 +496,9 @@ export function VolunteersTab({
                   const name =
                     app.user?.name || app.user?.email || "Unnamed volunteer";
                   const answers = app.answers && volunteerAnswers(app.answers);
+                  const status = VOLUNTEER_STATUSES.find(
+                    (s) => s === app.status,
+                  );
                   const offered = [
                     volunteerModeLabel(app.mode),
                     answers && isInPerson(answers)
@@ -539,9 +542,9 @@ export function VolunteersTab({
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:shrink-0">
                           <span className="flex items-center gap-4 sm:min-w-56">
                             <span
-                              className={`${statusClass(STATUS_TONE[app.status] ?? "neutral")} whitespace-nowrap`}
+                              className={`${statusClass(status ? STATUS_TONE[status] : "neutral")} whitespace-nowrap`}
                             >
-                              {STATUS_LABEL[app.status] ?? app.status}
+                              {status ? STATUS_LABEL[status] : app.status}
                             </span>
                             {app.status === "approved" && (
                               <span
