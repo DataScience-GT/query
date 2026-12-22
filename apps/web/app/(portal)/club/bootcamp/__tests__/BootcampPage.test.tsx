@@ -165,14 +165,13 @@ describe("BootcampPage before the bootcamp is added", () => {
     );
   });
 
-  it("says a term with every session behind it has ended", () => {
+  it("can still be added when every posted session is in the past", () => {
     state.posted = [
       { id: "s1", title: "Week 1", eventDate: new Date("2020-09-01") },
     ];
     render();
 
-    expect(host.textContent).toContain("The Fall 2026 bootcamp has ended");
-    expect(button("Add the bootcamp")).toBeUndefined();
+    expect(button("Add the bootcamp")).toBeDefined();
   });
 });
 
