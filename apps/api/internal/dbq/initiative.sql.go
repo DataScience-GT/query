@@ -119,7 +119,7 @@ func (q *Queries) InitiativeApplicationDecide(ctx context.Context, arg Initiativ
 }
 
 const initiativeApplicationFor = `-- name: InitiativeApplicationFor :one
-SELECT id, initiative_id, user_id, status, pitch, resume_file_name, resume_data, resume_uploaded_at, applied_at, decided_at, decided_by_id FROM initiative_application WHERE initiative_id = $1 AND user_id = $2
+SELECT id, initiative_id, user_id, status, pitch, resume_file_name, resume_data, resume_uploaded_at, applied_at, decided_at, decided_by_id, withdrawn_at FROM initiative_application WHERE initiative_id = $1 AND user_id = $2
 `
 
 type InitiativeApplicationForParams struct {
@@ -142,6 +142,7 @@ func (q *Queries) InitiativeApplicationFor(ctx context.Context, arg InitiativeAp
 		&i.AppliedAt,
 		&i.DecidedAt,
 		&i.DecidedByID,
+		&i.WithdrawnAt,
 	)
 	return i, err
 }
@@ -210,7 +211,7 @@ func (q *Queries) InitiativeApplicationReapply(ctx context.Context, arg Initiati
 
 const initiativeApplicationWithdraw = `-- name: InitiativeApplicationWithdraw :execrows
 UPDATE initiative_application
-SET status = 'withdrawn', decided_at = NULL, decided_by_id = NULL
+SET status = 'withdrawn', decided_at = NULL, decided_by_id = NULL, withdrawn_at = now()
 WHERE initiative_id = $1 AND user_id = $2 AND status <> 'withdrawn'
 `
 
@@ -219,7 +220,8 @@ type InitiativeApplicationWithdrawParams struct {
 	UserID       string
 }
 
-// A repeat call is a genuine no-op.
+// A repeat call is a genuine no-op. withdrawn_at is what the daily cleanup
+// counts a resume's year from.
 func (q *Queries) InitiativeApplicationWithdraw(ctx context.Context, arg InitiativeApplicationWithdrawParams) (int64, error) {
 	result, err := q.db.Exec(ctx, initiativeApplicationWithdraw, arg.InitiativeID, arg.UserID)
 	if err != nil {

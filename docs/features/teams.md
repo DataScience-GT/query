@@ -65,7 +65,7 @@ A leader moves an initiative freely among `draft`, `open` and `closed` with `Set
 
 `InitiativeService.RequestToJoin` (upload input, 2MB payload cap) takes a pitch of 1 to 1000 characters and an optional PDF resume.
 
-- The resume is a data URL, PDF only, up to 2MB, with the `%PDF-` signature checked. It is stored in `initiative_application.resume_data` and is never selected by the queue query. It is read only by `ApplicantResume`. Omitting a resume on a re-apply keeps the one on file. This is separate from the [resume book](../resume-book.md), which has its own storage.
+- The resume is a data URL, PDF only, up to 2MB, with the `%PDF-` signature checked. It is stored in `initiative_application.resume_data` and is never selected by the queue query. It is read only by `ApplicantResume`. Omitting a resume on a re-apply keeps the one on file. The daily cleanup clears it a year after the application is decided or withdrawn, or the project archived ([Data retention](../operations/data-retention.md)). This is separate from the [resume book](../resume-book.md), which has its own storage.
 - The initiative row is locked first. Applicants need an active membership, an `open` initiative, and must not already lead it.
 - The cap is checked at both apply time and decision time (`InitiativeAcceptedSeats` in `apps/api/db/queries/initiative.sql`). `max_members` counts accepted members only, not the leader, so a team of four is leader plus three. A new initiative defaults to 3 when none is given; `null` means uncapped.
 - Re-applying after `withdrawn` reuses the same row (unique on initiative and user) and clears the old decision.

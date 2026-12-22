@@ -6,7 +6,7 @@ import { forward } from "@/lib/rpc/forward";
  * has no scheduler, so Cloud Scheduler (set up separately,
  * docs/features/hackathons.md) posts here with the shared secret, and the work is
  * Go's: `POST /cron/application-reminders` checks the `CRON_SECRET` bearer, limits
- * an address to ten calls an hour and runs both jobs.
+ * an address to ten calls an hour and runs its three jobs.
  *
  * The bearer is the one header passed on. Without `CRON_SECRET` on the Go service
  * the answer is 404, as if the route did not exist, and a wrong or missing token is

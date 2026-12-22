@@ -303,6 +303,10 @@ func TestWithdrawIsANoOpTheSecondTime(t *testing.T) {
 	if r.status(t, id, "m") != "withdrawn" || decidedAt != nil || by != nil {
 		t.Errorf("withdrawn row keeps a decision: %v %v", decidedAt, by)
 	}
+	// The daily cleanup keeps a resume for a year from this.
+	if n := r.count(t, `SELECT count(*) FROM initiative_application WHERE withdrawn_at > now() - interval '1 minute'`); n != 1 {
+		t.Errorf("%d applications record when they were withdrawn", n)
+	}
 	// Nothing of another member's can be withdrawn.
 	r.users(t, "x")
 	res, err := r.as("x").Withdraw(t.Context(), connect.NewRequest(&queryv1.InitiativeServiceWithdrawRequest{InitiativeId: id}))
