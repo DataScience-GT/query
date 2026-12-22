@@ -42,15 +42,8 @@ describe("BOOTCAMP_CURRICULUM", () => {
 });
 
 describe("the workspace link", () => {
-  it("is null rather than an empty string", () => {
+  it("is null or an https link, never an empty string", () => {
     // Surfaces test for null; "" slips through as a dead button.
-    expect(
-      BOOTCAMP_WORKSPACE_URL === null || BOOTCAMP_WORKSPACE_URL.trim() !== "",
-    ).toBe(true);
-  });
-
-  it("points the workspace button at https once it is set", () => {
-    if (BOOTCAMP_WORKSPACE_URL === null) return;
-    expect(BOOTCAMP_WORKSPACE_URL).toMatch(/^https:\/\//);
+    expect(BOOTCAMP_WORKSPACE_URL ?? "https://").toMatch(/^https:\/\//);
   });
 });
