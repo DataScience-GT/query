@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { BootcampMaterialsTable } from "@/components/portal/BootcampMaterialsTable";
 import { PageHeader } from "@/components/portal/page/PageHeader";
@@ -33,7 +32,6 @@ import { PublicSiteService } from "@query/contract/gen/query/v1/public_site_pb";
 import { Alert } from "@query/ui/Alert";
 import {
   body,
-  btnDanger,
   btnPrimary,
   btnSecondary,
   fieldHint,
@@ -44,6 +42,7 @@ import {
   sectionTitle,
   textLink,
 } from "@query/ui/classes";
+import { confirmDialog } from "@query/ui/ConfirmDialog";
 import { EmptyState } from "@query/ui/EmptyState";
 import { Skeleton } from "@query/ui/Skeleton";
 
@@ -253,57 +252,33 @@ function NotEnrolled({
   );
 }
 
-// A stable identity, so it runs once as the confirm step appears and keeps
-// keyboard users there.
-const focusOnMount = (button: HTMLButtonElement | null) => button?.focus();
-
-/** Takes this term's bootcamp off, after a confirm step in place of the button. */
+/** Takes this term's bootcamp off, once confirmed. */
 function RemoveBootcamp({ term }: { term: string }) {
-  const [confirming, setConfirming] = useState(false);
   const invalidate = useInvalidateMembership();
   const remove = useMutation(BootcampService.method.setEnrolled, {
     onSuccess: invalidate,
   });
 
-  if (!confirming) {
-    return (
+  return (
+    <div>
       <button
         type="button"
-        onClick={() => setConfirming(true)}
+        disabled={remove.isPending}
+        onClick={async () => {
+          if (
+            !(await confirmDialog({
+              body: `Remove the ${termLabel(term)} bootcamp? Its materials are hidden and your attendance is kept. You can add it again while the term is running.`,
+              confirmLabel: "Yes, remove it",
+              tone: "danger",
+            }))
+          )
+            return;
+          remove.mutate({ enrolled: false });
+        }}
         className={panelAction}
       >
-        Remove bootcamp
+        {remove.isPending ? "Removing…" : "Remove bootcamp"}
       </button>
-    );
-  }
-
-  return (
-    <div className="w-full max-w-xl">
-      <p className={body}>
-        Remove the {termLabel(term)} bootcamp? Its materials are hidden and your
-        attendance is kept. You can add it again while the term is running.
-      </p>
-      <div className="mt-3 flex flex-wrap gap-3">
-        <button
-          type="button"
-          disabled={remove.isPending}
-          onClick={() => remove.mutate({ enrolled: false })}
-          className={`min-h-11 ${btnDanger}`}
-        >
-          {remove.isPending ? "Removing…" : "Yes, remove it"}
-        </button>
-        <button
-          type="button"
-          ref={focusOnMount}
-          onClick={() => {
-            setConfirming(false);
-            remove.reset();
-          }}
-          className={`min-h-11 ${btnSecondary}`}
-        >
-          Keep it
-        </button>
-      </div>
       {remove.error && (
         <Alert size={14} className="mt-3">
           {errorText(remove.error)}
@@ -335,6 +310,10 @@ export default function BootcampPortalPage() {
 
   const data = progress.data;
   const enrolled = !!data?.enrolled;
+  // Once every posted session is behind us it cannot be added back, so it is
+  // not offered for removal either.
+  const termOver =
+    !!data?.sessions.length && data.sessions.every((session) => session.past);
 
   return (
     <main className={page}>
@@ -401,7 +380,7 @@ export default function BootcampPortalPage() {
 
       <div className="mt-10 flex flex-wrap items-center justify-between gap-4">
         <WorkspaceLink />
-        {data && enrolled && <RemoveBootcamp term={data.term} />}
+        {data && enrolled && !termOver && <RemoveBootcamp term={data.term} />}
       </div>
     </main>
   );

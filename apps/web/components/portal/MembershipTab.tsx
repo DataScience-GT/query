@@ -90,6 +90,13 @@ export function MembershipTab() {
   const done = () => {
     setError(null);
     setSaved(true);
+    // The member pass shows the name.
+    queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: MemberService.method.myPass,
+        cardinality: undefined,
+      }),
+    });
     queryClient.invalidateQueries({
       queryKey: createConnectQueryKey({
         schema: MemberService.method.me,
@@ -136,6 +143,13 @@ export function MembershipTab() {
      * just cleared made the save report success and change nothing — the old
      * value came straight back on the next read. An empty string clears it.
      */
+    const firstName = form.firstName.trim();
+    const lastName = form.lastName.trim();
+    if (!firstName || !lastName) {
+      setError("First and last name are required.");
+      return;
+    }
+
     const payload = {
       school: form.school.trim(),
       major: form.major.trim(),
@@ -147,23 +161,23 @@ export function MembershipTab() {
     if (member) {
       update.mutate({
         ...payload,
+        // Only a changed name is sent: one taken from the account can hold
+        // characters the server refuses, which would block every other field.
+        firstName: firstName === member.firstName ? undefined : firstName,
+        lastName: lastName === member.lastName ? undefined : lastName,
         graduationYear: year ?? undefined,
         clearGraduationYear: year === null,
         skills: { items: skills },
         interests: { items: interests },
       });
     } else {
-      if (!form.firstName.trim() || !form.lastName.trim()) {
-        setError("First and last name are required to create your profile.");
-        return;
-      }
       create.mutate({
         ...payload,
         graduationYear: year ?? undefined,
         skills,
         interests,
-        firstName: form.firstName.trim(),
-        lastName: form.lastName.trim(),
+        firstName,
+        lastName,
       });
     }
   };
@@ -186,24 +200,22 @@ export function MembershipTab() {
       </div>
 
       <div className="space-y-6 border-t border-[var(--border-subtle)] pt-6">
-        {!member && (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <FormInput
-              label="First name"
-              id="member-first"
-              value={form.firstName}
-              onChange={(e) => setForm({ ...form, firstName: e.target.value })}
-              maxLength={100}
-            />
-            <FormInput
-              label="Last name"
-              id="member-last"
-              value={form.lastName}
-              onChange={(e) => setForm({ ...form, lastName: e.target.value })}
-              maxLength={100}
-            />
-          </div>
-        )}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <FormInput
+            label="First name"
+            id="member-first"
+            value={form.firstName}
+            onChange={(e) => setForm({ ...form, firstName: e.target.value })}
+            maxLength={100}
+          />
+          <FormInput
+            label="Last name"
+            id="member-last"
+            value={form.lastName}
+            onChange={(e) => setForm({ ...form, lastName: e.target.value })}
+            maxLength={100}
+          />
+        </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <FormInput

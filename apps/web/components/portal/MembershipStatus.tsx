@@ -68,30 +68,24 @@ export function MembershipStatus({ state }: { state: MembershipState }) {
 
   return (
     <div>
+      {/* One element in every state, so a join or renewal is announced. */}
+      <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className={status(tone)}>{text}</span>
+        {daysLeft && (
+          <span className={`${meta} text-[var(--warning)]`}>{daysLeft}</span>
+        )}
+      </p>
       {isMember ? (
-        <>
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className={status(tone)}>{text}</span>
-            {daysLeft && (
-              <span className={`${meta} text-[var(--warning)]`}>
-                {daysLeft}
-              </span>
-            )}
-          </p>
-          <p className={`${body} mt-1.5 max-w-xl`}>
-            You can renew for free in the last {DAYS_LEFT_NOTICE} days. The new
-            year starts when this one ends.
-          </p>
-        </>
-      ) : hasLapsed ? (
-        <>
-          <p className={status(tone)}>{text}</p>
+        <p className={`${body} mt-1.5 max-w-xl`}>
+          You can renew for free in the last {DAYS_LEFT_NOTICE} days. The new
+          year starts when this one ends.
+        </p>
+      ) : (
+        hasLapsed && (
           <p className={`${body} mt-1.5 max-w-xl`}>
             Renew to apply to club projects and subteams again.
           </p>
-        </>
-      ) : (
-        <p className={status(tone)}>{text}</p>
+        )
       )}
     </div>
   );
