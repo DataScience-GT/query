@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file query/v1/semester.proto.
  */
 export const file_query_v1_semester: GenFile = /*@__PURE__*/
-  fileDesc("ChdxdWVyeS92MS9zZW1lc3Rlci5wcm90bxIIcXVlcnkudjEiGwoZU2VtZXN0ZXJTZXJ2aWNlR2V0UmVxdWVzdCKBAQoaU2VtZXN0ZXJTZXJ2aWNlR2V0UmVzcG9uc2USMgoHY3VycmVudBgBIAEoCzIhLnF1ZXJ5LnYxLlNlbWVzdGVyU2VydmljZVNlbWVzdGVyEi8KBG5leHQYAiABKAsyIS5xdWVyeS52MS5TZW1lc3RlclNlcnZpY2VTZW1lc3RlciLEAQoXU2VtZXN0ZXJTZXJ2aWNlU2VtZXN0ZXISDAoEdGVybRgBIAEoCRItCglzdGFydHNfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhEKCXdvcmtzaG9wcxgDIAEoBRIbChN3b3Jrc2hvcHNfcHVibGlzaGVkGAQgASgFEhYKDnNlc3Npb25zX2RhdGVkGAUgASgFEhYKCWNvcHlfZnJvbRgGIAEoCUgAiAEBQgwKCl9jb3B5X2Zyb20iUwoiU2VtZXN0ZXJTZXJ2aWNlQ29weUJvb3RjYW1wUmVxdWVzdBItCgR0ZXJtGAEgASgJQh+6SBxyGjIYXlswLTldezR9LShzcHJpbmd8ZmFsbCkkIkgKI1NlbWVzdGVyU2VydmljZUNvcHlCb290Y2FtcFJlc3BvbnNlEg4KBmNvcGllZBgBIAEoBRIRCglmcm9tX3Rlcm0YAiABKAky7QEKD1NlbWVzdGVyU2VydmljZRJZCgNHZXQSIy5xdWVyeS52MS5TZW1lc3RlclNlcnZpY2VHZXRSZXF1ZXN0GiQucXVlcnkudjEuU2VtZXN0ZXJTZXJ2aWNlR2V0UmVzcG9uc2UiB5ACAYi1GAUSfwoMQ29weUJvb3RjYW1wEiwucXVlcnkudjEuU2VtZXN0ZXJTZXJ2aWNlQ29weUJvb3RjYW1wUmVxdWVzdBotLnF1ZXJ5LnYxLlNlbWVzdGVyU2VydmljZUNvcHlCb290Y2FtcFJlc3BvbnNlIhKItRgFkrUYCmJvb3RjYW1wOipCpgEKDGNvbS5xdWVyeS52MUINU2VtZXN0ZXJQcm90b1ABWkZnaXRodWIuY29tL0RhdGFTY2llbmNlLUdUL3F1ZXJ5L2FwcHMvYXBpL2ludGVybmFsL2dlbi9xdWVyeS92MTtxdWVyeXYxogIDUVhYqgIIUXVlcnkuVjHKAghRdWVyeVxWMeICFFF1ZXJ5XFYxXEdQQk1ldGFkYXRh6gIJUXVlcnk6OlYxYgZwcm90bzM", [file_buf_validate_validate, file_google_protobuf_timestamp, file_query_v1_options]);
+  fileDesc("ChdxdWVyeS92MS9zZW1lc3Rlci5wcm90bxIIcXVlcnkudjEiGwoZU2VtZXN0ZXJTZXJ2aWNlR2V0UmVxdWVzdCKBAQoaU2VtZXN0ZXJTZXJ2aWNlR2V0UmVzcG9uc2USMgoHY3VycmVudBgBIAEoCzIhLnF1ZXJ5LnYxLlNlbWVzdGVyU2VydmljZVNlbWVzdGVyEi8KBG5leHQYAiABKAsyIS5xdWVyeS52MS5TZW1lc3RlclNlcnZpY2VTZW1lc3RlciLvAQoXU2VtZXN0ZXJTZXJ2aWNlU2VtZXN0ZXISDAoEdGVybRgBIAEoCRItCglzdGFydHNfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhEKCXdvcmtzaG9wcxgDIAEoBRIbChN3b3Jrc2hvcHNfcHVibGlzaGVkGAQgASgFEhYKDnNlc3Npb25zX2RhdGVkGAUgASgFEhYKCWNvcHlfZnJvbRgGIAEoCUgAiAEBEhUKDW1hdGVyaWFsX3Rlcm0YByABKAkSEgoKcmVjb3JkaW5ncxgIIAEoBUIMCgpfY29weV9mcm9tIlMKIlNlbWVzdGVyU2VydmljZUNvcHlCb290Y2FtcFJlcXVlc3QSLQoEdGVybRgBIAEoCUIfukgcchoyGF5bMC05XXs0fS0oc3ByaW5nfGZhbGwpJCJICiNTZW1lc3RlclNlcnZpY2VDb3B5Qm9vdGNhbXBSZXNwb25zZRIOCgZjb3BpZWQYASABKAUSEQoJZnJvbV90ZXJtGAIgASgJMu0BCg9TZW1lc3RlclNlcnZpY2USWQoDR2V0EiMucXVlcnkudjEuU2VtZXN0ZXJTZXJ2aWNlR2V0UmVxdWVzdBokLnF1ZXJ5LnYxLlNlbWVzdGVyU2VydmljZUdldFJlc3BvbnNlIgeQAgGItRgFEn8KDENvcHlCb290Y2FtcBIsLnF1ZXJ5LnYxLlNlbWVzdGVyU2VydmljZUNvcHlCb290Y2FtcFJlcXVlc3QaLS5xdWVyeS52MS5TZW1lc3RlclNlcnZpY2VDb3B5Qm9vdGNhbXBSZXNwb25zZSISiLUYBZK1GApib290Y2FtcDoqQqYBCgxjb20ucXVlcnkudjFCDVNlbWVzdGVyUHJvdG9QAVpGZ2l0aHViLmNvbS9EYXRhU2NpZW5jZS1HVC9xdWVyeS9hcHBzL2FwaS9pbnRlcm5hbC9nZW4vcXVlcnkvdjE7cXVlcnl2MaICA1FYWKoCCFF1ZXJ5LlYxygIIUXVlcnlcVjHiAhRRdWVyeVxWMVxHUEJNZXRhZGF0YeoCCVF1ZXJ5OjpWMWIGcHJvdG8z", [file_buf_validate_validate, file_google_protobuf_timestamp, file_query_v1_options]);
 
 /**
  * @generated from message query.v1.SemesterServiceGetRequest
@@ -68,7 +68,8 @@ export type SemesterServiceSemester = Message<"query.v1.SemesterServiceSemester"
   startsAt?: Timestamp | undefined;
 
   /**
-   * Bootcamp weeks it has, published ones, and sessions with a date.
+   * Bootcamp weeks it has, published ones, and sessions with a date. A spring
+   * has the weeks of the fall before it, so these count that fall's.
    *
    * @generated from field: int32 workshops = 3;
    */
@@ -85,11 +86,26 @@ export type SemesterServiceSemester = Message<"query.v1.SemesterServiceSemester"
   sessionsDated: number;
 
   /**
-   * The semester CopyBootcamp would copy from, absent when there is none.
+   * The semester CopyBootcamp would copy from, absent when there is none
+   * and in spring, which copies nothing.
    *
    * @generated from field: optional string copy_from = 6;
    */
   copyFrom?: string | undefined;
+
+  /**
+   * The term whose weeks it uses: itself in fall, the fall before in spring.
+   *
+   * @generated from field: string material_term = 7;
+   */
+  materialTerm: string;
+
+  /**
+   * Published weeks with a recording.
+   *
+   * @generated from field: int32 recordings = 8;
+   */
+  recordings: number;
 };
 
 /**
@@ -104,7 +120,7 @@ export const SemesterServiceSemesterSchema: GenMessage<SemesterServiceSemester> 
  */
 export type SemesterServiceCopyBootcampRequest = Message<"query.v1.SemesterServiceCopyBootcampRequest"> & {
   /**
-   * The running or the next semester.
+   * The running or the next semester. Only a fall is copied into.
    *
    * @generated from field: string term = 1;
    */
