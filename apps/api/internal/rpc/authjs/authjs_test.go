@@ -696,13 +696,11 @@ func TestAnExpiredCodeIsUsedUpAndSignsNobodyIn(t *testing.T) {
 }
 
 // An OAuth sign-up kept its case; the code for the lowercased address finds it
-// instead of making a second account, and a paid payment is claimed.
-func TestAGuessedRightCodeFindsTheExistingUserAndClaimsTheirPayment(t *testing.T) {
+// instead of making a second account.
+func TestAGuessedRightCodeFindsTheExistingUser(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	r.exec(t, `INSERT INTO "user" (id, email, name) VALUES ('ada', 'Ada@Example.test', 'Ada Lovelace')`)
-	r.exec(t, `INSERT INTO stripe_payment (stripe_session_id, customer_email, customer_name, amount_total, payment_status)
-		VALUES ('s1', 'ada@example.test', 'Ada L', 2500, 'paid')`)
 	r.exec(t, `INSERT INTO "verificationToken" (identifier, token, expires) VALUES ('ada@example.test', 'custom:123456', now() + interval '1 minute')`)
 
 	res := r.verify(t, "ADA@example.test", "123456")
@@ -711,9 +709,6 @@ func TestAGuessedRightCodeFindsTheExistingUserAndClaimsTheirPayment(t *testing.T
 	}
 	if n := r.count(t, `SELECT count(*) FROM "user"`); n != 1 {
 		t.Errorf("%d users, want the one that exists", n)
-	}
-	if n := r.count(t, `SELECT count(*) FROM stripe_payment WHERE linked_user_id = 'ada'`); n != 1 {
-		t.Error("the payment was not claimed")
 	}
 }
 

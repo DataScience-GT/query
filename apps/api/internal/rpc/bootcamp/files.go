@@ -185,7 +185,7 @@ func downloadName(week int32, kind string) string {
 
 // canDownload says whether a caller may read a workshop's file. Staff can inspect
 // drafts and archives. Members only receive a published file from the cohort they
-// paid for: the workshop's own term, not the current one, so fall material stays
+// are in: the workshop's own term, not the current one, so fall material stays
 // reachable in January. Callers see only a 404.
 func canDownload(staff bool, memberTerm *string, w dbq.BootcampWorkshop, hasMetadata bool) bool {
 	if !hasMetadata {

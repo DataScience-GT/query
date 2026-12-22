@@ -16,9 +16,9 @@ import (
 
 // Member is a user's membership as the portal reads it.
 type Member struct {
-	// IsMember is true only while a year or semester is paid for and unexpired. It
-	// used to be true for any member row, so a lapsed member read as active, got
-	// into /club, and had the only payment button hidden behind the same flag.
+	// IsMember is true only while a membership term is running. It used to be true
+	// for any member row, so a lapsed member read as active, got into /club, and
+	// had the only way to renew hidden behind the same flag.
 	IsMember  bool
 	IsActive  bool
 	HasLapsed bool
@@ -112,7 +112,7 @@ func member(row dbq.PortalContextRowsRow, now time.Time) Member {
 		days := int32(math.Ceil(float64(expires.UnixMilli()-now.UnixMilli()) / dayMillis))
 		m.ExpiresAt, m.DaysRemaining = &expires, &days
 		m.IsActive = *row.MemberIsActive && expires.After(now)
-		// Paid once, ran out. A row switched off while its date is still future is a
+		// Held once, ran out. A row switched off while its date is still future is a
 		// staff action, not a lapse.
 		m.HasLapsed = !m.IsActive && !expires.After(now)
 	}
@@ -124,7 +124,7 @@ const currentHackathonKey = "hackathon:current-id"
 
 // ResolveHackathonID is inputID, or the current edition when none is named: the
 // one running, else the newest by start date. Every membership read and write
-// must agree on it, or a payment lands under one edition while the status lookup
+// must agree on it, or a write lands under one edition while the status lookup
 // asks about another. "" means there is none.
 //
 // The current edition is cached for a minute: it changes about twice a year and
@@ -142,9 +142,9 @@ func ResolveHackathonID(ctx context.Context, c *cache.Cache, q *dbq.Queries, inp
 
 // ClearMembershipCaches evicts everything that reports a user's membership. The
 // context matters most: the sidebar and dashboard gate on it, it lives five
-// minutes, and a payment that does not evict it leaves the member told to pay
-// again. A write whose method names its eviction in the contract is covered
-// there. This is for one that has no such method, such as the sign-in claim.
+// minutes, and a join that does not evict it leaves the member told to join
+// again. No method's eviction patterns name its key, so every write of a
+// membership calls this.
 func ClearMembershipCaches(c *cache.Cache, userID string) {
 	c.DeletePattern("member:me:" + userID + "*")
 	c.DeletePattern("member:status:" + userID + "*")

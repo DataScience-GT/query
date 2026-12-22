@@ -81,13 +81,6 @@ func TestExportClickhouseCopiesEveryTable(t *testing.T) {
 	if err := seed.Run(t.Context(), pool, seed.Options{Scale: 1, Now: time.Date(2026, 12, 6, 15, 0, 0, 0, time.UTC)}); err != nil {
 		t.Fatal(err)
 	}
-	// Metadata is free-form: a plan, a bootcamp flag and an add-on; values that are not
-	// text; text that is not JSON; and none, with the optional columns empty.
-	exec(t, pool, `INSERT INTO stripe_payment (stripe_session_id, customer_email, amount_total, currency, payment_status, linked_user_id, metadata, created_at, updated_at) VALUES
-		('cs_semester', 'a@example.test', 2500, 'eur', 'paid', 'seed-member-cont', '{"plan":"semester","bootcamp":"true","type":"bootcamp_addon"}', '2026-01-02T03:04:05.678Z', '2026-01-03T03:04:05.000Z'),
-		('cs_typed', 'b@example.test', 4000, 'usd', 'paid', NULL, '{"plan":3,"bootcamp":true}', '2026-02-02T00:00:00Z', '2026-02-02T00:00:00Z'),
-		('cs_text', 'c@example.test', 1, 'usd', 'paid', NULL, 'not json', '2026-02-02T00:00:00Z', '2026-02-02T00:00:00Z'),
-		('cs_bare', 'd@example.test', NULL, NULL, 'unpaid', NULL, NULL, '2026-02-02T00:00:00Z', '2026-02-02T00:00:00Z')`)
 	exec(t, pool, `INSERT INTO hackathon_event (hackathon_id, name, type, location, start_time, end_time)
 		SELECT id, 'Opening', 'ceremony', 'Klaus', now(), now() FROM hackathon`)
 	exec(t, pool, `INSERT INTO hackathon_event_attendee (event_id, participant_id, checked_in_at)
@@ -101,7 +94,7 @@ func TestExportClickhouseCopiesEveryTable(t *testing.T) {
 	if err := exportClickhouse(t.Context(), pool, ch, repoHackathonSQL, &out); err != nil {
 		t.Fatal(err)
 	}
-	if want := "Exported 4 payments, 4 membership events, 8 registrations, 2 projects, 1 scans, and 1 votes (20 rows).\n"; out.String() != want {
+	if want := "Exported 4 membership events, 8 registrations, 2 projects, 1 scans, and 1 votes (16 rows).\n"; out.String() != want {
 		t.Errorf("output %q, want %q", out.String(), want)
 	}
 
@@ -124,29 +117,12 @@ func TestExportClickhouseCopiesEveryTable(t *testing.T) {
 	}
 
 	tables, rows := insertsOf(posts)
-	if want := []string{"payments", "membership_events", "hackathon_registrations", "hackathon_projects", "hackathon_scans", "hackathon_votes"}; strings.Join(tables, " ") != strings.Join(want, " ") {
+	if want := []string{"membership_events", "hackathon_registrations", "hackathon_projects", "hackathon_scans", "hackathon_votes"}; strings.Join(tables, " ") != strings.Join(want, " ") {
 		t.Errorf("inserted into %v, want %v in that order", tables, want)
 	}
 	for _, p := range posts {
 		if strings.HasPrefix(p.query, "INSERT ") && p.contentType != "text/plain" {
 			t.Errorf("an insert has content type %q", p.contentType)
-		}
-	}
-
-	payments := map[string]map[string]any{} // by customer
-	for _, row := range rows["payments"] {
-		payments[row["customer_email"].(string)] = row
-	}
-	for email, want := range map[string]map[string]any{
-		"a@example.test": {"amount_cents": 2500.0, "currency": "eur", "payment_status": "paid", "plan": "semester", "bootcamp": 1.0, "addon_only": 1.0, "linked": 1.0, "created_at": "2026-01-02 03:04:05.678", "updated_at": "2026-01-03 03:04:05.000"},
-		"b@example.test": {"amount_cents": 4000.0, "currency": "usd", "plan": "annual", "bootcamp": 0.0, "addon_only": 0.0, "linked": 0.0},
-		"c@example.test": {"amount_cents": 1.0, "plan": "annual", "bootcamp": 0.0, "addon_only": 0.0},
-		"d@example.test": {"amount_cents": 0.0, "currency": "usd", "payment_status": "unpaid", "plan": "annual", "bootcamp": 0.0, "addon_only": 0.0, "linked": 0.0},
-	} {
-		for key, v := range want {
-			if payments[email][key] != v {
-				t.Errorf("payment of %s: %s = %v, want %v", email, key, payments[email][key], v)
-			}
 		}
 	}
 
@@ -198,7 +174,7 @@ func TestExportClickhouseSendsNoInsertForAnEmptyTable(t *testing.T) {
 	if err := exportClickhouse(t.Context(), pool, ch, repoHackathonSQL, &out); err != nil {
 		t.Fatal(err)
 	}
-	if want := "Exported 0 payments, 0 membership events, 0 registrations, 0 projects, 0 scans, and 0 votes (0 rows).\n"; out.String() != want {
+	if want := "Exported 0 membership events, 0 registrations, 0 projects, 0 scans, and 0 votes (0 rows).\n"; out.String() != want {
 		t.Errorf("output %q, want %q", out.String(), want)
 	}
 	if tables, _ := insertsOf(received()); len(tables) != 0 || len(received()) != 6 {
@@ -209,9 +185,11 @@ func TestExportClickhouseSendsNoInsertForAnEmptyTable(t *testing.T) {
 func TestExportClickhouseNamesWhatClickHouseRefused(t *testing.T) {
 	t.Parallel()
 	pool, _ := testdb.New(t)
-	exec(t, pool, `INSERT INTO stripe_payment (stripe_session_id, customer_email, payment_status) VALUES ('cs_1', 'a@example.test', 'paid')`)
-	ch, _ := fakeClickHouse(t, "payments")
-	if err := exportClickhouse(t.Context(), pool, ch, repoHackathonSQL, &bytes.Buffer{}); err == nil || err.Error() != "ClickHouse rejected the insert into payments: 500 boom\n" {
+	if err := seed.Run(t.Context(), pool, seed.Options{Scale: 1}); err != nil {
+		t.Fatal(err)
+	}
+	ch, _ := fakeClickHouse(t, "membership_events")
+	if err := exportClickhouse(t.Context(), pool, ch, repoHackathonSQL, &bytes.Buffer{}); err == nil || err.Error() != "ClickHouse rejected the insert into membership_events: 500 boom\n" {
 		t.Errorf("error %q, want the table, status and ClickHouse's text", err)
 	}
 	if err := exportClickhouse(t.Context(), pool, ch, "no-such-file.sql", &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "no-such-file.sql") {

@@ -160,7 +160,6 @@ func main() {
 		os.Exit(1)
 	}
 	mountMetrics(engine, pool, os.Getenv)
-	mountWebhooks(engine, pool, rpcCache, os.Getenv)
 	mountCron(engine, os.Getenv, newCronJobs(pool, os.Getenv))
 	mountBootcamp(engine, pool, os.Getenv)
 	mountForms(engine, pool, os.Getenv)

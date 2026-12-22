@@ -100,7 +100,7 @@ func nilIfEmpty(s string) *string {
 	return &s
 }
 
-// profile gives the user a club profile, paid through end.
+// profile gives the user a club profile, a member through end.
 func (r *rig) profile(t *testing.T, id, first, last string, year *int32, active bool, end *time.Time) {
 	t.Helper()
 	r.exec(t, `INSERT INTO member (user_id, first_name, last_name, school, major, graduation_year, is_active, membership_start_date, membership_end_date)
@@ -241,7 +241,7 @@ func TestMeIsKeptPerCaller(t *testing.T) {
 	}
 }
 
-// By default the book is the paid, unexpired members, who sort by last name with the
+// By default the book is the active, unexpired members, who sort by last name with the
 // people who have no profile last, and each row says who it is.
 func TestAdminListDefaultsToCurrentMembersByLastName(t *testing.T) {
 	t.Parallel()

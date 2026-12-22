@@ -3,8 +3,8 @@
 SELECT file_name, size_bytes, uploaded_at FROM member_resume WHERE user_id = $1;
 
 -- name: ResumeAdminList :many
--- One page of the resume book. A paid, unexpired membership is is_active with an
--- end date after now; pattern is a LIKE pattern, or NULL for no search.
+-- One page of the resume book. A current membership is is_active with an end
+-- date after now; pattern is a LIKE pattern, or NULL for no search.
 SELECT u.id AS user_id, u.name, u.email,
        m.first_name, m.last_name, m.school, m.major, m.graduation_year,
        m.is_active AS is_member_active, m.membership_end_date,

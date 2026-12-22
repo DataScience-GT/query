@@ -86,7 +86,7 @@ func (s *Service) AdminList(ctx context.Context, req *connect.Request[queryv1.Re
 			School: r.School, Major: r.Major, GraduationYear: r.GraduationYear,
 			IsMemberActive: r.IsMemberActive, MembershipEndDate: rpc.TSPtr(r.MembershipEndDate),
 			StorageKey: r.StorageKey, FileName: r.FileName, SizeBytes: r.SizeBytes, UploadedAt: rpc.TS(r.UploadedAt),
-			// Paid and unexpired, the same rule as member.checkStatus.
+			// Active and unexpired, the same rule as member.checkStatus.
 			IsCurrentMember: ptr.Deref(r.IsMemberActive) && r.MembershipEndDate != nil && jstime.Millis(*r.MembershipEndDate).After(at),
 			DisplayName:     displayName(r),
 		}

@@ -24,32 +24,6 @@ func newRegistry() *prometheus.Registry {
 }
 
 var (
-	// PaymentIntents counts intents minted, by what was being bought.
-	PaymentIntents = promauto.With(Registry).NewCounterVec(prometheus.CounterOpts{
-		Name: "dsgt_payment_intents_total",
-		Help: "Payment intents this app minted, by what was being bought.",
-	}, []string{"plan", "bootcamp", "addon_only"})
-
-	// MembershipGrants counts memberships granted, by the path that granted them.
-	MembershipGrants = promauto.With(Registry).NewCounterVec(prometheus.CounterOpts{
-		Name: "dsgt_membership_grants_total",
-		Help: "Memberships granted, by the path that granted them.",
-	}, []string{"source", "plan"})
-
-	// MembershipGrantFailures is the one that matters. Every grant path records
-	// the payment first and grants afterwards, so a failure here means money
-	// taken and nothing given: recoverable, but only if somebody knows to look.
-	MembershipGrantFailures = promauto.With(Registry).NewCounterVec(prometheus.CounterOpts{
-		Name: "dsgt_membership_grant_failures_total",
-		Help: "Grants that failed after the payment was already recorded.",
-	}, []string{"source"})
-
-	// PaymentsRecovered counts charges that reconcile found unrecorded.
-	PaymentsRecovered = promauto.With(Registry).NewCounter(prometheus.CounterOpts{
-		Name: "dsgt_payments_recovered_total",
-		Help: "Charges reconcile found that this app had never recorded.",
-	})
-
 	// StatusSampleWriteFailures counts status buckets that were not stored.
 	StatusSampleWriteFailures = promauto.With(Registry).NewCounter(prometheus.CounterOpts{
 		Name: "dsgt_status_sample_write_failures_total",

@@ -34,7 +34,7 @@ var roster = []clubProject{
 	},
 	{
 		slug: "dsgt-website", name: "DS@GT Website", status: "active", lead: "Aamogh Sawant",
-		summary:    "The site you are on, plus the member portal behind it: dues, events, check-in, and bootcamp.",
+		summary:    "The site you are on, plus the member portal behind it: membership, events, check-in, and bootcamp.",
 		tech:       []string{"TypeScript", "Next.js", "Go", "Connect", "Postgres"},
 		repo:       "https://github.com/DataScience-GT/query",
 		capacity:   "Capped at 6 members",

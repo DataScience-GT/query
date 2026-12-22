@@ -142,12 +142,12 @@ func TestSearchMatchesLiterallyAndCarriesTheMembership(t *testing.T) {
 	}
 }
 
-func TestSearchCountsOnlyAPaidUnexpiredTermAsCurrent(t *testing.T) {
+func TestSearchCountsOnlyAnActiveUnexpiredTermAsCurrent(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	r.staff(t, "staff", "admin")
-	r.users(t, "paid", "lapsed", "off", "open")
-	r.member(t, "paid", true, in(day))
+	r.users(t, "current", "lapsed", "off", "open")
+	r.member(t, "current", true, in(day))
 	r.member(t, "lapsed", true, in(-day))
 	r.member(t, "off", false, in(30*day))
 	r.member(t, "open", true, nil)
@@ -156,7 +156,7 @@ func TestSearchCountsOnlyAPaidUnexpiredTermAsCurrent(t *testing.T) {
 		t.Fatalf("%v, %v", got, err)
 	}
 	for _, g := range got {
-		if want := g.UserId == "paid"; g.IsCurrentMember != want {
+		if want := g.UserId == "current"; g.IsCurrentMember != want {
 			t.Errorf("%s: current = %v", g.UserId, g.IsCurrentMember)
 		}
 	}
@@ -214,9 +214,10 @@ func TestAdminHistoryIsOnePersonsLastHundredNewestFirst(t *testing.T) {
 	rejected(t, "empty", err)
 }
 
-// A cash payer at a table gets a membership from nothing: an active member named
-// after the account, the whole term from today, and a "joined" row that says why.
-func TestGrantCreatesAMembershipForSomebodyWhoNeverPaid(t *testing.T) {
+// Somebody signed up at a table gets a membership from nothing: an active member
+// named after the account, the whole term from today, and a "joined" row that says
+// why.
+func TestGrantCreatesAMembershipForSomebodyWhoNeverJoined(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	r.staff(t, "staff", "admin")
@@ -224,7 +225,7 @@ func TestGrantCreatesAMembershipForSomebodyWhoNeverPaid(t *testing.T) {
 	r.exec(t, `UPDATE "user" SET name = '  Ada   King Lovelace ' WHERE id = 'ada'`)
 
 	before := time.Now()
-	got, err := r.grant(t, "ada", 12, "  Paid $15 cash at the kickoff  ")
+	got, err := r.grant(t, "ada", 12, "  Signed up at the kickoff  ")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -244,13 +245,13 @@ func TestGrantCreatesAMembershipForSomebodyWhoNeverPaid(t *testing.T) {
 		t.Errorf("row = %+v", row)
 	}
 	h := r.historyRows(t, "ada")
-	if len(h) != 1 || h[0].action != "joined" || h[0].notes != "Admin: Paid $15 cash at the kickoff" || h[0].end == nil || !sameMillis(*h[0].end, *row.end) {
+	if len(h) != 1 || h[0].action != "joined" || h[0].notes != "Admin: Signed up at the kickoff" || h[0].end == nil || !sameMillis(*h[0].end, *row.end) {
 		t.Errorf("history = %+v", h)
 	}
 }
 
 // Extending measures from the end of the term that is left, not from today, or a
-// comp added mid-year would shorten somebody to twelve months from the button.
+// year added mid-term would shorten somebody to twelve months from the button.
 func TestGrantExtendsFromTheEndOfAnUnexpiredTerm(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
@@ -259,7 +260,7 @@ func TestGrantExtendsFromTheEndOfAnUnexpiredTerm(t *testing.T) {
 	end := in(100 * day)
 	r.member(t, "ada", true, end)
 
-	got, err := r.grant(t, "ada", 12, "Comped officer")
+	got, err := r.grant(t, "ada", 12, "Officer")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -298,7 +299,7 @@ func TestGrantRestartsALapsedTermFromToday(t *testing.T) {
 	}
 }
 
-// Negative months walk back a refund. The term can land in the past, and the row then
+// Negative months walk back a grant. The term can land in the past, and the row then
 // reads as lapsed instead of claiming to be active with an expired date.
 func TestGrantWalksAMistakeBackWithNegativeMonths(t *testing.T) {
 	t.Parallel()
@@ -308,7 +309,7 @@ func TestGrantWalksAMistakeBackWithNegativeMonths(t *testing.T) {
 	r.member(t, "ada", true, in(20*day))
 	r.member(t, "bob", true, in(400*day))
 
-	got, err := r.grant(t, "ada", -12, "Refunded: charged twice")
+	got, err := r.grant(t, "ada", -12, "Granted twice")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -394,14 +395,14 @@ func TestGrantWritesTheTermAndItsHistoryTogether(t *testing.T) {
 	r.member(t, "ada", true, end)
 	r.exec(t, `ALTER TABLE membership_history ADD CONSTRAINT no_history CHECK (false) NOT VALID`)
 
-	if _, err := r.grant(t, "ada", 12, "Comped"); err == nil {
+	if _, err := r.grant(t, "ada", 12, "Officer"); err == nil {
 		t.Fatal("the grant went through without its history")
 	}
 	if row := r.term(t, "ada"); row.end == nil || !row.end.Equal(*end) || row.kind != "new" {
 		t.Errorf("the term moved: %+v", row)
 	}
 	// The same for a first grant: no member row is left behind.
-	if _, err := r.grant(t, "bob", 12, "Comped"); err == nil {
+	if _, err := r.grant(t, "bob", 12, "Officer"); err == nil {
 		t.Fatal("the first grant went through without its history")
 	}
 	if n := r.count(t, `SELECT count(*) FROM member WHERE user_id = 'bob'`); n != 0 {
@@ -443,14 +444,14 @@ func TestTwoGrantsAtOnceBothCount(t *testing.T) {
 	}
 }
 
-// Handing out a paid membership for nothing is what somebody may later need to
+// Changing somebody's membership by hand is what somebody may later need to
 // account for: it is recorded as critical, with who, whom, and why.
 func TestGrantAndRevokeAreAudited(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	r.staff(t, "staff", "admin")
 	r.users(t, "ada")
-	if _, err := r.grant(t, "ada", 6, " Comped officer "); err != nil {
+	if _, err := r.grant(t, "ada", 6, " Officer term "); err != nil {
 		t.Fatal(err)
 	}
 	if err := r.revoke(t, "ada", " Left the club "); err != nil {
@@ -465,7 +466,7 @@ func TestGrantAndRevokeAreAudited(t *testing.T) {
 		return e
 	}
 	if e := read("member.adminGrant"); e.user != "staff" || e.resource != "ada" || e.severity != "critical" ||
-		!strings.Contains(e.metadata, `"months": 6`) || !strings.Contains(e.metadata, `"note": "Comped officer"`) {
+		!strings.Contains(e.metadata, `"months": 6`) || !strings.Contains(e.metadata, `"note": "Officer term"`) {
 		t.Errorf("grant audit = %+v", e)
 	}
 	if e := read("member.adminRevoke"); e.user != "staff" || e.resource != "ada" || e.severity != "critical" ||
@@ -572,13 +573,13 @@ func TestStaffChangesEvictWhatReportsTheMembership(t *testing.T) {
 	}
 }
 
-// A refund honoured on this page takes the paid bootcamp add-on with it: the term
-// alone gates every bootcamp read.
+// Ending a membership on this page takes its bootcamp with it: the term alone
+// gates every bootcamp read.
 func TestStaffReversalTakesTheBootcampAddOnAway(t *testing.T) {
 	t.Parallel()
 	for name, reverse := range map[string]func(r *rig, t *testing.T){
-		"revoke":                   func(r *rig, t *testing.T) { _ = r.revoke(t, "ada", "Refunded") },
-		"grant of negative months": func(r *rig, t *testing.T) { _, _ = r.grant(t, "ada", -24, "Refunded") },
+		"revoke":                   func(r *rig, t *testing.T) { _ = r.revoke(t, "ada", "Ended") },
+		"grant of negative months": func(r *rig, t *testing.T) { _, _ = r.grant(t, "ada", -24, "Ended") },
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

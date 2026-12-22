@@ -15,8 +15,6 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/jstext"
-	"github.com/DataScience-GT/query/apps/api/internal/membership"
-	"github.com/DataScience-GT/query/apps/api/internal/portalctx"
 	"github.com/DataScience-GT/query/apps/api/internal/ratelimit"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 )
@@ -176,7 +174,6 @@ func (s *Service) VerifyCode(ctx context.Context, req *connect.Request[queryv1.A
 	submitted := []byte("custom:" + req.Msg.Code)
 	now := s.now()
 	res := &queryv1.AuthServiceVerifyCodeResponse{}
-	var user dbq.User
 
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := dbq.New(tx)
@@ -234,7 +231,7 @@ func (s *Service) VerifyCode(ctx context.Context, req *connect.Request[queryv1.A
 		}
 
 		// Case-insensitive: OAuth sign-ups keep the case the provider sent.
-		user, err = q.AuthUserByEmail(ctx, identifier)
+		user, err := q.AuthUserByEmail(ctx, identifier)
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
 			user, err = q.AuthCreateVerifiedUser(ctx, identifier)
@@ -265,15 +262,6 @@ func (s *Service) VerifyCode(ctx context.Context, req *connect.Request[queryv1.A
 	})
 	if err != nil {
 		return nil, err
-	}
-
-	// A paid payment for this address is claimed now, as on any sign-in. Apart
-	// from the transaction, so a failure here can never undo the sign-in.
-	if res.Status == queryv1.AuthVerifyStatus_AUTH_VERIFY_STATUS_OK {
-		out, err := membership.LinkPaidPaymentByVerifiedEmail(ctx, s.pool, user.ID, identifier, user.Name, now)
-		if err == nil && out.Linked {
-			portalctx.ClearMembershipCaches(rpc.CacheFrom(ctx), user.ID)
-		}
 	}
 	return connect.NewResponse(res), nil
 }

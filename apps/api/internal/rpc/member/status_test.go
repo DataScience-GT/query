@@ -21,25 +21,25 @@ func (r *rig) status(t *testing.T, id string) *queryv1.MemberServiceCheckStatusR
 	return res.Msg
 }
 
-// Paid and unexpired is a member, and nothing else is: not a profile with no
-// payment, not a row whose year ran out, and not one switched off.
+// Active and unexpired is a member, and nothing else is: not a profile that never
+// joined, not a row whose year ran out, and not one switched off.
 func TestCheckStatusIsPaidAndUnexpired(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
-	r.users(t, "none", "paid", "lapsed", "revoked", "profile")
-	r.member(t, "paid", true, in(30*day))
+	r.users(t, "none", "current", "lapsed", "revoked", "profile")
+	r.member(t, "current", true, in(30*day))
 	r.member(t, "lapsed", true, in(-2*day))
 	r.member(t, "revoked", false, in(30*day))
 	r.member(t, "profile", false, nil)
-	r.exec(t, `UPDATE member SET renewal_count = 2, member_type = 'continuous' WHERE user_id = 'paid'`)
+	r.exec(t, `UPDATE member SET renewal_count = 2, member_type = 'continuous' WHERE user_id = 'current'`)
 
 	if got := r.status(t, "none"); got.IsMember || got.IsActive || got.HasLapsed || got.ExpiresAt != nil || got.DaysRemaining != nil || got.MemberType != nil || got.RenewalCount != 0 {
 		t.Errorf("no profile: %v", got)
 	}
 
-	got := r.status(t, "paid")
+	got := r.status(t, "current")
 	if !got.IsMember || !got.IsActive || got.HasLapsed || got.GetDaysRemaining() != 30 || got.GetMemberType() != "continuous" || got.RenewalCount != 2 {
-		t.Errorf("paid: %v", got)
+		t.Errorf("current: %v", got)
 	}
 	if want := time.Now().Add(30 * day); got.ExpiresAt.AsTime().Sub(want).Abs() > time.Minute {
 		t.Errorf("expires at %v, want about %v", got.ExpiresAt.AsTime(), want)

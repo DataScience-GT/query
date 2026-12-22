@@ -2,11 +2,8 @@ package metrics
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 	"log/slog"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -21,18 +18,10 @@ import (
 // decides when a query may run, and its cache is what keeps a scrape loop off the
 // database. Nothing here writes to Postgres, which is a 0.5 GB Neon instance.
 var (
-	membersActive = gauge("dsgt_members_active", "Members whose paid term has not run out.")
+	membersActive = gauge("dsgt_members_active", "Members whose term has not run out.")
 	membersLapsed = gauge("dsgt_members_lapsed", "Member rows whose term has run out.")
 	// bootcampEnrolled is labelled by term, so it is a vec of one.
 	bootcampEnrolled = gaugeVec("dsgt_bootcamp_enrolled", "Members enrolled in the bootcamp for a given term.", "term")
-	// paymentsByPlan answers "was the $15 plan worth adding". It is read from what
-	// was charged, not the member row: the plan is not a column, it rides on the
-	// payment.
-	paymentsByPlan = gaugeVec("dsgt_payments_by_plan", "Paid payments, by the plan their metadata says was bought.", "plan")
-	// paymentsUnlinked is paid and attached to nobody. It is not zero and is not
-	// meant to be: most are people who paid through Stripe and have not signed
-	// in since. A climb faster than sign-ins clear it is a bug in the link paths.
-	paymentsUnlinked = gauge("dsgt_payments_unlinked", "Payments marked paid that no account has claimed.")
 	resumesStored    = gauge("dsgt_resumes_stored", "Resumes on file.")
 	// resumeBytesStored is read from the metadata rows, not from the bucket: this
 	// is what the club is paying Cloud Storage to hold, and it only ever grows.
@@ -233,27 +222,6 @@ func (r *Refresher) run(ctx context.Context, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	unlinked, err := r.q.PaymentsUnlinked(ctx)
-	if err != nil {
-		return err
-	}
-	metadata, err := r.q.PaidPaymentMetadata(ctx)
-	if err != nil {
-		return err
-	}
-	// The plan lives in the payment metadata string. Rows that are not JSON are
-	// skipped, and a missing plan is the only product that existed then, a year.
-	// One unparseable object still fails the refresh.
-	plans := map[string]int{}
-	for _, m := range metadata {
-		plan, err := planFromMetadata(m)
-		if err != nil {
-			return err
-		}
-		if plan != "" {
-			plans[plan]++
-		}
-	}
 	resumes, err := r.q.ResumeTotals(ctx)
 	if err != nil {
 		return err
@@ -266,11 +234,6 @@ func (r *Refresher) run(ctx context.Context, now time.Time) error {
 	membersActive.Set(float64(active))
 	membersLapsed.Set(float64(lapsed))
 	bootcampEnrolled.WithLabelValues(term).Set(float64(bootcamp))
-	paymentsUnlinked.Set(float64(unlinked))
-	paymentsByPlan.Reset()
-	for plan, total := range plans {
-		paymentsByPlan.WithLabelValues(plan).Set(float64(total))
-	}
 	resumesStored.Set(float64(resumes.Files))
 	resumeBytesStored.Set(float64(resumes.Bytes))
 
@@ -297,26 +260,6 @@ func boolFloat(b bool) float64 {
 		return 1
 	}
 	return 0
-}
-
-// planFromMetadata is the plan a payment's metadata names. No metadata is a
-// year, and so is metadata with no plan. Metadata that is not a JSON object is
-// "", which the caller leaves out.
-func planFromMetadata(metadata *string) (string, error) {
-	if metadata == nil {
-		return "annual", nil
-	}
-	if !strings.HasPrefix(*metadata, "{") {
-		return "", nil
-	}
-	var parsed struct{ Plan any }
-	if err := json.Unmarshal([]byte(*metadata), &parsed); err != nil {
-		return "", fmt.Errorf("payment metadata: %w", err)
-	}
-	if plan, ok := parsed.Plan.(string); ok && plan != "" {
-		return plan, nil
-	}
-	return "annual", nil
 }
 
 // currentTerm is the label of the term it is now in Eastern time, like the

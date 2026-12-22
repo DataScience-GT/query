@@ -161,7 +161,7 @@ func TestRefreshWithNoLiveEditionIsEmptyNotAnError(t *testing.T) {
 	}
 }
 
-func TestRefreshSetsTheMembershipAndPaymentGauges(t *testing.T) {
+func TestRefreshSetsTheMembershipGauges(t *testing.T) {
 	pool, _ := testdb.New(t)
 	year := time.Now().In(jstime.Eastern).Year()
 	// Two with a running term, one lapsed, one with no end date (counted by
@@ -176,28 +176,12 @@ func TestRefreshSetsTheMembershipAndPaymentGauges(t *testing.T) {
 		exec(t, pool, `INSERT INTO "user" (id, email) VALUES ($1, $2)`, id, id+"@example.com")
 		exec(t, pool, `INSERT INTO member (user_id, first_name, last_name, membership_start_date, membership_end_date, bootcamp_term) VALUES ($1, 'f', 'l', now(), `+m.end+`, $2)`, id, itoa(year)+m.term)
 	}
-	// Plan rides on the payment's metadata: none is a year, so is JSON with no
-	// plan; text that is not JSON is left out; a pending or linked payment is not
-	// unlinked.
-	for i, p := range []struct{ status, linked, metadata string }{
-		{"paid", "NULL", "NULL"},
-		{"paid", "NULL", `'{"plan":"semester"}'`},
-		{"paid", "NULL", `'{}'`},
-		{"paid", "'a'", `'{"plan":"semester"}'`},
-		{"paid", "NULL", `'not json'`},
-		{"pending", "NULL", `'{"plan":"semester"}'`},
-	} {
-		exec(t, pool, `INSERT INTO stripe_payment (stripe_session_id, customer_email, payment_status, linked_user_id, metadata) VALUES ($1, 'c@example.com', $2, `+p.linked+`, `+p.metadata+`)`, itoa(i), p.status)
-	}
 	exec(t, pool, `INSERT INTO member_resume (user_id, storage_key, file_name, size_bytes) VALUES ('a', 'k1', 'a.pdf', 100), ('b', 'k2', 'b.pdf', 50)`)
 
 	metrics.NewRefresher(pool).Refresh(t.Context())
 
 	wantGauge(t, "dsgt_members_active", nil, 2)
 	wantGauge(t, "dsgt_members_lapsed", nil, 1)
-	wantGauge(t, "dsgt_payments_unlinked", nil, 4)
-	wantGauge(t, "dsgt_payments_by_plan", map[string]string{"plan": "annual"}, 2)
-	wantGauge(t, "dsgt_payments_by_plan", map[string]string{"plan": "semester"}, 2)
 	wantGauge(t, "dsgt_resumes_stored", nil, 2)
 	wantGauge(t, "dsgt_resume_bytes_stored", nil, 150)
 	// The term is read in Eastern time: whichever is current, it is the only series.
@@ -212,7 +196,7 @@ func TestRefreshSetsTheMembershipAndPaymentGauges(t *testing.T) {
 }
 
 // Stale gauges beat a 500 on the scrape endpoint: a failed refresh leaves the
-// previous values and counts the failure. One unparseable object fails it.
+// previous values and counts the failure.
 func TestAFailedRefreshKeepsTheLastValuesAndCountsTheFailure(t *testing.T) {
 	pool, _ := testdb.New(t)
 	exec(t, pool, `INSERT INTO "user" (id, email) VALUES ('a', 'a@example.com')`)
@@ -225,7 +209,7 @@ func TestAFailedRefreshKeepsTheLastValuesAndCountsTheFailure(t *testing.T) {
 	}
 	before := failures()
 
-	exec(t, pool, `INSERT INTO stripe_payment (stripe_session_id, customer_email, payment_status, metadata) VALUES ('bad', 'c@example.com', 'paid', '{oops')`)
+	exec(t, pool, `ALTER TABLE member_resume RENAME TO member_resume_gone`)
 	exec(t, pool, `UPDATE member SET membership_end_date = now() - interval '1 day'`)
 	metrics.NewRefresher(pool).Refresh(t.Context())
 

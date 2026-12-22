@@ -239,7 +239,7 @@ func TestListShowsOpenInitiativesWithTheCallersStanding(t *testing.T) {
 	archived := r.initiative(t, "lead", "open", 0)
 	r.exec(t, `UPDATE initiative SET archived_at = now() WHERE id = $1`, archived)
 
-	// Any signed-in user may look, paid or not.
+	// Any signed-in user may look, member or not.
 	res, err := r.as("m").List(t.Context(), connect.NewRequest(&queryv1.InitiativeServiceListRequest{}))
 	if err != nil {
 		t.Fatal(err)

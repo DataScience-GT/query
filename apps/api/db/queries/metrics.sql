@@ -7,13 +7,6 @@ SELECT count(*) FROM member WHERE membership_end_date IS NOT NULL AND membership
 -- name: BootcampEnrolled :one
 SELECT count(*) FROM member WHERE bootcamp_term = $1;
 
--- name: PaymentsUnlinked :one
-SELECT count(*) FROM stripe_payment WHERE payment_status = 'paid' AND linked_user_id IS NULL;
-
--- name: PaidPaymentMetadata :many
--- The plan rides on the payment's metadata text, which Go reads.
-SELECT metadata FROM stripe_payment WHERE payment_status = 'paid';
-
 -- name: ResumeTotals :one
 SELECT count(*)::bigint AS files, coalesce(sum(size_bytes), 0)::bigint AS bytes FROM member_resume;
 

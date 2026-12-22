@@ -184,31 +184,6 @@ func (q *Queries) MembersLapsed(ctx context.Context, now *time.Time) (int64, err
 	return count, err
 }
 
-const paidPaymentMetadata = `-- name: PaidPaymentMetadata :many
-SELECT metadata FROM stripe_payment WHERE payment_status = 'paid'
-`
-
-// The plan rides on the payment's metadata text, which Go reads.
-func (q *Queries) PaidPaymentMetadata(ctx context.Context) ([]*string, error) {
-	rows, err := q.db.Query(ctx, paidPaymentMetadata)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []*string
-	for rows.Next() {
-		var metadata *string
-		if err := rows.Scan(&metadata); err != nil {
-			return nil, err
-		}
-		items = append(items, metadata)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const participantsByStatus = `-- name: ParticipantsByStatus :many
 SELECT hackathon_id, registration_status, count(*) AS total
 FROM hackathon_participant
@@ -240,17 +215,6 @@ func (q *Queries) ParticipantsByStatus(ctx context.Context, hackathonIds []strin
 		return nil, err
 	}
 	return items, nil
-}
-
-const paymentsUnlinked = `-- name: PaymentsUnlinked :one
-SELECT count(*) FROM stripe_payment WHERE payment_status = 'paid' AND linked_user_id IS NULL
-`
-
-func (q *Queries) PaymentsUnlinked(ctx context.Context) (int64, error) {
-	row := q.db.QueryRow(ctx, paymentsUnlinked)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
 }
 
 const resumeTotals = `-- name: ResumeTotals :one

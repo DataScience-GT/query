@@ -16,7 +16,6 @@ import (
 // usage as an error when it is called wrong.
 var commands = map[string]func(ctx context.Context, args []string, out io.Writer) error{
 	"export-clickhouse": exportClickhouseCommand,
-	"link-payments":     linkPaymentsCommand,
 	"migrate":           migrateCommand,
 	"seed":              seedCommand,
 	"session":           sessionCommand,

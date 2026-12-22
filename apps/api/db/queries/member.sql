@@ -3,7 +3,7 @@
 SELECT * FROM member WHERE user_id = $1;
 
 -- name: MemberProfileInsert :one
--- A profile, not a membership: no term, and not active. Only a payment, or staff
+-- A profile, not a membership: no term, and not active. Only joining, or staff
 -- granting one, gives it a term.
 INSERT INTO member (
   user_id, member_type, first_name, last_name, phone_number, school, major, graduation_year,
@@ -81,8 +81,8 @@ SET is_active = sqlc.arg('is_active'), membership_end_date = sqlc.arg('membershi
 WHERE id = sqlc.arg('id');
 
 -- name: MemberAdminEnd :exec
--- Ends a membership at the given instant and keeps the row. The bootcamp add-on
--- went with the payment, so it goes too.
+-- Ends a membership at the given instant and keeps the row. The bootcamp goes
+-- with it.
 UPDATE member SET is_active = false, bootcamp_term = NULL, bootcamp_member = false, membership_end_date = sqlc.arg('at')::pg_catalog.timestamptz, updated_at = sqlc.arg('at')::pg_catalog.timestamptz WHERE id = sqlc.arg('id');
 
 -- name: MemberAdminHistoryInsert :exec

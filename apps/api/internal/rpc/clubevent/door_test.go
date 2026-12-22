@@ -101,12 +101,12 @@ func TestCheckInRefusesAHackathonPassBeforeAnyRead(t *testing.T) {
 	}
 }
 
-// Sold by the semester while a membership runs a year, so the door asks which
-// term was bought, not merely whether one ever was.
+// Added by the semester while a membership runs a year, so the door asks which
+// term was added, not merely whether one ever was.
 func TestBootcampSessionDoor(t *testing.T) {
 	t.Parallel()
 	thisTerm := membership.CurrentTerm(time.Now())
-	const message = "This session is for bootcamp members this semester"
+	const message = "This session is for members in this semester's bootcamp. Add it for free on the Bootcamp page."
 	for _, tc := range []struct {
 		name        string
 		memberTerm  *string // nil: no member row at all
@@ -116,7 +116,7 @@ func TestBootcampSessionDoor(t *testing.T) {
 		wantMessage string
 	}{
 		{name: "turns away a member whose bootcamp was last semester", hasMember: true, memberTerm: new("1999-fall"), wantCode: connect.CodePermissionDenied, wantMessage: message},
-		{name: "turns away a member who never bought the bootcamp", hasMember: true, wantCode: connect.CodePermissionDenied, wantMessage: message},
+		{name: "turns away a member who never added the bootcamp", hasMember: true, wantCode: connect.CodePermissionDenied, wantMessage: message},
 		{name: "turns away a non-member", wantCode: connect.CodePermissionDenied, wantMessage: message},
 		{name: "admits a member enrolled for this term", hasMember: true, memberTerm: &thisTerm},
 		// The session's own term decides, not the day it falls on.
