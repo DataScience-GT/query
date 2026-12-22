@@ -13,7 +13,6 @@
     "disableSourceOfProjectReferenceRedirect": true,
     "tsBuildInfoFile": "${configDir}/.cache/tsbuildinfo.json",
     "strict": true,
-    "noImplicitAny": false,
     "noUncheckedIndexedAccess": false,
     "checkJs": false,
     "module": "Preserve",

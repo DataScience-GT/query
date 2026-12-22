@@ -17,6 +17,7 @@
  *   CLICKUP_TOKEN     personal API token (Settings → Apps in ClickUp)
  *   CLICKUP_LIST_ID   the list tasks land in (the number in the list URL)
  */
+import { text } from "node:stream/consumers";
 
 /** The slice of an Alertmanager webhook alert this script reads. */
 interface AlertmanagerAlert {
@@ -56,11 +57,7 @@ const useStdin = args[0] === "--stdin";
 
 /** Reads an Alertmanager webhook payload and turns each alert into a task. */
 async function tasksFromStdin(): Promise<ClickUpTask[]> {
-  const chunks: Buffer[] = [];
-  for await (const chunk of process.stdin) chunks.push(chunk);
-  const payload = JSON.parse(
-    Buffer.concat(chunks).toString("utf8"),
-  ) as AlertmanagerPayload;
+  const payload = JSON.parse(await text(process.stdin)) as AlertmanagerPayload;
 
   const alerts = Array.isArray(payload.alerts) ? payload.alerts : [payload];
   return alerts.map((alert) => ({
