@@ -233,6 +233,8 @@ export async function forward(
       headers: out,
     });
   } catch (error) {
+    // The visitor left before the answer came: nobody to tell, nothing broken.
+    if (req.signal.aborted) return unavailable();
     // Only the name of the failure is logged: the message can hold the address.
     console.error(
       JSON.stringify({

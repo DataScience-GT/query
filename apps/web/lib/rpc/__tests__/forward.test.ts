@@ -473,6 +473,18 @@ describe("forward", () => {
     });
   });
 
+  it("logs nothing when the visitor leaves before Go answers", async () => {
+    const visitor = new AbortController();
+    answer = () => {
+      visitor.abort();
+      return Promise.reject(new DOMException("aborted", "AbortError"));
+    };
+    const res = await forward(request({ signal: visitor.signal }), "/x");
+
+    expect(res.status).toBe(503);
+    expect(logged).toEqual([]);
+  });
+
   it("answers 504 when Go takes too long", async () => {
     answer = () =>
       Promise.reject(new DOMException("timed out", "TimeoutError"));
