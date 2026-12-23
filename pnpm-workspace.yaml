@@ -39,7 +39,6 @@ catalog:
 
 overrides:
   postcss: ^8.5.23
-  esbuild: ^0.25.12
   ws: ^8.20.1
   "@auth/core": ^0.41.3
   "@grpc/grpc-js": ^1.14.4
@@ -67,4 +66,3 @@ publicHoistPattern:
 allowBuilds:
   "@bufbuild/buf": false
   "@parcel/watcher": false
-  esbuild: false
