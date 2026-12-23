@@ -27,10 +27,10 @@
     "@types/react-dom": "catalog:",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
-    "playwright": "1.64.1",
+    "playwright": "1.66.1",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
-    "vite": "catalog:astro",
+    "vite": "catalog:",
     "vitest": "catalog:"
   }
 }
