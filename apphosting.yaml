@@ -111,7 +111,7 @@ env:
   - variable: EMAIL_SERVER_PASSWORD
     secret: projects/672446353769/secrets/EMAIL_SERVER_PASSWORD
   - variable: EMAIL_FROM
-    value: datascience.gt@gmail.com
+    value: Data Science at Georgia Tech <datascience.gt@gmail.com>
   # Proxies between the client and this process that append to
   # X-Forwarded-For. Set explicitly rather than left to the code default so
   # the value is reviewable here. App Hosting has 2: Google's front end and
