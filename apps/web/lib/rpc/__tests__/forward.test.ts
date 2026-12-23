@@ -473,6 +473,29 @@ describe("forward", () => {
     });
   });
 
+  it("logs nothing when the visitor leaves before Go answers", async () => {
+    const visitor = new AbortController();
+    answer = () => {
+      visitor.abort();
+      return Promise.reject(visitor.signal.reason);
+    };
+    const res = await forward(request({ signal: visitor.signal }), "/x");
+
+    expect(res.status).toBe(503);
+    expect(logged).toEqual([]);
+  });
+
+  it("still logs a failure of ours when the visitor has left too", async () => {
+    const visitor = new AbortController();
+    answer = () => {
+      visitor.abort();
+      return Promise.reject(new TypeError("fetch failed"));
+    };
+    await forward(request({ signal: visitor.signal }), "/x");
+
+    expect(logged).toHaveLength(1);
+  });
+
   it("answers 504 when Go takes too long", async () => {
     answer = () =>
       Promise.reject(new DOMException("timed out", "TimeoutError"));
