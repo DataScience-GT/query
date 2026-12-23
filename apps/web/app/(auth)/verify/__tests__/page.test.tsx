@@ -39,6 +39,45 @@ describe("verify page", () => {
     expect(document.activeElement).toBe(boxes[0]);
   });
 
+  describe("the Paste code button", () => {
+    const paste = async (readText: () => Promise<string>) => {
+      const fetched = vi.fn().mockResolvedValue({ json: async () => ({ error: "no" }) });
+      vi.stubGlobal("fetch", fetched);
+      vi.stubGlobal("navigator", { clipboard: { readText } });
+      await act(async () => root.render(React.createElement(VerifyPage)));
+      const button = [...host.querySelectorAll("button")].find(
+        (b) => b.textContent?.trim() === "Paste code",
+      );
+      if (!button) throw new Error("No Paste code button");
+      await act(async () => button.click());
+      return fetched;
+    };
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("finds the code in a whole copied email and submits it", async () => {
+      const fetched = await paste(
+        async () => "Enter it to sign in. It expires in 10 minutes.\n\n048213\n\n(c) 2026",
+      );
+      expect(JSON.parse(fetched.mock.calls[0]?.[1].body)).toEqual({
+        code: "048213",
+        email: "a@b.co",
+      });
+    });
+
+    it("does not send digits that are not a code", async () => {
+      const fetched = await paste(async () => "Call 404-555-1234");
+      expect(fetched).not.toHaveBeenCalled();
+    });
+
+    it("says what to do when the clipboard is refused or holds no code", async () => {
+      const fetched = await paste(async () => {
+        throw new Error("denied");
+      });
+      expect(fetched).not.toHaveBeenCalled();
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain("Copy the 6-digit code");
+    });
+  });
+
   describe("asking for a new code", () => {
     const resend = async (result: unknown) => {
       vi.useFakeTimers();

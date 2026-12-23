@@ -1,4 +1,4 @@
-// ports: packages/auth/src/email.ts (every template, rendered by the TypeScript on fixed input)
+// ports: packages/auth/src/email.ts (every template, on fixed input)
 package mail
 
 import (
@@ -8,9 +8,9 @@ import (
 	"time"
 )
 
-// golden.json holds what the TypeScript templates rendered for each case: the
-// arguments it was called with, and the subject, text and HTML nodemailer was
-// handed. The clock stood at 2026-06-15 for the footer's year.
+// golden.json holds each case: the arguments a template is called with (under
+// the TypeScript names it was ported from), and the subject, text and HTML it
+// gives. The clock stood at 2026-06-15 for the footer's year.
 type goldenFile struct {
 	Year  int
 	Cases []struct {
@@ -81,7 +81,7 @@ var templates = map[string]func(a map[string]any) Email{
 	},
 }
 
-func TestTemplatesMatchWhatTypeScriptRendered(t *testing.T) {
+func TestTemplatesMatchTheGoldenFile(t *testing.T) {
 	raw, err := os.ReadFile("testdata/golden.json")
 	if err != nil {
 		t.Fatal(err)

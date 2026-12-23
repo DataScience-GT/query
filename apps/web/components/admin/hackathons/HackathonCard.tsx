@@ -249,6 +249,22 @@ export function HackathonCard({
               )}
               {hackathon.isPublic ? "Public" : "Hidden"}
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                updateMutation.mutate({
+                  id: hackathon.id,
+                  judgeApplicationsClosed: !hackathon.judgeApplicationsClosed,
+                });
+              }}
+              disabled={readOnly}
+              className={btnSecondary}
+              title={readOnly ? READ_ONLY_TITLE : undefined}
+            >
+              {hackathon.judgeApplicationsClosed
+                ? "Judge applications closed"
+                : "Judge applications open"}
+            </button>
             {!hackathon.isPublic && (
               <p className="basis-full text-[13px] text-[var(--warning)]">
                 Hidden. Judges can&apos;t find it at /judge/register, and it

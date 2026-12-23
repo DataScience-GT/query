@@ -2295,12 +2295,15 @@ func (x *HackathonContentServiceCreateAnnouncementResponse) GetInAppOnly() bool 
 
 // The message rules are CreateAnnouncement's.
 type HackathonContentServiceSendTestToMeRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Subject       string                 `protobuf:"bytes,1,opt,name=subject,proto3" json:"subject,omitempty"`
-	Heading       string                 `protobuf:"bytes,2,opt,name=heading,proto3" json:"heading,omitempty"`
-	Body          string                 `protobuf:"bytes,3,opt,name=body,proto3" json:"body,omitempty"`
-	CtaLabel      *string                `protobuf:"bytes,4,opt,name=cta_label,json=ctaLabel,proto3,oneof" json:"cta_label,omitempty"`
-	CtaUrl        *string                `protobuf:"bytes,5,opt,name=cta_url,json=ctaUrl,proto3,oneof" json:"cta_url,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Subject  string                 `protobuf:"bytes,1,opt,name=subject,proto3" json:"subject,omitempty"`
+	Heading  string                 `protobuf:"bytes,2,opt,name=heading,proto3" json:"heading,omitempty"`
+	Body     string                 `protobuf:"bytes,3,opt,name=body,proto3" json:"body,omitempty"`
+	CtaLabel *string                `protobuf:"bytes,4,opt,name=cta_label,json=ctaLabel,proto3,oneof" json:"cta_label,omitempty"`
+	CtaUrl   *string                `protobuf:"bytes,5,opt,name=cta_url,json=ctaUrl,proto3,oneof" json:"cta_url,omitempty"`
+	// The edition it is about, which decides the email's look. Left out is the
+	// DS@GT look.
+	HackathonId   *string `protobuf:"bytes,6,opt,name=hackathon_id,json=hackathonId,proto3,oneof" json:"hackathon_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2366,6 +2369,13 @@ func (x *HackathonContentServiceSendTestToMeRequest) GetCtaLabel() string {
 func (x *HackathonContentServiceSendTestToMeRequest) GetCtaUrl() string {
 	if x != nil && x.CtaUrl != nil {
 		return *x.CtaUrl
+	}
+	return ""
+}
+
+func (x *HackathonContentServiceSendTestToMeRequest) GetHackathonId() string {
+	if x != nil && x.HackathonId != nil {
+		return *x.HackathonId
 	}
 	return ""
 }
@@ -3128,17 +3138,19 @@ const file_query_v1_hackathon_content_proto_rawDesc = "" +
 	"1HackathonContentServiceCreateAnnouncementResponse\x12'\n" +
 	"\x0fannouncement_id\x18\x01 \x01(\tR\x0eannouncementId\x12)\n" +
 	"\x10total_recipients\x18\x02 \x01(\x05R\x0ftotalRecipients\x12\x1e\n" +
-	"\vin_app_only\x18\x03 \x01(\bR\tinAppOnly\"\xce\x01\n" +
+	"\vin_app_only\x18\x03 \x01(\bR\tinAppOnly\"\x91\x02\n" +
 	"*HackathonContentServiceSendTestToMeRequest\x12\x18\n" +
 	"\asubject\x18\x01 \x01(\tR\asubject\x12\x18\n" +
 	"\aheading\x18\x02 \x01(\tR\aheading\x12\x12\n" +
 	"\x04body\x18\x03 \x01(\tR\x04body\x12 \n" +
 	"\tcta_label\x18\x04 \x01(\tH\x00R\bctaLabel\x88\x01\x01\x12\x1c\n" +
-	"\acta_url\x18\x05 \x01(\tH\x01R\x06ctaUrl\x88\x01\x01B\f\n" +
+	"\acta_url\x18\x05 \x01(\tH\x01R\x06ctaUrl\x88\x01\x01\x120\n" +
+	"\fhackathon_id\x18\x06 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x02R\vhackathonId\x88\x01\x01B\f\n" +
 	"\n" +
 	"_cta_labelB\n" +
 	"\n" +
-	"\b_cta_url\"q\n" +
+	"\b_cta_urlB\x0f\n" +
+	"\r_hackathon_id\"q\n" +
 	"+HackathonContentServiceSendTestToMeResponse\x12\x18\n" +
 	"\alimited\x18\x01 \x01(\bR\alimited\x12\x1c\n" +
 	"\asent_to\x18\x02 \x01(\tH\x00R\x06sentTo\x88\x01\x01B\n" +

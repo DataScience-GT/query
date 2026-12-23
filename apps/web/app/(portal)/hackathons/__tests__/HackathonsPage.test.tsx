@@ -85,6 +85,17 @@ const actions = (text: string) =>
   [...host.querySelectorAll("span")].filter((s) => s.textContent === text);
 
 describe("HackathonsPage browse", () => {
+  it("says judge applications are closed instead of inviting more", () => {
+    mocks.data.list = {
+      items: [edition("a", { judgeApplicationsClosed: true })],
+    };
+    mount();
+    expect(host.textContent).toContain(
+      "Judge applications are closed. We already have the maximum number of judges.",
+    );
+    expect(host.querySelector('a[href="/judge/register"]')).toBeNull();
+  });
+
   it("fills only the first Register button, so the page has one primary", () => {
     mocks.data.list = { items: [edition("a"), edition("b"), edition("c")] };
     mount();

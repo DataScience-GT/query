@@ -44,7 +44,7 @@ func TestApprovingGrantsTheLeaderRoleWithoutAnEdition(t *testing.T) {
 	}
 	// The proposer is told, with the link that opens their project.
 	sent := r.out.Sent()
-	if len(sent) != 1 || sent[0].To != "m@gatech.edu" || sent[0].Subject != "You're in: Sensor Net" || sent[0].CTAURL != "https://datasciencegt.org/lead" {
+	if len(sent) != 1 || sent[0].To != "m@gatech.edu" || sent[0].Subject != "You're in: the Sensor Net project" || sent[0].CTAURL != "https://datasciencegt.org/lead" {
 		t.Errorf("sent = %+v", sent)
 	}
 	// And is now a leader, so the gate lets them in.
@@ -91,7 +91,7 @@ func TestDecliningLeavesTheRoleAloneAndPutsTheNoteInTheEmail(t *testing.T) {
 		t.Errorf("status %q note %q", status, stored)
 	}
 	sent := r.out.Sent()
-	if len(sent) != 1 || sent[0].Subject != "An update on Sensor Net" || sent[0].Paragraphs[len(sent[0].Paragraphs)-1] != "Not this term." {
+	if len(sent) != 1 || sent[0].Subject != "An update on the Sensor Net project" || sent[0].Paragraphs[len(sent[0].Paragraphs)-1] != "Not this term." {
 		t.Errorf("sent = %+v", sent)
 	}
 	// A note of white space is stored empty, as zod trimmed it, and not mailed.

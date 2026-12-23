@@ -123,7 +123,7 @@ Islands cannot import the config. `event.config.ts` carries the whole page's cop
 | `prizes` | `{ intro, items: { label, detail }[] }` |
 | `speakers` | `{ name, title?, company? }[]`: a Speakers block under the prizes when there are any |
 | `schedule` | `{ intro, board: { when, event, accent? }[] }`: `when` starts with a day's three-letter weekday |
-| `judges` | `{ body: Rich[], people: { name, title?, company? }[] }`: the apply button follows `body`, `people` follow the button |
+| `judges` | `{ body: Rich[], people: { name, title?, company? }[], applicationsClosed? }`: the apply button follows `body`, `people` follow the button. With `applicationsClosed`, a note that the maximum number of judges has applied replaces the button and `JudgeInterestForm` is not drawn |
 | `volunteers` | `{ body: Rich[], cta?: { label, href } }`, optional: a Volunteers section after Judges (`#volunteers`, not in the nav), drawn only when set. The first paragraph leads. `cta` is the one button under the text, an absolute link |
 | `sponsors` | `{ body: Rich[], tiers: { name, sponsors: { name, url?, logo? }[] }[] }`: logos sit on a `--logo-tile` tile in either theme |
 | `faqs` | `{ q, a: Rich }[]`, split in two columns at the halfway point |

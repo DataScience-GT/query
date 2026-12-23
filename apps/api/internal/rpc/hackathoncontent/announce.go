@@ -171,8 +171,8 @@ func (m message) requireCompleteCta() error {
 	return nil
 }
 
-func (m message) email(to, subject string) mail.Email {
-	p := mail.AnnouncementParams{To: to, Subject: subject, Heading: m.heading, Body: m.body}
+func (m message) email(to, hackathonName, subject string) mail.Email {
+	p := mail.AnnouncementParams{To: to, HackathonName: hackathonName, Subject: subject, Heading: m.heading, Body: m.body}
 	if m.ctaLabel != nil {
 		p.CTALabel = *m.ctaLabel
 	}
@@ -271,8 +271,15 @@ func (s *Service) SendTestToMe(ctx context.Context, req *connect.Request[queryv1
 	if to == "" {
 		return nil, rpc.Refuse(connect.CodeInvalidArgument, "Your account has no email address to send a test to.")
 	}
+	var hackathonName string
+	if m.HackathonId != nil {
+		hackathonName, err = s.q.ContentHackathonName(ctx, *m.HackathonId)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
+	}
 	// Marked so a test is never mistaken for the real one in an inbox.
-	switch err := s.mail.Send(ctx, msg.email(to, "[Test] "+msg.subject)); {
+	switch err := s.mail.Send(ctx, msg.email(to, hackathonName, "[Test] "+msg.subject)); {
 	case mail.Limited(err):
 		// Out of quota is not a failed test: nothing is wrong with the message, and
 		// the page says so instead of reporting an error.
@@ -340,7 +347,7 @@ func (s *Service) SendBatch(ctx context.Context, req *connect.Request[queryv1.Ha
 	// Fanned out to the width of the SMTP pool: one at a time, a few hundred
 	// recipients outran Cloud Run's 300 s limit.
 	fanout.ForEach(claimed, fanout.EmailConcurrency(os.Getenv), func(r dbq.ContentClaimRecipientsRow, _ int) {
-		err := s.mail.Send(sendCtx, msg.email(r.Email, a.Subject))
+		err := s.mail.Send(sendCtx, msg.email(r.Email, a.HackathonName, a.Subject))
 		switch {
 		case err == nil:
 			sent.Add(1)

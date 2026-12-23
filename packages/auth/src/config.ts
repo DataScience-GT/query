@@ -17,15 +17,19 @@ import { isMailLimited } from "./mail-limit";
 import { escapeHtml, renderShell } from "./email-shell";
 import { authService } from "./backend";
 
-// The sign-in code in the shared shell (email-shell.ts), so it looks like the
-// rest of the club's mail. The code is one run of text, not a box per digit:
-// it can be selected and copied whole, and no client has to honour fixed sizes.
+// The sign-in code in the site's look (email-shell.ts). The code is one run of
+// text, not a box per digit: it can be selected and copied whole, and no
+// client has to honour fixed sizes.
 function html(params: { code: string; host: string }) {
   const { code, host } = params;
   return renderShell({
-    heading: "Your Verification Code",
-    bodyHtml: `<p style="margin: 0 0 16px 0;">Enter this code on <strong>${escapeHtml(host)}</strong> to sign in. It expires in 10 minutes.</p>
-            <p style="margin: 0 0 8px 0; font-family: 'Courier New', Courier, monospace; font-size: 32px; line-height: 40px; font-weight: 700; letter-spacing: 8px; color: #111827;">${escapeHtml(code)}</p>`,
+    heading: "Your sign-in code",
+    bodyHtml: `<p style="margin: 0 0 24px 0;">Enter it on <strong style="color: #ffffff;">${escapeHtml(host)}</strong> to sign in. It expires in 10 minutes.</p>
+            <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0">
+              <tr>
+                <td style="background: #00a8a8; border-radius: 8px; padding: 20px 24px; font-family: Menlo, Consolas, 'Courier New', monospace; font-size: 42px; line-height: 48px; font-weight: 700; letter-spacing: 8px; color: #031313; -webkit-user-select: all; user-select: all;">${escapeHtml(code)}</td>
+              </tr>
+            </table>`,
     note: "If you didn't request this email, you can safely ignore it.",
   });
 }

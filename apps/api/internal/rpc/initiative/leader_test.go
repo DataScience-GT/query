@@ -409,7 +409,7 @@ func TestDecide(t *testing.T) {
 		t.Errorf("decided by %v at %v", by, decidedAt)
 	}
 	sent := r.out.Sent()
-	if len(sent) != 1 || sent[0].To != "b@gatech.edu" || sent[0].Subject != "You're in: Sensor Net" {
+	if len(sent) != 1 || sent[0].To != "b@gatech.edu" || sent[0].Subject != "You're in: the Sensor Net project" {
 		t.Fatalf("sent = %+v", sent)
 	}
 
@@ -429,7 +429,7 @@ func TestDecide(t *testing.T) {
 		t.Errorf("revoke: %q, %v", got, err)
 	}
 	sent = r.out.Sent()
-	if len(sent) != 2 || sent[1].Subject != "An update on Sensor Net" {
+	if len(sent) != 2 || sent[1].Subject != "An update on the Sensor Net project" {
 		t.Errorf("sent = %+v", sent)
 	}
 }

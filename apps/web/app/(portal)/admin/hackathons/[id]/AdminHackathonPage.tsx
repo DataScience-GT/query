@@ -328,6 +328,7 @@ export default function AdminHackathonDashboard() {
         {activeTab === "announcements" && (
           <AnnouncementsTab
             hackathonId={hackathon.id}
+            hackathonName={hackathon.name}
             status={hackathon.status}
           />
         )}

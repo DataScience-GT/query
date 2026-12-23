@@ -41,6 +41,7 @@ All on `JudgeService`, handled in `apps/api/internal/rpc/judge/judge.go`.
 ## Rules and edge cases
 
 - **Which editions take applications.** The edition must be public and `announced`, `open`, `closed` or `in_progress`. Otherwise `not_found`.
+- **Enough judges.** `hackathon.judge_applications_closed` stops new applications: `Register` answers `invalid_argument`, "Judge applications are closed. We already have the maximum number of judges." People already on the roster keep their answers and can still edit them and set attendance, and `Create` and `SetActive` work as before. Admins switch it with the Judge applications button on the hackathon card (`HackathonService.Update`). The portal then shows that message where it offered the application. It is set for Hacklytics: Digital Bloom. The public site has its own flag, `judges.applicationsClosed` (see [Event kit](../apps/event-kit.md)).
 - **No double role.** A person registered as a participant in that edition cannot apply to judge it.
 - **One application per edition.** A repeat returns `already_exists`. The `judge` row is unique per user and edition, and so is the assignment.
 - **Preferred track.** It must match one of the edition's tracks or challenges (case-insensitive, stored in the edition's spelling) or `createX`. If the edition has none configured, leave it empty and an organizer places the judge.
