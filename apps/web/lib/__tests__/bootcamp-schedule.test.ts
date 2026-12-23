@@ -44,6 +44,6 @@ describe("BOOTCAMP_CURRICULUM", () => {
 describe("the workspace link", () => {
   it("is null or an https link, never an empty string", () => {
     // Surfaces test for null; "" slips through as a dead button.
-    expect(BOOTCAMP_WORKSPACE_URL ?? "https://").toMatch(/^https:\/\//);
+    expect(String(BOOTCAMP_WORKSPACE_URL)).toMatch(/^(null$|https:\/\/)/);
   });
 });
