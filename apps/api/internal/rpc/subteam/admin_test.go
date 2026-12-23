@@ -269,7 +269,7 @@ func TestDecidingAcceptsAPendingApplicationAndTellsTheApplicant(t *testing.T) {
 		t.Errorf("decided by %q, note %q", by, stored)
 	}
 	sent := r.out.Sent()
-	if len(sent) != 1 || sent[0].To != "m@gatech.edu" || sent[0].Subject != "You're in: Events" || sent[0].Paragraphs[len(sent[0].Paragraphs)-1] != "Welcome aboard." {
+	if len(sent) != 1 || sent[0].To != "m@gatech.edu" || sent[0].Subject != "You're in: the Events subteam" || sent[0].Paragraphs[len(sent[0].Paragraphs)-1] != "Welcome aboard." {
 		t.Errorf("sent = %+v", sent)
 	}
 }
@@ -289,7 +289,7 @@ func TestDecidingARejectionAndItsLimits(t *testing.T) {
 	var note *string
 	r.scan(t, `SELECT decision_note FROM subteam_application WHERE id = $1`, application)(&note)
 	sent := r.out.Sent()
-	if note != nil || len(sent) != 1 || sent[0].Subject != "An update on Events" || len(sent[0].Paragraphs) != 2 {
+	if note != nil || len(sent) != 1 || sent[0].Subject != "An update on the Events subteam" || len(sent[0].Paragraphs) != 2 {
 		t.Errorf("note %v, sent %+v", note, sent)
 	}
 

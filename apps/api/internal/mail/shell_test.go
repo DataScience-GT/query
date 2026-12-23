@@ -12,9 +12,9 @@ func page(ctaLabel, ctaURL string) string {
 }
 
 func TestRenderShell(t *testing.T) {
-	t.Run("is a calm card: no gradient, no dark slate, nothing centred", func(t *testing.T) {
+	t.Run("is a plain card: no gradient, no shadow, nothing centred", func(t *testing.T) {
 		html := page("Apply now", "https://example.com/apply")
-		for _, banned := range []string{"gradient", "#0f172a", "box-shadow", "text-align: center"} {
+		for _, banned := range []string{"gradient", "box-shadow", "text-align: center"} {
 			if strings.Contains(html, banned) {
 				t.Errorf("has %q", banned)
 			}
@@ -33,15 +33,15 @@ func TestRenderShell(t *testing.T) {
 		if n := strings.Count(html, `role="presentation"`); n < 2 {
 			t.Errorf("role=presentation %d times", n)
 		}
-		// Body, outer table and the cells holding the wordmark and footer.
-		if n := strings.Count(html, "#f4f5f7"); n < 4 {
+		// Body, outer table and the cells holding the banner and footer.
+		if n := strings.Count(html, "background: #050505"); n < 4 {
 			t.Errorf("ground set %d times, want at least 4", n)
 		}
 	})
 
 	t.Run("is a whole document an email client will not guess about", func(t *testing.T) {
 		html := page("", "")
-		for _, want := range []string{`<meta charset="utf-8">`, `name="viewport"`, `name="color-scheme" content="light"`} {
+		for _, want := range []string{`<meta charset="utf-8">`, `name="viewport"`, `name="color-scheme" content="dark"`} {
 			if !strings.Contains(html, want) {
 				t.Errorf("no %s", want)
 			}
@@ -51,9 +51,9 @@ func TestRenderShell(t *testing.T) {
 		}
 	})
 
-	t.Run("keeps the wordmark, heading, body and footer", func(t *testing.T) {
+	t.Run("keeps the banner, heading, body and footer", func(t *testing.T) {
 		html := page("", "")
-		for _, want := range []string{"DataScience<span", "<h1", "Registration is open", "Applications close soon.", "&copy; 2026 Data Science at Georgia Tech"} {
+		for _, want := range []string{`src="https://datasciencegt.org/email/banner.png"`, `alt="Data Science @ GT"`, "<h1", "Registration is open", "Applications close soon.", "&copy; 2026 Data Science at Georgia Tech"} {
 			if !strings.Contains(html, want) {
 				t.Errorf("no %q", want)
 			}

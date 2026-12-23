@@ -153,15 +153,15 @@ describe("the sign-in code email", () => {
     state.mail.length = 0;
   });
 
-  it("puts the code, and the same words as before, in the shared calm shell", async () => {
+  it("puts the code, as one run of digits, in the shared shell", async () => {
     await send("code@x.test");
 
     const [message] = state.mail;
     const code = /sign-in code is: (\d{6})/.exec(message?.text ?? "")?.[1];
     expect(code).toBeDefined();
-    expect(message?.html).toContain(`>${code}</p>`);
-    expect(message?.html).toContain("Your Verification Code");
-    expect(message?.html).toContain("Enter this code on <strong>query.example</strong> to sign in.");
+    expect(message?.html).toContain(`>${code}</td>`);
+    expect(message?.html).toContain("Your sign-in code");
+    expect(message?.html).toContain(">query.example</strong> to sign in.");
     expect(message?.html).toContain("It expires in 10 minutes.");
     expect(message?.html).toContain("If you didn&#039;t request this email, you can safely ignore it.");
     expect(message?.html).not.toContain("gradient");

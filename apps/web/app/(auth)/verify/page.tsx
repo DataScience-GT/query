@@ -8,6 +8,7 @@ import { LoadingScreen } from "@/components/portal/LoadingScreen";
 import { Alert } from "@query/ui/Alert";
 import {
   btnPrimary,
+  btnSecondary,
   pageDek,
   pageTitle,
   textLink,
@@ -27,6 +28,12 @@ import { useEmailLimitDialog } from "@query/ui/EmailLimitDialog";
  * after the first send.
  */
 const RESEND_COOLDOWN_SECONDS = 60;
+
+/**
+ * The 6-digit code in copied text, which may be the whole email. Six digits
+ * standing together win, so "10 minutes" is not read as part of the code.
+ */
+const codeIn = (text: string) => /(?<!\d)\d{6}(?!\d)/.exec(text)?.[0];
 
 function VerifyContent() {
   const searchParams = useSearchParams();
@@ -111,10 +118,25 @@ function VerifyContent() {
 
   const handlePaste = (e: React.ClipboardEvent) => {
     e.preventDefault();
-    const pasted = e.clipboardData
-      .getData("text")
-      .replace(/\D/g, "")
-      .slice(0, 6);
+    const text = e.clipboardData.getData("text");
+    fillCode(codeIn(text) ?? text.replace(/\D/g, "").slice(0, 6));
+  };
+
+  // A phone hides paste behind a long press; this is one tap. The browser may
+  // ask first, and a refusal lands on the same message as an empty clipboard.
+  const handlePasteButton = async () => {
+    let pasted: string | undefined;
+    try {
+      pasted = codeIn(await navigator.clipboard.readText());
+    } catch {
+      // No permission, or a browser without clipboard reading.
+    }
+    // Only a whole code: a copied phone number must not cost a guess.
+    if (pasted) fillCode(pasted);
+    else setError("Copy the 6-digit code from the email, then try again.");
+  };
+
+  const fillCode = (pasted: string) => {
     if (pasted.length === 0) return;
 
     const newCode = [...code];
@@ -280,20 +302,30 @@ function VerifyContent() {
 
         {/* Stays enabled: on an incomplete code it moves to the first empty box
             instead of sitting there greyed out with no reason. */}
-        <button
-          onClick={() => {
-            const i = code.findIndex((d) => d === "");
-            if (i !== -1) {
-              inputRefs.current[i]?.focus();
-              return;
-            }
-            handleSubmit(code.join(""));
-          }}
-          disabled={verifying}
-          className={`mt-6 min-h-11 w-full sm:w-auto ${btnPrimary}`}
-        >
-          {verifying ? "Verifying…" : "Verify code"}
-        </button>
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+          <button
+            onClick={() => {
+              const i = code.findIndex((d) => d === "");
+              if (i !== -1) {
+                inputRefs.current[i]?.focus();
+                return;
+              }
+              handleSubmit(code.join(""));
+            }}
+            disabled={verifying}
+            className={`min-h-11 w-full sm:w-auto ${btnPrimary}`}
+          >
+            {verifying ? "Verifying…" : "Verify code"}
+          </button>
+          <button
+            type="button"
+            onClick={handlePasteButton}
+            disabled={verifying}
+            className={`min-h-11 w-full sm:w-auto ${btnSecondary}`}
+          >
+            Paste code
+          </button>
+        </div>
         <div className="mt-1 flex flex-wrap items-center gap-x-6">
           {email &&
             (cooldown > 0 ? (

@@ -57,13 +57,25 @@ func pick(hacklytics bool, ifHacklytics, otherwise string) string {
 	return otherwise
 }
 
+// the names a subteam or project and says which it is: "the Data Viz subteam". A
+// name that already starts with "the" or ends in the word does not get it twice.
+func the(name, kind string) string {
+	if len(name) > 4 && strings.EqualFold(name[:4], "the ") {
+		name = name[4:]
+	}
+	if strings.HasSuffix(strings.ToLower(name), " "+kind) {
+		return "the " + name
+	}
+	return "the " + name + " " + kind
+}
+
 var blankLines = regexp.MustCompile(`\n{2,}`)
 
 // AnnouncementParams is one announcement to one recipient. Body is plain text
 // written by an organiser, split on blank lines into paragraphs.
 type AnnouncementParams struct {
-	To, Subject, Heading, Body string
-	CTALabel, CTAURL           string
+	To, HackathonName, Subject, Heading, Body string
+	CTALabel, CTAURL                          string
 }
 
 func Announcement(p AnnouncementParams) Email {
@@ -71,6 +83,7 @@ func Announcement(p AnnouncementParams) Email {
 		To: p.To, Subject: p.Subject, Heading: p.Heading,
 		Paragraphs: blankLines.Split(p.Body, -1),
 		CTALabel:   p.CTALabel, CTAURL: p.CTAURL,
+		Hacklytics: isHacklytics(p.HackathonName),
 	}
 }
 
@@ -89,8 +102,9 @@ func RegistrationOpen(p RegistrationOpenParams) Email {
 			"You asked to hear when " + p.HackathonName + " opened. It just did.",
 			"Spots are limited and applications are reviewed as they arrive, so it is worth registering early.",
 		},
-		CTALabel: "Register now",
-		CTAURL:   or(p.RegisterURL, siteOrigin+"/hacklytics"),
+		CTALabel:   "Register now",
+		CTAURL:     or(p.RegisterURL, siteOrigin+"/hacklytics"),
+		Hacklytics: isHacklytics(p.HackathonName),
 	}
 }
 
@@ -113,8 +127,9 @@ func JudgeApproved(p HackathonParams) Email {
 			"Club judges: sign in on your phone before you scan the code at your room or table, so your scores count under your account.",
 			"On the day, scan the QR code at your judging room or table to take your seat, then score each project as it presents.",
 		},
-		CTALabel: "Open the judge portal",
-		CTAURL:   or(p.Host, siteOrigin) + "/judge",
+		CTALabel:   "Open the judge portal",
+		CTAURL:     or(p.Host, siteOrigin) + "/judge",
+		Hacklytics: isHacklytics(p.HackathonName),
 	}
 }
 
@@ -133,8 +148,9 @@ func JudgeAdded(p HackathonParams) Email {
 			"Sign in on your phone before you scan the code at your room or table, so your scores count under your account.",
 			"On the day, scan the QR code at your judging room or table to take your seat, then score each project as it presents.",
 		},
-		CTALabel: "Open the judge portal",
-		CTAURL:   or(p.Host, siteOrigin) + "/judge",
+		CTALabel:   "Open the judge portal",
+		CTAURL:     or(p.Host, siteOrigin) + "/judge",
+		Hacklytics: isHacklytics(p.HackathonName),
 	}
 }
 
@@ -153,8 +169,9 @@ func JudgingTimesPosted(p JudgingTimesPostedParams) Email {
 			"If the tab asks you to claim your place on the project, do that first and your times appear.",
 			"Check it before you head to your room or table, and be there a few minutes early.",
 		},
-		CTALabel: "See your judging times",
-		CTAURL:   or(p.Host, siteOrigin) + "/hackathons/" + p.HackathonID + "?tab=JUDGING",
+		CTALabel:   "See your judging times",
+		CTAURL:     or(p.Host, siteOrigin) + "/hackathons/" + p.HackathonID + "?tab=JUDGING",
+		Hacklytics: isHacklytics(p.HackathonName),
 	}
 }
 
@@ -167,23 +184,24 @@ type InitiativeDecisionParams struct {
 }
 
 func InitiativeDecision(p InitiativeDecisionParams) Email {
+	name := the(p.InitiativeTitle, "project")
 	proposal := p.Kind == "proposal"
-	subject := "An update on " + p.InitiativeTitle
+	subject := "An update on " + name
 	if p.Accepted {
-		subject = "You're in: " + p.InitiativeTitle
+		subject = "You're in: " + name
 	}
 
 	var paragraphs []string
 	switch {
 	case p.Accepted && proposal:
-		paragraphs = []string{"Your proposal for " + p.InitiativeTitle + " was approved. You can now set it up and open it for applications."}
+		paragraphs = []string{"Your proposal for " + name + " was approved. You can now set it up and open it for applications."}
 	case p.Accepted:
-		paragraphs = []string{"You've been accepted to " + p.InitiativeTitle + ". Your leader will be in touch with what happens next."}
+		paragraphs = []string{"You've been accepted to " + name + ". Your leader will be in touch with what happens next."}
 	case proposal:
-		paragraphs = []string{"Your proposal for " + p.InitiativeTitle + " was not taken forward this time."}
+		paragraphs = []string{"Your proposal for " + name + " was not taken forward this time."}
 	default:
 		paragraphs = []string{
-			"Your application to " + p.InitiativeTitle + " was not accepted this time.",
+			"Your application to " + name + " was not accepted this time.",
 			"Other projects are open, and applying again later is welcome.",
 		}
 	}
@@ -210,22 +228,23 @@ type SubteamApplicationParams struct {
 }
 
 func SubteamApplication(p SubteamApplicationParams) Email {
+	name := the(p.SubteamName, "subteam")
 	var subject, heading string
 	var paragraphs []string
 	switch p.Outcome {
 	case "received":
-		subject, heading = "We got your application to "+p.SubteamName, "Application received"
+		subject, heading = "We got your application to "+name, "Application received"
 		paragraphs = []string{
-			"Your application to " + p.SubteamName + " is in. An organizer will review it and you will hear back by email.",
+			"Your application to " + name + " is in. An organizer will review it and you will hear back by email.",
 			"You can check its status, or withdraw it while it is waiting, from the subteams page.",
 		}
 	case "accepted":
-		subject, heading = "You're in: "+p.SubteamName, "Good news"
-		paragraphs = []string{"You've been accepted to " + p.SubteamName + ". An organizer will be in touch with what happens next."}
+		subject, heading = "You're in: "+name, "Good news"
+		paragraphs = []string{"You've been accepted to " + name + ". An organizer will be in touch with what happens next."}
 	default:
-		subject, heading = "An update on "+p.SubteamName, "An update"
+		subject, heading = "An update on "+name, "An update"
 		paragraphs = []string{
-			"Your application to " + p.SubteamName + " was not accepted this time.",
+			"Your application to " + name + " was not accepted this time.",
 			"Applying again later is welcome.",
 		}
 	}
@@ -253,8 +272,9 @@ func ResultsPublished(p ResultsPublishedParams) Email {
 			"The judging for " + p.HackathonName + " is finished and the results are published.",
 			"Thank you for building with us.",
 		},
-		CTALabel: "See the results",
-		CTAURL:   or(p.ResultsURL, or(p.Host, siteOrigin)+"/hackathons"),
+		CTALabel:   "See the results",
+		CTAURL:     or(p.ResultsURL, or(p.Host, siteOrigin)+"/hackathons"),
+		Hacklytics: isHacklytics(p.HackathonName),
 	}
 }
 
@@ -281,8 +301,9 @@ func JudgingClaim(p JudgingClaimParams) Email {
 			"Open the link while signed in to the portal account you checked in with. Where and when you present, and your feedback, then appear on the Judging tab.",
 			"The link works once and stops working when the event ends.",
 		},
-		CTALabel: "Claim your place",
-		CTAURL:   p.ClaimURL,
+		CTALabel:   "Claim your place",
+		CTAURL:     p.ClaimURL,
+		Hacklytics: isHacklytics(p.HackathonName),
 	}
 }
 

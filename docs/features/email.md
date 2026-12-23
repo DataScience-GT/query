@@ -15,7 +15,7 @@ Switching to a bulk provider is a config change. Point `EMAIL_SERVER_*` and `EMA
 `apps/api/internal/mail/` (`mail.go`, `smtp.go`, `templates.go`, `shell.go`).
 
 - `Mailer` owns one process-wide pool of SMTP connections (`mail.FromEnv`), opened on first send and reused. `EMAIL_MAX_CONNECTIONS` (default 5) caps the sends in flight and `EMAIL_MAX_MESSAGES` (default 100) is how many messages a connection carries before it is closed. A connection per message paid a full connect and login for every recipient.
-- Every template builds a `mail.Email` (`To`, `Subject`, `Heading`, `Paragraphs`, optional `CTALabel` and `CTAURL`, and `Hacklytics`) and hands it to `Mailer.Send`. That method renders the shared HTML shell (`shell.go`: a white card on a light ground, everything left-aligned, tables and inline styles only; the sign-in code and link emails use the same look from the TypeScript copy, `packages/auth/src/email-shell.ts`) and a plain-text alternative. The Hacklytics shell (`Email.Hacklytics`, set for editions whose name starts with "Hacklytics") is the only other look. Paragraphs are escaped and wrapped, so a name or an organiser's text cannot become markup. A link is only ever added through `CTAURL`.
+- Every template builds a `mail.Email` (`To`, `Subject`, `Heading`, `Paragraphs`, optional `CTALabel` and `CTAURL`, and `Hacklytics`) and hands it to `Mailer.Send`. That method renders the shared HTML shell (`shell.go`: the homepage hero as a banner over a near-black card, everything left-aligned, tables and inline styles only; the sign-in code and link emails use the same look from the TypeScript copy, `packages/auth/src/email-shell.ts`) and a plain-text alternative. The Hacklytics shell (`Email.Hacklytics`, set on every email about an edition whose name starts with "Hacklytics") is the only other look: the event's key art and theme name, and pink for the button. Both banners are images with alt text in `apps/web/public/email/` (`banner.png`, `hacklytics.png`); a new Hacklytics theme needs a new file name, because mail already sent keeps loading the old one. Paragraphs are escaped and wrapped, so a name or an organiser's text cannot become markup. A link is only ever added through `CTAURL`.
 - The sender is `EMAIL_FROM`, default `noreply@datasciencegt.org`.
 
 Templates:
@@ -26,7 +26,7 @@ Templates:
 | `Announcement` | Organiser announcement |
 | `RegistrationOpen` | Registration opens, to the interest list |
 | `JudgeApproved`, `JudgeAdded` | Judge approved or added |
-| `VolunteerApproved`, `VolunteerDeclined` | Volunteer application approved or declined (Hacklytics look for a Hacklytics edition) |
+| `VolunteerApproved`, `VolunteerDeclined` | Volunteer application approved or declined |
 | `JudgingTimesPosted` | Judging itinerary published |
 | `ResultsPublished` | Results published |
 | `JudgingClaim` | Claim link for a Devpost-imported team member |

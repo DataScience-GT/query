@@ -130,57 +130,92 @@ const defaultAudience = (status: string): Audience =>
 /**
  * What the message will look like in an inbox, before anything is sent. The
  * email's own shell (apps/api/internal/mail/shell.go) is in Go, so this
- * mirrors it: same palette, the body split on blank lines into paragraphs,
+ * mirrors it: same banner and palette, the body split on blank lines into paragraphs,
  * single line breaks kept, and the button only when it has a label and a link.
  * React escapes the text the way the email does, so markup typed into the box
  * shows as typed.
  */
+const CLUB_LOOK = {
+  banner: "/email/banner.png",
+  ground: "#050505",
+  card: "#0c1212",
+  rule: "#1c2b2b",
+  accent: "#00a8a8",
+  onAccent: "#031313",
+  text: "#c3cfce",
+};
+const HACKLYTICS_LOOK = {
+  banner: "/email/hacklytics.png",
+  ground: "#0e0f13",
+  card: "#15171d",
+  rule: "#262731",
+  accent: "#ffbfcf",
+  onAccent: "#1a0a10",
+  text: "#b4bac6",
+};
+
 function EmailPreview({
+  hackathonName,
   subject,
   heading,
   body,
   ctaLabel,
   ctaUrl,
 }: {
+  hackathonName: string;
   subject: string;
   heading: string;
   body: string;
   ctaLabel: string;
   ctaUrl: string;
 }) {
+  // isHacklytics in apps/api/internal/mail/templates.go.
+  const look = /^hacklytics/i.test(hackathonName)
+    ? HACKLYTICS_LOOK
+    : CLUB_LOOK;
   return (
     <div>
       <p className={label}>Preview</p>
       <p className={`mt-1 ${meta}`}>Subject: {subject.trim() || "—"}</p>
       <div
         className="mt-2 max-w-[560px] p-6"
-        style={{ background: "#f4f5f7", borderRadius: 8 }}
+        style={{ background: look.ground, borderRadius: 8 }}
       >
-        <p style={{ color: "#111827", fontSize: 17, fontWeight: 300 }}>
-          DataScience
-          <span style={{ fontWeight: 600, color: "#047857" }}>GT</span>
-        </p>
+        {/* The file the email itself loads. */}
+        <img
+          src={look.banner}
+          alt=""
+          width={1120}
+          height={320}
+          style={{
+            display: "block",
+            width: "100%",
+            height: "auto",
+            borderBottom: `3px solid ${look.accent}`,
+            borderRadius: "12px 12px 0 0",
+          }}
+        />
         <div
           style={{
-            marginTop: 16,
             padding: 32,
-            background: "#ffffff",
-            border: "1px solid #e5e7eb",
-            borderRadius: 8,
+            background: look.card,
+            border: `1px solid ${look.rule}`,
+            borderTop: 0,
+            borderRadius: "0 0 12px 12px",
           }}
         >
           <p
             style={{
-              color: "#111827",
-              fontSize: 22,
-              fontWeight: 600,
-              lineHeight: "30px",
-              margin: "0 0 16px",
+              color: "#ffffff",
+              fontSize: 28,
+              fontWeight: 700,
+              lineHeight: "34px",
+              margin: "0 0 12px",
             }}
           >
             {heading.trim()}
           </p>
-          <div style={{ color: "#374151", fontSize: 16, lineHeight: "26px" }}>
+          <div style={{ color: look.text, fontSize: 16, lineHeight: "26px" }}>
             {body
               .trim()
               .split(/\n{2,}/)
@@ -199,8 +234,8 @@ function EmailPreview({
                 display: "inline-block",
                 marginTop: 8,
                 padding: "12px 24px",
-                background: "#10b981",
-                color: "#052e21",
+                background: look.accent,
+                color: look.onAccent,
                 fontWeight: 600,
                 fontSize: 15,
                 borderRadius: 6,
@@ -217,9 +252,11 @@ function EmailPreview({
 
 export function AnnouncementsTab({
   hackathonId,
+  hackathonName,
   status,
 }: {
   hackathonId: string;
+  hackathonName: string;
   status: string;
 }) {
   const [audience, setAudience] = useState<Audience>(() =>
@@ -281,7 +318,7 @@ export function AnnouncementsTab({
     body.trim().length > 0;
   const canSend = composed && recipientCount > 0 && !sending;
 
-  // Exactly what createAnnouncement and sendTestToMe both receive.
+  // What createAnnouncement and sendTestToMe both receive.
   const message = () => ({
     subject: subject.trim(),
     heading: heading.trim(),
@@ -386,7 +423,7 @@ export function AnnouncementsTab({
     setTestNote(null);
 
     try {
-      const result = await sendTest.mutateAsync(message());
+      const result = await sendTest.mutateAsync({ ...message(), hackathonId });
       if (result.limited) emailLimit.show();
       else setTestNote(`Test sent to ${result.sentTo}.`);
     } catch (e) {
@@ -581,6 +618,7 @@ export function AnnouncementsTab({
 
           {composed && (
             <EmailPreview
+              hackathonName={hackathonName}
               subject={subject}
               heading={heading}
               body={body}
