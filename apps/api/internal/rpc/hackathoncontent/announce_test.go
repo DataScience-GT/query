@@ -687,6 +687,7 @@ func TestSendTestToMeSendsToTheCallersOwnAddressOnlyThroughTheRealSend(t *testin
 	a := newAnnounced(t)
 	req := testMessage()
 	req.CtaLabel, req.CtaUrl = new("Apply now"), new("https://datasciencegt.org/hacklytics")
+	req.HackathonId = &a.hackathon
 	res, err := a.sendTest(t, "organiser", req)
 	if err != nil {
 		t.Fatal(err)
@@ -699,7 +700,7 @@ func TestSendTestToMeSendsToTheCallersOwnAddressOnlyThroughTheRealSend(t *testin
 		t.Fatalf("sent %d emails, want 1", len(sent))
 	}
 	want := mail.Announcement(mail.AnnouncementParams{
-		To: "organiser@gatech.edu", Subject: "[Test] Registration is open", Heading: "Registration is open",
+		To: "organiser@gatech.edu", HackathonName: "Hacklytics", Subject: "[Test] Registration is open", Heading: "Registration is open",
 		Body: "Applications close soon.", CTALabel: "Apply now", CTAURL: "https://datasciencegt.org/hacklytics",
 	})
 	if fmt.Sprint(sent[0]) != fmt.Sprint(want) {

@@ -405,6 +405,9 @@ message HackathonContentServiceSendTestToMeRequest {
   string body = 3;
   optional string cta_label = 4;
   optional string cta_url = 5;
+  // The edition it is about, which decides the email's look. Left out is the
+  // DS@GT look.
+  optional string hackathon_id = 6 [(buf.validate.field).string.uuid = true];
 }
 
 message HackathonContentServiceSendTestToMeResponse {

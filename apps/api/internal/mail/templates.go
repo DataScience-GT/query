@@ -62,8 +62,8 @@ var blankLines = regexp.MustCompile(`\n{2,}`)
 // AnnouncementParams is one announcement to one recipient. Body is plain text
 // written by an organiser, split on blank lines into paragraphs.
 type AnnouncementParams struct {
-	To, Subject, Heading, Body string
-	CTALabel, CTAURL           string
+	To, HackathonName, Subject, Heading, Body string
+	CTALabel, CTAURL                          string
 }
 
 func Announcement(p AnnouncementParams) Email {
@@ -71,6 +71,7 @@ func Announcement(p AnnouncementParams) Email {
 		To: p.To, Subject: p.Subject, Heading: p.Heading,
 		Paragraphs: blankLines.Split(p.Body, -1),
 		CTALabel:   p.CTALabel, CTAURL: p.CTAURL,
+		Hacklytics: isHacklytics(p.HackathonName),
 	}
 }
 
@@ -89,8 +90,9 @@ func RegistrationOpen(p RegistrationOpenParams) Email {
 			"You asked to hear when " + p.HackathonName + " opened. It just did.",
 			"Spots are limited and applications are reviewed as they arrive, so it is worth registering early.",
 		},
-		CTALabel: "Register now",
-		CTAURL:   or(p.RegisterURL, siteOrigin+"/hacklytics"),
+		CTALabel:   "Register now",
+		CTAURL:     or(p.RegisterURL, siteOrigin+"/hacklytics"),
+		Hacklytics: isHacklytics(p.HackathonName),
 	}
 }
 
@@ -113,8 +115,9 @@ func JudgeApproved(p HackathonParams) Email {
 			"Club judges: sign in on your phone before you scan the code at your room or table, so your scores count under your account.",
 			"On the day, scan the QR code at your judging room or table to take your seat, then score each project as it presents.",
 		},
-		CTALabel: "Open the judge portal",
-		CTAURL:   or(p.Host, siteOrigin) + "/judge",
+		CTALabel:   "Open the judge portal",
+		CTAURL:     or(p.Host, siteOrigin) + "/judge",
+		Hacklytics: isHacklytics(p.HackathonName),
 	}
 }
 
@@ -133,8 +136,9 @@ func JudgeAdded(p HackathonParams) Email {
 			"Sign in on your phone before you scan the code at your room or table, so your scores count under your account.",
 			"On the day, scan the QR code at your judging room or table to take your seat, then score each project as it presents.",
 		},
-		CTALabel: "Open the judge portal",
-		CTAURL:   or(p.Host, siteOrigin) + "/judge",
+		CTALabel:   "Open the judge portal",
+		CTAURL:     or(p.Host, siteOrigin) + "/judge",
+		Hacklytics: isHacklytics(p.HackathonName),
 	}
 }
 
@@ -153,8 +157,9 @@ func JudgingTimesPosted(p JudgingTimesPostedParams) Email {
 			"If the tab asks you to claim your place on the project, do that first and your times appear.",
 			"Check it before you head to your room or table, and be there a few minutes early.",
 		},
-		CTALabel: "See your judging times",
-		CTAURL:   or(p.Host, siteOrigin) + "/hackathons/" + p.HackathonID + "?tab=JUDGING",
+		CTALabel:   "See your judging times",
+		CTAURL:     or(p.Host, siteOrigin) + "/hackathons/" + p.HackathonID + "?tab=JUDGING",
+		Hacklytics: isHacklytics(p.HackathonName),
 	}
 }
 
@@ -253,8 +258,9 @@ func ResultsPublished(p ResultsPublishedParams) Email {
 			"The judging for " + p.HackathonName + " is finished and the results are published.",
 			"Thank you for building with us.",
 		},
-		CTALabel: "See the results",
-		CTAURL:   or(p.ResultsURL, or(p.Host, siteOrigin)+"/hackathons"),
+		CTALabel:   "See the results",
+		CTAURL:     or(p.ResultsURL, or(p.Host, siteOrigin)+"/hackathons"),
+		Hacklytics: isHacklytics(p.HackathonName),
 	}
 }
 
@@ -281,8 +287,9 @@ func JudgingClaim(p JudgingClaimParams) Email {
 			"Open the link while signed in to the portal account you checked in with. Where and when you present, and your feedback, then appear on the Judging tab.",
 			"The link works once and stops working when the event ends.",
 		},
-		CTALabel: "Claim your place",
-		CTAURL:   p.ClaimURL,
+		CTALabel:   "Claim your place",
+		CTAURL:     p.ClaimURL,
+		Hacklytics: isHacklytics(p.HackathonName),
 	}
 }
 

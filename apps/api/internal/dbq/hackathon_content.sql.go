@@ -11,12 +11,27 @@ import (
 )
 
 const contentAnnouncement = `-- name: ContentAnnouncement :one
-SELECT id, hackathon_id, audience, subject, heading, body, cta_label, cta_url, created_by_id, created_at FROM hackathon_announcement WHERE id = $1
+SELECT a.id, a.hackathon_id, a.audience, a.subject, a.heading, a.body, a.cta_label, a.cta_url, a.created_by_id, a.created_at, h.name AS hackathon_name FROM hackathon_announcement a
+JOIN hackathon h ON h.id = a.hackathon_id WHERE a.id = $1
 `
 
-func (q *Queries) ContentAnnouncement(ctx context.Context, id string) (HackathonAnnouncement, error) {
+type ContentAnnouncementRow struct {
+	ID            string
+	HackathonID   string
+	Audience      string
+	Subject       string
+	Heading       string
+	Body          string
+	CtaLabel      *string
+	CtaUrl        *string
+	CreatedByID   *string
+	CreatedAt     time.Time
+	HackathonName string
+}
+
+func (q *Queries) ContentAnnouncement(ctx context.Context, id string) (ContentAnnouncementRow, error) {
 	row := q.db.QueryRow(ctx, contentAnnouncement, id)
-	var i HackathonAnnouncement
+	var i ContentAnnouncementRow
 	err := row.Scan(
 		&i.ID,
 		&i.HackathonID,
@@ -28,6 +43,7 @@ func (q *Queries) ContentAnnouncement(ctx context.Context, id string) (Hackathon
 		&i.CtaUrl,
 		&i.CreatedByID,
 		&i.CreatedAt,
+		&i.HackathonName,
 	)
 	return i, err
 }
@@ -212,6 +228,17 @@ func (q *Queries) ContentHackathonExists(ctx context.Context, id string) (bool, 
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const contentHackathonName = `-- name: ContentHackathonName :one
+SELECT name FROM hackathon WHERE id = $1
+`
+
+func (q *Queries) ContentHackathonName(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRow(ctx, contentHackathonName, id)
+	var name string
+	err := row.Scan(&name)
+	return name, err
 }
 
 const contentHackathonStatus = `-- name: ContentHackathonStatus :one

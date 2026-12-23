@@ -15,7 +15,7 @@ Switching to a bulk provider is a config change. Point `EMAIL_SERVER_*` and `EMA
 `apps/api/internal/mail/` (`mail.go`, `smtp.go`, `templates.go`, `shell.go`).
 
 - `Mailer` owns one process-wide pool of SMTP connections (`mail.FromEnv`), opened on first send and reused. `EMAIL_MAX_CONNECTIONS` (default 5) caps the sends in flight and `EMAIL_MAX_MESSAGES` (default 100) is how many messages a connection carries before it is closed. A connection per message paid a full connect and login for every recipient.
-- Every template builds a `mail.Email` (`To`, `Subject`, `Heading`, `Paragraphs`, optional `CTALabel` and `CTAURL`, and `Hacklytics`) and hands it to `Mailer.Send`. That method renders the shared HTML shell (`shell.go`: a white card on a light ground, everything left-aligned, tables and inline styles only) and a plain-text alternative. The Hacklytics shell (`Email.Hacklytics`, set for editions whose name starts with "Hacklytics") is the only other look. Paragraphs are escaped and wrapped, so a name or an organiser's text cannot become markup. A link is only ever added through `CTAURL`.
+- Every template builds a `mail.Email` (`To`, `Subject`, `Heading`, `Paragraphs`, optional `CTALabel` and `CTAURL`, and `Hacklytics`) and hands it to `Mailer.Send`. That method renders the shared HTML shell (`shell.go`: the homepage hero as a banner over a near-black card, everything left-aligned, tables and inline styles only; the sign-in code and link emails use the same look from the TypeScript copy, `packages/auth/src/email-shell.ts`) and a plain-text alternative. The Hacklytics shell (`Email.Hacklytics`, set on every email about an edition whose name starts with "Hacklytics") is the only other look: the event's key art and theme name, and pink for the button. Both banners are images with alt text in `apps/web/public/email/` (`banner.png`, `hacklytics.png`); a new Hacklytics theme needs a new file name, because mail already sent keeps loading the old one. Paragraphs are escaped and wrapped, so a name or an organiser's text cannot become markup. A link is only ever added through `CTAURL`.
 - The sender is `EMAIL_FROM`, default `noreply@datasciencegt.org`.
 
 Templates:
@@ -26,7 +26,7 @@ Templates:
 | `Announcement` | Organiser announcement |
 | `RegistrationOpen` | Registration opens, to the interest list |
 | `JudgeApproved`, `JudgeAdded` | Judge approved or added |
-| `VolunteerApproved`, `VolunteerDeclined` | Volunteer application approved or declined (Hacklytics look for a Hacklytics edition) |
+| `VolunteerApproved`, `VolunteerDeclined` | Volunteer application approved or declined |
 | `JudgingTimesPosted` | Judging itinerary published |
 | `ResultsPublished` | Results published |
 | `JudgingClaim` | Claim link for a Devpost-imported team member |
@@ -35,7 +35,7 @@ Templates:
 
 ### Sign-in codes are separate
 
-The email sign-in code is sent by the NextAuth Nodemailer provider in `packages/auth/src/config.ts`, not by `Mailer`. Its look is its own too: `packages/auth/src/email-shell.ts` draws the homepage hero (`apps/web/public/email/banner.png`, an image with alt text) over a near-black card. It builds its own transport from the same `EMAIL_SERVER_*` settings, so it shares the account but not the pool. The code is 6 digits from `randomInt`, expires in 10 minutes, and replaces any earlier code for that address. One code email goes out per address per minute: a repeat inside that minute sends nothing and the live code stays valid. An advisory lock per address stops parallel requests from each sending one.
+The email sign-in code is sent by the NextAuth Nodemailer provider in `packages/auth/src/config.ts`, not by `Mailer`. It builds its own transport from the same `EMAIL_SERVER_*` settings, so it shares the account but not the pool. The code is 6 digits from `randomInt`, expires in 10 minutes, and replaces any earlier code for that address. One code email goes out per address per minute: a repeat inside that minute sends nothing and the live code stays valid. An advisory lock per address stops parallel requests from each sending one.
 
 Codes are capped per hour in `auth_code_throttle`, in the order a request meets them: the client's network (an IPv4 /24 or IPv6 /48, 40) and the address's domain (20, or 120 for any `.edu` and the big mail providers), both only for an address with no account yet, so made-up addresses at a school cannot lock out the people who sign in there and a venue's shared wifi cannot lock out the people who applied. An address that has an account is held to a network bucket of its own instead (`ip-known:`, 150), which keeps a venue working but stops one network taking the whole 300 an hour with accounts made on a catch-all domain, the address (5), a share of the deployment's hour for addresses with no account (200), then the deployment (300), which leaves at least 100 an hour for people who have signed in before, and last 400 a UTC day for the whole deployment (`*daily*`), because the mailbox sends about 500 a day and shares them with acceptances and reminders. Codes and links count alike. A refused cap rolls back the slots already taken. Only the first caps are about who is asking, so one client reaches its limit before it can spend what everyone else needs. The network comes from the route (`runCodeRequest`, using `resolveClientIp` and `TRUSTED_PROXY_HOPS`), not from a header the caller can set. When any cap refuses, the route answers 429 with the error `CodesBusy` and `/login` says email codes are busy and offers Google or Discord, instead of reporting a code sent.
 
@@ -124,7 +124,7 @@ Judging notices (`apps/api/internal/judging/notify.go`, sent after `JudgingAdmin
 | What | Where |
 | --- | --- |
 | Mailer and templates | `apps/api/internal/mail/mail.go`, `smtp.go`, `templates.go` |
-| Shared HTML shell | `apps/api/internal/mail/shell.go` (sign-in emails have their own: `packages/auth/src/email-shell.ts`) |
+| Shared HTML shell | `apps/api/internal/mail/shell.go` (TypeScript copy for sign-in codes: `packages/auth/src/email-shell.ts`) |
 | Quota classifier | `apps/api/internal/mail/limit.go` (TypeScript twin: `packages/auth/src/mail-limit.ts`) |
 | Popup | `packages/ui/src/EmailLimitDialog.tsx` |
 | Sign-in code | `packages/auth/src/config.ts` |

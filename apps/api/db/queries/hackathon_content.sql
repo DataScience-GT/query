@@ -170,7 +170,11 @@ ORDER BY a.created_at DESC
 LIMIT 3;
 
 -- name: ContentAnnouncement :one
-SELECT * FROM hackathon_announcement WHERE id = $1;
+SELECT a.*, h.name AS hackathon_name FROM hackathon_announcement a
+JOIN hackathon h ON h.id = a.hackathon_id WHERE a.id = $1;
+
+-- name: ContentHackathonName :one
+SELECT name FROM hackathon WHERE id = $1;
 
 -- name: ContentClaimRecipients :many
 -- One atomic UPDATE claims the batch, so two overlapping requests cannot both

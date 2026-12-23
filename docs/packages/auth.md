@@ -12,7 +12,7 @@ Mainweb mounts the handlers at `app/(portal)/api/auth/[...nextauth]/route.ts` (`
 | `authConfig` | `src/config.ts` |
 | `discordLoginEnabled` | `src/discord.ts`. The one answer to "is Discord registered", read by the provider list and by `/login` |
 | `adapter` | `src/adapter.ts` |
-| `renderShell`, `escapeHtml`: the HTML card of the sign-in code and link emails | `src/email-shell.ts` |
+| `renderShell`, `escapeHtml`: the HTML card every DS@GT email uses, sign-in code and link included | `src/email-shell.ts` |
 | `classifyMailError`, `isMailLimited`: tells an out-of-quota or rate-limited send from one that failed on its own | `src/mail-limit.ts`, exported as `@query/auth/mail-limit` |
 
 ## Session strategy

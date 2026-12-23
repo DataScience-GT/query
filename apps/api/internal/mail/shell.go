@@ -20,38 +20,39 @@ type shellData struct {
 	Year     int
 }
 
-// The DS@GT shell every message but a Hacklytics one uses: a white card on a
-// light ground, tables and inline styles only, the ground set on every cell it
+// The DS@GT shell every message but a Hacklytics one uses: the homepage
+// hero as a banner over a near-black card, tables and inline styles only, the ground set on every cell it
 // sits on so a client that drops the body background still shows it. The
-// whitespace, the empty line under the button included, is what golden.json
-// holds. Sign-in emails have their own shell, packages/auth/src/email-shell.ts.
+// whitespace is the TypeScript renderShell's to the byte, the line under the
+// button included (it held the note, which only sign-in
+// codes use).
 var plainShell = template.Must(template.New("plain").Parse(`<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light">
-<meta name="supported-color-schemes" content="light">
+<meta name="color-scheme" content="dark">
+<meta name="supported-color-schemes" content="dark">
 <title>{{.Heading}}</title>
 </head>
-<body style="margin: 0; padding: 0; background: #f4f5f7;">
-<table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="background: #f4f5f7;">
+<body style="margin: 0; padding: 0; background: #050505;">
+<table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="background: #050505;">
   <tr>
-    <td align="center" style="padding: 32px 16px; background: #f4f5f7;">
+    <td align="center" style="padding: 32px 16px; background: #050505;">
       <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 560px;">
         <tr>
-          <td style="padding: 0 0 20px 0; background: #f4f5f7; font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 17px; line-height: 24px; font-weight: 300; color: #111827;">DataScience<span style="font-weight: 600; color: #047857;">GT</span></td>
+          <td style="background: #050505; border: 1px solid #1c2b2b; border-bottom: 3px solid #00a8a8; border-radius: 12px 12px 0 0;"><img src="https://datasciencegt.org/email/banner.png" width="558" alt="Data Science @ GT" style="display: block; width: 100%; height: auto; border: 0; border-radius: 11px 11px 0 0; font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 24px; line-height: 72px; font-weight: 700; color: #ffffff;"></td>
         </tr>
         <tr>
-          <td style="background: #ffffff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 32px;">
-            <h1 style="margin: 0 0 16px 0; font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 22px; line-height: 30px; font-weight: 600; color: #111827;">{{.Heading}}</h1>
-            <div style="font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 16px; line-height: 26px; color: #374151;">{{.BodyHTML}}</div>
+          <td style="background: #0c1212; border: 1px solid #1c2b2b; border-top: 0; border-radius: 0 0 12px 12px; padding: 32px;">
+            <h1 style="margin: 0 0 12px 0; font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -0.5px; color: #ffffff;">{{.Heading}}</h1>
+            <div style="font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 16px; line-height: 26px; color: #c3cfce;">{{.BodyHTML}}</div>
             {{.CTA}}
             {{/* where the note went */}}
           </td>
         </tr>
         <tr>
-          <td style="padding: 20px 0 0 0; background: #f4f5f7; font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 12px; line-height: 18px; color: #6b7280;">&copy; {{.Year}} Data Science at Georgia Tech</td>
+          <td style="padding: 20px 0 0 0; background: #050505; font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 12px; line-height: 18px; color: #8a9695;">&copy; {{.Year}} Data Science at Georgia Tech</td>
         </tr>
       </table>
     </td>
@@ -61,9 +62,10 @@ var plainShell = template.Must(template.New("plain").Parse(`<!doctype html>
 </html>`))
 
 // The Hacklytics shell, for mail about a Hacklytics edition: the event site's
-// dark ground, bloom pink button and pixel wordmark. Email clients load almost
-// no web fonts, so the wordmark is an image and the text faces fall back to
-// system ones.
+// dark ground, bloom pink button and key art. Email clients load almost no web
+// fonts, so the wordmark is part of the banner and the text faces fall back to
+// system ones. Mail already sent shows hacklytics.io/email/hacklytics-wordmark.png,
+// so that file stays.
 var hacklyticsShell = template.Must(template.New("hacklytics").Parse(`<!doctype html>
 <html lang="en">
 <head>
@@ -79,21 +81,10 @@ var hacklyticsShell = template.Must(template.New("hacklytics").Parse(`<!doctype 
     <td align="center" style="padding: 32px 16px; background: #0e0f13;">
       <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 560px;">
         <tr>
-          <td style="padding: 0 0 24px 0; background: #0e0f13;">
-            <table role="presentation" border="0" cellspacing="0" cellpadding="0">
-              <tr>
-                <td style="vertical-align: middle; padding-right: 14px;">
-                  <img src="https://hacklytics.io/apple-icon.png" width="44" height="44" alt="" style="display: block; border: 0; border-radius: 10px;">
-                </td>
-                <td style="vertical-align: middle;">
-                  <a href="https://hacklytics.io" style="text-decoration: none;"><img src="https://hacklytics.io/email/hacklytics-wordmark.png" width="224" height="20" alt="Hacklytics" style="display: block; border: 0; color: #f3f5f8; font-family: 'Silkscreen', 'Courier New', Courier, monospace; font-size: 20px;"></a>
-                </td>
-              </tr>
-            </table>
-          </td>
+          <td style="background: #0e0f13; border: 1px solid #262731; border-bottom: 3px solid #ffbfcf; border-radius: 12px 12px 0 0;"><a href="https://hacklytics.io" style="text-decoration: none;"><img src="https://datasciencegt.org/email/hacklytics.png" width="558" alt="Hacklytics" style="display: block; width: 100%; height: auto; border: 0; border-radius: 11px 11px 0 0; font-family: 'Silkscreen', 'Courier New', Courier, monospace; font-size: 24px; line-height: 72px; color: #f3f5f8;"></a></td>
         </tr>
         <tr>
-          <td style="background: #15171d; border: 1px solid #262731; border-top: 3px solid #ffbfcf; border-radius: 12px; padding: 36px 32px;">
+          <td style="background: #15171d; border: 1px solid #262731; border-top: 0; border-radius: 0 0 12px 12px; padding: 32px;">
             <h1 style="margin: 0 0 20px 0; font-family: 'Silkscreen', 'Courier New', Courier, monospace; font-size: 26px; line-height: 32px; font-weight: 400; color: #f3f5f8;">{{.Heading}}</h1>
             <div style="font-family: 'Instrument Sans', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 16px; line-height: 26px; color: #b4bac6;">{{.BodyHTML}}</div>
             {{.CTA}}
@@ -117,7 +108,7 @@ func button(label, url string, hacklytics bool) string {
 	if label == "" || url == "" {
 		return ""
 	}
-	bg, radius, pad, ink, face := "#10b981", "6px", "12px 24px", "#052e21", "-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
+	bg, radius, pad, ink, face := "#00a8a8", "6px", "12px 24px", "#031313", "-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
 	if hacklytics {
 		bg, radius, pad, ink, face = "#ffbfcf", "8px", "14px 24px", "#1a0a10", "'Instrument Sans', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
 	}

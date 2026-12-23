@@ -27,7 +27,7 @@ function html(params: { code: string; host: string }) {
     bodyHtml: `<p style="margin: 0 0 24px 0;">Enter it on <strong style="color: #ffffff;">${escapeHtml(host)}</strong> to sign in. It expires in 10 minutes.</p>
             <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0">
               <tr>
-                <td style="background: #00a8a8; border-radius: 8px; padding: 20px 24px; font-family: Menlo, Consolas, 'Courier New', monospace; font-size: 42px; line-height: 48px; font-weight: 700; letter-spacing: 8px; color: #031313;">${escapeHtml(code)}</td>
+                <td style="background: #00a8a8; border-radius: 8px; padding: 20px 24px; font-family: Menlo, Consolas, 'Courier New', monospace; font-size: 42px; line-height: 48px; font-weight: 700; letter-spacing: 8px; color: #031313; -webkit-user-select: all; user-select: all;">${escapeHtml(code)}</td>
               </tr>
             </table>`,
     note: "If you didn't request this email, you can safely ignore it.",
