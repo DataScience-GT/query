@@ -175,6 +175,32 @@ func TestRegisteringIsRefusedForAnEditionNobodyCanSee(t *testing.T) {
 	}
 }
 
+func TestAnEditionWithJudgeApplicationsClosedRefusesNewOnesAndKeepsTheOldEditable(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	h := r.edition(t, "full")
+	early, late := r.user(t, "early"), r.user(t, "late")
+	if err := r.register(t, early, form(h)); err != nil {
+		t.Fatal(err)
+	}
+	r.exec(t, `UPDATE hackathon SET judge_applications_closed = true WHERE id = $1`, h)
+
+	rpctest.Refused(t, "register", r.register(t, late, form(h)), connect.CodeInvalidArgument,
+		"Judge applications are closed. We already have the maximum number of judges.")
+	if r.count(t, `SELECT count(*) FROM judge WHERE user_id = $1`, late) != 0 {
+		t.Error("a refused application was stored")
+	}
+	saved, err := r.as(early).MyApplication(t.Context(), connect.NewRequest(&queryv1.JudgeServiceMyApplicationRequest{HackathonId: h}))
+	if err != nil || saved.Msg.GetValue().GetName() != "Ada Lovelace" {
+		t.Fatalf("saved answers %v, %v", saved, err)
+	}
+	if _, err := r.as(early).UpdateMyApplication(t.Context(), connect.NewRequest(&queryv1.JudgeServiceUpdateMyApplicationRequest{
+		HackathonId: h, Name: "Ada King", Email: "early@gatech.edu", PreviousExperience: "None", WhyJudge: "Still keen", CanAttendInPerson: new(true),
+	})); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestRegisteringIsRefusedForARegisteredParticipant(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)

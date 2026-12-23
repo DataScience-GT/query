@@ -176,29 +176,30 @@ type EventCheckIn struct {
 }
 
 type Hackathon struct {
-	ID                   string
-	Name                 string
-	Description          *string
-	Location             *string
-	StartDate            time.Time
-	EndDate              time.Time
-	RegistrationDeadline *time.Time
-	HackingStartTime     *time.Time
-	MaxParticipants      *int32
-	Status               string
-	Prizes               []byte
-	Rules                *string
-	Theme                *string
-	Tracks               []string
-	Challenges           []string
-	WebsiteUrl           *string
-	IsPublic             bool
-	JudgingActive        bool
-	StoreCatalogVisible  bool
-	StoreOpen            bool
-	StoreLocation        *string
-	CreatedAt            time.Time
-	UpdatedAt            time.Time
+	ID                      string
+	Name                    string
+	Description             *string
+	Location                *string
+	StartDate               time.Time
+	EndDate                 time.Time
+	RegistrationDeadline    *time.Time
+	HackingStartTime        *time.Time
+	MaxParticipants         *int32
+	Status                  string
+	Prizes                  []byte
+	Rules                   *string
+	Theme                   *string
+	Tracks                  []string
+	Challenges              []string
+	WebsiteUrl              *string
+	IsPublic                bool
+	JudgingActive           bool
+	StoreCatalogVisible     bool
+	StoreOpen               bool
+	StoreLocation           *string
+	CreatedAt               time.Time
+	UpdatedAt               time.Time
+	JudgeApplicationsClosed bool
 }
 
 type HackathonAnnouncement struct {

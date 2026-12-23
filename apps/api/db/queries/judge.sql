@@ -17,7 +17,7 @@ ORDER BY assigned_at, id;
 -- name: JudgeEdition :one
 -- What decides whether an edition takes judge applications and lets them be
 -- edited, and the labels a judge may name as the preferred track.
-SELECT is_public, status, end_date, tracks, challenges FROM hackathon WHERE id = $1;
+SELECT is_public, status, end_date, tracks, challenges, judge_applications_closed FROM hackathon WHERE id = $1;
 
 -- name: JudgeIsParticipant :one
 SELECT EXISTS (SELECT 1 FROM hackathon_participant WHERE hackathon_id = $1 AND user_id = $2);

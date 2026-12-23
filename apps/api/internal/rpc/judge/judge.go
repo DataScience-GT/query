@@ -286,6 +286,10 @@ func (s *Service) Register(ctx context.Context, req *connect.Request[queryv1.Jud
 		judgeID, err := q.JudgeIDOfUser(ctx, dbq.JudgeIDOfUserParams{UserID: userID, HackathonID: a.hackathonID})
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
+			// Only newcomers: someone on the roster already is answered as before.
+			if edition.JudgeApplicationsClosed {
+				return rpc.BadRequest("Judge applications are closed. We already have the maximum number of judges.")
+			}
 			// Approved by an admin, and not before.
 			judgeID, err = q.JudgeApply(ctx, dbq.JudgeApplyParams{
 				UserID: userID, HackathonID: a.hackathonID, Name: &a.name, Email: &a.email, Phone: a.phone, Company: a.company,

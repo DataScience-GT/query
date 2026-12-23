@@ -178,33 +178,34 @@ func (x *HackathonServiceTextList) GetItems() []string {
 // HackathonServiceHackathon is one edition with the seats taken: approved and
 // checked-in participants, counted from their rows.
 type HackathonServiceHackathon struct {
-	state                protoimpl.MessageState   `protogen:"open.v1"`
-	Id                   string                   `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name                 string                   `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Description          *string                  `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
-	Location             *string                  `protobuf:"bytes,4,opt,name=location,proto3,oneof" json:"location,omitempty"`
-	StartDate            *timestamppb.Timestamp   `protobuf:"bytes,5,opt,name=start_date,json=startDate,proto3" json:"start_date,omitempty"`
-	EndDate              *timestamppb.Timestamp   `protobuf:"bytes,6,opt,name=end_date,json=endDate,proto3" json:"end_date,omitempty"`
-	RegistrationDeadline *timestamppb.Timestamp   `protobuf:"bytes,7,opt,name=registration_deadline,json=registrationDeadline,proto3,oneof" json:"registration_deadline,omitempty"`
-	HackingStartTime     *timestamppb.Timestamp   `protobuf:"bytes,8,opt,name=hacking_start_time,json=hackingStartTime,proto3,oneof" json:"hacking_start_time,omitempty"`
-	MaxParticipants      *int32                   `protobuf:"varint,9,opt,name=max_participants,json=maxParticipants,proto3,oneof" json:"max_participants,omitempty"`
-	Status               string                   `protobuf:"bytes,10,opt,name=status,proto3" json:"status,omitempty"`
-	Prizes               []*HackathonServicePrize `protobuf:"bytes,11,rep,name=prizes,proto3" json:"prizes,omitempty"`
-	Rules                *string                  `protobuf:"bytes,12,opt,name=rules,proto3,oneof" json:"rules,omitempty"`
-	Theme                *string                  `protobuf:"bytes,13,opt,name=theme,proto3,oneof" json:"theme,omitempty"`
-	Tracks               []string                 `protobuf:"bytes,14,rep,name=tracks,proto3" json:"tracks,omitempty"`
-	Challenges           []string                 `protobuf:"bytes,15,rep,name=challenges,proto3" json:"challenges,omitempty"`
-	WebsiteUrl           *string                  `protobuf:"bytes,16,opt,name=website_url,json=websiteUrl,proto3,oneof" json:"website_url,omitempty"`
-	IsPublic             bool                     `protobuf:"varint,17,opt,name=is_public,json=isPublic,proto3" json:"is_public,omitempty"`
-	JudgingActive        bool                     `protobuf:"varint,18,opt,name=judging_active,json=judgingActive,proto3" json:"judging_active,omitempty"`
-	StoreCatalogVisible  bool                     `protobuf:"varint,19,opt,name=store_catalog_visible,json=storeCatalogVisible,proto3" json:"store_catalog_visible,omitempty"`
-	StoreOpen            bool                     `protobuf:"varint,20,opt,name=store_open,json=storeOpen,proto3" json:"store_open,omitempty"`
-	StoreLocation        *string                  `protobuf:"bytes,21,opt,name=store_location,json=storeLocation,proto3,oneof" json:"store_location,omitempty"`
-	CreatedAt            *timestamppb.Timestamp   `protobuf:"bytes,22,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt            *timestamppb.Timestamp   `protobuf:"bytes,23,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	CurrentParticipants  int32                    `protobuf:"varint,24,opt,name=current_participants,json=currentParticipants,proto3" json:"current_participants,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	state                   protoimpl.MessageState   `protogen:"open.v1"`
+	Id                      string                   `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name                    string                   `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Description             *string                  `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Location                *string                  `protobuf:"bytes,4,opt,name=location,proto3,oneof" json:"location,omitempty"`
+	StartDate               *timestamppb.Timestamp   `protobuf:"bytes,5,opt,name=start_date,json=startDate,proto3" json:"start_date,omitempty"`
+	EndDate                 *timestamppb.Timestamp   `protobuf:"bytes,6,opt,name=end_date,json=endDate,proto3" json:"end_date,omitempty"`
+	RegistrationDeadline    *timestamppb.Timestamp   `protobuf:"bytes,7,opt,name=registration_deadline,json=registrationDeadline,proto3,oneof" json:"registration_deadline,omitempty"`
+	HackingStartTime        *timestamppb.Timestamp   `protobuf:"bytes,8,opt,name=hacking_start_time,json=hackingStartTime,proto3,oneof" json:"hacking_start_time,omitempty"`
+	MaxParticipants         *int32                   `protobuf:"varint,9,opt,name=max_participants,json=maxParticipants,proto3,oneof" json:"max_participants,omitempty"`
+	Status                  string                   `protobuf:"bytes,10,opt,name=status,proto3" json:"status,omitempty"`
+	Prizes                  []*HackathonServicePrize `protobuf:"bytes,11,rep,name=prizes,proto3" json:"prizes,omitempty"`
+	Rules                   *string                  `protobuf:"bytes,12,opt,name=rules,proto3,oneof" json:"rules,omitempty"`
+	Theme                   *string                  `protobuf:"bytes,13,opt,name=theme,proto3,oneof" json:"theme,omitempty"`
+	Tracks                  []string                 `protobuf:"bytes,14,rep,name=tracks,proto3" json:"tracks,omitempty"`
+	Challenges              []string                 `protobuf:"bytes,15,rep,name=challenges,proto3" json:"challenges,omitempty"`
+	WebsiteUrl              *string                  `protobuf:"bytes,16,opt,name=website_url,json=websiteUrl,proto3,oneof" json:"website_url,omitempty"`
+	IsPublic                bool                     `protobuf:"varint,17,opt,name=is_public,json=isPublic,proto3" json:"is_public,omitempty"`
+	JudgingActive           bool                     `protobuf:"varint,18,opt,name=judging_active,json=judgingActive,proto3" json:"judging_active,omitempty"`
+	StoreCatalogVisible     bool                     `protobuf:"varint,19,opt,name=store_catalog_visible,json=storeCatalogVisible,proto3" json:"store_catalog_visible,omitempty"`
+	StoreOpen               bool                     `protobuf:"varint,20,opt,name=store_open,json=storeOpen,proto3" json:"store_open,omitempty"`
+	StoreLocation           *string                  `protobuf:"bytes,21,opt,name=store_location,json=storeLocation,proto3,oneof" json:"store_location,omitempty"`
+	CreatedAt               *timestamppb.Timestamp   `protobuf:"bytes,22,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt               *timestamppb.Timestamp   `protobuf:"bytes,23,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	CurrentParticipants     int32                    `protobuf:"varint,24,opt,name=current_participants,json=currentParticipants,proto3" json:"current_participants,omitempty"`
+	JudgeApplicationsClosed bool                     `protobuf:"varint,25,opt,name=judge_applications_closed,json=judgeApplicationsClosed,proto3" json:"judge_applications_closed,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *HackathonServiceHackathon) Reset() {
@@ -403,6 +404,13 @@ func (x *HackathonServiceHackathon) GetCurrentParticipants() int32 {
 		return x.CurrentParticipants
 	}
 	return 0
+}
+
+func (x *HackathonServiceHackathon) GetJudgeApplicationsClosed() bool {
+	if x != nil {
+		return x.JudgeApplicationsClosed
+	}
+	return false
 }
 
 type HackathonServiceListRequest struct {
@@ -647,33 +655,34 @@ func (x *HackathonServiceGetByIdRequest) GetId() string {
 
 // HackathonServiceGetByIdResponse is HackathonServiceHackathon, field for field.
 type HackathonServiceGetByIdResponse struct {
-	state                protoimpl.MessageState   `protogen:"open.v1"`
-	Id                   string                   `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name                 string                   `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Description          *string                  `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
-	Location             *string                  `protobuf:"bytes,4,opt,name=location,proto3,oneof" json:"location,omitempty"`
-	StartDate            *timestamppb.Timestamp   `protobuf:"bytes,5,opt,name=start_date,json=startDate,proto3" json:"start_date,omitempty"`
-	EndDate              *timestamppb.Timestamp   `protobuf:"bytes,6,opt,name=end_date,json=endDate,proto3" json:"end_date,omitempty"`
-	RegistrationDeadline *timestamppb.Timestamp   `protobuf:"bytes,7,opt,name=registration_deadline,json=registrationDeadline,proto3,oneof" json:"registration_deadline,omitempty"`
-	HackingStartTime     *timestamppb.Timestamp   `protobuf:"bytes,8,opt,name=hacking_start_time,json=hackingStartTime,proto3,oneof" json:"hacking_start_time,omitempty"`
-	MaxParticipants      *int32                   `protobuf:"varint,9,opt,name=max_participants,json=maxParticipants,proto3,oneof" json:"max_participants,omitempty"`
-	Status               string                   `protobuf:"bytes,10,opt,name=status,proto3" json:"status,omitempty"`
-	Prizes               []*HackathonServicePrize `protobuf:"bytes,11,rep,name=prizes,proto3" json:"prizes,omitempty"`
-	Rules                *string                  `protobuf:"bytes,12,opt,name=rules,proto3,oneof" json:"rules,omitempty"`
-	Theme                *string                  `protobuf:"bytes,13,opt,name=theme,proto3,oneof" json:"theme,omitempty"`
-	Tracks               []string                 `protobuf:"bytes,14,rep,name=tracks,proto3" json:"tracks,omitempty"`
-	Challenges           []string                 `protobuf:"bytes,15,rep,name=challenges,proto3" json:"challenges,omitempty"`
-	WebsiteUrl           *string                  `protobuf:"bytes,16,opt,name=website_url,json=websiteUrl,proto3,oneof" json:"website_url,omitempty"`
-	IsPublic             bool                     `protobuf:"varint,17,opt,name=is_public,json=isPublic,proto3" json:"is_public,omitempty"`
-	JudgingActive        bool                     `protobuf:"varint,18,opt,name=judging_active,json=judgingActive,proto3" json:"judging_active,omitempty"`
-	StoreCatalogVisible  bool                     `protobuf:"varint,19,opt,name=store_catalog_visible,json=storeCatalogVisible,proto3" json:"store_catalog_visible,omitempty"`
-	StoreOpen            bool                     `protobuf:"varint,20,opt,name=store_open,json=storeOpen,proto3" json:"store_open,omitempty"`
-	StoreLocation        *string                  `protobuf:"bytes,21,opt,name=store_location,json=storeLocation,proto3,oneof" json:"store_location,omitempty"`
-	CreatedAt            *timestamppb.Timestamp   `protobuf:"bytes,22,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt            *timestamppb.Timestamp   `protobuf:"bytes,23,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	CurrentParticipants  int32                    `protobuf:"varint,24,opt,name=current_participants,json=currentParticipants,proto3" json:"current_participants,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	state                   protoimpl.MessageState   `protogen:"open.v1"`
+	Id                      string                   `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name                    string                   `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Description             *string                  `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Location                *string                  `protobuf:"bytes,4,opt,name=location,proto3,oneof" json:"location,omitempty"`
+	StartDate               *timestamppb.Timestamp   `protobuf:"bytes,5,opt,name=start_date,json=startDate,proto3" json:"start_date,omitempty"`
+	EndDate                 *timestamppb.Timestamp   `protobuf:"bytes,6,opt,name=end_date,json=endDate,proto3" json:"end_date,omitempty"`
+	RegistrationDeadline    *timestamppb.Timestamp   `protobuf:"bytes,7,opt,name=registration_deadline,json=registrationDeadline,proto3,oneof" json:"registration_deadline,omitempty"`
+	HackingStartTime        *timestamppb.Timestamp   `protobuf:"bytes,8,opt,name=hacking_start_time,json=hackingStartTime,proto3,oneof" json:"hacking_start_time,omitempty"`
+	MaxParticipants         *int32                   `protobuf:"varint,9,opt,name=max_participants,json=maxParticipants,proto3,oneof" json:"max_participants,omitempty"`
+	Status                  string                   `protobuf:"bytes,10,opt,name=status,proto3" json:"status,omitempty"`
+	Prizes                  []*HackathonServicePrize `protobuf:"bytes,11,rep,name=prizes,proto3" json:"prizes,omitempty"`
+	Rules                   *string                  `protobuf:"bytes,12,opt,name=rules,proto3,oneof" json:"rules,omitempty"`
+	Theme                   *string                  `protobuf:"bytes,13,opt,name=theme,proto3,oneof" json:"theme,omitempty"`
+	Tracks                  []string                 `protobuf:"bytes,14,rep,name=tracks,proto3" json:"tracks,omitempty"`
+	Challenges              []string                 `protobuf:"bytes,15,rep,name=challenges,proto3" json:"challenges,omitempty"`
+	WebsiteUrl              *string                  `protobuf:"bytes,16,opt,name=website_url,json=websiteUrl,proto3,oneof" json:"website_url,omitempty"`
+	IsPublic                bool                     `protobuf:"varint,17,opt,name=is_public,json=isPublic,proto3" json:"is_public,omitempty"`
+	JudgingActive           bool                     `protobuf:"varint,18,opt,name=judging_active,json=judgingActive,proto3" json:"judging_active,omitempty"`
+	StoreCatalogVisible     bool                     `protobuf:"varint,19,opt,name=store_catalog_visible,json=storeCatalogVisible,proto3" json:"store_catalog_visible,omitempty"`
+	StoreOpen               bool                     `protobuf:"varint,20,opt,name=store_open,json=storeOpen,proto3" json:"store_open,omitempty"`
+	StoreLocation           *string                  `protobuf:"bytes,21,opt,name=store_location,json=storeLocation,proto3,oneof" json:"store_location,omitempty"`
+	CreatedAt               *timestamppb.Timestamp   `protobuf:"bytes,22,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt               *timestamppb.Timestamp   `protobuf:"bytes,23,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	CurrentParticipants     int32                    `protobuf:"varint,24,opt,name=current_participants,json=currentParticipants,proto3" json:"current_participants,omitempty"`
+	JudgeApplicationsClosed bool                     `protobuf:"varint,25,opt,name=judge_applications_closed,json=judgeApplicationsClosed,proto3" json:"judge_applications_closed,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *HackathonServiceGetByIdResponse) Reset() {
@@ -874,6 +883,13 @@ func (x *HackathonServiceGetByIdResponse) GetCurrentParticipants() int32 {
 	return 0
 }
 
+func (x *HackathonServiceGetByIdResponse) GetJudgeApplicationsClosed() bool {
+	if x != nil {
+		return x.JudgeApplicationsClosed
+	}
+	return false
+}
+
 type HackathonServiceCreateRequest struct {
 	state                protoimpl.MessageState    `protogen:"open.v1"`
 	Name                 string                    `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -1037,32 +1053,33 @@ func (x *HackathonServiceCreateRequest) GetStatus() string {
 // HackathonServiceCreateResponse is the new edition, without the seat count,
 // which is zero.
 type HackathonServiceCreateResponse struct {
-	state                protoimpl.MessageState   `protogen:"open.v1"`
-	Id                   string                   `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name                 string                   `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Description          *string                  `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
-	Location             *string                  `protobuf:"bytes,4,opt,name=location,proto3,oneof" json:"location,omitempty"`
-	StartDate            *timestamppb.Timestamp   `protobuf:"bytes,5,opt,name=start_date,json=startDate,proto3" json:"start_date,omitempty"`
-	EndDate              *timestamppb.Timestamp   `protobuf:"bytes,6,opt,name=end_date,json=endDate,proto3" json:"end_date,omitempty"`
-	RegistrationDeadline *timestamppb.Timestamp   `protobuf:"bytes,7,opt,name=registration_deadline,json=registrationDeadline,proto3,oneof" json:"registration_deadline,omitempty"`
-	HackingStartTime     *timestamppb.Timestamp   `protobuf:"bytes,8,opt,name=hacking_start_time,json=hackingStartTime,proto3,oneof" json:"hacking_start_time,omitempty"`
-	MaxParticipants      *int32                   `protobuf:"varint,9,opt,name=max_participants,json=maxParticipants,proto3,oneof" json:"max_participants,omitempty"`
-	Status               string                   `protobuf:"bytes,10,opt,name=status,proto3" json:"status,omitempty"`
-	Prizes               []*HackathonServicePrize `protobuf:"bytes,11,rep,name=prizes,proto3" json:"prizes,omitempty"`
-	Rules                *string                  `protobuf:"bytes,12,opt,name=rules,proto3,oneof" json:"rules,omitempty"`
-	Theme                *string                  `protobuf:"bytes,13,opt,name=theme,proto3,oneof" json:"theme,omitempty"`
-	Tracks               []string                 `protobuf:"bytes,14,rep,name=tracks,proto3" json:"tracks,omitempty"`
-	Challenges           []string                 `protobuf:"bytes,15,rep,name=challenges,proto3" json:"challenges,omitempty"`
-	WebsiteUrl           *string                  `protobuf:"bytes,16,opt,name=website_url,json=websiteUrl,proto3,oneof" json:"website_url,omitempty"`
-	IsPublic             bool                     `protobuf:"varint,17,opt,name=is_public,json=isPublic,proto3" json:"is_public,omitempty"`
-	JudgingActive        bool                     `protobuf:"varint,18,opt,name=judging_active,json=judgingActive,proto3" json:"judging_active,omitempty"`
-	StoreCatalogVisible  bool                     `protobuf:"varint,19,opt,name=store_catalog_visible,json=storeCatalogVisible,proto3" json:"store_catalog_visible,omitempty"`
-	StoreOpen            bool                     `protobuf:"varint,20,opt,name=store_open,json=storeOpen,proto3" json:"store_open,omitempty"`
-	StoreLocation        *string                  `protobuf:"bytes,21,opt,name=store_location,json=storeLocation,proto3,oneof" json:"store_location,omitempty"`
-	CreatedAt            *timestamppb.Timestamp   `protobuf:"bytes,22,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt            *timestamppb.Timestamp   `protobuf:"bytes,23,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	state                   protoimpl.MessageState   `protogen:"open.v1"`
+	Id                      string                   `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name                    string                   `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Description             *string                  `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Location                *string                  `protobuf:"bytes,4,opt,name=location,proto3,oneof" json:"location,omitempty"`
+	StartDate               *timestamppb.Timestamp   `protobuf:"bytes,5,opt,name=start_date,json=startDate,proto3" json:"start_date,omitempty"`
+	EndDate                 *timestamppb.Timestamp   `protobuf:"bytes,6,opt,name=end_date,json=endDate,proto3" json:"end_date,omitempty"`
+	RegistrationDeadline    *timestamppb.Timestamp   `protobuf:"bytes,7,opt,name=registration_deadline,json=registrationDeadline,proto3,oneof" json:"registration_deadline,omitempty"`
+	HackingStartTime        *timestamppb.Timestamp   `protobuf:"bytes,8,opt,name=hacking_start_time,json=hackingStartTime,proto3,oneof" json:"hacking_start_time,omitempty"`
+	MaxParticipants         *int32                   `protobuf:"varint,9,opt,name=max_participants,json=maxParticipants,proto3,oneof" json:"max_participants,omitempty"`
+	Status                  string                   `protobuf:"bytes,10,opt,name=status,proto3" json:"status,omitempty"`
+	Prizes                  []*HackathonServicePrize `protobuf:"bytes,11,rep,name=prizes,proto3" json:"prizes,omitempty"`
+	Rules                   *string                  `protobuf:"bytes,12,opt,name=rules,proto3,oneof" json:"rules,omitempty"`
+	Theme                   *string                  `protobuf:"bytes,13,opt,name=theme,proto3,oneof" json:"theme,omitempty"`
+	Tracks                  []string                 `protobuf:"bytes,14,rep,name=tracks,proto3" json:"tracks,omitempty"`
+	Challenges              []string                 `protobuf:"bytes,15,rep,name=challenges,proto3" json:"challenges,omitempty"`
+	WebsiteUrl              *string                  `protobuf:"bytes,16,opt,name=website_url,json=websiteUrl,proto3,oneof" json:"website_url,omitempty"`
+	IsPublic                bool                     `protobuf:"varint,17,opt,name=is_public,json=isPublic,proto3" json:"is_public,omitempty"`
+	JudgingActive           bool                     `protobuf:"varint,18,opt,name=judging_active,json=judgingActive,proto3" json:"judging_active,omitempty"`
+	StoreCatalogVisible     bool                     `protobuf:"varint,19,opt,name=store_catalog_visible,json=storeCatalogVisible,proto3" json:"store_catalog_visible,omitempty"`
+	StoreOpen               bool                     `protobuf:"varint,20,opt,name=store_open,json=storeOpen,proto3" json:"store_open,omitempty"`
+	StoreLocation           *string                  `protobuf:"bytes,21,opt,name=store_location,json=storeLocation,proto3,oneof" json:"store_location,omitempty"`
+	CreatedAt               *timestamppb.Timestamp   `protobuf:"bytes,22,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt               *timestamppb.Timestamp   `protobuf:"bytes,23,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	JudgeApplicationsClosed bool                     `protobuf:"varint,25,opt,name=judge_applications_closed,json=judgeApplicationsClosed,proto3" json:"judge_applications_closed,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *HackathonServiceCreateResponse) Reset() {
@@ -1256,6 +1273,13 @@ func (x *HackathonServiceCreateResponse) GetUpdatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *HackathonServiceCreateResponse) GetJudgeApplicationsClosed() bool {
+	if x != nil {
+		return x.JudgeApplicationsClosed
+	}
+	return false
+}
+
 type HackathonServiceUpdateRequest struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1283,11 +1307,12 @@ type HackathonServiceUpdateRequest struct {
 	Challenges                *HackathonServiceTextList `protobuf:"bytes,21,opt,name=challenges,proto3,oneof" json:"challenges,omitempty"`
 	ClearChallenges           bool                      `protobuf:"varint,22,opt,name=clear_challenges,json=clearChallenges,proto3" json:"clear_challenges,omitempty"`
 	// An absolute URL, at most 500.
-	WebsiteUrl      *string `protobuf:"bytes,23,opt,name=website_url,json=websiteUrl,proto3,oneof" json:"website_url,omitempty"`
-	ClearWebsiteUrl bool    `protobuf:"varint,24,opt,name=clear_website_url,json=clearWebsiteUrl,proto3" json:"clear_website_url,omitempty"`
-	IsPublic        *bool   `protobuf:"varint,25,opt,name=is_public,json=isPublic,proto3,oneof" json:"is_public,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	WebsiteUrl              *string `protobuf:"bytes,23,opt,name=website_url,json=websiteUrl,proto3,oneof" json:"website_url,omitempty"`
+	ClearWebsiteUrl         bool    `protobuf:"varint,24,opt,name=clear_website_url,json=clearWebsiteUrl,proto3" json:"clear_website_url,omitempty"`
+	IsPublic                *bool   `protobuf:"varint,25,opt,name=is_public,json=isPublic,proto3,oneof" json:"is_public,omitempty"`
+	JudgeApplicationsClosed *bool   `protobuf:"varint,26,opt,name=judge_applications_closed,json=judgeApplicationsClosed,proto3,oneof" json:"judge_applications_closed,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *HackathonServiceUpdateRequest) Reset() {
@@ -1495,34 +1520,42 @@ func (x *HackathonServiceUpdateRequest) GetIsPublic() bool {
 	return false
 }
 
+func (x *HackathonServiceUpdateRequest) GetJudgeApplicationsClosed() bool {
+	if x != nil && x.JudgeApplicationsClosed != nil {
+		return *x.JudgeApplicationsClosed
+	}
+	return false
+}
+
 // HackathonServiceUpdateResponse is the edition as stored, without the seat count.
 type HackathonServiceUpdateResponse struct {
-	state                protoimpl.MessageState   `protogen:"open.v1"`
-	Id                   string                   `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name                 string                   `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Description          *string                  `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
-	Location             *string                  `protobuf:"bytes,4,opt,name=location,proto3,oneof" json:"location,omitempty"`
-	StartDate            *timestamppb.Timestamp   `protobuf:"bytes,5,opt,name=start_date,json=startDate,proto3" json:"start_date,omitempty"`
-	EndDate              *timestamppb.Timestamp   `protobuf:"bytes,6,opt,name=end_date,json=endDate,proto3" json:"end_date,omitempty"`
-	RegistrationDeadline *timestamppb.Timestamp   `protobuf:"bytes,7,opt,name=registration_deadline,json=registrationDeadline,proto3,oneof" json:"registration_deadline,omitempty"`
-	HackingStartTime     *timestamppb.Timestamp   `protobuf:"bytes,8,opt,name=hacking_start_time,json=hackingStartTime,proto3,oneof" json:"hacking_start_time,omitempty"`
-	MaxParticipants      *int32                   `protobuf:"varint,9,opt,name=max_participants,json=maxParticipants,proto3,oneof" json:"max_participants,omitempty"`
-	Status               string                   `protobuf:"bytes,10,opt,name=status,proto3" json:"status,omitempty"`
-	Prizes               []*HackathonServicePrize `protobuf:"bytes,11,rep,name=prizes,proto3" json:"prizes,omitempty"`
-	Rules                *string                  `protobuf:"bytes,12,opt,name=rules,proto3,oneof" json:"rules,omitempty"`
-	Theme                *string                  `protobuf:"bytes,13,opt,name=theme,proto3,oneof" json:"theme,omitempty"`
-	Tracks               []string                 `protobuf:"bytes,14,rep,name=tracks,proto3" json:"tracks,omitempty"`
-	Challenges           []string                 `protobuf:"bytes,15,rep,name=challenges,proto3" json:"challenges,omitempty"`
-	WebsiteUrl           *string                  `protobuf:"bytes,16,opt,name=website_url,json=websiteUrl,proto3,oneof" json:"website_url,omitempty"`
-	IsPublic             bool                     `protobuf:"varint,17,opt,name=is_public,json=isPublic,proto3" json:"is_public,omitempty"`
-	JudgingActive        bool                     `protobuf:"varint,18,opt,name=judging_active,json=judgingActive,proto3" json:"judging_active,omitempty"`
-	StoreCatalogVisible  bool                     `protobuf:"varint,19,opt,name=store_catalog_visible,json=storeCatalogVisible,proto3" json:"store_catalog_visible,omitempty"`
-	StoreOpen            bool                     `protobuf:"varint,20,opt,name=store_open,json=storeOpen,proto3" json:"store_open,omitempty"`
-	StoreLocation        *string                  `protobuf:"bytes,21,opt,name=store_location,json=storeLocation,proto3,oneof" json:"store_location,omitempty"`
-	CreatedAt            *timestamppb.Timestamp   `protobuf:"bytes,22,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt            *timestamppb.Timestamp   `protobuf:"bytes,23,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	state                   protoimpl.MessageState   `protogen:"open.v1"`
+	Id                      string                   `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name                    string                   `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Description             *string                  `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Location                *string                  `protobuf:"bytes,4,opt,name=location,proto3,oneof" json:"location,omitempty"`
+	StartDate               *timestamppb.Timestamp   `protobuf:"bytes,5,opt,name=start_date,json=startDate,proto3" json:"start_date,omitempty"`
+	EndDate                 *timestamppb.Timestamp   `protobuf:"bytes,6,opt,name=end_date,json=endDate,proto3" json:"end_date,omitempty"`
+	RegistrationDeadline    *timestamppb.Timestamp   `protobuf:"bytes,7,opt,name=registration_deadline,json=registrationDeadline,proto3,oneof" json:"registration_deadline,omitempty"`
+	HackingStartTime        *timestamppb.Timestamp   `protobuf:"bytes,8,opt,name=hacking_start_time,json=hackingStartTime,proto3,oneof" json:"hacking_start_time,omitempty"`
+	MaxParticipants         *int32                   `protobuf:"varint,9,opt,name=max_participants,json=maxParticipants,proto3,oneof" json:"max_participants,omitempty"`
+	Status                  string                   `protobuf:"bytes,10,opt,name=status,proto3" json:"status,omitempty"`
+	Prizes                  []*HackathonServicePrize `protobuf:"bytes,11,rep,name=prizes,proto3" json:"prizes,omitempty"`
+	Rules                   *string                  `protobuf:"bytes,12,opt,name=rules,proto3,oneof" json:"rules,omitempty"`
+	Theme                   *string                  `protobuf:"bytes,13,opt,name=theme,proto3,oneof" json:"theme,omitempty"`
+	Tracks                  []string                 `protobuf:"bytes,14,rep,name=tracks,proto3" json:"tracks,omitempty"`
+	Challenges              []string                 `protobuf:"bytes,15,rep,name=challenges,proto3" json:"challenges,omitempty"`
+	WebsiteUrl              *string                  `protobuf:"bytes,16,opt,name=website_url,json=websiteUrl,proto3,oneof" json:"website_url,omitempty"`
+	IsPublic                bool                     `protobuf:"varint,17,opt,name=is_public,json=isPublic,proto3" json:"is_public,omitempty"`
+	JudgingActive           bool                     `protobuf:"varint,18,opt,name=judging_active,json=judgingActive,proto3" json:"judging_active,omitempty"`
+	StoreCatalogVisible     bool                     `protobuf:"varint,19,opt,name=store_catalog_visible,json=storeCatalogVisible,proto3" json:"store_catalog_visible,omitempty"`
+	StoreOpen               bool                     `protobuf:"varint,20,opt,name=store_open,json=storeOpen,proto3" json:"store_open,omitempty"`
+	StoreLocation           *string                  `protobuf:"bytes,21,opt,name=store_location,json=storeLocation,proto3,oneof" json:"store_location,omitempty"`
+	CreatedAt               *timestamppb.Timestamp   `protobuf:"bytes,22,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt               *timestamppb.Timestamp   `protobuf:"bytes,23,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	JudgeApplicationsClosed bool                     `protobuf:"varint,25,opt,name=judge_applications_closed,json=judgeApplicationsClosed,proto3" json:"judge_applications_closed,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *HackathonServiceUpdateResponse) Reset() {
@@ -1714,6 +1747,13 @@ func (x *HackathonServiceUpdateResponse) GetUpdatedAt() *timestamppb.Timestamp {
 		return x.UpdatedAt
 	}
 	return nil
+}
+
+func (x *HackathonServiceUpdateResponse) GetJudgeApplicationsClosed() bool {
+	if x != nil {
+		return x.JudgeApplicationsClosed
+	}
+	return false
 }
 
 type HackathonServiceDeleteRequest struct {
@@ -5078,7 +5118,7 @@ const file_query_v1_hackathon_proto_rawDesc = "" +
 	"\x16HackathonServicePrizes\x12?\n" +
 	"\x05items\x18\x01 \x03(\v2\x1f.query.v1.HackathonServicePrizeB\b\xbaH\x05\x92\x01\x02\x10\x14R\x05items\"@\n" +
 	"\x18HackathonServiceTextList\x12$\n" +
-	"\x05items\x18\x01 \x03(\tB\x0e\xbaH\v\x92\x01\b\x102\"\x04r\x02\x18dR\x05items\"\xb9\t\n" +
+	"\x05items\x18\x01 \x03(\tB\x0e\xbaH\v\x92\x01\b\x102\"\x04r\x02\x18dR\x05items\"\xf5\t\n" +
 	"\x19HackathonServiceHackathon\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12%\n" +
@@ -5111,7 +5151,8 @@ const file_query_v1_hackathon_proto_rawDesc = "" +
 	"created_at\x18\x16 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
 	"updated_at\x18\x17 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x121\n" +
-	"\x14current_participants\x18\x18 \x01(\x05R\x13currentParticipantsB\x0e\n" +
+	"\x14current_participants\x18\x18 \x01(\x05R\x13currentParticipants\x12:\n" +
+	"\x19judge_applications_closed\x18\x19 \x01(\bR\x17judgeApplicationsClosedB\x0e\n" +
 	"\f_descriptionB\v\n" +
 	"\t_locationB\x18\n" +
 	"\x16_registration_deadlineB\x15\n" +
@@ -5136,7 +5177,7 @@ const file_query_v1_hackathon_proto_rawDesc = "" +
 	"\x1fHackathonServiceListAllResponse\x129\n" +
 	"\x05items\x18\x01 \x03(\v2#.query.v1.HackathonServiceHackathonR\x05items\"0\n" +
 	"\x1eHackathonServiceGetByIdRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\xbf\t\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\xfb\t\n" +
 	"\x1fHackathonServiceGetByIdResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12%\n" +
@@ -5169,7 +5210,8 @@ const file_query_v1_hackathon_proto_rawDesc = "" +
 	"created_at\x18\x16 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
 	"updated_at\x18\x17 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x121\n" +
-	"\x14current_participants\x18\x18 \x01(\x05R\x13currentParticipantsB\x0e\n" +
+	"\x14current_participants\x18\x18 \x01(\x05R\x13currentParticipants\x12:\n" +
+	"\x19judge_applications_closed\x18\x19 \x01(\bR\x17judgeApplicationsClosedB\x0e\n" +
 	"\f_descriptionB\v\n" +
 	"\t_locationB\x18\n" +
 	"\x16_registration_deadlineB\x15\n" +
@@ -5217,7 +5259,7 @@ const file_query_v1_hackathon_proto_rawDesc = "" +
 	"\a_tracksB\r\n" +
 	"\v_challengesB\x0e\n" +
 	"\f_website_urlB\t\n" +
-	"\a_status\"\x8b\t\n" +
+	"\a_status\"\xc7\t\n" +
 	"\x1eHackathonServiceCreateResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12%\n" +
@@ -5249,7 +5291,8 @@ const file_query_v1_hackathon_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x16 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x17 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtB\x0e\n" +
+	"updated_at\x18\x17 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12:\n" +
+	"\x19judge_applications_closed\x18\x19 \x01(\bR\x17judgeApplicationsClosedB\x0e\n" +
 	"\f_descriptionB\v\n" +
 	"\t_locationB\x18\n" +
 	"\x16_registration_deadlineB\x15\n" +
@@ -5258,7 +5301,7 @@ const file_query_v1_hackathon_proto_rawDesc = "" +
 	"\x06_rulesB\b\n" +
 	"\x06_themeB\x0e\n" +
 	"\f_website_urlB\x11\n" +
-	"\x0f_store_location\"\xae\x12\n" +
+	"\x0f_store_location\"\x8d\x13\n" +
 	"\x1dHackathonServiceUpdateRequest\x12\xfe\x01\n" +
 	"\x02id\x18\x01 \x01(\tB\xed\x01\xbaH\xe9\x01\xba\x01\xe5\x01\n" +
 	"\x14hackathon.invalid_id\x12\x14Invalid hackathon ID\x1a\xb6\x01this.matches('^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$')R\x02id\x12#\n" +
@@ -5294,7 +5337,8 @@ const file_query_v1_hackathon_proto_rawDesc = "" +
 	"\vwebsite_url\x18\x17 \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03H\x0eR\n" +
 	"websiteUrl\x88\x01\x01\x12*\n" +
 	"\x11clear_website_url\x18\x18 \x01(\bR\x0fclearWebsiteUrl\x12 \n" +
-	"\tis_public\x18\x19 \x01(\bH\x0fR\bisPublic\x88\x01\x01:\x8a\x04\xbaH\x86\x04\x1a\x83\x04\n" +
+	"\tis_public\x18\x19 \x01(\bH\x0fR\bisPublic\x88\x01\x01\x12?\n" +
+	"\x19judge_applications_closed\x18\x1a \x01(\bH\x10R\x17judgeApplicationsClosed\x88\x01\x01:\x8a\x04\xbaH\x86\x04\x1a\x83\x04\n" +
 	"\x17hackathon.set_and_clear\x12/A field cannot be set and cleared in one update\x1a\xb6\x03!(has(this.registration_deadline) && this.clear_registration_deadline) && !(has(this.hacking_start_time) && this.clear_hacking_start_time) && !(has(this.max_participants) && this.clear_max_participants) && !(has(this.prizes) && this.clear_prizes) && !(has(this.rules) && this.clear_rules) && !(has(this.tracks) && this.clear_tracks) && !(has(this.challenges) && this.clear_challenges) && !(has(this.website_url) && this.clear_website_url)B\a\n" +
 	"\x05_nameB\x0e\n" +
 	"\f_descriptionB\v\n" +
@@ -5312,7 +5356,8 @@ const file_query_v1_hackathon_proto_rawDesc = "" +
 	"\v_challengesB\x0e\n" +
 	"\f_website_urlB\f\n" +
 	"\n" +
-	"_is_public\"\x8b\t\n" +
+	"_is_publicB\x1c\n" +
+	"\x1a_judge_applications_closed\"\xc7\t\n" +
 	"\x1eHackathonServiceUpdateResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12%\n" +
@@ -5344,7 +5389,8 @@ const file_query_v1_hackathon_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x16 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x17 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtB\x0e\n" +
+	"updated_at\x18\x17 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12:\n" +
+	"\x19judge_applications_closed\x18\x19 \x01(\bR\x17judgeApplicationsClosedB\x0e\n" +
 	"\f_descriptionB\v\n" +
 	"\t_locationB\x18\n" +
 	"\x16_registration_deadlineB\x15\n" +

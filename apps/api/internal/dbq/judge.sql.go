@@ -325,15 +325,16 @@ func (q *Queries) JudgeEdit(ctx context.Context, arg JudgeEditParams) error {
 }
 
 const judgeEdition = `-- name: JudgeEdition :one
-SELECT is_public, status, end_date, tracks, challenges FROM hackathon WHERE id = $1
+SELECT is_public, status, end_date, tracks, challenges, judge_applications_closed FROM hackathon WHERE id = $1
 `
 
 type JudgeEditionRow struct {
-	IsPublic   bool
-	Status     string
-	EndDate    time.Time
-	Tracks     []string
-	Challenges []string
+	IsPublic                bool
+	Status                  string
+	EndDate                 time.Time
+	Tracks                  []string
+	Challenges              []string
+	JudgeApplicationsClosed bool
 }
 
 // What decides whether an edition takes judge applications and lets them be
@@ -347,6 +348,7 @@ func (q *Queries) JudgeEdition(ctx context.Context, id string) (JudgeEditionRow,
 		&i.EndDate,
 		&i.Tracks,
 		&i.Challenges,
+		&i.JudgeApplicationsClosed,
 	)
 	return i, err
 }

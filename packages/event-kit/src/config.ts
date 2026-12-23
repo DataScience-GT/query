@@ -247,6 +247,11 @@ export interface EventContent {
     body: NonEmpty<Rich>;
     /** Shown under the apply button when there are any. */
     people: readonly Person[];
+    /**
+     * The edition has all the judges it can take: a note replaces the apply
+     * button and the judge-interest form is not drawn.
+     */
+    applicationsClosed?: boolean;
   };
   /**
    * Who volunteers are and how to offer, in a section after the judges. The

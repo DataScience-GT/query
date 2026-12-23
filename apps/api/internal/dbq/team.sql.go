@@ -74,7 +74,7 @@ func (q *Queries) TeamGiveUpSeat(ctx context.Context, arg TeamGiveUpSeatParams) 
 }
 
 const teamHackathon = `-- name: TeamHackathon :one
-SELECT id, name, description, location, start_date, end_date, registration_deadline, hacking_start_time, max_participants, status, prizes, rules, theme, tracks, challenges, website_url, is_public, judging_active, store_catalog_visible, store_open, store_location, created_at, updated_at FROM hackathon WHERE id = $1
+SELECT id, name, description, location, start_date, end_date, registration_deadline, hacking_start_time, max_participants, status, prizes, rules, theme, tracks, challenges, website_url, is_public, judging_active, store_catalog_visible, store_open, store_location, created_at, updated_at, judge_applications_closed FROM hackathon WHERE id = $1
 `
 
 func (q *Queries) TeamHackathon(ctx context.Context, id string) (Hackathon, error) {
@@ -104,6 +104,7 @@ func (q *Queries) TeamHackathon(ctx context.Context, id string) (Hackathon, erro
 		&i.StoreLocation,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.JudgeApplicationsClosed,
 	)
 	return i, err
 }

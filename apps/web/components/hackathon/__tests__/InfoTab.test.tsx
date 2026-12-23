@@ -426,6 +426,15 @@ describe("InfoTab when registration is closed", () => {
     expect(host.textContent).not.toContain("Start registration");
   });
 
+  it("offers no judge application once the edition has all its judges", async () => {
+    await mount({ hackathon: { ...closed, judgeApplicationsClosed: true } });
+
+    expect(link("Apply to judge")).toBeUndefined();
+    expect(host.textContent).toContain(
+      "Judge applications are closed. We already have the maximum number of judges.",
+    );
+  });
+
   it("does not repeat the closing date as a second fact", async () => {
     await mount({ hackathon: closed });
     expect(host.textContent).not.toContain("Registration closed");

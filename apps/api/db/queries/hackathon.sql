@@ -76,6 +76,7 @@ UPDATE hackathon SET
   challenges = CASE WHEN @clear_challenges::bool THEN NULL ELSE COALESCE(sqlc.narg('challenges')::text[], challenges) END,
   website_url = CASE WHEN @clear_website_url::bool THEN NULL ELSE COALESCE(sqlc.narg('website_url'), website_url) END,
   is_public = COALESCE(sqlc.narg('is_public'), is_public),
+  judge_applications_closed = COALESCE(sqlc.narg('judge_applications_closed'), judge_applications_closed),
   updated_at = @updated_at
 WHERE id = @id
 RETURNING *;

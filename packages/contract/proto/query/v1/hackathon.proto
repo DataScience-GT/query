@@ -204,6 +204,7 @@ message HackathonServiceHackathon {
   google.protobuf.Timestamp created_at = 22;
   google.protobuf.Timestamp updated_at = 23;
   int32 current_participants = 24;
+  bool judge_applications_closed = 25;
 }
 
 message HackathonServiceListRequest {
@@ -267,6 +268,7 @@ message HackathonServiceGetByIdResponse {
   google.protobuf.Timestamp created_at = 22;
   google.protobuf.Timestamp updated_at = 23;
   int32 current_participants = 24;
+  bool judge_applications_closed = 25;
 }
 
 message HackathonServiceCreateRequest {
@@ -338,6 +340,7 @@ message HackathonServiceCreateResponse {
   optional string store_location = 21;
   google.protobuf.Timestamp created_at = 22;
   google.protobuf.Timestamp updated_at = 23;
+  bool judge_applications_closed = 25;
 }
 
 message HackathonServiceUpdateRequest {
@@ -388,6 +391,7 @@ message HackathonServiceUpdateRequest {
   optional string website_url = 23 [(buf.validate.field).string.max_len = 500];
   bool clear_website_url = 24;
   optional bool is_public = 25;
+  optional bool judge_applications_closed = 26;
 }
 
 // HackathonServiceUpdateResponse is the edition as stored, without the seat count.
@@ -415,6 +419,7 @@ message HackathonServiceUpdateResponse {
   optional string store_location = 21;
   google.protobuf.Timestamp created_at = 22;
   google.protobuf.Timestamp updated_at = 23;
+  bool judge_applications_closed = 25;
 }
 
 message HackathonServiceDeleteRequest {

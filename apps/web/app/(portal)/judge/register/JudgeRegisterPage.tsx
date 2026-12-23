@@ -309,7 +309,8 @@ export default function JudgeRegisterPage() {
 
   // Shown instead of the form: the edition is already settled one way or the
   // other, and submitting would be refused.
-  if (!editing && selectedHackathon && (application || isParticipant)) {
+  const full = !!selectedHackathon?.judgeApplicationsClosed;
+  if (!editing && selectedHackathon && (application || isParticipant || full)) {
     return (
       <main className={page}>
         <div className="max-w-xl">
@@ -319,7 +320,9 @@ export default function JudgeRegisterPage() {
                 ? application.approved
                   ? `You're judging ${selectedHackathon.name}`
                   : "Application received"
-                : `You're registered for ${selectedHackathon.name}`
+                : full
+                  ? selectedHackathon.name
+                  : `You're registered for ${selectedHackathon.name}`
             }
             title="Judge registration"
             dek={
@@ -327,7 +330,9 @@ export default function JudgeRegisterPage() {
                 ? application.approved
                   ? "An organizer approved your application. On judging day, open the hackathon from your judging page."
                   : `An organizer will review your application to judge ${selectedHackathon.name}. You'll get an email once you're approved.`
-                : "People registered as participants can't judge the same event."
+                : full
+                  ? "Judge applications are closed. We already have the maximum number of judges."
+                  : "People registered as participants can't judge the same event."
             }
           />
           <div className="flex flex-wrap gap-3">

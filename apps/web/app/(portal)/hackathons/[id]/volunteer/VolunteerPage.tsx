@@ -169,9 +169,13 @@ export default function VolunteerPage() {
             Help in person at {venue} (check-in, meals, rooms, help for hackers)
             or as an online mentor answering hackers&apos; questions. You
             don&apos;t judge projects.{" "}
-            <Link href={judgeHref} className={textLink}>
-              Looking to judge instead?
-            </Link>
+            {hackathon.judgeApplicationsClosed ? (
+              "Judge applications are closed. We already have the maximum number of judges."
+            ) : (
+              <Link href={judgeHref} className={textLink}>
+                Looking to judge instead?
+              </Link>
+            )}
           </>
         }
       />
