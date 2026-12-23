@@ -17,7 +17,7 @@ All workflows live in `.github/workflows/`.
 2. `verify` — named `Lint, typecheck, test, build`. It waits for every job above and fails unless every required job succeeded, so a failed or cancelled job cannot read as a pass (jobs intentionally skipped by `changes` on a PR are accepted only when their flag is `false`). This is the check the branch rulesets require; keep the name.
 3. `preview-hacklytics` — PRs from this repo (not forks, not Dependabot): deploys that build to Firebase Hosting channel `pr-N`.
 4. `deploy-hacklytics` — push to `main` only: deploys the same build to the live `hacklytics` target.
-5. `deploy-backend` — push to `main` only: ships the Go service to Cloud Run (project `dsgt-website`, region `us-east4`). A second push waits for the first rather than cancelling it (`concurrency: deploy-backend`), because cancelling would leave the service on an older image than the schema. In order:
+5. `deploy-backend` — push to `main` only, and only when `apps/api` or `ci.yml` changed since the last `main` run that passed: ships the Go service to Cloud Run (project `dsgt-website`, region `us-east4`). A second push waits for the first rather than cancelling it (`concurrency: deploy-backend`), because cancelling would leave the service on an older image than the schema. In order:
    - Authenticates with Workload Identity Federation: GitHub's OIDC token for the run is traded for the deploy service account's short-lived credential, using the repository variables `GCP_WORKLOAD_IDENTITY_PROVIDER` and `GCP_DEPLOY_SERVICE_ACCOUNT`. No key exists, and the provider accepts only `main`.
    - Builds `apps/api` again and pushes it to Artifact Registry as `query/backend:<sha>`. It does not reuse the `docker` job's image, which was built on a runner that is gone.
    - Deploys and runs the Cloud Run job `query-migrate` from that image (`queryctl migrate up`, `DATABASE_URL` from Secret Manager, no retries), waiting for it. A failed migration stops the job before the service is touched.
@@ -27,7 +27,7 @@ All workflows live in `.github/workflows/`.
 
 ### Caches
 
-All three are `actions/cache`, so nothing outside GitHub storage. Each run saves under its own sha and restores the newest, so a PR starts from the last `main` or `dev` run.
+The web jobs keep three, all `actions/cache`, so nothing outside GitHub storage. Each run saves under its own sha and restores the newest, so a PR starts from the last `main` or `dev` run.
 
 | Job | Path | Key | Why |
 | --- | --- | --- | --- |
@@ -36,6 +36,8 @@ All three are `actions/cache`, so nothing outside GitHub storage. Each run saves
 | `build` | `apps/web/.next/cache` | `next-<os>-<lockfile hash>-<sha>` | Turbopack's build cache. A build after a small change compiles in about 1s instead of 27s. |
 
 `build` runs turbo with `--no-cache`. The mainweb build changes with almost every commit, and storing its output in `.turbo/cache` once grew that cache by about 57 MB per run, to 3.6 GB, which took 34s to restore and 14s to save. Env vars hash only into `mainweb`'s `build` (`apps/web/turbo.json`) and `test`, never into lint or typecheck; the rest of the list in the root `turbo.json` is `globalPassThroughEnv`.
+
+The Go jobs keep theirs too (`go-mod-`, `go-test-v4-<shard>-`, `go-lint-`, and a few small ones). All caches share 10 GB, and past that GitHub evicts the least recently used, so other jobs start cold. Two things keep them under it: the large Go ones are saved only by pushes to `dev` and `main`, and `prune-caches` deletes all but the newest of each per-commit cache after every push.
 
 If a cached build ever looks wrong, change the key prefix in `ci.yml` (for example `next-` to `next-v2-`) to start from nothing.
 

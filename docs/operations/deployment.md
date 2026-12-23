@@ -46,7 +46,7 @@ Code: `apps/api`. Config: the `deploy-backend` job in [`ci.yml`](../../.github/w
 
 ### What deploys it, and when
 
-A push to `main` runs `deploy-backend` once `verify` passes. Pull requests and `dev` never deploy it. The job, in order:
+A push to `main` runs `deploy-backend` once `verify` passes, if `apps/api` or `ci.yml` changed since the last `main` run that passed. Pull requests and `dev` never deploy it. To redeploy unchanged code, for example after adding a new version of a secret, open the newest CI/CD run on `main` and choose "Re-run all jobs". The job, in order:
 
 1. Build and push the image, tagged with the commit sha.
 2. Run `queryctl migrate up` as the Cloud Run job `query-migrate`, from that image, with `DATABASE_URL` read from Secret Manager (so the connection string never reaches GitHub). If it fails, the job stops and the service is not touched.
