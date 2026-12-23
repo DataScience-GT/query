@@ -217,8 +217,9 @@ func TestSubteamAndProjectEmailsSayWhichTheyAreAbout(t *testing.T) {
 		{SubteamApplication(SubteamApplicationParams{SubteamName: "Data Viz", Outcome: "accepted"}).Paragraphs[0], "accepted to the Data Viz subteam."},
 		{InitiativeDecision(InitiativeDecisionParams{InitiativeTitle: "Data Viz", Accepted: true, Kind: "application"}).Paragraphs[0], "accepted to the Data Viz project."},
 		{the("Mapping Project", "project"), "the Mapping Project"},
+		{the("The Sensor Net", "project"), "the Sensor Net project"},
 	} {
 		contains(t, c.got, c.want)
-		lacks(t, c.got, "Project project")
+		lacks(t, c.got, "Project project", "the The")
 	}
 }

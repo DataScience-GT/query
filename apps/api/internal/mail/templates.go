@@ -58,8 +58,11 @@ func pick(hacklytics bool, ifHacklytics, otherwise string) string {
 }
 
 // the names a subteam or project and says which it is: "the Data Viz subteam". A
-// name that already ends in the word does not get it twice.
+// name that already starts with "the" or ends in the word does not get it twice.
 func the(name, kind string) string {
+	if len(name) > 4 && strings.EqualFold(name[:4], "the ") {
+		name = name[4:]
+	}
 	if strings.HasSuffix(strings.ToLower(name), " "+kind) {
 		return "the " + name
 	}
