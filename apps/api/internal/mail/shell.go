@@ -60,7 +60,8 @@ var plainShell = template.Must(template.New("plain").Parse(`<!doctype html>
 
 // The Hacklytics shell, for mail about a Hacklytics edition: the same card under
 // the event's key art, with its pink. Mail sent before December 2026 shows
-// hacklytics.io/email/hacklytics-wordmark.png, so that file stays.
+// hacklytics.io/email/hacklytics-wordmark.png, and some from that month shows
+// banner.png and hacklytics.png in apps/web/public/email, so those files stay.
 var hacklyticsShell = template.Must(template.New("hacklytics").Parse(`<!doctype html>
 <html lang="en">
 <head>
