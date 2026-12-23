@@ -78,7 +78,7 @@ func TestApplyingStoresEachAnswerWithItsPromptAndSendsTheReceipt(t *testing.T) {
 
 	// The receipt goes out after the write.
 	sent := r.out.Sent()
-	if len(sent) != 1 || sent[0].To != "m@gatech.edu" || sent[0].Subject != "We got your application to Events" {
+	if len(sent) != 1 || sent[0].To != "m@gatech.edu" || sent[0].Subject != "We got your application to the Events subteam" {
 		t.Errorf("sent = %+v", sent)
 	}
 }

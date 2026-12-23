@@ -211,3 +211,14 @@ func TestAnnouncementSplitsTheBodyOnBlankLines(t *testing.T) {
 		t.Errorf("Paragraphs = %q, want %q", e.Paragraphs, want)
 	}
 }
+
+func TestSubteamAndProjectEmailsSayWhichTheyAreAbout(t *testing.T) {
+	for _, c := range []struct{ got, want string }{
+		{SubteamApplication(SubteamApplicationParams{SubteamName: "Data Viz", Outcome: "accepted"}).Paragraphs[0], "accepted to the Data Viz subteam."},
+		{InitiativeDecision(InitiativeDecisionParams{InitiativeTitle: "Data Viz", Accepted: true, Kind: "application"}).Paragraphs[0], "accepted to the Data Viz project."},
+		{the("Mapping Project", "project"), "the Mapping Project"},
+	} {
+		contains(t, c.got, c.want)
+		lacks(t, c.got, "Project project")
+	}
+}

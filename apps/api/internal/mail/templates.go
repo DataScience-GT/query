@@ -57,6 +57,15 @@ func pick(hacklytics bool, ifHacklytics, otherwise string) string {
 	return otherwise
 }
 
+// the names a subteam or project and says which it is: "the Data Viz subteam". A
+// name that already ends in the word does not get it twice.
+func the(name, kind string) string {
+	if strings.HasSuffix(strings.ToLower(name), " "+kind) {
+		return "the " + name
+	}
+	return "the " + name + " " + kind
+}
+
 var blankLines = regexp.MustCompile(`\n{2,}`)
 
 // AnnouncementParams is one announcement to one recipient. Body is plain text
@@ -172,23 +181,24 @@ type InitiativeDecisionParams struct {
 }
 
 func InitiativeDecision(p InitiativeDecisionParams) Email {
+	name := the(p.InitiativeTitle, "project")
 	proposal := p.Kind == "proposal"
-	subject := "An update on " + p.InitiativeTitle
+	subject := "An update on " + name
 	if p.Accepted {
-		subject = "You're in: " + p.InitiativeTitle
+		subject = "You're in: " + name
 	}
 
 	var paragraphs []string
 	switch {
 	case p.Accepted && proposal:
-		paragraphs = []string{"Your proposal for " + p.InitiativeTitle + " was approved. You can now set it up and open it for applications."}
+		paragraphs = []string{"Your proposal for " + name + " was approved. You can now set it up and open it for applications."}
 	case p.Accepted:
-		paragraphs = []string{"You've been accepted to " + p.InitiativeTitle + ". Your leader will be in touch with what happens next."}
+		paragraphs = []string{"You've been accepted to " + name + ". Your leader will be in touch with what happens next."}
 	case proposal:
-		paragraphs = []string{"Your proposal for " + p.InitiativeTitle + " was not taken forward this time."}
+		paragraphs = []string{"Your proposal for " + name + " was not taken forward this time."}
 	default:
 		paragraphs = []string{
-			"Your application to " + p.InitiativeTitle + " was not accepted this time.",
+			"Your application to " + name + " was not accepted this time.",
 			"Other projects are open, and applying again later is welcome.",
 		}
 	}
@@ -215,22 +225,23 @@ type SubteamApplicationParams struct {
 }
 
 func SubteamApplication(p SubteamApplicationParams) Email {
+	name := the(p.SubteamName, "subteam")
 	var subject, heading string
 	var paragraphs []string
 	switch p.Outcome {
 	case "received":
-		subject, heading = "We got your application to "+p.SubteamName, "Application received"
+		subject, heading = "We got your application to "+name, "Application received"
 		paragraphs = []string{
-			"Your application to " + p.SubteamName + " is in. An organizer will review it and you will hear back by email.",
+			"Your application to " + name + " is in. An organizer will review it and you will hear back by email.",
 			"You can check its status, or withdraw it while it is waiting, from the subteams page.",
 		}
 	case "accepted":
-		subject, heading = "You're in: "+p.SubteamName, "Good news"
-		paragraphs = []string{"You've been accepted to " + p.SubteamName + ". An organizer will be in touch with what happens next."}
+		subject, heading = "You're in: "+name, "Good news"
+		paragraphs = []string{"You've been accepted to " + name + ". An organizer will be in touch with what happens next."}
 	default:
-		subject, heading = "An update on "+p.SubteamName, "An update"
+		subject, heading = "An update on "+name, "An update"
 		paragraphs = []string{
-			"Your application to " + p.SubteamName + " was not accepted this time.",
+			"Your application to " + name + " was not accepted this time.",
 			"Applying again later is welcome.",
 		}
 	}
