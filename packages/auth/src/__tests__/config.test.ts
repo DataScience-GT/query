@@ -160,7 +160,7 @@ describe("the sign-in code email", () => {
     const code = /sign-in code is: (\d{6})/.exec(message?.text ?? "")?.[1];
     expect(code).toBeDefined();
     expect(message?.html).toContain(`>${code}</p>`);
-    expect(message?.html).toContain("Your Verification Code");
+    expect(message?.html).toContain("Your sign-in code");
     expect(message?.html).toContain("Enter this code on <strong>query.example</strong> to sign in.");
     expect(message?.html).toContain("It expires in 10 minutes.");
     expect(message?.html).toContain("If you didn&#039;t request this email, you can safely ignore it.");

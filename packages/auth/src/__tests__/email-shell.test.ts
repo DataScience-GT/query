@@ -9,11 +9,10 @@ const page = (extra: Partial<Parameters<typeof renderShell>[0]> = {}) =>
   });
 
 describe("renderShell", () => {
-  it("is a calm card: no gradient, no dark slate, nothing centred", () => {
+  it("is a plain card: no gradient, no shadow, nothing centred", () => {
     const html = page({ ctaLabel: "Apply now", ctaUrl: "https://example.com/apply" });
 
     expect(html).not.toContain("gradient");
-    expect(html).not.toContain("#0f172a");
     expect(html).not.toContain("box-shadow");
     // The ground cell centres the card on the page; no text is centred.
     expect(html).not.toContain("text-align: center");
@@ -26,8 +25,8 @@ describe("renderShell", () => {
     expect(html).not.toContain("<style");
     expect(html).not.toMatch(/<div[^>]*display:\s*flex/);
     expect(html.match(/role="presentation"/g)?.length).toBeGreaterThanOrEqual(2);
-    // Body, outer table and the cells holding the wordmark and footer.
-    expect(html.match(/#f4f5f7/g)?.length).toBeGreaterThanOrEqual(4);
+    // Body, outer table and the cells holding the banner and footer.
+    expect(html.match(/background: #050505/g)?.length).toBeGreaterThanOrEqual(4);
   });
 
   it("is a whole document an email client will not guess about", () => {
@@ -36,13 +35,15 @@ describe("renderShell", () => {
     expect(html.startsWith("<!doctype html>")).toBe(true);
     expect(html).toContain('<meta charset="utf-8">');
     expect(html).toContain('name="viewport"');
-    expect(html).toContain('name="color-scheme" content="light"');
+    expect(html).toContain('name="color-scheme" content="dark"');
   });
 
-  it("keeps the wordmark, heading, body and footer", () => {
+  it("keeps the banner, heading, body and footer", () => {
     const html = page();
 
-    expect(html).toContain("DataScience<span");
+    expect(html).toContain('src="https://datasciencegt.org/email/banner.png"');
+    // What a client that blocks images shows instead.
+    expect(html).toContain('alt="Data Science @ GT"');
     expect(html).toContain("<h1");
     expect(html).toContain("Registration is open");
     expect(html).toContain("Applications close soon.");

@@ -8,10 +8,10 @@ export const escapeHtml = (value: string) =>
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
 
-// The shared shell every DS@GT message uses, so an announcement looks like it
-// came from the same organisation as the acceptance and the sign-in code.
-// Calm and plain: a white card on a light ground, everything left-aligned, one
-// accent for the button. Email clients ignore most CSS, so it is tables with
+// The shell of the sign-in emails, in the site's look: the homepage hero as a
+// banner over a near-black card, everything left-aligned, teal for the one
+// thing to act on. The banner is an image with the name as its alt text, since
+// many clients block images until asked. Email clients ignore most CSS, so it is tables with
 // inline styles only, and the ground is set on every cell that sits on it so a
 // client that drops the body background still shows it. `bodyHtml` is trusted
 // markup: whoever builds it escapes what a person typed. `note` is plain text
@@ -29,15 +29,14 @@ export const renderShell = ({
   ctaUrl?: string;
   note?: string;
 }) => {
-  const ground = "#f4f5f7";
-  const card = "#ffffff";
-  const rule = "#e5e7eb";
-  const ink = "#111827";
-  const ink2 = "#374151";
-  const ink3 = "#6b7280";
-  const accent = "#10b981";
-  const onAccent = "#052e21";
-  const mark = "#047857";
+  const ground = "#050505";
+  const card = "#0c1212";
+  const rule = "#1c2b2b";
+  const ink = "#ffffff";
+  const ink2 = "#c3cfce";
+  const ink3 = "#8a9695";
+  const accent = "#00a8a8";
+  const onAccent = "#031313";
   const sans =
     "-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif";
 
@@ -61,8 +60,8 @@ export const renderShell = ({
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light">
-<meta name="supported-color-schemes" content="light">
+<meta name="color-scheme" content="dark">
+<meta name="supported-color-schemes" content="dark">
 <title>${escapeHtml(heading)}</title>
 </head>
 <body style="margin: 0; padding: 0; background: ${ground};">
@@ -71,11 +70,11 @@ export const renderShell = ({
     <td align="center" style="padding: 32px 16px; background: ${ground};">
       <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 560px;">
         <tr>
-          <td style="padding: 0 0 20px 0; background: ${ground}; font-family: ${sans}; font-size: 17px; line-height: 24px; font-weight: 300; color: ${ink};">DataScience<span style="font-weight: 600; color: ${mark};">GT</span></td>
+          <td style="background: ${ground}; border: 1px solid ${rule}; border-bottom: 3px solid ${accent}; border-radius: 12px 12px 0 0;"><img src="https://datasciencegt.org/email/banner.png" width="558" alt="Data Science @ GT" style="display: block; width: 100%; height: auto; border: 0; border-radius: 11px 11px 0 0; font-family: ${sans}; font-size: 24px; line-height: 72px; font-weight: 700; color: ${ink};"></td>
         </tr>
         <tr>
-          <td style="background: ${card}; border: 1px solid ${rule}; border-radius: 8px; padding: 32px;">
-            <h1 style="margin: 0 0 16px 0; font-family: ${sans}; font-size: 22px; line-height: 30px; font-weight: 600; color: ${ink};">${escapeHtml(heading)}</h1>
+          <td style="background: ${card}; border: 1px solid ${rule}; border-top: 0; border-radius: 0 0 12px 12px; padding: 32px;">
+            <h1 style="margin: 0 0 12px 0; font-family: ${sans}; font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -0.5px; color: ${ink};">${escapeHtml(heading)}</h1>
             <div style="font-family: ${sans}; font-size: 16px; line-height: 26px; color: ${ink2};">${bodyHtml}</div>
             ${cta}
             ${footnote}

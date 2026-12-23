@@ -23,9 +23,8 @@ type shellData struct {
 // The DS@GT shell every message but a Hacklytics one uses: a white card on a
 // light ground, tables and inline styles only, the ground set on every cell it
 // sits on so a client that drops the body background still shows it. The
-// whitespace is the TypeScript renderShell's to the byte, the line under the
-// button included (it held the note, which only sign-in
-// codes use).
+// whitespace, the empty line under the button included, is what golden.json
+// holds. Sign-in emails have their own shell, packages/auth/src/email-shell.ts.
 var plainShell = template.Must(template.New("plain").Parse(`<!doctype html>
 <html lang="en">
 <head>
