@@ -17,10 +17,6 @@ permissions:
   contents: read
   pull-requests: read
 
-concurrency:
-  group: prune-preview-channels
-  cancel-in-progress: false
-
 jobs:
   # Only the PR's own runs can read its Actions caches, so once it closes they
   # just fill the 10 GB that every branch shares. One PR has left 6.5 GB.
@@ -41,6 +37,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           REF: refs/pull/${{ github.event.pull_request.number }}/merge
         run: |
+          set -o pipefail
           gh cache list --ref "$REF" --limit 1000 --json id --jq '.[].id' |
             while read -r id; do
               gh cache delete "$id" || echo "cache $id is already gone"
@@ -48,6 +45,11 @@ jobs:
 
   prune:
     name: Delete closed PRs' preview channels
+    # On this job, not the workflow: a newer run replaces a waiting one, which
+    # is fine for a sweep but would skip the caches of the PR that waited.
+    concurrency:
+      group: prune-preview-channels
+      cancel-in-progress: false
     # Forks get no repo secrets, so there is nothing to authenticate with.
     if: >-
       github.event_name != 'pull_request' ||
