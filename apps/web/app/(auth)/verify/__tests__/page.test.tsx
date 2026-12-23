@@ -64,6 +64,11 @@ describe("verify page", () => {
       });
     });
 
+    it("does not send digits that are not a code", async () => {
+      const fetched = await paste(async () => "Call 404-555-1234");
+      expect(fetched).not.toHaveBeenCalled();
+    });
+
     it("says what to do when the clipboard is refused or holds no code", async () => {
       const fetched = await paste(async () => {
         throw new Error("denied");

@@ -33,8 +33,7 @@ const RESEND_COOLDOWN_SECONDS = 60;
  * The 6-digit code in copied text, which may be the whole email. Six digits
  * standing together win, so "10 minutes" is not read as part of the code.
  */
-const codeIn = (text: string) =>
-  /(?<!\d)\d{6}(?!\d)/.exec(text)?.[0] ?? text.replace(/\D/g, "").slice(0, 6);
+const codeIn = (text: string) => /(?<!\d)\d{6}(?!\d)/.exec(text)?.[0];
 
 function VerifyContent() {
   const searchParams = useSearchParams();
@@ -119,19 +118,21 @@ function VerifyContent() {
 
   const handlePaste = (e: React.ClipboardEvent) => {
     e.preventDefault();
-    fillCode(codeIn(e.clipboardData.getData("text")));
+    const text = e.clipboardData.getData("text");
+    fillCode(codeIn(text) ?? text.replace(/\D/g, "").slice(0, 6));
   };
 
   // A phone hides paste behind a long press; this is one tap. The browser may
   // ask first, and a refusal lands on the same message as an empty clipboard.
   const handlePasteButton = async () => {
-    let pasted = "";
+    let pasted: string | undefined;
     try {
       pasted = codeIn(await navigator.clipboard.readText());
     } catch {
       // No permission, or a browser without clipboard reading.
     }
-    if (pasted.length === 6) fillCode(pasted);
+    // Only a whole code: a copied phone number must not cost a guess.
+    if (pasted) fillCode(pasted);
     else setError("Copy the 6-digit code from the email, then try again.");
   };
 
