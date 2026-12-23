@@ -30,6 +30,8 @@ const leaky = globSync(
 // Root config for `pnpm test`. The `@` alias is mainweb's, a tsconfig path Node
 // cannot resolve on its own: without it, a test cannot import a route handler.
 export default defineConfig({
+  // apps/web sets jsx to "preserve" for Next.js, and Vite would keep it.
+  oxc: { jsx: { runtime: "automatic" } },
   resolve: {
     alias: {
       "@": resolve(__dirname, "apps/web"),

@@ -25,7 +25,7 @@ Run `git config core.hooksPath .githooks` once per clone. `pre-commit` refuses c
 
 ## Dependencies and pnpm
 
-pnpm `12.18.0` and Node `>=24.11.0 <25` (`.nvmrc` is `24`). All pnpm settings live in `pnpm-workspace.yaml`; pnpm 12 reads none from `.npmrc` or `package.json`.
+pnpm `12.30.1` and Node `>=24.11.0 <25` (`.nvmrc` is `24`). All pnpm settings live in `pnpm-workspace.yaml`; pnpm 12 reads none from `.npmrc` or `package.json`.
 
 - Workspaces are `apps/*`, `packages/*` and `tooling/*`. Internal dependencies use `workspace:*`; `node tooling/scripts/src/restore-workspace.ts` repairs any a tool flattened to `"*"`.
 - A version that two or more workspaces use lives once in the `catalog:` block, and packages write `"catalog:"`. Add new shared dependencies there.
