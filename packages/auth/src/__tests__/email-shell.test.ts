@@ -19,14 +19,13 @@ describe("renderShell", () => {
     expect(html.match(/align="center"/g)).toHaveLength(1);
   });
 
-  it("is tables and inline styles, with the ground set on every cell it sits on", () => {
+  it("is tables and inline styles, with no picture to break when images are blocked", () => {
     const html = page();
 
     expect(html).not.toContain("<style");
     expect(html).not.toMatch(/<div[^>]*display:\s*flex/);
     expect(html.match(/role="presentation"/g)?.length).toBeGreaterThanOrEqual(2);
-    // Body, outer table and the cells holding the banner and footer.
-    expect(html.match(/background: #050505/g)?.length).toBeGreaterThanOrEqual(4);
+    expect(html).not.toMatch(/<img|<link/);
   });
 
   it("is a whole document an email client will not guess about", () => {
@@ -35,15 +34,14 @@ describe("renderShell", () => {
     expect(html.startsWith("<!doctype html>")).toBe(true);
     expect(html).toContain('<meta charset="utf-8">');
     expect(html).toContain('name="viewport"');
-    expect(html).toContain('name="color-scheme" content="dark"');
+    expect(html).toContain('name="color-scheme" content="light"');
   });
 
-  it("keeps the banner, heading, body and footer", () => {
+  it("keeps the header, heading, body and footer", () => {
     const html = page();
 
-    expect(html).toContain('src="https://datasciencegt.org/email/banner.png"');
-    // What a client that blocks images shows instead.
-    expect(html).toContain('alt="Data Science @ GT"');
+    expect(html).toContain("url('https://datasciencegt.org/email/club-header.jpg')");
+    expect(html).toContain("DATA SCIENCE<br>@ GT");
     expect(html).toContain("<h1");
     expect(html).toContain("Registration is open");
     expect(html).toContain("Applications close soon.");
