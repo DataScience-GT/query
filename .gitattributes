@@ -1,0 +1,2 @@
+# GitHub already skips generated Go when it counts languages, but not this.
+packages/contract/src/gen/** linguist-generated
