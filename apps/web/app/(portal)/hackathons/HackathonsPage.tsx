@@ -96,6 +96,12 @@ export default function HackathonsPage() {
   );
 
   const editions = hackathons?.items ?? [];
+  // Every edition still taking judges has enough of them.
+  const judged = editions.filter((h) =>
+    ["announced", "open", "closed", "in_progress"].includes(h.status),
+  );
+  const judgesFull =
+    judged.length > 0 && judged.every((h) => h.judgeApplicationsClosed);
   // Views only earn a tab strip once there is something in them; a first-time
   // visitor sees the editions and nothing else.
   const hasHistory = (myRegs?.items.length ?? 0) > 0 || projects.length > 0;
@@ -252,9 +258,13 @@ export default function HackathonsPage() {
           >
             Industry professionals and experienced students score projects at
             the expo.{" "}
-            <Link href="/judge/register" className={textLink}>
-              Apply to judge a hackathon
-            </Link>
+            {judgesFull ? (
+              "Judge applications are closed. We already have the maximum number of judges."
+            ) : (
+              <Link href="/judge/register" className={textLink}>
+                Apply to judge a hackathon
+              </Link>
+            )}
           </p>
         </div>
       )}

@@ -166,11 +166,12 @@ export default defineEvent({
 
     judges: {
       body: [
-        `Judges score the projects. Apply on the ${ORG} portal: you sign in, then answer four short steps that take about five minutes. An organizer approves each application.`,
+        "Judges score the projects. An organizer approves each application.",
         `Judging is part of the ${dates.long} weekend. Projects are due on Devpost Sunday at 9:00 AM and the weekend closes at 4:00 PM. On judging day you get a room or table and scan its QR code to take your seat. Exact judging times are not published yet.`,
         ["Questions? Email ", email, "."],
       ],
       people: [],
+      applicationsClosed: true,
     },
 
     volunteers: {
@@ -234,8 +235,9 @@ export default defineEvent({
       {
         q: "How do I sign up to judge?",
         a: [
-          { text: "Apply to judge", href: links.judgeApply },
-          ` on the ${ORG} portal. You sign in, fill four short steps (about five minutes), and an organizer approves your application.`,
+          "Judge applications are closed. We already have the maximum number of judges. If you already applied, ",
+          { text: "see your application", href: links.judgeSignIn },
+          ` on the ${ORG} portal.`,
         ],
       },
       {

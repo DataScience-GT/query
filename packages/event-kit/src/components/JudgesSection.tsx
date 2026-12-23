@@ -41,9 +41,15 @@ export default function JudgesSection({
                 <Rich value={paragraph} />
               </p>
             ))}
-            <a href={event.links.judgeApply} className="btn btn-bloom mt-8 inline-flex">
-              Apply to judge
-            </a>
+            {event.judges.applicationsClosed ? (
+              <p className="font-sans text-[17px] md:text-[19px] font-medium text-ink leading-[1.55] max-w-[55ch] mt-8">
+                Judge applications are closed. We already have the maximum number of judges.
+              </p>
+            ) : (
+              <a href={event.links.judgeApply} className="btn btn-bloom mt-8 inline-flex">
+                Apply to judge
+              </a>
+            )}
 
             {people.length > 0 && (
               <ul className="mt-12 border-t border-rule">

@@ -114,6 +114,8 @@ The footer also links to the portal for the two audiences that are not waiting o
 
 ## Judge interest form
 
+2027 has all its judges: `judges.applicationsClosed` is set in `src/event.config.ts`, so the Judges section says applications are closed and neither the Apply button nor this form is drawn. The endpoint stays. The site is static and does not read the portal's switch, so change both to reopen. With the flag unset:
+
 Below the Judges section, the kit's `JudgeInterestForm` (`packages/event-kit/src/components/JudgeInterestForm.tsx`, a React island, `client:visible`) collects name, email, company, title, expertise, LinkedIn and a note, with no account. It posts JSON to `{links.portal}/api/judge-interest` (`judgeInterestUrl()` in the same file; on `localhost` it posts to `links.devPortal` from the event config, `http://localhost:3001`, so dev never touches the real list). The "Apply to judge" button above stays the full application.
 
 The endpoint is a portal route handler that forwards to the Go service (`POST /forms/judge-interest`), so the portal and the backend must be deployed for the form to work. Go allows only this site's origins, rate limits per IP and checks a hidden honeypot field; see [Judge portal](../features/judge-portal.md#judge-interest-leads). Organizers read the list at `/admin/judging/interest`.

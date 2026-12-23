@@ -11,7 +11,7 @@ import (
 )
 
 const aheadHackathon = `-- name: AheadHackathon :one
-SELECT id, name, description, location, start_date, end_date, registration_deadline, hacking_start_time, max_participants, status, prizes, rules, theme, tracks, challenges, website_url, is_public, judging_active, store_catalog_visible, store_open, store_location, created_at, updated_at FROM hackathon
+SELECT id, name, description, location, start_date, end_date, registration_deadline, hacking_start_time, max_participants, status, prizes, rules, theme, tracks, challenges, website_url, is_public, judging_active, store_catalog_visible, store_open, store_location, created_at, updated_at, judge_applications_closed FROM hackathon
 WHERE status IN ('announced', 'open', 'closed', 'in_progress') AND is_public
 ORDER BY start_date ASC, id ASC
 LIMIT 1
@@ -45,6 +45,7 @@ func (q *Queries) AheadHackathon(ctx context.Context) (Hackathon, error) {
 		&i.StoreLocation,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.JudgeApplicationsClosed,
 	)
 	return i, err
 }
@@ -203,7 +204,7 @@ func (q *Queries) DraftOf(ctx context.Context, arg DraftOfParams) (DraftOfRow, e
 }
 
 const getHackathon = `-- name: GetHackathon :one
-SELECT id, name, description, location, start_date, end_date, registration_deadline, hacking_start_time, max_participants, status, prizes, rules, theme, tracks, challenges, website_url, is_public, judging_active, store_catalog_visible, store_open, store_location, created_at, updated_at FROM hackathon WHERE id = $1
+SELECT id, name, description, location, start_date, end_date, registration_deadline, hacking_start_time, max_participants, status, prizes, rules, theme, tracks, challenges, website_url, is_public, judging_active, store_catalog_visible, store_open, store_location, created_at, updated_at, judge_applications_closed FROM hackathon WHERE id = $1
 `
 
 func (q *Queries) GetHackathon(ctx context.Context, id string) (Hackathon, error) {
@@ -233,6 +234,7 @@ func (q *Queries) GetHackathon(ctx context.Context, id string) (Hackathon, error
 		&i.StoreLocation,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.JudgeApplicationsClosed,
 	)
 	return i, err
 }
@@ -299,7 +301,7 @@ INSERT INTO hackathon (
   max_participants, prizes, rules, theme, tracks, challenges, website_url, status
 )
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
-RETURNING id, name, description, location, start_date, end_date, registration_deadline, hacking_start_time, max_participants, status, prizes, rules, theme, tracks, challenges, website_url, is_public, judging_active, store_catalog_visible, store_open, store_location, created_at, updated_at
+RETURNING id, name, description, location, start_date, end_date, registration_deadline, hacking_start_time, max_participants, status, prizes, rules, theme, tracks, challenges, website_url, is_public, judging_active, store_catalog_visible, store_open, store_location, created_at, updated_at, judge_applications_closed
 `
 
 type InsertHackathonParams struct {
@@ -363,6 +365,7 @@ func (q *Queries) InsertHackathon(ctx context.Context, arg InsertHackathonParams
 		&i.StoreLocation,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.JudgeApplicationsClosed,
 	)
 	return i, err
 }
@@ -668,7 +671,7 @@ func (q *Queries) JudgeIDOf(ctx context.Context, arg JudgeIDOfParams) (string, e
 }
 
 const latestFinishedHackathon = `-- name: LatestFinishedHackathon :one
-SELECT id, name, description, location, start_date, end_date, registration_deadline, hacking_start_time, max_participants, status, prizes, rules, theme, tracks, challenges, website_url, is_public, judging_active, store_catalog_visible, store_open, store_location, created_at, updated_at FROM hackathon
+SELECT id, name, description, location, start_date, end_date, registration_deadline, hacking_start_time, max_participants, status, prizes, rules, theme, tracks, challenges, website_url, is_public, judging_active, store_catalog_visible, store_open, store_location, created_at, updated_at, judge_applications_closed FROM hackathon
 WHERE status = 'completed' AND is_public
 ORDER BY start_date DESC, id DESC
 LIMIT 1
@@ -702,12 +705,13 @@ func (q *Queries) LatestFinishedHackathon(ctx context.Context) (Hackathon, error
 		&i.StoreLocation,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.JudgeApplicationsClosed,
 	)
 	return i, err
 }
 
 const listAllSeatedHackathons = `-- name: ListAllSeatedHackathons :many
-SELECT h.id, h.name, h.description, h.location, h.start_date, h.end_date, h.registration_deadline, h.hacking_start_time, h.max_participants, h.status, h.prizes, h.rules, h.theme, h.tracks, h.challenges, h.website_url, h.is_public, h.judging_active, h.store_catalog_visible, h.store_open, h.store_location, h.created_at, h.updated_at,
+SELECT h.id, h.name, h.description, h.location, h.start_date, h.end_date, h.registration_deadline, h.hacking_start_time, h.max_participants, h.status, h.prizes, h.rules, h.theme, h.tracks, h.challenges, h.website_url, h.is_public, h.judging_active, h.store_catalog_visible, h.store_open, h.store_location, h.created_at, h.updated_at, h.judge_applications_closed,
   (SELECT count(*) FROM hackathon_participant p
    WHERE p.hackathon_id = h.id AND p.registration_status IN ('approved', 'checked_in'))::int AS current_participants
 FROM hackathon h
@@ -752,6 +756,7 @@ func (q *Queries) ListAllSeatedHackathons(ctx context.Context) ([]ListAllSeatedH
 			&i.Hackathon.StoreLocation,
 			&i.Hackathon.CreatedAt,
 			&i.Hackathon.UpdatedAt,
+			&i.Hackathon.JudgeApplicationsClosed,
 			&i.CurrentParticipants,
 		); err != nil {
 			return nil, err
@@ -816,7 +821,7 @@ func (q *Queries) ListInterest(ctx context.Context, hackathonID string) ([]ListI
 }
 
 const listSeatedHackathons = `-- name: ListSeatedHackathons :many
-SELECT h.id, h.name, h.description, h.location, h.start_date, h.end_date, h.registration_deadline, h.hacking_start_time, h.max_participants, h.status, h.prizes, h.rules, h.theme, h.tracks, h.challenges, h.website_url, h.is_public, h.judging_active, h.store_catalog_visible, h.store_open, h.store_location, h.created_at, h.updated_at,
+SELECT h.id, h.name, h.description, h.location, h.start_date, h.end_date, h.registration_deadline, h.hacking_start_time, h.max_participants, h.status, h.prizes, h.rules, h.theme, h.tracks, h.challenges, h.website_url, h.is_public, h.judging_active, h.store_catalog_visible, h.store_open, h.store_location, h.created_at, h.updated_at, h.judge_applications_closed,
   (SELECT count(*) FROM hackathon_participant p
    WHERE p.hackathon_id = h.id AND p.registration_status IN ('approved', 'checked_in'))::int AS current_participants
 FROM hackathon h
@@ -883,6 +888,7 @@ func (q *Queries) ListSeatedHackathons(ctx context.Context, arg ListSeatedHackat
 			&i.Hackathon.StoreLocation,
 			&i.Hackathon.CreatedAt,
 			&i.Hackathon.UpdatedAt,
+			&i.Hackathon.JudgeApplicationsClosed,
 			&i.CurrentParticipants,
 		); err != nil {
 			return nil, err
@@ -1070,7 +1076,7 @@ func (q *Queries) ReleaseInterestClaims(ctx context.Context, ids []string) error
 }
 
 const seatedHackathonByID = `-- name: SeatedHackathonByID :one
-SELECT h.id, h.name, h.description, h.location, h.start_date, h.end_date, h.registration_deadline, h.hacking_start_time, h.max_participants, h.status, h.prizes, h.rules, h.theme, h.tracks, h.challenges, h.website_url, h.is_public, h.judging_active, h.store_catalog_visible, h.store_open, h.store_location, h.created_at, h.updated_at,
+SELECT h.id, h.name, h.description, h.location, h.start_date, h.end_date, h.registration_deadline, h.hacking_start_time, h.max_participants, h.status, h.prizes, h.rules, h.theme, h.tracks, h.challenges, h.website_url, h.is_public, h.judging_active, h.store_catalog_visible, h.store_open, h.store_location, h.created_at, h.updated_at, h.judge_applications_closed,
   (SELECT count(*) FROM hackathon_participant p
    WHERE p.hackathon_id = h.id AND p.registration_status IN ('approved', 'checked_in'))::int AS current_participants
 FROM hackathon h
@@ -1109,13 +1115,14 @@ func (q *Queries) SeatedHackathonByID(ctx context.Context, id string) (SeatedHac
 		&i.Hackathon.StoreLocation,
 		&i.Hackathon.CreatedAt,
 		&i.Hackathon.UpdatedAt,
+		&i.Hackathon.JudgeApplicationsClosed,
 		&i.CurrentParticipants,
 	)
 	return i, err
 }
 
 const seatedHackathonByName = `-- name: SeatedHackathonByName :one
-SELECT h.id, h.name, h.description, h.location, h.start_date, h.end_date, h.registration_deadline, h.hacking_start_time, h.max_participants, h.status, h.prizes, h.rules, h.theme, h.tracks, h.challenges, h.website_url, h.is_public, h.judging_active, h.store_catalog_visible, h.store_open, h.store_location, h.created_at, h.updated_at,
+SELECT h.id, h.name, h.description, h.location, h.start_date, h.end_date, h.registration_deadline, h.hacking_start_time, h.max_participants, h.status, h.prizes, h.rules, h.theme, h.tracks, h.challenges, h.website_url, h.is_public, h.judging_active, h.store_catalog_visible, h.store_open, h.store_location, h.created_at, h.updated_at, h.judge_applications_closed,
   (SELECT count(*) FROM hackathon_participant p
    WHERE p.hackathon_id = h.id AND p.registration_status IN ('approved', 'checked_in'))::int AS current_participants
 FROM hackathon h
@@ -1154,6 +1161,7 @@ func (q *Queries) SeatedHackathonByName(ctx context.Context, name string) (Seate
 		&i.Hackathon.StoreLocation,
 		&i.Hackathon.CreatedAt,
 		&i.Hackathon.UpdatedAt,
+		&i.Hackathon.JudgeApplicationsClosed,
 		&i.CurrentParticipants,
 	)
 	return i, err
@@ -1177,9 +1185,10 @@ UPDATE hackathon SET
   challenges = CASE WHEN $20::bool THEN NULL ELSE COALESCE($21::text[], challenges) END,
   website_url = CASE WHEN $22::bool THEN NULL ELSE COALESCE($23, website_url) END,
   is_public = COALESCE($24, is_public),
-  updated_at = $25
-WHERE id = $26
-RETURNING id, name, description, location, start_date, end_date, registration_deadline, hacking_start_time, max_participants, status, prizes, rules, theme, tracks, challenges, website_url, is_public, judging_active, store_catalog_visible, store_open, store_location, created_at, updated_at
+  judge_applications_closed = COALESCE($25, judge_applications_closed),
+  updated_at = $26
+WHERE id = $27
+RETURNING id, name, description, location, start_date, end_date, registration_deadline, hacking_start_time, max_participants, status, prizes, rules, theme, tracks, challenges, website_url, is_public, judging_active, store_catalog_visible, store_open, store_location, created_at, updated_at, judge_applications_closed
 `
 
 type UpdateHackathonParams struct {
@@ -1207,6 +1216,7 @@ type UpdateHackathonParams struct {
 	ClearWebsiteUrl           bool
 	WebsiteUrl                *string
 	IsPublic                  *bool
+	JudgeApplicationsClosed   *bool
 	UpdatedAt                 time.Time
 	ID                        string
 }
@@ -1239,6 +1249,7 @@ func (q *Queries) UpdateHackathon(ctx context.Context, arg UpdateHackathonParams
 		arg.ClearWebsiteUrl,
 		arg.WebsiteUrl,
 		arg.IsPublic,
+		arg.JudgeApplicationsClosed,
 		arg.UpdatedAt,
 		arg.ID,
 	)
@@ -1267,6 +1278,7 @@ func (q *Queries) UpdateHackathon(ctx context.Context, arg UpdateHackathonParams
 		&i.StoreLocation,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.JudgeApplicationsClosed,
 	)
 	return i, err
 }

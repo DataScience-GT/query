@@ -191,10 +191,12 @@ export default function JudgePage() {
       .filter((a) => !a.approved && !judgingIds.has(a.hackathonId))
       .map((a) => a.hackathonId),
   );
-  const canApply = (hackathons?.items ?? []).filter(
+  const notApplied = (hackathons?.items ?? []).filter(
     (h) =>
       APPLYING.has(h.status) && !judgingIds.has(h.id) && !waitingIds.has(h.id),
   );
+  const canApply = notApplied.filter((h) => !h.judgeApplicationsClosed);
+  const full = notApplied.filter((h) => h.judgeApplicationsClosed);
 
   const attendanceById = new Map(
     (applications?.items ?? []).map((a) => [
@@ -357,6 +359,28 @@ export default function JudgePage() {
     );
   }
 
+  if (full.length > 0) {
+    blocks.push(
+      <section key="full">
+        <h2 className={label}>Judge applications closed</h2>
+        <ul className="mt-3 border-t border-[var(--border-subtle)]">
+          {full.map((h) => (
+            <li
+              key={h.id}
+              className="border-b border-[var(--border-subtle)] py-4"
+            >
+              <p className={`${itemTitle} truncate`}>{h.name}</p>
+              <p className={`mt-1 ${meta}`}>
+                Judge applications are closed. We already have the maximum
+                number of judges.
+              </p>
+            </li>
+          ))}
+        </ul>
+      </section>,
+    );
+  }
+
   if (blocks.length === 0) {
     blocks.push(
       <EmptyState
@@ -381,7 +405,9 @@ export default function JudgePage() {
         dek={
           judging.length > 0
             ? "On judging day, open your hackathon and scan the QR code at your room or table to take your seat."
-            : "Apply to judge a hackathon. An organizer approves you before judging day."
+            : canApply.length === 0 && full.length > 0
+              ? "An organizer approves each judge before judging day."
+              : "Apply to judge a hackathon. An organizer approves you before judging day."
         }
       />
 

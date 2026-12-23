@@ -74,6 +74,7 @@ function ClosedRegistration({
   hackathon: {
     name: string;
     registrationDeadline?: DateLike | null;
+    judgeApplicationsClosed?: boolean;
   };
   state: "closed" | "ended" | "cancelled";
 }) {
@@ -106,9 +107,11 @@ function ClosedRegistration({
               </Link>
             ) : (
               <>
-                <Link href="/judge/register" className={link}>
-                  Apply to judge
-                </Link>
+                {!hackathon.judgeApplicationsClosed && (
+                  <Link href="/judge/register" className={link}>
+                    Apply to judge
+                  </Link>
+                )}
                 <Link href={`/hackathons/${slug}/volunteer`} className={link}>
                   Volunteer
                 </Link>
@@ -124,6 +127,10 @@ function ClosedRegistration({
             state === "ended"
               ? "The projects are on the Projects tab."
               : "You can still look at the projects, or help run the event."
+          }${
+            state === "closed" && hackathon.judgeApplicationsClosed
+              ? " Judge applications are closed. We already have the maximum number of judges."
+              : ""
           }`}
     </EmptyState>
   );
@@ -148,6 +155,7 @@ export function InfoTab({
     maxParticipants?: number | null;
     currentParticipants: number;
     tracks?: string[] | null;
+    judgeApplicationsClosed?: boolean;
   };
   isRegistered: boolean;
   myReg?: {

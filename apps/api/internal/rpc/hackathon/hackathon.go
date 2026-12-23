@@ -103,7 +103,8 @@ func hackathonMsg(h dbq.Hackathon, seated int32) *queryv1.HackathonServiceHackat
 		Rules: h.Rules, Theme: h.Theme, Tracks: h.Tracks, Challenges: h.Challenges, WebsiteUrl: h.WebsiteUrl,
 		IsPublic: h.IsPublic, JudgingActive: h.JudgingActive,
 		StoreCatalogVisible: h.StoreCatalogVisible, StoreOpen: h.StoreOpen, StoreLocation: h.StoreLocation,
-		CreatedAt: rpc.TS(h.CreatedAt), UpdatedAt: rpc.TS(h.UpdatedAt), CurrentParticipants: seated,
+		JudgeApplicationsClosed: h.JudgeApplicationsClosed,
+		CreatedAt:               rpc.TS(h.CreatedAt), UpdatedAt: rpc.TS(h.UpdatedAt), CurrentParticipants: seated,
 	}
 }
 
@@ -464,7 +465,7 @@ func (s *Service) Update(ctx context.Context, req *connect.Request[queryv1.Hacka
 		ClearTracks: in.ClearTracks, Tracks: listOf(in.Tracks),
 		ClearChallenges: in.ClearChallenges, Challenges: listOf(in.Challenges),
 		ClearWebsiteUrl: in.ClearWebsiteUrl, WebsiteUrl: in.WebsiteUrl,
-		IsPublic: in.IsPublic, UpdatedAt: s.now(),
+		IsPublic: in.IsPublic, JudgeApplicationsClosed: in.JudgeApplicationsClosed, UpdatedAt: s.now(),
 	}
 
 	// A status change can move Discord roles: an edition that ends takes them with
