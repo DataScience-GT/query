@@ -18,30 +18,37 @@ permissions:
   pull-requests: read
 
 jobs:
-  # Only the PR's own runs can read its Actions caches, so once it closes they
-  # just fill the 10 GB that every branch shares. One PR has left 6.5 GB.
+  # Only a PR's own runs can read its Actions caches, so once it closes they
+  # just fill the 10 GB that every branch shares. One PR has left 6.5 GB. This
+  # covers every closed PR, not only the one that just closed: a run still going
+  # at the close can save another cache after it.
   caches:
-    name: Delete the closed PR's caches
+    name: Delete closed PRs' caches
     # A fork's token cannot delete anything.
     if: >-
-      github.event_name == 'pull_request' &&
+      github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       actions: write
+      pull-requests: read
     steps:
       - name: Delete
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          REF: refs/pull/${{ github.event.pull_request.number }}/merge
         run: |
           set -o pipefail
-          gh cache list --ref "$REF" --limit 1000 --json id --jq '.[].id' |
-            while read -r id; do
-              gh cache delete "$id" || echo "cache $id is already gone"
-            done
+          # Caches first: a PR opened after this list has none in it.
+          caches=$(gh api --paginate "repos/$GH_REPO/actions/caches?per_page=100" \
+            --jq '.actions_caches[] | select(.ref | test("^refs/pull/[0-9]+/merge$")) | "\(.id) \(.ref | split("/")[2])"')
+          open=" $(gh pr list --state open --limit 500 --json number --jq '[.[].number] | join(" ")') "
+          while read -r id number; do
+            [ -n "$id" ] || continue
+            case "$open" in *" $number "*) continue ;; esac
+            gh cache delete "$id" || echo "::warning::cache $id of PR $number was not deleted"
+          done <<< "$caches"
 
   prune:
     name: Delete closed PRs' preview channels
