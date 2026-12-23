@@ -45,8 +45,8 @@ overrides:
   websocket-driver: ^0.7.5
   protobufjs: ^7.6.5
   js-yaml: ^4.3.0
-  undici: ^6.27.0
-  sharp: ^0.35.0
+  "undici@<6.27.0": ^6.27.0
+  sharp: ^0.35.6
   brace-expansion: ^5.0.9
   gaxios>uuid: ^11.1.1
   source-map-js: ^1.2.2
