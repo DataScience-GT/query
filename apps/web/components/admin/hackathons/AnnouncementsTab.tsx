@@ -130,28 +130,28 @@ const defaultAudience = (status: string): Audience =>
 /**
  * What the message will look like in an inbox, before anything is sent. The
  * email's own shell (apps/api/internal/mail/shell.go) is in Go, so this
- * mirrors it: same banner and palette, the body split on blank lines into paragraphs,
+ * mirrors it: same header and palette, the body split on blank lines into paragraphs,
  * single line breaks kept, and the button only when it has a label and a link.
  * React escapes the text the way the email does, so markup typed into the box
  * shows as typed.
  */
 const CLUB_LOOK = {
-  banner: "/email/banner.png",
-  ground: "#050505",
-  card: "#0c1212",
-  rule: "#1c2b2b",
+  art: "/email/club-header.jpg",
+  title: "DATA SCIENCE",
+  subtitle: "@ GT",
+  subtitleStyle: {},
+  dark: "#050505",
   accent: "#00a8a8",
   onAccent: "#031313",
-  text: "#c3cfce",
 };
 const HACKLYTICS_LOOK = {
-  banner: "/email/hacklytics.png",
-  ground: "#0e0f13",
-  card: "#15171d",
-  rule: "#262731",
+  art: "/email/digital-bloom-header.jpg",
+  title: "HACKLYTICS",
+  subtitle: "DIGITAL BLOOM",
+  subtitleStyle: { fontSize: 16, fontWeight: 700, color: "#ffbfcf" },
+  dark: "#0e0f13",
   accent: "#ffbfcf",
   onAccent: "#1a0a10",
-  text: "#b4bac6",
 };
 
 function EmailPreview({
@@ -179,43 +179,48 @@ function EmailPreview({
       <p className={`mt-1 ${meta}`}>Subject: {subject.trim() || "—"}</p>
       <div
         className="mt-2 max-w-[560px] p-6"
-        style={{ background: look.ground, borderRadius: 8 }}
+        style={{ background: "#ffffff", borderRadius: 8 }}
       >
-        {/* The file the email itself loads. */}
-        <img
-          src={look.banner}
-          alt=""
-          width={1120}
-          height={320}
+        <div
           style={{
-            display: "block",
-            width: "100%",
-            height: "auto",
+            padding: "40px 32px",
+            backgroundColor: look.dark,
+            backgroundImage: `url(${look.art})`,
+            backgroundPosition: "right center",
+            backgroundSize: "cover",
             borderBottom: `3px solid ${look.accent}`,
             borderRadius: "12px 12px 0 0",
+            color: "#ffffff",
+            fontSize: 26,
+            fontWeight: 800,
+            lineHeight: "30px",
           }}
-        />
+        >
+          {look.title}
+          <br />
+          <span style={look.subtitleStyle}>{look.subtitle}</span>
+        </div>
         <div
           style={{
             padding: 32,
-            background: look.card,
-            border: `1px solid ${look.rule}`,
+            background: "#ffffff",
+            border: "1px solid #dfe5e4",
             borderTop: 0,
             borderRadius: "0 0 12px 12px",
           }}
         >
           <p
             style={{
-              color: "#ffffff",
-              fontSize: 28,
+              color: "#111827",
+              fontSize: 26,
               fontWeight: 700,
-              lineHeight: "34px",
+              lineHeight: "32px",
               margin: "0 0 12px",
             }}
           >
             {heading.trim()}
           </p>
-          <div style={{ color: look.text, fontSize: 16, lineHeight: "26px" }}>
+          <div style={{ color: "#374151", fontSize: 16, lineHeight: "26px" }}>
             {body
               .trim()
               .split(/\n{2,}/)

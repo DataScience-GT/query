@@ -42,8 +42,8 @@ func TestAcceptance(t *testing.T) {
 		if e.Subject != "You're accepted to Hacklytics: Digital Bloom!" {
 			t.Errorf("Subject = %q", e.Subject)
 		}
-		contains(t, html, "https://datasciencegt.org/email/hacklytics.png", "#ffbfcf")
-		lacks(t, html, "email/banner.png")
+		contains(t, html, "https://datasciencegt.org/email/digital-bloom-header.jpg", "#ffbfcf")
+		lacks(t, html, "email/club-header.jpg")
 		// Same content and link as before.
 		contains(t, html, "Go to Hackathon Hub", `href="https://datasciencegt.org/hackathons"`)
 		contains(t, text, "Go to Hackathon Hub: https://datasciencegt.org/hackathons")
@@ -51,8 +51,8 @@ func TestAcceptance(t *testing.T) {
 
 	t.Run("keeps the DS@GT look for any other hackathon", func(t *testing.T) {
 		_, html := rendered(Acceptance(HackathonParams{To: "ada@example.com", HackathonName: "Spring Build Jam", Host: site}))
-		contains(t, html, "email/banner.png")
-		lacks(t, html, "email/hacklytics.png")
+		contains(t, html, "email/club-header.jpg")
+		lacks(t, html, "email/digital-bloom-header.jpg")
 	})
 
 	t.Run("escapes the hackathon name in the Hacklytics look", func(t *testing.T) {
@@ -82,7 +82,7 @@ func TestApplicationReminder(t *testing.T) {
 		if regexp.MustCompile(`(?i)!|journey|unlock|seamless`).MatchString(text) {
 			t.Errorf("not calm:\n%s", text)
 		}
-		contains(t, html, `href="`+hackathonURL+`"`, "email/hacklytics.png")
+		contains(t, html, `href="`+hackathonURL+`"`, "email/digital-bloom-header.jpg")
 	})
 
 	t.Run("leaves the deadline out when the edition has none", func(t *testing.T) {
@@ -98,8 +98,8 @@ func TestApplicationReminder(t *testing.T) {
 			t.Errorf("Subject = %q", e.Subject)
 		}
 		contains(t, text, "DS@GT")
-		contains(t, html, "email/banner.png")
-		lacks(t, html, "email/hacklytics.png")
+		contains(t, html, "email/club-header.jpg")
+		lacks(t, html, "email/digital-bloom-header.jpg")
 	})
 }
 
@@ -136,7 +136,7 @@ func TestVolunteerEmails(t *testing.T) {
 			t.Errorf("Subject = %q", e.Subject)
 		}
 		contains(t, text, "It is required for volunteers", "Hacklytics Discord", "Open your volunteer page: "+volunteerURL)
-		contains(t, html, `href="`+volunteerURL+`"`, "email/hacklytics.png")
+		contains(t, html, `href="`+volunteerURL+`"`, "email/digital-bloom-header.jpg")
 		// Calm copy: no exclamation marks, no promise of scanner access.
 		if regexp.MustCompile(`(?i)!|scanner`).MatchString(text) {
 			t.Errorf("not calm:\n%s", text)
@@ -170,7 +170,7 @@ func TestVolunteerEmails(t *testing.T) {
 		}
 		contains(t, text, "We can't place you this time.")
 		lacks(t, text, "!")
-		contains(t, html, "email/hacklytics.png")
+		contains(t, html, "email/digital-bloom-header.jpg")
 		lacks(t, html, `<a href="https://datasciencegt.org/hackathons`)
 	})
 
@@ -182,13 +182,13 @@ func TestVolunteerEmails(t *testing.T) {
 			t.Errorf("Subject = %q", e.Subject)
 		}
 		contains(t, text, "join the event Discord")
-		contains(t, html, "email/banner.png")
+		contains(t, html, "email/club-header.jpg")
 	})
 }
 
 func TestEveryEmailAboutAHacklyticsEditionHasItsLook(t *testing.T) {
 	for _, name := range []string{digitalBloom, "Spring Build Jam"} {
-		want := pick(isHacklytics(name), "email/hacklytics.png", "email/banner.png")
+		want := pick(isHacklytics(name), "email/digital-bloom-header.jpg", "email/club-header.jpg")
 		p := HackathonParams{To: "ada@example.com", HackathonName: name}
 		for _, e := range []Email{
 			Announcement(AnnouncementParams{HackathonName: name, Body: "b"}),
