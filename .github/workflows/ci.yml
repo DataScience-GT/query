@@ -591,9 +591,11 @@ jobs:
       # the Go compiler cache lives in actions/cache and is injected into the
       # builder before the build. Keyed on go.sum + Dockerfile so unchanged deps
       # hit directly without re-extracting or re-uploading on every commit.
+      # Only pushes extract and save it: no other branch can read a PR's copy,
+      # and a slow extract once ran a PR into this job's time limit.
       - name: Restore Docker Go build cache
         id: go-build-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/docker-go-build
           key: docker-go-build-${{ runner.os }}-${{ hashFiles('apps/api/go.sum', 'apps/api/Dockerfile') }}
@@ -638,7 +640,7 @@ jobs:
           cache-to: type=gha,scope=backend,mode=max
 
       - name: Extract Go build cache from BuildKit
-        if: steps.go-build-cache.outputs.cache-hit != 'true'
+        if: github.event_name == 'push' && steps.go-build-cache.outputs.cache-hit != 'true'
         env:
           BUILDER: ${{ steps.buildx.outputs.name }}
         run: |
@@ -665,6 +667,13 @@ jobs:
             rm -rf "$extracted"
           fi
           rm -rf "$empty_ctx"
+
+      - name: Save Docker Go build cache
+        if: github.event_name == 'push' && steps.go-build-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/docker-go-build
+          key: docker-go-build-${{ runner.os }}-${{ hashFiles('apps/api/go.sum', 'apps/api/Dockerfile') }}
 
       - name: Serves /healthz
         run: |

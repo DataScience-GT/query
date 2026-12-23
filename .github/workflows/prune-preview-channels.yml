@@ -22,6 +22,30 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Only the PR's own runs can read its Actions caches, so once it closes they
+  # just fill the 10 GB that every branch shares. One PR has left 6.5 GB.
+  caches:
+    name: Delete the closed PR's caches
+    # A fork's token cannot delete anything.
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Delete
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REF: refs/pull/${{ github.event.pull_request.number }}/merge
+        run: |
+          gh cache list --ref "$REF" --limit 1000 --json id --jq '.[].id' |
+            while read -r id; do
+              gh cache delete "$id" || echo "cache $id is already gone"
+            done
+
   prune:
     name: Delete closed PRs' preview channels
     # Forks get no repo secrets, so there is nothing to authenticate with.

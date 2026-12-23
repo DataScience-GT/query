@@ -37,7 +37,7 @@ The web jobs keep three, all `actions/cache`, so nothing outside GitHub storage.
 
 `build` runs turbo with `--no-cache`. The mainweb build changes with almost every commit, and storing its output in `.turbo/cache` once grew that cache by about 57 MB per run, to 3.6 GB, which took 34s to restore and 14s to save. Env vars hash only into `mainweb`'s `build` (`apps/web/turbo.json`) and `test`, never into lint or typecheck; the rest of the list in the root `turbo.json` is `globalPassThroughEnv`.
 
-The Go jobs keep theirs too (`go-mod-`, `go-test-v4-<shard>-`, `go-lint-`, and a few small ones). All caches share 10 GB, and past that GitHub evicts the least recently used, so other jobs start cold. Two things keep them under it: the large Go ones are saved only by pushes to `dev` and `main`, and `prune-caches` deletes all but the newest of each per-commit cache after every push.
+The Go jobs keep theirs too (`go-mod-`, `go-test-v4-<shard>-`, `go-lint-`, and a few small ones). All caches share 10 GB, and past that GitHub evicts the least recently used, so other jobs start cold. Three things keep them under it: the large Go ones are saved only by pushes to `dev` and `main`, `prune-caches` deletes all but the newest of each per-commit cache after every push, and `prune-preview-channels.yml` deletes a PR's caches when it closes.
 
 If a cached build ever looks wrong, change the key prefix in `ci.yml` (for example `next-` to `next-v2-`) to start from nothing.
 
@@ -74,7 +74,7 @@ Mainweb production is **Firebase App Hosting**, not `ci.yml`. App Hosting builds
 | Workflow / config | Behavior |
 | --- | --- |
 | `dependabot.yml` | Weekly updates for npm (root), Go modules (`apps/api`, `apps/api/tools`), Docker (`apps/api`), and GitHub Actions |
-| `prune-preview-channels.yml` | Deletes closed-PR Firebase Hosting preview channels |
+| `prune-preview-channels.yml` | Deletes closed PRs' Firebase Hosting preview channels and Actions caches |
 
 ## Permissions
 
