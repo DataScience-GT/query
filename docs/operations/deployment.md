@@ -18,7 +18,7 @@ Config: [`apphosting.yaml`](../../apphosting.yaml) at the repo root.
 
 Build command (abbreviated):
 
-1. `pnpm install`
+1. `pnpm install --frozen-lockfile`
 2. `pnpm turbo run build --filter=web`
 3. Copy `.next/static` (and `public` if present) into the standalone tree
 

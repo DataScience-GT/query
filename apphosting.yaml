@@ -10,7 +10,7 @@
 # only Go reads (database, buckets, flood limits, metrics and cron secrets)
 # live on that service, set by deploy-backend.
 scripts:
-  buildCommand: pnpm install && pnpm turbo run build --filter=web && mkdir -p apps/web/.next/standalone/apps/web/.next && cp -r apps/web/.next/static apps/web/.next/standalone/apps/web/.next/static && (cp -r apps/web/public apps/web/.next/standalone/apps/web/public || true)
+  buildCommand: pnpm install --frozen-lockfile && pnpm turbo run build --filter=web && mkdir -p apps/web/.next/standalone/apps/web/.next && cp -r apps/web/.next/static apps/web/.next/standalone/apps/web/.next/static && (cp -r apps/web/public apps/web/.next/standalone/apps/web/public || true)
   runCommand: node apps/web/.next/standalone/apps/web/server.js
 
 runConfig:

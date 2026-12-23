@@ -102,7 +102,7 @@ export default function register(plop: PlopTypes.NodePlopAPI): void {
       (rawAnswers) => {
         const { name } = rawAnswers as Answers;
 
-        execSync("pnpm install", { stdio: "inherit" });
+        execSync("pnpm install --no-frozen-lockfile", { stdio: "inherit" });
         execSync(`pnpm prettier --write packages/${name}`, {
           stdio: "inherit",
         });
