@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 	"unicode/utf8"
 
 	"connectrpc.com/connect"
@@ -42,7 +43,7 @@ import (
 // waiting on a seat.
 var audiences = []string{
 	"interested", "registered", "approved", "checked_in", "not_accepted", "waitlisted", "rejected",
-	"judges", "judges_in_person_unanswered", "not_applied",
+	"judges", "judges_in_person_unanswered", "not_applied", "unfinished",
 }
 
 // recipient is one person an announcement reaches. The address is the one on their
@@ -69,8 +70,8 @@ func (s *Service) audience(ctx context.Context, hackathonID, audience string) ([
 	case "judges", "judges_in_person_unanswered":
 		rows, err := s.q.ContentAudienceJudges(ctx, dbq.ContentAudienceJudgesParams{HackathonID: hackathonID, UnansweredOnly: audience == "judges_in_person_unanswered"})
 		return recipients(rows, err)
-	case "not_applied":
-		people, err := s.notApplied(ctx, hackathonID, nil, nil)
+	case "not_applied", "unfinished":
+		people, err := s.listed(ctx, hackathonID, audience, nil, nil)
 		return accounts(people), err
 	}
 	statuses := []string{audience}
@@ -84,10 +85,12 @@ func (s *Service) audience(ctx context.Context, hackathonID, audience string) ([
 	return recipients(rows, err)
 }
 
-// person is somebody the not_applied audience reaches.
+// person is somebody a listed audience (not_applied, unfinished) reaches. The
+// times are the draft's, for unfinished only.
 type person struct {
 	recipient
-	name *string
+	name                *string
+	savedAt, remindedAt *time.Time
 }
 
 func accounts(people []person) []recipient {
@@ -101,8 +104,7 @@ func accounts(people []person) []recipient {
 func addressKey(email string) string { return strings.ToLower(jstext.Trim(email)) }
 
 // notApplied is everyone who could apply to the hackathon and has not, sorted by
-// address, one per address. ListNotApplied and CreateAnnouncement both read it,
-// so the list an organiser is shown is the list that is mailed.
+// address, one per address.
 func (s *Service) notApplied(ctx context.Context, hackathonID string, extraEmails, leaveOutEmails []string) ([]person, error) {
 	extras := make([]string, len(extraEmails))
 	for i, e := range extraEmails {
@@ -132,7 +134,7 @@ func (s *Service) notApplied(ctx context.Context, hackathonID string, extraEmail
 		}
 	}
 	for _, r := range rows {
-		add(person{recipient{UserID: r.UserID, Email: r.Email}, r.Name})
+		add(person{recipient: recipient{UserID: r.UserID, Email: r.Email}, name: r.Name})
 	}
 	for _, e := range spokenFor {
 		seen[e] = true
@@ -140,24 +142,74 @@ func (s *Service) notApplied(ctx context.Context, hackathonID string, extraEmail
 	for _, e := range extras {
 		add(person{recipient: recipient{Email: e}})
 	}
-	slices.SortFunc(out, func(a, b person) int { return strings.Compare(addressKey(a.Email), addressKey(b.Email)) })
+	slices.SortFunc(out, byAddress)
 	return out, nil
 }
 
-// ListNotApplied is who a not_applied announcement would reach, by name. It hands
-// over members' addresses and a typed one confirms an account, so a bug tester,
+func byAddress(a, b person) int { return strings.Compare(addressKey(a.Email), addressKey(b.Email)) }
+
+// unfinished is everyone who saved a draft for the hackathon and did not apply,
+// sorted by address, one per address.
+func (s *Service) unfinished(ctx context.Context, hackathonID string, leaveOutEmails []string) ([]person, error) {
+	rows, err := s.q.ContentUnfinishedAccounts(ctx, hackathonID)
+	if err != nil {
+		return nil, err
+	}
+	leftOut := make(map[string]bool, len(leaveOutEmails))
+	for _, e := range leaveOutEmails {
+		leftOut[addressKey(e)] = true
+	}
+	at := make(map[string]int, len(rows))
+	out := make([]person, 0, len(rows))
+	for _, r := range rows {
+		key := addressKey(r.Email)
+		if leftOut[key] {
+			continue
+		}
+		// Newest save first, so the first account of an address has the latest one.
+		// A reminder to any of them was still a reminder to this address.
+		if i, ok := at[key]; ok {
+			if out[i].remindedAt == nil {
+				out[i].remindedAt = r.ReminderSentAt
+			}
+			continue
+		}
+		at[key] = len(out)
+		out = append(out, person{recipient{UserID: r.UserID, Email: r.Email}, r.Name, &r.UpdatedAt, r.ReminderSentAt})
+	}
+	slices.SortFunc(out, byAddress)
+	return out, nil
+}
+
+// listed is who an audience that is shown by name reaches. ListNotApplied,
+// AudienceCounts and CreateAnnouncement all read it, so the list an organiser is
+// shown is the list that is mailed.
+func (s *Service) listed(ctx context.Context, hackathonID, audience string, extraEmails, leaveOutEmails []string) ([]person, error) {
+	if audience != "unfinished" {
+		return s.notApplied(ctx, hackathonID, extraEmails, leaveOutEmails)
+	}
+	if len(extraEmails) > 0 {
+		return nil, rpc.Refuse(connect.CodeInvalidArgument, "Adding addresses only works for people who have not applied.")
+	}
+	return s.unfinished(ctx, hackathonID, leaveOutEmails)
+}
+
+// ListNotApplied is who a not_applied or unfinished announcement would reach, by
+// name. It hands over members' addresses and a typed one confirms an account, so a bug tester,
 // whom ACCESS_ADMIN lets through for reads, is refused.
 func (s *Service) ListNotApplied(ctx context.Context, req *connect.Request[queryv1.HackathonContentServiceListNotAppliedRequest]) (*connect.Response[queryv1.HackathonContentServiceListNotAppliedResponse], error) {
 	if auth.IsBugTester(rpc.CallerFrom(ctx).Admin.Role) {
 		return nil, rpc.Forbidden("Admin access required")
 	}
-	people, err := s.notApplied(ctx, req.Msg.HackathonId, req.Msg.ExtraEmails, req.Msg.LeaveOutEmails)
+	people, err := s.listed(ctx, req.Msg.HackathonId, req.Msg.Audience, req.Msg.ExtraEmails, req.Msg.LeaveOutEmails)
 	if err != nil {
 		return nil, err
 	}
 	items := make([]*queryv1.HackathonContentServiceNotAppliedPerson, len(people))
 	for i, p := range people {
-		items[i] = &queryv1.HackathonContentServiceNotAppliedPerson{Name: p.name, Email: p.Email}
+		items[i] = &queryv1.HackathonContentServiceNotAppliedPerson{
+			Name: p.name, Email: p.Email, SavedAt: rpc.TSPtr(p.savedAt), RemindedAt: rpc.TSPtr(p.remindedAt),
+		}
 	}
 	return connect.NewResponse(&queryv1.HackathonContentServiceListNotAppliedResponse{Items: items}), nil
 }
@@ -289,13 +341,13 @@ func (s *Service) CreateAnnouncement(ctx context.Context, req *connect.Request[q
 	}
 	var all []recipient
 	switch {
-	case m.Audience == "not_applied":
+	case m.Audience == "not_applied" || m.Audience == "unfinished":
 		// Somebody without an account has no event page to read it on.
 		if m.GetInAppOnly() {
 			return nil, rpc.Refuse(connect.CodeInvalidArgument, "This audience can only be emailed.")
 		}
 		var people []person
-		people, err = s.notApplied(ctx, m.HackathonId, m.ExtraEmails, m.LeaveOutEmails)
+		people, err = s.listed(ctx, m.HackathonId, m.Audience, m.ExtraEmails, m.LeaveOutEmails)
 		all = accounts(people)
 	case len(m.ExtraEmails) > 0 || len(m.LeaveOutEmails) > 0:
 		return nil, rpc.Refuse(connect.CodeInvalidArgument, "Adding or leaving out addresses only works for people who have not applied.")
@@ -306,7 +358,7 @@ func (s *Service) CreateAnnouncement(ctx context.Context, req *connect.Request[q
 		return nil, err
 	}
 	// Nobody is in a list twice: an address is on one account, and an account has one
-	// row per audience. notApplied dedupes by address itself.
+	// row per audience. A listed audience dedupes by address itself.
 	userIDs, emails := make([]string, len(all)), make([]string, len(all))
 	for i, r := range all {
 		userIDs[i], emails[i] = r.UserID, r.Email

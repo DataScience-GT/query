@@ -1889,7 +1889,7 @@ type HackathonContentServiceAudienceCountsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// By audience name: interested, registered, approved, checked_in,
 	// not_accepted, waitlisted, rejected, judges, judges_in_person_unanswered,
-	// not_applied.
+	// not_applied, unfinished.
 	Counts        map[string]int32 `protobuf:"bytes,1,rep,name=counts,proto3" json:"counts,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1937,8 +1937,10 @@ type HackathonContentServiceListNotAppliedRequest struct {
 	HackathonId    string                 `protobuf:"bytes,1,opt,name=hackathon_id,json=hackathonId,proto3" json:"hackathon_id,omitempty"`
 	ExtraEmails    []string               `protobuf:"bytes,2,rep,name=extra_emails,json=extraEmails,proto3" json:"extra_emails,omitempty"`
 	LeaveOutEmails []string               `protobuf:"bytes,3,rep,name=leave_out_emails,json=leaveOutEmails,proto3" json:"leave_out_emails,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Empty is not_applied. unfinished refuses extra_emails.
+	Audience      string `protobuf:"bytes,4,opt,name=audience,proto3" json:"audience,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *HackathonContentServiceListNotAppliedRequest) Reset() {
@@ -1992,11 +1994,22 @@ func (x *HackathonContentServiceListNotAppliedRequest) GetLeaveOutEmails() []str
 	return nil
 }
 
+func (x *HackathonContentServiceListNotAppliedRequest) GetAudience() string {
+	if x != nil {
+		return x.Audience
+	}
+	return ""
+}
+
 type HackathonContentServiceNotAppliedPerson struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Absent without an account, or when the account has no name.
-	Name          *string `protobuf:"bytes,1,opt,name=name,proto3,oneof" json:"name,omitempty"`
-	Email         string  `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
+	Name  *string `protobuf:"bytes,1,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	Email string  `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
+	// For unfinished only: when the draft was last saved, and when the automatic
+	// reminder went out if it has.
+	SavedAt       *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=saved_at,json=savedAt,proto3" json:"saved_at,omitempty"`
+	RemindedAt    *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=reminded_at,json=remindedAt,proto3" json:"reminded_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2043,6 +2056,20 @@ func (x *HackathonContentServiceNotAppliedPerson) GetEmail() string {
 		return x.Email
 	}
 	return ""
+}
+
+func (x *HackathonContentServiceNotAppliedPerson) GetSavedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.SavedAt
+	}
+	return nil
+}
+
+func (x *HackathonContentServiceNotAppliedPerson) GetRemindedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RemindedAt
+	}
+	return nil
 }
 
 type HackathonContentServiceListNotAppliedResponse struct {
@@ -2301,8 +2328,9 @@ type HackathonContentServiceCreateAnnouncementRequest struct {
 	CtaUrl      *string                `protobuf:"bytes,7,opt,name=cta_url,json=ctaUrl,proto3,oneof" json:"cta_url,omitempty"`
 	// Published to the recipients' event pages and not emailed.
 	InAppOnly *bool `protobuf:"varint,8,opt,name=in_app_only,json=inAppOnly,proto3,oneof" json:"in_app_only,omitempty"`
-	// For not_applied only: addresses to mail as well, with or without an account,
-	// and addresses to leave out. Any other audience refuses them.
+	// Addresses to mail as well, with or without an account (not_applied only), and
+	// addresses to leave out (not_applied and unfinished). Any other audience
+	// refuses them.
 	ExtraEmails    []string `protobuf:"bytes,9,rep,name=extra_emails,json=extraEmails,proto3" json:"extra_emails,omitempty"`
 	LeaveOutEmails []string `protobuf:"bytes,10,rep,name=leave_out_emails,json=leaveOutEmails,proto3" json:"leave_out_emails,omitempty"`
 	unknownFields  protoimpl.UnknownFields
@@ -3277,14 +3305,19 @@ const file_query_v1_hackathon_content_proto_rawDesc = "" +
 	"\x06counts\x18\x01 \x03(\v2C.query.v1.HackathonContentServiceAudienceCountsResponse.CountsEntryR\x06counts\x1a9\n" +
 	"\vCountsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\"\xd0\x01\n" +
+	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\"\x8e\x02\n" +
 	",HackathonContentServiceListNotAppliedRequest\x12+\n" +
 	"\fhackathon_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\vhackathonId\x125\n" +
 	"\fextra_emails\x18\x02 \x03(\tB\x12\xbaH\x0f\x92\x01\f\x10\xd0\x0f\"\ar\x05\x18\xc0\x02`\x01R\vextraEmails\x12<\n" +
-	"\x10leave_out_emails\x18\x03 \x03(\tB\x12\xbaH\x0f\x92\x01\f\x10\xd0\x0f\"\ar\x05\x18\xc0\x02`\x01R\x0eleaveOutEmails\"a\n" +
+	"\x10leave_out_emails\x18\x03 \x03(\tB\x12\xbaH\x0f\x92\x01\f\x10\xd0\x0f\"\ar\x05\x18\xc0\x02`\x01R\x0eleaveOutEmails\x12<\n" +
+	"\baudience\x18\x04 \x01(\tB \xbaH\x1dr\x1bR\x00R\vnot_appliedR\n" +
+	"unfinishedR\baudience\"\xd5\x01\n" +
 	"'HackathonContentServiceNotAppliedPerson\x12\x17\n" +
 	"\x04name\x18\x01 \x01(\tH\x00R\x04name\x88\x01\x01\x12\x14\n" +
-	"\x05email\x18\x02 \x01(\tR\x05emailB\a\n" +
+	"\x05email\x18\x02 \x01(\tR\x05email\x125\n" +
+	"\bsaved_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\asavedAt\x12;\n" +
+	"\vreminded_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"remindedAtB\a\n" +
 	"\x05_name\"x\n" +
 	"-HackathonContentServiceListNotAppliedResponse\x12G\n" +
 	"\x05items\x18\x01 \x03(\v21.query.v1.HackathonContentServiceNotAppliedPersonR\x05items\"^\n" +
@@ -3302,14 +3335,15 @@ const file_query_v1_hackathon_content_proto_rawDesc = "" +
 	"\apending\x18\b \x01(\x05R\apending\x12\x1e\n" +
 	"\vin_app_only\x18\t \x01(\bR\tinAppOnly\"\x7f\n" +
 	"0HackathonContentServiceListAnnouncementsResponse\x12K\n" +
-	"\x05items\x18\x01 \x03(\v25.query.v1.HackathonContentServiceAnnouncementProgressR\x05items\"\xd6\x04\n" +
+	"\x05items\x18\x01 \x03(\v25.query.v1.HackathonContentServiceAnnouncementProgressR\x05items\"\xe2\x04\n" +
 	"0HackathonContentServiceCreateAnnouncementRequest\x12+\n" +
-	"\fhackathon_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\vhackathonId\x12\xa8\x01\n" +
-	"\baudience\x18\x02 \x01(\tB\x8b\x01\xbaH\x87\x01r\x84\x01R\n" +
+	"\fhackathon_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\vhackathonId\x12\xb4\x01\n" +
+	"\baudience\x18\x02 \x01(\tB\x97\x01\xbaH\x93\x01r\x90\x01R\n" +
 	"interestedR\n" +
 	"registeredR\bapprovedR\n" +
 	"checked_inR\fnot_acceptedR\n" +
-	"waitlistedR\brejectedR\x06judgesR\x1bjudges_in_person_unansweredR\vnot_appliedR\baudience\x12\x18\n" +
+	"waitlistedR\brejectedR\x06judgesR\x1bjudges_in_person_unansweredR\vnot_appliedR\n" +
+	"unfinishedR\baudience\x12\x18\n" +
 	"\asubject\x18\x03 \x01(\tR\asubject\x12\x18\n" +
 	"\aheading\x18\x04 \x01(\tR\aheading\x12\x12\n" +
 	"\x04body\x18\x05 \x01(\tR\x04body\x12 \n" +
@@ -3462,43 +3496,45 @@ var file_query_v1_hackathon_content_proto_depIdxs = []int32{
 	13, // 20: query.v1.HackathonContentServiceMyParticipantRecordResponse.value:type_name -> query.v1.HackathonContentServiceParticipant
 	0,  // 21: query.v1.HackathonContentServiceGetPublicProjectsResponse.items:type_name -> query.v1.HackathonContentServiceProject
 	36, // 22: query.v1.HackathonContentServiceAudienceCountsResponse.counts:type_name -> query.v1.HackathonContentServiceAudienceCountsResponse.CountsEntry
-	21, // 23: query.v1.HackathonContentServiceListNotAppliedResponse.items:type_name -> query.v1.HackathonContentServiceNotAppliedPerson
-	37, // 24: query.v1.HackathonContentServiceAnnouncementProgress.created_at:type_name -> google.protobuf.Timestamp
-	24, // 25: query.v1.HackathonContentServiceListAnnouncementsResponse.items:type_name -> query.v1.HackathonContentServiceAnnouncementProgress
-	32, // 26: query.v1.HackathonContentServiceMyAnnouncement.cta:type_name -> query.v1.HackathonContentServiceButton
-	37, // 27: query.v1.HackathonContentServiceMyAnnouncement.sent_at:type_name -> google.protobuf.Timestamp
-	31, // 28: query.v1.HackathonContentServiceListForMeResponse.items:type_name -> query.v1.HackathonContentServiceMyAnnouncement
-	3,  // 29: query.v1.HackathonContentService.AdminUpdateProject:input_type -> query.v1.HackathonContentServiceAdminUpdateProjectRequest
-	5,  // 30: query.v1.HackathonContentService.AdminWithdrawProject:input_type -> query.v1.HackathonContentServiceAdminWithdrawProjectRequest
-	7,  // 31: query.v1.HackathonContentService.GetResults:input_type -> query.v1.HackathonContentServiceGetResultsRequest
-	10, // 32: query.v1.HackathonContentService.Projects:input_type -> query.v1.HackathonContentServiceProjectsRequest
-	12, // 33: query.v1.HackathonContentService.MyParticipantRecord:input_type -> query.v1.HackathonContentServiceMyParticipantRecordRequest
-	16, // 34: query.v1.HackathonContentService.GetPublicProjects:input_type -> query.v1.HackathonContentServiceGetPublicProjectsRequest
-	18, // 35: query.v1.HackathonContentService.AudienceCounts:input_type -> query.v1.HackathonContentServiceAudienceCountsRequest
-	20, // 36: query.v1.HackathonContentService.ListNotApplied:input_type -> query.v1.HackathonContentServiceListNotAppliedRequest
-	23, // 37: query.v1.HackathonContentService.ListAnnouncements:input_type -> query.v1.HackathonContentServiceListAnnouncementsRequest
-	26, // 38: query.v1.HackathonContentService.CreateAnnouncement:input_type -> query.v1.HackathonContentServiceCreateAnnouncementRequest
-	28, // 39: query.v1.HackathonContentService.SendTestToMe:input_type -> query.v1.HackathonContentServiceSendTestToMeRequest
-	30, // 40: query.v1.HackathonContentService.ListForMe:input_type -> query.v1.HackathonContentServiceListForMeRequest
-	34, // 41: query.v1.HackathonContentService.SendBatch:input_type -> query.v1.HackathonContentServiceSendBatchRequest
-	4,  // 42: query.v1.HackathonContentService.AdminUpdateProject:output_type -> query.v1.HackathonContentServiceAdminUpdateProjectResponse
-	6,  // 43: query.v1.HackathonContentService.AdminWithdrawProject:output_type -> query.v1.HackathonContentServiceAdminWithdrawProjectResponse
-	9,  // 44: query.v1.HackathonContentService.GetResults:output_type -> query.v1.HackathonContentServiceGetResultsResponse
-	11, // 45: query.v1.HackathonContentService.Projects:output_type -> query.v1.HackathonContentServiceProjectsResponse
-	15, // 46: query.v1.HackathonContentService.MyParticipantRecord:output_type -> query.v1.HackathonContentServiceMyParticipantRecordResponse
-	17, // 47: query.v1.HackathonContentService.GetPublicProjects:output_type -> query.v1.HackathonContentServiceGetPublicProjectsResponse
-	19, // 48: query.v1.HackathonContentService.AudienceCounts:output_type -> query.v1.HackathonContentServiceAudienceCountsResponse
-	22, // 49: query.v1.HackathonContentService.ListNotApplied:output_type -> query.v1.HackathonContentServiceListNotAppliedResponse
-	25, // 50: query.v1.HackathonContentService.ListAnnouncements:output_type -> query.v1.HackathonContentServiceListAnnouncementsResponse
-	27, // 51: query.v1.HackathonContentService.CreateAnnouncement:output_type -> query.v1.HackathonContentServiceCreateAnnouncementResponse
-	29, // 52: query.v1.HackathonContentService.SendTestToMe:output_type -> query.v1.HackathonContentServiceSendTestToMeResponse
-	33, // 53: query.v1.HackathonContentService.ListForMe:output_type -> query.v1.HackathonContentServiceListForMeResponse
-	35, // 54: query.v1.HackathonContentService.SendBatch:output_type -> query.v1.HackathonContentServiceSendBatchResponse
-	42, // [42:55] is the sub-list for method output_type
-	29, // [29:42] is the sub-list for method input_type
-	29, // [29:29] is the sub-list for extension type_name
-	29, // [29:29] is the sub-list for extension extendee
-	0,  // [0:29] is the sub-list for field type_name
+	37, // 23: query.v1.HackathonContentServiceNotAppliedPerson.saved_at:type_name -> google.protobuf.Timestamp
+	37, // 24: query.v1.HackathonContentServiceNotAppliedPerson.reminded_at:type_name -> google.protobuf.Timestamp
+	21, // 25: query.v1.HackathonContentServiceListNotAppliedResponse.items:type_name -> query.v1.HackathonContentServiceNotAppliedPerson
+	37, // 26: query.v1.HackathonContentServiceAnnouncementProgress.created_at:type_name -> google.protobuf.Timestamp
+	24, // 27: query.v1.HackathonContentServiceListAnnouncementsResponse.items:type_name -> query.v1.HackathonContentServiceAnnouncementProgress
+	32, // 28: query.v1.HackathonContentServiceMyAnnouncement.cta:type_name -> query.v1.HackathonContentServiceButton
+	37, // 29: query.v1.HackathonContentServiceMyAnnouncement.sent_at:type_name -> google.protobuf.Timestamp
+	31, // 30: query.v1.HackathonContentServiceListForMeResponse.items:type_name -> query.v1.HackathonContentServiceMyAnnouncement
+	3,  // 31: query.v1.HackathonContentService.AdminUpdateProject:input_type -> query.v1.HackathonContentServiceAdminUpdateProjectRequest
+	5,  // 32: query.v1.HackathonContentService.AdminWithdrawProject:input_type -> query.v1.HackathonContentServiceAdminWithdrawProjectRequest
+	7,  // 33: query.v1.HackathonContentService.GetResults:input_type -> query.v1.HackathonContentServiceGetResultsRequest
+	10, // 34: query.v1.HackathonContentService.Projects:input_type -> query.v1.HackathonContentServiceProjectsRequest
+	12, // 35: query.v1.HackathonContentService.MyParticipantRecord:input_type -> query.v1.HackathonContentServiceMyParticipantRecordRequest
+	16, // 36: query.v1.HackathonContentService.GetPublicProjects:input_type -> query.v1.HackathonContentServiceGetPublicProjectsRequest
+	18, // 37: query.v1.HackathonContentService.AudienceCounts:input_type -> query.v1.HackathonContentServiceAudienceCountsRequest
+	20, // 38: query.v1.HackathonContentService.ListNotApplied:input_type -> query.v1.HackathonContentServiceListNotAppliedRequest
+	23, // 39: query.v1.HackathonContentService.ListAnnouncements:input_type -> query.v1.HackathonContentServiceListAnnouncementsRequest
+	26, // 40: query.v1.HackathonContentService.CreateAnnouncement:input_type -> query.v1.HackathonContentServiceCreateAnnouncementRequest
+	28, // 41: query.v1.HackathonContentService.SendTestToMe:input_type -> query.v1.HackathonContentServiceSendTestToMeRequest
+	30, // 42: query.v1.HackathonContentService.ListForMe:input_type -> query.v1.HackathonContentServiceListForMeRequest
+	34, // 43: query.v1.HackathonContentService.SendBatch:input_type -> query.v1.HackathonContentServiceSendBatchRequest
+	4,  // 44: query.v1.HackathonContentService.AdminUpdateProject:output_type -> query.v1.HackathonContentServiceAdminUpdateProjectResponse
+	6,  // 45: query.v1.HackathonContentService.AdminWithdrawProject:output_type -> query.v1.HackathonContentServiceAdminWithdrawProjectResponse
+	9,  // 46: query.v1.HackathonContentService.GetResults:output_type -> query.v1.HackathonContentServiceGetResultsResponse
+	11, // 47: query.v1.HackathonContentService.Projects:output_type -> query.v1.HackathonContentServiceProjectsResponse
+	15, // 48: query.v1.HackathonContentService.MyParticipantRecord:output_type -> query.v1.HackathonContentServiceMyParticipantRecordResponse
+	17, // 49: query.v1.HackathonContentService.GetPublicProjects:output_type -> query.v1.HackathonContentServiceGetPublicProjectsResponse
+	19, // 50: query.v1.HackathonContentService.AudienceCounts:output_type -> query.v1.HackathonContentServiceAudienceCountsResponse
+	22, // 51: query.v1.HackathonContentService.ListNotApplied:output_type -> query.v1.HackathonContentServiceListNotAppliedResponse
+	25, // 52: query.v1.HackathonContentService.ListAnnouncements:output_type -> query.v1.HackathonContentServiceListAnnouncementsResponse
+	27, // 53: query.v1.HackathonContentService.CreateAnnouncement:output_type -> query.v1.HackathonContentServiceCreateAnnouncementResponse
+	29, // 54: query.v1.HackathonContentService.SendTestToMe:output_type -> query.v1.HackathonContentServiceSendTestToMeResponse
+	33, // 55: query.v1.HackathonContentService.ListForMe:output_type -> query.v1.HackathonContentServiceListForMeResponse
+	35, // 56: query.v1.HackathonContentService.SendBatch:output_type -> query.v1.HackathonContentServiceSendBatchResponse
+	44, // [44:57] is the sub-list for method output_type
+	31, // [31:44] is the sub-list for method input_type
+	31, // [31:31] is the sub-list for extension type_name
+	31, // [31:31] is the sub-list for extension extendee
+	0,  // [0:31] is the sub-list for field type_name
 }
 
 func init() { file_query_v1_hackathon_content_proto_init() }

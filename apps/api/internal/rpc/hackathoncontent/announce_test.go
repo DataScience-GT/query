@@ -278,7 +278,7 @@ func TestAudienceCountsSaysWhoEachAudienceWouldReach(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]int32{"interested": 2, "registered": 1, "approved": 0, "checked_in": 0, "not_accepted": 0, "waitlisted": 0, "rejected": 0, "judges": 0, "judges_in_person_unanswered": 0, "not_applied": 2}
+	want := map[string]int32{"interested": 2, "registered": 1, "approved": 0, "checked_in": 0, "not_accepted": 0, "waitlisted": 0, "rejected": 0, "judges": 0, "judges_in_person_unanswered": 0, "not_applied": 2, "unfinished": 0}
 	if fmt.Sprint(res.Msg.Counts) != fmt.Sprint(want) {
 		t.Errorf("counts = %v, want %v", res.Msg.Counts, want)
 	}
@@ -632,6 +632,21 @@ func TestListForMeIsScopedToTheCallerAndTheEdition(t *testing.T) {
 	res, _ := a.as("ada").ListForMe(t.Context(), connect.NewRequest(&queryv1.HackathonContentServiceListForMeRequest{HackathonId: elsewhere}))
 	if res.Msg.Items[0].Subject != "Elsewhere" {
 		t.Errorf("got %v", res.Msg.Items[0])
+	}
+}
+
+// Both ask the reader to apply, and this page is only for people who have.
+func TestListForMeLeavesOutTheMessagesAskingPeopleToApply(t *testing.T) {
+	t.Parallel()
+	a, _ := newUnfinished(t)
+	a.exec(t, `INSERT INTO hackathon_announcement (hackathon_id, audience, subject, heading, body) SELECT $1, x, 's', 'h', 'b' FROM unnest(ARRAY['not_applied', 'unfinished']) x`, a.hackathon)
+	a.exec(t, `INSERT INTO hackathon_announcement_recipient (announcement_id, user_id, email, sent_at) SELECT id, 'ada', 'ada@gatech.edu', now() FROM hackathon_announcement`)
+	res, err := a.as("ada").ListForMe(t.Context(), connect.NewRequest(&queryv1.HackathonContentServiceListForMeRequest{HackathonId: a.hackathon}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Msg.Items) != 0 {
+		t.Errorf("got %v", res.Msg.Items)
 	}
 }
 
@@ -1025,13 +1040,137 @@ func TestNotAppliedCannotBeInAppOnly(t *testing.T) {
 	rpctest.Refused(t, "in app", err, connect.CodeInvalidArgument, "This audience can only be emailed.")
 }
 
+// draft saves an application draft for the edition, last saved hours ago.
+func (a announced) draft(t *testing.T, id, hackathon string, hours int, remindedAt *time.Time) {
+	t.Helper()
+	a.exec(t, `INSERT INTO hackathon_application_draft (user_id, hackathon_id, data, updated_at, reminder_sent_at)
+		VALUES ($1, $2, '{}', now() - make_interval(hours => $3), $4)`, id, hackathon, hours, remindedAt)
+}
+
+// newUnfinished has drafts from people who qualify and from each kind who does
+// not. ada was reminded, and saved again just now.
+func newUnfinished(t *testing.T) (announced, time.Time) {
+	t.Helper()
+	a := newAnnounced(t)
+	other := a.hackathon2(t)
+	reminded := time.Now().Add(-24 * time.Hour).Truncate(time.Millisecond)
+	a.draft(t, "ada", a.hackathon, 0, &reminded)
+	a.draft(t, "grace", a.hackathon, 100, nil)
+	for _, id := range []string{"elsewhere", "judge", "banned", "onlyother"} {
+		a.user(t, id)
+	}
+	a.draft(t, "elsewhere", a.hackathon, 1, nil)
+	a.register(t, other, "elsewhere", "approved", nil)
+	a.draft(t, "onlyother", other, 1, nil)
+	a.draft(t, "judge", a.hackathon, 1, nil)
+	a.exec(t, `INSERT INTO judge (user_id, hackathon_id, is_active) VALUES ('judge', $1, false)`, a.hackathon)
+	a.draft(t, "banned", a.hackathon, 1, nil)
+	a.exec(t, `INSERT INTO hackathon_ban (email, reason) VALUES ('banned@gatech.edu', 'test')`)
+	for _, status := range []string{"pending", "approved", "checked_in", "waitlisted", "rejected"} {
+		a.user(t, status)
+		a.draft(t, status, a.hackathon, 1, nil)
+		a.register(t, a.hackathon, status, status, nil)
+	}
+	return a, reminded
+}
+
+func (a announced) listUnfinished(t *testing.T, leaveOut []string) []*queryv1.HackathonContentServiceNotAppliedPerson {
+	t.Helper()
+	res, err := a.as("organiser").ListNotApplied(t.Context(), connect.NewRequest(&queryv1.HackathonContentServiceListNotAppliedRequest{
+		HackathonId: a.hackathon, Audience: "unfinished", LeaveOutEmails: leaveOut,
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res.Msg.Items
+}
+
+func emailsOf(people []*queryv1.HackathonContentServiceNotAppliedPerson) []string {
+	var emails []string
+	for _, p := range people {
+		emails = append(emails, p.Email)
+	}
+	return emails
+}
+
+func TestUnfinishedReachesDraftOwnersWhoDidNotApply(t *testing.T) {
+	t.Parallel()
+	a, reminded := newUnfinished(t)
+	want := []string{"ada@gatech.edu", "elsewhere@gatech.edu", "grace@gatech.edu"}
+	people := a.listUnfinished(t, nil)
+	if got := emailsOf(people); !slices.Equal(got, want) {
+		t.Fatalf("listed %q, want %q", got, want)
+	}
+	if got := people[0]; got.SavedAt == nil || got.RemindedAt == nil || !got.RemindedAt.AsTime().Equal(reminded) {
+		t.Errorf("the reminded one: %v", got)
+	}
+	if got := people[2]; got.SavedAt == nil || got.RemindedAt != nil {
+		t.Errorf("the one not reminded: %v", got)
+	}
+	counts, err := a.as("organiser").AudienceCounts(t.Context(), connect.NewRequest(&queryv1.HackathonContentServiceAudienceCountsRequest{HackathonId: a.hackathon}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := counts.Msg.Counts["unfinished"]; int(n) != len(want) {
+		t.Errorf("counted %d, want %d", n, len(want))
+	}
+	got := a.recipients(t, a.mustCreate(t, "unfinished"))
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Errorf("reached %q, want %q", got, want)
+	}
+	if n := query[int](t, a.rig, `SELECT count(*) FROM hackathon_application_draft WHERE reminder_sent_at IS NOT NULL`); n != 1 {
+		t.Errorf("%d drafts are stamped reminded, want 1", n)
+	}
+}
+
+func TestUnfinishedLeavesOutAddressesAndRefusesAddedOnes(t *testing.T) {
+	t.Parallel()
+	a, _ := newUnfinished(t)
+	leaveOut := []string{"ADA@gatech.edu"}
+	want := []string{"elsewhere@gatech.edu", "grace@gatech.edu"}
+	if got := emailsOf(a.listUnfinished(t, leaveOut)); !slices.Equal(got, want) {
+		t.Errorf("listed %q, want %q", got, want)
+	}
+	req := a.compose("unfinished")
+	req.LeaveOutEmails = leaveOut
+	res, err := a.create(t, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := a.recipients(t, res.AnnouncementId)
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Errorf("reached %q, want %q", got, want)
+	}
+	const refusal = "Adding addresses only works for people who have not applied."
+	req.ExtraEmails = []string{"new@example.test"}
+	_, err = a.create(t, req)
+	rpctest.Refused(t, "added to a send", err, connect.CodeInvalidArgument, refusal)
+	_, err = a.as("organiser").ListNotApplied(t.Context(), connect.NewRequest(&queryv1.HackathonContentServiceListNotAppliedRequest{
+		HackathonId: a.hackathon, Audience: "unfinished", ExtraEmails: req.ExtraEmails,
+	}))
+	rpctest.Refused(t, "added to the list", err, connect.CodeInvalidArgument, refusal)
+}
+
+func TestUnfinishedCannotBeInAppOnly(t *testing.T) {
+	t.Parallel()
+	a, _ := newUnfinished(t)
+	req := a.compose("unfinished")
+	req.InAppOnly = new(true)
+	_, err := a.create(t, req)
+	rpctest.Refused(t, "in app", err, connect.CodeInvalidArgument, "This audience can only be emailed.")
+}
+
 func TestListNotAppliedIsRefusedToANonAdminAndToABugTester(t *testing.T) {
 	t.Parallel()
 	a := newAnnounced(t)
 	a.user(t, "visitor")
 	a.admin(t, "tester", "bug_tester")
 	for _, who := range []string{"visitor", "tester"} {
-		_, err := a.as(who).ListNotApplied(t.Context(), connect.NewRequest(&queryv1.HackathonContentServiceListNotAppliedRequest{HackathonId: a.hackathon}))
-		rpctest.Refused(t, who, err, connect.CodePermissionDenied, "Admin access required")
+		for _, audience := range []string{"", "unfinished"} {
+			_, err := a.as(who).ListNotApplied(t.Context(), connect.NewRequest(&queryv1.HackathonContentServiceListNotAppliedRequest{HackathonId: a.hackathon, Audience: audience}))
+			rpctest.Refused(t, who+" "+audience, err, connect.CodePermissionDenied, "Admin access required")
+		}
 	}
 }
