@@ -16,12 +16,13 @@ const DEFERRED_REPLIES = new Set([421, 450, 451, 452, 454]);
 // Wording that says it is our account, whatever the code. Gmail answers the
 // daily quota with `550 5.4.5 Daily user sending quota exceeded`; a bare 550
 // is also "no such user", so the enhanced status or the text has to say so.
-// The status has to stand alone: an address in a banner or echoed back by the
-// server, such as <5.4.5@a..com>, must not match.
+// The status has to be a word of its own, or follow the reply code of a longer
+// reply (550-5.4.5): an address in a banner or echoed back by the server, such
+// as <5.4.5@a..com> or a@b-5.4.5, must not match.
 const OUT_OF_QUOTA =
-  /(?<![^\s-])5\.4\.5(?!\S)|sending (?:quota|limit|rate)|too many login attempts/i;
+  /(?<!\S)(?:\d{3}-)?5\.4\.5(?!\S)|sending (?:quota|limit|rate)|too many login attempts/i;
 const DAILY_QUOTA =
-  /(?<![^\s-])5\.4\.5(?!\S)|daily (?:user )?sending (?:quota|limit)/i;
+  /(?<!\S)(?:\d{3}-)?5\.4\.5(?!\S)|daily (?:user )?sending (?:quota|limit)/i;
 
 /** The server's text and the error's message, as far as the error has them. */
 function textOf(error: unknown): string {

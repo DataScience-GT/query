@@ -30,11 +30,12 @@ const (
 // outOfQuota is wording that says it is our account, whatever the code. Gmail
 // answers the daily quota with `550 5.4.5 Daily user sending quota exceeded`; a
 // bare 550 is also "no such user", so the enhanced status or the text has to say
-// so. The status has to stand alone: an address in a banner or echoed back by
-// the server, such as <5.4.5@a..com>, must not match.
-var outOfQuota = regexp.MustCompile(`(?i)(?:^|[\s-])5\.4\.5(?:\s|$)|sending (?:quota|limit|rate)|too many login attempts`)
+// so. The status has to be a word of its own, or follow the reply code of a
+// longer reply (550-5.4.5): an address in a banner or echoed back by the server,
+// such as <5.4.5@a..com> or a@b-5.4.5, must not match.
+var outOfQuota = regexp.MustCompile(`(?i)(?:^|\s)(?:\d{3}-)?5\.4\.5(?:\s|$)|sending (?:quota|limit|rate)|too many login attempts`)
 
-var dailyQuota = regexp.MustCompile(`(?i)(?:^|[\s-])5\.4\.5(?:\s|$)|daily (?:user )?sending (?:quota|limit)`)
+var dailyQuota = regexp.MustCompile(`(?i)(?:^|\s)(?:\d{3}-)?5\.4\.5(?:\s|$)|daily (?:user )?sending (?:quota|limit)`)
 
 // DailyQuota reports whether a failed send says the day's quota is spent, which
 // lasts far longer than the other refusals Limited reports.

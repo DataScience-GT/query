@@ -201,6 +201,19 @@ describe("classifyMailError, on anything else", () => {
     expect(classifyMailError(null)).toBe("other");
   });
 
+  it.each(["a@b-5.4.5", "a@550-5.4.5", "550-5.4.5@b.test"])(
+    "is not fooled by %s echoed without brackets",
+    (address) => {
+      const error = {
+        responseCode: 553,
+        response: `553-5.1.3 ${address} is not valid: ${address}`,
+        command: "RCPT TO",
+      };
+      expect(classifyMailError(error)).toBe("other");
+      expect(isDailyQuota(error)).toBe(false);
+    },
+  );
+
   it("is not fooled by 5.4.5 inside an address in a banner", () => {
     expect(
       classifyMailError({
