@@ -145,6 +145,18 @@ SELECT lower(trim(u.email))::text AS email FROM "user" u WHERE lower(trim(u.emai
 UNION
 SELECT b.email FROM hackathon_ban b WHERE b.email = ANY(sqlc.arg('emails')::text[]);
 
+-- name: ContentUnfinishedAccounts :many
+-- Owners of a saved draft who did not apply, under the exclusions of
+-- RemindersClaim but with no wait. The draft's answers are not read.
+SELECT u.id AS user_id, u.name, u.email, d.updated_at, d.reminder_sent_at
+FROM hackathon_application_draft d
+JOIN "user" u ON u.id = d.user_id
+WHERE d.hackathon_id = sqlc.arg('hackathon_id')
+  AND NOT EXISTS (SELECT 1 FROM hackathon_participant p WHERE p.hackathon_id = d.hackathon_id AND p.user_id = d.user_id)
+  AND NOT EXISTS (SELECT 1 FROM judge j WHERE j.hackathon_id = d.hackathon_id AND j.user_id = d.user_id)
+  AND NOT EXISTS (SELECT 1 FROM hackathon_ban b WHERE b.email = lower(trim(u.email)))
+ORDER BY d.updated_at DESC, u.id;
+
 -- name: ContentListAnnouncements :many
 -- sent counts rows emailed: an in-app post is born with sent_at stamped, and
 -- only a send sets claimed_at. pending is counted directly, because
@@ -183,11 +195,12 @@ SELECT email FROM "user" WHERE id = $1;
 -- name: ContentMyAnnouncements :many
 -- Read off the recipient rows frozen at compose time, so somebody who registered
 -- afterwards does not see a message that was never sent to them. The judge
--- audiences are not for hackers.
+-- audiences are not for hackers, and the last two were asked to apply: whoever
+-- reads this page since has.
 SELECT a.id, a.subject, a.heading, a.body, a.cta_label, a.cta_url, a.created_at, r.sent_at AS delivered_at
 FROM hackathon_announcement a
 JOIN hackathon_announcement_recipient r ON r.announcement_id = a.id AND r.user_id = sqlc.arg('user_id')::text
-WHERE a.hackathon_id = $1 AND a.audience NOT IN ('judges', 'judges_in_person_unanswered')
+WHERE a.hackathon_id = $1 AND a.audience NOT IN ('judges', 'judges_in_person_unanswered', 'not_applied', 'unfinished')
 ORDER BY a.created_at DESC
 LIMIT 3;
 
