@@ -5,7 +5,9 @@ import (
 	"errors"
 	"log/slog"
 	"os"
+	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"unicode/utf8"
@@ -13,6 +15,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/DataScience-GT/query/apps/api/internal/auth"
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	"github.com/DataScience-GT/query/apps/api/internal/fanout"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
@@ -39,11 +42,12 @@ import (
 // waiting on a seat.
 var audiences = []string{
 	"interested", "registered", "approved", "checked_in", "not_accepted", "waitlisted", "rejected",
-	"judges", "judges_in_person_unanswered",
+	"judges", "judges_in_person_unanswered", "not_applied",
 }
 
 // recipient is one person an announcement reaches. The address is the one on their
-// account, not the one on the interest or participant row.
+// account, not the one on the interest or participant row. Only an address an
+// organiser typed can have no account, and then UserID is empty.
 type recipient struct{ UserID, Email string }
 
 func recipients[R ~struct{ UserID, Email string }](rows []R, err error) ([]recipient, error) {
@@ -65,6 +69,9 @@ func (s *Service) audience(ctx context.Context, hackathonID, audience string) ([
 	case "judges", "judges_in_person_unanswered":
 		rows, err := s.q.ContentAudienceJudges(ctx, dbq.ContentAudienceJudgesParams{HackathonID: hackathonID, UnansweredOnly: audience == "judges_in_person_unanswered"})
 		return recipients(rows, err)
+	case "not_applied":
+		people, err := s.notApplied(ctx, hackathonID, nil, nil)
+		return accounts(people), err
 	}
 	statuses := []string{audience}
 	switch audience {
@@ -75,6 +82,84 @@ func (s *Service) audience(ctx context.Context, hackathonID, audience string) ([
 	}
 	rows, err := s.q.ContentAudienceParticipants(ctx, dbq.ContentAudienceParticipantsParams{HackathonID: hackathonID, Statuses: statuses})
 	return recipients(rows, err)
+}
+
+// person is somebody the not_applied audience reaches.
+type person struct {
+	recipient
+	name *string
+}
+
+func accounts(people []person) []recipient {
+	out := make([]recipient, len(people))
+	for i, p := range people {
+		out[i] = p.recipient
+	}
+	return out
+}
+
+func addressKey(email string) string { return strings.ToLower(jstext.Trim(email)) }
+
+// notApplied is everyone who could apply to the hackathon and has not, sorted by
+// address, one per address. ListNotApplied and CreateAnnouncement both read it,
+// so the list an organiser is shown is the list that is mailed.
+func (s *Service) notApplied(ctx context.Context, hackathonID string, extraEmails, leaveOutEmails []string) ([]person, error) {
+	extras := make([]string, len(extraEmails))
+	for i, e := range extraEmails {
+		extras[i] = addressKey(e)
+	}
+	rows, err := s.q.ContentNotAppliedAccounts(ctx, dbq.ContentNotAppliedAccountsParams{HackathonID: hackathonID, ExtraEmails: extras})
+	if err != nil {
+		return nil, err
+	}
+	var spokenFor []string
+	if len(extras) > 0 {
+		if spokenFor, err = s.q.ContentAddressesSpokenFor(ctx, extras); err != nil {
+			return nil, err
+		}
+	}
+
+	// Every address that is already in the list or must stay out of it.
+	seen := make(map[string]bool, len(rows)+len(extras)+len(leaveOutEmails))
+	for _, e := range leaveOutEmails {
+		seen[addressKey(e)] = true
+	}
+	out := make([]person, 0, len(rows)+len(extras))
+	add := func(p person) {
+		if key := addressKey(p.Email); !seen[key] {
+			seen[key] = true
+			out = append(out, p)
+		}
+	}
+	for _, r := range rows {
+		add(person{recipient{UserID: r.UserID, Email: r.Email}, r.Name})
+	}
+	for _, e := range spokenFor {
+		seen[e] = true
+	}
+	for _, e := range extras {
+		add(person{recipient: recipient{Email: e}})
+	}
+	slices.SortFunc(out, func(a, b person) int { return strings.Compare(addressKey(a.Email), addressKey(b.Email)) })
+	return out, nil
+}
+
+// ListNotApplied is who a not_applied announcement would reach, by name. It hands
+// over members' addresses and a typed one confirms an account, so a bug tester,
+// whom ACCESS_ADMIN lets through for reads, is refused.
+func (s *Service) ListNotApplied(ctx context.Context, req *connect.Request[queryv1.HackathonContentServiceListNotAppliedRequest]) (*connect.Response[queryv1.HackathonContentServiceListNotAppliedResponse], error) {
+	if auth.IsBugTester(rpc.CallerFrom(ctx).Admin.Role) {
+		return nil, rpc.Forbidden("Admin access required")
+	}
+	people, err := s.notApplied(ctx, req.Msg.HackathonId, req.Msg.ExtraEmails, req.Msg.LeaveOutEmails)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]*queryv1.HackathonContentServiceNotAppliedPerson, len(people))
+	for i, p := range people {
+		items[i] = &queryv1.HackathonContentServiceNotAppliedPerson{Name: p.name, Email: p.Email}
+	}
+	return connect.NewResponse(&queryv1.HackathonContentServiceListNotAppliedResponse{Items: items}), nil
 }
 
 // AudienceCounts is how many people each audience would reach.
@@ -202,12 +287,26 @@ func (s *Service) CreateAnnouncement(ctx context.Context, req *connect.Request[q
 	if err := msg.requireCompleteCta(); err != nil {
 		return nil, err
 	}
-	all, err := s.audience(ctx, m.HackathonId, m.Audience)
+	var all []recipient
+	switch {
+	case m.Audience == "not_applied":
+		// Somebody without an account has no event page to read it on.
+		if m.GetInAppOnly() {
+			return nil, rpc.Refuse(connect.CodeInvalidArgument, "This audience can only be emailed.")
+		}
+		var people []person
+		people, err = s.notApplied(ctx, m.HackathonId, m.ExtraEmails, m.LeaveOutEmails)
+		all = accounts(people)
+	case len(m.ExtraEmails) > 0 || len(m.LeaveOutEmails) > 0:
+		return nil, rpc.Refuse(connect.CodeInvalidArgument, "Adding or leaving out addresses only works for people who have not applied.")
+	default:
+		all, err = s.audience(ctx, m.HackathonId, m.Audience)
+	}
 	if err != nil {
 		return nil, err
 	}
 	// Nobody is in a list twice: an address is on one account, and an account has one
-	// row per audience.
+	// row per audience. notApplied dedupes by address itself.
 	userIDs, emails := make([]string, len(all)), make([]string, len(all))
 	for i, r := range all {
 		userIDs[i], emails[i] = r.UserID, r.Email

@@ -124,7 +124,7 @@ Compose and send are two steps so a send can resume.
 1. `CreateAnnouncement` freezes the message and its audience into `hackathon_announcement_recipient` rows. `in_app_only` publishes to event pages without email.
 2. `SendBatch` claims up to 500 unsent recipients with one atomic update, then sends with bounded concurrency (`apps/api/internal/fanout/fanout.go`). A claim older than 15 minutes can be reclaimed.
 
-Audiences: `interested`, `registered`, `approved`, `checked_in`, `not_accepted`, `waitlisted`, `rejected`, `judges` and `judges_in_person_unanswered`. Rejected and waitlisted participants are left out of `registered` (pending, approved, checked in), `approved` and `checked_in`, so a "see you this weekend" never reaches someone turned down. `interested` is the interest list as is. Other methods: `AudienceCounts`, `ListAnnouncements`, `SendTestToMe`, and `ListForMe` (the latest 3, for a hacker's event page). Fan-out limits are in [Email](email.md).
+Audiences: `interested`, `registered`, `approved`, `checked_in`, `not_accepted`, `waitlisted`, `rejected`, `judges`, `judges_in_person_unanswered` and `not_applied`. Rejected and waitlisted participants are left out of `registered` (pending, approved, checked in), `approved` and `checked_in`, so a "see you this weekend" never reaches someone turned down. `interested` is the interest list as is. `not_applied` is members and the interest list without anyone who applied to the edition or is banned, plus and minus addresses the organizer types; it is email only. Other methods: `AudienceCounts`, `ListNotApplied`, `ListAnnouncements`, `SendTestToMe`, and `ListForMe` (the latest 3, for a hacker's event page). Fan-out limits are in [Email](email.md).
 
 ### Bans (`HackathonAdminService`, `bans.go`)
 

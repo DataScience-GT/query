@@ -58,6 +58,14 @@ service HackathonContentService {
     option (query.v1.access) = ACCESS_ADMIN;
   }
 
+  // ListNotApplied is who a not_applied announcement would reach: members and the
+  // interest list without anyone who applied or is banned, plus and minus the
+  // typed addresses, sorted by email.
+  rpc ListNotApplied(HackathonContentServiceListNotAppliedRequest) returns (HackathonContentServiceListNotAppliedResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
   // ListAnnouncements is the latest fifty of an edition and how far each got
   // (tRPC hackathon.listAnnouncements).
   rpc ListAnnouncements(HackathonContentServiceListAnnouncementsRequest) returns (HackathonContentServiceListAnnouncementsResponse) {
@@ -339,8 +347,41 @@ message HackathonContentServiceAudienceCountsRequest {
 
 message HackathonContentServiceAudienceCountsResponse {
   // By audience name: interested, registered, approved, checked_in,
-  // not_accepted, waitlisted, rejected, judges, judges_in_person_unanswered.
+  // not_accepted, waitlisted, rejected, judges, judges_in_person_unanswered,
+  // not_applied.
   map<string, int32> counts = 1;
+}
+
+message HackathonContentServiceListNotAppliedRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  repeated string extra_emails = 2 [(buf.validate.field).repeated = {
+    max_items: 2000
+    items: {
+      string: {
+        email: true
+        max_len: 320
+      }
+    }
+  }];
+  repeated string leave_out_emails = 3 [(buf.validate.field).repeated = {
+    max_items: 2000
+    items: {
+      string: {
+        email: true
+        max_len: 320
+      }
+    }
+  }];
+}
+
+message HackathonContentServiceNotAppliedPerson {
+  // Absent without an account, or when the account has no name.
+  optional string name = 1;
+  string email = 2;
+}
+
+message HackathonContentServiceListNotAppliedResponse {
+  repeated HackathonContentServiceNotAppliedPerson items = 1;
 }
 
 message HackathonContentServiceListAnnouncementsRequest {
@@ -380,7 +421,8 @@ message HackathonContentServiceCreateAnnouncementRequest {
       "waitlisted",
       "rejected",
       "judges",
-      "judges_in_person_unanswered"
+      "judges_in_person_unanswered",
+      "not_applied"
     ]
   }];
   string subject = 3;
@@ -390,6 +432,26 @@ message HackathonContentServiceCreateAnnouncementRequest {
   optional string cta_url = 7;
   // Published to the recipients' event pages and not emailed.
   optional bool in_app_only = 8;
+  // For not_applied only: addresses to mail as well, with or without an account,
+  // and addresses to leave out. Any other audience refuses them.
+  repeated string extra_emails = 9 [(buf.validate.field).repeated = {
+    max_items: 2000
+    items: {
+      string: {
+        email: true
+        max_len: 320
+      }
+    }
+  }];
+  repeated string leave_out_emails = 10 [(buf.validate.field).repeated = {
+    max_items: 2000
+    items: {
+      string: {
+        email: true
+        max_len: 320
+      }
+    }
+  }];
 }
 
 message HackathonContentServiceCreateAnnouncementResponse {

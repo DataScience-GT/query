@@ -84,6 +84,11 @@ const AUDIENCES = [
     label: "Judges who haven't answered in person",
     hint: "Judges who never said whether they can attend in person. Not shown on event pages",
   },
+  {
+    id: "not_applied" as const,
+    label: "Not applied yet",
+    hint: "Members and the interest list, without anyone who applied",
+  },
 ];
 
 type Audience = (typeof AUDIENCES)[number]["id"];
@@ -117,6 +122,19 @@ const TEMPLATES: Partial<
       "We would genuinely welcome an application from you next time, and our other events are open to everyone in the meantime.",
     ].join("\n\n"),
   },
+};
+
+// The server's address check, plus a dot in the domain to catch a cut-off one.
+const EMAIL =
+  /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
+
+/** The addresses in a box, one per line or separated by commas. */
+const addresses = (text: string) => {
+  const all = text
+    .split(/[\n,]/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return { all, bad: all.filter((a) => a.length > 320 || !EMAIL.test(a)) };
 };
 
 // The audience an organizer most likely wants at each stage of an edition.
@@ -170,9 +188,7 @@ function EmailPreview({
   ctaUrl: string;
 }) {
   // isHacklytics in apps/api/internal/mail/templates.go.
-  const look = /^hacklytics/i.test(hackathonName)
-    ? HACKLYTICS_LOOK
-    : CLUB_LOOK;
+  const look = /^hacklytics/i.test(hackathonName) ? HACKLYTICS_LOOK : CLUB_LOOK;
   return (
     <div>
       <p className={label}>Preview</p>
@@ -273,6 +289,10 @@ export function AnnouncementsTab({
   const [ctaLabel, setCtaLabel] = useState("");
   const [ctaUrl, setCtaUrl] = useState("");
   const [inAppOnly, setInAppOnly] = useState(false);
+  const [extraText, setExtraText] = useState("");
+  const [leaveOutText, setLeaveOutText] = useState("");
+  // The boxes as they were last left: what the recipient list is for.
+  const [applied, setApplied] = useState({ extra: "", leaveOut: "" });
 
   const [sending, setSending] = useState(false);
   const [testNote, setTestNote] = useState<string | null>(null);
@@ -313,7 +333,42 @@ export function AnnouncementsTab({
   const sendBatch = useMutation(HackathonContentService.method.sendBatch);
   const sendTest = useMutation(HackathonContentService.method.sendTestToMe);
 
-  const recipientCount = counts?.counts[audience] ?? 0;
+  const byName = audience === "not_applied";
+  const extra = addresses(applied.extra);
+  const leaveOut = addresses(applied.leaveOut);
+  const badAddresses = [...extra.bad, ...leaveOut.bad];
+  const tooMany = extra.all.length > 2000 || leaveOut.all.length > 2000;
+  const addressError =
+    badAddresses.length > 0
+      ? `Not an email address: ${badAddresses.join(", ")}`
+      : tooMany
+        ? "Each box takes at most 2000 addresses."
+        : null;
+  const notApplied = useQuery(
+    HackathonContentService.method.listNotApplied,
+    { hackathonId, extraEmails: extra.all, leaveOutEmails: leaveOut.all },
+    {
+      enabled: byName && !addressError,
+      // Who has applied changes by the minute, and this is who gets mailed.
+      staleTime: 0,
+    },
+  );
+  const listReady =
+    applied.extra === extraText &&
+    applied.leaveOut === leaveOutText &&
+    !addressError &&
+    !notApplied.isFetching &&
+    !notApplied.isError;
+  const people = listReady ? notApplied.data?.items : undefined;
+  const listError =
+    addressError ??
+    (notApplied.isError
+      ? errorText(notApplied.error) || "Could not load the list"
+      : null);
+
+  const recipientCount = byName
+    ? (people?.length ?? 0)
+    : (counts?.counts[audience] ?? 0);
   const recipients = `${recipientCount} ${recipientCount === 1 ? "recipient" : "recipients"}`;
 
   const unfinished = announcements?.items.filter((a) => a.pending > 0) ?? [];
@@ -406,6 +461,8 @@ export function AnnouncementsTab({
    */
   const selectAudience = (next: Audience) => {
     setAudience(next);
+    // People without an account have no event page to read it on.
+    if (next === "not_applied") setInAppOnly(false);
     const untouched =
       (!subject.trim() && !heading.trim() && !body.trim()) ||
       Object.values(TEMPLATES).some(
@@ -437,6 +494,17 @@ export function AnnouncementsTab({
   };
 
   const handleSend = async () => {
+    // People apply and join while a message is being written, and the server
+    // mails whoever fits now, so what was read must still be the list.
+    if (byName) {
+      const emails = (list = people) => list?.map((p) => p.email).join();
+      const fresh = await notApplied.refetch();
+      if (fresh.isError || emails(fresh.data?.items) !== emails()) {
+        setError("The list has just changed. Check it, then send again.");
+        return;
+      }
+    }
+
     const audienceLabel = AUDIENCES.find((a) => a.id === audience)?.label;
     if (
       !(await confirmDialog(
@@ -456,6 +524,10 @@ export function AnnouncementsTab({
         hackathonId,
         audience,
         inAppOnly,
+        ...(byName && {
+          extraEmails: extra.all,
+          leaveOutEmails: leaveOut.all,
+        }),
         ...message(),
       });
 
@@ -561,6 +633,76 @@ export function AnnouncementsTab({
           </div>
         </fieldset>
 
+        {byName && (
+          <div className="mt-8 max-w-2xl space-y-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {[
+                {
+                  id: "ann-extra",
+                  title: "Also send to",
+                  value: extraText,
+                  set: setExtraText,
+                },
+                {
+                  id: "ann-leave-out",
+                  title: "Leave out",
+                  value: leaveOutText,
+                  set: setLeaveOutText,
+                },
+              ].map((box) => (
+                <div key={box.id}>
+                  <label htmlFor={box.id} className={fieldLabel}>
+                    {box.title}
+                  </label>
+                  <textarea
+                    id={box.id}
+                    value={box.value}
+                    onChange={(e) => box.set(e.target.value)}
+                    onBlur={() =>
+                      setApplied({ extra: extraText, leaveOut: leaveOutText })
+                    }
+                    rows={4}
+                    className={`${input} resize-y`}
+                  />
+                  <p className={fieldHint}>
+                    One email per line, or separated by commas.
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            {listError ? (
+              <Alert rule>{listError}</Alert>
+            ) : !people ? (
+              <p className={meta}>Loading the list…</p>
+            ) : (
+              <>
+                <p className={`tabular-nums ${meta}`}>{recipients}</p>
+                <div className={`${tableWrap} max-h-96 overflow-y-auto`}>
+                  <table className={table}>
+                    <thead>
+                      <tr className="border-b border-[var(--border-subtle)]">
+                        <th className={th}>Name</th>
+                        <th className={th}>Email</th>
+                      </tr>
+                    </thead>
+                    <tbody className="text-[var(--text-muted)]">
+                      {people.map((person) => (
+                        <tr key={person.email} className={tableRow}>
+                          <td className={`${td} text-[var(--text-primary)]`}>
+                            {person.name ?? "—"}
+                          </td>
+                          <td className={td}>{person.email}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
         <div className="mt-8 max-w-2xl space-y-5">
           <FormInput
             label="Subject line"
@@ -638,7 +780,7 @@ export function AnnouncementsTab({
               checked={inAppOnly}
               onChange={(e) => setInAppOnly(e.target.checked)}
               // Mid-send it would only relabel a send already under way.
-              disabled={sending}
+              disabled={sending || byName}
               className="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-[var(--accent)] disabled:cursor-not-allowed"
             />
             <span className={bodyText}>
