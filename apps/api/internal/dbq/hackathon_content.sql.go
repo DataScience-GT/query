@@ -1029,6 +1029,53 @@ func (q *Queries) ContentRoster(ctx context.Context, hackathonID string) ([]Cont
 	return items, nil
 }
 
+const contentUnfinishedAccounts = `-- name: ContentUnfinishedAccounts :many
+SELECT u.id AS user_id, u.name, u.email, d.updated_at, d.reminder_sent_at
+FROM hackathon_application_draft d
+JOIN "user" u ON u.id = d.user_id
+WHERE d.hackathon_id = $1
+  AND NOT EXISTS (SELECT 1 FROM hackathon_participant p WHERE p.hackathon_id = d.hackathon_id AND p.user_id = d.user_id)
+  AND NOT EXISTS (SELECT 1 FROM judge j WHERE j.hackathon_id = d.hackathon_id AND j.user_id = d.user_id)
+  AND NOT EXISTS (SELECT 1 FROM hackathon_ban b WHERE b.email = lower(trim(u.email)))
+ORDER BY d.updated_at DESC, u.id
+`
+
+type ContentUnfinishedAccountsRow struct {
+	UserID         string
+	Name           *string
+	Email          string
+	UpdatedAt      time.Time
+	ReminderSentAt *time.Time
+}
+
+// Owners of a saved draft who did not apply, under the exclusions of
+// RemindersClaim but with no wait. The draft's answers are not read.
+func (q *Queries) ContentUnfinishedAccounts(ctx context.Context, hackathonID string) ([]ContentUnfinishedAccountsRow, error) {
+	rows, err := q.db.Query(ctx, contentUnfinishedAccounts, hackathonID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ContentUnfinishedAccountsRow
+	for rows.Next() {
+		var i ContentUnfinishedAccountsRow
+		if err := rows.Scan(
+			&i.UserID,
+			&i.Name,
+			&i.Email,
+			&i.UpdatedAt,
+			&i.ReminderSentAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const contentUpdateProject = `-- name: ContentUpdateProject :one
 UPDATE hackathon_project SET
   name = COALESCE($1, name),

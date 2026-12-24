@@ -98,9 +98,11 @@ type HackathonContentServiceClient interface {
 	// AudienceCounts is how many people each audience would reach, so the compose
 	// screen can say so before anything is sent (tRPC hackathon.audienceCounts).
 	AudienceCounts(context.Context, *connect.Request[v1.HackathonContentServiceAudienceCountsRequest]) (*connect.Response[v1.HackathonContentServiceAudienceCountsResponse], error)
-	// ListNotApplied is who a not_applied announcement would reach: members and the
-	// interest list without anyone who applied or is banned, plus and minus the
-	// typed addresses, sorted by email.
+	// ListNotApplied is who a not_applied or unfinished announcement would reach,
+	// sorted by email. not_applied is members and the interest list without anyone
+	// who applied or is banned, plus and minus the typed addresses. unfinished is
+	// everyone with a saved draft who has not applied, is not a judge and is not
+	// banned, minus the typed addresses.
 	ListNotApplied(context.Context, *connect.Request[v1.HackathonContentServiceListNotAppliedRequest]) (*connect.Response[v1.HackathonContentServiceListNotAppliedResponse], error)
 	// ListAnnouncements is the latest fifty of an edition and how far each got
 	// (tRPC hackathon.listAnnouncements).
@@ -327,9 +329,11 @@ type HackathonContentServiceHandler interface {
 	// AudienceCounts is how many people each audience would reach, so the compose
 	// screen can say so before anything is sent (tRPC hackathon.audienceCounts).
 	AudienceCounts(context.Context, *connect.Request[v1.HackathonContentServiceAudienceCountsRequest]) (*connect.Response[v1.HackathonContentServiceAudienceCountsResponse], error)
-	// ListNotApplied is who a not_applied announcement would reach: members and the
-	// interest list without anyone who applied or is banned, plus and minus the
-	// typed addresses, sorted by email.
+	// ListNotApplied is who a not_applied or unfinished announcement would reach,
+	// sorted by email. not_applied is members and the interest list without anyone
+	// who applied or is banned, plus and minus the typed addresses. unfinished is
+	// everyone with a saved draft who has not applied, is not a judge and is not
+	// banned, minus the typed addresses.
 	ListNotApplied(context.Context, *connect.Request[v1.HackathonContentServiceListNotAppliedRequest]) (*connect.Response[v1.HackathonContentServiceListNotAppliedResponse], error)
 	// ListAnnouncements is the latest fifty of an edition and how far each got
 	// (tRPC hackathon.listAnnouncements).
