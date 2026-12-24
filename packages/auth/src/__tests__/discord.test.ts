@@ -76,7 +76,9 @@ describe("hasVerifiedDiscordEmail", () => {
     expect(hasVerifiedDiscordEmail({ verified: "true", email: "a@b.co" })).toBe(
       false,
     );
-    expect(hasVerifiedDiscordEmail({ verified: true, email: null })).toBe(false);
+    expect(hasVerifiedDiscordEmail({ verified: true, email: null })).toBe(
+      false,
+    );
     expect(hasVerifiedDiscordEmail(null)).toBe(false);
     expect(hasVerifiedDiscordEmail(undefined)).toBe(false);
   });
