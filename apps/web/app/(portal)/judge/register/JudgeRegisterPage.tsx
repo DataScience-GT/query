@@ -328,7 +328,11 @@ export default function JudgeRegisterPage() {
             dek={
               application
                 ? application.approved
-                  ? "An organizer approved your application. Accept your spot on your judging page, and open the hackathon from there on judging day."
+                  ? application.spotAcceptedAt
+                    ? "You accepted your spot. On judging day, open the hackathon from your judging page."
+                    : application.canAttendInPerson === false
+                      ? "You told us you can't make it. If that changes, accept your spot on your judging page."
+                      : "An organizer approved your application. Accept your spot on your judging page."
                   : `An organizer will review your application to judge ${selectedHackathon.name}. You'll get an email once you're approved.`
                 : full
                   ? "Judge applications are closed. We already have the maximum number of judges."

@@ -433,6 +433,14 @@ func TestAnApprovedJudgeAcceptsTheirSpotAndANoTakesItBack(t *testing.T) {
 	if mine().SpotAcceptedAt == nil || r.list(t, admin, &h)[0].SpotAcceptedAt == nil {
 		t.Error("a yes did not accept the spot")
 	}
+	// A second yes keeps the first time.
+	r.exec(t, `UPDATE judge SET spot_accepted_at = '2020-01-01T00:00:00Z' WHERE id = $1`, id)
+	if err := r.attend(t, u, h, true); err != nil {
+		t.Fatal(err)
+	}
+	if at := mine().SpotAcceptedAt; at == nil || at.AsTime().Year() != 2020 {
+		t.Errorf("a second yes moved the acceptance: %v", at)
+	}
 	// Approving again leaves the acceptance alone.
 	if err := r.setActive(t, admin, id, true); err != nil {
 		t.Fatal(err)

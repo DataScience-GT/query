@@ -73,11 +73,11 @@ WHERE id = @id;
 UPDATE judge_assignment SET track = $3 WHERE judge_id = $1 AND hackathon_id = $2;
 
 -- name: JudgeSetOwnAttendance :one
--- A yes from an approved judge accepts the spot. From one still waiting it is only
--- their attendance.
+-- A yes from an approved judge accepts the spot, and saying it again keeps the first
+-- time. From one still waiting it is only their attendance.
 UPDATE judge
 SET can_attend_in_person = sqlc.narg(can_attend_in_person),
-    spot_accepted_at = CASE WHEN sqlc.narg(can_attend_in_person) AND is_active THEN sqlc.arg(now)::pg_catalog.timestamptz END
+    spot_accepted_at = CASE WHEN sqlc.narg(can_attend_in_person) AND is_active THEN COALESCE(spot_accepted_at, sqlc.arg(now)::pg_catalog.timestamptz) END
 WHERE user_id = @user_id AND hackathon_id = @hackathon_id
 RETURNING id;
 

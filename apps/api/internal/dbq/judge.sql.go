@@ -806,7 +806,7 @@ func (q *Queries) JudgeSetCanAttend(ctx context.Context, arg JudgeSetCanAttendPa
 const judgeSetOwnAttendance = `-- name: JudgeSetOwnAttendance :one
 UPDATE judge
 SET can_attend_in_person = $1,
-    spot_accepted_at = CASE WHEN $1 AND is_active THEN $2::pg_catalog.timestamptz END
+    spot_accepted_at = CASE WHEN $1 AND is_active THEN COALESCE(spot_accepted_at, $2::pg_catalog.timestamptz) END
 WHERE user_id = $3 AND hackathon_id = $4
 RETURNING id
 `
@@ -818,8 +818,8 @@ type JudgeSetOwnAttendanceParams struct {
 	HackathonID       string
 }
 
-// A yes from an approved judge accepts the spot. From one still waiting it is only
-// their attendance.
+// A yes from an approved judge accepts the spot, and saying it again keeps the first
+// time. From one still waiting it is only their attendance.
 func (q *Queries) JudgeSetOwnAttendance(ctx context.Context, arg JudgeSetOwnAttendanceParams) (string, error) {
 	row := q.db.QueryRow(ctx, judgeSetOwnAttendance,
 		arg.CanAttendInPerson,
