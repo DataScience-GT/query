@@ -1,6 +1,10 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { auth, discordLoginEnabled } from "@query/auth";
+import {
+  auth,
+  discordLoginEnabled,
+  emailSignInLimited,
+} from "@query/auth";
 import { UserService } from "@query/contract/gen/query/v1/user_pb";
 import { load } from "@/lib/rpc/server";
 import { safeCallback } from "@/lib/safe-callback";
@@ -43,6 +47,9 @@ export default async function LoginPage({
     Array.isArray(rawCallback) ? rawCallback[0] : rawCallback,
   );
 
+  // Asked before the session is awaited, so the two waits overlap.
+  const emailLimited = emailSignInLimited();
+
   // An explicit destination wins over the role default: somebody sent here by
   // a page that asked them to sign in wants to land back on it, not on a
   // dashboard that says nothing about why they signed in.
@@ -83,6 +90,7 @@ export default async function LoginPage({
           callbackUrl={callbackUrl}
           discord={discordLoginEnabled()}
           inAppBrowser={inAppBrowser}
+          emailLimited={await emailLimited}
         />
       </div>
     </main>

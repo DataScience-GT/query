@@ -31,11 +31,14 @@ export default function LoginActions({
   callbackUrl,
   discord,
   inAppBrowser,
+  emailLimited = false,
 }: {
   callbackUrl: string | null;
   /** Whether the server registered the Discord provider (packages/auth). */
   discord: boolean;
   inAppBrowser: boolean;
+  /** The mail account is out of quota, so no code can be sent. */
+  emailLimited?: boolean;
 }) {
   const { status } = useSession();
   const router = useRouter();
@@ -47,6 +50,8 @@ export default function LoginActions({
   const [emailNotice, setEmailNotice] = useState("");
   const emailInputRef = useRef<HTMLInputElement>(null);
   const emailLimit = useEmailLimitDialog();
+  const [sawLimit, setSawLimit] = useState(false);
+  const limited = emailLimited || sawLimit;
 
   // A redirect to this page, such as /docs sending a signed-out visitor here,
   // arrives with the fragment of the page it left. It goes back on the
@@ -86,6 +91,7 @@ export default function LoginActions({
       // address, so no error under the field, just when to come back.
       if (isEmailLimited(res)) {
         setEmailSending(false);
+        setSawLimit(true);
         emailLimit.show();
         return;
       }
@@ -129,6 +135,19 @@ export default function LoginActions({
   };
 
   const busy = emailSending || isRedirecting;
+
+  const pausedMessage = !inAppBrowser
+    ? `Email codes are paused right now. Sign in with ${discord ? "Google or Discord" : "Google"}, or try again later.`
+    : discord
+      ? "Email codes are paused right now. Sign in with Discord, or try again later. For Google, open this page in Safari or Chrome."
+      : "Email codes are paused right now. Open this page in Safari or Chrome to sign in with Google, or try again later.";
+
+  // Google does not run in an in-app browser, so Discord is named alone there.
+  const otherMethods = !discord
+    ? "Google"
+    : inAppBrowser
+      ? "Discord"
+      : "Google or Discord";
 
   // Shown first in an in-app browser, where Google cannot work, and in place of
   // the "Email me a code" button once that is pressed everywhere else.
@@ -188,18 +207,19 @@ export default function LoginActions({
           You&apos;re signed in. Taking you to the portal…
         </p>
       )}
-      {inAppBrowser && !isRedirecting && (
+      {(inAppBrowser || limited) && !isRedirecting && (
         <p
           role="note"
           className="mb-5 text-[15px] leading-relaxed text-[var(--text-primary)]"
         >
-          Google sign-in is blocked in this app&apos;s browser. Get a code by
-          email, or open this page in Safari or Chrome.
+          {limited
+            ? pausedMessage
+            : "Google sign-in is blocked in this app's browser. Get a code by email, or open this page in Safari or Chrome."}
         </p>
       )}
 
       <div className="space-y-3">
-        {inAppBrowser && emailForm}
+        {inAppBrowser && !limited && emailForm}
 
         {!inAppBrowser && (
           <button
@@ -231,6 +251,7 @@ export default function LoginActions({
         )}
 
         {!inAppBrowser &&
+          !limited &&
           (showEmailInput ? (
             emailForm
           ) : (
@@ -250,8 +271,10 @@ export default function LoginActions({
           same address through any method reaches the same account. */}
       <p className={`mt-5 ${meta}`}>
         Used GitHub before? GitHub sign-in is gone. Sign in with{" "}
-        {discord ? "Google, Discord" : "Google"} or an email code using the same
-        email, and you&apos;ll land in the same account.
+        {limited
+          ? otherMethods
+          : `${discord ? "Google, Discord" : "Google"} or an email code`}{" "}
+        using the same email, and you&apos;ll land in the same account.
       </p>
     </div>
   );

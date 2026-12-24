@@ -79,10 +79,14 @@ describe("asking for an emailed code", () => {
     // Nothing is wrong with the address, so nothing is said about it.
     expect(document.querySelector('[role="alert"]')).toBeNull();
 
-    // Dismissing leaves the form usable for the next try.
+    // The email option is gone from the page, and stays gone after dismissing.
     await press("Let's roll");
     expect(document.querySelector('[role="dialog"]')).toBeNull();
-    expect(button("Send code")?.disabled).toBe(false);
+    expect(document.getElementById("login-email")).toBeNull();
+    expect(button("Email me a code")).toBeUndefined();
+    expect(document.body.textContent).toContain(
+      "Email codes are paused right now. Sign in with Google, or try again later.",
+    );
   });
 
   it("keeps the ordinary message, and no popup, for any other failure", async () => {

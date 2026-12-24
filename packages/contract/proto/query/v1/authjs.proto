@@ -83,6 +83,16 @@ service AuthService {
   rpc CheckRate(AuthServiceCheckRateRequest) returns (AuthServiceCheckRateResponse) {
     option (query.v1.access) = ACCESS_INTERNAL;
   }
+  // MarkEmailLimited records that the mail account refused a send for quota or
+  // throttling. The pause is longer for the daily quota, and a later, shorter one
+  // does not cut it short.
+  rpc MarkEmailLimited(AuthServiceMarkEmailLimitedRequest) returns (AuthServiceMarkEmailLimitedResponse) {
+    option (query.v1.access) = ACCESS_INTERNAL;
+  }
+  // GetEmailLimit says whether that pause is running or the day's codes are spent.
+  rpc GetEmailLimit(AuthServiceGetEmailLimitRequest) returns (AuthServiceGetEmailLimitResponse) {
+    option (query.v1.access) = ACCESS_INTERNAL;
+  }
 }
 
 message AuthUser {
@@ -315,4 +325,17 @@ message AuthServiceCheckRateRequest {
 
 message AuthServiceCheckRateResponse {
   bool allowed = 1;
+}
+
+message AuthServiceMarkEmailLimitedRequest {
+  // The day's sending quota is spent, not a passing refusal.
+  bool daily = 1;
+}
+
+message AuthServiceMarkEmailLimitedResponse {}
+
+message AuthServiceGetEmailLimitRequest {}
+
+message AuthServiceGetEmailLimitResponse {
+  bool limited = 1;
 }

@@ -56,7 +56,7 @@ import (
 // registerServices mounts every service on m. It returns an error when a method
 // has no access option, so the server never starts with an unguarded one.
 func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
-	d, mailer := domain.FromEnv(pool, os.Getenv), mail.FromEnv(os.Getenv)
+	d, mailer := domain.FromEnv(pool, os.Getenv), senderFor(pool, os.Getenv)
 	// Proves the bot can do its job before anyone is accepted; never delays boot.
 	go d.LogBotCheck(context.Background())
 	desk := checkin.New(pool, audit.New(pool), d)
@@ -149,6 +149,14 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 		}
 	}
 	return nil
+}
+
+// senderFor is the mailer every send of the server goes through, so that a
+// refusal for quota takes the email code off the sign-in page.
+func senderFor(pool *pgxpool.Pool, getenv func(string) string) mail.Sender {
+	return mail.RecordLimits(mail.FromEnv(getenv), func(ctx context.Context, daily bool) error {
+		return authjs.MarkMailLimited(ctx, pool, daily)
+	})
 }
 
 // mountRPC serves the Connect services under rpc.Prefix, and the internal ones

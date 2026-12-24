@@ -16,7 +16,6 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/auth"
 	"github.com/DataScience-GT/query/apps/api/internal/cleanup"
 	domain "github.com/DataScience-GT/query/apps/api/internal/discord"
-	"github.com/DataScience-GT/query/apps/api/internal/mail"
 	"github.com/DataScience-GT/query/apps/api/internal/ratelimit"
 	"github.com/DataScience-GT/query/apps/api/internal/reminders"
 	"github.com/DataScience-GT/query/apps/api/internal/upstash"
@@ -42,7 +41,7 @@ func newCronJobs(pool *pgxpool.Pool, getenv func(string) string) *cronJobs {
 	if pool == nil {
 		return nil
 	}
-	d, sender := domain.FromEnv(pool, getenv), mail.FromEnv(getenv)
+	d, sender := domain.FromEnv(pool, getenv), senderFor(pool, getenv)
 	return &cronJobs{
 		reminders: func(ctx context.Context) (reminders.Run, error) {
 			return reminders.Send(ctx, pool, sender, time.Now())

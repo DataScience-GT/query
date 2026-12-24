@@ -16,9 +16,22 @@ const DEFERRED_REPLIES = new Set([421, 450, 451, 452, 454]);
 // Wording that says it is our account, whatever the code. Gmail answers the
 // daily quota with `550 5.4.5 Daily user sending quota exceeded`; a bare 550
 // is also "no such user", so the enhanced status or the text has to say so.
-// The lookbehind keeps an address like 10.5.4.5 in a banner from matching.
+// The status has to be a word of its own, or follow the reply code of a longer
+// reply (550-5.4.5): an address in a banner or echoed back by the server, such
+// as <5.4.5@a..com> or a@b-5.4.5, must not match.
 const OUT_OF_QUOTA =
-  /(?<![\d.])5\.4\.5\b|sending (?:quota|limit|rate)|too many login attempts/i;
+  /(?<!\S)(?:\d{3}-)?5\.4\.5(?!\S)|sending (?:quota|limit|rate)|too many login attempts/i;
+const DAILY_QUOTA =
+  /(?<!\S)(?:\d{3}-)?5\.4\.5(?!\S)|daily (?:user )?sending (?:quota|limit)/i;
+
+/** The server's text and the error's message, as far as the error has them. */
+function textOf(error: unknown): string {
+  if (typeof error !== "object" || error === null) return "";
+  const { response, message } = error as Record<string, unknown>;
+  return [response, message]
+    .filter((part): part is string => typeof part === "string")
+    .join(" ");
+}
 
 /**
  * Whether a send failed because the account is out of quota or rate limited.
@@ -31,15 +44,9 @@ const OUT_OF_QUOTA =
  */
 export function classifyMailError(error: unknown): MailFailure {
   if (typeof error !== "object" || error === null) return "other";
-  const { responseCode, response, command, message } = error as Record<
-    string,
-    unknown
-  >;
+  const { responseCode, command } = error as Record<string, unknown>;
 
-  const text = [response, message]
-    .filter((part): part is string => typeof part === "string")
-    .join(" ");
-  if (OUT_OF_QUOTA.test(text)) return "limited";
+  if (OUT_OF_QUOTA.test(textOf(error))) return "limited";
 
   const reply = Number(responseCode);
   // The server is closing the connection on us, whichever step it was at.
@@ -47,6 +54,12 @@ export function classifyMailError(error: unknown): MailFailure {
   if (command === "RCPT TO") return "other";
   return DEFERRED_REPLIES.has(reply) ? "limited" : "other";
 }
+
+/**
+ * Whether a failed send says the day's quota is spent, which lasts far longer
+ * than the other refusals `isMailLimited` reports.
+ */
+export const isDailyQuota = (error: unknown) => DAILY_QUOTA.test(textOf(error));
 
 export const isMailLimited = (error: unknown) =>
   classifyMailError(error) === "limited";

@@ -13,7 +13,8 @@ import {
   markEmailLimited,
   markLinkOnly,
 } from "./sign-in-attempt";
-import { isMailLimited } from "./mail-limit";
+import { isDailyQuota, isMailLimited } from "./mail-limit";
+import { recordEmailLimit } from "./email-limit";
 import { escapeHtml, renderShell } from "./email-shell";
 import { authService } from "./backend";
 
@@ -91,6 +92,13 @@ export const authConfig: NextAuthConfig = {
       // locked the address out of codes, the email carries Auth.js's own link
       // instead, so whoever owns the inbox can still get in.
       sendVerificationRequest: async ({ identifier, provider, url }) => {
+        // Gmail repeats a bad address in its refusal, and mail-limit.ts reads
+        // those words: an address with spaces could say the quota is spent and
+        // pause codes for everyone.
+        if (/[\s\p{Cc}<>]/u.test(identifier)) {
+          throw new Error("Invalid email address.");
+        }
+
         // This 6-digit code is the sole factor for email sign-in, so it must come
         // from a CSPRNG — Math.random() is predictable from observed outputs.
         const code = randomInt(100000, 1000000).toString();
@@ -165,6 +173,7 @@ export const authConfig: NextAuthConfig = {
           // route answer.
           if (isMailLimited(error)) {
             markEmailLimited();
+            await recordEmailLimit(isDailyQuota(error));
             return;
           }
           throw new Error(

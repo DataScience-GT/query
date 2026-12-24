@@ -825,6 +825,103 @@ func TestEmptyAndOverlongInputIsAWrongCodeNotAnError(t *testing.T) {
 	}
 }
 
+func (r *rig) emailLimited(t *testing.T) bool {
+	t.Helper()
+	res, err := r.c.GetEmailLimit(t.Context(), connect.NewRequest(&queryv1.AuthServiceGetEmailLimitRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res.Msg.Limited
+}
+
+func (r *rig) markEmailLimited(t *testing.T, daily bool) {
+	t.Helper()
+	if _, err := r.c.MarkEmailLimited(t.Context(), connect.NewRequest(&queryv1.AuthServiceMarkEmailLimitedRequest{Daily: daily})); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// pausedFor says whether the pause ends within the last minute of minutes from now.
+func (r *rig) pausedFor(t *testing.T, minutes int) bool {
+	t.Helper()
+	return r.count(t, `SELECT count(*) FROM auth_code_throttle WHERE identifier = '*mail-limited*'
+		AND locked_until BETWEEN now() + ($1::int - 1) * interval '1 minute' AND now() + $1::int * interval '1 minute'`, minutes) == 1
+}
+
+func TestTheEmailLimitLastsAsLongAsTheRefusalCallsFor(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	const expire = `UPDATE auth_code_throttle SET locked_until = now() - interval '1 second' WHERE identifier = '*mail-limited*'`
+	if r.emailLimited(t) {
+		t.Fatal("limited before any refusal")
+	}
+	r.markEmailLimited(t, false)
+	if !r.emailLimited(t) || !r.pausedFor(t, 5) {
+		t.Fatal("a passing refusal did not pause for 5 minutes")
+	}
+	r.markEmailLimited(t, true)
+	if !r.pausedFor(t, 60) {
+		t.Fatal("the daily quota did not pause for an hour")
+	}
+	r.markEmailLimited(t, false)
+	if !r.pausedFor(t, 60) {
+		t.Fatal("a passing refusal cut the hour short")
+	}
+	r.exec(t, expire)
+	if r.emailLimited(t) {
+		t.Fatal("still limited after the pause")
+	}
+	r.markEmailLimited(t, false)
+	if !r.emailLimited(t) || !r.pausedFor(t, 5) {
+		t.Error("a later refusal did not pause again")
+	}
+}
+
+func TestTheEmailLimitIsOnWhileTheDaysCodesAreSpent(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	set := func(key string, daysAgo, issued int) {
+		t.Helper()
+		r.exec(t, `DELETE FROM auth_code_throttle`)
+		r.exec(t, `INSERT INTO auth_code_throttle (identifier, issue_window_start, codes_issued)
+			VALUES ($1, now() - $2 * interval '1 day', $3)`, key, daysAgo, issued)
+	}
+	for name, c := range map[string]struct {
+		key             string
+		daysAgo, issued int
+		want            bool
+	}{
+		"spent today":                   {"*daily*", 0, 400, true},
+		"one left today":                {"*daily*", 0, 399, false},
+		"spent yesterday":               {"*daily*", 1, 400, false},
+		"new addresses' share is spent": {"*daily-new*", 0, 200, false},
+	} {
+		set(c.key, c.daysAgo, c.issued)
+		if got := r.emailLimited(t); got != c.want {
+			t.Errorf("%s: limited %v, want %v", name, got, c.want)
+		}
+		if n := r.issued(t, c.key); n != c.issued {
+			t.Errorf("%s: reading left %d issued, want %d", name, n, c.issued)
+		}
+	}
+}
+
+func TestOrdinaryCallersCannotReachTheEmailLimit(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	for _, procedure := range []string{
+		queryv1connect.AuthServiceMarkEmailLimitedProcedure,
+		queryv1connect.AuthServiceGetEmailLimitProcedure,
+	} {
+		if got := r.post(t, r.srv.URL, procedure, `{}`); got == http.StatusOK {
+			t.Errorf("%s: answered outside /internal", procedure)
+		}
+	}
+	if r.emailLimited(t) {
+		t.Error("the refused call set the limit")
+	}
+}
+
 func TestInvalidRequestsAreRefused(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)

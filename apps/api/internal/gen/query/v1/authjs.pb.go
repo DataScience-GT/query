@@ -2178,6 +2178,167 @@ func (x *AuthServiceCheckRateResponse) GetAllowed() bool {
 	return false
 }
 
+type AuthServiceMarkEmailLimitedRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The day's sending quota is spent, not a passing refusal.
+	Daily         bool `protobuf:"varint,1,opt,name=daily,proto3" json:"daily,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AuthServiceMarkEmailLimitedRequest) Reset() {
+	*x = AuthServiceMarkEmailLimitedRequest{}
+	mi := &file_query_v1_authjs_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuthServiceMarkEmailLimitedRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuthServiceMarkEmailLimitedRequest) ProtoMessage() {}
+
+func (x *AuthServiceMarkEmailLimitedRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_query_v1_authjs_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AuthServiceMarkEmailLimitedRequest.ProtoReflect.Descriptor instead.
+func (*AuthServiceMarkEmailLimitedRequest) Descriptor() ([]byte, []int) {
+	return file_query_v1_authjs_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *AuthServiceMarkEmailLimitedRequest) GetDaily() bool {
+	if x != nil {
+		return x.Daily
+	}
+	return false
+}
+
+type AuthServiceMarkEmailLimitedResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AuthServiceMarkEmailLimitedResponse) Reset() {
+	*x = AuthServiceMarkEmailLimitedResponse{}
+	mi := &file_query_v1_authjs_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuthServiceMarkEmailLimitedResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuthServiceMarkEmailLimitedResponse) ProtoMessage() {}
+
+func (x *AuthServiceMarkEmailLimitedResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_query_v1_authjs_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AuthServiceMarkEmailLimitedResponse.ProtoReflect.Descriptor instead.
+func (*AuthServiceMarkEmailLimitedResponse) Descriptor() ([]byte, []int) {
+	return file_query_v1_authjs_proto_rawDescGZIP(), []int{40}
+}
+
+type AuthServiceGetEmailLimitRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AuthServiceGetEmailLimitRequest) Reset() {
+	*x = AuthServiceGetEmailLimitRequest{}
+	mi := &file_query_v1_authjs_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuthServiceGetEmailLimitRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuthServiceGetEmailLimitRequest) ProtoMessage() {}
+
+func (x *AuthServiceGetEmailLimitRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_query_v1_authjs_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AuthServiceGetEmailLimitRequest.ProtoReflect.Descriptor instead.
+func (*AuthServiceGetEmailLimitRequest) Descriptor() ([]byte, []int) {
+	return file_query_v1_authjs_proto_rawDescGZIP(), []int{41}
+}
+
+type AuthServiceGetEmailLimitResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Limited       bool                   `protobuf:"varint,1,opt,name=limited,proto3" json:"limited,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AuthServiceGetEmailLimitResponse) Reset() {
+	*x = AuthServiceGetEmailLimitResponse{}
+	mi := &file_query_v1_authjs_proto_msgTypes[42]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuthServiceGetEmailLimitResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuthServiceGetEmailLimitResponse) ProtoMessage() {}
+
+func (x *AuthServiceGetEmailLimitResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_query_v1_authjs_proto_msgTypes[42]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AuthServiceGetEmailLimitResponse.ProtoReflect.Descriptor instead.
+func (*AuthServiceGetEmailLimitResponse) Descriptor() ([]byte, []int) {
+	return file_query_v1_authjs_proto_rawDescGZIP(), []int{42}
+}
+
+func (x *AuthServiceGetEmailLimitResponse) GetLimited() bool {
+	if x != nil {
+		return x.Limited
+	}
+	return false
+}
+
 var File_query_v1_authjs_proto protoreflect.FileDescriptor
 
 const file_query_v1_authjs_proto_rawDesc = "" +
@@ -2340,7 +2501,13 @@ const file_query_v1_authjs_proto_rawDesc = "" +
 	"\tclient_ip\x18\x02 \x01(\tR\bclientIp\x12\x14\n" +
 	"\x05email\x18\x03 \x01(\tR\x05email\"8\n" +
 	"\x1cAuthServiceCheckRateResponse\x12\x18\n" +
-	"\aallowed\x18\x01 \x01(\bR\aallowed*\xac\x01\n" +
+	"\aallowed\x18\x01 \x01(\bR\aallowed\":\n" +
+	"\"AuthServiceMarkEmailLimitedRequest\x12\x14\n" +
+	"\x05daily\x18\x01 \x01(\bR\x05daily\"%\n" +
+	"#AuthServiceMarkEmailLimitedResponse\"!\n" +
+	"\x1fAuthServiceGetEmailLimitRequest\"<\n" +
+	" AuthServiceGetEmailLimitResponse\x12\x18\n" +
+	"\alimited\x18\x01 \x01(\bR\alimited*\xac\x01\n" +
 	"\x10AuthIssueOutcome\x12\"\n" +
 	"\x1eAUTH_ISSUE_OUTCOME_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17AUTH_ISSUE_OUTCOME_CODE\x10\x01\x12\x1b\n" +
@@ -2357,7 +2524,7 @@ const file_query_v1_authjs_proto_rawDesc = "" +
 	"\fAuthRateKind\x12\x1e\n" +
 	"\x1aAUTH_RATE_KIND_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bAUTH_RATE_KIND_SIGNIN_EMAIL\x10\x01\x12\x1f\n" +
-	"\x1bAUTH_RATE_KIND_VERIFY_EMAIL\x10\x022\xc5\x0f\n" +
+	"\x1bAUTH_RATE_KIND_VERIFY_EMAIL\x10\x022\xaa\x11\n" +
 	"\vAuthService\x12Z\n" +
 	"\aGetUser\x12#.query.v1.AuthServiceGetUserRequest\x1a$.query.v1.AuthServiceGetUserResponse\"\x04\x88\xb5\x18\a\x12o\n" +
 	"\x0eGetUserByEmail\x12*.query.v1.AuthServiceGetUserByEmailRequest\x1a+.query.v1.AuthServiceGetUserByEmailResponse\"\x04\x88\xb5\x18\a\x12u\n" +
@@ -2379,7 +2546,9 @@ const file_query_v1_authjs_proto_rawDesc = "" +
 	"\n" +
 	"VerifyCode\x12&.query.v1.AuthServiceVerifyCodeRequest\x1a'.query.v1.AuthServiceVerifyCodeResponse\"\x04\x88\xb5\x18\a\x12l\n" +
 	"\rClearFailures\x12).query.v1.AuthServiceClearFailuresRequest\x1a*.query.v1.AuthServiceClearFailuresResponse\"\x04\x88\xb5\x18\a\x12`\n" +
-	"\tCheckRate\x12%.query.v1.AuthServiceCheckRateRequest\x1a&.query.v1.AuthServiceCheckRateResponse\"\x04\x88\xb5\x18\aB\xa4\x01\n" +
+	"\tCheckRate\x12%.query.v1.AuthServiceCheckRateRequest\x1a&.query.v1.AuthServiceCheckRateResponse\"\x04\x88\xb5\x18\a\x12u\n" +
+	"\x10MarkEmailLimited\x12,.query.v1.AuthServiceMarkEmailLimitedRequest\x1a-.query.v1.AuthServiceMarkEmailLimitedResponse\"\x04\x88\xb5\x18\a\x12l\n" +
+	"\rGetEmailLimit\x12).query.v1.AuthServiceGetEmailLimitRequest\x1a*.query.v1.AuthServiceGetEmailLimitResponse\"\x04\x88\xb5\x18\aB\xa4\x01\n" +
 	"\fcom.query.v1B\vAuthjsProtoP\x01ZFgithub.com/DataScience-GT/query/apps/api/internal/gen/query/v1;queryv1\xa2\x02\x03QXX\xaa\x02\bQuery.V1\xca\x02\bQuery\\V1\xe2\x02\x14Query\\V1\\GPBMetadata\xea\x02\tQuery::V1b\x06proto3"
 
 var (
@@ -2395,7 +2564,7 @@ func file_query_v1_authjs_proto_rawDescGZIP() []byte {
 }
 
 var file_query_v1_authjs_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_query_v1_authjs_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
+var file_query_v1_authjs_proto_msgTypes = make([]protoimpl.MessageInfo, 43)
 var file_query_v1_authjs_proto_goTypes = []any{
 	(AuthIssueOutcome)(0),                              // 0: query.v1.AuthIssueOutcome
 	(AuthVerifyStatus)(0),                              // 1: query.v1.AuthVerifyStatus
@@ -2439,29 +2608,33 @@ var file_query_v1_authjs_proto_goTypes = []any{
 	(*AuthServiceClearFailuresResponse)(nil),           // 39: query.v1.AuthServiceClearFailuresResponse
 	(*AuthServiceCheckRateRequest)(nil),                // 40: query.v1.AuthServiceCheckRateRequest
 	(*AuthServiceCheckRateResponse)(nil),               // 41: query.v1.AuthServiceCheckRateResponse
-	(*timestamppb.Timestamp)(nil),                      // 42: google.protobuf.Timestamp
+	(*AuthServiceMarkEmailLimitedRequest)(nil),         // 42: query.v1.AuthServiceMarkEmailLimitedRequest
+	(*AuthServiceMarkEmailLimitedResponse)(nil),        // 43: query.v1.AuthServiceMarkEmailLimitedResponse
+	(*AuthServiceGetEmailLimitRequest)(nil),            // 44: query.v1.AuthServiceGetEmailLimitRequest
+	(*AuthServiceGetEmailLimitResponse)(nil),           // 45: query.v1.AuthServiceGetEmailLimitResponse
+	(*timestamppb.Timestamp)(nil),                      // 46: google.protobuf.Timestamp
 }
 var file_query_v1_authjs_proto_depIdxs = []int32{
-	42, // 0: query.v1.AuthUser.email_verified:type_name -> google.protobuf.Timestamp
-	42, // 1: query.v1.AuthSession.expires:type_name -> google.protobuf.Timestamp
+	46, // 0: query.v1.AuthUser.email_verified:type_name -> google.protobuf.Timestamp
+	46, // 1: query.v1.AuthSession.expires:type_name -> google.protobuf.Timestamp
 	3,  // 2: query.v1.AuthServiceGetUserResponse.user:type_name -> query.v1.AuthUser
 	3,  // 3: query.v1.AuthServiceGetUserByEmailResponse.user:type_name -> query.v1.AuthUser
 	3,  // 4: query.v1.AuthServiceGetUserByAccountResponse.user:type_name -> query.v1.AuthUser
 	3,  // 5: query.v1.AuthServiceCreateUserResponse.user:type_name -> query.v1.AuthUser
 	3,  // 6: query.v1.AuthServiceUpdateUserResponse.user:type_name -> query.v1.AuthUser
-	42, // 7: query.v1.AuthServiceCreateUserRequest.email_verified:type_name -> google.protobuf.Timestamp
-	42, // 8: query.v1.AuthServiceUpdateUserRequest.email_verified:type_name -> google.protobuf.Timestamp
+	46, // 7: query.v1.AuthServiceCreateUserRequest.email_verified:type_name -> google.protobuf.Timestamp
+	46, // 8: query.v1.AuthServiceUpdateUserRequest.email_verified:type_name -> google.protobuf.Timestamp
 	4,  // 9: query.v1.AuthServiceCreateSessionRequest.session:type_name -> query.v1.AuthSession
 	4,  // 10: query.v1.AuthServiceGetSessionAndUserResponse.session:type_name -> query.v1.AuthSession
 	3,  // 11: query.v1.AuthServiceGetSessionAndUserResponse.user:type_name -> query.v1.AuthUser
-	42, // 12: query.v1.AuthServiceUpdateSessionRequest.expires:type_name -> google.protobuf.Timestamp
+	46, // 12: query.v1.AuthServiceUpdateSessionRequest.expires:type_name -> google.protobuf.Timestamp
 	4,  // 13: query.v1.AuthServiceUpdateSessionResponse.session:type_name -> query.v1.AuthSession
-	42, // 14: query.v1.AuthVerificationToken.expires:type_name -> google.protobuf.Timestamp
+	46, // 14: query.v1.AuthVerificationToken.expires:type_name -> google.protobuf.Timestamp
 	27, // 15: query.v1.AuthServiceCreateVerificationTokenRequest.token:type_name -> query.v1.AuthVerificationToken
 	27, // 16: query.v1.AuthServiceUseVerificationTokenResponse.token:type_name -> query.v1.AuthVerificationToken
 	0,  // 17: query.v1.AuthServiceIssueCodeResponse.outcome:type_name -> query.v1.AuthIssueOutcome
 	1,  // 18: query.v1.AuthServiceVerifyCodeResponse.status:type_name -> query.v1.AuthVerifyStatus
-	42, // 19: query.v1.AuthServiceVerifyCodeResponse.session_expires:type_name -> google.protobuf.Timestamp
+	46, // 19: query.v1.AuthServiceVerifyCodeResponse.session_expires:type_name -> google.protobuf.Timestamp
 	2,  // 20: query.v1.AuthServiceCheckRateRequest.kind:type_name -> query.v1.AuthRateKind
 	10, // 21: query.v1.AuthService.GetUser:input_type -> query.v1.AuthServiceGetUserRequest
 	11, // 22: query.v1.AuthService.GetUserByEmail:input_type -> query.v1.AuthServiceGetUserByEmailRequest
@@ -2481,26 +2654,30 @@ var file_query_v1_authjs_proto_depIdxs = []int32{
 	36, // 36: query.v1.AuthService.VerifyCode:input_type -> query.v1.AuthServiceVerifyCodeRequest
 	38, // 37: query.v1.AuthService.ClearFailures:input_type -> query.v1.AuthServiceClearFailuresRequest
 	40, // 38: query.v1.AuthService.CheckRate:input_type -> query.v1.AuthServiceCheckRateRequest
-	5,  // 39: query.v1.AuthService.GetUser:output_type -> query.v1.AuthServiceGetUserResponse
-	6,  // 40: query.v1.AuthService.GetUserByEmail:output_type -> query.v1.AuthServiceGetUserByEmailResponse
-	7,  // 41: query.v1.AuthService.GetUserByAccount:output_type -> query.v1.AuthServiceGetUserByAccountResponse
-	8,  // 42: query.v1.AuthService.CreateUser:output_type -> query.v1.AuthServiceCreateUserResponse
-	9,  // 43: query.v1.AuthService.UpdateUser:output_type -> query.v1.AuthServiceUpdateUserResponse
-	16, // 44: query.v1.AuthService.LinkAccount:output_type -> query.v1.AuthServiceLinkAccountResponse
-	18, // 45: query.v1.AuthService.UnlinkAccount:output_type -> query.v1.AuthServiceUnlinkAccountResponse
-	20, // 46: query.v1.AuthService.CreateSession:output_type -> query.v1.AuthServiceCreateSessionResponse
-	22, // 47: query.v1.AuthService.GetSessionAndUser:output_type -> query.v1.AuthServiceGetSessionAndUserResponse
-	24, // 48: query.v1.AuthService.UpdateSession:output_type -> query.v1.AuthServiceUpdateSessionResponse
-	26, // 49: query.v1.AuthService.DeleteSession:output_type -> query.v1.AuthServiceDeleteSessionResponse
-	29, // 50: query.v1.AuthService.CreateVerificationToken:output_type -> query.v1.AuthServiceCreateVerificationTokenResponse
-	31, // 51: query.v1.AuthService.UseVerificationToken:output_type -> query.v1.AuthServiceUseVerificationTokenResponse
-	33, // 52: query.v1.AuthService.IssueCode:output_type -> query.v1.AuthServiceIssueCodeResponse
-	35, // 53: query.v1.AuthService.DiscardCode:output_type -> query.v1.AuthServiceDiscardCodeResponse
-	37, // 54: query.v1.AuthService.VerifyCode:output_type -> query.v1.AuthServiceVerifyCodeResponse
-	39, // 55: query.v1.AuthService.ClearFailures:output_type -> query.v1.AuthServiceClearFailuresResponse
-	41, // 56: query.v1.AuthService.CheckRate:output_type -> query.v1.AuthServiceCheckRateResponse
-	39, // [39:57] is the sub-list for method output_type
-	21, // [21:39] is the sub-list for method input_type
+	42, // 39: query.v1.AuthService.MarkEmailLimited:input_type -> query.v1.AuthServiceMarkEmailLimitedRequest
+	44, // 40: query.v1.AuthService.GetEmailLimit:input_type -> query.v1.AuthServiceGetEmailLimitRequest
+	5,  // 41: query.v1.AuthService.GetUser:output_type -> query.v1.AuthServiceGetUserResponse
+	6,  // 42: query.v1.AuthService.GetUserByEmail:output_type -> query.v1.AuthServiceGetUserByEmailResponse
+	7,  // 43: query.v1.AuthService.GetUserByAccount:output_type -> query.v1.AuthServiceGetUserByAccountResponse
+	8,  // 44: query.v1.AuthService.CreateUser:output_type -> query.v1.AuthServiceCreateUserResponse
+	9,  // 45: query.v1.AuthService.UpdateUser:output_type -> query.v1.AuthServiceUpdateUserResponse
+	16, // 46: query.v1.AuthService.LinkAccount:output_type -> query.v1.AuthServiceLinkAccountResponse
+	18, // 47: query.v1.AuthService.UnlinkAccount:output_type -> query.v1.AuthServiceUnlinkAccountResponse
+	20, // 48: query.v1.AuthService.CreateSession:output_type -> query.v1.AuthServiceCreateSessionResponse
+	22, // 49: query.v1.AuthService.GetSessionAndUser:output_type -> query.v1.AuthServiceGetSessionAndUserResponse
+	24, // 50: query.v1.AuthService.UpdateSession:output_type -> query.v1.AuthServiceUpdateSessionResponse
+	26, // 51: query.v1.AuthService.DeleteSession:output_type -> query.v1.AuthServiceDeleteSessionResponse
+	29, // 52: query.v1.AuthService.CreateVerificationToken:output_type -> query.v1.AuthServiceCreateVerificationTokenResponse
+	31, // 53: query.v1.AuthService.UseVerificationToken:output_type -> query.v1.AuthServiceUseVerificationTokenResponse
+	33, // 54: query.v1.AuthService.IssueCode:output_type -> query.v1.AuthServiceIssueCodeResponse
+	35, // 55: query.v1.AuthService.DiscardCode:output_type -> query.v1.AuthServiceDiscardCodeResponse
+	37, // 56: query.v1.AuthService.VerifyCode:output_type -> query.v1.AuthServiceVerifyCodeResponse
+	39, // 57: query.v1.AuthService.ClearFailures:output_type -> query.v1.AuthServiceClearFailuresResponse
+	41, // 58: query.v1.AuthService.CheckRate:output_type -> query.v1.AuthServiceCheckRateResponse
+	43, // 59: query.v1.AuthService.MarkEmailLimited:output_type -> query.v1.AuthServiceMarkEmailLimitedResponse
+	45, // 60: query.v1.AuthService.GetEmailLimit:output_type -> query.v1.AuthServiceGetEmailLimitResponse
+	41, // [41:61] is the sub-list for method output_type
+	21, // [21:41] is the sub-list for method input_type
 	21, // [21:21] is the sub-list for extension type_name
 	21, // [21:21] is the sub-list for extension extendee
 	0,  // [0:21] is the sub-list for field type_name
@@ -2532,7 +2709,7 @@ func file_query_v1_authjs_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_query_v1_authjs_proto_rawDesc), len(file_query_v1_authjs_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   39,
+			NumMessages:   43,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
