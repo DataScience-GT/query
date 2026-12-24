@@ -105,6 +105,17 @@ func TestLimitedOnTheErrorsASendRaises(t *testing.T) {
 		}
 	})
 
+	t.Run("is not fooled by 5.4.5 in an address the server echoes", func(t *testing.T) {
+		err := sendThrough(t, map[string]string{"rcpt": "553-5.1.3 The recipient address <5.4.5@a..com> is not a valid\r\n" +
+			"553 5.1.3 RFC 5321 address\r\n"}, "")
+		if command, code := refusal(t, err); command != "RCPT TO" || code != 553 {
+			t.Errorf("refused at %s with %d", command, code)
+		}
+		if Limited(err) || DailyQuota(err) {
+			t.Errorf("limited: %v", err)
+		}
+	})
+
 	t.Run("does not stop a run for one full mailbox or one slow recipient", func(t *testing.T) {
 		for _, rcpt := range []string{
 			"452 4.2.2 The email account that you tried to reach is over quota\r\n",

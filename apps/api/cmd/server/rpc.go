@@ -154,8 +154,8 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 // senderFor is the mailer every send of the server goes through, so that a
 // refusal for quota takes the email code off the sign-in page.
 func senderFor(pool *pgxpool.Pool, getenv func(string) string) mail.Sender {
-	return mail.RecordLimits(mail.FromEnv(getenv), func(ctx context.Context) error {
-		return authjs.MarkMailLimited(ctx, pool)
+	return mail.RecordLimits(mail.FromEnv(getenv), func(ctx context.Context, daily bool) error {
+		return authjs.MarkMailLimited(ctx, pool, daily)
 	})
 }
 

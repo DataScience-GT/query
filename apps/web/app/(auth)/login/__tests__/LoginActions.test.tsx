@@ -54,7 +54,7 @@ describe("LoginActions while email codes are paused", () => {
   it("points at Google and Discord", () => {
     const html = paused(true, false);
     expect(html).toContain(
-      "Email codes are paused right now. Sign in with Google or Discord, or try again in about an hour.",
+      "Email codes are paused right now. Sign in with Google or Discord, or try again later.",
     );
     expect(html).toContain("Continue with Google");
   });
@@ -62,7 +62,7 @@ describe("LoginActions while email codes are paused", () => {
   it("names only Google without Discord", () => {
     const html = paused(false, false);
     expect(html).toContain(
-      "Email codes are paused right now. Sign in with Google, or try again in about an hour.",
+      "Email codes are paused right now. Sign in with Google, or try again later.",
     );
     expect(html).not.toContain("Discord");
   });
@@ -70,7 +70,7 @@ describe("LoginActions while email codes are paused", () => {
   it("offers Discord in an in-app browser, and Safari or Chrome for Google", () => {
     const html = paused(true, true);
     expect(html).toContain(
-      "Sign in with Discord, or try again in about an hour. For Google, open this page in Safari or Chrome.",
+      "Sign in with Discord, or try again later. For Google, open this page in Safari or Chrome.",
     );
     expect(html).not.toContain("Continue with Google");
   });
@@ -78,7 +78,7 @@ describe("LoginActions while email codes are paused", () => {
   it("sends an in-app browser without Discord to Safari or Chrome", () => {
     const html = paused(false, true);
     expect(html).toContain(
-      "Open this page in Safari or Chrome to sign in with Google, or try again in about an hour.",
+      "Open this page in Safari or Chrome to sign in with Google, or try again later.",
     );
     expect(html).not.toContain("Discord");
   });

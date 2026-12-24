@@ -162,6 +162,30 @@ func (q *Queries) AuthDropToken(ctx context.Context, arg AuthDropTokenParams) er
 	return err
 }
 
+const authEmailPaused = `-- name: AuthEmailPaused :one
+SELECT EXISTS (
+  SELECT 1 FROM auth_code_throttle t
+  WHERE (t.identifier = $1::text AND t.locked_until > now())
+    OR (t.identifier = $2::text AND t.codes_issued >= $3::int
+      AND (t.issue_window_start AT TIME ZONE 'UTC')::date >= (now() AT TIME ZONE 'UTC')::date)
+)
+`
+
+type AuthEmailPausedParams struct {
+	LimitedKey string
+	DailyKey   string
+	DailyMax   int32
+}
+
+// The mail limit is running, or the codes of the UTC day are spent, by the same
+// window as AuthTakeCodeSlot. Reads only: no slot is taken.
+func (q *Queries) AuthEmailPaused(ctx context.Context, arg AuthEmailPausedParams) (bool, error) {
+	row := q.db.QueryRow(ctx, authEmailPaused, arg.LimitedKey, arg.DailyKey, arg.DailyMax)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const authHasAccountFor = `-- name: AuthHasAccountFor :one
 SELECT EXISTS (SELECT 1 FROM account WHERE "userId" = $1 AND provider = $2)
 `
@@ -289,14 +313,20 @@ func (q *Queries) AuthLockIfFailed(ctx context.Context, identifier string) error
 
 const authMarkMailLimited = `-- name: AuthMarkMailLimited :exec
 INSERT INTO auth_code_throttle (identifier, locked_until)
-VALUES ($1::text, now() + interval '1 hour')
-ON CONFLICT (identifier) DO UPDATE SET locked_until = excluded.locked_until
+VALUES ($1::text, now() + $2::int * interval '1 second')
+ON CONFLICT (identifier) DO UPDATE SET
+  locked_until = greatest(auth_code_throttle.locked_until, excluded.locked_until)
 `
 
-// A reserved row, read with AuthIsLockedOut: locked while the mail account is
-// refusing sends.
-func (q *Queries) AuthMarkMailLimited(ctx context.Context, key string) error {
-	_, err := q.db.Exec(ctx, authMarkMailLimited, key)
+type AuthMarkMailLimitedParams struct {
+	Key     string
+	Seconds int32
+}
+
+// A reserved row, locked while the mail account is refusing sends. A shorter
+// pause never cuts a longer one short.
+func (q *Queries) AuthMarkMailLimited(ctx context.Context, arg AuthMarkMailLimitedParams) error {
+	_, err := q.db.Exec(ctx, authMarkMailLimited, arg.Key, arg.Seconds)
 	return err
 }
 

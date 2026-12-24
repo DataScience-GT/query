@@ -2179,7 +2179,9 @@ func (x *AuthServiceCheckRateResponse) GetAllowed() bool {
 }
 
 type AuthServiceMarkEmailLimitedRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The day's sending quota is spent, not a passing refusal.
+	Daily         bool `protobuf:"varint,1,opt,name=daily,proto3" json:"daily,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2212,6 +2214,13 @@ func (x *AuthServiceMarkEmailLimitedRequest) ProtoReflect() protoreflect.Message
 // Deprecated: Use AuthServiceMarkEmailLimitedRequest.ProtoReflect.Descriptor instead.
 func (*AuthServiceMarkEmailLimitedRequest) Descriptor() ([]byte, []int) {
 	return file_query_v1_authjs_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *AuthServiceMarkEmailLimitedRequest) GetDaily() bool {
+	if x != nil {
+		return x.Daily
+	}
+	return false
 }
 
 type AuthServiceMarkEmailLimitedResponse struct {
@@ -2492,8 +2501,9 @@ const file_query_v1_authjs_proto_rawDesc = "" +
 	"\tclient_ip\x18\x02 \x01(\tR\bclientIp\x12\x14\n" +
 	"\x05email\x18\x03 \x01(\tR\x05email\"8\n" +
 	"\x1cAuthServiceCheckRateResponse\x12\x18\n" +
-	"\aallowed\x18\x01 \x01(\bR\aallowed\"$\n" +
-	"\"AuthServiceMarkEmailLimitedRequest\"%\n" +
+	"\aallowed\x18\x01 \x01(\bR\aallowed\":\n" +
+	"\"AuthServiceMarkEmailLimitedRequest\x12\x14\n" +
+	"\x05daily\x18\x01 \x01(\bR\x05daily\"%\n" +
 	"#AuthServiceMarkEmailLimitedResponse\"!\n" +
 	"\x1fAuthServiceGetEmailLimitRequest\"<\n" +
 	" AuthServiceGetEmailLimitResponse\x12\x18\n" +

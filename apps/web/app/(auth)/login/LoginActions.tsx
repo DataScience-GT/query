@@ -137,10 +137,10 @@ export default function LoginActions({
   const busy = emailSending || isRedirecting;
 
   const pausedMessage = !inAppBrowser
-    ? `Email codes are paused right now. Sign in with ${discord ? "Google or Discord" : "Google"}, or try again in about an hour.`
+    ? `Email codes are paused right now. Sign in with ${discord ? "Google or Discord" : "Google"}, or try again later.`
     : discord
-      ? "Email codes are paused right now. Sign in with Discord, or try again in about an hour. For Google, open this page in Safari or Chrome."
-      : "Email codes are paused right now. Open this page in Safari or Chrome to sign in with Google, or try again in about an hour.";
+      ? "Email codes are paused right now. Sign in with Discord, or try again later. For Google, open this page in Safari or Chrome."
+      : "Email codes are paused right now. Open this page in Safari or Chrome to sign in with Google, or try again later.";
 
   // Google does not run in an in-app browser, so Discord is named alone there.
   const otherMethods = !discord

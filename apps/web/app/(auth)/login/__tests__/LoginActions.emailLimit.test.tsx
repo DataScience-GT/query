@@ -85,7 +85,7 @@ describe("asking for an emailed code", () => {
     expect(document.getElementById("login-email")).toBeNull();
     expect(button("Email me a code")).toBeUndefined();
     expect(document.body.textContent).toContain(
-      "Email codes are paused right now. Sign in with Google, or try again in about an hour.",
+      "Email codes are paused right now. Sign in with Google, or try again later.",
     );
   });
 

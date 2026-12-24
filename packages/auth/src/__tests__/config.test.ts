@@ -7,7 +7,8 @@ const state = vi.hoisted(() => ({
   issued: [] as { identifier: string; code: string; clientIp?: string }[],
   discarded: [] as { identifier: string; code: string }[],
   cleared: [] as string[],
-  limitsRecorded: 0,
+  limitsRecorded: [] as boolean[],
+  readHangs: false,
   recordError: null as unknown,
   clearError: null as unknown,
   // What the next send throws, when a test wants the provider to refuse.
@@ -28,13 +29,14 @@ vi.mock("../backend", () => ({
       state.issued.push(request);
       return { outcome: state.outcome };
     },
-    markEmailLimited: async () => {
+    markEmailLimited: async ({ daily }: { daily: boolean }) => {
       if (state.recordError) throw state.recordError;
-      state.limitsRecorded++;
+      state.limitsRecorded.push(daily);
     },
     getEmailLimit: async () => {
+      if (state.readHangs) await new Promise(() => undefined);
       if (state.recordError) throw state.recordError;
-      return { limited: state.limitsRecorded > 0 };
+      return { limited: state.limitsRecorded.length > 0 };
     },
     discardCode: async (request: { identifier: string; code: string }) => {
       state.discarded.push(request);
@@ -183,11 +185,13 @@ describe("the sign-in code email", () => {
 describe("email code send when the mail account refuses", () => {
   beforeEach(() => {
     state.outcome = AuthIssueOutcome.CODE;
-    state.limitsRecorded = 0;
+    state.limitsRecorded = [];
   });
   afterEach(() => {
     state.sendError = null;
     state.recordError = null;
+    state.readHangs = false;
+    vi.useRealTimers();
   });
 
   // Auth.js reduces anything thrown here to `error=Configuration`, so a quota
@@ -205,8 +209,31 @@ describe("email code send when the mail account refuses", () => {
     );
 
     expect(result).toMatchObject({ limited: true, busy: false, linkOnly: false });
-    expect(state.limitsRecorded).toBe(1);
+    expect(state.limitsRecorded).toEqual([true]);
     await expect(emailSignInLimited()).resolves.toBe(true);
+  });
+
+  it("records a passing refusal as one, not as the daily quota", async () => {
+    state.sendError = Object.assign(new Error("Invalid login"), {
+      code: "EAUTH",
+      responseCode: 454,
+      response: "454 4.7.0 Too many login attempts, please try again later.",
+    });
+
+    await runCodeRequest("203.0.113.9", () => send("quota@x.test"));
+
+    expect(state.limitsRecorded).toEqual([false]);
+  });
+
+  it("gives up on a read that never settles, so the code is offered", async () => {
+    vi.useFakeTimers();
+    state.readHangs = true;
+
+    const read = emailSignInLimited();
+    await vi.advanceTimersByTimeAsync(1_500);
+
+    await expect(read).resolves.toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("still answers as limited when that cannot be recorded or read", async () => {
@@ -232,7 +259,7 @@ describe("email code send when the mail account refuses", () => {
     await expect(
       runCodeRequest("203.0.113.9", () => send("nobody@x.test")),
     ).rejects.toThrow("Failed to send verification email");
-    expect(state.limitsRecorded).toBe(0);
+    expect(state.limitsRecorded).toEqual([]);
   });
 
   it("does not say limited when the send went out", async () => {

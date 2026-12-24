@@ -126,9 +126,10 @@ type AuthServiceClient interface {
 	// instances when Redis is on.
 	CheckRate(context.Context, *connect.Request[v1.AuthServiceCheckRateRequest]) (*connect.Response[v1.AuthServiceCheckRateResponse], error)
 	// MarkEmailLimited records that the mail account refused a send for quota or
-	// throttling. It lasts an hour from the latest call.
+	// throttling. The pause is longer for the daily quota, and a later, shorter one
+	// does not cut it short.
 	MarkEmailLimited(context.Context, *connect.Request[v1.AuthServiceMarkEmailLimitedRequest]) (*connect.Response[v1.AuthServiceMarkEmailLimitedResponse], error)
-	// GetEmailLimit says whether that hour is still running.
+	// GetEmailLimit says whether that pause is running or the day's codes are spent.
 	GetEmailLimit(context.Context, *connect.Request[v1.AuthServiceGetEmailLimitRequest]) (*connect.Response[v1.AuthServiceGetEmailLimitResponse], error)
 }
 
@@ -429,9 +430,10 @@ type AuthServiceHandler interface {
 	// instances when Redis is on.
 	CheckRate(context.Context, *connect.Request[v1.AuthServiceCheckRateRequest]) (*connect.Response[v1.AuthServiceCheckRateResponse], error)
 	// MarkEmailLimited records that the mail account refused a send for quota or
-	// throttling. It lasts an hour from the latest call.
+	// throttling. The pause is longer for the daily quota, and a later, shorter one
+	// does not cut it short.
 	MarkEmailLimited(context.Context, *connect.Request[v1.AuthServiceMarkEmailLimitedRequest]) (*connect.Response[v1.AuthServiceMarkEmailLimitedResponse], error)
-	// GetEmailLimit says whether that hour is still running.
+	// GetEmailLimit says whether that pause is running or the day's codes are spent.
 	GetEmailLimit(context.Context, *connect.Request[v1.AuthServiceGetEmailLimitRequest]) (*connect.Response[v1.AuthServiceGetEmailLimitResponse], error)
 }
 

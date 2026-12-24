@@ -2,7 +2,11 @@ import { createServer } from "node:net";
 import type { Server } from "node:net";
 import nodemailer from "nodemailer";
 import { afterEach, describe, expect, it } from "vitest";
-import { classifyMailError, isMailLimited } from "../mail-limit";
+import {
+  classifyMailError,
+  isDailyQuota,
+  isMailLimited,
+} from "../mail-limit";
 
 // What the server answers at each step. The first line of a reply decides the
 // outcome, so a multi-line reply (`550-...` then `550 ...`) is written as Gmail
@@ -138,6 +142,17 @@ describe("classifyMailError, on the errors nodemailer raises", () => {
     expect(classifyMailError(error)).toBe("other");
   });
 
+  it("is not fooled by 5.4.5 in an address the server echoes", async () => {
+    const error = await sendThrough({
+      rcpt:
+        "553-5.1.3 The recipient address <5.4.5@a..com> is not a valid\r\n" +
+        "553 5.1.3 RFC 5321 address\r\n",
+    });
+    expect(error).toMatchObject({ command: "RCPT TO", responseCode: 553 });
+    expect(classifyMailError(error)).toBe("other");
+    expect(isDailyQuota(error)).toBe(false);
+  });
+
   it("does not stop a run for one full mailbox or one slow recipient", async () => {
     for (const rcpt of [
       "452 4.2.2 The email account that you tried to reach is over quota\r\n",
@@ -194,6 +209,24 @@ describe("classifyMailError, on anything else", () => {
         command: "MAIL FROM",
       }),
     ).toBe("other");
+  });
+
+  it("tells the daily quota from a passing refusal", () => {
+    for (const response of [
+      "550-5.4.5 Daily user sending quota exceeded.",
+      "550 5.4.5 sending limits go to the help page",
+    ]) {
+      expect(isDailyQuota({ response })).toBe(true);
+    }
+    expect(isDailyQuota(new Error("Daily user sending quota exceeded"))).toBe(
+      true,
+    );
+    for (const response of [
+      "454 4.7.0 Too many login attempts, please try again later.",
+      "421 4.7.0 Try again later, closing connection.",
+    ]) {
+      expect(isDailyQuota({ response })).toBe(false);
+    }
   });
 
   it("exposes the boolean form the send loops use", () => {
