@@ -188,9 +188,7 @@ function EmailPreview({
   ctaUrl: string;
 }) {
   // isHacklytics in apps/api/internal/mail/templates.go.
-  const look = /^hacklytics/i.test(hackathonName)
-    ? HACKLYTICS_LOOK
-    : CLUB_LOOK;
+  const look = /^hacklytics/i.test(hackathonName) ? HACKLYTICS_LOOK : CLUB_LOOK;
   return (
     <div>
       <p className={label}>Preview</p>
