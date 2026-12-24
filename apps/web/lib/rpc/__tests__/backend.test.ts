@@ -199,12 +199,13 @@ describe("createBackendTransport", () => {
   });
 
   it("reaches the internal services of an https address with the service token", async () => {
+    // An address of its own: tokens are kept per address between tests.
     const token = jwt(3_600_000);
     answer = (url) => (url.startsWith(METADATA) ? new Response(token) : me());
     const client = createClient(
       UserService,
       createBackendTransport({
-        baseUrl: "https://query-backend.example.run.app",
+        baseUrl: "https://internal.example.run.app",
         prefix: INTERNAL_PREFIX,
       }),
     );
@@ -213,7 +214,7 @@ describe("createBackendTransport", () => {
 
     const call = fetched.find(({ url }) => !url.startsWith(METADATA));
     expect(call?.url).toBe(
-      "https://query-backend.example.run.app/internal/query.v1.UserService/Me",
+      "https://internal.example.run.app/internal/query.v1.UserService/Me",
     );
     const headers = new Headers(call?.init?.headers);
     expect(headers.get("x-serverless-authorization")).toBe(`Bearer ${token}`);
