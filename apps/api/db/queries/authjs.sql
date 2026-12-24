@@ -107,6 +107,13 @@ WHERE (CASE WHEN @utc_day::bool
       ELSE t.issue_window_start < now() - interval '1 hour' END)
   OR t.codes_issued < @max::int;
 
+-- name: AuthMarkMailLimited :exec
+-- A reserved row, read with AuthIsLockedOut: locked while the mail account is
+-- refusing sends.
+INSERT INTO auth_code_throttle (identifier, locked_until)
+VALUES (@key::text, now() + interval '1 hour')
+ON CONFLICT (identifier) DO UPDATE SET locked_until = excluded.locked_until;
+
 -- name: AuthDropCodes :exec
 DELETE FROM "verificationToken" WHERE identifier = $1 AND token LIKE 'custom:%';
 

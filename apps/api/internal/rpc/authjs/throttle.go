@@ -34,6 +34,8 @@ const (
 	newAddressKey = "*global-new*"
 	// newDailyKey is the day's share of addresses with no account.
 	newDailyKey = "*daily-new*"
+	// mailLimitedKey is not a counter: its lock says the mail account is out of quota.
+	mailLimitedKey = "*mail-limited*"
 )
 
 // largeMailDomains are the providers most of the world's addresses sit behind.

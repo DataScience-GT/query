@@ -825,6 +825,59 @@ func TestEmptyAndOverlongInputIsAWrongCodeNotAnError(t *testing.T) {
 	}
 }
 
+func (r *rig) emailLimited(t *testing.T) bool {
+	t.Helper()
+	res, err := r.c.GetEmailLimit(t.Context(), connect.NewRequest(&queryv1.AuthServiceGetEmailLimitRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res.Msg.Limited
+}
+
+func TestTheEmailLimitLastsAnHourFromTheLastRefusal(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	mark := func() {
+		t.Helper()
+		if _, err := r.c.MarkEmailLimited(t.Context(), connect.NewRequest(&queryv1.AuthServiceMarkEmailLimitedRequest{})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const left = `SELECT count(*) FROM auth_code_throttle WHERE identifier = '*mail-limited*'
+		AND locked_until BETWEEN now() + interval '59 minutes' AND now() + interval '1 hour'`
+	if r.emailLimited(t) {
+		t.Fatal("limited before any refusal")
+	}
+	mark()
+	if !r.emailLimited(t) || r.count(t, left) != 1 {
+		t.Fatal("not limited for an hour")
+	}
+	r.exec(t, `UPDATE auth_code_throttle SET locked_until = now() - interval '1 second' WHERE identifier = '*mail-limited*'`)
+	if r.emailLimited(t) {
+		t.Fatal("still limited after the hour")
+	}
+	mark()
+	if !r.emailLimited(t) || r.count(t, left) != 1 {
+		t.Error("a later refusal did not start the hour again")
+	}
+}
+
+func TestOrdinaryCallersCannotReachTheEmailLimit(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	for _, procedure := range []string{
+		queryv1connect.AuthServiceMarkEmailLimitedProcedure,
+		queryv1connect.AuthServiceGetEmailLimitProcedure,
+	} {
+		if got := r.post(t, r.srv.URL, procedure, `{}`); got == http.StatusOK {
+			t.Errorf("%s: answered outside /internal", procedure)
+		}
+	}
+	if r.emailLimited(t) {
+		t.Error("the refused call set the limit")
+	}
+}
+
 func TestInvalidRequestsAreRefused(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)

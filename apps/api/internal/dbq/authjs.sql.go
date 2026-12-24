@@ -287,6 +287,19 @@ func (q *Queries) AuthLockIfFailed(ctx context.Context, identifier string) error
 	return err
 }
 
+const authMarkMailLimited = `-- name: AuthMarkMailLimited :exec
+INSERT INTO auth_code_throttle (identifier, locked_until)
+VALUES ($1::text, now() + interval '1 hour')
+ON CONFLICT (identifier) DO UPDATE SET locked_until = excluded.locked_until
+`
+
+// A reserved row, read with AuthIsLockedOut: locked while the mail account is
+// refusing sends.
+func (q *Queries) AuthMarkMailLimited(ctx context.Context, key string) error {
+	_, err := q.db.Exec(ctx, authMarkMailLimited, key)
+	return err
+}
+
 const authMarkVerified = `-- name: AuthMarkVerified :exec
 UPDATE "user" SET "emailVerified" = now() WHERE id = $1
 `
