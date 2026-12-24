@@ -635,6 +635,21 @@ func TestListForMeIsScopedToTheCallerAndTheEdition(t *testing.T) {
 	}
 }
 
+// Both ask the reader to apply, and this page is only for people who have.
+func TestListForMeLeavesOutTheMessagesAskingPeopleToApply(t *testing.T) {
+	t.Parallel()
+	a, _ := newUnfinished(t)
+	a.exec(t, `INSERT INTO hackathon_announcement (hackathon_id, audience, subject, heading, body) SELECT $1, x, 's', 'h', 'b' FROM unnest(ARRAY['not_applied', 'unfinished']) x`, a.hackathon)
+	a.exec(t, `INSERT INTO hackathon_announcement_recipient (announcement_id, user_id, email, sent_at) SELECT id, 'ada', 'ada@gatech.edu', now() FROM hackathon_announcement`)
+	res, err := a.as("ada").ListForMe(t.Context(), connect.NewRequest(&queryv1.HackathonContentServiceListForMeRequest{HackathonId: a.hackathon}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Msg.Items) != 0 {
+		t.Errorf("got %v", res.Msg.Items)
+	}
+}
+
 func TestListForMeIsRefusedToASignedOutCaller(t *testing.T) {
 	t.Parallel()
 	a := newAnnounced(t)

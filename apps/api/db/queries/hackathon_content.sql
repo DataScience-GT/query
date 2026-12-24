@@ -195,11 +195,12 @@ SELECT email FROM "user" WHERE id = $1;
 -- name: ContentMyAnnouncements :many
 -- Read off the recipient rows frozen at compose time, so somebody who registered
 -- afterwards does not see a message that was never sent to them. The judge
--- audiences are not for hackers.
+-- audiences are not for hackers, and the last two were asked to apply: whoever
+-- reads this page since has.
 SELECT a.id, a.subject, a.heading, a.body, a.cta_label, a.cta_url, a.created_at, r.sent_at AS delivered_at
 FROM hackathon_announcement a
 JOIN hackathon_announcement_recipient r ON r.announcement_id = a.id AND r.user_id = sqlc.arg('user_id')::text
-WHERE a.hackathon_id = $1 AND a.audience NOT IN ('judges', 'judges_in_person_unanswered')
+WHERE a.hackathon_id = $1 AND a.audience NOT IN ('judges', 'judges_in_person_unanswered', 'not_applied', 'unfinished')
 ORDER BY a.created_at DESC
 LIMIT 3;
 

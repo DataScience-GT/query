@@ -137,7 +137,7 @@ const TEMPLATES: Partial<
     heading: "Finish your application",
     body: [
       "You started an application but have not submitted it yet. Your answers are saved, so you can pick up where you left off.",
-      "Applications are still open. If you have changed your mind, you can ignore this email.",
+      "If you have changed your mind, you can ignore this email.",
     ].join("\n\n"),
     cta: "Finish your application",
   },
