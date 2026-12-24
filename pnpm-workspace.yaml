@@ -15,7 +15,7 @@ catalog:
   "@tailwindcss/postcss": 4.3.5
   "@tailwindcss/vite": 4.3.5
   "@tanstack/react-query": 5.108.9
-  "@types/node": 24.19.2
+  "@types/node": 26.6.12
   "@types/react": 19.3.4
   "@types/react-dom": 19.3.0
   astro: 7.5.3
