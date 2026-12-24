@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+
 import { FormChipSelect, FormMultiChipSelect } from "../FormChipSelect";
 import { FormInput } from "../FormInput";
 import { FormTextarea } from "../FormTextarea";
@@ -109,5 +110,23 @@ describe("chip selects", () => {
     expect(html).toMatch(/<button[^>]* aria-pressed="false"[^>]*>None</);
     expect(html).toMatch(/<button[^>]* aria-pressed="true"[^>]*>Vegan</);
     expect(html).toMatch(/<button[^>]* aria-pressed="true"[^>]*>Halal</);
+  });
+
+  it("presses the none option only while nothing else is chosen", () => {
+    const render = (selected: string[]) =>
+      renderToStaticMarkup(
+        <FormMultiChipSelect
+          label="Dietary"
+          options={["None", "Vegan"]}
+          selected={selected}
+          onChange={noop}
+          noneOption="None"
+        />,
+      );
+
+    expect(render([])).toMatch(/<button[^>]* aria-pressed="true"[^>]*>None</);
+    expect(render(["Vegan"])).toMatch(
+      /<button[^>]* aria-pressed="false"[^>]*>None</,
+    );
   });
 });

@@ -40,6 +40,9 @@ export function discordProviders(env: Env = process.env) {
     DiscordProvider({
       clientId,
       clientSecret,
+      // Discord names itself in the callback's `iss`. The built-in provider sets
+      // no issuer, so Auth.js would compare it to a placeholder and refuse.
+      issuer: "https://discord.com",
       // Matches Google: a member who first signed in with Google or an email
       // code can use Discord on the same verified address instead of hitting
       // OAuthAccountNotLinked. The `signIn` callback enforces the verified half.
