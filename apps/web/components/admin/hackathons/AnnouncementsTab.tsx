@@ -496,6 +496,17 @@ export function AnnouncementsTab({
   };
 
   const handleSend = async () => {
+    // People apply and join while a message is being written, and the server
+    // mails whoever fits now, so what was read must still be the list.
+    if (byName) {
+      const emails = (list = people) => list?.map((p) => p.email).join();
+      const fresh = await notApplied.refetch();
+      if (fresh.isError || emails(fresh.data?.items) !== emails()) {
+        setError("The list has just changed. Check it, then send again.");
+        return;
+      }
+    }
+
     const audienceLabel = AUDIENCES.find((a) => a.id === audience)?.label;
     if (
       !(await confirmDialog(

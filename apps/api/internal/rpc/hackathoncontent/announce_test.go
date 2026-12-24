@@ -1025,10 +1025,13 @@ func TestNotAppliedCannotBeInAppOnly(t *testing.T) {
 	rpctest.Refused(t, "in app", err, connect.CodeInvalidArgument, "This audience can only be emailed.")
 }
 
-func TestListNotAppliedIsRefusedToACallerWhoIsNotAnAdmin(t *testing.T) {
+func TestListNotAppliedIsRefusedToANonAdminAndToABugTester(t *testing.T) {
 	t.Parallel()
 	a := newAnnounced(t)
 	a.user(t, "visitor")
-	_, err := a.as("visitor").ListNotApplied(t.Context(), connect.NewRequest(&queryv1.HackathonContentServiceListNotAppliedRequest{HackathonId: a.hackathon}))
-	rpctest.Refused(t, "visitor", err, connect.CodePermissionDenied, "Admin access required")
+	a.admin(t, "tester", "bug_tester")
+	for _, who := range []string{"visitor", "tester"} {
+		_, err := a.as(who).ListNotApplied(t.Context(), connect.NewRequest(&queryv1.HackathonContentServiceListNotAppliedRequest{HackathonId: a.hackathon}))
+		rpctest.Refused(t, who, err, connect.CodePermissionDenied, "Admin access required")
+	}
 }

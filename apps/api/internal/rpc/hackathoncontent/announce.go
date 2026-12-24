@@ -15,6 +15,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/DataScience-GT/query/apps/api/internal/auth"
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	"github.com/DataScience-GT/query/apps/api/internal/fanout"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
@@ -143,8 +144,13 @@ func (s *Service) notApplied(ctx context.Context, hackathonID string, extraEmail
 	return out, nil
 }
 
-// ListNotApplied is who a not_applied announcement would reach, by name.
+// ListNotApplied is who a not_applied announcement would reach, by name. It hands
+// over members' addresses and a typed one confirms an account, so a bug tester,
+// whom ACCESS_ADMIN lets through for reads, is refused.
 func (s *Service) ListNotApplied(ctx context.Context, req *connect.Request[queryv1.HackathonContentServiceListNotAppliedRequest]) (*connect.Response[queryv1.HackathonContentServiceListNotAppliedResponse], error) {
+	if auth.IsBugTester(rpc.CallerFrom(ctx).Admin.Role) {
+		return nil, rpc.Forbidden("Admin access required")
+	}
 	people, err := s.notApplied(ctx, req.Msg.HackathonId, req.Msg.ExtraEmails, req.Msg.LeaveOutEmails)
 	if err != nil {
 		return nil, err
