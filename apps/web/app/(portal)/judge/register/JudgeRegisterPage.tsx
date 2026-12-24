@@ -563,9 +563,10 @@ export default function JudgeRegisterPage() {
                 onChange={setCanAttend}
               />
               <p className={`mt-2 ${fieldHint}`}>
-                Judging takes place on Sunday only. You&apos;re welcome to join
-                us earlier in the weekend, but nothing is scheduled for judges
-                before Sunday.
+                Judging is in person at Georgia Tech in Atlanta, on Sunday only.
+                We can&apos;t pay for travel or lodging. You&apos;re welcome to
+                join us earlier in the weekend, but nothing is scheduled for
+                judges before Sunday.
               </p>
             </div>
             <div className="mt-6">
