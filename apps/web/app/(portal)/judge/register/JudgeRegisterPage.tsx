@@ -328,7 +328,7 @@ export default function JudgeRegisterPage() {
             dek={
               application
                 ? application.approved
-                  ? "An organizer approved your application. On judging day, open the hackathon from your judging page."
+                  ? "An organizer approved your application. Accept your spot on your judging page, and open the hackathon from there on judging day."
                   : `An organizer will review your application to judge ${selectedHackathon.name}. You'll get an email once you're approved.`
                 : full
                   ? "Judge applications are closed. We already have the maximum number of judges."

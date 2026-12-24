@@ -80,6 +80,8 @@ function ApplicationActions({
   });
 
   const send = (value: string, canAttend: boolean) => {
+    // Two answers in flight could land in the wrong order.
+    if (save.isPending) return;
     setAnswer(value);
     setError("");
     save.mutate({ hackathonId, canAttendInPerson: canAttend });
