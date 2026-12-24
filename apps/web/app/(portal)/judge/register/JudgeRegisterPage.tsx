@@ -328,7 +328,11 @@ export default function JudgeRegisterPage() {
             dek={
               application
                 ? application.approved
-                  ? "An organizer approved your application. On judging day, open the hackathon from your judging page."
+                  ? application.spotAcceptedAt
+                    ? "You accepted your spot. On judging day, open the hackathon from your judging page."
+                    : application.canAttendInPerson === false
+                      ? "You told us you can't make it. If that changes, accept your spot on your judging page."
+                      : "An organizer approved your application. Accept your spot on your judging page."
                   : `An organizer will review your application to judge ${selectedHackathon.name}. You'll get an email once you're approved.`
                 : full
                   ? "Judge applications are closed. We already have the maximum number of judges."
@@ -563,9 +567,10 @@ export default function JudgeRegisterPage() {
                 onChange={setCanAttend}
               />
               <p className={`mt-2 ${fieldHint}`}>
-                Judging takes place on Sunday only. You&apos;re welcome to join
-                us earlier in the weekend, but nothing is scheduled for judges
-                before Sunday.
+                Judging is in person at Georgia Tech in Atlanta, on Sunday only.
+                We can&apos;t pay for travel or lodging. You&apos;re welcome to
+                join us earlier in the weekend, but nothing is scheduled for
+                judges before Sunday.
               </p>
             </div>
             <div className="mt-6">

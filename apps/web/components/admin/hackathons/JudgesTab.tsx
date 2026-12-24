@@ -42,7 +42,8 @@ import type { DateLike } from "@/lib/rpc/time";
 import { csvCell } from "@/lib/csv";
 import { downloadBlob } from "@/components/admin/download-blob";
 
-type StatusFilter = "all" | "waiting" | "approved" | "unanswered";
+type StatusFilter =
+  "all" | "waiting" | "approved" | "unanswered" | "unaccepted";
 
 const FILTERS: { value: StatusFilter; label: string }[] = [
   { value: "all", label: "All" },
@@ -55,6 +56,23 @@ const UNANSWERED: { value: StatusFilter; label: string } = {
   value: "unanswered",
   label: "In person: not answered",
 };
+
+const UNACCEPTED: { value: StatusFilter; label: string } = {
+  value: "unaccepted",
+  label: "Approved, not accepted",
+};
+
+// What an approved judge has said about their spot.
+const spot = (judge: JudgeServiceListedJudge) =>
+  judge.spotAcceptedAt
+    ? { label: "Spot accepted", csv: "Accepted", tone: "success" as const }
+    : judge.canAttendInPerson === false
+      ? { label: "Spot declined", csv: "Declined", tone: "warning" as const }
+      : {
+          label: "Spot not answered",
+          csv: "Not answered",
+          tone: "neutral" as const,
+        };
 
 type JudgeDetailsProps = {
   judge: JudgeServiceListedJudge;
@@ -89,6 +107,7 @@ const CSV_COLUMNS: [
           ? "Yes"
           : "No",
   ],
+  ["Spot", (j) => (j.isActive ? spot(j).csv : "")],
   ["Phone", (j) => j.phone],
   ["Company", (j) => j.company],
   ["Title", (j) => j.title],
@@ -314,14 +333,19 @@ export function JudgesTab({
   const approved = roster.filter((j) => j.isActive).length;
   const checkedIn = roster.filter((j) => j.isActive && j.checkedInAt).length;
   const unanswered = roster.filter((j) => j.canAttendInPerson == null).length;
+  const unaccepted = roster.filter(
+    (j) => j.isActive && !j.spotAcceptedAt,
+  ).length;
   const shown = roster.filter((j) =>
     filter === "all"
       ? true
       : filter === "unanswered"
         ? j.canAttendInPerson == null
-        : filter === "approved"
-          ? j.isActive
-          : !j.isActive,
+        : filter === "unaccepted"
+          ? j.isActive && !j.spotAcceptedAt
+          : filter === "approved"
+            ? j.isActive
+            : !j.isActive,
   );
 
   return (
@@ -455,7 +479,7 @@ export function JudgesTab({
             aria-label="Filter judges"
             className="mb-4 flex flex-wrap gap-2"
           >
-            {[...FILTERS, UNANSWERED].map((f) => (
+            {[...FILTERS, UNANSWERED, UNACCEPTED].map((f) => (
               <button
                 key={f.value}
                 type="button"
@@ -465,6 +489,7 @@ export function JudgesTab({
               >
                 {f.label}
                 {f.value === "unanswered" ? ` (${unanswered})` : ""}
+                {f.value === "unaccepted" ? ` (${unaccepted})` : ""}
               </button>
             ))}
           </div>
@@ -526,6 +551,13 @@ export function JudgesTab({
                               : "Not checked in"}
                           </span>
                         )}
+                        {judge.isActive && (
+                          <span
+                            className={`${status(spot(judge).tone)} whitespace-nowrap`}
+                          >
+                            {spot(judge).label}
+                          </span>
+                        )}
                       </span>
                       <button
                         type="button"
@@ -562,12 +594,22 @@ export function JudgesTab({
                         type="button"
                         disabled={readOnly || setActive.isPending}
                         title={readOnly ? READ_ONLY_TITLE : undefined}
-                        onClick={() =>
+                        onClick={async () => {
+                          if (
+                            !judge.isActive &&
+                            judge.canAttendInPerson !== true &&
+                            !(await confirmDialog(
+                              judge.canAttendInPerson === false
+                                ? `Approve ${name}? They said they can't attend in person.`
+                                : `Approve ${name}? They haven't said whether they can attend in person.`,
+                            ))
+                          )
+                            return;
                           setActive.mutate({
                             judgeId: judge.id,
                             isActive: !judge.isActive,
-                          })
-                        }
+                          });
+                        }}
                         className={btnSecondary}
                       >
                         {judge.isActive ? "Suspend" : "Approve"}

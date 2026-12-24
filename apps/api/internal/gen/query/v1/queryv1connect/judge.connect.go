@@ -90,9 +90,10 @@ type JudgeServiceClient interface {
 	// judge.updateMyApplication). Approval is not touched: only an organizer moves
 	// it. A person banned from hackathons is refused.
 	UpdateMyApplication(context.Context, *connect.Request[v1.JudgeServiceUpdateMyApplicationRequest]) (*connect.Response[v1.JudgeServiceUpdateMyApplicationResponse], error)
-	// SetMyAttendance saves just the in-person answer, for a judge who applied
-	// before it was asked (tRPC judge.setMyAttendance). A person banned from
-	// hackathons is refused.
+	// SetMyAttendance saves just the in-person answer (tRPC
+	// judge.setMyAttendance). From an approved judge a yes also accepts their spot,
+	// and any other answer clears that. From a waiting judge it is attendance only.
+	// A person banned from hackathons is refused.
 	SetMyAttendance(context.Context, *connect.Request[v1.JudgeServiceSetMyAttendanceRequest]) (*connect.Response[v1.JudgeServiceSetMyAttendanceResponse], error)
 	// List is the judges, newest first, optionally of one edition, each with the
 	// account and the application's edition (tRPC judge.list).
@@ -322,9 +323,10 @@ type JudgeServiceHandler interface {
 	// judge.updateMyApplication). Approval is not touched: only an organizer moves
 	// it. A person banned from hackathons is refused.
 	UpdateMyApplication(context.Context, *connect.Request[v1.JudgeServiceUpdateMyApplicationRequest]) (*connect.Response[v1.JudgeServiceUpdateMyApplicationResponse], error)
-	// SetMyAttendance saves just the in-person answer, for a judge who applied
-	// before it was asked (tRPC judge.setMyAttendance). A person banned from
-	// hackathons is refused.
+	// SetMyAttendance saves just the in-person answer (tRPC
+	// judge.setMyAttendance). From an approved judge a yes also accepts their spot,
+	// and any other answer clears that. From a waiting judge it is attendance only.
+	// A person banned from hackathons is refused.
 	SetMyAttendance(context.Context, *connect.Request[v1.JudgeServiceSetMyAttendanceRequest]) (*connect.Response[v1.JudgeServiceSetMyAttendanceResponse], error)
 	// List is the judges, newest first, optionally of one edition, each with the
 	// account and the application's edition (tRPC judge.list).

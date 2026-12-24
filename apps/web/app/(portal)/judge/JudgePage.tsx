@@ -48,18 +48,22 @@ function formatDates(start?: DateLike, end?: DateLike) {
   return `${venueFormat(start, opts)} – ${venueFormat(end, { ...opts, year: "numeric" })}`;
 }
 
-// Organizers plan seating around who is in the room, so a judge who applied
-// before the question existed is asked here instead of in the whole form.
+// An approved judge accepts their spot here. A waiting one who applied before the
+// in-person question existed is asked it here instead of in the whole form.
 // The question comes first: an unanswered one is the thing to do, and editing
 // the application is a quiet link under it.
 function ApplicationActions({
   hackathonId,
   hackathonName,
   canAttendInPerson,
+  approved,
+  accepted,
 }: {
   hackathonId: string;
   hackathonName: string;
   canAttendInPerson: boolean | null;
+  approved: boolean;
+  accepted: boolean;
 }) {
   const queryClient = useQueryClient();
   const [answer, setAnswer] = useState("");
@@ -75,30 +79,73 @@ function ApplicationActions({
     onError: (e) => setError(errorText(e)),
   });
 
+  const send = (value: string, canAttend: boolean) => {
+    // Two answers in flight could land in the wrong order.
+    if (save.isPending) return;
+    setAnswer(value);
+    setError("");
+    save.mutate({ hackathonId, canAttendInPerson: canAttend });
+  };
+  const card =
+    "rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4";
+  const failed = error && (
+    <p role="alert" className={`mt-2 ${fieldHint}`}>
+      {error}
+    </p>
+  );
+
   return (
     <div className="mt-3 space-y-3">
-      {canAttendInPerson == null && (
-        <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
+      {approved && accepted && (
+        <p className={status("success")}>Spot accepted</p>
+      )}
+      {approved && !accepted && canAttendInPerson === false && (
+        <div className={card}>
+          <p className={fieldHint}>
+            You told us you can&apos;t make it. Changed your mind?
+          </p>
+          <button
+            type="button"
+            disabled={save.isPending}
+            onClick={() => send("", true)}
+            className={`${btnSecondary} mt-3 min-h-11`}
+          >
+            Yes, I&apos;ll be there
+          </button>
+          {failed}
+        </div>
+      )}
+      {approved && !accepted && canAttendInPerson !== false && (
+        <div className={card}>
+          <p className={itemTitle}>Accept your spot</p>
+          <p className={`mt-2 mb-3 ${fieldHint}`}>
+            Judging is in person at Georgia Tech in Atlanta, on Sunday only. We
+            can&apos;t pay for travel or lodging.
+          </p>
+          <FormChipSelect
+            label="Can you make it?"
+            options={["Yes, I'll be there", "I can't make it"]}
+            value={answer}
+            onChange={(value) => send(value, value === "Yes, I'll be there")}
+          />
+          {failed}
+        </div>
+      )}
+      {!approved && canAttendInPerson == null && (
+        <div className={card}>
           <FormChipSelect
             label={`Can you attend ${hackathonName} in person? Please answer so organizers can plan.`}
             options={["Yes", "No"]}
             value={answer}
-            onChange={(value) => {
-              setAnswer(value);
-              setError("");
-              save.mutate({ hackathonId, canAttendInPerson: value === "Yes" });
-            }}
+            onChange={(value) => send(value, value === "Yes")}
           />
           <p className={`mt-2 ${fieldHint}`}>
-            Judging takes place on Sunday only. You&apos;re welcome to join us
+            Judging is in person at Georgia Tech in Atlanta, on Sunday only. We
+            can&apos;t pay for travel or lodging. You&apos;re welcome to join us
             earlier in the weekend, but nothing is scheduled for judges before
             Sunday.
           </p>
-          {error && (
-            <p role="alert" className={`mt-2 ${fieldHint}`}>
-              {error}
-            </p>
-          )}
+          {failed}
         </div>
       )}
       <Link
@@ -198,16 +245,27 @@ export default function JudgePage() {
   const canApply = notApplied.filter((h) => !h.judgeApplicationsClosed);
   const full = notApplied.filter((h) => h.judgeApplicationsClosed);
 
-  const attendanceById = new Map(
-    (applications?.items ?? []).map((a) => [
-      a.hackathonId,
-      a.canAttendInPerson,
-    ]),
+  const applicationById = new Map(
+    (applications?.items ?? []).map((a) => [a.hackathonId, a]),
   );
   // Editing is refused once the edition is over, so offer it only before then.
   const editable = (id: string) => {
     const h = byId.get(id);
-    return !!h && APPLYING.has(h.status) && attendanceById.has(id);
+    return !!h && APPLYING.has(h.status) && applicationById.has(id);
+  };
+
+  const actionsFor = (id: string) => {
+    const application = applicationById.get(id);
+    if (!application || !editable(id)) return null;
+    return (
+      <ApplicationActions
+        hackathonId={id}
+        hackathonName={byId.get(id)?.name ?? "this hackathon"}
+        canAttendInPerson={application.canAttendInPerson ?? null}
+        approved={application.approved}
+        accepted={!!application.spotAcceptedAt}
+      />
+    );
   };
 
   const judging = [...judgingIds];
@@ -245,9 +303,16 @@ export default function JudgePage() {
         <ul className="mt-3 border-t border-[var(--border-subtle)]">
           {judging.map((id) => {
             const h = byId.get(id);
+            const application = applicationById.get(id);
+            // An unaccepted spot is the first thing to do, so it goes above the
+            // Open judging button on a phone.
+            const toAccept =
+              !!application?.approved && !application.spotAcceptedAt;
             return (
               <li key={id} className="border-b border-[var(--border-subtle)]">
-                <div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:gap-4">
+                <div
+                  className={`flex flex-col gap-3 py-4 sm:flex-row sm:gap-4 ${toAccept ? "sm:items-start" : "sm:items-center"}`}
+                >
                   <div className="min-w-0 flex-1">
                     <p className={`${itemTitle} truncate`}>
                       {h?.name ?? "Hackathon"}
@@ -264,6 +329,7 @@ export default function JudgePage() {
                           Checked in
                         </p>
                       )}
+                    {toAccept && actionsFor(id)}
                   </div>
                   <Link
                     href={`/judge/${id}`}
@@ -272,14 +338,8 @@ export default function JudgePage() {
                     Open judging
                   </Link>
                 </div>
-                {editable(id) && (
-                  <div className="pb-4">
-                    <ApplicationActions
-                      hackathonId={id}
-                      hackathonName={h?.name ?? "this hackathon"}
-                      canAttendInPerson={attendanceById.get(id) ?? null}
-                    />
-                  </div>
+                {!toAccept && editable(id) && (
+                  <div className="pb-4">{actionsFor(id)}</div>
                 )}
               </li>
             );
@@ -313,13 +373,7 @@ export default function JudgePage() {
                   Under review
                 </span>
               </div>
-              {editable(id) && (
-                <ApplicationActions
-                  hackathonId={id}
-                  hackathonName={byId.get(id)?.name ?? "this hackathon"}
-                  canAttendInPerson={attendanceById.get(id) ?? null}
-                />
-              )}
+              {actionsFor(id)}
             </li>
           ))}
         </ul>

@@ -53,9 +53,10 @@ service JudgeService {
     option (query.v1.evicts) = "judge:*";
   }
 
-  // SetMyAttendance saves just the in-person answer, for a judge who applied
-  // before it was asked (tRPC judge.setMyAttendance). A person banned from
-  // hackathons is refused.
+  // SetMyAttendance saves just the in-person answer (tRPC
+  // judge.setMyAttendance). From an approved judge a yes also accepts their spot,
+  // and any other answer clears that. From a waiting judge it is attendance only.
+  // A person banned from hackathons is refused.
   rpc SetMyAttendance(JudgeServiceSetMyAttendanceRequest) returns (JudgeServiceSetMyAttendanceResponse) {
     option (query.v1.access) = ACCESS_SIGNED_IN;
     option (query.v1.evicts) = "judge:*";
@@ -143,6 +144,8 @@ message JudgeServiceApplicationStatus {
   bool approved = 4;
   // Left out for a judge who applied before the question existed.
   optional bool can_attend_in_person = 5;
+  // When the approved judge accepted their spot. Left out until they do.
+  optional google.protobuf.Timestamp spot_accepted_at = 6;
 }
 
 // The application form, shared by Register and UpdateMyApplication so an edit is
@@ -274,6 +277,8 @@ message JudgeServiceListedJudge {
   google.protobuf.Timestamp updated_at = 21;
   JudgeServiceUser user = 22;
   repeated JudgeServiceAssignment assignments = 23;
+  // When the judge accepted their spot. Left out until they do.
+  optional google.protobuf.Timestamp spot_accepted_at = 24;
 }
 
 message JudgeServiceUser {

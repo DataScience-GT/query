@@ -18,7 +18,13 @@ Object.assign(globalThis, { React });
 const state = vi.hoisted(() => ({
   judges: [] as unknown[],
   setCheckedIn: vi.fn(),
+  setActive: vi.fn(),
+  confirmDialog: vi.fn(),
   downloadBlob: vi.fn(),
+}));
+
+vi.mock("@query/ui/ConfirmDialog", () => ({
+  confirmDialog: state.confirmDialog,
 }));
 
 vi.mock("@/components/admin/download-blob", () => ({
@@ -44,6 +50,7 @@ vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
     isPending: false,
     mutate: (input: unknown) => {
       if (method.localName === "setCheckedIn") state.setCheckedIn(input);
+      if (method.localName === "setActive") state.setActive(input);
     },
   }),
 }));
@@ -56,6 +63,8 @@ vi.mock("@tanstack/react-query", async (importOriginal) => ({
 afterEach(() => {
   state.judges = [];
   state.setCheckedIn.mockReset();
+  state.setActive.mockReset();
+  state.confirmDialog.mockReset();
   state.downloadBlob.mockReset();
   vi.unstubAllGlobals();
   document.body.innerHTML = "";
@@ -264,6 +273,66 @@ describe("JudgesTab review", () => {
   });
 });
 
+describe("JudgesTab spot", () => {
+  it("shows each approved judge's answer and filters to those not accepted", async () => {
+    state.judges = [
+      judge({
+        id: "y",
+        name: "Accepted Ana",
+        isActive: true,
+        canAttendInPerson: true,
+        spotAcceptedAt: at("2026-11-02T12:00:00Z"),
+      }),
+      judge({ id: "q", name: "Quiet Quinn", isActive: true }),
+      judge({
+        id: "n",
+        name: "Declined Dee",
+        isActive: true,
+        canAttendInPerson: false,
+      }),
+    ];
+    const { container, button } = await renderRoster();
+    for (const expected of [
+      "Spot accepted",
+      "Spot not answered",
+      "Spot declined",
+    ]) {
+      expect(container.textContent).toContain(expected);
+    }
+
+    await act(async () => button("Approved, not accepted (2)").click());
+
+    expect(container.textContent).not.toContain("Accepted Ana");
+    expect(container.textContent).toContain("Quiet Quinn");
+    expect(container.textContent).toContain("Declined Dee");
+  });
+
+  it.each([
+    [false, "can't attend"],
+    [undefined, "haven't said"],
+  ])(
+    "asks before approving a judge whose in-person answer is %s",
+    async (canAttendInPerson, message) => {
+      state.judges = [judge({ canAttendInPerson })];
+      const { button } = await renderRoster();
+
+      state.confirmDialog.mockResolvedValueOnce(false);
+      await act(async () => button("Approve").click());
+      expect(state.confirmDialog).toHaveBeenLastCalledWith(
+        expect.stringContaining(message),
+      );
+      expect(state.setActive).not.toHaveBeenCalled();
+
+      state.confirmDialog.mockResolvedValueOnce(true);
+      await act(async () => button("Approve").click());
+      expect(state.setActive).toHaveBeenCalledWith({
+        judgeId: "j",
+        isActive: true,
+      });
+    },
+  );
+});
+
 describe("JudgesTab CSV export", () => {
   it("downloads the judges the filter shows, one row each", async () => {
     state.judges = [
@@ -299,11 +368,11 @@ describe("JudgesTab CSV export", () => {
     expect(fileName).toBe("hacklytics_2027_judges.csv");
     const [header, ...rows] = (await blob.text()).split("\n");
     expect(header).toBe(
-      "Name,Email,Status,Checked in,Preferred track,Lead judge,Attends in person,Phone,Company,Title,Expertise,LinkedIn,GitHub,Previous judging experience,Why they want to judge,Dietary restrictions,Shirt size,Applied",
+      "Name,Email,Status,Checked in,Preferred track,Lead judge,Attends in person,Spot,Phone,Company,Title,Expertise,LinkedIn,GitHub,Previous judging experience,Why they want to judge,Dietary restrictions,Shirt size,Applied",
     );
     // Only Wendy is waiting. Commas are quoted, and a leading = cannot run as a formula.
     expect(rows).toEqual([
-      '"Wendy, PhD",wendy@acme.com,Waiting,,Healthcare,Yes,Yes,,\'=Acme,,,,,,,"vegan, nut-free",,2026-11-01T12:00:00.000Z',
+      '"Wendy, PhD",wendy@acme.com,Waiting,,Healthcare,Yes,Yes,,,\'=Acme,,,,,,,"vegan, nut-free",,2026-11-01T12:00:00.000Z',
     ]);
   });
 

@@ -9,16 +9,18 @@ flowchart TD
   A["Signed-in user opens /judge"] --> B["JudgeService.Register"]
   B --> C["judge row, inactive, plus judge_assignment pending"]
   C --> D{"Organizer"}
-  D -->|"SetActive true"| E["Approved: assignment approved, approval email"]
+  D -->|"SetActive true"| E["Approved: assignment approved, approval email asks them to accept"]
   D -->|"leave"| C
   F["Organizer adds by email: Create"] --> G["Active at once, added email"]
   E --> H["IsJudge true, Judge tab appears"]
   G --> H
   H --> I["Judging pages, see judging docs"]
+  H --> J["Accept your spot on /judge: SetMyAttendance"]
 ```
 
 1. **Apply.** `JudgeService.Register` takes contact details, company, title, specialty, links, experience, dietary needs, shirt size, why they want to judge and a preferred track. It writes a `judge` row with `is_active = false` and a `judge_assignment` with status `pending`.
 2. **Approve.** An admin calls `SetActive`. The assignment status mirrors it (`approved` or `pending`). The approval email is sent only on the transition from inactive to active, and a mail failure does not undo the approval.
+   **Accept the spot.** Judging is in person at Georgia Tech in Atlanta on Sunday only, and we can't pay for travel or lodging. Until an approved judge accepts, `/judge` shows "Accept your spot" while the edition can still be edited. The answer goes through `SetMyAttendance`: yes sets `judge.spot_accepted_at`, no leaves it empty and records that they can't attend. A yes from a judge still waiting is attendance only. The stamp is cleared by `SetActive` false and by any answer other than yes (`UpdateMyApplication`, `Register`, `SetCanAttendInPerson`). Nothing is gated on it: judging, check-in and Discord work without it. The Judges tab shows accepted, not answered or declined, filters "Approved, not accepted" and exports it, and asks before approving a judge who has not said yes to attending.
 3. **Walk-ins.** `Create` adds a sponsor or walk-in by email without an application. The person needs an account, which signing in once creates. The judge is active immediately and gets a separate "added as a judge" email.
 4. **Use.** `IsJudge` returns whether the caller is an active judge for an edition. The portal shows the Judge tab from it.
 5. **Check in.** An approved judge cannot write at the judging desk until staff check them in at the registration desk, like a hacker's badge scan. The judge's desk shows a QR pass (`{ type: "JUDGE_CHECK_IN", hackathonId, judgeId }`); staff scan it on the Staff check-in desk (`HackathonCheckInService.ScanJudgePass`, `method: "scan"`), tap their name there (the same method, `method: "manual"`), or press Check in on the Judges tab (`JudgeService.SetCheckedIn`, audited as manual). A volunteer cannot check in their own judge row. The hacker event scanner does not take it: it answers "This is a judge pass. Use Staff check-in." See [Judging day](../judging/judging-day.md#entering-the-desk).
@@ -30,8 +32,9 @@ All on `JudgeService`, handled in `apps/api/internal/rpc/judge/judge.go`.
 | Method | Who | Purpose |
 | --- | --- | --- |
 | `IsJudge` | signed in | Active judge for an edition? Defaults to the current edition. Cached 60 seconds. |
-| `MyApplications` | signed in | The caller's applications with track and whether approved. |
+| `MyApplications` | signed in | The caller's applications with track, whether approved and when the spot was accepted. |
 | `Register` | signed in, not banned | Apply (above). |
+| `SetMyAttendance` | signed in, not banned | The in-person answer; from an approved judge a yes accepts the spot. |
 | `List` | admin | Judges, optionally for one edition, with user and assignments. |
 | `Create` | admin | Add a judge by email or user id. |
 | `SetActive` | admin | Approve or revoke. |
@@ -69,11 +72,11 @@ A short public form on the Hacklytics site collects people who might judge befor
 
 ## Data
 
-Schema: `apps/api/db/migrations/00001_baseline.sql`; queries in `apps/api/db/queries/judge.sql`.
+Schema: `apps/api/db/migrations/00001_baseline.sql` (`spot_accepted_at` is `00009_judge_spot_accepted.sql`); queries in `apps/api/db/queries/judge.sql`.
 
 | Table | Holds |
 | --- | --- |
-| `judge` | One row per person per edition: contact and background fields, `is_active`, and `checked_in_at` / `checked_in_by_id` (when and by whom staff checked them in). |
+| `judge` | One row per person per edition: contact and background fields, `is_active`, `spot_accepted_at`, and `checked_in_at` / `checked_in_by_id` (when and by whom staff checked them in). |
 | `judge_assignment` | The application: edition, `track`, `status` (`pending`, `approved`, `rejected`), `is_lead`. |
 | `judge_interest` | Public interest leads from the Hacklytics site (above). |
 
