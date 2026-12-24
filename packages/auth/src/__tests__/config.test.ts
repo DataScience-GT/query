@@ -262,6 +262,20 @@ describe("email code send when the mail account refuses", () => {
     expect(state.limitsRecorded).toEqual([]);
   });
 
+  it.each(["<@x daily sending quota>", "<@x 5.4.5 y>", "a@x\u0000y.test"])(
+    "refuses %j before it can reach the mail account",
+    async (address) => {
+      state.issued = [];
+      state.sendError = new Error(`553-5.1.3 The address ${address} is not valid`);
+
+      await expect(
+        runCodeRequest("203.0.113.9", () => send(address)),
+      ).rejects.toThrow("Invalid email address.");
+      expect(state.issued).toEqual([]);
+      expect(state.limitsRecorded).toEqual([]);
+    },
+  );
+
   it("does not say limited when the send went out", async () => {
     const result = await runCodeRequest("203.0.113.9", () =>
       send("fine@x.test"),
