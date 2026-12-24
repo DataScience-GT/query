@@ -13,6 +13,7 @@ type Registered = {
   id: string;
   authorization?: { params?: { scope?: string } };
   options?: {
+    issuer?: string;
     checks?: string[];
     allowDangerousEmailAccountLinking?: boolean;
     authorization?: { params?: { scope?: string } };
@@ -40,6 +41,11 @@ describe("discord provider registration", () => {
     expect(id).toBe("discord");
     expect(options?.checks).toEqual(["pkce", "state"]);
     expect(options?.allowDangerousEmailAccountLinking).toBe(true);
+  });
+
+  // Every sign-in fails when this differs from the `iss` Discord sends back.
+  it("names Discord as the issuer", () => {
+    expect(registered().options?.issuer).toBe("https://discord.com");
   });
 });
 
@@ -70,7 +76,9 @@ describe("hasVerifiedDiscordEmail", () => {
     expect(hasVerifiedDiscordEmail({ verified: "true", email: "a@b.co" })).toBe(
       false,
     );
-    expect(hasVerifiedDiscordEmail({ verified: true, email: null })).toBe(false);
+    expect(hasVerifiedDiscordEmail({ verified: true, email: null })).toBe(
+      false,
+    );
     expect(hasVerifiedDiscordEmail(null)).toBe(false);
     expect(hasVerifiedDiscordEmail(undefined)).toBe(false);
   });
