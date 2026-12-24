@@ -116,7 +116,9 @@ export function FormMultiChipSelect({
     <ChipGroup
       label={label}
       options={options}
-      isSelected={(opt) => selected.includes(opt)}
+      isSelected={(opt) =>
+        opt === noneOption ? selected.length === 0 : selected.includes(opt)
+      }
       onPick={toggle}
     />
   );
