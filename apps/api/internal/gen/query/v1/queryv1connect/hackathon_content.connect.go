@@ -54,6 +54,9 @@ const (
 	// HackathonContentServiceAudienceCountsProcedure is the fully-qualified name of the
 	// HackathonContentService's AudienceCounts RPC.
 	HackathonContentServiceAudienceCountsProcedure = "/query.v1.HackathonContentService/AudienceCounts"
+	// HackathonContentServiceListNotAppliedProcedure is the fully-qualified name of the
+	// HackathonContentService's ListNotApplied RPC.
+	HackathonContentServiceListNotAppliedProcedure = "/query.v1.HackathonContentService/ListNotApplied"
 	// HackathonContentServiceListAnnouncementsProcedure is the fully-qualified name of the
 	// HackathonContentService's ListAnnouncements RPC.
 	HackathonContentServiceListAnnouncementsProcedure = "/query.v1.HackathonContentService/ListAnnouncements"
@@ -95,6 +98,10 @@ type HackathonContentServiceClient interface {
 	// AudienceCounts is how many people each audience would reach, so the compose
 	// screen can say so before anything is sent (tRPC hackathon.audienceCounts).
 	AudienceCounts(context.Context, *connect.Request[v1.HackathonContentServiceAudienceCountsRequest]) (*connect.Response[v1.HackathonContentServiceAudienceCountsResponse], error)
+	// ListNotApplied is who a not_applied announcement would reach: members and the
+	// interest list without anyone who applied or is banned, plus and minus the
+	// typed addresses, sorted by email.
+	ListNotApplied(context.Context, *connect.Request[v1.HackathonContentServiceListNotAppliedRequest]) (*connect.Response[v1.HackathonContentServiceListNotAppliedResponse], error)
 	// ListAnnouncements is the latest fifty of an edition and how far each got
 	// (tRPC hackathon.listAnnouncements).
 	ListAnnouncements(context.Context, *connect.Request[v1.HackathonContentServiceListAnnouncementsRequest]) (*connect.Response[v1.HackathonContentServiceListAnnouncementsResponse], error)
@@ -171,6 +178,13 @@ func NewHackathonContentServiceClient(httpClient connect.HTTPClient, baseURL str
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		listNotApplied: connect.NewClient[v1.HackathonContentServiceListNotAppliedRequest, v1.HackathonContentServiceListNotAppliedResponse](
+			httpClient,
+			baseURL+HackathonContentServiceListNotAppliedProcedure,
+			connect.WithSchema(hackathonContentServiceMethods.ByName("ListNotApplied")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 		listAnnouncements: connect.NewClient[v1.HackathonContentServiceListAnnouncementsRequest, v1.HackathonContentServiceListAnnouncementsResponse](
 			httpClient,
 			baseURL+HackathonContentServiceListAnnouncementsProcedure,
@@ -215,6 +229,7 @@ type hackathonContentServiceClient struct {
 	myParticipantRecord  *connect.Client[v1.HackathonContentServiceMyParticipantRecordRequest, v1.HackathonContentServiceMyParticipantRecordResponse]
 	getPublicProjects    *connect.Client[v1.HackathonContentServiceGetPublicProjectsRequest, v1.HackathonContentServiceGetPublicProjectsResponse]
 	audienceCounts       *connect.Client[v1.HackathonContentServiceAudienceCountsRequest, v1.HackathonContentServiceAudienceCountsResponse]
+	listNotApplied       *connect.Client[v1.HackathonContentServiceListNotAppliedRequest, v1.HackathonContentServiceListNotAppliedResponse]
 	listAnnouncements    *connect.Client[v1.HackathonContentServiceListAnnouncementsRequest, v1.HackathonContentServiceListAnnouncementsResponse]
 	createAnnouncement   *connect.Client[v1.HackathonContentServiceCreateAnnouncementRequest, v1.HackathonContentServiceCreateAnnouncementResponse]
 	sendTestToMe         *connect.Client[v1.HackathonContentServiceSendTestToMeRequest, v1.HackathonContentServiceSendTestToMeResponse]
@@ -255,6 +270,11 @@ func (c *hackathonContentServiceClient) GetPublicProjects(ctx context.Context, r
 // AudienceCounts calls query.v1.HackathonContentService.AudienceCounts.
 func (c *hackathonContentServiceClient) AudienceCounts(ctx context.Context, req *connect.Request[v1.HackathonContentServiceAudienceCountsRequest]) (*connect.Response[v1.HackathonContentServiceAudienceCountsResponse], error) {
 	return c.audienceCounts.CallUnary(ctx, req)
+}
+
+// ListNotApplied calls query.v1.HackathonContentService.ListNotApplied.
+func (c *hackathonContentServiceClient) ListNotApplied(ctx context.Context, req *connect.Request[v1.HackathonContentServiceListNotAppliedRequest]) (*connect.Response[v1.HackathonContentServiceListNotAppliedResponse], error) {
+	return c.listNotApplied.CallUnary(ctx, req)
 }
 
 // ListAnnouncements calls query.v1.HackathonContentService.ListAnnouncements.
@@ -307,6 +327,10 @@ type HackathonContentServiceHandler interface {
 	// AudienceCounts is how many people each audience would reach, so the compose
 	// screen can say so before anything is sent (tRPC hackathon.audienceCounts).
 	AudienceCounts(context.Context, *connect.Request[v1.HackathonContentServiceAudienceCountsRequest]) (*connect.Response[v1.HackathonContentServiceAudienceCountsResponse], error)
+	// ListNotApplied is who a not_applied announcement would reach: members and the
+	// interest list without anyone who applied or is banned, plus and minus the
+	// typed addresses, sorted by email.
+	ListNotApplied(context.Context, *connect.Request[v1.HackathonContentServiceListNotAppliedRequest]) (*connect.Response[v1.HackathonContentServiceListNotAppliedResponse], error)
 	// ListAnnouncements is the latest fifty of an edition and how far each got
 	// (tRPC hackathon.listAnnouncements).
 	ListAnnouncements(context.Context, *connect.Request[v1.HackathonContentServiceListAnnouncementsRequest]) (*connect.Response[v1.HackathonContentServiceListAnnouncementsResponse], error)
@@ -379,6 +403,13 @@ func NewHackathonContentServiceHandler(svc HackathonContentServiceHandler, opts 
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	hackathonContentServiceListNotAppliedHandler := connect.NewUnaryHandler(
+		HackathonContentServiceListNotAppliedProcedure,
+		svc.ListNotApplied,
+		connect.WithSchema(hackathonContentServiceMethods.ByName("ListNotApplied")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	hackathonContentServiceListAnnouncementsHandler := connect.NewUnaryHandler(
 		HackathonContentServiceListAnnouncementsProcedure,
 		svc.ListAnnouncements,
@@ -427,6 +458,8 @@ func NewHackathonContentServiceHandler(svc HackathonContentServiceHandler, opts 
 			hackathonContentServiceGetPublicProjectsHandler.ServeHTTP(w, r)
 		case HackathonContentServiceAudienceCountsProcedure:
 			hackathonContentServiceAudienceCountsHandler.ServeHTTP(w, r)
+		case HackathonContentServiceListNotAppliedProcedure:
+			hackathonContentServiceListNotAppliedHandler.ServeHTTP(w, r)
 		case HackathonContentServiceListAnnouncementsProcedure:
 			hackathonContentServiceListAnnouncementsHandler.ServeHTTP(w, r)
 		case HackathonContentServiceCreateAnnouncementProcedure:
@@ -472,6 +505,10 @@ func (UnimplementedHackathonContentServiceHandler) GetPublicProjects(context.Con
 
 func (UnimplementedHackathonContentServiceHandler) AudienceCounts(context.Context, *connect.Request[v1.HackathonContentServiceAudienceCountsRequest]) (*connect.Response[v1.HackathonContentServiceAudienceCountsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("query.v1.HackathonContentService.AudienceCounts is not implemented"))
+}
+
+func (UnimplementedHackathonContentServiceHandler) ListNotApplied(context.Context, *connect.Request[v1.HackathonContentServiceListNotAppliedRequest]) (*connect.Response[v1.HackathonContentServiceListNotAppliedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("query.v1.HackathonContentService.ListNotApplied is not implemented"))
 }
 
 func (UnimplementedHackathonContentServiceHandler) ListAnnouncements(context.Context, *connect.Request[v1.HackathonContentServiceListAnnouncementsRequest]) (*connect.Response[v1.HackathonContentServiceListAnnouncementsResponse], error) {

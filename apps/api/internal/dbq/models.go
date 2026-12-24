@@ -218,7 +218,7 @@ type HackathonAnnouncement struct {
 type HackathonAnnouncementRecipient struct {
 	ID             string
 	AnnouncementID string
-	UserID         string
+	UserID         *string
 	Email          string
 	ClaimedAt      *time.Time
 	SentAt         *time.Time
