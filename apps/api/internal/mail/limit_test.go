@@ -105,6 +105,17 @@ func TestLimitedOnTheErrorsASendRaises(t *testing.T) {
 		}
 	})
 
+	t.Run("is not fooled by 5.4.5 in an address the server echoes", func(t *testing.T) {
+		err := sendThrough(t, map[string]string{"rcpt": "553-5.1.3 The recipient address <5.4.5@a..com> is not a valid\r\n" +
+			"553 5.1.3 RFC 5321 address\r\n"}, "")
+		if command, code := refusal(t, err); command != "RCPT TO" || code != 553 {
+			t.Errorf("refused at %s with %d", command, code)
+		}
+		if Limited(err) || DailyQuota(err) {
+			t.Errorf("limited: %v", err)
+		}
+	})
+
 	t.Run("does not stop a run for one full mailbox or one slow recipient", func(t *testing.T) {
 		for _, rcpt := range []string{
 			"452 4.2.2 The email account that you tried to reach is over quota\r\n",
@@ -159,6 +170,14 @@ func TestLimitedOnAnythingElse(t *testing.T) {
 		}
 	})
 
+	t.Run("is not fooled by an address echoed without brackets", func(t *testing.T) {
+		for _, address := range []string{"a@b-5.4.5", "a@550-5.4.5", "550-5.4.5@b.test"} {
+			err := &stepError{"RCPT TO", &textproto.Error{Code: 553, Msg: "5.1.3 " + address + " is not valid: " + address}}
+			if Limited(err) || DailyQuota(err) {
+				t.Errorf("%s reads as our quota", address)
+			}
+		}
+	})
 	t.Run("is not fooled by 5.4.5 inside an address in a banner", func(t *testing.T) {
 		err := &stepError{"MAIL FROM", &textproto.Error{Code: 550, Msg: "5.7.1 Client host [10.5.4.5] blocked"}}
 		if Limited(err) {

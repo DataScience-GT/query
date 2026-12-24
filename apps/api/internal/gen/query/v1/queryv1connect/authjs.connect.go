@@ -79,6 +79,12 @@ const (
 	AuthServiceClearFailuresProcedure = "/query.v1.AuthService/ClearFailures"
 	// AuthServiceCheckRateProcedure is the fully-qualified name of the AuthService's CheckRate RPC.
 	AuthServiceCheckRateProcedure = "/query.v1.AuthService/CheckRate"
+	// AuthServiceMarkEmailLimitedProcedure is the fully-qualified name of the AuthService's
+	// MarkEmailLimited RPC.
+	AuthServiceMarkEmailLimitedProcedure = "/query.v1.AuthService/MarkEmailLimited"
+	// AuthServiceGetEmailLimitProcedure is the fully-qualified name of the AuthService's GetEmailLimit
+	// RPC.
+	AuthServiceGetEmailLimitProcedure = "/query.v1.AuthService/GetEmailLimit"
 )
 
 // AuthServiceClient is a client for the query.v1.AuthService service.
@@ -119,6 +125,12 @@ type AuthServiceClient interface {
 	// CheckRate spends from the limits of the sign-in routes, which hold across
 	// instances when Redis is on.
 	CheckRate(context.Context, *connect.Request[v1.AuthServiceCheckRateRequest]) (*connect.Response[v1.AuthServiceCheckRateResponse], error)
+	// MarkEmailLimited records that the mail account refused a send for quota or
+	// throttling. The pause is longer for the daily quota, and a later, shorter one
+	// does not cut it short.
+	MarkEmailLimited(context.Context, *connect.Request[v1.AuthServiceMarkEmailLimitedRequest]) (*connect.Response[v1.AuthServiceMarkEmailLimitedResponse], error)
+	// GetEmailLimit says whether that pause is running or the day's codes are spent.
+	GetEmailLimit(context.Context, *connect.Request[v1.AuthServiceGetEmailLimitRequest]) (*connect.Response[v1.AuthServiceGetEmailLimitResponse], error)
 }
 
 // NewAuthServiceClient constructs a client for the query.v1.AuthService service. By default, it
@@ -240,6 +252,18 @@ func NewAuthServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(authServiceMethods.ByName("CheckRate")),
 			connect.WithClientOptions(opts...),
 		),
+		markEmailLimited: connect.NewClient[v1.AuthServiceMarkEmailLimitedRequest, v1.AuthServiceMarkEmailLimitedResponse](
+			httpClient,
+			baseURL+AuthServiceMarkEmailLimitedProcedure,
+			connect.WithSchema(authServiceMethods.ByName("MarkEmailLimited")),
+			connect.WithClientOptions(opts...),
+		),
+		getEmailLimit: connect.NewClient[v1.AuthServiceGetEmailLimitRequest, v1.AuthServiceGetEmailLimitResponse](
+			httpClient,
+			baseURL+AuthServiceGetEmailLimitProcedure,
+			connect.WithSchema(authServiceMethods.ByName("GetEmailLimit")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -263,6 +287,8 @@ type authServiceClient struct {
 	verifyCode              *connect.Client[v1.AuthServiceVerifyCodeRequest, v1.AuthServiceVerifyCodeResponse]
 	clearFailures           *connect.Client[v1.AuthServiceClearFailuresRequest, v1.AuthServiceClearFailuresResponse]
 	checkRate               *connect.Client[v1.AuthServiceCheckRateRequest, v1.AuthServiceCheckRateResponse]
+	markEmailLimited        *connect.Client[v1.AuthServiceMarkEmailLimitedRequest, v1.AuthServiceMarkEmailLimitedResponse]
+	getEmailLimit           *connect.Client[v1.AuthServiceGetEmailLimitRequest, v1.AuthServiceGetEmailLimitResponse]
 }
 
 // GetUser calls query.v1.AuthService.GetUser.
@@ -355,6 +381,16 @@ func (c *authServiceClient) CheckRate(ctx context.Context, req *connect.Request[
 	return c.checkRate.CallUnary(ctx, req)
 }
 
+// MarkEmailLimited calls query.v1.AuthService.MarkEmailLimited.
+func (c *authServiceClient) MarkEmailLimited(ctx context.Context, req *connect.Request[v1.AuthServiceMarkEmailLimitedRequest]) (*connect.Response[v1.AuthServiceMarkEmailLimitedResponse], error) {
+	return c.markEmailLimited.CallUnary(ctx, req)
+}
+
+// GetEmailLimit calls query.v1.AuthService.GetEmailLimit.
+func (c *authServiceClient) GetEmailLimit(ctx context.Context, req *connect.Request[v1.AuthServiceGetEmailLimitRequest]) (*connect.Response[v1.AuthServiceGetEmailLimitResponse], error) {
+	return c.getEmailLimit.CallUnary(ctx, req)
+}
+
 // AuthServiceHandler is an implementation of the query.v1.AuthService service.
 type AuthServiceHandler interface {
 	// The Auth.js adapter. A missing row is an empty response, not an error.
@@ -393,6 +429,12 @@ type AuthServiceHandler interface {
 	// CheckRate spends from the limits of the sign-in routes, which hold across
 	// instances when Redis is on.
 	CheckRate(context.Context, *connect.Request[v1.AuthServiceCheckRateRequest]) (*connect.Response[v1.AuthServiceCheckRateResponse], error)
+	// MarkEmailLimited records that the mail account refused a send for quota or
+	// throttling. The pause is longer for the daily quota, and a later, shorter one
+	// does not cut it short.
+	MarkEmailLimited(context.Context, *connect.Request[v1.AuthServiceMarkEmailLimitedRequest]) (*connect.Response[v1.AuthServiceMarkEmailLimitedResponse], error)
+	// GetEmailLimit says whether that pause is running or the day's codes are spent.
+	GetEmailLimit(context.Context, *connect.Request[v1.AuthServiceGetEmailLimitRequest]) (*connect.Response[v1.AuthServiceGetEmailLimitResponse], error)
 }
 
 // NewAuthServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -510,6 +552,18 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(authServiceMethods.ByName("CheckRate")),
 		connect.WithHandlerOptions(opts...),
 	)
+	authServiceMarkEmailLimitedHandler := connect.NewUnaryHandler(
+		AuthServiceMarkEmailLimitedProcedure,
+		svc.MarkEmailLimited,
+		connect.WithSchema(authServiceMethods.ByName("MarkEmailLimited")),
+		connect.WithHandlerOptions(opts...),
+	)
+	authServiceGetEmailLimitHandler := connect.NewUnaryHandler(
+		AuthServiceGetEmailLimitProcedure,
+		svc.GetEmailLimit,
+		connect.WithSchema(authServiceMethods.ByName("GetEmailLimit")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/query.v1.AuthService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AuthServiceGetUserProcedure:
@@ -548,6 +602,10 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 			authServiceClearFailuresHandler.ServeHTTP(w, r)
 		case AuthServiceCheckRateProcedure:
 			authServiceCheckRateHandler.ServeHTTP(w, r)
+		case AuthServiceMarkEmailLimitedProcedure:
+			authServiceMarkEmailLimitedHandler.ServeHTTP(w, r)
+		case AuthServiceGetEmailLimitProcedure:
+			authServiceGetEmailLimitHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -627,4 +685,12 @@ func (UnimplementedAuthServiceHandler) ClearFailures(context.Context, *connect.R
 
 func (UnimplementedAuthServiceHandler) CheckRate(context.Context, *connect.Request[v1.AuthServiceCheckRateRequest]) (*connect.Response[v1.AuthServiceCheckRateResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("query.v1.AuthService.CheckRate is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) MarkEmailLimited(context.Context, *connect.Request[v1.AuthServiceMarkEmailLimitedRequest]) (*connect.Response[v1.AuthServiceMarkEmailLimitedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("query.v1.AuthService.MarkEmailLimited is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) GetEmailLimit(context.Context, *connect.Request[v1.AuthServiceGetEmailLimitRequest]) (*connect.Response[v1.AuthServiceGetEmailLimitResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("query.v1.AuthService.GetEmailLimit is not implemented"))
 }

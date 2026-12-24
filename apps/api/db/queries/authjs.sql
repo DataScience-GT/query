@@ -107,6 +107,24 @@ WHERE (CASE WHEN @utc_day::bool
       ELSE t.issue_window_start < now() - interval '1 hour' END)
   OR t.codes_issued < @max::int;
 
+-- name: AuthMarkMailLimited :exec
+-- A reserved row, locked while the mail account is refusing sends. A shorter
+-- pause never cuts a longer one short.
+INSERT INTO auth_code_throttle (identifier, locked_until)
+VALUES (sqlc.arg(key)::text, now() + sqlc.arg(seconds)::int * interval '1 second')
+ON CONFLICT (identifier) DO UPDATE SET
+  locked_until = greatest(auth_code_throttle.locked_until, excluded.locked_until);
+
+-- name: AuthEmailPaused :one
+-- The mail limit is running, or the codes of the UTC day are spent, by the same
+-- window as AuthTakeCodeSlot. Reads only: no slot is taken.
+SELECT EXISTS (
+  SELECT 1 FROM auth_code_throttle t
+  WHERE (t.identifier = sqlc.arg(limited_key)::text AND t.locked_until > now())
+    OR (t.identifier = sqlc.arg(daily_key)::text AND t.codes_issued >= sqlc.arg(daily_max)::int
+      AND (t.issue_window_start AT TIME ZONE 'UTC')::date >= (now() AT TIME ZONE 'UTC')::date)
+);
+
 -- name: AuthDropCodes :exec
 DELETE FROM "verificationToken" WHERE identifier = $1 AND token LIKE 'custom:%';
 

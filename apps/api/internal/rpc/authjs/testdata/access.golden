@@ -16,3 +16,5 @@ query.v1.AuthService.DiscardCode ACCESS_INTERNAL write INPUT_UNSPECIFIED evicts=
 query.v1.AuthService.VerifyCode ACCESS_INTERNAL write INPUT_UNSPECIFIED evicts=
 query.v1.AuthService.ClearFailures ACCESS_INTERNAL write INPUT_UNSPECIFIED evicts=
 query.v1.AuthService.CheckRate ACCESS_INTERNAL write INPUT_UNSPECIFIED evicts=
+query.v1.AuthService.MarkEmailLimited ACCESS_INTERNAL write INPUT_UNSPECIFIED evicts=
+query.v1.AuthService.GetEmailLimit ACCESS_INTERNAL write INPUT_UNSPECIFIED evicts=
