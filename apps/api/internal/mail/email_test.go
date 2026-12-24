@@ -109,11 +109,13 @@ func TestDiscordInTheAcceptanceAndJudgeEmails(t *testing.T) {
 		contains(t, text, "Join the Hacklytics Discord from the Hackathon Hub to get your flower role, and confirm you're coming there.")
 	})
 
-	t.Run("tells an approved or added judge the Discord is required, and points to the portal step", func(t *testing.T) {
+	t.Run("asks an approved or added judge to accept, says the Discord is required, and points to the portal step", func(t *testing.T) {
 		p := HackathonParams{To: "judge@example.com", HackathonName: digitalBloom, Host: site}
 		for _, e := range []Email{JudgeApproved(p), JudgeAdded(p)} {
 			text, _ := rendered(e)
 			contains(t, text,
+				"Judging is in person at Georgia Tech in Atlanta, on Sunday only.",
+				"We can't pay for travel or lodging. Open the judge portal to accept your spot or tell us you can't make it.",
 				"Joining the Hacklytics Discord is required for judges. Schedules and room changes are posted there.",
 				"Open the judge portal: https://datasciencegt.org/judge")
 			lacks(t, text, "!")
