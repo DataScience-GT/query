@@ -227,8 +227,10 @@ type JudgeServiceApplicationStatus struct {
 	Approved bool `protobuf:"varint,4,opt,name=approved,proto3" json:"approved,omitempty"`
 	// Left out for a judge who applied before the question existed.
 	CanAttendInPerson *bool `protobuf:"varint,5,opt,name=can_attend_in_person,json=canAttendInPerson,proto3,oneof" json:"can_attend_in_person,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// When the approved judge accepted their spot. Left out until they do.
+	SpotAcceptedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=spot_accepted_at,json=spotAcceptedAt,proto3,oneof" json:"spot_accepted_at,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *JudgeServiceApplicationStatus) Reset() {
@@ -294,6 +296,13 @@ func (x *JudgeServiceApplicationStatus) GetCanAttendInPerson() bool {
 		return *x.CanAttendInPerson
 	}
 	return false
+}
+
+func (x *JudgeServiceApplicationStatus) GetSpotAcceptedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.SpotAcceptedAt
+	}
+	return nil
 }
 
 // The application form, shared by Register and UpdateMyApplication so an edit is
@@ -1141,8 +1150,10 @@ type JudgeServiceListedJudge struct {
 	UpdatedAt           *timestamppb.Timestamp    `protobuf:"bytes,21,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	User                *JudgeServiceUser         `protobuf:"bytes,22,opt,name=user,proto3" json:"user,omitempty"`
 	Assignments         []*JudgeServiceAssignment `protobuf:"bytes,23,rep,name=assignments,proto3" json:"assignments,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// When the judge accepted their spot. Left out until they do.
+	SpotAcceptedAt *timestamppb.Timestamp `protobuf:"bytes,24,opt,name=spot_accepted_at,json=spotAcceptedAt,proto3,oneof" json:"spot_accepted_at,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *JudgeServiceListedJudge) Reset() {
@@ -1332,6 +1343,13 @@ func (x *JudgeServiceListedJudge) GetUser() *JudgeServiceUser {
 func (x *JudgeServiceListedJudge) GetAssignments() []*JudgeServiceAssignment {
 	if x != nil {
 		return x.Assignments
+	}
+	return nil
+}
+
+func (x *JudgeServiceListedJudge) GetSpotAcceptedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.SpotAcceptedAt
 	}
 	return nil
 }
@@ -2480,16 +2498,18 @@ const file_query_v1_judge_proto_rawDesc = "" +
 	"\r_hackathon_id\"#\n" +
 	"!JudgeServiceMyApplicationsRequest\"c\n" +
 	"\"JudgeServiceMyApplicationsResponse\x12=\n" +
-	"\x05items\x18\x01 \x03(\v2'.query.v1.JudgeServiceApplicationStatusR\x05items\"\x8d\x02\n" +
+	"\x05items\x18\x01 \x03(\v2'.query.v1.JudgeServiceApplicationStatusR\x05items\"\xed\x02\n" +
 	"\x1dJudgeServiceApplicationStatus\x12!\n" +
 	"\fhackathon_id\x18\x01 \x01(\tR\vhackathonId\x12\x19\n" +
 	"\x05track\x18\x02 \x01(\tH\x00R\x05track\x88\x01\x01\x129\n" +
 	"\n" +
 	"applied_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tappliedAt\x12\x1a\n" +
 	"\bapproved\x18\x04 \x01(\bR\bapproved\x124\n" +
-	"\x14can_attend_in_person\x18\x05 \x01(\bH\x01R\x11canAttendInPerson\x88\x01\x01B\b\n" +
+	"\x14can_attend_in_person\x18\x05 \x01(\bH\x01R\x11canAttendInPerson\x88\x01\x01\x12I\n" +
+	"\x10spot_accepted_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampH\x02R\x0espotAcceptedAt\x88\x01\x01B\b\n" +
 	"\x06_trackB\x17\n" +
-	"\x15_can_attend_in_person\"\x92\x06\n" +
+	"\x15_can_attend_in_personB\x13\n" +
+	"\x11_spot_accepted_at\"\x92\x06\n" +
 	"\x1bJudgeServiceRegisterRequest\x12+\n" +
 	"\fhackathon_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\vhackathonId\x12\x1e\n" +
 	"\x04name\x18\x02 \x01(\tB\n" +
@@ -2604,7 +2624,7 @@ const file_query_v1_judge_proto_rawDesc = "" +
 	"\fhackathon_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x00R\vhackathonId\x88\x01\x01B\x0f\n" +
 	"\r_hackathon_id\"S\n" +
 	"\x18JudgeServiceListResponse\x127\n" +
-	"\x05items\x18\x01 \x03(\v2!.query.v1.JudgeServiceListedJudgeR\x05items\"\x92\t\n" +
+	"\x05items\x18\x01 \x03(\v2!.query.v1.JudgeServiceListedJudgeR\x05items\"\xf2\t\n" +
 	"\x17JudgeServiceListedJudge\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12!\n" +
@@ -2634,7 +2654,8 @@ const file_query_v1_judge_proto_rawDesc = "" +
 	"\n" +
 	"updated_at\x18\x15 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12.\n" +
 	"\x04user\x18\x16 \x01(\v2\x1a.query.v1.JudgeServiceUserR\x04user\x12B\n" +
-	"\vassignments\x18\x17 \x03(\v2 .query.v1.JudgeServiceAssignmentR\vassignmentsB\a\n" +
+	"\vassignments\x18\x17 \x03(\v2 .query.v1.JudgeServiceAssignmentR\vassignments\x12I\n" +
+	"\x10spot_accepted_at\x18\x18 \x01(\v2\x1a.google.protobuf.TimestampH\x0eR\x0espotAcceptedAt\x88\x01\x01B\a\n" +
 	"\x05_nameB\b\n" +
 	"\x06_emailB\b\n" +
 	"\x06_phoneB\n" +
@@ -2651,7 +2672,8 @@ const file_query_v1_judge_proto_rawDesc = "" +
 	"\n" +
 	"_why_judgeB\x10\n" +
 	"\x0e_checked_in_atB\x13\n" +
-	"\x11_checked_in_by_id\"\x7f\n" +
+	"\x11_checked_in_by_idB\x13\n" +
+	"\x11_spot_accepted_at\"\x7f\n" +
 	"\x10JudgeServiceUser\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x12\x14\n" +
@@ -2850,52 +2872,54 @@ var file_query_v1_judge_proto_goTypes = []any{
 var file_query_v1_judge_proto_depIdxs = []int32{
 	4,  // 0: query.v1.JudgeServiceMyApplicationsResponse.items:type_name -> query.v1.JudgeServiceApplicationStatus
 	33, // 1: query.v1.JudgeServiceApplicationStatus.applied_at:type_name -> google.protobuf.Timestamp
-	9,  // 2: query.v1.JudgeServiceMyApplicationResponse.value:type_name -> query.v1.JudgeServiceApplication
-	16, // 3: query.v1.JudgeServiceListResponse.items:type_name -> query.v1.JudgeServiceListedJudge
-	33, // 4: query.v1.JudgeServiceListedJudge.checked_in_at:type_name -> google.protobuf.Timestamp
-	33, // 5: query.v1.JudgeServiceListedJudge.created_at:type_name -> google.protobuf.Timestamp
-	33, // 6: query.v1.JudgeServiceListedJudge.updated_at:type_name -> google.protobuf.Timestamp
-	17, // 7: query.v1.JudgeServiceListedJudge.user:type_name -> query.v1.JudgeServiceUser
-	18, // 8: query.v1.JudgeServiceListedJudge.assignments:type_name -> query.v1.JudgeServiceAssignment
-	33, // 9: query.v1.JudgeServiceAssignment.assigned_at:type_name -> google.protobuf.Timestamp
-	19, // 10: query.v1.JudgeServiceAssignment.hackathon:type_name -> query.v1.JudgeServiceHackathon
-	33, // 11: query.v1.JudgeServiceCreateResponse.checked_in_at:type_name -> google.protobuf.Timestamp
-	33, // 12: query.v1.JudgeServiceCreateResponse.created_at:type_name -> google.protobuf.Timestamp
-	33, // 13: query.v1.JudgeServiceCreateResponse.updated_at:type_name -> google.protobuf.Timestamp
-	32, // 14: query.v1.JudgeServiceInterestListResponse.rows:type_name -> query.v1.JudgeServiceInterest
-	33, // 15: query.v1.JudgeServiceInterest.created_at:type_name -> google.protobuf.Timestamp
-	33, // 16: query.v1.JudgeServiceInterest.updated_at:type_name -> google.protobuf.Timestamp
-	0,  // 17: query.v1.JudgeService.IsJudge:input_type -> query.v1.JudgeServiceIsJudgeRequest
-	2,  // 18: query.v1.JudgeService.MyApplications:input_type -> query.v1.JudgeServiceMyApplicationsRequest
-	5,  // 19: query.v1.JudgeService.Register:input_type -> query.v1.JudgeServiceRegisterRequest
-	7,  // 20: query.v1.JudgeService.MyApplication:input_type -> query.v1.JudgeServiceMyApplicationRequest
-	10, // 21: query.v1.JudgeService.UpdateMyApplication:input_type -> query.v1.JudgeServiceUpdateMyApplicationRequest
-	12, // 22: query.v1.JudgeService.SetMyAttendance:input_type -> query.v1.JudgeServiceSetMyAttendanceRequest
-	14, // 23: query.v1.JudgeService.List:input_type -> query.v1.JudgeServiceListRequest
-	20, // 24: query.v1.JudgeService.Create:input_type -> query.v1.JudgeServiceCreateRequest
-	22, // 25: query.v1.JudgeService.SetActive:input_type -> query.v1.JudgeServiceSetActiveRequest
-	24, // 26: query.v1.JudgeService.SetCheckedIn:input_type -> query.v1.JudgeServiceSetCheckedInRequest
-	26, // 27: query.v1.JudgeService.SetCanAttendInPerson:input_type -> query.v1.JudgeServiceSetCanAttendInPersonRequest
-	28, // 28: query.v1.JudgeService.Remove:input_type -> query.v1.JudgeServiceRemoveRequest
-	30, // 29: query.v1.JudgeService.InterestList:input_type -> query.v1.JudgeServiceInterestListRequest
-	1,  // 30: query.v1.JudgeService.IsJudge:output_type -> query.v1.JudgeServiceIsJudgeResponse
-	3,  // 31: query.v1.JudgeService.MyApplications:output_type -> query.v1.JudgeServiceMyApplicationsResponse
-	6,  // 32: query.v1.JudgeService.Register:output_type -> query.v1.JudgeServiceRegisterResponse
-	8,  // 33: query.v1.JudgeService.MyApplication:output_type -> query.v1.JudgeServiceMyApplicationResponse
-	11, // 34: query.v1.JudgeService.UpdateMyApplication:output_type -> query.v1.JudgeServiceUpdateMyApplicationResponse
-	13, // 35: query.v1.JudgeService.SetMyAttendance:output_type -> query.v1.JudgeServiceSetMyAttendanceResponse
-	15, // 36: query.v1.JudgeService.List:output_type -> query.v1.JudgeServiceListResponse
-	21, // 37: query.v1.JudgeService.Create:output_type -> query.v1.JudgeServiceCreateResponse
-	23, // 38: query.v1.JudgeService.SetActive:output_type -> query.v1.JudgeServiceSetActiveResponse
-	25, // 39: query.v1.JudgeService.SetCheckedIn:output_type -> query.v1.JudgeServiceSetCheckedInResponse
-	27, // 40: query.v1.JudgeService.SetCanAttendInPerson:output_type -> query.v1.JudgeServiceSetCanAttendInPersonResponse
-	29, // 41: query.v1.JudgeService.Remove:output_type -> query.v1.JudgeServiceRemoveResponse
-	31, // 42: query.v1.JudgeService.InterestList:output_type -> query.v1.JudgeServiceInterestListResponse
-	30, // [30:43] is the sub-list for method output_type
-	17, // [17:30] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	33, // 2: query.v1.JudgeServiceApplicationStatus.spot_accepted_at:type_name -> google.protobuf.Timestamp
+	9,  // 3: query.v1.JudgeServiceMyApplicationResponse.value:type_name -> query.v1.JudgeServiceApplication
+	16, // 4: query.v1.JudgeServiceListResponse.items:type_name -> query.v1.JudgeServiceListedJudge
+	33, // 5: query.v1.JudgeServiceListedJudge.checked_in_at:type_name -> google.protobuf.Timestamp
+	33, // 6: query.v1.JudgeServiceListedJudge.created_at:type_name -> google.protobuf.Timestamp
+	33, // 7: query.v1.JudgeServiceListedJudge.updated_at:type_name -> google.protobuf.Timestamp
+	17, // 8: query.v1.JudgeServiceListedJudge.user:type_name -> query.v1.JudgeServiceUser
+	18, // 9: query.v1.JudgeServiceListedJudge.assignments:type_name -> query.v1.JudgeServiceAssignment
+	33, // 10: query.v1.JudgeServiceListedJudge.spot_accepted_at:type_name -> google.protobuf.Timestamp
+	33, // 11: query.v1.JudgeServiceAssignment.assigned_at:type_name -> google.protobuf.Timestamp
+	19, // 12: query.v1.JudgeServiceAssignment.hackathon:type_name -> query.v1.JudgeServiceHackathon
+	33, // 13: query.v1.JudgeServiceCreateResponse.checked_in_at:type_name -> google.protobuf.Timestamp
+	33, // 14: query.v1.JudgeServiceCreateResponse.created_at:type_name -> google.protobuf.Timestamp
+	33, // 15: query.v1.JudgeServiceCreateResponse.updated_at:type_name -> google.protobuf.Timestamp
+	32, // 16: query.v1.JudgeServiceInterestListResponse.rows:type_name -> query.v1.JudgeServiceInterest
+	33, // 17: query.v1.JudgeServiceInterest.created_at:type_name -> google.protobuf.Timestamp
+	33, // 18: query.v1.JudgeServiceInterest.updated_at:type_name -> google.protobuf.Timestamp
+	0,  // 19: query.v1.JudgeService.IsJudge:input_type -> query.v1.JudgeServiceIsJudgeRequest
+	2,  // 20: query.v1.JudgeService.MyApplications:input_type -> query.v1.JudgeServiceMyApplicationsRequest
+	5,  // 21: query.v1.JudgeService.Register:input_type -> query.v1.JudgeServiceRegisterRequest
+	7,  // 22: query.v1.JudgeService.MyApplication:input_type -> query.v1.JudgeServiceMyApplicationRequest
+	10, // 23: query.v1.JudgeService.UpdateMyApplication:input_type -> query.v1.JudgeServiceUpdateMyApplicationRequest
+	12, // 24: query.v1.JudgeService.SetMyAttendance:input_type -> query.v1.JudgeServiceSetMyAttendanceRequest
+	14, // 25: query.v1.JudgeService.List:input_type -> query.v1.JudgeServiceListRequest
+	20, // 26: query.v1.JudgeService.Create:input_type -> query.v1.JudgeServiceCreateRequest
+	22, // 27: query.v1.JudgeService.SetActive:input_type -> query.v1.JudgeServiceSetActiveRequest
+	24, // 28: query.v1.JudgeService.SetCheckedIn:input_type -> query.v1.JudgeServiceSetCheckedInRequest
+	26, // 29: query.v1.JudgeService.SetCanAttendInPerson:input_type -> query.v1.JudgeServiceSetCanAttendInPersonRequest
+	28, // 30: query.v1.JudgeService.Remove:input_type -> query.v1.JudgeServiceRemoveRequest
+	30, // 31: query.v1.JudgeService.InterestList:input_type -> query.v1.JudgeServiceInterestListRequest
+	1,  // 32: query.v1.JudgeService.IsJudge:output_type -> query.v1.JudgeServiceIsJudgeResponse
+	3,  // 33: query.v1.JudgeService.MyApplications:output_type -> query.v1.JudgeServiceMyApplicationsResponse
+	6,  // 34: query.v1.JudgeService.Register:output_type -> query.v1.JudgeServiceRegisterResponse
+	8,  // 35: query.v1.JudgeService.MyApplication:output_type -> query.v1.JudgeServiceMyApplicationResponse
+	11, // 36: query.v1.JudgeService.UpdateMyApplication:output_type -> query.v1.JudgeServiceUpdateMyApplicationResponse
+	13, // 37: query.v1.JudgeService.SetMyAttendance:output_type -> query.v1.JudgeServiceSetMyAttendanceResponse
+	15, // 38: query.v1.JudgeService.List:output_type -> query.v1.JudgeServiceListResponse
+	21, // 39: query.v1.JudgeService.Create:output_type -> query.v1.JudgeServiceCreateResponse
+	23, // 40: query.v1.JudgeService.SetActive:output_type -> query.v1.JudgeServiceSetActiveResponse
+	25, // 41: query.v1.JudgeService.SetCheckedIn:output_type -> query.v1.JudgeServiceSetCheckedInResponse
+	27, // 42: query.v1.JudgeService.SetCanAttendInPerson:output_type -> query.v1.JudgeServiceSetCanAttendInPersonResponse
+	29, // 43: query.v1.JudgeService.Remove:output_type -> query.v1.JudgeServiceRemoveResponse
+	31, // 44: query.v1.JudgeService.InterestList:output_type -> query.v1.JudgeServiceInterestListResponse
+	32, // [32:45] is the sub-list for method output_type
+	19, // [19:32] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_query_v1_judge_proto_init() }

@@ -532,6 +532,7 @@ type Judge struct {
 	CheckedInByID       *string
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
+	SpotAcceptedAt      *time.Time
 }
 
 type JudgeAssignment struct {

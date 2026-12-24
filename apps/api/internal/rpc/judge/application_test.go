@@ -393,6 +393,161 @@ func TestAJudgeSavesJustTheInPersonAnswer(t *testing.T) {
 	}
 }
 
+// accepted reports whether the user's judge row holds an accepted spot.
+func (r *rig) accepted(t *testing.T, user string) bool {
+	t.Helper()
+	var ok bool
+	r.scan(t, `SELECT spot_accepted_at IS NOT NULL FROM judge WHERE user_id = $1`, user)(&ok)
+	return ok
+}
+
+func (r *rig) attend(t *testing.T, user, hackathon string, can bool) error {
+	t.Helper()
+	_, err := r.as(user).SetMyAttendance(t.Context(), connect.NewRequest(&queryv1.JudgeServiceSetMyAttendanceRequest{HackathonId: hackathon, CanAttendInPerson: &can}))
+	return err
+}
+
+func TestAnApprovedJudgeAcceptsTheirSpotAndANoTakesItBack(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	h, admin, u := r.edition(t, "accept"), r.user(t, "admin", "admin"), r.user(t, "judge")
+	// A judge row and no application, as an organizer adds one.
+	id := r.rostered(t, u, h, false)
+	if err := r.setActive(t, admin, id, true); err != nil {
+		t.Fatal(err)
+	}
+	mine := func() *queryv1.JudgeServiceApplicationStatus {
+		res, err := r.as(u).MyApplications(t.Context(), connect.NewRequest(&queryv1.JudgeServiceMyApplicationsRequest{}))
+		if err != nil || len(res.Msg.Items) != 1 {
+			t.Fatalf("mine: %v, %v", res, err)
+		}
+		return res.Msg.Items[0]
+	}
+	if mine().SpotAcceptedAt != nil {
+		t.Error("accepted by approval alone")
+	}
+
+	if err := r.attend(t, u, h, true); err != nil {
+		t.Fatal(err)
+	}
+	if mine().SpotAcceptedAt == nil || r.list(t, admin, &h)[0].SpotAcceptedAt == nil {
+		t.Error("a yes did not accept the spot")
+	}
+	// Approving again leaves the acceptance alone.
+	if err := r.setActive(t, admin, id, true); err != nil {
+		t.Fatal(err)
+	}
+	if !r.accepted(t, u) {
+		t.Error("approving again cleared the acceptance")
+	}
+
+	if err := r.attend(t, u, h, false); err != nil {
+		t.Fatal(err)
+	}
+	if r.accepted(t, u) {
+		t.Error("a no kept the acceptance")
+	}
+}
+
+func TestAWaitingJudgesYesIsNotAcceptance(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	h, admin, u := r.edition(t, "accept-waiting"), r.user(t, "admin", "admin"), r.user(t, "judge")
+	id := r.rostered(t, u, h, false)
+	if err := r.attend(t, u, h, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.setActive(t, admin, id, true); err != nil {
+		t.Fatal(err)
+	}
+	if r.accepted(t, u) {
+		t.Error("accepted before approval")
+	}
+}
+
+func TestSuspendingAJudgeClearsTheirAcceptance(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	h, admin, u := r.edition(t, "accept-suspend"), r.user(t, "admin", "admin"), r.user(t, "judge")
+	id := r.rostered(t, u, h, true)
+	if err := r.attend(t, u, h, true); err != nil {
+		t.Fatal(err)
+	}
+	for _, active := range []bool{false, true} {
+		if err := r.setActive(t, admin, id, active); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if r.accepted(t, u) {
+		t.Error("the acceptance survived a suspension")
+	}
+}
+
+func TestAnAcceptanceLastsOnlyWhileTheInPersonAnswerIsYes(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	h, admin, u := r.edition(t, "accept-edit"), r.user(t, "admin", "admin"), r.user(t, "judge")
+	id := r.rostered(t, u, h, true)
+	accept := func() {
+		if err := r.attend(t, u, h, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	answer := func(can bool) *queryv1.JudgeServiceRegisterRequest {
+		return form(h, func(m *queryv1.JudgeServiceRegisterRequest) { m.CanAttendInPerson = &can })
+	}
+	adminSets := func(can *bool) {
+		if _, err := r.as(admin).SetCanAttendInPerson(t.Context(), connect.NewRequest(&queryv1.JudgeServiceSetCanAttendInPersonRequest{JudgeId: id, CanAttendInPerson: can})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(what string, want bool) {
+		if got := r.accepted(t, u); got != want {
+			t.Errorf("%s: accepted %v", what, got)
+		}
+	}
+
+	// A judge an organizer added applies for the first time on their own row.
+	accept()
+	if err := r.register(t, u, answer(false)); err != nil {
+		t.Fatal(err)
+	}
+	check("applying with no", false)
+
+	accept()
+	if err := r.updateApplication(t, u, edit(answer(true))); err != nil {
+		t.Fatal(err)
+	}
+	check("editing with yes", true)
+	if err := r.updateApplication(t, u, edit(answer(false))); err != nil {
+		t.Fatal(err)
+	}
+	check("editing with no", false)
+
+	accept()
+	adminSets(new(true))
+	check("admin yes", true)
+	adminSets(new(false))
+	check("admin no", false)
+	accept()
+	adminSets(nil)
+	check("admin clear", false)
+}
+
+func TestABannedJudgeCannotAcceptTheirSpot(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	h, u := r.edition(t, "accept-ban"), r.user(t, "banned")
+	r.rostered(t, u, h, true)
+	r.exec(t, `INSERT INTO hackathon_ban (email, reason) VALUES ('banned@gatech.edu', 'test')`)
+	if err := r.attend(t, u, h, true); code(err) != connect.CodePermissionDenied {
+		t.Errorf("banned: %v", err)
+	}
+	if r.accepted(t, u) {
+		t.Error("a banned judge accepted")
+	}
+}
+
 func TestSettingTheAnswerWithNoJudgeRowIsNotFound(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)

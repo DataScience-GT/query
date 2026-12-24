@@ -46,7 +46,7 @@ func (q *Queries) JudgeAccountByID(ctx context.Context, id string) (JudgeAccount
 
 const judgeAdd = `-- name: JudgeAdd :one
 INSERT INTO judge (user_id, hackathon_id, name, email, is_active) VALUES ($1, $2, $3, $4, true)
-RETURNING id, user_id, hackathon_id, name, email, phone, company, title, specialty, linkedin_url, github_url, previous_experience, dietary_restrictions, shirt_size, can_attend_in_person, why_judge, is_active, checked_in_at, checked_in_by_id, created_at, updated_at
+RETURNING id, user_id, hackathon_id, name, email, phone, company, title, specialty, linkedin_url, github_url, previous_experience, dietary_restrictions, shirt_size, can_attend_in_person, why_judge, is_active, checked_in_at, checked_in_by_id, created_at, updated_at, spot_accepted_at
 `
 
 type JudgeAddParams struct {
@@ -87,6 +87,7 @@ func (q *Queries) JudgeAdd(ctx context.Context, arg JudgeAddParams) (Judge, erro
 		&i.CheckedInByID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.SpotAcceptedAt,
 	)
 	return i, err
 }
@@ -284,7 +285,8 @@ const judgeEdit = `-- name: JudgeEdit :exec
 UPDATE judge
 SET name = $1, email = $2, phone = $3, company = $4, title = $5, specialty = $6,
     linkedin_url = $7, github_url = $8, previous_experience = $9,
-    dietary_restrictions = $10, can_attend_in_person = $11, why_judge = $12
+    dietary_restrictions = $10, can_attend_in_person = $11, why_judge = $12,
+    spot_accepted_at = CASE WHEN $11 THEN spot_accepted_at END
 WHERE id = $13
 `
 
@@ -511,7 +513,7 @@ func (q *Queries) JudgeMirrorApproval(ctx context.Context, arg JudgeMirrorApprov
 }
 
 const judgeOfUser = `-- name: JudgeOfUser :one
-SELECT id, user_id, hackathon_id, name, email, phone, company, title, specialty, linkedin_url, github_url, previous_experience, dietary_restrictions, shirt_size, can_attend_in_person, why_judge, is_active, checked_in_at, checked_in_by_id, created_at, updated_at FROM judge WHERE user_id = $1 AND hackathon_id = $2
+SELECT id, user_id, hackathon_id, name, email, phone, company, title, specialty, linkedin_url, github_url, previous_experience, dietary_restrictions, shirt_size, can_attend_in_person, why_judge, is_active, checked_in_at, checked_in_by_id, created_at, updated_at, spot_accepted_at FROM judge WHERE user_id = $1 AND hackathon_id = $2
 `
 
 type JudgeOfUserParams struct {
@@ -544,6 +546,7 @@ func (q *Queries) JudgeOfUser(ctx context.Context, arg JudgeOfUserParams) (Judge
 		&i.CheckedInByID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.SpotAcceptedAt,
 	)
 	return i, err
 }
@@ -559,7 +562,8 @@ SET name = $1, email = $2,
     github_url = COALESCE($8, github_url),
     previous_experience = $9, dietary_restrictions = $10,
     shirt_size = COALESCE($11, shirt_size),
-    can_attend_in_person = $12, why_judge = $13
+    can_attend_in_person = $12, why_judge = $13,
+    spot_accepted_at = CASE WHEN $12 THEN spot_accepted_at END
 WHERE id = $14
 `
 
@@ -616,6 +620,7 @@ const judgeRoster = `-- name: JudgeRoster :many
 SELECT j.id, j.user_id, j.hackathon_id, j.name, j.email, j.phone, j.company, j.title, j.specialty,
        j.linkedin_url, j.github_url, j.previous_experience, j.dietary_restrictions, j.shirt_size,
        j.can_attend_in_person, j.why_judge, j.is_active, j.checked_in_at, j.checked_in_by_id,
+       j.spot_accepted_at,
        j.created_at, j.updated_at,
        u.name AS user_name, u.email AS user_email, u.image AS user_image
 FROM judge j
@@ -644,6 +649,7 @@ type JudgeRosterRow struct {
 	IsActive            bool
 	CheckedInAt         *time.Time
 	CheckedInByID       *string
+	SpotAcceptedAt      *time.Time
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
 	UserName            *string
@@ -681,6 +687,7 @@ func (q *Queries) JudgeRoster(ctx context.Context, hackathonID *string) ([]Judge
 			&i.IsActive,
 			&i.CheckedInAt,
 			&i.CheckedInByID,
+			&i.SpotAcceptedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.UserName,
@@ -749,7 +756,8 @@ const judgeSetActive = `-- name: JudgeSetActive :one
 UPDATE judge
 SET is_active = $1,
     checked_in_at = CASE WHEN $1 THEN checked_in_at ELSE NULL END,
-    checked_in_by_id = CASE WHEN $1 THEN checked_in_by_id ELSE NULL END
+    checked_in_by_id = CASE WHEN $1 THEN checked_in_by_id ELSE NULL END,
+    spot_accepted_at = CASE WHEN $1 THEN spot_accepted_at ELSE NULL END
 WHERE id = $2
 RETURNING user_id, hackathon_id, email
 `
@@ -765,8 +773,9 @@ type JudgeSetActiveRow struct {
 	Email       *string
 }
 
-// Taking approval away takes the check-in with it: a judge approved again later has
-// to be seen at the desk again, and the stamp would otherwise wait to be inherited.
+// Taking approval away takes the check-in and the accepted spot with it: a judge
+// approved again later has to be seen at the desk and accept again, and the stamps
+// would otherwise wait to be inherited.
 func (q *Queries) JudgeSetActive(ctx context.Context, arg JudgeSetActiveParams) (JudgeSetActiveRow, error) {
 	row := q.db.QueryRow(ctx, judgeSetActive, arg.Active, arg.ID)
 	var i JudgeSetActiveRow
@@ -775,41 +784,56 @@ func (q *Queries) JudgeSetActive(ctx context.Context, arg JudgeSetActiveParams) 
 }
 
 const judgeSetCanAttend = `-- name: JudgeSetCanAttend :one
-UPDATE judge SET can_attend_in_person = $2 WHERE id = $1 RETURNING id
+UPDATE judge
+SET can_attend_in_person = $1,
+    spot_accepted_at = CASE WHEN $1 THEN spot_accepted_at END
+WHERE id = $2
+RETURNING id
 `
 
 type JudgeSetCanAttendParams struct {
-	ID                string
 	CanAttendInPerson *bool
+	ID                string
 }
 
 func (q *Queries) JudgeSetCanAttend(ctx context.Context, arg JudgeSetCanAttendParams) (string, error) {
-	row := q.db.QueryRow(ctx, judgeSetCanAttend, arg.ID, arg.CanAttendInPerson)
+	row := q.db.QueryRow(ctx, judgeSetCanAttend, arg.CanAttendInPerson, arg.ID)
 	var id string
 	err := row.Scan(&id)
 	return id, err
 }
 
 const judgeSetOwnAttendance = `-- name: JudgeSetOwnAttendance :one
-UPDATE judge SET can_attend_in_person = $3 WHERE user_id = $1 AND hackathon_id = $2
+UPDATE judge
+SET can_attend_in_person = $1,
+    spot_accepted_at = CASE WHEN $1 AND is_active THEN $2::pg_catalog.timestamptz END
+WHERE user_id = $3 AND hackathon_id = $4
 RETURNING id
 `
 
 type JudgeSetOwnAttendanceParams struct {
+	CanAttendInPerson *bool
+	Now               time.Time
 	UserID            string
 	HackathonID       string
-	CanAttendInPerson *bool
 }
 
+// A yes from an approved judge accepts the spot. From one still waiting it is only
+// their attendance.
 func (q *Queries) JudgeSetOwnAttendance(ctx context.Context, arg JudgeSetOwnAttendanceParams) (string, error) {
-	row := q.db.QueryRow(ctx, judgeSetOwnAttendance, arg.UserID, arg.HackathonID, arg.CanAttendInPerson)
+	row := q.db.QueryRow(ctx, judgeSetOwnAttendance,
+		arg.CanAttendInPerson,
+		arg.Now,
+		arg.UserID,
+		arg.HackathonID,
+	)
 	var id string
 	err := row.Scan(&id)
 	return id, err
 }
 
 const judgesOfUser = `-- name: JudgesOfUser :many
-SELECT id, hackathon_id, is_active, created_at, can_attend_in_person
+SELECT id, hackathon_id, is_active, created_at, can_attend_in_person, spot_accepted_at
 FROM judge
 WHERE user_id = $1
 ORDER BY created_at, id
@@ -821,6 +845,7 @@ type JudgesOfUserRow struct {
 	IsActive          bool
 	CreatedAt         time.Time
 	CanAttendInPerson *bool
+	SpotAcceptedAt    *time.Time
 }
 
 func (q *Queries) JudgesOfUser(ctx context.Context, userID string) ([]JudgesOfUserRow, error) {
@@ -838,6 +863,7 @@ func (q *Queries) JudgesOfUser(ctx context.Context, userID string) ([]JudgesOfUs
 			&i.IsActive,
 			&i.CreatedAt,
 			&i.CanAttendInPerson,
+			&i.SpotAcceptedAt,
 		); err != nil {
 			return nil, err
 		}

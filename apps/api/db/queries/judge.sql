@@ -3,7 +3,7 @@
 SELECT id, name FROM judge WHERE user_id = $1 AND hackathon_id = $2 AND is_active;
 
 -- name: JudgesOfUser :many
-SELECT id, hackathon_id, is_active, created_at, can_attend_in_person
+SELECT id, hackathon_id, is_active, created_at, can_attend_in_person, spot_accepted_at
 FROM judge
 WHERE user_id = $1
 ORDER BY created_at, id;
@@ -44,7 +44,8 @@ SET name = @name, email = @email,
     github_url = COALESCE(sqlc.narg(github_url), github_url),
     previous_experience = @previous_experience, dietary_restrictions = @dietary_restrictions,
     shirt_size = COALESCE(sqlc.narg(shirt_size), shirt_size),
-    can_attend_in_person = @can_attend_in_person, why_judge = @why_judge
+    can_attend_in_person = @can_attend_in_person, why_judge = @why_judge,
+    spot_accepted_at = CASE WHEN @can_attend_in_person THEN spot_accepted_at END
 WHERE id = @id;
 
 -- name: JudgeAssignmentOf :one
@@ -64,14 +65,20 @@ SELECT id FROM judge WHERE user_id = $1 AND hackathon_id = $2;
 UPDATE judge
 SET name = @name, email = @email, phone = @phone, company = @company, title = @title, specialty = @specialty,
     linkedin_url = @linkedin_url, github_url = @github_url, previous_experience = @previous_experience,
-    dietary_restrictions = @dietary_restrictions, can_attend_in_person = @can_attend_in_person, why_judge = @why_judge
+    dietary_restrictions = @dietary_restrictions, can_attend_in_person = @can_attend_in_person, why_judge = @why_judge,
+    spot_accepted_at = CASE WHEN @can_attend_in_person THEN spot_accepted_at END
 WHERE id = @id;
 
 -- name: JudgeAssignmentSetTrack :exec
 UPDATE judge_assignment SET track = $3 WHERE judge_id = $1 AND hackathon_id = $2;
 
 -- name: JudgeSetOwnAttendance :one
-UPDATE judge SET can_attend_in_person = $3 WHERE user_id = $1 AND hackathon_id = $2
+-- A yes from an approved judge accepts the spot. From one still waiting it is only
+-- their attendance.
+UPDATE judge
+SET can_attend_in_person = sqlc.narg(can_attend_in_person),
+    spot_accepted_at = CASE WHEN sqlc.narg(can_attend_in_person) AND is_active THEN sqlc.arg(now)::pg_catalog.timestamptz END
+WHERE user_id = @user_id AND hackathon_id = @hackathon_id
 RETURNING id;
 
 -- name: JudgeRoster :many
@@ -79,6 +86,7 @@ RETURNING id;
 SELECT j.id, j.user_id, j.hackathon_id, j.name, j.email, j.phone, j.company, j.title, j.specialty,
        j.linkedin_url, j.github_url, j.previous_experience, j.dietary_restrictions, j.shirt_size,
        j.can_attend_in_person, j.why_judge, j.is_active, j.checked_in_at, j.checked_in_by_id,
+       j.spot_accepted_at,
        j.created_at, j.updated_at,
        u.name AS user_name, u.email AS user_email, u.image AS user_image
 FROM judge j
@@ -111,12 +119,14 @@ RETURNING *;
 SELECT is_active, checked_in_at, checked_in_by_id FROM judge WHERE id = $1;
 
 -- name: JudgeSetActive :one
--- Taking approval away takes the check-in with it: a judge approved again later has
--- to be seen at the desk again, and the stamp would otherwise wait to be inherited.
+-- Taking approval away takes the check-in and the accepted spot with it: a judge
+-- approved again later has to be seen at the desk and accept again, and the stamps
+-- would otherwise wait to be inherited.
 UPDATE judge
 SET is_active = @active,
     checked_in_at = CASE WHEN @active THEN checked_in_at ELSE NULL END,
-    checked_in_by_id = CASE WHEN @active THEN checked_in_by_id ELSE NULL END
+    checked_in_by_id = CASE WHEN @active THEN checked_in_by_id ELSE NULL END,
+    spot_accepted_at = CASE WHEN @active THEN spot_accepted_at ELSE NULL END
 WHERE id = @id
 RETURNING user_id, hackathon_id, email;
 
@@ -126,7 +136,11 @@ RETURNING user_id, hackathon_id, email;
 UPDATE judge_assignment SET status = @status WHERE judge_id = @judge_id AND hackathon_id = @hackathon_id;
 
 -- name: JudgeSetCanAttend :one
-UPDATE judge SET can_attend_in_person = $2 WHERE id = $1 RETURNING id;
+UPDATE judge
+SET can_attend_in_person = sqlc.narg(can_attend_in_person),
+    spot_accepted_at = CASE WHEN sqlc.narg(can_attend_in_person) THEN spot_accepted_at END
+WHERE id = @id
+RETURNING id;
 
 -- name: JudgeHasVotes :one
 SELECT EXISTS (SELECT 1 FROM judge_vote WHERE judge_id = $1);

@@ -161,6 +161,7 @@ func (s *Service) MyApplications(ctx context.Context, _ *connect.Request[queryv1
 		// own status column, decides this.
 		items = append(items, &queryv1.JudgeServiceApplicationStatus{
 			HackathonId: a.HackathonID, Track: a.Track, AppliedAt: rpc.TS(a.AssignedAt), Approved: j.IsActive, CanAttendInPerson: j.CanAttendInPerson,
+			SpotAcceptedAt: rpc.TSPtr(j.SpotAcceptedAt),
 		})
 	}
 	// An organizer who adds a judge directly writes the judges row and no
@@ -170,6 +171,7 @@ func (s *Service) MyApplications(ctx context.Context, _ *connect.Request[queryv1
 		if !applied[j.ID] {
 			items = append(items, &queryv1.JudgeServiceApplicationStatus{
 				HackathonId: j.HackathonID, AppliedAt: rpc.TS(j.CreatedAt), Approved: j.IsActive, CanAttendInPerson: j.CanAttendInPerson,
+				SpotAcceptedAt: rpc.TSPtr(j.SpotAcceptedAt),
 			})
 		}
 	}
@@ -405,7 +407,8 @@ func (s *Service) UpdateMyApplication(ctx context.Context, req *connect.Request[
 	return connect.NewResponse(&queryv1.JudgeServiceUpdateMyApplicationResponse{Success: true}), nil
 }
 
-// SetMyAttendance is just the in-person answer, for the judge who applied before it was asked.
+// SetMyAttendance is just the in-person answer. From an approved judge it is also
+// how they accept their spot.
 func (s *Service) SetMyAttendance(ctx context.Context, req *connect.Request[queryv1.JudgeServiceSetMyAttendanceRequest]) (*connect.Response[queryv1.JudgeServiceSetMyAttendanceResponse], error) {
 	if err := rpc.RequireNotBanned(ctx); err != nil {
 		return nil, err
@@ -414,7 +417,7 @@ func (s *Service) SetMyAttendance(ctx context.Context, req *connect.Request[quer
 	if _, err := openEdition(ctx, q, req.Msg.HackathonId); err != nil {
 		return nil, err
 	}
-	_, err := q.JudgeSetOwnAttendance(ctx, dbq.JudgeSetOwnAttendanceParams{UserID: rpc.CallerFrom(ctx).ID, HackathonID: req.Msg.HackathonId, CanAttendInPerson: req.Msg.CanAttendInPerson})
+	_, err := q.JudgeSetOwnAttendance(ctx, dbq.JudgeSetOwnAttendanceParams{UserID: rpc.CallerFrom(ctx).ID, HackathonID: req.Msg.HackathonId, CanAttendInPerson: req.Msg.CanAttendInPerson, Now: rpc.Now()})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, notApplied()
 	}
@@ -443,7 +446,7 @@ func (s *Service) List(ctx context.Context, req *connect.Request[queryv1.JudgeSe
 			Id: r.ID, UserId: r.UserID, HackathonId: r.HackathonID, Name: r.Name, Email: r.Email, Phone: r.Phone, Company: r.Company,
 			Title: r.Title, Specialty: r.Specialty, LinkedinUrl: r.LinkedinUrl, GithubUrl: r.GithubUrl, PreviousExperience: r.PreviousExperience,
 			DietaryRestrictions: r.DietaryRestrictions, ShirtSize: r.ShirtSize, CanAttendInPerson: r.CanAttendInPerson, WhyJudge: r.WhyJudge,
-			IsActive: r.IsActive, CheckedInAt: rpc.TSPtr(r.CheckedInAt), CheckedInById: r.CheckedInByID, CreatedAt: rpc.TS(r.CreatedAt), UpdatedAt: rpc.TS(r.UpdatedAt),
+			IsActive: r.IsActive, SpotAcceptedAt: rpc.TSPtr(r.SpotAcceptedAt), CheckedInAt: rpc.TSPtr(r.CheckedInAt), CheckedInById: r.CheckedInByID, CreatedAt: rpc.TS(r.CreatedAt), UpdatedAt: rpc.TS(r.UpdatedAt),
 			User: &queryv1.JudgeServiceUser{Id: r.UserID, Name: r.UserName, Email: r.UserEmail, Image: r.UserImage},
 		}
 		ids[i], byID[r.ID] = r.ID, items[i]
