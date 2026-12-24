@@ -118,11 +118,12 @@ type HackathonParams struct {
 func JudgeApproved(p HackathonParams) Email {
 	return Email{
 		To:      p.To,
-		Subject: "You're confirmed as a judge for " + p.HackathonName,
-		Heading: "You're confirmed as a judge",
+		Subject: "Accept your spot as a judge for " + p.HackathonName,
+		Heading: "Accept your spot as a judge",
 		Paragraphs: []string{
 			"Your application to judge " + p.HackathonName + " has been approved.",
-			"Judging takes place on Sunday only. You're welcome to join us earlier in the weekend, but nothing is scheduled for judges before Sunday.",
+			"Judging is in person at Georgia Tech in Atlanta, on Sunday only. You're welcome to join us earlier in the weekend, but nothing is scheduled for judges before Sunday.",
+			"We can't pay for travel or lodging. Open the judge portal to accept your spot or tell us you can't make it.",
 			"Joining the Hacklytics Discord is required for judges. Schedules and room changes are posted there. Use the Join the Hacklytics Discord step in the judge portal.",
 			"Club judges: sign in on your phone before you scan the code at your room or table, so your scores count under your account.",
 			"On the day, scan the QR code at your judging room or table to take your seat, then score each project as it presents.",
@@ -143,7 +144,8 @@ func JudgeAdded(p HackathonParams) Email {
 		Heading: "You've been added as a judge",
 		Paragraphs: []string{
 			"An organizer added you as a judge for " + p.HackathonName + ". There is nothing to apply for or wait on.",
-			"Judging takes place on Sunday only. You're welcome to join us earlier in the weekend, but nothing is scheduled for judges before Sunday.",
+			"Judging is in person at Georgia Tech in Atlanta, on Sunday only. You're welcome to join us earlier in the weekend, but nothing is scheduled for judges before Sunday.",
+			"We can't pay for travel or lodging. Open the judge portal to accept your spot or tell us you can't make it.",
 			"Joining the Hacklytics Discord is required for judges. Schedules and room changes are posted there. Use the Join the Hacklytics Discord step in the judge portal.",
 			"Sign in on your phone before you scan the code at your room or table, so your scores count under your account.",
 			"On the day, scan the QR code at your judging room or table to take your seat, then score each project as it presents.",
