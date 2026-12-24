@@ -125,6 +125,26 @@ JOIN "user" u ON u.id = hp.user_id
 WHERE hp.hackathon_id = $1 AND hp.registration_status = ANY(sqlc.arg('statuses')::text[])
 ORDER BY hp.user_id;
 
+-- name: ContentNotAppliedAccounts :many
+-- Members, lapsed ones too, the interest list and any account an organiser typed,
+-- less everyone who applied, whatever came of it. A ban covers every hackathon
+-- and is keyed by trimmed, lowercased address.
+SELECT u.id AS user_id, u.name, u.email
+FROM "user" u
+WHERE (EXISTS (SELECT 1 FROM member m WHERE m.user_id = u.id)
+    OR EXISTS (SELECT 1 FROM hackathon_interest hi WHERE hi.user_id = u.id AND hi.hackathon_id = sqlc.arg('hackathon_id'))
+    OR lower(trim(u.email)) = ANY(sqlc.arg('extra_emails')::text[]))
+  AND NOT EXISTS (SELECT 1 FROM hackathon_participant hp WHERE hp.user_id = u.id AND hp.hackathon_id = sqlc.arg('hackathon_id'))
+  AND NOT EXISTS (SELECT 1 FROM hackathon_ban b WHERE b.email = lower(trim(u.email)))
+ORDER BY u.id;
+
+-- name: ContentAddressesSpokenFor :many
+-- Which typed addresses are not to be mailed as strangers: an account has them, so
+-- ContentNotAppliedAccounts has decided, or they are banned.
+SELECT lower(trim(u.email))::text AS email FROM "user" u WHERE lower(trim(u.email)) = ANY(sqlc.arg('emails')::text[])
+UNION
+SELECT b.email FROM hackathon_ban b WHERE b.email = ANY(sqlc.arg('emails')::text[]);
+
 -- name: ContentListAnnouncements :many
 -- sent counts rows emailed: an in-app post is born with sent_at stamped, and
 -- only a send sets claimed_at. pending is counted directly, because
@@ -151,9 +171,11 @@ RETURNING id;
 -- An in-app post has no send step, so its rows are born delivered: left without
 -- sent_at, they would read as an unfinished send that "Resume sending" mails to
 -- everybody. claimed_at stays NULL, which is how a send is told from a post.
+-- An empty user id is an address with no account.
 INSERT INTO hackathon_announcement_recipient (announcement_id, user_id, email, sent_at)
-SELECT sqlc.arg('announcement_id')::uuid, unnest(sqlc.arg('user_ids')::text[]), unnest(sqlc.arg('emails')::text[]),
-  CASE WHEN sqlc.arg('in_app')::bool THEN sqlc.arg('now')::pg_catalog.timestamptz END;
+SELECT sqlc.arg('announcement_id')::uuid, NULLIF(r.user_id, ''), r.email,
+  CASE WHEN sqlc.arg('in_app')::bool THEN sqlc.arg('now')::pg_catalog.timestamptz END
+FROM (SELECT unnest(sqlc.arg('user_ids')::text[]) AS user_id, unnest(sqlc.arg('emails')::text[]) AS email) r;
 
 -- name: ContentUserEmail :one
 SELECT email FROM "user" WHERE id = $1;
@@ -164,7 +186,7 @@ SELECT email FROM "user" WHERE id = $1;
 -- audiences are not for hackers.
 SELECT a.id, a.subject, a.heading, a.body, a.cta_label, a.cta_url, a.created_at, r.sent_at AS delivered_at
 FROM hackathon_announcement a
-JOIN hackathon_announcement_recipient r ON r.announcement_id = a.id AND r.user_id = $2
+JOIN hackathon_announcement_recipient r ON r.announcement_id = a.id AND r.user_id = sqlc.arg('user_id')::text
 WHERE a.hackathon_id = $1 AND a.audience NOT IN ('judges', 'judges_in_person_unanswered')
 ORDER BY a.created_at DESC
 LIMIT 3;

@@ -1888,7 +1888,8 @@ func (x *HackathonContentServiceAudienceCountsRequest) GetHackathonId() string {
 type HackathonContentServiceAudienceCountsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// By audience name: interested, registered, approved, checked_in,
-	// not_accepted, waitlisted, rejected, judges, judges_in_person_unanswered.
+	// not_accepted, waitlisted, rejected, judges, judges_in_person_unanswered,
+	// not_applied.
 	Counts        map[string]int32 `protobuf:"bytes,1,rep,name=counts,proto3" json:"counts,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1931,6 +1932,163 @@ func (x *HackathonContentServiceAudienceCountsResponse) GetCounts() map[string]i
 	return nil
 }
 
+type HackathonContentServiceListNotAppliedRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	HackathonId    string                 `protobuf:"bytes,1,opt,name=hackathon_id,json=hackathonId,proto3" json:"hackathon_id,omitempty"`
+	ExtraEmails    []string               `protobuf:"bytes,2,rep,name=extra_emails,json=extraEmails,proto3" json:"extra_emails,omitempty"`
+	LeaveOutEmails []string               `protobuf:"bytes,3,rep,name=leave_out_emails,json=leaveOutEmails,proto3" json:"leave_out_emails,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *HackathonContentServiceListNotAppliedRequest) Reset() {
+	*x = HackathonContentServiceListNotAppliedRequest{}
+	mi := &file_query_v1_hackathon_content_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HackathonContentServiceListNotAppliedRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HackathonContentServiceListNotAppliedRequest) ProtoMessage() {}
+
+func (x *HackathonContentServiceListNotAppliedRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_query_v1_hackathon_content_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HackathonContentServiceListNotAppliedRequest.ProtoReflect.Descriptor instead.
+func (*HackathonContentServiceListNotAppliedRequest) Descriptor() ([]byte, []int) {
+	return file_query_v1_hackathon_content_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *HackathonContentServiceListNotAppliedRequest) GetHackathonId() string {
+	if x != nil {
+		return x.HackathonId
+	}
+	return ""
+}
+
+func (x *HackathonContentServiceListNotAppliedRequest) GetExtraEmails() []string {
+	if x != nil {
+		return x.ExtraEmails
+	}
+	return nil
+}
+
+func (x *HackathonContentServiceListNotAppliedRequest) GetLeaveOutEmails() []string {
+	if x != nil {
+		return x.LeaveOutEmails
+	}
+	return nil
+}
+
+type HackathonContentServiceNotAppliedPerson struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Absent without an account, or when the account has no name.
+	Name          *string `protobuf:"bytes,1,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	Email         string  `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HackathonContentServiceNotAppliedPerson) Reset() {
+	*x = HackathonContentServiceNotAppliedPerson{}
+	mi := &file_query_v1_hackathon_content_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HackathonContentServiceNotAppliedPerson) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HackathonContentServiceNotAppliedPerson) ProtoMessage() {}
+
+func (x *HackathonContentServiceNotAppliedPerson) ProtoReflect() protoreflect.Message {
+	mi := &file_query_v1_hackathon_content_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HackathonContentServiceNotAppliedPerson.ProtoReflect.Descriptor instead.
+func (*HackathonContentServiceNotAppliedPerson) Descriptor() ([]byte, []int) {
+	return file_query_v1_hackathon_content_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *HackathonContentServiceNotAppliedPerson) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *HackathonContentServiceNotAppliedPerson) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+type HackathonContentServiceListNotAppliedResponse struct {
+	state         protoimpl.MessageState                     `protogen:"open.v1"`
+	Items         []*HackathonContentServiceNotAppliedPerson `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HackathonContentServiceListNotAppliedResponse) Reset() {
+	*x = HackathonContentServiceListNotAppliedResponse{}
+	mi := &file_query_v1_hackathon_content_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HackathonContentServiceListNotAppliedResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HackathonContentServiceListNotAppliedResponse) ProtoMessage() {}
+
+func (x *HackathonContentServiceListNotAppliedResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_query_v1_hackathon_content_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HackathonContentServiceListNotAppliedResponse.ProtoReflect.Descriptor instead.
+func (*HackathonContentServiceListNotAppliedResponse) Descriptor() ([]byte, []int) {
+	return file_query_v1_hackathon_content_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *HackathonContentServiceListNotAppliedResponse) GetItems() []*HackathonContentServiceNotAppliedPerson {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
 type HackathonContentServiceListAnnouncementsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	HackathonId   string                 `protobuf:"bytes,1,opt,name=hackathon_id,json=hackathonId,proto3" json:"hackathon_id,omitempty"`
@@ -1940,7 +2098,7 @@ type HackathonContentServiceListAnnouncementsRequest struct {
 
 func (x *HackathonContentServiceListAnnouncementsRequest) Reset() {
 	*x = HackathonContentServiceListAnnouncementsRequest{}
-	mi := &file_query_v1_hackathon_content_proto_msgTypes[20]
+	mi := &file_query_v1_hackathon_content_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1952,7 +2110,7 @@ func (x *HackathonContentServiceListAnnouncementsRequest) String() string {
 func (*HackathonContentServiceListAnnouncementsRequest) ProtoMessage() {}
 
 func (x *HackathonContentServiceListAnnouncementsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_hackathon_content_proto_msgTypes[20]
+	mi := &file_query_v1_hackathon_content_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1965,7 +2123,7 @@ func (x *HackathonContentServiceListAnnouncementsRequest) ProtoReflect() protore
 
 // Deprecated: Use HackathonContentServiceListAnnouncementsRequest.ProtoReflect.Descriptor instead.
 func (*HackathonContentServiceListAnnouncementsRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_hackathon_content_proto_rawDescGZIP(), []int{20}
+	return file_query_v1_hackathon_content_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *HackathonContentServiceListAnnouncementsRequest) GetHackathonId() string {
@@ -1994,7 +2152,7 @@ type HackathonContentServiceAnnouncementProgress struct {
 
 func (x *HackathonContentServiceAnnouncementProgress) Reset() {
 	*x = HackathonContentServiceAnnouncementProgress{}
-	mi := &file_query_v1_hackathon_content_proto_msgTypes[21]
+	mi := &file_query_v1_hackathon_content_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2006,7 +2164,7 @@ func (x *HackathonContentServiceAnnouncementProgress) String() string {
 func (*HackathonContentServiceAnnouncementProgress) ProtoMessage() {}
 
 func (x *HackathonContentServiceAnnouncementProgress) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_hackathon_content_proto_msgTypes[21]
+	mi := &file_query_v1_hackathon_content_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2019,7 +2177,7 @@ func (x *HackathonContentServiceAnnouncementProgress) ProtoReflect() protoreflec
 
 // Deprecated: Use HackathonContentServiceAnnouncementProgress.ProtoReflect.Descriptor instead.
 func (*HackathonContentServiceAnnouncementProgress) Descriptor() ([]byte, []int) {
-	return file_query_v1_hackathon_content_proto_rawDescGZIP(), []int{21}
+	return file_query_v1_hackathon_content_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *HackathonContentServiceAnnouncementProgress) GetId() string {
@@ -2094,7 +2252,7 @@ type HackathonContentServiceListAnnouncementsResponse struct {
 
 func (x *HackathonContentServiceListAnnouncementsResponse) Reset() {
 	*x = HackathonContentServiceListAnnouncementsResponse{}
-	mi := &file_query_v1_hackathon_content_proto_msgTypes[22]
+	mi := &file_query_v1_hackathon_content_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2106,7 +2264,7 @@ func (x *HackathonContentServiceListAnnouncementsResponse) String() string {
 func (*HackathonContentServiceListAnnouncementsResponse) ProtoMessage() {}
 
 func (x *HackathonContentServiceListAnnouncementsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_hackathon_content_proto_msgTypes[22]
+	mi := &file_query_v1_hackathon_content_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2119,7 +2277,7 @@ func (x *HackathonContentServiceListAnnouncementsResponse) ProtoReflect() protor
 
 // Deprecated: Use HackathonContentServiceListAnnouncementsResponse.ProtoReflect.Descriptor instead.
 func (*HackathonContentServiceListAnnouncementsResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_hackathon_content_proto_rawDescGZIP(), []int{22}
+	return file_query_v1_hackathon_content_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *HackathonContentServiceListAnnouncementsResponse) GetItems() []*HackathonContentServiceAnnouncementProgress {
@@ -2142,14 +2300,18 @@ type HackathonContentServiceCreateAnnouncementRequest struct {
 	CtaLabel    *string                `protobuf:"bytes,6,opt,name=cta_label,json=ctaLabel,proto3,oneof" json:"cta_label,omitempty"`
 	CtaUrl      *string                `protobuf:"bytes,7,opt,name=cta_url,json=ctaUrl,proto3,oneof" json:"cta_url,omitempty"`
 	// Published to the recipients' event pages and not emailed.
-	InAppOnly     *bool `protobuf:"varint,8,opt,name=in_app_only,json=inAppOnly,proto3,oneof" json:"in_app_only,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	InAppOnly *bool `protobuf:"varint,8,opt,name=in_app_only,json=inAppOnly,proto3,oneof" json:"in_app_only,omitempty"`
+	// For not_applied only: addresses to mail as well, with or without an account,
+	// and addresses to leave out. Any other audience refuses them.
+	ExtraEmails    []string `protobuf:"bytes,9,rep,name=extra_emails,json=extraEmails,proto3" json:"extra_emails,omitempty"`
+	LeaveOutEmails []string `protobuf:"bytes,10,rep,name=leave_out_emails,json=leaveOutEmails,proto3" json:"leave_out_emails,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *HackathonContentServiceCreateAnnouncementRequest) Reset() {
 	*x = HackathonContentServiceCreateAnnouncementRequest{}
-	mi := &file_query_v1_hackathon_content_proto_msgTypes[23]
+	mi := &file_query_v1_hackathon_content_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2161,7 +2323,7 @@ func (x *HackathonContentServiceCreateAnnouncementRequest) String() string {
 func (*HackathonContentServiceCreateAnnouncementRequest) ProtoMessage() {}
 
 func (x *HackathonContentServiceCreateAnnouncementRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_hackathon_content_proto_msgTypes[23]
+	mi := &file_query_v1_hackathon_content_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2174,7 +2336,7 @@ func (x *HackathonContentServiceCreateAnnouncementRequest) ProtoReflect() protor
 
 // Deprecated: Use HackathonContentServiceCreateAnnouncementRequest.ProtoReflect.Descriptor instead.
 func (*HackathonContentServiceCreateAnnouncementRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_hackathon_content_proto_rawDescGZIP(), []int{23}
+	return file_query_v1_hackathon_content_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *HackathonContentServiceCreateAnnouncementRequest) GetHackathonId() string {
@@ -2233,6 +2395,20 @@ func (x *HackathonContentServiceCreateAnnouncementRequest) GetInAppOnly() bool {
 	return false
 }
 
+func (x *HackathonContentServiceCreateAnnouncementRequest) GetExtraEmails() []string {
+	if x != nil {
+		return x.ExtraEmails
+	}
+	return nil
+}
+
+func (x *HackathonContentServiceCreateAnnouncementRequest) GetLeaveOutEmails() []string {
+	if x != nil {
+		return x.LeaveOutEmails
+	}
+	return nil
+}
+
 type HackathonContentServiceCreateAnnouncementResponse struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	AnnouncementId  string                 `protobuf:"bytes,1,opt,name=announcement_id,json=announcementId,proto3" json:"announcement_id,omitempty"`
@@ -2244,7 +2420,7 @@ type HackathonContentServiceCreateAnnouncementResponse struct {
 
 func (x *HackathonContentServiceCreateAnnouncementResponse) Reset() {
 	*x = HackathonContentServiceCreateAnnouncementResponse{}
-	mi := &file_query_v1_hackathon_content_proto_msgTypes[24]
+	mi := &file_query_v1_hackathon_content_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2256,7 +2432,7 @@ func (x *HackathonContentServiceCreateAnnouncementResponse) String() string {
 func (*HackathonContentServiceCreateAnnouncementResponse) ProtoMessage() {}
 
 func (x *HackathonContentServiceCreateAnnouncementResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_hackathon_content_proto_msgTypes[24]
+	mi := &file_query_v1_hackathon_content_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2269,7 +2445,7 @@ func (x *HackathonContentServiceCreateAnnouncementResponse) ProtoReflect() proto
 
 // Deprecated: Use HackathonContentServiceCreateAnnouncementResponse.ProtoReflect.Descriptor instead.
 func (*HackathonContentServiceCreateAnnouncementResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_hackathon_content_proto_rawDescGZIP(), []int{24}
+	return file_query_v1_hackathon_content_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *HackathonContentServiceCreateAnnouncementResponse) GetAnnouncementId() string {
@@ -2310,7 +2486,7 @@ type HackathonContentServiceSendTestToMeRequest struct {
 
 func (x *HackathonContentServiceSendTestToMeRequest) Reset() {
 	*x = HackathonContentServiceSendTestToMeRequest{}
-	mi := &file_query_v1_hackathon_content_proto_msgTypes[25]
+	mi := &file_query_v1_hackathon_content_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2322,7 +2498,7 @@ func (x *HackathonContentServiceSendTestToMeRequest) String() string {
 func (*HackathonContentServiceSendTestToMeRequest) ProtoMessage() {}
 
 func (x *HackathonContentServiceSendTestToMeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_hackathon_content_proto_msgTypes[25]
+	mi := &file_query_v1_hackathon_content_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2335,7 +2511,7 @@ func (x *HackathonContentServiceSendTestToMeRequest) ProtoReflect() protoreflect
 
 // Deprecated: Use HackathonContentServiceSendTestToMeRequest.ProtoReflect.Descriptor instead.
 func (*HackathonContentServiceSendTestToMeRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_hackathon_content_proto_rawDescGZIP(), []int{25}
+	return file_query_v1_hackathon_content_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *HackathonContentServiceSendTestToMeRequest) GetSubject() string {
@@ -2391,7 +2567,7 @@ type HackathonContentServiceSendTestToMeResponse struct {
 
 func (x *HackathonContentServiceSendTestToMeResponse) Reset() {
 	*x = HackathonContentServiceSendTestToMeResponse{}
-	mi := &file_query_v1_hackathon_content_proto_msgTypes[26]
+	mi := &file_query_v1_hackathon_content_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2403,7 +2579,7 @@ func (x *HackathonContentServiceSendTestToMeResponse) String() string {
 func (*HackathonContentServiceSendTestToMeResponse) ProtoMessage() {}
 
 func (x *HackathonContentServiceSendTestToMeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_hackathon_content_proto_msgTypes[26]
+	mi := &file_query_v1_hackathon_content_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2416,7 +2592,7 @@ func (x *HackathonContentServiceSendTestToMeResponse) ProtoReflect() protoreflec
 
 // Deprecated: Use HackathonContentServiceSendTestToMeResponse.ProtoReflect.Descriptor instead.
 func (*HackathonContentServiceSendTestToMeResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_hackathon_content_proto_rawDescGZIP(), []int{26}
+	return file_query_v1_hackathon_content_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *HackathonContentServiceSendTestToMeResponse) GetLimited() bool {
@@ -2442,7 +2618,7 @@ type HackathonContentServiceListForMeRequest struct {
 
 func (x *HackathonContentServiceListForMeRequest) Reset() {
 	*x = HackathonContentServiceListForMeRequest{}
-	mi := &file_query_v1_hackathon_content_proto_msgTypes[27]
+	mi := &file_query_v1_hackathon_content_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2454,7 +2630,7 @@ func (x *HackathonContentServiceListForMeRequest) String() string {
 func (*HackathonContentServiceListForMeRequest) ProtoMessage() {}
 
 func (x *HackathonContentServiceListForMeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_hackathon_content_proto_msgTypes[27]
+	mi := &file_query_v1_hackathon_content_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2467,7 +2643,7 @@ func (x *HackathonContentServiceListForMeRequest) ProtoReflect() protoreflect.Me
 
 // Deprecated: Use HackathonContentServiceListForMeRequest.ProtoReflect.Descriptor instead.
 func (*HackathonContentServiceListForMeRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_hackathon_content_proto_rawDescGZIP(), []int{27}
+	return file_query_v1_hackathon_content_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *HackathonContentServiceListForMeRequest) GetHackathonId() string {
@@ -2492,7 +2668,7 @@ type HackathonContentServiceMyAnnouncement struct {
 
 func (x *HackathonContentServiceMyAnnouncement) Reset() {
 	*x = HackathonContentServiceMyAnnouncement{}
-	mi := &file_query_v1_hackathon_content_proto_msgTypes[28]
+	mi := &file_query_v1_hackathon_content_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2504,7 +2680,7 @@ func (x *HackathonContentServiceMyAnnouncement) String() string {
 func (*HackathonContentServiceMyAnnouncement) ProtoMessage() {}
 
 func (x *HackathonContentServiceMyAnnouncement) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_hackathon_content_proto_msgTypes[28]
+	mi := &file_query_v1_hackathon_content_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2517,7 +2693,7 @@ func (x *HackathonContentServiceMyAnnouncement) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use HackathonContentServiceMyAnnouncement.ProtoReflect.Descriptor instead.
 func (*HackathonContentServiceMyAnnouncement) Descriptor() ([]byte, []int) {
-	return file_query_v1_hackathon_content_proto_rawDescGZIP(), []int{28}
+	return file_query_v1_hackathon_content_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *HackathonContentServiceMyAnnouncement) GetId() string {
@@ -2572,7 +2748,7 @@ type HackathonContentServiceButton struct {
 
 func (x *HackathonContentServiceButton) Reset() {
 	*x = HackathonContentServiceButton{}
-	mi := &file_query_v1_hackathon_content_proto_msgTypes[29]
+	mi := &file_query_v1_hackathon_content_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2584,7 +2760,7 @@ func (x *HackathonContentServiceButton) String() string {
 func (*HackathonContentServiceButton) ProtoMessage() {}
 
 func (x *HackathonContentServiceButton) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_hackathon_content_proto_msgTypes[29]
+	mi := &file_query_v1_hackathon_content_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2597,7 +2773,7 @@ func (x *HackathonContentServiceButton) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HackathonContentServiceButton.ProtoReflect.Descriptor instead.
 func (*HackathonContentServiceButton) Descriptor() ([]byte, []int) {
-	return file_query_v1_hackathon_content_proto_rawDescGZIP(), []int{29}
+	return file_query_v1_hackathon_content_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *HackathonContentServiceButton) GetLabel() string {
@@ -2623,7 +2799,7 @@ type HackathonContentServiceListForMeResponse struct {
 
 func (x *HackathonContentServiceListForMeResponse) Reset() {
 	*x = HackathonContentServiceListForMeResponse{}
-	mi := &file_query_v1_hackathon_content_proto_msgTypes[30]
+	mi := &file_query_v1_hackathon_content_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2635,7 +2811,7 @@ func (x *HackathonContentServiceListForMeResponse) String() string {
 func (*HackathonContentServiceListForMeResponse) ProtoMessage() {}
 
 func (x *HackathonContentServiceListForMeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_hackathon_content_proto_msgTypes[30]
+	mi := &file_query_v1_hackathon_content_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2648,7 +2824,7 @@ func (x *HackathonContentServiceListForMeResponse) ProtoReflect() protoreflect.M
 
 // Deprecated: Use HackathonContentServiceListForMeResponse.ProtoReflect.Descriptor instead.
 func (*HackathonContentServiceListForMeResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_hackathon_content_proto_rawDescGZIP(), []int{30}
+	return file_query_v1_hackathon_content_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *HackathonContentServiceListForMeResponse) GetItems() []*HackathonContentServiceMyAnnouncement {
@@ -2667,7 +2843,7 @@ type HackathonContentServiceSendBatchRequest struct {
 
 func (x *HackathonContentServiceSendBatchRequest) Reset() {
 	*x = HackathonContentServiceSendBatchRequest{}
-	mi := &file_query_v1_hackathon_content_proto_msgTypes[31]
+	mi := &file_query_v1_hackathon_content_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2679,7 +2855,7 @@ func (x *HackathonContentServiceSendBatchRequest) String() string {
 func (*HackathonContentServiceSendBatchRequest) ProtoMessage() {}
 
 func (x *HackathonContentServiceSendBatchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_hackathon_content_proto_msgTypes[31]
+	mi := &file_query_v1_hackathon_content_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2692,7 +2868,7 @@ func (x *HackathonContentServiceSendBatchRequest) ProtoReflect() protoreflect.Me
 
 // Deprecated: Use HackathonContentServiceSendBatchRequest.ProtoReflect.Descriptor instead.
 func (*HackathonContentServiceSendBatchRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_hackathon_content_proto_rawDescGZIP(), []int{31}
+	return file_query_v1_hackathon_content_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *HackathonContentServiceSendBatchRequest) GetAnnouncementId() string {
@@ -2718,7 +2894,7 @@ type HackathonContentServiceSendBatchResponse struct {
 
 func (x *HackathonContentServiceSendBatchResponse) Reset() {
 	*x = HackathonContentServiceSendBatchResponse{}
-	mi := &file_query_v1_hackathon_content_proto_msgTypes[32]
+	mi := &file_query_v1_hackathon_content_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2730,7 +2906,7 @@ func (x *HackathonContentServiceSendBatchResponse) String() string {
 func (*HackathonContentServiceSendBatchResponse) ProtoMessage() {}
 
 func (x *HackathonContentServiceSendBatchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_hackathon_content_proto_msgTypes[32]
+	mi := &file_query_v1_hackathon_content_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2743,7 +2919,7 @@ func (x *HackathonContentServiceSendBatchResponse) ProtoReflect() protoreflect.M
 
 // Deprecated: Use HackathonContentServiceSendBatchResponse.ProtoReflect.Descriptor instead.
 func (*HackathonContentServiceSendBatchResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_hackathon_content_proto_rawDescGZIP(), []int{32}
+	return file_query_v1_hackathon_content_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *HackathonContentServiceSendBatchResponse) GetSent() int32 {
@@ -3101,7 +3277,17 @@ const file_query_v1_hackathon_content_proto_rawDesc = "" +
 	"\x06counts\x18\x01 \x03(\v2C.query.v1.HackathonContentServiceAudienceCountsResponse.CountsEntryR\x06counts\x1a9\n" +
 	"\vCountsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\"^\n" +
+	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\"\xd0\x01\n" +
+	",HackathonContentServiceListNotAppliedRequest\x12+\n" +
+	"\fhackathon_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\vhackathonId\x125\n" +
+	"\fextra_emails\x18\x02 \x03(\tB\x12\xbaH\x0f\x92\x01\f\x10\xd0\x0f\"\ar\x05\x18\xc0\x02`\x01R\vextraEmails\x12<\n" +
+	"\x10leave_out_emails\x18\x03 \x03(\tB\x12\xbaH\x0f\x92\x01\f\x10\xd0\x0f\"\ar\x05\x18\xc0\x02`\x01R\x0eleaveOutEmails\"a\n" +
+	"'HackathonContentServiceNotAppliedPerson\x12\x17\n" +
+	"\x04name\x18\x01 \x01(\tH\x00R\x04name\x88\x01\x01\x12\x14\n" +
+	"\x05email\x18\x02 \x01(\tR\x05emailB\a\n" +
+	"\x05_name\"x\n" +
+	"-HackathonContentServiceListNotAppliedResponse\x12G\n" +
+	"\x05items\x18\x01 \x03(\v21.query.v1.HackathonContentServiceNotAppliedPersonR\x05items\"^\n" +
 	"/HackathonContentServiceListAnnouncementsRequest\x12+\n" +
 	"\fhackathon_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\vhackathonId\"\xaa\x02\n" +
 	"+HackathonContentServiceAnnouncementProgress\x12\x0e\n" +
@@ -3116,20 +3302,23 @@ const file_query_v1_hackathon_content_proto_rawDesc = "" +
 	"\apending\x18\b \x01(\x05R\apending\x12\x1e\n" +
 	"\vin_app_only\x18\t \x01(\bR\tinAppOnly\"\x7f\n" +
 	"0HackathonContentServiceListAnnouncementsResponse\x12K\n" +
-	"\x05items\x18\x01 \x03(\v25.query.v1.HackathonContentServiceAnnouncementProgressR\x05items\"\xd1\x03\n" +
+	"\x05items\x18\x01 \x03(\v25.query.v1.HackathonContentServiceAnnouncementProgressR\x05items\"\xd6\x04\n" +
 	"0HackathonContentServiceCreateAnnouncementRequest\x12+\n" +
-	"\fhackathon_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\vhackathonId\x12\x98\x01\n" +
-	"\baudience\x18\x02 \x01(\tB|\xbaHyrwR\n" +
+	"\fhackathon_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\vhackathonId\x12\xa8\x01\n" +
+	"\baudience\x18\x02 \x01(\tB\x8b\x01\xbaH\x87\x01r\x84\x01R\n" +
 	"interestedR\n" +
 	"registeredR\bapprovedR\n" +
 	"checked_inR\fnot_acceptedR\n" +
-	"waitlistedR\brejectedR\x06judgesR\x1bjudges_in_person_unansweredR\baudience\x12\x18\n" +
+	"waitlistedR\brejectedR\x06judgesR\x1bjudges_in_person_unansweredR\vnot_appliedR\baudience\x12\x18\n" +
 	"\asubject\x18\x03 \x01(\tR\asubject\x12\x18\n" +
 	"\aheading\x18\x04 \x01(\tR\aheading\x12\x12\n" +
 	"\x04body\x18\x05 \x01(\tR\x04body\x12 \n" +
 	"\tcta_label\x18\x06 \x01(\tH\x00R\bctaLabel\x88\x01\x01\x12\x1c\n" +
 	"\acta_url\x18\a \x01(\tH\x01R\x06ctaUrl\x88\x01\x01\x12#\n" +
-	"\vin_app_only\x18\b \x01(\bH\x02R\tinAppOnly\x88\x01\x01B\f\n" +
+	"\vin_app_only\x18\b \x01(\bH\x02R\tinAppOnly\x88\x01\x01\x125\n" +
+	"\fextra_emails\x18\t \x03(\tB\x12\xbaH\x0f\x92\x01\f\x10\xd0\x0f\"\ar\x05\x18\xc0\x02`\x01R\vextraEmails\x12<\n" +
+	"\x10leave_out_emails\x18\n" +
+	" \x03(\tB\x12\xbaH\x0f\x92\x01\f\x10\xd0\x0f\"\ar\x05\x18\xc0\x02`\x01R\x0eleaveOutEmailsB\f\n" +
 	"\n" +
 	"_cta_labelB\n" +
 	"\n" +
@@ -3178,7 +3367,7 @@ const file_query_v1_hackathon_content_proto_rawDesc = "" +
 	"\x06failed\x18\x02 \x03(\tR\x06failed\x12\x18\n" +
 	"\alimited\x18\x03 \x01(\bR\alimited\x12\x1c\n" +
 	"\tremaining\x18\x04 \x01(\x05R\tremaining\x12\x12\n" +
-	"\x04done\x18\x05 \x01(\bR\x04done2\xab\r\n" +
+	"\x04done\x18\x05 \x01(\bR\x04done2\xb8\x0e\n" +
 	"\x17HackathonContentService\x12\x93\x01\n" +
 	"\x12AdminUpdateProject\x12:.query.v1.HackathonContentServiceAdminUpdateProjectRequest\x1a;.query.v1.HackathonContentServiceAdminUpdateProjectResponse\"\x04\x88\xb5\x18\x05\x12\x99\x01\n" +
 	"\x14AdminWithdrawProject\x12<.query.v1.HackathonContentServiceAdminWithdrawProjectRequest\x1a=.query.v1.HackathonContentServiceAdminWithdrawProjectResponse\"\x04\x88\xb5\x18\x05\x12~\n" +
@@ -3187,7 +3376,8 @@ const file_query_v1_hackathon_content_proto_rawDesc = "" +
 	"\bProjects\x120.query.v1.HackathonContentServiceProjectsRequest\x1a1.query.v1.HackathonContentServiceProjectsResponse\"\a\x88\xb5\x18\x01\x90\x02\x01\x12\x99\x01\n" +
 	"\x13MyParticipantRecord\x12;.query.v1.HackathonContentServiceMyParticipantRecordRequest\x1a<.query.v1.HackathonContentServiceMyParticipantRecordResponse\"\a\x88\xb5\x18\x02\x90\x02\x01\x12\x93\x01\n" +
 	"\x11GetPublicProjects\x129.query.v1.HackathonContentServiceGetPublicProjectsRequest\x1a:.query.v1.HackathonContentServiceGetPublicProjectsResponse\"\a\x88\xb5\x18\x01\x90\x02\x01\x12\x8a\x01\n" +
-	"\x0eAudienceCounts\x126.query.v1.HackathonContentServiceAudienceCountsRequest\x1a7.query.v1.HackathonContentServiceAudienceCountsResponse\"\a\x88\xb5\x18\x05\x90\x02\x01\x12\x93\x01\n" +
+	"\x0eAudienceCounts\x126.query.v1.HackathonContentServiceAudienceCountsRequest\x1a7.query.v1.HackathonContentServiceAudienceCountsResponse\"\a\x88\xb5\x18\x05\x90\x02\x01\x12\x8a\x01\n" +
+	"\x0eListNotApplied\x126.query.v1.HackathonContentServiceListNotAppliedRequest\x1a7.query.v1.HackathonContentServiceListNotAppliedResponse\"\a\x88\xb5\x18\x05\x90\x02\x01\x12\x93\x01\n" +
 	"\x11ListAnnouncements\x129.query.v1.HackathonContentServiceListAnnouncementsRequest\x1a:.query.v1.HackathonContentServiceListAnnouncementsResponse\"\a\x88\xb5\x18\x05\x90\x02\x01\x12\x93\x01\n" +
 	"\x12CreateAnnouncement\x12:.query.v1.HackathonContentServiceCreateAnnouncementRequest\x1a;.query.v1.HackathonContentServiceCreateAnnouncementResponse\"\x04\x88\xb5\x18\x05\x12\x81\x01\n" +
 	"\fSendTestToMe\x124.query.v1.HackathonContentServiceSendTestToMeRequest\x1a5.query.v1.HackathonContentServiceSendTestToMeResponse\"\x04\x88\xb5\x18\x05\x12{\n" +
@@ -3207,7 +3397,7 @@ func file_query_v1_hackathon_content_proto_rawDescGZIP() []byte {
 	return file_query_v1_hackathon_content_proto_rawDescData
 }
 
-var file_query_v1_hackathon_content_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
+var file_query_v1_hackathon_content_proto_msgTypes = make([]protoimpl.MessageInfo, 37)
 var file_query_v1_hackathon_content_proto_goTypes = []any{
 	(*HackathonContentServiceProject)(nil),                      // 0: query.v1.HackathonContentServiceProject
 	(*HackathonContentServiceProjectTeam)(nil),                  // 1: query.v1.HackathonContentServiceProjectTeam
@@ -3229,80 +3419,86 @@ var file_query_v1_hackathon_content_proto_goTypes = []any{
 	(*HackathonContentServiceGetPublicProjectsResponse)(nil),    // 17: query.v1.HackathonContentServiceGetPublicProjectsResponse
 	(*HackathonContentServiceAudienceCountsRequest)(nil),        // 18: query.v1.HackathonContentServiceAudienceCountsRequest
 	(*HackathonContentServiceAudienceCountsResponse)(nil),       // 19: query.v1.HackathonContentServiceAudienceCountsResponse
-	(*HackathonContentServiceListAnnouncementsRequest)(nil),     // 20: query.v1.HackathonContentServiceListAnnouncementsRequest
-	(*HackathonContentServiceAnnouncementProgress)(nil),         // 21: query.v1.HackathonContentServiceAnnouncementProgress
-	(*HackathonContentServiceListAnnouncementsResponse)(nil),    // 22: query.v1.HackathonContentServiceListAnnouncementsResponse
-	(*HackathonContentServiceCreateAnnouncementRequest)(nil),    // 23: query.v1.HackathonContentServiceCreateAnnouncementRequest
-	(*HackathonContentServiceCreateAnnouncementResponse)(nil),   // 24: query.v1.HackathonContentServiceCreateAnnouncementResponse
-	(*HackathonContentServiceSendTestToMeRequest)(nil),          // 25: query.v1.HackathonContentServiceSendTestToMeRequest
-	(*HackathonContentServiceSendTestToMeResponse)(nil),         // 26: query.v1.HackathonContentServiceSendTestToMeResponse
-	(*HackathonContentServiceListForMeRequest)(nil),             // 27: query.v1.HackathonContentServiceListForMeRequest
-	(*HackathonContentServiceMyAnnouncement)(nil),               // 28: query.v1.HackathonContentServiceMyAnnouncement
-	(*HackathonContentServiceButton)(nil),                       // 29: query.v1.HackathonContentServiceButton
-	(*HackathonContentServiceListForMeResponse)(nil),            // 30: query.v1.HackathonContentServiceListForMeResponse
-	(*HackathonContentServiceSendBatchRequest)(nil),             // 31: query.v1.HackathonContentServiceSendBatchRequest
-	(*HackathonContentServiceSendBatchResponse)(nil),            // 32: query.v1.HackathonContentServiceSendBatchResponse
-	nil,                           // 33: query.v1.HackathonContentServiceAudienceCountsResponse.CountsEntry
-	(*timestamppb.Timestamp)(nil), // 34: google.protobuf.Timestamp
+	(*HackathonContentServiceListNotAppliedRequest)(nil),        // 20: query.v1.HackathonContentServiceListNotAppliedRequest
+	(*HackathonContentServiceNotAppliedPerson)(nil),             // 21: query.v1.HackathonContentServiceNotAppliedPerson
+	(*HackathonContentServiceListNotAppliedResponse)(nil),       // 22: query.v1.HackathonContentServiceListNotAppliedResponse
+	(*HackathonContentServiceListAnnouncementsRequest)(nil),     // 23: query.v1.HackathonContentServiceListAnnouncementsRequest
+	(*HackathonContentServiceAnnouncementProgress)(nil),         // 24: query.v1.HackathonContentServiceAnnouncementProgress
+	(*HackathonContentServiceListAnnouncementsResponse)(nil),    // 25: query.v1.HackathonContentServiceListAnnouncementsResponse
+	(*HackathonContentServiceCreateAnnouncementRequest)(nil),    // 26: query.v1.HackathonContentServiceCreateAnnouncementRequest
+	(*HackathonContentServiceCreateAnnouncementResponse)(nil),   // 27: query.v1.HackathonContentServiceCreateAnnouncementResponse
+	(*HackathonContentServiceSendTestToMeRequest)(nil),          // 28: query.v1.HackathonContentServiceSendTestToMeRequest
+	(*HackathonContentServiceSendTestToMeResponse)(nil),         // 29: query.v1.HackathonContentServiceSendTestToMeResponse
+	(*HackathonContentServiceListForMeRequest)(nil),             // 30: query.v1.HackathonContentServiceListForMeRequest
+	(*HackathonContentServiceMyAnnouncement)(nil),               // 31: query.v1.HackathonContentServiceMyAnnouncement
+	(*HackathonContentServiceButton)(nil),                       // 32: query.v1.HackathonContentServiceButton
+	(*HackathonContentServiceListForMeResponse)(nil),            // 33: query.v1.HackathonContentServiceListForMeResponse
+	(*HackathonContentServiceSendBatchRequest)(nil),             // 34: query.v1.HackathonContentServiceSendBatchRequest
+	(*HackathonContentServiceSendBatchResponse)(nil),            // 35: query.v1.HackathonContentServiceSendBatchResponse
+	nil,                           // 36: query.v1.HackathonContentServiceAudienceCountsResponse.CountsEntry
+	(*timestamppb.Timestamp)(nil), // 37: google.protobuf.Timestamp
 }
 var file_query_v1_hackathon_content_proto_depIdxs = []int32{
-	34, // 0: query.v1.HackathonContentServiceProject.submitted_at:type_name -> google.protobuf.Timestamp
-	34, // 1: query.v1.HackathonContentServiceProject.withdrawn_by_admin_at:type_name -> google.protobuf.Timestamp
-	34, // 2: query.v1.HackathonContentServiceProject.created_at:type_name -> google.protobuf.Timestamp
-	34, // 3: query.v1.HackathonContentServiceProject.updated_at:type_name -> google.protobuf.Timestamp
+	37, // 0: query.v1.HackathonContentServiceProject.submitted_at:type_name -> google.protobuf.Timestamp
+	37, // 1: query.v1.HackathonContentServiceProject.withdrawn_by_admin_at:type_name -> google.protobuf.Timestamp
+	37, // 2: query.v1.HackathonContentServiceProject.created_at:type_name -> google.protobuf.Timestamp
+	37, // 3: query.v1.HackathonContentServiceProject.updated_at:type_name -> google.protobuf.Timestamp
 	1,  // 4: query.v1.HackathonContentServiceProject.team:type_name -> query.v1.HackathonContentServiceProjectTeam
-	34, // 5: query.v1.HackathonContentServiceProjectTeam.created_at:type_name -> google.protobuf.Timestamp
-	34, // 6: query.v1.HackathonContentServiceProjectTeam.updated_at:type_name -> google.protobuf.Timestamp
+	37, // 5: query.v1.HackathonContentServiceProjectTeam.created_at:type_name -> google.protobuf.Timestamp
+	37, // 6: query.v1.HackathonContentServiceProjectTeam.updated_at:type_name -> google.protobuf.Timestamp
 	2,  // 7: query.v1.HackathonContentServiceProjectTeam.participants:type_name -> query.v1.HackathonContentServiceProjectMember
 	0,  // 8: query.v1.HackathonContentServiceAdminUpdateProjectResponse.project:type_name -> query.v1.HackathonContentServiceProject
 	8,  // 9: query.v1.HackathonContentServiceGetResultsResponse.items:type_name -> query.v1.HackathonContentServiceResult
 	0,  // 10: query.v1.HackathonContentServiceProjectsResponse.items:type_name -> query.v1.HackathonContentServiceProject
-	34, // 11: query.v1.HackathonContentServiceParticipant.checked_in_at:type_name -> google.protobuf.Timestamp
-	34, // 12: query.v1.HackathonContentServiceParticipant.attendance_confirmed_at:type_name -> google.protobuf.Timestamp
-	34, // 13: query.v1.HackathonContentServiceParticipant.acceptance_email_sent_at:type_name -> google.protobuf.Timestamp
-	34, // 14: query.v1.HackathonContentServiceParticipant.discord_linked_at:type_name -> google.protobuf.Timestamp
-	34, // 15: query.v1.HackathonContentServiceParticipant.registered_at:type_name -> google.protobuf.Timestamp
-	34, // 16: query.v1.HackathonContentServiceParticipant.updated_at:type_name -> google.protobuf.Timestamp
+	37, // 11: query.v1.HackathonContentServiceParticipant.checked_in_at:type_name -> google.protobuf.Timestamp
+	37, // 12: query.v1.HackathonContentServiceParticipant.attendance_confirmed_at:type_name -> google.protobuf.Timestamp
+	37, // 13: query.v1.HackathonContentServiceParticipant.acceptance_email_sent_at:type_name -> google.protobuf.Timestamp
+	37, // 14: query.v1.HackathonContentServiceParticipant.discord_linked_at:type_name -> google.protobuf.Timestamp
+	37, // 15: query.v1.HackathonContentServiceParticipant.registered_at:type_name -> google.protobuf.Timestamp
+	37, // 16: query.v1.HackathonContentServiceParticipant.updated_at:type_name -> google.protobuf.Timestamp
 	14, // 17: query.v1.HackathonContentServiceParticipant.team:type_name -> query.v1.HackathonContentServiceTeam
-	34, // 18: query.v1.HackathonContentServiceTeam.created_at:type_name -> google.protobuf.Timestamp
-	34, // 19: query.v1.HackathonContentServiceTeam.updated_at:type_name -> google.protobuf.Timestamp
+	37, // 18: query.v1.HackathonContentServiceTeam.created_at:type_name -> google.protobuf.Timestamp
+	37, // 19: query.v1.HackathonContentServiceTeam.updated_at:type_name -> google.protobuf.Timestamp
 	13, // 20: query.v1.HackathonContentServiceMyParticipantRecordResponse.value:type_name -> query.v1.HackathonContentServiceParticipant
 	0,  // 21: query.v1.HackathonContentServiceGetPublicProjectsResponse.items:type_name -> query.v1.HackathonContentServiceProject
-	33, // 22: query.v1.HackathonContentServiceAudienceCountsResponse.counts:type_name -> query.v1.HackathonContentServiceAudienceCountsResponse.CountsEntry
-	34, // 23: query.v1.HackathonContentServiceAnnouncementProgress.created_at:type_name -> google.protobuf.Timestamp
-	21, // 24: query.v1.HackathonContentServiceListAnnouncementsResponse.items:type_name -> query.v1.HackathonContentServiceAnnouncementProgress
-	29, // 25: query.v1.HackathonContentServiceMyAnnouncement.cta:type_name -> query.v1.HackathonContentServiceButton
-	34, // 26: query.v1.HackathonContentServiceMyAnnouncement.sent_at:type_name -> google.protobuf.Timestamp
-	28, // 27: query.v1.HackathonContentServiceListForMeResponse.items:type_name -> query.v1.HackathonContentServiceMyAnnouncement
-	3,  // 28: query.v1.HackathonContentService.AdminUpdateProject:input_type -> query.v1.HackathonContentServiceAdminUpdateProjectRequest
-	5,  // 29: query.v1.HackathonContentService.AdminWithdrawProject:input_type -> query.v1.HackathonContentServiceAdminWithdrawProjectRequest
-	7,  // 30: query.v1.HackathonContentService.GetResults:input_type -> query.v1.HackathonContentServiceGetResultsRequest
-	10, // 31: query.v1.HackathonContentService.Projects:input_type -> query.v1.HackathonContentServiceProjectsRequest
-	12, // 32: query.v1.HackathonContentService.MyParticipantRecord:input_type -> query.v1.HackathonContentServiceMyParticipantRecordRequest
-	16, // 33: query.v1.HackathonContentService.GetPublicProjects:input_type -> query.v1.HackathonContentServiceGetPublicProjectsRequest
-	18, // 34: query.v1.HackathonContentService.AudienceCounts:input_type -> query.v1.HackathonContentServiceAudienceCountsRequest
-	20, // 35: query.v1.HackathonContentService.ListAnnouncements:input_type -> query.v1.HackathonContentServiceListAnnouncementsRequest
-	23, // 36: query.v1.HackathonContentService.CreateAnnouncement:input_type -> query.v1.HackathonContentServiceCreateAnnouncementRequest
-	25, // 37: query.v1.HackathonContentService.SendTestToMe:input_type -> query.v1.HackathonContentServiceSendTestToMeRequest
-	27, // 38: query.v1.HackathonContentService.ListForMe:input_type -> query.v1.HackathonContentServiceListForMeRequest
-	31, // 39: query.v1.HackathonContentService.SendBatch:input_type -> query.v1.HackathonContentServiceSendBatchRequest
-	4,  // 40: query.v1.HackathonContentService.AdminUpdateProject:output_type -> query.v1.HackathonContentServiceAdminUpdateProjectResponse
-	6,  // 41: query.v1.HackathonContentService.AdminWithdrawProject:output_type -> query.v1.HackathonContentServiceAdminWithdrawProjectResponse
-	9,  // 42: query.v1.HackathonContentService.GetResults:output_type -> query.v1.HackathonContentServiceGetResultsResponse
-	11, // 43: query.v1.HackathonContentService.Projects:output_type -> query.v1.HackathonContentServiceProjectsResponse
-	15, // 44: query.v1.HackathonContentService.MyParticipantRecord:output_type -> query.v1.HackathonContentServiceMyParticipantRecordResponse
-	17, // 45: query.v1.HackathonContentService.GetPublicProjects:output_type -> query.v1.HackathonContentServiceGetPublicProjectsResponse
-	19, // 46: query.v1.HackathonContentService.AudienceCounts:output_type -> query.v1.HackathonContentServiceAudienceCountsResponse
-	22, // 47: query.v1.HackathonContentService.ListAnnouncements:output_type -> query.v1.HackathonContentServiceListAnnouncementsResponse
-	24, // 48: query.v1.HackathonContentService.CreateAnnouncement:output_type -> query.v1.HackathonContentServiceCreateAnnouncementResponse
-	26, // 49: query.v1.HackathonContentService.SendTestToMe:output_type -> query.v1.HackathonContentServiceSendTestToMeResponse
-	30, // 50: query.v1.HackathonContentService.ListForMe:output_type -> query.v1.HackathonContentServiceListForMeResponse
-	32, // 51: query.v1.HackathonContentService.SendBatch:output_type -> query.v1.HackathonContentServiceSendBatchResponse
-	40, // [40:52] is the sub-list for method output_type
-	28, // [28:40] is the sub-list for method input_type
-	28, // [28:28] is the sub-list for extension type_name
-	28, // [28:28] is the sub-list for extension extendee
-	0,  // [0:28] is the sub-list for field type_name
+	36, // 22: query.v1.HackathonContentServiceAudienceCountsResponse.counts:type_name -> query.v1.HackathonContentServiceAudienceCountsResponse.CountsEntry
+	21, // 23: query.v1.HackathonContentServiceListNotAppliedResponse.items:type_name -> query.v1.HackathonContentServiceNotAppliedPerson
+	37, // 24: query.v1.HackathonContentServiceAnnouncementProgress.created_at:type_name -> google.protobuf.Timestamp
+	24, // 25: query.v1.HackathonContentServiceListAnnouncementsResponse.items:type_name -> query.v1.HackathonContentServiceAnnouncementProgress
+	32, // 26: query.v1.HackathonContentServiceMyAnnouncement.cta:type_name -> query.v1.HackathonContentServiceButton
+	37, // 27: query.v1.HackathonContentServiceMyAnnouncement.sent_at:type_name -> google.protobuf.Timestamp
+	31, // 28: query.v1.HackathonContentServiceListForMeResponse.items:type_name -> query.v1.HackathonContentServiceMyAnnouncement
+	3,  // 29: query.v1.HackathonContentService.AdminUpdateProject:input_type -> query.v1.HackathonContentServiceAdminUpdateProjectRequest
+	5,  // 30: query.v1.HackathonContentService.AdminWithdrawProject:input_type -> query.v1.HackathonContentServiceAdminWithdrawProjectRequest
+	7,  // 31: query.v1.HackathonContentService.GetResults:input_type -> query.v1.HackathonContentServiceGetResultsRequest
+	10, // 32: query.v1.HackathonContentService.Projects:input_type -> query.v1.HackathonContentServiceProjectsRequest
+	12, // 33: query.v1.HackathonContentService.MyParticipantRecord:input_type -> query.v1.HackathonContentServiceMyParticipantRecordRequest
+	16, // 34: query.v1.HackathonContentService.GetPublicProjects:input_type -> query.v1.HackathonContentServiceGetPublicProjectsRequest
+	18, // 35: query.v1.HackathonContentService.AudienceCounts:input_type -> query.v1.HackathonContentServiceAudienceCountsRequest
+	20, // 36: query.v1.HackathonContentService.ListNotApplied:input_type -> query.v1.HackathonContentServiceListNotAppliedRequest
+	23, // 37: query.v1.HackathonContentService.ListAnnouncements:input_type -> query.v1.HackathonContentServiceListAnnouncementsRequest
+	26, // 38: query.v1.HackathonContentService.CreateAnnouncement:input_type -> query.v1.HackathonContentServiceCreateAnnouncementRequest
+	28, // 39: query.v1.HackathonContentService.SendTestToMe:input_type -> query.v1.HackathonContentServiceSendTestToMeRequest
+	30, // 40: query.v1.HackathonContentService.ListForMe:input_type -> query.v1.HackathonContentServiceListForMeRequest
+	34, // 41: query.v1.HackathonContentService.SendBatch:input_type -> query.v1.HackathonContentServiceSendBatchRequest
+	4,  // 42: query.v1.HackathonContentService.AdminUpdateProject:output_type -> query.v1.HackathonContentServiceAdminUpdateProjectResponse
+	6,  // 43: query.v1.HackathonContentService.AdminWithdrawProject:output_type -> query.v1.HackathonContentServiceAdminWithdrawProjectResponse
+	9,  // 44: query.v1.HackathonContentService.GetResults:output_type -> query.v1.HackathonContentServiceGetResultsResponse
+	11, // 45: query.v1.HackathonContentService.Projects:output_type -> query.v1.HackathonContentServiceProjectsResponse
+	15, // 46: query.v1.HackathonContentService.MyParticipantRecord:output_type -> query.v1.HackathonContentServiceMyParticipantRecordResponse
+	17, // 47: query.v1.HackathonContentService.GetPublicProjects:output_type -> query.v1.HackathonContentServiceGetPublicProjectsResponse
+	19, // 48: query.v1.HackathonContentService.AudienceCounts:output_type -> query.v1.HackathonContentServiceAudienceCountsResponse
+	22, // 49: query.v1.HackathonContentService.ListNotApplied:output_type -> query.v1.HackathonContentServiceListNotAppliedResponse
+	25, // 50: query.v1.HackathonContentService.ListAnnouncements:output_type -> query.v1.HackathonContentServiceListAnnouncementsResponse
+	27, // 51: query.v1.HackathonContentService.CreateAnnouncement:output_type -> query.v1.HackathonContentServiceCreateAnnouncementResponse
+	29, // 52: query.v1.HackathonContentService.SendTestToMe:output_type -> query.v1.HackathonContentServiceSendTestToMeResponse
+	33, // 53: query.v1.HackathonContentService.ListForMe:output_type -> query.v1.HackathonContentServiceListForMeResponse
+	35, // 54: query.v1.HackathonContentService.SendBatch:output_type -> query.v1.HackathonContentServiceSendBatchResponse
+	42, // [42:55] is the sub-list for method output_type
+	29, // [29:42] is the sub-list for method input_type
+	29, // [29:29] is the sub-list for extension type_name
+	29, // [29:29] is the sub-list for extension extendee
+	0,  // [0:29] is the sub-list for field type_name
 }
 
 func init() { file_query_v1_hackathon_content_proto_init() }
@@ -3319,17 +3515,18 @@ func file_query_v1_hackathon_content_proto_init() {
 	file_query_v1_hackathon_content_proto_msgTypes[13].OneofWrappers = []any{}
 	file_query_v1_hackathon_content_proto_msgTypes[14].OneofWrappers = []any{}
 	file_query_v1_hackathon_content_proto_msgTypes[16].OneofWrappers = []any{}
-	file_query_v1_hackathon_content_proto_msgTypes[23].OneofWrappers = []any{}
-	file_query_v1_hackathon_content_proto_msgTypes[25].OneofWrappers = []any{}
+	file_query_v1_hackathon_content_proto_msgTypes[21].OneofWrappers = []any{}
 	file_query_v1_hackathon_content_proto_msgTypes[26].OneofWrappers = []any{}
 	file_query_v1_hackathon_content_proto_msgTypes[28].OneofWrappers = []any{}
+	file_query_v1_hackathon_content_proto_msgTypes[29].OneofWrappers = []any{}
+	file_query_v1_hackathon_content_proto_msgTypes[31].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_query_v1_hackathon_content_proto_rawDesc), len(file_query_v1_hackathon_content_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   34,
+			NumMessages:   37,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

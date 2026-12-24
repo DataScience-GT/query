@@ -10,6 +10,34 @@ import (
 	"time"
 )
 
+const contentAddressesSpokenFor = `-- name: ContentAddressesSpokenFor :many
+SELECT lower(trim(u.email))::text AS email FROM "user" u WHERE lower(trim(u.email)) = ANY($1::text[])
+UNION
+SELECT b.email FROM hackathon_ban b WHERE b.email = ANY($1::text[])
+`
+
+// Which typed addresses are not to be mailed as strangers: an account has them, so
+// ContentNotAppliedAccounts has decided, or they are banned.
+func (q *Queries) ContentAddressesSpokenFor(ctx context.Context, emails []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, contentAddressesSpokenFor, emails)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var email string
+		if err := rows.Scan(&email); err != nil {
+			return nil, err
+		}
+		items = append(items, email)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const contentAnnouncement = `-- name: ContentAnnouncement :one
 SELECT a.id, a.hackathon_id, a.audience, a.subject, a.heading, a.body, a.cta_label, a.cta_url, a.created_by_id, a.created_at, h.name AS hackathon_name FROM hackathon_announcement a
 JOIN hackathon h ON h.id = a.hackathon_id WHERE a.id = $1
@@ -300,28 +328,30 @@ func (q *Queries) ContentInsertAnnouncement(ctx context.Context, arg ContentInse
 
 const contentInsertRecipients = `-- name: ContentInsertRecipients :exec
 INSERT INTO hackathon_announcement_recipient (announcement_id, user_id, email, sent_at)
-SELECT $1::uuid, unnest($2::text[]), unnest($3::text[]),
-  CASE WHEN $4::bool THEN $5::pg_catalog.timestamptz END
+SELECT $1::uuid, NULLIF(r.user_id, ''), r.email,
+  CASE WHEN $2::bool THEN $3::pg_catalog.timestamptz END
+FROM (SELECT unnest($4::text[]) AS user_id, unnest($5::text[]) AS email) r
 `
 
 type ContentInsertRecipientsParams struct {
 	AnnouncementID string
-	UserIds        []string
-	Emails         []string
 	InApp          bool
 	Now            time.Time
+	UserIds        []string
+	Emails         []string
 }
 
 // An in-app post has no send step, so its rows are born delivered: left without
 // sent_at, they would read as an unfinished send that "Resume sending" mails to
 // everybody. claimed_at stays NULL, which is how a send is told from a post.
+// An empty user id is an address with no account.
 func (q *Queries) ContentInsertRecipients(ctx context.Context, arg ContentInsertRecipientsParams) error {
 	_, err := q.db.Exec(ctx, contentInsertRecipients,
 		arg.AnnouncementID,
-		arg.UserIds,
-		arg.Emails,
 		arg.InApp,
 		arg.Now,
+		arg.UserIds,
+		arg.Emails,
 	)
 	return err
 }
@@ -473,7 +503,7 @@ func (q *Queries) ContentMarkSent(ctx context.Context, arg ContentMarkSentParams
 const contentMyAnnouncements = `-- name: ContentMyAnnouncements :many
 SELECT a.id, a.subject, a.heading, a.body, a.cta_label, a.cta_url, a.created_at, r.sent_at AS delivered_at
 FROM hackathon_announcement a
-JOIN hackathon_announcement_recipient r ON r.announcement_id = a.id AND r.user_id = $2
+JOIN hackathon_announcement_recipient r ON r.announcement_id = a.id AND r.user_id = $2::text
 WHERE a.hackathon_id = $1 AND a.audience NOT IN ('judges', 'judges_in_person_unanswered')
 ORDER BY a.created_at DESC
 LIMIT 3
@@ -637,6 +667,51 @@ func (q *Queries) ContentMyParticipant(ctx context.Context, arg ContentMyPartici
 		&i.TeamUpdatedAt,
 	)
 	return i, err
+}
+
+const contentNotAppliedAccounts = `-- name: ContentNotAppliedAccounts :many
+SELECT u.id AS user_id, u.name, u.email
+FROM "user" u
+WHERE (EXISTS (SELECT 1 FROM member m WHERE m.user_id = u.id)
+    OR EXISTS (SELECT 1 FROM hackathon_interest hi WHERE hi.user_id = u.id AND hi.hackathon_id = $1)
+    OR lower(trim(u.email)) = ANY($2::text[]))
+  AND NOT EXISTS (SELECT 1 FROM hackathon_participant hp WHERE hp.user_id = u.id AND hp.hackathon_id = $1)
+  AND NOT EXISTS (SELECT 1 FROM hackathon_ban b WHERE b.email = lower(trim(u.email)))
+ORDER BY u.id
+`
+
+type ContentNotAppliedAccountsParams struct {
+	HackathonID string
+	ExtraEmails []string
+}
+
+type ContentNotAppliedAccountsRow struct {
+	UserID string
+	Name   *string
+	Email  string
+}
+
+// Members, lapsed ones too, the interest list and any account an organiser typed,
+// less everyone who applied, whatever came of it. A ban covers every hackathon
+// and is keyed by trimmed, lowercased address.
+func (q *Queries) ContentNotAppliedAccounts(ctx context.Context, arg ContentNotAppliedAccountsParams) ([]ContentNotAppliedAccountsRow, error) {
+	rows, err := q.db.Query(ctx, contentNotAppliedAccounts, arg.HackathonID, arg.ExtraEmails)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ContentNotAppliedAccountsRow
+	for rows.Next() {
+		var i ContentNotAppliedAccountsRow
+		if err := rows.Scan(&i.UserID, &i.Name, &i.Email); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const contentPlacements = `-- name: ContentPlacements :many

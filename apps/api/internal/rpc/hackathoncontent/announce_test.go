@@ -278,7 +278,7 @@ func TestAudienceCountsSaysWhoEachAudienceWouldReach(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]int32{"interested": 2, "registered": 1, "approved": 0, "checked_in": 0, "not_accepted": 0, "waitlisted": 0, "rejected": 0, "judges": 0, "judges_in_person_unanswered": 0}
+	want := map[string]int32{"interested": 2, "registered": 1, "approved": 0, "checked_in": 0, "not_accepted": 0, "waitlisted": 0, "rejected": 0, "judges": 0, "judges_in_person_unanswered": 0, "not_applied": 2}
 	if fmt.Sprint(res.Msg.Counts) != fmt.Sprint(want) {
 		t.Errorf("counts = %v, want %v", res.Msg.Counts, want)
 	}
@@ -902,4 +902,133 @@ func TestANonJudgeAnnouncementStillShowsToItsRecipient(t *testing.T) {
 	if len(res.Msg.Items) != 1 || res.Msg.Items[0].Subject != "See you Saturday" {
 		t.Errorf("got %v", res.Msg.Items)
 	}
+}
+
+// member gives the user a membership, running or lapsed.
+func (a announced) member(t *testing.T, id string, active bool) {
+	t.Helper()
+	a.exec(t, `INSERT INTO member (user_id, first_name, last_name, is_active, membership_start_date) VALUES ($1, 'Test', 'Member', $2, now())`, id, active)
+}
+
+// newNotApplied adds to the two on the interest list: members, people who applied
+// to this edition in every way, a banned one, and one who applied only elsewhere.
+func newNotApplied(t *testing.T) announced {
+	t.Helper()
+	a := newAnnounced(t)
+	for _, id := range []string{"active", "lapsed", "elsewhere", "banned", "stranger"} {
+		a.user(t, id)
+	}
+	a.member(t, "active", true)
+	a.member(t, "lapsed", false)
+	a.member(t, "elsewhere", true)
+	a.member(t, "banned", true)
+	// A member on the interest list too is still one recipient.
+	a.member(t, "ada", true)
+	a.register(t, a.hackathon2(t), "elsewhere", "approved", nil)
+	for _, status := range []string{"pending", "approved", "checked_in", "waitlisted", "rejected"} {
+		a.user(t, status)
+		a.member(t, status, true)
+		a.register(t, a.hackathon, status, status, nil)
+	}
+	a.exec(t, `INSERT INTO hackathon_ban (email, reason) VALUES ('banned@gatech.edu', 'test'), ('barred@example.test', 'test')`)
+	return a
+}
+
+func (a announced) listNotApplied(t *testing.T, extra, leaveOut []string) []string {
+	t.Helper()
+	res, err := a.as("organiser").ListNotApplied(t.Context(), connect.NewRequest(&queryv1.HackathonContentServiceListNotAppliedRequest{
+		HackathonId: a.hackathon, ExtraEmails: extra, LeaveOutEmails: leaveOut,
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var emails []string
+	for _, p := range res.Msg.Items {
+		emails = append(emails, p.Email)
+	}
+	return emails
+}
+
+func TestNotAppliedReachesMembersAndTheInterestListWhoHaveNotApplied(t *testing.T) {
+	t.Parallel()
+	a := newNotApplied(t)
+	want := []string{"active@gatech.edu", "ada@gatech.edu", "elsewhere@gatech.edu", "grace@gatech.edu", "lapsed@gatech.edu"}
+	if got := a.listNotApplied(t, nil, nil); !slices.Equal(got, want) {
+		t.Errorf("listed %q, want %q", got, want)
+	}
+	if got := a.recipients(t, a.mustCreate(t, "not_applied")); !slices.Equal(got, want) {
+		t.Errorf("reached %q, want %q", got, want)
+	}
+}
+
+func TestNotAppliedAddsAndLeavesOutAddressesAndFreezesTheListShown(t *testing.T) {
+	t.Parallel()
+	a := newNotApplied(t)
+	extra := []string{
+		"New@example.test", "new@example.test", "ADA@gatech.edu", "Stranger@gatech.edu",
+		"approved@gatech.edu", "banned@gatech.edu", "Barred@example.test", "dropped@example.test",
+	}
+	leaveOut := []string{"Grace@gatech.edu", "DROPPED@example.test"}
+	want := []string{"active@gatech.edu", "ada@gatech.edu", "elsewhere@gatech.edu", "lapsed@gatech.edu", "new@example.test", "stranger@gatech.edu"}
+	if got := a.listNotApplied(t, extra, leaveOut); !slices.Equal(got, want) {
+		t.Errorf("listed %q, want %q", got, want)
+	}
+	req := a.compose("not_applied")
+	req.ExtraEmails, req.LeaveOutEmails = extra, leaveOut
+	res, err := a.create(t, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := a.recipients(t, res.AnnouncementId)
+	slices.Sort(got)
+	if !slices.Equal(got, want) || int(res.TotalRecipients) != len(want) {
+		t.Errorf("reached %q (%d), want %q", got, res.TotalRecipients, want)
+	}
+	if n := query[int](t, a.rig, `SELECT count(*) FROM hackathon_announcement_recipient WHERE user_id IS NULL AND email = 'new@example.test'`); n != 1 {
+		t.Errorf("%d rows without an account, want 1", n)
+	}
+	if n := query[int](t, a.rig, `SELECT count(*) FROM hackathon_announcement_recipient WHERE user_id = 'stranger'`); n != 1 {
+		t.Errorf("an added account got %d rows, want 1", n)
+	}
+	if sent := a.sendBatch(t, res.AnnouncementId); int(sent.Sent) != len(want) || !sent.Done {
+		t.Errorf("got %v", sent)
+	}
+}
+
+func TestOtherAudiencesRefuseTypedAddresses(t *testing.T) {
+	t.Parallel()
+	a := newAnnounced(t)
+	for name, change := range map[string]func(*queryv1.HackathonContentServiceCreateAnnouncementRequest){
+		"extra": func(r *queryv1.HackathonContentServiceCreateAnnouncementRequest) {
+			r.ExtraEmails = []string{"new@example.test"}
+		},
+		"leave out": func(r *queryv1.HackathonContentServiceCreateAnnouncementRequest) {
+			r.LeaveOutEmails = []string{"ada@gatech.edu"}
+		},
+	} {
+		req := a.compose("interested")
+		change(req)
+		_, err := a.create(t, req)
+		rpctest.Refused(t, name, err, connect.CodeInvalidArgument, "Adding or leaving out addresses only works for people who have not applied.")
+	}
+	if n := query[int](t, a.rig, `SELECT count(*) FROM hackathon_announcement`); n != 0 {
+		t.Errorf("%d announcements were written", n)
+	}
+}
+
+func TestNotAppliedCannotBeInAppOnly(t *testing.T) {
+	t.Parallel()
+	a := newAnnounced(t)
+	req := a.compose("not_applied")
+	req.InAppOnly = new(true)
+	_, err := a.create(t, req)
+	rpctest.Refused(t, "in app", err, connect.CodeInvalidArgument, "This audience can only be emailed.")
+}
+
+func TestListNotAppliedIsRefusedToACallerWhoIsNotAnAdmin(t *testing.T) {
+	t.Parallel()
+	a := newAnnounced(t)
+	a.user(t, "visitor")
+	_, err := a.as("visitor").ListNotApplied(t.Context(), connect.NewRequest(&queryv1.HackathonContentServiceListNotAppliedRequest{HackathonId: a.hackathon}))
+	rpctest.Refused(t, "visitor", err, connect.CodePermissionDenied, "Admin access required")
 }
