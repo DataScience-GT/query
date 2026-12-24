@@ -7,11 +7,12 @@ import { describe, expect, it, vi } from "vitest";
 
 Object.assign(globalThis, { React });
 
-const mocks = vi.hoisted(() => ({ discord: true }));
+const mocks = vi.hoisted(() => ({ discord: true, limited: false }));
 
 vi.mock("@query/auth", () => ({
   auth: async () => null,
   discordLoginEnabled: () => mocks.discord,
+  emailSignInLimited: async () => mocks.limited,
 }));
 vi.mock("@/lib/rpc/server", () => ({ load: async () => ({}) }));
 vi.mock("next/headers", () => ({
@@ -23,11 +24,13 @@ vi.mock("../LoginActions", () => ({
     callbackUrl: string | null;
     discord: boolean;
     inAppBrowser: boolean;
+    emailLimited: boolean;
   }) => (
     <div
       data-callback={props.callbackUrl ?? ""}
       data-discord={String(props.discord)}
       data-in-app={String(props.inAppBrowser)}
+      data-limited={String(props.emailLimited)}
     />
   ),
 }));
@@ -82,6 +85,16 @@ describe("login page", () => {
       expect(await render()).toContain('data-discord="false"');
     } finally {
       mocks.discord = true;
+    }
+  });
+
+  it("tells the buttons when email codes are paused", async () => {
+    expect(await render()).toContain('data-limited="false"');
+    mocks.limited = true;
+    try {
+      expect(await render()).toContain('data-limited="true"');
+    } finally {
+      mocks.limited = false;
     }
   });
 });

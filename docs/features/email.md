@@ -53,6 +53,8 @@ What each caller does with a limited send:
 - **`HackathonContentService.SendTestToMe`** returns `limited: true` and no `sent_to`.
 - **Sign-in codes**: the hook calls `markEmailLimited()` and returns instead of throwing, because Auth.js reduces anything thrown there to `error=Configuration`. The route answers 429 with `error=EmailLimited`, distinct from `CodesBusy`.
 
+A limited send also takes the email code off `/login` for an hour from the latest refusal, so nobody waits for a code that cannot be sent. The flag is the `*mail-limited*` row of `auth_code_throttle` (its `locked_until`), shared by every instance. Go's senders set it through `mail.RecordLimits`, which wraps the mailer the server builds, and the sign-in code hook sets it with `AuthService.MarkEmailLimited`. The login page reads it with `AuthService.GetEmailLimit` (both internal only) and, while it is set, hides the email option and names the other ways in. If the read fails or takes too long, the email option is shown. `/verify` does not change, so a code already sent can still be entered.
+
 The admin pages and the login and verify pages show `EmailLimitDialog` (`packages/ui`): "Hey!", "We've hit our email limit for now. Come back in an hour, please.", and a "Let's roll" button. `useEmailLimitDialog` keeps its state locally, so it needs no host. The admin sends show "Sending X of Y" while they run and end with a summary that says who was not mailed and how to finish.
 
 The judging itinerary and results notices and the application reminders (`apps/api/internal/reminders`) do not stop early. They run after a commit with nobody watching, so there is no one to tell, and they log each failure.

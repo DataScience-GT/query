@@ -76,7 +76,7 @@ Production currently uses consumer Gmail (~500 recipients/day, shared with accep
 
 Transactional mail (acceptances, announcements, judging notices) is sent by Go, `apps/api/internal/mail`; see [Email](../features/email.md). This package sends only the sign-in code and link.
 
-A send that fails because the account is out of quota or throttled is recognised by `isMailLimited`. Bulk sends stop on it and the sign-in hook reports it to the route instead of throwing. See [Email](../features/email.md#when-the-mail-account-is-out-of-quota).
+A send that fails because the account is out of quota or throttled is recognised by `isMailLimited`. Bulk sends stop on it and the sign-in hook reports it to the route instead of throwing, and records it through `recordEmailLimit` (`src/email-limit.ts`) so `/login` stops offering a code for an hour (`emailSignInLimited`). See [Email](../features/email.md#when-the-mail-account-is-out-of-quota).
 
 ## Peer dependency
 

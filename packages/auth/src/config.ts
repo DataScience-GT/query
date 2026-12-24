@@ -14,6 +14,7 @@ import {
   markLinkOnly,
 } from "./sign-in-attempt";
 import { isMailLimited } from "./mail-limit";
+import { recordEmailLimit } from "./email-limit";
 import { escapeHtml, renderShell } from "./email-shell";
 import { authService } from "./backend";
 
@@ -165,6 +166,7 @@ export const authConfig: NextAuthConfig = {
           // route answer.
           if (isMailLimited(error)) {
             markEmailLimited();
+            await recordEmailLimit();
             return;
           }
           throw new Error(
