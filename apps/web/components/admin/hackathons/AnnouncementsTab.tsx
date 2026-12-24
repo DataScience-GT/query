@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { SendProgress } from "@/components/admin/SendProgress";
 import { errorText } from "@/lib/rpc/errors";
+import { toDate } from "@/lib/rpc/time";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import {
   createConnectQueryKey,
@@ -89,6 +90,11 @@ const AUDIENCES = [
     label: "Not applied yet",
     hint: "Members and the interest list, without anyone who applied",
   },
+  {
+    id: "unfinished" as const,
+    label: "Started, not finished",
+    hint: "Saved an application and never submitted it",
+  },
 ];
 
 type Audience = (typeof AUDIENCES)[number]["id"];
@@ -99,10 +105,14 @@ type Audience = (typeof AUDIENCES)[number]["id"];
  * are prefilled only when the audience is selected and nothing has been typed
  * yet. Waitlisted and rejected differ on purpose: telling someone still in line
  * for a seat that there is no place for them is the mistake. The combined
- * audience has none, because no one message is right for both.
+ * audience has none, because no one message is right for both. A cta is the
+ * label of a button to the edition's application page.
  */
 const TEMPLATES: Partial<
-  Record<Audience, { subject: string; heading: string; body: string }>
+  Record<
+    Audience,
+    { subject: string; heading: string; body: string; cta?: string }
+  >
 > = {
   waitlisted: {
     subject: "You are on the waitlist",
@@ -121,6 +131,15 @@ const TEMPLATES: Partial<
       "This is not a judgement of you or your work — the numbers simply did not allow it, and turning people down is the part of running this we like least.",
       "We would genuinely welcome an application from you next time, and our other events are open to everyone in the meantime.",
     ].join("\n\n"),
+  },
+  unfinished: {
+    subject: "Finish your application",
+    heading: "Finish your application",
+    body: [
+      "You started an application but have not submitted it yet. Your answers are saved, so you can pick up where you left off.",
+      "Applications are still open. If you have changed your mind, you can ignore this email.",
+    ].join("\n\n"),
+    cta: "Finish your application",
   },
 };
 
@@ -333,8 +352,9 @@ export function AnnouncementsTab({
   const sendBatch = useMutation(HackathonContentService.method.sendBatch);
   const sendTest = useMutation(HackathonContentService.method.sendTestToMe);
 
-  const byName = audience === "not_applied";
-  const extra = addresses(applied.extra);
+  const byName = audience === "not_applied" || audience === "unfinished";
+  const canAdd = audience === "not_applied";
+  const extra = addresses(canAdd ? applied.extra : "");
   const leaveOut = addresses(applied.leaveOut);
   const badAddresses = [...extra.bad, ...leaveOut.bad];
   const tooMany = extra.all.length > 2000 || leaveOut.all.length > 2000;
@@ -346,7 +366,12 @@ export function AnnouncementsTab({
         : null;
   const notApplied = useQuery(
     HackathonContentService.method.listNotApplied,
-    { hackathonId, extraEmails: extra.all, leaveOutEmails: leaveOut.all },
+    {
+      hackathonId,
+      audience: byName ? audience : "",
+      extraEmails: extra.all,
+      leaveOutEmails: leaveOut.all,
+    },
     {
       enabled: byName && !addressError,
       // Who has applied changes by the minute, and this is who gets mailed.
@@ -370,6 +395,7 @@ export function AnnouncementsTab({
     ? (people?.length ?? 0)
     : (counts?.counts[audience] ?? 0);
   const recipients = `${recipientCount} ${recipientCount === 1 ? "recipient" : "recipients"}`;
+  const reminded = people?.filter((p) => p.remindedAt).length ?? 0;
 
   const unfinished = announcements?.items.filter((a) => a.pending > 0) ?? [];
   const composed =
@@ -462,7 +488,7 @@ export function AnnouncementsTab({
   const selectAudience = (next: Audience) => {
     setAudience(next);
     // People without an account have no event page to read it on.
-    if (next === "not_applied") setInAppOnly(false);
+    if (next === "not_applied" || next === "unfinished") setInAppOnly(false);
     const untouched =
       (!subject.trim() && !heading.trim() && !body.trim()) ||
       Object.values(TEMPLATES).some(
@@ -471,6 +497,18 @@ export function AnnouncementsTab({
       );
     if (!untouched) return;
     const template = TEMPLATES[next];
+    // The button follows the template too, unless the organizer typed their own.
+    const applyUrl = `https://datasciencegt.org/hackathons/${hackathonId}`;
+    const ownButton =
+      (ctaLabel || ctaUrl) &&
+      !(
+        ctaUrl === applyUrl &&
+        Object.values(TEMPLATES).some((t) => t.cta === ctaLabel)
+      );
+    if (!ownButton) {
+      setCtaLabel(template?.cta ?? "");
+      setCtaUrl(template?.cta ? applyUrl : "");
+    }
     setSubject(template?.subject ?? "");
     setHeading(template?.heading ?? "");
     setBody(template?.body ?? "");
@@ -642,6 +680,7 @@ export function AnnouncementsTab({
                   title: "Also send to",
                   value: extraText,
                   set: setExtraText,
+                  hidden: !canAdd,
                 },
                 {
                   id: "ann-leave-out",
@@ -650,7 +689,7 @@ export function AnnouncementsTab({
                   set: setLeaveOutText,
                 },
               ].map((box) => (
-                <div key={box.id}>
+                <div key={box.id} hidden={box.hidden}>
                   <label htmlFor={box.id} className={fieldLabel}>
                     {box.title}
                   </label>
@@ -677,13 +716,23 @@ export function AnnouncementsTab({
               <p className={meta}>Loading the list…</p>
             ) : (
               <>
-                <p className={`tabular-nums ${meta}`}>{recipients}</p>
+                <p className={`tabular-nums ${meta}`}>
+                  {recipients}
+                  {audience === "unfinished" &&
+                    `. ${reminded} already got the automatic reminder, which said we won't send another.`}
+                </p>
                 <div className={`${tableWrap} max-h-96 overflow-y-auto`}>
                   <table className={table}>
                     <thead>
                       <tr className="border-b border-[var(--border-subtle)]">
                         <th className={th}>Name</th>
                         <th className={th}>Email</th>
+                        {audience === "unfinished" && (
+                          <>
+                            <th className={th}>Last saved</th>
+                            <th className={th}>Reminder sent</th>
+                          </>
+                        )}
                       </tr>
                     </thead>
                     <tbody className="text-[var(--text-muted)]">
@@ -693,6 +742,19 @@ export function AnnouncementsTab({
                             {person.name ?? "—"}
                           </td>
                           <td className={td}>{person.email}</td>
+                          {audience === "unfinished" && (
+                            <>
+                              <td className={td}>
+                                {person.savedAt &&
+                                  toDate(person.savedAt).toLocaleString()}
+                              </td>
+                              <td className={td}>
+                                {person.remindedAt
+                                  ? toDate(person.remindedAt).toLocaleString()
+                                  : "No"}
+                              </td>
+                            </>
+                          )}
                         </tr>
                       ))}
                     </tbody>
