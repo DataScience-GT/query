@@ -127,6 +127,22 @@ describe("HackathonsPage browse", () => {
     ).toBe("/hackathons/edition-a");
   });
 
+  it("gives a rejected hacker no My chip", () => {
+    mocks.data.list = { items: [edition("a")] };
+    mocks.data.myRegistrations = {
+      items: [
+        {
+          id: "r1",
+          hackathonId: "a",
+          registrationStatus: "rejected",
+          hackathon: { name: "Edition a" },
+        },
+      ],
+    };
+    mount();
+    expect(host.textContent).not.toContain("My Edition a");
+  });
+
   it("offers Register only while applications are open", () => {
     mocks.data.list = {
       items: [

@@ -126,7 +126,10 @@ export default function HackathonsPage() {
     current.find((h) => !regStatusById.has(h.id) && registrationOpen(h, now)) ??
     current[0]
   )?.id;
-  const mine = current.find((h) => regStatusById.has(h.id));
+  const mine = current.find((h) => {
+    const own = regStatusById.get(h.id);
+    return own !== undefined && own !== "rejected";
+  });
 
   const onProjects = hash === "projects" && projects.length > 0;
   const chips = [
