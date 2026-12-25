@@ -245,7 +245,6 @@ export default function AdminHackathonDashboard() {
   return (
     <main className={adminPage}>
       <PageHeader
-        variant="admin"
         back={{ href: "/admin/hackathons", label: "Hackathons" }}
         title={hackathon.name}
         dek={when || undefined}
@@ -394,7 +393,6 @@ function DashboardUnavailable({
   return (
     <main className={adminPage}>
       <PageHeader
-        variant="admin"
         back={{ href: "/admin/hackathons", label: "Hackathons" }}
         title="Hackathon unavailable"
         dek={<span className="break-words">{message}</span>}

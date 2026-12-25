@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
+import { itemTitle } from "@query/ui/classes";
+
 /**
  * One line of Home that opens something: what it is, its name and where it
  * stands. Columns from `md`, stacked on a phone.
@@ -26,7 +28,9 @@ export function HomeRow({
         <span className="col-start-1 text-[15px] text-[var(--text-subtle)] md:row-start-1">
           {label}
         </span>
-        <span className="col-start-1 min-w-0 text-xl font-semibold tracking-[-0.025em] break-words text-[var(--text-primary)] md:col-start-2 md:row-start-1 md:text-[23px]">
+        <span
+          className={`${itemTitle} col-start-1 min-w-0 break-words md:col-start-2 md:row-start-1`}
+        >
           {value}
         </span>
         <span className="col-start-1 text-[15px] text-[var(--text-subtle)] md:col-start-3 md:row-start-1">

@@ -380,7 +380,7 @@ export function ResultsTab({ hackathonId }: { hackathonId: string }) {
                         key={row.id}
                         className="grid grid-cols-[2.5rem_1fr_auto] items-baseline gap-x-4 border-b border-[var(--border-subtle)] py-3"
                       >
-                        <span className="font-[family-name:var(--font-display)] text-[22px] font-semibold leading-none tabular-nums text-[var(--text-primary)]">
+                        <span className="font-[family-name:var(--font-display)] text-lg font-semibold leading-none tabular-nums text-[var(--text-primary)]">
                           {row.placement}
                         </span>
                         <div className="min-w-0">

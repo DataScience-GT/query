@@ -1,12 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { cardTitle } from "@/components/portal/ClubHeader";
 import { useEventCheckIn } from "@/components/portal/EventCheckIn";
 import { MemberPassCard } from "@/components/portal/MemberPassCard";
 import { QrCode, ScanLine } from "lucide-react";
 
-import { pillPrimary, pillQuiet } from "@query/ui/classes";
+import { pillPrimary, pillQuiet, sectionTitle } from "@query/ui/classes";
 
 /**
  * Club check-in, anchored at /club#checkin. QR only. Check-in is the job at the
@@ -28,7 +27,10 @@ export function CheckInPanel({ hasPass }: { hasPass: boolean }) {
       {checkIn.modals}
       {showPass && <MemberPassCard onClose={() => setShowPass(false)} />}
 
-      <h2 id="checkin-title" className={`sr-only lg:not-sr-only ${cardTitle}`}>
+      <h2
+        id="checkin-title"
+        className={`sr-only lg:not-sr-only ${sectionTitle}`}
+      >
         Check in
       </h2>
       <div className="flex flex-col gap-2.5 lg:mt-5">

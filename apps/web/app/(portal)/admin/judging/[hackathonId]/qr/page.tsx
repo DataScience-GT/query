@@ -65,7 +65,6 @@ export default function RoomQrSheetPage() {
     <main className={adminPage}>
       <style>{PRINT_CSS}</style>
       <PageHeader
-        variant="admin"
         back={{ href: `/admin/judging/${hackathonId}#rooms`, label: "Rooms" }}
         title="Judging QR"
         dek="Anyone who scans a code can judge. Hand table sheets to judges; don't leave them on tables."
@@ -180,9 +179,7 @@ function Sheet({
       </p>
       <p
         className={`font-[family-name:var(--font-display)] leading-tight font-semibold ${
-          print
-            ? "mt-2 text-[40pt]"
-            : "mt-1 text-[28px] text-[var(--text-primary)]"
+          print ? "mt-2 text-[40pt]" : "mt-1 text-xl text-[var(--text-primary)]"
         }`}
       >
         {room.name}

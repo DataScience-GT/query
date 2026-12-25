@@ -18,7 +18,7 @@ export function PageLoading({
       aria-label="Loading"
     >
       <Skeleton className="h-10 w-2/3 max-w-md rounded-[var(--radius-sm)]" />
-      <div className="mt-10 space-y-4">
+      <div className="mt-6 space-y-4">
         <Skeleton className="h-20 w-full rounded-[var(--radius-md)]" />
         <Skeleton className="h-20 w-full rounded-[var(--radius-md)]" />
         <Skeleton className="h-20 w-full rounded-[var(--radius-md)]" />

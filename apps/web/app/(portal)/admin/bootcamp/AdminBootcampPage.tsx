@@ -522,7 +522,7 @@ export default function AdminBootcampPage({
   if (loadError || !attendance.data) {
     return (
       <main className={adminPage}>
-        <PageHeader variant="admin" title="Bootcamp" />
+        <PageHeader title="Bootcamp" />
         <Alert>
           The bootcamp did not load: {errorText(loadError)} Reload the page to
           try again.
@@ -553,7 +553,6 @@ export default function AdminBootcampPage({
   return (
     <main className={adminPage}>
       <PageHeader
-        variant="admin"
         kicker={termLabel(data.term)}
         title="Bootcamp"
         actions={

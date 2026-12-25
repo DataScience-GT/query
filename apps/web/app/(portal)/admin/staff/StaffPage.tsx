@@ -143,7 +143,6 @@ export default function StaffPage() {
     return (
       <main className={adminPage}>
         <PageHeader
-          variant="admin"
           title="Staff and roles"
           dek="Only staff can grant roles. Ask an admin."
         />
@@ -159,7 +158,6 @@ export default function StaffPage() {
   return (
     <main className={adminPage}>
       <PageHeader
-        variant="admin"
         title="Staff and roles"
         dek={
           isSuperAdmin

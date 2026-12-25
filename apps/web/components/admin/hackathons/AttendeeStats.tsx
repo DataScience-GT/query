@@ -80,7 +80,7 @@ export function AttendeeStats({
                   />
                 )}
               </span>
-              <span className="mt-2 block font-[family-name:var(--font-display)] text-[32px] leading-none font-semibold text-[var(--text-primary)] tabular-nums">
+              <span className="mt-2 block font-[family-name:var(--font-display)] text-2xl leading-none font-semibold text-[var(--text-primary)] tabular-nums">
                 {stats[key]}
               </span>
             </button>

@@ -195,7 +195,7 @@ export function ClaimsPanel({ hackathonId }: { hackathonId: string }) {
               >
                 {tile.label}
               </dt>
-              <dd className="mt-1 font-[family-name:var(--font-display)] text-[32px] font-semibold leading-tight tabular-nums text-[var(--text-primary)]">
+              <dd className="mt-1 font-[family-name:var(--font-display)] text-2xl font-semibold leading-tight tabular-nums text-[var(--text-primary)]">
                 {tile.value}
               </dd>
             </div>
@@ -292,7 +292,7 @@ export function ClaimsPanel({ hackathonId }: { hackathonId: string }) {
                   className="border-b border-[var(--border-subtle)] py-5"
                 >
                   <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                    <p className={`${itemTitle} text-[18px]`}>{entry.title}</p>
+                    <p className={itemTitle}>{entry.title}</p>
                     <span className={meta}>
                       {entry.source === "portal" ? "Portal" : "Devpost"} ·{" "}
                       {claimedCount} of {entry.teamSize} claimed

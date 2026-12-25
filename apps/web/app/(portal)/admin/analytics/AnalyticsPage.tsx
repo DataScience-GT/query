@@ -298,7 +298,7 @@ export default function AnalyticsPage() {
 
   return (
     <main ref={containerRef} className={adminPage}>
-      <PageHeader variant="admin" title="Club growth" />
+      <PageHeader title="Club growth" />
 
       {/* Membership */}
       <section aria-labelledby="membership-heading">

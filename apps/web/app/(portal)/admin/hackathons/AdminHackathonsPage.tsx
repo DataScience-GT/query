@@ -87,7 +87,6 @@ export default function AdminHackathonsPage() {
     <>
       <main className={adminPage}>
         <PageHeader
-          variant="admin"
           title="Hackathons"
           actions={
             <button

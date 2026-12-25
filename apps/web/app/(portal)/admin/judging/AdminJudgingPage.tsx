@@ -39,7 +39,6 @@ export default function AdminJudgingPage() {
   return (
     <main className={adminPage}>
       <PageHeader
-        variant="admin"
         title="Judging"
         actions={
           <Link href="/admin/judging/interest" className={btnSecondary}>

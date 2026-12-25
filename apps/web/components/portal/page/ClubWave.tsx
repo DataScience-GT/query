@@ -4,10 +4,8 @@
  * positioned ancestor, which is the top of the page unless a page adds one.
  *
  * - `club`, `bootcamp`, `projects`, `subteams`, `settings`: behind that page's
- *   title, on the right; a small corner fan on a phone.
- * - `home`: the full-width sweep behind Home's next event. On a phone it is an
- *   in-flow block that bleeds to the screen edges, so place it under the
- *   buttons; from `md` it takes no room, so leave about 180px below them.
+ *   title, on the right, in the band under the top bar; a small corner fan on a
+ *   phone. Home uses `club` behind its next event.
  * - `card`: along the bottom of a card, from `md`. The card is the positioned
  *   ancestor and clips it.
  * - `more`: the corner fan alone, at any width.
@@ -24,7 +22,7 @@ const TITLE = {
   settings: { offset: -20, spread: 0.4, corner: 70, cornerSpread: 0.4 },
 };
 
-export type ClubWaveCrop = keyof typeof TITLE | "home" | "more" | "card";
+export type ClubWaveCrop = keyof typeof TITLE | "more" | "card";
 
 type Family = {
   width: number;
@@ -68,28 +66,6 @@ const corner = (start: number, spread: number): Family => ({
   curve: (y) => `M0 ${y[0]}C70 ${y[1]} 130 ${y[2]} 240 ${y[3]}`,
 });
 
-const HOME_WIDE: Family = {
-  width: 1280,
-  height: 640,
-  base: DESK_BASE.map((y) => y + 250),
-  step: DESK_STEP.map((s) => s * 1.1),
-  lines: 18,
-  fade: 0.18,
-  stroke: 1.4,
-  curve: wide,
-};
-
-const HOME_PHONE: Family = {
-  width: 390,
-  height: 220,
-  base: [196, 208, 190, 150],
-  step: [3.08, 4.31, 7.08, 10.77],
-  lines: 14,
-  fade: 0.17,
-  stroke: 1.2,
-  curve: (y) => `M0 ${y[0]}C110 ${y[1]} 230 ${y[2]} 390 ${y[3]}`,
-};
-
 const CARD: Family = {
   width: 582,
   height: 144,
@@ -125,7 +101,7 @@ function Wave({ family, className }: { family: Family; className: string }) {
   );
 }
 
-const cornerAt = "absolute top-0 right-0 -z-10 h-24 w-60";
+const cornerAt = "absolute top-0 right-0 -z-10 w-60";
 const cornerFade =
   "[mask-image:linear-gradient(to_right,transparent_10%,#000_75%)]";
 
@@ -140,21 +116,10 @@ export function ClubWave({ crop = "club" }: { crop?: ClubWaveCrop }) {
   }
   if (crop === "more") {
     return (
-      <Wave family={corner(88, 1)} className={`${cornerAt} ${cornerFade}`} />
-    );
-  }
-  if (crop === "home") {
-    return (
-      <>
-        <Wave
-          family={HOME_WIDE}
-          className="absolute inset-x-0 top-0 -z-10 hidden h-[640px] w-full md:block"
-        />
-        <Wave
-          family={HOME_PHONE}
-          className="-mx-5 block h-[220px] w-[calc(100%+2.5rem)] sm:-mx-8 sm:w-[calc(100%+4rem)] md:hidden"
-        />
-      </>
+      <Wave
+        family={corner(88, 1)}
+        className={`${cornerAt} h-24 ${cornerFade}`}
+      />
     );
   }
   const { offset, spread, corner: start, cornerSpread } = TITLE[crop];
@@ -162,11 +127,11 @@ export function ClubWave({ crop = "club" }: { crop?: ClubWaveCrop }) {
     <>
       <Wave
         family={title(offset, spread)}
-        className="absolute inset-x-0 top-0 -z-10 hidden h-[352px] w-full [mask-image:linear-gradient(to_right,transparent_45%,#000_80%)] md:block"
+        className="absolute inset-x-0 top-[var(--portal-header)] -z-10 hidden h-28 w-full [mask-image:linear-gradient(to_right,transparent_45%,#000_80%)] md:block"
       />
       <Wave
         family={corner(start, cornerSpread)}
-        className={`${cornerAt} ${cornerFade} md:hidden`}
+        className={`${cornerAt} h-20 ${cornerFade} md:hidden`}
       />
     </>
   );

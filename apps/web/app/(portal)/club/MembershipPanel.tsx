@@ -3,7 +3,6 @@
 import type { MembershipState } from "@/components/portal/MembershipStatus";
 import { useState } from "react";
 import Link from "next/link";
-import { cardTitle } from "@/components/portal/ClubHeader";
 import {
   daysLeftLabel,
   MembershipStatus,
@@ -22,6 +21,7 @@ import {
   meta,
   pillPrimary,
   pillQuiet,
+  sectionTitle,
   textLink,
 } from "@query/ui/classes";
 
@@ -145,7 +145,7 @@ export function MembershipPanel({
       className="scroll-mt-6 lg:col-start-2 lg:row-span-2 lg:row-start-2"
     >
       <span ref={scrollIfTargeted} hidden />
-      <h2 id="membership-title" className={`mb-3.5 ${cardTitle}`}>
+      <h2 id="membership-title" className={`mb-3.5 ${sectionTitle}`}>
         Membership
       </h2>
       <MembershipStatus state={state} />

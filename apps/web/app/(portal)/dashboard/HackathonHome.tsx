@@ -37,7 +37,7 @@ export type HomeEdition = {
   registrationDeadline?: DateLike | null;
 };
 
-const heroButton = `${pillPrimary} w-full md:min-h-[68px] md:w-auto md:px-8 md:text-xl`;
+const heroButton = `${pillPrimary} w-full md:w-auto md:px-8`;
 
 const textAction =
   "focus-visible:outline-accent inline-flex min-h-11 items-center gap-2 font-semibold text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2";
@@ -117,13 +117,13 @@ export function HackathonHome({
       className="portal-bloom portal-bloom-top"
     >
       <div className="relative overflow-hidden">
-        <div className="relative mx-auto w-full max-w-7xl px-5 pt-6 pb-4 sm:px-8 md:px-12 md:pt-14 lg:min-h-[41rem] lg:pb-32">
+        <div className="relative mx-auto w-full max-w-7xl px-5 pt-5 pb-4 sm:px-8 md:px-12 md:pt-8 lg:min-h-[36rem] lg:pb-32">
           <div className="relative z-10 flex flex-col items-start">
             {loading ? (
               <div className="w-full max-w-xl space-y-4">
-                <Skeleton className="h-24 w-full rounded-[var(--radius-sm)]" />
+                <Skeleton className="h-14 w-full rounded-[var(--radius-sm)]" />
                 <Skeleton className="h-5 w-2/3 rounded-[var(--radius-sm)]" />
-                <Skeleton className="h-14 w-56 rounded-full" />
+                <Skeleton className="h-12 w-56 rounded-full" />
               </div>
             ) : registration ? (
               <>
@@ -137,9 +137,9 @@ export function HackathonHome({
                     </span>
                   )}
                 </Facts>
-                <div className="mt-8 w-full md:mt-9">
+                <div className="mt-6 w-full">
                   {stepLoading ? (
-                    <Skeleton className="h-14 w-full rounded-full md:w-56" />
+                    <Skeleton className="h-12 w-full rounded-full md:w-56" />
                   ) : (
                     <Action step={nextStep} />
                   )}
@@ -166,7 +166,7 @@ export function HackathonHome({
                 )}
                 <Link
                   href={editionHref(first.name)}
-                  className={`mt-8 md:mt-9 ${heroButton}`}
+                  className={`mt-6 ${heroButton}`}
                 >
                   {first.status === "announced"
                     ? "Join interest list"
@@ -181,7 +181,7 @@ export function HackathonHome({
                     <span>No open hackathons</span>
                   </Facts>
                 )}
-                <Link href="/hackathons" className={`mt-8 ${heroButton}`}>
+                <Link href="/hackathons" className={`mt-6 ${heroButton}`}>
                   All hackathons
                 </Link>
               </>
@@ -259,16 +259,11 @@ export function HackathonHome({
 }
 
 function Title({ children }: { children: string }) {
-  // The big size only fits a name that wraps above the globe. A longer name
-  // is smaller and stays in the column left of it.
-  const size =
-    children.length > 16
-      ? "text-[40px] md:text-[80px] lg:max-w-[28rem] lg:text-[64px] xl:max-w-[36rem] xl:text-[80px]"
-      : "text-[48px] md:text-[96px] xl:text-[128px]";
+  // From lg the name stays in the column left of the globe.
   return (
     <h1
       id="hackathon-title"
-      className={`portal-pixel [overflow-wrap:anywhere] text-[var(--text-primary)] ${size}`}
+      className="portal-pixel portal-pixel-hero [overflow-wrap:anywhere] text-[var(--text-primary)] lg:max-w-[28rem] xl:max-w-[36rem]"
     >
       {children}
     </h1>
@@ -277,7 +272,7 @@ function Title({ children }: { children: string }) {
 
 function Facts({ children }: { children: ReactNode }) {
   return (
-    <p className="mt-5 flex flex-col items-start gap-x-[22px] gap-y-1 text-base text-[var(--text-primary)] md:mt-6 md:flex-row md:flex-wrap md:items-center md:text-[19px] lg:max-w-[28rem] xl:max-w-[40rem]">
+    <p className="mt-3 flex flex-col items-start gap-x-[22px] gap-y-1 text-base text-[var(--text-primary)] md:mt-4 md:flex-row md:flex-wrap md:items-center md:text-[19px] lg:max-w-[28rem] xl:max-w-[40rem]">
       {children}
     </p>
   );
@@ -305,7 +300,7 @@ function Action({ step }: { step: HackathonNextStep | null }) {
         className={heroButton}
         icon={
           step.step === "pass" ? (
-            <QrCode aria-hidden="true" strokeWidth={1.8} className="h-6 w-6" />
+            <QrCode aria-hidden="true" strokeWidth={1.8} className="h-5 w-5" />
           ) : undefined
         }
       />

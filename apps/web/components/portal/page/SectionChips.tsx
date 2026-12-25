@@ -43,7 +43,7 @@ export function SectionChips({
   return (
     <nav
       aria-label={label}
-      className={`relative -mx-5 mb-8 flex gap-2 overflow-x-auto px-5 py-1 [scrollbar-width:none] sm:-mx-8 sm:px-8 md:mx-0 md:mb-14 md:flex-wrap md:px-0 ${className}`}
+      className={`relative -mx-5 mb-6 flex gap-2 overflow-x-auto px-5 py-1 [scrollbar-width:none] sm:-mx-8 sm:px-8 md:mx-0 md:mb-8 md:flex-wrap md:px-0 ${className}`}
     >
       {items.map((item) => {
         const ref = item.current ? showCurrent : undefined;

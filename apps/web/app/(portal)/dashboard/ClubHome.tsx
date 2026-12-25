@@ -15,6 +15,7 @@ import { toDate } from "@/lib/rpc/time";
 import {
   eventWhen,
   longDate,
+  longWhen,
   monthDay,
   venueDayNumber,
   venueFormat,
@@ -29,7 +30,14 @@ import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
 import { InitiativeService } from "@query/contract/gen/query/v1/initiative_pb";
 import { MemberService } from "@query/contract/gen/query/v1/member_pb";
 import { SubteamService } from "@query/contract/gen/query/v1/subteam_pb";
-import { page, pillPrimary, pillQuiet, status } from "@query/ui/classes";
+import {
+  leadTitle,
+  page,
+  pillPrimary,
+  pillQuiet,
+  sectionTitle,
+  status,
+} from "@query/ui/classes";
 import { Skeleton } from "@query/ui/Skeleton";
 
 import type { HomeEdition } from "./HackathonHome";
@@ -133,16 +141,13 @@ export function ClubHome({
   const actions = (
     <>
       {needsJoin && (
-        <JoinClubButton
-          label={joinLabel}
-          className={`${pillPrimary} h-[58px] md:h-16`}
-        />
+        <JoinClubButton label={joinLabel} className={pillPrimary} />
       )}
       {hasPass && (
         <button
           type="button"
           onClick={() => setShowPass(true)}
-          className={`${needsJoin ? pillQuiet : pillPrimary} h-[58px] md:h-16`}
+          className={needsJoin ? pillQuiet : pillPrimary}
         >
           <QrCode aria-hidden="true" strokeWidth={1.8} className="h-5 w-5" />
           Show pass
@@ -152,7 +157,7 @@ export function ClubHome({
         type="button"
         onClick={checkIn.openScanner}
         disabled={checkIn.scannerOpen}
-        className={`${needsJoin || hasPass ? pillQuiet : pillPrimary} h-[58px] md:h-16`}
+        className={needsJoin || hasPass ? pillQuiet : pillPrimary}
       >
         <ScanLine aria-hidden="true" strokeWidth={1.8} className="h-5 w-5" />
         Scan code
@@ -238,14 +243,12 @@ export function ClubHome({
     .sort((a, b) => time(b.checkedInAt) - time(a.checkedInAt))
     .slice(0, CHECK_INS_SHOWN);
   const checkIns = (
-    <div className="mt-2 md:mt-8">
+    <div className="mt-2 md:mt-6">
       <Link
         href="/club#history"
         className="focus-visible:outline-accent flex min-h-[52px] items-center justify-between border-t border-[var(--border-subtle)] focus-visible:outline-2 md:min-h-11 md:border-t-0"
       >
-        <span className="text-base font-bold text-[var(--text-primary)] md:text-[23px] md:tracking-[-0.03em]">
-          Check-ins
-        </span>
+        <span className={sectionTitle}>Check-ins</span>
         <span className="flex items-center gap-3 text-[var(--text-subtle)]">
           {total}
           <span className="md:hidden">
@@ -293,27 +296,21 @@ export function ClubHome({
     return (
       <main className={page}>
         {modals}
-        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between md:gap-8">
-          <h1 className="portal-title min-w-0 text-[var(--text-primary)]">
+        <ClubWave crop="club" />
+        {/* Kept left of the wave, so a long event name never runs into it. */}
+        <div className="md:max-w-[min(32rem,45vw)]">
+          <h1 className="portal-title text-[var(--text-primary)]">
             {events.isLoading ? (
-              <Skeleton className="h-24 w-72 max-w-full rounded-[var(--radius-sm)]" />
+              <Skeleton className="h-9 w-72 max-w-full rounded-[var(--radius-sm)] md:h-12" />
             ) : (
               (next?.title ?? "Club")
             )}
           </h1>
-          <div className="shrink-0 text-base text-[var(--text-primary)] md:pt-2 md:text-right md:text-[19px]">
+          <div className="mt-2 text-base text-[var(--text-primary)]">
             {soon && <p className={status("neutral")}>{soon}</p>}
             {date ? (
               <>
-                <p>
-                  {venueFormat(date, {
-                    weekday: "long",
-                    month: "long",
-                    day: "numeric",
-                  })}
-                  <span className="md:hidden">, </span>
-                  <span className="md:block">{venueTime(date)}</span>
-                </p>
+                <p>{longWhen(date)}</p>
                 {next?.location && (
                   <p className="text-[var(--text-secondary)]">
                     {next.location}
@@ -325,21 +322,18 @@ export function ClubHome({
             )}
           </div>
         </div>
-        <div className="mt-6 flex flex-col gap-2.5 md:mt-10 md:flex-row md:gap-3">
+        <div className="mt-5 flex flex-col gap-2.5 md:flex-row md:gap-3">
           {actions}
         </div>
-        <div className="md:h-44">
-          <ClubWave crop="home" />
-        </div>
 
-        <div className="flex flex-col items-start gap-2 md:flex-row md:items-center md:justify-between">
+        <div className="mt-8 flex flex-col items-start gap-2 md:flex-row md:items-center md:justify-between">
           <Membership membership={membership} />
           {allEvents}
         </div>
-        <div className="mt-6 md:mt-12">{rows}</div>
+        <div className="mt-4 md:mt-6">{rows}</div>
         {checkIns}
         {edition && (
-          <div className="mt-6 flex flex-col items-start gap-1 md:mt-10 md:flex-row md:items-center md:justify-between">
+          <div className="mt-6 flex flex-col items-start gap-1 md:mt-8 md:flex-row md:items-center md:justify-between">
             <p className="text-[var(--text-subtle)]">
               {edition.name}{" "}
               {edition.status === "announced"
@@ -362,16 +356,10 @@ export function ClubHome({
   }
 
   return (
-    <section
-      aria-labelledby="club-title"
-      className={`${page} !pt-12 md:!pt-20`}
-    >
+    <section aria-labelledby="club-title" className={`${page} !pt-8 md:!pt-10`}>
       {modals}
       <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
-        <h2
-          id="club-title"
-          className="font-[family-name:var(--font-display)] text-[60px] leading-[0.9] font-extrabold tracking-[-0.042em] text-[var(--text-primary)] md:text-[104px]"
-        >
+        <h2 id="club-title" className="portal-title">
           Club
         </h2>
         <div className="md:text-right">
@@ -379,41 +367,27 @@ export function ClubHome({
         </div>
       </div>
 
-      <div className="mt-6 grid grid-cols-1 items-start gap-6 md:mt-12 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-16">
+      <div className="mt-5 grid grid-cols-1 items-start gap-6 md:mt-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-16">
         <RaisedCard aria-label="Next club event" className="flex flex-col">
           {events.isLoading ? (
-            <Skeleton className="h-40 w-full rounded-[var(--radius-sm)]" />
+            <Skeleton className="h-24 w-full rounded-[var(--radius-sm)]" />
           ) : date ? (
             <>
-              <p aria-hidden="true" className="flex items-end gap-3">
-                <span className="text-accent -ml-1 text-[92px] leading-[0.8] font-extrabold tracking-[-0.042em] md:text-[150px]">
-                  {venueFormat(date, { day: "numeric" })}
-                </span>
-                <span className="text-2xl leading-none font-semibold text-[var(--text-primary)] md:text-[30px]">
-                  {venueFormat(date, { month: "long" })}
-                </span>
+              {soon && <p className={`mb-2 ${status("neutral")}`}>{soon}</p>}
+              <h3 className={`${leadTitle} break-words`}>{next?.title}</h3>
+              <p className="mt-1.5 text-[var(--text-secondary)] md:text-[17px]">
+                {longWhen(date)}
               </p>
-              {soon && <p className={`mt-4 ${status("neutral")}`}>{soon}</p>}
-              <h3 className="mt-5 text-2xl leading-tight font-bold tracking-[-0.04em] text-[var(--text-primary)] md:text-[32px]">
-                {next?.title}
-              </h3>
-              <p className="mt-2 text-[var(--text-secondary)] md:text-[17px]">
-                <span className="sr-only">{monthDay(date)}, </span>
-                {[
-                  venueFormat(date, { weekday: "long" }),
-                  venueTime(date),
-                  next?.location,
-                ]
-                  .filter(Boolean)
-                  .join(", ")}
-              </p>
+              {next?.location && (
+                <p className="text-[var(--text-muted)] md:text-[17px]">
+                  {next.location}
+                </p>
+              )}
             </>
           ) : (
-            <h3 className="text-2xl font-bold tracking-[-0.04em] text-[var(--text-primary)] md:text-[32px]">
-              No events yet
-            </h3>
+            <h3 className={leadTitle}>No events yet</h3>
           )}
-          <div className="mt-6 grid grid-cols-1 gap-2.5 md:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] [&>*]:!h-12">
+          <div className="mt-6 grid grid-cols-1 gap-2.5 md:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]">
             {actions}
           </div>
           <div className="mt-2">{allEvents}</div>

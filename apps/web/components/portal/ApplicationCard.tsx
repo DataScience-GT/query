@@ -4,14 +4,14 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { RaisedCard } from "@/components/portal/page/RaisedCard";
 
-import { pillQuiet } from "@query/ui/classes";
+import { leadTitle, pillQuiet } from "@query/ui/classes";
 
 const pillDanger =
   "inline-flex min-h-12 items-center justify-center rounded-full border border-[var(--danger)]/40 px-[22px] text-base font-semibold text-[var(--danger)] transition-colors hover:bg-[var(--danger-glow)] disabled:opacity-50";
 
 /**
- * One thing the viewer applied to: its name large, where the application
- * stands, and the way out of it, asked twice.
+ * One thing the viewer applied to: its name, where the application stands, and
+ * the way out of it, asked twice.
  */
 export function ApplicationCard({
   title,
@@ -37,9 +37,7 @@ export function ApplicationCard({
   return (
     <RaisedCard>
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between md:gap-6">
-        <h2 className="min-w-0 text-[40px] leading-none font-bold tracking-[-0.045em] break-words text-[var(--text-primary)] lg:text-[72px]">
-          {title}
-        </h2>
+        <h2 className={`${leadTitle} min-w-0 break-words`}>{title}</h2>
         <div className="flex shrink-0 items-center justify-between gap-5">
           {status}
           {leave && !confirm && (

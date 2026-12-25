@@ -9,17 +9,14 @@ import { RaisedCard } from "@/components/portal/page/RaisedCard";
 import { hackathonSlug } from "@/lib/hackathon-slug";
 import { monthDay } from "@/lib/venue-time";
 
-import { page, pillPrimary } from "@query/ui/classes";
+import { page, pillPrimary, sectionTitle } from "@query/ui/classes";
 import { Skeleton } from "@query/ui/Skeleton";
 
 import type { HomeEdition } from "./HackathonHome";
 import { offeredEditions } from "./HackathonHome";
 import { JoinClubButton } from "./JoinClubButton";
 
-const action = `${pillPrimary} relative z-10 mt-auto w-full md:min-h-16 md:w-fit md:px-8 md:text-[19px]`;
-
-const cardHead =
-  "relative z-10 text-5xl leading-[0.88] font-extrabold tracking-[-0.042em] text-[var(--text-primary)] md:text-[76px]";
+const action = `${pillPrimary} relative z-10 mt-auto w-full md:w-fit md:px-8`;
 
 /**
  * Home for somebody with neither side yet: join the club, or register for a
@@ -42,7 +39,7 @@ export function JoinHome({
       <PageHeader title="Join" />
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5">
         <RaisedCard className="relative isolate flex min-h-52 flex-col items-start gap-4 overflow-hidden md:min-h-[480px] md:!p-9">
-          <h2 className={cardHead}>The club</h2>
+          <h2 className={`${sectionTitle} relative z-10`}>The club</h2>
           <p className="relative z-10 text-[var(--text-secondary)] md:text-lg">
             Free membership
           </p>
@@ -102,7 +99,7 @@ function Card({
 }) {
   return (
     <RaisedCard className="portal-bloom relative isolate flex min-h-[370px] flex-col items-start gap-4 overflow-hidden !bg-[var(--bg-primary)] !pb-28 md:min-h-[480px] md:!px-9 md:!pt-9">
-      <h2 className="portal-pixel relative z-10 text-[40px] [overflow-wrap:anywhere] md:text-[64px]">
+      <h2 className="portal-pixel portal-pixel-name relative z-10 [overflow-wrap:anywhere]">
         {title}
       </h2>
       {children}

@@ -3,7 +3,7 @@
 import type { BootcampMaterialRow } from "@/components/portal/BootcampMaterialsTable";
 import Link from "next/link";
 import { BootcampWeeks } from "@/components/portal/BootcampWeeks";
-import { blockTitle, ClubHeader } from "@/components/portal/ClubHeader";
+import { ClubHeader } from "@/components/portal/ClubHeader";
 import { PageLoading } from "@/components/portal/page/PageLoading";
 import { BOOTCAMP_WORKSPACE_URL } from "@/lib/bootcamp-schedule";
 import { recordingsFrom, termLabel } from "@/lib/public-events";
@@ -30,6 +30,7 @@ import {
   page,
   pillPrimary,
   pillQuiet,
+  sectionTitle,
 } from "@query/ui/classes";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
 import { Skeleton } from "@query/ui/Skeleton";
@@ -111,7 +112,7 @@ function Recordings({
 
   return (
     <>
-      <h2 className={blockTitle}>
+      <h2 className={sectionTitle}>
         {weeks.length > 0 ? `${open} of ${weeks.length} open` : "No weeks yet"}
       </h2>
       <p className={`${meta} mt-2`}>{termLabel(fall)} recordings</p>
@@ -191,7 +192,7 @@ function NotEnrolled({
 
   return (
     <div>
-      <h2 className={blockTitle}>{termLabel(term)} bootcamp</h2>
+      <h2 className={sectionTitle}>{termLabel(term)} bootcamp</h2>
       <p className={`${body} mt-3`}>
         {fall
           ? `${termLabel(fall)} recordings. Free.`
@@ -337,7 +338,7 @@ export default function BootcampPortalPage() {
                 workshops.data && <Recordings weeks={materials} fall={fall} />
               ) : (
                 <>
-                  <h2 className={blockTitle}>{termLabel(data.term)}</h2>
+                  <h2 className={sectionTitle}>{termLabel(data.term)}</h2>
                   <MeetingFacts progress={data} />
                 </>
               )}
@@ -353,7 +354,7 @@ export default function BootcampPortalPage() {
       {materialsTerm ? (
         <section className="mt-8">
           {!enrolled && (
-            <h2 className={`${blockTitle} mb-5`}>
+            <h2 className={`${sectionTitle} mb-3`}>
               {termLabel(materialsTerm)} materials
             </h2>
           )}

@@ -114,7 +114,7 @@ export function HackathonCard({
                 {announced && interestCount === undefined ? (
                   <Skeleton className="h-7 w-36" />
                 ) : (
-                  <span className="font-[family-name:var(--font-display)] text-[22px] leading-tight font-semibold text-[var(--text-primary)] tabular-nums">
+                  <span className="font-[family-name:var(--font-display)] text-xl leading-tight font-semibold text-[var(--text-primary)] tabular-nums">
                     {announced
                       ? `${interestCount?.value} interested`
                       : `${hackathon.currentParticipants}${

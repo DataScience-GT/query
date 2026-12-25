@@ -15,7 +15,13 @@ import { ArrowRight } from "lucide-react";
 
 import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
 import { VENUE_TZ } from "@query/core";
-import { body, btnSecondary, meta } from "@query/ui/classes";
+import {
+  body,
+  btnSecondary,
+  itemTitle,
+  meta,
+  sectionTitle,
+} from "@query/ui/classes";
 
 // The event runs in Atlanta; pinning the zone keeps every viewer, and the
 // server render, on the venue's clock rather than the browser's.
@@ -51,9 +57,6 @@ function subscribeMinute(onChange: () => void) {
   const id = setInterval(onChange, 60_000);
   return () => clearInterval(id);
 }
-
-const blockTitle =
-  "font-[family-name:var(--font-display)] text-[30px] leading-none font-bold tracking-[-0.045em] text-[var(--text-primary)] md:text-[40px]";
 
 export function ScheduleTab({
   hackathonId,
@@ -116,7 +119,7 @@ export function ScheduleTab({
     <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-16">
       <section className="min-w-0">
         <div className="flex items-baseline justify-between gap-4 pb-4">
-          <h3 className={blockTitle}>Schedule</h3>
+          <h3 className={sectionTitle}>Schedule</h3>
           {!!events?.length && (
             <span className={meta}>{events.length} events</span>
           )}
@@ -215,10 +218,10 @@ export function ScheduleTab({
 
       {team !== undefined && (
         <RaisedCard aria-labelledby="team-title">
-          <h3 id="team-title" className={blockTitle}>
+          <h3 id="team-title" className={sectionTitle}>
             Team
           </h3>
-          <p className="mt-4 text-xl font-semibold break-words text-[var(--text-primary)]">
+          <p className={`${itemTitle} mt-3 break-words`}>
             {team?.name ?? "No team"}
           </p>
           {team && (

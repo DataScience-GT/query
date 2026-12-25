@@ -142,15 +142,13 @@ export function ResultsTab({ hackathonId }: { hackathonId: string }) {
               return (
                 <li
                   key={row.id}
-                  className="flex items-baseline gap-5 sm:gap-8 border-b border-[var(--border-subtle)] py-5"
+                  className="flex items-baseline gap-4 border-b border-[var(--border-subtle)] py-4"
                 >
                   <span
-                    className={`w-10 sm:w-14 shrink-0 font-[family-name:var(--font-display)] text-[40px] sm:text-[56px] font-semibold leading-none tabular-nums ${
-                      row.placement === 1
-                        ? "text-accent"
-                        : row.placement <= 3
-                          ? "text-[var(--text-primary)]"
-                          : "text-[var(--text-subtle)]"
+                    className={`w-6 shrink-0 text-lg font-semibold tabular-nums ${
+                      row.placement <= 3
+                        ? "text-[var(--text-primary)]"
+                        : "text-[var(--text-subtle)]"
                     }`}
                   >
                     {row.placement}
