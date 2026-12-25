@@ -18,9 +18,9 @@ export type PageHeaderProps = {
   dek?: ReactNode;
   /** Buttons and links for the page. At most one is the filled primary. */
   actions?: ReactNode;
-  /** The parent page, when the sidebar does not already show where you are. */
+  /** The parent page, when the top bar does not already show where you are. */
   back?: { href: string; label: string };
-  /** `member` pages use `page` + `pageTitle`; `admin` pages `adminPage` + `adminTitle`. */
+  /** `member` pages use `page` and the big title; `admin` pages `adminPage` and `adminTitle`. */
   variant?: "member" | "admin";
 };
 
@@ -48,7 +48,11 @@ export function PageHeader({
       <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
         <div className="min-w-0">
           {kicker && <p className={`${kickerClass} mb-3`}>{kicker}</p>}
-          <h1 className={variant === "admin" ? adminTitle : pageTitle}>
+          <h1
+            className={
+              variant === "admin" ? adminTitle : `portal-title ${pageTitle}`
+            }
+          >
             {title}
           </h1>
           {dek && <p className={pageDek}>{dek}</p>}

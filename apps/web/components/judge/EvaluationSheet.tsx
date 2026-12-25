@@ -783,7 +783,7 @@ function EvaluationForm({
 
         {data.scores && <Scores data={data} />}
 
-        <div className="sticky bottom-0 z-10 -mx-5 mt-10 border-t border-[var(--border-subtle)] bg-[var(--bg-primary)] px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8">
+        <div className="sticky bottom-[var(--portal-tabbar,0px)] z-10 -mx-5 mt-10 border-t border-[var(--border-subtle)] bg-[var(--bg-primary)] px-5 pt-3 pb-[calc(0.75rem+max(0px,env(safe-area-inset-bottom)_-_var(--portal-tabbar,0px)))] sm:-mx-8 sm:px-8">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
             <div className="min-w-0 sm:flex-1">
               {/* On a phone the clock and the save line share one row, so the bar stays short. */}

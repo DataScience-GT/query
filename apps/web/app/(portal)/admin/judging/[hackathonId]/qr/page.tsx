@@ -28,7 +28,7 @@ import { Skeleton } from "@query/ui/Skeleton";
 type Room = JudgingAdminServiceListRoomsResponse["rooms"][number];
 
 // Every live room and table QR, ready to print for each door or each table's
-// judges. The portal's sidebar and header would print too, so the sheet
+// judges. The portal's top bar would print too, so the sheet
 // that prints is a copy mounted straight under <body>, and the print
 // stylesheet hides everything else. Paper is white whatever the screen theme.
 const PRINT_CSS = `

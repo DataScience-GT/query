@@ -823,8 +823,7 @@ function RegistrationFormBody({
 
   return (
     <section>
-      {/* Clears the fixed 64px top bar on mobile. */}
-      <div ref={formTop} className="scroll-mt-24 md:scroll-mt-6">
+      <div ref={formTop} className="scroll-mt-6">
         <h2 className={`mb-6 ${sectionTitle}`}>
           {editing ? "Edit application" : "Register"}
         </h2>

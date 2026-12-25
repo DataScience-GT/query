@@ -246,7 +246,7 @@ describe("InfoTab registration form", () => {
 
     expect(host.textContent).toContain("Registration received");
     expect(host.textContent).not.toContain("Personal information");
-    // The server draws the sidebar, which gains the Hackathon section.
+    // The server draws the nav, which gains the Hackathon section.
     expect(mocks.refresh).toHaveBeenCalledTimes(1);
   });
 

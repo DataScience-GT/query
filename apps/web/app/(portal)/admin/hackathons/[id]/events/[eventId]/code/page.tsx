@@ -26,7 +26,7 @@ import { adminPage, body, btnSecondary, status } from "@query/ui/classes";
 const first = (value: string | string[] | undefined) =>
   Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
 
-// The portal's sidebar sits under this screen, and browsers drop background
+// The portal's top bar sits under this screen, and browsers drop background
 // colours when printing, so a printout would show it through. Printing keeps
 // only the door screen.
 const PRINT_ONLY_THIS = `@media print {

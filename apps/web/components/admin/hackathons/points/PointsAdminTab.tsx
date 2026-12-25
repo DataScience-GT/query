@@ -230,7 +230,7 @@ export function PointsAdminTab({ hackathonId }: { hackathonId: string }) {
           )}
         </section>
 
-        <aside id="points-ledger" className="min-w-0 scroll-mt-24">
+        <aside id="points-ledger" className="min-w-0 scroll-mt-6">
           <h3 className={`mb-3 ${itemTitle}`}>Hacker points</h3>
           <PointsLedger
             hackathonId={hackathonId}

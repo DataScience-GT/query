@@ -225,7 +225,7 @@ export function InfoTab({
             cardinality: undefined,
           }),
         });
-        // The portal layout draws the sidebar's Hackathon section on the
+        // The portal layout draws the nav's Hackathon section on the
         // server from these registrations.
         router.refresh();
       },
@@ -619,7 +619,7 @@ export function InfoTab({
           onRegistered={() => {
             setSuccess(true);
             setForm(null);
-            // A first registration adds the sidebar's Hackathon section.
+            // A first registration adds the nav's Hackathon section.
             router.refresh();
           }}
           onUpdated={() => {

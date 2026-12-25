@@ -37,7 +37,7 @@ import { RetryButton } from "./RetryButton";
  * Lives inside the (portal) route group so it inherits the tRPC and session
  * providers, which are mounted only there — but it is NOT an authenticated
  * page. A signed-out stranger is the entire audience, so everything above the
- * form renders on the server without a session and the sidebar is suppressed
+ * form renders on the server without a session and the shell is left off
  * for it in PortalWrapper. Only the interest form and, for a signed-in
  * visitor, their registration status run in the browser.
  *
@@ -73,7 +73,7 @@ const formatDeadline = (deadline: Date) =>
   });
 
 /**
- * The sidebar is suppressed here, so the page carries its own masthead: the
+ * There is no shell here, so the page carries its own masthead: the
  * Hacklytics wordmark (linking to the event site) and who runs it.
  */
 function Masthead({ signedIn }: { signedIn: boolean }) {

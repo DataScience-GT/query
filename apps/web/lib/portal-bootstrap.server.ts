@@ -31,10 +31,10 @@ export async function loadPortalSession() {
 
 /**
  * What every signed-in portal page needs before it can draw: who is signed in
- * and the two reads the sidebar makes. The session seeds SessionProvider; the
+ * and the two reads the nav makes. The session seeds SessionProvider; the
  * reads land in the request's QueryClient, which `HydrateClient` hands to the
  * browser, so it makes no Connect round trip for the portal context after
- * hydration. The sidebar is drawn from the same two reads on the server, so
+ * hydration. The nav is drawn from the same two reads on the server, so
  * they come back as plain values too. `navFailed` says a read for a visitor
  * with a session cookie failed or found no session, so the nav may have been
  * drawn from less than it should have been.

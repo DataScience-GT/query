@@ -1724,7 +1724,7 @@ export function AttendeesTab({
 
             <div className={`mt-6 hidden md:block ${tableWrap}`}>
               {/* Tighter cells: the Action column holds a button and a menu, and
-                  at 1440px the table must fit beside the sidebar unscrolled. */}
+                  at 1440px the table must fit unscrolled. */}
               <table
                 className={`${table} min-w-[900px] whitespace-nowrap [&_td]:px-3 [&_th]:px-3`}
               >

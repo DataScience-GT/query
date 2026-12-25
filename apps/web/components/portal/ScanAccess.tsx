@@ -45,7 +45,7 @@ export function ScanAccess({
 
   if (club && !canViewAdmin(portalContext)) {
     return (
-      <div className="flex min-h-screen items-center justify-center px-5 py-10">
+      <div className="flex min-h-[calc(100dvh-var(--portal-header,0px)-var(--portal-tabbar,0px))] items-center justify-center px-5 py-10">
         <div className="w-full max-w-md">
           <h1 className={sectionTitle}>Club admins only</h1>
           <p className={`${body} mt-3`}>
@@ -68,7 +68,7 @@ export function ScanAccess({
 
   if (!club && !portalContext?.isScanner) {
     return (
-      <div className="flex min-h-screen items-center justify-center px-5 py-10">
+      <div className="flex min-h-[calc(100dvh-var(--portal-header,0px)-var(--portal-tabbar,0px))] items-center justify-center px-5 py-10">
         <div className="w-full max-w-md">
           <h1 className={sectionTitle}>You&apos;re not on event staff</h1>
           <p className={`${body} mt-3`}>

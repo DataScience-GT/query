@@ -106,7 +106,7 @@ describe("loadPortalBootstrap round trips", () => {
     expect(result.navFailed).toBe(false);
   });
 
-  it("hands the sidebar the registrations a hacker has", async () => {
+  it("hands the nav the registrations a hacker has", async () => {
     mocks.registrations.mockResolvedValue({ items: [{ id: "r1" }] });
     expect((await loadPortalBootstrap()).registrations).toEqual([{ id: "r1" }]);
   });
@@ -144,7 +144,7 @@ describe("loadPortalBootstrap navFailed", () => {
   });
 
   it("tells a failed registrations read from having none", async () => {
-    // The sidebar hides Hackathon for an empty list, never for a missing one.
+    // The nav hides Hackathon for an empty list, never for a missing one.
     expect((await loadPortalBootstrap()).registrations).toEqual([]);
 
     client = new QueryClient();

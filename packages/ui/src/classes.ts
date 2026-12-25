@@ -47,6 +47,13 @@ export const mastRule = "border-b-2 border-[var(--text-primary)] pb-2.5";
 const btnBase =
   "inline-flex max-md:min-h-11 items-center justify-center gap-2 rounded-[var(--radius-sm)] text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
+const pillBase =
+  "inline-flex min-h-12 items-center justify-center gap-2.5 whitespace-nowrap rounded-full px-[22px] text-base font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+
+/** The member pages' round buttons. `pillPrimary` is the one thing to do next. */
+export const pillPrimary = `${pillBase} portal-pill bg-accent text-[var(--text-on-accent)] hover:bg-[var(--accent-hover)]`;
+export const pillQuiet = `${pillBase} bg-[var(--bg-button)] text-[var(--text-primary)] hover:bg-[var(--bg-button-hover)]`;
+
 /** The one thing to do next. At most one per view. */
 export const btnPrimary = `${btnBase} px-5 py-2.5 bg-accent text-[var(--text-on-accent)] hover:bg-[var(--accent-hover)]`;
 
@@ -133,10 +140,10 @@ export const td = "px-4 py-3";
 export const tableRow =
   "border-b border-[var(--border-subtle)] last:border-b-0 transition-colors hover:bg-[var(--bg-secondary)]";
 
-/** Page container for member pages. */
+/** Page container for member pages. Its left edge is the top bar's. */
 export const page =
-  "mx-auto w-full max-w-5xl px-5 sm:px-8 md:px-12 py-10 md:py-14";
+  "mx-auto w-full max-w-7xl px-5 sm:px-8 md:px-12 pt-6 pb-10 md:pt-14 md:pb-20";
 
 /** Admin page container. Every admin page shares one width so the left edge holds between pages. */
 export const adminPage =
-  "mx-auto w-full max-w-7xl px-5 sm:px-8 md:px-12 py-10 md:py-14";
+  "mx-auto w-full max-w-7xl px-5 sm:px-8 md:px-12 pt-6 pb-10 md:pt-10 md:pb-14";

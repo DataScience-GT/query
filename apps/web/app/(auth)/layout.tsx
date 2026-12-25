@@ -16,7 +16,7 @@ import "../(portal)/liquid-glass.css";
 // at /auth/error and /judge/guest/invalid-link). They look like the portal
 // (same theme ramp and page ground) but use none of its data stack, so
 // they sit in a sibling group that mounts the theme and the session and leaves
-// out tRPC, react-query and the sidebar. Sibling groups share the root layout,
+// out tRPC, react-query and the portal shell. Sibling groups share the root layout,
 // so a client navigation between this group and (portal) is not a full reload.
 
 export default async function AuthLayout({
