@@ -284,7 +284,7 @@ html body:has(.portal-shell.portal-bloom) {
   display: none;
 }
 
-/* Silkscreen, for Hacklytics titles. */
+/* Silkscreen, for Hacklytics titles. It is sharp in steps of 8px. */
 .portal-pixel,
 .portal-bloom .portal-title {
   font-family: var(--font-silkscreen), ui-monospace, monospace;
@@ -301,12 +301,12 @@ html body:has(.portal-shell.portal-bloom) {
   font-size: 2rem;
 }
 .portal-pixel-name {
-  font-size: 1.75rem;
+  font-size: 1.5rem;
 }
 @media (min-width: 48rem) {
   .portal-bloom .portal-title,
   .portal-pixel-name {
-    font-size: 2.75rem;
+    font-size: 2.5rem;
   }
   .portal-pixel-hero {
     font-size: 3.5rem;

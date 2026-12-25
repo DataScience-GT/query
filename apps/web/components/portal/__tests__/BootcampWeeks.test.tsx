@@ -31,14 +31,8 @@ const render = (rows: React.ComponentProps<typeof BootcampWeeks>["rows"]) =>
 const cards = () => [...host.querySelectorAll("ol > li")];
 const titles = () =>
   cards().map((card) => card.querySelector("h3")?.textContent);
-const marked = () =>
-  cards()
-    .filter((card) => card.textContent?.includes("This week"))
-    .map((card) => card.querySelector("h3")?.textContent);
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date("2027-06-01T17:00:00Z"));
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -46,7 +40,6 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
-  vi.useRealTimers();
 });
 
 describe("BootcampWeeks", () => {
@@ -100,46 +93,23 @@ describe("BootcampWeeks", () => {
     );
   });
 
-  it("lists a spring newest first and marks the newest week that has opened", () => {
+  it("lists the newest week first", () => {
     const opensAt = new Date("2027-01-05T05:00:00Z");
-    render([
-      week(1, { opensAt }),
-      week(2, { opensAt }),
-      week(3, { opensAt, isPublished: false }),
-    ]);
+    render([week(1, { opensAt }), week(3, { opensAt }), week(2, { opensAt })]);
 
     expect(titles()).toEqual(["Topic 3", "Topic 2", "Topic 1"]);
-    expect(marked()).toEqual(["Topic 2"]);
   });
 
-  it("marks no week of a spring before any has opened, or once all have", () => {
-    const opensAt = new Date("2027-01-05T05:00:00Z");
+  it("dates a fall session and says what is still to come", () => {
     render([
-      week(1, { opensAt, isPublished: false }),
-      week(2, { opensAt, isPublished: false }),
-    ]);
-    expect(marked()).toEqual([]);
-
-    render([week(1, { opensAt }), week(2, { opensAt })]);
-    expect(marked()).toEqual([]);
-  });
-
-  it("marks the session of a fall in the next seven days, dated", () => {
-    render([
-      week(1, { eventDate: new Date("2027-05-20T22:00:00Z") }),
-      week(2, { eventDate: new Date("2027-06-07T22:00:00Z") }),
-      week(3, { eventDate: new Date("2027-06-14T22:00:00Z") }),
+      week(2, {
+        eventDate: new Date("2027-06-07T22:00:00Z"),
+        materialsKey: null,
+      }),
     ]);
 
-    expect(titles()).toEqual(["Topic 3", "Topic 2", "Topic 1"]);
-    expect(marked()).toEqual(["Topic 2"]);
-    expect(cards()[1]?.textContent).toContain("Mon, Jun 7");
-    expect(cards()[1]?.textContent).toContain("Posted after the workshop");
-  });
-
-  it("marks none when the next session is further off", () => {
-    render([week(1, { eventDate: new Date("2027-06-08T22:00:00Z") })]);
-    expect(marked()).toEqual([]);
+    expect(cards()[0]?.textContent).toContain("Mon, Jun 7");
+    expect(cards()[0]?.textContent).toContain("Posted after the workshop");
   });
 
   it("keeps the dates of a spring's own sessions beside the recordings", () => {

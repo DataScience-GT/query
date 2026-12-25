@@ -298,8 +298,8 @@ export function ClubHome({
         {modals}
         <ClubWave crop="club" />
         {/* Kept left of the wave, so a long event name never runs into it. */}
-        <div className="md:max-w-[min(32rem,45vw)]">
-          <h1 className="portal-title text-[var(--text-primary)]">
+        <div className="md:max-w-[45vw] xl:max-w-[40rem]">
+          <h1 className="portal-title text-balance text-[var(--text-primary)]">
             {events.isLoading ? (
               <Skeleton className="h-9 w-72 max-w-full rounded-[var(--radius-sm)] md:h-12" />
             ) : (

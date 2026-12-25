@@ -466,18 +466,20 @@ function OwnProject({ application }: { application: MyApplication }) {
       }
       error={withdraw.error ? errorMessage(withdraw.error) : undefined}
     >
-      <p className={`${meta} mt-2 break-words`}>
-        {leaderLabel(application.leaderName)}
-        {application.archivedAt ? " · archived" : ""}
-      </p>
-      {application.leaderEmail && (
-        <a
-          href={`mailto:${application.leaderEmail}`}
-          className={`${inlineLink} inline-flex min-h-11 items-center text-[15px] break-all`}
-        >
-          {application.leaderEmail}
-        </a>
-      )}
+      <div className="mt-1 flex flex-wrap items-center gap-x-4">
+        <p className={`${meta} break-words`}>
+          {leaderLabel(application.leaderName)}
+          {application.archivedAt ? " · archived" : ""}
+        </p>
+        {application.leaderEmail && (
+          <a
+            href={`mailto:${application.leaderEmail}`}
+            className={`${inlineLink} inline-flex min-h-11 items-center text-[15px] break-all`}
+          >
+            {application.leaderEmail}
+          </a>
+        )}
+      </div>
     </ApplicationCard>
   );
 }

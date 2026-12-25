@@ -22,7 +22,7 @@ export function CheckInPanel({ hasPass }: { hasPass: boolean }) {
     <section
       id="checkin"
       aria-labelledby="checkin-title"
-      className="-mt-4 scroll-mt-6 lg:col-start-2 lg:row-start-1 lg:mt-0 lg:rounded-[24px] lg:bg-[var(--bg-raised)] lg:p-[30px]"
+      className="order-2 -mt-4 scroll-mt-6 lg:mt-0 lg:rounded-[24px] lg:bg-[var(--bg-raised)] lg:p-[30px]"
     >
       {checkIn.modals}
       {showPass && <MemberPassCard onClose={() => setShowPass(false)} />}

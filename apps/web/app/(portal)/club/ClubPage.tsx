@@ -102,25 +102,31 @@ export default function ClubPage() {
     <main className={page}>
       <ClubHeader current="/club" />
 
-      <div className="grid grid-cols-1 items-start gap-y-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-x-16 lg:gap-y-5 xl:grid-cols-[minmax(0,1fr)_400px]">
-        <UpNextPanel next={next} />
-        <CheckInPanel hasPass={!!pass.data?.pass?.passCode} />
-        <UpcomingPanel events={upcoming} />
-        <RecentCheckInsPanel
-          checkIns={checkIns}
-          total={myStats.data?.totalEvents ?? 0}
-        />
-        <MembershipPanel
-          state={{
-            isMember: !!memberStatus.data?.isMember,
-            hasLapsed: !!memberStatus.data?.hasLapsed,
-            expiresAt: memberStatus.data?.expiresAt,
-            daysRemaining: memberStatus.data?.daysRemaining,
-          }}
-          bootcampTerm={
-            bootcamp.data?.enrolled ? undefined : bootcamp.data?.term
-          }
-        />
+      <div className="flex flex-col gap-y-10 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-x-16 xl:grid-cols-[minmax(0,1fr)_400px]">
+        {/* A column each from lg, so a tall card leaves no hole beside it. On
+            a phone the wrappers vanish and `order` sets the sequence. */}
+        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-y-5">
+          <UpNextPanel next={next} />
+          <UpcomingPanel events={upcoming} />
+          <RecentCheckInsPanel
+            checkIns={checkIns}
+            total={myStats.data?.totalEvents ?? 0}
+          />
+        </div>
+        <div className="contents lg:flex lg:flex-col lg:gap-y-5">
+          <CheckInPanel hasPass={!!pass.data?.pass?.passCode} />
+          <MembershipPanel
+            state={{
+              isMember: !!memberStatus.data?.isMember,
+              hasLapsed: !!memberStatus.data?.hasLapsed,
+              expiresAt: memberStatus.data?.expiresAt,
+              daysRemaining: memberStatus.data?.daysRemaining,
+            }}
+            bootcampTerm={
+              bootcamp.data?.enrolled ? undefined : bootcamp.data?.term
+            }
+          />
+        </div>
       </div>
     </main>
   );

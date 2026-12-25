@@ -31,7 +31,7 @@ export function UpNextPanel({ next }: { next?: Occurrence }) {
     <section
       id="upcoming"
       aria-labelledby="next-title"
-      className="min-w-0 scroll-mt-6 lg:col-start-1 lg:row-start-1"
+      className="order-1 min-w-0 scroll-mt-6"
     >
       <h2 id="next-title" className={sectionTitle}>
         Next event
@@ -59,7 +59,7 @@ export function UpcomingPanel({ events }: { events: Occurrence[] }) {
   return (
     <section
       aria-labelledby="upcoming-title"
-      className="min-w-0 lg:col-start-1 lg:pt-8"
+      className="order-3 min-w-0 lg:pt-8"
     >
       <div className="flex items-end justify-between gap-4">
         <h2 id="upcoming-title" className={sectionTitle}>
@@ -104,7 +104,7 @@ export function RecentCheckInsPanel({
     <section
       id="history"
       aria-labelledby="history-title"
-      className="min-w-0 scroll-mt-6 lg:col-start-1 lg:pt-8"
+      className="order-4 min-w-0 scroll-mt-6 lg:pt-8"
     >
       <div className="flex items-baseline justify-between gap-4">
         <h2 id="history-title" className={sectionTitle}>

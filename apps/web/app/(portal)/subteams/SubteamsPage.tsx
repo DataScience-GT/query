@@ -273,7 +273,7 @@ function OwnSubteam({ application }: { application: MyApplication }) {
       }
       error={withdraw.error ? errorMessage(withdraw.error) : undefined}
     >
-      <p className={`${meta} mt-2`}>
+      <p className={`${meta} mt-1`}>
         Applied {shortDate(application.appliedAt)}
         {application.subteamArchivedAt ? " · archived" : ""}
       </p>
