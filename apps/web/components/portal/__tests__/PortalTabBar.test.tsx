@@ -52,15 +52,18 @@ afterEach(() => {
 
 describe("PortalTabBar's More list", () => {
   it("takes focus when it opens and gives it back when it closes", () => {
-    const list = host.querySelector("#portal-more");
+    // jsdom focuses nothing inside a popover it cannot open, so this reads which
+    // element was asked to take focus.
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    const heading = host.querySelector("#portal-more h2");
+    const button = host.querySelector('button[popovertarget="portal-more"]');
+    expect(heading?.textContent).toBe("More");
 
     toggle("open");
-    expect(document.activeElement?.tagName).toBe("H2");
-    expect(document.activeElement?.textContent).toBe("More");
+    expect(focus.mock.contexts).toEqual([heading]);
 
     toggle("closed");
-    expect(document.activeElement?.tagName).toBe("BUTTON");
-    expect(document.activeElement?.textContent).toBe("More");
-    expect(list?.contains(document.activeElement)).toBe(false);
+    expect(focus.mock.contexts).toEqual([heading, button]);
+    focus.mockRestore();
   });
 });
