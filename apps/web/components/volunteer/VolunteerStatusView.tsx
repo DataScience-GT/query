@@ -80,9 +80,12 @@ export function VolunteerStatusView({
       <p className={status(badge.tone)}>{badge.label}</p>
 
       {current === "pending" && (
-        <p className={`mt-3 max-w-xl ${body}`}>
-          We email you when it&apos;s decided.
-        </p>
+        <>
+          <p className={`mt-3 max-w-xl ${body}`}>
+            We email you when it&apos;s decided.
+          </p>
+          {!canEdit && <p className={`mt-2 ${body}`}>Editing is closed.</p>}
+        </>
       )}
 
       {current === "approved" && (
@@ -90,6 +93,7 @@ export function VolunteerStatusView({
           <p className={`mt-3 max-w-xl ${body}`}>
             Join {discord}. Required for volunteers.
           </p>
+          <p className={`mt-2 ${body}`}>Plans changed? Withdraw.</p>
           {isInPerson(answers) && (
             <div className="mt-6 max-w-md">
               {application.checkedInAt ? (

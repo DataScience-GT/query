@@ -107,6 +107,7 @@ describe("VolunteerStatusView", () => {
     expect(view.el.textContent).toContain("Friday, Feb 26: Afternoon setup");
     expect(view.el.textContent).toContain("(404) 555-0142");
     expect(view.buttons()).toEqual(["Edit answers", "Withdraw"]);
+    expect(view.el.textContent).not.toContain("Editing is closed.");
 
     view.press("Edit answers");
     view.press("Withdraw");
@@ -117,6 +118,7 @@ describe("VolunteerStatusView", () => {
   it("takes the edit button away once the edition is over", () => {
     const view = render("pending", { canEdit: false });
     expect(view.buttons()).toEqual(["Withdraw"]);
+    expect(view.el.textContent).toContain("Editing is closed.");
   });
 
   it("confirms an approved volunteer, says the Discord is required, and points at the event page", () => {
@@ -129,6 +131,7 @@ describe("VolunteerStatusView", () => {
       view.el.querySelector<HTMLAnchorElement>("a")?.getAttribute("href"),
     ).toBe("/hackathons/hacklytics-digital-bloom");
     // Plans change after approval too, so the way out stays.
+    expect(view.el.textContent).toContain("Plans changed? Withdraw.");
     expect(view.buttons()).toEqual(["Withdraw"]);
   });
 
