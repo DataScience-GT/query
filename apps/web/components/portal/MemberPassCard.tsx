@@ -76,7 +76,8 @@ export function MemberPassCard({ onClose }: { onClose: () => void }) {
             {confirmRotate ? (
               <div className="space-y-3">
                 <p className="text-[13px] text-[var(--warning)]">
-                  The old pass stops working immediately.
+                  Use this if someone has a photo of your pass. The old one stops
+                  working immediately.
                 </p>
                 <div className="flex justify-center gap-2">
                   <button
