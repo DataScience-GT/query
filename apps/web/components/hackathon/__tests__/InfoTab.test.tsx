@@ -486,10 +486,21 @@ describe("InfoTab for a registered hacker", () => {
   const panelTitles = () =>
     [...host.querySelectorAll("h2")].map((h) => h.textContent);
 
-  it("leads with team, project, announcements and schedule once accepted", async () => {
+  it("leads with team, announcements and schedule once accepted", async () => {
     await mount({
       isRegistered: true,
       myReg: { registrationStatus: "approved" },
+    });
+    expect(panelTitles()).toEqual(["Team", "Announcements", "Schedule"]);
+  });
+
+  it("adds the filed project once they are checked in at the event", async () => {
+    mocks.queryData.mySubmission = {
+      value: { name: "Bloom", status: "submitted" },
+    };
+    await mount({
+      isRegistered: true,
+      myReg: { registrationStatus: "checked_in" },
     });
     expect(panelTitles()).toEqual([
       "Team",
