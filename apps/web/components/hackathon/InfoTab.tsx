@@ -470,7 +470,7 @@ export function InfoTab({
                         <span className={`block ${meta}`}>{p.description}</span>
                       )}
                     </dt>
-                    <dd className="shrink-0 font-[family-name:var(--font-display)] text-[22px] font-semibold text-[var(--text-primary)] tabular-nums">
+                    <dd className="shrink-0 font-[family-name:var(--font-display)] text-lg font-semibold text-[var(--text-primary)] tabular-nums">
                       ${p.amount.toLocaleString()}
                     </dd>
                   </div>

@@ -508,7 +508,7 @@ export function VolunteersTab({
                             className="shrink-0 rounded-full bg-[var(--bg-secondary)]"
                           />
                           <div className="min-w-0">
-                            <p className={`${itemTitle} truncate text-[17px]`}>
+                            <p className={`${itemTitle} truncate`}>
                               {name}
                             </p>
                             <p className={`truncate ${meta}`}>

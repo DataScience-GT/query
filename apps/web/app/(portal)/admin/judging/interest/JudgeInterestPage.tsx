@@ -68,7 +68,6 @@ export default function JudgeInterestPage() {
   return (
     <main className={adminPage}>
       <PageHeader
-        variant="admin"
         back={{ href: "/admin/judging", label: "Judging" }}
         title="Judge interest"
       />

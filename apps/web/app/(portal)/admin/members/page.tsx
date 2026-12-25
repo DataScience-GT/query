@@ -431,7 +431,6 @@ export default function AdminMembersPage() {
   return (
     <main className={adminPage}>
       <PageHeader
-        variant="admin"
         title="Members"
         dek={readOnly ? "Changing a membership needs an admin." : undefined}
       />

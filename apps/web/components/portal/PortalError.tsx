@@ -39,7 +39,7 @@ export function PortalError({
 
   return (
     <main className={page}>
-      <h1 className={pageTitle}>
+      <h1 className={`portal-title ${pageTitle}`}>
         {isChunkError ? "A new version is available" : title}
       </h1>
       <p className={pageDek}>

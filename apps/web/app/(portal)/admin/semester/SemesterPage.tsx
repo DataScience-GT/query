@@ -185,7 +185,7 @@ export default function SemesterPage({
   if (!current?.startsAt || !next?.startsAt || !target) {
     return (
       <main className={adminPage}>
-        <PageHeader variant="admin" title="Semester" />
+        <PageHeader title="Semester" />
         <Alert>
           The semester did not load.
           {semester.error ? ` ${errorText(semester.error)}` : ""} Reload the
@@ -219,7 +219,7 @@ export default function SemesterPage({
 
   return (
     <main className={adminPage}>
-      <PageHeader variant="admin" title="Semester" />
+      <PageHeader title="Semester" />
 
       <dl className={`${sectionRule} grid gap-x-10 gap-y-6 md:grid-cols-2`}>
         <div>

@@ -37,20 +37,12 @@ describe("BackLink", () => {
 });
 
 describe("PageHeader", () => {
-  it("renders the title as the one h1, in the member size by default", () => {
+  it("renders the title as the one h1", () => {
     const html = renderToStaticMarkup(<PageHeader title="Club projects" />);
     expect(html.match(/<h1/g)).toHaveLength(1);
     expect(html).toMatch(/<h1[^>]*portal-title[^>]*>Club projects<\/h1>/);
     expect(html).not.toContain("<p");
     expect(html).not.toContain("\u2190");
-  });
-
-  it("uses the admin size for the admin variant", () => {
-    const html = renderToStaticMarkup(
-      <PageHeader title="Members" variant="admin" />,
-    );
-    expect(html).toMatch(/<h1[^>]*text-\[32px\][^>]*>Members<\/h1>/);
-    expect(html).not.toContain("portal-title");
   });
 
   it("puts the back link, kicker, dek and actions around the title", () => {
@@ -83,7 +75,7 @@ describe("PageLoading", () => {
 
   it("uses the tighter admin container for admin pages", () => {
     expect(renderToStaticMarkup(<PageLoading variant="admin" />)).toContain(
-      "md:pt-10",
+      "md:pt-8",
     );
   });
 });
@@ -124,7 +116,7 @@ describe("decorative art", () => {
     host.innerHTML = renderToStaticMarkup(
       <>
         <ClubWave />
-        <ClubWave crop="home" />
+        <ClubWave crop="more" />
         <FlowerBed />
         <FlowerBed variant="hero" />
         <Globe />

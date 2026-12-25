@@ -663,7 +663,6 @@ function SubteamReview({
       </button>
 
       <PageHeader
-        variant="admin"
         title={subteam.name}
         dek={archived ? "Archived. Restore it to review." : undefined}
         actions={
@@ -796,7 +795,7 @@ export default function AdminSubteamsPage() {
   if (list.error) {
     return (
       <main className={adminPage}>
-        <PageHeader variant="admin" title="Subteams" />
+        <PageHeader title="Subteams" />
         <Alert>{errorText(list.error)} Refresh the page to try again.</Alert>
       </main>
     );
@@ -817,7 +816,6 @@ export default function AdminSubteamsPage() {
   return (
     <main className={adminPage}>
       <PageHeader
-        variant="admin"
         title="Subteams"
         actions={
           creating ? undefined : (

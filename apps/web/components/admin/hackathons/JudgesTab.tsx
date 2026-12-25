@@ -513,7 +513,7 @@ export function JudgesTab({
                         className="rounded-full bg-[var(--bg-secondary)] shrink-0"
                       />
                       <div className="min-w-0">
-                        <p className={`${itemTitle} text-[17px] truncate`}>
+                        <p className={`${itemTitle} truncate`}>
                           {name}
                         </p>
                         <p className={`truncate ${meta}`}>

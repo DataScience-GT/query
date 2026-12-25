@@ -480,7 +480,7 @@ export default function AdminPage({
     if (eventsError && !events) {
       return (
         <main className={adminPage}>
-          <PageHeader variant="admin" title="Club event" back={back} />
+          <PageHeader title="Club event" back={back} />
           <Alert size={13}>{errorText(eventsError)}</Alert>
         </main>
       );
@@ -489,7 +489,7 @@ export default function AdminPage({
     if (eventsLoading || !events) {
       return (
         <main className={adminPage} aria-busy="true">
-          <PageHeader variant="admin" title="Club event" back={back} />
+          <PageHeader title="Club event" back={back} />
           <Skeleton className="h-48 rounded-[var(--radius-md)]" />
         </main>
       );
@@ -498,7 +498,7 @@ export default function AdminPage({
     if (!event) {
       return (
         <main className={adminPage}>
-          <PageHeader variant="admin" title="Club event" back={back} />
+          <PageHeader title="Club event" back={back} />
           {isBootcamp ? (
             <EmptyState
               title="That is a bootcamp session"
@@ -528,7 +528,6 @@ export default function AdminPage({
         {dialogs}
         <main className={adminPage}>
           <PageHeader
-            variant="admin"
             back={back}
             kicker={event.eventDate ? eventWhen(event.eventDate) : undefined}
             title={event.title}
@@ -583,7 +582,6 @@ export default function AdminPage({
       {dialogs}
       <main className={adminPage}>
         <PageHeader
-          variant="admin"
           title="Club events"
           actions={events?.length ? newEventButton(!featured) : undefined}
         />

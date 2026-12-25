@@ -94,6 +94,16 @@ export function eventWhen(value: DateLike): string {
   );
 }
 
+/** A day and time written out: "Friday, January 1, 11:51 AM". */
+export function longWhen(value: DateLike): string {
+  const day = venueFormat(value, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
+  return `${day}, ${venueTime(value)}`;
+}
+
 /** A day without its year, on the venue's calendar: "January 19". */
 export function monthDay(value: DateLike): string {
   return venueFormat(value, { month: "long", day: "numeric" });

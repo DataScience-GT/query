@@ -53,7 +53,7 @@ export default function ClubScanPage() {
           padding is added here to keep the same left edge. */}
       <div className="p-4 md:p-6">
         <main className={adminPage}>
-          <PageHeader variant="admin" title="Club door scanner" />
+          <PageHeader title="Club door scanner" />
 
           <div className="max-w-2xl">
             <div className="max-w-sm">

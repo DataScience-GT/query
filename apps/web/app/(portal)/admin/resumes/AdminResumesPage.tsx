@@ -100,7 +100,7 @@ export default function AdminResumesPage() {
 
   return (
     <main className={adminPage}>
-      <PageHeader variant="admin" title="Resume book" />
+      <PageHeader title="Resume book" />
 
       <div className="space-y-6">
         <div>

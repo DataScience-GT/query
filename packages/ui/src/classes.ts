@@ -13,10 +13,6 @@
 export const pageTitle =
   "font-[family-name:var(--font-display)] text-[40px] md:text-[56px] font-bold leading-[1.02] tracking-tighter text-[var(--text-primary)] text-balance";
 
-/** Admin page headline: pageTitle's tone at a size that leaves room for tables. */
-export const adminTitle =
-  "font-[family-name:var(--font-display)] text-[32px] md:text-[40px] font-bold leading-[1.05] tracking-tighter text-[var(--text-primary)] text-balance";
-
 /** The dek under a page headline. */
 export const pageDek =
   "mt-3 max-w-2xl text-[17px] leading-relaxed text-[var(--text-muted)]";
@@ -24,13 +20,16 @@ export const pageDek =
 /** Small line above a headline: a date, a place, a status. At most one per page. */
 export const kicker = "text-[13px] font-semibold text-accent";
 
-/** Section heading inside a page. */
+/** Section heading inside a page. In the portal, portal.css sets its size. */
 export const sectionTitle =
-  "font-[family-name:var(--font-display)] text-[28px] font-bold leading-tight tracking-tighter text-[var(--text-primary)]";
+  "portal-section font-[family-name:var(--font-display)] text-[28px] font-bold leading-tight tracking-tighter text-[var(--text-primary)]";
 
 /** Smaller heading for an item in a list or a column. */
 export const itemTitle =
-  "font-[family-name:var(--font-display)] text-[22px] font-bold leading-snug tracking-tight text-[var(--text-primary)]";
+  "portal-item font-[family-name:var(--font-display)] text-[22px] font-bold leading-snug tracking-tight text-[var(--text-primary)]";
+
+/** The one item a portal page leads with. */
+export const leadTitle = `${itemTitle} portal-lead`;
 
 /** Quiet label above a group or column. Sentence case, not caps. */
 export const label = "text-[13px] font-medium text-[var(--text-subtle)]";
@@ -142,8 +141,8 @@ export const tableRow =
 
 /** Page container for member pages. Its left edge is the top bar's. */
 export const page =
-  "mx-auto w-full max-w-7xl px-5 sm:px-8 md:px-12 pt-6 pb-10 md:pt-14 md:pb-20";
+  "portal-page mx-auto w-full max-w-7xl px-5 sm:px-8 md:px-12 pt-6 pb-10 md:pt-14 md:pb-20";
 
 /** Admin page container. Every admin page shares one width so the left edge holds between pages. */
 export const adminPage =
-  "mx-auto w-full max-w-7xl px-5 sm:px-8 md:px-12 pt-6 pb-10 md:pt-10 md:pb-14";
+  "mx-auto w-full max-w-7xl px-5 sm:px-8 md:px-12 pt-5 pb-10 md:pt-8 md:pb-14";

@@ -661,7 +661,7 @@ export function AnnouncementsTab({
                   {option.label}
                 </p>
                 <p className={`mt-0.5 ${meta}`}>{option.hint}</p>
-                <p className="mt-auto pt-3 font-[family-name:var(--font-display)] text-[22px] leading-none font-semibold text-[var(--text-primary)] tabular-nums">
+                <p className="mt-auto pt-3 font-[family-name:var(--font-display)] text-xl leading-none font-semibold text-[var(--text-primary)] tabular-nums">
                   {counts?.counts[option.id] ?? "—"}
                 </p>
               </button>

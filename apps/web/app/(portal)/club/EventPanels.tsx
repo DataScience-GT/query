@@ -3,11 +3,11 @@
 import type { DateLike } from "@/lib/rpc/time";
 import { useState } from "react";
 import Link from "next/link";
-import { blockTitle } from "@/components/portal/ClubHeader";
-import { eventWhen, monthDay, venueFormat, venueTime } from "@/lib/venue-time";
+import { eventWhen, longWhen, venueFormat, venueTime } from "@/lib/venue-time";
 import { Check } from "lucide-react";
 
 import type { ClubEventServiceMyEventsResponse } from "@query/contract/gen/query/v1/club_event_pb";
+import { itemTitle, leadTitle, sectionTitle } from "@query/ui/classes";
 
 export type Occurrence = {
   id: string;
@@ -31,41 +31,21 @@ export function UpNextPanel({ next }: { next?: Occurrence }) {
     <section
       id="upcoming"
       aria-labelledby="next-title"
-      className="min-w-0 scroll-mt-6 lg:col-start-1 lg:row-start-1"
+      className="min-w-0 scroll-mt-6"
     >
-      <h2 id="next-title" className={blockTitle}>
+      <h2 id="next-title" className={sectionTitle}>
         Next event
       </h2>
       {next ? (
-        <div className="mt-5 flex flex-col gap-5 md:mt-8 md:flex-row md:items-end md:gap-9">
-          <p aria-hidden="true" className="flex shrink-0 items-end gap-4">
-            <span className="text-accent -ml-1 text-[92px] leading-[0.8] font-extrabold tracking-[-0.042em] tabular-nums md:text-[160px] xl:text-[216px]">
-              {venueFormat(next.date, { day: "numeric" })}
-            </span>
-            <span className="text-2xl leading-none font-semibold text-[var(--text-primary)] md:hidden">
-              {venueFormat(next.date, { month: "long" })}
-            </span>
+        <div className="mt-3 md:mt-4">
+          <h3 className={`${leadTitle} break-words`}>{next.title}</h3>
+          <p className="mt-1.5 text-[17px] text-[var(--text-secondary)]">
+            {next.tag ? `${next.tag} · ` : ""}
+            {longWhen(next.date)}
           </p>
-          <div className="min-w-0">
-            <h3 className="text-2xl leading-tight font-bold tracking-[-0.04em] break-words text-[var(--text-primary)] md:text-[40px]">
-              {next.title}
-            </h3>
-            <p className="mt-1.5 text-[17px] text-[var(--text-secondary)] md:mt-2">
-              {next.tag ? `${next.tag} · ` : ""}
-              {venueFormat(next.date, { weekday: "long" })},{" "}
-              {/* Beside the big number on a phone, so only read out there. */}
-              <span className="sr-only md:not-sr-only">
-                {monthDay(next.date)},{" "}
-              </span>
-              {venueTime(next.date)}
-              {next.place && (
-                <span className="md:block md:text-[var(--text-muted)]">
-                  <span className="md:hidden">, </span>
-                  {next.place}
-                </span>
-              )}
-            </p>
-          </div>
+          {next.place && (
+            <p className="text-[17px] text-[var(--text-muted)]">{next.place}</p>
+          )}
         </div>
       ) : (
         <p className={empty}>No events yet</p>
@@ -79,10 +59,10 @@ export function UpcomingPanel({ events }: { events: Occurrence[] }) {
   return (
     <section
       aria-labelledby="upcoming-title"
-      className="min-w-0 lg:col-start-1 lg:pt-8"
+      className="min-w-0 lg:pt-8"
     >
       <div className="flex items-end justify-between gap-4">
-        <h2 id="upcoming-title" className={blockTitle}>
+        <h2 id="upcoming-title" className={sectionTitle}>
           Upcoming
         </h2>
         <Link href="/events" className={quietAction}>
@@ -95,9 +75,7 @@ export function UpcomingPanel({ events }: { events: Occurrence[] }) {
             key={event.id}
             className={`${row} flex flex-col gap-0.5 py-3.5 md:flex-row md:items-baseline md:justify-between md:gap-6`}
           >
-            <p className="min-w-0 text-[17px] font-semibold break-words text-[var(--text-primary)]">
-              {event.title}
-            </p>
+            <p className={`${itemTitle} min-w-0 break-words`}>{event.title}</p>
             <p className="text-[15px] text-[var(--text-muted)] md:text-right">
               {eventWhen(event.date)}
               {event.place ? `, ${event.place}` : ""}
@@ -126,10 +104,10 @@ export function RecentCheckInsPanel({
     <section
       id="history"
       aria-labelledby="history-title"
-      className="min-w-0 scroll-mt-6 lg:col-start-1 lg:pt-8"
+      className="min-w-0 scroll-mt-6 lg:pt-8"
     >
       <div className="flex items-baseline justify-between gap-4">
-        <h2 id="history-title" className={blockTitle}>
+        <h2 id="history-title" className={sectionTitle}>
           Check-ins
         </h2>
         {total > 0 && (

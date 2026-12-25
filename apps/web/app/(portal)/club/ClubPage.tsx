@@ -102,25 +102,31 @@ export default function ClubPage() {
     <main className={page}>
       <ClubHeader current="/club" />
 
-      <div className="grid grid-cols-1 items-start gap-y-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-x-16 lg:gap-y-5 xl:grid-cols-[minmax(0,1fr)_400px]">
+      {/* The cards span both rows from lg, so neither column leaves a hole
+          beside the other. */}
+      <div className="flex flex-col gap-y-10 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-16 lg:gap-y-5 xl:grid-cols-[minmax(0,1fr)_400px]">
         <UpNextPanel next={next} />
-        <CheckInPanel hasPass={!!pass.data?.pass?.passCode} />
-        <UpcomingPanel events={upcoming} />
-        <RecentCheckInsPanel
-          checkIns={checkIns}
-          total={myStats.data?.totalEvents ?? 0}
-        />
-        <MembershipPanel
-          state={{
-            isMember: !!memberStatus.data?.isMember,
-            hasLapsed: !!memberStatus.data?.hasLapsed,
-            expiresAt: memberStatus.data?.expiresAt,
-            daysRemaining: memberStatus.data?.daysRemaining,
-          }}
-          bootcampTerm={
-            bootcamp.data?.enrolled ? undefined : bootcamp.data?.term
-          }
-        />
+        <div className="flex flex-col gap-y-10 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:gap-y-5">
+          <CheckInPanel hasPass={!!pass.data?.pass?.passCode} />
+          <MembershipPanel
+            state={{
+              isMember: !!memberStatus.data?.isMember,
+              hasLapsed: !!memberStatus.data?.hasLapsed,
+              expiresAt: memberStatus.data?.expiresAt,
+              daysRemaining: memberStatus.data?.daysRemaining,
+            }}
+            bootcampTerm={
+              bootcamp.data?.enrolled ? undefined : bootcamp.data?.term
+            }
+          />
+        </div>
+        <div className="flex min-w-0 flex-col gap-y-10 lg:gap-y-5">
+          <UpcomingPanel events={upcoming} />
+          <RecentCheckInsPanel
+            checkIns={checkIns}
+            total={myStats.data?.totalEvents ?? 0}
+          />
+        </div>
       </div>
     </main>
   );

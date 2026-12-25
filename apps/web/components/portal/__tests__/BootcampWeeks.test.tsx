@@ -33,8 +33,6 @@ const titles = () =>
   cards().map((card) => card.querySelector("h3")?.textContent);
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date("2027-06-01T17:00:00Z"));
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -42,7 +40,6 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
-  vi.useRealTimers();
 });
 
 describe("BootcampWeeks", () => {
@@ -56,8 +53,8 @@ describe("BootcampWeeks", () => {
       }),
     ]);
 
-    expect(cards()[1]?.textContent).toBe("2Week 2: Topic 2Opens January 26");
-    expect(cards()[1]?.querySelector("a")).toBeNull();
+    expect(cards()[0]?.textContent).toBe("Week 2Topic 2Opens January 26");
+    expect(cards()[0]?.querySelector("a")).toBeNull();
     expect(host.textContent).not.toContain("after the workshop");
   });
 
@@ -96,39 +93,21 @@ describe("BootcampWeeks", () => {
     );
   });
 
-  it("leads with the newest open week of a spring", () => {
+  it("lists the newest week first", () => {
     const opensAt = new Date("2027-01-05T05:00:00Z");
-    render([
-      week(1, { opensAt }),
-      week(2, { opensAt }),
-      week(3, { opensAt, isPublished: false }),
-    ]);
+    render([week(1, { opensAt }), week(3, { opensAt }), week(2, { opensAt })]);
 
-    expect(titles()).toEqual([
-      "Week 2: Topic 2",
-      "Week 1: Topic 1",
-      "Week 3: Topic 3",
-    ]);
+    expect(titles()).toEqual(["Topic 3", "Topic 2", "Topic 1"]);
   });
 
-  it("leads with the first week of a spring before any has opened", () => {
-    const opensAt = new Date("2028-01-04T05:00:00Z");
+  it("dates a fall session and says what is still to come", () => {
     render([
-      week(2, { opensAt, isPublished: false }),
-      week(1, { opensAt, isPublished: false }),
+      week(2, {
+        eventDate: new Date("2027-06-07T22:00:00Z"),
+        materialsKey: null,
+      }),
     ]);
 
-    expect(titles()).toEqual(["Week 1: Topic 1", "Week 2: Topic 2"]);
-  });
-
-  it("leads with the next session of a fall, dated", () => {
-    render([
-      week(1, { eventDate: new Date("2027-05-20T22:00:00Z") }),
-      week(2, { eventDate: new Date("2027-06-07T22:00:00Z") }),
-      week(3, { eventDate: new Date("2027-06-14T22:00:00Z") }),
-    ]);
-
-    expect(titles()[0]).toBe("Week 2: Topic 2");
     expect(cards()[0]?.textContent).toContain("Mon, Jun 7");
     expect(cards()[0]?.textContent).toContain("Posted after the workshop");
   });

@@ -792,7 +792,7 @@ function EvaluationForm({
                   <p
                     role="timer"
                     aria-label="Time left to judge"
-                    className={`text-[22px] leading-tight font-semibold tabular-nums ${toneText[countdownTone(secondsLeft)]}`}
+                    className={`text-xl leading-tight font-semibold tabular-nums ${toneText[countdownTone(secondsLeft)]}`}
                   >
                     {minutesLeft}
                     <span className="normal-nums">:</span>
@@ -1027,7 +1027,7 @@ function Scores({ data }: { data: ProjectSheet }) {
         <dt className={deskMeta}>
           {own !== null ? "Your score" : challenge.label}
         </dt>
-        <dd className="mt-0.5 font-[family-name:var(--font-display)] text-[28px] font-semibold text-[var(--text-primary)] tabular-nums">
+        <dd className="mt-0.5 font-[family-name:var(--font-display)] text-2xl font-semibold text-[var(--text-primary)] tabular-nums">
           {formatScore(own ?? scores.challenge.score)}
         </dd>
         {own === null && (

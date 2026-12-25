@@ -604,7 +604,7 @@ export function PreviewFigures({
         {figures.map((f) => (
           <div key={f.term} className="min-w-0">
             <dt className={label}>{f.term}</dt>
-            <dd className="mt-1 font-[family-name:var(--font-display)] text-[26px] font-semibold leading-none tabular-nums text-[var(--text-primary)]">
+            <dd className="mt-1 font-[family-name:var(--font-display)] text-2xl font-semibold leading-none tabular-nums text-[var(--text-primary)]">
               {f.value}
             </dd>
             {f.note && <dd className={`mt-1.5 ${meta}`}>{f.note}</dd>}

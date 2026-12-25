@@ -157,11 +157,11 @@ export function PointsTab({ hackathonId }: { hackathonId: string }) {
             <p id="points-available" className={label}>
               Points to spend
             </p>
-            <div className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-2">
-              <p className="font-[family-name:var(--font-display)] text-[72px] leading-[0.9] font-semibold tracking-[-0.03em] text-[var(--text-primary)] tabular-nums md:text-[88px]">
+            <div className="mt-2 flex flex-wrap items-end gap-x-6 gap-y-2">
+              <p className="font-[family-name:var(--font-display)] text-[32px] leading-none font-semibold text-[var(--text-primary)] tabular-nums">
                 {available.toLocaleString("en-US")}
               </p>
-              <dl className={`pb-1.5 tabular-nums ${meta}`}>
+              <dl className={`tabular-nums ${meta}`}>
                 <div className="flex gap-1.5">
                   <dt>Earned</dt>
                   <dd className="text-[var(--text-secondary)]">

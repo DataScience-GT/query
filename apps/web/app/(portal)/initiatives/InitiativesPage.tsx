@@ -3,12 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ApplicationCard } from "@/components/portal/ApplicationCard";
-import {
-  blockTitle,
-  ClubHeader,
-  openRow,
-  openTitle,
-} from "@/components/portal/ClubHeader";
+import { ClubHeader, openRow } from "@/components/portal/ClubHeader";
 import {
   ApplicationChip,
   InitiativeChip,
@@ -53,6 +48,7 @@ import {
   page,
   pillPrimary,
   pillQuiet,
+  sectionTitle,
   textLink,
 } from "@query/ui/classes";
 
@@ -310,7 +306,7 @@ function OpenRow({
     <li className={openRow}>
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
-          <h3 className={openTitle}>{initiative.title}</h3>
+          <h3 className={`${itemTitle} break-words`}>{initiative.title}</h3>
           {blurb && (
             <p className="mt-1 line-clamp-2 text-[15px] leading-normal text-[var(--text-muted)] md:text-base">
               {blurb}
@@ -470,18 +466,20 @@ function OwnProject({ application }: { application: MyApplication }) {
       }
       error={withdraw.error ? errorMessage(withdraw.error) : undefined}
     >
-      <p className={`${meta} mt-2 break-words`}>
-        {leaderLabel(application.leaderName)}
-        {application.archivedAt ? " · archived" : ""}
-      </p>
-      {application.leaderEmail && (
-        <a
-          href={`mailto:${application.leaderEmail}`}
-          className={`${inlineLink} inline-flex min-h-11 items-center text-[15px] break-all`}
-        >
-          {application.leaderEmail}
-        </a>
-      )}
+      <div className="mt-1 flex flex-wrap items-center gap-x-4">
+        <p className={`${meta} break-words`}>
+          {leaderLabel(application.leaderName)}
+          {application.archivedAt ? " · archived" : ""}
+        </p>
+        {application.leaderEmail && (
+          <a
+            href={`mailto:${application.leaderEmail}`}
+            className={`${inlineLink} inline-flex min-h-11 items-center text-[15px] break-all`}
+          >
+            {application.leaderEmail}
+          </a>
+        )}
+      </div>
     </ApplicationCard>
   );
 }
@@ -618,7 +616,7 @@ export default function InitiativesPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-x-6">
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 md:col-start-1 md:row-start-1">
-          <h2 className={blockTitle}>Open</h2>
+          <h2 className={sectionTitle}>Open</h2>
           {held !== undefined && (
             <p className="text-base text-[var(--text-muted)]">
               {held} of {PROJECT_LIMIT} projects
@@ -681,7 +679,7 @@ export default function InitiativesPage() {
 
       {myProposals.length > 0 && (
         <section className="mt-12">
-          <h2 className={blockTitle}>Your proposals</h2>
+          <h2 className={sectionTitle}>Your proposals</h2>
           <ul className="mt-4 border-t border-[var(--border-subtle)]">
             {myProposals.map((proposal) => (
               <ProposalRow key={proposal.id} proposal={proposal} />

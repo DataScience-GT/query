@@ -3,12 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ApplicationCard } from "@/components/portal/ApplicationCard";
-import {
-  blockTitle,
-  ClubHeader,
-  openRow,
-  openTitle,
-} from "@/components/portal/ClubHeader";
+import { ClubHeader, openRow } from "@/components/portal/ClubHeader";
 import { PageLoading } from "@/components/portal/page/PageLoading";
 import {
   shortDate,
@@ -35,10 +30,12 @@ import {
   body,
   fieldLabel,
   input,
+  itemTitle,
   meta,
   page,
   pillPrimary,
   pillQuiet,
+  sectionTitle,
 } from "@query/ui/classes";
 
 type OpenSubteam = SubteamServiceListResponse["items"][number];
@@ -204,7 +201,7 @@ function OpenSubteamRow({
     <li className={openRow}>
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
-          <h3 className={openTitle}>{subteam.name}</h3>
+          <h3 className={`${itemTitle} break-words`}>{subteam.name}</h3>
           {blurb && (
             <p className="mt-1 line-clamp-2 text-[15px] leading-normal text-[var(--text-muted)] md:text-base">
               {blurb}
@@ -276,7 +273,7 @@ function OwnSubteam({ application }: { application: MyApplication }) {
       }
       error={withdraw.error ? errorMessage(withdraw.error) : undefined}
     >
-      <p className={`${meta} mt-2`}>
+      <p className={`${meta} mt-1`}>
         Applied {shortDate(application.appliedAt)}
         {application.subteamArchivedAt ? " · archived" : ""}
       </p>
@@ -364,7 +361,7 @@ export default function SubteamsPage() {
       </div>
 
       <section>
-        <h2 className={blockTitle}>Open</h2>
+        <h2 className={sectionTitle}>Open</h2>
 
         {!canApply && memberStatus.isSuccess && (
           <p className={`${body} mt-2`}>

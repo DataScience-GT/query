@@ -69,7 +69,6 @@ export default function EventCodeDisplayPage() {
     return (
       <main className={adminPage}>
         <PageHeader
-          variant="admin"
           back={{ href: backHref, label: "Schedule" }}
           title="Door screen unavailable"
           dek={

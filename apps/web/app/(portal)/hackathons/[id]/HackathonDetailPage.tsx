@@ -261,7 +261,7 @@ export default function HackathonDetailPage() {
               <BackLink href="/hackathons" label="Hackathons" />
             </div>
           )}
-          <h1 className="portal-pixel text-[40px] [overflow-wrap:anywhere] text-[var(--text-primary)] md:text-[64px] xl:text-[96px]">
+          <h1 className="portal-pixel portal-pixel-name [overflow-wrap:anywhere] text-[var(--text-primary)]">
             {hackathon.name}
           </h1>
         </header>
@@ -286,7 +286,7 @@ export default function HackathonDetailPage() {
 
         <div className="min-w-0">
           <div
-            className={`flex flex-wrap items-center gap-x-5 gap-y-2 text-base text-[var(--text-primary)] md:text-lg ${showPass ? "" : "mt-5"}`}
+            className={`flex flex-wrap items-center gap-x-5 gap-y-2 text-base text-[var(--text-primary)] md:text-lg ${showPass ? "" : "mt-3"}`}
           >
             {/* Their own status says it, unless the event is off. */}
             {(!myReg || hackathon.status === "cancelled") && (
@@ -308,7 +308,7 @@ export default function HackathonDetailPage() {
           )}
 
           {showNext && nextStep && (
-            <NextStepPanel step={nextStep} pass={pass} className="mt-8" />
+            <NextStepPanel step={nextStep} pass={pass} className="mt-6" />
           )}
 
           {/* Mounted empty so screen readers announce the line when it lands. */}
@@ -325,7 +325,7 @@ export default function HackathonDetailPage() {
           <div
             role="tablist"
             aria-label="Hackathon sections"
-            className="mt-8 flex flex-wrap gap-2"
+            className="mt-6 flex flex-wrap gap-2"
           >
             {tabs.map((t) => (
               <button
@@ -345,7 +345,7 @@ export default function HackathonDetailPage() {
         </div>
       </div>
 
-      <FlowerBed variant="full" className="mt-10" />
+      <FlowerBed variant="full" className="mt-8" />
 
       {/* Content */}
       <div

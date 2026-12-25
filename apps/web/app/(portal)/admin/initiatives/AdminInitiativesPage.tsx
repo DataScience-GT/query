@@ -205,7 +205,7 @@ export default function AdminInitiativesPage() {
   if (leaders.error) {
     return (
       <main className={adminPage}>
-        <PageHeader variant="admin" title="Club projects" />
+        <PageHeader title="Club projects" />
         <Alert className="mt-3">{errorText(leaders.error)}</Alert>
       </main>
     );
@@ -219,7 +219,7 @@ export default function AdminInitiativesPage() {
 
   return (
     <main className={adminPage}>
-      <PageHeader variant="admin" title="Club projects" />
+      <PageHeader title="Club projects" />
 
       <section aria-labelledby="proposals-heading">
         <h2 id="proposals-heading" className={sectionTitle}>

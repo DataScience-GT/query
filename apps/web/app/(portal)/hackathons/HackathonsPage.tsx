@@ -27,6 +27,7 @@ import {
   page,
   pillPrimary,
   pillQuiet,
+  sectionTitle,
   status,
   textLink,
 } from "@query/ui/classes";
@@ -56,9 +57,6 @@ const readHash = () => window.location.hash.replace("#", "");
 const show = (view: string) => () => {
   window.location.hash = view;
 };
-
-const sectionHead =
-  "font-[family-name:var(--font-display)] text-[30px] leading-none font-bold tracking-[-0.045em] text-[var(--text-primary)] md:text-[40px]";
 
 export default function HackathonsPage() {
   const { data: session, status: authStatus } = useSession();
@@ -175,9 +173,9 @@ export default function HackathonsPage() {
           />
         )}
       </div>
-      <FlowerBed variant="full" className="mt-8" />
+      <FlowerBed variant="full" className="mt-5" />
 
-      <div className={`${page} !pt-10 md:!pt-14`}>
+      <div className={`${page} !pt-8 md:!pt-10`}>
         {onProjects ? (
           <ul className="border-b border-[var(--border-subtle)]">
             {projects.map((project) => (
@@ -248,7 +246,7 @@ export default function HackathonsPage() {
                     <div
                       className={`relative z-10 flex flex-col items-start ${i === 0 ? "lg:max-w-[62%]" : ""}`}
                     >
-                      <h2 className="portal-pixel text-[40px] [overflow-wrap:anywhere] text-[var(--text-primary)] md:text-[64px] xl:text-[96px]">
+                      <h2 className="portal-pixel portal-pixel-name [overflow-wrap:anywhere] text-[var(--text-primary)]">
                         {h.name}
                       </h2>
                       <p className="mt-4 text-[var(--text-primary)] md:text-lg">
@@ -297,7 +295,7 @@ export default function HackathonsPage() {
 
             {past.length > 0 && (
               <section aria-labelledby="past-title" className="mt-12">
-                <h2 id="past-title" className={sectionHead}>
+                <h2 id="past-title" className={sectionTitle}>
                   Past
                 </h2>
                 <ul className="mt-4">
@@ -307,9 +305,7 @@ export default function HackathonsPage() {
                       className="flex min-h-[72px] items-center justify-between gap-4 border-t border-[var(--border-subtle)] py-3 first:border-t-0"
                     >
                       <div className="flex min-w-0 flex-col gap-1 md:flex-1 md:flex-row md:items-center md:justify-between md:gap-5">
-                        <h3 className="text-xl font-bold tracking-[-0.03em] break-words text-[var(--text-primary)] md:text-[26px]">
-                          {h.name}
-                        </h3>
+                        <h3 className={`${itemTitle} break-words`}>{h.name}</h3>
                         {standing(h)}
                       </div>
                       <Link

@@ -251,7 +251,7 @@ function ParticipantLedger({
       <dl className="flex flex-wrap gap-x-8 gap-y-3 tabular-nums">
         <div>
           <dt className={label}>To spend</dt>
-          <dd className="font-[family-name:var(--font-display)] text-[32px] leading-tight font-semibold text-[var(--text-primary)]">
+          <dd className="font-[family-name:var(--font-display)] text-2xl leading-tight font-semibold text-[var(--text-primary)]">
             {balance.available.toLocaleString("en-US")}
           </dd>
         </div>

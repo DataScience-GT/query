@@ -197,7 +197,7 @@ export function PortalTabBar({ sections }: { sections: PortalShellSection[] }) {
             <h2
               ref={moreHeading}
               tabIndex={-1}
-              className="text-5xl font-extrabold tracking-[-0.042em] outline-none"
+              className="portal-title outline-none"
             >
               More
             </h2>

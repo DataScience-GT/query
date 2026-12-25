@@ -9,17 +9,14 @@ import { RaisedCard } from "@/components/portal/page/RaisedCard";
 import { hackathonSlug } from "@/lib/hackathon-slug";
 import { monthDay } from "@/lib/venue-time";
 
-import { page, pillPrimary } from "@query/ui/classes";
+import { page, pillPrimary, sectionTitle } from "@query/ui/classes";
 import { Skeleton } from "@query/ui/Skeleton";
 
 import type { HomeEdition } from "./HackathonHome";
 import { offeredEditions } from "./HackathonHome";
 import { JoinClubButton } from "./JoinClubButton";
 
-const action = `${pillPrimary} relative z-10 mt-auto w-full md:min-h-16 md:w-fit md:px-8 md:text-[19px]`;
-
-const cardHead =
-  "relative z-10 text-5xl leading-[0.88] font-extrabold tracking-[-0.042em] text-[var(--text-primary)] md:text-[76px]";
+const action = `${pillPrimary} relative z-10 w-full md:w-fit md:px-8`;
 
 /**
  * Home for somebody with neither side yet: join the club, or register for a
@@ -40,9 +37,9 @@ export function JoinHome({
   return (
     <main className={page}>
       <PageHeader title="Join" />
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5">
-        <RaisedCard className="relative isolate flex min-h-52 flex-col items-start gap-4 overflow-hidden md:min-h-[480px] md:!p-9">
-          <h2 className={cardHead}>The club</h2>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-5">
+        <RaisedCard className="relative isolate flex min-h-52 flex-col items-start gap-4 overflow-hidden md:!p-9 md:!pb-28">
+          <h2 className={`${sectionTitle} relative z-10`}>The club</h2>
           <p className="relative z-10 text-[var(--text-secondary)] md:text-lg">
             Free membership
           </p>
@@ -51,11 +48,11 @@ export function JoinHome({
         </RaisedCard>
 
         {loading ? (
-          <Skeleton className="min-h-[370px] w-full rounded-[var(--radius-md)] md:min-h-[480px]" />
+          <Skeleton className="min-h-80 w-full rounded-[var(--radius-md)]" />
         ) : (
           offered.length === 0 && (
             <Card title="Hackathons">
-              <Link href="/hackathons" className={action}>
+              <Link href="/hackathons" className={`${action} mt-auto`}>
                 All hackathons
               </Link>
             </Card>
@@ -79,7 +76,7 @@ export function JoinHome({
             </div>
             <Link
               href={`/hackathons/${hackathonSlug(edition.name)}`}
-              className={action}
+              className={`${action} mt-auto`}
             >
               {edition.status === "announced"
                 ? "Join interest list"
@@ -101,14 +98,14 @@ function Card({
   children: ReactNode;
 }) {
   return (
-    <RaisedCard className="portal-bloom relative isolate flex min-h-[370px] flex-col items-start gap-4 overflow-hidden !bg-[var(--bg-primary)] !pb-28 md:min-h-[480px] md:!px-9 md:!pt-9">
-      <h2 className="portal-pixel relative z-10 text-[40px] [overflow-wrap:anywhere] md:text-[64px]">
+    <RaisedCard className="portal-bloom relative isolate flex min-h-80 flex-col items-start gap-4 overflow-hidden !bg-[var(--bg-primary)] !pb-28 md:!px-9 md:!pt-9">
+      <h2 className="portal-pixel portal-pixel-name relative z-10 [overflow-wrap:anywhere]">
         {title}
       </h2>
       {children}
       <Globe
-        sizes="280px"
-        className="absolute -right-6 bottom-3 hidden w-[280px] lg:block"
+        sizes="240px"
+        className="absolute -right-6 bottom-3 hidden w-[200px] lg:block xl:w-[240px]"
       />
       <FlowerBed variant="card" className="absolute inset-x-0 bottom-0" />
     </RaisedCard>
