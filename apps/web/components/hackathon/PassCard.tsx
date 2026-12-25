@@ -61,12 +61,9 @@ export function PassCard({
   const qrData =
     myRecord && isAccepted ? checkInQrValue(hackathonId, myRecord.id) : null;
 
+  // The status chip above says why.
   const passPlaceholder =
-    myRecord?.registrationStatus === "waitlisted"
-      ? "Waitlisted. Organizers may offer you a spot if one opens."
-      : myRecord?.registrationStatus === "rejected"
-        ? "Registration not accepted"
-        : "Waiting on review. Your pass appears once you're accepted.";
+    myRecord?.registrationStatus === "rejected" ? "No pass" : "No pass yet";
 
   return (
     <section
@@ -74,8 +71,8 @@ export function PassCard({
       className={`w-full max-w-[404px] ${className}`}
     >
       {isLoading ? (
-        // Same box as the pass, so it does not flash "Waiting on review"
-        // before the record arrives.
+        // Same box as the pass, so it does not flash "No pass yet" before the
+        // record arrives.
         <Skeleton className="aspect-square w-full rounded-[10px]" />
       ) : qrData && bloom ? (
         <BloomPass value={qrData} bloom={bloom} />
@@ -106,11 +103,8 @@ export function PassCard({
       )}
 
       {myRecord && (
-        <p
-          className={`mt-3 flex flex-wrap justify-between gap-x-4 gap-y-1 ${meta}`}
-        >
-          {qrData && <span>A screenshot works</span>}
-          <span>Shirt size {myRecord.shirtSize || "not set"}</span>
+        <p className={`mt-3 ${meta}`}>
+          Shirt size {myRecord.shirtSize || "not set"}
         </p>
       )}
     </section>

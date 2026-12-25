@@ -29,10 +29,9 @@ export function StepLink({
 
 /**
  * The top of a registered hacker's edition page: the one thing to do next, as
- * a sentence and the page's one filled button, with the check-in pass beside
- * it (under it on a phone) when there is one. A step with nothing to act on
- * (waiting on a decision, waitlisted, event over) is a status instead: no
- * button, so nothing looks clickable that is not.
+ * the page's one filled button, with the check-in pass beside it (under it on
+ * a phone) when there is one. A step with nothing to act on is a line instead,
+ * and is not drawn where the status chip already says everything.
  */
 export function NextStepPanel({
   step,
@@ -45,6 +44,9 @@ export function NextStepPanel({
   className?: string;
 }) {
   const passive = !!step.passive;
+  const line = passive ? step.label : step.detail;
+  const note = passive ? step.detail : undefined;
+  if (passive && !line && !note && !pass) return null;
   return (
     <section
       aria-label={passive ? "Your status" : "Next step"}
@@ -52,15 +54,13 @@ export function NextStepPanel({
     >
       <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between sm:gap-10">
         <div className="min-w-0 sm:max-w-lg">
-          <p className={label}>{passive ? "Your status" : "Next step"}</p>
-          {(passive || step.detail) && (
+          {!passive && <p className={label}>Next step</p>}
+          {line && (
             <p className="mt-1 text-[17px] leading-snug font-semibold text-[var(--text-primary)]">
-              {passive ? step.label : step.detail}
+              {line}
             </p>
           )}
-          {passive && step.detail && (
-            <p className={`mt-1 ${body}`}>{step.detail}</p>
-          )}
+          {note && <p className={`mt-1 ${body}`}>{note}</p>}
           {!passive && (
             <StepLink
               step={step}

@@ -135,10 +135,9 @@ const PASS: HackathonNextStep = {
   href: "/hackathons/hacklytics-2027?tab=SCHEDULE",
 };
 
-const REVIEW: HackathonNextStep = {
-  step: "review",
-  label: "Waiting on a decision",
-  detail: "An organizer is reviewing your application.",
+const WAITLIST: HackathonNextStep = {
+  step: "status",
+  detail: "We email you if a spot opens.",
   href: "/hackathons/hacklytics-2027?tab=INFO",
   passive: true,
 };
@@ -251,11 +250,8 @@ describe("HackathonHome for a registered hacker", () => {
   });
 
   it("draws a step with nothing to act on as text, not a button", () => {
-    mount(hackathonHome({ registration: REGISTRATION, nextStep: REVIEW }));
-    expect(host.textContent).toContain("Waiting on a decision");
-    expect(host.textContent).toContain(
-      "An organizer is reviewing your application.",
-    );
+    mount(hackathonHome({ registration: REGISTRATION, nextStep: WAITLIST }));
+    expect(host.textContent).toContain("We email you if a spot opens.");
     expect(primary()).toHaveLength(0);
   });
 

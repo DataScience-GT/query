@@ -220,8 +220,11 @@ export default function HackathonDetailPage() {
   // The pass is the first thing on its tab, so a panel pointing at it would
   // only repeat what is already on screen; and the small pass beside the
   // next step is only for the tabs that do not show the full one.
+  // A cancelled event already has its chip on the status row.
   const showNext =
-    !!nextStep && !(nextStep.step === "pass" && tab === "SCHEDULE");
+    !!nextStep &&
+    hackathon.status !== "cancelled" &&
+    !(nextStep.step === "pass" && tab === "SCHEDULE");
   const pass =
     myReg && isAdmitted(regStatus) && tab !== "SCHEDULE" ? (
       <PassPreview

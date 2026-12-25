@@ -1,10 +1,7 @@
 import type { DateLike } from "@/lib/rpc/time";
 import { toDate } from "@/lib/rpc/time";
 
-import {
-  eventDay,
-  eventMoment,
-} from "../components/hackathon/judging/event-time";
+import { eventMoment } from "../components/hackathon/judging/event-time";
 import { hackathonPathSegment } from "./hackathon-slug";
 import { VENUE_TZ, venueDayNumber } from "./venue-time";
 
@@ -33,7 +30,8 @@ type NextStepKind =
 
 export type HackathonNextStep = {
   step: NextStepKind;
-  label: string;
+  /** Absent where the status chip beside it already says it. */
+  label?: string;
   detail?: string;
   href: string;
   /** Nothing to act on here: draw it as a status line, not a link. */
@@ -218,7 +216,7 @@ export function hackathonNextStep(
       label: "Register",
       detail: deadline
         ? `Applications close ${formatDeadline(deadline)}.`
-        : "Applications are reviewed as they arrive.",
+        : undefined,
       href: tab("INFO"),
     };
   }
@@ -227,7 +225,6 @@ export function hackathonNextStep(
     return {
       step: "status",
       label: "Cancelled",
-      detail: "This hackathon was cancelled.",
       href: tab("INFO"),
       passive: true,
     };
@@ -236,13 +233,7 @@ export function hackathonNextStep(
   const over = isOver(hackathon, now);
 
   if (registrationStatus === "rejected") {
-    return {
-      step: "status",
-      label: "Not accepted",
-      detail: "Your registration wasn't accepted this time.",
-      href: tab("INFO"),
-      passive: true,
-    };
+    return { step: "status", href: tab("INFO"), passive: true };
   }
   if (registrationStatus === "pending" || registrationStatus === "waitlisted") {
     if (over) {
@@ -254,18 +245,10 @@ export function hackathonNextStep(
       };
     }
     return registrationStatus === "pending"
-      ? {
-          step: "review",
-          label: "Waiting on a decision",
-          detail: "An organizer is reviewing your application.",
-          href: tab("INFO"),
-          passive: true,
-        }
+      ? { step: "review", href: tab("INFO"), passive: true }
       : {
           step: "status",
-          label: "Waitlisted",
-          detail:
-            "An organizer may offer you a spot if one opens. Watch your email.",
+          detail: "We email you if a spot opens.",
           href: tab("INFO"),
           passive: true,
         };
@@ -277,7 +260,6 @@ export function hackathonNextStep(
     return {
       step: "results",
       label: "Results are out",
-      detail: "See how the projects placed.",
       href: tab("RESULTS"),
     };
   }
@@ -285,7 +267,6 @@ export function hackathonNextStep(
   const waitingOnResults: HackathonNextStep = {
     step: "results",
     label: "Waiting on results",
-    detail: "Organizers publish them on the Results tab.",
     href: tab("RESULTS"),
   };
   if (over) {
@@ -305,12 +286,7 @@ export function hackathonNextStep(
     registrationStatus === "approved" &&
     isWithinEditionDates(hackathon, now)
   ) {
-    return {
-      step: "pass",
-      label: "Show pass",
-      detail: "Have it scanned at the door.",
-      href: tab("SCHEDULE"),
-    };
+    return { step: "pass", label: "Show pass", href: tab("SCHEDULE") };
   }
 
   // Accepted and not in the server yet: that is the next thing to do. A
@@ -319,18 +295,12 @@ export function hackathonNextStep(
     return {
       step: "discord",
       label: "Join Discord",
-      detail: "Get your flower role and the attendee channels.",
       href: `/api/discord/connect?hackathon=${hackathon.id}&then=invite`,
     };
   }
 
   if (registrationStatus === "approved") {
-    return {
-      step: "pass",
-      label: "Show pass",
-      detail: `Your pass is ready. The event starts ${eventDay(toDate(hackathon.startDate))}. Show it at the door.`,
-      href: tab("SCHEDULE"),
-    };
+    return { step: "pass", label: "Show pass", href: tab("SCHEDULE") };
   }
 
   // Checked in.
@@ -381,8 +351,7 @@ export function hackathonNextStep(
 
   return {
     step: "judging",
-    label: "Judging time not posted yet",
-    detail: "It shows on the Judging tab once organizers publish the schedule.",
+    label: "Judging time not posted",
     href: tab("JUDGING"),
     // Nothing to do until organizers publish: a status line, not a link.
     passive: true,

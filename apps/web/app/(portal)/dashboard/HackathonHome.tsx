@@ -175,7 +175,7 @@ export function HackathonHome({
               <>
                 <Title>Hackathons</Title>
                 <Facts>
-                  <span>No hackathons are open right now</span>
+                  <span>No open hackathons</span>
                 </Facts>
                 <Link href="/hackathons" className={`mt-8 ${heroButton}`}>
                   All hackathons
@@ -279,9 +279,11 @@ function Action({ step }: { step: HackathonNextStep | null }) {
   if (step.passive) {
     return (
       <div className="max-w-md">
-        <p className="text-[17px] font-semibold text-[var(--text-primary)]">
-          {step.label}
-        </p>
+        {step.label && (
+          <p className="text-[17px] font-semibold text-[var(--text-primary)]">
+            {step.label}
+          </p>
+        )}
         {step.detail && <p className={`mt-1 ${body}`}>{step.detail}</p>}
       </div>
     );

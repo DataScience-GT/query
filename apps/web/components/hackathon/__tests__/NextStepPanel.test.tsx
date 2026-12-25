@@ -97,10 +97,16 @@ describe("NextStepPanel", () => {
   it("draws a waiting step as a status: no button, the label is the line", () => {
     mount(<NextStepPanel step={WAIT} />);
     expect(host.querySelector("a")).toBeNull();
-    expect(host.textContent).toContain("Your status");
     expect(host.textContent).toContain("Judging time not posted yet");
     expect(host.textContent).toContain("It shows on the Judging tab.");
     expect(host.textContent).not.toContain("Next step");
+  });
+
+  it("draws nothing where the status chip already says it all", () => {
+    mount(
+      <NextStepPanel step={{ step: "review", href: "/x", passive: true }} />,
+    );
+    expect(host.innerHTML).toBe("");
   });
 
   it("keeps the pass in view beside a waiting step", () => {
