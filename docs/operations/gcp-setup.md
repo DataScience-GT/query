@@ -1,70 +1,32 @@
-# GCP Backend Setup Guide
+# GCP setup
 
-This guide explains how to set up your local environment to work with the GCP-hosted backend (Firebase App Hosting + Secret Manager).
+Access to the `dsgt-website` project, for deploys and secrets. Local development needs none of this: see [Getting started](../getting-started.md).
 
-Related: [docs/operations/deployment.md](./deployment.md), [docs/operations/environment.md](./environment.md), [docs/getting-started.md](../getting-started.md).
+## Install
 
-## 1. Prerequisites
+- [Google Cloud CLI](https://cloud.google.com/sdk/docs/install)
+- Firebase CLI: `npm install -g firebase-tools`
 
-Install the following CLI tools:
+## Log in
 
-- **Google Cloud CLI**: [Install gcloud](https://cloud.google.com/sdk/docs/install)
-- **Firebase CLI**: `npm install -g firebase-tools`
-
-## 2. Authentication
-
-Authenticate with your Google account that has access to the `dsgt-website` project:
+With a Google account that has access to `dsgt-website`:
 
 ```bash
-# Login to gcloud
 gcloud auth login
 gcloud auth application-default login
-
-# Login to Firebase
 firebase login
-```
-
-Set the default project:
-
-```bash
 gcloud config set project dsgt-website
 firebase use dsgt-website
 ```
 
-## 3. Syncing Secrets
+## Read a secret
 
-We manage secrets in **GCP Secret Manager**. To avoid manually copying them into `.env.local`, use the sync script:
-
-```bash
-# From the root directory
-./scripts/sync-secrets.sh
-```
-
-This will pull the following from GCP:
-
-- `DATABASE_URL`
-- `AUTH_SECRET`
-- `RESEND_API_KEY`
-- etc.
-
-## 4. Running the App
-
-To run every workspace in development mode:
+Secrets live in Secret Manager. You need the `Secret Manager Secret Accessor` role.
 
 ```bash
-pnpm dev
+gcloud secrets versions access latest --secret=<NAME> --project=dsgt-website
 ```
 
-## 5. Troubleshooting
+Do not copy production values into local env files.
 
-### Permission Denied
-
-If you get a permission error when running `sync-secrets.sh`, make it executable:
-
-```bash
-chmod +x scripts/sync-secrets.sh
-```
-
-### Missing Secrets
-
-Ensure your account has the `Secret Manager Secret Accessor` role in the GCP Console for the `dsgt-website` project.
+Which secrets each service uses: [Deployment](./deployment.md) and [Environment variables](./environment.md).

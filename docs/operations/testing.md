@@ -1,16 +1,19 @@
 # Testing
 
-Root script:
+## TypeScript
 
 ```bash
 pnpm test
 ```
 
-That is `query-guard-local && vitest run`: every `*.test.ts` and `*.test.tsx` file in the repo (kept in a `__tests__/` folder beside the code they test), from the root `vitest.config.ts`. It first runs `tooling/scripts/src/guard-local.ts`, which refuses a non-local `DATABASE_URL`. The TypeScript suites need no database, because mainweb never connects to one. The Go suites, below, do.
+This runs `query-guard-local && vitest run` over every `*.test.ts` and `*.test.tsx` file, using the root `vitest.config.ts`. Tests sit in a `__tests__/` folder beside the code. The guard refuses a non-local `DATABASE_URL`. These suites need no database.
 
-Files run in parallel in two groups, set up in the root `vitest.config.ts`. A file that calls `vi.mock`, `vi.doMock`, `vi.stubEnv` or `vi.stubGlobal`, or assigns to `process.env`, gets a fresh worker, because that state would leak into the next file. Every other file shares workers, so it does not reload the app. The grouping is read from the source, so a new test needs no config. Tests inside one file still run one at a time: they share their file's mocks.
+Files run in parallel. A file that calls `vi.mock`, `vi.doMock`, `vi.stubEnv` or `vi.stubGlobal`, or assigns to `process.env`, gets a fresh worker so its state cannot leak. Other files share workers. The config reads this from the source, so a new test needs no setup. Tests inside one file run one at a time.
 
-CI: the `verify` job in `.github/workflows/ci.yml` on pushes to `main`/`dev` and on pull requests.
+What is covered:
+
+- `apps/web`: components, pages, `lib/` helpers, and the route handlers that only forward to Go (what the request carries and where it goes). The rules behind those routes are tested in `apps/api`.
+- `packages/auth`, `packages/ui`, `packages/event-kit`, `apps/hacklytics-2027`, `tooling/scripts` and the generator under `turbo/generators`.
 
 ## Go service (`apps/api`)
 
@@ -19,34 +22,30 @@ cd apps/api
 TEST_DATABASE_URL=$(pgboxdb url query_local) go test ./...
 ```
 
-`TEST_DATABASE_URL` must point at a disposable local server (the PGBoxDB one from `pnpm local:up` works). `internal/testdb` gives each test its own database, cloned from a template that the goose migrations built, so your new migration is exercised by every suite. The template is rebuilt when a migration file changes. A test that needs a database is skipped when the variable is unset or under `-short`, and `testdb` refuses to run against a host that is not local. CI runs `go test -race` in the three `Go test` shards, each against a Postgres without fsync; golangci-lint in `Go lint` does the vetting.
+`TEST_DATABASE_URL` must point at a disposable local server; the one from `pnpm local:up` works. `testdb` refuses a host that is not local. Each test gets its own database, cloned from a template built from the migrations, so every suite runs your new migration. The template is rebuilt when a migration file changes. Database tests are skipped when the variable is unset or with `-short`.
 
-| Area | Where (indicative) |
+| Area | Where |
 | --- | --- |
-| Each RPC service | `internal/rpc/<service>/*_test.go`. Most services pin their access levels in a golden file under `testdata/`, and fail with "access changed; rerun with -update" when a method's level moves |
-| Every method refuses an anonymous caller | `cmd/server/rpc_test.go` (`TestEveryMethodRefusesAnonymous`) |
+| Each RPC service | `internal/rpc/<service>/*_test.go`. Most pin access levels in a golden file under `testdata/`; if a level changes on purpose, rerun with `-update` |
+| Anonymous callers refused by every method | `cmd/server/rpc_test.go` (`TestEveryMethodRefusesAnonymous`) |
 | Interceptors, access, errors | `internal/rpc/access_test.go`, `guards_test.go`, `errors_test.go` |
 | Input scrub, security events | `internal/guard/*_test.go` |
 | Rate limits, flood guard | `internal/ratelimit/ratelimit_test.go` |
-| Check-in rules and rule-break flags | `internal/points/attendance_test.go`, `internal/checkin/*_test.go` |
+| Check-in rules and flags | `internal/points/attendance_test.go`, `internal/checkin/*_test.go` |
 | Membership rules, current edition | `internal/membership/*_test.go` |
-| Judging, scheduling, scoring | `internal/judging/**/*_test.go` (golden files in `testdata/`) |
-| HTTP routes: cron, forms, resume, bootcamp files, metrics | `cmd/server/routes_*_test.go` |
+| Judging, scheduling, scoring | `internal/judging/**/*_test.go` |
+| HTTP routes (cron, forms, resume, bootcamp files, metrics) | `cmd/server/routes_*_test.go` |
 | Migrations | `internal/migrate/migrate_test.go`, `internal/testdb/testdb_test.go` |
 
-Some suites count database round trips (`testdb.CountQueries`) to pin a batched read. Those counts depend on timing, so they can flake on a busy machine: rerun one alone before assuming a regression.
+Suites that count database round trips (`testdb.CountQueries`) depend on timing and can flake on a busy machine. Rerun one alone before calling it a regression.
 
-## Mainweb
+## Hacklytics site
 
-`apps/web/lib/__tests__/` and the `__tests__/` folders beside the route handlers under `app/` — phone formatting, hackathon slugs, `safe-callback`, the next-step and nav helpers, and the routes that only forward to Go (`bootcamp-routes.test.ts`, `discord-route.test.ts`, `nextauth-route.test.ts`: what the request carries and where it goes). The rules behind those routes (who may upload, the ZIP checks, the bucket) are Go's and are tested in `apps/api`. The root script globs all of them.
+Unit tests run with `pnpm test`. CI lints and builds the site. `scripts/capture-vision.mts` drives it in a browser for people and agents ([site reference](../apps/hacklytics-2027.md#driving-the-site-from-an-agent)); CI does not run it.
 
-## Hacklytics
+## Before a PR
 
-No automated tests. CI lints and builds the site in the `verify` job. `scripts/capture-vision.mts` lets people and agents drive the site in a browser; see [the site reference](../apps/hacklytics-2027.md#driving-the-site-from-an-agent). It is not a CI job.
-
-## What “green” means
-
-`pnpm test` does **not** run `pnpm lint`, `pnpm typecheck`, or `pnpm build`. CI runs all four in the `verify` job of `ci.yml`. Run all four before a release-quality PR:
+`pnpm test` does not lint, typecheck or build. CI runs all of them in separate jobs ([CI/CD](./ci-cd.md)). To check locally:
 
 ```bash
 pnpm lint && pnpm typecheck && pnpm test && pnpm build
