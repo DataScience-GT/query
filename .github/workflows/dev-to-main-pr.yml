@@ -8,7 +8,7 @@ on:
   # by native auto-merge under GITHUB_TOKEN, and pushes made with that token
   # start no workflows, so a bump could sit on dev with no promotion PR.
   schedule:
-    - cron: "0 13 * * *"
+    - cron: "0 13 * * 1"
   workflow_dispatch:
 
 jobs:
