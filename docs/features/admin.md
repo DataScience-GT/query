@@ -92,13 +92,13 @@ The sidebar for staff and bug testers is built in `apps/web/lib/portal-nav.ts`. 
 | `/admin/members` | Search, grant, revoke, history | [Membership](./membership.md) |
 | `/admin/staff` | Appoint staff, volunteers, bug testers, terms | this page |
 | `/admin/analytics` | Overview, live editions, membership growth | this page |
-| `/admin/initiatives` | Review proposals, appoint leaders | [Teams](./teams.md) |
+| `/admin/initiatives` | Review proposals, appoint leaders, edit the website's project cards | [Teams](./teams.md) |
 | `/admin/subteams` | Subteams and their applicants | [Teams](./teams.md) |
 | `/admin/projects` | Hackathon submissions | [Teams](./teams.md) |
 | `/admin/hackathons`, `/admin/hackathons/[id]` | Editions, attendees, waves, announcements, events, points and store | [Hackathons](./hackathons.md), [Points](./points.md), [Email](./email.md) |
 | `/admin/judging` | Room judging | [Judging](../judging/README.md) |
 | `/admin/bootcamp` | Bootcamp attendance and materials | [Bootcamp materials](../bootcamp-materials.md) |
-| `/admin/semester` | When the next semester starts and what to get ready | [New semester](../new-semester.md) |
+| `/admin/semester` | When the next semester starts, what to get ready, and the switch that opens its projects | [New semester](../new-semester.md) |
 | `/admin/resumes` | Resume book | [Resume book](../resume-book.md) |
 | `/admin/setup` | Redirects to `/admin/judging` | none |
 | `/scan` | Hackathon door desk, open to volunteers | [Points](./points.md) |

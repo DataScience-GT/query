@@ -4,6 +4,7 @@ import type { ClubProjectCard } from "../club-projects";
 import {
   byDisplayOrder,
   groupClubProjects,
+  httpsUrl,
   JOIN_HREF,
   joinHref,
   joinLabel,
@@ -78,6 +79,25 @@ describe("byDisplayOrder", () => {
         card({ name: "B", sortOrder: 1 }),
       ),
     ).toBeLessThan(0);
+  });
+});
+
+describe("httpsUrl", () => {
+  it("answers the parsed address of an https link", () => {
+    expect(httpsUrl("HTTPS://GitHub.com/dsgt")?.href).toBe(
+      "https://github.com/dsgt",
+    );
+  });
+
+  it.each([
+    "http://github.com/dsgt",
+    "javascript:alert(1)",
+    "not a url",
+    "",
+    null,
+    undefined,
+  ])("refuses %s", (url) => {
+    expect(httpsUrl(url)).toBeNull();
   });
 });
 

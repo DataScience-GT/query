@@ -23,7 +23,8 @@ service PublicSiteService {
     option (query.v1.access) = ACCESS_PUBLIC;
   }
 
-  // ClubProjects is the published project roster in display order.
+  // ClubProjects is the published project roster in display order, without the
+  // projects of a semester nobody has opened (ClubProjectService).
   rpc ClubProjects(PublicSiteServiceClubProjectsRequest) returns (PublicSiteServiceClubProjectsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (query.v1.access) = ACCESS_PUBLIC;
@@ -80,6 +81,10 @@ message PublicSiteServiceClubProjectsRequest {}
 
 message PublicSiteServiceClubProjectsResponse {
   repeated PublicSiteServiceClubProject items = 1;
+  // The semester projects are being prepared for, such as 2027-spring, and
+  // whether an admin has opened it.
+  string term = 2;
+  bool open = 3;
 }
 
 message PublicSiteServiceClubProject {

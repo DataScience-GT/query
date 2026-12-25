@@ -10,6 +10,7 @@ import {
 } from "@/components/PublicPage/parts";
 import { groupClubProjects, JOIN_HREF } from "@/lib/club-projects";
 import { loadClubProjects } from "@/lib/club-projects.server";
+import { termLabel } from "@/lib/public-events";
 
 import { CONTACT_EMAIL } from "@query/core";
 
@@ -28,16 +29,32 @@ export const metadata: Metadata = {
 export const revalidate = 300;
 
 export default async function ProjectsPage() {
-  const projects = await loadClubProjects();
+  const { projects, term: seasonTerm, open } = await loadClubProjects();
 
   const { current, past } = groupClubProjects(projects);
-  const term = current.find((project) => project.term)?.term ?? "This term";
+  const season = termLabel(seasonTerm);
+  // Once it opens, the new semester names the list, ahead of projects that
+  // carried over.
+  const named =
+    current.find((project) => project.term === season) ??
+    current.find((project) => project.term);
+  const term = named?.term ?? "This term";
 
   return (
     <PublicPage
       title="Club projects"
-      lede="What DS@GT members are building right now. Apply through the portal, or take one of the projects that still needs a lead."
-      action={<ButtonLink href={JOIN_HREF}>Apply in the portal</ButtonLink>}
+      lede={
+        open
+          ? "What DS@GT members are building right now. Apply through the portal, or take one of the projects that still needs a lead."
+          : `What DS@GT members are building. Applications reopen when ${season} projects open.`
+      }
+      action={
+        open ? (
+          <ButtonLink href={JOIN_HREF}>Apply in the portal</ButtonLink>
+        ) : (
+          <ButtonLink href="/bootcamp">Join the bootcamp</ButtonLink>
+        )
+      }
       photo={{
         src: hacklyticsWhiteboard,
         alt: "Two people sketching a project plan on a whiteboard at Hacklytics 2025",
@@ -47,7 +64,9 @@ export default async function ProjectsPage() {
       <Block id="current" title={term}>
         {current.length === 0 ? (
           <p className="text-neutral-300">
-            The roster is being updated. Check back shortly, or email{" "}
+            {open
+              ? "The roster is being updated. Check back shortly, or email"
+              : `${season} projects are not listed yet. Questions? Email`}{" "}
             <a
               href={`mailto:${CONTACT_EMAIL}`}
               className="text-dsgt-teal inline-flex min-h-11 items-center transition-colors hover:text-white"
@@ -57,7 +76,7 @@ export default async function ProjectsPage() {
             .
           </p>
         ) : (
-          <ProjectTable projects={current} showLead />
+          <ProjectTable projects={current} open={open} showLead />
         )}
       </Block>
 
@@ -76,11 +95,11 @@ export default async function ProjectsPage() {
                 <h3 className="text-2xl leading-tight font-semibold tracking-tight text-white">
                   {project.name}
                 </h3>
-                {(project.leadName || project.capacityNote) && (
+                {(project.leadName || (open && project.capacityNote)) && (
                   <p className="mt-2 text-sm text-neutral-400">
                     {[
                       project.leadName && `Lead: ${project.leadName}`,
-                      project.capacityNote,
+                      open && project.capacityNote,
                     ]
                       .filter(Boolean)
                       .join(" · ")}
@@ -112,10 +131,14 @@ export default async function ProjectsPage() {
 
       <NextStep title="Want in?">
         <p>
-          Make a free account, then apply to a team. New to data science? Start
-          with the bootcamp.
+          {open
+            ? "Make a free account, then apply to a team."
+            : `Make a free account now, and apply to a team when ${season} projects open.`}{" "}
+          New to data science? Start with the bootcamp.
         </p>
-        <ButtonLink href={JOIN_HREF}>Apply in the portal</ButtonLink>
+        <ButtonLink href={JOIN_HREF}>
+          {open ? "Apply in the portal" : "Go to the portal"}
+        </ButtonLink>
         <TextLink href="/bootcamp">Join the bootcamp</TextLink>
       </NextStep>
     </PublicPage>

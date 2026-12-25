@@ -56,7 +56,7 @@ Route-level detail: [Main website](./apps/web.md). Club vs hackathon vocabulary:
 
 ## Club projects (the roster on the site)
 
-`/` and `/projects` read the roster from the `club_project` table, not from a hardcoded array. Editing a card is a row edit, which is why the old list sat five years stale.
+`/` and `/projects` read the roster from the `club_project` table, not from a hardcoded array. Admins add and edit cards in the portal, under **Projects on the website** on the Club projects page (`/admin/initiatives`). The form does not set a card's slug or `initiative_id`: the slug is made from the name when the card is added and then stays.
 
 | Column          | What it does                                                                              |
 | --------------- | ----------------------------------------------------------------------------------------- |
@@ -65,8 +65,18 @@ Route-level detail: [Main website](./apps/web.md). Club vs hackathon vocabulary:
 | `initiative_id` | The portal initiative members apply to, when there is one                                 |
 | `join_url`      | A project's own https sign-up page (ARC). Google Forms are ignored                        |
 | `is_published`  | Pull a card off the site without deleting it                                              |
+| `term`          | A label such as `Fall 2026`. It decides when the card shows, see below                    |
 
 Applying happens in the portal. A card with an `initiative_id` links to `/initiatives`, where a signed-in member says why they want to join and may attach a PDF resume; the leader reads both and accepts or declines from `/lead`. A card with no initiative links to its `join_url` when that is an https page of its own, as ARC's is, and to `/initiatives` otherwise. A Google Form is never used: such a card links to the portal. A member who wants to lead a project proposes it from `/initiatives`.
+
+### A semester's projects open with one switch
+
+Projects are prepared for the semester 45 days ahead: from about November 21 that is the coming spring, and from about June 10 the coming fall (`membership.ProjectsTerm`). That semester stays closed until an admin presses **Open ... projects** on the Semester page (`/admin/semester`). An open semester is a row of `club_project_opening`. The migration that made the table added one for Fall 2026 and for every other semester already on a card, except Spring 2027.
+
+- A card whose `term` names a semester is on the website only once that semester has been opened, and never while it is later than the one being prepared. The clock moving on opens nothing: a semester nobody opened stays hidden.
+- A card with no `term`, or one not written like `Spring 2027`, is always listed. Mark finished ones `past`.
+- While the semester being prepared is closed, the website shows no apply or lead links, and the portal lists nothing to join and refuses new applications. Leaders can still create, edit, open and decide. Existing applications and accepted members stay as they are.
+- The switch only opens or closes the semester being prepared. The cards of a semester that passed unopened stay hidden until their `term` is changed.
 
 To load the checked-in Fall 2026 list into a local database (run from `apps/api`; `queryctl seed` refuses any database that is not local, and the roster is part of its fake data):
 
@@ -74,7 +84,7 @@ To load the checked-in Fall 2026 list into a local database (run from `apps/api`
 go run ./cmd/queryctl seed
 ```
 
-The roster seed (`apps/api/internal/seed/roster.go`) upserts on `slug` and never deletes, so re-running it republishes the roster without duplicating cards. It also creates the initiatives behind the cards, led by the seeded admin. Removing a project from the site is `is_published = false`, not a deleted row.
+The roster seed (`apps/api/internal/seed/roster.go`) upserts on `slug` and never deletes, so re-running it republishes the roster without duplicating cards. It also creates the initiatives behind the cards, led by the seeded admin. Removing a project from the site is unticking **Show on the website** (`is_published = false`), not deleting a row.
 
 ## Current status (Fall 2026)
 

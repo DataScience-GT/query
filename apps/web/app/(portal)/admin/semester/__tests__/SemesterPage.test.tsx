@@ -73,7 +73,12 @@ vi.mock("@connectrpc/connect-query", async () => {
             setError(state.refusal);
             return;
           }
-          setData({ copied: 9, fromTerm: "2026-fall" });
+          // SetOpen answers with what it was asked for.
+          setData(
+            method.localName === "setOpen"
+              ? input
+              : { copied: 9, fromTerm: "2026-fall" },
+          );
           options.onSuccess();
         },
       };
@@ -100,6 +105,25 @@ const spring2027 = (more: object = {}) =>
   });
 const fall2027 = (more: object = {}) =>
   semester("2027-fall", "2027-07-25T04:00:00Z", more);
+const project = (more: object = {}) => ({
+  term: "Spring 2027",
+  status: "active",
+  isPublished: true,
+  ...more,
+});
+const spring2027Projects = (more: object = {}) => ({
+  term: "2027-spring",
+  open: false,
+  items: [
+    project(),
+    project({ status: "needs_lead" }),
+    project(),
+    project({ isPublished: false }),
+    project({ status: "past" }),
+    project({ term: "Fall 2026" }),
+  ],
+  ...more,
+});
 
 /** Late in spring 2027, so the checklist is for the fall after it. */
 const beforeFall2027 = (more: object = {}) => {
@@ -116,6 +140,7 @@ let host: HTMLDivElement;
 const render = () => act(() => root.render(<SemesterPage />));
 const button = () => host.querySelector("button");
 const click = () => act(async () => button()?.click());
+const seasonStep = () => step("Spring 2027 club projects");
 const heading = () => host.querySelector("h2")?.textContent;
 const step = (title: string) =>
   [...host.querySelectorAll("li")].find(
@@ -319,6 +344,86 @@ describe("SemesterPage", () => {
     expect(button()?.disabled).toBe(true);
     expect(button()?.title).toBe("Read-only");
     expect(step("Officers and roles")?.querySelector("a")).toBeNull();
+  });
+
+  it("opens the coming semester's projects with one button", async () => {
+    state.reads.list = spring2027Projects();
+    render();
+
+    expect(seasonStep()?.textContent).toContain(
+      "To doHidden from the website and portal. 3 are ready.",
+    );
+    expect(button()?.textContent).toBe("Open Spring 2027 projects");
+    await click();
+
+    expect(state.calls).toEqual([
+      ["setOpen", { term: "2027-spring", open: true }],
+    ]);
+    expect(state.invalidate).toHaveBeenCalledTimes(2);
+    const answer = host.querySelector('[role="status"]');
+    expect(answer?.textContent).toBe(
+      "Opened. The website catches up within about 10 minutes.",
+    );
+    expect(document.activeElement).toBe(answer);
+  });
+
+  it("can hide an open semester's projects again", async () => {
+    state.reads.list = spring2027Projects({ open: true });
+    render();
+
+    expect(seasonStep()?.textContent).toContain(
+      "DoneShowing on the website and open to applications",
+    );
+    expect(button()?.textContent).toBe("Hide again");
+    await click();
+
+    expect(state.calls).toEqual([
+      ["setOpen", { term: "2027-spring", open: false }],
+    ]);
+    expect(host.querySelector('[role="status"]')?.textContent).toBe(
+      "Hidden again. The website catches up within about 10 minutes.",
+    );
+  });
+
+  it("names the projects' semester when it is not the checklist's", () => {
+    // Early November: the checklist is for spring, the projects still fall.
+    vi.setSystemTime(new Date("2026-11-01T17:00:00Z"));
+    state.reads.list = {
+      term: "2026-fall",
+      open: false,
+      items: [project({ term: "Fall 2026" })],
+    };
+    render();
+
+    expect(heading()).toBe("Get Spring 2027 ready");
+    expect(step("Fall 2026 club projects")?.textContent).toContain(
+      "1 is ready.",
+    );
+  });
+
+  it("shows why opening was refused", async () => {
+    state.reads.list = spring2027Projects();
+    state.refusal = new ConnectError(
+      "That semester is no longer the one being prepared. Reload the page.",
+      Code.FailedPrecondition,
+    );
+    render();
+
+    await click();
+
+    expect(seasonStep()?.querySelector('[role="alert"]')?.textContent).toBe(
+      "That semester is no longer the one being prepared. Reload the page.",
+    );
+    expect(state.invalidate).not.toHaveBeenCalled();
+  });
+
+  it("gives a read-only bug tester no season switch", () => {
+    state.reads.list = spring2027Projects();
+    state.readOnly = true;
+    render();
+
+    expect(button()?.disabled).toBe(true);
+    expect(button()?.title).toBe("Read-only");
   });
 
   it("says so when the semester does not load", () => {

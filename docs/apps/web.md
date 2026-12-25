@@ -59,9 +59,9 @@ Unauthenticated and authenticated product UI. `proxy.ts` marks these prefixes `p
 | `/admin/members` | Membership admin |
 | `/admin/attendees` | Redirects to `/admin` (Club events), keeping `?event=` |
 | `/admin/judging`, `/admin/judging/[hackathonId]` | Pick an edition, then run its judging: import, rooms, schedule, results |
-| `/admin/initiatives` | Initiative / proposal review |
+| `/admin/initiatives` | Initiative / proposal review, and the project cards the website lists |
 | `/admin/bootcamp` | Bootcamp attendance grid and the weekly workshop table (`?term=` opens one semester) |
-| `/admin/semester` | When the next semester starts and what to get ready for it |
+| `/admin/semester` | When the next semester starts, what to get ready for it, and the switch that opens its projects |
 | `/admin/staff` | Admin users |
 | `/admin/analytics` | Overview |
 | `/admin/audit` | Audit log |

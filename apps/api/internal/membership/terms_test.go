@@ -72,6 +72,37 @@ func TestCurrentTerm(t *testing.T) {
 	}
 }
 
+// Projects are prepared 45 days ahead: from Nov 21 for spring and from Jun 10
+// for fall, at midnight in Atlanta, which is EST in November and EDT in June.
+func TestProjectsTermRunsAheadOfTheSemester(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ at, want string }{
+		{"2026-11-21T04:59:59Z", "2026-fall"}, // Nov 20 in Atlanta
+		{"2026-11-21T05:00:00Z", "2027-spring"},
+		{"2027-01-05T05:00:00Z", "2027-spring"},
+		{"2027-06-10T03:59:59Z", "2027-spring"}, // Jun 9 in Atlanta
+		{"2027-06-10T04:00:00Z", "2027-fall"},
+	} {
+		if got := ProjectsTerm(at(t, c.at)); got != c.want {
+			t.Errorf("ProjectsTerm(%s) = %s, want %s", c.at, got, c.want)
+		}
+	}
+}
+
+func TestParseTermLabelReadsWhatTermLabelWrites(t *testing.T) {
+	t.Parallel()
+	for _, term := range []string{"2026-fall", "2027-spring"} {
+		if got, ok := ParseTermLabel(TermLabel(term)); !ok || got != term {
+			t.Errorf("ParseTermLabel(%s) = %q, %v", TermLabel(term), got, ok)
+		}
+	}
+	for _, label := range []string{"", "2027-spring", "spring 2027", "Spring 27", "Summer 2027", "Spring 2027 cohort"} {
+		if got, ok := ParseTermLabel(label); ok {
+			t.Errorf("ParseTermLabel(%q) = %q, want none", label, got)
+		}
+	}
+}
+
 func TestTermStartAndNextTerm(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ term, start, next string }{

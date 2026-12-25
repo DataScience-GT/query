@@ -1,6 +1,6 @@
 # New semester checklist
 
-For club officers. Moving the club to a new semester needs no code change.
+For club officers. Moving the club to a new semester needs no code change. One thing waits for you: [new club projects](#club-projects-open-when-you-say-so).
 
 ## What happens by itself
 
@@ -9,7 +9,7 @@ The portal changes semester on two fixed dates, at midnight Atlanta time:
 - Spring starts on January 5.
 - Fall starts on July 25.
 
-So January 1 to 4 still counts as last fall, and summer up to July 24 still counts as spring. Nobody has to press anything.
+So January 1 to 4 still counts as last fall, and summer up to July 24 still counts as spring. Nobody has to press anything for that.
 
 The two semesters are not alike:
 
@@ -23,6 +23,19 @@ On that day:
 - Staff numbers that say "this semester" start counting the new one.
 
 Memberships never reset at a new semester: each lasts a year from when the person joined or renewed. Files, recordings, attendance and past semesters stay. A member keeps last semester's bootcamp files until they add the new semester's.
+
+## Club projects open when you say so
+
+The next semester's projects stay hidden until an admin opens them, with one button on the Semester page: **Open Spring 2027 projects** (or whichever semester is coming). The button moves on to the next semester 45 days before it starts, from about November 21 for spring and June 10 for fall.
+
+Until you press it:
+
+- The website leaves out the cards marked for that semester and shows no apply or lead links. Cards already listed stay.
+- The portal lists no projects to join and takes no new applications. Leaders can still prepare theirs, and applications already sent are kept.
+
+Waiting does not open anything. A card marked for a semester nobody opened stays off the website, also after that semester has begun, when the button has moved on and can no longer open it.
+
+Before you press it, add that semester's cards under **Projects on the website** on the Club projects page, with the semester written like `Spring 2027`, and mark finished ones `past`. The website catches up within about 10 minutes. You need a staff role.
 
 ## What to do
 
@@ -48,11 +61,13 @@ There is nothing to copy and there are no dates to set. **Make sure each fall we
 
 1. **Open the subteams** that are taking applications, on the Subteams page.
 2. **Answer project proposals** on the Club projects page.
-3. **Update staff roles** on the Staff and roles page: add new officers and end the roles of people who have left. Only a super admin can change roles other than volunteer.
+3. **Open the semester's projects** on the Semester page, once they are ready.
+4. **Update staff roles** on the Staff and roles page: add new officers and end the roles of people who have left. Only a super admin can change roles other than volunteer.
 
 ## How to undo
 
 - Copied weeks: delete the drafts on the Bootcamp page. If you gave a week a date, clear the date first, then delete the week.
+- Opened projects: press **Hide again** on the Semester page. Applications already sent are kept.
 - A published week: set it back to draft. For a fall week, this hides it from spring too.
 - A wrong date or room: edit the week. Clearing the date takes the session off the schedule and keeps its check-ins.
 - A staff role: add it back on the Staff and roles page.

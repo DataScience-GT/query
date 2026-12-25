@@ -103,6 +103,7 @@ var extraRows = map[string]int{
 	"admin":                           3, // staff, bug tester, volunteer
 	"hackathon_volunteer_application": 1,
 	"hackathon_ban":                   1,
+	"club_project_opening":            1, // migration 00010 opens Fall 2026
 }
 
 func TestTheBaseSeedWritesTheTypeScriptSeedsRows(t *testing.T) {

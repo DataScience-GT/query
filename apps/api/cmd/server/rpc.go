@@ -27,6 +27,7 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/authjs"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/bootcamp"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/clubevent"
+	"github.com/DataScience-GT/query/apps/api/internal/rpc/clubproject"
 	rpcdiscord "github.com/DataScience-GT/query/apps/api/internal/rpc/discord"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/hackathon"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/hackathonadmin"
@@ -99,6 +100,9 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewSemesterServiceHandler(semester.New(pool, audit.New(pool)), opts...)
+		},
+		func(opts ...connect.HandlerOption) (string, http.Handler) {
+			return queryv1connect.NewClubProjectServiceHandler(clubproject.New(pool, audit.New(pool)), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewHackathonContentServiceHandler(hackathoncontent.New(pool, mailer), opts...)

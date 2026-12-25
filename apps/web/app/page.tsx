@@ -15,7 +15,7 @@ import { ButtonLink, TextLink } from "@/components/PublicPage/parts";
 import { loadBootcampSessions } from "@/lib/bootcamp-sessions.server";
 import { groupClubProjects } from "@/lib/club-projects";
 import { loadClubProjects } from "@/lib/club-projects.server";
-import { recordingsFrom, splitByDay } from "@/lib/public-events";
+import { recordingsFrom, splitByDay, termLabel } from "@/lib/public-events";
 
 import { startOfEasternDay } from "@/lib/eastern-time";
 import { HACKLYTICS_URL } from "@query/core";
@@ -45,7 +45,7 @@ const FAN_PHOTO =
   "absolute rounded-[18px] object-cover outline-[6px] outline-[#050505] outline-solid transition-transform duration-300 hover:-translate-y-2.5 hover:rotate-0";
 
 export default async function HomePage() {
-  const [projects, { term, sessions }] = await Promise.all([
+  const [club, { term, sessions }] = await Promise.all([
     loadClubProjects(),
     loadBootcampSessions(),
   ]);
@@ -53,7 +53,7 @@ export default async function HomePage() {
     sessions,
     startOfEasternDay(new Date()),
   );
-  const { current: currentProjects } = groupClubProjects(projects);
+  const { current: currentProjects } = groupClubProjects(club.projects);
   const open = applicationsOpen();
 
   return (
@@ -122,13 +122,20 @@ export default async function HomePage() {
             <TextLink href="/projects">All club projects</TextLink>
           </div>
           <div className="min-w-0 nav:col-span-2">
-            {currentProjects.length === 0 ? (
+            {!club.open && (
               <p className="mt-8">
-                The project roster is being updated —{" "}
-                <TextLink href="/projects">see all club projects</TextLink>.
+                Applications reopen when {termLabel(club.term)} projects open.
               </p>
+            )}
+            {currentProjects.length > 0 ? (
+              <ProjectTable projects={currentProjects} open={club.open} />
             ) : (
-              <ProjectTable projects={currentProjects} />
+              club.open && (
+                <p className="mt-8">
+                  The project roster is being updated —{" "}
+                  <TextLink href="/projects">see all club projects</TextLink>.
+                </p>
+              )
             )}
           </div>
         </section>

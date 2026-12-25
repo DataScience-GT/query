@@ -66,6 +66,7 @@ A leader moves an initiative freely among `draft`, `open` and `closed` with `Set
 `InitiativeService.RequestToJoin` (upload input, 2MB payload cap) takes a pitch of 1 to 1000 characters and an optional PDF resume.
 
 - The resume is a data URL, PDF only, up to 2MB, with the `%PDF-` signature checked. It is stored in `initiative_application.resume_data` and is never selected by the queue query. It is read only by `ApplicantResume`. Omitting a resume on a re-apply keeps the one on file. The daily cleanup clears it a year after the application is decided or withdrawn, or the project archived ([Data retention](../operations/data-retention.md)). This is separate from the [resume book](../resume-book.md), which has its own storage.
+- While the semester being prepared is closed, every call is refused with `failed_precondition`, "Project applications reopen when Spring 2027 projects open.", before the project is looked up, and `List` returns nothing ([the switch](../club-project.md#a-semesters-projects-open-with-one-switch)).
 - The initiative row is locked first. Applicants need an active membership, an `open` initiative, and must not already lead it.
 - The cap is checked at both apply time and decision time (`InitiativeAcceptedSeats` in `apps/api/db/queries/initiative.sql`). `max_members` counts accepted members only, not the leader, so a team of four is leader plus three. A new initiative defaults to 3 when none is given; `null` means uncapped.
 - Re-applying after `withdrawn` reuses the same row (unique on initiative and user) and clears the old decision.
@@ -89,7 +90,7 @@ The `ACCESS_PROJECT_LEADER` gate (`apps/api/internal/rpc/access.go`) passes an a
 
 ### The public roster
 
-`/` and `/projects` read the `club_project` table, not the initiative table, and are separate so a card can exist with no leader or seats. Setup and the seed command are in the [club project overview](../club-project.md). Statuses are `active`, `revived`, `needs_lead`, `past`. A card links to the portal only when `initiative_id` is set; otherwise it uses `join_url`. Read from Go (`PublicSiteService.ClubProjects`) in `apps/web/lib/club-projects.server.ts`, revalidated every 300 seconds.
+`/` and `/projects` read the `club_project` table, not the initiative table, and are separate so a card can exist with no leader or seats. Setup and the seed command are in the [club project overview](../club-project.md). Statuses are `active`, `revived`, `needs_lead`, `past`. A card links to the portal only when `initiative_id` is set; otherwise it uses `join_url`. Read from Go (`PublicSiteService.ClubProjects`) in `apps/web/lib/club-projects.server.ts`, revalidated every 300 seconds. A card naming a semester is listed only once that semester has been opened. `ClubProjectService` (`club_project.proto`, `apps/api/internal/rpc/clubproject/`), admin only, is the switch that opens one (`SetOpen`) and the form that adds and edits cards (`List`, `Save`).
 
 ## Hackathon teams and submission
 
@@ -128,7 +129,7 @@ A resubmit is an edit of the same row. Status only moves forward: a project alre
 | `/initiatives` | Members browse open projects, apply with pitch and resume, propose |
 | `/lead`, `/lead/[id]` | Leaders manage their projects and applicants |
 | `/admin/subteams` | Staff manage subteams, questions, applicants, roster |
-| `/admin/initiatives` | Staff review proposals and appoint leaders |
+| `/admin/initiatives` | Staff review proposals, appoint leaders and edit the website's project cards |
 | `/admin/projects` | Staff view and withdraw hackathon submissions |
 | `/submit` | Hackers file the hackathon project |
 

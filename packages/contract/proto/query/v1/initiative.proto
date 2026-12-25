@@ -74,6 +74,8 @@ service InitiativeService {
   }
 
   // List is the open initiatives, for any signed-in user (tRPC initiative.list).
+  // There are none while the semester being prepared is closed
+  // (ClubProjectService).
   rpc List(InitiativeServiceListRequest) returns (InitiativeServiceListResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (query.v1.access) = ACCESS_SIGNED_IN;
@@ -87,7 +89,8 @@ service InitiativeService {
   }
 
   // RequestToJoin applies to an open initiative, or applies again after a
-  // withdrawal (tRPC initiative.requestToJoin). It needs an unlapsed membership.
+  // withdrawal (tRPC initiative.requestToJoin). It needs an unlapsed membership,
+  // and is refused while the semester being prepared is closed.
   rpc RequestToJoin(InitiativeServiceRequestToJoinRequest) returns (InitiativeServiceRequestToJoinResponse) {
     option (query.v1.access) = ACCESS_SIGNED_IN;
     option (query.v1.input) = INPUT_UPLOAD;
@@ -155,6 +158,10 @@ message InitiativeServiceListMineRequest {}
 
 message InitiativeServiceListMineResponse {
   repeated InitiativeServiceLeaderInitiative items = 1;
+  // The semester projects are being prepared for, such as 2027-spring, and
+  // whether an admin has opened it.
+  string term = 2;
+  bool open = 3;
 }
 
 message InitiativeServiceLeaderInitiative {
@@ -349,6 +356,10 @@ message InitiativeServiceListRequest {}
 
 message InitiativeServiceListResponse {
   repeated InitiativeServiceOpenInitiative items = 1;
+  // The semester projects are being prepared for, such as 2027-spring, and
+  // whether an admin has opened it. While it is closed there are no items.
+  string term = 2;
+  bool open = 3;
 }
 
 message InitiativeServiceOpenInitiative {

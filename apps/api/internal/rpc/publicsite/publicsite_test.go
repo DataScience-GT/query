@@ -26,6 +26,12 @@ var update = flag.Bool("update", false, "rewrite testdata/access.golden")
 
 func client(t *testing.T, seed ...string) queryv1connect.PublicSiteServiceClient {
 	t.Helper()
+	return clientAt(t, time.Now, seed...)
+}
+
+// clientAt is client with the service's clock set to now.
+func clientAt(t *testing.T, now func() time.Time, seed ...string) queryv1connect.PublicSiteServiceClient {
+	t.Helper()
 	pool, _ := testdb.New(t)
 	rpctest.User(t, pool, "creator")
 	for _, q := range seed {
@@ -33,8 +39,10 @@ func client(t *testing.T, seed ...string) queryv1connect.PublicSiteServiceClient
 			t.Fatal(err)
 		}
 	}
+	svc := publicsite.New(pool)
+	svc.Now = now
 	srv := rpctest.Start(t, pool, func(opts ...connect.HandlerOption) (string, http.Handler) {
-		return queryv1connect.NewPublicSiteServiceHandler(publicsite.New(pool), opts...)
+		return queryv1connect.NewPublicSiteServiceHandler(svc, opts...)
 	})
 	return queryv1connect.NewPublicSiteServiceClient(http.DefaultClient, srv.URL)
 }
@@ -135,6 +143,48 @@ func TestClubProjectsAreThePublishedOnesInDisplayOrder(t *testing.T) {
 	}
 	if len(res.Msg.Items) != 2 || res.Msg.Items[0].Name != "Alpha" || res.Msg.Items[1].Name != "Beta" || strings.Join(res.Msg.Items[1].Tech, ",") != "go,ts" || res.Msg.Items[1].LeadName != nil {
 		t.Fatalf("items = %v", res.Msg.Items)
+	}
+}
+
+// A card naming a semester waits until that semester is opened, and while it is
+// later than the one being prepared. The migrations open Fall 2026.
+func TestClubProjectsOfASemesterNobodyOpenedAreLeftOut(t *testing.T) {
+	december := time.Date(2026, time.December, 25, 15, 0, 0, 0, time.UTC) // preparing spring 2027
+	july := time.Date(2027, time.July, 1, 15, 0, 0, 0, time.UTC)          // preparing fall 2027
+	roster := `INSERT INTO club_project (slug, name, status, summary, tech, term, sort_order) VALUES
+		('fall', 'Fall', 'active', 's', '{}', 'Fall 2026', 1),
+		('none', 'None', 'active', 's', '{}', NULL, 2),
+		('odd', 'Odd', 'active', 's', '{}', 'Ongoing', 3),
+		('spring', 'Spring', 'active', 's', '{}', 'Spring 2027', 4),
+		('later', 'Later', 'active', 's', '{}', 'Fall 2027', 5),
+		('old', 'Old', 'active', 's', '{}', 'Spring 2025', 6)`
+	opening := func(term string) string { return `INSERT INTO club_project_opening (term) VALUES ('` + term + `')` }
+	for _, c := range []struct {
+		now    time.Time
+		seed   []string
+		season string
+		open   bool
+		names  string
+	}{
+		{december, []string{roster}, "2027-spring", false, "Fall,None,Odd"},
+		{december, []string{roster, opening("2027-spring")}, "2027-spring", true, "Fall,None,Odd,Spring"},
+		// A later semester waits even with a row of its own.
+		{december, []string{roster, opening("2027-fall")}, "2027-spring", false, "Fall,None,Odd"},
+		// The clock moving on opens nothing.
+		{july, []string{roster}, "2027-fall", false, "Fall,None,Odd"},
+		{july, []string{roster, opening("2027-spring")}, "2027-fall", false, "Fall,None,Odd,Spring"},
+	} {
+		res, err := clientAt(t, func() time.Time { return c.now }, c.seed...).ClubProjects(t.Context(), connect.NewRequest(&queryv1.PublicSiteServiceClubProjectsRequest{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var names []string
+		for _, p := range res.Msg.Items {
+			names = append(names, p.Name)
+		}
+		if got := strings.Join(names, ","); got != c.names || res.Msg.Term != c.season || res.Msg.Open != c.open {
+			t.Errorf("%s %v: %q of %s, open %v", c.season, c.seed[1:], got, res.Msg.Term, res.Msg.Open)
+		}
 	}
 }
 

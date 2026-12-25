@@ -17,6 +17,7 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/mail"
 	"github.com/DataScience-GT/query/apps/api/internal/portalctx"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
+	"github.com/DataScience-GT/query/apps/api/internal/rpc/clubproject"
 )
 
 // DB is what the service reads and writes through: a pool, or anything that
@@ -31,10 +32,15 @@ type DB interface {
 type Service struct {
 	db   DB
 	mail mail.Sender
+	// Now is the clock that names the semester being prepared. A test sets it; New
+	// leaves time.Now.
+	Now func() time.Time
 }
 
 // New reads and writes through db.
-func New(db DB, sender mail.Sender) *Service { return &Service{db: db, mail: sender} }
+func New(db DB, sender mail.Sender) *Service {
+	return &Service{db: db, mail: sender, Now: time.Now}
+}
 
 // A team is the leader plus the people they accept, so the stored cap counts
 // accepted members only and is one less than this. Applied when a leader names
@@ -98,8 +104,12 @@ func checkFields(title string, summary, description, commitment *string, maxMemb
 // ListMine is what the leader screen lists: the initiatives that exist, with the
 // applications each has waiting and accepted.
 func (s *Service) ListMine(ctx context.Context, _ *connect.Request[queryv1.InitiativeServiceListMineRequest]) (*connect.Response[queryv1.InitiativeServiceListMineResponse], error) {
-	c := rpc.CallerFrom(ctx)
-	rows, err := dbq.New(s.db).InitiativeListMine(ctx, dbq.InitiativeListMineParams{Every: c.PlatformAdmin, UserID: c.ID})
+	c, q := rpc.CallerFrom(ctx), dbq.New(s.db)
+	term, open, err := clubproject.Season(ctx, q, s.Now())
+	if err != nil {
+		return nil, err
+	}
+	rows, err := q.InitiativeListMine(ctx, dbq.InitiativeListMineParams{Every: c.PlatformAdmin, UserID: c.ID})
 	if err != nil {
 		return nil, err
 	}
@@ -112,7 +122,7 @@ func (s *Service) ListMine(ctx context.Context, _ *connect.Request[queryv1.Initi
 			Pending: r.Pending, Accepted: r.Accepted, IsMine: r.LeaderUserID == c.ID,
 		}
 	}
-	return connect.NewResponse(&queryv1.InitiativeServiceListMineResponse{Items: items}), nil
+	return connect.NewResponse(&queryv1.InitiativeServiceListMineResponse{Items: items, Term: term, Open: open}), nil
 }
 
 // GetById is an initiative and who applied to it.

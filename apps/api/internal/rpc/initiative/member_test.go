@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
+	"github.com/DataScience-GT/query/apps/api/internal/membership"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/rpctest"
 )
 
@@ -64,6 +65,51 @@ func TestApplyingToAnythingNotOpenIsNotFound(t *testing.T) {
 	// A closed one is visible, so it says why.
 	closed := r.initiative(t, "lead", "closed", 3)
 	rpctest.Refused(t, "closed", r.join(t, "m", closed, "Why me", nil), connect.CodeInvalidArgument, "This project is not taking applications.")
+}
+
+// Until an admin opens the semester being prepared there is nothing to list or
+// join, and a real id answers exactly as a made-up one does. Leaders carry on.
+func TestNothingIsJoinableWhileTheSemesterIsClosed(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	r.users(t, "lead", "m", "a")
+	r.leader(t, "lead")
+	r.member(t, "m", time.Now().Add(30*day))
+	id := r.initiative(t, "lead", "open", 3)
+	r.apply(t, id, "a", "pending")
+	r.exec(t, `DELETE FROM club_project_opening`)
+	term := membership.ProjectsTerm(time.Now())
+	refusal := "Project applications reopen when " + membership.TermLabel(term) + " projects open."
+
+	list := func() *queryv1.InitiativeServiceListResponse {
+		t.Helper()
+		res, err := r.as("m").List(t.Context(), connect.NewRequest(&queryv1.InitiativeServiceListRequest{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg
+	}
+	if got := list(); len(got.Items) != 0 || got.Open || got.Term != term {
+		t.Errorf("closed list = %v", got)
+	}
+	for _, project := range []string{id, "11111111-1111-4111-8111-111111111111"} {
+		rpctest.Refused(t, project, r.join(t, "m", project, "Why me", nil), connect.CodeFailedPrecondition, refusal)
+	}
+	mine, err := r.as("lead").ListMine(t.Context(), connect.NewRequest(&queryv1.InitiativeServiceListMineRequest{}))
+	if err != nil || len(mine.Msg.Items) != 1 || mine.Msg.Open || mine.Msg.Term != term {
+		t.Errorf("leader's list = %v, %v", mine, err)
+	}
+	if _, err := r.as("lead").Decide(t.Context(), connect.NewRequest(&queryv1.InitiativeServiceDecideRequest{InitiativeId: id, UserId: "a", Decision: "accepted"})); err != nil {
+		t.Errorf("deciding while closed: %v", err)
+	}
+
+	r.exec(t, `INSERT INTO club_project_opening (term) VALUES ($1)`, term)
+	if got := list(); len(got.Items) != 1 || !got.Open || got.Term != term {
+		t.Errorf("open list = %v", got)
+	}
+	if err := r.join(t, "m", id, "Why me", nil); err != nil {
+		t.Errorf("open join: %v", err)
+	}
 }
 
 func TestApplyingRefusalsAndRepeats(t *testing.T) {

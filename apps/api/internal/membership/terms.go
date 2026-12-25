@@ -2,6 +2,7 @@ package membership
 
 import (
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -46,6 +47,14 @@ func CurrentTerm(now time.Time) string {
 	return fmt.Sprintf("%d-fall", year)
 }
 
+// projectsLead is how long before a semester starts its club projects are
+// prepared.
+const projectsLead = 45 * 24 * time.Hour
+
+// ProjectsTerm is the semester club projects are being prepared for at now: the
+// one running projectsLead from now.
+func ProjectsTerm(now time.Time) string { return CurrentTerm(now.Add(projectsLead)) }
+
 // TermStart is the first instant of term, a label such as "2027-spring".
 func TermStart(term string) time.Time {
 	year, season := termParts(term)
@@ -81,6 +90,18 @@ func TermLabel(term string) string {
 		return "Spring " + year
 	}
 	return "Fall " + year
+}
+
+var termLabelPattern = regexp.MustCompile(`^(Spring|Fall) ([0-9]{4})$`)
+
+// ParseTermLabel is the term a label names, the reverse of TermLabel: "Spring
+// 2027" is "2027-spring". ok is false for anything else.
+func ParseTermLabel(label string) (term string, ok bool) {
+	m := termLabelPattern.FindStringSubmatch(label)
+	if m == nil {
+		return "", false
+	}
+	return m[2] + "-" + strings.ToLower(m[1]), true
 }
 
 // NextTerm is the semester after term.

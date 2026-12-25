@@ -17,6 +17,7 @@ import {
 import { PageHeader } from "@/components/portal/page/PageHeader";
 import { PageLoading } from "@/components/portal/page/PageLoading";
 import { StickyActions } from "@/components/portal/StickyActions";
+import { termLabel } from "@/lib/public-events";
 import { errorText as errorMessage } from "@/lib/rpc/errors";
 import { useLoginRedirect } from "@/lib/use-login-redirect";
 import { usePortalContext } from "@/lib/use-portal-context";
@@ -588,6 +589,9 @@ export default function InitiativesPage() {
   // them a chance to apply again.
   const joinable = (open.data?.items ?? []).filter((row) => !row.myStatus);
   const canApply = !!memberStatus.data?.isActive;
+  // Closed for the season. An empty term is a backend without seasons.
+  const reopens =
+    open.data?.term && !open.data.open ? termLabel(open.data.term) : undefined;
   const loadError = open.error ?? mine.error ?? proposals.error;
 
   // Confirms an application for a few seconds, in the spot the row left, so
@@ -708,13 +712,16 @@ export default function InitiativesPage() {
           <EmptyState
             className="mt-3 max-w-xl"
             title={
-              applications.length > 0
-                ? "Nothing else is open right now"
-                : "No projects are taking applications right now"
+              reopens
+                ? `Projects reopen for ${reopens}`
+                : applications.length > 0
+                  ? "Nothing else is open right now"
+                  : "No projects are taking applications right now"
             }
           >
-            Leaders open them through the year, so check back or ask at a
-            general meeting what is being planned.
+            {reopens
+              ? "Applications open here then. Check back, or ask at a general meeting what is being planned."
+              : "Leaders open them through the year, so check back or ask at a general meeting what is being planned."}
           </EmptyState>
         )}
       </section>
