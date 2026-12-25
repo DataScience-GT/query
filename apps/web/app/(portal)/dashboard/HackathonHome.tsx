@@ -85,8 +85,8 @@ export function HackathonHome({
   venue?: string | null;
   nextStep: HackathonNextStep | null;
   stepLoading: boolean;
-  /** Every edition the viewer may see. */
-  editions: HomeEdition[];
+  /** Every edition the viewer may see; `undefined` when the list was not read. */
+  editions: HomeEdition[] | undefined;
   pastRegistrations: {
     id: string;
     name: string;
@@ -98,7 +98,9 @@ export function HackathonHome({
   footer?: ReactNode;
 }) {
   // With nothing to act on, the headline is the first edition still to join.
-  const [first, ...others] = registration ? [] : offeredEditions(editions, now);
+  const [first, ...others] = registration
+    ? []
+    : offeredEditions(editions ?? [], now);
   const otherRows = others.map((edition) => (
     <HomeRow
       key={edition.id}
@@ -174,9 +176,11 @@ export function HackathonHome({
             ) : (
               <>
                 <Title>Hackathons</Title>
-                <Facts>
-                  <span>No open hackathons</span>
-                </Facts>
+                {editions && (
+                  <Facts>
+                    <span>No open hackathons</span>
+                  </Facts>
+                )}
                 <Link href="/hackathons" className={`mt-8 ${heroButton}`}>
                   All hackathons
                 </Link>

@@ -10,6 +10,7 @@ Object.assign(globalThis, { React });
 const state = vi.hoisted(() => ({
   portal: undefined as unknown,
   registrations: undefined as { items: unknown[] } | undefined,
+  loadingEditions: false,
 }));
 
 vi.mock("next-auth/react", () => ({
@@ -30,7 +31,7 @@ vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
   useQuery: (method: { localName: string }) => ({
     data:
       method.localName === "myRegistrations" ? state.registrations : undefined,
-    isLoading: false,
+    isLoading: method.localName === "list" && state.loadingEditions,
   }),
 }));
 vi.mock("../ClubHome", () => ({
@@ -44,7 +45,11 @@ vi.mock("../HackathonHome", () => ({
     <p>{alone ? "hackathon alone" : "hackathon over"}</p>
   ),
 }));
-vi.mock("../JoinHome", () => ({ JoinHome: () => <p>join page</p> }));
+vi.mock("../JoinHome", () => ({
+  JoinHome: ({ loading }: { loading?: boolean }) => (
+    <p>{loading ? "join page loading" : "join page"}</p>
+  ),
+}));
 
 const nonMember = { member: { isMember: false, hasLapsed: false } };
 const member = { member: { isMember: true, hasLapsed: false } };
@@ -54,11 +59,17 @@ const home = () => renderToStaticMarkup(<Dashboard />);
 beforeEach(() => {
   state.portal = nonMember;
   state.registrations = { items: [] };
+  state.loadingEditions = false;
 });
 
 describe("which Home", () => {
   it("shows the two ways to join to somebody with neither side", () => {
     expect(home()).toContain("join page");
+  });
+
+  it("tells the join page while the edition list is still loading", () => {
+    state.loadingEditions = true;
+    expect(home()).toContain("join page loading");
   });
 
   it("shows the club alone to a member or a lapsed one", () => {

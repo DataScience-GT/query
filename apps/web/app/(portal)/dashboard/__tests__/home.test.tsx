@@ -112,7 +112,12 @@ const link = (text: string) =>
   [...host.querySelectorAll("a")].find((a) => a.textContent === text);
 const button = (text: string) =>
   [...host.querySelectorAll("button")].find((b) => b.textContent === text);
-const press = (text: string) => act(() => button(text)!.click());
+const press = (text: string) =>
+  act(() => {
+    const found = button(text);
+    if (!found) throw new Error(`no button "${text}"`);
+    found.click();
+  });
 const primary = () =>
   [...host.querySelectorAll("a, button")].filter((el) =>
     el.className.includes("bg-accent "),
@@ -200,7 +205,7 @@ describe("HackathonHome for someone not registered", () => {
       }),
     );
     expect(link("Register")).toBeUndefined();
-    expect(host.textContent).toContain("No hackathons are open right now");
+    expect(host.textContent).toContain("No open hackathons");
     expect(link("All hackathons")?.getAttribute("href")).toBe("/hackathons");
   });
 
@@ -213,8 +218,14 @@ describe("HackathonHome for someone not registered", () => {
 
   it("claims nothing while it loads", () => {
     mount(hackathonHome({ loading: true }));
-    expect(host.textContent).not.toContain("No hackathons are open");
+    expect(host.textContent).not.toContain("No open hackathons");
     expect(link("Register")).toBeUndefined();
+  });
+
+  it("does not say none are open when the list was not read", () => {
+    mount(hackathonHome({ editions: undefined }));
+    expect(host.textContent).not.toContain("No open hackathons");
+    expect(link("All hackathons")?.getAttribute("href")).toBe("/hackathons");
   });
 });
 
@@ -361,6 +372,11 @@ describe("ClubHome", () => {
     expect(mocks.scan).toHaveBeenCalled();
   });
 
+  it("links All events to the full calendar", () => {
+    mount(clubHome());
+    expect(link("All events")?.getAttribute("href")).toBe("/events");
+  });
+
   it("shows an active member's term and no way to join", () => {
     mount(clubHome());
     expect(host.textContent).toContain("Member active until October 19, 2027");
@@ -402,6 +418,7 @@ describe("ClubHome", () => {
     mocks.data["InitiativeService.myApplications"] = {
       items: [{ id: "a1", title: "Atlas", myStatus: "pending" }],
     };
+    mocks.data["SubteamService.myApplications"] = { items: [] };
     mount(clubHome());
     expect(host.querySelector('a[href="/initiatives"]')?.textContent).toContain(
       "AtlasPending",
@@ -409,6 +426,26 @@ describe("ClubHome", () => {
     expect(host.querySelector('a[href="/subteams"]')?.textContent).toContain(
       "None",
     );
+  });
+
+  const row = (href: string) =>
+    host.querySelector(`a[href="${href}"]`)?.textContent;
+
+  it("leaves a row blank when its read has no data, not None or 0", () => {
+    mount(clubHome());
+    expect(row("/initiatives")).toBe("Club projects");
+    expect(row("/subteams")).toBe("Subteams");
+    expect(row("/club#history")).toBe("Check-ins");
+  });
+
+  it("says None and 0 once the reads answer with nothing", () => {
+    mocks.data["InitiativeService.myApplications"] = { items: [] };
+    mocks.data["SubteamService.myApplications"] = { items: [] };
+    mocks.data["ClubEventService.myStats"] = { totalEvents: 0 };
+    mount(clubHome());
+    expect(row("/initiatives")).toBe("Club projectsNone");
+    expect(row("/subteams")).toBe("SubteamsNone");
+    expect(row("/club#history")).toBe("Check-ins0");
   });
 
   it("points at an open edition in one line, and only then", () => {
@@ -443,17 +480,28 @@ describe("JoinHome", () => {
     expect(link("All hackathons")?.getAttribute("href")).toBe("/hackathons");
   });
 
+  it("holds the hackathon card back while the list loads", () => {
+    mount(<JoinHome editions={[]} loading now={NOW} />);
+    expect(link("All hackathons")).toBeUndefined();
+    expect(button("Join the club")).toBeDefined();
+  });
+
   it("asks an account with no name for one after joining", async () => {
     mocks.userName = null;
     mount(<JoinHome editions={[]} now={NOW} />);
-    await act(() => mocks.joined!());
+    await act(async () => {
+      await mocks.joined?.();
+    });
     expect(mocks.invalidate).toHaveBeenCalled();
     expect(mocks.push).toHaveBeenCalledWith("/club#membership");
   });
 
   it("stays put for an account with a name", async () => {
     mount(<JoinHome editions={[]} now={NOW} />);
-    await act(() => mocks.joined!());
+    await act(async () => {
+      await mocks.joined?.();
+    });
+    expect(mocks.invalidate).toHaveBeenCalled();
     expect(mocks.push).not.toHaveBeenCalled();
   });
 });

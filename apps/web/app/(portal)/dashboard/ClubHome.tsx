@@ -161,7 +161,7 @@ export function ClubHome({
   );
 
   const allEvents = (
-    <Link href="/club#upcoming" className={textAction}>
+    <Link href="/events" className={textAction}>
       All events
       <Arrow />
     </Link>
@@ -170,16 +170,21 @@ export function ClubHome({
   // Applications still in play; a turned-down one is read on its own page.
   const active = (statusValue: string) =>
     statusValue === "accepted" || statusValue === "pending";
-  const project = byStanding(
-    (projects.data?.items ?? [])
-      .filter((a) => !a.archivedAt && active(a.myStatus))
-      .map((a) => ({ name: a.title, standing: a.myStatus })),
-  );
-  const subteam = byStanding(
-    (subteams.data?.items ?? [])
-      .filter((a) => !a.subteamArchivedAt && active(a.status))
-      .map((a) => ({ name: a.subteamName, standing: a.status })),
-  );
+  // Left blank until the read answers: "None" would be a claim.
+  const project =
+    projects.data &&
+    byStanding(
+      projects.data.items
+        .filter((a) => !a.archivedAt && active(a.myStatus))
+        .map((a) => ({ name: a.title, standing: a.myStatus })),
+    );
+  const subteam =
+    subteams.data &&
+    byStanding(
+      subteams.data.items
+        .filter((a) => !a.subteamArchivedAt && active(a.status))
+        .map((a) => ({ name: a.subteamName, standing: a.status })),
+    );
 
   const nextWeek = (workshops.data?.items ?? [])
     .filter((w) => w.opensAt && !w.isPublished)
@@ -216,19 +221,19 @@ export function ClubHome({
       <HomeRow
         href="/initiatives"
         label="Club projects"
-        value={project.name}
-        note={<Standing standing={project.standing} />}
+        value={project?.name}
+        note={project && <Standing standing={project.standing} />}
       />
       <HomeRow
         href="/subteams"
         label="Subteams"
-        value={subteam.name}
-        note={<Standing standing={subteam.standing} />}
+        value={subteam?.name}
+        note={subteam && <Standing standing={subteam.standing} />}
       />
     </ul>
   );
 
-  const total = myStats.data?.totalEvents ?? 0;
+  const total = myStats.data?.totalEvents;
   const recent = [...(myEvents.data?.items ?? [])]
     .sort((a, b) => time(b.checkedInAt) - time(a.checkedInAt))
     .slice(0, CHECK_INS_SHOWN);

@@ -10,6 +10,7 @@ import { hackathonSlug } from "@/lib/hackathon-slug";
 import { monthDay } from "@/lib/venue-time";
 
 import { page, pillPrimary } from "@query/ui/classes";
+import { Skeleton } from "@query/ui/Skeleton";
 
 import type { HomeEdition } from "./HackathonHome";
 import { offeredEditions } from "./HackathonHome";
@@ -26,9 +27,12 @@ const cardHead =
  */
 export function JoinHome({
   editions,
+  loading,
   now,
 }: {
   editions: HomeEdition[];
+  /** The list of editions is still being read. */
+  loading?: boolean;
   now: Date;
 }) {
   const offered = offeredEditions(editions, now);
@@ -46,12 +50,16 @@ export function JoinHome({
           <ClubWave crop="card" />
         </RaisedCard>
 
-        {offered.length === 0 && (
-          <Card title="Hackathons">
-            <Link href="/hackathons" className={action}>
-              All hackathons
-            </Link>
-          </Card>
+        {loading ? (
+          <Skeleton className="min-h-[370px] w-full rounded-[var(--radius-md)] md:min-h-[480px]" />
+        ) : (
+          offered.length === 0 && (
+            <Card title="Hackathons">
+              <Link href="/hackathons" className={action}>
+                All hackathons
+              </Link>
+            </Card>
+          )
         )}
         {offered.map((edition) => (
           <Card key={edition.id} title={edition.name}>

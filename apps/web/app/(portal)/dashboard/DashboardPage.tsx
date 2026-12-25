@@ -112,7 +112,7 @@ export default function Dashboard() {
   const list = editions?.items ?? [];
 
   if (!hackathonSide && !clubSide) {
-    return <JoinHome editions={list} now={now} />;
+    return <JoinHome editions={list} loading={loadingEditions} now={now} />;
   }
 
   const member = portalContext?.member;
@@ -139,7 +139,7 @@ export default function Dashboard() {
         venue={list.find((e) => e.id === latestReg?.hackathonId)?.location}
         nextStep={nextStep}
         stepLoading={stepLoading}
-        editions={list}
+        editions={editions?.items}
         pastRegistrations={pastRegs.map((r) => ({
           id: r.id,
           name: r.hackathon.name,
