@@ -194,7 +194,7 @@ export const PORTAL_ROUTES: Row[] = [
   { term: "/club", body: "Membership, pass and club events." },
   {
     term: "/initiatives, /lead",
-    body: "Browse and apply; project leader tools.",
+    body: "Browse and apply (2 projects at most); project leader tools.",
   },
   {
     term: "/hacklytics, /hackathons",
