@@ -254,11 +254,17 @@ export function HackathonHome({
   );
 }
 
-function Title({ children }: { children: ReactNode }) {
+function Title({ children }: { children: string }) {
+  // The big size only fits a name that wraps above the globe. A longer name
+  // is smaller and stays in the column left of it.
+  const size =
+    children.length > 16
+      ? "text-[40px] md:text-[80px] lg:max-w-[28rem] lg:text-[64px] xl:max-w-[36rem] xl:text-[80px]"
+      : "text-[48px] md:text-[96px] xl:text-[128px]";
   return (
     <h1
       id="hackathon-title"
-      className="portal-pixel text-[48px] [overflow-wrap:anywhere] text-[var(--text-primary)] md:text-[96px] xl:text-[128px]"
+      className={`portal-pixel [overflow-wrap:anywhere] text-[var(--text-primary)] ${size}`}
     >
       {children}
     </h1>
