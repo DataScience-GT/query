@@ -26,7 +26,7 @@ Every Go API call is timed by `metrics.Interceptor` and counted into an in-memor
 Sampled numbers cannot show an outage nobody could reach. `.github/workflows/uptime.yml` probes from outside.
 
 - Every 5 minutes (or `workflow_dispatch`) it runs `tooling/scripts/src/uptime-probe.ts`, which requests `https://datasciencegt.org/api/ping` up to 3 times with a 10 second timeout each.
-- `/api/ping` returns `{ ok: true }` and must never touch the database. A probe that queried it would keep Neon awake, and billing, around the clock.
+- `/api/ping` returns `ok`, the version, the commit and the cache type. It must never touch the database. A probe that queried it would keep Neon awake, and billing, around the clock.
 - The result goes to `uptime.json` on the `status-data` branch. Every run force-pushes a single new commit, so the branch does not grow.
 - The same run records the latest `main` commit and its `App Hosting - Rollout` result.
 - `/status` reads that file (`apps/web/app/status/uptime.ts`, revalidated every 300 seconds, 3 second timeout). If that fails, the outside sections are left out.
