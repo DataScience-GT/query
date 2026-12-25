@@ -1,10 +1,10 @@
 "use client";
 
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
-import { monthDay, venueFormat } from "@/lib/venue-time";
+import { venueFormat } from "@/lib/venue-time";
 import { ExternalLink, Pencil, Trash2 } from "lucide-react";
 
-import { meta, status } from "@query/ui/classes";
+import { status } from "@query/ui/classes";
 
 export interface BootcampMaterialRow {
   id: string;
@@ -30,13 +30,13 @@ export interface BootcampMaterialRow {
 interface BootcampMaterialsTableProps {
   rows: BootcampMaterialRow[];
   term: string;
-  onEdit?: (row: BootcampMaterialRow) => void;
-  onDelete?: (row: BootcampMaterialRow) => void;
-  onSetPublished?: (row: BootcampMaterialRow, published: boolean) => void;
+  onEdit: (row: BootcampMaterialRow) => void;
+  onDelete: (row: BootcampMaterialRow) => void;
+  onSetPublished: (row: BootcampMaterialRow, published: boolean) => void;
   isUpdating?: boolean;
 }
 
-const dateLabel = (date: Date | string | null) =>
+export const dateLabel = (date: Date | string | null) =>
   date
     ? venueFormat(date, {
         weekday: "short",
@@ -65,14 +65,12 @@ const fileLink =
   "font-semibold text-[var(--text-primary)] underline decoration-accent decoration-2 underline-offset-[5px] hover:decoration-[var(--text-primary)] transition-colors";
 const pending = "text-[13px] text-[var(--text-subtle)]";
 const cell = "py-3.5 pr-4 align-top";
-// A phone's link is a full touch target, and a long file name wraps inside it.
-const phoneLink = "min-h-11 min-w-0 py-2.5 break-words";
 // Lets a long file name wrap, so the recording beside it stays on screen.
 const tableFile = "[overflow-wrap:anywhere]";
-const nothingPosted = "No workshop materials have been posted yet.";
+const afterWorkshop = "Posted after the workshop";
 
 /** A week's materials or solution ZIP, or why there is none. */
-function ZipLink({
+export function ZipLink({
   row,
   kind,
   notYet,
@@ -94,7 +92,7 @@ function ZipLink({
   );
 }
 
-function RecordingLink({
+export function RecordingLink({
   url,
   notYet,
   className = "",
@@ -117,81 +115,7 @@ function RecordingLink({
   );
 }
 
-/**
- * The member's weeks below xl, where the table would put the recording off
- * screen. CSS shows this or the table, so only one is ever read out.
- */
-function WeekStack({
-  rows,
-  term,
-  recordings,
-  notYet,
-}: {
-  rows: BootcampMaterialRow[];
-  term: string;
-  recordings: boolean;
-  notYet: string;
-}) {
-  if (rows.length === 0) {
-    return (
-      <p className="py-8 text-[var(--text-muted)] xl:hidden">{nothingPosted}</p>
-    );
-  }
-  return (
-    <ol
-      aria-label={`Bootcamp workshop materials for ${term}`}
-      className="border-t border-[var(--border-subtle)] text-[15px] xl:hidden"
-    >
-      {rows.map((row) => (
-        <li
-          key={row.id}
-          className="border-b border-[var(--border-subtle)] py-3.5"
-        >
-          <h3 className="font-semibold break-words text-[var(--text-primary)]">
-            <span className={`${meta} block font-normal tabular-nums`}>
-              Week {row.week}
-              {!recordings && ` · ${dateLabel(row.eventDate)}`}
-            </span>
-            {row.title}
-          </h3>
-          {row.opensAt && !row.isPublished ? (
-            <p className={`mt-1 ${pending}`}>Opens {monthDay(row.opensAt)}</p>
-          ) : (
-            <dl className="mt-1 grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-x-3">
-              <dt className={meta}>Recording</dt>
-              <dd className="flex min-h-11 items-center">
-                <RecordingLink
-                  url={row.recordingUrl}
-                  notYet={notYet}
-                  className={phoneLink}
-                />
-              </dd>
-              <dt className={meta}>Materials</dt>
-              <dd className="flex min-h-11 items-center">
-                <ZipLink
-                  row={row}
-                  kind="materials"
-                  notYet={notYet}
-                  className={phoneLink}
-                />
-              </dd>
-              <dt className={meta}>Solution</dt>
-              <dd className="flex min-h-11 items-center">
-                <ZipLink
-                  row={row}
-                  kind="solution"
-                  notYet={notYet}
-                  className={phoneLink}
-                />
-              </dd>
-            </dl>
-          )}
-        </li>
-      ))}
-    </ol>
-  );
-}
-
+/** The officer's table. It has no phone layout; it scrolls. */
 export function BootcampMaterialsTable({
   rows,
   term,
@@ -200,17 +124,10 @@ export function BootcampMaterialsTable({
   onSetPublished,
   isUpdating = false,
 }: BootcampMaterialsTableProps) {
-  const admin = !!(onEdit || onDelete || onSetPublished);
   const readOnly = useReadOnly();
-  // A spring member's rows are recordings: no session date, and nothing is
-  // waiting on a workshop.
-  const recordings = rows.length > 0 && rows.every((row) => row.opensAt);
-  const notYet = recordings ? "Not posted" : "Posted after the workshop";
 
-  const table = (
-    <div
-      className={admin ? "overflow-x-auto" : "hidden overflow-x-auto xl:block"}
-    >
+  return (
+    <div className="overflow-x-auto">
       <table className="w-full border-collapse text-[15px]">
         <caption className="sr-only">
           Bootcamp workshop materials for {term}, one row per week.
@@ -219,12 +136,13 @@ export function BootcampMaterialsTable({
           <tr className="border-b border-[var(--border-subtle)]">
             {[
               "Week",
-              ...(recordings ? [] : ["Date"]),
+              "Date",
               "Workshop",
               "Materials",
               "Solution",
               "Recording",
-              ...(admin ? ["Status", "Actions"] : []),
+              "Status",
+              "Actions",
             ].map((heading) => (
               <th
                 key={heading}
@@ -239,11 +157,8 @@ export function BootcampMaterialsTable({
         <tbody>
           {rows.length === 0 ? (
             <tr>
-              <td
-                colSpan={admin ? 8 : 6}
-                className="py-8 text-[var(--text-muted)]"
-              >
-                {nothingPosted}
+              <td colSpan={8} className="py-8 text-[var(--text-muted)]">
+                No materials yet
               </td>
             </tr>
           ) : (
@@ -258,117 +173,89 @@ export function BootcampMaterialsTable({
                 >
                   {row.week}
                 </th>
-                {!recordings && (
-                  <td
-                    className={`${cell} whitespace-nowrap text-[var(--text-muted)]`}
-                  >
-                    {dateLabel(row.eventDate)}
-                  </td>
-                )}
+                <td
+                  className={`${cell} whitespace-nowrap text-[var(--text-muted)]`}
+                >
+                  {dateLabel(row.eventDate)}
+                </td>
                 <td
                   className={`${cell} min-w-48 font-semibold text-[var(--text-primary)]`}
                 >
                   {row.title}
                 </td>
-                {row.opensAt && !row.isPublished ? (
-                  <td colSpan={3} className={`${cell} ${pending}`}>
-                    Opens {monthDay(row.opensAt)}
-                  </td>
-                ) : (
-                  <>
-                    <td className={`${cell} min-w-48`}>
-                      <ZipLink
-                        row={row}
-                        kind="materials"
-                        notYet={notYet}
-                        className={tableFile}
+                <td className={`${cell} min-w-48`}>
+                  <ZipLink
+                    row={row}
+                    kind="materials"
+                    notYet={afterWorkshop}
+                    className={tableFile}
+                  />
+                </td>
+                <td className={`${cell} min-w-48`}>
+                  <ZipLink
+                    row={row}
+                    kind="solution"
+                    notYet={afterWorkshop}
+                    className={tableFile}
+                  />
+                </td>
+                <td className={cell}>
+                  <RecordingLink url={row.recordingUrl} notYet={afterWorkshop} />
+                </td>
+                <td className={cell}>
+                  <button
+                    type="button"
+                    disabled={readOnly || isUpdating}
+                    title={readOnly ? READ_ONLY_TITLE : undefined}
+                    onClick={() => onSetPublished(row, !row.isPublished)}
+                    className="rounded-[var(--radius-sm)] border border-[var(--border-medium)] px-3 py-1.5 transition-colors hover:border-[var(--border-hover)] hover:bg-[var(--bg-secondary)] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <span
+                      className={status(
+                        row.isPublished ? "success" : "neutral",
+                      )}
+                    >
+                      {row.isPublished ? "Published" : "Draft"}
+                    </span>
+                  </button>
+                </td>
+                <td className={cell}>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onEdit(row)}
+                      disabled={readOnly || isUpdating}
+                      title={readOnly ? READ_ONLY_TITLE : undefined}
+                      aria-label={`Edit week ${row.week}`}
+                      className="rounded-[var(--radius-sm)] border border-[var(--border-medium)] p-2 text-[var(--text-muted)] transition-colors hover:border-[var(--border-hover)] hover:text-[var(--text-primary)] disabled:opacity-50"
+                    >
+                      <Pencil
+                        aria-hidden="true"
+                        strokeWidth={1.75}
+                        className="h-4 w-4"
                       />
-                    </td>
-                    <td className={`${cell} min-w-48`}>
-                      <ZipLink
-                        row={row}
-                        kind="solution"
-                        notYet={notYet}
-                        className={tableFile}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDelete(row)}
+                      disabled={readOnly || isUpdating}
+                      title={readOnly ? READ_ONLY_TITLE : undefined}
+                      aria-label={`Delete week ${row.week}`}
+                      className="rounded-[var(--radius-sm)] border border-[var(--border-medium)] p-2 text-[var(--text-muted)] transition-colors hover:border-[var(--danger)] hover:text-[var(--danger)] disabled:opacity-50"
+                    >
+                      <Trash2
+                        aria-hidden="true"
+                        strokeWidth={1.75}
+                        className="h-4 w-4"
                       />
-                    </td>
-                    <td className={cell}>
-                      <RecordingLink url={row.recordingUrl} notYet={notYet} />
-                    </td>
-                  </>
-                )}
-                {admin && (
-                  <>
-                    <td className={cell}>
-                      <button
-                        type="button"
-                        disabled={readOnly || !onSetPublished || isUpdating}
-                        title={readOnly ? READ_ONLY_TITLE : undefined}
-                        onClick={() => onSetPublished?.(row, !row.isPublished)}
-                        className="rounded-[var(--radius-sm)] border border-[var(--border-medium)] px-3 py-1.5 transition-colors hover:border-[var(--border-hover)] hover:bg-[var(--bg-secondary)] disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        <span
-                          className={status(
-                            row.isPublished ? "success" : "neutral",
-                          )}
-                        >
-                          {row.isPublished ? "Published" : "Draft"}
-                        </span>
-                      </button>
-                    </td>
-                    <td className={cell}>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => onEdit?.(row)}
-                          disabled={readOnly || !onEdit || isUpdating}
-                          title={readOnly ? READ_ONLY_TITLE : undefined}
-                          aria-label={`Edit week ${row.week}`}
-                          className="rounded-[var(--radius-sm)] border border-[var(--border-medium)] p-2 text-[var(--text-muted)] transition-colors hover:border-[var(--border-hover)] hover:text-[var(--text-primary)] disabled:opacity-50"
-                        >
-                          <Pencil
-                            aria-hidden="true"
-                            strokeWidth={1.75}
-                            className="h-4 w-4"
-                          />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onDelete?.(row)}
-                          disabled={readOnly || !onDelete || isUpdating}
-                          title={readOnly ? READ_ONLY_TITLE : undefined}
-                          aria-label={`Delete week ${row.week}`}
-                          className="rounded-[var(--radius-sm)] border border-[var(--border-medium)] p-2 text-[var(--text-muted)] transition-colors hover:border-[var(--danger)] hover:text-[var(--danger)] disabled:opacity-50"
-                        >
-                          <Trash2
-                            aria-hidden="true"
-                            strokeWidth={1.75}
-                            className="h-4 w-4"
-                          />
-                        </button>
-                      </div>
-                    </td>
-                  </>
-                )}
+                    </button>
+                  </div>
+                </td>
               </tr>
             ))
           )}
         </tbody>
       </table>
     </div>
-  );
-
-  // The officer's table has no phone layout; it scrolls.
-  if (admin) return table;
-  return (
-    <>
-      <WeekStack
-        rows={rows}
-        term={term}
-        recordings={recordings}
-        notYet={notYet}
-      />
-      {table}
-    </>
   );
 }
