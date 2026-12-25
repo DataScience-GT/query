@@ -130,7 +130,7 @@ export function RubricSection({ hackathonId }: { hackathonId: string }) {
         <h2 className={sectionTitle}>Rubric</h2>
         <p className={`mt-1 max-w-2xl ${meta}`}>
           A score is the mean of the required 1 to 5 ratings. Teams see member
-          judges&apos; written answers.
+          judges&apos; written answers. You choose for guest judges.
         </p>
       </div>
 

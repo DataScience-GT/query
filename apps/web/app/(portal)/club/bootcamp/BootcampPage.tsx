@@ -252,8 +252,8 @@ function LeaveBootcamp({ term }: { term: string }) {
   });
   // Spring has no attendance to keep.
   const effect = recordingsFrom(term)
-    ? "Its materials are hidden."
-    : "Its materials are hidden and your attendance is kept.";
+    ? "Its materials are hidden. You can add it again this term."
+    : "Its materials are hidden and your attendance is kept. You can add it again this term.";
 
   return (
     <div>

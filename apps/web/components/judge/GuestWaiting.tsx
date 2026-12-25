@@ -33,7 +33,7 @@ export function GuestWaiting({
             {room
               ? `You are joining as a guest to judge ${room.challengeLabel} ${inOrAt(room.kind)} ${room.name}. `
               : ""}
-            Tell an organizer your name.
+            Tell an organizer your name. This page opens by itself.
           </span>
         }
       />
