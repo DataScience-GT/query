@@ -49,9 +49,8 @@ export default function AdminLayout({
             role="status"
             className="border-b border-[var(--warning)]/40 bg-[var(--warning-glow)] px-5 py-2.5 text-[13px] text-[var(--text-primary)] sm:px-8 md:px-12"
           >
-            <span className="font-semibold">Read-only QA access.</span> You can
-            open every admin page. Buttons that would save, delete or check
-            someone in are greyed out.
+            <span className="font-semibold">Read-only QA access.</span> Saving,
+            deleting and check-in are off.
           </div>
         )}
         {children}

@@ -609,9 +609,8 @@ function EvaluationForm({
         <div className="mt-6">
           <p className={deskStatus("warning")}>Flagged by organizers</p>
           <p className={`mt-1 ${body}`}>
-            This team was flagged for a check-in rule. Judge the project as you
-            normally would. Organizers decide whether the team stays in the
-            prize running.
+            Flagged for a check-in rule. Judge it as usual; organizers decide
+            prize eligibility.
           </p>
         </div>
       )}

@@ -129,9 +129,8 @@ export function RubricSection({ hackathonId }: { hackathonId: string }) {
       <div>
         <h2 className={sectionTitle}>Rubric</h2>
         <p className={`mt-1 max-w-2xl ${meta}`}>
-          Ratings are scored 1 to 5 and always required; a project&apos;s score
-          is their mean. Written responses from member judges are shown to the
-          team; for guest judges you choose.
+          A score is the mean of the required 1 to 5 ratings. Teams see member
+          judges&apos; written answers.
         </p>
       </div>
 
@@ -149,8 +148,7 @@ export function RubricSection({ hackathonId }: { hackathonId: string }) {
         </h3>
         {items.length === 0 ? (
           <EmptyState className="mt-3">
-            No questions yet. Add at least one rating; judging cannot open
-            without one.
+            No questions yet. Judging needs a rating.
           </EmptyState>
         ) : (
           <ol className="mt-3 border-t border-[var(--border-subtle)]">

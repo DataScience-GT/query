@@ -87,11 +87,7 @@ export function ShortlistButton({
       className={`${btnSecondary} min-h-11`}
       aria-pressed={!!row}
       disabled={(!ready && !row) || busy || list.isPending}
-      title={
-        !ready && !row
-          ? "Submit your score first, then shortlist it."
-          : undefined
-      }
+      title={!ready && !row ? "Submit your score first." : undefined}
       onClick={() => void toggle()}
     >
       {row && (

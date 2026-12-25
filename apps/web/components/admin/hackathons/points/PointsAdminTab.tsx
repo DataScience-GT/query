@@ -129,10 +129,7 @@ export function PointsAdminTab({ hackathonId }: { hackathonId: string }) {
               It retries every few seconds.
             </Alert>
           ) : rows.length === 0 ? (
-            <EmptyState className="mt-4">
-              Nobody is checked in yet. Hackers join the board when their pass
-              is scanned at the registration desk (Check-in tab).
-            </EmptyState>
+            <EmptyState className="mt-4">Nobody checked in yet</EmptyState>
           ) : (
             <>
               <div className={`mt-4 ${tableWrap}`}>
@@ -222,8 +219,7 @@ export function PointsAdminTab({ hackathonId }: { hackathonId: string }) {
               {filtered.length > BOARD_ROWS && (
                 <p className={`mt-3 ${meta}`}>
                   Showing the top {BOARD_ROWS} of{" "}
-                  {filtered.length.toLocaleString("en-US")}. Filter to find
-                  someone further down.
+                  {filtered.length.toLocaleString("en-US")}.
                 </p>
               )}
             </>
@@ -242,9 +238,6 @@ export function PointsAdminTab({ hackathonId }: { hackathonId: string }) {
 
       <section className={sectionRule}>
         <h3 className={itemTitle}>By event</h3>
-        <p className={`mt-1 ${meta}`}>
-          How each event&apos;s check-ins came in, and what they paid out.
-        </p>
         {attendance.isLoading ? (
           <Skeleton className="mt-4 h-32" />
         ) : attendance.isError && !attendance.data ? (
@@ -254,10 +247,7 @@ export function PointsAdminTab({ hackathonId }: { hackathonId: string }) {
             It retries every few seconds.
           </Alert>
         ) : (attendance.data?.items.length ?? 0) === 0 ? (
-          <EmptyState className="mt-4">
-            No events yet. Add them in the Schedule tab, with the points each is
-            worth.
-          </EmptyState>
+          <EmptyState className="mt-4">No events yet</EmptyState>
         ) : (
           <div className={`mt-4 ${tableWrap}`}>
             <table className={`${table} tabular-nums md:min-w-[720px]`}>

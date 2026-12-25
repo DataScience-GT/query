@@ -151,20 +151,11 @@ function CallToAction({
             ? "This edition has ended"
             : "Registration has closed"}
       </h2>
-      <p className={body}>
-        {event.status === "in_progress"
-          ? "Registered hackers can find their schedule, team and check-in pass on the event page."
-          : event.status === "completed"
-            ? "The projects and the results, once they are published, are on the event page."
-            : "If you applied, your status is on the event page."}
-      </p>
       <Link
         href={`/hackathons/${hackathonSlug(event.name)}${event.status === "completed" ? "?tab=RESULTS" : ""}`}
         className={btnSecondary}
       >
-        {event.status === "completed"
-          ? "See the results"
-          : "Go to the event page"}
+        {event.status === "completed" ? "See results" : "Event page"}
       </Link>
     </div>
   );
@@ -191,7 +182,7 @@ export default async function HacklyticsPage() {
         <div className="mt-12">
           <PageHeader
             title="Hacklytics"
-            dek="We could not load the next hackathon just now. Check your connection and try again."
+            dek="Could not load the next hackathon. Check your connection."
           />
           <RetryButton />
         </div>
@@ -206,11 +197,7 @@ export default async function HacklyticsPage() {
       <main className={page}>
         <Masthead signedIn={Boolean(userId)} />
         <div className="mt-12">
-          <PageHeader
-            title="Hacklytics"
-            kicker="Nothing announced yet"
-            dek={`The next Hacklytics has not been announced. Follow ${ORG_SHORT} and it will show up here first.`}
-          />
+          <PageHeader title="Hacklytics" kicker="Nothing announced yet" />
         </div>
       </main>
     );
@@ -266,7 +253,7 @@ export default async function HacklyticsPage() {
               href="/login?callbackUrl=/hacklytics"
               className={`mt-6 w-full sm:w-auto ${btnSecondary}`}
             >
-              Sign in to see your pass
+              Sign in
             </Link>
           </>
         )}

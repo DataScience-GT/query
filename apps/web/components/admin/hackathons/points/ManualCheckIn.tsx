@@ -144,7 +144,7 @@ export function ManualCheckIn({
             });
         }}
         className="scroll-mt-6 min-h-11"
-        hint="Tap a name to check them in. Check photo ID before Admit."
+        hint="Check photo ID before Admit."
       />
 
       {outcome && (

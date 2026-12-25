@@ -345,8 +345,8 @@ export function ResultsTab({ hackathonId }: { hackathonId: string }) {
         {scopes.length === 0 ? (
           <p className={body}>
             {computedAt
-              ? "No project has an evaluation with every rating yet, so nothing was ranked. Compute again once judges submit."
-              : "Compute results once judges have submitted. Each challenge and the overall list rank projects by the mean of their evaluations that have every rating, each adjusted for how strict or generous its judge is; ties share a placing."}
+              ? "Nothing ranked: no project has a complete evaluation yet."
+              : "Ranks by the mean of complete evaluations, adjusted for judge strictness. Ties share a placing."}
           </p>
         ) : (
           <div className="space-y-10">
@@ -501,10 +501,8 @@ export function ResultsTab({ hackathonId }: { hackathonId: string }) {
         <section className={sectionRule}>
           <h3 className={itemTitle}>Judge calibration</h3>
           <p className={`mt-1 ${meta}`}>
-            Each project is graded once, so a strict or generous judge moves
-            every project they graded. Scores above are adjusted for that,
-            comparing judges only within their own challenge. Judges and hackers
-            see none of this.
+            Scores are adjusted for each judge, compared within their own
+            challenge. Judges and hackers see none of this.
           </p>
           <div className="mt-3 border-t border-[var(--border-subtle)]">
             {calibration.map((challenge) => (
@@ -688,10 +686,7 @@ function EvaluationAudit({
           </button>
         </div>
       ) : rows.length === 0 ? (
-        <EmptyState className="mt-4">
-          No evaluations yet. They appear here as judges submit from their
-          desks.
-        </EmptyState>
+        <EmptyState className="mt-4">No evaluations yet</EmptyState>
       ) : (
         <>
           <ul className="mt-4 border-t border-[var(--border-subtle)]">

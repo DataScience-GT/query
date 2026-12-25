@@ -111,7 +111,6 @@ export function AttendeeStats({
           type="button"
           aria-pressed={filter === "unconfirmed"}
           onClick={() => press("unconfirmed")}
-          title="Accepted people who have not said they are coming"
           className={chipClass(filter === "unconfirmed")}
         >
           Accepted, not confirmed

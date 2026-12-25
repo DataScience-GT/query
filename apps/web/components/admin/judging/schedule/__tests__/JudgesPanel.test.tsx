@@ -115,9 +115,8 @@ beforeEach(() => {
 });
 
 describe("JudgesPanel", () => {
-  it("states the rule and what is assigned, with a button to assign again", () => {
+  it("states what is assigned, with a button to assign again", () => {
     const html = panel();
-    expect(html).toContain("graded once, by one judge");
     expect(html).toContain(
       "5 presentations with a judge. Every upcoming one has its judge.",
     );
@@ -163,7 +162,7 @@ describe("JudgesPanel", () => {
 
   it("cannot assign before any judge has joined", () => {
     const html = panel({ judges: 0, assigned: 0, unassigned: 4, loads: [] });
-    expect(html).toContain("No judge has joined a room or table yet");
+    expect(html).toContain("No judges have joined yet");
     expect(button(html, "Assign judges")).toContain(DISABLED);
   });
 

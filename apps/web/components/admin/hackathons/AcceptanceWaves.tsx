@@ -135,8 +135,7 @@ export function AcceptanceWaves({ hackathonId }: { hackathonId: string }) {
         <div>
           <h2 className={itemTitle}>Acceptance waves</h2>
           <p className={`mt-1 max-w-md ${body}`}>
-            Takes the oldest applications under review first. Wave{" "}
-            {status?.nextWave ?? 1} would accept{" "}
+            Oldest first. Wave {status?.nextWave ?? 1} would accept{" "}
             <span className="font-semibold text-[var(--text-primary)] tabular-nums">
               {willTake}
             </span>{" "}

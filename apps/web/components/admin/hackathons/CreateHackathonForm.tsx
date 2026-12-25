@@ -112,7 +112,6 @@ export function CreateHackathonForm({
           id="create-description"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          placeholder="What's this hackathon about?"
           rows={3}
         />
 
@@ -154,9 +153,8 @@ export function CreateHackathonForm({
             <option value="open">Open — registration live immediately</option>
           </select>
           <p className={fieldHint}>
-            Announced is the safe way to publish months ahead: /hacklytics
-            goes live and collects interest, but memberships and check-in keep
-            pointing at the current edition until you switch this to Open.
+            Announced puts /hacklytics live to collect interest. Memberships and
+            check-in stay on the current edition until Open.
           </p>
         </div>
 
@@ -170,7 +168,7 @@ export function CreateHackathonForm({
               value={tracks}
               onChange={(e) => setTracks(e.target.value)}
               placeholder="AI, Healthcare, Finance"
-              hint="Comma separated. Teams pick from these when they submit, and judges are matched on them."
+              hint="Comma separated. Judges are matched on these."
             />
             <FormInput
               label="Sponsor challenges"
@@ -204,7 +202,7 @@ export function CreateHackathonForm({
               type="datetime-local"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
-              hint="When doors open and the schedule begins."
+              hint="Doors open."
             />
             <FormInput
               label="End date"
@@ -213,7 +211,6 @@ export function CreateHackathonForm({
               type="datetime-local"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
-              hint="When the event closes."
             />
           </div>
 
@@ -232,7 +229,6 @@ export function CreateHackathonForm({
               type="datetime-local"
               value={regDeadline}
               onChange={(e) => setRegDeadline(e.target.value)}
-              hint="Last chance for participants to sign up."
             />
           </div>
         </div>
@@ -246,7 +242,7 @@ export function CreateHackathonForm({
           value={maxParticipants}
           onChange={(e) => setMaxParticipants(e.target.value)}
           placeholder="Leave blank for no cap"
-          hint="Counts accepted people, not applications, so you can take more applications than seats and accept in waves. Leave blank for no cap."
+          hint="Counts accepted people, not applications."
         />
 
         {error && <Alert rule>{error}</Alert>}

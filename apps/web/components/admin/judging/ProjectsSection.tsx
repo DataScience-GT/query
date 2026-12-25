@@ -51,10 +51,7 @@ export function ProjectsSection({
     <div className="space-y-12">
       <div>
         <h2 className={sectionTitle}>Projects</h2>
-        <p className={`mt-1 ${meta}`}>
-          Devpost submissions and portal submissions both land here. Judges
-          only see live projects.
-        </p>
+        <p className={`mt-1 ${meta}`}>Judges only see live projects.</p>
       </div>
       <DevpostImport hackathonId={hackathonId} overview={overview} />
       <PromoteSubmissions hackathonId={hackathonId} />
@@ -199,14 +196,12 @@ function DevpostImport({
     <section className={sectionRule}>
       <h3 className={itemTitle}>Import from Devpost</h3>
       <p className={`mt-1 max-w-2xl ${meta}`}>
-        Upload the submissions CSV exported from Devpost. Only submitted
-        projects are imported; drafts are counted and left out.
+        Devpost submissions CSV. Drafts are left out.
       </p>
       {config.inventoryLockedAt && (
         <p className={`mt-3 ${meta}`}>
           <span className={status("warning")}>Project list locked</span> since{" "}
-          {shortTime(config.inventoryLockedAt)}, when the first room link or
-          claim went out.
+          {shortTime(config.inventoryLockedAt)}.
         </p>
       )}
 
@@ -378,9 +373,8 @@ function PromoteSubmissions({ hackathonId }: { hackathonId: string }) {
         <div className="max-w-2xl">
           <h3 className={itemTitle}>Portal submissions</h3>
           <p className={`mt-1 ${meta}`}>
-            Copies projects teams submitted through the portal into judging,
-            with their members already linked. Run it again as late submissions
-            land; projects already here are skipped.
+            Copies portal submissions into judging. Projects already here are
+            skipped.
           </p>
         </div>
         <button

@@ -1273,12 +1273,10 @@ export function AttendeesTab({
         </button>
       }
     >
-      No applications match this search or filter.
+      No matching applications
     </EmptyState>
   ) : (
-    <EmptyState>
-      No applications yet. They appear here as people register.
-    </EmptyState>
+    <EmptyState>No applications yet</EmptyState>
   );
   const checkbox =
     "h-4 w-4 cursor-pointer rounded-sm accent-[var(--accent)] align-middle";
@@ -1298,20 +1296,16 @@ export function AttendeesTab({
           <section className={sectionRule}>
             <h2 className={sectionTitle}>Interest list</h2>
             <p className={`mt-1 mb-6 max-w-2xl ${body}`}>
-              People who asked to be told when{" "}
+              Waiting to hear when{" "}
               <span className="text-[var(--text-primary)]">
                 {hackathonName}
               </span>{" "}
-              opens. This is not an application queue; opening registration lets
-              them apply.
+              opens. Not applications yet.
             </p>
             {interestLoading ? (
               <Skeleton className="h-24" />
             ) : (interestRows?.items.length ?? 0) === 0 ? (
-              <EmptyState>
-                Nobody has joined this edition yet. The public form on the
-                Hacklytics site writes here, so share its link to fill the list.
-              </EmptyState>
+              <EmptyState>Nobody has joined yet</EmptyState>
             ) : (
               <div className={tableWrap}>
                 <table className={`${table} min-w-[720px]`}>
@@ -1392,7 +1386,7 @@ export function AttendeesTab({
                 <button
                   type="button"
                   onClick={() => importInput.current?.click()}
-                  title={`Selects the applicants in a CSV with a ${PARTICIPANT_ID} column, such as an edited export`}
+                  title={`Selects applicants from a CSV with a ${PARTICIPANT_ID} column`}
                   className={btnSecondary}
                 >
                   <Upload size={16} strokeWidth={1.75} aria-hidden="true" />

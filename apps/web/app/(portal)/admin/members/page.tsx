@@ -99,11 +99,7 @@ function ActiveMembers({
       ) : members.isError ? (
         <Alert size={13}>{errorText(members.error)}</Alert>
       ) : items.length === 0 && offset === 0 ? (
-        <EmptyState title="No active members yet">
-          {onManage
-            ? "Members appear here once they join. Use the search above to give someone a membership."
-            : "Members appear here once they join."}
-        </EmptyState>
+        <EmptyState title="No active members yet" />
       ) : (
         <>
           <div className={tableWrap}>
@@ -272,8 +268,8 @@ function ManageMember({
       });
       setNotice(
         result.isActive && result.membershipEndDate
-          ? `Done. The membership now runs to ${longDate(result.membershipEndDate)}.`
-          : "Done. The membership has ended.",
+          ? `Membership runs to ${longDate(result.membershipEndDate)}.`
+          : "Membership ended.",
       );
       setNote("");
       refresh();
@@ -328,7 +324,7 @@ function ManageMember({
             value={months}
             onChange={(e) => setMonths(Number(e.target.value))}
             className="tabular-nums"
-            hint="Added to whatever term is left. A negative number takes time away."
+            hint="Adds to the current term. Negative removes time."
           />
           <div className="sm:col-span-2">
             <label htmlFor="grant-note" className={fieldLabel}>
@@ -339,7 +335,6 @@ function ManageMember({
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Extended for running the fall workshop"
               maxLength={500}
               className={`${input} min-h-11`}
             />
@@ -398,9 +393,7 @@ function ManageMember({
         <div className="border-t border-[var(--border-subtle)] pt-6">
           <h3 className={`${label} mb-2`}>History</h3>
           {(history.data?.items.length ?? 0) === 0 ? (
-            <EmptyState>
-              Nothing recorded yet. Grants and endings will be listed here.
-            </EmptyState>
+            <EmptyState>Nothing recorded yet</EmptyState>
           ) : (
             <ul className="divide-y divide-[var(--border-subtle)]">
               {history.data?.items.map((row) => (
@@ -440,11 +433,7 @@ export default function AdminMembersPage() {
       <PageHeader
         variant="admin"
         title="Members"
-        dek={
-          readOnly
-            ? "Who is a member right now. Changing a membership needs an admin."
-            : "Add, extend or end a membership. Every change is recorded in the audit log and in the member's own history."
-        }
+        dek={readOnly ? "Changing a membership needs an admin." : undefined}
       />
 
       {selected ? (

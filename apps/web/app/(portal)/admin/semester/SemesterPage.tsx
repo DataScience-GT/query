@@ -219,11 +219,7 @@ export default function SemesterPage({
 
   return (
     <main className={adminPage}>
-      <PageHeader
-        variant="admin"
-        title="Semester"
-        dek="The portal changes semester by itself. Nothing here has to be pressed for that to happen."
-      />
+      <PageHeader variant="admin" title="Semester" />
 
       <dl className={`${sectionRule} grid gap-x-10 gap-y-6 md:grid-cols-2`}>
         <div>
@@ -240,17 +236,15 @@ export default function SemesterPage({
         </div>
       </dl>
       <p className={`${body} mt-4 max-w-2xl`}>
-        That switches the bootcamp people can add, the public bootcamp page and
-        this semester&apos;s staff numbers. Memberships never reset, and files,
-        attendance and past semesters stay.
+        Memberships never reset. Files, attendance and past semesters stay.
       </p>
 
       <section className={`${sectionRule} mt-12`}>
         <h2 className={sectionTitle}>Get {termLabel(target.term)} ready</h2>
         {spring && target.startsAt && (
           <p className={`${body} mt-3 max-w-2xl`}>
-            The spring bootcamp is the recordings of {termLabel(materialTerm)}.
-            From {longDate(target.startsAt)} a week opens every week by itself.
+            Spring uses the {termLabel(materialTerm)} recordings. A week opens
+            weekly from {longDate(target.startsAt)}.
           </p>
         )}
 
@@ -309,7 +303,7 @@ export default function SemesterPage({
                   workshops > 0
                     ? weekCount(workshops)
                     : target.copyFrom
-                      ? "None yet. Copying brings week numbers and titles as drafts, with no files, recordings or dates."
+                      ? "None yet. Copying brings only week numbers and titles, as drafts."
                       : "None yet. Add them on the Bootcamp page."
                 }
               >
@@ -347,7 +341,7 @@ export default function SemesterPage({
                 done={workshops > 0 && workshopsPublished >= workshops}
                 state={
                   workshops > 0
-                    ? `${workshopsPublished} of ${workshops} published. A week can wait until it is taught.`
+                    ? `${workshopsPublished} of ${workshops} published`
                     : "Add the weeks first."
                 }
               >
@@ -448,7 +442,7 @@ export default function SemesterPage({
 
           <Step
             title="Officers and roles"
-            state="Check by hand: add new officers and end the roles of those who left."
+            state="Check by hand: add and remove officers."
           >
             {!readOnly && (
               <StepLink href="/admin/staff">Staff and roles</StepLink>

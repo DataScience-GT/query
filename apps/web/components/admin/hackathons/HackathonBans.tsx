@@ -101,10 +101,9 @@ export function HackathonBans() {
             ) : null}
           </h2>
           <p className={`mt-2 max-w-2xl ${body}`}>
-            A ban stops someone registering, joining the interest list, forming
-            or joining a team, submitting and applying to judge. It applies to
-            the email address, including accounts they make later. It does not
-            touch club membership.
+            Blocks an email, including later accounts, from registering, the
+            interest list, teams, submitting and judging. Club membership is
+            unaffected.
           </p>
         </div>
         {!adding && (
@@ -201,9 +200,7 @@ export function HackathonBans() {
             The ban list didn&apos;t load. Reload the page to try again.
           </Alert>
         ) : !bans.data?.items.length ? (
-          <EmptyState>
-            Nobody is banned from hackathons. Use Ban someone if that changes.
-          </EmptyState>
+          <EmptyState>Nobody is banned</EmptyState>
         ) : (
           <ul className="border-t border-[var(--border-subtle)]">
             {bans.data.items.map((b) => (

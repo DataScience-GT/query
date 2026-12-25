@@ -190,7 +190,6 @@ function ProjectForm({
         <FormInput
           label="Capacity note"
           maxLength={120}
-          hint="Such as: Recruiting 4-6 members."
           {...field("capacityNote")}
         />
         <FormInput
@@ -279,8 +278,7 @@ export default function ClubProjectsSection() {
         )}
       </div>
       <p className={`${body} mt-2 max-w-2xl`}>
-        Projects for a semester that is not open yet stay hidden until it is
-        opened on the{" "}
+        Unopened semesters stay hidden. Open them on the{" "}
         <Link href="/admin/semester" className={textLink}>
           Semester page
         </Link>
@@ -303,9 +301,7 @@ export default function ClubProjectsSection() {
           )}
           {season.items.length === 0 ? (
             editing !== "new" && (
-              <EmptyState title="No projects yet" className="mt-6">
-                Add one to list it on the website.
-              </EmptyState>
+              <EmptyState title="No projects yet" className="mt-6" />
             )
           ) : (
             <ul className="mt-6 border-t border-[var(--border-subtle)]">
