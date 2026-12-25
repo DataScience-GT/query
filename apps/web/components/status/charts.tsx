@@ -7,17 +7,17 @@ import { uptimePercent, worstOf } from "@/lib/status";
 import type { Bucket, Day } from "@/lib/status";
 
 // Hand-built SVG. The chart width is measured, not scaled from a viewBox, so
-// axis text stays 11px on a 390px phone instead of shrinking with the plot.
+// axis text stays 13px on a 390px phone instead of shrinking with the plot.
 
 const COLORS = {
   accent: "#00a8a8",
   good: "#00a8a8",
-  warn: "#d1d5db",
-  bad: "#e5484d",
-  none: "#2b2f33",
+  warn: "#e5e5e5",
+  bad: "#f87171",
+  none: "#262626",
   surface: "#050505",
-  grid: "rgba(255,255,255,0.08)",
-  text: "#9ca3af",
+  grid: "rgba(173,225,229,0.14)",
+  text: "#a3a3a3",
 } as const;
 
 const hourLabel = (t: number) =>
@@ -128,11 +128,11 @@ function TipRow({
 
 function Legend({ items }: { items: { label: string; color: string }[] }) {
   return (
-    <ul className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-neutral-400">
+    <ul className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-neutral-400">
       {items.map((item) => (
         <li key={item.label} className="flex items-center gap-2">
           <span
-            className="inline-block h-2.5 w-2.5 rounded-[2px]"
+            className="inline-block size-[11px] rounded-[3px]"
             style={{ background: item.color }}
             aria-hidden
           />
@@ -168,9 +168,8 @@ export function UptimeStrip({
 }) {
   const [ref, width] = useWidth();
   const [active, setActive] = useState<number | null>(null);
-  const height = 64;
   const slot = width / days.length;
-  const gap = slot >= 6 ? 2 : 1;
+  const gap = slot >= 10 ? 4 : slot >= 6 ? 2 : 1;
   const barW = Math.min(24, slot - gap);
 
   const day = active === null ? null : (days[active] ?? null);
@@ -242,15 +241,15 @@ export function UptimeStrip({
       onPointerLeave={() => setActive(null)}
     >
       <Tooltip tip={tip} width={width} above />
-      <svg width={width} height={height} className="block" aria-hidden>
+      <svg width={width} className="block h-16 sm:h-[104px]" aria-hidden>
         {days.map((d, i) => (
           <g key={d.day}>
             <rect
               x={i * slot + (slot - barW) / 2}
               y={0}
               width={barW}
-              height={height}
-              rx={Math.min(2, barW / 2)}
+              height="100%"
+              rx={Math.min(4, barW / 2)}
               fill={dayColor(d)}
               opacity={active === null || active === i ? 1 : 0.55}
             />
@@ -258,7 +257,7 @@ export function UptimeStrip({
               x={i * slot}
               y={0}
               width={slot}
-              height={height}
+              height="100%"
               fill="transparent"
               onPointerEnter={() => setActive(i)}
               onPointerDown={() => setActive(i)}
@@ -274,8 +273,8 @@ export function UptimeStrip({
 export function DayTable({ days }: { days: Day[] }) {
   const shown = days.filter((d) => d.minutesWithData > 0).reverse();
   return (
-    <details className="mt-4 text-sm text-neutral-400">
-      <summary className="cursor-pointer text-xs text-neutral-400 hover:text-white">
+    <details className="mt-2 text-sm text-neutral-400">
+      <summary className="cursor-pointer py-3 text-sm text-white">
         View the days as a table
       </summary>
       <div className="mt-3 max-h-72 overflow-auto">
@@ -332,7 +331,7 @@ export function UptimeLegend() {
   );
 }
 
-const MARGIN = { l: 52, r: 6, t: 8, b: 22 };
+const MARGIN = { l: 64, r: 6, t: 12, b: 32 };
 // The last 24 hours plus the one in progress, on clock hours.
 const SLOTS = 25;
 
@@ -418,9 +417,9 @@ function XAxis({
         <text
           key={tick.i}
           x={slotCenter(tick.i, plotW)}
-          y={height - 6}
+          y={height - 8}
           textAnchor="middle"
-          fontSize={11}
+          fontSize={13}
           fill={COLORS.text}
         >
           {tick.label}
@@ -457,13 +456,7 @@ function YAxis({
                 stroke={COLORS.grid}
               />
             )}
-            <text
-              x={MARGIN.l - 6}
-              y={y + 4}
-              textAnchor="end"
-              fontSize={11}
-              fill={COLORS.text}
-            >
+            <text x={0} y={y + 4} fontSize={13} fill={COLORS.text}>
               {format(max * f)}
             </text>
           </g>
@@ -482,7 +475,7 @@ export function LatencyChart({
 }) {
   const [ref, width] = useWidth();
   const { index, setIndex, move, plotW } = useCrosshair(width);
-  const height = 220;
+  const height = 260;
   const plotH = height - MARGIN.t - MARGIN.b;
   const slots = byHour(hours, lastT);
   const max = niceMax(Math.max(0, ...slots.map((h) => h?.p95Ms ?? 0)));
@@ -525,7 +518,7 @@ export function LatencyChart({
       <svg
         width={width}
         height={height}
-        className="block touch-pan-y"
+        className="block touch-pan-y overflow-visible"
         role="img"
         aria-label="Line chart of the slowest 95th percentile response time in milliseconds for each hour of the last 24 hours."
         onPointerMove={(e) =>
@@ -545,13 +538,13 @@ export function LatencyChart({
             <polygon
               points={`${x(first.i)},${base} ${line} ${x(last.i)},${base}`}
               fill={COLORS.accent}
-              opacity={0.1}
+              opacity={0.14}
             />
             <polyline
               points={line}
               fill="none"
               stroke={COLORS.accent}
-              strokeWidth={2}
+              strokeWidth={3}
               strokeLinejoin="round"
               strokeLinecap="round"
             />
@@ -563,8 +556,8 @@ export function LatencyChart({
             cx={x(pt.i)}
             cy={y(pt.v)}
             r={4}
-            fill={COLORS.accent}
-            stroke={COLORS.surface}
+            fill={COLORS.surface}
+            stroke={COLORS.accent}
             strokeWidth={2}
           />
         ))}
@@ -602,12 +595,12 @@ export function RequestsChart({
 }) {
   const [ref, width] = useWidth();
   const { index, setIndex, move, plotW } = useCrosshair(width);
-  const height = 220;
+  const height = 260;
   const plotH = height - MARGIN.t - MARGIN.b;
   const slots = byHour(hours, lastT);
   const max = niceMax(Math.max(0, ...slots.map((h) => h?.requests ?? 0)));
   const slot = plotW / SLOTS;
-  const barW = Math.min(24, Math.max(1, slot - 2));
+  const barW = Math.max(1, Math.min(32, slot * 0.7));
   const center = (i: number) => slotCenter(i, plotW);
   const x = (i: number) => center(i) - barW / 2;
   const h = (v: number) => (v / max) * plotH;
@@ -644,7 +637,7 @@ export function RequestsChart({
       <svg
         width={width}
         height={height}
-        className="block touch-pan-y"
+        className="block touch-pan-y overflow-visible"
         role="img"
         aria-label="Column chart of requests and server errors for each hour of the last 24 hours."
         onPointerMove={(e) =>
@@ -671,7 +664,7 @@ export function RequestsChart({
                 y={base - reqH}
                 width={barW}
                 height={reqH}
-                rx={Math.min(2, barW / 2)}
+                rx={Math.min(5, barW / 2)}
                 fill={COLORS.accent}
               />
               {errH > 0 && (
@@ -680,7 +673,7 @@ export function RequestsChart({
                   y={base - errH}
                   width={barW}
                   height={errH}
-                  rx={Math.min(2, barW / 2)}
+                  rx={Math.min(5, barW / 2)}
                   fill={COLORS.bad}
                 />
               )}
@@ -736,8 +729,8 @@ export function HoursTable({
     .reverse();
 
   return (
-    <details className="mt-4 text-sm text-neutral-400">
-      <summary className="cursor-pointer text-xs text-neutral-400 hover:text-white">
+    <details className="mt-2 text-sm text-neutral-400">
+      <summary className="cursor-pointer py-3 text-sm text-white">
         View the last 24 hours as a table
       </summary>
       <div className="mt-3 max-h-72 overflow-auto">

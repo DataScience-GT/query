@@ -11,7 +11,7 @@ This is the club’s public site **and** the authenticated portal. There is no s
 
 | Path | Page |
 | --- | --- |
-| `/` | Home (`HomePageClient`) |
+| `/` | Home: hero, bootcamp, club projects, Hacklytics |
 | `/team` | Team |
 | `/events` | Public club events (`kind` is `club`); bootcamp sessions are not listed here |
 | `/projects` | Club projects — current roster and past archive, read from `club_project` by the Go service |
@@ -101,7 +101,7 @@ Helpers: `lib/hackathon-slug.ts`, `lib/phone.ts`, `lib/bootcamp-schedule.ts`, `l
 
 ## UI stack
 
-Portal: `@query/ui` tokens and primitives, Lucide icons, QR scanner (`@yudiel/react-qr-scanner`), Chart.js on admin analytics. Public marketing: custom Hero/Section/Navbar/Footer.
+Portal: `@query/ui` tokens and primitives, Lucide icons, QR scanner (`@yudiel/react-qr-scanner`), Chart.js on admin analytics. Public marketing: `components/PublicPage` (the frame every public page but home shares, with `Block`, `NextStep`, `ButtonLink` and `TextLink` in `parts.tsx`), `Navbar`, `Footer`, `ProjectTable`, `WeekArt`. The deadline bar (`components/DeadlineBar.tsx`) hides itself once Hacklytics applications close, so a page that shows it needs `revalidate`.
 
 ## Fonts
 
