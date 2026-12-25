@@ -4,8 +4,11 @@ import { useState } from "react";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { MembershipTab } from "@/components/portal/MembershipTab";
+import { ClubWave } from "@/components/portal/page/ClubWave";
 import { PageHeader } from "@/components/portal/page/PageHeader";
 import { PageLoading } from "@/components/portal/page/PageLoading";
+import { RaisedCard } from "@/components/portal/page/RaisedCard";
+import { SectionChips } from "@/components/portal/page/SectionChips";
 import { ResumeSection } from "@/components/portal/ResumeSection";
 import { StickyActions } from "@/components/portal/StickyActions";
 import { errorText } from "@/lib/rpc/errors";
@@ -24,18 +27,11 @@ import { useTheme } from "next-themes";
 import { UserService } from "@query/contract/gen/query/v1/user_pb";
 import { Alert } from "@query/ui/Alert";
 import {
-  body,
-  btnPrimary,
-  btnSecondary,
-  fieldHint,
-  fieldLabel,
   meta,
   page,
-  sectionRule,
-  sectionTitle,
+  pillPrimary,
+  pillQuiet,
   status as statusClass,
-  tab as tabClass,
-  tabList,
 } from "@query/ui/classes";
 import { FormInput } from "@query/ui/FormInput";
 import { FormTextarea } from "@query/ui/FormTextarea";
@@ -43,6 +39,21 @@ import { Spinner } from "@query/ui/Spinner";
 
 const AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
+
+const TABS = [
+  { id: "profile", label: "Profile" },
+  { id: "membership", label: "Membership" },
+  { id: "appearance", label: "Appearance" },
+  { id: "account", label: "Account" },
+] as const;
+
+const THEMES = [
+  { id: "light", name: "Light" },
+  { id: "dark", name: "Dark" },
+] as const;
+
+// The member pages' rounder, taller fields.
+const fields = "[--radius-sm:14px] [&_input:not([type=file])]:min-h-[52px]";
 
 export default function SettingsPage() {
   const { data: session, status } = useSession();
@@ -210,355 +221,249 @@ export default function SettingsPage() {
   if (status === "loading") return <PageLoading />;
   if (!session) return null;
 
-  const tabs = [
-    { id: "profile", label: "Profile", desc: "Name, photo, bio and resume" },
-    // The club member profile: school, major, skills, interests, socials. The
-    // columns and the procedures existed with no screen behind them.
-    {
-      id: "membership",
-      label: "Membership",
-      desc: "School, links and history",
-    },
-    { id: "appearance", label: "Appearance", desc: "Light or dark" },
-    { id: "account", label: "Account", desc: "Google sign-in and sign out" },
-  ] as const;
-
-  // Each swatch sets its own theme class so it is drawn with that theme's
-  // tokens, whichever theme the page is in.
-  const themes = [
-    {
-      id: "light",
-      name: "Light",
-      desc: "Light ground, dark text",
-      scope: "light",
-    },
-    {
-      id: "dark",
-      name: "Dark",
-      desc: "Dark ground, light text",
-      scope: "dark",
-    },
-  ] as const;
-
   return (
     <main className={page}>
-      <PageHeader
-        title="Settings"
-        dek="Your profile, club membership, theme and account."
+      <ClubWave crop="settings" />
+      <PageHeader title="Settings" />
+      <SectionChips
+        label="Settings sections"
+        items={TABS.map((t) => ({
+          label: t.label,
+          current: activeTab === t.id,
+          onClick: () => setActiveTab(t.id),
+        }))}
       />
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-4 lg:gap-12">
-        {/* Tabs: horizontal on small screens, a vertical list from lg up */}
-        <div className={`${tabList} lg:hidden`}>
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setActiveTab(t.id)}
-              aria-current={activeTab === t.id ? "true" : undefined}
-              className={tabClass(activeTab === t.id)}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-        <nav
-          aria-label="Settings sections"
-          className="hidden lg:col-span-1 lg:block"
-        >
-          <ul className="space-y-1">
-            {tabs.map((t) => (
-              <li key={t.id}>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab(t.id)}
-                  aria-current={activeTab === t.id ? "true" : undefined}
-                  className={`w-full border-l-2 py-2 pl-4 text-left transition-colors ${
-                    activeTab === t.id
-                      ? "border-accent font-semibold text-[var(--text-primary)]"
-                      : "border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                  }`}
-                >
-                  <span className="block text-[15px]">{t.label}</span>
-                  <span className={`mt-0.5 block font-normal ${meta}`}>
-                    {t.desc}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </nav>
+      {activeTab === "profile" && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-x-16 xl:grid-cols-[minmax(0,1fr)_400px]">
+          <h2 className="sr-only">Profile</h2>
 
-        {/* Content */}
-        <div className="min-w-0 lg:col-span-3">
-          {/* Profile Tab */}
-          {activeTab === "profile" && (
-            <div className="space-y-8">
-              <h2 className={sectionTitle}>Profile</h2>
-
-              {/* Avatar */}
-              <div className="flex items-center gap-5">
-                <label
-                  htmlFor="avatar-upload"
-                  className="group has-[:focus-visible]:outline-accent relative flex-shrink-0 cursor-pointer rounded-full has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2"
-                >
-                  <input
-                    id="avatar-upload"
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    className="sr-only"
-                    onChange={handleImageUpload}
-                    disabled={isUploadingImage}
-                  />
-                  <div className="group-hover:border-accent relative h-[72px] w-[72px] overflow-hidden rounded-full border border-[var(--border-medium)] transition-colors">
-                    <Image
-                      unoptimized
-                      src={userData?.image || "/avatars/default.svg"}
-                      alt="Avatar"
-                      width={72}
-                      height={72}
-                      className={`h-full w-full object-cover ${isUploadingImage ? "opacity-50" : ""}`}
-                    />
-                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[var(--ui-scrim)] opacity-0 transition-opacity group-hover:opacity-100">
-                      <span className="text-[13px] font-semibold text-[var(--text-on-accent)]">
-                        Edit
-                      </span>
-                    </div>
-                    {isUploadingImage && (
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        <div className="h-5 w-5 animate-spin rounded-full border-2 border-[var(--border-medium)] border-t-[var(--text-primary)]" />
-                      </div>
-                    )}
-                  </div>
-                </label>
-                <div className="min-w-0">
-                  <p className="text-[15px] font-semibold text-[var(--text-primary)]">
-                    {userData?.name || "Your name"}
-                  </p>
-                  <p className={`${meta} mt-1`}>
-                    Click your photo to upload a new one. JPG, PNG or WebP, up
-                    to 2 MB.
-                  </p>
-                  {avatarError && (
-                    <Alert size={13} className="mt-1.5">
-                      {avatarError}
-                    </Alert>
-                  )}
-                </div>
-              </div>
-
-              <div
-                className={`${sectionRule} grid grid-cols-1 gap-x-5 gap-y-6 md:grid-cols-2`}
-              >
-                {/* Display Name */}
-                <FormInput
-                  label="Display name"
-                  id="display-name"
-                  type="text"
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  placeholder="Your full name"
-                />
-
-                {/* Email: text, not a disabled field that looks editable. */}
-                <div>
-                  <p className={fieldLabel}>Email</p>
-                  <p className="text-[15px] break-all text-[var(--text-primary)]">
-                    {userData?.email || "—"}
-                  </p>
-                  <p className={fieldHint}>Managed by your Google account</p>
-                </div>
-
-                {/* GT Email — editable, since most people sign in with a
-                    personal Google account and the club needs the school
-                    address on file. */}
-                <FormInput
-                  label="Georgia Tech email"
-                  id="gt-email"
-                  type="email"
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={form.gtEmail}
-                  onChange={(e) =>
-                    setForm({ ...form, gtEmail: e.target.value })
-                  }
-                  placeholder="gburdell3@gatech.edu"
-                  hint="Any gatech.edu address. Leave blank to remove."
-                />
-
-                {/* Location */}
-                <FormInput
-                  label="Location"
-                  id="location"
-                  type="text"
-                  value={form.location}
-                  onChange={(e) =>
-                    setForm({ ...form, location: e.target.value })
-                  }
-                  placeholder="City, State"
-                />
-
-                {/* Website */}
-                <FormInput
-                  label="Website"
-                  id="website"
-                  type="url"
-                  value={form.website}
-                  onChange={(e) =>
-                    setForm({ ...form, website: e.target.value })
-                  }
-                  placeholder="https://yoursite.com"
-                />
-              </div>
-
-              {/* Bio */}
-              <FormTextarea
-                label="Bio"
-                id="bio"
-                value={form.bio}
-                onChange={(e) => setForm({ ...form, bio: e.target.value })}
-                placeholder="A short bio about yourself…"
-                rows={4}
+          {/* Photo: a row above the form on a phone, a card beside it from lg. */}
+          <div className="flex min-w-0 items-center gap-[18px] lg:col-start-2 lg:row-start-1 lg:flex-col lg:items-start lg:gap-5 lg:rounded-[24px] lg:bg-[var(--bg-raised)] lg:p-[30px]">
+            <div className="relative h-[72px] w-[72px] shrink-0 overflow-hidden rounded-full bg-[var(--bg-chip)] lg:h-[120px] lg:w-[120px]">
+              <Image
+                unoptimized
+                src={userData?.image || "/avatars/default.svg"}
+                alt="Avatar"
+                width={120}
+                height={120}
+                className={`h-full w-full object-cover ${isUploadingImage ? "opacity-50" : ""}`}
               />
-
-              <ResumeSection />
-
-              {updateProfile.error && (
-                <Alert size={13}>
-                  {(updateProfile.error
-                    ? errorText(updateProfile.error)
-                    : "") ||
-                    "Could not save your profile. Check your connection and try again."}
+              {isUploadingImage && (
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <div className="h-5 w-5 animate-spin rounded-full border-2 border-[var(--border-medium)] border-t-[var(--text-primary)] motion-reduce:animate-none" />
+                </div>
+              )}
+            </div>
+            <div className="min-w-0">
+              <p className="hidden text-base font-semibold text-[var(--text-primary)] lg:block">
+                Photo
+              </p>
+              <p className={`${meta} mt-1 hidden lg:block`}>
+                JPG, PNG or WebP, up to 2 MB.
+              </p>
+              <label
+                htmlFor="avatar-upload"
+                className={`${pillQuiet} has-[:focus-visible]:outline-accent cursor-pointer has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 lg:mt-5`}
+              >
+                <input
+                  id="avatar-upload"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                  onChange={handleImageUpload}
+                  disabled={isUploadingImage}
+                />
+                <span className="lg:hidden">Edit photo</span>
+                <span className="hidden lg:inline">Edit</span>
+              </label>
+              {avatarError && (
+                <Alert size={13} className="mt-2">
+                  {avatarError}
                 </Alert>
               )}
-
-              {/* Save Button */}
-              <StickyActions>
-                <button
-                  type="button"
-                  onClick={handleSave}
-                  disabled={isSaving}
-                  className={`min-h-11 ${btnPrimary}`}
-                >
-                  {isSaving ? (
-                    <>
-                      <Spinner />
-                      <span className="sr-only">Saving</span>
-                    </>
-                  ) : saved ? (
-                    <>
-                      <Check className="h-4 w-4" strokeWidth={1.75} /> Saved
-                    </>
-                  ) : (
-                    "Save profile"
-                  )}
-                </button>
-              </StickyActions>
             </div>
-          )}
+          </div>
 
-          {/* Membership Tab */}
-          {activeTab === "membership" && <MembershipTab />}
+          <div
+            className={`${fields} min-w-0 space-y-6 lg:col-start-1 lg:row-start-1`}
+          >
+            <FormInput
+              label="Display name"
+              id="display-name"
+              type="text"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              placeholder="Your full name"
+            />
 
-          {/* Appearance Tab */}
-          {activeTab === "appearance" && (
-            <div className="space-y-6">
-              <div>
-                <h2 className={sectionTitle}>Appearance</h2>
-                <p className={`${body} mt-2`}>Choose how the portal looks.</p>
-              </div>
+            {/* Most people sign in with a personal Google account, and the club
+                needs the school address on file. */}
+            <FormInput
+              label="Georgia Tech email"
+              id="gt-email"
+              type="email"
+              autoComplete="off"
+              spellCheck={false}
+              value={form.gtEmail}
+              onChange={(e) => setForm({ ...form, gtEmail: e.target.value })}
+              placeholder="gburdell3@gatech.edu"
+            />
 
-              {mounted && (
-                <div
-                  role="radiogroup"
-                  aria-label="Theme"
-                  className="grid max-w-xl grid-cols-1 gap-4 sm:grid-cols-2"
-                >
-                  {themes.map((t) => {
-                    const selected = theme === t.id;
-                    return (
-                      <button
-                        key={t.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        onClick={() => setTheme(t.id)}
-                        className={`focus-visible:outline-accent rounded-[var(--radius-md)] border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${
-                          selected
-                            ? "border-accent"
-                            : "border-[var(--border-subtle)] hover:border-[var(--border-hover)]"
-                        }`}
-                      >
-                        <div
-                          className={`${t.scope} space-y-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-3`}
-                          aria-hidden
-                        >
-                          <div className="h-2.5 w-2/3 rounded-full bg-[var(--text-primary)]" />
-                          <div className="h-1.5 w-full rounded-full bg-[var(--text-subtle)] opacity-50" />
-                          <div className="h-1.5 w-4/5 rounded-full bg-[var(--text-subtle)] opacity-50" />
-                          <div className="h-3 w-12 rounded-[var(--radius-sm)] bg-[var(--accent)]" />
-                        </div>
-                        <div className="mt-3 flex items-baseline justify-between gap-3">
-                          <span className="text-[15px] font-semibold text-[var(--text-primary)]">
-                            {t.name}
-                          </span>
-                          {selected && (
-                            <span className={statusClass("accent")}>
-                              In use
-                            </span>
-                          )}
-                        </div>
-                        <span className={`mt-0.5 block ${meta}`}>{t.desc}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+            <div className="grid grid-cols-1 gap-x-5 gap-y-6 md:grid-cols-2">
+              <FormInput
+                label="Location"
+                id="location"
+                type="text"
+                value={form.location}
+                onChange={(e) => setForm({ ...form, location: e.target.value })}
+                placeholder="City, State"
+              />
+              <FormInput
+                label="Website"
+                id="website"
+                type="url"
+                value={form.website}
+                onChange={(e) => setForm({ ...form, website: e.target.value })}
+                placeholder="https://yoursite.com"
+              />
             </div>
-          )}
 
-          {/* Account Tab */}
-          {activeTab === "account" && (
-            <div className="space-y-6">
-              <h2 className={sectionTitle}>Account</h2>
+            <FormTextarea
+              label="Bio"
+              id="bio"
+              value={form.bio}
+              onChange={(e) => setForm({ ...form, bio: e.target.value })}
+              rows={4}
+            />
 
-              <div className="border-t border-[var(--border-subtle)]">
-                {/* Linked Google */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] py-4">
-                  <div className="min-w-0">
-                    <p className="text-[15px] font-semibold text-[var(--text-primary)]">
-                      Google account
-                    </p>
-                    <p className={`${meta} mt-0.5 break-all`}>
-                      {session.user?.email}
-                    </p>
-                  </div>
-                  <span className={statusClass("success")}>Connected</span>
-                </div>
+            {updateProfile.error && (
+              <Alert size={13}>
+                {errorText(updateProfile.error) ||
+                  "Could not save your profile. Check your connection and try again."}
+              </Alert>
+            )}
 
-                {/* User ID */}
-                <div className="border-b border-[var(--border-subtle)] py-4">
-                  <p className="text-[15px] font-semibold text-[var(--text-primary)]">
-                    User ID
-                  </p>
-                  <p className="mt-0.5 font-mono text-[13px] break-all text-[var(--text-subtle)]">
-                    {userData?.id || "…"}
-                  </p>
-                </div>
-              </div>
-
-              {/* Sign Out */}
+            <StickyActions>
               <button
                 type="button"
-                onClick={() => signOut({ callbackUrl: "/login" })}
-                className={`min-h-11 ${btnSecondary}`}
+                onClick={handleSave}
+                disabled={isSaving}
+                className={`w-full md:w-auto ${pillPrimary}`}
               >
-                <LogOut className="h-4 w-4" strokeWidth={1.75} /> Sign out
+                {isSaving ? (
+                  <>
+                    <Spinner />
+                    <span className="sr-only">Saving</span>
+                  </>
+                ) : saved ? (
+                  <>
+                    <Check className="h-4 w-4" strokeWidth={1.75} /> Saved
+                  </>
+                ) : (
+                  "Save changes"
+                )}
               </button>
+            </StickyActions>
+
+            <ResumeSection />
+          </div>
+        </div>
+      )}
+
+      {activeTab === "membership" && (
+        <div className={`${fields} max-w-3xl`}>
+          <MembershipTab />
+        </div>
+      )}
+
+      {activeTab === "appearance" && (
+        <div>
+          <h2 className="sr-only">Appearance</h2>
+
+          {mounted && (
+            <div
+              role="radiogroup"
+              aria-label="Theme"
+              className="grid max-w-xl grid-cols-1 gap-4 sm:grid-cols-2"
+            >
+              {THEMES.map((t) => {
+                const selected = theme === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => setTheme(t.id)}
+                    className={`focus-visible:outline-accent rounded-[20px] border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${
+                      selected
+                        ? "border-accent"
+                        : "border-[var(--border-subtle)] hover:border-[var(--border-hover)]"
+                    }`}
+                  >
+                    {/* Each swatch sets its own theme class, so it is drawn with
+                        that theme's tokens whichever theme the page is in. */}
+                    <div
+                      className={`${t.id} space-y-2 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-3`}
+                      aria-hidden
+                    >
+                      <div className="h-2.5 w-2/3 rounded-full bg-[var(--text-primary)]" />
+                      <div className="h-1.5 w-full rounded-full bg-[var(--text-subtle)] opacity-50" />
+                      <div className="h-1.5 w-4/5 rounded-full bg-[var(--text-subtle)] opacity-50" />
+                      <div className="h-3 w-12 rounded-full bg-[var(--accent)]" />
+                    </div>
+                    <div className="mt-3 flex items-baseline justify-between gap-3">
+                      <span className="text-base font-semibold text-[var(--text-primary)]">
+                        {t.name}
+                      </span>
+                      {selected && (
+                        <span className={statusClass("accent")}>In use</span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>
-      </div>
+      )}
+
+      {activeTab === "account" && (
+        <div className="max-w-2xl space-y-6">
+          <h2 className="sr-only">Account</h2>
+
+          <RaisedCard>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
+              <div className="min-w-0">
+                <p className="text-base font-semibold text-[var(--text-primary)]">
+                  Google account
+                </p>
+                <p className={`${meta} mt-0.5 break-all`}>
+                  {session.user?.email}
+                </p>
+              </div>
+              <span className={statusClass("success")}>Connected</span>
+            </div>
+            <div className="pt-4">
+              <p className="text-base font-semibold text-[var(--text-primary)]">
+                User ID
+              </p>
+              <p className="mt-0.5 font-mono text-[13px] break-all text-[var(--text-subtle)]">
+                {userData?.id || "…"}
+              </p>
+            </div>
+          </RaisedCard>
+
+          <button
+            type="button"
+            onClick={() => signOut({ callbackUrl: "/login" })}
+            className={`w-full md:w-auto ${pillQuiet}`}
+          >
+            <LogOut className="h-4 w-4" strokeWidth={1.75} /> Sign out
+          </button>
+        </div>
+      )}
     </main>
   );
 }
