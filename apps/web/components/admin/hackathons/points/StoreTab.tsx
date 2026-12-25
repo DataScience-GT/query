@@ -1,6 +1,6 @@
 "use client";
 
-import { body, sectionRule, sectionTitle } from "@query/ui/classes";
+import { sectionRule, sectionTitle } from "@query/ui/classes";
 import { SaleStation } from "./SaleStation";
 import { StoreItems } from "./StoreItems";
 import { StorePurchases } from "./StorePurchases";
@@ -14,12 +14,7 @@ export function StoreTab({ hackathonId }: { hackathonId: string }) {
   return (
     <div className="space-y-10">
       <section>
-        <h2 className={sectionTitle}>Store</h2>
-        <p className={`mt-1 mb-6 max-w-2xl ${body}`}>
-          Hackers spend the points they earned at events here. A sale takes
-          points to spend; it never lowers what they earned or their place on
-          the leaderboard.
-        </p>
+        <h2 className={`mb-6 ${sectionTitle}`}>Store</h2>
         <StoreSettings hackathonId={hackathonId} />
       </section>
 

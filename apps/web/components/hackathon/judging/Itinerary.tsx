@@ -91,8 +91,7 @@ export function MissedBanner() {
       role="alert"
       className="border-l-2 border-[var(--danger)] pl-3 text-[15px] text-[var(--text-primary)]"
     >
-      Your project missed a judging appointment, marked below. Go to the help
-      desk now so an organizer can move it to a later time.
+      Missed an appointment. Go to the help desk now.
     </p>
   );
 }
@@ -122,10 +121,7 @@ export function Itinerary({
   if (!data.published) {
     return (
       <div className="space-y-6">
-        <p className={body}>
-          Times and places are not out yet. They appear here when organizers
-          publish the judging schedule; this tab checks every 30 seconds.
-        </p>
+        <p className={body}>Times not posted yet</p>
         <ChallengeList challenges={data.challenges} />
       </div>
     );
@@ -134,8 +130,7 @@ export function Itinerary({
   if (data.challenges.length === 0) {
     return (
       <p className={body}>
-        Your project has no in-person judging listed. If you entered a
-        challenge, ask at the help desk.
+        No in-person judging. Entered a challenge? Ask the help desk.
       </p>
     );
   }
@@ -237,7 +232,7 @@ export function Itinerary({
                             className="mt-[3px] shrink-0 text-[var(--text-subtle)]"
                           />
                           {where ||
-                            "Room or table not posted yet. Ask at the help desk."}
+                            "Room not posted. Ask the help desk."}
                         </p>
                         {walkTo && previous && (
                           <p className="mt-1 flex items-start gap-1.5 text-pretty text-[15px] text-[var(--text-secondary)]">
@@ -275,8 +270,8 @@ export function Itinerary({
 
       {unplaced.length > 0 && (
         <p className="border-l-2 border-[var(--warning)] pl-3 text-[15px] text-[var(--text-primary)]">
-          No time yet for {unplaced.map((c) => c.label).join(", ")}. Ask at the
-          help desk so an organizer can schedule it.
+          No time yet for {unplaced.map((c) => c.label).join(", ")}. Ask the
+          help desk.
         </p>
       )}
 
@@ -284,10 +279,9 @@ export function Itinerary({
         <section>
           <h4 className={itemTitle}>Drop-in challenges</h4>
           <p className={`mt-1 ${body}`}>
-            No appointment for these.{" "}
             {dropInPlaces(data.unscheduled)
-              ? `Take your project to one of the ${dropInPlaces(data.unscheduled)} listed while judging is open.`
-              : "Where to take your project is posted here before judging opens."}
+              ? `Take your project to one of the ${dropInPlaces(data.unscheduled)} while judging is open.`
+              : "No places posted yet"}
           </p>
           <ul className="mt-4 border-t border-[var(--border-subtle)]">
             {data.unscheduled.map((challenge) => (
@@ -329,7 +323,7 @@ export function Itinerary({
                   </ul>
                 ) : (
                   <p className={`mt-1.5 ${meta}`}>
-                    Room or table not posted yet. Ask at the help desk.
+                    Room not posted. Ask the help desk.
                   </p>
                 )}
               </li>
@@ -338,7 +332,7 @@ export function Itinerary({
         </section>
       )}
 
-      <p className={meta}>Venue time. Updates every 30 seconds.</p>
+      <p className={meta}>Venue time</p>
     </div>
   );
 }
@@ -351,7 +345,7 @@ function ChallengeList({
   if (challenges.length === 0) {
     return (
       <p className={meta}>
-        No in-person challenges are listed for your project yet.
+        No challenges listed yet
       </p>
     );
   }

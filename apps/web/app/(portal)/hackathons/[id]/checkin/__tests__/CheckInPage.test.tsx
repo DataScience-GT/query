@@ -154,7 +154,7 @@ describe("event check-in page", () => {
     mocks.summary = { checkedIn: false };
     mount();
     const pass = [...host.querySelectorAll("a")].find(
-      (a) => a.textContent === "Show my pass",
+      (a) => a.textContent === "Show pass",
     );
     expect(pass?.getAttribute("href")).toBe("/hackathons/h1?tab=SCHEDULE");
     expect(host.querySelector("input")).toBeNull();

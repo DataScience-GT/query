@@ -195,9 +195,8 @@ export function ChoiceDialog({
           </ErrorLine>
         ) : choices.length === 0 ? (
           <p className={body}>
-            No open slot at a staffed room or table. Only those with a judge
-            seen in the last 15 minutes are offered; seat a judge at a{" "}
-            {challengeLabel} room or table, then try again.
+            No open slot. A {challengeLabel} room or table needs a judge seen in
+            the last 15 minutes.
           </p>
         ) : (
           <fieldset>

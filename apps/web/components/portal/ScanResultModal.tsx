@@ -10,7 +10,7 @@ interface ScanResultModalProps {
   eventTitle?: string;
   onClose: () => void;
   /** A desk scanning a queue offers this on failure, so the next badge is one
-   *  tap away. Without it the modal keeps its "scan again" advice. */
+   *  tap away. */
   onScanAgain?: () => void;
 }
 
@@ -65,11 +65,11 @@ export function ScanResultModal({
             <p className="text-[17px] leading-snug text-[var(--text-primary)]">
               {message}
             </p>
-            <p className="mt-2 text-[13px] text-[var(--text-subtle)]">
-              {onScanAgain
-                ? "If this looks wrong, send them to an organizer."
-                : "Close this and scan the code again."}
-            </p>
+            {onScanAgain && (
+              <p className="mt-2 text-[13px] text-[var(--text-subtle)]">
+                If this looks wrong, send them to an organizer.
+              </p>
+            )}
           </div>
         )}
 

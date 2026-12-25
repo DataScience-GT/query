@@ -44,7 +44,7 @@ type Props = {
 };
 
 const BADGE: Record<VolunteerStatus, { tone: Tone; label: string }> = {
-  pending: { tone: "warning", label: "Pending review" },
+  pending: { tone: "warning", label: "Pending" },
   approved: { tone: "success", label: "Confirmed" },
   declined: { tone: "neutral", label: "Not placed" },
   withdrawn: { tone: "neutral", label: "Withdrawn" },
@@ -69,12 +69,6 @@ export function VolunteerStatusView({
   const discord = isHacklyticsName(hackathon.name)
     ? "the Hacklytics Discord"
     : "the event Discord";
-  // What the Discord is for, which depends on how they offered to help.
-  const discordFor = {
-    in_person: "shifts and changes are shared there",
-    online: "hackers' questions come in through its mentor channels",
-    both: "shifts, changes and hackers' questions are all there",
-  }[answers.mode];
   const contact = (
     <a href={`mailto:${contactEmail}`} className={textLink}>
       {contactEmail}
@@ -87,46 +81,28 @@ export function VolunteerStatusView({
 
       {current === "pending" && (
         <>
-          <h2 className={`mt-3 ${itemTitle}`}>Application received</h2>
-          <p className={`mt-2 max-w-xl ${body}`}>
-            An organizer will review it, and you&apos;ll get an email when it is
-            decided.{" "}
-            {canEdit
-              ? "Until then you can change your answers or withdraw."
-              : "It can no longer be edited."}
+          <p className={`mt-3 max-w-xl ${body}`}>
+            We email you when it&apos;s decided.
           </p>
+          {!canEdit && <p className={`mt-2 ${body}`}>Editing is closed.</p>}
         </>
       )}
 
       {current === "approved" && (
         <>
-          <h2 className={`mt-3 ${itemTitle}`}>
-            You&apos;re confirmed as a volunteer
-          </h2>
-          <p className={`mt-2 max-w-xl ${body}`}>
-            Thank you for giving the weekend your time. Two things to do next.
+          <p className={`mt-3 max-w-xl ${body}`}>
+            Join {discord}. Required for volunteers.
           </p>
-          <ol className={`mt-4 max-w-xl list-decimal space-y-2 pl-5 ${body}`}>
-            <li>
-              Join {discord}. It&apos;s required for volunteers, and{" "}
-              {discordFor}. Link your account below.
-            </li>
-            <li>
-              Check the times below. If your plans change, withdraw so
-              organizers can plan around you.
-            </li>
-          </ol>
+          <p className={`mt-2 ${body}`}>Plans changed? Withdraw.</p>
           {isInPerson(answers) && (
             <div className="mt-6 max-w-md">
               {application.checkedInAt ? (
                 <p className={status("success")}>Checked in</p>
               ) : (
                 <>
-                  <h3 className={itemTitle}>You&apos;re not checked in yet</h3>
+                  <h3 className={itemTitle}>Not checked in</h3>
                   <p className={`mt-2 ${body}`}>
-                    Show this pass at the registration desk when you arrive.
-                    Until an organizer checks you in, the check-in tools stay
-                    locked.
+                    Show this pass at the registration desk.
                   </p>
                   <div className="mt-4">
                     <CheckInPass
@@ -142,36 +118,19 @@ export function VolunteerStatusView({
             <div className="mt-6 hidden has-[>div>*]:block">{discordCard}</div>
           )}
           <Link href={eventHref} className={`mt-6 ${btnSecondary} min-h-11`}>
-            Open the event page
+            Event page
           </Link>
         </>
       )}
 
       {current === "declined" && (
-        <>
-          <h2 className={`mt-3 ${itemTitle}`}>Not placed this time</h2>
-          <p className={`mt-2 max-w-xl ${body}`}>
-            Thank you for offering. Shifts follow the roles and times the
-            weekend needs, so this says little about you. Questions? Email{" "}
-            {contact}.
-          </p>
-        </>
+        <p className={`mt-3 max-w-xl ${body}`}>Questions? Email {contact}.</p>
       )}
 
-      {current === "withdrawn" && (
-        <>
-          <h2 className={`mt-3 ${itemTitle}`}>You withdrew your application</h2>
-          <p className={`mt-2 max-w-xl ${body}`}>
-            {accepting ? (
-              "If your plans changed, you can apply again until the event starts."
-            ) : (
-              <>
-                Applications are closed, so it can&apos;t be reopened.
-                Questions? Email {contact}.
-              </>
-            )}
-          </p>
-        </>
+      {current === "withdrawn" && !accepting && (
+        <p className={`mt-3 max-w-xl ${body}`}>
+          Applications closed. Questions? Email {contact}.
+        </p>
       )}
 
       {current !== "declined" && (

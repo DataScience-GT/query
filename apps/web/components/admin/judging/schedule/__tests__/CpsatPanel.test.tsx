@@ -169,8 +169,8 @@ describe("CpsatPanel", () => {
 
   it("says CP-SAT built the preview when it did, and starts no hint from the in-app one", () => {
     const html = render({ found: true, backup: true });
-    expect(html).toContain("CP-SAT built the schedule above");
-    expect(html).not.toContain("starts from its schedule");
+    expect(html).toContain("A longer search may do better");
+    expect(html).not.toContain("may not beat the preview");
   });
 
   it("falls back to download and upload when it is not", () => {
@@ -178,7 +178,7 @@ describe("CpsatPanel", () => {
     const html = render();
     expect(html).toContain("Try CP-SAT");
     expect(html).not.toContain("Solve with CP-SAT");
-    expect(html).toContain("This server does not run CP-SAT itself");
+    expect(html).toContain("Download the problem, run the script");
     expect(button(html, "Download problem.json")).not.toContain(DISABLED);
     expect(byId(html, "cpsat-solution")).toContain('type="file"');
   });

@@ -12,7 +12,6 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
 import {
-  body,
   btnPrimary,
   btnSecondary,
   input,
@@ -88,10 +87,6 @@ export function ClubScannerTab({ eventId }: { eventId: string }) {
   return (
     <div className="space-y-10">
       <section>
-        <p className={`${body} max-w-lg`}>
-          Scan the member pass from their portal, or check someone in by email.
-        </p>
-
         <button
           type="button"
           onClick={() => {
@@ -162,9 +157,7 @@ export function ClubScannerTab({ eventId }: { eventId: string }) {
         </p>
 
         {attendees.length === 0 ? (
-          <EmptyState title="Nobody has checked in yet" className="mt-2">
-            Scanned passes and emailed check-ins appear here.
-          </EmptyState>
+          <EmptyState title="Nobody has checked in yet" className="mt-2" />
         ) : (
           <ul className="mt-2 max-h-72 overflow-y-auto border-t border-[var(--border-subtle)]">
             {attendees.map((row) => (

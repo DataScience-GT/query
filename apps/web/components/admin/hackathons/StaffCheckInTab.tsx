@@ -210,8 +210,7 @@ function StaffDesk({ hackathonId }: { hackathonId: string }) {
     <div className="w-full max-w-md">
       <h2 className={itemTitle}>Judge and volunteer check-in</h2>
       <p className={`mt-1 ${meta}`}>
-        Judges and volunteers check in here when they arrive. Hackers have their
-        own desk.
+        Hackers have their own desk.
         {!isAdmin && " An admin has to scan volunteers."}
       </p>
 
@@ -382,7 +381,7 @@ function NameSearch({
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Ada Lovelace"
         className="min-h-11"
-        hint="Tap a name to check them in. Look at their ID first."
+        hint="Check their ID first."
       />
 
       {outcome &&

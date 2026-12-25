@@ -50,7 +50,6 @@ Unauthenticated and authenticated product UI. `proxy.ts` marks these prefixes `p
 | `/lead`, `/lead/[id]` | Project leader |
 | `/hackathons`, `/hackathons/[id]` | Edition pages (info, schedule, teams, projects, judging, points, results) |
 | `/hacklytics` | Current Hacklytics interest / portal landing |
-| `/submit` | Project submission |
 | `/judge`, `/judge/register` | Judge home / apply |
 | `/judge/[hackathonId]` | Judge desk for one edition |
 | `/scan` | QR scanning |

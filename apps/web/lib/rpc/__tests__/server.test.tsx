@@ -157,6 +157,15 @@ describe("the server's Connect client", () => {
     expect(dehydrate(getQueryClient()).queries).toEqual([]);
   });
 
+  it("leaves a read still in flight out of what it hands the browser", () => {
+    void getQueryClient().prefetchQuery({
+      queryKey: ["slow"],
+      queryFn: () => new Promise<string>(() => {}),
+    });
+
+    expect(dehydrate(getQueryClient()).queries).toEqual([]);
+  });
+
   it("fails with Unavailable and sends nothing when BACKEND_URL is not set", async () => {
     vi.stubEnv("BACKEND_URL", "");
 

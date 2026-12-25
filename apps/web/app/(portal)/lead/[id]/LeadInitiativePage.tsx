@@ -258,7 +258,7 @@ export default function LeadInitiativePage({
         <PageHeader
           title="This project did not load"
           back={{ href: "/lead", label: "Projects you lead" }}
-          dek={`${detail.error ? errorMessage(detail.error) : "Project not found."} Go back to your projects and open it again.`}
+          dek={detail.error ? errorMessage(detail.error) : "Project not found."}
         />
       </main>
     );
@@ -291,9 +291,9 @@ export default function LeadInitiativePage({
         dek={
           [
             full &&
-              "Every spot is taken. Raise the team size, or remove somebody, before accepting anyone else.",
+              "Every spot is taken. Raise the team size or remove somebody to accept more.",
             state === "draft" &&
-              "This is still a draft, so members cannot see it or apply. Open it from your projects list.",
+              "This is a draft. Members can't see it or apply.",
           ]
             .filter(Boolean)
             .join(" ") || undefined
@@ -324,15 +324,10 @@ export default function LeadInitiativePage({
       {applicants.length === 0 ? (
         <section className="mt-12">
           <h2 className={sectionTitle}>Applications</h2>
-          <p className={`${body} mt-3 max-w-xl`}>
-            Nobody has applied yet.{" "}
-            {state === "open"
-              ? "It is open, so it is showing on the members' projects page."
-              : "Open it from your projects list and it will start showing to members."}
-          </p>
+          <p className={`${body} mt-3 max-w-xl`}>Nobody has applied yet.</p>
           {state !== "open" && (
             <Link href="/lead" className={`${textLink} mt-4 min-h-11`}>
-              Go to your projects
+              Your projects
             </Link>
           )}
         </section>

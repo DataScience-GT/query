@@ -35,28 +35,25 @@ export default function AdminLayout({
 
   if (loading) {
     return (
-      <div className="relative min-h-screen bg-[var(--bg-primary)]">
-        <div className="flex items-center justify-center h-screen">
-          <Spinner size={32} tone="accent" />
-        </div>
+      <div className="flex min-h-[60vh] items-center justify-center bg-[var(--bg-primary)]">
+        <Spinner size={32} tone="accent" />
       </div>
     );
   }
 
   return (
-    <div className="relative min-h-screen bg-[var(--bg-primary)] text-[var(--text-muted)] font-sans selection:bg-accent/30 overflow-x-hidden flex flex-col md:flex-row">
+    <div className="relative bg-[var(--bg-primary)] text-[var(--text-muted)] font-sans selection:bg-accent/30 overflow-x-hidden flex flex-col md:flex-row">
       <div className="flex-1 transition-ui duration-300 w-full">
         {portalContext?.isBugTester && (
           <div
             role="status"
-            className="border-b border-[var(--warning)]/40 bg-[var(--warning-glow)] px-4 py-2.5 text-[13px] text-[var(--text-primary)] md:px-6"
+            className="border-b border-[var(--warning)]/40 bg-[var(--warning-glow)] px-5 py-2.5 text-[13px] text-[var(--text-primary)] sm:px-8 md:px-12"
           >
-            <span className="font-semibold">Read-only QA access.</span> You can
-            open every admin page. Buttons that would save, delete or check
-            someone in are greyed out.
+            <span className="font-semibold">Read-only QA access.</span> Saving,
+            deleting and check-in are off.
           </div>
         )}
-        <div className="p-4 md:p-6">{children}</div>
+        {children}
       </div>
     </div>
   );

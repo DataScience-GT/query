@@ -52,7 +52,7 @@ const ROLES = [
   {
     id: "bug_tester" as const,
     label: "Bug tester",
-    hint: "Read-only QA. Opens every admin page to test it; the API refuses any change they try to save. No resume downloads.",
+    hint: "Read-only admin access. No changes or resume downloads.",
   },
   {
     id: "moderator" as const,
@@ -145,7 +145,7 @@ export default function StaffPage() {
         <PageHeader
           variant="admin"
           title="Staff and roles"
-          dek="Only staff can grant roles. Ask an admin to add you or the person you are trying to add."
+          dek="Only staff can grant roles. Ask an admin."
         />
       </main>
     );
@@ -162,11 +162,9 @@ export default function StaffPage() {
         variant="admin"
         title="Staff and roles"
         dek={
-          <>
-            Grant the volunteer role before the event, not at the door.
-            {!isSuperAdmin &&
-              " You can add and remove volunteers; other roles need a super admin."}
-          </>
+          isSuperAdmin
+            ? undefined
+            : "You can add and remove volunteers; other roles need a super admin."
         }
       />
 
@@ -199,16 +197,12 @@ export default function StaffPage() {
               Find
             </button>
           </div>
-          <p className={fieldHint}>
-            They must have signed in at least once. The role attaches to an
-            existing account.
-          </p>
+          <p className={fieldHint}>They must have signed in once.</p>
         </div>
 
         {searchedEmail && !lookup.isPending && !found && (
           <p role="status" className={status("warning")}>
-            No account for {searchedEmail}. Ask them to sign in once, then look
-            again.
+            No account for {searchedEmail}. Ask them to sign in once.
           </p>
         )}
 
@@ -332,9 +326,7 @@ export default function StaffPage() {
         {staffLoading ? (
           <p className={meta}>Loading…</p>
         ) : (staff?.items.length ?? 0) === 0 ? (
-          <EmptyState>
-            Nobody has a staff role yet. Find someone above to grant one.
-          </EmptyState>
+          <EmptyState>No staff roles yet</EmptyState>
         ) : (
           <div className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
             {staff?.items.map((row) => (

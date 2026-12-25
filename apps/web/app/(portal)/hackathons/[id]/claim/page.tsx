@@ -85,16 +85,16 @@ function ClaimContent() {
   if (!token || preview.isError || !preview.data?.place) {
     const code = preview.error?.code;
     const title = !token
-      ? "This link is incomplete"
+      ? "Incomplete link"
       : code === Code.PermissionDenied
         ? "Check in first"
         : code === Code.InvalidArgument
-          ? "This link no longer works"
-          : "This link did not open";
+          ? "Link no longer works"
+          : "Link didn't open";
     const message = !token
-      ? "The claim code is missing from the address. Open the link from the email again, or ask an organizer at the help desk for a new one."
+      ? "Open the email link again, or ask the help desk for a new one."
       : (preview.error ? errorText(preview.error) : "") ||
-        "Something went wrong opening this link. Try it again in a moment.";
+        "Try again in a moment.";
 
     return (
       <main className={page}>
@@ -105,11 +105,10 @@ function ClaimContent() {
         />
         <div className="max-w-xl">
           <p className={body}>
-            Already claimed your project? It is on your{" "}
+            Already claimed?{" "}
             <Link href={judgingHref} className={textLink}>
               Judging tab
             </Link>
-            .
           </p>
         </div>
       </main>
@@ -124,7 +123,7 @@ function ClaimContent() {
       <PageHeader
         title="Claim your place"
         kicker={data.hackathonName}
-        dek={`This link holds the place listed as ${place.name}. Once it is yours, where and when the project presents, and its feedback, show on your Judging tab.`}
+        dek={`Listed as ${place.name}.`}
         back={back}
       />
       <div className="max-w-xl">
@@ -168,7 +167,7 @@ function ClaimContent() {
               {data.refusal}
             </p>
             <Link href={judgingHref} className={`mt-5 ${textLink}`}>
-              Open the Judging tab
+              Judging tab
             </Link>
           </div>
         ) : (
@@ -190,8 +189,7 @@ function ClaimContent() {
               {claim.isPending ? "Claiming…" : `Claim as ${place.name}`}
             </button>
             <p className={`mt-3 ${meta}`}>
-              Not {place.name}? Leave this place for them and ask an organizer
-              at the help desk for your own link.
+              Not {place.name}? Ask the help desk for your own link.
             </p>
           </div>
         )}

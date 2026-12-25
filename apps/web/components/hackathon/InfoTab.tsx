@@ -7,6 +7,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DiscordCard } from "@/components/hackathon/DiscordCard";
+import { isEventLive } from "@/components/hackathon/edition-view";
 import { HackerOverview } from "@/components/hackathon/HackerOverview";
 import { InterestForm } from "@/components/hackathon/InterestForm";
 import { isAdmitted, registrationOpen } from "@/lib/hackathon-next-step";
@@ -70,6 +71,7 @@ const WITHDRAWABLE = new Set(["pending", "approved"]);
 function ClosedRegistration({
   hackathon,
   state,
+  hasProjects,
 }: {
   hackathon: {
     name: string;
@@ -77,16 +79,17 @@ function ClosedRegistration({
     judgeApplicationsClosed?: boolean;
   };
   state: "closed" | "ended" | "cancelled";
+  /** The event has started, so the Projects tab is there to link to. */
+  hasProjects: boolean;
 }) {
   const slug = hackathonSlug(hackathon.name);
-  const closedOn = hackathon.registrationDeadline
-    ? `Applications closed ${venueDate(hackathon.registrationDeadline)}. `
-    : "";
   const link = `min-h-11 ${textLink}`;
   const title = {
-    closed: "Registration is closed.",
-    ended: "This hackathon has ended.",
-    cancelled: "This hackathon was cancelled.",
+    closed: hackathon.registrationDeadline
+      ? `Applications closed ${venueDate(hackathon.registrationDeadline)}`
+      : "Applications closed",
+    ended: "Hackathon ended",
+    cancelled: "Hackathon cancelled",
   }[state];
   return (
     <EmptyState
@@ -94,16 +97,18 @@ function ClosedRegistration({
       action={
         state === "cancelled" ? (
           <Link href="/hackathons" className={link}>
-            See other hackathons
+            All hackathons
           </Link>
         ) : (
           <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
-            <Link href="?tab=PROJECTS" className={link}>
-              Browse projects
-            </Link>
+            {hasProjects && (
+              <Link href="?tab=PROJECTS" className={link}>
+                Browse projects
+              </Link>
+            )}
             {state === "ended" ? (
               <Link href="?tab=RESULTS" className={link}>
-                See the results
+                See results
               </Link>
             ) : (
               <>
@@ -121,17 +126,9 @@ function ClosedRegistration({
         )
       }
     >
-      {state === "cancelled"
-        ? "Organizers called it off. Newer events are on the Hackathons page."
-        : `${closedOn}${
-            state === "ended"
-              ? "The projects are on the Projects tab."
-              : "You can still look at the projects, or help run the event."
-          }${
-            state === "closed" && hackathon.judgeApplicationsClosed
-              ? " Judge applications are closed. We already have the maximum number of judges."
-              : ""
-          }`}
+      {state === "closed" && hackathon.judgeApplicationsClosed
+        ? "Judge applications closed."
+        : ""}
     </EmptyState>
   );
 }
@@ -225,7 +222,7 @@ export function InfoTab({
             cardinality: undefined,
           }),
         });
-        // The portal layout draws the sidebar's Hackathon section on the
+        // The portal layout draws the nav's Hackathon section on the
         // server from these registrations.
         router.refresh();
       },
@@ -343,8 +340,7 @@ export function InfoTab({
         <section>
           {success && (
             <p className="border-accent mb-6 border-l-2 pl-3 text-[15px] text-[var(--text-primary)]">
-              Registration received. An organizer will review it; your status
-              updates here.
+              Registration received.
             </p>
           )}
 
@@ -358,12 +354,7 @@ export function InfoTab({
             <div className="flex flex-col items-start gap-2">
               {regStatus === "approved" &&
                 (attendanceConfirmed ? (
-                  <p className="flex flex-wrap items-center gap-x-3">
-                    <span className={status("success")}>Confirmed</span>
-                    <span className={meta}>
-                      Organizers know you&apos;re coming.
-                    </span>
-                  </p>
+                  <span className={status("success")}>Confirmed</span>
                 ) : (
                   <div className="flex flex-col items-start gap-2">
                     <button
@@ -376,9 +367,6 @@ export function InfoTab({
                     >
                       {confirmMutation.isPending ? "Confirming…" : "I'm coming"}
                     </button>
-                    <p className={meta}>
-                      Let organizers know you&apos;ll be there.
-                    </p>
                     {confirmMutation.isError && (
                       <Alert>{errorText(confirmMutation.error)}</Alert>
                     )}
@@ -402,9 +390,6 @@ export function InfoTab({
                   >
                     {loadingEdit ? "Loading…" : "Edit application"}
                   </button>
-                  <p className={meta}>
-                    Fix a typo or add a link until an organizer reviews it.
-                  </p>
                   {editError && <Alert>{editError}</Alert>}
                 </div>
               )}
@@ -412,17 +397,14 @@ export function InfoTab({
           ) : registered ? null : canRegister && !deadlinePassed ? (
             <div>
               <h2 className={sectionTitle}>Register</h2>
-              <p className={`mt-2 ${body}`}>
-                Five steps: personal info, school, experience, logistics, and a
-                few just-for-fun questions.
-                {hackathon.registrationDeadline
-                  ? ` Closes ${venueDate(hackathon.registrationDeadline)}.`
-                  : ""}
-              </p>
+              {hackathon.registrationDeadline && (
+                <p className={`mt-2 ${body}`}>
+                  Closes {venueDate(hackathon.registrationDeadline)}
+                </p>
+              )}
               {isFull && (
                 <p className={`mt-2 ${body}`}>
-                  All seats are taken. You can still apply; new applicants are
-                  waitlisted until a seat opens.
+                  Full. New applicants are waitlisted.
                 </p>
               )}
               <button
@@ -445,6 +427,7 @@ export function InfoTab({
           ) : (
             <ClosedRegistration
               hackathon={hackathon}
+              hasProjects={isEventLive(hackathon, now)}
               state={
                 hackathon.status === "cancelled"
                   ? "cancelled"
@@ -549,12 +532,6 @@ export function InfoTab({
           {registered && WITHDRAWABLE.has(regStatus) && (
             <section className="border-t border-[var(--border-subtle)] pt-6 first:border-t-0 first:pt-0">
               <div className="flex flex-col items-start gap-3">
-                {regStatus === "approved" && !confirmWithdraw && (
-                  <p className={body}>
-                    Can&apos;t make it? Withdraw so a waitlisted hacker can have
-                    your seat.
-                  </p>
-                )}
                 {/* On a team the server refuses until you leave it, so say
                     that up front rather than after two clicks. */}
                 {myReg?.teamId ? (
@@ -619,7 +596,7 @@ export function InfoTab({
           onRegistered={() => {
             setSuccess(true);
             setForm(null);
-            // A first registration adds the sidebar's Hackathon section.
+            // A first registration adds the nav's Hackathon section.
             router.refresh();
           }}
           onUpdated={() => {

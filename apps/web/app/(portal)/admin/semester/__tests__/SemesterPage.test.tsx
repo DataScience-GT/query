@@ -212,7 +212,7 @@ describe("SemesterPage", () => {
     expect(step("Session dates")).toBeUndefined();
     expect(button()).toBeNull();
     expect(host.textContent).toContain(
-      "From January 5, 2027 a week opens every week by itself.",
+      "A week opens weekly from January 5, 2027.",
     );
   });
 

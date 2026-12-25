@@ -260,21 +260,20 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
     : isLoading
       ? "Loading events…"
       : isError
-        ? "The events did not load, so there is nothing to scan into yet."
+        ? "Events did not load."
         : noEvents
-          ? `This hackathon has no events yet.${isAdmin ? "" : " Ask an organizer to add one."}`
+          ? `No events yet.${isAdmin ? "" : " Ask an organizer to add one."}`
           : allEnded
-            ? "Every event has ended, so there is nothing left to scan into."
+            ? "Every event has ended."
             : !selectedEventId
-              ? "Choose an event above to start scanning."
+              ? "Choose an event."
               : null;
 
   return (
     <div className="w-full max-w-md">
       <h2 className={itemTitle}>Hacker check-in</h2>
       <p className={`mt-1 mb-6 ${meta}`}>
-        Check hackers in to one event at a time. Judges and volunteers have
-        their own desk.
+        Judges and volunteers have their own desk.
       </p>
 
       {showScanner && (
@@ -457,10 +456,7 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
           {roster.isLoading ? (
             <Skeleton className="h-20" />
           ) : (roster.data?.attendees.length ?? 0) === 0 ? (
-            <EmptyState>
-              Nobody has scanned into this event yet. Hackers you check in will
-              show up here.
-            </EmptyState>
+            <EmptyState>Nobody has scanned yet</EmptyState>
           ) : (
             <ul>
               {roster.data?.attendees.map((row) => {
@@ -524,7 +520,6 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
 
       {isAdmin && (
         <p className={`mt-8 ${fieldHint}`}>
-          More hands at the door?{" "}
           <Link href="/admin/staff" className={textLink}>
             Add check-in volunteers
           </Link>

@@ -314,11 +314,9 @@ export default function AdminHackathonDashboard() {
               <ScannerTab hackathonId={hackathon.id} />
             )}
             <p className={`mt-10 ${meta}`}>
-              Working the door from a phone?{" "}
               <Link href="/scan" className={textLink}>
-                Open the check-in desk
+                Check-in desk
               </Link>
-              .
             </p>
           </>
         )}

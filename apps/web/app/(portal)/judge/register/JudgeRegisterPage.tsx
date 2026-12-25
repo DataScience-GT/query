@@ -297,7 +297,7 @@ export default function JudgeRegisterPage() {
           <PageHeader
             kicker="Application received"
             title="Judge registration"
-            dek="An organizer will review it. You'll get an email once you're approved."
+            dek="You'll get an email once you're approved."
           />
           <Link href="/judge" className={`${btnPrimary} min-h-11`}>
             See your application
@@ -329,11 +329,11 @@ export default function JudgeRegisterPage() {
               application
                 ? application.approved
                   ? application.spotAcceptedAt
-                    ? "You accepted your spot. On judging day, open the hackathon from your judging page."
+                    ? "You accepted your spot."
                     : application.canAttendInPerson === false
-                      ? "You told us you can't make it. If that changes, accept your spot on your judging page."
-                      : "An organizer approved your application. Accept your spot on your judging page."
-                  : `An organizer will review your application to judge ${selectedHackathon.name}. You'll get an email once you're approved.`
+                      ? "You said you can't make it. You can still accept on your judging page."
+                      : "Approved. Accept your spot on your judging page."
+                  : `You'll get an email once you're approved to judge ${selectedHackathon.name}.`
                 : full
                   ? "Judge applications are closed. We already have the maximum number of judges."
                   : "People registered as participants can't judge the same event."
@@ -373,26 +373,15 @@ export default function JudgeRegisterPage() {
         title="Judge registration"
         dek={
           editing ? (
-            "Update your answers. Your approval status does not change."
-          ) : (
-            <>
-              Pick a hackathon, tell us about yourself, and choose a track.
-              Takes about five minutes.
-              {volunteerEdition && (
-                <>
-                  {" "}
-                  Want to run the weekend instead?{" "}
-                  <Link
-                    href={`/hackathons/${hackathonPathSegment(volunteerEdition.name, volunteerEdition.id)}/volunteer`}
-                    className={textLink}
-                  >
-                    Apply to volunteer
-                  </Link>
-                  .
-                </>
-              )}
-            </>
-          )
+            "Your approval status does not change."
+          ) : volunteerEdition ? (
+            <Link
+              href={`/hackathons/${hackathonPathSegment(volunteerEdition.name, volunteerEdition.id)}/volunteer`}
+              className={textLink}
+            >
+              Apply to volunteer
+            </Link>
+          ) : undefined
         }
       />
 
@@ -403,7 +392,7 @@ export default function JudgeRegisterPage() {
           <StepContainer title="Which event will you judge?">
             {activeHackathons.length === 0 ? (
               <EmptyState
-                title="No hackathon is taking judges yet"
+                title="No hackathons taking judges"
                 action={
                   <Link
                     href="/hackathons"
@@ -412,10 +401,7 @@ export default function JudgeRegisterPage() {
                     See hackathons
                   </Link>
                 }
-              >
-                Judge applications open before each event. Check back closer to
-                the next one.
-              </EmptyState>
+              />
             ) : (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {activeHackathons.map((h) => (
@@ -520,7 +506,6 @@ export default function JudgeRegisterPage() {
               required
               value={previousExperience}
               onChange={(e) => setPreviousExperience(e.target.value)}
-              placeholder="Hackathons you have judged, students you have mentored…"
               rows={3}
             />
             <FormTextarea
@@ -528,7 +513,6 @@ export default function JudgeRegisterPage() {
               required
               value={whyJudge}
               onChange={(e) => setWhyJudge(e.target.value)}
-              placeholder="What excites you about being a judge for this event?"
               rows={3}
             />
           </StepContainer>
@@ -554,8 +538,7 @@ export default function JudgeRegisterPage() {
               </>
             ) : (
               <p className={fieldHint}>
-                This hackathon has no tracks published yet. You can apply
-                without one.
+                No tracks yet. You can apply without one.
               </p>
             )}
             <div className="mt-6">
@@ -568,9 +551,7 @@ export default function JudgeRegisterPage() {
               />
               <p className={`mt-2 ${fieldHint}`}>
                 Judging is in person at Georgia Tech in Atlanta, on Sunday only.
-                We can&apos;t pay for travel or lodging. You&apos;re welcome to
-                join us earlier in the weekend, but nothing is scheduled for
-                judges before Sunday.
+                We can&apos;t pay for travel or lodging.
               </p>
             </div>
             <div className="mt-6">

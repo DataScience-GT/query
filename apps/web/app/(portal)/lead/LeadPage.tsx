@@ -107,7 +107,7 @@ function InitiativeForm({
 
       {!initiative && (
         <p className={`${meta} mt-3`}>
-          It starts as a draft. Nothing reaches members until you open it.
+          Drafts stay hidden from members until you open them.
         </p>
       )}
 
@@ -306,9 +306,7 @@ export default function LeadPage() {
         <PageHeader
           title="Projects you lead"
           dek={
-            forbidden
-              ? "This page is for project leaders. Pitch a project from the club projects page. If it is approved, you lead it and manage it here."
-              : undefined
+            forbidden ? "Only project leaders can use this page." : undefined
           }
         />
         {!forbidden && (
@@ -324,7 +322,7 @@ export default function LeadPage() {
           </div>
         )}
         <Link href="/initiatives" className={`${textLink} mt-6 min-h-11`}>
-          Browse club projects instead
+          Browse club projects
         </Link>
       </main>
     );
@@ -343,7 +341,6 @@ export default function LeadPage() {
             ? `${waiting} application${waiting === 1 ? "" : "s"} waiting on you`
             : undefined
         }
-        dek="Open a project to members, review who applies, and keep the team list current."
         actions={
           !creating ? (
             <button
@@ -395,8 +392,7 @@ export default function LeadPage() {
               </button>
             }
           >
-            You have no projects yet. A new one starts as a draft, so you can
-            write it up now and open it to members when you are ready.
+            No projects yet
           </EmptyState>
         )
       )}

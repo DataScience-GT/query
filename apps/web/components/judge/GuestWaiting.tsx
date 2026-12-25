@@ -33,16 +33,14 @@ export function GuestWaiting({
             {room
               ? `You are joining as a guest to judge ${room.challengeLabel} ${inOrAt(room.kind)} ${room.name}. `
               : ""}
-            Tell an organizer your name. This page opens the desk as soon as
-            they let you in, so you can leave it open.
+            Tell an organizer your name. This page opens by itself.
           </span>
         }
       />
 
       <div className={`mt-10 max-w-md ${sectionRule}`}>
         <p className={deskMeta}>
-          Approved judge? After you sign in, scan the code again. It seats you
-          as a member instead of a guest.
+          Approved judge? Sign in, then scan the code again.
         </p>
         <Link
           href={`/login?callbackUrl=${encodeURIComponent(`/judge/${hackathonId}`)}`}

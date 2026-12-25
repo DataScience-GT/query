@@ -5,7 +5,6 @@ import { Minus, Plus, QrCode } from "lucide-react";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import { Alert } from "@query/ui/Alert";
 import {
-  body,
   btnPrimary,
   btnSecondary,
   fieldLabel,
@@ -203,9 +202,6 @@ export function SaleStation({ hackathonId }: { hackathonId: string }) {
 
       <div>
         <h3 className={itemTitle}>Record a sale</h3>
-        <p className={`mt-1 ${body}`}>
-          Find the buyer, pick what they are taking, record it.
-        </p>
       </div>
 
       {/* 1. Buyer */}
@@ -227,8 +223,7 @@ export function SaleStation({ hackathonId }: { hackathonId: string }) {
                 </p>
                 {!buyerReady && (
                   <p className="mt-1 text-[13px] text-[var(--warning)]">
-                    Not checked in at the registration desk, so they cannot
-                    spend points yet.
+                    Not checked in, so they can&apos;t spend points yet.
                   </p>
                 )}
               </div>
@@ -282,9 +277,7 @@ export function SaleStation({ hackathonId }: { hackathonId: string }) {
         {items.isLoading ? (
           <Skeleton className="h-32" />
         ) : catalog.length === 0 ? (
-          <EmptyState>
-            Nothing to sell yet. Add items under Items below.
-          </EmptyState>
+          <EmptyState>Nothing to sell yet</EmptyState>
         ) : (
           <ul className="border-t border-[var(--border-subtle)]">
             {catalog.map((row) => {
@@ -377,9 +370,7 @@ export function SaleStation({ hackathonId }: { hackathonId: string }) {
               {pointsLabel(total)}
             </p>
             {itemGone(item) ? (
-              <Alert size={13}>
-                Sold out since you picked it. Pick something else.
-              </Alert>
+              <Alert size={13}>Sold out. Pick something else.</Alert>
             ) : quantity > maxQuantity ? (
               <Alert size={13} className="tabular-nums">
                 Only {maxQuantity} left. Lower the quantity.

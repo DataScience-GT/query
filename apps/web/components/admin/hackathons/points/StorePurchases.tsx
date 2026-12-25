@@ -122,7 +122,7 @@ export function StorePurchases({ hackathonId }: { hackathonId: string }) {
         </Alert>
       ) : rows.length === 0 ? (
         <EmptyState className="border-t border-[var(--border-subtle)] pt-4">
-          No sales yet. Each one recorded at the table appears here.
+          No sales yet
         </EmptyState>
       ) : (
         <ul className="border-t border-[var(--border-subtle)]">
@@ -222,8 +222,7 @@ export function StorePurchases({ hackathonId }: { hackathonId: string }) {
                     />
                   ) : (
                     <p className={meta}>
-                      Stock was not counted for this sale, so nothing goes back
-                      on the shelf count.
+                      Stock wasn&apos;t counted, so nothing is restocked.
                     </p>
                   )}
                   {voidSale.error && (

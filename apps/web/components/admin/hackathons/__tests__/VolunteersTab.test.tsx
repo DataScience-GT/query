@@ -228,7 +228,7 @@ describe("VolunteersTab", () => {
   it("says approving does not grant scanner access, and where to do that", () => {
     const { el } = render();
     expect(el.textContent).toContain(
-      "Approving doesn't give check-in scanner access. Grant that on the Staff page.",
+      "Approving doesn't grant scanner access. Use the Staff page.",
     );
     expect(el.querySelector('a[href="/admin/staff"]')?.textContent).toBe(
       "Staff page",

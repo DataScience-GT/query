@@ -41,7 +41,6 @@ export default function AdminJudgingPage() {
       <PageHeader
         variant="admin"
         title="Judging"
-        dek="Pick an edition to run its judging: projects, rooms, schedule, launch and results."
         actions={
           <Link href="/admin/judging/interest" className={btnSecondary}>
             Judge interest
@@ -69,11 +68,11 @@ export default function AdminJudgingPage() {
         <EmptyState
           action={
             <Link href="/admin/hackathons" className={textLink}>
-              Create one in Hackathons
+              Open Hackathons
             </Link>
           }
         >
-          No editions yet. Judging is set up per edition.
+          No editions yet
         </EmptyState>
       ) : (
         <ul className="border-t border-[var(--border-subtle)]">

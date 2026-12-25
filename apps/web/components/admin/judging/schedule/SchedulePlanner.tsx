@@ -259,11 +259,6 @@ export function SchedulePlanner({
     <div className="space-y-10">
       <section>
         <h2 className={sectionTitle}>Schedule</h2>
-        <p className={`mt-2 max-w-2xl ${body}`}>
-          Set the judging window and the length of one presentation, then
-          preview. Sponsor challenges finish first, then everything finishes as
-          early as it can, and each team gets a break between its presentations.
-        </p>
       </section>
 
       <form onSubmit={onSubmit} className="max-w-3xl space-y-6">
@@ -353,8 +348,7 @@ export function SchedulePlanner({
 
         {scheduledRooms.length === 0 && (
           <p className={`${meta} text-[var(--warning)]`}>
-            No room or table takes appointments yet. Give each scheduled
-            challenge a room or table in a building, then preview.
+            Give each scheduled challenge a room or table in a building.
           </p>
         )}
 
@@ -371,13 +365,11 @@ export function SchedulePlanner({
         <section className={`${sectionRule} space-y-8`} aria-live="polite">
           {preview.isFetching ? (
             <p className={body} role="status">
-              Solving the schedule. A large edition takes a few seconds.
+              Solving the schedule…
             </p>
           ) : backup.isPending ? (
             <p className={body} role="status">
-              The built-in solver found no schedule for this timing, so the
-              backup solver, CP-SAT, is searching. A large edition takes a
-              minute or two.
+              Trying the backup solver, CP-SAT. This can take a minute or two.
             </p>
           ) : preview.error ? (
             <ErrorLine>
@@ -536,8 +528,6 @@ export function BackupNote({
     <div className="max-w-3xl space-y-1">
       <p className={meta}>
         <span className={status("neutral")}>Built with the backup solver</span>{" "}
-        The built-in solver could not build a schedule for this timing, so
-        CP-SAT built this one.{" "}
         {optimal
           ? "It proved no schedule does better."
           : "It was the best found in the time limit."}

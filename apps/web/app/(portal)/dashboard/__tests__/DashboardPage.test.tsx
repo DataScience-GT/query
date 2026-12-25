@@ -10,17 +10,9 @@ Object.assign(globalThis, { React });
 const state = vi.hoisted(() => ({
   portal: undefined as unknown,
   registrations: undefined as { items: unknown[] } | undefined,
+  loadingEditions: false,
 }));
 
-vi.mock("next/link", () => ({
-  default: ({
-    href,
-    children,
-  }: {
-    href: string;
-    children: React.ReactNode;
-  }) => <a href={href}>{children}</a>,
-}));
 vi.mock("next-auth/react", () => ({
   useSession: () => ({
     data: { user: { id: "u1" } },
@@ -39,41 +31,73 @@ vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
   useQuery: (method: { localName: string }) => ({
     data:
       method.localName === "myRegistrations" ? state.registrations : undefined,
-    isLoading: false,
+    isLoading: method.localName === "list" && state.loadingEditions,
   }),
+}));
+vi.mock("../ClubHome", () => ({
+  ClubHome: ({ alone }: { alone: boolean }) => (
+    <p>{alone ? "club alone" : "club under"}</p>
+  ),
+}));
+vi.mock("../HackathonHome", () => ({
+  offeredEditions: () => [],
+  HackathonHome: ({ alone }: { alone: boolean }) => (
+    <p>{alone ? "hackathon alone" : "hackathon over"}</p>
+  ),
+}));
+vi.mock("../JoinHome", () => ({
+  JoinHome: ({ loading }: { loading?: boolean }) => (
+    <p>{loading ? "join page loading" : "join page"}</p>
+  ),
 }));
 
 const nonMember = { member: { isMember: false, hasLapsed: false } };
-const NEWCOMER = "Join the club, a hackathon or both.";
-const USUAL = "Your hackathon and club activity, kept separate.";
+const member = { member: { isMember: true, hasLapsed: false } };
+const registered = { items: [{ id: "r1" }] };
 const home = () => renderToStaticMarkup(<Dashboard />);
 
 beforeEach(() => {
   state.portal = nonMember;
   state.registrations = { items: [] };
+  state.loadingEditions = false;
 });
 
-describe("Home header line", () => {
-  it("tells somebody with neither side what they can join", () => {
-    expect(home()).toContain(NEWCOMER);
-    expect(home()).toContain("Each one appears in the menu once you do.");
+describe("which Home", () => {
+  it("shows the two ways to join to somebody with neither side", () => {
+    expect(home()).toContain("join page");
   });
 
-  it("keeps the usual line for a member or a registered hacker", () => {
-    state.portal = { member: { isMember: true, hasLapsed: false } };
-    expect(home()).toContain(USUAL);
-
-    state.portal = nonMember;
-    state.registrations = { items: [{ id: "r1" }] };
-    expect(home()).toContain(USUAL);
+  it("tells the join page while the edition list is still loading", () => {
+    state.loadingEditions = true;
+    expect(home()).toContain("join page loading");
   });
 
-  it("keeps the usual line when either read is missing", () => {
+  it("shows the club alone to a member or a lapsed one", () => {
+    state.portal = member;
+    expect(home()).toContain("club alone");
+
+    state.portal = { member: { isMember: false, hasLapsed: true } };
+    expect(home()).toContain("club alone");
+  });
+
+  it("shows the hackathon alone to a registered non-member", () => {
+    state.registrations = registered;
+    expect(home()).toContain("hackathon alone");
+    expect(home()).not.toContain("club");
+  });
+
+  it("puts the hackathon over the club for someone on both sides", () => {
+    state.portal = member;
+    state.registrations = registered;
+    expect(home()).toContain("<p>hackathon over</p><p>club under</p>");
+  });
+
+  it("takes no side away when a read is missing", () => {
     state.registrations = undefined;
-    expect(home()).toContain(USUAL);
+    expect(home()).toContain("hackathon alone");
 
     state.registrations = { items: [] };
     state.portal = undefined;
-    expect(home()).toContain(USUAL);
+    expect(home()).toContain("club under");
   });
 });

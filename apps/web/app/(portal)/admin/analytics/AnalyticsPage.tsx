@@ -298,11 +298,7 @@ export default function AnalyticsPage() {
 
   return (
     <main ref={containerRef} className={adminPage}>
-      <PageHeader
-        variant="admin"
-        title="Club growth"
-        dek="Membership, bootcamp enrollment and turnout at club events."
-      />
+      <PageHeader variant="admin" title="Club growth" />
 
       {/* Membership */}
       <section aria-labelledby="membership-heading">
@@ -360,8 +356,7 @@ export default function AnalyticsPage() {
               <div className={tableWrap}>
                 <table className={table}>
                   <caption className="sr-only">
-                    Members, bootcamp members and new members by month, as the
-                    charts show them.
+                    Members, bootcamp members and new members by month.
                   </caption>
                   <thead className="border-b border-[var(--border-subtle)]">
                     <tr>
@@ -413,9 +408,7 @@ export default function AnalyticsPage() {
             <div>
               <h3 className={`mb-4 ${itemTitle}`}>Bootcamp by term</h3>
               {terms.length === 0 ? (
-                <EmptyState title="No bootcamp enrollment yet">
-                  Terms appear here once someone joins a bootcamp.
-                </EmptyState>
+                <EmptyState title="No bootcamp enrollment yet" />
               ) : (
                 <div className={tableWrap}>
                   <table className={table}>
@@ -486,9 +479,8 @@ export default function AnalyticsPage() {
                 )}
               </div>
               <p className={`mt-3 max-w-2xl ${meta}`}>
-                A bootcamp member counts from the month they joined the club,
-                not the month they added the bootcamp. Only the term they added
-                is recorded.
+                Bootcamp members count from the month they joined the club, not
+                the month they added the bootcamp.
               </p>
             </div>
 
@@ -519,9 +511,7 @@ export default function AnalyticsPage() {
                     <EmptyState
                       title="No bootcamp enrollment yet"
                       className="flex h-full flex-col items-center justify-center text-center"
-                    >
-                      Terms appear here once someone joins a bootcamp.
-                    </EmptyState>
+                    />
                   ) : (
                     <Bar
                       data={termData}
@@ -557,7 +547,7 @@ export default function AnalyticsPage() {
               <StatTile
                 title="Check-ins today"
                 value={stats?.doorCheckinsToday || 0}
-                subtitle="At club events, since midnight"
+                subtitle="Since midnight"
               />
             </>
           )}
@@ -572,9 +562,6 @@ export default function AnalyticsPage() {
         <h2 id="attendance-heading" className={sectionTitle}>
           Attendance
         </h2>
-        <p className={`mt-2 max-w-2xl ${meta}`}>
-          Who comes to club meetings, and how often.
-        </p>
         <div className="mt-6">
           <ClubAttendanceMetrics compact={narrow} />
         </div>

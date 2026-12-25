@@ -164,12 +164,10 @@ describe("VolunteerForm", () => {
     it("explains the choice that is picked", () => {
       const view = render();
       press(view, "Online mentor");
-      expect(view.textContent).toContain(
-        "Answer hackers' questions from wherever you are, for example in the Discord.",
-      );
+      expect(view.textContent).toContain("Answer hackers' questions online.");
       press(view, "In person at Klaus");
       expect(view.textContent).toContain(
-        "Run the weekend at Klaus: check-in, meals, rooms and help for hackers.",
+        "Check-in, meals, rooms and hacker help.",
       );
     });
 
@@ -350,7 +348,7 @@ describe("VolunteerForm", () => {
           topic,
         ).toBe(true);
       }
-      expect(view.textContent).toContain("All times are Eastern time.");
+      expect(view.textContent).toContain("Times online (Eastern)");
       expect(view.textContent).toContain("Friday, Feb 26");
       expect(hasField(view, "Your mentoring or technical experience")).toBe(true);
       // Nothing about the venue.

@@ -3,7 +3,7 @@ import { body } from "./classes";
 
 interface EmptyStateProps {
   title?: string;
-  children: ReactNode;
+  children?: ReactNode;
   action?: ReactNode;
   className?: string;
 }
@@ -22,7 +22,9 @@ export function EmptyState({
           {title}
         </p>
       )}
-      <p className={`${body} ${title ? "mt-1" : ""}`}>{children}</p>
+      {children && (
+        <p className={`${body} ${title ? "mt-1" : ""}`}>{children}</p>
+      )}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
