@@ -59,7 +59,7 @@ const type = (id: string, value: string) =>
 const save = () =>
   act(() =>
     [...host.querySelectorAll("button")]
-      .find((button) => button.textContent === "Save profile")
+      .find((button) => button.textContent === "Save changes")
       ?.click(),
   );
 

@@ -55,7 +55,7 @@ export function useEventCheckIn({
     onSuccess: (data) => {
       setScanResult({
         success: true,
-        message: "Your attendance is recorded.",
+        message: "",
         eventTitle: data.eventTitle,
       });
       setShowScanner(false);

@@ -55,7 +55,7 @@ The layout mounts only the theme and `SessionProvider`, to keep a first visit li
 
 | Path | Audience |
 | --- | --- |
-| `/dashboard` | Home for everyone: hackathon and club panels. New people start here |
+| `/dashboard` | Home. It shows the hackathon, the club or both, whichever the person is part of. A new person gets the Join page |
 | `/settings` | Profile and account |
 | `/club` | Check in, membership, events, history |
 | `/checkin` | The club door QR. With `?code=` it shows a confirm screen; without, it goes to `/club#checkin` |
@@ -68,7 +68,6 @@ The layout mounts only the theme and `SessionProvider`, to keep a first visit li
 | `/hackathons/[id]/claim` | Where a project claim email lands |
 | `/hackathons/[id]/volunteer` | Volunteer signup |
 | `/hacklytics` | An announced edition that is not yet taking registrations, with the interest form |
-| `/submit` | Project submission |
 | `/judge`, `/judge/register` | Judge home and application |
 | `/judge/[hackathonId]` | Judge desk |
 | `/judge/activate/[linkId]` | Where a room QR code is scanned |
@@ -115,9 +114,9 @@ The layout mounts only the theme and `SessionProvider`, to keep a first visit li
 - `lib/query-client.ts`: TanStack Query client.
 - `lib/use-portal-context.ts`: `UserService.GetPortalContext`.
 - `(portal)/providers.tsx`: Query and Connect providers.
-- `components/portal/portal-sidebar-sections.tsx`: the sidebar, drawn on the server from `loadPortalBootstrap`. After a change to membership, roles or a registration, call `useInvalidatePortalContext` or `router.refresh()`, or the sidebar stays stale until the next page load.
+- `components/portal/portal-nav-sections.tsx`: the menu (a top bar, and a tab bar with More on phones), drawn on the server from `loadPortalBootstrap`. After a change to membership, roles or a registration, call `useInvalidatePortalContext` or `router.refresh()`, or the menu stays stale until the next page load.
 
-Which sidebar sections a non-staff viewer gets (`portalNavSections` in `lib/portal-nav.ts`):
+Which menu sections a non-staff viewer gets (`portalNavSections` in `lib/portal-nav.ts`):
 
 | Section | Shown to |
 | --- | --- |

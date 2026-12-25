@@ -123,8 +123,7 @@ export function StoreSettings({ hackathonId }: { hackathonId: string }) {
           {update.isPending ? "Saving…" : "Save location"}
         </button>
         <p className={`sm:col-span-2 -mt-1 ${fieldHint}`}>
-          Hackers see this under the store on their Points tab. Leave it blank
-          to hide it.
+          Hackers see this. Leave blank to hide it.
         </p>
       </form>
 

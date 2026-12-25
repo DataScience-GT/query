@@ -92,7 +92,9 @@ export default async function HomePage() {
               engineering.
             </p>
             <div className="mt-5 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-7 nav:mt-8">
-              <ButtonLink href="/login">Join DS@GT</ButtonLink>
+              <ButtonLink href="/login?callbackUrl=%2Fdashboard">
+                Join DS@GT
+              </ButtonLink>
               <TextLink href={HACKLYTICS_URL}>
                 {open ? "Register for Hacklytics" : "About Hacklytics"}
               </TextLink>
@@ -263,7 +265,9 @@ export default async function HomePage() {
                 Make an account to get weekly updates, sign up for the bootcamp,
                 and find a club project.
               </p>
-              <ButtonLink href="/login">Join DS@GT</ButtonLink>
+              <ButtonLink href="/login?callbackUrl=%2Fdashboard">
+                Join DS@GT
+              </ButtonLink>
             </div>
           </div>
         </section>

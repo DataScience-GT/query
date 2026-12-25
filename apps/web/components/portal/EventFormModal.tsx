@@ -6,7 +6,6 @@ import { Modal } from "@query/ui/Modal";
 import {
   btnPrimary,
   itemTitle,
-  meta,
 } from "@query/ui/classes";
 import { FormInput } from "@query/ui/FormInput";
 import { FormTextarea } from "@query/ui/FormTextarea";
@@ -74,9 +73,6 @@ export function EventFormModal({
           <h3 className={itemTitle}>
             {mode === "edit" ? "Edit event" : "New event"}
           </h3>
-          <p className={`${meta} mt-1`}>
-            Members check in by scanning the event&apos;s QR code.
-          </p>
         </div>
         <button type="button" onClick={onClose} className={closeButton}>
           Close
@@ -101,7 +97,6 @@ export function EventFormModal({
           value={form.description}
           onChange={(e) => setForm({ ...form, description: e.target.value })}
           rows={3}
-          placeholder="What members should know before they come"
         />
 
         {/* Location and Date */}

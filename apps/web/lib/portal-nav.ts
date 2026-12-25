@@ -5,7 +5,7 @@ import { isWithinEditionDates } from "./hackathon-next-step";
 import { hackathonPathSegment } from "./hackathon-slug";
 import { toDate } from "./rpc/time";
 
-/** Lucide icon names; `portal-sidebar-sections.tsx` draws them. */
+/** Lucide icon names; `portal-nav-sections.tsx` draws them. */
 export type PortalNavIcon =
   | "BarChart3"
   | "BookOpen"
@@ -15,27 +15,33 @@ export type PortalNavIcon =
   | "Code"
   | "FileText"
   | "Flag"
+  | "Folder"
   | "FolderGit2"
   | "GraduationCap"
   | "Home"
+  | "Layers"
   | "QrCode"
   | "Rocket"
   | "ScanLine"
   | "ShieldCheck"
-  | "Upload"
+  | "Trophy"
   | "Users"
-  | "UsersRound"
-  | "Zap";
+  | "UsersRound";
 
 type PortalNavItem = {
   name: string;
   href: string;
   icon: PortalNavIcon;
+  /**
+   * The label in the phone's tab bar. A viewer with a single section gets two
+   * of its items as tabs, the ones with a label first.
+   */
+  tab?: string;
 };
 
-type PortalNavSection = {
+export type PortalNavSection = {
   id: "home" | "hackathon" | "club" | "admin";
-  /** Empty for the unlabelled "home" section: the sidebar draws no heading. */
+  /** Empty for the unlabelled "home" section: it has no menu or heading. */
   label: string;
   items: PortalNavItem[];
 };
@@ -122,17 +128,17 @@ const HOME: PortalNavSection = {
 };
 
 /**
- * The sidebar's sections for one viewer. Hackathon and Club are separate
+ * The nav's sections for one viewer. Hackathon and Club are separate
  * domains that share an account: they never share a section, a label or a
  * scanner. Home leads everyone's nav with no heading, and Settings lives in
- * the sidebar footer, not here.
+ * the account menu, not here.
  *
  * Staff (admins, bug testers) get the admin tools in the same Hackathon and
  * Club split, plus an Admin section. Club check-in is one link, "Club": the
  * old Club Check-In page lives inside it.
  *
  * While a hacker's edition is on (see `navHackathon`), "My <edition>" leads
- * the Hackathon section and "Submit project" appears. Staff never get either.
+ * the Hackathon section. Staff never get it.
  *
  * Everyone else gets a section once they are on that side, so a new person
  * sees only Home. Club: a member, a lapsed one (they renew there) or a project
@@ -210,28 +216,43 @@ export function portalNavSections(
           {
             name: `My ${hackathon.name}`,
             href: `/hackathons/${hackathonPathSegment(hackathon.name, hackathon.id)}`,
-            icon: "Zap" as const,
+            icon: "Trophy" as const,
+            tab: hackathon.name.split(/[\s:]+/)[0],
           },
         ]
       : []),
-    { name: "Hackathons", href: "/hackathons", icon: "Code" },
-    ...(hackathon
-      ? [{ name: "Submit project", href: "/submit", icon: "Upload" as const }]
-      : []),
+    {
+      name: "Hackathons",
+      href: "/hackathons",
+      icon: "Calendar",
+      tab: "Hackathons",
+    },
     ...(f.isJudge
       ? [{ name: "Judging", href: "/judge", icon: "ClipboardList" as const }]
       : []),
     ...(f.isScanner
-      ? [{ name: "Check-in desk", href: "/scan", icon: "ScanLine" as const }]
+      ? [
+          {
+            name: "Check-in desk",
+            href: "/scan",
+            icon: "ScanLine" as const,
+            tab: "Check-in",
+          },
+        ]
       : []),
   ];
 
   const clubItems: PortalNavItem[] = [
     // Check-in, the pass and membership all live on /club, member or not.
-    { name: "Club", href: "/club", icon: "Calendar" },
-    { name: "Bootcamp", href: "/club/bootcamp", icon: "GraduationCap" },
-    { name: "Club projects", href: "/initiatives", icon: "Rocket" },
-    { name: "Subteams", href: "/subteams", icon: "UsersRound" },
+    { name: "Club", href: "/club", icon: "Users", tab: "Club" },
+    { name: "Bootcamp", href: "/club/bootcamp", icon: "BookOpen" },
+    {
+      name: "Club projects",
+      href: "/initiatives",
+      icon: "Folder",
+      tab: "Projects",
+    },
+    { name: "Subteams", href: "/subteams", icon: "Layers" },
     ...(f.isProjectLeader
       ? [{ name: "Projects you lead", href: "/lead", icon: "Flag" as const }]
       : []),

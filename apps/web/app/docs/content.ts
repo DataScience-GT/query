@@ -209,7 +209,6 @@ export const PORTAL_ROUTES: Row[] = [
     term: "/hacklytics, /hackathons",
     body: "Interest, registration, teams, results.",
   },
-  { term: "/submit", body: "Project submission by team captains." },
   { term: "/judge", body: "Judge application and judging desk." },
   {
     term: "/scan, /scan/club",

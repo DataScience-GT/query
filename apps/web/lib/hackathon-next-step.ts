@@ -1,10 +1,7 @@
 import type { DateLike } from "@/lib/rpc/time";
 import { toDate } from "@/lib/rpc/time";
 
-import {
-  eventDay,
-  eventMoment,
-} from "../components/hackathon/judging/event-time";
+import { eventMoment } from "../components/hackathon/judging/event-time";
 import { hackathonPathSegment } from "./hackathon-slug";
 import { VENUE_TZ, venueDayNumber } from "./venue-time";
 
@@ -14,7 +11,7 @@ import { VENUE_TZ, venueDayNumber } from "./venue-time";
  * ones `nextStepQueries` says matter), this decides what they mean.
  *
  * Steps, in the order a hacker meets them:
- *   register -> review -> discord -> pass -> team -> submit -> judging -> results
+ *   register -> review -> discord -> pass -> team -> judging -> results
  * On the edition's own days the pass moves ahead of discord: at the door it is
  * the only thing that matters.
  * `status` is not a step: waitlisted, rejected, cancelled and "event ended"
@@ -27,14 +24,14 @@ type NextStepKind =
   | "pass"
   | "discord"
   | "team"
-  | "submit"
   | "judging"
   | "results"
   | "status";
 
 export type HackathonNextStep = {
   step: NextStepKind;
-  label: string;
+  /** Absent where the status chip beside it already says it. */
+  label?: string;
   detail?: string;
   href: string;
   /** Nothing to act on here: draw it as a status line, not a link. */
@@ -71,7 +68,7 @@ export type NextStepInput = {
   submitted?: boolean;
   /**
    * `judging.hacker.itinerary`, if it was read. `entry` is the project they
-   * hold a place on, which may have come from Devpost rather than /submit.
+   * hold a place on, which may have come from Devpost.
    */
   itinerary?: {
     entry?: { id: string } | null;
@@ -86,7 +83,7 @@ export type NextStepInput = {
   discord?: { linked: boolean } | null;
 };
 
-// Same fields as the submit page prints its deadlines with. Built on first
+// Built on first
 // use: the portal navigation imports this file for isWithinEditionDates, and a
 // formatter built on import cost every portal page about 25 ms of script.
 let deadlineFmt: Intl.DateTimeFormat | undefined;
@@ -219,7 +216,7 @@ export function hackathonNextStep(
       label: "Register",
       detail: deadline
         ? `Applications close ${formatDeadline(deadline)}.`
-        : "Applications are reviewed as they arrive.",
+        : undefined,
       href: tab("INFO"),
     };
   }
@@ -228,7 +225,6 @@ export function hackathonNextStep(
     return {
       step: "status",
       label: "Cancelled",
-      detail: "This hackathon was cancelled.",
       href: tab("INFO"),
       passive: true,
     };
@@ -237,13 +233,7 @@ export function hackathonNextStep(
   const over = isOver(hackathon, now);
 
   if (registrationStatus === "rejected") {
-    return {
-      step: "status",
-      label: "Not accepted",
-      detail: "Your registration wasn't accepted this time.",
-      href: tab("INFO"),
-      passive: true,
-    };
+    return { step: "status", href: tab("INFO"), passive: true };
   }
   if (registrationStatus === "pending" || registrationStatus === "waitlisted") {
     if (over) {
@@ -255,18 +245,10 @@ export function hackathonNextStep(
       };
     }
     return registrationStatus === "pending"
-      ? {
-          step: "review",
-          label: "Waiting on a decision",
-          detail: "An organizer is reviewing your application.",
-          href: tab("INFO"),
-          passive: true,
-        }
+      ? { step: "review", href: tab("INFO"), passive: true }
       : {
           step: "status",
-          label: "Waitlisted",
-          detail:
-            "An organizer may offer you a spot if one opens. Watch your email.",
+          detail: "Watch your email.",
           href: tab("INFO"),
           passive: true,
         };
@@ -278,7 +260,6 @@ export function hackathonNextStep(
     return {
       step: "results",
       label: "Results are out",
-      detail: "See how the projects placed.",
       href: tab("RESULTS"),
     };
   }
@@ -286,7 +267,6 @@ export function hackathonNextStep(
   const waitingOnResults: HackathonNextStep = {
     step: "results",
     label: "Waiting on results",
-    detail: "Organizers publish them on the Results tab.",
     href: tab("RESULTS"),
   };
   if (over) {
@@ -306,12 +286,7 @@ export function hackathonNextStep(
     registrationStatus === "approved" &&
     isWithinEditionDates(hackathon, now)
   ) {
-    return {
-      step: "pass",
-      label: "Show your check-in pass",
-      detail: "Have it scanned at the door.",
-      href: tab("SCHEDULE"),
-    };
+    return { step: "pass", label: "Show pass", href: tab("SCHEDULE") };
   }
 
   // Accepted and not in the server yet: that is the next thing to do. A
@@ -319,19 +294,13 @@ export function hackathonNextStep(
   if (input.discord && !input.discord.linked) {
     return {
       step: "discord",
-      label: "Join the Hacklytics Discord",
-      detail: "Get your flower role and the attendee channels.",
+      label: "Join Discord",
       href: `/api/discord/connect?hackathon=${hackathon.id}&then=invite`,
     };
   }
 
   if (registrationStatus === "approved") {
-    return {
-      step: "pass",
-      label: "Show your check-in pass",
-      detail: `Your pass is ready. The event starts ${eventDay(toDate(hackathon.startDate))}. Show it at the door.`,
-      href: tab("SCHEDULE"),
-    };
+    return { step: "pass", label: "Show pass", href: tab("SCHEDULE") };
   }
 
   // Checked in.
@@ -345,12 +314,7 @@ export function hackathonNextStep(
   // Nobody has to have a team: a solo entry is valid, so the team step lasts
   // only until submissions open.
   if (!input.hasTeam && !hasEntry && !(opensAt && now >= opensAt)) {
-    return {
-      step: "team",
-      label: "Find a team",
-      detail: "Or submit on your own once submissions open.",
-      href: tab("TEAMS"),
-    };
+    return { step: "team", label: "Find a team", href: tab("TEAMS") };
   }
 
   if (!hasEntry) {
@@ -358,23 +322,14 @@ export function hackathonNextStep(
       return {
         step: "status",
         label: "Submissions closed",
-        detail:
-          "Nothing was filed here for you or your team. Entered on Devpost? Claim it on the Judging tab.",
+        detail: "Entered on Devpost? Claim it on the Judging tab.",
         href: tab("JUDGING"),
         passive: true,
       };
     }
-    return {
-      step: "submit",
-      label: closesAt
-        ? `Submit by ${formatDeadline(closesAt)}`
-        : "Submit your project",
-      detail:
-        opensAt && now < opensAt
-          ? `Submissions open ${formatDeadline(opensAt)}.`
-          : undefined,
-      href: `/submit?id=${hackathon.id}`,
-    };
+    // Projects are not filed here, so the pass is what is left: meals and
+    // workshops scan it.
+    return { step: "pass", label: "Show pass", href: tab("SCHEDULE") };
   }
 
   const upcoming = upcomingSlot(appointments, now);
@@ -396,8 +351,7 @@ export function hackathonNextStep(
 
   return {
     step: "judging",
-    label: "Judging time not posted yet",
-    detail: "It shows on the Judging tab once organizers publish the schedule.",
+    label: "Judging time not posted",
     href: tab("JUDGING"),
     // Nothing to do until organizers publish: a status line, not a link.
     passive: true,

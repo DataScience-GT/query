@@ -100,11 +100,7 @@ export default function AdminResumesPage() {
 
   return (
     <main className={adminPage}>
-      <PageHeader
-        variant="admin"
-        title="Resume book"
-        dek="Every resume uploaded from a profile. Download a filtered set as one ZIP, with an index.csv listing who is in it."
-      />
+      <PageHeader variant="admin" title="Resume book" />
 
       <div className="space-y-6">
         <div>
@@ -127,8 +123,8 @@ export default function AdminResumesPage() {
           </div>
           <p className={`${meta} mt-2`}>
             {scope === "members"
-              ? "Active, unexpired memberships only."
-              : "Everyone with a resume on file, membership or not."}
+              ? "Active memberships only."
+              : "Includes non-members."}
           </p>
         </div>
 
@@ -170,13 +166,7 @@ export default function AdminResumesPage() {
                 </button>
               ) : undefined
             }
-          >
-            {debounced
-              ? "Try a shorter name or another major."
-              : scope === "members"
-                ? "Resumes appear here once a current member adds one from their profile."
-                : "Resumes appear here once members add one from their profile."}
-          </EmptyState>
+          />
         ) : (
           <>
             <div className={tableWrap}>
@@ -340,7 +330,7 @@ export default function AdminResumesPage() {
             <p className={meta}>
               {selected.size > 0
                 ? `${selected.size} picked`
-                : "Nothing picked. The download takes everything that matches."}
+                : "Nothing picked: downloads all matches."}
             </p>
             <div className="flex flex-wrap items-center gap-3">
               {selected.size > 0 && (

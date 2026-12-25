@@ -1,5 +1,6 @@
-import type { PortalNavIcon } from "@/lib/portal-nav";
+import type { PortalNavIcon, PortalNavSection } from "@/lib/portal-nav";
 import type { LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { navHackathon, portalNavSections } from "@/lib/portal-nav";
 import {
   BarChart3,
@@ -10,22 +11,29 @@ import {
   Code,
   FileText,
   Flag,
+  Folder,
   FolderGit2,
   GraduationCap,
   Home,
+  Layers,
   QrCode,
   Rocket,
   ScanLine,
   ShieldCheck,
-  Upload,
+  Trophy,
   Users,
   UsersRound,
-  Zap,
 } from "lucide-react";
 
 import type { UserServiceGetPortalContextResponse as PortalContext } from "@query/contract/gen/query/v1/user_pb";
 
-import type { PortalSidebarSection } from "./PortalSidebar";
+/** The nav as the server drew it: icons arrive as elements, not library code. */
+export type PortalShellSection = {
+  id: PortalNavSection["id"];
+  /** Empty for Home, which has no menu or heading. */
+  label: string;
+  items: { name: string; href: string; icon: ReactNode; tab?: string }[];
+};
 
 const ICONS = {
   BarChart3,
@@ -36,28 +44,29 @@ const ICONS = {
   Code,
   FileText,
   Flag,
+  Folder,
   FolderGit2,
   GraduationCap,
   Home,
+  Layers,
   QrCode,
   Rocket,
   ScanLine,
   ShieldCheck,
-  Upload,
+  Trophy,
   Users,
   UsersRound,
-  Zap,
 } satisfies Record<PortalNavIcon, LucideIcon>;
 
 /**
- * The sidebar's nav for one viewer, drawn on the server. The icon library
- * stays out of the browser's bundle: each icon arrives as an element, and the
- * link around it sets `--nav-icon` to colour it for the active and hover state.
+ * The nav for one viewer, drawn on the server. The icon library stays out of
+ * the browser's bundle: each icon arrives as an element that takes the colour
+ * of the link around it.
  */
-export function portalSidebarSections(
+export function portalShellSections(
   portal: PortalContext | undefined,
   registrations: Parameters<typeof navHackathon>[0],
-): PortalSidebarSection[] {
+): PortalShellSection[] {
   return portalNavSections(
     portal,
     navHackathon(registrations, new Date()),
@@ -68,12 +77,7 @@ export function portalSidebarSections(
       const Icon = ICONS[icon];
       return {
         ...item,
-        icon: (
-          <Icon
-            strokeWidth={1.75}
-            className="h-4 w-4 flex-shrink-0 text-[var(--nav-icon)]"
-          />
-        ),
+        icon: <Icon strokeWidth={1.8} className="h-[22px] w-[22px] shrink-0" />,
       };
     }),
   }));

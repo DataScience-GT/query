@@ -187,10 +187,7 @@ export function Shortlist({
 
   return (
     <div className="mt-8">
-      <p className={body}>
-        Only you see this. Sort the projects you finished into sections, put
-        them in order, and keep a note on each for deliberation.
-      </p>
+      <p className={body}>Only you see this.</p>
       {!writable && (
         <p className={`mt-3 ${deskStatus("warning")}`}>
           {judgingState === "closed"
@@ -200,8 +197,7 @@ export function Shortlist({
       )}
       {finished.size === 0 && mine.data && (
         <p className={`mt-3 ${deskMeta}`}>
-          Submit a complete evaluation and that project can go on your
-          shortlist.
+          Only complete evaluations can be shortlisted.
         </p>
       )}
       {error && (
@@ -229,10 +225,7 @@ export function Shortlist({
           </button>
         </div>
       ) : sections.length === 0 ? (
-        <p className={`mt-8 ${body}`}>
-          No sections yet. Add one below, such as &ldquo;Top three&rdquo; or
-          &ldquo;Maybe&rdquo;.
-        </p>
+        <p className={`mt-8 ${body}`}>No sections yet</p>
       ) : (
         sections.map((section, position) => (
           <SectionBlock
@@ -448,7 +441,7 @@ function SectionBlock({
       )}
 
       {size === 0 ? (
-        <p className={`mt-3 ${deskMeta}`}>No projects in this section yet.</p>
+        <p className={`mt-3 ${deskMeta}`}>No projects yet</p>
       ) : (
         <ol className="mt-3 border-t border-[var(--border-subtle)]">
           {section.entries.map((row, index) => (

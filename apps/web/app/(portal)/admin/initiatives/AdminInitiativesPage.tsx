@@ -136,7 +136,6 @@ function ProposalRow({
             maxLength={1000}
             value={note}
             onChange={(event) => setNote(event.target.value)}
-            placeholder="Too close to an existing project, needs a clearer scope, …"
             className={`${input} min-h-11`}
           />
           <button
@@ -220,11 +219,7 @@ export default function AdminInitiativesPage() {
 
   return (
     <main className={adminPage}>
-      <PageHeader
-        variant="admin"
-        title="Club projects"
-        dek="Answer the projects members propose and choose who can lead them. A project leader can post projects and pick who joins them. It grants nothing else; admin screens stay admin-only."
-      />
+      <PageHeader variant="admin" title="Club projects" />
 
       <section aria-labelledby="proposals-heading">
         <h2 id="proposals-heading" className={sectionTitle}>
@@ -246,10 +241,7 @@ export default function AdminInitiativesPage() {
             ))}
           </div>
         ) : (
-          <EmptyState title="Nothing waiting on you" className="mt-4">
-            Members pitch projects from their Club projects page. Approving one
-            makes them a project leader.
-          </EmptyState>
+          <EmptyState title="Nothing waiting on you" className="mt-4" />
         )}
       </section>
 
@@ -260,12 +252,6 @@ export default function AdminInitiativesPage() {
         <h2 id="leaders-heading" className={sectionTitle}>
           Current leaders
         </h2>
-        {!readOnly && (
-          <p className={`${body} mt-2 max-w-2xl`}>
-            Add someone without a proposal, for a project that already exists.
-            The role takes effect on their next request.
-          </p>
-        )}
 
         {!readOnly && (
           <div className="mt-6 max-w-xl">
@@ -390,9 +376,7 @@ export default function AdminInitiativesPage() {
             </table>
           </div>
         ) : (
-          <EmptyState title="No project leaders yet" className="mt-8">
-            Search for a member above to make them one.
-          </EmptyState>
+          <EmptyState title="No project leaders yet" className="mt-8" />
         )}
       </section>
 

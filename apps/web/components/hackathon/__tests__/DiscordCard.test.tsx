@@ -52,9 +52,7 @@ function render(
 }
 
 const joinLink = (view: HTMLElement) =>
-  [...view.querySelectorAll("a")].find(
-    (a) => a.textContent === "Join the Hacklytics Discord",
-  );
+  [...view.querySelectorAll("a")].find((a) => a.textContent === "Join Discord");
 
 describe("DiscordCard bloom", () => {
   it("leaves the bloom to the page header on a Hacklytics edition", () => {
@@ -83,7 +81,7 @@ describe("DiscordCard roles", () => {
   it("lets an accepted hacker join at once, without calling it required", () => {
     answer();
     const view = render();
-    expect(view.textContent).toContain("Join the DS@GT Discord");
+    expect(view.textContent).toContain("Join Discord");
     expect(view.textContent).not.toContain("required");
     expect(joinLink(view)?.getAttribute("href")).toBe(
       "/api/discord/connect?hackathon=h1&then=invite",
@@ -102,9 +100,7 @@ describe("DiscordCard roles", () => {
   it("tells a judge joining is required and why", () => {
     answer({ roles: { ...NO_ROLES, judge: true }, foodGroup: undefined });
     const view = render();
-    expect(view.textContent).toContain(
-      "Join the Hacklytics Discord. It's required for judges: schedules and room changes are posted there.",
-    );
+    expect(view.textContent).toContain("Required for judges.");
     expect(view.textContent).toContain("to get your judge role");
     expect(joinLink(view)).toBeDefined();
   });
@@ -112,9 +108,7 @@ describe("DiscordCard roles", () => {
   it("tells a volunteer joining is required", () => {
     answer({ roles: { ...NO_ROLES, volunteer: true }, foodGroup: undefined });
     const view = render();
-    expect(view.textContent).toContain(
-      "It's required for volunteers: shifts and desk changes are posted there.",
-    );
+    expect(view.textContent).toContain("Required for volunteers.");
   });
 
   it("finds the edition itself when the page names none", () => {
@@ -132,7 +126,7 @@ describe("DiscordCard roles", () => {
     });
     const view = render();
     expect(view.textContent).toContain("Linked as @ada");
-    expect(view.textContent).toContain("Update my roles");
+    expect(view.textContent).toContain("Update roles");
     expect(view.textContent).toContain("Unlink");
   });
 

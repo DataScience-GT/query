@@ -1,16 +1,20 @@
 import { describe, expect, it } from "vitest";
 
-import { defaultTab, editionChip, visibleTabs } from "../edition-view";
+import {
+  defaultTab,
+  editionChip,
+  isEventLive,
+  visibleTabs,
+} from "../edition-view";
 
 const NOW = new Date("2026-12-18T17:00:00Z");
 const ids = (tabs: { id: string }[]) => tabs.map((t) => t.id);
 
 describe("visibleTabs", () => {
-  it("keeps judging, points and results out of the strip until the event runs", () => {
+  it("keeps projects, judging, points and results out of the strip until the event runs", () => {
     expect(ids(visibleTabs({ eventLive: false, isRegistered: true }))).toEqual([
       "INFO",
       "SCHEDULE",
-      "PROJECTS",
       "TEAMS",
     ]);
   });
@@ -27,6 +31,15 @@ describe("visibleTabs", () => {
     ]);
   });
 
+  it("names the pass on the schedule tab only for someone who has one", () => {
+    const label = (hasPass: boolean) =>
+      visibleTabs({ eventLive: false, isRegistered: true, hasPass }).find(
+        (t) => t.id === "SCHEDULE",
+      )?.label;
+    expect(label(false)).toBe("Schedule");
+    expect(label(true)).toBe("Schedule & pass");
+  });
+
   it("hides Teams and Points from a visitor who never registered", () => {
     expect(ids(visibleTabs({ eventLive: true, isRegistered: false }))).toEqual([
       "INFO",
@@ -36,8 +49,30 @@ describe("visibleTabs", () => {
       "RESULTS",
     ]);
     expect(ids(visibleTabs({ eventLive: false, isRegistered: false }))).toEqual(
-      ["INFO", "SCHEDULE", "PROJECTS"],
+      ["INFO", "SCHEDULE"],
     );
+  });
+});
+
+describe("isEventLive", () => {
+  const edition = { status: "closed", startDate: "2027-02-26T14:00:00Z" };
+
+  it("goes by the start date while the status lags behind", () => {
+    expect(isEventLive(edition, NOW)).toBe(false);
+    expect(isEventLive(edition, new Date("2027-02-26T12:00:00Z"))).toBe(true);
+  });
+
+  it("goes by the status when the organizers moved it early", () => {
+    expect(isEventLive({ ...edition, status: "in_progress" }, NOW)).toBe(true);
+  });
+
+  it("is never live once cancelled", () => {
+    expect(
+      isEventLive(
+        { ...edition, status: "cancelled" },
+        new Date("2027-03-01T12:00:00Z"),
+      ),
+    ).toBe(false);
   });
 });
 

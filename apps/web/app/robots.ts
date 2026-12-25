@@ -26,7 +26,6 @@ export default function robots(): MetadataRoute.Robots {
         "/settings",
         "/scan",
         "/judge",
-        "/submit",
         "/lead",
         "/verify",
       ],

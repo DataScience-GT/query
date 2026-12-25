@@ -21,8 +21,16 @@ vi.mock("@/lib/use-login-redirect", () => ({ useLoginRedirect: () => {} }));
 vi.mock("@/lib/use-invalidate-membership", () => ({
   useInvalidateMembership: () => () => {},
 }));
+vi.mock("next/link", () => ({
+  default: ({
+    href,
+    children,
+  }: {
+    href: string;
+    children: React.ReactNode;
+  }) => <a href={href}>{children}</a>,
+}));
 vi.mock("../CheckInPanel", () => ({ CheckInPanel: () => null }));
-vi.mock("../YourClubPanel", () => ({ YourClubPanel: () => null }));
 vi.mock("../EventPanels", () => ({
   UpNextPanel: () => null,
   UpcomingPanel: () => null,
@@ -72,6 +80,6 @@ describe("ClubPage", () => {
     render();
 
     expect(status()).toBe(line);
-    expect(line?.textContent).toBe("Active");
+    expect(line?.textContent).toBe("MemberActive");
   });
 });

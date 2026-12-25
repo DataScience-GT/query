@@ -73,7 +73,7 @@ A person with roles in more than one live edition is synced for the newest.
 
 ## What hackers see
 
-- Accepted and not linked: the Discord card on the hackathon Overview, and "Join the Hacklytics Discord" as the dashboard's next step. During the event, showing the check-in pass comes first.
+- Accepted and not linked: the Discord card on the hackathon Overview, and "Join Discord" as the next step on Home. During the event, showing the check-in pass comes first.
 - The button goes to `/api/discord/connect`, then to the server invite.
 - Hackers who answered "Yes" to Ramadan fasting see a checkbox: "Add the Ramadan meals role. Others in the server can see your roles."
 - Linked: "Linked as @name", their flower, "Update my roles" and "Unlink".

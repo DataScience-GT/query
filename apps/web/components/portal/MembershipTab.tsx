@@ -17,12 +17,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { MemberService } from "@query/contract/gen/query/v1/member_pb";
 import { Alert } from "@query/ui/Alert";
 import {
-  body,
-  btnPrimary,
   fieldLabel,
   input,
   itemTitle,
-  sectionTitle,
+  pillPrimary,
   textLink,
 } from "@query/ui/classes";
 import { FormInput } from "@query/ui/FormInput";
@@ -177,19 +175,13 @@ export function MembershipTab() {
   }
 
   return (
-    <div className="space-y-10">
-      <div>
-        <h2 className={sectionTitle}>Membership</h2>
-        <p className={`${body} mt-2 max-w-xl`}>
-          Your school, links and membership history. Your term and renewal are
-          on the Club page.
-        </p>
-        <Link href="/club#membership" className={`${textLink} mt-3 min-h-11`}>
-          Manage membership
-        </Link>
-      </div>
+    <div className="space-y-8">
+      <h2 className="sr-only">Membership</h2>
+      <Link href="/club#membership" className={`${textLink} min-h-11`}>
+        Manage membership
+      </Link>
 
-      <div className="space-y-6 border-t border-[var(--border-subtle)] pt-6">
+      <div className="space-y-6">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <FormInput
             label="First name"
@@ -241,7 +233,7 @@ export function MembershipTab() {
           <SkillsInterestsInput
             items={skills}
             setItems={setSkills}
-            placeholder="Type a skill and press Enter"
+            placeholder="Add a skill"
             maxItems={20}
           />
         </div>
@@ -251,7 +243,7 @@ export function MembershipTab() {
           <SkillsInterestsInput
             items={interests}
             setItems={setInterests}
-            placeholder="Type an interest and press Enter"
+            placeholder="Add an interest"
             maxItems={20}
           />
         </div>
@@ -292,9 +284,9 @@ export function MembershipTab() {
             type="button"
             onClick={save}
             disabled={create.isPending || update.isPending}
-            className={`min-h-11 ${btnPrimary}`}
+            className={`w-full md:w-auto ${pillPrimary}`}
           >
-            {create.isPending || update.isPending ? "Saving…" : "Save profile"}
+            {create.isPending || update.isPending ? "Saving…" : "Save changes"}
           </button>
         </StickyActions>
       </div>

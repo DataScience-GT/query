@@ -155,7 +155,6 @@ function SubteamForm({
         onChange={(event) =>
           setDraft({ ...draft, summary: event.target.value })
         }
-        placeholder="One line a member reads before opening it"
       />
       <div>
         <label htmlFor="subteam-description" className={fieldLabel}>
@@ -176,9 +175,7 @@ function SubteamForm({
       <fieldset>
         <legend className={fieldLabel}>Application questions</legend>
         {draft.questions.length === 0 && (
-          <p className={fieldHint}>
-            No questions yet. Members can still apply with a note.
-          </p>
+          <p className={fieldHint}>No questions yet</p>
         )}
         <ol className="space-y-3">
           {draft.questions.map((question, index) => (
@@ -668,11 +665,7 @@ function SubteamReview({
       <PageHeader
         variant="admin"
         title={subteam.name}
-        dek={
-          archived
-            ? "Archived, so decisions are paused. Restore it from the list to review again."
-            : undefined
-        }
+        dek={archived ? "Archived. Restore it to review." : undefined}
         actions={
           <SubteamChip
             isOpen={subteam.isOpen}
@@ -699,9 +692,7 @@ function SubteamReview({
         ) : roster.isPending ? (
           <p className={`${body} mt-3`}>Loading…</p>
         ) : (
-          <EmptyState className="mt-3">
-            Nobody yet. Accepted applicants show up here.
-          </EmptyState>
+          <EmptyState className="mt-3">Nobody yet</EmptyState>
         )}
       </section>
 
@@ -778,7 +769,7 @@ function SubteamReview({
               </button>
             }
           >
-            Nothing matches that filter.
+            No matches
           </EmptyState>
         ) : (
           <EmptyState className="mt-6">Nobody has applied yet.</EmptyState>
@@ -828,7 +819,6 @@ export default function AdminSubteamsPage() {
       <PageHeader
         variant="admin"
         title="Subteams"
-        dek="The groups members apply to join. Write the questions, open it, then accept people onto the team."
         actions={
           creating ? undefined : (
             <button
@@ -863,9 +853,7 @@ export default function AdminSubteamsPage() {
             ))}
           </div>
         ) : (
-          <EmptyState title="No subteams yet" className="max-w-xl">
-            Create one and open it when its questions are ready.
-          </EmptyState>
+          <EmptyState title="No subteams yet" className="max-w-xl" />
         )}
       </section>
 

@@ -35,7 +35,7 @@ Methods are on `HackathonService` unless noted.
 5. **Confirm.** `ConfirmAttendance` stamps `attendance_confirmed_at` once, so organizers can free the seats of people who never answer. It does not gate [Discord](./discord.md).
 6. **Check in.** The first event scan or desk admit moves `approved` to `checked_in` ([Events and check-in](#hackathon-events-and-check-in)).
 7. **Team.** `TeamService` (`team.proto`) needs an `approved` or `checked_in` participant, so teams can form before the event. Teams close 34 hours after hacking starts. Leaving and disbanding stop at 24 hours.
-8. **Submit.** `TeamService.SubmitProject` needs `checked_in`. Submissions open 12 hours after hacking starts and close at 36. An existing project can be edited until 34. Solo entries are allowed.
+8. **Submit.** Hackers submit on Devpost, and organizers import it ([Judging setup](../judging/setup.md)). The portal has no submit page. `TeamService.SubmitProject` still works on the server and needs `checked_in`. Submissions open 12 hours after hacking starts and close at 36. An existing project can be edited until 34. Solo entries are allowed.
 
 Times count from `hacking_start_time`, else `start_date`.
 
@@ -211,6 +211,6 @@ Schema: the `hackathon*` tables in `apps/api/db/migrations/`.
 | Handlers | `apps/api/internal/rpc/` (`hackathon/`, `hackathonadmin/`, `hackathoncheckin/`, `hackathoncontent/`, `team/`, `volunteer/`) |
 | Domain code | `apps/api/internal/` (`checkin/`, `fanout/`, `reminders/`, `volunteer/`, `points/`) |
 | SQL | `apps/api/db/queries/` |
-| Portal pages | `apps/web/app/(portal)/` (`hackathons`, `hacklytics`, `submit`, `checkin`, `scan`, `admin/hackathons`) |
+| Portal pages | `apps/web/app/(portal)/` (`hackathons`, `hacklytics`, `checkin`, `scan`, `admin/hackathons`) |
 | Admin components | `apps/web/components/admin/hackathons/` |
 | Tests | Next to the Go code. Database tests need `TEST_DATABASE_URL` |

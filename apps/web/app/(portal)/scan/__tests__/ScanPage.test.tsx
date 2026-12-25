@@ -58,10 +58,9 @@ afterEach(() => {
 });
 
 describe("ScanPage", () => {
-  it("is the hackathon check-in desk, and says whom it is for", () => {
+  it("is the hackathon check-in desk", () => {
     const { el } = render();
     expect(el.querySelector("h1")?.textContent).toBe("Check-in desk");
-    expect(el.textContent).toContain("hackers, judges and volunteers");
     // The one live hackathon is already chosen, so it leads the page.
     expect(el.textContent).toContain("Hacklytics Local");
     // Hackathon check-in only: nothing points at the club.

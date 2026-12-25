@@ -95,11 +95,7 @@ export default function ScanPage() {
   return (
     <ScanAccess>
       <main className={page}>
-        <PageHeader
-          kicker={edition?.name}
-          title="Check-in desk"
-          dek="Hackathon check-in for hackers, judges and volunteers. Scan passes or look people up by name."
-        />
+        <PageHeader kicker={edition?.name} title="Check-in desk" />
 
         <div className="max-w-md">
           {/* The card shows itself only to volunteers. It can render an empty
@@ -170,14 +166,9 @@ export default function ScanPage() {
             ) : isLoading ? (
               <p className={meta}>Loading hackathons…</p>
             ) : (hackathons?.length ?? 0) === 0 ? (
-              <EmptyState title="No hackathons yet">
-                There is nothing to check people in to. Ask an organizer to
-                create the hackathon, then come back here.
-              </EmptyState>
+              <EmptyState title="No hackathons yet" />
             ) : (
-              <EmptyState title="Choose a hackathon">
-                Pick one in the list above to start checking people in.
-              </EmptyState>
+              <EmptyState title="Choose a hackathon" />
             )}
           </div>
         </div>

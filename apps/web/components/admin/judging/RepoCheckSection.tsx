@@ -97,11 +97,9 @@ export function RepoCheckSection({ hackathonId }: { hackathonId: string }) {
       <div>
         <h2 className={sectionTitle}>Repo check</h2>
         <p className={`mt-1 max-w-2xl ${meta}`}>
-          Looks at each project&apos;s GitHub repo and flags the ones pushed to
-          after the submission deadline. It goes by GitHub&apos;s own record of
-          the last push, on any branch. Commit dates are shown for context only:
-          they come from the hacker&apos;s computer and can be set to anything.
-          Nothing is disqualified until you confirm it.
+          Flags repos pushed after the deadline, using GitHub&apos;s push
+          record, not commit dates. Nothing is disqualified until you confirm
+          it.
         </p>
       </div>
 
@@ -123,11 +121,8 @@ export function RepoCheckSection({ hackathonId }: { hackathonId: string }) {
         <>
           {!data.hasToken && (
             <NoticeLine>
-              No GitHub token is configured (<code>GITHUB_TOKEN</code>), so
-              GitHub allows only 60 requests an hour. That is roughly one
-              request per repo; projects past it are left as &quot;could not
-              check&quot; and picked up on later runs. Ask whoever runs the
-              deployment to add a token before judging day.
+              No GitHub token (<code>GITHUB_TOKEN</code>): GitHub allows only 60
+              requests an hour. Add one before judging day.
             </NoticeLine>
           )}
           <section>
@@ -138,7 +133,7 @@ export function RepoCheckSection({ hackathonId }: { hackathonId: string }) {
                 hint={
                   data.judgingOpen
                     ? "Runs every 15 minutes while someone has this console open."
-                    : "Runs every 15 minutes once judging is open. Check now works any time."
+                    : "Runs every 15 minutes once judging is open."
                 }
                 checked={data.enabled}
                 disabled={readOnly || configure.isPending}
@@ -205,7 +200,7 @@ export function RepoCheckSection({ hackathonId }: { hackathonId: string }) {
             <h3 className={label}>Run</h3>
             <p className={`mt-2 ${body}`}>
               {data.running
-                ? "Checking repos now. Results appear here as they come in."
+                ? "Checking repos…"
                 : data.lastRunAt
                   ? `Last run ${eventMoment(toDate(data.lastRunAt))} Eastern.`
                   : "Not run yet."}{" "}
@@ -352,10 +347,7 @@ function FlagRow({
           onChange={(e) => setNote(e.target.value)}
           className={input}
         />
-        <p className={fieldHint}>
-          Kept with the decision for organizers. Hackers and the public results
-          never see it.
-        </p>
+        <p className={fieldHint}>Only organizers see this.</p>
       </div>
       <div className="mt-3 flex flex-wrap gap-3">
         {flag.decision !== "disqualified" && (

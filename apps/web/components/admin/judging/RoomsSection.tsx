@@ -132,10 +132,6 @@ export function RoomsSection({
       <div className="space-y-4">
         <div>
           <h2 className={sectionTitle}>Rooms</h2>
-          <p className={`mt-2 max-w-2xl ${body}`}>
-            A room or a numbered table judges one top-level challenge. Guest
-            judges scan its QR code and judge only its projects.
-          </p>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <button
@@ -262,7 +258,7 @@ export function RoomsSection({
               className={`border-t border-[var(--border-subtle)] pt-6 ${body}`}
             >
               {activeTables.length === 0
-                ? "No rooms or tables yet. Add a building, then a room for each sponsor challenge and tables in a hall for general judging."
+                ? "No rooms or tables yet"
                 : "No rooms yet."}
             </p>
           ) : (
@@ -289,9 +285,6 @@ export function RoomsSection({
           <h3 className={label}>
             {plural(activeTables.length, "active table")}
           </h3>
-          <p className={`mt-1 ${meta}`}>
-            Pick a table for its QR link and to edit it.
-          </p>
           <TableGroups
             hackathonId={hackathonId}
             tables={activeTables}
@@ -357,9 +350,8 @@ function WaitingGuests({ guests }: { guests: WaitingGuest[] }) {
         {plural(guests.length, "guest")} waiting to be let in
       </h3>
       <p className={`mt-1 ${meta}`}>
-        Anyone with a room&apos;s QR code can scan it, so a guest cannot judge
-        until you let them in. Let in only people you expect. A guest who was
-        signed in shows the account they used.
+        Anyone with a room&apos;s QR code can scan it. Let in only people you
+        expect.
       </p>
       {error && (
         <div className="mt-3">
@@ -459,8 +451,7 @@ function Buildings({
     <section className={sectionRule}>
       <h3 className={label}>Buildings</h3>
       <p className={`mt-1 ${meta}`}>
-        The schedule leaves extra time when a team walks between buildings. A
-        hall of judging tables is one building.
+        A hall of judging tables is one building.
       </p>
       {buildings.length > 0 && (
         <ul className="mt-3 border-t border-[var(--border-subtle)]">
@@ -715,8 +706,7 @@ function RoomForm({
           </select>
           {chosen?.mode === "remote" && (
             <p className={fieldHint}>
-              Remote challenges are judged without the team present; this{" "}
-              {draft.kind} will not be scheduled.
+              Remote challenge, so this {draft.kind} won&apos;t be scheduled.
             </p>
           )}
         </div>
@@ -874,8 +864,7 @@ function TablesForm({
           </select>
           {chosen?.mode === "remote" && (
             <p className={fieldHint}>
-              Remote challenges are judged without the team present; these
-              tables will not be scheduled.
+              Remote challenge, so these tables won&apos;t be scheduled.
             </p>
           )}
         </div>
@@ -900,9 +889,7 @@ function TablesForm({
             ))}
           </select>
           {buildings.length === 0 && (
-            <p className={fieldHint}>
-              Add the hall under Buildings, at the end of this page.
-            </p>
+            <p className={fieldHint}>Add the hall under Buildings below.</p>
           )}
         </div>
       </div>

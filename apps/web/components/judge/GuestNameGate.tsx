@@ -48,12 +48,9 @@ export function GuestNameGate({
         kicker={context.hackathon?.name}
         title="Guest judging"
         dek={
-          <>
-            {room
-              ? `You are judging ${room.challengeLabel} ${inOrAt(room.kind)} ${room.name}${room.buildingName ? ` in ${room.buildingName}` : ""}. `
-              : ""}
-            Enter your name so organizers can match your scores to you.
-          </>
+          room
+            ? `You are judging ${room.challengeLabel} ${inOrAt(room.kind)} ${room.name}${room.buildingName ? ` in ${room.buildingName}` : ""}.`
+            : undefined
         }
       />
 
@@ -98,8 +95,7 @@ export function GuestNameGate({
 
       <div className={`mt-10 max-w-md ${sectionRule}`}>
         <p className={deskMeta}>
-          Approved judge? After you sign in, scan the code again. It seats you
-          as a member instead of a guest.
+          Approved judge? Sign in, then scan the code again.
         </p>
         <Link
           href={`/login?callbackUrl=${encodeURIComponent(`/judge/${hackathonId}`)}`}

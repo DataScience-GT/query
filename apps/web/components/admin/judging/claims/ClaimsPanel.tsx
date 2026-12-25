@@ -209,7 +209,7 @@ export function ClaimsPanel({ hackathonId }: { hackathonId: string }) {
           {linksClosed
             ? "The event has ended, so claim links no longer work. Move the end date first if judging is still running."
             : summary.unsent === 0
-              ? "Every unclaimed member has had a claim email. Hackers whose portal email matches Devpost can also claim from their Judging tab without one."
+              ? "Every unclaimed member has had a claim email."
               : `${summary.unsent} unclaimed ${summary.unsent === 1 ? "member has" : "members have"} not been emailed. Each send goes to the next ${nextBatch}, at the address they used on Devpost.`}
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-4">
@@ -278,7 +278,7 @@ export function ClaimsPanel({ hackathonId }: { hackathonId: string }) {
           <p className={`mt-6 ${body}`}>
             {debouncedSearch
               ? `No project or team member matches “${debouncedSearch}”.`
-              : "No projects in judging yet. Import them from Devpost or promote portal submissions first."}
+              : "No projects in judging yet"}
           </p>
         ) : (
           <ul className="mt-6 border-t border-[var(--border-subtle)]">

@@ -15,7 +15,6 @@ import { decodeHackathonParam, isHacklyticsName } from "@/lib/hackathon-slug";
 import { errorText } from "@/lib/rpc/errors";
 import { toDate } from "@/lib/rpc/time";
 import { volunteerAnswers } from "@/lib/volunteer-answers";
-import { volunteerVenue } from "@/lib/volunteer-venue";
 import {
   createConnectQueryKey,
   useMutation,
@@ -64,8 +63,8 @@ function ownApplication(application: VolunteerServiceOwnApplication) {
 
 /**
  * Apply to volunteer at one edition, and follow the application afterwards.
- * Volunteers run the weekend; judging is a different application, and the
- * header says so up front.
+ * Volunteers run the weekend; judging is a different application, linked from
+ * the header.
  */
 export default function VolunteerPage() {
   const params = useParams<{ id: string }>();
@@ -128,11 +127,8 @@ export default function VolunteerPage() {
       <main className={page}>
         <PageHeader
           title="Volunteer"
-          kicker="Your application didn't load"
-          dek={
-            (mine.error ? errorText(mine.error) : "") ||
-            "Something went wrong reading it."
-          }
+          kicker="Couldn't load your application"
+          dek={mine.error ? errorText(mine.error) : undefined}
         />
         <button
           type="button"
@@ -151,7 +147,6 @@ export default function VolunteerPage() {
   const event = { ...hackathon, startDate: toDate(hackathon.startDate) };
   const bloom = isHacklyticsName(hackathon.name);
   const brand = bloom ? "Hacklytics" : hackathon.name;
-  const venue = volunteerVenue(hackathon);
   const eventHref = `/hackathons/${param}`;
   const contactEmail = bloom ? HACKLYTICS_CONTACT : CONTACT_EMAIL;
   const judgeHref = `/judge/register?hackathonId=${hackathon.id}`;
@@ -164,19 +159,12 @@ export default function VolunteerPage() {
         back={{ href: eventHref, label: hackathon.name }}
         kicker={brand}
         title="Volunteer"
-        dek={
-          <>
-            Help in person at {venue} (check-in, meals, rooms, help for hackers)
-            or as an online mentor answering hackers&apos; questions. You
-            don&apos;t judge projects.{" "}
-            {hackathon.judgeApplicationsClosed ? (
-              "Judge applications are closed. We already have the maximum number of judges."
-            ) : (
-              <Link href={judgeHref} className={textLink}>
-                Looking to judge instead?
-              </Link>
-            )}
-          </>
+        actions={
+          !hackathon.judgeApplicationsClosed && (
+            <Link href={judgeHref} className={`${btnSecondary} min-h-11`}>
+              Apply to judge
+            </Link>
+          )
         }
       />
 
@@ -203,7 +191,7 @@ export default function VolunteerPage() {
           accepting={accepting}
           canEdit={canEdit}
           eventHref={eventHref}
-          discordCard={<DiscordCard hackathonId={hackathon.id} />}
+          discordCard={<DiscordCard hackathonId={hackathon.id} hideRequired />}
           contactEmail={contactEmail}
           busy={withdraw.isPending}
           onEdit={() => {
@@ -218,7 +206,7 @@ export default function VolunteerPage() {
             setError("");
             const ok = await confirmDialog({
               title: "Withdraw your application?",
-              body: "Organizers will stop counting on you. If applications are still open, you can apply again.",
+              body: "You can apply again while applications are open.",
               confirmLabel: "Withdraw",
               tone: "danger",
             });
@@ -227,10 +215,9 @@ export default function VolunteerPage() {
         />
       ) : (
         <section className={`max-w-3xl ${sectionRule}`}>
-          <h2 className={itemTitle}>Applications are closed</h2>
+          <h2 className={itemTitle}>Applications closed</h2>
           <p className={`mt-2 max-w-xl ${body}`}>
-            Volunteer applications closed when the event started. Questions?
-            Email{" "}
+            Questions? Email{" "}
             <a href={`mailto:${contactEmail}`} className={textLink}>
               {contactEmail}
             </a>

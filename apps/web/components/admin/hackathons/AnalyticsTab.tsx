@@ -50,11 +50,7 @@ export function AnalyticsTab({ hackathonId }: { hackathonId: string }) {
       </div>
     );
   if (!analytics)
-    return (
-      <EmptyState className="py-20">
-        No numbers for this edition yet. They appear once people register.
-      </EmptyState>
-    );
+    return <EmptyState className="py-20">No numbers yet</EmptyState>;
 
   const breakdown = analytics.statusBreakdown;
   const judgingIdle =
@@ -108,8 +104,7 @@ export function AnalyticsTab({ hackathonId }: { hackathonId: string }) {
         ) : (
           <>
             <p className={`mt-2 ${meta}`}>
-              {PHASES[edition.phase] ?? edition.phase}. Updates every 15
-              seconds.
+              {PHASES[edition.phase] ?? edition.phase}
             </p>
             {judgingIdle && (
               <p className="mt-3 max-w-2xl text-[15px] text-[var(--text-primary)]">
@@ -137,9 +132,7 @@ export function AnalyticsTab({ hackathonId }: { hackathonId: string }) {
         <section>
           <h3 className={itemTitle}>Shirt sizes</h3>
           {Object.keys(analytics.shirtSizes).length === 0 ? (
-            <EmptyState className="mt-3">
-              No shirt sizes yet. They appear as people register.
-            </EmptyState>
+            <EmptyState className="mt-3">No shirt sizes yet</EmptyState>
           ) : (
             <ul className="mt-3">
               {Object.entries(analytics.shirtSizes)

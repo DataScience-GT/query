@@ -74,7 +74,7 @@ describe("hackathonNextStep before registering", () => {
         registrationStatus: undefined,
         hasTeam: false,
       })?.detail,
-    ).toBe("Applications are reviewed as they arrive.");
+    ).toBeUndefined();
 
     for (const hackathon of [
       { ...open, status: "closed" },
@@ -112,10 +112,12 @@ describe("registrationOpen", () => {
 });
 
 describe("hackathonNextStep for an application not yet admitted", () => {
-  it("waits on a decision while pending", () => {
-    const next = step({ registrationStatus: "pending", hasTeam: false });
-    expect(next?.step).toBe("review");
-    expect(next?.label).toBe("Waiting on a decision");
+  it("leaves a pending application to its status chip", () => {
+    expect(step({ registrationStatus: "pending", hasTeam: false })).toEqual({
+      step: "review",
+      href: `${BASE}?tab=INFO`,
+      passive: true,
+    });
   });
 
   it("shows waitlisted and rejected as a status, not an action", () => {
@@ -123,10 +125,18 @@ describe("hackathonNextStep for an application not yet admitted", () => {
       registrationStatus: "waitlisted",
       hasTeam: false,
     });
-    expect(waitlisted).toMatchObject({ step: "status", label: "Waitlisted" });
+    expect(waitlisted).toMatchObject({
+      step: "status",
+      detail: "Watch your email.",
+    });
+    expect(waitlisted?.label).toBeUndefined();
 
     const rejected = step({ registrationStatus: "rejected", hasTeam: false });
-    expect(rejected).toMatchObject({ step: "status", label: "Not accepted" });
+    expect(rejected).toEqual({
+      step: "status",
+      href: `${BASE}?tab=INFO`,
+      passive: true,
+    });
 
     // Neither points at a team, a submission or a pass.
     for (const next of [waitlisted, rejected]) {
@@ -158,9 +168,9 @@ describe("hackathonNextStep for an application not yet admitted", () => {
       });
     }
     // A rejection stays a rejection.
-    expect(step({ now: AFTER, registrationStatus: "rejected" })?.label).toBe(
-      "Not accepted",
-    );
+    expect(
+      step({ now: AFTER, registrationStatus: "rejected" })?.label,
+    ).toBeUndefined();
   });
 
   it("returns nothing for a status it does not know", () => {
@@ -169,25 +179,20 @@ describe("hackathonNextStep for an application not yet admitted", () => {
 });
 
 describe("hackathonNextStep for an admitted hacker", () => {
-  it("tells an accepted hacker their pass is ready before the event, saying when it starts", () => {
-    const early = step({ now: BEFORE, registrationStatus: "approved" });
-    expect(early).toMatchObject({
+  it("offers an accepted hacker their pass before the event", () => {
+    expect(step({ now: BEFORE, registrationStatus: "approved" })).toEqual({
       step: "pass",
-      label: "Show your check-in pass",
+      label: "Show pass",
       href: `${BASE}?tab=SCHEDULE`,
     });
-    expect(early?.detail).toBe(
-      "Your pass is ready. The event starts Fri, Feb 26. Show it at the door.",
-    );
   });
 
-  it("leads an accepted hacker on the event's days with 'Show your check-in pass'", () => {
+  it("leads an accepted hacker on the event's days with 'Show pass'", () => {
     for (const now of [DURING, LATE]) {
       const onTheDay = step({ now, registrationStatus: "approved" });
       expect(onTheDay).toMatchObject({
         step: "pass",
-        label: "Show your check-in pass",
-        detail: "Have it scanned at the door.",
+        label: "Show pass",
         href: `${BASE}?tab=SCHEDULE`,
       });
     }
@@ -227,7 +232,7 @@ describe("hackathonNextStep for an admitted hacker", () => {
       hasTeam: false,
       submissionWindow: WINDOW,
     });
-    expect(next?.step).toBe("submit");
+    expect(next?.step).toBe("pass");
   });
 
   it("still suggests a team when the submission window is not known yet", () => {
@@ -236,28 +241,17 @@ describe("hackathonNextStep for an admitted hacker", () => {
     );
   });
 
-  it("names the submission deadline in the venue's time", () => {
-    const next = step({ now: DURING, submissionWindow: WINDOW });
-    expect(next?.step).toBe("submit");
-    expect(plain(next?.label)).toBe("Submit by Sun, Feb 28, 10:00 AM EST");
-    expect(next?.detail).toBeUndefined();
-    expect(next?.href).toBe(`/submit?id=${HACKATHON.id}`);
-  });
-
-  it("says when submissions open if a team gets there first", () => {
-    const next = step({ now: BEFORE, submissionWindow: WINDOW });
-    expect(next?.step).toBe("submit");
-    expect(plain(next?.detail)).toBe(
-      "Submissions open Fri, Feb 26, 10:00 PM EST.",
-    );
-  });
-
-  it("falls back to a plain submit prompt without a window", () => {
-    const next = step({ submissionWindow: undefined });
-    expect(next).toMatchObject({
-      step: "submit",
-      label: "Submit your project",
-    });
+  it("never sends anyone to file a project: the pass is the step", () => {
+    for (const submissionWindow of [WINDOW, undefined]) {
+      for (const now of [BEFORE, DURING]) {
+        const next = step({ now, submissionWindow });
+        expect(next).toEqual({
+          step: "pass",
+          label: "Show pass",
+          href: `${BASE}?tab=SCHEDULE`,
+        });
+      }
+    }
   });
 
   it("reports closed submissions as a status when nothing was filed", () => {
@@ -286,7 +280,7 @@ describe("hackathonNextStep for an admitted hacker", () => {
     const next = step({ submitted: true, submissionWindow: WINDOW });
     expect(next).toMatchObject({
       step: "judging",
-      label: "Judging time not posted yet",
+      label: "Judging time not posted",
       href: `${BASE}?tab=JUDGING`,
     });
   });
@@ -357,7 +351,7 @@ describe("hackathonNextStep for an admitted hacker", () => {
     });
     expect(next).toMatchObject({
       step: "judging",
-      label: "Judging time not posted yet",
+      label: "Judging time not posted",
     });
   });
 
@@ -466,7 +460,7 @@ describe("hackathonNextStep once the event is over", () => {
 });
 
 describe("hackathonNextStep ordering", () => {
-  it("walks register, review, pass, team, submit, judging, results in order", () => {
+  it("walks register, review, pass, team, pass, judging, results in order", () => {
     const open = { ...HACKATHON, status: "open" };
     const slot = {
       startsAt: new Date("2027-02-28T15:10:00Z"),
@@ -496,7 +490,7 @@ describe("hackathonNextStep ordering", () => {
       "review",
       "pass",
       "team",
-      "submit",
+      "pass",
       "judging",
       "judging",
       "results",
@@ -512,17 +506,20 @@ describe("hackathonNextStep ordering", () => {
   });
 
   it("accepts dates that arrived as strings", () => {
-    const next = step({
+    const next = hackathonNextStep({
       now: BEFORE,
-      registrationStatus: "approved",
       hackathon: {
         ...HACKATHON,
+        status: "open",
         startDate: "2027-02-26T14:00:00.000Z",
         endDate: "2027-02-28T17:00:00.000Z",
+        registrationDeadline: "2027-02-22T04:59:00.000Z",
       },
+      registrationStatus: null,
+      hasTeam: false,
     });
-    expect(next?.detail).toBe(
-      "Your pass is ready. The event starts Fri, Feb 26. Show it at the door.",
+    expect(plain(next?.detail)).toBe(
+      "Applications close Sun, Feb 21, 11:59 PM EST.",
     );
   });
 });
@@ -630,7 +627,7 @@ describe("hackathonNextStep Discord step", () => {
     });
     expect(next).toMatchObject({
       step: "discord",
-      label: "Join the Hacklytics Discord",
+      label: "Join Discord",
       href: `/api/discord/connect?hackathon=${HACKATHON.id}&then=invite`,
     });
   });

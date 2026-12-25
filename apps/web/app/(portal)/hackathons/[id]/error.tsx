@@ -11,7 +11,7 @@ export default function Error(props: {
       {...props}
       title="This hackathon didn't load"
       backHref="/hackathons"
-      backLabel="Back to hackathons"
+      backLabel="All hackathons"
     />
   );
 }

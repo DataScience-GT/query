@@ -246,9 +246,7 @@ export function EntriesList({ hackathonId }: { hackathonId: string }) {
           </p>
         ) : data.entries.length === 0 ? (
           <p className={`border-t border-[var(--border-subtle)] pt-6 ${body}`}>
-            {filtered
-              ? "No project matches. Clear the search or pick another filter."
-              : "No projects yet. Import the Devpost export or promote portal submissions above."}
+            {filtered ? "No matching projects" : "No projects yet"}
           </p>
         ) : (
           <ul
@@ -642,7 +640,7 @@ function ChallengePicker({
     <div className="border-accent mt-4 border-l-2 pl-4">
       {groups.length === 0 ? (
         <p className={body}>
-          No challenges to choose from yet. Add them on{" "}
+          No challenges yet. Add them on{" "}
           <a href="#challenges" className={textLink}>
             Challenges
           </a>

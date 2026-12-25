@@ -90,7 +90,7 @@ func requireNoLiveSoloSubmission(ctx context.Context, q *dbq.Queries, hackathonI
 		return err
 	}
 	if found && solo.Status != "draft" {
-		return rpc.Conflict("You already have a solo project submitted. Withdraw it from Submit Project before joining a team.")
+		return rpc.Conflict("You already have a solo project submitted. Ask an organizer to withdraw it before you join a team.")
 	}
 	return nil
 }

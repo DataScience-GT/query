@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import {
-  body,
   btnPrimary,
   btnSecondary,
   itemTitle,
@@ -90,14 +89,9 @@ export function JudgesPanel({
           <h3 id="judges-title" className={itemTitle}>
             Judges
           </h3>
-          <p className={`mt-1 max-w-2xl ${body}`}>
-            Every presentation is graded once, by one judge. Table judges take
-            general judging; a sponsor&apos;s judges take only their own
-            challenge, at their own room or table.
-          </p>
           <p className={`mt-1 ${meta}`}>
             {judging.judges === 0
-              ? "No judge has joined a room or table yet. Judges appear here once they have."
+              ? "No judges have joined yet"
               : judging.unassigned === 0
                 ? `${plural(judging.assigned, "presentation")} with a judge. Every upcoming one has its judge.`
                 : `${plural(judging.assigned, "presentation")} with a judge, ${judging.unassigned} still waiting for one.`}
@@ -160,7 +154,7 @@ export function JudgesPanel({
         {assign.data && (
           <p className={meta} role="status">
             {assign.data.changed === 0
-              ? "Nothing changed: every upcoming presentation already has the judge it would get."
+              ? "Nothing changed."
               : `${plural(assign.data.changed, "presentation")} given a judge, worked out by ${assign.data.solver === "cp-sat" ? "CP-SAT" : "the in-app assigner"}.`}
           </p>
         )}
@@ -169,9 +163,8 @@ export function JudgesPanel({
       {warnings.length > 0 && (
         <div className="max-w-3xl space-y-3 border-l-2 border-[var(--warning)] pl-4">
           <p className="text-[15px] leading-relaxed text-[var(--text-primary)]">
-            {plural(warnings.length, "slot has", "slots have")} too few judges
-            for the presentations in it. Add judges, or move presentations to
-            another time.
+            {plural(warnings.length, "slot has", "slots have")} too few judges.
+            Add judges or move presentations.
           </p>
           <ul className={`space-y-1 ${meta}`}>
             {warnings.slice(0, SHOWN_AT_FIRST).map((w) => (

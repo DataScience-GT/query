@@ -60,11 +60,7 @@ export function Itinerary({
         </p>
       </div>
 
-      {!next && (
-        <p className={`mt-2 ${deskMeta}`}>
-          Nothing left to judge from what was assigned to you.
-        </p>
-      )}
+      {!next && <p className={`mt-2 ${deskMeta}`}>Nothing left to judge.</p>}
 
       <ul className="mt-4 space-y-3">
         {assignments.map((assignment) => {

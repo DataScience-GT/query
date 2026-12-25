@@ -396,7 +396,7 @@ export function ProjectQueue({
                   )}
                 </>
               ) : none.allSkipped ? (
-                "Everything your queue offers right now is skipped. Try again in a few minutes."
+                "All skipped. Try again in a few minutes."
               ) : (
                 `Nothing left to grade in ${none.label}.`
               )}
@@ -414,20 +414,14 @@ export function ProjectQueue({
               How grading works
             </summary>
             <div className={`mt-1 space-y-2 ${deskMeta}`}>
-              <p>
-                Each project is graded once per challenge, by one judge. Grade
-                next project takes the next open one in your queue.
-              </p>
+              <p>Each project is graded once per challenge, by one judge.</p>
               {data.roomFilter === "untimed" && (
                 <p>
                   {challenge.label} has no presentation times, so every project
-                  is listed, open ones first in your own queue order.
+                  is listed.
                 </p>
               )}
-              <p>
-                Skip moves on if a team is away from its table. Your answers
-                save as you go.
-              </p>
+              <p>Skip a team that is away. Answers save as you go.</p>
             </div>
           </details>
         </div>
@@ -690,8 +684,7 @@ function EmptyQueue({
   if (search) {
     return (
       <p className={body}>
-        No project in {challengeLabel} matches &ldquo;{search}&rdquo;. Check the
-        spelling, or clear the search.
+        No project in {challengeLabel} matches &ldquo;{search}&rdquo;.
       </p>
     );
   }
@@ -703,8 +696,8 @@ function EmptyQueue({
         </p>
         <p className={`mt-1 ${body}`}>
           {judgedCount} {judgedCount === 1 ? "evaluation" : "evaluations"}{" "}
-          submitted for {challengeLabel}. Organizers post what comes next as
-          announcements at the top of this page.
+          submitted for {challengeLabel}. Watch announcements for what&rsquo;s
+          next.
         </p>
         <button
           type="button"
@@ -733,10 +726,5 @@ function EmptyQueue({
       </div>
     );
   }
-  return (
-    <p className={body}>
-      No projects are entered in {challengeLabel} yet. Organizers add them
-      before judging starts; this list refreshes on its own.
-    </p>
-  );
+  return <p className={body}>No projects in {challengeLabel} yet</p>;
 }

@@ -25,7 +25,6 @@ describe("BackupNote", () => {
   it("names the backup solver, how sure it is, and what it did for the judges", () => {
     const html = renderToStaticMarkup(<BackupNote result={built({})} />);
     expect(html).toContain("Built with the backup solver");
-    expect(html).toContain("The built-in solver could not build a schedule");
     expect(html).toContain("It was the best found in the time limit.");
     expect(html).toContain("CP-SAT gave 3 of 4 presentations a judge, from 3 judges.");
   });

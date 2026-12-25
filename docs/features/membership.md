@@ -122,7 +122,7 @@ To put someone out, use "End membership" (`AdminRevoke`). A membership that is o
 | Route | What |
 | --- | --- |
 | `/login` | Sign-in. Hides the Discord button when that provider is not set up |
-| `/dashboard` | Home, with a hackathon panel and a club panel. A non-member gets "Join the club" or "Renew", linking to `/club#membership` |
+| `/dashboard` | Home. Someone in neither the club nor a hackathon gets the Join page. Someone with only a hackathon gets one "Join the club" line |
 | `/settings` | Tabs: profile (with resume), membership, appearance, account. `?tab=membership` opens the membership tab |
 | `/club` | Upcoming events, check-in (member pass and event QR scan), membership (`#membership`: status, free join, renewal in the last 30 days), your club, recent check-ins |
 | `/checkin` | With `?code=`, confirms a door QR. Without it, redirects to `/club#checkin` |

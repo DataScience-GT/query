@@ -4,13 +4,7 @@ import { useState } from "react";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import { Modal } from "@query/ui/Modal";
 import { Alert } from "@query/ui/Alert";
-import {
-  btnPrimary,
-  fieldLabel,
-  itemTitle,
-  meta,
-  textLink,
-} from "@query/ui/classes";
+import { btnPrimary, fieldLabel, itemTitle, textLink } from "@query/ui/classes";
 import { FormInput } from "@query/ui/FormInput";
 
 export interface BootcampWorkshopFormData {
@@ -69,9 +63,6 @@ export function BootcampWorkshopModal({
           <h3 className={itemTitle}>
             {mode === "edit" ? "Edit workshop" : "Add a workshop"}
           </h3>
-          <p className={`mt-1 ${meta}`}>
-            Details, session time and the week&rsquo;s files.
-          </p>
         </div>
         <button type="button" onClick={onClose} className={textLink}>
           Close
@@ -111,7 +102,7 @@ export function BootcampWorkshopModal({
             onChange={(event) =>
               setForm({ ...form, sessionDate: event.target.value })
             }
-            hint="Leave blank for TBA. Clearing a saved date keeps its event, QR code and attendance, but detaches it from this workshop."
+            hint="Blank means TBA. Clearing a saved date detaches its event; the QR code and attendance stay."
           />
           <FormInput
             label="Location (optional)"

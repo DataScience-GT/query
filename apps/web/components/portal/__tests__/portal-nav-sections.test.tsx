@@ -9,7 +9,7 @@ import {
 } from "@query/contract/gen/query/v1/user_pb";
 import type { UserServiceGetPortalContextResponse as PortalContext } from "@query/contract/gen/query/v1/user_pb";
 import { portalNavSections } from "@/lib/portal-nav";
-import { portalSidebarSections } from "../portal-sidebar-sections";
+import { portalShellSections } from "../portal-nav-sections";
 
 // The root vitest config compiles JSX to React.createElement, and components
 // written for Next's automatic runtime do not import React.
@@ -40,10 +40,10 @@ const viewers: [string, PortalContext | undefined][] = [
   ["bug tester", ctx({ isBugTester: true })],
 ];
 
-describe("portalSidebarSections", () => {
+describe("portalShellSections", () => {
   it("decides the sections from the registrations it is given", () => {
-    const ids = (registrations: Parameters<typeof portalSidebarSections>[1]) =>
-      portalSidebarSections(ctx(), registrations).map((s) => s.id);
+    const ids = (registrations: Parameters<typeof portalShellSections>[1]) =>
+      portalShellSections(ctx(), registrations).map((s) => s.id);
 
     expect(ids([])).toEqual(["home"]);
     expect(ids([{ registrationStatus: "pending" }])).toEqual([
@@ -55,20 +55,20 @@ describe("portalSidebarSections", () => {
   it.each(viewers)(
     "keeps the nav's links for a %s and draws an icon for each",
     (_viewer, portal) => {
-      const drawn = portalSidebarSections(portal, undefined);
+      const drawn = portalShellSections(portal, undefined);
 
       expect(
         drawn.map((section) =>
-          section.items.map(({ name, href }) => [name, href]),
+          section.items.map(({ name, href, tab }) => [name, href, tab]),
         ),
       ).toEqual(
         portalNavSections(portal).map((section) =>
-          section.items.map(({ name, href }) => [name, href]),
+          section.items.map(({ name, href, tab }) => [name, href, tab]),
         ),
       );
       for (const { icon } of drawn.flatMap((section) => section.items)) {
         expect(renderToStaticMarkup(icon as React.ReactElement)).toMatch(
-          /^<svg .*text-\[var\(--nav-icon\)\]/,
+          /^<svg /,
         );
       }
     },

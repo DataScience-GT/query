@@ -7,7 +7,7 @@
 | Executive board | The officers on the public site | none, hardcoded | `/team` |
 | Subteams | Standing groups that run the club (events, marketing, tech), joined by application | `SubteamService` | `/subteams`, `/admin/subteams` |
 | Club projects (initiatives) | Year-round projects with a leader, joined by application | `InitiativeService` | `/initiatives`, `/lead`, `/admin/initiatives`, public `/projects` |
-| Hackathon teams | 2 to 4 hackers building one project at a hackathon | `TeamService` | Hackathon page, `/submit` |
+| Hackathon teams | 2 to 4 hackers building one project at a hackathon | `TeamService` | Hackathon page |
 
 To change the board, edit `apps/web/app/team/page.tsx`: names, titles and photos are in the file.
 
@@ -96,7 +96,7 @@ The project leader gate passes an active leader or full staff, not bug testers. 
 
 ## Hackathon teams and submission
 
-`TeamService` (`apps/api/internal/rpc/team/`). Registration and editions are in [Hackathons](./hackathons.md), judging in [Judging](../judging/README.md).
+`TeamService` (`apps/api/internal/rpc/team/`). Registration and editions are in [Hackathons](./hackathons.md), judging in [Judging](../judging/README.md). Hackers submit on Devpost: no portal page calls `SubmitProject` or `WithdrawProject`.
 
 | Method | Gate | Rule |
 | --- | --- | --- |
@@ -133,7 +133,6 @@ Resubmitting edits the same project. A project already in judging keeps that sta
 | `/admin/subteams` | Staff manage subteams and applicants |
 | `/admin/initiatives` | Staff review proposals, appoint leaders, edit website cards |
 | `/admin/projects` | Staff view and withdraw hackathon submissions |
-| `/submit` | Hackers submit the hackathon project |
 
 ## Code and tests
 

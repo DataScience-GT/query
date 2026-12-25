@@ -97,9 +97,7 @@ export function ResultsTab({ hackathonId }: { hackathonId: string }) {
   if (isError) {
     return (
       <div className="flex flex-col items-start gap-4">
-        <p className={body}>
-          We could not load the results just now. Try again in a moment.
-        </p>
+        <p className={body}>Results didn&apos;t load.</p>
         <button
           type="button"
           onClick={() => refetch()}
@@ -113,14 +111,7 @@ export function ResultsTab({ hackathonId }: { hackathonId: string }) {
 
   if (!results || results.items.length === 0) {
     return (
-      <div>
-        <h3 className={itemTitle}>Results not published yet</h3>
-        <p className={`mt-1 ${body}`}>
-          They will appear here once judging is finished and the organizers
-          release them.
-          {inProgress && " This tab checks every 30 seconds."}
-        </p>
-      </div>
+      <h3 className={itemTitle}>No results yet</h3>
     );
   }
 

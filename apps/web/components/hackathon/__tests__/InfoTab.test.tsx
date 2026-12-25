@@ -246,7 +246,7 @@ describe("InfoTab registration form", () => {
 
     expect(host.textContent).toContain("Registration received");
     expect(host.textContent).not.toContain("Personal information");
-    // The server draws the sidebar, which gains the Hackathon section.
+    // The server draws the nav, which gains the Hackathon section.
     expect(mocks.refresh).toHaveBeenCalledTimes(1);
   });
 
@@ -414,9 +414,9 @@ describe("InfoTab when registration is closed", () => {
   it("tells a visitor when it closed and what is still open, not just that it did", async () => {
     await mount({ hackathon: closed });
 
-    expect(host.textContent).toContain("Registration is closed.");
     expect(host.textContent).toContain("Applications closed");
-    expect(link("Browse projects")?.getAttribute("href")).toBe("?tab=PROJECTS");
+    // The Projects tab is not there until the event starts.
+    expect(link("Browse projects")).toBeUndefined();
     expect(link("Apply to judge")?.getAttribute("href")).toBe(
       "/judge/register",
     );
@@ -430,9 +430,7 @@ describe("InfoTab when registration is closed", () => {
     await mount({ hackathon: { ...closed, judgeApplicationsClosed: true } });
 
     expect(link("Apply to judge")).toBeUndefined();
-    expect(host.textContent).toContain(
-      "Judge applications are closed. We already have the maximum number of judges.",
-    );
+    expect(host.textContent).toContain("Judge applications closed.");
   });
 
   it("does not repeat the closing date as a second fact", async () => {
@@ -443,8 +441,9 @@ describe("InfoTab when registration is closed", () => {
   it("points a finished event at its results instead of asking for volunteers", async () => {
     await mount({ hackathon: { ...closed, status: "completed" } });
 
-    expect(host.textContent).toContain("This hackathon has ended.");
-    expect(link("See the results")?.getAttribute("href")).toBe("?tab=RESULTS");
+    expect(host.textContent).toContain("Hackathon ended");
+    expect(link("See results")?.getAttribute("href")).toBe("?tab=RESULTS");
+    expect(link("Browse projects")?.getAttribute("href")).toBe("?tab=PROJECTS");
     expect(link("Volunteer")).toBeUndefined();
     expect(link("Apply to judge")).toBeUndefined();
   });
@@ -457,21 +456,19 @@ describe("InfoTab when registration is closed", () => {
         endDate: "2020-09-19T22:00:00Z",
       },
     });
-    expect(host.textContent).toContain("This hackathon has ended.");
-    expect(link("See the results")?.getAttribute("href")).toBe("?tab=RESULTS");
+    expect(host.textContent).toContain("Hackathon ended");
+    expect(link("See results")?.getAttribute("href")).toBe("?tab=RESULTS");
     expect(link("Volunteer")).toBeUndefined();
   });
 
   it("says a cancelled edition was cancelled, with no judge or volunteer links", async () => {
     await mount({ hackathon: { ...closed, status: "cancelled" } });
-    expect(host.textContent).toContain("This hackathon was cancelled.");
-    expect(host.textContent).not.toContain("Registration is closed.");
+    expect(host.textContent).toContain("Hackathon cancelled");
+    expect(host.textContent).not.toContain("Applications closed");
     expect(link("Apply to judge")).toBeUndefined();
     expect(link("Volunteer")).toBeUndefined();
     expect(link("Browse projects")).toBeUndefined();
-    expect(link("See other hackathons")?.getAttribute("href")).toBe(
-      "/hackathons",
-    );
+    expect(link("All hackathons")?.getAttribute("href")).toBe("/hackathons");
   });
 
   it("leaves the date out for someone already registered", async () => {
@@ -481,7 +478,7 @@ describe("InfoTab when registration is closed", () => {
       myReg: { registrationStatus: "approved" },
     });
     expect(host.textContent).not.toContain("Registration closed");
-    expect(host.textContent).not.toContain("Registration is closed.");
+    expect(host.textContent).not.toContain("Applications closed");
   });
 });
 
@@ -489,10 +486,21 @@ describe("InfoTab for a registered hacker", () => {
   const panelTitles = () =>
     [...host.querySelectorAll("h2")].map((h) => h.textContent);
 
-  it("leads with team, project, announcements and schedule once accepted", async () => {
+  it("leads with team, announcements and schedule once accepted", async () => {
     await mount({
       isRegistered: true,
       myReg: { registrationStatus: "approved" },
+    });
+    expect(panelTitles()).toEqual(["Team", "Announcements", "Schedule"]);
+  });
+
+  it("adds the filed project once they are checked in at the event", async () => {
+    mocks.queryData.mySubmission = {
+      value: { name: "Bloom", status: "submitted" },
+    };
+    await mount({
+      isRegistered: true,
+      myReg: { registrationStatus: "checked_in" },
     });
     expect(panelTitles()).toEqual([
       "Team",

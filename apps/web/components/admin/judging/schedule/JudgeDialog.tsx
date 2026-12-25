@@ -146,10 +146,7 @@ export function JudgeDialog({
                 its judge stays.
               </p>
             ) : choices.length === 0 ? (
-              <p className={`mt-2 ${meta}`}>
-                No judge can grade this yet. A guest grades only at their own
-                room or table, and a table judge appears once they have joined.
-              </p>
+              <p className={`mt-2 ${meta}`}>No judge can grade this yet.</p>
             ) : null}
           </div>
         )}

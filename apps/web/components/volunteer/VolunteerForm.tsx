@@ -273,23 +273,18 @@ export function VolunteerForm({
     else submit.mutate(input);
   }
 
-  const modeChoices: { id: VolunteerMode; label: string; about: string }[] = [
+  const modeChoices: { id: VolunteerMode; label: string; about?: string }[] = [
     {
       id: "in_person",
       label: `In person at ${venue}`,
-      about: `Run the weekend at ${venue}: check-in, meals, rooms and help for hackers.`,
+      about: "Check-in, meals, rooms and hacker help.",
     },
     {
       id: "online",
       label: "Online mentor",
-      about:
-        "Answer hackers' questions from wherever you are, for example in the Discord.",
+      about: "Answer hackers' questions online.",
     },
-    {
-      id: "both",
-      label: "Both",
-      about: `Take shifts at ${venue} and mentor online.`,
-    },
+    { id: "both", label: "Both" },
   ];
   const chosen = modeChoices.find((m) => m.id === mode);
   const affiliationLabel =
@@ -313,7 +308,7 @@ export function VolunteerForm({
                 setMode(modeChoices.find((m) => m.label === label)?.id ?? "")
               }
             />
-            {chosen && (
+            {chosen?.about && (
               <p className="mt-2 text-[13px] text-[var(--text-subtle)]">
                 {chosen.about}
               </p>
@@ -335,10 +330,6 @@ export function VolunteerForm({
 
       {current === "venue" && (
         <StepContainer title={`In person at ${venue}`}>
-          <p className="text-[15px] text-[var(--text-muted)]">
-            Pick every block you could cover. Organizers build shifts from
-            these.
-          </p>
           {volunteerBlockGroups(hackathon.startDate).map((group) => {
             const ids = group.blocks.map((b) => b.id);
             const field = byLabel(
@@ -362,14 +353,11 @@ export function VolunteerForm({
           })}
           <div className="pt-2">
             <FormMultiChipSelect
-              label="Roles you'd like"
+              label="Roles you'd like (optional)"
               options={roleField.options}
               selected={roleField.selected}
               onChange={roleField.onChange}
             />
-            <p className="mt-2 text-[13px] text-[var(--text-subtle)]">
-              Leave blank if you&apos;re happy to go where you&apos;re needed.
-            </p>
           </div>
           <FormTextarea
             label="Volunteering or event experience (optional)"
@@ -377,24 +365,18 @@ export function VolunteerForm({
             onChange={(e) => setExperience(e.target.value)}
             maxLength={1000}
             rows={3}
-            placeholder="A career fair, a club event, a past hackathon. A line is plenty."
           />
         </StepContainer>
       )}
 
       {current === "mentor" && (
         <StepContainer title="Online mentoring">
-          <div>
-            <FormMultiChipSelect
-              label="Topics you can help with"
-              options={topicField.options}
-              selected={topicField.selected}
-              onChange={topicField.onChange}
-            />
-            <p className="mt-2 text-[13px] text-[var(--text-subtle)]">
-              Pick every one you would be glad to answer questions about.
-            </p>
-          </div>
+          <FormMultiChipSelect
+            label="Topics you can help with"
+            options={topicField.options}
+            selected={topicField.selected}
+            onChange={topicField.onChange}
+          />
           {topics.includes("other") && (
             <FormInput
               label="Your other topic"
@@ -405,8 +387,7 @@ export function VolunteerForm({
             />
           )}
           <p className="text-[15px] text-[var(--text-muted)]">
-            When could you be online? All times are Eastern time. Pick every
-            window you could be reachable.
+            Times online (Eastern)
           </p>
           {volunteerOnlineBlockGroups(hackathon.startDate).map((group) => {
             const ids = group.blocks.map((b) => b.id);
@@ -436,7 +417,6 @@ export function VolunteerForm({
             onChange={(e) => setMentorExperience(e.target.value)}
             maxLength={500}
             rows={2}
-            placeholder="Your work, classes or past mentoring. A line or two is plenty."
           />
         </StepContainer>
       )}

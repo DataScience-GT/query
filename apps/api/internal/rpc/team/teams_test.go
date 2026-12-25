@@ -357,7 +357,7 @@ func TestALiveSoloSubmissionBlocksTeamFormation(t *testing.T) {
 	h := newHacking(t, 20*hour)
 	solo := h.register(t, h.edition, "solo", "checked_in")
 	h.exec(t, `INSERT INTO hackathon_project (hackathon_id, submitted_by_id, name, description, status) VALUES ($1, $2, 'Solo', 'a description', 'submitted')`, h.edition, solo)
-	const message = "You already have a solo project submitted. Withdraw it from Submit Project before joining a team."
+	const message = "You already have a solo project submitted. Ask an organizer to withdraw it before you join a team."
 	_, err := h.create(t, "solo", h.edition, "meow")
 	rpctest.Refused(t, "create", err, connect.CodeAlreadyExists, message)
 	rpctest.Refused(t, "join", h.join(t, "solo", h.edition, h.team), connect.CodeAlreadyExists, message)
