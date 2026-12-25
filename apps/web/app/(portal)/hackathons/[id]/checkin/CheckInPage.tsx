@@ -134,7 +134,7 @@ function EventCodeCheckIn() {
         <PageHeader
           title="Hackathon check-in"
           kicker={hackathon.data.name}
-          dek="Scan the QR code shown at the event with your phone's camera."
+          dek="Scan the QR code at the event."
         />
         <Link href={pointsHref} className={`min-h-11 ${textLink}`}>
           Your points
@@ -149,17 +149,17 @@ function EventCodeCheckIn() {
         <PageHeader
           title="Hackathon check-in"
           kicker={hackathon.data.name}
-          dek={`You're checked into ${checkedIn.eventName}. ${
+          dek={`Checked in: ${checkedIn.eventName}.${
             checkedIn.pointsAwarded > 0
-              ? `${pointsLabel(checkedIn.pointsAwarded)} added to your total.`
-              : "Your attendance is recorded. This event does not award points."
+              ? ` ${pointsLabel(checkedIn.pointsAwarded)} added.`
+              : ""
           }`}
         />
         <Link
           href={pointsHref}
           className={`min-h-11 w-full sm:w-auto ${btnPrimary}`}
         >
-          See your points
+          Your points
         </Link>
       </main>
     );
@@ -192,13 +192,13 @@ function EventCodeCheckIn() {
           kicker={hackathon.data.name}
           dek={
             notArrived
-              ? "Check in at the door first. Event QR codes work once your pass has been scanned at check-in."
+              ? "Check in at the door first."
               : serverText ||
                 (refusal === Code.AlreadyExists
-                  ? "You're already checked in to this event."
+                  ? "Already checked in."
                   : refusal === Code.ResourceExhausted
                     ? "Too many tries. Wait a minute, then scan the QR code again."
-                    : "That QR code was not accepted. Scan the QR code at the event again.")
+                    : "Not accepted. Scan the QR code at the event again.")
           }
         />
         {notArrived && (
@@ -206,7 +206,7 @@ function EventCodeCheckIn() {
             href={`/hackathons/${hackathon.data.id}?tab=SCHEDULE`}
             className={`min-h-11 w-full sm:w-auto ${btnPrimary}`}
           >
-            Show my pass
+            Show pass
           </Link>
         )}
         {!notArrived && (

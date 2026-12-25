@@ -150,7 +150,7 @@ export function HackerJudgingTab({ hackathonId }: { hackathonId: string }) {
       <div className="flex flex-col items-start gap-4">
         <p className={body}>
           {(claimQuery.error ? errorText(claimQuery.error) : "") ||
-            "Judging did not load. Check your connection and try again."}
+            "Judging didn't load."}
         </p>
         <button
           type="button"
@@ -168,17 +168,13 @@ export function HackerJudgingTab({ hackathonId }: { hackathonId: string }) {
       <div className="max-w-xl">
         <h3 className={itemTitle}>Check in to see your judging</h3>
         <p className={`mt-2 ${body}`}>
-          Judging is for hackers checked in at the event. Have your pass scanned
-          at check-in (it is on the{" "}
           <Link
             href={`${pathname}?tab=SCHEDULE`}
             scroll={false}
             className="font-semibold text-[var(--text-primary)] underline decoration-accent decoration-2 underline-offset-[5px]"
           >
-            Schedule &amp; pass tab
+            Show pass
           </Link>
-          ), and this tab then shows your project and where and when it
-          presents.
         </p>
       </div>
     );
@@ -189,7 +185,6 @@ export function HackerJudgingTab({ hackathonId }: { hackathonId: string }) {
   const whereAndWhen = itineraryEntryId !== null && (
     <section className={claim ? undefined : sectionRule}>
       <h3 className={sectionTitle}>Where and when</h3>
-      <p className={`mt-2 ${meta}`}>Each challenge grades your project once.</p>
       <div className="mt-5">
         {itinerary.isLoading ? (
           <p className={body}>Loading times and places…</p>
@@ -197,7 +192,7 @@ export function HackerJudgingTab({ hackathonId }: { hackathonId: string }) {
           <div className="flex flex-col items-start gap-4">
             <p className={body}>
               {(itinerary.error ? errorText(itinerary.error) : "") ||
-                "Times and places did not load. Try again in a moment."}
+                "Times didn't load."}
             </p>
             <button
               type="button"
@@ -346,8 +341,7 @@ function ClaimPrompt({
         <section className="max-w-xl">
           <h3 className={sectionTitle}>Your project</h3>
           <p className={`mt-3 ${body}`}>
-            {submitted.name} is submitted; it appears here once organizers move
-            submissions into judging.
+            {submitted.name}: submitted, not in judging yet.
           </p>
         </section>
       );
@@ -358,17 +352,13 @@ function ClaimPrompt({
         <h3 className={sectionTitle}>Claim your project</h3>
         <p className={`mt-3 ${body}`}>
           {claimsStarted
-            ? "Organizers emailed a claim link to the address each teammate used on Devpost. Open it while signed in to the portal."
-            : "Claim links have not gone out yet. Organizers email one to the address each teammate used on Devpost."}
+            ? "Open the claim link sent to your Devpost email."
+            : "Claim links go to your Devpost email. Not sent yet."}
         </p>
         <p className={`mt-3 ${body}`}>
-          A teammate who has already claimed can add you instead, using the
-          email you sign in here with.
+          A teammate who claimed can add your sign-in email.
         </p>
-        <p className={`mt-3 ${meta}`}>
-          Used another email on Devpost, or nothing arrived? Ask an organizer at
-          the help desk for your link.
-        </p>
+        <p className={`mt-3 ${meta}`}>No email? Ask the help desk.</p>
       </section>
     );
   }
@@ -378,11 +368,11 @@ function ClaimPrompt({
   return (
     <section className="max-w-xl">
       <h3 className={sectionTitle}>Claim your project</h3>
-      <p className={`mt-3 ${body}`}>
-        {single
-          ? "Your portal email is on this project's team list. Claim your place to see where and when it presents."
-          : `Your portal email is on ${offers.length} projects. Claim the one you built; each person is on one project per event.`}
-      </p>
+      {!single && (
+        <p className={`mt-3 ${body}`}>
+          Claim the one you built. One project per person.
+        </p>
+      )}
 
       {error && (
         <Alert rule className="mt-4">{error}</Alert>
@@ -395,8 +385,7 @@ function ClaimPrompt({
             <p className={`mt-1 ${meta}`}>Listed as {offer.name}</p>
             {offer.teamTooLarge ? (
               <p className="mt-4 border-l-2 border-[var(--warning)] pl-3 text-[15px] text-[var(--text-primary)]">
-                This team lists more than four people. Ask an organizer at the
-                help desk to fix the list.
+                More than four people listed. Ask the help desk.
               </p>
             ) : (
               <button
@@ -526,13 +515,12 @@ function ClaimedProject({
                 </button>
               </div>
               <p className={fieldHint}>
-                Use the email they sign in to the portal with. They must be
-                checked in, and a team has at most four people.
+                Their sign-in email. They must be checked in.
               </p>
             </form>
           ) : (
             <p className={`mt-4 ${meta}`}>
-              Your team has four people, the most judging allows.
+              Team is full.
             </p>
           )}
 
@@ -586,9 +574,6 @@ function ProjectLookup({
   return (
     <section className="max-w-xl">
       <h3 className={sectionTitle}>Find your project</h3>
-      <p className={`mt-3 ${body}`}>
-        Search by your project&apos;s title to see where and when it presents.
-      </p>
       <label htmlFor="judging-project-search" className={`mt-5 ${fieldLabel}`}>
         Project title
       </label>
@@ -625,10 +610,7 @@ function ProjectLookup({
               ))}
             </ul>
           ) : (
-            <p className={meta}>
-              No project matches &ldquo;{query}&rdquo;. Check the spelling, or
-              ask at the help desk.
-            </p>
+            <p className={meta}>No match. Ask the help desk.</p>
           )}
         </div>
       )}

@@ -90,9 +90,7 @@ describe("HackathonsPage browse", () => {
       items: [edition("a", { judgeApplicationsClosed: true })],
     };
     mount();
-    expect(host.textContent).toContain(
-      "Judge applications are closed. We already have the maximum number of judges.",
-    );
+    expect(host.textContent).toContain("Judge applications closed");
     expect(host.querySelector('a[href="/judge/register"]')).toBeNull();
   });
 

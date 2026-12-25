@@ -118,7 +118,7 @@ describe("HackerOverview panels", () => {
 describe("HackerOverview team", () => {
   it("invites someone with no team to find one", () => {
     mount();
-    expect(panel("Team")?.textContent).toContain("not on a team yet");
+    expect(panel("Team")?.textContent).toContain("No team");
     expect(link("Find a team")?.getAttribute("href")).toBe("?tab=TEAMS");
     expect(link("Manage team")).toBeUndefined();
   });
@@ -256,14 +256,12 @@ describe("HackerOverview schedule", () => {
   it("says so when nothing is posted, or nothing is left", () => {
     mocks.data.getEvents = { items: [] };
     mount();
-    expect(panel("Schedule")?.textContent).toContain("hasn't been posted yet");
+    expect(panel("Schedule")?.textContent).toContain("Not posted yet");
 
     act(() => root.unmount());
     host.remove();
     mocks.data.getEvents = { items: [event("over", -5, -4)] };
     mount();
-    expect(panel("Schedule")?.textContent).toContain(
-      "Nothing left on the schedule.",
-    );
+    expect(panel("Schedule")?.textContent).toContain("Nothing left");
   });
 });

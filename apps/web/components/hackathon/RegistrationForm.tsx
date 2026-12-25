@@ -930,7 +930,7 @@ function RegistrationFormBody({
               onChange={setSchool}
               options={schoolOptions}
               placeholder="Start typing to search schools…"
-              hint="Not listed? Type it in. Anything you enter is accepted."
+              hint="Not listed? Type it in."
             />
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <SearchableSelect
@@ -1023,7 +1023,6 @@ function RegistrationFormBody({
               value={whyAttend}
               onChange={(e) => setWhyAttend(e.target.value)}
               error={fieldErrors.whyAttend}
-              placeholder="Tell us what you want to get out of the weekend…"
               maxLength={2000}
               rows={4}
             />
@@ -1097,7 +1096,7 @@ function RegistrationFormBody({
             />
             <ResumeSection />
             <FormInput
-              label="Or paste a link to your resume (one of the two is required)"
+              label="Or a resume link (one is required)"
               type="url"
               value={resumeUrl}
               onChange={(e) => setResumeUrl(e.target.value)}
@@ -1151,7 +1150,7 @@ function RegistrationFormBody({
             )}
             {askRamadan && (
               <FormChipSelect
-                label={`${hackathonName} falls during Ramadan. Will you be fasting during the event? We'll plan suhoor and iftar meals around you.`}
+                label={`${hackathonName} falls during Ramadan. Will you be fasting? Used to plan suhoor and iftar.`}
                 required
                 options={YES_NO_PREFER}
                 value={ramadanFasting}

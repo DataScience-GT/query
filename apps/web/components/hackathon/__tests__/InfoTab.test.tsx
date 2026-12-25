@@ -414,7 +414,6 @@ describe("InfoTab when registration is closed", () => {
   it("tells a visitor when it closed and what is still open, not just that it did", async () => {
     await mount({ hackathon: closed });
 
-    expect(host.textContent).toContain("Registration is closed.");
     expect(host.textContent).toContain("Applications closed");
     // The Projects tab is not there until the event starts.
     expect(link("Browse projects")).toBeUndefined();
@@ -431,9 +430,7 @@ describe("InfoTab when registration is closed", () => {
     await mount({ hackathon: { ...closed, judgeApplicationsClosed: true } });
 
     expect(link("Apply to judge")).toBeUndefined();
-    expect(host.textContent).toContain(
-      "Judge applications are closed. We already have the maximum number of judges.",
-    );
+    expect(host.textContent).toContain("Judge applications closed.");
   });
 
   it("does not repeat the closing date as a second fact", async () => {
@@ -444,8 +441,8 @@ describe("InfoTab when registration is closed", () => {
   it("points a finished event at its results instead of asking for volunteers", async () => {
     await mount({ hackathon: { ...closed, status: "completed" } });
 
-    expect(host.textContent).toContain("This hackathon has ended.");
-    expect(link("See the results")?.getAttribute("href")).toBe("?tab=RESULTS");
+    expect(host.textContent).toContain("Hackathon ended");
+    expect(link("See results")?.getAttribute("href")).toBe("?tab=RESULTS");
     expect(link("Browse projects")?.getAttribute("href")).toBe("?tab=PROJECTS");
     expect(link("Volunteer")).toBeUndefined();
     expect(link("Apply to judge")).toBeUndefined();
@@ -459,21 +456,19 @@ describe("InfoTab when registration is closed", () => {
         endDate: "2020-09-19T22:00:00Z",
       },
     });
-    expect(host.textContent).toContain("This hackathon has ended.");
-    expect(link("See the results")?.getAttribute("href")).toBe("?tab=RESULTS");
+    expect(host.textContent).toContain("Hackathon ended");
+    expect(link("See results")?.getAttribute("href")).toBe("?tab=RESULTS");
     expect(link("Volunteer")).toBeUndefined();
   });
 
   it("says a cancelled edition was cancelled, with no judge or volunteer links", async () => {
     await mount({ hackathon: { ...closed, status: "cancelled" } });
-    expect(host.textContent).toContain("This hackathon was cancelled.");
-    expect(host.textContent).not.toContain("Registration is closed.");
+    expect(host.textContent).toContain("Hackathon cancelled");
+    expect(host.textContent).not.toContain("Applications closed");
     expect(link("Apply to judge")).toBeUndefined();
     expect(link("Volunteer")).toBeUndefined();
     expect(link("Browse projects")).toBeUndefined();
-    expect(link("See other hackathons")?.getAttribute("href")).toBe(
-      "/hackathons",
-    );
+    expect(link("All hackathons")?.getAttribute("href")).toBe("/hackathons");
   });
 
   it("leaves the date out for someone already registered", async () => {
@@ -483,7 +478,7 @@ describe("InfoTab when registration is closed", () => {
       myReg: { registrationStatus: "approved" },
     });
     expect(host.textContent).not.toContain("Registration closed");
-    expect(host.textContent).not.toContain("Registration is closed.");
+    expect(host.textContent).not.toContain("Applications closed");
   });
 });
 

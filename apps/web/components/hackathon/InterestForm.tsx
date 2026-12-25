@@ -8,7 +8,6 @@ import {
   body,
   btnPrimary,
   btnSecondary,
-  fieldHint,
   fieldLabel,
   input,
   sectionTitle,
@@ -34,18 +33,15 @@ export type KnownSession = { user?: { email?: string | null } } | null;
 
 function Field({
   label,
-  hint,
   children,
 }: {
   label: string;
-  hint?: string;
   children: React.ReactNode;
 }) {
   return (
     <label className="block">
       <span className={fieldLabel}>{label}</span>
       {children}
-      {hint ? <span className={`block ${fieldHint}`}>{hint}</span> : null}
     </label>
   );
 }
@@ -160,17 +156,12 @@ export function InterestForm({
   if (!session) {
     return (
       <div className="space-y-4">
-        <h2 className={sectionTitle}>Get told the moment it opens</h2>
-        <p className={`${body} max-w-2xl`}>
-          Sign in so we have a verified address to reach you at. Google, Discord,
-          or a code sent to any email — no account needed beforehand, and it
-          works wherever you are in the world.
-        </p>
+        <h2 className={sectionTitle}>Join the interest list</h2>
         <Link
           href={`/login?callbackUrl=${encodeURIComponent(callbackPath)}`}
           className={btnPrimary}
         >
-          Sign in to join the list
+          Sign in
         </Link>
       </div>
     );
@@ -184,8 +175,8 @@ export function InterestForm({
         </h2>
         <p className={`mt-2 max-w-2xl ${body}`}>
           {onList
-            ? `We'll email ${session.user?.email} the moment registration opens.`
-            : "Four optional questions. They only shape how we plan the event — none of them affect whether you get in."}
+            ? `We'll email ${session.user?.email} when registration opens.`
+            : "All optional."}
         </p>
       </div>
 
@@ -225,10 +216,7 @@ export function InterestForm({
             />
           </Field>
 
-          <Field
-            label="Country"
-            hint="Hacklytics is open worldwide — this helps us plan travel and timing."
-          >
+          <Field label="Country">
             <input
               className={input}
               value={country}
@@ -275,7 +263,7 @@ export function InterestForm({
                 ? "Saving…"
                 : onList
                   ? "Save changes"
-                  : "Notify me when it opens"}
+                  : "Notify me"}
             </button>
             {onList ? (
               <button
@@ -299,7 +287,7 @@ export function InterestForm({
             onClick={() => setEditing(true)}
             className={btnSecondary}
           >
-            Edit my answers
+            Edit answers
           </button>
           <button
             type="button"
@@ -307,7 +295,7 @@ export function InterestForm({
             disabled={busy}
             className="text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--danger)] transition-colors disabled:opacity-50"
           >
-            {leave.isPending ? "Leaving…" : "Take me off the list"}
+            {leave.isPending ? "Leaving…" : "Leave list"}
           </button>
         </div>
       )}

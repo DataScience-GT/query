@@ -45,10 +45,7 @@ export function ProjectsTab({ hackathonId }: { hackathonId: string }) {
 
   if (!projects || projects.items.length === 0) {
     return (
-      <EmptyState>
-        No projects have been submitted yet. Submitted projects will be listed
-        here.
-      </EmptyState>
+      <EmptyState>No projects yet</EmptyState>
     );
   }
 

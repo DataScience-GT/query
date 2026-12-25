@@ -38,13 +38,13 @@ type Roles = { hacker: boolean; judge: boolean; volunteer: boolean };
  */
 export function requiredLine(roles: Pick<Roles, "judge" | "volunteer">) {
   if (roles.judge && roles.volunteer) {
-    return "It's required for judges and volunteers: schedules, room changes and desk updates are posted there.";
+    return "Required for judges and volunteers.";
   }
   if (roles.judge) {
-    return "It's required for judges: schedules and room changes are posted there.";
+    return "Required for judges.";
   }
   if (roles.volunteer) {
-    return "It's required for volunteers: shifts and desk changes are posted there.";
+    return "Required for volunteers.";
   }
   return null;
 }
@@ -60,7 +60,7 @@ export function linkedRolesHint(roles: Roles) {
     names.length > 1
       ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
       : names[0];
-  return `In the server, open the server menu > Linked Roles and connect Hacklytics to get your ${list}.`;
+  return `In the server menu, open Linked Roles and connect Hacklytics to get your ${list}.`;
 }
 
 /**
@@ -74,12 +74,15 @@ export function DiscordCard({
   hackathonId,
   bloom = false,
   secondary = false,
+  hideRequired = false,
 }: {
   hackathonId?: string;
   /** A Hacklytics edition: its page header already shows the bloom, so this card does not repeat it. */
   bloom?: boolean;
   /** The page already has its one filled button, so the join button is not filled. */
   secondary?: boolean;
+  /** The page already says joining is required. */
+  hideRequired?: boolean;
 }) {
   const queryClient = useQueryClient();
   const query = useQuery(DiscordService.method.myDiscord, { hackathonId });
@@ -201,7 +204,7 @@ export function DiscordCard({
           {ramadanBox}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <a href={`${base}${ramadanParam}`} className={btnSecondary}>
-              Update my roles
+              Update roles
             </a>
             {unlinkButton}
           </div>
@@ -209,18 +212,16 @@ export function DiscordCard({
         </>
       ) : (
         <>
-          <p className={`${body} font-semibold`}>
-            {required
-              ? `Join the Hacklytics Discord. ${required}`
-              : "Join the DS@GT Discord"}
-          </p>
+          {required && !hideRequired && (
+            <p className={`${body} font-semibold`}>{required}</p>
+          )}
           {bloomLine}
           {ramadanBox}
           <a href={`${base}${ramadanParam}&then=invite`} className={joinButton}>
-            Join the Hacklytics Discord
+            Join Discord
           </a>
           <a href={`${base}${ramadanParam}`} className={`${meta} ${textLink}`}>
-            Already in the server? Update my roles
+            Already in? Update roles
           </a>
           <p className={meta}>{linkedRolesHint(roles)}</p>
         </>
@@ -230,8 +231,8 @@ export function DiscordCard({
 
       {unlinked && !data.linked && (
         <p className={meta}>
-          Unlinked here. To remove the connection from Discord, open Discord
-          Settings &gt; Connections.
+          Unlinked. To remove it from Discord too, open Settings &gt;
+          Connections.
         </p>
       )}
     </div>

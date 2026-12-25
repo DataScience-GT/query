@@ -324,7 +324,7 @@ export default function HackathonsPage() {
 
             <p className={`mt-10 ${body}`}>
               {judgesFull ? (
-                "Judge applications are closed. We already have the maximum number of judges."
+                "Judge applications closed"
               ) : (
                 <Link href="/judge/register" className={textLink}>
                   Apply to judge

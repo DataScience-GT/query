@@ -61,7 +61,7 @@ function TeamPanel({
           </Link>
         }
       >
-        <p className={body}>You&apos;re not on a team yet.</p>
+        <p className={body}>No team</p>
       </Panel>
     );
   }
@@ -194,9 +194,7 @@ function SchedulePanel({
         </div>
       ) : upcoming.length === 0 ? (
         <p className={body}>
-          {events.data?.items.length
-            ? "Nothing left on the schedule."
-            : "The schedule hasn't been posted yet."}
+          {events.data?.items.length ? "Nothing left" : "Not posted yet"}
         </p>
       ) : (
         <ul className="-my-3 divide-y divide-[var(--border-subtle)]">

@@ -292,7 +292,7 @@ export function TeamsTab({
     : !teamWindow.isOpen
       ? `Team creation closed ${fmt(teamWindow.closesAt)}.`
       : !teamWindow.canLeave
-        ? `Teams are locked. Leaving closed ${fmt(teamWindow.leaveLocksAt)}, 12 hours before the project deadline.`
+        ? `Teams locked ${fmt(teamWindow.leaveLocksAt)}.`
         : null;
 
   return (
@@ -300,8 +300,8 @@ export function TeamsTab({
       {!isAdmitted && (
         <p className={body}>
           {isRegistered
-            ? "You can form or join a team once you're accepted."
-            : "Register for this hackathon to form a team."}
+            ? "Teams open once you're accepted."
+            : "Register to join a team."}
         </p>
       )}
 
@@ -436,7 +436,7 @@ export function TeamsTab({
                 <span>
                   Closed to new members
                   <span className={`block ${meta}`}>
-                    Nobody can join, even with your invite link.
+                    The invite link stops working.
                   </span>
                 </span>
               </label>
@@ -514,10 +514,8 @@ export function TeamsTab({
       {isAdmitted && !myTeamId && (
         <section>
           {!canCreate ? (
-            <div className="flex flex-col gap-1">
-              <p className={body}>Team creation is closed.</p>
-              {windowNotice && <p className={meta}>{windowNotice}</p>}
-            </div>
+            // The notice above already says when it closed.
+            !windowNotice && <p className={body}>Team creation closed.</p>
           ) : !showCreate ? (
             <button
               type="button"
@@ -544,7 +542,6 @@ export function TeamsTab({
                 id="team-description"
                 value={teamDesc}
                 onChange={(e) => setTeamDesc(e.target.value)}
-                placeholder="What are you building, and who do you need?"
                 maxLength={1000}
                 rows={4}
               />
@@ -623,9 +620,7 @@ export function TeamsTab({
         </div>
 
         {otherTeams.length === 0 && !myTeam && (
-          <EmptyState>
-            No teams yet. Create one above, or wait for others to form.
-          </EmptyState>
+          <EmptyState>No teams yet</EmptyState>
         )}
 
         {otherTeams.length > 0 && (
@@ -753,7 +748,7 @@ export function TeamsTab({
                       {teamWindow &&
                         (teamWindow.canLeave
                           ? ` You can leave until ${fmt(teamWindow.leaveLocksAt)}.`
-                          : " Rosters are locked, so you will not be able to leave.")}
+                          : " You won't be able to leave.")}
                     </p>
                     <div className="flex flex-wrap gap-3">
                       <button

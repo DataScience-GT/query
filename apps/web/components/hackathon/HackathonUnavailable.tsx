@@ -17,12 +17,10 @@ export function HackathonUnavailable({ message }: HackathonUnavailableProps) {
   return (
     <div className={page}>
       <h1 className={pageTitle}>Hackathon not found</h1>
-      <p className={pageDek}>
-        {message ?? "The link may be wrong, or the event is no longer listed."}
-      </p>
+      {message && <p className={pageDek}>{message}</p>}
       <div className="mt-8">
         <Link href="/hackathons" className={textLink}>
-          Back to hackathons
+          All hackathons
         </Link>
       </div>
     </div>

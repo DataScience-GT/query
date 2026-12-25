@@ -82,7 +82,6 @@ describe("InterestForm session lookup", () => {
   it("paints the sign-in prompt at once for a visitor the server saw signed out", () => {
     const html = render(null);
     expect(html).not.toContain("Checking sign-in");
-    expect(html).toContain("Sign in to join the list");
     expect(html).toContain("/login?callbackUrl=%2Fhacklytics");
   });
 
@@ -112,7 +111,7 @@ describe("InterestForm session lookup", () => {
   it("follows the browser once its lookup has answered", () => {
     mocks.live = { data: null, status: "unauthenticated" };
     const html = render({ user: { email: "a@b.co" } });
-    expect(html).toContain("Sign in to join the list");
-    expect(html).not.toContain("Join the interest list");
+    expect(html).toContain("/login?callbackUrl=%2Fhacklytics");
+    expect(html).not.toContain("School or university");
   });
 });
