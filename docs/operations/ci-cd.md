@@ -49,7 +49,7 @@ The preview and all deploy jobs `need` `verify`, so nothing ships that failed li
 
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
-| `codeql.yml` | Push/PR `main`/`dev`, daily 02:00 UTC | CodeQL `security-extended,security-and-quality`; PRs also run dependency review (`fail-on-severity: high`) |
+| `codeql.yml` | Push/PR `main`/`dev`, Mondays 02:00 UTC | CodeQL `security-extended,security-and-quality`; PRs also run dependency review (`fail-on-severity: high`) |
 
 Third-party actions (`pnpm/action-setup`, `FirebaseExtended/action-hosting-deploy`, `google-github-actions/auth`, `google-github-actions/setup-gcloud`) are pinned to a full commit SHA with the version in a trailing comment, because a tag can be moved to different code after review. Dependabot's GitHub Actions updates bump the SHA and the comment together.
 
@@ -61,7 +61,7 @@ Mainweb production is **Firebase App Hosting**, not `ci.yml`. App Hosting builds
 
 | Workflow | Behavior |
 | --- | --- |
-| `dev-to-main-pr.yml` | Push to `dev` (or daily schedule) → open or update PR into `main` |
+| `dev-to-main-pr.yml` | Push to `dev` (or weekly schedule) → open or update PR into `main` |
 
 ## Uptime probe
 
