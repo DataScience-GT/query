@@ -1,85 +1,123 @@
 # Deployment
 
-Three surfaces: the main website (Firebase App Hosting), the Go backend it forwards to (Cloud Run) and the Hacklytics site (Firebase Hosting).
+| Surface | Platform | Deploys when |
+| --- | --- | --- |
+| Web app (`apps/web`) | Firebase App Hosting | `main` updates |
+| Go backend (`apps/api`) | Cloud Run | `deploy-backend` in [`ci.yml`](../../.github/workflows/ci.yml) |
+| Hacklytics site (`apps/hacklytics-2027`) | Firebase Hosting | `deploy-hacklytics` in `ci.yml` |
 
-## Main website — Firebase App Hosting
+GCP project: `dsgt-website`.
 
-Config: [`apphosting.yaml`](../../apphosting.yaml) at the repo root.
+## Web app (Firebase App Hosting)
 
-| | |
-| --- | --- |
-| App | `apps/web` (workspace `web`) |
-| Runtime | Node 24 |
-| Output | Next standalone (`apps/web/.next/standalone/apps/web/server.js`) |
-| Concurrency | 80 |
-| CPU / memory | 2 / 1024 MiB |
-| Instances | 0–10 |
-| GCP project | `dsgt-website` |
+Config: [`apphosting.yaml`](../../apphosting.yaml). Node 24, Next standalone output, concurrency 80, 2 CPU, 1024 MiB, 0 to 10 instances.
 
-Build command (abbreviated):
+The build runs `pnpm install --frozen-lockfile` and `turbo build --filter=web`, then copies the static files into the standalone tree. It runs `node apps/web/.next/standalone/apps/web/server.js`.
 
-1. `pnpm install --frozen-lockfile`
-2. `pnpm turbo run build --filter=web`
-3. Copy `.next/static` (and `public` if present) into the standalone tree
+- The web app has no `DATABASE_URL` and never touches the database. Schema changes are applied by `deploy-backend`.
+- `next build` cannot reach the Go service, so the prerendered pages that need it build empty and fill in at their first revalidation ([Public routes](../apps/web.md#public-routes)).
+- Without `BACKEND_URL`, every route that forwards to Go answers "Backend unavailable".
 
-The build does not touch the database schema. The goose migrations in `apps/api/db/migrations` own it, and the `deploy-backend` job applies them before each Go deploy ([Go backend — Cloud Run](#go-backend--cloud-run)). It needs no database: mainweb never connects to one, and `apphosting.yaml` gives it no `DATABASE_URL`. The public pages that prerender (the home page, `/events`, `/projects`, `/bootcamp`) call the Go service, which `next build` cannot reach (a build has no identity token for it), so they render their empty state at build and fill in at their first revalidation ([Public routes](../apps/web.md#public-routes)).
+Secrets come from Secret Manager. Grant the App Hosting backend access once per secret:
 
-Run: `node apps/web/.next/standalone/apps/web/server.js`
-
-Secrets are GCP Secret Manager. Grant the App Hosting backend access once per secret, e.g. `firebase apphosting:secrets:grantaccess AUTH_SECRET --backend query`.
-
-Env mapping (names only) is in `apphosting.yaml`: `AUTH_SECRET` (also copied to `NEXTAUTH_SECRET`), Google/Discord OAuth, SMTP, `TRUSTED_PROXY_HOPS=2`, `BACKEND_URL` (the Go service's address; without it the routes that forward to Go answer "Backend unavailable").
+```bash
+firebase apphosting:secrets:grantaccess AUTH_SECRET --backend query
+```
 
 ## Go backend — Cloud Run
 
-Code: `apps/api`. Config: the `deploy-backend` job in [`ci.yml`](../../.github/workflows/ci.yml).
-
 | | |
 | --- | --- |
-| Service | `query-backend`, Cloud Run, `us-east4`, project `dsgt-website` |
-| Address | `https://query-backend-672446353769.us-east4.run.app` (the deterministic URL: name, project number, region). mainweb reads it from `BACKEND_URL` in `apphosting.yaml` |
-| Access | Private (`--no-allow-unauthenticated`). Go trusts the identity headers mainweb sets (session, judge guest, client IP), so a public service would let anyone set them. Only the App Hosting runtime service account (`firebase-app-hosting-compute@`, the account mainweb runs as) holds `roles/run.invoker`; mainweb sends a Google identity token in `X-Serverless-Authorization`. Project-level `roles/owner` and `roles/editor` (and the default compute account) still carry `run.routes.invoke`, so Cloud Run admits them; Go refuses them with 403 because the token's `sub` (the account's unique ID) is not `BACKEND_ALLOWED_CALLER` (`docs/operations/security.md`, Caller check). Set that variable on the service before or with the first deploy that has this code: unset, Go refuses everything but `/healthz*` |
-| Runs as | `query-backend@dsgt-website.iam.gserviceaccount.com`, an account of its own (created and switched to on 2026-12-12 with `gcloud run services update --service-account`; live from revision `query-backend-00004`). It has `roles/secretmanager.secretAccessor` on the secrets listed under Environment below (`AUTH_SECRET`, `CRON_SECRET`, `DATABASE_URL`, `discord-client-secret`, `EMAIL_SERVER_PASSWORD`, `METRICS_TOKEN`) and `roles/storage.objectAdmin` on `gs://dsgt-resumes` and `gs://dsgt-bootcamp`, and nothing else. It is deliberately not an invoker of the service: the account Go runs as must not be able to mint a token that Go accepts, so a bug in Go cannot call itself as mainweb. `ci.yml` `RUNTIME_SA` names it, so every deploy keeps it |
+| Service | `query-backend`, `us-east4` |
+| Address | `https://query-backend-672446353769.us-east4.run.app`, set as `BACKEND_URL` in `apphosting.yaml` |
 | Size | 1 CPU, 512 MiB, concurrency 80, 0 to 10 instances, 300 s request timeout |
-| Image | `us-east4-docker.pkg.dev/dsgt-website/query/backend:<commit sha>`, built from `apps/api/Dockerfile`. It holds `/server` (the entrypoint) and `/queryctl` |
-| Database | Neon (`DATABASE_URL`). Only this service connects to it: mainweb holds no database credential |
+| Image | `us-east4-docker.pkg.dev/dsgt-website/query/backend:<commit sha>`, from `apps/api/Dockerfile` (`/server` and `/queryctl`) |
+| Database | Neon (`DATABASE_URL`). Only this service connects to it |
 
-### What deploys it, and when
+### Access
 
-A push to `main` runs `deploy-backend` once `verify` passes, if `apps/api` or `ci.yml` changed since the previous `main` run, or that run did not pass. Pull requests and `dev` never deploy it. To redeploy unchanged code, for example after adding a new version of a secret, open the newest CI/CD run on `main` and choose "Re-run all jobs". Re-running an older run puts its older backend live, and it stays until the next backend change or re-run of the newest run. The job, in order:
+- The service is private (`--no-allow-unauthenticated`). Go trusts the identity headers the web app sets, so a public service would let anyone set them.
+- Only the App Hosting runtime account (`firebase-app-hosting-compute@`) has `roles/run.invoker`.
+- Project owners, editors and the default compute account still pass Cloud Run's check. Go answers them 403 unless the token is from `BACKEND_ALLOWED_CALLER` ([Caller check](./security.md#caller-check)). Unset, Go refuses everything but `/healthz*`.
 
-1. Build and push the image, tagged with the commit sha.
-2. Run `queryctl migrate up` as the Cloud Run job `query-migrate`, from that image, with `DATABASE_URL` read from Secret Manager (so the connection string never reaches GitHub). If it fails, the job stops and the service is not touched.
-3. `gcloud run deploy query-backend` with the image.
+### Runtime account
 
-Migrations run before the service, so new code never starts on the old schema. The old revision keeps serving while a migration runs, so write each migration to be safe for the code that is still live: add a column, ship the code, drop the old one in a later release. Two pushes to `main` never deploy at once; the second waits.
+`query-backend@dsgt-website.iam.gserviceaccount.com` (`RUNTIME_SA` in `ci.yml`) has only:
 
-The schema now belongs to the goose migrations in `apps/api/db/migrations` (`queryctl migrate status` lists them), not to `drizzle-kit push`. A schema change is a new migration there.
+- `roles/secretmanager.secretAccessor` on `AUTH_SECRET`, `CRON_SECRET`, `DATABASE_URL`, `discord-client-secret`, `discord-bot-token`, `EMAIL_SERVER_PASSWORD` and `METRICS_TOKEN`
+- `roles/storage.objectAdmin` on `gs://dsgt-resumes` and `gs://dsgt-bootcamp`
 
-`00002_indexes.sql` is the first one after the baseline: it adds two indexes the Go queries need and drops three the baseline carried that they do not use, all `CONCURRENTLY`, so it takes no lock that blocks the app. It raises `lock_timeout` to 2 minutes for its own run (a concurrent build waits for older transactions, and the 3s default cancels it) and restores 3s at the end. A cancelled build leaves an invalid index that a rerun would skip: `SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid;`, `DROP INDEX CONCURRENTLY` it, then `queryctl migrate up` again. Goose is the only thing that creates or drops indexes.
+Do not make it an invoker of the service. Otherwise a bug in Go could call itself as the web app.
 
-`00003_payment_grant.sql` adds `payment_grant`, one of the [historical tables](../features/membership.md#historical-tables).
+### Deploys
 
-Google credentials come from Workload Identity Federation: GitHub's OIDC token for the run is traded for the deploy service account's short-lived credential, so no JSON key exists. The job reads two repository variables, `GCP_WORKLOAD_IDENTITY_PROVIDER` and `GCP_DEPLOY_SERVICE_ACCOUNT`. The provider accepts only the `main` branch of `DataScience-GT/query`, so a pull request or a feature branch cannot deploy.
+A push to `main` deploys after `verify` passes, if `apps/api` or `ci.yml` changed since the previous `main` run, or that run did not pass. PRs and `dev` never deploy.
+
+To redeploy unchanged code (for example after adding a secret version), open the newest CI/CD run on `main` and choose "Re-run all jobs". Re-running an older run puts its older backend live until the next backend change.
+
+The job builds and pushes the image, runs `queryctl migrate up` as the Cloud Run job `query-migrate`, then deploys the service. A failed migration leaves the service untouched. The old revision keeps serving during the migration, so every migration must be safe for the live code ([Schema changes](../contributing.md#schema-changes)). Two deploys never run at once.
+
+GitHub signs in with Workload Identity Federation; no JSON key exists. The job reads the repository variables `GCP_WORKLOAD_IDENTITY_PROVIDER` and `GCP_DEPLOY_SERVICE_ACCOUNT`. The provider accepts only `ci.yml` on `main` of `DataScience-GT/query`.
 
 ### Environment
 
-Names only. The `Deploy the service` step of `ci.yml` is where they are set, and it replaces the service's whole configuration each time. The service's list is its own: `apphosting.yaml` holds only what mainweb reads, so the database, the buckets, the flood limits and the metrics and cron secrets are set here and nowhere else. A name that both read (the auth, Discord and SMTP settings) takes the same value in both.
+The `Deploy the service` step of `ci.yml` sets the whole configuration on every deploy, so a value set by hand on the service is dropped. Secrets come from Secret Manager (`latest`).
 
 | Kind | Names |
 | --- | --- |
-| Secrets (Secret Manager, `latest`) | `DATABASE_URL`, `AUTH_SECRET` (also as `NEXTAUTH_SECRET`), `CRON_SECRET`, `METRICS_TOKEN`, `DISCORD_CLIENT_SECRET` (secret `discord-client-secret`), `EMAIL_SERVER_PASSWORD` |
-| Values | `AUTH_URL`, `NEXTAUTH_URL`, `BOOTCAMP_BUCKET`, `RESUME_BUCKET`, `DISCORD_CLIENT_ID`, `DISCORD_INVITE_URL`, `EMAIL_SERVER_HOST`, `EMAIL_SERVER_PORT`, `EMAIL_SERVER_USER`, `EMAIL_FROM`, `UPSTASH_REDIS_FROM`, `DDOS_BURST_THRESHOLD`, `DDOS_MAX_REQUESTS_PER_MINUTE`, `DDOS_SUSPICIOUS_THRESHOLD`, `DDOS_BLOCK_DURATION_MS` |
-| Optional, not set | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `GITHUB_TOKEN`, `JUDGING_CPSAT_URL` (and `JUDGING_CPSAT_PYTHON`, `JUDGING_CPSAT_SCRIPT`), `CACHE_PREFIX`. These are settings of the Go service only. Add each to this step when you want it: a value set on the service by hand is dropped by the next deploy. Turning Redis on needs both `UPSTASH_REDIS_REST_*` secrets to exist first, because a reference to a missing secret fails the deploy |
+| Secrets | `DATABASE_URL`, `AUTH_SECRET` (also as `NEXTAUTH_SECRET`), `CRON_SECRET`, `METRICS_TOKEN`, `DISCORD_CLIENT_SECRET` (secret `discord-client-secret`), `DISCORD_BOT_TOKEN` (secret `discord-bot-token`), `EMAIL_SERVER_PASSWORD` |
+| Values | `AUTH_URL`, `NEXTAUTH_URL`, `BACKEND_ALLOWED_CALLER`, `BOOTCAMP_BUCKET`, `RESUME_BUCKET`, `DISCORD_CLIENT_ID`, `DISCORD_INVITE_URL`, `DISCORD_GUILD_ID`, `DISCORD_ROLE_IDS`, `EMAIL_SERVER_HOST`, `EMAIL_SERVER_PORT`, `EMAIL_SERVER_USER`, `EMAIL_FROM`, `UPSTASH_REDIS_FROM`, `DDOS_BURST_THRESHOLD`, `DDOS_MAX_REQUESTS_PER_MINUTE`, `DDOS_SUSPICIOUS_THRESHOLD`, `DDOS_BLOCK_DURATION_MS` |
+| Optional, not set | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `GITHUB_TOKEN`, `JUDGING_CPSAT_URL` (and `JUDGING_CPSAT_PYTHON`, `JUDGING_CPSAT_SCRIPT`), `CACHE_PREFIX` |
 | Defaults | `EMAIL_MAX_CONNECTIONS`, `EMAIL_MAX_MESSAGES`, `DB_POOL_*`. Cloud Run sets `PORT` and `K_SERVICE` |
 
-mainweb's list lives in `apphosting.yaml` and the Go service's in `ci.yml`. When you change a name both read, change both.
+- Add an optional setting to the deploy step, not to the service.
+- Create a secret before referring to it: a reference to a missing secret fails the deploy.
+- `apphosting.yaml` holds the web app's list. A name both read (auth, Discord, SMTP) must match in both.
+- Payments were removed. If it is not done yet: deactivate the Stripe payment links and products, cancel open payment intents and disable the webhook endpoint. Delete the `STRIPE_*` secrets only once you no longer want to roll back to a revision that uses them.
 
-Before the first deploy without payments, deactivate the Stripe payment links and products. After it, cancel open payment intents and disable the webhook endpoint. Delete the `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` and `STRIPE_WEBHOOK_SECRET` secrets, and any access granted on them, only once a rollback is no longer wanted: the previous Cloud Run revision still references them.
+### Roll back
+
+```bash
+gcloud run services update-traffic query-backend --project dsgt-website --region us-east4 --to-revisions <revision>=100
+```
+
+This does not undo a migration.
+
+### Check the service
+
+Use `/healthz/db`. Cloud Run's front end reserves `/healthz` and answers it with its own 404, so the request never reaches Go. `/healthz/db` reads the database and caches its answer for 15 seconds. Your account needs `run.routes.invoke`.
+
+```bash
+URL=https://query-backend-672446353769.us-east4.run.app
+curl -s -H "Authorization: Bearer $(gcloud auth print-identity-token)" "$URL/healthz/db"   # ok
+curl -s -o /dev/null -w '%{http_code}\n' "$URL/healthz/db"                                  # 403
+```
+
+### A failed index build
+
+A cancelled `CREATE INDEX CONCURRENTLY` leaves an invalid index that a rerun skips. Find it, drop it, then run `queryctl migrate up` again:
+
+```sql
+SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid;
+DROP INDEX CONCURRENTLY <name>;
+```
+
+### A database goose has not recorded
+
+`queryctl migrate up` refuses a database whose schema goose did not build, such as a restore of an old `drizzle-kit push` database. `queryctl migrate adopt` compares its columns, constraints, indexes and enums with `00001_baseline.sql`. It records the baseline only if they match, and otherwise prints the differences. It builds a scratch database on the same server, so the role must be able to create one. Try it on a Neon branch first:
+
+```bash
+neonctl branches create --project-id <project> --name adopt-test
+cd apps/api
+export DATABASE_URL=$(neonctl connection-string adopt-test --project-id <project>)
+go run ./cmd/queryctl migrate adopt
+go run ./cmd/queryctl migrate up
+neonctl branches delete adopt-test --project-id <project>
+```
 
 ### One-time owner setup
 
-The Artifact Registry repository `query`, the `query-backend` runtime account and the `roles/run.invoker` grant already exist (they came with the first deploy and the 2026-12-12 account switch, below). The deploy account, the workload identity pool and the two repository variables have to exist before the first `deploy-backend` run: without them its first step fails. The commands, from any shell with `gcloud` and `gh` logged in as an owner:
+These already exist. Use the commands to rebuild them, from a shell with `gcloud` and `gh` logged in as an owner.
 
 ```bash
 PROJECT=dsgt-website
@@ -90,23 +128,19 @@ RUNTIME_SA=query-backend@dsgt-website.iam.gserviceaccount.com
 APPHOSTING_SA=firebase-app-hosting-compute@dsgt-website.iam.gserviceaccount.com
 DEPLOY_SA=query-deploy@dsgt-website.iam.gserviceaccount.com
 
-# 1. APIs. If gcloud says the Service Usage API is disabled (it is on this
-#    project, see ci.yml), answer yes when it offers to enable it.
+# 1. APIs. If gcloud says the Service Usage API is disabled, accept its offer to enable it.
 gcloud services enable run.googleapis.com artifactregistry.googleapis.com \
   iamcredentials.googleapis.com sts.googleapis.com --project $PROJECT
 
-# 2. The Docker repository the images go to. Already applied.
+# 2. Image repository.
 gcloud artifacts repositories create query --project $PROJECT \
   --location $REGION --repository-format docker --description "query images"
 
-# 3. The account the service runs as. Its own, not the App Hosting one: it
-#    gets the secrets and buckets it reads and nothing else, and it is
-#    deliberately NOT an invoker of the service, so a bug in Go cannot
-#    mint a token Go accepts. Already applied.
+# 3. Runtime account: only its secrets and buckets, never an invoker of the service.
 gcloud iam service-accounts create query-backend --project $PROJECT \
   --display-name "query-backend runtime"
 for secret in AUTH_SECRET CRON_SECRET DATABASE_URL discord-client-secret \
-    EMAIL_SERVER_PASSWORD METRICS_TOKEN; do
+    discord-bot-token EMAIL_SERVER_PASSWORD METRICS_TOKEN; do
   gcloud secrets add-iam-policy-binding $secret --project $PROJECT \
     --member serviceAccount:$RUNTIME_SA --role roles/secretmanager.secretAccessor
 done
@@ -115,9 +149,7 @@ for bucket in dsgt-resumes dsgt-bootcamp; do
     --member serviceAccount:$RUNTIME_SA --role roles/storage.objectAdmin
 done
 
-# 4. The account CI deploys as: run services and jobs, push images to this
-#    repository only, and run them as the runtime account (the binding at
-#    the end of this step is what lets it).
+# 4. Deploy account: run services and jobs, push to this repository, act as the runtime account.
 gcloud iam service-accounts create query-deploy --project $PROJECT \
   --display-name "query CI deploy"
 gcloud projects add-iam-policy-binding $PROJECT \
@@ -128,11 +160,8 @@ gcloud artifacts repositories add-iam-policy-binding query --project $PROJECT \
 gcloud iam service-accounts add-iam-policy-binding $RUNTIME_SA --project $PROJECT \
   --member serviceAccount:$DEPLOY_SA --role roles/iam.serviceAccountUser
 
-# 5. Workload Identity Federation: a pool, a GitHub OIDC provider that accepts
-#    only ci.yml running on the main branch of this repository, and the right
-#    for that identity to act as the deploy account. The repository is matched
-#    by its numeric ID (1078405045), not its name, so a deleted and re-created
-#    repository of the same name gets nothing. Applied 2026-12-13.
+# 5. Workload Identity Federation. Only ci.yml on main of this repository may use it.
+#    The repository is matched by numeric ID, so a re-created repository gets nothing.
 gcloud iam workload-identity-pools create github --project $PROJECT \
   --location global --display-name "GitHub Actions"
 gcloud iam workload-identity-pools providers create-oidc query-repo \
@@ -145,99 +174,25 @@ gcloud iam service-accounts add-iam-policy-binding $DEPLOY_SA --project $PROJECT
   --role roles/iam.workloadIdentityUser \
   --member "principalSet://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github/attribute.repository_id/1078405045"
 
-# 6. The two repository variables the job reads (variables, not secrets).
+# 6. Repository variables (not secrets).
 gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER --repo $REPO \
   --body "projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github/providers/query-repo"
 gh variable set GCP_DEPLOY_SERVICE_ACCOUNT --repo $REPO --body "$DEPLOY_SA"
 
-# 7. Let mainweb call the service, and nobody else: the App Hosting
-#    account, not $RUNTIME_SA. Run once the service exists. Already applied.
+# 7. Let the web app call the service. Run once the service exists.
 gcloud run services add-iam-policy-binding query-backend \
   --project $PROJECT --region $REGION \
   --member serviceAccount:$APPHOSTING_SA --role roles/run.invoker
 ```
 
-### First deploy
+## Hacklytics site (Firebase Hosting)
 
-The service was first deployed by hand, before any pipeline run, so it was live and checked before mainweb pointed at it. The image was built from commit `151abc1e` and pushed as `us-east4-docker.pkg.dev/dsgt-website/query/backend:151abc1e`. `gcloud run deploy query-backend` created revision `query-backend-00001` with the size above, `--no-allow-unauthenticated`, the App Hosting runtime service account and the environment above. That account was then granted `roles/run.invoker` (step 7), and it is still the only invoker. On 2026-12-12 the service was moved to its own account with `gcloud run services update query-backend --service-account query-backend@dsgt-website.iam.gserviceaccount.com` (step 3 made it), which became revision `query-backend-00004`.
+Config: [`firebase.json`](../../firebase.json), [`.firebaserc`](../../.firebaserc). Target `hacklytics`, public directory `apps/hacklytics-2027/out`.
 
-Checked with the owner's identity token, which needs `roles/run.invoker` too unless the owner is a project Owner:
-
-```bash
-URL=https://query-backend-672446353769.us-east4.run.app
-TOKEN=$(gcloud auth print-identity-token)
-curl -s -H "Authorization: Bearer $TOKEN" "$URL/healthz/db"          # ok
-curl -s -o /dev/null -w '%{http_code}\n' "$URL/healthz/db"           # 403
-```
-
-Check `/healthz/db`, not `/healthz`: Cloud Run's front end reserves `/healthz` and answers it with its own 404 page, so the request never reaches Go. `/healthz/db` reads the database, and the answer is cached for 15 seconds. The `docker` job in CI still checks `/healthz`, which is right there: on localhost nothing sits in front of the container.
-
-### Adopt the production database
-
-Production's schema was built by `drizzle-kit push`, so goose has not recorded it. `queryctl migrate up` refuses such a database, which would stop the first `deploy-backend` run at its migration step. `queryctl migrate adopt` fixes that once: it builds a scratch database from the baseline (`00001_baseline.sql`) on the same server, compares columns, constraints, indexes and enums with the real one, and only when they are equal records the baseline in `public.goose_db_version`. On any difference it prints the lines (`-` only in the baseline, `+` only in the database) and records nothing. It needs a role that can create a database, as Neon's default owner role can. Run it before the first `deploy-backend` run, and test it on a Neon branch of production first:
-
-```bash
-# A copy of production's data and schema, from the Neon console or CLI.
-neonctl branches create --project-id <project> --name adopt-test
-cd apps/api
-export DATABASE_URL=$(neonctl connection-string adopt-test --project-id <project>)
-go run ./cmd/queryctl migrate adopt
-go run ./cmd/queryctl migrate status
-go run ./cmd/queryctl migrate up       # applies the migrations after the baseline
-neonctl branches delete adopt-test --project-id <project>
-
-# Then production, from apps/api at a commit with the corrected baseline (below).
-# The URL goes from Secret Manager straight into the environment, never printed.
-DATABASE_URL=$(gcloud secrets versions access latest --secret DATABASE_URL --project dsgt-website) \
-  go run ./cmd/queryctl migrate adopt
-```
-
-Tested on 2026-12-13 against a schema-only dump of production restored on a local Postgres 18 (`pg_dump --schema-only --schema=public`, with Neon's internal `pg_attver` column options stripped). The first run refused on names only: production's constraints carry the `_fk`, `_unique` and `_pk` names of the older `drizzle-kit push` that built it, where the baseline had export's `_fkey`, `_key` and `_pkey`. Every definition matched. The baseline now uses production's names, and adopt, status and up then passed. An image built before that fix, such as `backend:151abc1e`, refuses production.
-
-App Hosting builds of `main` do not touch the schema. They have no `DATABASE_URL` and do not run `drizzle-kit`. Run adopt once, before the first `deploy-backend` that expects goose to own the database. After `goose_db_version` records the baseline, a later push applies whatever is pending (`00002_indexes.sql`, `00003_payment_grant.sql`) and leaves the service alone if that migration fails.
-
-### Release order
-
-The Go backend is on `main` (it landed through `dev`). What is left is operational, not a merge:
-
-1. The one-time setup so `deploy-backend` can authenticate, plus the invoker grant, if those are not already in place.
-2. `queryctl migrate adopt` on production if `goose_db_version` does not yet record the baseline. Until then `migrate up` refuses the database and the job stops before it touches the service.
-3. A push to `main` then runs `deploy-backend` (migrate, then redeploy Go) and the App Hosting build of mainweb, which has `BACKEND_URL`.
-
-mainweb with `BACKEND_URL` set forwards cron, judge activation and interest, Discord, bootcamp materials and `/api/rpc` to Go. Before Go is reachable and its schema adopted, those answer "Backend unavailable".
-
-To roll Go back, send its traffic to the previous revision: `gcloud run services update-traffic query-backend --project dsgt-website --region us-east4 --to-revisions <revision>=100`. That does not undo a migration. A revision before `query-backend-00004` ran as the App Hosting account, so it keeps working only while that account still has the secret and bucket access it had then.
-
-## Hacklytics — Firebase Hosting
-
-Config: [`firebase.json`](../../firebase.json), [`.firebaserc`](../../.firebaserc).
-
-| Hosting site / target | Public directory |
-| --- | --- |
-| target `hacklytics` | `apps/hacklytics-2027/out` |
-
-Live deploys of Hacklytics: push to `main` runs `pnpm turbo run build --filter=hacklytics2027` then `FirebaseExtended/action-hosting-deploy` with `channelId: live` and `target: hacklytics`. Pull requests get preview channels `pr-<number>`.
-
-Service account secret: `FIREBASE_SERVICE_ACCOUNT_DSGT_WEBSITE`.
-
-## Local GCP access
-
-See [GCP setup](./gcp-setup.md):
-
-```bash
-gcloud auth login
-gcloud auth application-default login
-firebase login
-gcloud config set project dsgt-website
-firebase use dsgt-website
-```
-
-`./scripts/sync-secrets.sh` is referenced there for pulling Secret Manager values into `.env.local`. If that script is not in the tree, copy secrets from Secret Manager manually or recreate the script.
-
-## Docker
-
-`.dockerignore` excludes git, `node_modules`, env files, markdown (except README), and Firebase metadata from an image build context. There is no root `Dockerfile` in the current tree; App Hosting builds from `apphosting.yaml`. The Go backend has its own, `apps/api/Dockerfile`, built with `apps/api` as the context (see [Go backend — Cloud Run](#go-backend--cloud-run)).
+- A push to `main` that changed Hacklytics files deploys the CI build to the live channel.
+- PRs from this repository get preview channels `pr-<number>`.
+- Both use the `FIREBASE_SERVICE_ACCOUNT_DSGT_WEBSITE` GitHub secret.
 
 ## First production admin
 
-Sign in once, then insert an `admin` row with `role = 'super_admin'` and `is_active = true` for that `user_id`. Further staff are appointed from `/admin/staff`.
+Sign in once, then insert an `admin` row with `role = 'super_admin'` and `is_active = true` for your `user_id`. Appoint further staff at `/admin/staff`.
