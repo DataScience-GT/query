@@ -227,6 +227,28 @@ html body:has(.portal-shell.portal-bloom) {
   background: #b03a5f;
   color: #ffffff;
 }
+/* Raised cards and round buttons, as on Home. */
+.portal-bloom .portal-object {
+  border-color: transparent;
+  border-radius: 1.5rem;
+}
+.portal-bloom .portal-panel-head {
+  border-bottom: 0;
+}
+.portal-bloom .portal-panel-head + div {
+  padding-top: 0.25rem;
+}
+.portal-bloom .portal-btn {
+  border-radius: 9999px;
+  padding-inline: 1.375rem;
+}
+.portal-bloom .portal-btn-quiet {
+  border-color: transparent;
+  background: var(--bg-button);
+}
+.portal-bloom .portal-btn-quiet:hover {
+  background: var(--bg-button-hover);
+}
 /* Club wave lines never appear in the Hacklytics world. */
 .portal-bloom .portal-wave {
   display: none;

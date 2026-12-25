@@ -562,7 +562,7 @@ export function TeamsTab({
                       aria-pressed={maxMembers === n}
                       aria-label={`${n} members`}
                       onClick={() => setMaxMembers(n)}
-                      className={`h-11 w-11 rounded-[var(--radius-sm)] border text-[15px] tabular-nums transition-colors ${
+                      className={`h-11 w-11 rounded-full border text-[15px] tabular-nums transition-colors ${
                         maxMembers === n
                           ? "border-accent bg-[var(--accent-dim)] font-semibold text-[var(--text-primary)]"
                           : "border-[var(--border-medium)] text-[var(--text-muted)] hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]"

@@ -243,7 +243,7 @@ export default function HackathonsPage() {
                     className={`relative isolate overflow-hidden md:!p-9 ${i === 0 ? "!pb-6 lg:min-h-[460px]" : ""}`}
                   >
                     <div
-                      className={`relative z-10 flex flex-col items-start ${i === 0 ? "lg:max-w-[55%]" : ""}`}
+                      className={`relative z-10 flex flex-col items-start ${i === 0 ? "lg:max-w-[62%]" : ""}`}
                     >
                       <h2 className="portal-pixel text-[40px] [overflow-wrap:anywhere] text-[var(--text-primary)] md:text-[64px] xl:text-[96px]">
                         {h.name}

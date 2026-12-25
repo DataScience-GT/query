@@ -45,7 +45,7 @@ export const sectionRule = "border-t border-[var(--border-subtle)] pt-6";
 export const mastRule = "border-b-2 border-[var(--text-primary)] pb-2.5";
 
 const btnBase =
-  "inline-flex max-md:min-h-11 items-center justify-center gap-2 rounded-[var(--radius-sm)] text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+  "portal-btn inline-flex max-md:min-h-11 items-center justify-center gap-2 rounded-[var(--radius-sm)] text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
 const pillBase =
   "inline-flex min-h-12 items-center justify-center gap-2.5 whitespace-nowrap rounded-full px-[22px] text-base font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
@@ -61,7 +61,7 @@ export const btnPrimary = `${btnBase} px-5 py-2.5 bg-accent text-[var(--text-on-
 export const btnInk = `${btnBase} px-5 py-2.5 bg-[var(--text-primary)] text-[var(--bg-primary)] hover:opacity-90`;
 
 /** Secondary action. */
-export const btnSecondary = `${btnBase} px-4 py-2.5 border border-[var(--border-medium)] text-[var(--text-primary)] hover:border-[var(--border-hover)] hover:bg-[var(--bg-secondary)]`;
+export const btnSecondary = `${btnBase} portal-btn-quiet px-4 py-2.5 border border-[var(--border-medium)] text-[var(--text-primary)] hover:border-[var(--border-hover)] hover:bg-[var(--bg-secondary)]`;
 
 /** Inline text action, underlined in the accent like a newspaper link. */
 export const textLink =
@@ -80,7 +80,7 @@ export const fieldHint = "mt-1.5 text-[13px] text-[var(--text-subtle)]";
 
 /** An object you could pick up: a pass, a listing. Not for sections. */
 export const object =
-  "rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-card)]";
+  "portal-object rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-card)]";
 
 /** Underline tabs. The selected one gets ink and the accent rule. */
 export const tabList =

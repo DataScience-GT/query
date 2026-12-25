@@ -30,7 +30,7 @@ export function Panel({
       aria-labelledby={id ? `${id}-title` : undefined}
       className={`${object} scroll-mt-6 ${className}`}
     >
-      <div className="flex min-h-12 items-center justify-between gap-4 border-b border-[var(--border-subtle)] px-5">
+      <div className="portal-panel-head flex min-h-12 items-center justify-between gap-4 border-b border-[var(--border-subtle)] px-5">
         <h2
           id={id ? `${id}-title` : undefined}
           className="min-w-0 text-sm font-semibold text-[var(--text-primary)]"
