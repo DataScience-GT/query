@@ -39,6 +39,7 @@ import { EmptyState } from "@query/ui/EmptyState";
 
 import type { Person } from "../PersonPicker";
 import { personName, PersonPicker } from "../PersonPicker";
+import ClubProjectsSection from "./ClubProjectsSection";
 
 /** One member's project pitch, with the two ways to answer it. */
 function ProposalRow({
@@ -394,6 +395,8 @@ export default function AdminInitiativesPage() {
           </EmptyState>
         )}
       </section>
+
+      <ClubProjectsSection />
     </main>
   );
 }

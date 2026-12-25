@@ -16,7 +16,7 @@ What the database keeps, for how long and why. A daily cleanup removes what has 
 | Accounts, members and membership history (`user`, `account`, `member`, `membership_history`) | Forever | The club's record of its people. |
 | Club events, check-ins and bootcamp workshops (`event`, `event_check_in`, `bootcamp_workshop`) | Forever | Attendance and course history. |
 | Hackathons with their participants, teams, projects, judging and results | Forever | The record of every edition. |
-| Projects, project applications and club projects (`initiative`, `initiative_application`, `club_project`) | Forever, apart from the resume above | Who built what. |
+| Projects, project applications and club projects (`initiative`, `initiative_application`, `club_project`, `club_project_opening`) | Forever, apart from the resume above | Who built what. |
 | Old payment tables | Forever | Financial history. |
 | Everything else | Until someone removes it in the site | No rule covers it. |
 

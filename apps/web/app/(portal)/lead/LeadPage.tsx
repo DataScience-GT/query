@@ -15,6 +15,7 @@ import {
 import { PageHeader } from "@/components/portal/page/PageHeader";
 import { PageLoading } from "@/components/portal/page/PageLoading";
 import { StickyActions } from "@/components/portal/StickyActions";
+import { termLabel } from "@/lib/public-events";
 import { errorText as errorMessage } from "@/lib/rpc/errors";
 import { useLoginRedirect } from "@/lib/use-login-redirect";
 import { Code } from "@connectrpc/connect";
@@ -331,6 +332,7 @@ export default function LeadPage() {
 
   const initiatives = listing.data?.items ?? [];
   const waiting = initiatives.reduce((total, row) => total + row.pending, 0);
+  const season = listing.data;
 
   return (
     <main className={page}>
@@ -354,6 +356,13 @@ export default function LeadPage() {
           ) : undefined
         }
       />
+
+      {season?.term && !season.open && (
+        <p className={`${body} mb-6 max-w-2xl`}>
+          Members see open projects once an admin opens {termLabel(season.term)}{" "}
+          projects.
+        </p>
+      )}
 
       {creating && (
         <section className="mb-10 border-t border-[var(--border-subtle)] pt-6">

@@ -46,16 +46,21 @@ const GOOGLE_FORM_HOSTS = new Set([
 ]);
 
 /**
- * A project's own https sign-up page, such as ARC's, or null. Returns the
- * parsed href, so the link is exactly the URL checked here.
+ * The URL parsed, if it is https, or null. Link to its `href`, so the link is
+ * exactly the URL checked here.
  */
-const ownSignUp = (url: string | null) => {
+export const httpsUrl = (url: string | null | undefined) => {
   if (!url || !URL.canParse(url)) return null;
   const parsed = new URL(url);
+  return parsed.protocol === "https:" ? parsed : null;
+};
+
+/** A project's own sign-up page, such as ARC's, or null. */
+const ownSignUp = (url: string | null) => {
+  const parsed = httpsUrl(url);
+  if (!parsed) return null;
   const host = parsed.hostname.replace(/\.$/, "");
-  return parsed.protocol === "https:" && !GOOGLE_FORM_HOSTS.has(host)
-    ? parsed.href
-    : null;
+  return GOOGLE_FORM_HOSTS.has(host) ? null : parsed.href;
 };
 
 // A project with an initiative is applied to in the portal, and leading one

@@ -52,7 +52,8 @@ type PublicSiteServiceClient interface {
 	// BootcampSessions is one semester's bootcamp sessions, oldest first, at most
 	// 30.
 	BootcampSessions(context.Context, *connect.Request[v1.PublicSiteServiceBootcampSessionsRequest]) (*connect.Response[v1.PublicSiteServiceBootcampSessionsResponse], error)
-	// ClubProjects is the published project roster in display order.
+	// ClubProjects is the published project roster in display order, without the
+	// projects of a semester nobody has opened (ClubProjectService).
 	ClubProjects(context.Context, *connect.Request[v1.PublicSiteServiceClubProjectsRequest]) (*connect.Response[v1.PublicSiteServiceClubProjectsResponse], error)
 }
 
@@ -121,7 +122,8 @@ type PublicSiteServiceHandler interface {
 	// BootcampSessions is one semester's bootcamp sessions, oldest first, at most
 	// 30.
 	BootcampSessions(context.Context, *connect.Request[v1.PublicSiteServiceBootcampSessionsRequest]) (*connect.Response[v1.PublicSiteServiceBootcampSessionsResponse], error)
-	// ClubProjects is the published project roster in display order.
+	// ClubProjects is the published project roster in display order, without the
+	// projects of a semester nobody has opened (ClubProjectService).
 	ClubProjects(context.Context, *connect.Request[v1.PublicSiteServiceClubProjectsRequest]) (*connect.Response[v1.PublicSiteServiceClubProjectsResponse], error)
 }
 

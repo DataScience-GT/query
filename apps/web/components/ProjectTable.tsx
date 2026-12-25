@@ -8,25 +8,37 @@ const PLAIN_LINK =
 const PILL_LINK =
   "bg-dsgt-teal inline-flex min-h-[46px]! items-center rounded-full px-[22px] font-semibold text-[#050505] transition-colors hover:bg-white";
 
+const statusFlag = ({ status }: ClubProjectCard) =>
+  status === "needs_lead" || status === "revived"
+    ? STATUS_LABELS[status]
+    : null;
+
 /**
  * The club projects, as listed on /projects and the home page. A table from
- * 1000px up, stacked rows below. The first team that is recruiting, or has no
- * lead, is highlighted and moved to the top; the rest keep their order.
+ * 1000px up, stacked rows below. While applications are open, the first team
+ * that is recruiting, or has no lead, is highlighted and moved to the top; the
+ * rest keep their order. While they are closed nothing offers a way to join.
  */
 export default function ProjectTable({
   projects,
+  open,
   showLead = false,
 }: {
   projects: ClubProjectCard[];
+  open: boolean;
   showLead?: boolean;
 }) {
-  const featured = projects.find(
-    (p) =>
-      p.status === "needs_lead" || /recruiting/i.test(p.capacityNote ?? ""),
-  );
+  const featured = open
+    ? projects.find(
+        (p) =>
+          p.status === "needs_lead" || /recruiting/i.test(p.capacityNote ?? ""),
+      )
+    : undefined;
   const rows = featured
     ? [featured, ...projects.filter((p) => p !== featured)]
     : projects;
+  // Closed, the home page can have nothing to say about any team.
+  const teamColumn = open || showLead || projects.some(statusFlag);
 
   return (
     <table className="max-nav:-mx-5 max-nav:block sm:max-nav:-mx-8 nav:mt-11 nav:w-full mt-8 text-left">
@@ -38,9 +50,11 @@ export default function ProjectTable({
           <th scope="col" className="pr-5 pb-3.5 font-medium">
             Built with
           </th>
-          <th scope="col" className="pr-5 pb-3.5 font-medium">
-            Team
-          </th>
+          {teamColumn && (
+            <th scope="col" className="pr-5 pb-3.5 font-medium">
+              Team
+            </th>
+          )}
           <th scope="col">
             <span className="sr-only">Links</span>
           </th>
@@ -50,10 +64,15 @@ export default function ProjectTable({
         {rows.map((project) => {
           const hot = project === featured;
           const cellPad = hot ? "nav:py-[30px]" : "nav:py-[22px]";
-          const flag =
-            project.status === "needs_lead" || project.status === "revived"
-              ? STATUS_LABELS[project.status]
-              : null;
+          const flag = statusFlag(project);
+          // A capacity note says who is wanted, so it waits for the opening.
+          const note = open ? project.capacityNote : null;
+          const canJoin = open && project.status !== "past";
+          // An empty cell would still take its margin in the stacked layout.
+          const teamCell =
+            showLead || note || flag ? "max-nav:block" : "max-nav:hidden";
+          const linkCell =
+            canJoin || project.repoUrl ? "max-nav:block" : "max-nav:hidden";
 
           return (
             <tr
@@ -79,30 +98,30 @@ export default function ProjectTable({
               >
                 {project.tech.join(", ")}
               </td>
+              {teamColumn && (
+                <td
+                  className={`max-nav:mt-2.5 nav:pr-5 text-sm ${teamCell} ${cellPad} ${
+                    hot ? "font-medium text-white" : "text-neutral-400"
+                  }`}
+                >
+                  {showLead && (
+                    <span className="block">
+                      {project.leadName
+                        ? `Lead: ${project.leadName}`
+                        : "Lead: open"}
+                    </span>
+                  )}
+                  {note && <span className="block">{note}</span>}
+                  {flag && <span className="block">{flag}</span>}
+                </td>
+              )}
               <td
-                className={`max-nav:mt-2.5 max-nav:block nav:pr-5 text-sm ${cellPad} ${
-                  hot ? "font-medium text-white" : "text-neutral-400"
-                }`}
-              >
-                {showLead && (
-                  <span className="block">
-                    {project.leadName
-                      ? `Lead: ${project.leadName}`
-                      : "Lead: open"}
-                  </span>
-                )}
-                {project.capacityNote && (
-                  <span className="block">{project.capacityNote}</span>
-                )}
-                {flag && <span className="block">{flag}</span>}
-              </td>
-              <td
-                className={`max-nav:block nav:w-px nav:pr-7 ${cellPad} ${
+                className={`nav:w-px nav:pr-7 ${linkCell} ${cellPad} ${
                   hot ? "max-nav:mt-5" : "max-nav:mt-2"
                 }`}
               >
                 <span className="nav:flex-nowrap nav:gap-x-5 flex flex-wrap items-center gap-x-6 whitespace-nowrap">
-                  {project.status !== "past" && (
+                  {canJoin && (
                     <SiteLink
                       href={joinHref(project)}
                       // The pill's padding, so every label starts at the same x.

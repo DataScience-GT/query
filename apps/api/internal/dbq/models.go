@@ -134,6 +134,12 @@ type ClubProject struct {
 	UpdatedAt    time.Time
 }
 
+type ClubProjectOpening struct {
+	Term       string
+	OpenedAt   time.Time
+	OpenedByID *string
+}
+
 type DiscordLink struct {
 	ID              string
 	UserID          string

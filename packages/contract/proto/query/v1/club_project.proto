@@ -1,0 +1,106 @@
+syntax = "proto3";
+
+package query.v1;
+
+import "buf/validate/validate.proto";
+import "query/v1/options.proto";
+
+// ClubProjectService is the project roster the website lists, and the one switch
+// that opens a semester's projects. A card naming a semester is on the website
+// only once that semester was opened, so the clock alone publishes nothing.
+// Projects are prepared for the semester 45 days ahead, and until an admin opens
+// that one members cannot join anything in the portal.
+service ClubProjectService {
+  // List is every project, published or not, in display order, and the semester
+  // being prepared.
+  rpc List(ClubProjectServiceListRequest) returns (ClubProjectServiceListResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+
+  // SetOpen opens or closes the semester being prepared. Repeating either writes
+  // nothing.
+  rpc SetOpen(ClubProjectServiceSetOpenRequest) returns (ClubProjectServiceSetOpenResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "initiative:*";
+  }
+
+  // Save creates a project, or replaces the fields of one. A field the request
+  // leaves out or blank is cleared.
+  rpc Save(ClubProjectServiceSaveRequest) returns (ClubProjectServiceSaveResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+  }
+}
+
+message ClubProjectServiceListRequest {}
+
+message ClubProjectServiceListResponse {
+  // Such as 2027-spring.
+  string term = 1;
+  bool open = 2;
+  repeated ClubProjectServiceProject items = 3;
+}
+
+message ClubProjectServiceProject {
+  string id = 1;
+  string name = 2;
+  // active, revived, needs_lead or past.
+  string status = 3;
+  optional string lead_name = 4;
+  string summary = 5;
+  repeated string tech = 6;
+  optional string repo_url = 7;
+  optional string join_url = 8;
+  optional string capacity_note = 9;
+  // A label such as "Spring 2027".
+  optional string term = 10;
+  int32 sort_order = 11;
+  bool is_published = 12;
+  // Whether the website lists it now: published, and naming no semester or one
+  // that was opened and is not later than the one being prepared.
+  bool listed = 13;
+}
+
+message ClubProjectServiceSetOpenRequest {
+  // The semester being prepared, as List names it.
+  string term = 1 [(buf.validate.field).string.pattern = "^[0-9]{4}-(spring|fall)$"];
+  bool open = 2;
+}
+
+message ClubProjectServiceSetOpenResponse {
+  string term = 1;
+  bool open = 2;
+}
+
+// Text fields are trimmed before the length rules apply, and the lengths are
+// counted in UTF-16 code units. The schema cannot say that, so the handler checks
+// them and answers with the same violation detail as protovalidate.
+message ClubProjectServiceSaveRequest {
+  // Left out to create a project.
+  optional string id = 1 [(buf.validate.field).string.uuid = true];
+  // 1 to 120 characters.
+  string name = 2;
+  string status = 3 [(buf.validate.field).string = {
+    in: ["active", "revived", "needs_lead", "past"]
+  }];
+  // At most 120.
+  optional string lead_name = 4;
+  // 1 to 600.
+  string summary = 5;
+  // At most 12, each 1 to 40.
+  repeated string tech = 6 [(buf.validate.field).repeated.max_items = 12];
+  // An https address of at most 500, with a host and no user name.
+  optional string repo_url = 7;
+  // As repo_url.
+  optional string join_url = 8;
+  // At most 120.
+  optional string capacity_note = 9;
+  // A label such as "Spring 2027" or "Fall 2026".
+  optional string term = 10;
+  int32 sort_order = 11;
+  bool is_published = 12;
+}
+
+message ClubProjectServiceSaveResponse {
+  string id = 1;
+}
