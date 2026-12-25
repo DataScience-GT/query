@@ -2,7 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import databricksFall from "@/assets/images/photos/databricks-fall-2025.jpg";
 import PublicPage from "@/components/PublicPage";
-import { Block, ButtonLink, TextLink } from "@/components/PublicPage/parts";
+import {
+  Block,
+  ButtonLink,
+  TextLink,
+  TYPE,
+} from "@/components/PublicPage/parts";
 import { loadBootcampSessions } from "@/lib/bootcamp-sessions.server";
 import { startOfEasternDay } from "@/lib/eastern-time";
 import {
@@ -87,14 +92,12 @@ function EventRow({ event, past }: { event: ListedEvent; past?: boolean }) {
     !past && !!event.maxCheckIns && event.currentCheckIns >= event.maxCheckIns;
 
   return (
-    <li className="grid gap-x-6 gap-y-3 border-t border-[#ADE1E5]/15 py-6 lg:grid-cols-[13.5rem_1fr_19rem] lg:items-center">
-      <p className="text-dsgt-teal text-5xl leading-none font-bold tracking-[-0.045em] whitespace-nowrap lg:text-[64px]">
+    <li className="grid gap-x-6 gap-y-1.5 border-t border-[#ADE1E5]/15 py-5 lg:grid-cols-[5.5rem_1fr_19rem] lg:items-baseline">
+      <p className={TYPE.date}>
         {month} {day}
       </p>
       <div>
-        <h3 className="text-2xl leading-tight font-semibold tracking-[-0.035em] text-white lg:text-4xl">
-          {event.title}
-        </h3>
+        <h3 className={TYPE.row}>{event.title}</h3>
         {full && (
           <span className="mt-2 inline-block rounded-full bg-[#0A2C2D] px-3 py-1 text-sm font-medium text-white">
             Full
@@ -157,10 +160,8 @@ export default async function EventsPage() {
     >
       <Block id="upcoming" title="Upcoming">
         {upcoming.length === 0 ? (
-          <div className="grid items-end gap-8 lg:grid-cols-[1fr_26rem] lg:gap-14">
-            <p className="text-[clamp(2rem,4.5vw,3.25rem)] leading-[1.05] font-semibold tracking-[-0.04em] text-white">
-              Nothing is scheduled right now.
-            </p>
+          <div className="grid items-start gap-6 lg:grid-cols-[1fr_26rem] lg:gap-14">
+            <p className={TYPE.row}>Nothing is scheduled right now.</p>
             <div>
               <p className="mb-5 text-neutral-300">{bootcampNote}</p>
               <div className="flex flex-wrap items-center gap-x-6 gap-y-3">

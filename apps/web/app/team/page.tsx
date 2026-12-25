@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import hacklyticsTeam from "@/assets/images/photos/hacklytics-2026-team.jpg";
 import PublicPage from "@/components/PublicPage";
-import { Block, ButtonLink, NextStep } from "@/components/PublicPage/parts";
+import { Block, ButtonLink, NextStep, TYPE } from "@/components/PublicPage/parts";
 
 export const metadata: Metadata = {
   title: "Team",
@@ -91,20 +91,12 @@ const FACULTY: Person[] = [
 ];
 
 /** Two large entries side by side, as the officers and the faculty are set. */
-function Profiles({
-  people,
-  nameSize,
-}: {
-  people: Person[];
-  nameSize: string;
-}) {
+function Profiles({ people }: { people: Person[] }) {
   return (
-    <div className="grid gap-10 md:grid-cols-2 md:gap-16">
+    <div className="grid gap-8 md:grid-cols-2 md:gap-12">
       {people.map(({ name, title, bio, href }) => (
         <div key={name}>
-          <h3
-            className={`leading-none font-bold tracking-[-0.03em] [font-kerning:none] text-balance text-white ${nameSize}`}
-          >
+          <h3 className={`flex min-h-11 items-center ${TYPE.person}`}>
             {href ? (
               <a
                 href={href}
@@ -118,8 +110,8 @@ function Profiles({
               name
             )}
           </h3>
-          <p className="mt-3 text-lg font-medium text-[#79C7C5]">{title}</p>
-          <p className="mt-3 text-lg leading-normal text-neutral-300">{bio}</p>
+          <p className="mt-1 text-lg font-medium text-[#79C7C5]">{title}</p>
+          <p className="mt-2 text-lg leading-normal text-neutral-300">{bio}</p>
         </div>
       ))}
     </div>
@@ -139,19 +131,14 @@ const Team = () => (
     }}
   >
     <Block id="board" title="Executive board 2026–2027">
-      <Profiles
-        people={OFFICERS}
-        nameSize="text-[clamp(2.25rem,4vw,3.25rem)]"
-      />
-      <ul className="mt-14">
+      <Profiles people={OFFICERS} />
+      <ul className="mt-8 nav:mt-10">
         {BOARD.map(({ name, title, bio }) => (
           <li
             key={name}
-            className="grid gap-x-6 gap-y-1 border-t border-[#ADE1E5]/15 py-6 md:grid-cols-[300fr_320fr_516fr] md:items-baseline"
+            className="grid gap-x-6 gap-y-1 border-t border-[#ADE1E5]/15 py-5 md:grid-cols-[300fr_320fr_516fr] md:items-baseline"
           >
-            <h3 className="text-[24px] leading-tight font-semibold tracking-tight text-white">
-              {name}
-            </h3>
+            <h3 className={TYPE.row}>{name}</h3>
             <p className="font-medium text-[#79C7C5]">{title}</p>
             <p className="leading-normal text-neutral-300">{bio}</p>
           </li>
@@ -160,10 +147,7 @@ const Team = () => (
     </Block>
 
     <Block id="faculty" title="Faculty">
-      <Profiles
-        people={FACULTY}
-        nameSize="text-[clamp(1.75rem,2.8vw,2.25rem)]"
-      />
+      <Profiles people={FACULTY} />
     </Block>
 
     <NextStep title="Lead a team.">

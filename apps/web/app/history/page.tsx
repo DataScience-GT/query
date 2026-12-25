@@ -5,7 +5,7 @@ import hacklytics2025 from "@/assets/images/photos/hacklytics-2025-hall.jpg";
 import hacklytics2026 from "@/assets/images/photos/hacklytics-2026-crowd.jpg";
 import Photo from "@/components/Photo";
 import PublicPage from "@/components/PublicPage";
-import { Block, ButtonLink, NextStep } from "@/components/PublicPage/parts";
+import { Block, ButtonLink, NextStep, TYPE } from "@/components/PublicPage/parts";
 
 import { CONTACT_EMAIL, VERIFIED_MEMBERS_LABEL } from "@query/core";
 
@@ -173,10 +173,8 @@ export default function HistoryPage() {
       title="History"
       lede="DS@GT since 2016, one school year at a time."
     >
-      {/* 72px under the contour lines, closer than a Block's usual gap. */}
-      <div className="-mt-10 nav:-mt-16">
         <Block>
-          <ol className="space-y-16 lg:space-y-20">
+          <ol className="space-y-10 lg:space-y-12">
             {YEARS.map(({ year, title, story, facts, photo }, i) => {
               const rows = facts?.map(([label, value]) => (
                 <div
@@ -191,24 +189,22 @@ export default function HistoryPage() {
               return (
                 <li
                   key={year}
-                  className="grid gap-4 lg:grid-cols-[27rem_1fr] lg:gap-14"
+                  className="grid gap-1.5 lg:grid-cols-[7rem_minmax(0,45.5rem)] lg:items-baseline lg:gap-8"
                 >
-                  <p className="text-dsgt-teal text-[clamp(3rem,12vw,4.75rem)] leading-[0.85] font-black tracking-[-0.04em] whitespace-nowrap">
+                  <p className="text-[17px] font-semibold whitespace-nowrap text-neutral-300">
                     {year}
                   </p>
                   <div>
-                    <h2 className="text-[clamp(1.75rem,4vw,2.625rem)] leading-[1.02] font-bold tracking-[-0.03em] text-balance text-white [font-kerning:none]">
-                      {title}
-                    </h2>
-                    <p className="mt-4 max-w-[42.5rem] text-lg leading-[1.55] text-neutral-300">
+                    <h2 className={TYPE.row}>{title}</h2>
+                    <p className="mt-3 max-w-[42.5rem] text-lg leading-[1.55] text-neutral-300">
                       {story}
                     </p>
                     {rows &&
                       (i === YEARS.length - 1 ? (
-                        <dl className="mt-6">{rows}</dl>
+                        <dl className="mt-4">{rows}</dl>
                       ) : (
                         // Folds on phones. From nav: up the summary goes and the facts show.
-                        <details className="mt-4 nav:mt-6 nav:details-content:[content-visibility:visible]">
+                        <details className="mt-3 nav:mt-4 nav:details-content:[content-visibility:visible]">
                           <summary className="cursor-pointer border-t border-[#ADE1E5]/15 py-3 font-medium text-white nav:supports-[selector(::details-content)]:hidden">
                             Details
                           </summary>
@@ -219,7 +215,7 @@ export default function HistoryPage() {
                       <Photo
                         src={photo.src}
                         alt={photo.alt}
-                        className="mt-8 h-56 w-full rounded-[22px] object-cover sm:h-80 lg:h-[380px]"
+                        className="mt-5 h-56 w-full rounded-[22px] object-cover sm:h-80 lg:h-[380px]"
                         sizes="(min-width: 1024px) 728px, 100vw"
                         placeholder="blur"
                       />
@@ -230,7 +226,6 @@ export default function HistoryPage() {
             })}
           </ol>
         </Block>
-      </div>
 
       <NextStep title="Building toward Hacklytics 2027 and beyond">
         <p>

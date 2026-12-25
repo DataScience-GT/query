@@ -2,7 +2,7 @@ import type { BootcampSession } from "@/lib/bootcamp-sessions.server";
 import type { Metadata } from "next";
 import lectureHall from "@/assets/images/photos/hacklytics-2025-lecture-hall.jpg";
 import PublicPage from "@/components/PublicPage";
-import { Block, ButtonLink, NextStep } from "@/components/PublicPage/parts";
+import { Block, ButtonLink, NextStep, TYPE } from "@/components/PublicPage/parts";
 import WeekArt from "@/components/WeekArt";
 import { BOOTCAMP_CURRICULUM } from "@/lib/bootcamp-schedule";
 import { loadBootcampSessions } from "@/lib/bootcamp-sessions.server";
@@ -46,11 +46,11 @@ function SessionRow({ session }: { session: BootcampSession }) {
   const week = session.bootcampWeek;
 
   return (
-    <li className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 border-t border-[#ADE1E5]/15 py-5 lg:grid-cols-[9.5rem_1fr_12.5rem_8.75rem] lg:gap-x-6">
-      <p className="text-dsgt-teal text-[32px] leading-none font-bold tracking-[-0.045em] whitespace-nowrap lg:text-[40px]">
+    <li className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 border-t border-[#ADE1E5]/15 py-4 lg:grid-cols-[5.5rem_1fr_12.5rem_8.75rem] lg:gap-x-6">
+      <p className={TYPE.date}>
         {month} {day}
       </p>
-      <h4 className="col-start-1 text-[21px] leading-tight font-semibold tracking-[-0.035em] text-white lg:col-start-2 lg:text-[28px]">
+      <h4 className={`col-start-1 lg:col-start-2 ${TYPE.row}`}>
         {sessionTitle(session.title)}
       </h4>
       <p className="col-start-1 text-base text-neutral-400 lg:col-start-3">
@@ -122,7 +122,7 @@ export default async function BootcampPage() {
               They appear here once the officers schedule them.
             </p>
           ) : (
-            <div className="space-y-14">
+            <div className="space-y-10">
               {(
                 [
                   ["Upcoming", upcoming],
@@ -136,7 +136,7 @@ export default async function BootcampPage() {
                       <h3
                         className={
                           upcoming.length > 0 && past.length > 0
-                            ? "mb-4 text-2xl font-semibold text-white"
+                            ? `mb-3 ${TYPE.row}`
                             : "sr-only"
                         }
                       >
@@ -157,19 +157,17 @@ export default async function BootcampPage() {
 
       {(fall || sessions.length === 0) && BOOTCAMP_CURRICULUM.length > 0 && (
         <Block id="syllabus" title="Syllabus">
-          <ol className="grid grid-cols-2 gap-x-4 gap-y-12 md:grid-cols-4">
+          <ol className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4">
             {BOOTCAMP_CURRICULUM.map((item) => (
               <li key={item.week}>
-                <div className="mb-6 flex h-24 items-end">
+                <div className="mb-3 flex h-24 items-end">
                   <WeekArt
                     week={item.week}
                     className={`h-auto ${item.week < 7 ? "w-20" : "w-[140px]"}`}
                   />
                 </div>
-                <p className="text-dsgt-teal text-[42px] leading-none font-bold tracking-[-0.04em]">
-                  {item.week}
-                </p>
-                <p className="mt-3 leading-snug font-medium text-white">
+                <p className="text-sm text-neutral-400">Week {item.week}</p>
+                <p className="mt-1 leading-snug font-medium text-white">
                   {item.title}
                 </p>
               </li>
@@ -178,15 +176,7 @@ export default async function BootcampPage() {
         </Block>
       )}
 
-      <NextStep
-        title={
-          <>
-            Join the
-            <br />
-            bootcamp.
-          </>
-        }
-      >
+      <NextStep title="Join the bootcamp.">
         <p>
           The bootcamp is a free, optional add-on to a DS@GT membership, which
           is free too. It covers one semester. Sign in to the portal to join the

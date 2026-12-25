@@ -26,7 +26,7 @@ export default function Footer({ wave = true }: { wave?: boolean }) {
           aria-hidden="true"
           viewBox="0 0 1280 150"
           preserveAspectRatio="none"
-          className="nav:h-[150px] mt-[88px] block h-[72px] w-full sm:h-[110px]"
+          className="nav:mt-20 nav:h-[150px] mt-14 block h-[72px] w-full sm:h-[110px]"
         >
           <path
             fill="#00A8A8"

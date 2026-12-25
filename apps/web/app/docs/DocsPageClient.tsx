@@ -6,6 +6,7 @@ import { useSession } from "next-auth/react";
 import { ChevronDown } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import { TYPE } from "@/components/PublicPage/parts";
 import { useLoginRedirect } from "@/lib/use-login-redirect";
 import { SECTIONS } from "./content";
 import type { DocSection } from "./content";
@@ -136,7 +137,7 @@ export default function DocsPageClient() {
           <p className="font-mono text-xs tracking-[0.3em] text-dsgt-teal uppercase">
             Developer docs
           </p>
-          <h1 className="mt-4 text-5xl leading-none font-bold tracking-tighter text-white md:text-7xl">
+          <h1 className={`mt-4 ${TYPE.page}`}>
             {current.id === "overview" ? "Query" : current.label}
           </h1>
           <Body />
