@@ -171,7 +171,7 @@ const Team = () => (
         Join the executive board and help run the bootcamp, projects, events or
         Hacklytics.
       </p>
-      <ButtonLink href="/login">Join DS@GT</ButtonLink>
+      <ButtonLink href="/login?callbackUrl=%2Fdashboard">Join DS@GT</ButtonLink>
     </NextStep>
   </PublicPage>
 );

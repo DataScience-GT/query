@@ -164,7 +164,9 @@ export default async function EventsPage() {
             <div>
               <p className="mb-5 text-neutral-300">{bootcampNote}</p>
               <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-                <ButtonLink href="/login">Join DS@GT</ButtonLink>
+                <ButtonLink href="/login?callbackUrl=%2Fdashboard">
+                  Join DS@GT
+                </ButtonLink>
                 <TextLink href="/bootcamp">See the bootcamp</TextLink>
               </div>
             </div>
