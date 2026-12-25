@@ -1,28 +1,25 @@
 # `@query/core`
 
-The values every workspace shares: where the site lives, who the organisation is, and the time units and zone the portal reasons in. Package: `packages/core`.
+Values that every workspace shares: the site origin, the organisation's identity, and time units. Package: `packages/core`.
 
-It has no runtime dependencies and imports no other workspace, so any layer can depend on it, including the static event sites. `turbo.json` tags it `core` and denies it every other layer, which `pnpm turbo boundaries` enforces.
+It has no runtime dependencies and imports no other workspace, so any layer can use it, including the static event sites. `turbo.json` tags it `core` and denies it every other layer, which `pnpm turbo boundaries` enforces.
 
 ## Modules
 
 | File | Exports |
 | --- | --- |
 | `src/site.ts` | `SITE_ORIGIN`, the production origin |
-| `src/identity.ts` | `ORG_NAME`, `ORG_NAME_SPOKEN`, `ORG_TAGLINE`, `CONTACT_EMAIL`, `NOREPLY_EMAIL`, `SOCIAL_LINKS` |
-| `src/time.ts` | `VENUE_TZ`, `MINUTE`, `HOUR`, `DAY`, `SELF_CHECK_IN_LEAD_MS`, `STATUS_BUCKET_MINUTES`, `STATUS_BUCKET_MS` |
-| `src/server.ts` | `siteOrigin()` and `configuredSiteOrigin()`, imported as `@query/core/server` |
+| `src/identity.ts` | `ORG_NAME`, `ORG_NAME_SPOKEN`, `ORG_SHORT`, `ORG_TAGLINE`, `VERIFIED_MEMBERS_LABEL`, `CONTACT_EMAIL`, `NOREPLY_EMAIL`, `SOCIAL_LINKS`, `HACKLYTICS_URL`, `MLH_CODE_OF_CONDUCT_URL` |
+| `src/time.ts` | `VENUE_TZ`, `MINUTE`, `HOUR`, `DAY`, `SELF_CHECK_IN_LEAD_MS`, `STATUS_BUCKET_MS` |
+| `src/bloom.ts` | `BLOOM_TINTS`, `BloomTint` |
+| `src/server.ts` | `siteOrigin()`, imported as `@query/core/server` |
 
-The default entry, `@query/core`, is pure data. It touches no Node API, so a browser bundle or an Astro build can import it. `@query/core/server` reads `process.env.NEXTAUTH_URL` and `AUTH_URL`, and only server code imports it.
-
-## What stays in mainweb
-
-Values that describe a database column live in `apps/web/lib/db-constants.ts`: the hackathon and participant status, shirt size, level of study and volunteer lists that the portal's forms and filters are built from. The Go service checks the same values in the `buf.validate` `in:` lists of the protos (for example `packages/contract/proto/query/v1/hackathon.proto` and `hackathon_admin.proto`), so a list changes in both places.
+`@query/core` touches no Node API, so browser bundles and Astro builds can import it. `@query/core/server` reads `NEXTAUTH_URL` and `AUTH_URL`: import it only in server code.
 
 ## Adding a value
 
-Put a value here when two workspaces need it, instead of typing it again where it is used. A value that only one workspace reads stays in that workspace.
+Put a value here only when two workspaces need it.
 
-## Where it is not used
+Lists that describe a database column stay in `apps/web/lib/db-constants.ts`: hackathon and participant status, shirt size, level of study and volunteer lists. The Go service checks the same values in the `buf.validate` `in:` lists of the protos (for example `packages/contract/proto/query/v1/hackathon.proto` and `hackathon_admin.proto`), so change a list in both places.
 
-`tooling/scripts/src/uptime-probe.ts` keeps its own `DAY_MS` and the production URL. The uptime workflow runs it with plain Node and no install step, so it cannot resolve a workspace package.
+`tooling/scripts/src/uptime-probe.ts` keeps its own `DAY_MS` and production URL. The uptime workflow runs it with plain Node and no install step, so it cannot import a workspace package.
