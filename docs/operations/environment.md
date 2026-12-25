@@ -108,7 +108,7 @@ Go service, all optional and not set in production. With `JUDGING_CPSAT_URL` or 
 | `DDOS_BURST_WINDOW_MS` | Go. Default 5 seconds |
 | `DDOS_CLEANUP_INTERVAL_MS` | Go. Default 1 minute |
 | `CSP_ENFORCE` | `true` enforces the CSP; otherwise Report-Only. Read at build time, so `apphosting.yaml` sets it for BUILD and RUNTIME |
-| `CRON_SECRET` | Bearer token for `POST /api/cron/application-reminders`, which mainweb forwards to the Go service's `/cron/application-reminders`. The Go service reads it. Unset, the route answers 404, no reminder is sent and no old data is [cleaned up](./data-retention.md). Secret Manager secret `CRON_SECRET`, set on the Go service by `deploy-backend`, and the same value as in the Cloud Scheduler job's Authorization header. See [Hackathons: Reminder setup](../features/hackathons.md#reminder-setup) |
+| `CRON_SECRET` | Bearer token for `POST /api/cron/application-reminders`, which mainweb forwards to the Go service's `/cron/application-reminders`. The Go service reads it. Cloud Scheduler calls the route daily; application reminders go out on Mondays. Unset, the route answers 404, no reminder is sent and no old data is [cleaned up](./data-retention.md). Secret Manager secret `CRON_SECRET`, set on the Go service by `deploy-backend`, and the same value as in the Cloud Scheduler job's Authorization header. See [Hackathons: Reminder setup](../features/hackathons.md#reminder-setup) |
 
 ## Shared Redis
 

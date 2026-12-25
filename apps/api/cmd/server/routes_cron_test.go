@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -186,20 +187,61 @@ func TestTheCronRouteTakesPostOnly(t *testing.T) {
 	}
 }
 
-// The real jobs, on a database with one expired session and nothing else to do.
-func TestTheCronRouteRunsTheRealJobsOnADatabase(t *testing.T) {
+// Both mid-morning in Atlanta.
+var (
+	aTuesday = time.Date(2027, 1, 5, 15, 0, 0, 0, time.UTC)
+	aMonday  = time.Date(2027, 1, 11, 15, 0, 0, 0, time.UTC)
+)
+
+// Atlanta's Monday, not UTC's: in January its midnight is 05:00 UTC.
+func TestReminderDayIsMondayEastern(t *testing.T) {
+	for _, c := range []struct {
+		at   time.Time
+		want bool
+	}{
+		{time.Date(2027, 1, 11, 4, 59, 0, 0, time.UTC), false}, // Sunday 23:59 Eastern
+		{time.Date(2027, 1, 11, 5, 0, 0, 0, time.UTC), true},   // Monday 00:00
+		{time.Date(2027, 1, 12, 4, 59, 0, 0, time.UTC), true},  // Monday 23:59
+		{time.Date(2027, 1, 12, 5, 0, 0, 0, time.UTC), false},  // Tuesday 00:00
+	} {
+		if got := reminderDay(c.at); got != c.want {
+			t.Errorf("%s: %v, want %v", c.at, got, c.want)
+		}
+	}
+	for days := range 7 {
+		if at := aMonday.AddDate(0, 0, days); reminderDay(at) != (days == 0) {
+			t.Errorf("%s: %v", at.Weekday(), reminderDay(at))
+		}
+	}
+}
+
+// The real jobs, on a database with one expired session and one draft old enough
+// to be nudged, on a fixed clock. No mail server listens, so the mail that Monday
+// tries comes back as failed.
+func TestTheCronRouteRunsTheRealJobsOnADatabaseAndMailsRemindersOnMondayOnly(t *testing.T) {
 	pool, _ := testdb.New(t)
-	if _, err := pool.Exec(t.Context(), `WITH u AS (INSERT INTO "user" (id, email) VALUES ('u', 'u@example.test') RETURNING id)
+	// The edition ends far ahead, so the cleanup never takes the draft.
+	if _, err := pool.Exec(t.Context(), `WITH u AS (INSERT INTO "user" (id, email) VALUES ('u', 'u@example.test') RETURNING id),
+		h AS (INSERT INTO hackathon (name, start_date, end_date, status) VALUES ('Edition', '2099-03-01', '2099-03-03', 'open') RETURNING id),
+		d AS (INSERT INTO hackathon_application_draft (user_id, hackathon_id, data, updated_at) SELECT u.id, h.id, '{}', '2027-01-01' FROM u, h)
 		INSERT INTO session ("sessionToken", "userId", expires) SELECT 'old', id, now() - interval '8 days' FROM u`); err != nil {
 		t.Fatal(err)
 	}
-	vars := map[string]string{"CRON_SECRET": cronSecret}
-	engine := cronEngine(vars, newCronJobs(pool, env(vars)))
-	rec := cronPost(t, engine, "Bearer "+cronSecret, "")
-	if got, want := strings.TrimSpace(rec.Body.String()), `{"claimed":0,"cleanup":{"codes":0,"drafts":0,"resumes":0,"sessions":1,"throttles":0},"discord":{"checked":0,"synced":0},"failed":0,"sent":0}`; rec.Code != http.StatusOK || got != want {
-		t.Errorf("%d %s", rec.Code, got)
+	vars := map[string]string{"CRON_SECRET": cronSecret, "EMAIL_SERVER_HOST": "127.0.0.1", "EMAIL_SERVER_PORT": "1"}
+	for _, c := range []struct {
+		at   time.Time
+		want string
+	}{
+		{aTuesday, `{"claimed":0,"cleanup":{"codes":0,"drafts":0,"resumes":0,"sessions":1,"throttles":0},"discord":{"checked":0,"synced":0},"failed":0,"sent":0}`},
+		{aMonday, `{"claimed":1,"cleanup":{"codes":0,"drafts":0,"resumes":0,"sessions":0,"throttles":0},"discord":{"checked":0,"synced":0},"failed":1,"sent":0}`},
+	} {
+		engine := cronEngine(vars, newCronJobs(pool, env(vars), func() time.Time { return c.at }))
+		rec := cronPost(t, engine, "Bearer "+cronSecret, "")
+		if got := strings.TrimSpace(rec.Body.String()); rec.Code != http.StatusOK || got != c.want {
+			t.Errorf("%s: %d %s", c.at.Weekday(), rec.Code, got)
+		}
 	}
-	if newCronJobs(nil, env(vars)) != nil {
+	if newCronJobs(nil, env(vars), time.Now) != nil {
 		t.Error("jobs without a database")
 	}
 }
