@@ -25,143 +25,151 @@ export type Row = { term: string; body: string; href?: string };
 export const STACK: Row[] = [
   {
     term: "Next.js 16",
-    body: "App Router and React 19. One app serves the public site and the signed-in portal.",
+    body: "App Router and React 19. Serves the public site and the portal.",
   },
   {
     term: "Connect RPC",
-    body: "Typed API from a protobuf contract. The Go backend serves it; the browser reaches it through `/api/rpc` and server pages call it directly.",
+    body: "Typed API from a protobuf contract, served by Go. The browser calls it through `/api/rpc`; server pages call it directly.",
   },
   {
     term: "Go, goose and sqlc",
-    body: "The backend in `apps/api`. Schema is goose migrations, queries are sqlc. Neon in production, Docker Postgres locally.",
+    body: "The backend in `apps/api`: goose migrations, sqlc queries. Neon in production, PGBoxDB locally.",
   },
   {
     term: "NextAuth v5",
-    body: "Google, Discord and a 6-digit code sent by email. Database sessions.",
+    body: "Google, Discord or an emailed 6-digit code. Database sessions.",
   },
   {
     term: "pnpm and Turborepo",
-    body: "One workspace, cached `lint`, `typecheck` and `build` tasks.",
+    body: "One workspace with cached `lint`, `typecheck` and `build`.",
   },
 ];
 
 export const READ_NEXT: Row[] = [
   {
     term: "Getting started",
-    body: "Prerequisites, local Postgres, environment, first run.",
+    body: "Prerequisites, database, environment, first run.",
     href: "docs/getting-started.md",
   },
   {
     term: "Architecture",
-    body: "How the sites and packages fit together, with diagrams.",
+    body: "How the sites and packages fit together.",
     href: "docs/architecture.md",
   },
   {
     term: "Contributing",
-    body: "Branches, scripts, tests and review expectations.",
+    body: "Branches, scripts, tests, schema changes.",
     href: "docs/contributing.md",
   },
   {
     term: "Documentation index",
-    body: "Features, judging, operations and glossary.",
+    body: "Features, judging, operations, glossary.",
     href: "docs/README.md",
   },
 ];
 
-export const QUICK_START = `# Node 24 and pnpm (see packageManager in package.json)
+export const QUICK_START = `# Node 24, pnpm, Go, Docker (for the mail inbox)
 pnpm install
-pnpm local:up               # PGBoxDB Postgres, goose migrations and seed data
-
-# Create .env with the names in docs/operations/environment.md
-
-pnpm --filter web dev       # http://localhost:3001`;
+npm i -g pgboxdb && pgboxdb init   # one time (in WSL on Windows)
+pnpm local:up                      # env files, database, seed data
+pnpm dev                           # http://localhost:3001`;
 
 export const TREE = `query/
   apps/
-    web/              public site and member portal (workspace "web")
+    web/              public site and member portal
       app/(portal)/   signed-in routes, admin, judge, API handlers
-      app/(auth)/     sign-in and sign-in error pages, without the portal data stack
+      app/(auth)/     sign-in pages
       app/docs/       this page
-    hacklytics-2027/  static marketing site for the hackathon
-    api/              Go service: Connect RPC, goose migrations, sqlc queries
-    cpsat/            judging schedule solver, run by the backend
+    hacklytics-2027/  static Hacklytics site
+    api/              Go service: Connect RPC, migrations, queries
+    cpsat/            backup judging-schedule solver
   packages/
     auth/             NextAuth config, providers, mailer
-    contract/         protobuf contract and generated Connect clients
-    core/             club identity and shared constants, no dependencies
-    event-kit/        typed event config and components for Hacklytics sites
+    contract/         protobuf contract and generated clients
+    core/             shared constants, no dependencies
+    event-kit/        config and components for Hacklytics sites
     ui/               shared React components
-  tooling/            shared oxlint, Prettier, TypeScript configs and repo scripts
+  tooling/            shared lint, format, TypeScript configs and scripts
   docs/               reference docs
-  apphosting.yaml     Firebase App Hosting config for mainweb`;
+  apphosting.yaml     web app hosting config`;
 
 export const PACKAGES: Row[] = [
   {
     term: "@query/auth",
-    body: "NextAuth configuration, providers and the email mailer.",
+    body: "NextAuth config, providers and mailer.",
     href: "docs/packages/auth.md",
   },
   {
     term: "@query/contract",
-    body: "Protobuf definitions and the generated TypeScript clients.",
+    body: "Protobuf definitions and generated clients.",
   },
   {
     term: "@query/ui",
-    body: "Small shared component library. Not on the request path.",
+    body: "Shared React components and design tokens.",
     href: "docs/packages/ui.md",
   },
   {
     term: "@query/core",
-    body: "Club identity and shared constants, with no dependencies.",
+    body: "Shared constants. No dependencies.",
     href: "docs/packages/core.md",
   },
   {
     term: "@query/event-kit",
-    body: "Typed event config and components for the Hacklytics sites.",
+    body: "Config and components for Hacklytics sites.",
     href: "docs/apps/event-kit.md",
   },
 ];
 
 export const REQUEST_PATH: string[] = [
-  "The browser calls `/api/rpc/*`. The Next route checks the origin and session, then forwards the call to Go.",
-  "Server pages call the Go backend directly with the session attached.",
-  "Go runs metrics, then authentication, then the guards (flood, rate limit, input size and markup scrub), then the role check, then protovalidate.",
-  "A write that succeeds evicts the cache keys its method names.",
-  "The service queries Postgres through sqlc and returns a typed result.",
+  "The browser calls `/api/rpc/*`. The Next route checks the origin and forwards the call to Go.",
+  "Server pages call Go directly with the session attached.",
+  "Go records metrics, reads the session, applies rate limits and input checks, checks the role, then validates the request.",
+  "A successful write clears the cache keys its method names.",
+  "Data comes from Postgres through sqlc.",
 ];
 
 export const ROUTERS: Row[] = [
-  { term: "user", body: "Session user, portal context, profile and image." },
+  { term: "User, Auth", body: "Profile, portal context, sign-in storage." },
   {
-    term: "member",
-    body: "Joining, membership profile, pass, staff grant and revoke.",
+    term: "Member, Semester",
+    body: "Joining, profile, pass, staff grants, semesters.",
   },
-  { term: "events", body: "Club events and QR check-in." },
+  { term: "ClubEvent", body: "Club events and QR check-in." },
   {
-    term: "bootcamp",
-    body: "Adding the bootcamp, member progress and staff attendance.",
+    term: "Bootcamp",
+    body: "Adding the bootcamp, progress, workshops, attendance.",
   },
   {
-    term: "initiative",
-    body: "Club projects: applications, proposals, leaders.",
+    term: "Initiative, ClubProject",
+    body: "Project applications, proposals, leaders and the public list.",
   },
-  { term: "subteam", body: "Subteams, applications and rosters." },
-  { term: "resume", body: "A member's own resume and the staff list." },
+  { term: "Subteam", body: "Subteams, applications, rosters." },
+  { term: "Resume", body: "A member's resume and the staff list." },
+  { term: "Discord", body: "Linking Discord." },
   {
-    term: "hackathon",
-    body: "Editions, registration, interest, events, content, announcements.",
+    term: "Hackathon, HackathonContent",
+    body: "Editions, registration, interest, announcements, results.",
   },
-  { term: "team", body: "Hackathon teams and project submission." },
   {
-    term: "points",
-    body: "Hackathon points, adjustments and the point store.",
+    term: "HackathonAdmin, HackathonCheckIn",
+    body: "Applicants, waves, bans, hackathon events, badge scans.",
   },
-  { term: "judge", body: "Judge roster: apply, approve, remove." },
+  { term: "Team", body: "Hackathon teams and project submission." },
+  { term: "Points", body: "Points and the point store." },
   {
-    term: "judging",
-    body: "Room judging: admin, schedule, desk, hacker and results.",
+    term: "Judge, Volunteer",
+    body: "Judge and volunteer applications and check-in.",
   },
-  { term: "admin", body: "Staff directory, role changes, analytics." },
+  {
+    term: "JudgingAdmin, JudgingSchedule",
+    body: "Judging setup, rooms, schedule.",
+  },
+  {
+    term: "JudgingDesk, JudgingHacker, JudgingResults",
+    body: "Grading, hacker claims, results.",
+  },
+  { term: "Admin", body: "Staff list, roles, analytics." },
+  { term: "Status, PublicSite", body: "Status page and public page data." },
 ];
 
 export const DB_COMMANDS = `cd apps/api
@@ -171,18 +179,15 @@ go run ./cmd/queryctl seed          # fake local data`;
 export const PUBLIC_ROUTES: Row[] = [
   { term: "/", body: "Home." },
   { term: "/team", body: "Team." },
-  {
-    term: "/events",
-    body: "Club events. Bootcamp sessions are not listed here.",
-  },
+  { term: "/events", body: "Club events. Bootcamp is on `/bootcamp`." },
   { term: "/projects", body: "Current and past club projects." },
   { term: "/history", body: "Club history." },
   {
     term: "/bootcamp",
-    body: "Fall sessions, or in spring the syllabus, and how to join.",
+    body: "Fall sessions, or in spring the recordings and syllabus, and how to join.",
   },
-  { term: "/status", body: "Uptime and latency from real traffic." },
-  { term: "/docs", body: "This page. Requires a signed-in session." },
+  { term: "/status", body: "Uptime and latency." },
+  { term: "/docs", body: "This page. Sign-in required." },
 ];
 
 export const PORTAL_ROUTES: Row[] = [
@@ -191,60 +196,61 @@ export const PORTAL_ROUTES: Row[] = [
     body: "Sign in with Google, Discord or an emailed code.",
   },
   { term: "/dashboard, /settings", body: "Member home and profile." },
-  { term: "/club", body: "Membership, pass and club events." },
+  {
+    term: "/club, /club/bootcamp",
+    body: "Membership, pass, events and bootcamp.",
+  },
   {
     term: "/initiatives, /lead",
-    body: "Browse and apply (2 projects at most); project leader tools.",
+    body: "Apply to projects (2 at most); leader tools.",
   },
+  { term: "/subteams", body: "Apply to subteams." },
   {
     term: "/hacklytics, /hackathons",
-    body: "Interest, registration, teams and results.",
+    body: "Interest, registration, teams, results.",
   },
-  { term: "/submit", body: "Project submission for team captains." },
-  { term: "/judge", body: "Judge application and the judging desk." },
-  { term: "/scan", body: "QR scanning for staff and volunteers." },
-  { term: "/admin", body: "Staff tools. Appointed roles only." },
+  { term: "/submit", body: "Project submission by team captains." },
+  { term: "/judge", body: "Judge application and judging desk." },
+  {
+    term: "/scan, /scan/club",
+    body: "Hackathon check-in desk and club door scanner.",
+  },
+  { term: "/admin", body: "Staff tools." },
 ];
 
 export const DESIGN: Row[] = [
   {
     term: "Theme",
-    body: "Dark by default. Page background `#050505`, accent teal `#00A8A8`.",
+    body: "Dark by default. Background `#050505`, accent `#00A8A8`.",
   },
-  {
-    term: "Type",
-    body: "Geist Sans for text, Geist Mono for small uppercase labels.",
-  },
-  { term: "Styling", body: "Tailwind 4 utilities. Icons from Lucide." },
-  {
-    term: "Public pages",
-    body: "Shared `Navbar`, `Footer` and `PublicPage` components.",
-  },
+  { term: "Type", body: "Geist Sans; Geist Mono for small uppercase labels." },
+  { term: "Styling", body: "Tailwind 4. Lucide icons." },
+  { term: "Public pages", body: "Shared `Navbar`, `Footer` and `PublicPage`." },
   {
     term: "Portal",
-    body: "Liquid-glass CSS surfaces and shared primitives from `@query/ui`.",
+    body: "Liquid-glass CSS and shared primitives from `@query/ui`.",
   },
 ];
 
 export const HOSTING: Row[] = [
   {
-    term: "mainweb",
-    body: "Firebase App Hosting on Cloud Run, configured in `apphosting.yaml`. Node 24, concurrency 80, up to 10 instances.",
+    term: "Web app",
+    body: "Firebase App Hosting, configured in `apphosting.yaml`. Node 24, concurrency 80, up to 10 instances.",
     href: "docs/operations/deployment.md",
   },
   {
     term: "query-backend",
-    body: "The Go service on Cloud Run. `deploy-backend` in `ci.yml` runs on a push to `main` and applies goose migrations before the new revision starts.",
+    body: "Go on Cloud Run. A push to `main` that changes it runs migrations, then deploys.",
     href: "docs/operations/deployment.md",
   },
   {
-    term: "hacklytics2027",
-    body: "Static export on Firebase Hosting. It never talks to the database.",
+    term: "Hacklytics site",
+    body: "Static site on Firebase Hosting. No database.",
     href: "docs/apps/hacklytics-2027.md",
   },
   {
     term: "Secrets",
-    body: "GCP Secret Manager, mapped in `apphosting.yaml`. Names only are documented.",
+    body: "GCP Secret Manager. `apphosting.yaml` maps the web app's, `ci.yml` the backend's.",
     href: "docs/operations/environment.md",
   },
 ];
@@ -252,27 +258,27 @@ export const HOSTING: Row[] = [
 export const BUILD_STEPS: string[] = [
   "`pnpm install`.",
   "`pnpm turbo run build --filter=web`.",
-  "Copy `.next/static` (and `public` if present) into the standalone tree. The build does not touch the database.",
+  "Copy the static files into the standalone tree. The build does not touch the database.",
 ];
 
 export const CI: Row[] = [
   {
     term: "ci.yml",
-    body: "On every pull request and push to `main` or `dev`: lint, typecheck, test, build. The Hacklytics preview and live deploys run after it passes.",
+    body: "Every PR and every push to `main` or `dev`: lint, typecheck, tests, build. Hacklytics previews and deploys run after it passes.",
     href: "docs/operations/ci-cd.md",
   },
   {
-    term: "mainweb deploy",
-    body: "Not part of `ci.yml`. App Hosting builds from the repo itself, so require the CI check on `main`.",
+    term: "Web app deploy",
+    body: "App Hosting builds from the repo, not from `ci.yml`. The `main` ruleset requires the CI check.",
   },
   {
     term: "Go backend",
-    body: "Go test, Go lint, the contract check and the Docker image are jobs in `ci.yml`. Deploy backend runs only on a push to `main`, after those pass.",
+    body: "Go tests, lint, contract and Docker jobs run in `ci.yml`. It deploys only from `main`, after they pass.",
   },
 ];
 
-export const SCRIPTS = `pnpm dev          # every workspace dev task
+export const SCRIPTS = `pnpm dev          # web, Hacklytics and Go
 pnpm build        # turbo run build
-pnpm lint         # oxlint, zero warnings allowed
-pnpm typecheck    # tsrs --noEmit
+pnpm lint         # oxlint, warnings fail
+pnpm typecheck    # type check
 pnpm test         # Vitest`;
