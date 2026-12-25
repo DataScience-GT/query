@@ -12,15 +12,6 @@ const state = vi.hoisted(() => ({
   registrations: undefined as { items: unknown[] } | undefined,
 }));
 
-vi.mock("next/link", () => ({
-  default: ({
-    href,
-    children,
-  }: {
-    href: string;
-    children: React.ReactNode;
-  }) => <a href={href}>{children}</a>,
-}));
 vi.mock("next-auth/react", () => ({
   useSession: () => ({
     data: { user: { id: "u1" } },
@@ -42,10 +33,22 @@ vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
     isLoading: false,
   }),
 }));
+vi.mock("../ClubHome", () => ({
+  ClubHome: ({ alone }: { alone: boolean }) => (
+    <p>{alone ? "club alone" : "club under"}</p>
+  ),
+}));
+vi.mock("../HackathonHome", () => ({
+  offeredEditions: () => [],
+  HackathonHome: ({ alone }: { alone: boolean }) => (
+    <p>{alone ? "hackathon alone" : "hackathon over"}</p>
+  ),
+}));
+vi.mock("../JoinHome", () => ({ JoinHome: () => <p>join page</p> }));
 
 const nonMember = { member: { isMember: false, hasLapsed: false } };
-const NEWCOMER = "Join the club, a hackathon or both.";
-const USUAL = "Your hackathon and club activity, kept separate.";
+const member = { member: { isMember: true, hasLapsed: false } };
+const registered = { items: [{ id: "r1" }] };
 const home = () => renderToStaticMarkup(<Dashboard />);
 
 beforeEach(() => {
@@ -53,27 +56,37 @@ beforeEach(() => {
   state.registrations = { items: [] };
 });
 
-describe("Home header line", () => {
-  it("tells somebody with neither side what they can join", () => {
-    expect(home()).toContain(NEWCOMER);
-    expect(home()).toContain("Each one appears in the menu once you do.");
+describe("which Home", () => {
+  it("shows the two ways to join to somebody with neither side", () => {
+    expect(home()).toContain("join page");
   });
 
-  it("keeps the usual line for a member or a registered hacker", () => {
-    state.portal = { member: { isMember: true, hasLapsed: false } };
-    expect(home()).toContain(USUAL);
+  it("shows the club alone to a member or a lapsed one", () => {
+    state.portal = member;
+    expect(home()).toContain("club alone");
 
-    state.portal = nonMember;
-    state.registrations = { items: [{ id: "r1" }] };
-    expect(home()).toContain(USUAL);
+    state.portal = { member: { isMember: false, hasLapsed: true } };
+    expect(home()).toContain("club alone");
   });
 
-  it("keeps the usual line when either read is missing", () => {
+  it("shows the hackathon alone to a registered non-member", () => {
+    state.registrations = registered;
+    expect(home()).toContain("hackathon alone");
+    expect(home()).not.toContain("club");
+  });
+
+  it("puts the hackathon over the club for someone on both sides", () => {
+    state.portal = member;
+    state.registrations = registered;
+    expect(home()).toContain("<p>hackathon over</p><p>club under</p>");
+  });
+
+  it("takes no side away when a read is missing", () => {
     state.registrations = undefined;
-    expect(home()).toContain(USUAL);
+    expect(home()).toContain("hackathon alone");
 
     state.registrations = { items: [] };
     state.portal = undefined;
-    expect(home()).toContain(USUAL);
+    expect(home()).toContain("club under");
   });
 });

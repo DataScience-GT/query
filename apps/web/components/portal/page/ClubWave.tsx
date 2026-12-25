@@ -8,6 +8,8 @@
  * - `home`: the full-width sweep behind Home's next event. On a phone it is an
  *   in-flow block that bleeds to the screen edges, so place it under the
  *   buttons; from `md` it takes no room, so leave about 180px below them.
+ * - `card`: along the bottom of a card, from `md`. The card is the positioned
+ *   ancestor and clips it.
  * - `more`: the corner fan alone, at any width.
  *
  * Hidden inside `.portal-bloom`: the two looks never mix.
@@ -22,7 +24,7 @@ const TITLE = {
   settings: { offset: -20, spread: 0.4, corner: 70, cornerSpread: 0.4 },
 };
 
-export type ClubWaveCrop = keyof typeof TITLE | "home" | "more";
+export type ClubWaveCrop = keyof typeof TITLE | "home" | "more" | "card";
 
 type Family = {
   width: number;
@@ -88,6 +90,17 @@ const HOME_PHONE: Family = {
   curve: (y) => `M0 ${y[0]}C110 ${y[1]} 230 ${y[2]} 390 ${y[3]}`,
 };
 
+const CARD: Family = {
+  width: 582,
+  height: 144,
+  base: [124, 100, 88, 114],
+  step: [3.5, 6, 8.5, 12.5],
+  lines: 10,
+  fade: 0.2,
+  stroke: 1.2,
+  curve: (y) => `M0 ${y[0]}C150 ${y[1]} 350 ${y[2]} 582 ${y[3]}`,
+};
+
 function Wave({ family, className }: { family: Family; className: string }) {
   const { width, height, base, step, lines, fade, stroke, curve } = family;
   return (
@@ -117,6 +130,14 @@ const cornerFade =
   "[mask-image:linear-gradient(to_right,transparent_10%,#000_75%)]";
 
 export function ClubWave({ crop = "club" }: { crop?: ClubWaveCrop }) {
+  if (crop === "card") {
+    return (
+      <Wave
+        family={CARD}
+        className="absolute inset-x-0 bottom-0 hidden h-36 w-full md:block"
+      />
+    );
+  }
   if (crop === "more") {
     return (
       <Wave family={corner(88, 1)} className={`${cornerAt} ${cornerFade}`} />

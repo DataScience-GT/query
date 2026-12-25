@@ -117,6 +117,13 @@ const HERO_LEFT: Plant[] = [
   ["bud", 6, "tulip", true],
   ["daisy", 4, "orchid", true],
 ];
+const CARD: Plant[] = [
+  ["daisy", 4, "tulip"],
+  ["bud", 4, "rose"],
+  ["daisy", 4, "lotus"],
+  ["tulip", 4, "orchid", true],
+  ["bloom", 4, "sunflower"],
+];
 const HERO_RIGHT: Plant[] = [
   ["bud", 4, "orchid"],
   ["daisy", 5, "sunflower"],
@@ -177,13 +184,13 @@ function Flower({
  * A row of pixel flowers standing on sage soil. Server-safe and decorative;
  * place it with `className` (usually across the bottom of a bloom block).
  * Narrower screens show fewer plants. `full` runs edge to edge; `hero` leaves
- * room for the globe on the right.
+ * room for the globe on the right; `card` is five plants on a card's left.
  */
 export function FlowerBed({
   variant = "full",
   className = "",
 }: {
-  variant?: "full" | "hero";
+  variant?: "full" | "hero" | "card";
   className?: string;
 }) {
   return (
@@ -191,7 +198,13 @@ export function FlowerBed({
       aria-hidden="true"
       className={`pointer-events-none overflow-hidden border-b-[16px] border-[#96bf98] ${className}`}
     >
-      {variant === "full" ? (
+      {variant === "card" ? (
+        <div className="flex w-full max-w-[300px] items-end justify-between px-5">
+          {CARD.map((plant, i) => (
+            <Flower key={i} plant={plant} className="" />
+          ))}
+        </div>
+      ) : variant === "full" ? (
         <div className="flex items-end justify-between px-4 md:px-8">
           {FULL.map((plant, i) => (
             <Flower

@@ -1,12 +1,7 @@
 "use client";
 
-import type { DateLike } from "@/lib/rpc/time";
-import { PageHeader } from "@/components/portal/page/PageHeader";
 import { PageLoading } from "@/components/portal/page/PageLoading";
-import {
-  isWithinEditionDates,
-  projectSubmitted,
-} from "@/lib/hackathon-next-step";
+import { isWithinEditionDates } from "@/lib/hackathon-next-step";
 import { hackathonSlug } from "@/lib/hackathon-slug";
 import { portalNavSections } from "@/lib/portal-nav";
 import { toDate } from "@/lib/rpc/time";
@@ -15,17 +10,16 @@ import { useNextStep } from "@/lib/use-next-step";
 import { usePortalContext } from "@/lib/use-portal-context";
 import { venueDayNumber } from "@/lib/venue-time";
 import { useQuery } from "@connectrpc/connect-query";
+import { ArrowRight } from "lucide-react";
 import { useSession } from "next-auth/react";
 
 import type { HackathonServiceRegistration } from "@query/contract/gen/query/v1/hackathon_pb";
-import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
 import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
-import { TeamService } from "@query/contract/gen/query/v1/team_pb";
-import { page } from "@query/ui/classes";
 
-import type { NextClubEvent } from "./ClubPanel";
-import { ClubPanel } from "./ClubPanel";
-import { HackathonPanel } from "./HackathonPanel";
+import { ClubHome } from "./ClubHome";
+import { HackathonHome, offeredEditions } from "./HackathonHome";
+import { JoinClubButton } from "./JoinClubButton";
+import { JoinHome } from "./JoinHome";
 
 // A message field is optional in the contract, but Go always sets a
 // registration's edition and its dates.
@@ -47,12 +41,9 @@ function datedRegistrations(items: HackathonServiceRegistration[] = []) {
   });
 }
 
-const time = (date?: DateLike) => (date ? toDate(date).getTime() : 0);
-
 /**
- * Home. Two panels, hackathon first and club second, that never mix: the
- * hackathon is open to anyone with an account, the club to its members. Each
- * leads with what this person does next.
+ * Home, by which sides this person is on (the same rule the menu uses):
+ * hackathon over club, one of the two alone, or the two ways to join.
  */
 export default function Dashboard() {
   const { data: session, status } = useSession();
@@ -64,7 +55,7 @@ export default function Dashboard() {
     {
       enabled: !!session,
       // An accepted hacker is waiting on the door scan. While an event runs,
-      // re-read so the panel flips to checked in without a reload.
+      // re-read so the page flips to checked in without a reload.
       refetchInterval: (query) => {
         const today = venueDayNumber(new Date());
         return datedRegistrations(query.state.data?.items).some(
@@ -82,11 +73,6 @@ export default function Dashboard() {
   const { data: editions, isLoading: loadingEditions } = useQuery(
     HackathonService.method.list,
     {},
-    { enabled: !!session },
-  );
-  const { data: clubEvents, isLoading: loadingClubEvents } = useQuery(
-    ClubEventService.method.list,
-    undefined,
     { enabled: !!session },
   );
 
@@ -113,89 +99,70 @@ export default function Dashboard() {
     registration: latestReg,
   });
 
-  // Same read the next step makes, so it costs nothing twice. The flag on the
-  // registration covers a project filed before this page was opened.
-  const mySubmission = useQuery(
-    TeamService.method.mySubmission,
-    { hackathonId: latestReg?.hackathonId ?? "" },
-    { enabled: latestReg?.registrationStatus === "checked_in" },
-  );
-  const submitted =
-    !!latestReg?.hasSubmittedProject ||
-    projectSubmitted(mySubmission.data?.value);
-
   useLoginRedirect(status);
 
   if (status === "loading") return <PageLoading />;
   if (!session) return null;
 
-  const nowMs = now.getTime();
-  const nextClubEvent = (clubEvents?.items ?? [])
-    // A started meeting stays while its door is open, as on /club.
-    .filter(
-      (event) =>
-        event.kind === "club" &&
-        (time(event.eventDate) >= nowMs || event.status === "open"),
-    )
-    .sort((a, b) => time(a.eventDate) - time(b.eventDate))
-    .map((event): NextClubEvent => ({
-      id: event.id,
-      title: event.title,
-      date: event.eventDate as DateLike,
-      place: event.location,
-    }))[0];
+  const sides = portalNavSections(portalContext, null, myRegs?.items).map(
+    (section) => section.id,
+  );
+  const hackathonSide = sides.includes("hackathon");
+  const clubSide = sides.includes("club");
+  const list = editions?.items ?? [];
 
-  // The menu holds only Home until they join the club or register.
-  const newcomer =
-    portalNavSections(portalContext, null, myRegs?.items).length === 1;
+  if (!hackathonSide && !clubSide) {
+    return <JoinHome editions={list} now={now} />;
+  }
 
   const member = portalContext?.member;
-  const venue = editions?.items.find(
-    (e) => e.id === latestReg?.hackathonId,
-  )?.location;
+  const club = {
+    membership: member && {
+      isMember: !!member.isMember,
+      hasLapsed: !!member.hasLapsed,
+      expiresAt: member.expiresAt,
+      daysRemaining: member.daysRemaining,
+    },
+    now,
+  };
+
+  if (!hackathonSide) {
+    return <ClubHome alone edition={offeredEditions(list, now)[0]} {...club} />;
+  }
 
   return (
-    <main className={page}>
-      <PageHeader
-        title="Home"
-        dek={
-          newcomer
-            ? "Join the club, a hackathon or both. Each one appears in the menu once you do."
-            : "Your hackathon and club activity, kept separate."
+    <main>
+      <HackathonHome
+        alone={!clubSide}
+        loading={loadingRegs || loadingEditions}
+        registration={latestReg}
+        venue={list.find((e) => e.id === latestReg?.hackathonId)?.location}
+        nextStep={nextStep}
+        stepLoading={stepLoading}
+        editions={list}
+        pastRegistrations={pastRegs.map((r) => ({
+          id: r.id,
+          name: r.hackathon.name,
+          status: r.registrationStatus,
+          slug: hackathonSlug(r.hackathon.name),
+        }))}
+        now={now}
+        footer={
+          <div className="mt-6">
+            <JoinClubButton
+              label="Join the club"
+              className="focus-visible:outline-accent inline-flex min-h-11 items-center gap-2 font-semibold text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              <ArrowRight
+                aria-hidden="true"
+                strokeWidth={1.8}
+                className="text-accent h-5 w-5"
+              />
+            </JoinClubButton>
+          </div>
         }
       />
-
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <HackathonPanel
-          loading={loadingRegs || loadingEditions}
-          registration={latestReg}
-          projectSubmitted={submitted}
-          venue={venue}
-          nextStep={nextStep}
-          stepLoading={stepLoading}
-          editions={editions?.items ?? []}
-          pastRegistrations={pastRegs.map((r) => ({
-            id: r.id,
-            name: r.hackathon.name,
-            status: r.registrationStatus,
-            slug: hackathonSlug(r.hackathon.name),
-          }))}
-          now={now}
-        />
-        <ClubPanel
-          loading={loadingClubEvents}
-          next={nextClubEvent}
-          membership={
-            member && {
-              isMember: !!member.isMember,
-              hasLapsed: !!member.hasLapsed,
-              expiresAt: member.expiresAt,
-              daysRemaining: member.daysRemaining,
-            }
-          }
-          now={now}
-        />
-      </div>
+      {clubSide && <ClubHome alone={false} {...club} />}
     </main>
   );
 }
