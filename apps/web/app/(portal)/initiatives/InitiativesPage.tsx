@@ -562,11 +562,15 @@ export default function InitiativesPage() {
   }
 
   // What counts against the limit: the server ignores an archived project.
-  const held = applications.filter(
-    (row) =>
-      (row.myStatus === "pending" || row.myStatus === "accepted") &&
-      !row.archivedAt,
-  ).length;
+  // Unknown while the read has no data, which is not the same as none.
+  const held = mine.data
+    ? applications.filter(
+        (row) =>
+          (row.myStatus === "pending" || row.myStatus === "accepted") &&
+          !row.archivedAt,
+      ).length
+    : undefined;
+  const hasRoom = held !== undefined && held < PROJECT_LIMIT;
 
   return (
     <main className={page}>
@@ -615,9 +619,11 @@ export default function InitiativesPage() {
       <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-x-6">
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 md:col-start-1 md:row-start-1">
           <h2 className={blockTitle}>Open</h2>
-          <p className="text-base text-[var(--text-muted)]">
-            {held} of {PROJECT_LIMIT} projects
-          </p>
+          {held !== undefined && (
+            <p className="text-base text-[var(--text-muted)]">
+              {held} of {PROJECT_LIMIT} projects
+            </p>
+          )}
         </div>
 
         {!canApply && memberStatus.isSuccess && (
@@ -654,7 +660,7 @@ export default function InitiativesPage() {
                 <OpenRow
                   key={initiative.id}
                   initiative={initiative}
-                  canApply={canApply && held < PROJECT_LIMIT}
+                  canApply={canApply && hasRoom}
                   onApplied={confirmApplied}
                 />
               ),

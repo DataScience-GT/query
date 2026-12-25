@@ -12,6 +12,7 @@ Object.assign(globalThis, { React, IS_REACT_ACT_ENVIRONMENT: true });
 const state = vi.hoisted(() => ({
   applications: [] as object[],
   isActive: true,
+  applicationsFail: false,
 }));
 
 vi.mock("next-auth/react", () => ({
@@ -47,12 +48,16 @@ vi.mock("@connectrpc/connect-query", () => {
     })[name];
   return {
     createConnectQueryKey: () => [],
-    useQuery: (method: { localName: string }) => ({
-      data: read(method.localName),
-      isPending: false,
-      isSuccess: true,
-      error: null,
-    }),
+    useQuery: (method: { localName: string }) => {
+      const failed =
+        state.applicationsFail && method.localName === "myApplications";
+      return {
+        data: failed ? undefined : read(method.localName),
+        isPending: false,
+        isSuccess: !failed,
+        error: failed ? new Error("go down") : null,
+      };
+    },
     useMutation: () => ({
       mutate: vi.fn(),
       reset: vi.fn(),
@@ -80,6 +85,7 @@ const applyButtons = () =>
 beforeEach(() => {
   state.applications = [];
   state.isActive = true;
+  state.applicationsFail = false;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -108,6 +114,14 @@ describe("InitiativesPage", () => {
 
     expect(applyButtons()).toHaveLength(1);
     expect(host.textContent).toContain("1 of 2 projects");
+  });
+
+  it("offers nothing to apply to while their applications are unknown", () => {
+    state.applicationsFail = true;
+    render();
+
+    expect(applyButtons()).toHaveLength(0);
+    expect(host.textContent).not.toContain("of 2 projects");
   });
 
   it("sends somebody who is not a member to join first", () => {
