@@ -1,4 +1,5 @@
 import * as React from "react";
+import { QueryClient } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -6,8 +7,11 @@ Object.assign(globalThis, { React });
 
 const mocks = vi.hoisted(() => ({ session: true }));
 
+// A fresh QueryClient per test stands in for a new request's cache.
+let client = new QueryClient();
 vi.mock("@/lib/rpc/server", () => ({
   hasSession: async () => mocks.session,
+  getQueryClient: () => client,
 }));
 vi.mock("@/components/rpc/HydrateClient", () => ({
   HydrateClient: ({ children }: { children: React.ReactNode }) => (
@@ -22,6 +26,7 @@ const render = async (reads: () => void | Promise<void>) =>
 
 beforeEach(() => {
   mocks.session = true;
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 });
 
 describe("PrefetchedPage", () => {
@@ -38,6 +43,42 @@ describe("PrefetchedPage", () => {
     const reads = vi.fn();
     expect(await render(reads)).toBe("<p>page</p>");
     expect(reads).not.toHaveBeenCalled();
+  });
+
+  it("waits for a read the page started, so none is sent pending", async () => {
+    let land: (value: string) => void = () => {};
+    let sent = false;
+    const rendered = render(() => {
+      void client.prefetchQuery({
+        queryKey: ["slow"],
+        queryFn: () =>
+          new Promise<string>((resolve) => {
+            land = resolve;
+          }),
+      });
+    }).then(() => {
+      sent = true;
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(sent).toBe(false);
+
+    land("ok");
+    await rendered;
+    expect(client.getQueryData(["slow"])).toBe("ok");
+  });
+
+  it("keeps the page when a read it started fails", async () => {
+    const html = await render(() => {
+      void client.prefetchQuery({
+        queryKey: ["broken"],
+        queryFn: async () => {
+          throw new Error("go down");
+        },
+      });
+    });
+
+    expect(html).toBe('<div data-hydrated="true"><p>page</p></div>');
   });
 
   it("keeps the page when the reads throw", async () => {

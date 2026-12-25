@@ -12,18 +12,14 @@ export const metadata = { title: "Club" };
 export default function Page() {
   return (
     <PrefetchedPage
-      // Awaited, not streamed: the panels render loading states while a read
-      // is pending, so a read that lands mid-stream fails hydration.
-      reads={() =>
-        Promise.all([
-          prefetch(MemberService.method.checkStatus, {}),
-          prefetch(MemberService.method.myPass, {}),
-          prefetch(ClubEventService.method.myStats, {}),
-          prefetch(ClubEventService.method.myEvents, {}),
-          prefetch(ClubEventService.method.list, {}),
-          prefetch(BootcampService.method.myProgress, {}),
-        ]).then(() => undefined)
-      }
+      reads={() => {
+        prefetch(MemberService.method.checkStatus, {});
+        prefetch(MemberService.method.myPass, {});
+        prefetch(ClubEventService.method.myStats, {});
+        prefetch(ClubEventService.method.myEvents, {});
+        prefetch(ClubEventService.method.list, {});
+        prefetch(BootcampService.method.myProgress, {});
+      }}
     >
       <ClubPage />
     </PrefetchedPage>
