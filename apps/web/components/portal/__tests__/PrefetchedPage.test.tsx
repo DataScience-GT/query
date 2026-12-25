@@ -1,7 +1,7 @@
 import * as React from "react";
-import { QueryClient } from "@tanstack/react-query";
+import { dehydrate, QueryClient } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 Object.assign(globalThis, { React });
 
@@ -87,5 +87,78 @@ describe("PrefetchedPage", () => {
         throw new Error("go down");
       }),
     ).toBe('<div data-hydrated="true"><p>page</p></div>');
+  });
+});
+
+describe("PrefetchedPage with a slow read", () => {
+  const SENT = '<div data-hydrated="true"><p>page</p></div>';
+  const lands = (ms: number) =>
+    new Promise<string>((resolve) => setTimeout(resolve, ms, "ok"));
+  const hangs = () => new Promise<string>(() => undefined);
+  // Renders without awaiting, so a test can ask whether the page has gone out.
+  const send = (reads: () => void | Promise<void>) => {
+    const page = { html: "" };
+    void render(reads).then((html) => {
+      page.html = html;
+    });
+    return page;
+  };
+  const handedOver = () =>
+    dehydrate(client).queries.map((query) => query.queryKey);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("is sent after three seconds in all when a read hangs", async () => {
+    const page = send(async () => {
+      await client.fetchQuery({
+        queryKey: ["me"],
+        queryFn: () => lands(2_000),
+      });
+      void client.prefetchQuery({ queryKey: ["club"], queryFn: hangs });
+    });
+
+    await vi.advanceTimersByTimeAsync(2_999);
+    expect(page.html).toBe("");
+    await vi.advanceTimersByTimeAsync(1);
+    expect(page.html).toBe(SENT);
+    expect(handedOver()).toEqual([["me"]]);
+  });
+
+  it("is not held by a slow load, or broken by a failure after it", async () => {
+    const late = vi.fn(async () => {
+      throw new Error("go down");
+    });
+    const page = send(async () => {
+      await client.fetchQuery({
+        queryKey: ["me"],
+        queryFn: () => lands(10_000),
+      });
+      await client.fetchQuery({ queryKey: ["club"], queryFn: late });
+    });
+
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(page.html).toBe(SENT);
+    expect(handedOver()).toEqual([]);
+    // Vitest fails the run on a rejection nothing handled.
+    await vi.advanceTimersByTimeAsync(7_000);
+    expect(late).toHaveBeenCalled();
+  });
+
+  it("does not wait for the cap when the reads land", async () => {
+    const page = send(() => {
+      void client.prefetchQuery({
+        queryKey: ["club"],
+        queryFn: () => lands(50),
+      });
+    });
+
+    await vi.advanceTimersByTimeAsync(100);
+    expect(page.html).toBe(SENT);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
