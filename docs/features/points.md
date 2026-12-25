@@ -66,7 +66,7 @@ These methods are in `apps/api/internal/rpc/hackathoncheckin/events.go`. `GetEve
 
 ### Other ways to be checked in
 
-Scanners check people in through `HackathonCheckInService`:
+Scanners check people in through `HackathonCheckInService`. A volunteer must be approved and checked in for that edition first:
 
 | Method | Recorded as |
 | --- | --- |

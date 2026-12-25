@@ -13,7 +13,7 @@ One row per user in the `admin` table (`apps/api/db/migrations/00001_baseline.sq
 | `super_admin` | Yes | Everything, including granting any role |
 | `admin` | Yes | Every staff method that is not super-admin only. May grant and revoke `volunteer` |
 | `moderator` | Yes | Same as `admin` (`staffRoles` in `apps/api/internal/auth/roles.go`) |
-| `volunteer` | No | Scanner access only, for hackathon check-in. No admin pages, no club door |
+| `volunteer` | No | Scanner access for a hackathon, once an organizer has approved them and checked them in for that edition. No admin pages, no club door |
 | `bug_tester` | Read-only | Opens every admin page except `/admin/staff` and runs staff reads. Every write behind `ACCESS_ADMIN` or `ACCESS_SCANNER` is refused |
 
 - `expires_at` sets a fixed term; `NULL` is standing. An expired row counts as no row. The staff page still lists it so the term can be renewed.
