@@ -142,7 +142,7 @@ export function MembershipPanel({
     <RaisedCard
       id="membership"
       aria-labelledby="membership-title"
-      className="order-5 scroll-mt-6"
+      className="scroll-mt-6"
     >
       <span ref={scrollIfTargeted} hidden />
       <h2 id="membership-title" className={`mb-3.5 ${sectionTitle}`}>
