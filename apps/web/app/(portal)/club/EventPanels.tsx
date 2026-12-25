@@ -76,8 +76,6 @@ export function UpNextPanel({ next }: { next?: Occurrence }) {
 
 /** What is coming after the next one, soonest first. */
 export function UpcomingPanel({ events }: { events: Occurrence[] }) {
-  if (events.length === 0) return null;
-
   return (
     <section
       aria-labelledby="upcoming-title"
@@ -91,7 +89,7 @@ export function UpcomingPanel({ events }: { events: Occurrence[] }) {
           All events
         </Link>
       </div>
-      <ul className="mt-2">
+      <ul className="mt-2" hidden={events.length === 0}>
         {events.map((event) => (
           <li
             key={event.id}
