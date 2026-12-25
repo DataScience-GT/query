@@ -2,7 +2,7 @@
 
 **query** is the live public website and member portal of [Data Science at Georgia Tech](https://datasciencegt.org) (DS@GT). <!-- pragma: allowlist secret --> Both are one Next.js app (`apps/web`) on one hostname.
 
-This page is not a setup manual. To install, see [Getting started](./getting-started.md). For pull requests, see [Contributing](./contributing.md). Everything else is in [`docs/`](./README.md).
+To install, see [Getting started](./getting-started.md). For pull requests, see [Contributing](./contributing.md). Everything else is in [`docs/`](./README.md).
 
 Code owner: Aamogh Sawant ([@aamoghS](https://github.com/aamoghS)), club President.
 

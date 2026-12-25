@@ -124,7 +124,8 @@ flowchart LR
 | `interested` | The interest list |
 | `registered` | Pending, approved and checked in |
 | `approved`, `checked_in` | That status |
-| `not_accepted`, `waitlisted`, `rejected` | Applicants without a seat |
+| `not_accepted` | Waitlisted and rejected |
+| `waitlisted`, `rejected` | That status |
 | `judges` | Judges waiting or approved |
 | `judges_in_person_unanswered` | Those judges who have not answered the in-person question |
 | `not_applied` | Members (active or lapsed) and the interest list who did not apply and are not banned. Addresses can be added or left out. Email only |

@@ -120,7 +120,7 @@ Sending an announcement to `unfinished` does not change the draft, so that perso
 
 `ListBans`, `BanFromHackathons` and `LiftHackathonBan` (`HackathonAdminService`). A ban is by lowercase email in `hackathon_ban` and leaves club membership alone. In one transaction it rejects the person's registrations and declines their volunteer applications for every edition not over, then syncs Discord roles.
 
-Banned users cannot save drafts, register interest, apply, edit or confirm, create or join teams, submit projects, apply or edit as a volunteer, self check in, or register or claim as a judge (`rpc.RequireNotBanned`). Withdrawing stays open.
+Banned users cannot save drafts, register interest, apply, edit or confirm, create or join teams, submit projects, apply or edit as a volunteer, or self check in. They also cannot apply, edit or answer attendance as a judge, or claim a place on a project or invite a teammate to one (`rpc.RequireNotBanned`). Withdrawing stays open.
 
 ### Volunteers (`VolunteerService`)
 
@@ -164,7 +164,7 @@ An approved in-person volunteer has a QR pass on their volunteer page. Judges an
 - Declining, withdrawing, reapplying or a ban clears the check-in.
 - Check-ins and undos are audited (`volunteer.checkIn`, `volunteer.undoCheckIn`).
 
-**A volunteer who is not checked in cannot use the hackathon scanner or store.** Until their application for that edition is approved and checked in, `RequireHackathonScanner` (`apps/api/internal/checkin/desk.go`) refuses them with "Check in at the registration desk before you start your shift." Admins, moderators and super admins are never held. `MyShift` stays open so the scanner page can say why and show the pass.
+**A volunteer who is not checked in cannot use the hackathon scanner or store.** `RequireHackathonScanner` (`apps/api/internal/checkin/desk.go`) refuses them for that edition. Approved but not checked in: "Check in at the registration desk before you start your shift." No approved application: "You have no approved volunteer application for this hackathon, so you can't staff it yet. Ask an organizer." An organizer approves them first, or an admin checks them in by name. Admins, moderators and super admins are never held. `MyShift` stays open so the scanner page can say why and show the pass.
 
 ### Content (`HackathonContentService`)
 

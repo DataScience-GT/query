@@ -109,7 +109,7 @@ When anyone is accepted or checked in, every accepted participant without a flow
 1. Create an application in the [Discord developer portal](https://discord.com/developers/applications).
 2. Under OAuth2 add the redirects `https://datasciencegt.org/api/discord/callback` (link) and `https://datasciencegt.org/api/auth/callback/discord` (sign-in). Copy the client ID and secret.
 3. Under General Information set "Linked Roles Verification URL" to `https://datasciencegt.org/api/discord/connect`.
-4. Register the metadata fields from a laptop. The call replaces the whole set, so run it again whenever the fields change.
+4. Register the metadata fields from a laptop. This needs the token from the application's Bot page, even if you skip the bot in step 6. The call replaces the whole set, so run it again whenever the fields change.
 
    ```
    DISCORD_CLIENT_ID=... DISCORD_BOT_TOKEN=... node tooling/scripts/src/discord-register-metadata.ts
