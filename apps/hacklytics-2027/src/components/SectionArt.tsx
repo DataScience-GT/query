@@ -94,7 +94,6 @@ export const VolunteersPlot = () => (
   </>
 );
 
-// The buds are the 2027 partners, not announced yet.
 export const SponsorsPlot = plot([
   { map: BUD, tint: "orchid" },
   { map: TULIP, tint: "sunflower" },
