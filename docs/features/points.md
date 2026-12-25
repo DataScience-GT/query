@@ -1,12 +1,10 @@
 # Hackathon points and the store
 
-Points are a hackathon feature, not a club one. A hacker earns points by checking in to weekend events, staff can add or remove points by hand, and hackers spend them at a physical store table run from the portal. Hackers read their balance and a leaderboard. Door volunteers run sales. Admins build the catalog and void mistakes.
+Hackers earn points by checking in to hackathon events, staff can add or remove points by hand, and hackers spend them at a store table. Club events carry no points: see [Club events](./events.md). Editions, registration and weekend events are in [Hackathons](./hackathons.md).
 
-Club event attendance is separate and carries no points: see [Club events](./events.md). Hackathon editions, registration and weekend events are in [Hackathons](./hackathons.md).
+## Balance
 
-## There is no balance column
-
-A balance is always computed from rows that explain it (tables in `apps/api/db/migrations/00001_baseline.sql`, sums in `apps/api/internal/points/balances.go` and `points.go`):
+No balance is stored. It is computed from rows (`apps/api/internal/points/balances.go` and `points.go`, tables in `apps/api/db/migrations/00001_baseline.sql`):
 
 ```
 earned    = sum(hackathon_event_attendee.points_awarded) + sum(hackathon_point_adjustment.delta)
@@ -14,17 +12,17 @@ spent     = sum(hackathon_store_purchase.total) where voided_at is null
 available = max(0, earned - spent)
 ```
 
-Undoing a check-in or voiding a sale needs no second write to correct a running total. `ReadBalance` does this for one person, `BalancesFor` for a whole edition in one grouped query, and `ReadLedger` returns the rows themselves.
+Undoing a check-in or voiding a sale corrects the balance with no second write.
 
-An attendee row copies the event's `points` at the moment of check-in into `points_awarded`, so editing an event later does not rewrite what people earned. Older rows with null count as zero.
+An attendee row copies the event's `points` into `points_awarded` at check-in, so editing an event later does not change what people already earned. A null counts as zero.
 
-## Earning by code
+## Earning by event QR
 
-Staff show an event's six character code on a screen. A hacker enters it on their hackathon page (or `/hackathons/[id]/checkin`).
+Staff put an event's QR on a screen or poster. A hacker scans it with their phone camera, which opens `/hackathons/[id]/checkin?code=...` and checks them in. Nobody types a code.
 
 ```mermaid
 flowchart TD
-  A["Hacker enters 6 character code<br/>PointsService.MyCheckIn"] --> B{"Rate limit<br/>10 tries, refill 1 per 10s"}
+  A["Hacker scans the event QR<br/>PointsService.MyCheckIn"] --> B{"Rate limit<br/>10 tries, refill 1 per 10s"}
   B -- over --> X1["resource_exhausted"]
   B -- ok --> B2{"Code well formed?"}
   B2 -- no --> X4["invalid_argument"]
@@ -46,46 +44,73 @@ flowchart TD
 | Code length | 6. Input is uppercased and spaces and dashes are stripped | `NormalizeCode` |
 | Window | Opens 15 minutes before start, closes at end time | `selfCheckInLead`, `SelfCheckInWindow` |
 | Gap between events | 30 minutes | `GapBetweenEvents` in `attendance.go` |
-| Who | `rpc.RequireNotBanned`, and registration status `checked_in` (badge scanned at the desk) | `PointsService.MyCheckIn` |
+| Who | Not banned, and registration status `checked_in` (badge scanned at the desk) | `PointsService.MyCheckIn` |
 | Event needs | `selfCheckIn` true and a `checkInCode` | `hackathon_event` columns |
 
-Meals are exempt from the overlap and gap rules, and a meal does not block other events either. The rest of the rule: an event that overlaps one the person already attended in time is refused (`overlap`); any other event within 30 minutes of their last check-in is refused (`too_soon`) with a message that says how many minutes remain. Staff are told to remove the earlier check-in first if it was a mistake.
+The overlap and gap rules:
 
-Codes are issued by staff through `HackathonCheckInService` (`apps/api/internal/rpc/hackathoncheckin/events.go`): `CreateEvent` and `UpdateEvent` assign one automatically when `selfCheckIn` is on, `GenerateEventCheckInCode` and `ClearEventCheckInCode` (admin) rotate or remove it, and `GetEventCheckInCode` (scanner) reads it. `AssignCode` (`internal/points/codes.go`) retries up to 5 times on a collision, since codes are unique per hackathon among non-null values.
+- An event that overlaps one the person already attended is refused (`overlap`).
+- Any other event within 30 minutes of their last check-in is refused (`too_soon`). The hacker is told how many minutes remain. Staff are told to remove the earlier check-in first if it was a mistake.
+- Meals are exempt, and a meal never blocks another event.
+
+### Managing the QR
+
+Admins use the Schedule tab of `/admin/hackathons/[id]`:
+
+- Turning `selfCheckIn` on in `CreateEvent` or `UpdateEvent` assigns a code automatically.
+- `GenerateEventCheckInCode` replaces the QR. The old one stops working at once. The door screen updates within 10 seconds; printed posters must be reprinted.
+- `ClearEventCheckInCode` removes it.
+- The door screen is `/admin/hackathons/[id]/events/[eventId]/code`.
+
+These methods are in `apps/api/internal/rpc/hackathoncheckin/events.go`. `GetEventCheckInCode` is open to scanners. Codes are unique per hackathon, and `AssignCode` retries up to 5 times on a collision.
 
 ### Other ways to be checked in
 
-Staff check people in without a code through the scanner-gated methods of `HackathonCheckInService` (`apps/api/internal/rpc/hackathoncheckin/hackathoncheckin.go`). `ScanParticipantPass` records method `scan`. `Admit` and `ManualEventCheckIn` record `manual`. All call the same `RecordEventAttendance`, so the overlap and gap rules apply to them too. All three refuse an event that has already ended; `ManualEventCheckIn`'s message says to credit the person with a points adjustment instead.
+Scanners check people in through `HackathonCheckInService`. A volunteer must be approved and checked in for that edition first:
 
-A pass scan and `Admit` also do the registration-desk job: the first scan moves an `approved` participant to `checked_in` in the same transaction as the attendance row. That status is what later unlocks codes, the store and project submission. Each attendee row stores the `method` and `checked_in_by_id`.
+| Method | Recorded as |
+| --- | --- |
+| `ScanParticipantPass` | `scan` |
+| `Admit`, `ManualEventCheckIn` | `manual` |
+
+The overlap and gap rules apply to all three, and all three refuse an event that has ended. To credit someone for an ended event, add a points adjustment.
+
+A pass scan or `Admit` also does the registration desk's job: it moves an `approved` participant to `checked_in` in the same transaction. That status unlocks QR check-in, the store and project submission. Each attendee row stores `method` and `checked_in_by_id`.
 
 ### Rule-break flags
 
-A refused check-in rolls its transaction back, so the attempt is written afterwards, outside it, by `checkin.FlaggingRuleBreaks` (`apps/api/internal/checkin/flags.go`). Rows go to `hackathon_check_in_flag`, deduplicated on `(participant, event, conflict event)` with an `attempts` counter. A dismissed flag stays dismissed but keeps counting. Flags are for organisers and judging: they reach staff through `JudgingAdminService.ListEntries` and `JudgingResultsService.List`, judges see only a boolean, and hackers never see them. Writing the flag is best effort; a failure is logged and the person at the door still gets the normal refusal. Admins clear flags with `JudgingAdminService.DismissCheckInFlag`. See [Judging setup](../judging/setup.md) and [Judging day](../judging/judging-day.md).
+A refused check-in is rolled back, then recorded in `hackathon_check_in_flag` by `checkin.FlaggingRuleBreaks` (`apps/api/internal/checkin/flags.go`).
+
+- One row per `(participant, event, conflict event)`, with an `attempts` counter. A dismissed flag stays dismissed but keeps counting.
+- Staff see flags through `JudgingAdminService.ListEntries` and a count in `JudgingResultsService.List`. Judges see only a yes or no. Hackers never see them.
+- If writing the flag fails, it is logged and the person still gets the normal refusal.
+- Admins clear flags with `JudgingAdminService.DismissCheckInFlag`.
+
+See [Judging setup](../judging/setup.md) and [Judging day](../judging/judging-day.md).
 
 ## Methods
 
-`PointsService` (`packages/contract/proto/query/v1/points.proto`, handlers in `apps/api/internal/rpc/points/`). The method name carries the group: `My*`, `Admin*` and `Store*`.
+`PointsService` (`packages/contract/proto/query/v1/points.proto`, handlers in `apps/api/internal/rpc/points/`).
 
 ### Hacker (`My*`, `me.go`)
 
-All take a `hackathonId`. A hacker must have a participant row, and for reads must be `approved` or `checked_in` ("Points open once your registration is accepted.").
+All take a `hackathonId` and need a participant row. Reads need `approved` or `checked_in`.
 
 | Method | Gate | Returns |
 | --- | --- | --- |
 | `MySummary` | signed in | `balance`, `checkedIn`, events earned, staff adjustments with reasons, purchases |
-| `MyLeaderboard` | signed in | Top `limit` (1 to 100, default 10) with the caller's own rank. Names shown as "First L." Only `checked_in` participants rank, ties share a rank |
-| `MyStore` | signed in | Store status (`catalogVisible`, `open`, `location`) and, when the hacker is checked in and the catalog is visible, items with `soldOut` and `pointsShort` |
-| `MyCheckIn` | not banned | Redeem an event code. See above |
+| `MyLeaderboard` | signed in | Top `limit` (1 to 100, default 10) and the caller's own rank. Names show as "First L.". Only `checked_in` participants rank, and ties share a rank |
+| `MyStore` | signed in | `catalogVisible`, `open`, `location`, and, for a checked-in hacker when the catalog is visible, items with `soldOut` and `pointsShort` |
+| `MyCheckIn` | signed in, not banned | Redeem an event code. See above |
 
-Staff names and void reasons are not sent to hackers.
+Hackers never receive staff names or void reasons.
 
 ### Staff (`Admin*`, `admin.go`)
 
 | Method | Gate | Notes |
 | --- | --- | --- |
-| `AdminAdjust` | admin | `delta` from -1000 to 1000, not 0, with a `reason` of 1 to 300 characters that the hacker can see. Row-locks the participant. Audit `points.adjust` (`warn` when negative) |
-| `AdminLedger` | admin | Everything behind one person's balance, with who acted |
+| `AdminAdjust` | admin | `delta` from -1000 to 1000, not 0. `reason` of 1 to 300 characters, which the hacker can see. Locks the participant row. Audit `points.adjust` (`warn` when negative) |
+| `AdminLedger` | admin | Everything behind one balance, with who acted |
 | `AdminLeaderboard` | admin | Full board with full names, email, earned, spent and available |
 | `AdminAttendance` | admin | Per event: total, by scan, by code, by manual, points paid out. Events with nobody still get a row |
 
@@ -93,55 +118,56 @@ Staff names and void reasons are not sent to hackers.
 
 | Method | Gate | Notes |
 | --- | --- | --- |
-| `StoreSettings` / `StoreUpdateSettings` | admin | `catalogVisible` and `open` are separate, so the catalog can go up the night before while the table opens later. `location` up to 240 characters |
-| `StoreItems` | scanner | Catalog. `includeArchived` optional |
-| `StoreCreateItem` / `StoreUpdateItem` | admin | Name 120, description 2000, price and stock whole numbers up to 100000, display order up to 10000. `stock: null` means not counted, and `soldOut` is then a manual switch. `StoreUpdateItem` takes the `revision` it opened and returns `already_exists` if someone else saved first |
-| `StoreDeleteItem` | admin | Refused once the item is on any purchase. Archive it instead |
+| `StoreSettings`, `StoreUpdateSettings` | admin | `catalogVisible` and `open` are separate, so the catalog can go up before the table opens. `location` up to 240 characters |
+| `StoreItems` | scanner | Catalog, `includeArchived` optional |
+| `StoreCreateItem`, `StoreUpdateItem` | admin | Name up to 120, description up to 2000, price and stock up to 100000, display order up to 10000. `stock: null` means not counted, and `soldOut` is then a manual switch. An update sends the `revision` it opened and returns `already_exists` if someone saved or sold first |
+| `StoreDeleteItem` | admin | Refused once the item is on a purchase. Archive it instead |
 | `StoreSearchParticipants` | scanner | Name or email, `approved` and `checked_in` only |
 | `StoreLookupParticipant` | scanner | By participant id (the pass QR), with balance |
-| `StorePurchase` | scanner | One sale. See below |
-| `StoreVoidPurchase` | admin | Reason 1 to 300, optional `restock`. Keeps the row, marks it voided, gives the points back. Voiding twice changes nothing. Audit `points.store.voidPurchase` |
-| `StorePurchases` | scanner | Sales log, optionally for one participant. Max 100 per page |
+| `StorePurchase` | scanner | One sale, see below |
+| `StoreVoidPurchase` | admin | `reason` 1 to 300, optional `restock`. Marks the row voided and gives the points back. `restock` is refused if stock was not counted at the sale or is not now. Voiding twice changes nothing. Audit `points.store.voidPurchase` |
+| `StorePurchases` | scanner | Sales log, optionally for one participant, 100 per page at most |
 
 ### A sale
 
-`StorePurchase` runs in one transaction. It locks the participant row first, then the item, so two stations cannot overspend one balance or sell the last item twice.
+`StorePurchase` is one transaction that locks the participant, then the item, so two stations cannot overspend a balance or sell the last item twice.
 
-- `purchaseId` (a UUID made by the station's browser) is the idempotency key. A retry with the same id and the same buyer, item, quantity and price returns the existing sale with `replayed: true`. The same id for a different sale returns `already_exists`.
+- `purchaseId` is a UUID made by the station's browser. Retrying the same sale returns the existing one with `replayed: true`. Reusing the id for a different sale returns `already_exists`.
 - The buyer must be `checked_in`.
-- `unitPrice` is the price the station showed. If the item changed since, the sale fails with the new price so the buyer sees the new total.
-- `quantity` is 1 to 20. Stock is checked with `CanSupply`; tracked stock is decremented and the item `revision` bumped.
-- `total` must not exceed `available`.
-- The purchase row copies the buyer name, item name and prices, so history survives deleted items and renamed people.
+- `unitPrice` is the price the station showed. If the price changed since, the sale fails and reports the new price.
+- `quantity` is 1 to 20. Counted stock is decremented.
+- The total must not exceed the available balance.
+- The purchase copies the buyer name, item name and price, so history survives deleted items and renamed people.
 
 ## Pages
 
 | Route | What |
 | --- | --- |
-| `/hackathons/[id]` | Hacker tabs; the points tab is `components/hackathon/points/PointsTab.tsx` |
-| `/hackathons/[id]/checkin` | Where an event poster's QR lands; it checks in from the code in the link. Check-in is QR only, nothing is typed |
-| `/admin/hackathons/[id]` | Admin tab group in `components/admin/hackathons/points/` (`PointsAdminTab`, `StoreTab`, `SaleStation`, `StoreItems`, `StorePurchases`, `StoreSettings`, `PointsLedger`, `ManualCheckIn`, `EventCheckInControls`) |
-| `/scan` | Door desk for volunteers |
+| `/hackathons/[id]` | Hacker tabs. Points tab: `components/hackathon/points/PointsTab.tsx` |
+| `/hackathons/[id]/checkin` | Where an event QR lands. Checks in from the `code` in the link |
+| `/admin/hackathons/[id]` | Points and store views (`components/admin/hackathons/points/`). Sales are made here |
+| `/scan` | Check-in desk, volunteers included |
+
+The sale methods accept volunteers, but volunteers cannot open `/admin`, so in the portal only admins can sell.
 
 ## Data
 
 | Table | Purpose |
 | --- | --- |
-| `hackathon_event_attendee` | Check-in per `(event, participant)`, unique. `points_awarded`, `method`, `checked_in_by_id` |
-| `hackathon_point_adjustment` | Manual delta with reason and actor |
+| `hackathon_event_attendee` | Check-in, unique per `(event, participant)`. `points_awarded`, `method`, `checked_in_by_id` |
+| `hackathon_point_adjustment` | Manual change with reason and actor |
 | `hackathon_store_item` | Catalog: `price`, `stock`, `sold_out`, `archived`, `display_order`, `revision` |
 | `hackathon_store_purchase` | Sale: copied names and prices, `stock_tracked`, `voided_at`, `void_reason`, `restocked` |
-| `hackathon_check_in_flag` | Refused check-ins for organisers |
+| `hackathon_check_in_flag` | Refused check-ins |
 
-Store visibility lives on the edition: `hackathon.store_catalog_visible`, `store_open`, `store_location`.
+Store visibility is on the edition: `hackathon.store_catalog_visible`, `store_open`, `store_location`.
 
 ## Code and tests
 
 | What | Where |
 | --- | --- |
 | Service | `packages/contract/proto/query/v1/points.proto`, `apps/api/internal/rpc/points/` |
-| Rules and math | `apps/api/internal/points/` (`attendance.go`, `balances.go`, `codes.go`, `points.go`) |
+| Rules and math | `apps/api/internal/points/` |
 | Flags | `apps/api/internal/checkin/flags.go` |
 | SQL | `apps/api/db/queries/points.sql`, `points_rpc.sql`, `checkin.sql` |
-| Schema | `apps/api/db/migrations/00001_baseline.sql` |
-| Tests | `apps/api/internal/points/` (`points_test.go`, `attendance_test.go`, `balances_test.go`), `apps/api/internal/rpc/points/` (`me_test.go`, `sale_test.go`, `catalog_test.go`, `admin_test.go`), `apps/api/internal/checkin/` (`flags_test.go`, `flags_read_test.go`), `apps/web/components/admin/hackathons/points/__tests__/pass.test.ts`, `apps/web/components/hackathon/points/__tests__/format.test.ts` |
+| Tests | `apps/api/internal/points/`, `apps/api/internal/rpc/points/`, `apps/api/internal/checkin/`, `apps/web/components/admin/hackathons/points/__tests__/`, `apps/web/components/hackathon/points/__tests__/` |

@@ -1,62 +1,61 @@
 # Tooling
 
-Shared configs under `tooling/`. Each is a workspace package consumed via `workspace:*`.
+Shared configs and scripts under `tooling/`, each a workspace package used with `workspace:*`.
 
-| Path                 | Package                  | Exports                                                                                                                                   |
-| -------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `tooling/oxlint`     | `@query/oxlint-config`   | `./base.json`, `./react.json`, `./next.json`, `./react-internal.json`, imported by package name from each workspace's `oxlint.config.mts` |
-| `tooling/prettier`   | `@query/prettier-config` | `.` (`index.js`) — import sort + Tailwind plugin                                                                                          |
-| `tooling/typescript` | `@query/tsconfig`        | `./base.json`                                                                                                                             |
+| Path | Package | Contents |
+| --- | --- | --- |
+| `tooling/oxlint` | `@query/oxlint-config` | `base.json`, `react.json`, `next.json`, `react-internal.json`, imported by each workspace's `oxlint.config.mts` |
+| `tooling/prettier` | `@query/prettier-config` | `index.js`: import sorting and the Tailwind plugin |
+| `tooling/typescript` | `@query/tsconfig` | `base.json` |
+| `tooling/scripts` | `@query/scripts` | Local stack, local-database guard, version and uptime scripts |
 
-Each linted package has an `oxlint.config.mts`, and warnings fail the run. `base.json` also turns on type-aware rules, which need `oxlint-tsgolint`. `pnpm typecheck` runs `tsrs`, a Rust port of TypeScript 7, pinned exactly while it is in beta. `typescript` stays in place for `next build`.
+Lint warnings fail the run. `base.json` also turns on type-aware rules, which need `oxlint-tsgolint`. `pnpm typecheck` runs `tsrs` (a Rust port of TypeScript 7, pinned exactly while in beta), except the Hacklytics site, which runs `tsc`. `typescript` stays installed for `next build`.
 
 ## Turbo
 
-Root `turbo.json` defines `build`, `dev`, `lint`, `typecheck`, `test`, `format`, and `clean`. `globalPassThroughEnv` hands secrets and tunables (database, auth, email, DDoS, proxy hops) to every task without hashing them, so changing one does not bust the cache. `test` hashes `DATABASE_URL` on its own.
+The root `turbo.json` defines `build`, `start`, `dev`, `lint`, `typecheck`, `test`, `format` and `clean`.
 
-`apps/web/turbo.json` extends the root and sets Next `.next/**` build outputs.
+- `globalPassThroughEnv` makes secrets and tunables visible to every task without hashing them.
+- `test` also hashes `DATABASE_URL`.
+- `apps/web/turbo.json` sets the Next.js build outputs and hashes the variables that build reads.
 
-`turbo/generators/` holds two Plop generators. `init` scaffolds a new `packages/<name>` with oxlint, package.json, tsconfig, and `src/index.ts`. Run it with `pnpm turbo gen init`. `hacklytics` scaffolds a Hacklytics edition site on the event kit and wires its deploy. Run it with `pnpm turbo gen hacklytics`, see [Starting a new edition](./apps/new-edition.md).
+`turbo/generators/` holds two generators:
 
-`tooling/scripts/src/restore-workspace.ts` rewrites internal deps a tool flattened to `"*"` back to `workspace:*`. Run it from the repo root with `node tooling/scripts/src/restore-workspace.ts`.
+- `pnpm turbo gen init` creates `packages/<name>` with an oxlint config, `package.json`, `tsconfig.json` and `src/index.ts`. It does not create `turbo.json`, so add one with a [layer tag](./architecture.md#package-layers).
+- `pnpm turbo gen hacklytics` creates a Hacklytics edition site and wires its deploy. See [Starting a new edition](./apps/new-edition.md).
+
+If a tool rewrites internal dependencies to `"*"`, run `node tooling/scripts/src/restore-workspace.ts` from the repo root to restore `workspace:*`.
 
 ## Build version
 
-`apps/web/next.config.mjs` stamps every build with `NEXT_PUBLIC_APP_VERSION` as `MAJOR.MINOR.PATCH`, and with the short SHA as `NEXT_PUBLIC_APP_COMMIT`. `/api/ping` returns both, so `curl https://datasciencegt.org/api/ping` shows what is live.
+`apps/web/next.config.mjs` stamps every build with `NEXT_PUBLIC_APP_VERSION` (`MAJOR.MINOR.PATCH`) and `NEXT_PUBLIC_APP_COMMIT` (short SHA). `curl https://datasciencegt.org/api/ping` shows what is live.
 
-- `MAJOR.MINOR` come from `version` in `apps/web/package.json`, set with `pnpm version:set` (below).
-- `PATCH` is the number of merges into `main` since that `version` line last changed, so each deploy adds one. Every 10 it rolls into `MINOR` (`3.4.9` is followed by `3.5.0`), so the patch is always one digit.
-- App Hosting clones with depth 1, which has no history to count. The config detects a shallow clone and runs `git fetch --unshallow` against the public repo first, which adds about 15 seconds to the build.
-- A build with no git at all reports the `package.json` version as is.
-- A turbo cache hit replays the version of the build it cached, which is the same code.
+- `MAJOR.MINOR` comes from `version` in `apps/web/package.json`.
+- `PATCH` is the number of merges into `main` since that line last changed, so each deploy adds one. Every 10 it rolls into `MINOR` (`x.y.9`, then `x.(y+1).0`).
+- App Hosting clones with depth 1, so the build first runs `git fetch --unshallow` against the public repo. If that fails, the build still passes and shows the bare `package.json` version. Look for `[version] could not count merges` in the build log.
 
-To ship a release worth naming, run `pnpm version:set 4.2.0` in a PR. The patch restarts from that commit.
+### One version everywhere
 
-### Which versions mean something
+Every `package.json` (root, `packages/*`, `tooling/*`, `apps/*`) carries the same `version` as `apps/web`, written `MAJOR.MINOR.0`. The site's `PATCH` is computed at build time and never written to a file.
 
-There is one version for everything. Every `package.json` in the repo (the root, `packages/*`, `tooling/*` and `apps/*`) carries the same `version` as `apps/web`, written `MAJOR.MINOR.0`. Only the site's `PATCH` is different: it is computed at build time, as above, and never written to a file.
+- To change the version, run `pnpm version:set MAJOR.MINOR.0` in a PR. It edits only the `version` field of each `package.json`. The patch count restarts from that commit.
+- `tooling/scripts/src/__tests__/versions.test.ts` fails `pnpm test` and names each package that differs.
 
-- Change it in all files at once with `pnpm version:set 3.7.0`. It rewrites only the `version` field of each `package.json`, so nothing else in the files moves.
-- `tooling/scripts/src/__tests__/versions.test.ts` fails `pnpm test` and names each package whose `version` differs from `apps/web`, so they cannot drift. A new package starts at the current version.
-- `next.config.mjs` counts merges since the last change to `apps/web/package.json` only, so the other files change in the same commit without affecting the count.
-
-Dependency versions follow the same idea. A dependency that two or more workspaces use, or that has to move in lockstep (`turbo` and `eslint-plugin-turbo`), is pinned once in the `catalog` in `pnpm-workspace.yaml` and referenced as `"catalog:"`. Catalog entries are exact versions.
+A dependency that two or more workspaces use, or that must move in lockstep (`turbo` and `eslint-plugin-turbo`), is pinned once in the `catalog` in `pnpm-workspace.yaml` and referenced as `"catalog:"`. Catalog entries are exact versions.
 
 ### Releases
 
-Every push to `main` that passes `verify` makes a GitHub Release, tagged `v<version>` with the build version above. The `release` job in `ci.yml` computes it with `node apps/web/app-version.mjs`, the same script `next.config.mjs` runs, so the tag and `/api/ping` agree. A rerun finds the tag and does nothing.
+A push to `main` that passes `verify`, with no failed deploy, makes a GitHub Release tagged `v<version>`. The `release` job in `ci.yml` computes the version with `apps/web/app-version.mjs`, the same script the site build runs. A rerun finds the tag and does nothing.
 
 Each release holds:
 
-- The website version and commit. App Hosting deploys the site by itself, so the release marks the version of `main` it builds.
-- The backend image as `ghcr.io/datascience-gt/query-backend@sha256:...`, tagged `v<version>` when the backend deployed in that run. Otherwise the digest is the image already live, under the tag of the release that built it.
-- `@query/core` and `@query/event-kit` on GitHub Packages at the same version, published as `@datascience-gt/core` and `@datascience-gt/event-kit` (GitHub takes npm packages only under the owner's scope). The names and versions are set in the CI checkout only; the files in git keep `@query/*` at `MAJOR.MINOR.0`.
+- The website version and commit. App Hosting deploys the site on its own.
+- The backend image, `ghcr.io/datascience-gt/query-backend@sha256:...`. It is tagged `v<version>` when the backend deployed in that run. Otherwise it is the image already live.
+- `@query/core` and `@query/event-kit` on GitHub Packages, published as `@datascience-gt/core` and `@datascience-gt/event-kit` at the same version. Installing them needs a token with `read:packages`; the release notes show the `.npmrc` lines.
 
-To reproduce a version, run `git checkout v<version> && pnpm install --frozen-lockfile`, then build the site or `docker build apps/api`, or pull the image by its digest.
+To reproduce a version, run `git checkout v<version> && pnpm install --frozen-lockfile`, then build the site or `docker build apps/api`, or pull the image by digest.
 
 ### Version history
-
-The versions before 3.4 were assigned after the fact, from the repo history.
 
 | Version | Since   | What changed                                                                                                                                                                  |
 | ------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -76,8 +75,5 @@ The versions before 3.4 were assigned after the fact, from the repo history.
 
 ## Other root files
 
-| File                    | Role                                                                                                                                                                                                                                                                                                                                 |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `.nvmrc`                | Node 24                                                                                                                                                                                                                                                                                                                              |
-| `pnpm-workspace.yaml`   | Workspace globs, the `catalog` of shared dependency versions (packages use `"catalog:"`), plus pnpm settings: `overrides` (security pins), `allowBuilds`, `autoInstallPeers`, `publicHoistPattern` (hoists prettier). pnpm 12 reads settings only from here — not `.npmrc`, not `package.json`'s `pnpm` field |
-| `.vscode/settings.json` | Quiet terminal bell; disable compile-hero on save                                                                                                                                                                                                                                                                                    |
+- `.nvmrc`: Node 24.
+- `pnpm-workspace.yaml`: workspace globs, the `catalog`, and pnpm settings (`overrides` for security pins, `allowBuilds`, `autoInstallPeers`, `publicHoistPattern`). pnpm 12 reads settings only from this file, not from `.npmrc` or `package.json`.

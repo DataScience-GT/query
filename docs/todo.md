@@ -1,35 +1,20 @@
 # TODO
 
-Open items as of 2026-11-19. Delete a line when it is done.
+Delete a line when it is done.
 
 ## Deploy
 
-- [ ] **Point Prometheus at production.** `METRICS_TOKEN` now exists in Secret
-      Manager and is wired into `apphosting.yaml`, so `/api/metrics` answers
-      after the next rollout. Read the value with
-      `gcloud secrets versions access latest --secret=METRICS_TOKEN --project=dsgt-website`
-      and scrape with `Authorization: Bearer <token>`. A 404 means the token did
-      not match — that is the endpoint's designed answer, not an outage.
+- [ ] **Point Prometheus at production.** The deploy sets `METRICS_TOKEN` on the Go service from Secret Manager (`ci.yml`). Read it with `gcloud secrets versions access latest --secret=METRICS_TOKEN --project=dsgt-website`, then scrape `/api/metrics` with `Authorization: Bearer <token>`. A 404 means the token did not match, not an outage.
 
 ## p99
 
-- [ ] **Decide on `minInstances` and Neon's suspend delay before Hacklytics.**
-      Held until then on purpose (decided 2026-11-19). `/status` now records
-      p99, and the worst buckets (0.8 to 1.3 s p95) line up with Neon waking
-      after 5 idle minutes, not with cold starts: `/api/ping`, which never
-      touches the database, stays at 300 to 550 ms. A longer suspend delay on a
-      paid Neon plan is the cheapest fix; `minInstances: 1` (roughly
-      $30-50/month at `cpu: 2` / 1 GiB) and `DB_POOL_MIN` (keeps Neon awake)
-      cost more.
-- [ ] **Read the histogram before optimising further.** `dsgt_rpc_duration_seconds`
-      is bucketed for the tail. Everything below is a guess until it is scraped.
-- [ ] **Metrics are per-instance.** In-memory registry, `maxInstances: 10`,
-      scale to zero: a scrape samples one instance and counters reset when it
-      dies. Fleet-wide numbers need aggregation.
+- [ ] **Decide on `minInstances` and Neon's suspend delay before Hacklytics** (held until then, decided 2026-11-19). The worst `/status` buckets (0.8 to 1.3 s p95) line up with Neon waking after 5 idle minutes, not with cold starts: `/api/ping`, which never touches the database, stays at 300 to 550 ms. Cheapest first:
+  - a longer suspend delay on a paid Neon plan
+  - `minInstances: 1` (about $30-50 a month at `cpu: 2` / 1 GiB)
+  - `DB_POOL_MIN`, which keeps Neon awake
+- [ ] **Read `dsgt_rpc_duration_seconds` before optimising further.** It is bucketed for the tail.
+- [ ] **Metrics are per instance.** The registry is in memory, with up to 10 instances and scale to zero. A scrape samples one instance, and counters reset when it stops. Fleet-wide numbers need aggregation.
 
 ## Housekeeping
 
-- [ ] **Confirm the `/events` staleness call.** The page was `force-dynamic` and
-      is now `revalidate = 300`, matching `/projects`. `proxy.ts` already serves
-      that path `max-age=3600`, so nobody could observe the old freshness — but
-      it was an explicit choice, so it is worth a second opinion.
+- [ ] **Confirm the `/events` freshness.** It changed from `force-dynamic` to `revalidate = 300`, matching `/projects`, and `proxy.ts` caches it for 300 seconds. Someone should agree this is fresh enough.

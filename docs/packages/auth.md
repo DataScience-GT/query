@@ -1,8 +1,8 @@
 # `@query/auth`
 
-NextAuth v5 configuration for the portal. Package: `packages/auth`.
+NextAuth v5 configuration for the portal, in `packages/auth`.
 
-Mainweb mounts the handlers at `app/(portal)/api/auth/[...nextauth]/route.ts` (`basePath: "/api/auth"`). Custom pages: sign-in `/login`, error `/auth/error`. Email codes are completed via `/api/auth/verify-email` and the `/verify` UI.
+`apps/web` mounts the handlers at `app/(portal)/api/auth/[...nextauth]/route.ts` (`basePath: "/api/auth"`). Sign-in is at `/login` and errors land on `/auth/error`. Email codes are entered on `/verify`, which calls `/api/auth/verify-email`.
 
 ## Exports
 
@@ -10,74 +10,82 @@ Mainweb mounts the handlers at `app/(portal)/api/auth/[...nextauth]/route.ts` (`
 | --- | --- |
 | `auth`, `signIn`, `signOut`, `handlers` | `src/auth.ts` |
 | `authConfig` | `src/config.ts` |
-| `discordLoginEnabled` | `src/discord.ts`. The one answer to "is Discord registered", read by the provider list and by `/login` |
 | `adapter` | `src/adapter.ts` |
-| `renderShell`, `escapeHtml`: the HTML card every DS@GT email uses, sign-in code and link included | `src/email-shell.ts` |
-| `classifyMailError`, `isMailLimited`: tells an out-of-quota or rate-limited send from one that failed on its own | `src/mail-limit.ts`, exported as `@query/auth/mail-limit` |
+| `discordLoginEnabled`: whether Discord sign-in is registered, read by the provider list and `/login` | `src/discord.ts` |
+| `runCodeRequest`, `emailSignInLimited` | `src/sign-in-attempt.ts`, `src/email-limit.ts` |
+| `classifyMailError`, `isMailLimited` | `src/mail-limit.ts`, as `@query/auth/mail-limit` |
+| Go service client | `src/backend.ts`, as `@query/auth/backend` |
 
-## Session strategy
+`src/email-shell.ts` has `renderShell` and `escapeHtml`, the HTML card for the sign-in emails.
 
-If `BACKEND_URL` is set, the adapter constructs and sessions are **database** sessions (`maxAge` 30 days, `updateAge` 24 hours), stored by the Go service. Without a backend, NextAuth falls back to JWT so the app can still boot.
+## Sessions
 
-`trustHost: true` so App Hosting / Cloud Run can sit behind a proxy. `AUTH_URL` and `NEXTAUTH_URL` must still equal the public origin.
+With `BACKEND_URL` set, sessions are database sessions stored by the Go service (`maxAge` 30 days, `updateAge` 24 hours). Without it, NextAuth falls back to JWT so the app still boots.
 
-The `session` callback only copies `user.id`. Judge/admin flags are **not** loaded here — that used to be a DB checkout on every request for every attendee. Consumers use `UserService.GetPortalContext` or `JudgeService.IsJudge`.
+`trustHost: true` lets the app run behind a proxy. `AUTH_URL` and `NEXTAUTH_URL` must still equal the public origin.
+
+The `session` callback copies only `user.id`. Do not add judge or admin flags to it, because it runs on every request for every attendee. Read them from `UserService.GetPortalContext` or `JudgeService.IsJudge`.
 
 ## Providers
 
+All providers find the account by email, ignoring case.
+
 ### Google
 
-Always registered. `allowDangerousEmailAccountLinking: true` so a Google identity can attach to an existing email account. CSRF is **PKCE + state**. Emptying `checks` is unsafe (forged callback + email linking).
+Always registered. `allowDangerousEmailAccountLinking: true` lets a Google identity attach to an existing account with the same email, so the `signIn` callback refuses unless Google reports `email_verified: true`.
+
+CSRF protection is PKCE + state. Never empty `checks`: with email linking, a forged callback could take over an account.
 
 ### Discord
 
-Registered only when **both** `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` exist (`src/discord.ts`). They are the same application as the [Linked Roles flow](../features/discord.md), which also needs `DISCORD_INVITE_URL`; sign-in does not. Same email-linking flag and **PKCE + state** as Google. `/login` reads `discordLoginEnabled()` on the server and shows the button only then.
+Registered only when `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` are both set. It is the same Discord application as the [role link flow](../features/discord.md). Email linking and PKCE + state work as for Google.
 
-- **Verified email only.** Discord's profile carries `verified`. The `signIn` callback refuses the sign-in unless it is `true` and an email is present, before any account is created or linked. Without that, email linking would let someone attach an address they never confirmed to the member who owns it.
-- **No roles from login.** The scope is `identify email` (`DISCORD_LOGIN_SCOPE`), never `role_connections.write`, so a sign-in token cannot publish Linked Roles metadata. Nothing on the sign-in path calls Discord or writes `hackathon_participants.discord_*`. Roles come only from the post-acceptance link flow. Tests in `packages/auth/src/__tests__/discord.test.ts` and `packages/auth/src/__tests__/config.test.ts` pin all three.
-
-**People who used GitHub.** GitHub sign-in was removed. `/login` tells them to sign in with Google, Discord or an email code using the same email. All three look the user up by email, case-insensitively (the adapter's `getUserByEmail`, the code route's `lower(email)`, one row per address by `user_email_lower_unique_idx`), so they reach the same account. Live database sessions are left alone. `/api/auth/signin/github` and `/api/auth/callback/github` redirect to `/login` (`next.config.mjs`) instead of ending on `/auth/error`. To count who is affected, read-only:
-
-```sql
-SELECT count(*) FROM "user" u
-WHERE EXISTS (SELECT 1 FROM account a WHERE a."userId" = u.id AND a.provider = 'github')
-  AND NOT EXISTS (SELECT 1 FROM account a WHERE a."userId" = u.id AND a.provider <> 'github');
-```
-
-Redirect URI to register on the Discord application (next to the link flow's `/api/discord/callback`):
+Register this redirect URI on the application, next to the link flow's `/api/discord/callback`:
 
 ```
 https://<public-origin>/api/auth/callback/discord
 ```
 
+- Verified email only. The `signIn` callback refuses unless Discord's profile has `verified: true` and an email. Without this, anyone could attach an address they never confirmed to the member who owns it.
+- No roles from sign-in. The scope is `identify email` (`DISCORD_LOGIN_SCOPE`), never `role_connections.write`. Sign-in writes no `hackathon_participants.discord_*`. Roles come only from the link flow after acceptance.
+
+`packages/auth/src/__tests__/discord.test.ts` and `config.test.ts` pin both rules.
+
 ### Email code
 
-Nodemailer SMTP. Not a magic link: a 6-digit code from `crypto.randomInt`, stored as `custom:<code>` in `verificationToken`, 10-minute expiry. The store step is `AuthService.IssueCode` (`apps/api/internal/rpc/authjs/code.go`): outstanding `custom:%` tokens for that identifier are deleted first so spamming sign-in cannot stack valid codes.
+The user gets a 6-digit code (`crypto.randomInt`), valid for 10 minutes and stored as `custom:<code>` in `verificationToken`. `AuthService.IssueCode` (`apps/api/internal/rpc/authjs/code.go`) stores it:
 
-HTML template is inline in `config.ts` (DSGT branding). SMTP host/user/password come from env (see [Environment](../operations/environment.md)).
-
-Sign-in codes do not go through the pooled `Mailer`. `sendVerificationRequest` builds its own transport on every request with `createTransport(provider.server)` (same `EMAIL_SERVER_*` and `EMAIL_FROM`, no pool).
-
+- A new code deletes the address's older ones, so repeated requests cannot stack valid codes.
 - One code email per address per minute. A repeat inside the minute sends nothing and keeps the live code.
-- `IssueCode` runs in a transaction that takes `pg_advisory_xact_lock(hashtext(identifier))` (query `AuthLockIdentifier` in `apps/api/db/queries/authjs.sql`), which serialises parallel requests for the same address.
-- On a send failure the new token row is deleted (`AuthService.DiscardCode`), so a retry can send.
+- An advisory lock on the address (`AuthLockIdentifier`) serialises parallel requests.
+- Requests are also capped per IP, per address, overall per hour and per day.
+- If the send fails, `AuthService.DiscardCode` deletes the new code so a retry can send.
 
-Production currently uses consumer Gmail (~500 recipients/day, shared with acceptance and announcement mail). Acceptance waves are capped at 500 for that reason (server bound; the admin UI limits a wave to 200, `MASS_EMAIL_BATCH`). Switching providers is env-only: host, user, password secret, and a verified `EMAIL_FROM`.
+Wrong guesses:
 
-## Adapter
+- A code dies after 5 wrong guesses.
+- 20 wrong guesses in 24 hours lock the address out of codes for 15 minutes. Each later lock doubles, up to 24 hours.
+- A locked address gets a sign-in link instead of a code. The link works once, for 1 hour.
+- A successful sign-in clears the lock (`AuthService.ClearFailures`).
 
-`src/adapter.ts` is an Auth.js adapter over the Go `AuthService` (`packages/contract/proto/query/v1/authjs.proto`, handlers in `apps/api/internal/rpc/authjs/`), which reads and writes `user` / `account` / `session` / `verificationToken`. The calls go through `src/backend.ts` on the internal transport (`INTERNAL_PREFIX`, the service identity, never a browser's). `useVerificationToken` deletes and returns the row in one statement, so a link works once. Without `BACKEND_URL` the adapter is `undefined` and `src/auth.ts` falls back to JWT sessions.
+SMTP settings and the from address come from env ([Environment](../operations/environment.md)).
 
-## Sign-in event
-
-`events.signIn` calls `AuthService.ClearFailures`, which ends the address's code lockout.
+GitHub sign-in was removed. `/api/auth/signin/github` and `/api/auth/callback/github` redirect to `/login`, which tells people to sign in with the same email.
 
 ## Mail limits
 
-Transactional mail (acceptances, announcements, judging notices) is sent by Go, `apps/api/internal/mail`; see [Email](../features/email.md). This package sends only the sign-in code and link.
+The Go service sends acceptances, announcements and judging notices ([Email](../features/email.md)). This package sends only the sign-in code and link.
 
-A send that fails because the account is out of quota or throttled is recognised by `isMailLimited`. Bulk sends stop on it and the sign-in hook reports it to the route instead of throwing, and records it through `recordEmailLimit` (`src/email-limit.ts`) so `/login` stops offering a code for a while (`emailSignInLimited`). See [Email](../features/email.md#when-the-mail-account-is-out-of-quota).
+`isMailLimited` recognises a send that failed because the account is out of quota or throttled. The sign-in hook then reports it to the route instead of throwing, and `recordEmailLimit` (`src/email-limit.ts`) records it so `/login` stops offering a code for a while. See [when the mail account is out of quota](../features/email.md#when-the-mail-account-is-out-of-quota).
+
+Production sends from consumer Gmail, about 500 recipients a day, shared with acceptance and announcement mail. For that reason the server caps an acceptance wave at 500, and the admin UI at 200 (`MASS_EMAIL_BATCH`). To switch providers, change only env: host, user, password secret and a verified `EMAIL_FROM`.
+
+## Adapter
+
+`src/adapter.ts` is an Auth.js adapter over the Go `AuthService` (`packages/contract/proto/query/v1/authjs.proto`, handlers in `apps/api/internal/rpc/authjs/`), which reads and writes `user`, `account`, `session` and `verificationToken`.
+
+Calls go through `src/backend.ts` with the service identity (`INTERNAL_PREFIX`), never a browser's. `useVerificationToken` deletes and returns the row in one statement, so a link works once. Without `BACKEND_URL` the adapter is `undefined`.
 
 ## Peer dependency
 
-`next >= 15`. Mainweb is on Next 16.
+`next >= 15`.

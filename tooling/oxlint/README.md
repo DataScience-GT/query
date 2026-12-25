@@ -1,8 +1,6 @@
 # `@query/oxlint-config`
 
-Internal oxlint configs for the monorepo. Each workspace has an
-`oxlint.config.mts` that imports them by package name and passes them to
-`extends`:
+Shared oxlint configs. Each workspace's `oxlint.config.mts` imports them by package name and passes them to `extends`:
 
 ```ts
 import { base, react } from "@query/oxlint-config";
@@ -11,14 +9,9 @@ import { defineConfig } from "oxlint";
 export default defineConfig({ extends: [base, react] });
 ```
 
-Import from the package entry (`index.js`), not the JSON files. oxlint
-resolves a `jsPlugins` name such as `eslint-plugin-turbo` from the workspace
-that extends the config, and only this package depends on it. `index.js`
-resolves each plugin to an absolute path from here first.
+Import from the package entry (`index.js`), not the JSON files. Only this package depends on the `jsPlugins` such as `eslint-plugin-turbo`, and `index.js` resolves each one to an absolute path so any workspace can load it.
 
-The `.mts` extension keeps Node from warning in packages without
-`"type": "module"`. A JSON `.oxlintrc.json` can only `extends` by relative
-path, which is why the workspaces use the TS form.
+Keep the `.mts` extension: it stops Node from warning in packages without `"type": "module"`. A `.oxlintrc.json` can only `extends` by relative path, so workspaces use the TS form.
 
 | File | Use |
 | --- | --- |
@@ -27,7 +20,6 @@ path, which is why the workspaces use the TS form.
 | `next.json` | Next.js apps |
 | `react-internal.json` | Packages such as `@query/ui` |
 
-The rule lists were generated from what ESLint enforced when the repo moved, so
-`correctness` is off and every rule is named here.
+`correctness` is off and every rule is named in these files.
 
 See [docs/tooling.md](../../docs/tooling.md).
