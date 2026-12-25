@@ -1,6 +1,6 @@
-// Package reminders is the daily nudge to finish a hackathon application: one
+// Package reminders is the weekly nudge to finish a hackathon application: one
 // email to each person who started an application, stopped, and has not touched it
-// for three days.
+// for three days. The cron route runs it on Mondays.
 package reminders
 
 import (
@@ -55,7 +55,7 @@ type Run struct {
 // rows that UPDATE returns are mailed, so a second run finds them taken. The stamp
 // comes before the mail on purpose: a crash in between loses one reminder, where
 // the other order could send it twice. A mail the provider refuses has its stamp
-// cleared again, so an outage costs a day, not the reminder. Editing a draft
+// cleared again, so an outage costs a week, not the reminder. Editing a draft
 // afterwards does not clear the stamp.
 func Send(ctx context.Context, pool *pgxpool.Pool, sender mail.Sender, now time.Time) (Run, error) {
 	now = jstime.Millis(now)

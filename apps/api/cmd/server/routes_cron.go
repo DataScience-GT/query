@@ -16,6 +16,7 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/auth"
 	"github.com/DataScience-GT/query/apps/api/internal/cleanup"
 	domain "github.com/DataScience-GT/query/apps/api/internal/discord"
+	"github.com/DataScience-GT/query/apps/api/internal/jstime"
 	"github.com/DataScience-GT/query/apps/api/internal/ratelimit"
 	"github.com/DataScience-GT/query/apps/api/internal/reminders"
 	"github.com/DataScience-GT/query/apps/api/internal/upstash"
@@ -36,15 +37,26 @@ type cronJobs struct {
 	cleanup func(context.Context) map[string]int64
 }
 
-// newCronJobs is the jobs on pool, which may be nil.
-func newCronJobs(pool *pgxpool.Pool, getenv func(string) string) *cronJobs {
+// reminderDay reports whether a run at now mails reminders. They go out once a
+// week, on Monday in Atlanta.
+func reminderDay(now time.Time) bool {
+	return now.In(jstime.Eastern).Weekday() == time.Monday
+}
+
+// newCronJobs is the jobs on pool, which may be nil. clock is the time the
+// reminders go by, their day included.
+func newCronJobs(pool *pgxpool.Pool, getenv func(string) string, clock func() time.Time) *cronJobs {
 	if pool == nil {
 		return nil
 	}
 	d, sender := domain.FromEnv(pool, getenv), senderFor(pool, getenv)
 	return &cronJobs{
 		reminders: func(ctx context.Context) (reminders.Run, error) {
-			return reminders.Send(ctx, pool, sender, time.Now())
+			now := clock()
+			if !reminderDay(now) {
+				return reminders.Run{}, nil
+			}
+			return reminders.Send(ctx, pool, sender, now)
 		},
 		sweep:   func(ctx context.Context) (int, int) { return d.SweepExpired(ctx, domain.SweepOptions{}) },
 		cleanup: func(ctx context.Context) map[string]int64 { return cleanup.Run(ctx, pool, time.Now()) },
@@ -55,9 +67,9 @@ func newCronJobs(pool *pgxpool.Pool, getenv func(string) string) *cronJobs {
 // path, which forwards its Authorization header. App Hosting has no scheduler, so
 // Cloud Scheduler posts here with the shared secret.
 //
-// POST /cron/application-reminders is the daily nudge to finish an application,
-// the daily sweep of Discord roles and the daily cleanup of old data. Never
-// cached: every call has to do the work.
+// POST /cron/application-reminders is called daily. Every run sweeps Discord
+// roles and cleans up old data; only a Monday's mails the nudge to finish an
+// application. Never cached: every call has to do the work.
 //
 // Without CRON_SECRET the route answers 404, as if it did not exist, so a deploy
 // that forgot the secret is not an open endpoint. A wrong or missing token is a
