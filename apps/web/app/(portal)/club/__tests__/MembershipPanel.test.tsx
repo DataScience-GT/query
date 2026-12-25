@@ -108,7 +108,7 @@ describe("MembershipPanel", () => {
     render(NEVER_JOINED);
 
     expect(host.textContent).toContain("Not a member");
-    expect(host.textContent).toContain("Free for everyone");
+    expect(host.textContent).toContain("Free");
     expect(buttons().map((b) => b.textContent)).toEqual(["Join"]);
     expect(checkbox()?.checked).toBe(false);
 
@@ -132,7 +132,6 @@ describe("MembershipPanel", () => {
     render(NEVER_JOINED, { bootcampTerm: "2027-spring" });
 
     expect(host.textContent).toContain("Add the Fall 2026 bootcamp recordings");
-    expect(host.textContent).toContain("One week opens every week.");
     click(checkbox());
     click(buttons()[0]);
 
@@ -151,7 +150,7 @@ describe("MembershipPanel", () => {
     expect(checkbox()).toBeNull();
 
     expect(buttons().map((b) => b.textContent)).toEqual(["Renew for free"]);
-    expect(host.textContent).not.toContain("Free for everyone");
+    expect(host.textContent).not.toContain("Free");
 
     click(buttons()[0]);
 

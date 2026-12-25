@@ -2,7 +2,7 @@ import type { DateLike } from "@/lib/rpc/time";
 import { longDate } from "@/lib/venue-time";
 
 import type { Tone } from "@query/ui/classes";
-import { body, meta, status } from "@query/ui/classes";
+import { meta, status } from "@query/ui/classes";
 
 /**
  * Days left are only worth a line once the term is nearly over, which is also
@@ -80,11 +80,6 @@ export function MembershipStatus({ state }: { state: MembershipState }) {
           <p className="mt-1 text-[15px] text-[var(--text-muted)]">{text}</p>
         )}
       </div>
-      {daysLeft && (
-        <p className={`${body} mt-1.5`}>
-          The new year starts when this one ends.
-        </p>
-      )}
     </div>
   );
 }

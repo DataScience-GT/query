@@ -294,7 +294,6 @@ export default function SettingsPage() {
               type="text"
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
-              placeholder="Your full name"
             />
 
             {/* Most people sign in with a personal Google account, and the club

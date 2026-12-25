@@ -80,7 +80,7 @@ export function InitiativeFields({
       <input
         maxLength={300}
         aria-label="Summary"
-        placeholder="One line — what a member reads before opening it"
+        placeholder="One-line summary"
         value={draft.summary}
         onChange={(e) => set("summary")(e.target.value)}
         className={input}
@@ -108,7 +108,7 @@ export function InitiativeFields({
         rows={5}
         maxLength={4000}
         aria-label="Description"
-        placeholder="What you want to build, and who you need"
+        placeholder="Description"
         value={draft.description}
         onChange={(e) => set("description")(e.target.value)}
         className={input}

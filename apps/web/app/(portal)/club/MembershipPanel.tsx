@@ -67,17 +67,10 @@ function JoinForm({
             onChange={(e) => setBootcamp(e.target.checked)}
             className="mt-1 h-4 w-4 flex-shrink-0 accent-[var(--accent)]"
           />
-          <span className={body}>
-            <span className="font-semibold text-[var(--text-primary)]">
-              {fall
-                ? `Add the ${termLabel(fall)} bootcamp recordings`
-                : `Add the ${termLabel(bootcampTerm)} bootcamp`}
-            </span>
-            {fall && (
-              <span className={`block ${meta}`}>
-                One week opens every week.
-              </span>
-            )}
+          <span className={`${body} font-semibold text-[var(--text-primary)]`}>
+            {fall
+              ? `Add the ${termLabel(fall)} bootcamp recordings`
+              : `Add the ${termLabel(bootcampTerm)} bootcamp`}
           </span>
         </label>
       )}
@@ -157,7 +150,7 @@ export function MembershipPanel({
       </h2>
       <MembershipStatus state={state} />
       {isMember && <NameReminder />}
-      {neverJoined && <p className={`${meta} mt-2`}>Free for everyone</p>}
+      {neverJoined && <p className={`${meta} mt-2`}>Free</p>}
       {(!isMember || daysLeftLabel(state)) && (
         <JoinForm
           action={neverJoined ? "Join" : "Renew for free"}

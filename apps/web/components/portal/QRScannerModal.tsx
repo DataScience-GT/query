@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { Modal } from "@query/ui/Modal";
 import { Spinner } from "@query/ui/Spinner";
-import { itemTitle, label, meta } from "@query/ui/classes";
+import { itemTitle, meta } from "@query/ui/classes";
 
 const Scanner = dynamic(
   () => import("@yudiel/react-qr-scanner").then((mod) => mod.Scanner),
@@ -41,16 +41,13 @@ export function QRScannerModal({
   return (
     <Modal onClose={handleClose} maxWidth="md">
       {/* Header */}
-      <div className="flex justify-between items-start gap-4 mb-5">
-        <div>
-          <h3 className={itemTitle}>Scan a QR code</h3>
-          <p className={`${meta} mt-1`}>Point your camera at the code.</p>
-        </div>
+      <div className="flex justify-between items-center gap-4 mb-5">
+        <h3 className={itemTitle}>Scan a QR code</h3>
         <button
           type="button"
           onClick={handleClose}
           disabled={isProcessing}
-          className="text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors disabled:opacity-50"
+          className="min-h-11 text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors disabled:opacity-50"
         >
           Close
         </button>
@@ -88,16 +85,6 @@ export function QRScannerModal({
           }}
           scanDelay={500}
         />
-      </div>
-
-      {/* Instructions */}
-      <div className="mt-5">
-        <p className={label}>Tips</p>
-        <ul className="mt-1.5 list-disc pl-5 space-y-1 text-[13px] text-[var(--text-muted)] marker:text-[var(--text-subtle)]">
-          <li>Hold the phone steady over the code.</li>
-          <li>Find good light; glare on a screen can block the scan.</li>
-          <li>The scan happens on its own, no button needed.</li>
-        </ul>
       </div>
     </Modal>
   );

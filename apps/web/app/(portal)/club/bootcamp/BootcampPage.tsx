@@ -194,8 +194,8 @@ function NotEnrolled({
       <h2 className={blockTitle}>{termLabel(term)} bootcamp</h2>
       <p className={`${body} mt-3`}>
         {fall
-          ? `${termLabel(fall)} recordings and notebooks, one week opening every week. Free.`
-          : "Eight weeks of Python and data science, in person. Free."}
+          ? `${termLabel(fall)} recordings. Free.`
+          : "8 weeks, in person. Free."}
       </p>
 
       {memberStatus.data?.isMember ? (

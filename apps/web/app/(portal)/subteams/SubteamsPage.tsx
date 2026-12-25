@@ -141,7 +141,7 @@ function ApplyForm({
 
       <div>
         <label htmlFor={`note-${subteam.id}`} className={fieldLabel}>
-          Anything else we should know?{" "}
+          Anything else?{" "}
           <span className="font-normal text-[var(--text-subtle)]">
             (optional)
           </span>

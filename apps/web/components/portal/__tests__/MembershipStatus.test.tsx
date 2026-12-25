@@ -44,11 +44,10 @@ describe("MembershipStatus", () => {
     expect(html).not.toContain("days left");
   });
 
-  it("says when the next year starts only once a renewal is offered", () => {
+  it("starts the countdown at 30 days, when a renewal is offered", () => {
     const member = { isMember: true, hasLapsed: false, expiresAt: ENDS };
-    const starts = "The new year starts when this one ends.";
-    expect(render({ ...member, daysRemaining: 30 })).toContain(starts);
-    expect(render({ ...member, daysRemaining: 31 })).not.toContain(starts);
+    expect(render({ ...member, daysRemaining: 30 })).toContain("30 days left");
+    expect(render({ ...member, daysRemaining: 31 })).not.toContain("days left");
   });
 
   it("counts the days down once 30 or fewer remain", () => {

@@ -307,9 +307,7 @@ describe("BootcampPage in spring", () => {
   it("offers the fall recordings to a member who has not added it", async () => {
     render();
 
-    expect(host.textContent).toContain(
-      "Fall 2026 recordings and notebooks, one week opening every week. Free.",
-    );
+    expect(host.textContent).toContain("Fall 2026 recordings. Free.");
     expect(host.textContent).not.toContain("No dates yet");
     await click("Join bootcamp");
 
