@@ -248,7 +248,7 @@ export function hackathonNextStep(
       ? { step: "review", href: tab("INFO"), passive: true }
       : {
           step: "status",
-          detail: "We email you if a spot opens.",
+          detail: "Watch your email.",
           href: tab("INFO"),
           passive: true,
         };

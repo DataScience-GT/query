@@ -127,7 +127,7 @@ describe("hackathonNextStep for an application not yet admitted", () => {
     });
     expect(waitlisted).toMatchObject({
       step: "status",
-      detail: "We email you if a spot opens.",
+      detail: "Watch your email.",
     });
     expect(waitlisted?.label).toBeUndefined();
 

@@ -137,7 +137,7 @@ const PASS: HackathonNextStep = {
 
 const WAITLIST: HackathonNextStep = {
   step: "status",
-  detail: "We email you if a spot opens.",
+  detail: "Watch your email.",
   href: "/hackathons/hacklytics-2027?tab=INFO",
   passive: true,
 };
@@ -251,7 +251,7 @@ describe("HackathonHome for a registered hacker", () => {
 
   it("draws a step with nothing to act on as text, not a button", () => {
     mount(hackathonHome({ registration: REGISTRATION, nextStep: WAITLIST }));
-    expect(host.textContent).toContain("We email you if a spot opens.");
+    expect(host.textContent).toContain("Watch your email.");
     expect(primary()).toHaveLength(0);
   });
 
