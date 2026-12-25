@@ -66,7 +66,7 @@ export function BootcampWeeks({
               aria-hidden="true"
               className={`leading-[0.85] font-extrabold tracking-[-0.042em] tabular-nums ${
                 wide
-                  ? "text-[92px] text-accent md:text-[160px]"
+                  ? "text-accent text-[92px] md:text-[160px]"
                   : "text-[40px] text-[var(--text-subtle)] md:text-[84px]"
               }`}
             >

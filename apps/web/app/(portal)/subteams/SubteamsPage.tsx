@@ -390,9 +390,7 @@ export default function SubteamsPage() {
           </ul>
         ) : (
           <p className="mt-3 text-base text-[var(--text-muted)]">
-            {applications.length > 0
-              ? "Nothing else open"
-              : "No open subteams"}
+            {applications.length > 0 ? "Nothing else open" : "No open subteams"}
           </p>
         )}
       </section>

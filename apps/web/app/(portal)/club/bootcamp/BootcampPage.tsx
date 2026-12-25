@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import type { BootcampMaterialRow } from "@/components/portal/BootcampMaterialsTable";
+import Link from "next/link";
 import { BootcampWeeks } from "@/components/portal/BootcampWeeks";
 import { blockTitle, ClubHeader } from "@/components/portal/ClubHeader";
 import { PageLoading } from "@/components/portal/page/PageLoading";
@@ -334,9 +334,7 @@ export default function BootcampPortalPage() {
           <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div className="min-w-0">
               {fall ? (
-                workshops.data && (
-                  <Recordings weeks={materials} fall={fall} />
-                )
+                workshops.data && <Recordings weeks={materials} fall={fall} />
               ) : (
                 <>
                   <h2 className={blockTitle}>{termLabel(data.term)}</h2>

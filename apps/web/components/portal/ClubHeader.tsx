@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-
 import { ClubWave } from "@/components/portal/page/ClubWave";
 import { PageHeader } from "@/components/portal/page/PageHeader";
 import { SectionChips } from "@/components/portal/page/SectionChips";

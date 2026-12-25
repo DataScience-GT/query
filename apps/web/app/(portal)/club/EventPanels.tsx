@@ -39,7 +39,7 @@ export function UpNextPanel({ next }: { next?: Occurrence }) {
       {next ? (
         <div className="mt-5 flex flex-col gap-5 md:mt-8 md:flex-row md:items-end md:gap-9">
           <p aria-hidden="true" className="flex shrink-0 items-end gap-4">
-            <span className="-ml-1 text-[92px] leading-[0.8] font-extrabold tracking-[-0.042em] text-accent tabular-nums md:text-[160px] xl:text-[216px]">
+            <span className="text-accent -ml-1 text-[92px] leading-[0.8] font-extrabold tracking-[-0.042em] tabular-nums md:text-[160px] xl:text-[216px]">
               {venueFormat(next.date, { day: "numeric" })}
             </span>
             <span className="text-2xl leading-none font-semibold text-[var(--text-primary)] md:hidden">

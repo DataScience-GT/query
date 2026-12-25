@@ -200,7 +200,10 @@ export function BootcampMaterialsTable({
                   />
                 </td>
                 <td className={cell}>
-                  <RecordingLink url={row.recordingUrl} notYet={afterWorkshop} />
+                  <RecordingLink
+                    url={row.recordingUrl}
+                    notYet={afterWorkshop}
+                  />
                 </td>
                 <td className={cell}>
                   <button
