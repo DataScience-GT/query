@@ -87,6 +87,15 @@ describe("BootcampWeeks", () => {
     expect(card?.textContent).toContain("Not posted");
   });
 
+  it("says once that a week has nothing posted", () => {
+    render([week(1, { materialsKey: null })]);
+
+    expect(cards()[0]?.querySelector("dl")).toBeNull();
+    expect(host.textContent?.split("Posted after the workshop")).toHaveLength(
+      2,
+    );
+  });
+
   it("leads with the newest open week of a spring", () => {
     const opensAt = new Date("2027-01-05T05:00:00Z");
     render([

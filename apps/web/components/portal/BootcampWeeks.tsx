@@ -15,6 +15,9 @@ const cardLink = "min-h-11 min-w-0 py-2.5 break-words";
 
 const locked = (row: BootcampMaterialRow) => !!row.opensAt && !row.isPublished;
 
+const posted = (row: BootcampMaterialRow) =>
+  !!(row.recordingUrl || row.materialsKey || row.solutionKey);
+
 /**
  * A member's bootcamp weeks as cards, one wide: in spring the newest week that
  * has opened, in fall the next session. `files` is off for somebody who has not
@@ -49,7 +52,7 @@ export function BootcampWeeks({
   return (
     <ol
       aria-label={label}
-      className="flex flex-col md:grid md:grid-cols-2 md:gap-3 lg:grid-cols-3"
+      className="flex flex-col md:flex-row md:flex-wrap md:gap-3"
     >
       {ordered.map((row) => {
         const wide = row === featured;
@@ -58,8 +61,8 @@ export function BootcampWeeks({
             key={row.id}
             className={
               wide
-                ? "mb-2 flex min-w-0 flex-col rounded-[20px] bg-[var(--bg-chip)] px-5 py-[22px] md:col-span-2 md:mb-0 md:min-h-[236px] md:py-6"
-                : "grid min-w-0 grid-cols-[52px_minmax(0,1fr)] items-center border-t border-[var(--border-subtle)] py-4 md:flex md:min-h-[236px] md:flex-col md:items-stretch md:rounded-[20px] md:border-0 md:bg-[var(--bg-raised)] md:px-[22px] md:py-6 [&:nth-child(2)]:border-t-0"
+                ? "mb-2 flex min-w-0 flex-col rounded-[20px] bg-[var(--bg-chip)] px-5 py-[22px] md:mb-0 md:min-h-[236px] md:grow md:basis-full md:py-6 lg:basis-[calc(66.666%-4px)]"
+                : "grid min-w-0 grid-cols-[52px_minmax(0,1fr)] items-center border-t border-[var(--border-subtle)] py-4 md:flex md:min-h-[236px] md:grow md:basis-[calc(50%-6px)] md:flex-col md:items-stretch md:rounded-[20px] md:border-0 md:bg-[var(--bg-raised)] md:px-[22px] md:py-6 lg:basis-[calc(33.333%-8px)] [&:nth-child(2)]:border-t-0"
             }
           >
             <p
@@ -102,7 +105,12 @@ export function BootcampWeeks({
                           : eventWhen(row.eventDate)}
                       </p>
                     )}
-                    {files && (
+                    {files && !posted(row) && (
+                      <p className="mt-1 text-[13px] text-[var(--text-subtle)]">
+                        {notYet}
+                      </p>
+                    )}
+                    {files && posted(row) && (
                       <dl className="mt-1 grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-x-3">
                         <dt className={meta}>Recording</dt>
                         <dd className="flex min-h-11 min-w-0 items-center">
