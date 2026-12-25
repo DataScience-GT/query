@@ -107,8 +107,7 @@ describe("InitiativesPage", () => {
     render();
 
     expect(applyButtons()).toHaveLength(1);
-    expect(host.textContent).toContain("1 of 2");
-    expect(host.textContent).not.toContain("1 of 2 projects");
+    expect(host.textContent).toContain("1 of 2 projects");
   });
 
   it("sends somebody who is not a member to join first", () => {

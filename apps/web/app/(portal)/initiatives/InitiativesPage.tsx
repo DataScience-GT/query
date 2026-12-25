@@ -616,8 +616,7 @@ export default function InitiativesPage() {
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 md:col-start-1 md:row-start-1">
           <h2 className={blockTitle}>Open</h2>
           <p className="text-base text-[var(--text-muted)]">
-            {held} of {PROJECT_LIMIT}
-            {held >= PROJECT_LIMIT && " projects"}
+            {held} of {PROJECT_LIMIT} projects
           </p>
         </div>
 
