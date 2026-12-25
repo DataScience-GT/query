@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { ApplicationCard } from "@/components/portal/ApplicationCard";
+import { blockTitle, ClubHeader } from "@/components/portal/ClubHeader";
 import {
   ApplicationChip,
   InitiativeChip,
@@ -14,7 +16,6 @@ import {
   InitiativeFields,
   toInput,
 } from "@/components/portal/initiatives/form-fields";
-import { PageHeader } from "@/components/portal/page/PageHeader";
 import { PageLoading } from "@/components/portal/page/PageLoading";
 import { StickyActions } from "@/components/portal/StickyActions";
 import { termLabel } from "@/lib/public-events";
@@ -27,7 +28,6 @@ import {
   useQuery,
 } from "@connectrpc/connect-query";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check } from "lucide-react";
 import { useSession } from "next-auth/react";
 
 import type {
@@ -40,24 +40,23 @@ import { MemberService } from "@query/contract/gen/query/v1/member_pb";
 import { Alert } from "@query/ui/Alert";
 import {
   body,
-  btnDanger,
-  btnPrimary,
-  btnSecondary,
   fieldHint,
   fieldLabel,
   input,
   itemTitle,
   meta,
-  object,
   page,
-  sectionTitle,
+  pillPrimary,
+  pillQuiet,
   textLink,
 } from "@query/ui/classes";
-import { EmptyState } from "@query/ui/EmptyState";
 
 type OpenInitiative = InitiativeServiceListResponse["items"][number];
 type MyApplication = InitiativeServiceMyApplicationsResponse["items"][number];
 type MyProposal = InitiativeServiceMyProposalsResponse["items"][number];
+
+/** How many projects one person can be on, pending applications included. */
+const PROJECT_LIMIT = 2;
 
 const errorText = "text-sm text-[var(--danger)]";
 const quietAction =
@@ -65,6 +64,10 @@ const quietAction =
 const inlineLink =
   "font-semibold text-[var(--text-primary)] underline decoration-accent underline-offset-4 hover:decoration-[var(--text-primary)]";
 const listRow = "border-b border-[var(--border-subtle)] py-5";
+const openRow =
+  "min-w-0 border-t border-[var(--border-subtle)] py-4 first:border-t-0 md:py-6 lg:[&:nth-child(2)]:border-t-0";
+const openTitle =
+  "text-xl leading-tight font-bold tracking-[-0.035em] break-words text-[var(--text-primary)] md:text-[26px]";
 
 /**
  * Proposing something to run, rather than joining something that exists.
@@ -95,38 +98,26 @@ function ProposeSection({ canPropose }: { canPropose: boolean }) {
 
   if (!open) {
     return (
-      <section className="mt-12 flex flex-col justify-between gap-4 border-t border-[var(--border-subtle)] pt-6 md:flex-row md:items-end">
-        <div>
-          <h2 className={sectionTitle}>Have something to build?</h2>
-          <p className={`${body} mt-2 max-w-xl`}>
-            Pitch it. If it is approved you become its project leader and pick
-            who joins.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className={`min-h-11 ${btnSecondary} shrink-0 self-start md:self-auto`}
-        >
-          Propose a project
-        </button>
-      </section>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className={`mt-4 w-full md:col-start-2 md:row-start-1 md:mt-0 md:w-auto ${pillQuiet}`}
+      >
+        Propose a project
+      </button>
     );
   }
 
   return (
-    <section className="mt-12 border-t border-[var(--border-subtle)] pt-6">
+    <section className="mt-6 min-w-0 border-t border-[var(--border-subtle)] pt-6 md:col-span-2 md:row-start-2">
       <form
         onSubmit={(event) => {
           event.preventDefault();
           propose.mutate(toInput(draft));
         }}
       >
-        <h2 className={sectionTitle}>Propose a project</h2>
-        <p className={`${body} mt-2 mb-5 max-w-xl`}>
-          An organizer reviews it. If it is approved you lead it and pick who
-          joins.
-        </p>
+        <h3 className={itemTitle}>Propose a project</h3>
+        <p className={`${body} mt-2 mb-5`}>If approved, you lead it.</p>
         <InitiativeFields draft={draft} onChange={setDraft} />
 
         {propose.error && (
@@ -139,9 +130,9 @@ function ProposeSection({ canPropose }: { canPropose: boolean }) {
           <button
             type="submit"
             disabled={propose.isPending}
-            className={`min-h-11 ${btnPrimary}`}
+            className={pillPrimary}
           >
-            {propose.isPending ? "Sending…" : "Send for review"}
+            {propose.isPending ? "Sending…" : "Send"}
           </button>
           <button
             type="button"
@@ -149,7 +140,7 @@ function ProposeSection({ canPropose }: { canPropose: boolean }) {
               setOpen(false);
               propose.reset();
             }}
-            className={`min-h-11 ${btnSecondary}`}
+            className={pillQuiet}
           >
             Cancel
           </button>
@@ -201,11 +192,13 @@ function ProposalRow({ proposal }: { proposal: MyProposal }) {
 
           {proposal.status === "draft" && (
             <p className={`${body} mt-2`}>
-              Approved. Finish writing it and open it to members from{" "}
-              <Link href="/lead" className={inlineLink}>
-                your projects
+              Approved, not open yet.{" "}
+              <Link
+                href="/lead"
+                className={`${inlineLink} inline-flex min-h-11 items-center`}
+              >
+                Finish setup
               </Link>
-              .
             </p>
           )}
         </div>
@@ -305,25 +298,23 @@ function OpenRow({
     reader.readAsDataURL(file);
   };
 
-  // The summary leads. The description sits behind a disclosure, and only when
-  // it says something the summary does not (a card used to print both, and in
-  // most cards they were the same text).
+  // The summary leads, or the start of the description without one. Who leads
+  // it, the seats and the rest of the description are under "Details".
   const summary = initiative.summary?.trim();
   const description = initiative.description?.trim();
   const blurb = summary || description;
-  const details =
-    summary && description && description !== summary ? description : null;
+  const details = description && description !== summary ? description : null;
 
   return (
-    <li className={`${object} p-5`}>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          <h3 className={itemTitle}>{initiative.title}</h3>
-          <p className={`${meta} mt-1`}>
-            {leaderLabel(initiative.leaderName)} ·{" "}
-            {seatLabel(initiative.accepted, initiative.maxMembers)}
-            {initiative.commitment ? ` · ${initiative.commitment}` : ""}
-          </p>
+    <li className={openRow}>
+      <div className="flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h3 className={openTitle}>{initiative.title}</h3>
+          {blurb && (
+            <p className="mt-1 line-clamp-2 text-[15px] leading-normal text-[var(--text-muted)] md:text-base">
+              {blurb}
+            </p>
+          )}
         </div>
 
         {initiative.isFull ? (
@@ -336,7 +327,7 @@ function OpenRow({
             <button
               type="button"
               onClick={() => setWriting(true)}
-              className={`min-h-11 ${btnSecondary} shrink-0`}
+              className={`shrink-0 ${pillQuiet}`}
             >
               Apply
             </button>
@@ -344,37 +335,21 @@ function OpenRow({
         )}
       </div>
 
-      {blurb && (
-        <p className="mt-3 text-[15px] leading-relaxed text-[var(--text-secondary)]">
-          {blurb}
+      <details>
+        <summary className={`${quietAction} cursor-pointer`}>Details</summary>
+        <p className={meta}>
+          {leaderLabel(initiative.leaderName)} ·{" "}
+          {seatLabel(initiative.accepted, initiative.maxMembers)}
+          {initiative.commitment ? ` · ${initiative.commitment}` : ""}
         </p>
-      )}
-      {details && (
-        <details className="mt-2">
-          <summary
-            className={`${quietAction} inline-flex min-h-11 cursor-pointer items-center`}
-          >
-            Details
-          </summary>
-          <p className={`${body} whitespace-pre-line`}>{details}</p>
-        </details>
-      )}
+        {details && (
+          <p className={`${body} mt-2 whitespace-pre-line`}>{details}</p>
+        )}
+      </details>
 
-      {!canApply && !initiative.isFull && (
-        <p className={`${meta} mt-3 flex flex-wrap items-center gap-x-1.5`}>
-          Joining needs an active membership.
-          <Link
-            href="/club#membership"
-            className={`${inlineLink} inline-flex min-h-11 items-center`}
-          >
-            Join the club
-          </Link>
-        </p>
-      )}
-
-      {writing && (
+      {writing && canApply && (
         <form
-          className="mt-5 border-t border-[var(--border-subtle)] pt-5"
+          className="mt-4"
           onSubmit={(event) => {
             event.preventDefault();
             join.mutate({
@@ -394,7 +369,6 @@ function OpenRow({
             maxLength={1000}
             value={pitch}
             onChange={(event) => setPitch(event.target.value)}
-            placeholder="What you want to work on, and what you have built before."
             className={input}
           />
 
@@ -409,7 +383,7 @@ function OpenRow({
             type="file"
             accept="application/pdf,.pdf"
             onChange={(event) => readResume(event.target.files?.[0])}
-            className="block w-full text-sm text-[var(--text-muted)] file:mr-3 file:cursor-pointer file:rounded-[var(--radius-sm)] file:border file:border-solid file:border-[var(--border-medium)] file:bg-transparent file:px-4 file:py-2 file:text-sm file:font-semibold file:text-[var(--text-primary)] hover:file:bg-[var(--bg-secondary)]"
+            className="block min-h-11 w-full text-sm text-[var(--text-muted)] file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-full file:border-0 file:bg-[var(--bg-button)] file:px-4 file:text-sm file:font-semibold file:text-[var(--text-primary)] hover:file:bg-[var(--bg-button-hover)]"
           />
           {resume && <p className={fieldHint}>Attached: {resume.fileName}</p>}
           {resumeError && (
@@ -422,9 +396,9 @@ function OpenRow({
             <button
               type="submit"
               disabled={join.isPending || !pitch.trim()}
-              className={`min-h-11 ${btnPrimary}`}
+              className={pillPrimary}
             >
-              {join.isPending ? "Sending…" : "Send application"}
+              {join.isPending ? "Sending…" : "Send"}
             </button>
             <button
               type="button"
@@ -432,7 +406,7 @@ function OpenRow({
                 setWriting(false);
                 join.reset();
               }}
-              className={`min-h-11 ${btnSecondary}`}
+              className={pillQuiet}
             >
               Cancel
             </button>
@@ -449,9 +423,8 @@ function OpenRow({
   );
 }
 
-function ApplicationRow({ application }: { application: MyApplication }) {
+function OwnProject({ application }: { application: MyApplication }) {
   const queryClient = useQueryClient();
-  const [confirm, setConfirm] = useState(false);
 
   const withdraw = useMutation(InitiativeService.method.withdraw, {
     onSuccess: async () => {
@@ -479,72 +452,36 @@ function ApplicationRow({ application }: { application: MyApplication }) {
   const leaving = application.myStatus === "accepted";
 
   return (
-    <li className={listRow}>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">
-              {application.title}
-            </h3>
-            <ApplicationChip status={application.myStatus} />
-          </div>
-          <p className={`${meta} mt-1`}>
-            {leaderLabel(application.leaderName)}
-            {application.archivedAt ? " · archived" : ""}
-          </p>
-          {application.leaderEmail && (
-            <p className={`${body} mt-1`}>
-              Reach them at{" "}
-              <a
-                href={`mailto:${application.leaderEmail}`}
-                className={inlineLink}
-              >
-                {application.leaderEmail}
-              </a>
-            </p>
-          )}
-        </div>
-
-        {canWithdraw &&
-          (confirm ? (
-            <span className="flex flex-wrap items-center gap-3">
-              <span className="text-sm text-[var(--text-muted)]">
-                {leaving ? "Leave this project?" : "Withdraw your application?"}
-              </span>
-              <button
-                type="button"
-                disabled={withdraw.isPending}
-                onClick={() => {
-                  withdraw.mutate({ initiativeId: application.id });
-                  setConfirm(false);
-                }}
-                className={`min-h-11 ${btnDanger}`}
-              >
-                {leaving ? "Leave" : "Withdraw"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirm(false)}
-                className={`min-h-11 ${btnSecondary}`}
-              >
-                Cancel
-              </button>
-            </span>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setConfirm(true)}
-              className={`${quietAction} shrink-0`}
-            >
-              {leaving ? "Leave" : "Withdraw"}
-            </button>
-          ))}
-      </div>
-
-      {withdraw.error && (
-        <p className={`${errorText} mt-3`}>{errorMessage(withdraw.error)}</p>
+    <ApplicationCard
+      title={application.title}
+      status={<ApplicationChip status={application.myStatus} />}
+      leave={
+        canWithdraw
+          ? {
+              label: leaving ? "Leave" : "Withdraw",
+              question: leaving
+                ? "Leave this project?"
+                : "Withdraw your application?",
+              pending: withdraw.isPending,
+              run: () => withdraw.mutate({ initiativeId: application.id }),
+            }
+          : undefined
+      }
+      error={withdraw.error ? errorMessage(withdraw.error) : undefined}
+    >
+      <p className={`${meta} mt-2 break-words`}>
+        {leaderLabel(application.leaderName)}
+        {application.archivedAt ? " · archived" : ""}
+      </p>
+      {application.leaderEmail && (
+        <a
+          href={`mailto:${application.leaderEmail}`}
+          className={`${inlineLink} inline-flex min-h-11 items-center text-[15px] break-all`}
+        >
+          {application.leaderEmail}
+        </a>
       )}
-    </li>
+    </ApplicationCard>
   );
 }
 
@@ -623,18 +560,20 @@ export default function InitiativesPage() {
     });
   }
 
+  // What counts against the limit: the server ignores an archived project.
+  const held = applications.filter(
+    (row) =>
+      (row.myStatus === "pending" || row.myStatus === "accepted") &&
+      !row.archivedAt,
+  ).length;
+
   return (
     <main className={page}>
-      <PageHeader
-        title="Club projects"
-        dek={
-          joinable.length > 0
-            ? `${joinable.length} ${joinable.length === 1 ? "project is" : "projects are"} taking members. Leaders post what they are building and pick who joins.`
-            : "Projects the club runs year-round. Leaders post what they are building and pick who joins."
-        }
+      <ClubHeader
+        current="/initiatives"
         actions={
           portalContext?.isProjectLeader ? (
-            <Link href="/lead" className={`${btnSecondary} min-h-11`}>
+            <Link href="/lead" className={pillQuiet}>
               Projects you lead
             </Link>
           ) : undefined
@@ -653,7 +592,7 @@ export default function InitiativesPage() {
                 proposals.refetch(),
               ]);
             }}
-            className={`min-h-11 ${btnSecondary}`}
+            className={pillQuiet}
           >
             Retry
           </button>
@@ -661,74 +600,82 @@ export default function InitiativesPage() {
       )}
 
       {applications.length > 0 && (
-        <section id="your-applications" className="scroll-mt-6">
-          <h2 className={sectionTitle}>Your applications</h2>
-          <ul className="mt-4 border-t border-[var(--border-subtle)]">
-            {applications.map((application) => (
-              <ApplicationRow key={application.id} application={application} />
-            ))}
-          </ul>
+        <section
+          id="your-applications"
+          aria-label="Your projects"
+          className="mb-10 scroll-mt-6 space-y-3 md:mb-14"
+        >
+          {applications.map((application) => (
+            <OwnProject key={application.id} application={application} />
+          ))}
         </section>
       )}
 
-      <section className={applications.length > 0 ? "mt-12" : undefined}>
-        <h2 className={sectionTitle}>Open to join</h2>
+      <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-x-6">
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 md:col-start-1 md:row-start-1">
+          <h2 className={blockTitle}>Open</h2>
+          <p className="text-base text-[var(--text-muted)]">
+            {held} of {PROJECT_LIMIT}
+            {held >= PROJECT_LIMIT && " projects"}
+          </p>
+        </div>
+
+        {!canApply && memberStatus.isSuccess && (
+          <p className={`${body} mt-2 md:col-span-2 md:row-start-2`}>
+            Members only.{" "}
+            <Link
+              href="/club#membership"
+              className={`${inlineLink} inline-flex min-h-11 items-center`}
+            >
+              Join the club
+            </Link>
+          </p>
+        )}
+
         {rows.length > 0 ? (
-          <ul aria-live="polite" className="mt-5 space-y-4">
+          <ul
+            aria-live="polite"
+            className="mt-2 grid grid-cols-1 items-start md:col-span-2 md:row-start-3 lg:grid-cols-2 lg:gap-x-12"
+          >
             {rows.map(({ sent, initiative }) =>
               sent ? (
-                <li
-                  key={`sent-${initiative.id}`}
-                  className={`${object} flex flex-wrap items-center justify-between gap-x-6 gap-y-1 p-5`}
-                >
-                  <p className="flex items-center gap-2 text-[15px] font-semibold text-[var(--success)]">
-                    <Check
-                      aria-hidden="true"
-                      strokeWidth={1.75}
-                      className="h-4 w-4 shrink-0"
-                    />
-                    Application sent to{" "}
-                    {initiative.leaderName ?? "the project team"} for{" "}
-                    {initiative.title}.
+                <li key={`sent-${initiative.id}`} className={openRow}>
+                  <p className="text-[15px] font-semibold text-[var(--success)]">
+                    Applied to {initiative.title}
                   </p>
                   <a
                     href="#your-applications"
                     className={`${textLink} min-h-11`}
                   >
-                    See your applications
+                    View
                   </a>
                 </li>
               ) : (
                 <OpenRow
                   key={initiative.id}
                   initiative={initiative}
-                  canApply={canApply}
+                  canApply={canApply && held < PROJECT_LIMIT}
                   onApplied={confirmApplied}
                 />
               ),
             )}
           </ul>
         ) : (
-          <EmptyState
-            className="mt-3 max-w-xl"
-            title={
-              reopens
-                ? `Projects reopen for ${reopens}`
-                : applications.length > 0
-                  ? "Nothing else is open right now"
-                  : "No projects are taking applications right now"
-            }
-          >
+          <p className="mt-3 text-base text-[var(--text-muted)] md:col-span-2 md:row-start-3">
             {reopens
-              ? "Applications open here then. Check back, or ask at a general meeting what is being planned."
-              : "Leaders open them through the year, so check back or ask at a general meeting what is being planned."}
-          </EmptyState>
+              ? `Reopens ${reopens}`
+              : applications.length > 0
+                ? "Nothing else open"
+                : "No open projects"}
+          </p>
         )}
-      </section>
+
+        <ProposeSection canPropose={canApply} />
+      </div>
 
       {myProposals.length > 0 && (
         <section className="mt-12">
-          <h2 className={sectionTitle}>What you proposed</h2>
+          <h2 className={blockTitle}>Your proposals</h2>
           <ul className="mt-4 border-t border-[var(--border-subtle)]">
             {myProposals.map((proposal) => (
               <ProposalRow key={proposal.id} proposal={proposal} />
@@ -736,8 +683,6 @@ export default function InitiativesPage() {
           </ul>
         </section>
       )}
-
-      <ProposeSection canPropose={canApply} />
     </main>
   );
 }
