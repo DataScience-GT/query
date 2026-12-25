@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import hacklyticsWhiteboard from "@/assets/images/photos/hacklytics-2025-whiteboard.jpg";
-import Photo from "@/components/Photo";
-import ProjectCard from "@/components/ProjectCard";
-import PublicPage, { SectionHeading } from "@/components/PublicPage";
+import ProjectTable from "@/components/ProjectTable";
+import PublicPage from "@/components/PublicPage";
+import {
+  Block,
+  ButtonLink,
+  NextStep,
+  TextLink,
+} from "@/components/PublicPage/parts";
 import { groupClubProjects, JOIN_HREF } from "@/lib/club-projects";
 import { loadClubProjects } from "@/lib/club-projects.server";
 
@@ -33,90 +37,87 @@ export default async function ProjectsPage() {
     <PublicPage
       title="Club projects"
       lede="What DS@GT members are building right now. Apply through the portal, or take one of the projects that still needs a lead."
-      action={
-        <Link
-          href={JOIN_HREF}
-          className="text-dsgt-teal inline-flex min-h-11 items-center font-mono text-xs tracking-[0.2em] uppercase transition-colors hover:text-white md:min-h-0"
-        >
-          Apply in the portal →
-        </Link>
-      }
+      action={<ButtonLink href={JOIN_HREF}>Apply in the portal</ButtonLink>}
+      photo={{
+        src: hacklyticsWhiteboard,
+        alt: "Two people sketching a project plan on a whiteboard at Hacklytics 2025",
+        className: "object-[50%_30%]",
+      }}
     >
-      <Photo
-        src={hacklyticsWhiteboard}
-        alt="Two people sketching a project plan on a whiteboard at Hacklytics 2025"
-        className="mb-16 h-64 w-full rounded-lg object-cover sm:h-80 md:mb-20 lg:h-[28rem]"
-        sizes="(min-width: 1280px) 1184px, 100vw"
-        placeholder="blur"
-      />
-      <section id="current" className="mb-32 scroll-mt-32">
-        <SectionHeading>{term}</SectionHeading>
-
+      <Block id="current" title={term}>
         {current.length === 0 ? (
           <p className="text-neutral-300">
             The roster is being updated. Check back shortly, or email{" "}
             <a
               href={`mailto:${CONTACT_EMAIL}`}
-              className="text-dsgt-teal transition-colors hover:text-white"
+              className="text-dsgt-teal inline-flex min-h-11 items-center transition-colors hover:text-white"
             >
               {CONTACT_EMAIL}
             </a>
             .
           </p>
         ) : (
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-            {current.map((project) => (
-              <ProjectCard key={project.id} project={project} />
-            ))}
-          </div>
+          <ProjectTable projects={current} showLead />
         )}
-      </section>
+      </Block>
 
       {past.length > 0 && (
-        <section id="past" className="scroll-mt-32">
-          <div className="mb-6 flex items-center gap-4">
-            <h2 className="shrink-0 text-3xl font-bold tracking-tight text-white">
-              Past
-            </h2>
-            <div className="h-px w-full bg-gradient-to-r from-white/10 to-transparent" />
-          </div>
-          <p className="mb-12 max-w-xl text-neutral-400">
-            Finished or retired. Kept here as an archive, not as something you
-            can join today.
-          </p>
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+        <Block
+          id="past"
+          title="Past"
+          aside="Finished or retired. Kept here as an archive, not as something you can join today."
+        >
+          <ul className="grid md:grid-cols-2 md:gap-x-16">
             {past.map((project) => (
-              <ProjectCard key={project.id} project={project} />
+              <li
+                key={project.id}
+                className="border-t border-[#ADE1E5]/15 py-6"
+              >
+                <h3 className="text-2xl leading-tight font-semibold tracking-tight text-white">
+                  {project.name}
+                </h3>
+                {(project.leadName || project.capacityNote) && (
+                  <p className="mt-2 text-sm text-neutral-400">
+                    {[
+                      project.leadName && `Lead: ${project.leadName}`,
+                      project.capacityNote,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                )}
+                <p className="mt-2 text-base leading-normal text-neutral-300">
+                  {project.summary}
+                </p>
+                {project.tech.length > 0 && (
+                  <p className="mt-3 font-mono text-[13px] text-neutral-400">
+                    {project.tech.join(", ")}
+                  </p>
+                )}
+                {project.repoUrl && (
+                  <a
+                    href={project.repoUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-11! min-w-11 items-center text-[15px] font-medium text-[#79C7C5] transition-colors hover:text-white"
+                  >
+                    Repo
+                  </a>
+                )}
+              </li>
             ))}
-          </div>
-        </section>
+          </ul>
+        </Block>
       )}
 
-      <section className="mt-40 border-t border-white/5 pt-20 text-center">
-        <h2 className="mb-10 text-3xl font-bold tracking-tight text-white">
-          Want in?
-        </h2>
-        <div className="flex flex-col items-center justify-center gap-8 sm:flex-row sm:gap-12">
-          <Link
-            href="/initiatives"
-            className="hover:text-dsgt-teal group flex min-h-11 items-center gap-4 font-mono text-xs tracking-[0.2em] text-neutral-300 uppercase transition-colors md:min-h-0"
-          >
-            Apply in the portal{" "}
-            <span className="text-lg transition-transform group-hover:translate-x-2">
-              →
-            </span>
-          </Link>
-          <Link
-            href="/bootcamp"
-            className="hover:text-dsgt-teal group flex min-h-11 items-center gap-4 font-mono text-xs tracking-[0.2em] text-neutral-300 uppercase transition-colors md:min-h-0"
-          >
-            Join the bootcamp{" "}
-            <span className="text-lg transition-transform group-hover:translate-x-2">
-              →
-            </span>
-          </Link>
-        </div>
-      </section>
+      <NextStep title="Want in?">
+        <p>
+          Make a free account, then apply to a team. New to data science? Start
+          with the bootcamp.
+        </p>
+        <ButtonLink href={JOIN_HREF}>Apply in the portal</ButtonLink>
+        <TextLink href="/bootcamp">Join the bootcamp</TextLink>
+      </NextStep>
     </PublicPage>
   );
 }

@@ -8,7 +8,6 @@ import {
   JOIN_HREF,
   joinHref,
   joinLabel,
-  STATUS_CLASSES,
   STATUS_LABELS,
 } from "../club-projects";
 
@@ -141,16 +140,9 @@ describe("joinLabel", () => {
 });
 
 describe("status presentation", () => {
-  it("labels and colours every status", () => {
+  it("labels every status", () => {
     for (const status of Object.keys(STATUS_LABELS)) {
       expect(STATUS_LABELS[status as keyof typeof STATUS_LABELS]).toBeTruthy();
-      expect(
-        STATUS_CLASSES[status as keyof typeof STATUS_CLASSES],
-      ).toBeTruthy();
     }
-  });
-
-  it("does not present past projects in the active colour", () => {
-    expect(STATUS_CLASSES.past).not.toBe(STATUS_CLASSES.active);
   });
 });

@@ -5,8 +5,9 @@ import hacklytics2025 from "@/assets/images/photos/hacklytics-2025-hall.jpg";
 import hacklytics2026 from "@/assets/images/photos/hacklytics-2026-crowd.jpg";
 import Photo from "@/components/Photo";
 import PublicPage from "@/components/PublicPage";
+import { Block, ButtonLink, NextStep } from "@/components/PublicPage/parts";
 
-import { VERIFIED_MEMBERS_LABEL } from "@query/core";
+import { CONTACT_EMAIL, VERIFIED_MEMBERS_LABEL } from "@query/core";
 
 export const metadata: Metadata = {
   title: "History",
@@ -19,6 +20,9 @@ export const metadata: Metadata = {
       "DS@GT since 2016, one school year at a time: from a student club to Hacklytics and the member portal.",
   },
 };
+
+// The deadline bar in PublicPage has to drop off once applications close.
+export const revalidate = 3600;
 
 type Year = {
   year: string;
@@ -36,12 +40,12 @@ const YEARS: Year[] = [
       "Data Science at Georgia Tech is established as a student club for anyone at Georgia Tech who wants to learn data science and use it on real problems.",
   },
   {
-    year: "2020-2021",
+    year: "2020–2021",
     title: "Hacklytics goes worldwide",
     story:
       "Planning starts in the summer of 2020 for a datathon that can run fully online. Hacklytics 2021, “Building a Data-Driven World”, is a 36-hour event run with Major League Hacking, and the first to fold in the Georgia Tech Athletic Association's Sports Innovation Challenge.",
     facts: [
-      ["When", "February 5-7, 2021, online"],
+      ["When", "February 5–7, 2021, online"],
       ["Hackers", "349 students from 20 countries"],
       [
         "Tracks",
@@ -58,7 +62,7 @@ const YEARS: Year[] = [
     ],
   },
   {
-    year: "2021-2022",
+    year: "2021–2022",
     title: "Projects that outlast the weekend",
     story:
       "Hacklytics 2022 is remembered for what happened after it. One winning team's pitch visualization tool leads to work with Georgia Tech Baseball, and a credit card fraud analyzer built for Capital One goes into development after the event.",
@@ -71,12 +75,12 @@ const YEARS: Year[] = [
     ],
   },
   {
-    year: "2022-2023",
+    year: "2022–2023",
     title: "A bigger club and A Starry Night",
     story:
       "The club reaches nearly 500 members by fall 2022 and runs a bootcamp every semester, covering Python, Pandas and machine learning basics. Club projects have worked with companies including Accenture, Amazon and State Farm, with Scheller and CREATE-X as partners. Hacklytics 2023, “A Starry Night”, fills the Klaus atrium.",
     facts: [
-      ["When", "February 10-12, 2023, Klaus atrium, in person and online"],
+      ["When", "February 10–12, 2023, Klaus atrium, in person and online"],
       [
         "Turnout",
         "Nearly 1,300 applications, about 650 participants, 350+ in person",
@@ -91,13 +95,13 @@ const YEARS: Year[] = [
     ],
   },
   {
-    year: "2023-2024",
+    year: "2023–2024",
     title: "Around the World",
     story:
       "Hacklytics 2024 takes a travel theme, “Around the World”, and moves into the Klaus Advanced Computing Building under a balloon sign that spells out the year. The event is free, and teams have one to four people.",
     facts: [
-      ["When", "February 9-11, 2024, Klaus Advanced Computing Building"],
-      ["Format", "36 hours, in person, free, teams of 1-4"],
+      ["When", "February 9–11, 2024, Klaus Advanced Computing Building"],
+      ["Format", "36 hours, in person, free, teams of 1–4"],
       [
         "Sponsors",
         "Intel (platinum) and the NSA (gold), with Microsoft, D. E. Shaw, John Deere, Assurant and CREATE-X",
@@ -109,7 +113,7 @@ const YEARS: Year[] = [
     },
   },
   {
-    year: "2024-2025",
+    year: "2024–2025",
     title: "Jurassic Age",
     story:
       "Hacklytics 2025 goes Jurassic, with a “Hacklytics Park” entrance built from balloons. Between hacking sessions, workshops and a generative AI panel fill tiered lecture halls.",
@@ -123,12 +127,12 @@ const YEARS: Year[] = [
     },
   },
   {
-    year: "2025-2026",
+    year: "2025–2026",
     title: "Golden Byte and the member portal",
     story:
       "The fall opens with a kickoff, the org fair, a Databricks night, a Sphinx AI event and a lecture on Bayesian data analysis. In February, Hacklytics 2026 takes a Willy Wonka theme, handing out golden tickets to innovation, and a University of South Florida team, “Alleaf”, takes first place. The club also launches its own member portal for membership, event check-in and judging.",
     facts: [
-      ["When", "February 20-22, 2026, Klaus Advanced Computing Building"],
+      ["When", "February 20–22, 2026, Klaus Advanced Computing Building"],
       ["Sign-ups", "More than 1,200 students from over 200 universities"],
       [
         "Tracks",
@@ -147,25 +151,19 @@ const YEARS: Year[] = [
     },
   },
   {
-    year: "2026-2027",
+    year: "2026–2027",
     title: "Digital Bloom",
     story: `${VERIFIED_MEMBERS_LABEL} verified members, an eight-week Python bootcamp that meets every Tuesday, and club projects run by members. Hacklytics 2027, “Digital Bloom”, is set for the end of February.`,
     facts: [
       [
         "Hacklytics 2027",
-        "February 26-28, 2027, Klaus Advanced Computing Building",
+        "February 26–28, 2027, Klaus Advanced Computing Building",
       ],
       [
         "Format",
         "36 hours, in person, free, room for 1,000+ hackers, teams of up to 4",
       ],
     ],
-  },
-  {
-    year: "Next",
-    title: "Building toward Hacklytics 2027 and beyond",
-    story:
-      "Have a year we missed, a winning project or a number to add? Tell the board.",
   },
 ];
 
@@ -175,49 +173,72 @@ export default function HistoryPage() {
       title="History"
       lede="DS@GT since 2016, one school year at a time."
     >
-      <ol className="max-w-4xl border-t border-white/10">
-        {YEARS.map(({ year, title, story, facts, photo }) => (
-          <li
-            key={year}
-            className="grid gap-x-12 gap-y-3 border-b border-white/10 py-10 sm:grid-cols-[11rem_1fr]"
-          >
-            <p className="text-dsgt-teal pt-1.5 font-mono text-sm tracking-[0.2em] uppercase">
-              {year}
-            </p>
-            <div className="max-w-2xl">
-              <h2 className="text-2xl font-semibold tracking-tight text-white">
-                {title}
-              </h2>
-              <p className="mt-3 text-lg leading-relaxed text-neutral-300">
-                {story}
-              </p>
-              {facts && (
-                <dl className="mt-6 grid gap-x-6 gap-y-3 border-t border-white/10 pt-5 text-[15px] sm:grid-cols-[8.5rem_1fr]">
-                  {facts.map(([label, value]) => (
-                    <div key={label} className="contents">
-                      <dt className="font-mono text-xs tracking-[0.15em] text-neutral-400 uppercase sm:pt-0.5">
-                        {label}
-                      </dt>
-                      <dd className="mb-2 leading-relaxed text-neutral-200 sm:mb-0">
-                        {value}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
-              {photo && (
-                <Photo
-                  src={photo.src}
-                  alt={photo.alt}
-                  className="mt-8 h-56 w-full rounded-lg object-cover sm:h-72"
-                  sizes="(min-width: 768px) 672px, 100vw"
-                  placeholder="blur"
-                />
-              )}
-            </div>
-          </li>
-        ))}
-      </ol>
+      {/* 72px under the contour lines, closer than a Block's usual gap. */}
+      <div className="-mt-10 nav:-mt-16">
+        <Block>
+          <ol className="space-y-16 lg:space-y-20">
+            {YEARS.map(({ year, title, story, facts, photo }, i) => {
+              const rows = facts?.map(([label, value]) => (
+                <div
+                  key={label}
+                  className="grid gap-x-4 border-t border-[#ADE1E5]/15 py-3 sm:grid-cols-[9.5rem_1fr]"
+                >
+                  <dt className="text-neutral-400">{label}</dt>
+                  <dd className="text-white">{value}</dd>
+                </div>
+              ));
+
+              return (
+                <li
+                  key={year}
+                  className="grid gap-4 lg:grid-cols-[27rem_1fr] lg:gap-14"
+                >
+                  <p className="text-dsgt-teal text-[clamp(3rem,12vw,4.75rem)] leading-[0.85] font-black tracking-[-0.04em] whitespace-nowrap">
+                    {year}
+                  </p>
+                  <div>
+                    <h2 className="text-[clamp(1.75rem,4vw,2.625rem)] leading-[1.02] font-bold tracking-[-0.03em] text-balance text-white [font-kerning:none]">
+                      {title}
+                    </h2>
+                    <p className="mt-4 max-w-[42.5rem] text-lg leading-[1.55] text-neutral-300">
+                      {story}
+                    </p>
+                    {rows &&
+                      (i === YEARS.length - 1 ? (
+                        <dl className="mt-6">{rows}</dl>
+                      ) : (
+                        // Folds on phones. From nav: up the summary goes and the facts show.
+                        <details className="mt-4 nav:mt-6 nav:details-content:[content-visibility:visible]">
+                          <summary className="cursor-pointer border-t border-[#ADE1E5]/15 py-3 font-medium text-white nav:supports-[selector(::details-content)]:hidden">
+                            Details
+                          </summary>
+                          <dl>{rows}</dl>
+                        </details>
+                      ))}
+                    {photo && (
+                      <Photo
+                        src={photo.src}
+                        alt={photo.alt}
+                        className="mt-8 h-56 w-full rounded-[22px] object-cover sm:h-80 lg:h-[380px]"
+                        sizes="(min-width: 1024px) 728px, 100vw"
+                        placeholder="blur"
+                      />
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </Block>
+      </div>
+
+      <NextStep title="Building toward Hacklytics 2027 and beyond">
+        <p>
+          Have a year we missed, a winning project or a number to add? Tell the
+          board.
+        </p>
+        <ButtonLink href={`mailto:${CONTACT_EMAIL}`}>Tell the board</ButtonLink>
+      </NextStep>
     </PublicPage>
   );
 }

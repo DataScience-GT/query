@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import PublicPage from "@/components/PublicPage";
 import { ErrorLinks } from "@/components/PublicPage/ErrorLinks";
+import { Block } from "@/components/PublicPage/parts";
 import { useChunkErrorRecovery } from "@/lib/chunk-error";
 
 /** Error screen for public pages; portal routes have their own in (portal)/error.tsx. */
@@ -22,7 +23,6 @@ export default function PublicError({
 
   return (
     <PublicPage
-      eyebrow={isChunkError ? "Update" : "Error"}
       title={isChunkError ? "A new version is out" : "This page didn't load"}
       lede={
         isChunkError
@@ -34,21 +34,21 @@ export default function PublicError({
           <button
             type="button"
             onClick={() => (isChunkError ? window.location.reload() : retry())}
-            className="text-dsgt-teal min-h-11 cursor-pointer font-mono text-xs tracking-[0.2em] uppercase transition-colors hover:text-white"
+            className="bg-dsgt-teal min-h-14 cursor-pointer rounded-full px-7 text-[17px] font-semibold text-[#050505] transition-colors hover:bg-white max-sm:w-full"
           >
-            <span className="border-dsgt-teal/30 border-b pb-1">
-              {isChunkError ? "Reload page" : "Try again"}
-            </span>
+            {isChunkError ? "Reload page" : "Try again"}
           </button>
           {error.digest && (
-            <span className="font-mono text-xs text-[#7a7a7a]">
+            <span className="font-mono text-xs text-neutral-400">
               Reference {error.digest}
             </span>
           )}
         </div>
       }
     >
-      <ErrorLinks />
+      <Block>
+        <ErrorLinks />
+      </Block>
     </PublicPage>
   );
 }

@@ -1,27 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { HACKLYTICS_URL } from "@query/core";
+import { PORTAL_PAGE, PUBLIC_PAGES } from "@/lib/public-nav";
 
 import logo from "../../assets/images/dsgt/apple-touch-icon.png";
 
-/** One menu for every public page; the current section is highlighted. */
-const MENU_ITEMS = [
-  { name: "Bootcamp", to: "/bootcamp" },
-  { name: "Projects", to: "/projects" },
-  { name: "Events", to: "/events" },
-  { name: "Hacklytics", to: HACKLYTICS_URL },
-  { name: "Team", to: "/team" },
-  { name: "History", to: "/history" },
-  { name: "Status", to: "/status" },
-];
+// The full menu replaces the menu button from this width.
+const WIDTH_THRESHOLD = 1000;
 
 export default function Navbar() {
-  const WIDTH_THRESHOLD = 1000;
   const [menuOpen, setMenuOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
 
   useEffect(() => {
@@ -33,118 +25,128 @@ export default function Navbar() {
   }, []);
 
   useEffect(() => {
-    // Prevent scrolling when menu is open
-    document.body.style.overflow = menuOpen ? "hidden" : "auto";
+    if (!menuOpen) return;
+    // Keeps the page still behind the open menu.
+    document.body.style.overflow = "hidden";
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setMenuOpen(false);
+      toggle.current?.focus();
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", handleKey);
+    };
   }, [menuOpen]);
 
-  type MenuItem = (typeof MENU_ITEMS)[number];
-
-  const renderMenuItem = (item: MenuItem, isMobile = false) => {
-    const current = pathname === item.to || pathname.startsWith(`${item.to}/`);
-    /**
-     * `min-h-11` is the tap target, not a visual change.
-     *
-     * These render 15px tall on a phone — below even WCAG 2.2 AA's 24px
-     * minimum, let alone the ~44px a fingertip needs. Growing the box rather
-     * than the type keeps the design identical and makes the link hittable;
-     * `inline-flex items-center` keeps the label centred in the taller box.
-     */
-    const baseClass = `inline-flex items-center min-h-11 font-mono uppercase whitespace-nowrap transition-ui duration-300 cursor-pointer ${
-      isMobile
-        ? `tracking-[0.2em] text-xl font-bold ${current ? "text-dsgt-teal" : "text-neutral-300 hover:text-white"}`
-        : `text-[11px] tracking-[0.14em] min-[1200px]:tracking-[0.2em] ${current ? "text-white" : "text-neutral-400 hover:text-dsgt-teal"}`
-    }`;
-
-    return (
-      <Link
-        key={item.name}
-        href={item.to}
-        className={baseClass}
-        aria-current={current ? "page" : undefined}
-        onClick={() => setMenuOpen(false)}
-      >
-        {item.name}
-      </Link>
-    );
-  };
+  const isCurrent = (to: string) =>
+    pathname === to || pathname.startsWith(`${to}/`);
+  const close = () => setMenuOpen(false);
 
   return (
     <>
-      <nav
-        className="glass-navbar transition-ui fixed top-0 left-0 z-130 h-20 w-full"
-      >
-        <div className="mx-auto flex h-full max-w-7xl items-center justify-between px-6 lg:px-12">
-          {/* Logo Section */}
-          <div className="flex shrink-0 items-center gap-3">
-            <Link
-              href="/"
-              className="group flex items-center gap-3"
-              onClick={() => setMenuOpen(false)}
-            >
-              <Image
-                src={logo}
-                alt="DS@GT logo"
-                className="h-8 w-auto transition-transform duration-500 group-hover:rotate-[360deg]"
-                width={32}
-                height={32}
-              />
-              <span className="text-xl font-bold tracking-tighter text-white uppercase">
-                DS@GT
-              </span>
-            </Link>
-          </div>
+      <header className="nav:h-[92px] sticky top-0 z-40 h-[68px] bg-linear-to-b from-[#050505] from-40% to-transparent">
+        <div className="nav:px-12 mx-auto flex h-full max-w-7xl items-center justify-between px-5 sm:px-8">
+          <Link
+            href="/"
+            className="flex min-h-11 shrink-0 items-center gap-2.5 text-[21px] font-bold tracking-[-0.04em] text-white"
+            onClick={close}
+          >
+            <Image
+              src={logo}
+              alt="DS@GT logo"
+              width={36}
+              height={36}
+              className="nav:h-9 h-[34px] w-auto"
+            />
+            DS@GT
+          </Link>
 
-          {/* Desktop Links */}
-          <div className="ml-6 hidden items-center gap-4 min-[1000px]:flex min-[1200px]:gap-8">
-            {MENU_ITEMS.map((item) => renderMenuItem(item))}
+          <nav
+            aria-label="Main"
+            className="nav:flex hidden gap-0.5 rounded-full border border-[#ADE1E5]/15 bg-[#0A2C2D]/60 p-[5px]"
+          >
+            {PUBLIC_PAGES.map(({ name, to }) => (
+              <Link
+                key={name}
+                href={to}
+                aria-current={isCurrent(to) ? "page" : undefined}
+                className={`inline-flex min-h-10 items-center rounded-full px-2.5 text-[15px] whitespace-nowrap transition-colors min-[75rem]:px-[15px] ${
+                  isCurrent(to)
+                    ? "bg-white text-[#050505]"
+                    : "text-neutral-300 hover:bg-[#00A8A8]/25 hover:text-white"
+                }`}
+              >
+                {name}
+              </Link>
+            ))}
+          </nav>
+
+          <div className="nav:gap-5 flex shrink-0 items-center gap-2">
             <Link
               href="/login"
-              rel="noopener noreferrer"
-              className="hover:bg-dsgt-teal transition-ui rounded-sm bg-white px-5 py-2 font-mono text-[10px] font-bold tracking-widest text-black uppercase duration-300 hover:text-white"
-              onClick={() => setMenuOpen(false)}
+              className="nav:inline-flex hidden min-h-11 items-center text-[15px] font-medium text-white transition-colors hover:text-[#79C7C5]"
             >
               Portal
             </Link>
+            <Link
+              href="/login"
+              className="bg-dsgt-teal nav:px-5 inline-flex h-11 items-center rounded-full px-[18px] text-[15px] font-semibold whitespace-nowrap text-[#050505] transition-colors hover:bg-white"
+              onClick={close}
+            >
+              Join<span className="max-nav:hidden">&nbsp;DS@GT</span>
+            </Link>
+            <button
+              ref={toggle}
+              type="button"
+              className="nav:hidden -mr-2 grid size-11 place-items-center text-white"
+              onClick={() => setMenuOpen(!menuOpen)}
+              aria-label="Menu"
+              aria-expanded={menuOpen}
+              aria-controls="site-menu"
+            >
+              <svg
+                aria-hidden="true"
+                width="26"
+                height="26"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              >
+                <path
+                  d={menuOpen ? "M6 6l12 12M18 6L6 18" : "M3 8h18M3 16h18"}
+                />
+              </svg>
+            </button>
           </div>
-          <button
-            className="relative z-[140] -mr-2 flex h-12 w-12 flex-col items-end justify-center gap-1.5 min-[1000px]:hidden"
-            onClick={() => setMenuOpen(!menuOpen)}
-            aria-label="Toggle Menu"
-          >
-            <span
-              className={`transition-ui block h-0.5 bg-white duration-300 ${menuOpen ? "w-8 translate-y-2 rotate-45" : "w-8"}`}
-            />
-            <span
-              className={`transition-ui block h-0.5 bg-white duration-300 ${menuOpen ? "opacity-0" : "w-5"}`}
-            />
-            <span
-              className={`transition-ui block h-0.5 bg-white duration-300 ${menuOpen ? "w-8 -translate-y-2 -rotate-45" : "w-8"}`}
-            />
-          </button>
         </div>
-      </nav>
+      </header>
 
       <div
-        className={`transition-ui fixed inset-0 z-[120] flex flex-col items-center justify-center bg-[#050505] pt-20 duration-500 ease-in-out ${
-          menuOpen
-            ? "translate-y-0 opacity-100"
-            : "pointer-events-none -translate-y-full opacity-0"
+        id="site-menu"
+        inert={!menuOpen}
+        className={`nav:hidden fixed inset-0 z-30 overflow-y-auto bg-[#050505] px-5 pt-32 pb-10 transition-opacity duration-300 sm:px-8 ${
+          menuOpen ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
       >
-        {/* Subtle grid pattern for better aesthetic on the full-screen mobile menu */}
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(#ffffff_1px,transparent_1px)] [mask-image:radial-gradient(ellipse_at_center,black,transparent_80%)] [background-size:20px_20px] opacity-10"></div>
-
-        <div className="relative z-10 flex flex-col items-center gap-8 text-center">
-          {MENU_ITEMS.map((item) => renderMenuItem(item, true))}
-          <Link
-            href="/login"
-            rel="noopener noreferrer"
-            className="bg-dsgt-teal mt-4 inline-flex h-12 items-center justify-center rounded-sm px-6 text-[15px] font-medium text-black transition-colors hover:bg-white"
-            onClick={() => setMenuOpen(false)}
-          >
-            Portal
-          </Link>
-        </div>
+        <nav aria-label="Menu" className="flex flex-col">
+          {[...PUBLIC_PAGES, PORTAL_PAGE].map(({ name, to }) => (
+            <Link
+              key={name}
+              href={to}
+              aria-current={isCurrent(to) ? "page" : undefined}
+              onClick={close}
+              className={`flex min-h-14 items-center border-b border-[#ADE1E5]/15 text-[32px] font-black tracking-[-0.02em] [font-kerning:none] ${
+                isCurrent(to) ? "text-dsgt-teal" : "text-white"
+              }`}
+            >
+              {name}
+            </Link>
+          ))}
+        </nav>
       </div>
     </>
   );

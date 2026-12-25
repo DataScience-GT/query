@@ -1,141 +1,64 @@
-import Image from "next/image";
-import Link from "next/link";
-import logo from "@/assets/images/dsgt/apple-touch-icon.png";
+import { SiteLink } from "@/components/PublicPage/parts";
+import { PORTAL_PAGE, PUBLIC_PAGES } from "@/lib/public-nav";
 
-import { CONTACT_EMAIL, HACKLYTICS_URL, SOCIAL_LINKS } from "@query/core";
+import { CONTACT_EMAIL, SOCIAL_LINKS } from "@query/core";
 
-interface FooterProps {
-  className?: string;
-}
+const NETWORK = [
+  ["GitHub", SOCIAL_LINKS.github],
+  ["LinkedIn", SOCIAL_LINKS.linkedin],
+  ["Instagram", SOCIAL_LINKS.instagram],
+  ["Email", `mailto:${CONTACT_EMAIL}`],
+] as const;
 
-const Footer = ({ className = "" }: FooterProps) => {
+// `!` beats the touch rule in globals.css that lets links in lists shrink.
+const LINK =
+  "inline-flex min-h-11! min-w-11 items-center underline-offset-4 hover:underline";
+
+/** `wave={false}` is for a page whose last section already ends in one. */
+export default function Footer({ wave = true }: { wave?: boolean }) {
   return (
     <footer
       id="contact"
-      className={`relative w-full border-t border-white/5 bg-[#050505] py-14 font-sans text-neutral-400 md:py-20 ${className}`}
+      className="relative bg-[#050505] font-sans text-[15px] font-medium text-neutral-300 sm:text-neutral-400"
     >
-      <div className="relative z-10 mx-auto max-w-7xl px-6 lg:px-12">
-        <div className="grid grid-cols-1 gap-12 md:grid-cols-3 lg:gap-8">
-          {/* BRANDING COLUMN */}
-          <div className="space-y-6">
-            <div className="group flex items-center gap-3">
-              <Image
-                src={logo}
-                alt="DS@GT logo"
-                className="shadow-dsgt-teal/10 h-8 w-8 rounded shadow-lg transition-transform group-hover:rotate-12"
-              />
-              <span className="text-xl font-bold tracking-tighter text-white uppercase">
-                DS@GT
-              </span>
-            </div>
-            <p className="max-w-[240px] text-sm leading-relaxed text-neutral-400">
-              The largest student-run data science organization at Georgia Tech.
-            </p>
-          </div>
-
-          {/* NAVIGATION COLUMN */}
-          <div className="flex flex-col space-y-4">
-            <p className="font-mono text-[11px] font-bold tracking-[0.3em] text-white uppercase">
-              Navigation
-            </p>
-            <nav className="flex flex-col space-y-2 text-sm font-medium">
-              <Link
-                href="/bootcamp"
-                className="hover:text-dsgt-teal inline-flex min-h-11 items-center transition-colors md:min-h-0"
-              >
-                Bootcamp
-              </Link>
-              <Link
-                href="/projects"
-                className="hover:text-dsgt-teal inline-flex min-h-11 items-center transition-colors md:min-h-0"
-              >
-                Projects
-              </Link>
-              <Link
-                href="/events"
-                className="hover:text-dsgt-teal inline-flex min-h-11 items-center transition-colors md:min-h-0"
-              >
-                Events
-              </Link>
-              <a
-                href={HACKLYTICS_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:text-dsgt-teal inline-flex min-h-11 items-center transition-colors md:min-h-0"
-              >
-                Hacklytics
-              </a>
-              <Link
-                href="/team"
-                className="hover:text-dsgt-teal inline-flex min-h-11 items-center transition-colors md:min-h-0"
-              >
-                Team
-              </Link>
-              <Link
-                href="/history"
-                className="hover:text-dsgt-teal inline-flex min-h-11 items-center transition-colors md:min-h-0"
-              >
-                History
-              </Link>
-              <Link
-                href="/status"
-                className="hover:text-dsgt-teal inline-flex min-h-11 items-center transition-colors md:min-h-0"
-              >
-                Status
-              </Link>
-            </nav>
-          </div>
-
-          {/* SOCIAL COLUMN */}
-          <div className="flex flex-col space-y-4">
-            <p className="font-mono text-[11px] font-bold tracking-[0.3em] text-white uppercase">
-              Network
-            </p>
-            <nav className="flex flex-col space-y-2 text-sm font-medium">
-              <a
-                href={SOCIAL_LINKS.github}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:text-dsgt-teal inline-flex min-h-11 items-center transition-colors md:min-h-0"
-              >
-                GitHub
-              </a>
-              <a
-                href={SOCIAL_LINKS.linkedin}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:text-dsgt-teal inline-flex min-h-11 items-center transition-colors md:min-h-0"
-              >
-                LinkedIn
-              </a>
-              <a
-                href={SOCIAL_LINKS.instagram}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:text-dsgt-teal inline-flex min-h-11 items-center transition-colors md:min-h-0"
-              >
-                Instagram
-              </a>
-              <a
-                href={`mailto:${CONTACT_EMAIL}`}
-                className="hover:text-dsgt-teal inline-flex min-h-11 items-center transition-colors md:min-h-0"
-              >
-                Email
-              </a>
-            </nav>
-          </div>
-        </div>
-
-        {/* BOTTOM COPYRIGHT */}
-        <div className="mt-20 flex flex-col justify-between gap-4 border-t border-white/5 pt-8 md:flex-row">
-          <p className="font-mono text-[11px] tracking-widest text-neutral-400 uppercase">
-            {/* oxlint-disable-next-line react/purity */}©{" "}
-            {new Date().getFullYear()} Data Science at Georgia Tech
-          </p>
-        </div>
+      {wave && (
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 1280 150"
+          preserveAspectRatio="none"
+          className="nav:h-[150px] mt-[88px] block h-[72px] w-full sm:h-[110px]"
+        >
+          <path
+            fill="#00A8A8"
+            d="M0 66C90 80 240 86 400 72S700 24 880 24S1150 40 1280 56V86C1150 72 1040 60 900 60S620 82 480 92S150 98 0 76Z"
+          />
+        </svg>
+      )}
+      <div className="nav:px-12 mx-auto flex max-w-7xl flex-col gap-5 px-5 pt-11 pb-9 sm:flex-row-reverse sm:flex-wrap sm:items-center sm:justify-between sm:px-8 sm:pt-6">
+        <nav aria-label="Footer">
+          <ul className="grid grid-cols-2 sm:flex sm:gap-x-6">
+            {/* The nav already lists these on wider screens. */}
+            {[...PUBLIC_PAGES, PORTAL_PAGE].map(({ name, to }) => (
+              <li key={name} className="sm:hidden">
+                <SiteLink href={to} className={LINK}>
+                  {name}
+                </SiteLink>
+              </li>
+            ))}
+            {NETWORK.map(([name, href]) => (
+              <li key={name}>
+                <SiteLink href={href} className={LINK}>
+                  {name}
+                </SiteLink>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <p className="text-sm font-normal text-neutral-400 sm:text-[15px] sm:font-medium">
+          {/* oxlint-disable-next-line react/purity */}©{" "}
+          {new Date().getFullYear()} Data Science at Georgia Tech
+        </p>
       </div>
     </footer>
   );
-};
-
-export default Footer;
+}

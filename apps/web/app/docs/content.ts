@@ -218,7 +218,7 @@ export const DESIGN: Row[] = [
   { term: "Styling", body: "Tailwind 4 utilities. Icons from Lucide." },
   {
     term: "Public pages",
-    body: "Shared `Navbar`, `Section` and `Footer` components, as on this page.",
+    body: "Shared `Navbar`, `Footer` and `PublicPage` components.",
   },
   {
     term: "Portal",

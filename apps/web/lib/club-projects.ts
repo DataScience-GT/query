@@ -23,14 +23,6 @@ export const STATUS_LABELS: Record<ClubProjectStatus, string> = {
   past: "Past",
 };
 
-export const STATUS_CLASSES: Record<ClubProjectStatus, string> = {
-  active: "bg-[#00A8A8]/[0.12] text-[#00A8A8] border-transparent",
-  revived: "bg-[#00A8A8]/10 text-[#00A8A8] border-[#00A8A8]/20",
-  needs_lead: "bg-amber-500/10 text-amber-400 border-amber-500/20",
-  // #7a7a7a was 4.2:1 on the badge at 11px; WCAG AA needs 4.5.
-  past: "bg-white/5 text-[#858585] border-white/10",
-};
-
 const isCurrent = (project: { status: ClubProjectStatus }) =>
   project.status !== "past";
 

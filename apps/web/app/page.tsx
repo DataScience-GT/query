@@ -1,24 +1,24 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { classYears, majors } from "@/assets/Data/demographics";
-import hacklyticsAtrium from "@/assets/images/photos/hacklytics-2026-atrium.jpg";
-import hacklyticsCrowd from "@/assets/images/photos/hacklytics-2026-crowd.jpg";
-import hacklyticsTeam from "@/assets/images/photos/hacklytics-2026-team.jpg";
+import heroCrowd from "@/assets/images/photos/hacklytics-2026-crowd.jpg";
+import signPhoto from "@/assets/images/photos/hacklytics-2024-sign.jpg";
+import hallPhoto from "@/assets/images/photos/hacklytics-2025-hall.jpg";
+import atriumPhoto from "@/assets/images/photos/hacklytics-2026-atrium.jpg";
+import teamPhoto from "@/assets/images/photos/hacklytics-2026-team.jpg";
+import DeadlineBar, { applicationsOpen } from "@/components/DeadlineBar";
 import Footer from "@/components/Footer";
-import Hero from "@/components/Hero";
+import HeroWaves from "@/components/HeroWaves";
+import HomeBootcamp from "@/components/HomeBootcamp";
 import Navbar from "@/components/Navbar";
 import Photo from "@/components/Photo";
-import ProjectCard from "@/components/ProjectCard";
-import Section from "@/components/Section";
-import ShareBar from "@/components/ShareBar";
-import { BOOTCAMP_CURRICULUM } from "@/lib/bootcamp-schedule";
+import ProjectTable from "@/components/ProjectTable";
+import { ButtonLink, TextLink } from "@/components/PublicPage/parts";
 import { loadBootcampSessions } from "@/lib/bootcamp-sessions.server";
 import { groupClubProjects } from "@/lib/club-projects";
 import { loadClubProjects } from "@/lib/club-projects.server";
 import { recordingsFrom, splitByDay } from "@/lib/public-events";
 
 import { startOfEasternDay } from "@/lib/eastern-time";
-import { HACKLYTICS_URL, VERIFIED_MEMBERS_LABEL } from "@query/core";
+import { HACKLYTICS_URL } from "@query/core";
 
 export const metadata: Metadata = {
   description:
@@ -33,278 +33,236 @@ export const metadata: Metadata = {
 
 export const revalidate = 300;
 
-const BOOTCAMP_ARC = BOOTCAMP_CURRICULUM.reduce<
-  { first: number; last: number; title: string }[]
->((arc, { week, title }) => {
-  const prev = arc.at(-1);
-  if (prev?.title === title) prev.last = week;
-  else arc.push({ first: week, last: week, title });
-  return arc;
-}, []);
+const HACKLYTICS_FACTS = [
+  ["When", "February 26–28, 2027"],
+  ["Where", "Klaus Advanced Computing Building"],
+  ["Teams", "Up to 4 people"],
+  ["Room for", "1,000+ hackers"],
+  ["Cost", "Free, in person"],
+] as const;
+
+const FAN_PHOTO =
+  "absolute rounded-[18px] object-cover outline-[6px] outline-[#050505] outline-solid transition-transform duration-300 hover:-translate-y-2.5 hover:rotate-0";
 
 export default async function HomePage() {
   const [projects, { term, sessions }] = await Promise.all([
     loadClubProjects(),
     loadBootcampSessions(),
   ]);
-  const { upcoming, past } = splitByDay(sessions, startOfEasternDay(new Date()));
+  const { upcoming, past } = splitByDay(
+    sessions,
+    startOfEasternDay(new Date()),
+  );
   const { current: currentProjects } = groupClubProjects(projects);
-  const fall = recordingsFrom(term);
+  const open = applicationsOpen();
 
   return (
     <div
       id="home-page"
-      className="selection:bg-dsgt-teal/30 relative overflow-x-hidden bg-[#050505] text-neutral-400"
+      className="selection:bg-dsgt-teal/30 relative overflow-x-clip bg-[#050505] font-sans text-neutral-300"
     >
+      <DeadlineBar />
       <Navbar />
-      <Hero
-        nextSession={upcoming[0] ?? null}
-        termOver={past.length > 0}
-        recordings={fall}
-      />
 
-      {/* ABOUT SECTION */}
-      <Section
-        id="about"
-        className="relative z-10 scroll-mt-20 pt-16 pb-12 md:scroll-mt-0 md:pt-24 md:pb-20"
-      >
-        <div className="mx-auto max-w-7xl px-6 lg:px-12">
-          <h2 className="max-w-5xl text-4xl leading-[1.05] font-bold tracking-tighter text-white md:text-[2.75rem]">
-            Learn it in the bootcamp. Build it in a club project. Ship it at
-            Hacklytics.
-          </h2>
-          <Photo
-            src={hacklyticsTeam}
-            alt="DS@GT executive board at Hacklytics 2026"
-            className="mt-10 h-64 w-full rounded-lg object-cover object-[50%_50%] sm:h-80 md:mt-14 lg:h-[28rem]"
-            sizes="(min-width: 1280px) 1184px, 100vw"
-            placeholder="blur"
-          />
-          <div className="mt-8 flex flex-col gap-6 md:mt-10 md:flex-row md:items-start md:justify-between md:gap-16">
-            <p className="max-w-xl text-lg leading-relaxed text-neutral-300">
-              We build technical skill through club projects, workshops, and
-              guest speakers.
+      <main>
+        {/* HERO */}
+        <section className="relative isolate -mt-[68px] min-h-[900px] overflow-hidden pt-[104px] pb-[290px] nav:-mt-[92px] nav:min-h-[1130px] nav:pt-[138px]">
+          <div className="absolute inset-x-0 bottom-0 h-[190px] nav:h-[300px]">
+            <Photo
+              src={heroCrowd}
+              alt="A packed lecture hall at Hacklytics 2026"
+              fill
+              sizes="100vw"
+              className="object-cover object-[50%_55%]"
+              loading="eager"
+              fetchPriority="high"
+              placeholder="blur"
+            />
+            <div className="absolute inset-0 bg-[#003c3d]/30" />
+          </div>
+          <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 nav:px-12">
+            <h1 className="text-[clamp(4rem,23.3vw,5.7rem)] leading-[0.84] font-black tracking-[-0.04em] text-white sm:text-[15vw] nav:text-[clamp(8rem,13.9vw,11.125rem)]">
+              Data <br className="sm:hidden" />
+              Science
+              <br />@ GT
+            </h1>
+            <p className="mt-6 max-w-[440px] text-[17px] leading-normal nav:mt-11 nav:text-[19px]">
+              The largest student-run data science organization at Georgia Tech.
+              We bridge the gap between classroom theory and production
+              engineering.
             </p>
-            <div className="flex shrink-0 gap-x-8">
-              <Link
-                href="/team"
-                className="text-dsgt-teal border-dsgt-teal/30 inline-flex min-h-11 items-center border-b pb-1 font-mono text-xs tracking-[0.2em] uppercase transition-colors hover:text-white md:min-h-0"
-              >
-                Meet the Team →
-              </Link>
-              <Link
-                href="/events"
-                className="text-dsgt-teal border-dsgt-teal/30 inline-flex min-h-11 items-center border-b pb-1 font-mono text-xs tracking-[0.2em] uppercase transition-colors hover:text-white md:min-h-0"
-              >
-                Club events →
-              </Link>
+            <div className="mt-5 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-7 nav:mt-8">
+              <ButtonLink href="/login">Join DS@GT</ButtonLink>
+              <TextLink href={HACKLYTICS_URL}>
+                {open ? "Register for Hacklytics" : "About Hacklytics"}
+              </TextLink>
             </div>
           </div>
-        </div>
-      </Section>
+          <HeroWaves />
+        </section>
 
-      {/* STATS SECTION */}
-      <Section
-        id="stats"
-        className="relative z-10 border-y border-white/5 py-14 md:py-20"
-      >
-        <div className="mx-auto max-w-7xl px-6 lg:px-12">
-          <div className="mb-8 space-y-3 md:mb-12">
-            <h2 className="text-5xl leading-none font-bold tracking-tighter text-white md:text-6xl">
-              Our club.
-            </h2>
-            <p className="text-dsgt-teal font-mono text-xs tracking-[0.4em] uppercase">
-              {VERIFIED_MEMBERS_LABEL} Verified Members
-            </p>
-          </div>
-          <div className="grid max-w-5xl gap-12 lg:grid-cols-2 lg:gap-16">
-            <ShareBar title="Class year" shares={classYears} />
-            <ShareBar title="Major" shares={majors} />
-          </div>
-        </div>
-      </Section>
-
-      {/* BOOTCAMP SECTION */}
-      <Section
-        id="bootcamp"
-        className="relative z-10 scroll-mt-20 pt-16 pb-14 md:scroll-mt-0 md:pt-24 md:pb-20"
-      >
-        <div className="mx-auto grid max-w-7xl gap-10 px-6 lg:grid-cols-[2fr_3fr] lg:gap-24 lg:px-12">
-          <div className="space-y-5 md:space-y-6">
-            <h2 className="text-5xl leading-none font-bold tracking-tighter text-white md:text-6xl">
-              Bootcamp.
-            </h2>
-            <p className="max-w-md leading-relaxed text-neutral-300">
-              {fall
-                ? "Taught in person each fall. In spring the recordings and notebooks open one week at a time, from data wrangling to deep learning."
-                : "One session a week, from data wrangling to deep learning. The last weeks are yours to spend on a project of your own."}
-            </p>
-            <Link
-              href="/bootcamp"
-              className="text-dsgt-teal border-dsgt-teal/30 inline-flex min-h-11 items-center border-b pb-1 font-mono text-xs tracking-[0.2em] uppercase transition-colors hover:text-white md:min-h-0"
-            >
-              See the bootcamp →
-            </Link>
-          </div>
-          <ol className="divide-y divide-white/10 border-y border-white/10">
-            {BOOTCAMP_ARC.map((step) => (
-              <li
-                key={step.first}
-                className="grid grid-cols-[4.5rem_1fr] items-baseline gap-x-4 py-3.5 md:py-4"
-              >
-                <span className="font-mono text-xs tracking-[0.2em] text-neutral-400 uppercase tabular-nums">
-                  {step.first === step.last
-                    ? `Wk ${step.first}`
-                    : `Wk ${step.first}–${step.last}`}
-                </span>
-                <span className="text-white md:text-lg">{step.title}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </Section>
-
-      {/* HACKLYTICS SECTION */}
-      <section
-        id="golden-byte"
-        className="relative isolate z-10 flex min-h-[26rem] scroll-mt-20 items-end overflow-hidden md:min-h-[34rem]"
-      >
-        <Photo
-          src={hacklyticsAtrium}
-          alt="A packed crowd in the atrium at Hacklytics 2026, under the event arch"
-          fill
-          sizes="100vw"
-          className="-z-10 object-cover object-[50%_25%]"
-          placeholder="blur"
+        <HomeBootcamp
+          nextSession={upcoming[0] ?? null}
+          termOver={past.length > 0}
+          recordings={recordingsFrom(term)}
         />
-        <div className="absolute inset-0 -z-10 bg-linear-to-t from-[#050505] via-[#050505]/70 to-[#050505]/20 md:bg-linear-to-r md:from-[#050505]/95 md:via-[#050505]/70 md:to-transparent" />
-        <div className="relative mx-auto w-full max-w-7xl px-6 py-14 md:py-20 lg:px-12">
-          <div className="max-w-md space-y-5">
-            <h2 className="text-5xl leading-none font-bold tracking-tighter text-white md:text-6xl">
-              Hacklytics.
-            </h2>
-            <p className="leading-relaxed text-neutral-200">
-              Georgia Tech&apos;s premier{" "}
-              <span className="text-white">36-hour datathon</span>. Hundreds of
-              students, a weekend of data science challenges and workshops.
-            </p>
-            <Link
-              href={HACKLYTICS_URL}
-              className="hover:text-dsgt-teal hover:border-dsgt-teal inline-flex min-h-11 items-center border-b border-white/40 pb-1 font-mono text-xs tracking-[0.2em] text-white uppercase transition-colors md:min-h-0"
-            >
-              About Hacklytics →
-            </Link>
-          </div>
-        </div>
-      </section>
 
-      {/* PROJECTS SECTION */}
-      <Section
-        id="projects"
-        className="relative z-10 scroll-mt-20 pt-24 pb-14 md:scroll-mt-0 md:pt-36 md:pb-20"
-      >
-        <div className="mx-auto max-w-7xl px-6 lg:px-12">
-          <div className="mb-8 flex flex-wrap items-end justify-between gap-x-8 gap-y-4 md:mb-12">
-            <h2 className="text-5xl leading-none font-bold tracking-tighter text-white md:text-6xl">
-              Projects.
-            </h2>
-            <Link
-              href="/projects"
-              className="text-dsgt-teal border-dsgt-teal/30 inline-flex min-h-11 items-center border-b pb-1 font-mono text-xs tracking-[0.2em] uppercase transition-colors hover:text-white md:min-h-0"
-            >
-              All club projects →
-            </Link>
+        {/* PROJECTS */}
+        <section
+          aria-labelledby="projects-heading"
+          className="mx-auto grid max-w-7xl grid-cols-1 gap-x-14 px-5 pt-[88px] sm:px-8 nav:grid-cols-[minmax(0,1fr)_auto] nav:px-12 nav:pt-[168px]"
+        >
+          <h2
+            id="projects-heading"
+            className="text-[clamp(3.125rem,5.9vw,4.75rem)] leading-[0.96] font-bold tracking-[-0.03em] text-white"
+          >
+            Build it in <br className="max-sm:hidden" />a club project.
+          </h2>
+          <div className="order-last mt-4 nav:order-none nav:mt-0 nav:self-end">
+            <TextLink href="/projects">All club projects</TextLink>
           </div>
+          <div className="min-w-0 nav:col-span-2">
+            {currentProjects.length === 0 ? (
+              <p className="mt-8">
+                The project roster is being updated —{" "}
+                <TextLink href="/projects">see all club projects</TextLink>.
+              </p>
+            ) : (
+              <ProjectTable projects={currentProjects} />
+            )}
+          </div>
+        </section>
 
-          {currentProjects.length === 0 ? (
-            <p className="text-neutral-300">
-              The project roster is being updated —{" "}
-              <Link
-                href="/projects"
-                className="text-dsgt-teal transition-colors hover:text-white"
-              >
-                see all club projects
-              </Link>
-              .
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-              {currentProjects.map((project) => (
-                <ProjectCard key={project.id} project={project} />
-              ))}
+        {/* HACKLYTICS */}
+        <section
+          aria-labelledby="hacklytics-heading"
+          className="mx-auto max-w-7xl px-5 pt-[88px] sm:px-8 nav:px-12 nav:pt-40"
+        >
+          {/* No kerning: it runs y into t. The wider line needs a smaller size from nav: up. */}
+          <h2
+            id="hacklytics-heading"
+            className="text-[clamp(3.25rem,16.4vw,4rem)] leading-[0.96] font-bold tracking-[-0.03em] text-white [font-kerning:none] nav:-ml-1.5 nav:text-[clamp(5.875rem,9.5vw,7.75rem)] nav:whitespace-nowrap"
+          >
+            Ship it at Hacklytics.
+          </h2>
+
+          <div className="mt-8 grid nav:mt-14 nav:grid-cols-[minmax(0,30rem)_minmax(0,1fr)] nav:grid-rows-[auto_1fr_auto] nav:gap-x-10">
+            {/* First in the DOM so it leads on phones. */}
+            <div className="relative mx-auto aspect-[664/440] w-full max-w-[664px] max-nav:mb-6 nav:col-start-2 nav:row-span-2 nav:row-start-1">
+              <Photo
+                src={hallPhoto}
+                alt="Hackers in a full lecture hall at Hacklytics 2025"
+                className={`${FAN_PHOTO} top-[calc(30%+24px)] left-0 h-[60%] w-[60%] -rotate-8 nav:top-[calc(19%+30px)] nav:left-[3%] nav:h-[64%]`}
+                sizes="(min-width: 1000px) 400px, 60vw"
+              />
+              <Photo
+                src={signPhoto}
+                alt="The Hacklytics 2024 balloon sign over a crowd"
+                className={`${FAN_PHOTO} top-[calc(34%+24px)] right-0 h-[60%] w-[60%] rotate-8 nav:top-[calc(22%+30px)] nav:right-[2%] nav:h-[64%]`}
+                sizes="(min-width: 1000px) 400px, 60vw"
+              />
+              <Photo
+                src={atriumPhoto}
+                alt="A packed atrium at Hacklytics 2026"
+                className={`${FAN_PHOTO} top-[2%] left-[13%] h-[72%] w-[74%] nav:top-[calc(2%-30px)] nav:left-[22%] nav:h-[70%] nav:w-[63%]`}
+                sizes="(min-width: 1000px) 420px, 74vw"
+              />
             </div>
-          )}
-        </div>
-      </Section>
 
-      {/* GET INVOLVED */}
-      <Section
-        id="getinvolved"
-        className="relative z-10 scroll-mt-20 pt-16 pb-14 md:scroll-mt-0 md:pt-24 md:pb-20"
-      >
-        <div className="mx-auto grid max-w-7xl items-center gap-10 px-6 lg:grid-cols-[3fr_2fr] lg:gap-20 lg:px-12">
-          <div>
-            <h2 className="text-5xl leading-none font-bold tracking-tighter text-white md:text-6xl">
-              Join DS@GT.
-            </h2>
-            <p className="mt-5 max-w-md text-lg leading-relaxed text-neutral-300">
-              Make an account to get weekly updates, sign up for the bootcamp,
-              and find a club project.
+            <p className="mt-8 nav:col-start-1 nav:row-start-1 nav:mt-0 nav:text-[19px]">
+              Georgia Tech&apos;s 36-hour data science and AI hackathon.
             </p>
-            <Link
-              href="/login"
-              className="bg-dsgt-teal mt-8 inline-flex h-12 w-full items-center justify-center rounded-sm px-6 text-[15px] font-medium text-black transition-colors hover:bg-white sm:w-auto"
-            >
-              Join DS@GT
-            </Link>
-            <ul className="mt-12 max-w-md divide-y divide-white/10 border-y border-white/10">
-              {[
-                {
-                  href: "/team",
-                  title: "Lead a team",
-                  note: "Join the executive board.",
-                },
-                {
-                  href: HACKLYTICS_URL,
-                  title: "Attend Hacklytics",
-                  note: "Our 36-hour flagship datathon.",
-                },
-              ].map((path) => (
-                <li key={path.href}>
-                  <Link
-                    href={path.href}
-                    className="group flex min-h-14 items-center justify-between gap-4 py-3 text-neutral-300 transition-colors hover:text-white"
-                  >
-                    <span>
-                      <span className="block font-semibold text-white">
-                        {path.title}
-                      </span>
-                      <span className="block text-sm text-neutral-400">
-                        {path.note}
-                      </span>
-                    </span>
-                    <span
-                      aria-hidden
-                      className="text-dsgt-teal transition-transform group-hover:translate-x-1"
-                    >
-                      →
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <Photo
-            src={hacklyticsCrowd}
-            alt="A packed lecture hall at Hacklytics 2026"
-            className="h-56 w-full rounded-lg object-cover sm:h-72 lg:h-[30rem]"
-            sizes="(min-width: 1280px) 442px, (min-width: 1024px) 40vw, 100vw"
-            placeholder="blur"
-          />
-        </div>
-      </Section>
 
-      <Footer />
+            {/* Above the facts on phones, under both columns from nav: up. */}
+            <div className="mt-6 nav:col-span-2 nav:row-start-3 nav:mt-12">
+              {open ? (
+                <div className="flex flex-col gap-4 rounded-[22px] bg-[#0A2C2D] p-[22px] text-lg leading-snug font-medium text-white sm:flex-row sm:items-center sm:justify-between sm:rounded-full sm:py-3.5 sm:pr-3.5 sm:pl-[30px] nav:text-[19px]">
+                  <p>Applications close January 20 at 11:59 PM EST</p>
+                  <ButtonLink href={HACKLYTICS_URL}>Register</ButtonLink>
+                </div>
+              ) : (
+                <TextLink href={HACKLYTICS_URL}>About Hacklytics</TextLink>
+              )}
+            </div>
+
+            <dl className="mt-7 nav:col-start-1 nav:row-start-2">
+              {HACKLYTICS_FACTS.map(([label, value]) => (
+                <div
+                  key={label}
+                  className="grid grid-cols-[92px_1fr] border-t border-[#ADE1E5]/15 py-3 sm:grid-cols-[120px_1fr]"
+                >
+                  <dt className="text-neutral-400">{label}</dt>
+                  <dd className="text-white">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+
+          <p className="mt-7 text-[14px] text-neutral-400 nav:mt-8 nav:text-[15px]">
+            <span className="font-medium text-neutral-300">2026:</span> more
+            than 1,200 sign-ups from over 200 universities.{" "}
+            <span className="font-medium text-neutral-300">
+              Sponsors included
+            </span>{" "}
+            Intuit, Databricks, Sphinx AI, Growth Factor, Scale, Figma, D. E.
+            Shaw, AT&amp;T and Actian.
+          </p>
+        </section>
+
+        {/* JOIN */}
+        <section
+          aria-labelledby="join-heading"
+          className="relative mt-[72px] nav:mt-[88px]"
+        >
+          <div className="relative h-[72vw] nav:h-[max(700px,42vw)]">
+            <Photo
+              src={teamPhoto}
+              alt="DS@GT executive board at Hacklytics 2026"
+              fill
+              sizes="100vw"
+              className="object-cover object-[50%_62%]"
+              placeholder="blur"
+            />
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 1280 700"
+              preserveAspectRatio="none"
+              className="absolute inset-0 h-full w-full"
+            >
+              <path
+                d="M0 -2H1280V40C1080 -10 860 90 620 56S200 10 0 74Z"
+                fill="#050505"
+              />
+              <path
+                d="M0 462C190 392 360 512 610 462S1010 322 1280 412V702H0Z"
+                fill="#00A8A8"
+              />
+              <path
+                d="M0 494C190 430 360 536 610 496S1010 362 1280 462V702H0Z"
+                fill="#050505"
+              />
+            </svg>
+          </div>
+          <div className="relative mx-auto max-w-7xl px-5 sm:px-8 nav:absolute nav:inset-x-0 nav:bottom-8 nav:flex nav:items-end nav:justify-between nav:gap-10 nav:px-12">
+            <h2
+              id="join-heading"
+              className="text-[clamp(4.75rem,9.5vw,8.25rem)] leading-[0.86] font-black tracking-[-0.04em] text-white"
+            >
+              Join <br className="sm:hidden" />
+              DS@GT.
+            </h2>
+            <div className="nav:w-[min(22.5rem,30vw)]">
+              <p className="mt-4 mb-5 leading-[1.45] font-medium nav:mt-0 nav:text-lg">
+                Make an account to get weekly updates, sign up for the bootcamp,
+                and find a club project.
+              </p>
+              <ButtonLink href="/login">Join DS@GT</ButtonLink>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <Footer wave={false} />
     </div>
   );
 }
