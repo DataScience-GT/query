@@ -13,7 +13,7 @@ import { formatDateRange } from "@/components/hackathon/date-range";
 import {
   defaultTab,
   editionChip,
-  EVENT_STATUSES,
+  isEventLive,
   TABS,
   visibleTabs,
 } from "@/components/hackathon/edition-view";
@@ -22,13 +22,16 @@ import { FoodGroupBloom } from "@/components/hackathon/FoodGroupBloom";
 import { HackathonUnavailable } from "@/components/hackathon/HackathonUnavailable";
 import { InfoTab } from "@/components/hackathon/InfoTab";
 import { NextStepPanel } from "@/components/hackathon/NextStepPanel";
+import { PassCard } from "@/components/hackathon/PassCard";
 import {
   checkInQrValue,
   PassPreview,
 } from "@/components/hackathon/PassPreview";
 import { StatusBadge } from "@/components/hackathon/StatusBadge";
-import { PageHeader } from "@/components/portal/page/PageHeader";
+import { BackLink } from "@/components/portal/page/BackLink";
+import { FlowerBed } from "@/components/portal/page/FlowerBed";
 import { PageLoading } from "@/components/portal/page/PageLoading";
+import { chipClass } from "@/components/portal/page/SectionChips";
 import { foodGroupByKey } from "@/lib/discord-config";
 import {
   isAdmitted,
@@ -44,7 +47,7 @@ import { useQuery } from "@connectrpc/connect-query";
 import { useSession } from "next-auth/react";
 
 import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
-import { page, status, tab as tabClass } from "@query/ui/classes";
+import { page, status } from "@query/ui/classes";
 
 // Only the open tab is needed to draw, so the others stay out of the first
 // load. They are fetched once the browser is idle, so a click finds them ready.
@@ -193,13 +196,10 @@ export default function HackathonDetailPage() {
     );
 
   const isRegistered = !!myReg;
-  // The status is moved by hand, so the start date counts too: an edition
-  // still marked closed on the weekend itself must not hide Judging.
-  const eventLive =
-    EVENT_STATUSES.has(hackathon.status) ||
-    (hackathon.status !== "cancelled" &&
-      startOfDay(hackathon.startDate) <= startOfDay(now));
-  const tabs = visibleTabs({ eventLive, isRegistered });
+  const tabs = visibleTabs({
+    eventLive: isEventLive(hackathon, now),
+    isRegistered,
+  });
   const opensOn = defaultTab({
     admitted: isAdmitted(regStatus),
     onEditionDays:
@@ -211,9 +211,11 @@ export default function HackathonDetailPage() {
   const chip = editionChip(hackathon, isRegistered, now);
 
   // A Hacklytics hacker's own flower is a chip on the status row and the
-  // theme of their pass. The page itself keeps the portal look.
+  // theme of their pass.
   const bloom = isHacklyticsName(hackathon.name);
   const foodGroup = foodGroupByKey(discord?.foodGroup?.key);
+
+  const showPass = tab === "SCHEDULE" && isRegistered;
 
   // The pass is the first thing on its tab, so a panel pointing at it would
   // only repeat what is already on screen; and the small pass beside the
@@ -241,78 +243,28 @@ export default function HackathonDetailPage() {
     hackathon.maxParticipants && registrationOpen(hackathon, now)
       ? `${hackathon.currentParticipants} of ${hackathon.maxParticipants} spots taken`
       : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  ].filter(Boolean);
 
   return (
-    <main className={page}>
-      <PageHeader
-        back={{ href: "/hackathons", label: "Hackathons" }}
-        kicker={
-          <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <span className={status(chip.tone)}>{chip.label}</span>
-            {myReg && <StatusBadge status={myReg.registrationStatus} />}
-            {bloom && <FoodGroupBloom group={foodGroup} />}
-          </span>
-        }
-        title={hackathon.name}
-        dek={facts}
-      />
-
-      {showNext && nextStep && (
-        <NextStepPanel step={nextStep} pass={pass} className="-mt-2 mb-8" />
-      )}
-
-      {/* Mounted empty so screen readers announce the line when it lands. */}
-      <div role="status">
-        {justCheckedIn && (
-          <p className="border-accent mb-6 border-l-2 pl-3 text-[15px] text-[var(--text-primary)]">
-            You&apos;re checked in.
-          </p>
-        )}
-      </div>
-
-      {/* Tabs. They wrap to a second row on a phone instead of scrolling
-          sideways, so none of them hides past the edge. */}
+    <main>
       <div
-        role="tablist"
-        aria-label="Hackathon sections"
-        className="flex flex-wrap gap-x-6 border-b border-[var(--border-subtle)]"
+        className={`${page} !pb-0 ${showPass ? "grid gap-y-6 lg:grid-cols-[minmax(0,1fr)_404px] lg:grid-rows-[auto_1fr] lg:gap-x-12" : ""}`}
       >
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            id={`tab-${t.id}`}
-            aria-selected={tab === t.id}
-            aria-controls={`panel-${t.id}`}
-            onClick={() => selectTab(t.id)}
-            className={`focus-visible:outline-accent min-w-11 text-center focus-visible:outline-2 focus-visible:outline-offset-2 ${tabClass(tab === t.id)}`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+        <header className="min-w-0">
+          {/* Somebody registered has Hackathons in the menu. */}
+          {!myReg && (
+            <div className="-mt-2 mb-2">
+              <BackLink href="/hackathons" label="Hackathons" />
+            </div>
+          )}
+          <h1 className="portal-pixel text-[40px] [overflow-wrap:anywhere] text-[var(--text-primary)] md:text-[64px] xl:text-[96px]">
+            {hackathon.name}
+          </h1>
+        </header>
 
-      {/* Content */}
-      <div
-        role="tabpanel"
-        id={`panel-${tab}`}
-        aria-labelledby={`tab-${tab}`}
-        className="mt-8"
-      >
-        {tab === "INFO" ? (
-          <InfoTab
-            hackathon={hackathon}
-            isRegistered={isRegistered}
-            myReg={myReg}
-          />
-        ) : tab === "SCHEDULE" ? (
-          <ScheduleTab
+        {showPass && (
+          <PassCard
             hackathonId={hackathon.id}
-            isRegistered={isRegistered}
             startDate={hackathon.startDate}
             endDate={hackathon.endDate}
             bloom={
@@ -324,6 +276,90 @@ export default function HackathonDetailPage() {
                   }
                 : null
             }
+            className="justify-self-center lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:justify-self-end"
+          />
+        )}
+
+        <div className="min-w-0">
+          <div
+            className={`flex flex-wrap items-center gap-x-5 gap-y-2 text-base text-[var(--text-primary)] md:text-lg ${showPass ? "" : "mt-5"}`}
+          >
+            {/* Their own status says it, unless the event is off. */}
+            {(!myReg || hackathon.status === "cancelled") && (
+              <span className={status(chip.tone)}>{chip.label}</span>
+            )}
+            {myReg && <StatusBadge status={myReg.registrationStatus} />}
+            {facts.map((fact) => (
+              <span key={fact}>{fact}</span>
+            ))}
+            {/* The pass names the flower itself. */}
+            {bloom && !(showPass && isAdmitted(regStatus)) && (
+              <FoodGroupBloom group={foodGroup} />
+            )}
+          </div>
+          {showPass && isAdmitted(regStatus) && (
+            <p className="mt-6 text-lg text-[var(--text-primary)]">
+              Check-in, meals, workshops
+            </p>
+          )}
+
+          {showNext && nextStep && (
+            <NextStepPanel step={nextStep} pass={pass} className="mt-8" />
+          )}
+
+          {/* Mounted empty so screen readers announce the line when it lands. */}
+          <div role="status">
+            {justCheckedIn && (
+              <p className="border-accent mt-6 border-l-2 pl-3 text-[15px] text-[var(--text-primary)]">
+                You&apos;re checked in.
+              </p>
+            )}
+          </div>
+
+          {/* Tabs. They wrap to a second row on a phone instead of scrolling
+              sideways, so none of them hides past the edge. */}
+          <div
+            role="tablist"
+            aria-label="Hackathon sections"
+            className="mt-8 flex flex-wrap gap-2"
+          >
+            {tabs.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                id={`tab-${t.id}`}
+                aria-selected={tab === t.id}
+                aria-controls={`panel-${t.id}`}
+                onClick={() => selectTab(t.id)}
+                className={`focus-visible:outline-accent justify-center focus-visible:outline-2 focus-visible:outline-offset-2 ${chipClass(tab === t.id)}`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <FlowerBed variant="full" className="mt-10" />
+
+      {/* Content */}
+      <div
+        role="tabpanel"
+        id={`panel-${tab}`}
+        aria-labelledby={`tab-${tab}`}
+        className={`${page} !pt-10`}
+      >
+        {tab === "INFO" ? (
+          <InfoTab
+            hackathon={hackathon}
+            isRegistered={isRegistered}
+            myReg={myReg}
+          />
+        ) : tab === "SCHEDULE" ? (
+          <ScheduleTab
+            hackathonId={hackathon.id}
+            team={myReg ? (myReg.team ?? null) : undefined}
           />
         ) : tab === "JUDGING" ? (
           <HackerJudgingTab hackathonId={hackathon.id} />

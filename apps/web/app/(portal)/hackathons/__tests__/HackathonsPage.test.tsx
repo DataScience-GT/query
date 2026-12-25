@@ -82,7 +82,7 @@ afterEach(() => {
 });
 
 const actions = (text: string) =>
-  [...host.querySelectorAll("span")].filter((s) => s.textContent === text);
+  [...host.querySelectorAll("a")].filter((a) => a.textContent === text);
 
 describe("HackathonsPage browse", () => {
   it("says judge applications are closed instead of inviting more", () => {
@@ -119,10 +119,14 @@ describe("HackathonsPage browse", () => {
       ],
     };
     mount();
-    expect(actions("View my registration")[0]?.className).not.toContain(
-      "bg-accent",
-    );
+    expect(actions("Open")[0]?.className).not.toContain("bg-accent ");
     expect(actions("Register")[0]?.className).toContain("bg-accent");
+    expect(host.textContent).toContain("Accepted");
+    expect(
+      [...host.querySelectorAll("a")]
+        .find((a) => a.textContent === "My Edition a")
+        ?.getAttribute("href"),
+    ).toBe("/hackathons/edition-a");
   });
 
   it("offers Register only while applications are open", () => {
@@ -134,7 +138,9 @@ describe("HackathonsPage browse", () => {
     };
     mount();
     expect(actions("Register")).toHaveLength(0);
-    expect(actions("View")).toHaveLength(2);
+    expect(actions("Open")).toHaveLength(2);
+    // The finished one is listed under Past.
+    expect(host.querySelector("#past-title")?.textContent).toBe("Past");
     expect(host.textContent).not.toContain("spots taken");
   });
 
@@ -168,5 +174,42 @@ describe("HackathonsPage browse", () => {
     expect(host.textContent).toContain("Dec 17 – 19, 2099");
     expect(host.textContent).toContain("Dec 17, 2099");
     expect(host.textContent).not.toContain("Dec 17 – 17");
+  });
+
+  it("keeps a registered edition that is no longer listed", () => {
+    mocks.data.list = { items: [] };
+    mocks.data.myRegistrations = {
+      items: [
+        {
+          id: "r1",
+          hackathonId: "old",
+          registrationStatus: "checked_in",
+          hackathon: edition("old", { status: "completed" }),
+        },
+      ],
+    };
+    mount();
+    expect(actions("Open")[0]?.getAttribute("href")).toBe(
+      "/hackathons/edition-old",
+    );
+    expect(host.textContent).toContain("Checked in");
+  });
+
+  it("shows My projects only once there is one", () => {
+    mocks.data.list = { items: [edition("a")] };
+    mount();
+    const chip = () =>
+      [...host.querySelectorAll("button")].find(
+        (b) => b.textContent === "My projects",
+      );
+    expect(chip()).toBeUndefined();
+
+    act(() => root.unmount());
+    host.remove();
+    mocks.data.myProjects = {
+      items: [{ id: "p1", name: "Bloom", status: "submitted" }],
+    };
+    mount();
+    expect(chip()).toBeDefined();
   });
 });

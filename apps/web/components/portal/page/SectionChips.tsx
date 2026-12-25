@@ -8,7 +8,8 @@ export type SectionChip = { label: string; current?: boolean } & (
   | { onClick: () => void; href?: never }
 );
 
-const chip = (current?: boolean) =>
+/** A chip's look, for a row that needs its own roles, such as tabs. */
+export const chipClass = (current?: boolean) =>
   `inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full px-4 text-[15px] transition-colors md:px-5 md:text-base ${
     current
       ? "bg-[var(--text-primary)] font-semibold text-[var(--bg-primary)]"
@@ -52,7 +53,7 @@ export function SectionChips({
             ref={ref}
             href={item.href}
             aria-current={item.current ? "page" : undefined}
-            className={chip(item.current)}
+            className={chipClass(item.current)}
           >
             {item.label}
           </Link>
@@ -63,7 +64,7 @@ export function SectionChips({
             type="button"
             onClick={item.onClick}
             aria-current={item.current ? "true" : undefined}
-            className={chip(item.current)}
+            className={chipClass(item.current)}
           >
             {item.label}
           </button>

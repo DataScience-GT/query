@@ -1,35 +1,21 @@
 "use client";
 
-import type { PassBloom } from "@/components/hackathon/BloomPass";
-import type { DateLike } from "@/lib/rpc/time";
 import React from "react";
-import { BloomPass } from "@/components/hackathon/BloomPass";
-import { checkInQrValue } from "@/components/hackathon/PassPreview";
+import Link from "next/link";
 import {
   pointsLabel,
   venueDayTime,
   venueTime,
 } from "@/components/hackathon/points/format";
-import { QRFrame } from "@/components/portal/page/QRFrame";
+import { RaisedCard } from "@/components/portal/page/RaisedCard";
 import { errorText } from "@/lib/rpc/errors";
 import { toDate } from "@/lib/rpc/time";
-import { venueDayNumber } from "@/lib/venue-time";
 import { useQuery } from "@connectrpc/connect-query";
-import { Lock } from "lucide-react";
-import { QRCodeSVG } from "qrcode.react";
+import { ArrowRight } from "lucide-react";
 
 import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
-import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
 import { VENUE_TZ } from "@query/core";
-import {
-  body,
-  btnSecondary,
-  itemTitle,
-  meta,
-  object,
-  sectionTitle,
-} from "@query/ui/classes";
-import { Skeleton } from "@query/ui/Skeleton";
+import { body, btnSecondary, meta } from "@query/ui/classes";
 
 // The event runs in Atlanta; pinning the zone keeps every viewer, and the
 // server render, on the venue's clock rather than the browser's.
@@ -66,19 +52,16 @@ function subscribeMinute(onChange: () => void) {
   return () => clearInterval(id);
 }
 
+const blockTitle =
+  "font-[family-name:var(--font-display)] text-[30px] leading-none font-bold tracking-[-0.045em] text-[var(--text-primary)] md:text-[40px]";
+
 export function ScheduleTab({
   hackathonId,
-  isRegistered,
-  startDate,
-  endDate,
-  bloom,
+  team,
 }: {
   hackathonId: string;
-  isRegistered: boolean;
-  startDate: DateLike;
-  endDate: DateLike;
-  /** A Hacklytics hacker's own flower: it themes the pass. */
-  bloom?: PassBloom | null;
+  /** A registered viewer's team, `null` with none; left out for anyone else. */
+  team?: { name: string; currentMembers: number } | null;
 }) {
   const {
     data: eventsData,
@@ -87,27 +70,8 @@ export function ScheduleTab({
     error,
     refetch,
   } = useQuery(HackathonCheckInService.method.getEvents, { hackathonId });
-  const { data: myRecordData, isLoading: recordLoading } = useQuery(
-    HackathonContentService.method.myParticipantRecord,
-    { hackathonId },
-    {
-      enabled: isRegistered,
-      // An accepted hacker is waiting on the door scan. While the event
-      // runs, re-read so the pass flips to checked in without a reload.
-      refetchInterval: (query) => {
-        // Day granularity, on the venue's calendar: the last day counts all day.
-        const today = venueDayNumber(new Date());
-        return query.state.data?.value?.registrationStatus === "approved" &&
-          venueDayNumber(startDate) <= today &&
-          today <= venueDayNumber(endDate)
-          ? 30_000
-          : false;
-      },
-    },
-  );
 
   const events = eventsData?.items;
-  const myRecord = myRecordData?.value;
 
   // Null on the server and while hydrating, so the first client render agrees
   // with the server's; past and live rows only show once the clock is known.
@@ -116,23 +80,6 @@ export function ScheduleTab({
     currentMinute,
     () => null,
   );
-
-  // Only accepted participants get a pass. Pending and waitlisted registrations
-  // are not admitted yet, so the scanner would reject their code anyway.
-  const isAccepted =
-    myRecord?.registrationStatus === "approved" ||
-    myRecord?.registrationStatus === "checked_in";
-
-  const qrData =
-    myRecord && isAccepted ? checkInQrValue(hackathonId, myRecord.id) : null;
-
-  const passPlaceholder = !isRegistered
-    ? "Register to get a pass"
-    : myRecord?.registrationStatus === "waitlisted"
-      ? "Waitlisted. Organizers may offer you a spot if one opens."
-      : myRecord?.registrationStatus === "rejected"
-        ? "Registration not accepted"
-        : "Waiting on review. Your pass appears once you're accepted.";
 
   // Rows grouped under the venue-clock day they start on. The query returns
   // them in start order, so a day change means a new group.
@@ -166,64 +113,12 @@ export function ScheduleTab({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-10 lg:grid-cols-3 lg:gap-12">
-      <div className="space-y-8 lg:col-span-1">
-        <section className={`${object} p-6`}>
-          <h3 className={itemTitle}>Your check-in pass</h3>
-          <p className={`mt-1 ${meta}`}>
-            {myRecord?.registrationStatus === "checked_in"
-              ? "You're checked in. Show it at meals and workshops."
-              : "Show this at check-in, meals, and workshops."}
-          </p>
-
-          {isRegistered && recordLoading ? (
-            // Same box as the QR, so the pass does not flash "Waiting on
-            // review" before the record arrives.
-            <Skeleton className="mx-auto mt-5 aspect-square w-full max-w-[272px] rounded-[var(--radius-sm)]" />
-          ) : isRegistered && qrData && bloom ? (
-            <BloomPass value={qrData} bloom={bloom} />
-          ) : isRegistered && qrData ? (
-            <QRFrame fit={false} className="mx-auto mt-5 max-w-[272px]">
-              <QRCodeSVG
-                value={qrData}
-                size={240}
-                level="M"
-                fgColor="#000000"
-                bgColor="#ffffff"
-                className="block h-auto w-full"
-              />
-            </QRFrame>
-          ) : (
-            <p className={`mt-5 flex items-start gap-2 ${body}`}>
-              <Lock
-                size={16}
-                strokeWidth={1.75}
-                aria-hidden="true"
-                className="mt-1 shrink-0 text-[var(--text-subtle)]"
-              />
-              {passPlaceholder}
-            </p>
-          )}
-
-          {isRegistered && qrData && (
-            <p className={`mt-5 ${meta}`}>
-              It never changes, so a screenshot works.
-            </p>
-          )}
-
-          {isRegistered && myRecord && (
-            <p className={`mt-3 ${meta}`}>
-              Shirt size {myRecord.shirtSize || "not set"}
-            </p>
-          )}
-        </section>
-      </div>
-
-      <section className="lg:col-span-2">
-        <div className="flex items-baseline justify-between gap-4 pb-3">
-          <h3 className={sectionTitle}>Schedule</h3>
-          {!eventsLoading && (
-            <span className={meta}>{events?.length || 0} events</span>
+    <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-16">
+      <section className="min-w-0">
+        <div className="flex items-baseline justify-between gap-4 pb-4">
+          <h3 className={blockTitle}>Schedule</h3>
+          {!!events?.length && (
+            <span className={meta}>{events.length} events</span>
           )}
         </div>
 
@@ -245,10 +140,7 @@ export function ScheduleTab({
             </button>
           </div>
         ) : !events || events.length === 0 ? (
-          <p className={`border-t border-[var(--border-subtle)] pt-5 ${body}`}>
-            The schedule hasn&apos;t been posted yet. Events will be listed here
-            by day once organizers publish them.
-          </p>
+          <p className="text-[var(--text-subtle)]">Not posted yet</p>
         ) : (
           <div className="space-y-8">
             {days.map(({ day, rows }) => (
@@ -320,6 +212,34 @@ export function ScheduleTab({
           </div>
         )}
       </section>
+
+      {team !== undefined && (
+        <RaisedCard aria-labelledby="team-title">
+          <h3 id="team-title" className={blockTitle}>
+            Team
+          </h3>
+          <p className="mt-4 text-xl font-semibold break-words text-[var(--text-primary)]">
+            {team?.name ?? "No team"}
+          </p>
+          {team && (
+            <p className="text-[var(--text-subtle)]">
+              {team.currentMembers}{" "}
+              {team.currentMembers === 1 ? "member" : "members"}
+            </p>
+          )}
+          <Link
+            href="?tab=TEAMS"
+            className="focus-visible:outline-accent mt-2 inline-flex min-h-11 items-center gap-2 font-semibold text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            {team ? "Open team" : "Find a team"}
+            <ArrowRight
+              aria-hidden="true"
+              strokeWidth={1.8}
+              className="text-accent h-5 w-5"
+            />
+          </Link>
+        </RaisedCard>
+      )}
     </div>
   );
 }

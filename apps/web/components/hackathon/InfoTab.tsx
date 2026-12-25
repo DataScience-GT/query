@@ -7,6 +7,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DiscordCard } from "@/components/hackathon/DiscordCard";
+import { isEventLive } from "@/components/hackathon/edition-view";
 import { HackerOverview } from "@/components/hackathon/HackerOverview";
 import { InterestForm } from "@/components/hackathon/InterestForm";
 import { isAdmitted, registrationOpen } from "@/lib/hackathon-next-step";
@@ -70,6 +71,7 @@ const WITHDRAWABLE = new Set(["pending", "approved"]);
 function ClosedRegistration({
   hackathon,
   state,
+  hasProjects,
 }: {
   hackathon: {
     name: string;
@@ -77,6 +79,8 @@ function ClosedRegistration({
     judgeApplicationsClosed?: boolean;
   };
   state: "closed" | "ended" | "cancelled";
+  /** The event has started, so the Projects tab is there to link to. */
+  hasProjects: boolean;
 }) {
   const slug = hackathonSlug(hackathon.name);
   const closedOn = hackathon.registrationDeadline
@@ -98,9 +102,11 @@ function ClosedRegistration({
           </Link>
         ) : (
           <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
-            <Link href="?tab=PROJECTS" className={link}>
-              Browse projects
-            </Link>
+            {hasProjects && (
+              <Link href="?tab=PROJECTS" className={link}>
+                Browse projects
+              </Link>
+            )}
             {state === "ended" ? (
               <Link href="?tab=RESULTS" className={link}>
                 See the results
@@ -124,12 +130,8 @@ function ClosedRegistration({
       {state === "cancelled"
         ? "Organizers called it off. Newer events are on the Hackathons page."
         : `${closedOn}${
-            state === "ended"
-              ? "The projects are on the Projects tab."
-              : "You can still look at the projects, or help run the event."
-          }${
             state === "closed" && hackathon.judgeApplicationsClosed
-              ? " Judge applications are closed. We already have the maximum number of judges."
+              ? "Judge applications are closed. We already have the maximum number of judges."
               : ""
           }`}
     </EmptyState>
@@ -445,6 +447,7 @@ export function InfoTab({
           ) : (
             <ClosedRegistration
               hackathon={hackathon}
+              hasProjects={isEventLive(hackathon, now)}
               state={
                 hackathon.status === "cancelled"
                   ? "cancelled"

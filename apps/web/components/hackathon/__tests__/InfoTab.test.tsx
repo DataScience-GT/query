@@ -416,7 +416,8 @@ describe("InfoTab when registration is closed", () => {
 
     expect(host.textContent).toContain("Registration is closed.");
     expect(host.textContent).toContain("Applications closed");
-    expect(link("Browse projects")?.getAttribute("href")).toBe("?tab=PROJECTS");
+    // The Projects tab is not there until the event starts.
+    expect(link("Browse projects")).toBeUndefined();
     expect(link("Apply to judge")?.getAttribute("href")).toBe(
       "/judge/register",
     );
@@ -445,6 +446,7 @@ describe("InfoTab when registration is closed", () => {
 
     expect(host.textContent).toContain("This hackathon has ended.");
     expect(link("See the results")?.getAttribute("href")).toBe("?tab=RESULTS");
+    expect(link("Browse projects")?.getAttribute("href")).toBe("?tab=PROJECTS");
     expect(link("Volunteer")).toBeUndefined();
     expect(link("Apply to judge")).toBeUndefined();
   });
