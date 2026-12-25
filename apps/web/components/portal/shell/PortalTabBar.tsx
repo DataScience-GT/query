@@ -1,6 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
+import { useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { isPortalNavActive } from "@/lib/portal-nav";
@@ -81,11 +82,13 @@ function TabRow({
   tabs,
   moreCurrent,
   moreAction,
+  moreRef,
 }: {
   label: string;
   tabs: Tab[];
   moreCurrent: boolean;
   moreAction: "toggle" | "hide";
+  moreRef?: Ref<HTMLButtonElement>;
 }) {
   return (
     <nav
@@ -104,6 +107,7 @@ function TabRow({
         </Link>
       ))}
       <button
+        ref={moreRef}
         type="button"
         popoverTarget={MORE}
         popoverTargetAction={moreAction}
@@ -127,6 +131,8 @@ const groupLabel =
 export function PortalTabBar({ sections }: { sections: PortalShellSection[] }) {
   const pathname = usePathname();
   const { data: session } = useSession();
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const moreHeading = useRef<HTMLHeadingElement>(null);
 
   const hrefs = sections.flatMap((s) => s.items.map((item) => item.href));
   const isCurrent = (href: string) => isPortalNavActive(pathname, href, hrefs);
@@ -159,6 +165,7 @@ export function PortalTabBar({ sections }: { sections: PortalShellSection[] }) {
         tabs={tabs}
         moreCurrent={moreCurrent}
         moreAction="toggle"
+        moreRef={moreButton}
       />
       {/* The key closes it on any change of page, Back included. No display
           class here: it would show the popover while closed. */}
@@ -168,6 +175,12 @@ export function PortalTabBar({ sections }: { sections: PortalShellSection[] }) {
         popover="auto"
         role="dialog"
         aria-label="More"
+        onToggle={(event) => {
+          // The list covers the button that opened it, so focus moves in with
+          // it, and back out when it closes.
+          if (event.newState === "open") moreHeading.current?.focus();
+          else moreButton.current?.focus();
+        }}
         onClick={(event) => {
           if ((event.target as Element).closest("a")) {
             event.currentTarget.hidePopover();
@@ -181,7 +194,11 @@ export function PortalTabBar({ sections }: { sections: PortalShellSection[] }) {
             <Brand />
           </div>
           <nav aria-label="All pages" className="px-5 pt-5">
-            <h2 className="text-5xl font-extrabold tracking-[-0.042em]">
+            <h2
+              ref={moreHeading}
+              tabIndex={-1}
+              className="text-5xl font-extrabold tracking-[-0.042em] outline-none"
+            >
               More
             </h2>
             {sections
