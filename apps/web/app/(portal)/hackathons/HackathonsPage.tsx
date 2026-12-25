@@ -1,5 +1,6 @@
 "use client";
 
+import type { DateLike } from "@/lib/rpc/time";
 import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { formatDateRange } from "@/components/hackathon/date-range";
@@ -30,6 +31,19 @@ import {
   textLink,
 } from "@query/ui/classes";
 import { EmptyState } from "@query/ui/EmptyState";
+
+/** What a card shows. An edition read off a registration has no venue or spots. */
+type Edition = {
+  id: string;
+  name: string;
+  status: string;
+  startDate?: DateLike;
+  endDate?: DateLike;
+  registrationDeadline?: DateLike;
+  location?: string;
+  maxParticipants?: number;
+  currentParticipants?: number;
+};
 
 // The view lives in the URL hash, so `#projects` links from before keep working
 // and Back steps through the views. Read as an external store: the hash is the
@@ -85,7 +99,7 @@ export default function HackathonsPage() {
   const listed = hackathons?.items ?? [];
   // An edition somebody registered for stays theirs to open once unlisted.
   const listedIds = new Set(listed.map((h) => h.id));
-  const editions = [
+  const editions: Edition[] = [
     ...listed,
     ...(myRegs?.items ?? []).flatMap((r) =>
       r.hackathon && !listedIds.has(r.hackathonId) ? [r.hackathon] : [],
@@ -100,7 +114,7 @@ export default function HackathonsPage() {
 
   // oxlint-disable-next-line react/purity
   const now = new Date();
-  const isPast = (h: (typeof editions)[number]) =>
+  const isPast = (h: Edition) =>
     h.status === "completed" ||
     h.status === "cancelled" ||
     (!!h.endDate && venueDayNumber(h.endDate) < venueDayNumber(now));
@@ -138,7 +152,7 @@ export default function HackathonsPage() {
 
   // Their own status where they have one; else what the edition says, unless
   // the Register button already says it.
-  const standing = (h: (typeof editions)[number]) => {
+  const standing = (h: Edition) => {
     const own = regStatusById.get(h.id);
     if (own) return <StatusBadge status={own} />;
     if (registrationOpen(h, now)) return null;
