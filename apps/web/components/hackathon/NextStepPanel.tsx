@@ -30,8 +30,8 @@ export function StepLink({
 /**
  * The top of a registered hacker's edition page: the one thing to do next, as
  * the page's one filled button, with the check-in pass beside it (under it on
- * a phone) when there is one. A step with nothing to act on is a line instead,
- * and is not drawn where the status chip already says everything.
+ * a phone) when there is one. With nothing to act on and no pass to hold it is
+ * a plain line, or nothing where the status chip already says everything.
  */
 export function NextStepPanel({
   step,
@@ -46,7 +46,10 @@ export function NextStepPanel({
   const passive = !!step.passive;
   const line = passive ? step.label : step.detail;
   const note = passive ? step.detail : undefined;
-  if (passive && !line && !note && !pass) return null;
+  if (passive && !pass) {
+    const text = [line, note].filter(Boolean).join(". ");
+    return text ? <p className={`${body} ${className}`}>{text}</p> : null;
+  }
   return (
     <section
       aria-label={passive ? "Your status" : "Next step"}

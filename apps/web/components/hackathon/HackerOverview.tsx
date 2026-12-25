@@ -194,7 +194,7 @@ function SchedulePanel({
         </div>
       ) : upcoming.length === 0 ? (
         <p className={body}>
-          {events.data?.items.length ? "Nothing left" : "Not posted yet"}
+          {events.data?.items.length ? "Nothing left" : "No schedule yet"}
         </p>
       ) : (
         <ul className="-my-3 divide-y divide-[var(--border-subtle)]">

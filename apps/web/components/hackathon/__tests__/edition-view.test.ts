@@ -31,6 +31,15 @@ describe("visibleTabs", () => {
     ]);
   });
 
+  it("names the pass on the schedule tab only for someone who has one", () => {
+    const label = (hasPass: boolean) =>
+      visibleTabs({ eventLive: false, isRegistered: true, hasPass }).find(
+        (t) => t.id === "SCHEDULE",
+      )?.label;
+    expect(label(false)).toBe("Schedule");
+    expect(label(true)).toBe("Schedule & pass");
+  });
+
   it("hides Teams and Points from a visitor who never registered", () => {
     expect(ids(visibleTabs({ eventLive: true, isRegistered: false }))).toEqual([
       "INFO",

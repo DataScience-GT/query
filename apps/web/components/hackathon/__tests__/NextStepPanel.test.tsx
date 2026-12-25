@@ -94,8 +94,9 @@ describe("NextStepPanel", () => {
     );
   });
 
-  it("draws a waiting step as a status: no button, the label is the line", () => {
+  it("draws a waiting step as a line: no panel, no button", () => {
     mount(<NextStepPanel step={WAIT} />);
+    expect(host.querySelector("section")).toBeNull();
     expect(host.querySelector("a")).toBeNull();
     expect(host.textContent).toContain("Judging time not posted yet");
     expect(host.textContent).toContain("It shows on the Judging tab.");

@@ -54,14 +54,19 @@ export function isEventLive(
 export function visibleTabs({
   eventLive,
   isRegistered,
+  hasPass = false,
 }: {
   eventLive: boolean;
   isRegistered: boolean;
+  /** Accepted, so the schedule tab also carries their pass. */
+  hasPass?: boolean;
 }) {
   return TABS.filter(
     (t) =>
       (eventLive || !EVENT_TABS.has(t.id)) &&
       (isRegistered || !REGISTERED_TABS.has(t.id)),
+  ).map((t) =>
+    t.id === "SCHEDULE" && !hasPass ? { ...t, label: "Schedule" } : t,
   );
 }
 

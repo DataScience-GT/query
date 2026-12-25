@@ -256,7 +256,7 @@ describe("HackerOverview schedule", () => {
   it("says so when nothing is posted, or nothing is left", () => {
     mocks.data.getEvents = { items: [] };
     mount();
-    expect(panel("Schedule")?.textContent).toContain("Not posted yet");
+    expect(panel("Schedule")?.textContent).toContain("No schedule yet");
 
     act(() => root.unmount());
     host.remove();

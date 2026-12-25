@@ -140,7 +140,7 @@ export function ScheduleTab({
             </button>
           </div>
         ) : !events || events.length === 0 ? (
-          <p className="text-[var(--text-subtle)]">Not posted yet</p>
+          <p className="text-[var(--text-subtle)]">No schedule yet</p>
         ) : (
           <div className="space-y-8">
             {days.map(({ day, rows }) => (

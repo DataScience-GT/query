@@ -199,6 +199,7 @@ export default function HackathonDetailPage() {
   const tabs = visibleTabs({
     eventLive: isEventLive(hackathon, now),
     isRegistered,
+    hasPass: isAdmitted(regStatus),
   });
   const opensOn = defaultTab({
     admitted: isAdmitted(regStatus),
