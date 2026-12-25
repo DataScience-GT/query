@@ -1,145 +1,144 @@
 # Room-judging scheduler
 
-The scheduler turns "these projects, these rooms, this window" into a timetable: every presentation gets a room and a start time, and then every presentation gets exactly one judge. Organisers use it from the Schedule tab of the judging admin (preview, review, save). Judges and hackers only see its output, as an itinerary.
+The scheduler turns projects, rooms and a time window into a timetable. Every presentation gets a room and a start time, then exactly one judge. Organisers preview, review and save it on the Schedule tab. Judges and hackers see it as an itinerary.
 
-This page is the deep dive. For the surrounding judging lifecycle see [the judging overview](./README.md); for the features that react to the schedule while it runs (advice, suggested timing, live re-balance) see [adaptive.md](./adaptive.md).
+See also the [judging overview](./README.md) and [adaptive features](./adaptive.md) (advice, suggested timing, live re-balance).
 
 ## Two stages
 
 1. **Placement.** `AamoghCPSolver` puts each presentation in one room at one slot.
 2. **Judges.** `AssignJudges` gives each placed presentation one judge.
 
-Both stages are pure functions in `apps/api/internal/judging/schedule/`. They read no database and no clock, and they are deterministic: the same inputs give the same answer. That property is what makes the preview/save handshake below work.
+Both are pure functions in `apps/api/internal/judging/schedule/`: the same inputs give the same answer. Preview and save depend on this.
 
-A presentation (a "task") is one project presenting for one top-level challenge. A project entered in three scheduled challenges has three presentations, and the scheduler keeps them apart in time with breaks between them.
+A presentation is one project presenting for one top-level challenge. A project in three scheduled challenges has three, kept apart by breaks.
 
 ## What goes into the solver
 
-`inputs.go` (`SelectPlan`, `Plan.Inputs`) builds the problem.
+- **Rooms** that are not archived, sit in a building (walking time needs it) and serve a top-level challenge with mode `scheduled`. A table is a room of kind `table`.
+- **Presentations**: the `judging_entry_challenge` rows of those challenges. One is `sponsor` when its challenge is not a general one.
 
-- **Rooms** count only if they are not archived, sit in a building (walking time depends on it), and serve a top-level challenge whose mode is `scheduled`. Rooms and tables are the same thing here; a table is a room whose kind says so.
-- **Tasks** are the `judging_entry_challenge` rows of those scheduled challenges, one per project and challenge. A task is flagged `sponsor` when its challenge is not a general one.
-- Rooms and tasks are sorted by id, so input order never changes the answer.
+Input order does not matter.
 
 ## The slot model
 
-`slots.go` cuts the judging window into equal slots. One slot is `setupMinutes + judgingMinutes + teardownMinutes`, and every appointment starts on a slot boundary.
+The window is cut into equal slots of `setupMinutes + judgingMinutes + teardownMinutes`. Every appointment starts on a slot boundary.
 
 | Field | Meaning | Limit and default |
 | --- | --- | --- |
-| `setupMinutes` | Room is being set up, project arrives | 0 to 120, default 2 |
+| `setupMinutes` | Project arrives and sets up | 0 to 120, default 2 |
 | `judgingMinutes` | Judges grade | 1 to 240, default 6 |
-| `teardownMinutes` | Room is cleared | 0 to 120, default 2 |
-| `sameBuildingBreakMinutes` | Rest between a project's presentations in one building | 0 to 720, default 10 |
-| `crossBuildingBreakMinutes` | Rest when the project walks to another building | 0 to 720, default 20 |
+| `teardownMinutes` | Room clears | 0 to 120, default 2 |
+| `sameBuildingBreakMinutes` | A project's rest between presentations in one building | 0 to 720, default 10 |
+| `crossBuildingBreakMinutes` | Rest when it walks to another building | 0 to 720, default 20 |
 
-The limits are the `buf.validate` rules on `JudgingScheduleServiceTiming` in `packages/contract/proto/query/v1/judging_schedule.proto`, and the defaults are in `apps/api/internal/rpc/judgingschedule/inventory.go` (`requestTiming`). The window must start on a whole minute, end after it starts, hold at least one slot, hold at most `MaxSlots` (1440) slots, and the cross-building break cannot be shorter than the same-building one (`Timing.Problems`).
+The window must start and end on a whole minute, end after it starts and hold 1 to 1440 slots (`MaxSlots`). The cross-building break cannot be shorter than the same-building one.
 
-Each saved appointment stores three times (`AppointmentTimes`):
+Each appointment stores:
 
 | Time | Value |
 | --- | --- |
 | `startsAt` | Slot start |
-| `deadlineAt` | `startsAt` + setup + judging. Judging for the presentation ends here. |
-| `endsAt` | `startsAt` + a whole slot. The room is free again. |
+| `deadlineAt` | `startsAt` + setup + judging. Judging ends here |
+| `endsAt` | `startsAt` + a whole slot. The room is free |
 
-Breaks are counted in whole slots, rounded up (`breakSlots` in `slots.go`). Worked example with the setup 2, present 3, teardown 2 timing from the [simulations](./simulations.md) and the default breaks:
+Breaks are whole slots, rounded up. With setup 2, present 3, teardown 2 and the default breaks:
 
-- Slot length is 2 + 3 + 2 = 7 minutes.
+- A slot is 2 + 3 + 2 = 7 minutes.
 - An 11:00 to 14:00 window is 180 minutes, so `floor(180 / 7)` = 25 slots. The last 5 minutes are unused.
-- The 10 minute same-building break is `ceil(10 / 7)` = 2 empty slots. The 20 minute cross-building break is `ceil(20 / 7)` = 3 empty slots.
+- The same-building break is `ceil(10 / 7)` = 2 empty slots. The cross-building break is `ceil(20 / 7)` = 3.
 
 ## The rules
 
-`rules.go` (`ValidateSchedule`) is written apart from the solver on purpose. Every schedule the solver returns is re-checked against it, and a failure returns an error ("builds a schedule that breaks its own rules") instead of saving two projects into one room. The hard rules:
+`ValidateSchedule` (`rules.go`) is written apart from the solver and re-checks every result, so a solver bug cannot save two projects into one room.
 
-- Every task is placed exactly once.
-- A room only hosts presentations of the challenge it serves.
-- A room hosts one presentation per slot, and every slot is inside the window.
-- A project's presentations are separated by at least the same-building break, or the cross-building break when the rooms are in different buildings.
+- Every presentation is placed exactly once.
+- A room hosts only its own challenge.
+- A room hosts one presentation per slot, inside the window.
+- A project's presentations are at least the same-building break apart, or the cross-building break when the buildings differ.
 
-If no schedule fits with the full cross-building break, the solver tries again using only the same-building break everywhere. A schedule that actually uses that allowance comes back with `relaxed: true` and a `reducedBreaks` list (project, from room, to room, empty slots left). The organiser must tick a confirmation box to save it, and the save stores `reduced_breaks_acknowledged_at`.
+If nothing fits with the full cross-building break, the solver retries with the same-building break everywhere. A schedule that uses this returns `relaxed: true` and a `reducedBreaks` list. The organiser must tick a confirmation to save it, stored as `reduced_breaks_acknowledged_at`.
 
 ### The five goals
 
-`ScoreSchedule` gives a five-number score. Lower is better and numbers are compared left to right, so an earlier goal always beats a later one.
+`ScoreSchedule` gives five numbers. Lower is better, compared left to right, so an earlier goal always beats a later one.
 
 | Position | Goal | Meaning |
 | --- | --- | --- |
 | 0 | `sponsorFinish` | Slot where the last sponsor presentation ends |
 | 1 | `sponsorIdle` | Empty slots inside sponsor rooms' busy spans, summed |
-| 2 | `finish` | Slot where the last presentation of all ends |
-| 3 | `buildingChanges` | Times a project changes building between presentations |
-| 4 | `breaks` | Minus the empty slots between a project's presentations, so more breathing room wins ties |
+| 2 | `finish` | Slot where the last presentation ends |
+| 3 | `buildingChanges` | Times a project changes building |
+| 4 | `breaks` | Minus the empty slots between a project's presentations, so more rest wins ties |
 
-Sponsor challenges finish first because their judges are other people with their own schedule, and general judging fills in around them.
+Sponsor challenges finish first because their judges are other people with their own schedule.
 
 ## The solver: `AamoghCPSolver`
 
-`solver.go` (with `solver_board.go`, `solver_improve.go`, `solver_polish.go` and `solver_repair.go`) is the solver the app uses. It is hand-built for this one problem, aimed at the same rules and goals as the CP-SAT model (see below) but searching differently. It works in these steps:
+The app's solver (`solver.go` and `solver_*.go`):
 
-1. **Capacity check.** `CapacityProblems` (in `solve.go`) rejects obvious impossibilities: a challenge with more presentations than `rooms x slots`, or a project whose presentations plus breaks need more slots than the window has.
-2. **Lower bounds.** Each goal gets a bound from counting alone (room capacity per challenge, each project's chain of presentations, fewest buildings a project can stay in). A goal that reaches its bound is proven optimal and the search stops working on it. The result carries `stats.proven`, and the preview shows which of the first four goals no schedule can beat.
-3. **Symmetry.** Rooms of the same challenge in the same building are interchangeable, so the search places "this class at this slot", not "this room at this slot".
-4. **Sweep.** Fills the grid slot by slot, sponsor presentations first, each free room taking the most constrained project.
-5. **Repair.** Large-neighbourhood search aimed at one goal at a time in priority order. It frees the presentations holding a goal back and re-places them with a small exact search.
-6. **Polish.** Cheap trade-and-move climbing for building changes and breaks, then exact re-seating one challenge at a time.
-7. **Complete.** If the repair cannot finish a schedule, a min-conflicts search looks for any complete one, then the repair improves it.
+1. **Capacity check.** Rejects a challenge with more presentations than `rooms x slots`, or a project whose presentations plus breaks exceed the window.
+2. **Lower bounds.** Counts the best possible value of each goal. A goal that reaches it is proven, and the preview says which of the first four no schedule can beat.
+3. **Symmetry.** Rooms of one challenge in one building are interchangeable, so it places "this group at this slot".
+4. **Sweep.** Fills slot by slot, sponsors first, each free room taking the most constrained project.
+5. **Repair.** Large-neighbourhood search on one goal at a time, in priority order.
+6. **Polish.** Trades and moves for building changes and breaks, then re-seats one challenge at a time.
+7. **Complete.** If repair cannot finish, a min-conflicts search looks for any complete schedule, then repair improves it.
 
-Budgets count work, never time, and the only randomness is a generator seeded from the inputs, so a slow server gives the same answer as a fast one. After the search, the result is validated, and its own score is checked against `ScoreSchedule`.
+Budgets count work, not time, and the randomness is seeded from the inputs, so a slow server gives the same answer as a fast one.
 
-`solve.go` holds `CapacityProblems` and the plan types. `solvePlan`, an older deterministic heuristic (greedy build, augmenting-path repair, hill climbing) that no handler called, was not ported to Go; the app only ever used `CapacityProblems` from that file.
+`solve.go` holds the capacity check and the plan types. The older `solvePlan` heuristic was not ported to Go.
 
 ## CP-SAT: bridge and runner
 
-CP-SAT is Google OR-Tools' constraint solver, driven by a Python script at `apps/cpsat/cpsat.py` (with `example-problem.json` and `test_cpsat.py`). It is the backup for `AamoghCPSolver`: the planner runs it by itself when the built-in solver does not work (below), and it is an optional second opinion. Save does not call it, and neither does live re-balance.
+`apps/cpsat/cpsat.py` solves the same problem with Google OR-Tools CP-SAT. It is the backup for `AamoghCPSolver` and an optional second opinion. `Save` and live re-balance never call it.
 
 | Piece | File | Job |
 | --- | --- | --- |
-| Bridge | `cpsat.go` | Builds the problem file (`CPSATProblem`, `CPSATAssignmentProblem`) and reads the answer (`ReadCPSATSolution`, `ReadCPSATAssignments`). Nothing from the script is trusted: it must carry the current fingerprint and pass `ValidateSchedule`; its judges pass `ValidateJudgeAssignment`. |
-| Runner | `cpsat_runner.go` | Runs the script one of two ways. With `JUDGING_CPSAT_URL` set it posts the problem to the CP-SAT service ([deploy it](#deploy-the-cp-sat-service)); production does this. Otherwise it spawns the script on this server when `JUDGING_CPSAT_PYTHON` is set (and `JUDGING_CPSAT_SCRIPT` or the in-repo script is found). The URL wins when both are set. Time limit per attempt is 5 to 60 seconds, default 20 (`CPSATSecondsMin`, `CPSATSecondsMax`, `CPSATSecondsDefault`). With neither variable, `Runner.Available()` is false. |
+| Bridge | `cpsat.go` | Builds the problem file and reads the answer. An answer must carry the current fingerprint and pass `ValidateSchedule`, and its judges `ValidateJudgeAssignment` |
+| Runner | `cpsat_runner.go` | With `JUDGING_CPSAT_URL` set, posts the problem to the [CP-SAT service](#deploy-the-cp-sat-service). Otherwise runs the script locally if `JUDGING_CPSAT_PYTHON` is set and the script is found. The URL wins. Each attempt is limited to 5 to 60 seconds, default 20 |
+
+**Production sets neither variable today**, so it has no CP-SAT until the service is deployed.
 
 ### The automatic backup
 
-One click on Preview runs two requests. `Preview` is a read (`NO_SIDE_EFFECTS`), so it runs `AamoghCPSolver` and nothing else: a read can be sent by anyone with a read-only role, and a CP-SAT run holds a process for up to two minutes. The built-in solver "does not work" when it returns an error (only when a check of its own answer fails) or when it returns no schedule and no proof that none fits. A schedule stands, and so does a proof: a capacity or overload diagnostic means no schedule fits, so no backup is offered for it. Only a presentation left unplaced, where the search gave up, counts as a miss.
+1. **Preview** runs `AamoghCPSolver` only. It is a read, and a read-only role can send reads, while a CP-SAT run holds a process for up to two minutes.
+2. A miss means the solver failed its own check, or returned no schedule and no proof that none fits. A capacity or overload diagnostic is proof, and gets no backup.
+3. On a miss with CP-SAT available, `Preview` returns `ok: false` with `backupPossible: true`. The planner then calls `SolveCpsat` once, with the default time limit, and shows "Built with the backup solver". Bug testers get the miss only.
 
-On a miss, `Preview` answers `ok: false` with `backupPossible: true` when `Runner.Available()`. The planner (`build` in `SchedulePlanner.tsx`, in the click handler, not an effect) then calls the `SolveCpsat` write once with the default time limit and the judge roster, and shows "Built with the backup solver" for what comes back. A bug tester gets the miss and no second request, and the server would refuse it: `ACCESS_ADMIN` lets a read-only role call only `NO_SIDE_EFFECTS` methods, and `SolveCpsat` is not one. If `AamoghCPSolver` threw, the miss carries one line saying so, and the error is logged.
+If CP-SAT also finds nothing, the "No schedule fits this timing" list ends with a sentence saying whether it proved it, timed out or failed. If the server cannot run CP-SAT, the list is the built-in solver's alone. If the built-in solver threw and CP-SAT cannot run, the preview is refused with `failed_precondition`.
 
-`SolveCpsat` starts from `AamoghCPSolver`'s schedule when it has one. After a miss it has none, so the run is a cold start. The answer is read like an upload (`ReadCPSATSolution`) and carries `solver: "cp-sat"`, `advice` and the printed `solution`.
+A CP-SAT schedule is not deterministic, so `Save` cannot solve it again. The browser saves the returned `solution` with `SaveCpsat`, which checks it again.
 
-- A CP-SAT schedule is not deterministic, so `Save` cannot solve it again. The browser saves the `solution` text with `SaveCpsat`, which checks it again against the edition as it stands.
-- If CP-SAT runs and finds nothing either, the "No schedule fits this timing" list ends with one more sentence from it ("The backup solver, CP-SAT, found no schedule either...": a proof, a timeout or a failed run). If the server cannot run CP-SAT, `backupPossible` is false and the list is the built-in solver's alone.
-- If `AamoghCPSolver` threw and the server cannot run CP-SAT, the preview is refused with one `failed_precondition` message.
+Run limits:
 
-Each run is limited, whoever asks. `runBackup` allows one run per edition at a time on a server, and a second gets `resource_exhausted`, "A backup run is already going for this event". `SolveCpsat` also holds each person to a burst of 5 runs and then one every 30 seconds (`backupLimit`, spent through the shared limiter, so it holds across instances when Redis is set). On the service, `server.py` refuses a second solve with 429 and kills the script when the caller hangs up (see [Deploy the CP-SAT service](#deploy-the-cp-sat-service)). `AssignJudges` also runs CP-SAT. It takes the same one-run-per-edition slot, but with a run already going it uses the in-app assigner instead of refusing, and the per-person limit does not cover it.
-
-`Save` and `SuggestTiming` never use CP-SAT.
+- One backup run per edition per server. A second gets `resource_exhausted`, "A backup run is already going for this event".
+- `SolveCpsat` allows each person 5 runs in a burst, then one every 30 seconds (across instances when Redis is set).
+- `AssignJudges` also uses CP-SAT. When a run is already going it uses the in-app assigner, and the per-person limit does not apply.
 
 ### On the Schedule tab
 
-`CpsatPanel.tsx` stays below the preview for a longer search or an offline run, and the normal case never needs it:
+The CP-SAT panel (`CpsatPanel.tsx`) sits below the preview, for a longer search or an offline run:
 
-- `CpsatProblem` downloads `problem.json` (with the in-app schedule as a hint when one was found), the organiser runs `CPSATCommand` on a laptop, and uploads the result with `PreviewCpsat` and `SaveCpsat`. Where the server has neither Python and OR-Tools nor the CP-SAT service, this is the only way CP-SAT can help.
-- `SolveCpsat` runs the script (here or on the service) when it is available, with a time limit the organiser picks (up to 60 seconds), then the result is previewed and saved exactly like an upload. It is the same call the planner makes by itself after a miss.
-- `AssignJudges` (the "Assign judges" button, below) uses CP-SAT for the judge stage when the server can run it, and otherwise the in-app assigner.
-
-`SaveCpsat` goes through the same `writeSchedule` transaction as `Save` and records `solver: "cp-sat"` in the audit entry.
+- Download `problem.json`, run the shown command on a laptop, upload the result and save it. This is the only way to use CP-SAT when the server has neither Python nor the service.
+- "Solve with CP-SAT" runs it on the server or service, with a time limit up to 60 seconds.
+- "Assign judges" uses CP-SAT when available, otherwise the in-app assigner.
 
 ## Deploy the CP-SAT service
 
-The Go backend image (`apps/api/Dockerfile`) is distroless and holds no Python, so the backend cannot run `cpsat.py` in production. There the backup runs as its own private Cloud Run service, `apps/cpsat/server.py`, built by the `Dockerfile` beside it. It is the same `cpsat.py` the laptop route runs, not a copy. `NewRunner` in `cpsat_runner.go` posts the problem to it when `JUDGING_CPSAT_URL` is set and reads the answer like a local run.
+The backend image is distroless and has no Python, so the backup runs as a separate private Cloud Run service: `apps/cpsat/server.py`, built by the `Dockerfile` beside it. It runs the same `cpsat.py`.
 
 | Piece | Detail |
 | --- | --- |
-| Request | `POST /solve?seconds=20`, the problem JSON as the body. `seconds` is held to 5 to 60 and the body to 8 MiB, whatever the backend sends. |
-| Answer | `200 {"exitCode", "stdout", "stderr"}`: the script's exit code (0 solved, 2 none exists, 3 out of time, 1 bad input), the solution it printed, and the end of its log. `429` when another solve is running on the instance, `504` when the script ran past its time. `GET /healthz` answers 200. |
-| Sign-in | Cloud Run checks the caller, not the code. The backend sends a Google identity token for the service's address, fetched from the metadata server (no new dependency). Only the backend's runtime service account may call it. |
-| Waiting | The backend waits as long as a local run may last (the time limit times its attempts, plus 60) and 30 seconds more for a cold start. The service stops the script at its worst case, three time limits plus 60 seconds, or as soon as the caller hangs up (a closed tab, the backend giving up). |
-| One at a time | A solve uses every CPU the service has. `server.py` holds a one-slot semaphore, so a second solve on the same instance gets 429 whatever `--concurrency` says. `--concurrency 1` stays in the deploy command: Cloud Run then sends the second request to another instance (up to `--max-instances`) and this is the backstop. |
-| Image | The `Dockerfile` pins the `python:3.12-slim` base by digest, so a rebuild cannot pick up a changed image. To move it, run `docker buildx imagetools inspect python:3.12-slim` and paste the new `Digest`. `ortools` is pinned by version; its dependencies are not pinned by hash. |
-| Local | `PORT=8080 python -I apps/cpsat/server.py`, then `JUDGING_CPSAT_URL=http://127.0.0.1:8080`. A local address gets no token. |
+| Request | `POST /solve?seconds=20` with the problem JSON. `seconds` is held to 5 to 60, the body to 8 MiB |
+| Answer | `200 {"exitCode", "stdout", "stderr"}` (exit 0 solved, 2 none exists, 3 out of time, 1 bad input). `413` body too large, `429` another solve running on the instance, `504` script past its time. `GET /healthz` answers 200 |
+| Sign-in | Cloud Run checks the caller. The backend sends a Google identity token. Only the backend's runtime service account may call |
+| Waiting | The service stops the script after three time limits plus 60 seconds, or when the caller hangs up. The backend waits its own limit plus 30 seconds for a cold start |
+| One at a time | A solve uses every CPU, so one instance runs one solve. Keep `--concurrency 1`, so Cloud Run sends a second request to another instance |
+| Image | `python:3.12-slim` pinned by digest. To move it, run `docker buildx imagetools inspect python:3.12-slim` and paste the new `Digest`. `ortools` is pinned by version |
+| Local | `PORT=8080 python -I apps/cpsat/server.py`, then `JUDGING_CPSAT_URL=http://127.0.0.1:8080`. A local address gets no token |
 
-The commands the owner runs, from the repo root. The project, region and runtime service account come from the `deploy-backend` job in `.github/workflows/ci.yml` (`dsgt-website`, `us-east4`, `query-backend@dsgt-website.iam.gserviceaccount.com`).
+The owner runs these from the repo root:
 
 ```bash
 # 1. Build and deploy a private service. The first run offers to create the
@@ -174,92 +173,91 @@ curl -s -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
 curl -s -o /dev/null -w '%{http_code}\n' "$URL/healthz"
 ```
 
-Expect `{"status": "ok"}`, then `{"exitCode": 0, "stdout": "{\n  \"format\": \"query-judging-schedule-solution\"...`, then `403`. Step 4 uses the owner's own login, so that account needs `roles/run.invoker` as well unless it is a project Owner.
+Expect `{"status": "ok"}`, then `{"exitCode": 0, "stdout": "{\n  \"format\": \"query-judging-schedule-solution\"...`, then `403`. Step 4 uses your own login, so your account needs `roles/run.invoker` unless it is a project Owner.
 
-Then point the backend at it: add `JUDGING_CPSAT_URL=$URL` (no path) to the `env_vars` list of the `Deploy the service` step of the `deploy-backend` job in `.github/workflows/ci.yml`, and deploy as usual (see [deployment](../operations/deployment.md)). That step sets the whole configuration of the service, so a variable set by hand is dropped by the next deploy. The URL is left out of the repo on purpose: one that points nowhere would make every fallback wait out its timeout. To check from the app, open the Schedule tab of the judging console: with the variable set, the CP-SAT panel offers "Solve with CP-SAT" (`CpsatAvailability` is true), and pressing it runs through the service.
+Then point the backend at it:
 
-Redeploy with the same step 1 whenever `cpsat.py` or its problem format changes. The `ortools` version is pinned in the `Dockerfile`; `test_cpsat.py` and `test_server.py` run against it with `python -I -m unittest` from the script folder (`test_cpsat.py` takes a quarter of an hour). Nothing in CI builds or tests the service.
+1. Add `JUDGING_CPSAT_URL=$URL` (no path) to the `env_vars` list of the `Deploy the service` step of the `deploy-backend` job in `.github/workflows/ci.yml`. A variable set by hand is dropped by the next deploy.
+2. Deploy as usual ([deployment](../operations/deployment.md)).
+3. On the Schedule tab, check that the CP-SAT panel offers "Solve with CP-SAT", and press it.
+
+The URL is not committed before the service exists: a wrong address makes every fallback wait out its timeout.
+
+Redo step 1 whenever `cpsat.py` or its problem format changes. To test, run `python -I -m unittest` in `apps/cpsat` (`test_cpsat.py` takes about 15 minutes). CI does not build or test the service.
 
 ## Assigning judges
 
-`judges.go` (`AssignJudges`). A presentation's judge must be allowed to grade that challenge, and the judge types behave differently.
+`AssignJudges` (`judges.go`) only gives a judge a presentation they may grade.
 
 | Kind | Where they grade | Challenges |
 | --- | --- | --- |
 | `member` (table judge) | Any room, moving between them | Whatever the judge desk lets them see |
-| `guest` | Only the room they scanned into (latest session), pinned | Only that room's challenge |
+| `guest` | Only the room they scanned into last | Only that room's challenge |
 
-`MayGrade` enforces this. A guest with no room grades nowhere. The roster only lists guests whose session is live (not revoked, not expired) and whom an organiser has let in.
+A guest with no room grades nowhere. Only guests with a live session who have been let in are on the roster.
 
-The "Assign judges" button respects presence once judging is under way. Until the earliest open presentation is within 10 minutes of starting, every judge on the roster may be assigned. After that, absent members are dropped and only receivers (guests, and members with an open presence row or seen within `QuietAfter` who are not absent) keep their challenges, so the others hold what they have and gain nothing. See [adaptive](./adaptive.md#who-can-receive-work). A member on a sponsor presentation is allowed but is penalised, so sponsor judges get sponsor presentations when they exist.
+The "Assign judges" button uses everyone until the earliest open presentation is within 10 minutes of starting. After that it drops absent members and gives new work only to [receivers](./adaptive.md#who-can-receive-work). The others keep what they have.
 
-Hard rules for a judge: one place per slot; enough free slots to walk between rooms (the same-building or cross-building break, none inside one room); and **at most `MaxConsecutive` slots in a row** before at least one free slot. `MaxConsecutive` is 4. Each judge input may carry its own `MaxConsecutive`, but the roster the handler builds (`RosterOf` in `plan.go`) does not set it, so every judge uses 4.
+Hard rules for a judge:
 
-The search is greedy plus local search, deterministic (ties break on a hash of ids):
+- One place per slot.
+- Free slots to walk between rooms (the same-building or cross-building break, none inside one room).
+- At most 4 slots in a row (`MaxConsecutive`), then at least one free slot.
 
-1. **Greedy** from three orders: most-constrained presentation first; through the day in order with judges preferring to stay in their room; through the day in order without that preference. Each presentation goes to the judge that leaves the score best. The best of the three is kept.
-2. **Local search** on that result: move a presentation to another judge, swap two judges' presentations, or displace a blocking presentation to another judge, up to four moves deep. Bounded at 50,000 evaluations, 100,000 displacements and 12 passes, so it stops however large the event.
+A member on a sponsor presentation is allowed but penalised, so sponsor judges get sponsor presentations when they exist.
 
-The score is a vector compared left to right, lower is better:
+The search is deterministic:
+
+1. **Greedy**, from three orders: most constrained first; through the day with judges preferring to stay in their room; through the day without that preference. The best result is kept.
+2. **Local search**: move, swap, or displace presentations, up to four moves deep, bounded at 50,000 evaluations, 100,000 displacements and 12 passes.
+
+Scores are compared left to right, lower is better:
 
 1. Presentations with no judge.
 2. Sponsor presentations graded by a table judge.
 3. Presentations of the busiest judge.
 4. Spread of load inside each pool of interchangeable judges.
 5. Times a judge returns to a room they already graded in.
-6. Negative count of day parts (quarters of the day, `dayParts` = 4) a judge grades in.
+6. Negative count of quarters of the day a judge grades in.
 
-The reason for even load and spread: bias calibration in [scoring-and-results.md](./scoring-and-results.md) assumes every judge sees a random sample of projects. For scheduled challenges this assigner, not a hashed sample, decides who grades what, so even load and spread are what stand in for that assumption.
+Even load and spread matter because [calibration](./scoring-and-results.md#calibration) assumes each judge sees a random sample, and here the assigner, not a random draw, picks who grades what.
 
 ### Seat capacity
 
-Because a member judge grades 4 slots in every 5, one judge keeps `4 / 5` of a seat filled over the day. The number of tables that can be staffed at once is
+A member judge grades at most 4 slots in every 5, so one judge fills `4 / 5` of a seat over the day. The number of tables that can be staffed at once is
 
 `seats = floor( sum over member judges of  max / (max + 1) )`
 
-With the default of 4, that is `floor(members x 0.8)`. Worked example: **60 member judges give `60 x 4/5` = 48 seats.** Sixty tables running together would need 60 seats, so 12 presentations at a time would have no judge. A room with a guest judge staffs itself and does not use a member seat.
+With the default of 4, that is `floor(members x 0.8)`. **60 member judges give `60 x 4/5` = 48 seats.** Sixty tables running together would need 60 seats, so 12 presentations at a time would have no judge. A room with a guest judge staffs itself.
 
 ## Trimming tables to what judges can staff
 
-`RoomsJudgesCanStaff(in, judges, keepFirst, extraDrop)` decides which rooms to schedule in.
+`RoomsJudgesCanStaff` decides which rooms get scheduled.
 
-The judges it counts are the edition's roster: its `judging_judge` rows (`readRoster` in `apps/api/internal/rpc/judgingschedule/inventory.go`). A member row is created only when someone first opens the desk (`apps/api/internal/judging/principal.go`). Approved judges who have not opened the desk therefore do not count as seats, and any active staff admin who has opened the edition's desk does. Previewing before judges have visited means no trimming.
+It counts the edition's `judging_judge` rows. A member row is created only when someone first opens the desk, so **approved judges who have not opened the desk do not count**, and a staff admin who has does. Previewing before judges visit trims nothing.
 
 With no member judges, every room stays. Otherwise:
 
 1. `unstaffed` = rooms without a guest judge. `excess = unstaffed - seats + extraDrop`. If `excess <= 0`, every room stays.
-2. Only general (non-sponsor) rooms are dropped; sponsor rooms never are.
-3. For each general challenge, rooms are ordered by `keepFirst` (the handler orders by name with `numericCompare`, so "Table 1" stays and the highest-numbered tables go). From the end, rooms are dropped while `excess > 0`, but never below `ceil(presentations / slots)` rooms, so the challenge can still fit.
+2. Only general (non-sponsor) rooms are dropped.
+3. For each general challenge, rooms are ordered by name (numerically, so "Table 1" stays and the highest numbers go). Rooms are dropped from the end while `excess > 0`, never below `ceil(presentations / slots)` rooms.
 
-Continuing the example with the 63 general tables from the [simulations](./simulations.md) and 60 member judges, and no sponsor rooms or guests: `excess = 63 - 48 = 15`, so the 15 highest-numbered tables are left out and 48 are scheduled. With 25 slots, the challenge needs at least `ceil(300 / 25)` = 12 tables, so the floor does not bite. Sponsor rooms without a guest judge count in `unstaffed` too, so each one raises `excess` by one, and the extra tables are still taken from the general challenge. The full-event test in the repo (63 general tables plus 8 sponsor rooms, 60 judges) therefore starts at `excess = 71 - 48 = 23`.
+Example: 63 general tables, 60 member judges, no sponsor rooms or guests, as in the [simulations](./simulations.md). `excess = 63 - 48 = 15`, so the 15 highest-numbered tables are left out and 48 are scheduled. With 25 slots the challenge needs at least `ceil(300 / 25)` = 12 tables, so the floor does not apply.
 
-Filling every seat exactly can still leave a few presentations without a judge, because judges also need rests and walking time. So `solve` in `apps/api/internal/rpc/judgingschedule/inventory.go` loops:
+Sponsor rooms without a guest judge count in `unstaffed`, so each raises `excess` by one, taken from the general tables. The full-event test (63 general tables plus 8 sponsor rooms, 60 judges) starts at `excess = 71 - 48 = 23`.
 
-```mermaid
-flowchart TD
-  A["solve with judges"] --> B["extra = 0"]
-  B --> C["RoomsJudgesCanStaff with extraDrop = extra"]
-  C --> D["AamoghCPSolver on the trimmed rooms"]
-  D --> E{"Solved?"}
-  E -- "no, every room tried" --> F["Return failure"]
-  E -- "no, trimmed" --> G["Stop looping"]
-  G --> G2{"A plan from an earlier pass?"}
-  G2 -- "yes" --> G3["Use best so far"]
-  G2 -- "no" --> G4["Solve again with every room"]
-  E -- "yes" --> H["AssignJudges, count presentations without a judge"]
-  H --> I{"Zero unjudged?"}
-  I -- "yes" --> J["Use this plan"]
-  I -- "no" --> K{"extra reached 3 or no more rooms dropped?"}
-  K -- "yes" --> L["Use the plan with fewest unjudged"]
-  K -- "no" --> M["extra = extra + 1"]
-  M --> C
-```
+Full seats can still leave presentations without a judge, because judges need rests and walking time. So the solve retries:
 
-`maxExtraDropped` is 3. Each pass keeps the plan with the fewest unjudged presentations and stops at the first with none. When no judges are on the roster yet, the loop does not run and every room is scheduled. The preview reports `roomsLeftOut`, and the [adaptive](./adaptive.md) advice offers to archive the left-out tables.
+1. Trim with `extraDrop` = 0, solve and assign judges.
+2. If every presentation has a judge, use that plan.
+3. Otherwise add 1 to `extraDrop` and try again, up to 3 (`maxExtraDropped`) or until no more rooms drop.
+4. Use the plan with the fewest unjudged presentations. If a trimmed solve fails, use the best earlier plan, or solve with every room.
+
+The preview reports `roomsLeftOut`, and the [advice](./adaptive.md) offers to archive those tables.
 
 ## Preview and save
 
-`Preview` and `Save` are separate calls, but save re-solves instead of trusting the browser. The diagram is the built-in solver's path. When it finds no schedule, the planner may go on to build with CP-SAT through `SolveCpsat` ([the automatic backup](#the-automatic-backup)); that schedule cannot be solved again, so it is saved with `SaveCpsat` from the `solution` that call returned.
+`Save` solves again instead of trusting the browser.
 
 ```mermaid
 flowchart TD
@@ -279,53 +277,43 @@ flowchart TD
   N --> O["AssignJudges result stored on appointments, audit judging.schedule.save"]
 ```
 
-Two hashes are involved (`inputs.go`):
+- The **fingerprint** hashes the timing, rooms (id, challenge, building) and presentations (project, challenge, sponsor flag). Judges are not in it.
+- The **candidate key** hashes the fingerprint, `relaxed` flag and placements. A judge joining or leaving can change the trim, and so the key.
+- Both calls refuse a window that has started, and refuse when a schedule is already saved.
+- A changed key returns `already_exists` ("Projects, rooms, tables, judges or timing changed since this preview..."). A new preview needs a new reduced-breaks confirmation.
+- The write locks the edition's config row and rechecks the fingerprint.
 
-- `Plan.Fingerprint` hashes the timing, the rooms (id, challenge, building) and the tasks (project, challenge, sponsor flag). It does not include judges.
-- `CandidateKey` hashes the fingerprint, the `relaxed` flag and every placement. The placements do depend on the judges, because the judge roster decides which tables are trimmed. A judge joining or leaving that changes the trim therefore changes the key.
-
-Rules around the handshake:
-
-- Both calls refuse a window that has already started (`assertWindowAhead`), and refuse if a schedule is already saved.
-- The preview is a read and is not cached; each press of Preview runs the solver.
-- `Save` solves before opening its transaction, so no lock is held while it computes. If the new key differs from the one the browser holds, it returns `already_exists` ("Projects, rooms, tables, judges or timing changed since this preview..."). The UI in `SchedulePlanner.tsx` reloads the board on a conflict, and ties the reduced-breaks confirmation to one candidate key, so a new preview needs a new yes.
-- `writeSchedule` takes the edition's config row lock, re-reads the inventory and recomputes the fingerprint inside the lock. If projects, rooms or tables moved meanwhile it returns `already_exists`.
-- Appointments are inserted in one statement (`ScheduleAppointmentsInsert` in `apps/api/db/queries/judging_schedule.sql`, from arrays). Each gets the judge `AssignJudges` chose, if that judge still exists.
-- The audit action is `judging.schedule.save` (severity `warn`).
-
-After save, judges that join later are picked up by "Assign judges" or by [live re-balance](./adaptive.md). Re-balance gives work only to receivers (a joined member counts as long as their heartbeat is fresh; see [Who can receive work](./adaptive.md#who-can-receive-work)). "Assign judges" ignores presence and uses the full roster.
+Judges who join after the save are picked up by "Assign judges", which ignores presence, or by [live re-balance](./adaptive.md#who-can-receive-work), which gives work only to receivers.
 
 ## Methods
 
-All on `JudgingScheduleService` (`packages/contract/proto/query/v1/judging_schedule.proto`, handlers in `apps/api/internal/rpc/judgingschedule/`), all `ACCESS_ADMIN`; the ones marked `NO_SIDE_EFFECTS` are the reads a bug tester may call.
+All on `JudgingScheduleService` (`apps/api/internal/rpc/judgingschedule/`), organisers only. Bug testers can call the reads.
 
 | Method | Purpose |
 | --- | --- |
-| `Preview` | Solve for a timing without saving, with `AamoghCPSolver` only. Returns appointments, summary, `solver: "ts"`, `advice`, `candidateKey` and `proven` flags. On a miss it returns `ok: false`, the reasons, and `backupPossible` (true when it may have been the solver's own miss and the server can run CP-SAT). |
-| `SuggestTiming` | A starting window (see [adaptive.md](./adaptive.md)) |
-| `Save` | Re-solve with `AamoghCPSolver`, compare key, write. A CP-SAT preview is saved with `SaveCpsat` instead. |
+| `Preview` | Solve without saving. Returns appointments, summary, `solver: "ts"`, `advice`, `candidateKey`, `proven`. On a miss: `ok: false`, reasons and `backupPossible` |
+| `SuggestTiming` | A starting window ([adaptive](./adaptive.md)) |
+| `Save` | Solve again, compare the key, write |
 | `Drop` | Delete the saved schedule, until the first result is in |
-| `SolveCpsat` | Run CP-SAT here or on the service. A write, so bug testers cannot start it. The planner calls it after a `backupPossible` miss, and the CP-SAT panel for a longer search. One run per edition at a time, and a per-person rate limit. Returns the schedule with `solver: "cp-sat"`, `advice` and `solution`. |
-| `CpsatProblem`, `PreviewCpsat`, `SaveCpsat` (upload, and the save of a CP-SAT preview), `CpsatAvailability` | CP-SAT by hand: a longer search, or an offline run |
-| `Get` | The live board; also triggers re-balance |
-| `MoveChoices`, `Move` | Move one appointment to another slot or room |
+| `SolveCpsat` | Run CP-SAT. Returns `solver: "cp-sat"`, `advice` and `solution` |
+| `CpsatProblem`, `PreviewCpsat`, `SaveCpsat`, `CpsatAvailability` | CP-SAT by hand, and saving a CP-SAT preview |
+| `Get` | The live board. Also triggers re-balance |
+| `MoveChoices`, `Move` | Move an appointment to another slot or room |
 | `JudgeChoices`, `SetAssignedJudge` | Set a judge by hand |
-| `AssignJudges` | Give not-yet-started presentations a judge again; CP-SAT when available |
-| `SetAutoRebalance` | Switch for live re-balance |
-| `AssignChoices`, `Assign` | Book a presentation that has no appointment (a late import) |
+| `AssignJudges` | Re-assign judges to presentations not yet started |
+| `SetAutoRebalance` | Switch live re-balance |
+| `AssignChoices`, `Assign` | Book a presentation with no appointment, such as a late import |
 
 ## Where the code and tests live
 
-| Piece | Path |
+| Piece | Path under `apps/api/internal/judging/schedule/` |
 | --- | --- |
-| Slots | `apps/api/internal/judging/schedule/slots.go` |
-| Inputs, fingerprint, candidate key | `.../schedule/inputs.go` |
-| Rules and score | `.../schedule/rules.go` |
-| Solver | `.../schedule/solver.go` (with `solver_board.go`, `solver_improve.go`, `solver_polish.go`, `solver_repair.go`), `.../schedule/solve.go` |
-| CP-SAT | `.../schedule/cpsat.go`, `.../schedule/cpsat_runner.go`, `apps/cpsat/cpsat.py` |
-| Judges | `.../schedule/judges.go`, `.../schedule/plan.go` |
-| Board, moves | `.../schedule/board.go`, `.../schedule/moves.go`, `.../schedule/progress.go` |
-| Handlers | `apps/api/internal/rpc/judgingschedule/` |
-| UI | `apps/web/components/admin/judging/schedule/SchedulePlanner.tsx`, `PlanAdvice.tsx`, `JudgesPanel.tsx`, `CpsatPanel.tsx` |
+| Slots | `slots.go` |
+| Inputs, fingerprint, candidate key | `inputs.go` |
+| Rules and score | `rules.go` |
+| Solver | `solver.go`, `solver_board.go`, `solver_improve.go`, `solver_polish.go`, `solver_repair.go`, `solve.go` |
+| CP-SAT | `cpsat.go`, `cpsat_runner.go`, and `apps/cpsat/cpsat.py` |
+| Judges | `judges.go`, `plan.go` |
+| Board and moves | `board.go`, `moves.go`, `progress.go` |
 
-The Go tests sit beside the code in `_test.go` files, and `golden_test.go` and `plan_golden_test.go` replay recorded runs from `testdata/`. Handler-level tests are in `apps/api/internal/rpc/judgingschedule/`, including `fullevent_test.go`, the full-event case "63 tables, 4 sponsors, 60 table judges" (420 presentations: 300 general plus 120 sponsor), which previews, saves the same schedule, and expects every one of the 420 appointments to have a judge. The Python script has `test_cpsat.py`, and the service `test_server.py`.
+Handlers are in `apps/api/internal/rpc/judgingschedule/`, and the UI in `apps/web/components/admin/judging/schedule/`. `golden_test.go` and `plan_golden_test.go` replay recorded runs from `testdata/`. `fullevent_test.go` schedules 420 presentations (63 tables, 4 sponsors, 60 judges) and expects every one to have a judge.
