@@ -3,7 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ApplicationCard } from "@/components/portal/ApplicationCard";
-import { blockTitle, ClubHeader } from "@/components/portal/ClubHeader";
+import {
+  blockTitle,
+  ClubHeader,
+  openRow,
+  openTitle,
+} from "@/components/portal/ClubHeader";
 import {
   ApplicationChip,
   InitiativeChip,
@@ -64,10 +69,6 @@ const quietAction =
 const inlineLink =
   "font-semibold text-[var(--text-primary)] underline decoration-accent underline-offset-4 hover:decoration-[var(--text-primary)]";
 const listRow = "border-b border-[var(--border-subtle)] py-5";
-const openRow =
-  "min-w-0 border-t border-[var(--border-subtle)] py-4 first:border-t-0 md:py-6 lg:[&:nth-child(2)]:border-t-0";
-const openTitle =
-  "text-xl leading-tight font-bold tracking-[-0.035em] break-words text-[var(--text-primary)] md:text-[26px]";
 
 /**
  * Proposing something to run, rather than joining something that exists.

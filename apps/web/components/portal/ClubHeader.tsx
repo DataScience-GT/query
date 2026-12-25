@@ -19,6 +19,12 @@ export const blockTitle =
 export const cardTitle =
   "font-[family-name:var(--font-display)] text-[28px] font-bold leading-none tracking-[-0.045em] text-[var(--text-primary)] md:text-[30px]";
 
+/** A row of an open list: things still to apply to, two to a line from lg. */
+export const openRow =
+  "min-w-0 border-t border-[var(--border-subtle)] py-4 first:border-t-0 md:py-6 lg:[&:nth-child(2)]:border-t-0";
+export const openTitle =
+  "text-xl leading-tight font-bold tracking-[-0.035em] break-words text-[var(--text-primary)] md:text-[26px]";
+
 /**
  * The top of the four club pages: wave, title and the chips between them. Place
  * it first inside the page container.
