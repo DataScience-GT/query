@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 };
 
 // The deadline bar has to drop off after the deadline without a redeploy.
-export const revalidate = 3600;
+export const revalidate = 300;
 
 type Person = { name: string; title: string; bio: string; href?: string };
 

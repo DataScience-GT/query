@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 };
 
 // The deadline bar in PublicPage has to drop off once applications close.
-export const revalidate = 3600;
+export const revalidate = 300;
 
 type Year = {
   year: string;
