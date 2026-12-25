@@ -7,19 +7,11 @@ import { venueDayTime } from "@/components/hackathon/points/format";
 import { Panel, panelAction } from "@/components/portal/page/Panel";
 import { isAdmitted, projectSubmitted } from "@/lib/hackathon-next-step";
 import { toDate } from "@/lib/rpc/time";
-import { eventWhen } from "@/lib/venue-time";
 import { useQuery } from "@connectrpc/connect-query";
 
 import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
 import { TeamService } from "@query/contract/gen/query/v1/team_pb";
-import {
-  body,
-  btnSecondary,
-  label,
-  meta,
-  status,
-  textLink,
-} from "@query/ui/classes";
+import { body, meta } from "@query/ui/classes";
 import { Skeleton } from "@query/ui/Skeleton";
 
 const initials = (name?: string | null) =>
@@ -37,7 +29,6 @@ export const UPCOMING_SHOWN = 3;
 type Registration = {
   registrationStatus: string;
   teamId?: string | null;
-  hasSubmittedProject?: boolean;
   team?: { name: string; currentMembers: number } | null;
 };
 
@@ -70,10 +61,7 @@ function TeamPanel({
           </Link>
         }
       >
-        <p className={body}>
-          You&apos;re not on a team yet. Join one, start your own, or submit on
-          your own once submissions open.
-        </p>
+        <p className={body}>You&apos;re not on a team yet.</p>
       </Panel>
     );
   }
@@ -145,92 +133,17 @@ function TeamPanel({
   );
 }
 
-function ProjectPanel({
-  hackathonId,
-  registration,
-}: {
-  hackathonId: string;
-  registration: Registration;
-}) {
-  const checkedIn = registration.registrationStatus === "checked_in";
-  // Both are held back until the hacker is through the door: before that the
-  // registration's own flag is all there is to say. The edition's next step
-  // reads the same two, so this costs no extra request.
-  const submission = useQuery(
-    TeamService.method.mySubmission,
-    { hackathonId },
-    { enabled: checkedIn },
-  );
-  const timing = useQuery(
-    TeamService.method.submissionWindow,
-    { hackathonId },
-    { enabled: checkedIn },
-  );
-
-  if (checkedIn && (submission.isLoading || timing.isLoading)) {
-    return (
-      <Panel id="overview-project" title="Project">
-        <Skeleton className="h-5 w-32" />
-        <Skeleton className="mt-3 h-4 w-full" />
-        <Skeleton className="mt-5 h-11 w-full rounded-[var(--radius-sm)]" />
-      </Panel>
-    );
-  }
-
+/** Their filed project. Nothing until there is one: it is not filed here. */
+function ProjectPanel({ hackathonId }: { hackathonId: string }) {
+  const submission = useQuery(TeamService.method.mySubmission, { hackathonId });
   const project = submission.data?.value;
-  const submitted =
-    registration.hasSubmittedProject || projectSubmitted(project);
-  const times = timing.data;
-  const open = times?.isOpen !== false;
-  const closesAt = times?.closesAt ? toDate(times.closesAt) : null;
-  const canSubmit = checkedIn && !submitted && open && !times?.notYetOpen;
-
-  const hint = submitted
-    ? (project?.name ?? "Your team's project is filed.")
-    : !checkedIn
-      ? "Submissions open once you're checked in at the door."
-      : times?.cancelled
-        ? "This hackathon was cancelled."
-        : times?.notYetOpen
-          ? `Submissions open ${times.opensAt ? eventWhen(times.opensAt) : "soon"}.`
-          : open
-            ? "Submissions are open."
-            : "Submissions are closed.";
+  if (!project || !projectSubmitted(project)) return null;
 
   return (
     <Panel id="overview-project" title="Project">
-      <p className={status(submitted ? "success" : "neutral")}>
-        {submitted ? "Submitted" : "Not submitted"}
+      <p className="text-[17px] font-semibold text-[var(--text-primary)]">
+        {project.name}
       </p>
-      <p
-        className={`mt-2 ${submitted ? "text-[15px] font-semibold text-[var(--text-primary)]" : body}`}
-      >
-        {hint}
-      </p>
-      {closesAt && !submitted && (
-        <dl className="mt-4 flex items-baseline justify-between gap-4 border-t border-[var(--border-subtle)] pt-4">
-          <dt className={label}>Deadline</dt>
-          <dd className="text-[15px] text-[var(--text-primary)]">
-            {eventWhen(closesAt)}
-          </dd>
-        </dl>
-      )}
-      {canSubmit && (
-        <Link
-          href={`/submit?id=${hackathonId}`}
-          className={`mt-5 min-h-11 w-full ${btnSecondary}`}
-        >
-          Submit project
-        </Link>
-      )}
-      {submitted && times?.canEditExisting && (
-        <Link
-          href={`/submit?id=${hackathonId}`}
-          className={`mt-3 min-h-11 ${textLink}`}
-        >
-          Edit submission
-        </Link>
-      )}
     </Panel>
   );
 }
@@ -306,8 +219,9 @@ function SchedulePanel({
 
 /**
  * The overview of a registered hacker: their team, their project, what
- * organizers announced and what is on next, as panels. The team and project
- * are for people who were accepted; the other two for anyone registered.
+ * organizers announced and what is on next, as panels. The team is for people
+ * who were accepted, the project for those checked in; the other two for
+ * anyone registered.
  */
 export function HackerOverview({
   hackathonId,
@@ -324,8 +238,8 @@ export function HackerOverview({
       {admitted && (
         <TeamPanel hackathonId={hackathonId} registration={registration} />
       )}
-      {admitted && (
-        <ProjectPanel hackathonId={hackathonId} registration={registration} />
+      {registration.registrationStatus === "checked_in" && (
+        <ProjectPanel hackathonId={hackathonId} />
       )}
       <HackerAnnouncements hackathonId={hackathonId} />
       <SchedulePanel hackathonId={hackathonId} now={now} />

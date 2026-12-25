@@ -7,7 +7,7 @@ Four different "team" ideas live in the site. They share a word and almost nothi
 | Executive board | The officers listed on the public site | Visitors | none, hardcoded | `/team` |
 | Subteams | Standing groups that run the club (events, marketing, tech), joined by application | Members, admins | `SubteamService` | `/subteams`, `/admin/subteams` |
 | Club projects (initiatives) | Year-round projects a leader runs and members apply to join | Members, project leaders, admins | `InitiativeService` | `/initiatives`, `/lead`, `/admin/initiatives`, public `/projects` |
-| Hackathon teams | 2 to 4 hackers building one project at a hackathon, and the project they submit | Hackers | `TeamService` | Hackathon page, `/submit` |
+| Hackathon teams | 2 to 4 hackers building one project at a hackathon, and the project they submit | Hackers | `TeamService` | Hackathon page |
 
 `/team` is a static page in `apps/web/app/team/page.tsx`. Names, titles and photos are written into the file, so changing the board is a code edit.
 
@@ -131,7 +131,6 @@ A resubmit is an edit of the same row. Status only moves forward: a project alre
 | `/admin/subteams` | Staff manage subteams, questions, applicants, roster |
 | `/admin/initiatives` | Staff review proposals, appoint leaders and edit the website's project cards |
 | `/admin/projects` | Staff view and withdraw hackathon submissions |
-| `/submit` | Hackers file the hackathon project |
 
 ## Code and tests
 

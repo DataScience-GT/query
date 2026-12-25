@@ -87,11 +87,10 @@ const panel = (title: string) =>
   );
 
 describe("HackerOverview panels", () => {
-  it("shows team and project to an accepted hacker, with announcements and schedule", () => {
+  it("shows the team to an accepted hacker, with announcements and schedule", () => {
     mount();
     expect([...host.querySelectorAll("h2")].map((h) => h.textContent)).toEqual([
       "Team",
-      "Project",
       "Announcements",
       "Schedule",
     ]);
@@ -180,89 +179,30 @@ describe("HackerOverview team", () => {
 describe("HackerOverview project", () => {
   const checkedIn = { registrationStatus: "checked_in" };
 
-  it("explains that submissions wait for check-in, with no button", () => {
-    mount();
-    const project = panel("Project");
-    expect(project?.textContent).toContain("Not submitted");
-    expect(project?.textContent).toContain("once you're checked in");
-    expect(link("Submit project")).toBeUndefined();
-  });
-
-  it("trusts the registration's own flag before check-in", () => {
-    mount({
-      registration: {
-        registrationStatus: "approved",
-        hasSubmittedProject: true,
-      },
-    });
-    expect(panel("Project")?.textContent).toContain("Submitted");
-    expect(panel("Project")?.textContent).not.toContain("Not submitted");
-  });
-
-  it("offers one quiet Submit project button, and the deadline, while open", () => {
-    mocks.data.submissionWindow = {
-      isOpen: true,
-      closesAt: "2027-02-28T17:00:00Z",
-    };
-    mount({ registration: checkedIn });
-
-    const submit = link("Submit project");
-    expect(submit?.getAttribute("href")).toBe("/submit?id=h1");
-    expect(submit?.className).not.toContain("bg-accent");
-    expect(submit?.className).toContain("w-full");
-    expect(panel("Project")?.textContent).toContain("Deadline");
-    expect(panel("Project")?.textContent).toContain("Sun, Feb 28, 12:00 PM");
-  });
-
-  it("shows the filed project and no Submit button, with a way to edit", () => {
+  it("names a filed project, with no way to file or edit one", () => {
     mocks.data.mySubmission = { value: { name: "Bloom", status: "submitted" } };
-    mocks.data.submissionWindow = { isOpen: true, canEditExisting: true };
     mount({ registration: checkedIn });
 
-    expect(panel("Project")?.textContent).toContain("Submitted");
     expect(panel("Project")?.textContent).toContain("Bloom");
-    expect(link("Submit project")).toBeUndefined();
-    expect(link("Edit submission")?.getAttribute("href")).toBe("/submit?id=h1");
+    expect(host.querySelector('a[href^="/submit"]')).toBeNull();
   });
 
-  it("drops the edit link once edits have closed", () => {
-    mocks.data.mySubmission = { value: { name: "Bloom", status: "submitted" } };
-    mocks.data.submissionWindow = { isOpen: false, canEditExisting: false };
-    mount({ registration: checkedIn });
-    expect(link("Edit submission")).toBeUndefined();
-  });
-
-  it("still treats a draft as nothing filed", () => {
+  it("draws no project panel for a draft, nothing filed, or before check-in", () => {
     mocks.data.mySubmission = { value: { name: "Bloom", status: "draft" } };
-    mocks.data.submissionWindow = { isOpen: true };
     mount({ registration: checkedIn });
-    expect(panel("Project")?.textContent).toContain("Not submitted");
-    expect(link("Submit project")).toBeDefined();
-  });
+    expect(panel("Project")).toBeUndefined();
 
-  it("says when submissions open instead of offering the button early", () => {
-    mocks.data.submissionWindow = {
-      isOpen: false,
-      notYetOpen: true,
-      opensAt: "2027-02-27T15:00:00Z",
-    };
+    act(() => root.unmount());
+    host.remove();
+    mocks.data.mySubmission = {};
     mount({ registration: checkedIn });
-    expect(panel("Project")?.textContent).toContain("Submissions open Sat");
-    expect(link("Submit project")).toBeUndefined();
-  });
+    expect(panel("Project")).toBeUndefined();
 
-  it("says closed once the window has shut", () => {
-    mocks.data.submissionWindow = { isOpen: false };
-    mount({ registration: checkedIn });
-    expect(panel("Project")?.textContent).toContain("Submissions are closed.");
-    expect(link("Submit project")).toBeUndefined();
-  });
-
-  it("holds the button back while the reads are in flight", () => {
-    mocks.loading.add("submissionWindow");
-    mount({ registration: checkedIn });
-    expect(link("Submit project")).toBeUndefined();
-    expect(panel("Project")?.textContent).not.toContain("Not submitted");
+    act(() => root.unmount());
+    host.remove();
+    mocks.data.mySubmission = { value: { name: "Bloom", status: "submitted" } };
+    mount();
+    expect(panel("Project")).toBeUndefined();
   });
 });
 

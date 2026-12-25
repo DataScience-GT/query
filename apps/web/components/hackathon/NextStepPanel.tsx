@@ -5,19 +5,23 @@ import Link from "next/link";
 import { body, btnPrimary, label, object } from "@query/ui/classes";
 
 // The Discord step is an OAuth redirect, not a page: a plain anchor.
-function StepLink({
+export function StepLink({
   step,
   className,
+  icon,
 }: {
   step: HackathonNextStep;
   className: string;
+  icon?: ReactNode;
 }) {
   return step.step === "discord" ? (
     <a href={step.href} className={className}>
+      {icon}
       {step.label}
     </a>
   ) : (
     <Link href={step.href} className={className}>
+      {icon}
       {step.label}
     </Link>
   );
@@ -49,9 +53,11 @@ export function NextStepPanel({
       <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between sm:gap-10">
         <div className="min-w-0 sm:max-w-lg">
           <p className={label}>{passive ? "Your status" : "Next step"}</p>
-          <p className="mt-1 text-[17px] leading-snug font-semibold text-[var(--text-primary)]">
-            {passive ? step.label : (step.detail ?? step.label)}
-          </p>
+          {(passive || step.detail) && (
+            <p className="mt-1 text-[17px] leading-snug font-semibold text-[var(--text-primary)]">
+              {passive ? step.label : step.detail}
+            </p>
+          )}
           {passive && step.detail && (
             <p className={`mt-1 ${body}`}>{step.detail}</p>
           )}

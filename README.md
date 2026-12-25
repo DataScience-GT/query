@@ -40,7 +40,7 @@ flowchart LR
 
   subgraph web["apps/web (workspace web)"]
     pub["Public pages: / /team /events /projects /history /bootcamp"]
-    portal["Portal: /login /dashboard /club /hacklytics /hackathons /judge /submit"]
+    portal["Portal: /login /dashboard /club /hacklytics /hackathons /judge"]
     admin["Admin: /admin/*"]
     routes["Route handlers: /api/rpc /api/auth /api/resume /api/bootcamp/materials"]
   end

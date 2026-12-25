@@ -41,15 +41,14 @@ afterEach(() => {
   host.remove();
 });
 
-const SUBMIT: HackathonNextStep = {
-  step: "submit",
-  label: "Submit your project",
-  detail: "Submissions open Fri.",
-  href: "/submit?id=h1",
+const TEAM: HackathonNextStep = {
+  step: "team",
+  label: "Find a team",
+  href: "/hackathons/x?tab=TEAMS",
 };
 const PASS: HackathonNextStep = {
   step: "pass",
-  label: "Show your check-in pass",
+  label: "Show pass",
   detail: "Have it scanned at the door.",
   href: "/hackathons/x?tab=SCHEDULE",
 };
@@ -62,7 +61,7 @@ const WAIT: HackathonNextStep = {
 };
 const DISCORD: HackathonNextStep = {
   step: "discord",
-  label: "Join the Hacklytics Discord",
+  label: "Join Discord",
   detail: "Get your flower role.",
   href: "/api/discord/connect?hackathon=h1&then=invite",
 };
@@ -74,14 +73,14 @@ describe("NextStepPanel", () => {
     expect(host.textContent).toContain("Have it scanned at the door.");
     const buttons = host.querySelectorAll("a");
     expect(buttons).toHaveLength(1);
-    expect(buttons[0]?.textContent).toBe("Show your check-in pass");
+    expect(buttons[0]?.textContent).toBe("Show pass");
     expect(buttons[0]?.getAttribute("href")).toBe("/hackathons/x?tab=SCHEDULE");
     expect(buttons[0]?.className).toContain("bg-accent");
   });
 
   it("does not say the action twice", () => {
-    mount(<NextStepPanel step={SUBMIT} />);
-    expect(host.textContent?.match(/Submit your project/g)).toHaveLength(1);
+    mount(<NextStepPanel step={TEAM} />);
+    expect(host.textContent?.match(/Find a team/g)).toHaveLength(1);
   });
 
   it("draws the pass beside the step, after the text", () => {
@@ -124,10 +123,10 @@ describe("NextStepPanel", () => {
 
 describe("NextStepButton", () => {
   it("is the full-width filled button for a step with something to do", () => {
-    mount(<NextStepButton step={SUBMIT} />);
+    mount(<NextStepButton step={TEAM} />);
     const anchor = host.querySelector("a");
-    expect(anchor?.textContent).toBe("Submit your project");
-    expect(anchor?.getAttribute("href")).toBe("/submit?id=h1");
+    expect(anchor?.textContent).toBe("Find a team");
+    expect(anchor?.getAttribute("href")).toBe("/hackathons/x?tab=TEAMS");
     expect(anchor?.className).toContain("bg-accent");
     expect(anchor?.className).toContain("w-full");
   });

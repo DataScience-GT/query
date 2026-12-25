@@ -40,7 +40,6 @@ const PRIVATE_PREFIXES = [
   "/lead",
   "/settings",
   "/subteams",
-  "/submit",
   "/verify",
   "/login",
   "/scan",

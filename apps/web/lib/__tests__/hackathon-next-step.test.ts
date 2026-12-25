@@ -173,7 +173,7 @@ describe("hackathonNextStep for an admitted hacker", () => {
     const early = step({ now: BEFORE, registrationStatus: "approved" });
     expect(early).toMatchObject({
       step: "pass",
-      label: "Show your check-in pass",
+      label: "Show pass",
       href: `${BASE}?tab=SCHEDULE`,
     });
     expect(early?.detail).toBe(
@@ -181,12 +181,12 @@ describe("hackathonNextStep for an admitted hacker", () => {
     );
   });
 
-  it("leads an accepted hacker on the event's days with 'Show your check-in pass'", () => {
+  it("leads an accepted hacker on the event's days with 'Show pass'", () => {
     for (const now of [DURING, LATE]) {
       const onTheDay = step({ now, registrationStatus: "approved" });
       expect(onTheDay).toMatchObject({
         step: "pass",
-        label: "Show your check-in pass",
+        label: "Show pass",
         detail: "Have it scanned at the door.",
         href: `${BASE}?tab=SCHEDULE`,
       });
@@ -227,7 +227,7 @@ describe("hackathonNextStep for an admitted hacker", () => {
       hasTeam: false,
       submissionWindow: WINDOW,
     });
-    expect(next?.step).toBe("submit");
+    expect(next?.step).toBe("pass");
   });
 
   it("still suggests a team when the submission window is not known yet", () => {
@@ -236,28 +236,17 @@ describe("hackathonNextStep for an admitted hacker", () => {
     );
   });
 
-  it("names the submission deadline in the venue's time", () => {
-    const next = step({ now: DURING, submissionWindow: WINDOW });
-    expect(next?.step).toBe("submit");
-    expect(plain(next?.label)).toBe("Submit by Sun, Feb 28, 10:00 AM EST");
-    expect(next?.detail).toBeUndefined();
-    expect(next?.href).toBe(`/submit?id=${HACKATHON.id}`);
-  });
-
-  it("says when submissions open if a team gets there first", () => {
-    const next = step({ now: BEFORE, submissionWindow: WINDOW });
-    expect(next?.step).toBe("submit");
-    expect(plain(next?.detail)).toBe(
-      "Submissions open Fri, Feb 26, 10:00 PM EST.",
-    );
-  });
-
-  it("falls back to a plain submit prompt without a window", () => {
-    const next = step({ submissionWindow: undefined });
-    expect(next).toMatchObject({
-      step: "submit",
-      label: "Submit your project",
-    });
+  it("never sends anyone to file a project: the pass is the step", () => {
+    for (const submissionWindow of [WINDOW, undefined]) {
+      for (const now of [BEFORE, DURING]) {
+        const next = step({ now, submissionWindow });
+        expect(next).toEqual({
+          step: "pass",
+          label: "Show pass",
+          href: `${BASE}?tab=SCHEDULE`,
+        });
+      }
+    }
   });
 
   it("reports closed submissions as a status when nothing was filed", () => {
@@ -466,7 +455,7 @@ describe("hackathonNextStep once the event is over", () => {
 });
 
 describe("hackathonNextStep ordering", () => {
-  it("walks register, review, pass, team, submit, judging, results in order", () => {
+  it("walks register, review, pass, team, pass, judging, results in order", () => {
     const open = { ...HACKATHON, status: "open" };
     const slot = {
       startsAt: new Date("2027-02-28T15:10:00Z"),
@@ -496,7 +485,7 @@ describe("hackathonNextStep ordering", () => {
       "review",
       "pass",
       "team",
-      "submit",
+      "pass",
       "judging",
       "judging",
       "results",
@@ -630,7 +619,7 @@ describe("hackathonNextStep Discord step", () => {
     });
     expect(next).toMatchObject({
       step: "discord",
-      label: "Join the Hacklytics Discord",
+      label: "Join Discord",
       href: `/api/discord/connect?hackathon=${HACKATHON.id}&then=invite`,
     });
   });

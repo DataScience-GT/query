@@ -114,8 +114,8 @@ export function TeamsTab({
           cardinality: undefined,
         }),
       });
-      // /submit prefills its form from this once per visit, so a team change
-      // has to drop the old copy rather than just mark it stale.
+      // The project goes with the team, so a team change has to drop the old
+      // copy rather than just mark it stale.
       queryClient.resetQueries({
         queryKey: createConnectQueryKey({
           schema: TeamService.method.mySubmission,
