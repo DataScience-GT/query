@@ -66,9 +66,6 @@ export const joinHref = (project: ClubProjectCard) =>
     ? JOIN_HREF
     : (ownSignUp(project.joinUrl) ?? JOIN_HREF);
 
-export const isExternalJoin = (project: ClubProjectCard) =>
-  joinHref(project) !== JOIN_HREF;
-
 export const joinLabel = (project: ClubProjectCard) => {
   if (project.status === "needs_lead") return "Lead this project";
   return "Apply to join";

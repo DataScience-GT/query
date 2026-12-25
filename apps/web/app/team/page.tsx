@@ -103,7 +103,7 @@ function Profiles({
       {people.map(({ name, title, bio, href }) => (
         <div key={name}>
           <h3
-            className={`leading-none font-bold tracking-tighter text-balance text-white ${nameSize}`}
+            className={`leading-none font-bold tracking-[-0.03em] [font-kerning:none] text-balance text-white ${nameSize}`}
           >
             {href ? (
               <a

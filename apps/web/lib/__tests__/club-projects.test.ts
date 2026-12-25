@@ -4,7 +4,6 @@ import type { ClubProjectCard } from "../club-projects";
 import {
   byDisplayOrder,
   groupClubProjects,
-  isExternalJoin,
   JOIN_HREF,
   joinHref,
   joinLabel,
@@ -106,7 +105,6 @@ describe("joinHref", () => {
   it("links a project that recruits on its own site there", () => {
     const arc = card({ joinUrl: "https://dsgt-arc.org/join" });
     expect(joinHref(arc)).toBe("https://dsgt-arc.org/join");
-    expect(isExternalJoin(arc)).toBe(true);
   });
 
   it.each([
@@ -121,7 +119,6 @@ describe("joinHref", () => {
   ])("sends %s to the portal instead", (joinUrl) => {
     const project = card({ joinUrl });
     expect(joinHref(project)).toBe(JOIN_HREF);
-    expect(isExternalJoin(project)).toBe(false);
   });
 
   it("never leaves a card without somewhere to go", () => {
