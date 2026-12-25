@@ -16,7 +16,7 @@ A Playwright driver acted as the organiser and the judges against the real web a
 
 ### Trimming tables to what judges can staff
 
-Before trimming, 48 of 360 presentations had no judge: 63 tables need 63 judges in their seats, and 60 judges fill about 48 ([seat capacity](./scheduler.md#seat-capacity)).
+Before trimming, a run graded 360 presentations and 48 had no judge: 63 tables need 63 judges in their seats, and 60 judges fill about 48 ([seat capacity](./scheduler.md#seat-capacity)).
 
 Presentations without a judge:
 

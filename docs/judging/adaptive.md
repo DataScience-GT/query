@@ -18,7 +18,7 @@ The numbers:
 
 - **`judges`**: extra judges = `max(1, ceil(busiest x (MaxConsecutive + 1) / MaxConsecutive) - members)`, where `busiest` is the most presentations in one slot in rooms without a guest judge.
 - **`moreTables`**: `spareSeats = seats - unstaffed rooms` ([seat capacity](./scheduler.md#seat-capacity)). Tables to add = `min(spareSeats, want - have)`, where `want = ceil(presentations / floor(slots x 0.8))`. The button creates them in the building of one of that challenge's tables.
-- **`sponsorRoom`**: for the sponsors that finish in the last slot, the new end is the larger of the general challenges' minimum, the other sponsors' finish and `ceil(presentations / (rooms + 1))` for the tied ones. It reports `saved x slot minutes`, and says more judges are needed if the new rooms exceed the seats.
+- **`sponsorRoom`**: for the sponsors that finish in the last slot, the new end is the largest of `ceil(presentations / rooms)` for each general challenge, the other sponsors' finish and `ceil(presentations / (rooms + 1))` for the tied ones. It reports `saved x slot minutes`, and says more judges are needed if the new rooms exceed the seats.
 
 When several sponsors finish in the same last slot, one more room for only one would not end the day sooner, so the advice treats them as one change:
 
