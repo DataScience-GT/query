@@ -343,7 +343,11 @@ func TestSaveRejectsLinksThatAreNotHTTPSWithAHost(t *testing.T) {
 			in := project()
 			set(in)
 			_, err := r.save(t, "officer", in)
-			if connect.CodeOf(err) != connect.CodeInvalidArgument || !slices.Equal(badFields(err), []string{field}) {
+			want := []string{field}
+			if strings.HasPrefix(address, "javascript:") {
+				want = nil // the input check every call passes refuses it first
+			}
+			if connect.CodeOf(err) != connect.CodeInvalidArgument || !slices.Equal(badFields(err), want) {
 				t.Errorf("%s %q: %v %v", field, address, err, badFields(err))
 			}
 		}

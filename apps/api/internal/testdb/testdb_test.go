@@ -89,8 +89,8 @@ func TestNewClonesTheSchemaAndDropsItAfter(t *testing.T) {
 		var tables, version int
 		err := pool.QueryRow(t.Context(),
 			"SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'goose_db_version'").Scan(&tables)
-		if err != nil || tables != 73 {
-			t.Fatalf("tables in the clone: %d, %v; want 73", tables, err)
+		if err != nil || tables != 74 {
+			t.Fatalf("tables in the clone: %d, %v; want 74", tables, err)
 		}
 		if err := pool.QueryRow(t.Context(), "SELECT max(version_id) FROM goose_db_version").Scan(&version); err != nil || version != latestMigration(t) {
 			t.Fatalf("version in the clone: %d, %v; want %d", version, err, latestMigration(t))
