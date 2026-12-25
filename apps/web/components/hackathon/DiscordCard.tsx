@@ -221,7 +221,7 @@ export function DiscordCard({
             Join Discord
           </a>
           <a href={`${base}${ramadanParam}`} className={`${meta} ${textLink}`}>
-            Already in? Update roles
+            Link account
           </a>
           <p className={meta}>{linkedRolesHint(roles)}</p>
         </>

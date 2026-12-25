@@ -167,7 +167,7 @@ export function HackathonHome({
                   className={`mt-8 md:mt-9 ${heroButton}`}
                 >
                   {first.status === "announced"
-                    ? "Join the interest list"
+                    ? "Join interest list"
                     : "Register"}
                 </Link>
               </>

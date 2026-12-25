@@ -166,7 +166,7 @@ export function HackerJudgingTab({ hackathonId }: { hackathonId: string }) {
   if (!state.checkedIn) {
     return (
       <div className="max-w-xl">
-        <h3 className={itemTitle}>Check in to see your judging</h3>
+        <h3 className={itemTitle}>Check in first</h3>
         <p className={`mt-2 ${body}`}>
           <Link
             href={`${pathname}?tab=SCHEDULE`}
@@ -565,7 +565,7 @@ function ProjectLookup({
           onClick={() => onSelect(null)}
           className={`mt-3 min-h-11 ${textLink}`}
         >
-          Look up another project
+          Change project
         </button>
       </section>
     );

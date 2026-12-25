@@ -74,7 +74,7 @@ export function JoinHome({
               className={action}
             >
               {edition.status === "announced"
-                ? "Join the interest list"
+                ? "Join interest list"
                 : "Register"}
             </Link>
           </Card>

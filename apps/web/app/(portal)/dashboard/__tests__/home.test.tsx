@@ -207,7 +207,7 @@ describe("HackathonHome for someone not registered", () => {
   it("offers the interest list for an announced edition", () => {
     mount(hackathonHome({ editions: [{ ...OPEN, status: "announced" }] }));
     expect(host.textContent).toContain("Opens soon");
-    expect(link("Join the interest list")).toBeDefined();
+    expect(link("Join interest list")).toBeDefined();
     expect(link("Register")).toBeUndefined();
   });
 

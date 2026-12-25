@@ -181,7 +181,7 @@ export function PointsTab({ hackathonId }: { hackathonId: string }) {
 
         <section className={fresh ? "" : sectionRule}>
           <h3 className={itemTitle}>
-            {checkedIn ? "Event check-in" : "Get your pass scanned"}
+            {checkedIn ? "Event check-in" : "Not checked in"}
           </h3>
           <p className={`mt-1 mb-5 ${body}`}>
             {checkedIn
