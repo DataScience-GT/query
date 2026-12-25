@@ -6,7 +6,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { NextStepButton, NextStepPanel } from "../NextStepPanel";
+import { NextStepPanel } from "../NextStepPanel";
 
 Object.assign(globalThis, { React, IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -125,21 +125,5 @@ describe("NextStepPanel", () => {
     const button = host.querySelector("a");
     expect(button?.className).toContain("w-full");
     expect(button?.className).toContain("min-h-11");
-  });
-});
-
-describe("NextStepButton", () => {
-  it("is the full-width filled button for a step with something to do", () => {
-    mount(<NextStepButton step={TEAM} />);
-    const anchor = host.querySelector("a");
-    expect(anchor?.textContent).toBe("Find a team");
-    expect(anchor?.getAttribute("href")).toBe("/hackathons/x?tab=TEAMS");
-    expect(anchor?.className).toContain("bg-accent");
-    expect(anchor?.className).toContain("w-full");
-  });
-
-  it("draws nothing for a step with nothing to act on", () => {
-    mount(<NextStepButton step={WAIT} />);
-    expect(host.innerHTML).toBe("");
   });
 });

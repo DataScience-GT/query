@@ -76,23 +76,3 @@ export function NextStepPanel({
     </section>
   );
 }
-
-/**
- * The same step as a full-width primary button, for a panel whose one filled
- * action is the next step. A passive step has no action, so it draws nothing.
- */
-export function NextStepButton({
-  step,
-  className = "",
-}: {
-  step: HackathonNextStep;
-  className?: string;
-}) {
-  if (step.passive) return null;
-  return (
-    <StepLink
-      step={step}
-      className={`min-h-11 w-full ${btnPrimary} ${className}`}
-    />
-  );
-}
