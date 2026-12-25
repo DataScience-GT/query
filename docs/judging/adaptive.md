@@ -1,6 +1,6 @@
 # Adaptive judging features
 
-Four features that react to the real event. Setup advice, auto-sized rooms and a suggested timing appear while planning on the Schedule tab. Live re-balance runs during judging. The slot model and seat capacity are in [scheduler](./scheduler.md), and measured results in [simulations](./simulations.md).
+Four features that react to the real event. Setup advice, auto-sized rooms and a suggested timing appear while planning on the Schedule tab. Live re-balance runs once a schedule is saved. The slot model and seat capacity are in [scheduler](./scheduler.md), and measured results in [simulations](./simulations.md).
 
 ## 1. Setup advice
 
@@ -54,7 +54,9 @@ The planner fills only empty fields. **If all five sizes fail, it still suggests
 
 ## 4. Live re-balance
 
-During judging, re-balance moves the open presentations of absent judges to [receivers](#who-can-receive-work). It changes only the judge, never the room or time, and leaves everyone else's work alone.
+Once a schedule is saved, re-balance moves the open presentations of absent judges to [receivers](#who-can-receive-work), even before judging starts. It changes only the judge, never the room or time, and leaves everyone else's work alone.
+
+**A judge who joins a room to test and then leaves counts as absent after 5 minutes and loses their presentations.** Turn off "Re-balance automatically" while testing.
 
 ### There is no background worker
 
@@ -84,7 +86,7 @@ Only receivers get freed presentations:
 - guests
 - members who are not absent and have an open seat, or were seen within the last 10 minutes
 
-A member who has never been seen keeps what they hold and gets nothing new. Absent judges lose their open presentations.
+A member who has never been seen gets nothing new, and keeps what they hold until they [count as absent](#who-counts-as-absent). Absent judges lose their open presentations.
 
 ### What moves
 
@@ -102,7 +104,7 @@ It uses the in-app assigner, never CP-SAT. It writes nothing if nothing changes,
 
 The Judges panel has the "Re-balance automatically" box and "Last re-balanced <time>: N presentations moved". N includes presentations that lost their judge and got none.
 
-"Assign judges" is the manual version. It re-picks every presentation not yet started and uses CP-SAT when available. Once the earliest open presentation is within 10 minutes of starting, it gives nothing new to absent or never-arrived members. Before then every judge on the roster can be assigned. If presence changes while it runs, it is refused with `already_exists`.
+"Assign judges" is the manual version. It re-picks every presentation not yet started and uses CP-SAT when available. It never gives work to absent members. A judge who joined a room earlier and has since left or gone quiet counts as [absent](#who-counts-as-absent), so have them join a room again first. Members who have never joined a room can be assigned until the earliest open presentation is within 10 minutes of starting. After that only [receivers](#who-can-receive-work) are assigned, and anyone else loses the presentations they had not started. If presence changes while it runs, it is refused with `already_exists`.
 
 ### Limits
 

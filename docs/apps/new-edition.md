@@ -110,7 +110,7 @@ pnpm turbo run lint typecheck build --filter=hacklytics<year>
 ## Docs to update by hand
 
 - `docs/operations/deployment.md` and `docs/operations/ci-cd.md`: targets, artifacts and jobs by year.
-- The Deploy section of `docs/apps/hacklytics<previous year>.md`.
+- The Deploy section of `docs/apps/hacklytics-<previous year>.md`.
 - The `app` row in `docs/architecture.md` and the Sites table in `docs/README.md`.
 
 ## If it stops or refuses

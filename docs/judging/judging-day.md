@@ -68,7 +68,7 @@ A seat also gates grading. It counts only while open and the room is not archive
 - The room stops counting as staffed once no other heartbeat is recent.
 - The judge cannot start a new scheduled evaluation ("Join the room or table that judges this challenge...").
 - Joining another room moves them.
-- With auto re-balance on, a judge who left and did not join another room within the grace period can lose presentations to [receivers](./adaptive.md#who-can-receive-work). A judge who never arrived keeps each presentation until 10 minutes before it, and gets no new ones.
+- With auto re-balance on, a judge who left and did not join another room within the grace period can lose presentations to [receivers](./adaptive.md#who-can-receive-work). A judge who never arrived gets no new ones. Once judging has started and one of their presentations is within 10 minutes of starting, they lose every presentation not yet started.
 
 A guest's seat ends when the link is revoked or the room is archived. When the 8 hour session expires, nothing closes the row, but the guest drops off the schedule roster.
 

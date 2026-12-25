@@ -196,7 +196,7 @@ Redo step 1 whenever `cpsat.py` or its problem format changes. To test, run `pyt
 
 A guest with no room grades nowhere. Only guests with a live session who have been let in are on the roster.
 
-The "Assign judges" button uses everyone until the earliest open presentation is within 10 minutes of starting. After that it drops absent members and gives new work only to [receivers](./adaptive.md#who-can-receive-work). The others keep what they have.
+The "Assign judges" button always leaves out [absent](./adaptive.md#who-counts-as-absent) members. Members who have never joined a room are included until the earliest open presentation is within 10 minutes of starting. After that, only [receivers](./adaptive.md#who-can-receive-work) are assigned, and anyone else loses the presentations they had not started.
 
 Hard rules for a judge:
 
@@ -283,7 +283,7 @@ flowchart TD
 - A changed key returns `already_exists` ("Projects, rooms, tables, judges or timing changed since this preview..."). A new preview needs a new reduced-breaks confirmation.
 - The write locks the edition's config row and rechecks the fingerprint.
 
-Judges who join after the save are picked up by "Assign judges", which ignores presence, or by [live re-balance](./adaptive.md#who-can-receive-work), which gives work only to receivers.
+Judges who join after the save get presentations from "Assign judges" or from [live re-balance](./adaptive.md#who-can-receive-work). Re-balance gives work only to receivers. So does "Assign judges" once the earliest open presentation is within 10 minutes of starting.
 
 ## Methods
 

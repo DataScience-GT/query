@@ -92,7 +92,6 @@ The layout mounts only the theme and `SessionProvider`, to keep a first visit li
 | `/admin/staff` | Admin users |
 | `/admin/analytics` | Club growth |
 | `/admin/projects` | Projects |
-| `/admin/audit` | Audit log |
 
 ## API routes
 

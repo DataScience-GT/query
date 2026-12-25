@@ -44,7 +44,7 @@ Projects land in `judging_entry` with a `source` of `devpost` or `portal`.
 - Mode `automatic` replaces the Devpost projects until anything depends on them (a room link, claim, score or saved schedule). After that it only adds.
 - Mode `replace` is refused once claims started, a schedule is saved or scores exist. If room links are out, it also needs the hackathon name typed, and it signs out every guest judge.
 - A replacement may not leave an active room without projects.
-- Re-importing the same file matches rows on `(hackathon_id, submission_url)`.
+- An import that only adds skips any project whose `Submission Url` is already there. Changed details are not updated.
 - The audit log keeps counts and a short hash, never the file, which holds hackers' emails.
 
 ### Portal submissions
@@ -160,7 +160,7 @@ Claim and itinerary calls require hackathon check-in. Claiming and inviting also
 | --- | --- |
 | Projects imported | At least one live project |
 | Rubric and challenge groups ready | Starter groups created and at least one rating question |
-| Rooms or tables set up for scheduled challenges | Every station of every scheduled top-level challenge with projects has a building and a live QR link. Also done when no scheduled challenge has projects, once any project exists |
+| Rooms or tables set up for scheduled challenges | Every scheduled top-level challenge with projects has at least one station, and all its stations have a building and a live QR link. Also done when no scheduled challenge has projects, once any project exists |
 | Schedule saved | A schedule exists |
 | Judging open | `state` is `open` |
 | Claims started | A claim happened, or there are projects and none came from Devpost |
