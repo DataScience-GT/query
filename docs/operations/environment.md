@@ -49,7 +49,7 @@ Go service. The bot is on only when the guild ID, token and at least one role pa
 | --- | --- |
 | `DISCORD_GUILD_ID` | Server ID |
 | `DISCORD_BOT_TOKEN` | Secret `discord-bot-token` |
-| `DISCORD_ROLE_IDS` | `key=roleId` pairs separated by spaces or commas (`hacker`, `judge`, `volunteer`, `ramadan`, flower names) |
+| `DISCORD_ROLE_IDS` | `key=roleId` pairs separated by spaces or commas (`hacker`, `judge`, `volunteer`, `ramadan`, flower names). An unknown or repeated key, or a non-numeric ID, turns the whole bot off |
 | `DISCORD_INVITE_URL` | Server invite link |
 
 ## Email

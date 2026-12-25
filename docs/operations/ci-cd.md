@@ -9,8 +9,8 @@ Workflows live in `.github/workflows/`.
 The `changes` job picks what runs:
 
 - A PR runs only the areas it touches.
-- A push to `dev`, or a change to `ci.yml`, runs everything.
 - A push to `main` that merges a `dev` commit with the same tree, already passed on `dev`, runs lint, typecheck and build, and skips the tests.
+- A push to `dev`, any other push to `main`, or a change to `ci.yml` runs everything.
 
 | Job | What it does |
 | --- | --- |

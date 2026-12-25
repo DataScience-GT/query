@@ -50,7 +50,7 @@ Tests that need Postgres use a disposable local database, never production or Ne
 - a `DATABASE_URL` whose host is not `localhost`, `127.0.0.1`, `::1`, `db` or `postgres` (unset passes)
 - an `EMAIL_SERVER_HOST` that is not local or `mailpit`
 
-`queryctl seed` runs its own database check (`apps/api/internal/seed/guard.go`). `ALLOW_NON_LOCAL_SERVICES=1` waives the two checks above. An agent must not set it.
+`ALLOW_NON_LOCAL_SERVICES=1` waives both `guard-local.ts` checks. An agent must not set it. `queryctl seed` runs its own database check (`apps/api/internal/seed/guard.go`), which nothing waives.
 
 Detail: [Testing](./operations/testing.md), [Getting started](./getting-started.md#local-test-environment-one-command).
 

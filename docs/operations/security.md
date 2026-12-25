@@ -85,5 +85,5 @@ Never commit `.env`. App Hosting and Cloud Run get secrets from Secret Manager. 
 
 ## Limits
 
-- Rate limits and caches are per Cloud Run instance unless [shared Redis](../architecture.md#shared-redis-optional) is on.
+- Caches, the per-call rate limits and the flood guard are per Cloud Run instance. [Shared Redis](../architecture.md#shared-redis-optional), when on, shares only cache invalidation and the limits on a few abuse-prone calls.
 - Local builds and previews without `CSP_ENFORCE=true` only report CSP violations.

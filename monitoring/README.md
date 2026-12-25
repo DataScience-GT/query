@@ -37,9 +37,11 @@ Metrics come from the Go service, which runs 0 to 10 instances. Each scrape read
 - `dsgt_members_active`, `dsgt_members_lapsed`
 - `dsgt_bootcamp_enrolled{term}`
 - `dsgt_resumes_stored`, `dsgt_resume_bytes_stored`
-- `dsgt_hackathon_participants{edition,phase,status}`, `dsgt_hackathon_projects`, `dsgt_hackathon_checkins_today`, `dsgt_hackathon_judging_projects`, `dsgt_hackathon_votes`, `dsgt_hackathon_judging_active`
+- `dsgt_hackathon_participants{edition,phase,status}`, `dsgt_hackathon_projects`, `dsgt_hackathon_checkins_today`
 
 The hackathon numbers cover only `open`, `closed` and `in_progress` editions, so a completed one disappears. Check-ins are hackathon badge scans since midnight Eastern, not club door check-ins.
+
+`dsgt_hackathon_judging_projects`, `dsgt_hackathon_votes` and `dsgt_hackathon_judging_active` read the retired judging tables, so they do not show current judging.
 
 **One instance only, lost on scale-down:** `dsgt_rpc_duration_seconds`, `dsgt_go_*`, `dsgt_process_*` and the `*_failures_total` counters. In production read them as "at least this often".
 
@@ -62,7 +64,7 @@ Prometheus evaluates `rules/app.yml` and `rules/hackathon.yml` and shows them at
 
 - `PortalApiErrorRate`: more than 10% of API calls fail for 10 minutes.
 - `PortalApiSlow`, `PortalApiTailSlow`: p95 above 2 s, or p99 above 5 s.
-- `HackathonJudgingIdle`: judging is on, tables are assigned, and no score has arrived for 30 minutes.
+- `HackathonJudgingIdle`: does not work for current judging. It reads the retired `judging_project` and `judge_vote` tables, so it never fires. Watch progress on the judging board instead.
 
 Sending alerts to ClickUp is not built. It would take Alertmanager with a webhook receiver that pipes its payload to `node tooling/scripts/src/clickup-task.ts --stdin`.
 
