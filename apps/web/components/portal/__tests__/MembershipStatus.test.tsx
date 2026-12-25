@@ -18,8 +18,9 @@ const render = (
 const ENDS = new Date("2027-10-19T16:00:00Z");
 
 describe("MembershipStatus", () => {
-  it("shows the end date in full for an active member", () => {
+  it("shows a member and the end date in full", () => {
     const html = render({ isMember: true, hasLapsed: false, expiresAt: ENDS });
+    expect(html).toContain(">Member<");
     expect(html).toContain("Active until October 19, 2027");
   });
 
@@ -41,6 +42,13 @@ describe("MembershipStatus", () => {
       daysRemaining: 200,
     });
     expect(html).not.toContain("days left");
+  });
+
+  it("says when the next year starts only once a renewal is offered", () => {
+    const member = { isMember: true, hasLapsed: false, expiresAt: ENDS };
+    const starts = "The new year starts when this one ends.";
+    expect(render({ ...member, daysRemaining: 30 })).toContain(starts);
+    expect(render({ ...member, daysRemaining: 31 })).not.toContain(starts);
   });
 
   it("counts the days down once 30 or fewer remain", () => {

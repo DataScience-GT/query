@@ -3,9 +3,7 @@ import { prefetch } from "@/lib/rpc/server";
 
 import { BootcampService } from "@query/contract/gen/query/v1/bootcamp_pb";
 import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
-import { InitiativeService } from "@query/contract/gen/query/v1/initiative_pb";
 import { MemberService } from "@query/contract/gen/query/v1/member_pb";
-import { SubteamService } from "@query/contract/gen/query/v1/subteam_pb";
 
 import ClubPage from "./ClubPage";
 
@@ -24,8 +22,6 @@ export default function Page() {
           prefetch(ClubEventService.method.myEvents, {}),
           prefetch(ClubEventService.method.list, {}),
           prefetch(BootcampService.method.myProgress, {}),
-          prefetch(InitiativeService.method.myApplications, {}),
-          prefetch(SubteamService.method.myApplications, {}),
         ]).then(() => undefined)
       }
     >

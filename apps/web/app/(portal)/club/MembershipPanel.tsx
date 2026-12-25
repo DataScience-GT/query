@@ -3,11 +3,12 @@
 import type { MembershipState } from "@/components/portal/MembershipStatus";
 import { useState } from "react";
 import Link from "next/link";
+import { cardTitle } from "@/components/portal/ClubHeader";
 import {
   daysLeftLabel,
   MembershipStatus,
 } from "@/components/portal/MembershipStatus";
-import { Panel } from "@/components/portal/page/Panel";
+import { RaisedCard } from "@/components/portal/page/RaisedCard";
 import { recordingsFrom, termLabel } from "@/lib/public-events";
 import { errorText } from "@/lib/rpc/errors";
 import { useInvalidateMembership } from "@/lib/use-invalidate-membership";
@@ -18,9 +19,9 @@ import { MemberService } from "@query/contract/gen/query/v1/member_pb";
 import { Alert } from "@query/ui/Alert";
 import {
   body,
-  btnPrimary,
-  btnSecondary,
   meta,
+  pillPrimary,
+  pillQuiet,
   textLink,
 } from "@query/ui/classes";
 
@@ -72,11 +73,11 @@ function JoinForm({
                 ? `Add the ${termLabel(fall)} bootcamp recordings`
                 : `Add the ${termLabel(bootcampTerm)} bootcamp`}
             </span>
-            <span className={`block ${meta}`}>
-              {fall
-                ? "One week opens every week. Free and optional."
-                : "Free and optional. You can change it later."}
-            </span>
+            {fall && (
+              <span className={`block ${meta}`}>
+                One week opens every week.
+              </span>
+            )}
           </span>
         </label>
       )}
@@ -84,7 +85,7 @@ function JoinForm({
         type="button"
         onClick={() => join.mutate({ bootcamp: !!bootcampTerm && bootcamp })}
         disabled={join.isPending}
-        className={`mt-3 w-full sm:w-auto ${buttonClass}`}
+        className={`mt-4 w-full ${buttonClass}`}
       >
         {join.isPending ? "Saving…" : action}
       </button>
@@ -120,7 +121,7 @@ function NameReminder() {
   return (
     <p className="mt-3">
       <Link href="/settings?tab=membership" className={`${textLink} min-h-11`}>
-        Add your name so officers can recognise you.
+        Add your name
       </Link>
     </p>
   );
@@ -145,27 +146,26 @@ export function MembershipPanel({
   const neverJoined = !isMember && !hasLapsed;
 
   return (
-    <Panel id="membership" title="Membership">
+    <RaisedCard
+      id="membership"
+      aria-labelledby="membership-title"
+      className="scroll-mt-6 lg:col-start-2 lg:row-span-2 lg:row-start-2"
+    >
       <span ref={scrollIfTargeted} hidden />
+      <h2 id="membership-title" className={`mb-3.5 ${cardTitle}`}>
+        Membership
+      </h2>
       <MembershipStatus state={state} />
       {isMember && <NameReminder />}
-      {neverJoined && (
-        <>
-          <p className={`${body} mt-3 max-w-xl`}>
-            Members join club projects, subteams and the bootcamp. Check-in is
-            open to everyone.
-          </p>
-          <p className={`${meta} mt-4`}>Free for everyone</p>
-        </>
-      )}
+      {neverJoined && <p className={`${meta} mt-2`}>Free for everyone</p>}
       {(!isMember || daysLeftLabel(state)) && (
         <JoinForm
-          action={neverJoined ? "Join the club" : "Renew for free"}
-          // A member's "Show my pass" stays the page's teal button.
-          buttonClass={isMember ? btnSecondary : btnPrimary}
+          action={neverJoined ? "Join" : "Renew for free"}
+          // A member's "Show pass" stays the page's teal button.
+          buttonClass={isMember ? pillQuiet : pillPrimary}
           bootcampTerm={neverJoined ? bootcampTerm : undefined}
         />
       )}
-    </Panel>
+    </RaisedCard>
   );
 }
