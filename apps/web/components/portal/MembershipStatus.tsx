@@ -62,7 +62,7 @@ export function daysLeftLabel({
  * every other page links to /club#membership instead of drawing its own.
  */
 export function MembershipStatus({ state }: { state: MembershipState }) {
-  const { isMember, hasLapsed } = state;
+  const { isMember } = state;
   const { tone, text } = membershipLabel(state);
   const daysLeft = daysLeftLabel(state);
 
