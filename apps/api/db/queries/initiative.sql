@@ -57,6 +57,18 @@ RETURNING id, status;
 UPDATE initiative SET archived_at = $2, status = $3, updated_at = $4 WHERE id = $1
 RETURNING id, archived_at;
 
+-- name: InitiativeLockApplicant :exec
+-- Serialises one person's applications until the transaction ends. Transaction
+-- level, so it is safe behind a pooler.
+SELECT pg_advisory_xact_lock(hashtextextended(sqlc.arg(key)::text, 0));
+
+-- name: InitiativeActiveApplications :one
+-- What counts against a person's limit. Exact because every new application
+-- takes InitiativeLockApplicant before counting.
+SELECT count(*)::int FROM initiative_application a
+JOIN initiative i ON i.id = a.initiative_id
+WHERE a.user_id = $1 AND a.status IN ('pending', 'accepted') AND i.archived_at IS NULL;
+
 -- name: InitiativeApplicationFor :one
 SELECT * FROM initiative_application WHERE initiative_id = $1 AND user_id = $2;
 

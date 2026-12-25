@@ -38,6 +38,9 @@ const (
 	// A queue an admin has to read is a shared resource. Three open at once is
 	// plenty for one person and stops a single member flooding it.
 	maxWaitingProposals = 3
+	// Pending and accepted applications to projects that are not archived, per
+	// person.
+	maxActiveApplications = 2
 )
 
 // List is the open initiatives. It is visible to any signed-in user, not just
@@ -140,6 +143,12 @@ func (s *Service) RequestToJoin(ctx context.Context, req *connect.Request[queryv
 
 	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		q := dbq.New(tx)
+		// One person's applications take turns, or two to different projects would
+		// each count without the other. Taken before the initiative row, so whoever
+		// waits here holds no lock that somebody else needs.
+		if err := q.InitiativeLockApplicant(ctx, "project-application:"+c.ID); err != nil {
+			return err
+		}
 		// Locked before it is read, so every guard sees the row as it is now:
 		// otherwise a leader closing, archiving or lowering the cap mid-flight is
 		// invisible and the application lands anyway.
@@ -171,6 +180,13 @@ func (s *Service) RequestToJoin(ctx context.Context, req *connect.Request[queryv
 		// extra body, so they are told where they stand.
 		if applied && existing.Status != "withdrawn" {
 			return rpc.Refuse(connect.CodeAlreadyExists, alreadyApplied(existing.Status))
+		}
+		active, err := q.InitiativeActiveApplications(ctx, c.ID)
+		if err != nil {
+			return err
+		}
+		if active >= maxActiveApplications {
+			return rpc.BadRequest("You can apply to 2 projects at most. Withdraw from one first.")
 		}
 		if initiative.MaxMembers != nil {
 			taken, err := q.InitiativeAcceptedSeats(ctx, initiative.ID)
