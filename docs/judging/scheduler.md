@@ -133,7 +133,7 @@ The backend image is distroless and has no Python, so the backup runs as a separ
 | Request | `POST /solve?seconds=20` with the problem JSON. `seconds` is held to 5 to 60, the body to 8 MiB |
 | Answer | `200 {"exitCode", "stdout", "stderr"}` (exit 0 solved, 2 none exists, 3 out of time, 1 bad input). `413` body too large, `429` another solve running on the instance, `504` script past its time. `GET /healthz` answers 200 |
 | Sign-in | Cloud Run checks the caller. The backend sends a Google identity token. Only the backend's runtime service account may call |
-| Waiting | The service stops the script after three time limits plus 60 seconds, or when the caller hangs up. The backend waits its own limit plus 30 seconds for a cold start |
+| Waiting | The service stops the script after three time limits plus 60 seconds, or when the caller hangs up. The backend waits the time limit times its attempts, plus 60 seconds, plus 30 for a cold start |
 | One at a time | A solve uses every CPU, so one instance runs one solve. Keep `--concurrency 1`, so Cloud Run sends a second request to another instance |
 | Image | `python:3.12-slim` pinned by digest. To move it, run `docker buildx imagetools inspect python:3.12-slim` and paste the new `Digest`. `ortools` is pinned by version |
 | Local | `PORT=8080 python -I apps/cpsat/server.py`, then `JUDGING_CPSAT_URL=http://127.0.0.1:8080`. A local address gets no token |
