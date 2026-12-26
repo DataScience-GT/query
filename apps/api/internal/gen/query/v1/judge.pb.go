@@ -1152,8 +1152,10 @@ type JudgeServiceListedJudge struct {
 	Assignments         []*JudgeServiceAssignment `protobuf:"bytes,23,rep,name=assignments,proto3" json:"assignments,omitempty"`
 	// When the judge accepted their spot. Left out until they do.
 	SpotAcceptedAt *timestamppb.Timestamp `protobuf:"bytes,24,opt,name=spot_accepted_at,json=spotAcceptedAt,proto3,oneof" json:"spot_accepted_at,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// The date a pending judge's approval takes effect, as YYYY-MM-DD.
+	ApproveOn     *string `protobuf:"bytes,25,opt,name=approve_on,json=approveOn,proto3,oneof" json:"approve_on,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *JudgeServiceListedJudge) Reset() {
@@ -1352,6 +1354,13 @@ func (x *JudgeServiceListedJudge) GetSpotAcceptedAt() *timestamppb.Timestamp {
 		return x.SpotAcceptedAt
 	}
 	return nil
+}
+
+func (x *JudgeServiceListedJudge) GetApproveOn() string {
+	if x != nil && x.ApproveOn != nil {
+		return *x.ApproveOn
+	}
+	return ""
 }
 
 type JudgeServiceUser struct {
@@ -1954,6 +1963,228 @@ func (x *JudgeServiceSetActiveResponse) GetIsActive() bool {
 	return false
 }
 
+type JudgeServiceScheduleApprovalsRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	HackathonId string                 `protobuf:"bytes,1,opt,name=hackathon_id,json=hackathonId,proto3" json:"hackathon_id,omitempty"`
+	// Matched in any case, trimmed, against the account's email. A judge matched
+	// only by the application's email comes back in different_account.
+	Emails []string `protobuf:"bytes,2,rep,name=emails,proto3" json:"emails,omitempty"`
+	// YYYY-MM-DD, today in Atlanta or later. Empty clears it.
+	Date string `protobuf:"bytes,3,opt,name=date,proto3" json:"date,omitempty"`
+	// Judges of this edition named outright. This or emails must be given.
+	JudgeIds      []string `protobuf:"bytes,4,rep,name=judge_ids,json=judgeIds,proto3" json:"judge_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *JudgeServiceScheduleApprovalsRequest) Reset() {
+	*x = JudgeServiceScheduleApprovalsRequest{}
+	mi := &file_query_v1_judge_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *JudgeServiceScheduleApprovalsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*JudgeServiceScheduleApprovalsRequest) ProtoMessage() {}
+
+func (x *JudgeServiceScheduleApprovalsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_query_v1_judge_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use JudgeServiceScheduleApprovalsRequest.ProtoReflect.Descriptor instead.
+func (*JudgeServiceScheduleApprovalsRequest) Descriptor() ([]byte, []int) {
+	return file_query_v1_judge_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *JudgeServiceScheduleApprovalsRequest) GetHackathonId() string {
+	if x != nil {
+		return x.HackathonId
+	}
+	return ""
+}
+
+func (x *JudgeServiceScheduleApprovalsRequest) GetEmails() []string {
+	if x != nil {
+		return x.Emails
+	}
+	return nil
+}
+
+func (x *JudgeServiceScheduleApprovalsRequest) GetDate() string {
+	if x != nil {
+		return x.Date
+	}
+	return ""
+}
+
+func (x *JudgeServiceScheduleApprovalsRequest) GetJudgeIds() []string {
+	if x != nil {
+		return x.JudgeIds
+	}
+	return nil
+}
+
+// A pending judge whose application, but not account, has one of the emails.
+type JudgeServiceDifferentAccount struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	JudgeId          string                 `protobuf:"bytes,1,opt,name=judge_id,json=judgeId,proto3" json:"judge_id,omitempty"`
+	Name             *string                `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	AccountEmail     string                 `protobuf:"bytes,3,opt,name=account_email,json=accountEmail,proto3" json:"account_email,omitempty"`
+	ApplicationEmail string                 `protobuf:"bytes,4,opt,name=application_email,json=applicationEmail,proto3" json:"application_email,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *JudgeServiceDifferentAccount) Reset() {
+	*x = JudgeServiceDifferentAccount{}
+	mi := &file_query_v1_judge_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *JudgeServiceDifferentAccount) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*JudgeServiceDifferentAccount) ProtoMessage() {}
+
+func (x *JudgeServiceDifferentAccount) ProtoReflect() protoreflect.Message {
+	mi := &file_query_v1_judge_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use JudgeServiceDifferentAccount.ProtoReflect.Descriptor instead.
+func (*JudgeServiceDifferentAccount) Descriptor() ([]byte, []int) {
+	return file_query_v1_judge_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *JudgeServiceDifferentAccount) GetJudgeId() string {
+	if x != nil {
+		return x.JudgeId
+	}
+	return ""
+}
+
+func (x *JudgeServiceDifferentAccount) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *JudgeServiceDifferentAccount) GetAccountEmail() string {
+	if x != nil {
+		return x.AccountEmail
+	}
+	return ""
+}
+
+func (x *JudgeServiceDifferentAccount) GetApplicationEmail() string {
+	if x != nil {
+		return x.ApplicationEmail
+	}
+	return ""
+}
+
+type JudgeServiceScheduleApprovalsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The pending judges whose date was set or cleared.
+	Scheduled int32 `protobuf:"varint,1,opt,name=scheduled,proto3" json:"scheduled,omitempty"`
+	// The emails no judge of the edition has, as they were sent.
+	NotFound        []string `protobuf:"bytes,2,rep,name=not_found,json=notFound,proto3" json:"not_found,omitempty"`
+	AlreadyApproved int32    `protobuf:"varint,3,opt,name=already_approved,json=alreadyApproved,proto3" json:"already_approved,omitempty"`
+	// Left as they were.
+	DifferentAccount []*JudgeServiceDifferentAccount `protobuf:"bytes,4,rep,name=different_account,json=differentAccount,proto3" json:"different_account,omitempty"`
+	// Judges who can't be given the date: they declined, are banned or have no
+	// email on the application.
+	Ineligible    int32 `protobuf:"varint,5,opt,name=ineligible,proto3" json:"ineligible,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *JudgeServiceScheduleApprovalsResponse) Reset() {
+	*x = JudgeServiceScheduleApprovalsResponse{}
+	mi := &file_query_v1_judge_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *JudgeServiceScheduleApprovalsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*JudgeServiceScheduleApprovalsResponse) ProtoMessage() {}
+
+func (x *JudgeServiceScheduleApprovalsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_query_v1_judge_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use JudgeServiceScheduleApprovalsResponse.ProtoReflect.Descriptor instead.
+func (*JudgeServiceScheduleApprovalsResponse) Descriptor() ([]byte, []int) {
+	return file_query_v1_judge_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *JudgeServiceScheduleApprovalsResponse) GetScheduled() int32 {
+	if x != nil {
+		return x.Scheduled
+	}
+	return 0
+}
+
+func (x *JudgeServiceScheduleApprovalsResponse) GetNotFound() []string {
+	if x != nil {
+		return x.NotFound
+	}
+	return nil
+}
+
+func (x *JudgeServiceScheduleApprovalsResponse) GetAlreadyApproved() int32 {
+	if x != nil {
+		return x.AlreadyApproved
+	}
+	return 0
+}
+
+func (x *JudgeServiceScheduleApprovalsResponse) GetDifferentAccount() []*JudgeServiceDifferentAccount {
+	if x != nil {
+		return x.DifferentAccount
+	}
+	return nil
+}
+
+func (x *JudgeServiceScheduleApprovalsResponse) GetIneligible() int32 {
+	if x != nil {
+		return x.Ineligible
+	}
+	return 0
+}
+
 type JudgeServiceSetCheckedInRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	HackathonId   string                 `protobuf:"bytes,1,opt,name=hackathon_id,json=hackathonId,proto3" json:"hackathon_id,omitempty"`
@@ -1965,7 +2196,7 @@ type JudgeServiceSetCheckedInRequest struct {
 
 func (x *JudgeServiceSetCheckedInRequest) Reset() {
 	*x = JudgeServiceSetCheckedInRequest{}
-	mi := &file_query_v1_judge_proto_msgTypes[24]
+	mi := &file_query_v1_judge_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1977,7 +2208,7 @@ func (x *JudgeServiceSetCheckedInRequest) String() string {
 func (*JudgeServiceSetCheckedInRequest) ProtoMessage() {}
 
 func (x *JudgeServiceSetCheckedInRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_judge_proto_msgTypes[24]
+	mi := &file_query_v1_judge_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1990,7 +2221,7 @@ func (x *JudgeServiceSetCheckedInRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JudgeServiceSetCheckedInRequest.ProtoReflect.Descriptor instead.
 func (*JudgeServiceSetCheckedInRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_judge_proto_rawDescGZIP(), []int{24}
+	return file_query_v1_judge_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *JudgeServiceSetCheckedInRequest) GetHackathonId() string {
@@ -2026,7 +2257,7 @@ type JudgeServiceSetCheckedInResponse struct {
 
 func (x *JudgeServiceSetCheckedInResponse) Reset() {
 	*x = JudgeServiceSetCheckedInResponse{}
-	mi := &file_query_v1_judge_proto_msgTypes[25]
+	mi := &file_query_v1_judge_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2038,7 +2269,7 @@ func (x *JudgeServiceSetCheckedInResponse) String() string {
 func (*JudgeServiceSetCheckedInResponse) ProtoMessage() {}
 
 func (x *JudgeServiceSetCheckedInResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_judge_proto_msgTypes[25]
+	mi := &file_query_v1_judge_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2051,7 +2282,7 @@ func (x *JudgeServiceSetCheckedInResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JudgeServiceSetCheckedInResponse.ProtoReflect.Descriptor instead.
 func (*JudgeServiceSetCheckedInResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_judge_proto_rawDescGZIP(), []int{25}
+	return file_query_v1_judge_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *JudgeServiceSetCheckedInResponse) GetSuccess() bool {
@@ -2086,7 +2317,7 @@ type JudgeServiceSetCanAttendInPersonRequest struct {
 
 func (x *JudgeServiceSetCanAttendInPersonRequest) Reset() {
 	*x = JudgeServiceSetCanAttendInPersonRequest{}
-	mi := &file_query_v1_judge_proto_msgTypes[26]
+	mi := &file_query_v1_judge_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2098,7 +2329,7 @@ func (x *JudgeServiceSetCanAttendInPersonRequest) String() string {
 func (*JudgeServiceSetCanAttendInPersonRequest) ProtoMessage() {}
 
 func (x *JudgeServiceSetCanAttendInPersonRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_judge_proto_msgTypes[26]
+	mi := &file_query_v1_judge_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2111,7 +2342,7 @@ func (x *JudgeServiceSetCanAttendInPersonRequest) ProtoReflect() protoreflect.Me
 
 // Deprecated: Use JudgeServiceSetCanAttendInPersonRequest.ProtoReflect.Descriptor instead.
 func (*JudgeServiceSetCanAttendInPersonRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_judge_proto_rawDescGZIP(), []int{26}
+	return file_query_v1_judge_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *JudgeServiceSetCanAttendInPersonRequest) GetJudgeId() string {
@@ -2138,7 +2369,7 @@ type JudgeServiceSetCanAttendInPersonResponse struct {
 
 func (x *JudgeServiceSetCanAttendInPersonResponse) Reset() {
 	*x = JudgeServiceSetCanAttendInPersonResponse{}
-	mi := &file_query_v1_judge_proto_msgTypes[27]
+	mi := &file_query_v1_judge_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2150,7 +2381,7 @@ func (x *JudgeServiceSetCanAttendInPersonResponse) String() string {
 func (*JudgeServiceSetCanAttendInPersonResponse) ProtoMessage() {}
 
 func (x *JudgeServiceSetCanAttendInPersonResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_judge_proto_msgTypes[27]
+	mi := &file_query_v1_judge_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2163,7 +2394,7 @@ func (x *JudgeServiceSetCanAttendInPersonResponse) ProtoReflect() protoreflect.M
 
 // Deprecated: Use JudgeServiceSetCanAttendInPersonResponse.ProtoReflect.Descriptor instead.
 func (*JudgeServiceSetCanAttendInPersonResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_judge_proto_rawDescGZIP(), []int{27}
+	return file_query_v1_judge_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *JudgeServiceSetCanAttendInPersonResponse) GetSuccess() bool {
@@ -2189,7 +2420,7 @@ type JudgeServiceRemoveRequest struct {
 
 func (x *JudgeServiceRemoveRequest) Reset() {
 	*x = JudgeServiceRemoveRequest{}
-	mi := &file_query_v1_judge_proto_msgTypes[28]
+	mi := &file_query_v1_judge_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2201,7 +2432,7 @@ func (x *JudgeServiceRemoveRequest) String() string {
 func (*JudgeServiceRemoveRequest) ProtoMessage() {}
 
 func (x *JudgeServiceRemoveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_judge_proto_msgTypes[28]
+	mi := &file_query_v1_judge_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2214,7 +2445,7 @@ func (x *JudgeServiceRemoveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JudgeServiceRemoveRequest.ProtoReflect.Descriptor instead.
 func (*JudgeServiceRemoveRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_judge_proto_rawDescGZIP(), []int{28}
+	return file_query_v1_judge_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *JudgeServiceRemoveRequest) GetJudgeId() string {
@@ -2233,7 +2464,7 @@ type JudgeServiceRemoveResponse struct {
 
 func (x *JudgeServiceRemoveResponse) Reset() {
 	*x = JudgeServiceRemoveResponse{}
-	mi := &file_query_v1_judge_proto_msgTypes[29]
+	mi := &file_query_v1_judge_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2245,7 +2476,7 @@ func (x *JudgeServiceRemoveResponse) String() string {
 func (*JudgeServiceRemoveResponse) ProtoMessage() {}
 
 func (x *JudgeServiceRemoveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_judge_proto_msgTypes[29]
+	mi := &file_query_v1_judge_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2258,7 +2489,7 @@ func (x *JudgeServiceRemoveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JudgeServiceRemoveResponse.ProtoReflect.Descriptor instead.
 func (*JudgeServiceRemoveResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_judge_proto_rawDescGZIP(), []int{29}
+	return file_query_v1_judge_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *JudgeServiceRemoveResponse) GetSuccess() bool {
@@ -2276,7 +2507,7 @@ type JudgeServiceInterestListRequest struct {
 
 func (x *JudgeServiceInterestListRequest) Reset() {
 	*x = JudgeServiceInterestListRequest{}
-	mi := &file_query_v1_judge_proto_msgTypes[30]
+	mi := &file_query_v1_judge_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2288,7 +2519,7 @@ func (x *JudgeServiceInterestListRequest) String() string {
 func (*JudgeServiceInterestListRequest) ProtoMessage() {}
 
 func (x *JudgeServiceInterestListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_judge_proto_msgTypes[30]
+	mi := &file_query_v1_judge_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2301,7 +2532,7 @@ func (x *JudgeServiceInterestListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JudgeServiceInterestListRequest.ProtoReflect.Descriptor instead.
 func (*JudgeServiceInterestListRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_judge_proto_rawDescGZIP(), []int{30}
+	return file_query_v1_judge_proto_rawDescGZIP(), []int{33}
 }
 
 type JudgeServiceInterestListResponse struct {
@@ -2314,7 +2545,7 @@ type JudgeServiceInterestListResponse struct {
 
 func (x *JudgeServiceInterestListResponse) Reset() {
 	*x = JudgeServiceInterestListResponse{}
-	mi := &file_query_v1_judge_proto_msgTypes[31]
+	mi := &file_query_v1_judge_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2326,7 +2557,7 @@ func (x *JudgeServiceInterestListResponse) String() string {
 func (*JudgeServiceInterestListResponse) ProtoMessage() {}
 
 func (x *JudgeServiceInterestListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_judge_proto_msgTypes[31]
+	mi := &file_query_v1_judge_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2339,7 +2570,7 @@ func (x *JudgeServiceInterestListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JudgeServiceInterestListResponse.ProtoReflect.Descriptor instead.
 func (*JudgeServiceInterestListResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_judge_proto_rawDescGZIP(), []int{31}
+	return file_query_v1_judge_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *JudgeServiceInterestListResponse) GetTotal() int32 {
@@ -2375,7 +2606,7 @@ type JudgeServiceInterest struct {
 
 func (x *JudgeServiceInterest) Reset() {
 	*x = JudgeServiceInterest{}
-	mi := &file_query_v1_judge_proto_msgTypes[32]
+	mi := &file_query_v1_judge_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2387,7 +2618,7 @@ func (x *JudgeServiceInterest) String() string {
 func (*JudgeServiceInterest) ProtoMessage() {}
 
 func (x *JudgeServiceInterest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_judge_proto_msgTypes[32]
+	mi := &file_query_v1_judge_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2400,7 +2631,7 @@ func (x *JudgeServiceInterest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JudgeServiceInterest.ProtoReflect.Descriptor instead.
 func (*JudgeServiceInterest) Descriptor() ([]byte, []int) {
-	return file_query_v1_judge_proto_rawDescGZIP(), []int{32}
+	return file_query_v1_judge_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *JudgeServiceInterest) GetId() string {
@@ -2624,7 +2855,8 @@ const file_query_v1_judge_proto_rawDesc = "" +
 	"\fhackathon_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x00R\vhackathonId\x88\x01\x01B\x0f\n" +
 	"\r_hackathon_id\"S\n" +
 	"\x18JudgeServiceListResponse\x127\n" +
-	"\x05items\x18\x01 \x03(\v2!.query.v1.JudgeServiceListedJudgeR\x05items\"\xf2\t\n" +
+	"\x05items\x18\x01 \x03(\v2!.query.v1.JudgeServiceListedJudgeR\x05items\"\xa5\n" +
+	"\n" +
 	"\x17JudgeServiceListedJudge\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12!\n" +
@@ -2655,7 +2887,9 @@ const file_query_v1_judge_proto_rawDesc = "" +
 	"updated_at\x18\x15 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12.\n" +
 	"\x04user\x18\x16 \x01(\v2\x1a.query.v1.JudgeServiceUserR\x04user\x12B\n" +
 	"\vassignments\x18\x17 \x03(\v2 .query.v1.JudgeServiceAssignmentR\vassignments\x12I\n" +
-	"\x10spot_accepted_at\x18\x18 \x01(\v2\x1a.google.protobuf.TimestampH\x0eR\x0espotAcceptedAt\x88\x01\x01B\a\n" +
+	"\x10spot_accepted_at\x18\x18 \x01(\v2\x1a.google.protobuf.TimestampH\x0eR\x0espotAcceptedAt\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"approve_on\x18\x19 \x01(\tH\x0fR\tapproveOn\x88\x01\x01B\a\n" +
 	"\x05_nameB\b\n" +
 	"\x06_emailB\b\n" +
 	"\x06_phoneB\n" +
@@ -2673,7 +2907,8 @@ const file_query_v1_judge_proto_rawDesc = "" +
 	"_why_judgeB\x10\n" +
 	"\x0e_checked_in_atB\x13\n" +
 	"\x11_checked_in_by_idB\x13\n" +
-	"\x11_spot_accepted_at\"\x7f\n" +
+	"\x11_spot_accepted_atB\r\n" +
+	"\v_approve_on\"\x7f\n" +
 	"\x10JudgeServiceUser\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x12\x14\n" +
@@ -2755,7 +2990,28 @@ const file_query_v1_judge_proto_rawDesc = "" +
 	"\tis_active\x18\x02 \x01(\bR\bisActive\"V\n" +
 	"\x1dJudgeServiceSetActiveResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12\x1b\n" +
-	"\tis_active\x18\x02 \x01(\bR\bisActive\"\x92\x01\n" +
+	"\tis_active\x18\x02 \x01(\bR\bisActive\"\xc0\x01\n" +
+	"$JudgeServiceScheduleApprovalsRequest\x12+\n" +
+	"\fhackathon_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\vhackathonId\x12(\n" +
+	"\x06emails\x18\x02 \x03(\tB\x10\xbaH\r\x92\x01\n" +
+	"\x10\xf4\x03\"\x05r\x03\x18\xc0\x02R\x06emails\x12\x12\n" +
+	"\x04date\x18\x03 \x01(\tR\x04date\x12-\n" +
+	"\tjudge_ids\x18\x04 \x03(\tB\x10\xbaH\r\x92\x01\n" +
+	"\x10\xf4\x03\"\x05r\x03\xb0\x01\x01R\bjudgeIds\"\xad\x01\n" +
+	"\x1cJudgeServiceDifferentAccount\x12\x19\n" +
+	"\bjudge_id\x18\x01 \x01(\tR\ajudgeId\x12\x17\n" +
+	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x12#\n" +
+	"\raccount_email\x18\x03 \x01(\tR\faccountEmail\x12+\n" +
+	"\x11application_email\x18\x04 \x01(\tR\x10applicationEmailB\a\n" +
+	"\x05_name\"\x82\x02\n" +
+	"%JudgeServiceScheduleApprovalsResponse\x12\x1c\n" +
+	"\tscheduled\x18\x01 \x01(\x05R\tscheduled\x12\x1b\n" +
+	"\tnot_found\x18\x02 \x03(\tR\bnotFound\x12)\n" +
+	"\x10already_approved\x18\x03 \x01(\x05R\x0falreadyApproved\x12S\n" +
+	"\x11different_account\x18\x04 \x03(\v2&.query.v1.JudgeServiceDifferentAccountR\x10differentAccount\x12\x1e\n" +
+	"\n" +
+	"ineligible\x18\x05 \x01(\x05R\n" +
+	"ineligible\"\x92\x01\n" +
 	"\x1fJudgeServiceSetCheckedInRequest\x12+\n" +
 	"\fhackathon_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\vhackathonId\x12#\n" +
 	"\bjudge_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\ajudgeId\x12\x1d\n" +
@@ -2802,7 +3058,7 @@ const file_query_v1_judge_proto_rawDesc = "" +
 	"_expertiseB\x0f\n" +
 	"\r_linkedin_urlB\n" +
 	"\n" +
-	"\b_message2\xdf\v\n" +
+	"\b_message2\xe7\f\n" +
 	"\fJudgeService\x12_\n" +
 	"\aIsJudge\x12$.query.v1.JudgeServiceIsJudgeRequest\x1a%.query.v1.JudgeServiceIsJudgeResponse\"\a\x88\xb5\x18\x02\x90\x02\x01\x12t\n" +
 	"\x0eMyApplications\x12+.query.v1.JudgeServiceMyApplicationsRequest\x1a,.query.v1.JudgeServiceMyApplicationsResponse\"\a\x88\xb5\x18\x02\x90\x02\x01\x12j\n" +
@@ -2812,7 +3068,8 @@ const file_query_v1_judge_proto_rawDesc = "" +
 	"\x0fSetMyAttendance\x12,.query.v1.JudgeServiceSetMyAttendanceRequest\x1a-.query.v1.JudgeServiceSetMyAttendanceResponse\"\x0f\x88\xb5\x18\x02\x92\xb5\x18\ajudge:*\x12V\n" +
 	"\x04List\x12!.query.v1.JudgeServiceListRequest\x1a\".query.v1.JudgeServiceListResponse\"\a\x88\xb5\x18\x05\x90\x02\x01\x12d\n" +
 	"\x06Create\x12#.query.v1.JudgeServiceCreateRequest\x1a$.query.v1.JudgeServiceCreateResponse\"\x0f\x88\xb5\x18\x05\x92\xb5\x18\ajudge:*\x12m\n" +
-	"\tSetActive\x12&.query.v1.JudgeServiceSetActiveRequest\x1a'.query.v1.JudgeServiceSetActiveResponse\"\x0f\x88\xb5\x18\x05\x92\xb5\x18\ajudge:*\x12v\n" +
+	"\tSetActive\x12&.query.v1.JudgeServiceSetActiveRequest\x1a'.query.v1.JudgeServiceSetActiveResponse\"\x0f\x88\xb5\x18\x05\x92\xb5\x18\ajudge:*\x12\x85\x01\n" +
+	"\x11ScheduleApprovals\x12..query.v1.JudgeServiceScheduleApprovalsRequest\x1a/.query.v1.JudgeServiceScheduleApprovalsResponse\"\x0f\x88\xb5\x18\x05\x92\xb5\x18\ajudge:*\x12v\n" +
 	"\fSetCheckedIn\x12).query.v1.JudgeServiceSetCheckedInRequest\x1a*.query.v1.JudgeServiceSetCheckedInResponse\"\x0f\x88\xb5\x18\x05\x92\xb5\x18\ajudge:*\x12\x8e\x01\n" +
 	"\x14SetCanAttendInPerson\x121.query.v1.JudgeServiceSetCanAttendInPersonRequest\x1a2.query.v1.JudgeServiceSetCanAttendInPersonResponse\"\x0f\x88\xb5\x18\x05\x92\xb5\x18\ajudge:*\x12d\n" +
 	"\x06Remove\x12#.query.v1.JudgeServiceRemoveRequest\x1a$.query.v1.JudgeServiceRemoveResponse\"\x0f\x88\xb5\x18\x06\x92\xb5\x18\ajudge:*\x12n\n" +
@@ -2832,7 +3089,7 @@ func file_query_v1_judge_proto_rawDescGZIP() []byte {
 	return file_query_v1_judge_proto_rawDescData
 }
 
-var file_query_v1_judge_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
+var file_query_v1_judge_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
 var file_query_v1_judge_proto_goTypes = []any{
 	(*JudgeServiceIsJudgeRequest)(nil),               // 0: query.v1.JudgeServiceIsJudgeRequest
 	(*JudgeServiceIsJudgeResponse)(nil),              // 1: query.v1.JudgeServiceIsJudgeResponse
@@ -2858,68 +3115,74 @@ var file_query_v1_judge_proto_goTypes = []any{
 	(*JudgeServiceCreateResponse)(nil),               // 21: query.v1.JudgeServiceCreateResponse
 	(*JudgeServiceSetActiveRequest)(nil),             // 22: query.v1.JudgeServiceSetActiveRequest
 	(*JudgeServiceSetActiveResponse)(nil),            // 23: query.v1.JudgeServiceSetActiveResponse
-	(*JudgeServiceSetCheckedInRequest)(nil),          // 24: query.v1.JudgeServiceSetCheckedInRequest
-	(*JudgeServiceSetCheckedInResponse)(nil),         // 25: query.v1.JudgeServiceSetCheckedInResponse
-	(*JudgeServiceSetCanAttendInPersonRequest)(nil),  // 26: query.v1.JudgeServiceSetCanAttendInPersonRequest
-	(*JudgeServiceSetCanAttendInPersonResponse)(nil), // 27: query.v1.JudgeServiceSetCanAttendInPersonResponse
-	(*JudgeServiceRemoveRequest)(nil),                // 28: query.v1.JudgeServiceRemoveRequest
-	(*JudgeServiceRemoveResponse)(nil),               // 29: query.v1.JudgeServiceRemoveResponse
-	(*JudgeServiceInterestListRequest)(nil),          // 30: query.v1.JudgeServiceInterestListRequest
-	(*JudgeServiceInterestListResponse)(nil),         // 31: query.v1.JudgeServiceInterestListResponse
-	(*JudgeServiceInterest)(nil),                     // 32: query.v1.JudgeServiceInterest
-	(*timestamppb.Timestamp)(nil),                    // 33: google.protobuf.Timestamp
+	(*JudgeServiceScheduleApprovalsRequest)(nil),     // 24: query.v1.JudgeServiceScheduleApprovalsRequest
+	(*JudgeServiceDifferentAccount)(nil),             // 25: query.v1.JudgeServiceDifferentAccount
+	(*JudgeServiceScheduleApprovalsResponse)(nil),    // 26: query.v1.JudgeServiceScheduleApprovalsResponse
+	(*JudgeServiceSetCheckedInRequest)(nil),          // 27: query.v1.JudgeServiceSetCheckedInRequest
+	(*JudgeServiceSetCheckedInResponse)(nil),         // 28: query.v1.JudgeServiceSetCheckedInResponse
+	(*JudgeServiceSetCanAttendInPersonRequest)(nil),  // 29: query.v1.JudgeServiceSetCanAttendInPersonRequest
+	(*JudgeServiceSetCanAttendInPersonResponse)(nil), // 30: query.v1.JudgeServiceSetCanAttendInPersonResponse
+	(*JudgeServiceRemoveRequest)(nil),                // 31: query.v1.JudgeServiceRemoveRequest
+	(*JudgeServiceRemoveResponse)(nil),               // 32: query.v1.JudgeServiceRemoveResponse
+	(*JudgeServiceInterestListRequest)(nil),          // 33: query.v1.JudgeServiceInterestListRequest
+	(*JudgeServiceInterestListResponse)(nil),         // 34: query.v1.JudgeServiceInterestListResponse
+	(*JudgeServiceInterest)(nil),                     // 35: query.v1.JudgeServiceInterest
+	(*timestamppb.Timestamp)(nil),                    // 36: google.protobuf.Timestamp
 }
 var file_query_v1_judge_proto_depIdxs = []int32{
 	4,  // 0: query.v1.JudgeServiceMyApplicationsResponse.items:type_name -> query.v1.JudgeServiceApplicationStatus
-	33, // 1: query.v1.JudgeServiceApplicationStatus.applied_at:type_name -> google.protobuf.Timestamp
-	33, // 2: query.v1.JudgeServiceApplicationStatus.spot_accepted_at:type_name -> google.protobuf.Timestamp
+	36, // 1: query.v1.JudgeServiceApplicationStatus.applied_at:type_name -> google.protobuf.Timestamp
+	36, // 2: query.v1.JudgeServiceApplicationStatus.spot_accepted_at:type_name -> google.protobuf.Timestamp
 	9,  // 3: query.v1.JudgeServiceMyApplicationResponse.value:type_name -> query.v1.JudgeServiceApplication
 	16, // 4: query.v1.JudgeServiceListResponse.items:type_name -> query.v1.JudgeServiceListedJudge
-	33, // 5: query.v1.JudgeServiceListedJudge.checked_in_at:type_name -> google.protobuf.Timestamp
-	33, // 6: query.v1.JudgeServiceListedJudge.created_at:type_name -> google.protobuf.Timestamp
-	33, // 7: query.v1.JudgeServiceListedJudge.updated_at:type_name -> google.protobuf.Timestamp
+	36, // 5: query.v1.JudgeServiceListedJudge.checked_in_at:type_name -> google.protobuf.Timestamp
+	36, // 6: query.v1.JudgeServiceListedJudge.created_at:type_name -> google.protobuf.Timestamp
+	36, // 7: query.v1.JudgeServiceListedJudge.updated_at:type_name -> google.protobuf.Timestamp
 	17, // 8: query.v1.JudgeServiceListedJudge.user:type_name -> query.v1.JudgeServiceUser
 	18, // 9: query.v1.JudgeServiceListedJudge.assignments:type_name -> query.v1.JudgeServiceAssignment
-	33, // 10: query.v1.JudgeServiceListedJudge.spot_accepted_at:type_name -> google.protobuf.Timestamp
-	33, // 11: query.v1.JudgeServiceAssignment.assigned_at:type_name -> google.protobuf.Timestamp
+	36, // 10: query.v1.JudgeServiceListedJudge.spot_accepted_at:type_name -> google.protobuf.Timestamp
+	36, // 11: query.v1.JudgeServiceAssignment.assigned_at:type_name -> google.protobuf.Timestamp
 	19, // 12: query.v1.JudgeServiceAssignment.hackathon:type_name -> query.v1.JudgeServiceHackathon
-	33, // 13: query.v1.JudgeServiceCreateResponse.checked_in_at:type_name -> google.protobuf.Timestamp
-	33, // 14: query.v1.JudgeServiceCreateResponse.created_at:type_name -> google.protobuf.Timestamp
-	33, // 15: query.v1.JudgeServiceCreateResponse.updated_at:type_name -> google.protobuf.Timestamp
-	32, // 16: query.v1.JudgeServiceInterestListResponse.rows:type_name -> query.v1.JudgeServiceInterest
-	33, // 17: query.v1.JudgeServiceInterest.created_at:type_name -> google.protobuf.Timestamp
-	33, // 18: query.v1.JudgeServiceInterest.updated_at:type_name -> google.protobuf.Timestamp
-	0,  // 19: query.v1.JudgeService.IsJudge:input_type -> query.v1.JudgeServiceIsJudgeRequest
-	2,  // 20: query.v1.JudgeService.MyApplications:input_type -> query.v1.JudgeServiceMyApplicationsRequest
-	5,  // 21: query.v1.JudgeService.Register:input_type -> query.v1.JudgeServiceRegisterRequest
-	7,  // 22: query.v1.JudgeService.MyApplication:input_type -> query.v1.JudgeServiceMyApplicationRequest
-	10, // 23: query.v1.JudgeService.UpdateMyApplication:input_type -> query.v1.JudgeServiceUpdateMyApplicationRequest
-	12, // 24: query.v1.JudgeService.SetMyAttendance:input_type -> query.v1.JudgeServiceSetMyAttendanceRequest
-	14, // 25: query.v1.JudgeService.List:input_type -> query.v1.JudgeServiceListRequest
-	20, // 26: query.v1.JudgeService.Create:input_type -> query.v1.JudgeServiceCreateRequest
-	22, // 27: query.v1.JudgeService.SetActive:input_type -> query.v1.JudgeServiceSetActiveRequest
-	24, // 28: query.v1.JudgeService.SetCheckedIn:input_type -> query.v1.JudgeServiceSetCheckedInRequest
-	26, // 29: query.v1.JudgeService.SetCanAttendInPerson:input_type -> query.v1.JudgeServiceSetCanAttendInPersonRequest
-	28, // 30: query.v1.JudgeService.Remove:input_type -> query.v1.JudgeServiceRemoveRequest
-	30, // 31: query.v1.JudgeService.InterestList:input_type -> query.v1.JudgeServiceInterestListRequest
-	1,  // 32: query.v1.JudgeService.IsJudge:output_type -> query.v1.JudgeServiceIsJudgeResponse
-	3,  // 33: query.v1.JudgeService.MyApplications:output_type -> query.v1.JudgeServiceMyApplicationsResponse
-	6,  // 34: query.v1.JudgeService.Register:output_type -> query.v1.JudgeServiceRegisterResponse
-	8,  // 35: query.v1.JudgeService.MyApplication:output_type -> query.v1.JudgeServiceMyApplicationResponse
-	11, // 36: query.v1.JudgeService.UpdateMyApplication:output_type -> query.v1.JudgeServiceUpdateMyApplicationResponse
-	13, // 37: query.v1.JudgeService.SetMyAttendance:output_type -> query.v1.JudgeServiceSetMyAttendanceResponse
-	15, // 38: query.v1.JudgeService.List:output_type -> query.v1.JudgeServiceListResponse
-	21, // 39: query.v1.JudgeService.Create:output_type -> query.v1.JudgeServiceCreateResponse
-	23, // 40: query.v1.JudgeService.SetActive:output_type -> query.v1.JudgeServiceSetActiveResponse
-	25, // 41: query.v1.JudgeService.SetCheckedIn:output_type -> query.v1.JudgeServiceSetCheckedInResponse
-	27, // 42: query.v1.JudgeService.SetCanAttendInPerson:output_type -> query.v1.JudgeServiceSetCanAttendInPersonResponse
-	29, // 43: query.v1.JudgeService.Remove:output_type -> query.v1.JudgeServiceRemoveResponse
-	31, // 44: query.v1.JudgeService.InterestList:output_type -> query.v1.JudgeServiceInterestListResponse
-	32, // [32:45] is the sub-list for method output_type
-	19, // [19:32] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	36, // 13: query.v1.JudgeServiceCreateResponse.checked_in_at:type_name -> google.protobuf.Timestamp
+	36, // 14: query.v1.JudgeServiceCreateResponse.created_at:type_name -> google.protobuf.Timestamp
+	36, // 15: query.v1.JudgeServiceCreateResponse.updated_at:type_name -> google.protobuf.Timestamp
+	25, // 16: query.v1.JudgeServiceScheduleApprovalsResponse.different_account:type_name -> query.v1.JudgeServiceDifferentAccount
+	35, // 17: query.v1.JudgeServiceInterestListResponse.rows:type_name -> query.v1.JudgeServiceInterest
+	36, // 18: query.v1.JudgeServiceInterest.created_at:type_name -> google.protobuf.Timestamp
+	36, // 19: query.v1.JudgeServiceInterest.updated_at:type_name -> google.protobuf.Timestamp
+	0,  // 20: query.v1.JudgeService.IsJudge:input_type -> query.v1.JudgeServiceIsJudgeRequest
+	2,  // 21: query.v1.JudgeService.MyApplications:input_type -> query.v1.JudgeServiceMyApplicationsRequest
+	5,  // 22: query.v1.JudgeService.Register:input_type -> query.v1.JudgeServiceRegisterRequest
+	7,  // 23: query.v1.JudgeService.MyApplication:input_type -> query.v1.JudgeServiceMyApplicationRequest
+	10, // 24: query.v1.JudgeService.UpdateMyApplication:input_type -> query.v1.JudgeServiceUpdateMyApplicationRequest
+	12, // 25: query.v1.JudgeService.SetMyAttendance:input_type -> query.v1.JudgeServiceSetMyAttendanceRequest
+	14, // 26: query.v1.JudgeService.List:input_type -> query.v1.JudgeServiceListRequest
+	20, // 27: query.v1.JudgeService.Create:input_type -> query.v1.JudgeServiceCreateRequest
+	22, // 28: query.v1.JudgeService.SetActive:input_type -> query.v1.JudgeServiceSetActiveRequest
+	24, // 29: query.v1.JudgeService.ScheduleApprovals:input_type -> query.v1.JudgeServiceScheduleApprovalsRequest
+	27, // 30: query.v1.JudgeService.SetCheckedIn:input_type -> query.v1.JudgeServiceSetCheckedInRequest
+	29, // 31: query.v1.JudgeService.SetCanAttendInPerson:input_type -> query.v1.JudgeServiceSetCanAttendInPersonRequest
+	31, // 32: query.v1.JudgeService.Remove:input_type -> query.v1.JudgeServiceRemoveRequest
+	33, // 33: query.v1.JudgeService.InterestList:input_type -> query.v1.JudgeServiceInterestListRequest
+	1,  // 34: query.v1.JudgeService.IsJudge:output_type -> query.v1.JudgeServiceIsJudgeResponse
+	3,  // 35: query.v1.JudgeService.MyApplications:output_type -> query.v1.JudgeServiceMyApplicationsResponse
+	6,  // 36: query.v1.JudgeService.Register:output_type -> query.v1.JudgeServiceRegisterResponse
+	8,  // 37: query.v1.JudgeService.MyApplication:output_type -> query.v1.JudgeServiceMyApplicationResponse
+	11, // 38: query.v1.JudgeService.UpdateMyApplication:output_type -> query.v1.JudgeServiceUpdateMyApplicationResponse
+	13, // 39: query.v1.JudgeService.SetMyAttendance:output_type -> query.v1.JudgeServiceSetMyAttendanceResponse
+	15, // 40: query.v1.JudgeService.List:output_type -> query.v1.JudgeServiceListResponse
+	21, // 41: query.v1.JudgeService.Create:output_type -> query.v1.JudgeServiceCreateResponse
+	23, // 42: query.v1.JudgeService.SetActive:output_type -> query.v1.JudgeServiceSetActiveResponse
+	26, // 43: query.v1.JudgeService.ScheduleApprovals:output_type -> query.v1.JudgeServiceScheduleApprovalsResponse
+	28, // 44: query.v1.JudgeService.SetCheckedIn:output_type -> query.v1.JudgeServiceSetCheckedInResponse
+	30, // 45: query.v1.JudgeService.SetCanAttendInPerson:output_type -> query.v1.JudgeServiceSetCanAttendInPersonResponse
+	32, // 46: query.v1.JudgeService.Remove:output_type -> query.v1.JudgeServiceRemoveResponse
+	34, // 47: query.v1.JudgeService.InterestList:output_type -> query.v1.JudgeServiceInterestListResponse
+	34, // [34:48] is the sub-list for method output_type
+	20, // [20:34] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_query_v1_judge_proto_init() }
@@ -2941,16 +3204,17 @@ func file_query_v1_judge_proto_init() {
 	file_query_v1_judge_proto_msgTypes[18].OneofWrappers = []any{}
 	file_query_v1_judge_proto_msgTypes[20].OneofWrappers = []any{}
 	file_query_v1_judge_proto_msgTypes[21].OneofWrappers = []any{}
-	file_query_v1_judge_proto_msgTypes[26].OneofWrappers = []any{}
-	file_query_v1_judge_proto_msgTypes[27].OneofWrappers = []any{}
-	file_query_v1_judge_proto_msgTypes[32].OneofWrappers = []any{}
+	file_query_v1_judge_proto_msgTypes[25].OneofWrappers = []any{}
+	file_query_v1_judge_proto_msgTypes[29].OneofWrappers = []any{}
+	file_query_v1_judge_proto_msgTypes[30].OneofWrappers = []any{}
+	file_query_v1_judge_proto_msgTypes[35].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_query_v1_judge_proto_rawDesc), len(file_query_v1_judge_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   33,
+			NumMessages:   36,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

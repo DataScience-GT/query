@@ -14,15 +14,18 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/DataScience-GT/query/apps/api/internal/auth"
+	"github.com/DataScience-GT/query/apps/api/internal/cache"
 	"github.com/DataScience-GT/query/apps/api/internal/cleanup"
 	domain "github.com/DataScience-GT/query/apps/api/internal/discord"
 	"github.com/DataScience-GT/query/apps/api/internal/jstime"
+	"github.com/DataScience-GT/query/apps/api/internal/judging"
 	"github.com/DataScience-GT/query/apps/api/internal/ratelimit"
 	"github.com/DataScience-GT/query/apps/api/internal/reminders"
+	"github.com/DataScience-GT/query/apps/api/internal/rpc/judge"
 	"github.com/DataScience-GT/query/apps/api/internal/upstash"
 )
 
-// cronJobs are the three jobs of the daily run. A nil *cronJobs is no database.
+// cronJobs are the four jobs of the daily run. A nil *cronJobs is no database.
 type cronJobs struct {
 	reminders func(context.Context) (reminders.Run, error)
 	// sweep takes the Discord volunteer role back from volunteers whose term has
@@ -35,6 +38,10 @@ type cronJobs struct {
 	// rule. It never fails, and gives up after 20 seconds, so it delays the other
 	// two by no more than that.
 	cleanup func(context.Context) map[string]int64
+	// approve applies the judge approvals dated today or earlier and mails each
+	// judge, one at a time. It stops starting new approvals after the time limit,
+	// and the rest go next run.
+	approve func(context.Context) (approved, failed int, err error)
 }
 
 // reminderDay reports whether a run at now mails reminders. They go out once a
@@ -43,13 +50,16 @@ func reminderDay(now time.Time) bool {
 	return now.In(jstime.Eastern).Weekday() == time.Monday
 }
 
-// newCronJobs is the jobs on pool, which may be nil. clock is the time the
-// reminders go by, their day included.
-func newCronJobs(pool *pgxpool.Pool, getenv func(string) string, clock func() time.Time) *cronJobs {
+// newCronJobs is the jobs on pool, which may be nil. c is the cache the RPC
+// services read through. clock is the time the reminders and the scheduled
+// approvals go by, their day included.
+func newCronJobs(pool *pgxpool.Pool, c *cache.Cache, getenv func(string) string, clock func() time.Time) *cronJobs {
 	if pool == nil {
 		return nil
 	}
 	d, sender := domain.FromEnv(pool, getenv), senderFor(pool, getenv)
+	// No desk: the daily run checks nobody in.
+	judges := judge.New(pool, nil, d, sender, judging.PortalOrigin(cmp.Or(getenv("NEXTAUTH_URL"), getenv("AUTH_URL"))))
 	return &cronJobs{
 		reminders: func(ctx context.Context) (reminders.Run, error) {
 			now := clock()
@@ -60,6 +70,7 @@ func newCronJobs(pool *pgxpool.Pool, getenv func(string) string, clock func() ti
 		},
 		sweep:   func(ctx context.Context) (int, int) { return d.SweepExpired(ctx, domain.SweepOptions{}) },
 		cleanup: func(ctx context.Context) map[string]int64 { return cleanup.Run(ctx, pool, time.Now()) },
+		approve: func(ctx context.Context) (int, int, error) { return judges.ApproveScheduled(ctx, c, clock()) },
 	}
 }
 
@@ -68,8 +79,9 @@ func newCronJobs(pool *pgxpool.Pool, getenv func(string) string, clock func() ti
 // Cloud Scheduler posts here with the shared secret.
 //
 // POST /cron/application-reminders is called daily. Every run sweeps Discord
-// roles and cleans up old data; only a Monday's mails the nudge to finish an
-// application. Never cached: every call has to do the work.
+// roles, cleans up old data and applies judge approvals whose date has come; only
+// a Monday's mails the nudge to finish an application. Never cached: every call
+// has to do the work.
 //
 // Without CRON_SECRET the route answers 404, as if it did not exist, so a deploy
 // that forgot the secret is not an open endpoint. A wrong or missing token is a
@@ -108,7 +120,9 @@ func mountCron(engine *gin.Engine, getenv func(string) string, jobs *cronJobs) {
 		// before anything is sent (so a crash loses a reminder, never doubles one),
 		// and a draft already stamped is not claimed again. The sweep is safe to
 		// overlap too: each person's Discord work takes a per-person lock. So is the
-		// cleanup, which only takes rows past their age.
+		// cleanup, which only takes rows past their age, and so are the approvals:
+		// each judge is claimed by one UPDATE. They go last, so that nothing they do
+		// holds up the others.
 		ctx := c.Request.Context()
 		removed := jobs.cleanup(ctx)
 		run, err := jobs.reminders(ctx)
@@ -117,7 +131,11 @@ func mountCron(engine *gin.Engine, getenv func(string) string, jobs *cronJobs) {
 			slog.ErrorContext(ctx, "application reminders run failed", "err", err)
 		}
 		checked, synced := jobs.sweep(ctx)
-		if err != nil {
+		approved, unapproved, approveErr := jobs.approve(ctx)
+		if approveErr != nil {
+			slog.ErrorContext(ctx, "scheduled judge approvals failed", "err", approveErr)
+		}
+		if err != nil || approveErr != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Run failed"})
 			return
 		}
@@ -125,6 +143,7 @@ func mountCron(engine *gin.Engine, getenv func(string) string, jobs *cronJobs) {
 			"claimed": run.Claimed, "sent": run.Sent, "failed": run.Failed,
 			"discord": gin.H{"checked": checked, "synced": synced},
 			"cleanup": removed,
+			"judges":  gin.H{"approved": approved, "failed": unapproved},
 		})
 	})
 }

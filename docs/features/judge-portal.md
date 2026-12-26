@@ -61,6 +61,7 @@ See [Judging day](../judging/judging-day.md#entering-the-desk).
 | `List` | admin, not bug tester | Judges with user and assignment |
 | `Create` | admin | Add a judge by email or user id |
 | `SetActive` | admin | Approve or revoke |
+| `ScheduleApprovals` | admin | Set or clear the date an approval takes effect |
 | `SetCanAttendInPerson` | admin | Record an answer that came by email |
 | `SetCheckedIn` | admin | Check in or undo. Audited as `judge.checkIn` and `judge.undoCheckIn` |
 | `Remove` | super admin | Delete a judge |

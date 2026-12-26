@@ -85,6 +85,14 @@ service JudgeService {
     option (query.v1.evicts) = "judge:*";
   }
 
+  // ScheduleApprovals sets the date, in Atlanta, from which pending judges of one
+  // edition are approved, as by SetActive: those named by id, and those whose
+  // account has one of the emails. No date clears it. It never adds a judge.
+  rpc ScheduleApprovals(JudgeServiceScheduleApprovalsRequest) returns (JudgeServiceScheduleApprovalsResponse) {
+    option (query.v1.access) = ACCESS_ADMIN;
+    option (query.v1.evicts) = "judge:*";
+  }
+
   // SetCheckedIn is the registration desk by hand, for a judge with no phone
   // (tRPC judge.setCheckedIn). Admin only: desk volunteers scan the pass.
   rpc SetCheckedIn(JudgeServiceSetCheckedInRequest) returns (JudgeServiceSetCheckedInResponse) {
@@ -279,6 +287,8 @@ message JudgeServiceListedJudge {
   repeated JudgeServiceAssignment assignments = 23;
   // When the judge accepted their spot. Left out until they do.
   optional google.protobuf.Timestamp spot_accepted_at = 24;
+  // The date a pending judge's approval takes effect, as YYYY-MM-DD.
+  optional string approve_on = 25;
 }
 
 message JudgeServiceUser {
@@ -350,6 +360,48 @@ message JudgeServiceSetActiveRequest {
 message JudgeServiceSetActiveResponse {
   bool success = 1;
   bool is_active = 2;
+}
+
+message JudgeServiceScheduleApprovalsRequest {
+  string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
+  // Matched in any case, trimmed, against the account's email. A judge matched
+  // only by the application's email comes back in different_account.
+  repeated string emails = 2 [(buf.validate.field).repeated = {
+    max_items: 500
+    items: {
+      string: {max_len: 320}
+    }
+  }];
+  // YYYY-MM-DD, today in Atlanta or later. Empty clears it.
+  string date = 3;
+  // Judges of this edition named outright. This or emails must be given.
+  repeated string judge_ids = 4 [(buf.validate.field).repeated = {
+    max_items: 500
+    items: {
+      string: {uuid: true}
+    }
+  }];
+}
+
+// A pending judge whose application, but not account, has one of the emails.
+message JudgeServiceDifferentAccount {
+  string judge_id = 1;
+  optional string name = 2;
+  string account_email = 3;
+  string application_email = 4;
+}
+
+message JudgeServiceScheduleApprovalsResponse {
+  // The pending judges whose date was set or cleared.
+  int32 scheduled = 1;
+  // The emails no judge of the edition has, as they were sent.
+  repeated string not_found = 2;
+  int32 already_approved = 3;
+  // Left as they were.
+  repeated JudgeServiceDifferentAccount different_account = 4;
+  // Judges who can't be given the date: they declined, are banned or have no
+  // email on the application.
+  int32 ineligible = 5;
 }
 
 message JudgeServiceSetCheckedInRequest {

@@ -9,8 +9,7 @@ import { JudgesTab } from "../JudgesTab";
 
 Object.assign(globalThis, { React });
 
-// The Connect hooks are stubbed, as in DangerZone.test.tsx; only the clipboard
-// button matters here.
+// The Connect hooks are stubbed, as in DangerZone.test.tsx.
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
@@ -19,6 +18,8 @@ const state = vi.hoisted(() => ({
   judges: [] as unknown[],
   setCheckedIn: vi.fn(),
   setActive: vi.fn(),
+  scheduleApprovals: vi.fn(),
+  scheduleResult: {} as unknown,
   confirmDialog: vi.fn(),
   downloadBlob: vi.fn(),
 }));
@@ -46,11 +47,18 @@ vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
     error: null,
     refetch: () => undefined,
   }),
-  useMutation: (method: { localName: string }) => ({
+  useMutation: (
+    method: { localName: string },
+    options?: { onSuccess?: (response: unknown) => void },
+  ) => ({
     isPending: false,
     mutate: (input: unknown) => {
       if (method.localName === "setCheckedIn") state.setCheckedIn(input);
       if (method.localName === "setActive") state.setActive(input);
+      if (method.localName === "scheduleApprovals") {
+        state.scheduleApprovals(input);
+        options?.onSuccess?.(state.scheduleResult);
+      }
     },
   }),
 }));
@@ -64,6 +72,7 @@ afterEach(() => {
   state.judges = [];
   state.setCheckedIn.mockReset();
   state.setActive.mockReset();
+  state.scheduleApprovals.mockReset();
   state.confirmDialog.mockReset();
   state.downloadBlob.mockReset();
   vi.unstubAllGlobals();
@@ -331,6 +340,200 @@ describe("JudgesTab spot", () => {
       });
     },
   );
+});
+
+describe("JudgesTab scheduled approvals", () => {
+  const form = (container: HTMLElement) => {
+    const field = (type: string) => {
+      const found = container.querySelector<HTMLInputElement>(
+        `input[type="${type}"]`,
+      );
+      if (!found) throw new Error(`no ${type} input`);
+      return found;
+    };
+    const read = (text: () => Promise<string>) =>
+      act(async () => {
+        const input = field("file");
+        Object.defineProperty(input, "files", {
+          configurable: true,
+          value: [{ name: "judges.csv", text }],
+        });
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+    return {
+      field,
+      read,
+      upload: (csv: string) => read(() => Promise.resolve(csv)),
+      date: (value: string) =>
+        act(async () => {
+          const input = field("date");
+          // React tracks the value through the native setter.
+          Object.getOwnPropertyDescriptor(
+            HTMLInputElement.prototype,
+            "value",
+          )?.set?.call(input, value);
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+        }),
+    };
+  };
+
+  it("sends the file's emails and the date, and lists who has no application", async () => {
+    state.scheduleResult = {
+      scheduled: 1,
+      alreadyApproved: 0,
+      notFound: ["bo@example.com"],
+      differentAccount: [],
+      ineligible: 0,
+    };
+    const { container, button } = await renderRoster();
+    await act(async () => button("Schedule approvals").click());
+    const { upload, date } = form(container);
+    expect(button("Schedule").disabled).toBe(true);
+
+    await upload(
+      '\uFEFFName,Email\r\n"Lovelace, Ada",Ada@Example.com\r\nBo,bo@example.com\r\nAda again,ada@example.com\r\n',
+    );
+    expect(container.textContent).toContain("2 emails");
+    expect(button("Schedule").disabled).toBe(true);
+    await date("2030-03-15");
+    await act(async () => button("Schedule").click());
+
+    expect(state.scheduleApprovals).toHaveBeenCalledWith({
+      hackathonId: "h1",
+      emails: ["ada@example.com", "bo@example.com"],
+      date: "2030-03-15",
+    });
+    expect(container.textContent).toContain(
+      "1 scheduled · 0 already approved · 1 no application",
+    );
+    expect(
+      container.querySelector('ul[aria-label="No application"]')?.textContent,
+    ).toBe("bo@example.com");
+  });
+
+  it("says so for a file with no Email column and sends nothing", async () => {
+    const { container, button } = await renderRoster();
+    await act(async () => button("Schedule approvals").click());
+    const { upload, date } = form(container);
+
+    await upload("Name,Id\nAda,1\n");
+    await date("2030-03-15");
+
+    expect(container.textContent).toContain("No Email column");
+    expect(button("Schedule").disabled).toBe(true);
+  });
+
+  it("shows a judge's approval date and cancels it", async () => {
+    state.judges = [
+      judge({
+        id: "w",
+        name: "Wendy",
+        email: "wendy@example.com",
+        approveOn: "2030-03-15",
+      }),
+    ];
+    const { container, button } = await renderRoster();
+    expect(container.textContent).toContain("Approves Mar 15");
+
+    await act(async () => button("Cancel schedule").click());
+
+    expect(state.scheduleApprovals).toHaveBeenCalledWith({
+      hackathonId: "h1",
+      judgeIds: ["w"],
+      date: "",
+    });
+  });
+
+  it("lists matches on the application's email alone and schedules one by id", async () => {
+    state.judges = [
+      judge({ id: "b", name: "Bo" }),
+      judge({ id: "c", name: "Cy", approveOn: "2030-03-15" }),
+    ];
+    const listed = (judgeId: string, name: string) => ({
+      judgeId,
+      name,
+      accountEmail: `${judgeId}@example.com`,
+      applicationEmail: "shared@example.com",
+    });
+    state.scheduleResult = {
+      scheduled: 0,
+      alreadyApproved: 0,
+      notFound: [],
+      differentAccount: [listed("b", "Bo"), listed("c", "Cy")],
+      ineligible: 2,
+    };
+    const { container, button } = await renderRoster();
+    await act(async () => button("Schedule approvals").click());
+    const { upload, date } = form(container);
+    await upload("Email\nshared@example.com\n");
+    await date("2030-03-15");
+    await act(async () => button("Schedule").click());
+
+    expect(container.textContent).toContain("2 not eligible");
+    const list = container.querySelector(
+      'ul[aria-label="Different account email"]',
+    );
+    expect(list?.textContent).toContain("b@example.com");
+    expect(list?.textContent).toContain("c@example.com");
+    expect(list?.textContent).toContain("shared@example.com");
+    expect(list?.textContent).toContain("Approves Mar 15");
+    const buttons = [...(list?.querySelectorAll("button") ?? [])];
+    expect(buttons).toHaveLength(1);
+
+    await act(async () => buttons[0]?.click());
+
+    expect(state.scheduleApprovals).toHaveBeenLastCalledWith({
+      hackathonId: "h1",
+      judgeIds: ["b"],
+      date: "2030-03-15",
+    });
+    expect(
+      container.querySelector('ul[aria-label="Different account email"]'),
+    ).not.toBeNull();
+  });
+
+  it("empties the file input when opened, so the same file can be read again", async () => {
+    const { container, button } = await renderRoster();
+    await act(async () => button("Schedule approvals").click());
+    const { field, upload } = form(container);
+    await upload("Email\nada@example.com\n");
+    expect(container.textContent).toContain("1 email");
+
+    const input = field("file");
+    const setValue = vi.fn();
+    Object.defineProperty(input, "value", {
+      configurable: true,
+      get: () => "judges.csv",
+      set: setValue,
+    });
+    await act(async () => input.click());
+
+    expect(setValue).toHaveBeenCalledWith("");
+    expect(container.textContent).not.toContain("1 email");
+    await upload("Email\nada@example.com\n");
+    expect(container.textContent).toContain("1 email");
+  });
+
+  it("ignores a read that finishes late and says when one fails", async () => {
+    const { container, button } = await renderRoster();
+    await act(async () => button("Schedule approvals").click());
+    const { read, upload } = form(container);
+    let finish: (text: string) => void = () => undefined;
+    await read(
+      () =>
+        new Promise<string>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    await upload("Email\nada@example.com\nbo@example.com\n");
+    await act(async () => finish("Email\nlate@example.com\n"));
+    expect(container.textContent).toContain("2 emails");
+
+    await read(() => Promise.reject(new Error("gone")));
+
+    expect(container.textContent).toContain("Couldn't read the file");
+    expect(container.textContent).not.toContain("2 emails");
+  });
 });
 
 describe("JudgesTab CSV export", () => {

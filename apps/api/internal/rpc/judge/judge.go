@@ -89,16 +89,41 @@ func (s *Service) record(ctx context.Context, e audit.Entry) {
 // send mails a notice. It is best-effort: the change stands if the mail does not go
 // out, and the log is the only record that it did not.
 func (s *Service) send(ctx context.Context, what, hackathonID, to string, template func(mail.HackathonParams) mail.Email) {
-	name, err := dbq.New(s.db).HackathonNameOf(ctx, hackathonID)
+	if err := s.deliver(ctx, dbq.New(s.db), hackathonID, to, template); err != nil {
+		slog.Error("judge: notice not sent", "notice", what, "hackathon", hackathonID, "err", err)
+	}
+}
+
+// deliver mails a notice about the edition and says whether it went out.
+func (s *Service) deliver(ctx context.Context, q *dbq.Queries, hackathonID, to string, template func(mail.HackathonParams) mail.Email) error {
+	name, err := q.HackathonNameOf(ctx, hackathonID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		name, err = "the hackathon", nil
 	}
-	if err == nil {
-		err = s.mail.Send(ctx, template(mail.HackathonParams{To: to, HackathonName: name, Host: s.origin}))
-	}
 	if err != nil {
-		slog.Error("judge: notice not sent", "notice", what, "hackathon", hackathonID, "err", err)
+		return err
 	}
+	return s.mail.Send(ctx, template(mail.HackathonParams{To: to, HackathonName: name, Host: s.origin}))
+}
+
+// mirrorApproval keeps the application's status in step with a judge approved or
+// not, by hand or on a date.
+func mirrorApproval(ctx context.Context, q *dbq.Queries, judgeID, hackathonID string, approved bool) error {
+	status := "pending"
+	if approved {
+		status = "approved"
+	}
+	return q.JudgeMirrorApproval(ctx, dbq.JudgeMirrorApprovalParams{Status: status, JudgeID: judgeID, HackathonID: hackathonID})
+}
+
+// approvalMoved is what follows once that is committed: the portal and Discord
+// catch up.
+func (s *Service) approvalMoved(ctx context.Context, c *cache.Cache, userID string) {
+	// The sidebar reads portal context, which lives 5 minutes: without this the
+	// approved judge waits out that TTL before the Judge tab appears.
+	c.Delete(portalctx.Key(userID))
+	// Approval and removal of approval both move the Discord role.
+	s.discord.SyncRoles(ctx, userID)
 }
 
 // isJudge is the answer IsJudge keeps.
@@ -442,11 +467,15 @@ func (s *Service) List(ctx context.Context, req *connect.Request[queryv1.JudgeSe
 	ids := make([]string, len(rows))
 	byID := make(map[string]*queryv1.JudgeServiceListedJudge, len(rows))
 	for i, r := range rows {
+		var approveOn *string
+		if r.ApproveOn.Valid {
+			approveOn = new(r.ApproveOn.Time.Format(time.DateOnly))
+		}
 		items[i] = &queryv1.JudgeServiceListedJudge{
 			Id: r.ID, UserId: r.UserID, HackathonId: r.HackathonID, Name: r.Name, Email: r.Email, Phone: r.Phone, Company: r.Company,
 			Title: r.Title, Specialty: r.Specialty, LinkedinUrl: r.LinkedinUrl, GithubUrl: r.GithubUrl, PreviousExperience: r.PreviousExperience,
 			DietaryRestrictions: r.DietaryRestrictions, ShirtSize: r.ShirtSize, CanAttendInPerson: r.CanAttendInPerson, WhyJudge: r.WhyJudge,
-			IsActive: r.IsActive, SpotAcceptedAt: rpc.TSPtr(r.SpotAcceptedAt), CheckedInAt: rpc.TSPtr(r.CheckedInAt), CheckedInById: r.CheckedInByID, CreatedAt: rpc.TS(r.CreatedAt), UpdatedAt: rpc.TS(r.UpdatedAt),
+			IsActive: r.IsActive, ApproveOn: approveOn, SpotAcceptedAt: rpc.TSPtr(r.SpotAcceptedAt), CheckedInAt: rpc.TSPtr(r.CheckedInAt), CheckedInById: r.CheckedInByID, CreatedAt: rpc.TS(r.CreatedAt), UpdatedAt: rpc.TS(r.UpdatedAt),
 			User: &queryv1.JudgeServiceUser{Id: r.UserID, Name: r.UserName, Email: r.UserEmail, Image: r.UserImage},
 		}
 		ids[i], byID[r.ID] = r.ID, items[i]
@@ -547,17 +576,11 @@ func (s *Service) Create(ctx context.Context, req *connect.Request[queryv1.Judge
 	}), nil
 }
 
-// SetActive approves a judge or takes the approval away. The previous row is read
-// first, because the update hands back the row as it now is, and the approval email
+// SetActive approves a judge or takes the approval away. The update hands back the
+// row as it was too, from the same locked statement, because the approval email
 // has to know whether this click was the transition.
 func (s *Service) SetActive(ctx context.Context, req *connect.Request[queryv1.JudgeServiceSetActiveRequest]) (*connect.Response[queryv1.JudgeServiceSetActiveResponse], error) {
 	m, q := req.Msg, dbq.New(s.db)
-	before, err := q.JudgeBefore(ctx, m.JudgeId)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return nil, err
-	}
-	known := err == nil
-
 	updated, err := q.JudgeSetActive(ctx, dbq.JudgeSetActiveParams{Active: m.IsActive, ID: m.JudgeId})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, rpc.NotFound("Judge not found")
@@ -571,32 +594,22 @@ func (s *Service) SetActive(ctx context.Context, req *connect.Request[queryv1.Ju
 		if err := checkin.CloseJudgeSeats(ctx, s.db, updated.HackathonID, updated.UserID, rpc.Now()); err != nil {
 			return nil, err
 		}
-		if known && before.CheckedInAt != nil {
+		if updated.WasCheckedInAt != nil {
 			s.record(ctx, audit.Entry{UserID: rpc.CallerFrom(ctx).ID, Action: "judge.undoCheckIn", ResourceID: m.JudgeId, Metadata: map[string]any{
-				"hackathonId": updated.HackathonID, "reason": "deactivated", "previousCheckedInById": before.CheckedInByID,
-				"previousCheckedInAt": before.CheckedInAt.UTC().Format("2006-01-02T15:04:05.000Z"),
+				"hackathonId": updated.HackathonID, "reason": "deactivated", "previousCheckedInById": updated.WasCheckedInByID,
+				"previousCheckedInAt": updated.WasCheckedInAt.UTC().Format("2006-01-02T15:04:05.000Z"),
 			}})
 		}
 	}
 
-	status := "pending"
-	if m.IsActive {
-		status = "approved"
-	}
-	if err := q.JudgeMirrorApproval(ctx, dbq.JudgeMirrorApprovalParams{Status: status, JudgeID: m.JudgeId, HackathonID: updated.HackathonID}); err != nil {
+	if err := mirrorApproval(ctx, q, m.JudgeId, updated.HackathonID, m.IsActive); err != nil {
 		return nil, err
 	}
-
-	// The sidebar reads portal context, which lives 5 minutes: without this the
-	// approved judge waits out that TTL before the Judge tab appears.
-	forgetPortal(ctx, updated.UserID)
-	// Approval and removal of approval both move the Discord role.
-	s.discord.SyncRoles(ctx, updated.UserID)
+	s.approvalMoved(ctx, rpc.CacheFrom(ctx), updated.UserID)
 
 	// Tells the judge they were approved, which the register success screen promises.
 	// Only on the transition.
-	wasActive := known && before.IsActive
-	if m.IsActive && !wasActive && updated.Email != nil && *updated.Email != "" {
+	if m.IsActive && !updated.WasActive && updated.Email != nil && *updated.Email != "" {
 		s.send(ctx, "approved", updated.HackathonID, *updated.Email, mail.JudgeApproved)
 	}
 	return connect.NewResponse(&queryv1.JudgeServiceSetActiveResponse{Success: true, IsActive: m.IsActive}), nil
