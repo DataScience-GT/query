@@ -218,7 +218,9 @@ func TestADateTheDailyRunWouldNeverActOnIsRefused(t *testing.T) {
 		rpctest.Refused(t, what, err, connect.CodeInvalidArgument, message)
 	}
 
-	refused("after the end", atlanta(40), "The date is after the edition ends.")
+	r.exec(t, `UPDATE hackathon SET start_date = now(), end_date = $2 WHERE id = $1`, h, time.Now().In(jstime.Eastern).AddDate(0, 0, 5))
+	refused("after the end", atlanta(6), "The date must be before the edition's last day.")
+	refused("the last day", atlanta(5), "The date must be before the edition's last day.")
 	r.exec(t, `UPDATE hackathon SET status = 'cancelled' WHERE id = $1`, h)
 	refused("cancelled", atlanta(1), "This edition is over or not open to judges.")
 	r.exec(t, `UPDATE hackathon SET status = 'open', start_date = now() - interval '3 days', end_date = now() - interval '1 day' WHERE id = $1`, h)

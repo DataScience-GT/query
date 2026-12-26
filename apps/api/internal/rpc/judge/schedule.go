@@ -127,8 +127,9 @@ func (s *Service) editionRuns(ctx context.Context, hackathonID string, day time.
 	if !slices.Contains(editable, h.Status) || h.EndDate.Before(rpc.Now()) {
 		return rpc.BadRequest("This edition is over or not open to judges.")
 	}
-	if day.After(atlantaDate(h.EndDate).Time) {
-		return rpc.BadRequest("The date is after the edition ends.")
+	// Not the last day either: the edition can end before that day's run.
+	if !day.Before(atlantaDate(h.EndDate).Time) {
+		return rpc.BadRequest("The date must be before the edition's last day.")
 	}
 	return nil
 }
