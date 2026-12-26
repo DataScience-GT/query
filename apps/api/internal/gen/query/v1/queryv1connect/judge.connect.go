@@ -55,6 +55,9 @@ const (
 	JudgeServiceCreateProcedure = "/query.v1.JudgeService/Create"
 	// JudgeServiceSetActiveProcedure is the fully-qualified name of the JudgeService's SetActive RPC.
 	JudgeServiceSetActiveProcedure = "/query.v1.JudgeService/SetActive"
+	// JudgeServiceScheduleApprovalsProcedure is the fully-qualified name of the JudgeService's
+	// ScheduleApprovals RPC.
+	JudgeServiceScheduleApprovalsProcedure = "/query.v1.JudgeService/ScheduleApprovals"
 	// JudgeServiceSetCheckedInProcedure is the fully-qualified name of the JudgeService's SetCheckedIn
 	// RPC.
 	JudgeServiceSetCheckedInProcedure = "/query.v1.JudgeService/SetCheckedIn"
@@ -106,6 +109,10 @@ type JudgeServiceClient interface {
 	// Taking it away ends the check-in and the open seats. The approval email goes
 	// on the transition only.
 	SetActive(context.Context, *connect.Request[v1.JudgeServiceSetActiveRequest]) (*connect.Response[v1.JudgeServiceSetActiveResponse], error)
+	// ScheduleApprovals sets the date, in Atlanta, from which pending judges of one
+	// edition are approved, as by SetActive: those named by id, and those whose
+	// account has one of the emails. No date clears it. It never adds a judge.
+	ScheduleApprovals(context.Context, *connect.Request[v1.JudgeServiceScheduleApprovalsRequest]) (*connect.Response[v1.JudgeServiceScheduleApprovalsResponse], error)
 	// SetCheckedIn is the registration desk by hand, for a judge with no phone
 	// (tRPC judge.setCheckedIn). Admin only: desk volunteers scan the pass.
 	SetCheckedIn(context.Context, *connect.Request[v1.JudgeServiceSetCheckedInRequest]) (*connect.Response[v1.JudgeServiceSetCheckedInResponse], error)
@@ -191,6 +198,12 @@ func NewJudgeServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(judgeServiceMethods.ByName("SetActive")),
 			connect.WithClientOptions(opts...),
 		),
+		scheduleApprovals: connect.NewClient[v1.JudgeServiceScheduleApprovalsRequest, v1.JudgeServiceScheduleApprovalsResponse](
+			httpClient,
+			baseURL+JudgeServiceScheduleApprovalsProcedure,
+			connect.WithSchema(judgeServiceMethods.ByName("ScheduleApprovals")),
+			connect.WithClientOptions(opts...),
+		),
 		setCheckedIn: connect.NewClient[v1.JudgeServiceSetCheckedInRequest, v1.JudgeServiceSetCheckedInResponse](
 			httpClient,
 			baseURL+JudgeServiceSetCheckedInProcedure,
@@ -230,6 +243,7 @@ type judgeServiceClient struct {
 	list                 *connect.Client[v1.JudgeServiceListRequest, v1.JudgeServiceListResponse]
 	create               *connect.Client[v1.JudgeServiceCreateRequest, v1.JudgeServiceCreateResponse]
 	setActive            *connect.Client[v1.JudgeServiceSetActiveRequest, v1.JudgeServiceSetActiveResponse]
+	scheduleApprovals    *connect.Client[v1.JudgeServiceScheduleApprovalsRequest, v1.JudgeServiceScheduleApprovalsResponse]
 	setCheckedIn         *connect.Client[v1.JudgeServiceSetCheckedInRequest, v1.JudgeServiceSetCheckedInResponse]
 	setCanAttendInPerson *connect.Client[v1.JudgeServiceSetCanAttendInPersonRequest, v1.JudgeServiceSetCanAttendInPersonResponse]
 	remove               *connect.Client[v1.JudgeServiceRemoveRequest, v1.JudgeServiceRemoveResponse]
@@ -279,6 +293,11 @@ func (c *judgeServiceClient) Create(ctx context.Context, req *connect.Request[v1
 // SetActive calls query.v1.JudgeService.SetActive.
 func (c *judgeServiceClient) SetActive(ctx context.Context, req *connect.Request[v1.JudgeServiceSetActiveRequest]) (*connect.Response[v1.JudgeServiceSetActiveResponse], error) {
 	return c.setActive.CallUnary(ctx, req)
+}
+
+// ScheduleApprovals calls query.v1.JudgeService.ScheduleApprovals.
+func (c *judgeServiceClient) ScheduleApprovals(ctx context.Context, req *connect.Request[v1.JudgeServiceScheduleApprovalsRequest]) (*connect.Response[v1.JudgeServiceScheduleApprovalsResponse], error) {
+	return c.scheduleApprovals.CallUnary(ctx, req)
 }
 
 // SetCheckedIn calls query.v1.JudgeService.SetCheckedIn.
@@ -339,6 +358,10 @@ type JudgeServiceHandler interface {
 	// Taking it away ends the check-in and the open seats. The approval email goes
 	// on the transition only.
 	SetActive(context.Context, *connect.Request[v1.JudgeServiceSetActiveRequest]) (*connect.Response[v1.JudgeServiceSetActiveResponse], error)
+	// ScheduleApprovals sets the date, in Atlanta, from which pending judges of one
+	// edition are approved, as by SetActive: those named by id, and those whose
+	// account has one of the emails. No date clears it. It never adds a judge.
+	ScheduleApprovals(context.Context, *connect.Request[v1.JudgeServiceScheduleApprovalsRequest]) (*connect.Response[v1.JudgeServiceScheduleApprovalsResponse], error)
 	// SetCheckedIn is the registration desk by hand, for a judge with no phone
 	// (tRPC judge.setCheckedIn). Admin only: desk volunteers scan the pass.
 	SetCheckedIn(context.Context, *connect.Request[v1.JudgeServiceSetCheckedInRequest]) (*connect.Response[v1.JudgeServiceSetCheckedInResponse], error)
@@ -420,6 +443,12 @@ func NewJudgeServiceHandler(svc JudgeServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(judgeServiceMethods.ByName("SetActive")),
 		connect.WithHandlerOptions(opts...),
 	)
+	judgeServiceScheduleApprovalsHandler := connect.NewUnaryHandler(
+		JudgeServiceScheduleApprovalsProcedure,
+		svc.ScheduleApprovals,
+		connect.WithSchema(judgeServiceMethods.ByName("ScheduleApprovals")),
+		connect.WithHandlerOptions(opts...),
+	)
 	judgeServiceSetCheckedInHandler := connect.NewUnaryHandler(
 		JudgeServiceSetCheckedInProcedure,
 		svc.SetCheckedIn,
@@ -465,6 +494,8 @@ func NewJudgeServiceHandler(svc JudgeServiceHandler, opts ...connect.HandlerOpti
 			judgeServiceCreateHandler.ServeHTTP(w, r)
 		case JudgeServiceSetActiveProcedure:
 			judgeServiceSetActiveHandler.ServeHTTP(w, r)
+		case JudgeServiceScheduleApprovalsProcedure:
+			judgeServiceScheduleApprovalsHandler.ServeHTTP(w, r)
 		case JudgeServiceSetCheckedInProcedure:
 			judgeServiceSetCheckedInHandler.ServeHTTP(w, r)
 		case JudgeServiceSetCanAttendInPersonProcedure:
@@ -516,6 +547,10 @@ func (UnimplementedJudgeServiceHandler) Create(context.Context, *connect.Request
 
 func (UnimplementedJudgeServiceHandler) SetActive(context.Context, *connect.Request[v1.JudgeServiceSetActiveRequest]) (*connect.Response[v1.JudgeServiceSetActiveResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("query.v1.JudgeService.SetActive is not implemented"))
+}
+
+func (UnimplementedJudgeServiceHandler) ScheduleApprovals(context.Context, *connect.Request[v1.JudgeServiceScheduleApprovalsRequest]) (*connect.Response[v1.JudgeServiceScheduleApprovalsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("query.v1.JudgeService.ScheduleApprovals is not implemented"))
 }
 
 func (UnimplementedJudgeServiceHandler) SetCheckedIn(context.Context, *connect.Request[v1.JudgeServiceSetCheckedInRequest]) (*connect.Response[v1.JudgeServiceSetCheckedInResponse], error) {

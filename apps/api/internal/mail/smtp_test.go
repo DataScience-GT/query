@@ -282,6 +282,23 @@ func TestSendWaitsForAConnectionOnlyAsLongAsTheContext(t *testing.T) {
 	}
 }
 
+func TestOnlyAMissingReplyToTheWholeMessageIsUnconfirmed(t *testing.T) {
+	for name, c := range map[string]struct {
+		step, reply string
+		unconfirmed bool
+	}{
+		"the connection closes after the message": {"data", "", true},
+		"the server refuses the message":          {"data", "554 5.7.1 Refused\r\n", false},
+		"the server refuses the recipient":        {"rcpt", "550 5.1.1 No such user\r\n", false},
+	} {
+		s := newSink(t, func(s *sink) { s.reply[c.step], s.dropAt = c.reply, 1 })
+		err := send(t, mailerTo(t, s, nil), plain)
+		if err == nil || errors.Is(err, ErrUnconfirmed) != c.unconfirmed || Limited(err) {
+			t.Errorf("%s: err = %v", name, err)
+		}
+	}
+}
+
 func TestSendGivesUpOnAServerThatSaysNothing(t *testing.T) {
 	s := newSink(t, func(s *sink) { s.hang = true })
 	m := mailerTo(t, s, nil)

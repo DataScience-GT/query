@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -8,7 +8,13 @@ import {
   usePortalContext,
   useReadOnly,
 } from "@/lib/use-portal-context";
-import { UserPlus, Copy, ChevronDown, Download } from "lucide-react";
+import {
+  UserPlus,
+  Copy,
+  ChevronDown,
+  Download,
+  CalendarClock,
+} from "lucide-react";
 import { Alert } from "@query/ui/Alert";
 import {
   btnDanger,
@@ -34,12 +40,14 @@ import { JudgeService } from "@query/contract/gen/query/v1/judge_pb";
 import type {
   JudgeServiceAssignment,
   JudgeServiceListedJudge,
+  JudgeServiceScheduleApprovalsResponse,
 } from "@query/contract/gen/query/v1/judge_pb";
 import { useQueryClient } from "@tanstack/react-query";
 import { errorText } from "@/lib/rpc/errors";
 import { toDate } from "@/lib/rpc/time";
 import type { DateLike } from "@/lib/rpc/time";
-import { csvCell } from "@/lib/csv";
+import { csvCell, csvColumn } from "@/lib/csv";
+import { easternDay } from "@/lib/eastern-time";
 import { downloadBlob } from "@/components/admin/download-blob";
 
 type StatusFilter =
@@ -131,6 +139,198 @@ function judgesCsv(judges: JudgeServiceListedJudge[], hackathonId: string) {
   return [CSV_COLUMNS.map(([label]) => label), ...rows]
     .map((row) => row.map(csvCell).join(","))
     .join("\n");
+}
+
+// The most emails one schedule takes, as the server caps it.
+const MAX_EMAILS = 500;
+
+// "2030-03-15" as "Mar 15". The day has no zone, so none is applied to it.
+const shortDay = (day: string) =>
+  new Date(day).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+
+// The emails of a file, or why they can't be used.
+type Parsed = { emails: string[] } | { problem: string };
+
+function emailsOf(text: string): Parsed {
+  const column = csvColumn(text, "Email");
+  if (!column) return { problem: "No Email column" };
+  const emails = [...new Set(column.map((email) => email.toLowerCase()))];
+  if (emails.length === 0) return { problem: "No emails" };
+  if (emails.length > MAX_EMAILS) {
+    return { problem: `At most ${MAX_EMAILS} emails` };
+  }
+  return { emails };
+}
+
+/** A CSV of emails and the date from which those judges are approved. */
+function ScheduleApprovals({
+  hackathonId,
+  judges,
+  disabled,
+  onScheduled,
+  onError,
+}: {
+  hackathonId: string;
+  judges: JudgeServiceListedJudge[];
+  disabled: boolean;
+  onScheduled: () => void;
+  onError: (message: string) => void;
+}) {
+  const [parsed, setParsed] = useState<Parsed | null>(null);
+  const [date, setDate] = useState("");
+  const [result, setResult] =
+    useState<JudgeServiceScheduleApprovalsResponse | null>(null);
+  // Counts file reads, so one that finishes after a newer one is ignored.
+  const reads = useRef(0);
+  const schedule = useMutation(JudgeService.method.scheduleApprovals, {
+    onSuccess: (response) => {
+      onScheduled();
+      setResult(response);
+    },
+    onError: (e) => onError(errorText(e)),
+  });
+  // One listed judge, by id. The list stays.
+  const scheduleOne = useMutation(JudgeService.method.scheduleApprovals, {
+    onSuccess: () => onScheduled(),
+    onError: (e) => onError(errorText(e)),
+  });
+  const emails = parsed && "emails" in parsed ? parsed.emails : null;
+
+  const clearFile = () => {
+    reads.current += 1;
+    setParsed(null);
+  };
+
+  const readFile = async (file: File) => {
+    const read = reads.current;
+    let next: Parsed;
+    try {
+      next = emailsOf(await file.text());
+    } catch {
+      next = { problem: "Couldn't read the file" };
+    }
+    if (read === reads.current) setParsed(next);
+  };
+
+  return (
+    <section className="space-y-4 border-y border-[var(--border-subtle)] py-6">
+      <form
+        className="grid gap-4 sm:grid-cols-[1fr_auto_auto] items-end"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!emails || !date) return;
+          setResult(null);
+          schedule.mutate({ hackathonId, emails, date });
+        }}
+      >
+        <FormInput
+          label="CSV file"
+          id="schedule-file"
+          type="file"
+          accept=".csv,text/csv"
+          // Emptied, so that the same file can be read again.
+          onClick={(e) => {
+            e.currentTarget.value = "";
+            clearFile();
+          }}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            setResult(null);
+            clearFile();
+            if (file) void readFile(file);
+          }}
+        />
+        <FormInput
+          label="Approval date"
+          id="schedule-date"
+          type="date"
+          min={easternDay(new Date())}
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+        />
+        <button
+          type="submit"
+          disabled={disabled || !emails || !date || schedule.isPending}
+          title={disabled ? READ_ONLY_TITLE : undefined}
+          className={`${btnInk} whitespace-nowrap`}
+        >
+          {schedule.isPending ? "Scheduling…" : "Schedule"}
+        </button>
+      </form>
+      {parsed && (
+        <p className={meta} role="status">
+          {"problem" in parsed
+            ? parsed.problem
+            : `${parsed.emails.length} ${parsed.emails.length === 1 ? "email" : "emails"}`}
+        </p>
+      )}
+      {result && (
+        <div className="space-y-2">
+          <p className={meta} role="status">
+            {result.scheduled} scheduled · {result.alreadyApproved} already
+            approved · {result.notFound.length} no application
+            {result.ineligible > 0 && ` · ${result.ineligible} not eligible`}
+          </p>
+          {result.notFound.length > 0 && (
+            <ul aria-label="No application" className={`break-all ${meta}`}>
+              {result.notFound.map((email) => (
+                <li key={email}>{email}</li>
+              ))}
+            </ul>
+          )}
+          {result.differentAccount.length > 0 && (
+            <>
+              <p className={meta}>Different account email</p>
+              <ul aria-label="Different account email" className="space-y-2">
+                {result.differentAccount.map((row) => {
+                  const approveOn = judges.find(
+                    (j) => j.id === row.judgeId,
+                  )?.approveOn;
+                  return (
+                    <li
+                      key={row.judgeId}
+                      className="flex flex-wrap items-center gap-3"
+                    >
+                      <span className={`break-all ${meta}`}>
+                        {row.name || "No name"} · Account {row.accountEmail} ·
+                        Application {row.applicationEmail}
+                      </span>
+                      {approveOn ? (
+                        <span className={status("neutral")}>
+                          Approves {shortDay(approveOn)}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          aria-label={`Schedule ${row.name || row.accountEmail}`}
+                          disabled={disabled || !date || scheduleOne.isPending}
+                          title={disabled ? READ_ONLY_TITLE : undefined}
+                          onClick={() =>
+                            scheduleOne.mutate({
+                              hackathonId,
+                              judgeIds: [row.judgeId],
+                              date,
+                            })
+                          }
+                          className={btnSecondary}
+                        >
+                          Schedule
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
+    </section>
+  );
 }
 
 const safeHref = (value: string) =>
@@ -259,6 +459,7 @@ export function JudgesTab({
 
   const [error, setError] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
+  const [showSchedule, setShowSchedule] = useState(false);
   const [newJudgeEmail, setNewJudgeEmail] = useState("");
   const [linkCopied, setLinkCopied] = useState(false);
   const [filter, setFilter] = useState<StatusFilter>("all");
@@ -287,6 +488,12 @@ export function JudgesTab({
   // Judges who applied through /judge/register arrive inactive; this is the
   // only thing that approves them.
   const setActive = useMutation(JudgeService.method.setActive, {
+    onSuccess: refresh,
+    onError: (e) => setError(errorText(e)),
+  });
+
+  // Cancels one judge's scheduled approval: the same call, with no date.
+  const unschedule = useMutation(JudgeService.method.scheduleApprovals, {
     onSuccess: refresh,
     onError: (e) => setError(errorText(e)),
   });
@@ -385,6 +592,17 @@ export function JudgesTab({
           </button>
           <button
             type="button"
+            onClick={() => setShowSchedule(!showSchedule)}
+            aria-expanded={showSchedule}
+            disabled={readOnly}
+            title={readOnly ? READ_ONLY_TITLE : undefined}
+            className={btnSecondary}
+          >
+            <CalendarClock size={16} strokeWidth={1.75} aria-hidden="true" />{" "}
+            Schedule approvals
+          </button>
+          <button
+            type="button"
             onClick={() => setShowAddForm(!showAddForm)}
             aria-expanded={showAddForm}
             disabled={readOnly}
@@ -399,6 +617,17 @@ export function JudgesTab({
 
       {error && (
         <Alert rule>{error}</Alert>
+      )}
+
+      {showSchedule && (
+        <ScheduleApprovals
+          key={hackathonId}
+          hackathonId={hackathonId}
+          judges={roster}
+          disabled={readOnly}
+          onScheduled={refresh}
+          onError={setError}
+        />
       )}
 
       {showAddForm && (
@@ -535,6 +764,13 @@ export function JudgesTab({
                         >
                           {judge.isActive ? "Approved" : "Waiting"}
                         </span>
+                        {!judge.isActive && judge.approveOn && (
+                          <span
+                            className={`${status("neutral")} whitespace-nowrap`}
+                          >
+                            Approves {shortDay(judge.approveOn)}
+                          </span>
+                        )}
                         {judge.isActive && (
                           <span
                             className={`${status(judge.checkedInAt ? "success" : "neutral")} whitespace-nowrap`}
@@ -607,6 +843,23 @@ export function JudgesTab({
                       >
                         {judge.isActive ? "Suspend" : "Approve"}
                       </button>
+                      {!judge.isActive && judge.approveOn && (
+                        <button
+                          type="button"
+                          disabled={readOnly || unschedule.isPending}
+                          title={readOnly ? READ_ONLY_TITLE : undefined}
+                          onClick={() =>
+                            unschedule.mutate({
+                              hackathonId,
+                              judgeIds: [judge.id],
+                              date: "",
+                            })
+                          }
+                          className={btnSecondary}
+                        >
+                          Cancel schedule
+                        </button>
+                      )}
                       <button
                         type="button"
                         disabled={
