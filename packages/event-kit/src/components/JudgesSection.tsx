@@ -12,14 +12,14 @@ export default function JudgesSection({
   Plot?: ComponentType;
 }) {
   const [lead, ...rest] = event.judges.body;
-  const { people } = event.judges;
+  const { people, applicationsClosed } = event.judges;
   return (
     <section id="judges" className="section-anchor relative">
       <div className="wrap py-12 md:py-24">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-16 gap-y-10">
           <div>
             <h2 className="section-title">Judges</h2>
-            {Plot && (
+            {Plot && !applicationsClosed && (
               <div
                 aria-hidden="true"
                 className="flex h-20 sm:h-36 items-end justify-around border-b border-sage mt-8 [--bed:1] sm:[--bed:2]"
@@ -30,25 +30,27 @@ export default function JudgesSection({
           </div>
 
           <div>
-            <p className="font-sans text-[17px] md:text-[19px] text-ink leading-[1.55] max-w-[55ch]">
-              <Rich value={lead} />
-            </p>
-            {rest.map((paragraph, i) => (
-              <p
-                key={i}
-                className="font-sans text-[17px] md:text-[19px] text-ink-2 leading-[1.55] max-w-[55ch] mt-5"
-              >
-                <Rich value={paragraph} />
-              </p>
-            ))}
-            {event.judges.applicationsClosed ? (
-              <p className="font-sans text-[17px] md:text-[19px] font-medium text-ink leading-[1.55] max-w-[55ch] mt-8">
+            {applicationsClosed ? (
+              <p className="font-sans text-[17px] md:text-[19px] text-ink leading-[1.55] max-w-[55ch]">
                 Judge applications are closed. We already have the maximum number of judges.
               </p>
             ) : (
-              <a href={event.links.judgeApply} className="btn btn-bloom mt-8 inline-flex">
-                Apply to judge
-              </a>
+              <>
+                <p className="font-sans text-[17px] md:text-[19px] text-ink leading-[1.55] max-w-[55ch]">
+                  <Rich value={lead} />
+                </p>
+                {rest.map((paragraph, i) => (
+                  <p
+                    key={i}
+                    className="font-sans text-[17px] md:text-[19px] text-ink-2 leading-[1.55] max-w-[55ch] mt-5"
+                  >
+                    <Rich value={paragraph} />
+                  </p>
+                ))}
+                <a href={event.links.judgeApply} className="btn btn-bloom mt-8 inline-flex">
+                  Apply to judge
+                </a>
+              </>
             )}
 
             {people.length > 0 && (

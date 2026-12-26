@@ -28,4 +28,9 @@ describe("JudgesSection", () => {
   it("has no apply button once applications are closed", () => {
     expect(hrefs(render(true))).toEqual([]);
   });
+
+  it("drops the text once applications are closed", () => {
+    expect(JSON.stringify(render())).toContain("Judges score.");
+    expect(JSON.stringify(render(true))).not.toContain("Judges score.");
+  });
 });
