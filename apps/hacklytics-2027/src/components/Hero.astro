@@ -24,7 +24,7 @@ const sponsors = event.sponsors.tiers.flatMap((tier) => tier.sponsors).filter((s
 
   {/* Top padding clears the navbar and the MLH badge, which hangs to
       98px on phones and 158px from md (90px wide, 1:1.75). */}
-  <div class="wrap relative z-20 flex flex-1 flex-col pt-28 md:pt-40 lg:pt-24">
+  <div class="wrap relative z-20 flex flex-1 flex-col pt-28 md:pt-40 lg:pt-24 short:pt-20">
     <div class="text-center">
       <p class="kicker text-[13px] md:text-[15px] uppercase tracking-[0.2em] text-ink-2 mb-3">
         Data Science @ Georgia Tech
@@ -37,7 +37,7 @@ const sponsors = event.sponsors.tiers.flatMap((tier) => tier.sponsors).filter((s
           cell is always a whole number of screen pixels. "Hacklytics"
           is 5.75em wide. The nudge undoes the tracking after the last
           letter, which pushed the ink right of centre. */}
-      <h1 class="display whitespace-nowrap text-[40px] min-[360px]:text-[48px] min-[390px]:text-[56px] sm:text-[96px] md:text-[112px] lg:text-[160px] xl:text-[192px] short:text-[128px] mt-4 short:mt-2 -translate-x-[0.0625em]">
+      <h1 class="display whitespace-nowrap text-[40px] min-[360px]:text-[48px] min-[390px]:text-[56px] sm:text-[96px] md:text-[112px] lg:text-[160px] xl:text-[192px] short:text-[96px] mt-4 short:mt-1 -translate-x-[0.0625em]">
         Hacklytics
       </h1>
 
@@ -49,7 +49,7 @@ const sponsors = event.sponsors.tiers.flatMap((tier) => tier.sponsors).filter((s
           class="mt-3 md:mt-2 inline-flex max-w-full items-center justify-center gap-x-5 sm:gap-x-10 rounded-lg border border-line bg-logo-tile px-4 sm:px-8 py-2"
         >
           {sponsors.map((s) => (
-            <img src={s.logo} alt="" class="h-8 sm:h-12 w-auto min-w-0 max-w-[6.5rem] sm:max-w-[9rem] object-contain" />
+            <img src={s.logo} alt="" class="h-8 sm:h-12 short:h-9 w-auto min-w-0 max-w-[6.5rem] sm:max-w-[9rem] object-contain" />
           ))}
         </a>
       )}
@@ -121,7 +121,7 @@ const sponsors = event.sponsors.tiers.flatMap((tier) => tier.sponsors).filter((s
         height={705}
         alt="A flat illustration of the Americas on a globe, crossed by a pale pink ribbon of pixelated cherry blossoms, with lines of binary code over the oceans."
         fetchpriority="high"
-        class="pointer-events-none order-last lg:order-none mx-auto block h-auto self-end w-[240px] min-[390px]:w-[270px] sm:w-[23rem] md:w-[26rem] lg:w-full short:w-[min(calc(100svh-23.5rem),42vw)] -mb-24 -translate-x-[1%]"
+        class="pointer-events-none order-last lg:order-none mx-auto block h-auto self-end w-[240px] min-[390px]:w-[270px] sm:w-[23rem] md:w-[26rem] lg:w-full short:w-[min(calc(100svh-20rem),42vw)] -mb-24 -translate-x-[1%]"
       />
 
       {/* Quiet figures: a big number over a small unit, no colour. The dim
