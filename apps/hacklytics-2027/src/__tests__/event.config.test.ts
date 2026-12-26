@@ -19,23 +19,10 @@ describe("volunteers", () => {
     "https://datasciencegt.org/hackathons/hacklytics-digital-bloom/volunteer";
   const link = (rich: unknown) => JSON.stringify(rich);
 
-  it("tells people what the work is and how to apply, and does not promise more", () => {
-    const [lead, how, confirmed, questions] = event.volunteers?.body ?? [];
-    expect(lead).toContain("check-in desk");
-    expect(how).toContain("Apply on the portal");
-    expect(confirmed).toBe("Organizers confirm volunteers before the event.");
-    expect(event.volunteers?.body).toHaveLength(4);
-    // The email stays, as a question line and not the way to volunteer.
-    expect(link(questions)).toContain(mailto);
-    expect(link(questions)).toContain("Questions?");
-    expect(link(event.volunteers?.body)).not.toContain("Volunteer” in the subject");
-  });
-
-  it("says both ways of helping exist: in person at Klaus, and as an online mentor", () => {
-    const [lead] = event.volunteers?.body ?? [];
-    expect(lead).toContain("Help in person at Klaus");
-    expect(lead).toContain("online as a mentor answering hackers' questions");
-    expect(lead).toContain("You can do both.");
+  it("says both ways of helping, and that an organizer confirms, in two sentences", () => {
+    expect(event.volunteers?.body).toEqual([
+      "Help in person at Klaus or mentor hackers online. An organizer confirms you before the event.",
+    ]);
   });
 
   it("has one button, \"Apply to volunteer\", that opens the application on the portal", () => {
