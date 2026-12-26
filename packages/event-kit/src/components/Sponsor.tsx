@@ -10,7 +10,7 @@ function SponsorMark({ sponsor: s }: { sponsor: Sponsor }) {
     // Logos are drawn for a light ground, so they sit on --logo-tile in either theme.
     (s.logo
       ? "bg-logo-tile"
-      : "bg-raised text-center font-sans text-[22px] text-ink");
+      : "bg-raised text-center font-sans text-[22px] text-ink [overflow-wrap:anywhere]");
   const mark = s.logo ? (
     <img
       src={s.logo}
