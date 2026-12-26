@@ -76,7 +76,7 @@ export function PersonPicker({
         className={`${input} min-h-11`}
       />
       <p id={`${id}-hint`} className={fieldHint}>
-        They need to have signed in to the portal at least once.
+        They must have signed in once.
       </p>
 
       {search.isError && (

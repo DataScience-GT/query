@@ -137,7 +137,7 @@ export function ChecklistSection({
                         next ? "border-l-2 border-accent pl-4" : ""
                       }`}
                     >
-                      <span className="w-6 shrink-0 font-[family-name:var(--font-display)] text-[22px] font-semibold leading-none tabular-nums text-[var(--text-subtle)]">
+                      <span className="w-6 shrink-0 font-[family-name:var(--font-display)] text-lg font-semibold leading-none tabular-nums text-[var(--text-subtle)]">
                         {index + 1}
                       </span>
                       <span className="flex-1 min-w-0">
@@ -183,7 +183,7 @@ export function ChecklistSection({
               <dt className="text-[13px] font-medium text-[var(--text-secondary)]">
                 {item.label}
               </dt>
-              <dd className="mt-2 font-[family-name:var(--font-display)] text-[28px] font-semibold leading-none tabular-nums text-[var(--text-primary)]">
+              <dd className="mt-2 font-[family-name:var(--font-display)] text-2xl font-semibold leading-none tabular-nums text-[var(--text-primary)]">
                 {item.value}
               </dd>
               <dd className={`mt-1.5 ${meta}`}>{item.detail}</dd>

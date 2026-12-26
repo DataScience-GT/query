@@ -1,9 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import databricksFall from "@/assets/images/photos/databricks-fall-2025.jpg";
-import Photo from "@/components/Photo";
 import PublicPage from "@/components/PublicPage";
+import {
+  Block,
+  ButtonLink,
+  TextLink,
+  TYPE,
+} from "@/components/PublicPage/parts";
 import { loadBootcampSessions } from "@/lib/bootcamp-sessions.server";
+import { startOfEasternDay } from "@/lib/eastern-time";
 import {
   bootcampBreakNote,
   eventDateParts,
@@ -16,7 +22,6 @@ import { publicClient, unreachable } from "@/lib/rpc/public";
 import { toDate } from "@/lib/rpc/time";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 
-import { startOfEasternDay } from "@/lib/eastern-time";
 import { PublicSiteService } from "@query/contract/gen/query/v1/public_site_pb";
 
 export const metadata: Metadata = {
@@ -87,40 +92,29 @@ function EventRow({ event, past }: { event: ListedEvent; past?: boolean }) {
     !past && !!event.maxCheckIns && event.currentCheckIns >= event.maxCheckIns;
 
   return (
-    <li className="grid grid-cols-[3.5rem_1fr] gap-x-5 py-6 first:pt-0 last:pb-0 sm:grid-cols-[4.5rem_1fr] sm:gap-x-8">
-      <div className={past ? "text-[#7a7a7a]" : "text-dsgt-teal"}>
-        <p className="font-mono text-xs tracking-[0.2em] uppercase">{month}</p>
-        <p className="text-3xl leading-none font-bold tabular-nums sm:text-4xl">
-          {day}
-        </p>
-      </div>
+    <li className="grid gap-x-6 gap-y-1.5 border-t border-[#ADE1E5]/15 py-5 lg:grid-cols-[5.5rem_1fr_19rem] lg:items-baseline">
+      <p className={TYPE.date}>
+        {month} {day}
+      </p>
       <div>
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h3
-            className={`text-lg font-semibold ${past ? "text-neutral-300" : "text-white"}`}
-          >
-            {event.title}
-          </h3>
-          {full && (
-            <span className="border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] tracking-widest text-amber-300 uppercase">
-              Full
-            </span>
-          )}
-          {past && event.currentCheckIns > 0 && (
-            <span className="font-mono text-[11px] text-neutral-400">
-              {event.currentCheckIns} checked in
-            </span>
-          )}
-        </div>
-        <p className="mt-1 text-sm text-neutral-400">
-          {eventWhenWhere(event.eventDate, event.location)}
-        </p>
+        <h3 className={TYPE.row}>{event.title}</h3>
+        {full && (
+          <span className="mt-2 inline-block rounded-full bg-[#0A2C2D] px-3 py-1 text-sm font-medium text-white">
+            Full
+          </span>
+        )}
         {event.description && (
-          <p className="mt-2 max-w-prose text-sm leading-relaxed text-neutral-400">
+          <p className="mt-2 max-w-prose text-base leading-relaxed text-neutral-300">
             {event.description}
           </p>
         )}
       </div>
+      <p className="text-base text-neutral-400">
+        {eventWhenWhere(event.eventDate, event.location)}
+        {past && event.currentCheckIns > 0 && (
+          <span className="block">{event.currentCheckIns} checked in</span>
+        )}
+      </p>
     </li>
   );
 }
@@ -151,58 +145,51 @@ export default async function EventsPage() {
             : "The weekly bootcamp sessions are on the"}{" "}
           <Link
             href="/bootcamp"
-            className="text-dsgt-teal underline underline-offset-4"
+            className="decoration-dsgt-teal text-white underline underline-offset-4"
           >
             bootcamp page
           </Link>
           , and Hacklytics has its own.
         </>
       }
+      photo={{
+        src: databricksFall,
+        alt: "A full lecture hall at the DS@GT Databricks event, Fall 2025, with a DS@GT slide on the screen",
+        className: "object-[50%_25%] nav:object-[50%_100%]",
+      }}
     >
-      <Photo
-        src={databricksFall}
-        alt="A full lecture hall at the DS@GT Databricks event, Fall 2025, with a DS@GT slide on the screen"
-        className="mb-16 h-auto w-full max-w-4xl rounded-lg md:mb-20"
-        sizes="(min-width: 1024px) 896px, 100vw"
-        placeholder="blur"
-      />
-      <div className="max-w-4xl text-white">
-        <section aria-labelledby="upcoming">
-          <h2
-            id="upcoming"
-            className="mb-8 border-b border-white/10 pb-3 font-mono text-xs tracking-[0.3em] text-neutral-300 uppercase"
-          >
-            Upcoming
-          </h2>
-          {upcoming.length === 0 ? (
-            <p className="max-w-xl text-neutral-300">
-              Nothing is scheduled right now. {bootcampNote}
-            </p>
-          ) : (
-            <ul className="divide-y divide-white/5">
-              {upcoming.map((event) => (
-                <EventRow key={event.id} event={event} />
-              ))}
-            </ul>
-          )}
-        </section>
-
-        {past.length > 0 && (
-          <section className="mt-24" aria-labelledby="past">
-            <h2
-              id="past"
-              className="mb-8 border-b border-white/10 pb-3 font-mono text-xs tracking-[0.3em] text-neutral-400 uppercase"
-            >
-              Past
-            </h2>
-            <ul className="divide-y divide-white/5">
-              {past.map((event) => (
-                <EventRow key={event.id} event={event} past />
-              ))}
-            </ul>
-          </section>
+      <Block id="upcoming" title="Upcoming">
+        {upcoming.length === 0 ? (
+          <div className="grid items-start gap-6 lg:grid-cols-[1fr_26rem] lg:gap-14">
+            <p className={TYPE.row}>Nothing is scheduled right now.</p>
+            <div>
+              <p className="mb-5 text-neutral-300">{bootcampNote}</p>
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                <ButtonLink href="/login?callbackUrl=%2Fdashboard">
+                  Join DS@GT
+                </ButtonLink>
+                <TextLink href="/bootcamp">See the bootcamp</TextLink>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <ul>
+            {upcoming.map((event) => (
+              <EventRow key={event.id} event={event} />
+            ))}
+          </ul>
         )}
-      </div>
+      </Block>
+
+      {past.length > 0 && (
+        <Block id="past" title="Past">
+          <ul>
+            {past.map((event) => (
+              <EventRow key={event.id} event={event} past />
+            ))}
+          </ul>
+        </Block>
+      )}
     </PublicPage>
   );
 }

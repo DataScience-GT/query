@@ -21,7 +21,7 @@ import type { DeskContext } from "./desk";
 import { deskMeta } from "./desk";
 
 const NOT_ON_ROSTER =
-  "You are not on this hackathon's judge roster. Ask an organizer to add you as a judge, then check in at the registration desk.";
+  "Ask an organizer to add you, then check in at the registration desk.";
 
 /**
  * A member judge's screen until staff have seen them at the registration desk.
@@ -44,9 +44,7 @@ export function JudgeCheckIn({ context }: { context: DeskContext }) {
         {passId ? "Not checked in yet" : "Not on the judge list"}
       </p>
       <p role="status" className={`mt-3 max-w-2xl ${body}`}>
-        {passId
-          ? "Show this pass at the registration desk. This page opens the desk as soon as staff check you in, so you can leave it open."
-          : NOT_ON_ROSTER}
+        {passId ? "Show this pass at the registration desk." : NOT_ON_ROSTER}
       </p>
       {passId && context.hackathon && (
         <div className="mt-8 max-w-[272px]">
@@ -81,8 +79,7 @@ export function JudgePassCard({
         Show this pass at the registration desk
       </h2>
       <p className={`mt-2 max-w-xl ${body}`}>
-        Staff scan it when you arrive and check you in. Until then your judging
-        desk stays closed.
+        Your judging desk opens once staff check you in.
       </p>
       <div className="mt-6 max-w-[272px]">
         <CheckInPass
@@ -153,7 +150,6 @@ export function JudgePassRow({
         >
           <div className="flex flex-col items-center text-center">
             <h2 className={itemTitle}>Your check-in pass</h2>
-            <p className={`mt-2 ${body}`}>Hold the screen up to the scanner.</p>
             <div className="mt-5">
               <CheckInPass value={value} label="Your judge check-in pass" />
             </div>

@@ -417,11 +417,12 @@ function Desk({
         <h2 className={`mt-1 ${itemTitle}`}>
           {room ? room.name : "None picked yet"}
         </h2>
-        <p className={`mt-1 max-w-2xl ${body}`}>
-          {room
-            ? `${room.buildingName ? `${room.buildingName}. ` : ""}This ${room.kind} judges ${room.challengeLabel}.`
-            : "Pick the room or table you are at, and its presentations come first."}
-        </p>
+        {room && (
+          <p className={`mt-1 max-w-2xl ${body}`}>
+            {room.buildingName ? `${room.buildingName}. ` : ""}This {room.kind}{" "}
+            judges {room.challengeLabel}.
+          </p>
+        )}
         <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1">
           <p className={deskStatus(state.tone)}>{state.text}</p>
           {judgingOpen && (
@@ -481,10 +482,7 @@ function Desk({
       {/* Picking a room is a mode: the list waits until the judge is done. */}
       {!pickingRoom &&
         (!hasProjects ? (
-          <EmptyState className="mt-10" title="No projects to judge yet">
-            Organizers are still setting them up. This page refreshes on its
-            own, so you can leave it open.
-          </EmptyState>
+          <EmptyState className="mt-10" title="No projects yet" />
         ) : (
           <DeskViews
             views={views}

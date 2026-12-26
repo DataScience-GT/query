@@ -90,8 +90,7 @@ export function LaunchSection({
       <div>
         <h2 className={sectionTitle}>State and launch</h2>
         <p className={`mt-1 max-w-2xl ${meta}`}>
-          Changes here reach judges&apos; and hackers&apos; screens within half
-          a minute.
+          Changes show on screens within 30 seconds.
         </p>
       </div>
 
@@ -228,7 +227,7 @@ export function LaunchSection({
                   hackers.
                 </span>
               ) : (
-                "For when the schedule falls apart: hides project search, team rosters and feedback from hackers."
+                "Hides project search, team rosters and feedback from hackers."
               )
             }
             checked={config.emergencyMode}

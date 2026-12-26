@@ -4,6 +4,8 @@ package initiative_test
 import (
 	"context"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -11,11 +13,14 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
+	"github.com/DataScience-GT/query/apps/api/internal/membership"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/rpctest"
 )
 
 // A PDF that is only its signature, as a data URI.
 const pdfURI = "data:application/pdf;base64,JVBERi0xLjQK"
+
+const msgTwoAtMost = "You can apply to 2 projects at most. Withdraw from one first."
 
 func (r *rig) join(t *testing.T, caller, initiativeID, pitch string, resume *queryv1.InitiativeServiceResume) error {
 	t.Helper()
@@ -66,6 +71,51 @@ func TestApplyingToAnythingNotOpenIsNotFound(t *testing.T) {
 	rpctest.Refused(t, "closed", r.join(t, "m", closed, "Why me", nil), connect.CodeInvalidArgument, "This project is not taking applications.")
 }
 
+// Until an admin opens the semester being prepared there is nothing to list or
+// join, and a real id answers exactly as a made-up one does. Leaders carry on.
+func TestNothingIsJoinableWhileTheSemesterIsClosed(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	r.users(t, "lead", "m", "a")
+	r.leader(t, "lead")
+	r.member(t, "m", time.Now().Add(30*day))
+	id := r.initiative(t, "lead", "open", 3)
+	r.apply(t, id, "a", "pending")
+	r.exec(t, `DELETE FROM club_project_opening`)
+	term := membership.ProjectsTerm(time.Now())
+	refusal := "Project applications reopen when " + membership.TermLabel(term) + " projects open."
+
+	list := func() *queryv1.InitiativeServiceListResponse {
+		t.Helper()
+		res, err := r.as("m").List(t.Context(), connect.NewRequest(&queryv1.InitiativeServiceListRequest{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg
+	}
+	if got := list(); len(got.Items) != 0 || got.Open || got.Term != term {
+		t.Errorf("closed list = %v", got)
+	}
+	for _, project := range []string{id, "11111111-1111-4111-8111-111111111111"} {
+		rpctest.Refused(t, project, r.join(t, "m", project, "Why me", nil), connect.CodeFailedPrecondition, refusal)
+	}
+	mine, err := r.as("lead").ListMine(t.Context(), connect.NewRequest(&queryv1.InitiativeServiceListMineRequest{}))
+	if err != nil || len(mine.Msg.Items) != 1 || mine.Msg.Open || mine.Msg.Term != term {
+		t.Errorf("leader's list = %v, %v", mine, err)
+	}
+	if _, err := r.as("lead").Decide(t.Context(), connect.NewRequest(&queryv1.InitiativeServiceDecideRequest{InitiativeId: id, UserId: "a", Decision: "accepted"})); err != nil {
+		t.Errorf("deciding while closed: %v", err)
+	}
+
+	r.exec(t, `INSERT INTO club_project_opening (term) VALUES ($1)`, term)
+	if got := list(); len(got.Items) != 1 || !got.Open || got.Term != term {
+		t.Errorf("open list = %v", got)
+	}
+	if err := r.join(t, "m", id, "Why me", nil); err != nil {
+		t.Errorf("open join: %v", err)
+	}
+}
+
 func TestApplyingRefusalsAndRepeats(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
@@ -88,12 +138,115 @@ func TestApplyingRefusalsAndRepeats(t *testing.T) {
 		r.apply(t, other, "m", status)
 		rpctest.Refused(t, status, r.join(t, "m", other, "Why me", nil), connect.CodeAlreadyExists, message)
 	}
-	if err := r.join(t, "m", id, "Why me", nil); err != nil {
+	// m now holds two, so somebody else applies here.
+	r.member(t, "a", time.Now().Add(30*day))
+	if err := r.join(t, "a", id, "Why me", nil); err != nil {
 		t.Fatal(err)
 	}
-	rpctest.Refused(t, "double submit", r.join(t, "m", id, "Why me", nil), connect.CodeAlreadyExists, "You have already applied to this project.")
+	rpctest.Refused(t, "double submit", r.join(t, "a", id, "Why me", nil), connect.CodeAlreadyExists, "You have already applied to this project.")
 	if n := r.count(t, `SELECT count(*) FROM initiative_application WHERE initiative_id = $1`, id); n != 1 {
 		t.Errorf("%d applications", n)
+	}
+}
+
+func TestApplyingToAThirdProjectIsRefused(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	r.users(t, "lead", "m", "n")
+	r.leader(t, "lead")
+	r.member(t, "m", time.Now().Add(30*day))
+	r.member(t, "n", time.Now().Add(30*day))
+	one, two, three := r.initiative(t, "lead", "open", 3), r.initiative(t, "lead", "open", 3), r.initiative(t, "lead", "open", 3)
+
+	r.apply(t, one, "m", "pending")
+	if err := r.join(t, "m", two, "Why me", nil); err != nil {
+		t.Fatal(err)
+	}
+	rpctest.Refused(t, "two pending", r.join(t, "m", three, "Why me", nil), connect.CodeInvalidArgument, msgTwoAtMost)
+
+	r.apply(t, one, "n", "pending")
+	r.apply(t, two, "n", "accepted")
+	rpctest.Refused(t, "one pending, one accepted", r.join(t, "n", three, "Why me", nil), connect.CodeInvalidArgument, msgTwoAtMost)
+	// A repeat on one of the two still says where they stand.
+	rpctest.Refused(t, "repeat pending", r.join(t, "n", one, "Why me", nil), connect.CodeAlreadyExists, "You have already applied to this project.")
+	rpctest.Refused(t, "repeat accepted", r.join(t, "n", two, "Why me", nil), connect.CodeAlreadyExists, "You are already on this project.")
+
+	// Applying again after withdrawing counts like a first application.
+	r.apply(t, three, "m", "withdrawn")
+	rpctest.Refused(t, "again after withdrawing", r.join(t, "m", three, "Why me", nil), connect.CodeInvalidArgument, msgTwoAtMost)
+	if got := r.status(t, three, "m"); got != "withdrawn" {
+		t.Errorf("a refused application is %s", got)
+	}
+}
+
+// Withdrawn, rejected and archived applications take no place, and neither does
+// leading a project.
+func TestOnlyStandingApplicationsCountAgainstTheLimit(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	r.users(t, "lead", "m")
+	r.leader(t, "lead")
+	r.member(t, "m", time.Now().Add(30*day))
+	r.initiative(t, "m", "open", 3)
+	r.apply(t, r.initiative(t, "lead", "open", 3), "m", "withdrawn")
+	r.apply(t, r.initiative(t, "lead", "open", 3), "m", "rejected")
+	for _, status := range []string{"pending", "accepted"} {
+		archived := r.initiative(t, "lead", "closed", 3)
+		r.apply(t, archived, "m", status)
+		r.exec(t, `UPDATE initiative SET archived_at = now() WHERE id = $1`, archived)
+	}
+
+	for range 2 {
+		if err := r.join(t, "m", r.initiative(t, "lead", "open", 3), "Why me", nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rpctest.Refused(t, "third", r.join(t, "m", r.initiative(t, "lead", "open", 3), "Why me", nil), connect.CodeInvalidArgument, msgTwoAtMost)
+}
+
+// Two applications to different projects lock different rows, so only the lock on
+// the applicant stops both passing the count. Each waits at its insert for the
+// other, which without that lock arrives.
+func TestApplyingToTwoProjectsAtOnceStopsAtTwo(t *testing.T) {
+	t.Parallel()
+	pool := newRig(t).pool
+	var arrived atomic.Int32
+	both := make(chan struct{})
+	r := newRigOn(t, pool, beforeExec{Pool: pool, hook: func(_ context.Context, _ pgx.Tx, sql string) {
+		if !strings.HasPrefix(sql, "-- name: InitiativeApplicationInsert") {
+			return
+		}
+		if arrived.Add(1) == 2 {
+			close(both)
+		}
+		select {
+		case <-both:
+		case <-time.After(time.Second):
+		}
+	}})
+	r.users(t, "lead", "m")
+	r.leader(t, "lead")
+	r.member(t, "m", time.Now().Add(30*day))
+	r.apply(t, r.initiative(t, "lead", "open", 3), "m", "pending")
+	projects := []string{r.initiative(t, "lead", "open", 3), r.initiative(t, "lead", "open", 3)}
+
+	var wg sync.WaitGroup
+	errs := make([]error, len(projects))
+	for i, id := range projects {
+		wg.Go(func() { errs[i] = r.join(t, "m", id, "Why me", nil) })
+	}
+	wg.Wait()
+
+	landed := 0
+	for _, err := range errs {
+		if err == nil {
+			landed++
+		} else {
+			rpctest.Refused(t, "the other one", err, connect.CodeInvalidArgument, msgTwoAtMost)
+		}
+	}
+	if n := r.count(t, `SELECT count(*) FROM initiative_application WHERE status = 'pending'`); landed != 1 || n != 2 {
+		t.Errorf("%d landed, %d applications standing", landed, n)
 	}
 }
 

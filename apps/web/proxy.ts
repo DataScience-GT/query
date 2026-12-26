@@ -40,14 +40,21 @@ const PRIVATE_PREFIXES = [
   "/lead",
   "/settings",
   "/subteams",
-  "/submit",
   "/verify",
   "/login",
   "/scan",
 ];
 
 /** Exact paths only: a prefix would catch a dynamic page added under one. */
-const STATIC_PAGES = new Set(["/", "/bootcamp", "/status", "/team"]);
+const STATIC_PAGES = new Set([
+  "/",
+  "/bootcamp",
+  "/events",
+  "/history",
+  "/projects",
+  "/status",
+  "/team",
+]);
 
 function getCacheControl(pathname: string): string {
   if (PRIVATE_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
@@ -79,12 +86,6 @@ function getCacheControl(pathname: string): string {
   // the old one on screen for every returning visitor.
   if (pathname.match(/\.(ico|png|jpg|jpeg|gif|svg|webp)$/)) {
     return "public, max-age=86400, stale-while-revalidate=604800";
-  }
-  if (pathname.startsWith("/events") || pathname.startsWith("/projects")) {
-    return "public, max-age=3600, stale-while-revalidate=86400";
-  }
-  if (pathname.startsWith("/history")) {
-    return "public, max-age=1800, stale-while-revalidate=7200";
   }
   return "no-cache, no-store, must-revalidate";
 }

@@ -1,24 +1,18 @@
 "use client";
 
+import type { BootcampMaterialRow } from "@/components/portal/BootcampMaterialsTable";
 import Link from "next/link";
-import { BootcampMaterialsTable } from "@/components/portal/BootcampMaterialsTable";
-import { PageHeader } from "@/components/portal/page/PageHeader";
+import { BootcampWeeks } from "@/components/portal/BootcampWeeks";
+import { ClubHeader } from "@/components/portal/ClubHeader";
 import { PageLoading } from "@/components/portal/page/PageLoading";
-import { panelAction } from "@/components/portal/page/Panel";
 import { BOOTCAMP_WORKSPACE_URL } from "@/lib/bootcamp-schedule";
-import {
-  bootcampBreakNote,
-  recordingsFrom,
-  sessionTitle,
-  termLabel,
-} from "@/lib/public-events";
+import { recordingsFrom, termLabel } from "@/lib/public-events";
 import { errorText } from "@/lib/rpc/errors";
 import { toDate } from "@/lib/rpc/time";
 import { useInvalidateMembership } from "@/lib/use-invalidate-membership";
 import { useLoginRedirect } from "@/lib/use-login-redirect";
-import { eventWhen, monthDay } from "@/lib/venue-time";
+import { eventWhen } from "@/lib/venue-time";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
-import { ExternalLink } from "lucide-react";
 import { useSession } from "next-auth/react";
 
 import type {
@@ -31,13 +25,11 @@ import { PublicSiteService } from "@query/contract/gen/query/v1/public_site_pb";
 import { Alert } from "@query/ui/Alert";
 import {
   body,
-  btnPrimary,
-  btnSecondary,
   fieldHint,
-  label,
   meta,
   page,
-  sectionRule,
+  pillPrimary,
+  pillQuiet,
   sectionTitle,
 } from "@query/ui/classes";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
@@ -45,26 +37,19 @@ import { Skeleton } from "@query/ui/Skeleton";
 
 const TO_BE_ANNOUNCED = "To be announced";
 
-function Facts({ rows }: { rows: { label: string; value: string }[] }) {
-  return (
-    <dl className="grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-4">
-      {rows.map((row) => (
-        <div key={row.label}>
-          <dt className={label}>{row.label}</dt>
-          <dd className="mt-1 text-[17px] font-semibold text-[var(--text-primary)]">
-            {row.value}
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
+const empty = "mt-3 text-base text-[var(--text-muted)]";
+
+const toRow = (w: BootcampServiceWorkshop): BootcampMaterialRow => ({
+  ...w,
+  eventDate: w.eventDate ? toDate(w.eventDate) : null,
+  opensAt: w.opensAt ? toDate(w.opensAt) : null,
+});
 
 /**
  * Where and when it meets, and how far along you are: the things somebody
  * checks walking to class. All of it comes from the posted sessions.
  */
-function MeetingCard({
+function MeetingFacts({
   progress,
 }: {
   progress: BootcampServiceMyProgressResponse;
@@ -86,11 +71,10 @@ function MeetingCard({
     : last?.eventDate
       ? [
           { label: "Last session", value: eventWhen(last.eventDate) },
-          { label: "Status", value: "This term's sessions have ended" },
+          { label: "Sessions", value: "Ended" },
         ]
       : [
           { label: "First session", value: TO_BE_ANNOUNCED },
-          { label: "Time", value: TO_BE_ANNOUNCED },
           { label: "Room", value: TO_BE_ANNOUNCED },
         ];
   // 0 of 0 reads as a failure, so attendance waits for a first session.
@@ -101,43 +85,39 @@ function MeetingCard({
     });
   }
 
-  return <Facts rows={rows} />;
+  return (
+    <dl className="mt-4 flex flex-wrap gap-x-10 gap-y-3">
+      {rows.map((row) => (
+        <div key={row.label}>
+          <dt className={meta}>{row.label}</dt>
+          <dd className="mt-0.5 text-[17px] font-semibold text-[var(--text-primary)]">
+            {row.value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
 }
 
-/** Spring's stand-in for the meeting card: how far the recordings have opened. */
-function RecordingsCard({
+/** Spring's heading: how far the recordings have opened. */
+function Recordings({
   weeks,
   fall,
 }: {
   weeks: BootcampServiceWorkshop[];
   fall: string;
 }) {
-  if (weeks.length === 0) {
-    return (
-      <p className={body}>
-        No {termLabel(fall)} weeks are posted yet. They open here one a week.
-      </p>
-    );
-  }
   // The server leaves a week unpublished until it opens.
-  const later = weeks
-    .filter((w) => w.opensAt && !w.isPublished)
-    .sort((a, b) => a.week - b.week);
-  const next = later[0];
-  const rows = [
-    {
-      label: "Open so far",
-      value: `${weeks.length - later.length} of ${weeks.length} weeks open`,
-    },
-  ];
-  if (next?.opensAt) {
-    rows.push({
-      label: "Opens next",
-      value: `Week ${next.week}, ${monthDay(next.opensAt)}`,
-    });
-  }
+  const open = weeks.filter((w) => !w.opensAt || w.isPublished).length;
 
-  return <Facts rows={rows} />;
+  return (
+    <>
+      <h2 className={sectionTitle}>
+        {weeks.length > 0 ? `${open} of ${weeks.length} open` : "No weeks yet"}
+      </h2>
+      <p className={`${meta} mt-2`}>{termLabel(fall)} recordings</p>
+    </>
+  );
 }
 
 /** Hidden until the URL is set — a button that goes nowhere is worse. */
@@ -149,44 +129,17 @@ function WorkspaceLink() {
       href={BOOTCAMP_WORKSPACE_URL}
       target="_blank"
       rel="noopener noreferrer"
-      className={`min-h-11 ${btnSecondary}`}
+      className={`w-full shrink-0 md:w-auto ${pillQuiet}`}
     >
-      Open bootcamp workspace
-      <ExternalLink aria-hidden="true" strokeWidth={1.75} className="h-4 w-4" />
+      Open workspace
     </a>
-  );
-}
-
-/** The posted weeks, so somebody can see what they would be adding. */
-function WeekList({
-  weeks,
-}: {
-  weeks: { id: string; title: string; week?: number; date: Date }[];
-}) {
-  return (
-    <ol className="mt-5 max-w-xl border-t border-[var(--border-subtle)]">
-      {weeks.map((row, index) => (
-        <li
-          key={row.id}
-          className="flex items-baseline gap-4 border-b border-[var(--border-subtle)] py-3"
-        >
-          <span className={`${meta} w-14 shrink-0 tabular-nums`}>
-            Week {row.week ?? index + 1}
-          </span>
-          <span className="min-w-0 flex-1 text-[15px] text-[var(--text-primary)]">
-            {sessionTitle(row.title)}
-          </span>
-          <span className={`${meta} shrink-0`}>{eventWhen(row.date)}</span>
-        </li>
-      ))}
-    </ol>
   );
 }
 
 /**
  * What somebody who has not added this term's bootcamp sees. While the term runs
- * it lists the weeks, or in spring names the fall they were recorded in, and a
- * member adds it here; anyone else joins the club first. It can be added all
+ * it shows the weeks, or in spring names the fall they were recorded in, and a
+ * member joins here; anyone else joins the club first. It can be added all
  * term, since officers may post dates one week at a time. In spring, somebody
  * who added that fall already has every week, so there is nothing to add.
  */
@@ -223,31 +176,28 @@ function NotEnrolled({
     );
   }
 
-  const weeks = (posted.data?.items ?? [])
+  const weeks: BootcampMaterialRow[] = (posted.data?.items ?? [])
     .filter((row) => row.eventDate)
-    .map((row) => ({
+    .sort(
+      (a, b) =>
+        toDate(a.eventDate ?? 0).getTime() - toDate(b.eventDate ?? 0).getTime(),
+    )
+    .map((row, index) => ({
       id: row.id,
       title: row.title,
-      week: row.bootcampWeek,
-      date: toDate(row.eventDate ?? 0),
-    }))
-    .sort((a, b) => a.date.getTime() - b.date.getTime());
+      week: row.bootcampWeek ?? index + 1,
+      eventDate: toDate(row.eventDate ?? 0),
+      isPublished: false,
+    }));
 
   return (
     <div>
-      <h2 className={sectionTitle}>Join the {termLabel(term)} bootcamp</h2>
-      <p className={`${body} mt-3 max-w-2xl`}>
+      <h2 className={sectionTitle}>{termLabel(term)} bootcamp</h2>
+      <p className={`${body} mt-3`}>
         {fall
-          ? `These are the recordings and notebooks of the ${termLabel(fall)} bootcamp, with one week opening every week. It is free and optional.`
-          : "Eight weeks of Python and data science, taught in person, with the notebooks to keep. It is free, optional and runs for one semester."}
+          ? `${termLabel(fall)} recordings. Free.`
+          : "8 weeks, in person. Free."}
       </p>
-
-      {!fall &&
-        (weeks.length > 0 ? (
-          <WeekList weeks={weeks} />
-        ) : (
-          <p className={`${meta} mt-3`}>{bootcampBreakNote(false)}</p>
-        ))}
 
       {memberStatus.data?.isMember ? (
         <>
@@ -255,15 +205,15 @@ function NotEnrolled({
             type="button"
             disabled={add.isPending}
             onClick={() => add.mutate({ enrolled: true })}
-            className={`${btnPrimary} mt-6 min-h-11`}
+            className={`mt-5 w-full md:w-auto ${pillPrimary}`}
           >
-            {add.isPending ? "Adding…" : "Add the bootcamp"}
+            {add.isPending ? "Joining…" : "Join bootcamp"}
           </button>
-          <p className={fieldHint}>
-            Free. You can remove it later.
-            {materialsTerm &&
-              " It replaces the earlier semester's materials below, so download what you want to keep first."}
-          </p>
+          {materialsTerm && (
+            <p className={fieldHint}>
+              This replaces the materials below, so download them first.
+            </p>
+          )}
           {add.error && (
             <Alert size={14} className="mt-3">
               {errorText(add.error)}
@@ -271,24 +221,40 @@ function NotEnrolled({
           )}
         </>
       ) : (
-        <Link href="/club#membership" className={`${btnPrimary} mt-6 min-h-11`}>
-          Join the club, it is free
+        <Link
+          href="/club#membership"
+          className={`mt-5 w-full md:w-auto ${pillPrimary}`}
+        >
+          Join the club
         </Link>
       )}
+
+      {!fall &&
+        (weeks.length > 0 ? (
+          <div className="mt-8">
+            <BootcampWeeks
+              rows={weeks}
+              label={`${termLabel(term)} bootcamp weeks`}
+              files={false}
+            />
+          </div>
+        ) : (
+          <p className={empty}>No dates yet</p>
+        ))}
     </div>
   );
 }
 
 /** Takes this term's bootcamp off, once confirmed. */
-function RemoveBootcamp({ term }: { term: string }) {
+function LeaveBootcamp({ term }: { term: string }) {
   const invalidate = useInvalidateMembership();
   const remove = useMutation(BootcampService.method.setEnrolled, {
     onSuccess: invalidate,
   });
   // Spring has no attendance to keep.
   const effect = recordingsFrom(term)
-    ? "Its materials are hidden."
-    : "Its materials are hidden and your attendance is kept.";
+    ? "Its materials are hidden. You can add it again this term."
+    : "Its materials are hidden and your attendance is kept. You can add it again this term.";
 
   return (
     <div>
@@ -298,17 +264,18 @@ function RemoveBootcamp({ term }: { term: string }) {
         onClick={async () => {
           if (
             !(await confirmDialog({
-              body: `Remove the ${termLabel(term)} bootcamp? ${effect} You can add it again while the term is running.`,
-              confirmLabel: "Yes, remove it",
+              title: `Leave the ${termLabel(term)} bootcamp?`,
+              body: effect,
+              confirmLabel: "Leave",
               tone: "danger",
             }))
           )
             return;
           remove.mutate({ enrolled: false });
         }}
-        className={panelAction}
+        className="inline-flex min-h-11 items-center text-base font-medium text-[var(--text-primary)] underline underline-offset-4 disabled:opacity-50"
       >
-        {remove.isPending ? "Removing…" : "Remove bootcamp"}
+        {remove.isPending ? "Leaving…" : "Leave bootcamp"}
       </button>
       {remove.error && (
         <Alert size={14} className="mt-3">
@@ -342,27 +309,12 @@ export default function BootcampPortalPage() {
   const data = progress.data;
   const enrolled = !!data?.enrolled;
   const fall = data && recordingsFrom(data.term);
-
-  let dek = "Weekly in-person workshops in Python and data science.";
-  if (fall) {
-    dek = enrolled
-      ? `Recordings, notebooks and solutions from the ${termLabel(fall)} bootcamp. One more week opens every week, and open weeks stay open.`
-      : `The ${termLabel(fall)} bootcamp in Python and data science, as recordings and notebooks.`;
-  } else if (enrolled && data) {
-    dek = `Meeting details, notebooks, datasets, solutions and recordings for the ${termLabel(data.term)} cohort. Solutions and recordings go up after each in-person workshop.`;
-  }
+  const materials = workshops.data?.items ?? [];
+  const materialsTerm = materials[0]?.term;
 
   return (
     <main className={page}>
-      <PageHeader
-        title="Bootcamp"
-        kicker={
-          data
-            ? `${termLabel(data.term)}${enrolled ? " · Enrolled" : ""}`
-            : undefined
-        }
-        dek={dek}
-      />
+      <ClubHeader current="/club/bootcamp" />
 
       {progress.error && (
         <Alert size={14} className="mb-6">
@@ -378,48 +330,46 @@ export default function BootcampPortalPage() {
 
       {/* Enrolled members came for the room and time, or in spring for what has
           opened; everyone else, the add-on. */}
-      {data && (
-        <section className={sectionRule}>
-          {!enrolled ? (
-            <NotEnrolled
-              term={data.term}
-              materialsTerm={workshops.data?.items[0]?.term}
-            />
-          ) : !fall ? (
-            <MeetingCard progress={data} />
-          ) : (
-            workshops.data && (
-              <RecordingsCard weeks={workshops.data.items} fall={fall} />
-            )
-          )}
-        </section>
-      )}
+      {data &&
+        (enrolled ? (
+          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+            <div className="min-w-0">
+              {fall ? (
+                workshops.data && <Recordings weeks={materials} fall={fall} />
+              ) : (
+                <>
+                  <h2 className={sectionTitle}>{termLabel(data.term)}</h2>
+                  <MeetingFacts progress={data} />
+                </>
+              )}
+            </div>
+            <WorkspaceLink />
+          </div>
+        ) : (
+          <NotEnrolled term={data.term} materialsTerm={materialsTerm} />
+        ))}
 
       {/* Scoped to the member's own cohort by the server, so a past cohort's
           files stay here after the term rolls. */}
-      {(enrolled || (workshops.data?.items.length ?? 0) > 0) && (
-        <section className="mt-12">
-          <h2 className={sectionTitle}>Weekly materials</h2>
-          <div className="mt-4">
-            <BootcampMaterialsTable
-              rows={(workshops.data?.items ?? []).map((w) => ({
-                ...w,
-                eventDate: w.eventDate ? toDate(w.eventDate) : null,
-                opensAt: w.opensAt ? toDate(w.opensAt) : null,
-              }))}
-              term={
-                data
-                  ? termLabel(workshops.data?.items[0]?.term ?? data.term)
-                  : ""
-              }
-            />
-          </div>
+      {materialsTerm ? (
+        <section className="mt-8">
+          {!enrolled && (
+            <h2 className={`${sectionTitle} mb-3`}>
+              {termLabel(materialsTerm)} materials
+            </h2>
+          )}
+          <BootcampWeeks
+            rows={materials.map(toRow)}
+            label={`Bootcamp workshop materials for ${termLabel(materialsTerm)}`}
+          />
         </section>
+      ) : (
+        enrolled && !fall && <p className={empty}>No materials yet</p>
       )}
 
-      <div className="mt-10 flex flex-wrap items-center justify-between gap-4">
-        <WorkspaceLink />
-        {data && enrolled && <RemoveBootcamp term={data.term} />}
+      <div className="mt-7 flex flex-col items-start gap-4">
+        {!enrolled && <WorkspaceLink />}
+        {data && enrolled && <LeaveBootcamp term={data.term} />}
       </div>
     </main>
   );

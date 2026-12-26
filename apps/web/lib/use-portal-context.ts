@@ -18,7 +18,7 @@ export function usePortalContext() {
 
 /**
  * Call after mutations that change admin, judge, or member status. The portal
- * layout draws the sidebar from the same context on the server, so this
+ * layout draws the nav from the same context on the server, so this
  * refreshes the route too.
  */
 export function useInvalidatePortalContext() {

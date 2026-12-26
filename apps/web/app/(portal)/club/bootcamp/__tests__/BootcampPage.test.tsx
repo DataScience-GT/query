@@ -44,8 +44,9 @@ vi.mock("@/lib/use-login-redirect", () => ({ useLoginRedirect: () => {} }));
 vi.mock("@/lib/use-invalidate-membership", () => ({
   useInvalidateMembership: () => state.invalidate,
 }));
-vi.mock("@/components/portal/BootcampMaterialsTable", () => ({
-  BootcampMaterialsTable: () => <table />,
+vi.mock("@/lib/use-portal-context", () => ({
+  READ_ONLY_TITLE: "Read-only",
+  useReadOnly: () => false,
 }));
 vi.mock("@connectrpc/connect-query", async () => {
   const { useState } = await import("react");
@@ -138,8 +139,8 @@ describe("BootcampPage before the bootcamp is added", () => {
   it("lets a member add it", async () => {
     render();
 
-    expect(button("Remove bootcamp")).toBeUndefined();
-    await click("Add the bootcamp");
+    expect(button("Leave bootcamp")).toBeUndefined();
+    await click("Join bootcamp");
 
     expect(state.calls).toEqual([["setEnrolled", { enrolled: true }]]);
     expect(state.invalidate).toHaveBeenCalledTimes(1);
@@ -152,7 +153,7 @@ describe("BootcampPage before the bootcamp is added", () => {
     );
     render();
 
-    await click("Add the bootcamp");
+    await click("Join bootcamp");
 
     expect(host.querySelector('[role="alert"]')?.textContent).toBe(
       "Join the club first. It is free.",
@@ -164,9 +165,9 @@ describe("BootcampPage before the bootcamp is added", () => {
     state.isMember = false;
     render();
 
-    expect(button("Add the bootcamp")).toBeUndefined();
+    expect(button("Join bootcamp")).toBeUndefined();
     expect(host.querySelector('a[href="/club#membership"]')?.textContent).toBe(
-      "Join the club, it is free",
+      "Join the club",
     );
   });
 
@@ -176,7 +177,25 @@ describe("BootcampPage before the bootcamp is added", () => {
     ];
     render();
 
-    expect(button("Add the bootcamp")).toBeDefined();
+    expect(button("Join bootcamp")).toBeDefined();
+  });
+
+  it("shows when each posted week meets, with nothing to download", () => {
+    state.posted = [
+      {
+        id: "s1",
+        title: "Bootcamp week 1: Pandas",
+        eventDate: new Date("2026-09-14T22:00:00Z"),
+      },
+    ];
+    render();
+
+    const week = host.querySelector(
+      'ol[aria-label="Fall 2026 bootcamp weeks"] li',
+    );
+    expect(week?.textContent).toContain("Pandas");
+    expect(week?.textContent).toContain("Mon, Sep 14, 6:00 PM");
+    expect(week?.querySelector("dl")).toBeNull();
   });
 });
 
@@ -188,13 +207,13 @@ describe("BootcampPage once the bootcamp is added", () => {
   it("removes it only after a confirm dialog", async () => {
     render();
 
-    await click("Remove bootcamp");
+    await click("Leave bootcamp");
 
-    expect(dialog()?.textContent).toContain("Remove the Fall 2026 bootcamp?");
+    expect(dialog()?.textContent).toContain("Leave the Fall 2026 bootcamp?");
     expect(dialog()?.textContent).toContain("attendance is kept");
     expect(state.calls).toEqual([]);
 
-    await click("Yes, remove it");
+    await click("Leave");
 
     expect(dialog()).toBeNull();
     expect(state.calls).toEqual([["setEnrolled", { enrolled: false }]]);
@@ -204,11 +223,11 @@ describe("BootcampPage once the bootcamp is added", () => {
   it("leaves it alone when cancelled, and gives focus back", async () => {
     render();
 
-    await click("Remove bootcamp");
+    await click("Leave bootcamp");
     await click("Cancel");
 
     expect(dialog()).toBeNull();
-    expect(document.activeElement).toBe(button("Remove bootcamp"));
+    expect(document.activeElement).toBe(button("Leave bootcamp"));
     expect(state.calls).toEqual([]);
   });
 
@@ -216,8 +235,8 @@ describe("BootcampPage once the bootcamp is added", () => {
     state.refusal = new ConnectError("Try again.", Code.Unavailable);
     render();
 
-    await click("Remove bootcamp");
-    await click("Yes, remove it");
+    await click("Leave bootcamp");
+    await click("Leave");
 
     expect(host.querySelector('[role="alert"]')?.textContent).toBe(
       "Try again.",
@@ -228,7 +247,7 @@ describe("BootcampPage once the bootcamp is added", () => {
     state.sessions = [{ id: "s1", title: "Week 1", past: true }];
     render();
 
-    expect(button("Remove bootcamp")).toBeDefined();
+    expect(button("Leave bootcamp")).toBeDefined();
   });
 });
 
@@ -255,13 +274,13 @@ describe("BootcampPage in spring", () => {
     state.workshops = springWeeks(3);
     render();
 
-    expect(host.textContent).toContain("3 of 8 weeks open");
-    expect(host.textContent).toContain("Week 4, January 26");
+    expect(host.textContent).toContain("3 of 8 open");
+    expect(host.textContent).toContain("Opens January 26");
     expect(host.textContent).not.toContain("Room");
     expect(host.textContent).not.toContain("Attended");
     expect(host.textContent).not.toContain("To be announced");
 
-    await click("Remove bootcamp");
+    await click("Leave bootcamp");
 
     expect(dialog()?.textContent).toContain("Its materials are hidden.");
     expect(host.textContent).not.toContain("attendance");
@@ -273,7 +292,7 @@ describe("BootcampPage in spring", () => {
     state.sessions = [{ id: "s1", title: "Week 1", past: true }];
     render();
 
-    expect(button("Remove bootcamp")).toBeDefined();
+    expect(button("Leave bootcamp")).toBeDefined();
   });
 
   it("names no next week once every week is open", () => {
@@ -281,18 +300,16 @@ describe("BootcampPage in spring", () => {
     state.workshops = springWeeks(8);
     render();
 
-    expect(host.textContent).toContain("8 of 8 weeks open");
-    expect(host.textContent).not.toContain("Opens next");
+    expect(host.textContent).toContain("8 of 8 open");
+    expect(host.textContent).not.toContain("Opens");
   });
 
   it("offers the fall recordings to a member who has not added it", async () => {
     render();
 
-    expect(host.textContent).toContain(
-      "These are the recordings and notebooks of the Fall 2026 bootcamp, with one week opening every week. It is free and optional.",
-    );
-    expect(host.textContent).not.toContain("not posted");
-    await click("Add the bootcamp");
+    expect(host.textContent).toContain("Fall 2026 recordings. Free.");
+    expect(host.textContent).not.toContain("No dates yet");
+    await click("Join bootcamp");
 
     expect(state.calls).toEqual([["setEnrolled", { enrolled: true }]]);
   });
@@ -306,7 +323,7 @@ describe("BootcampPage in spring", () => {
     expect(host.textContent).toContain(
       "You already have every Fall 2026 week.",
     );
-    expect(button("Add the bootcamp")).toBeUndefined();
-    expect(host.textContent).toContain("Weekly materials");
+    expect(button("Join bootcamp")).toBeUndefined();
+    expect(host.textContent).toContain("Fall 2026 materials");
   });
 });

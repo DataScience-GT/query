@@ -61,8 +61,12 @@ func (*InitiativeServiceListMineRequest) Descriptor() ([]byte, []int) {
 }
 
 type InitiativeServiceListMineResponse struct {
-	state         protoimpl.MessageState               `protogen:"open.v1"`
-	Items         []*InitiativeServiceLeaderInitiative `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	state protoimpl.MessageState               `protogen:"open.v1"`
+	Items []*InitiativeServiceLeaderInitiative `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	// The semester projects are being prepared for, such as 2027-spring, and
+	// whether an admin has opened it.
+	Term          string `protobuf:"bytes,2,opt,name=term,proto3" json:"term,omitempty"`
+	Open          bool   `protobuf:"varint,3,opt,name=open,proto3" json:"open,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -102,6 +106,20 @@ func (x *InitiativeServiceListMineResponse) GetItems() []*InitiativeServiceLeade
 		return x.Items
 	}
 	return nil
+}
+
+func (x *InitiativeServiceListMineResponse) GetTerm() string {
+	if x != nil {
+		return x.Term
+	}
+	return ""
+}
+
+func (x *InitiativeServiceListMineResponse) GetOpen() bool {
+	if x != nil {
+		return x.Open
+	}
+	return false
 }
 
 type InitiativeServiceLeaderInitiative struct {
@@ -1630,8 +1648,12 @@ func (*InitiativeServiceListRequest) Descriptor() ([]byte, []int) {
 }
 
 type InitiativeServiceListResponse struct {
-	state         protoimpl.MessageState             `protogen:"open.v1"`
-	Items         []*InitiativeServiceOpenInitiative `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	state protoimpl.MessageState             `protogen:"open.v1"`
+	Items []*InitiativeServiceOpenInitiative `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	// The semester projects are being prepared for, such as 2027-spring, and
+	// whether an admin has opened it. While it is closed there are no items.
+	Term          string `protobuf:"bytes,2,opt,name=term,proto3" json:"term,omitempty"`
+	Open          bool   `protobuf:"varint,3,opt,name=open,proto3" json:"open,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1671,6 +1693,20 @@ func (x *InitiativeServiceListResponse) GetItems() []*InitiativeServiceOpenIniti
 		return x.Items
 	}
 	return nil
+}
+
+func (x *InitiativeServiceListResponse) GetTerm() string {
+	if x != nil {
+		return x.Term
+	}
+	return ""
+}
+
+func (x *InitiativeServiceListResponse) GetOpen() bool {
+	if x != nil {
+		return x.Open
+	}
+	return false
 }
 
 type InitiativeServiceOpenInitiative struct {
@@ -3427,9 +3463,11 @@ var File_query_v1_initiative_proto protoreflect.FileDescriptor
 const file_query_v1_initiative_proto_rawDesc = "" +
 	"\n" +
 	"\x19query/v1/initiative.proto\x12\bquery.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16query/v1/options.proto\"\"\n" +
-	" InitiativeServiceListMineRequest\"f\n" +
+	" InitiativeServiceListMineRequest\"\x8e\x01\n" +
 	"!InitiativeServiceListMineResponse\x12A\n" +
-	"\x05items\x18\x01 \x03(\v2+.query.v1.InitiativeServiceLeaderInitiativeR\x05items\"\xe5\x04\n" +
+	"\x05items\x18\x01 \x03(\v2+.query.v1.InitiativeServiceLeaderInitiativeR\x05items\x12\x12\n" +
+	"\x04term\x18\x02 \x01(\tR\x04term\x12\x12\n" +
+	"\x04open\x18\x03 \x01(\bR\x04open\"\xe5\x04\n" +
 	"!InitiativeServiceLeaderInitiative\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x1d\n" +
@@ -3646,9 +3684,11 @@ const file_query_v1_initiative_proto_rawDesc = "" +
 	"\bdecision\x18\x03 \x01(\tB\x19\xbaH\x16r\x14R\bacceptedR\brejectedR\bdecision\"9\n" +
 	"\x1fInitiativeServiceDecideResponse\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\"\x1e\n" +
-	"\x1cInitiativeServiceListRequest\"`\n" +
+	"\x1cInitiativeServiceListRequest\"\x88\x01\n" +
 	"\x1dInitiativeServiceListResponse\x12?\n" +
-	"\x05items\x18\x01 \x03(\v2).query.v1.InitiativeServiceOpenInitiativeR\x05items\"\xd1\x04\n" +
+	"\x05items\x18\x01 \x03(\v2).query.v1.InitiativeServiceOpenInitiativeR\x05items\x12\x12\n" +
+	"\x04term\x18\x02 \x01(\tR\x04term\x12\x12\n" +
+	"\x04open\x18\x03 \x01(\bR\x04open\"\xd1\x04\n" +
 	"\x1fInitiativeServiceOpenInitiative\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x1d\n" +

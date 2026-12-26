@@ -1,8 +1,13 @@
+// @vitest-environment jsdom
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { BackLink } from "../BackLink";
+import { ClubWave } from "../ClubWave";
+import { FlowerBed } from "../FlowerBed";
+import { Globe } from "../Globe";
+import { SectionChips } from "../SectionChips";
 import { PageHeader } from "../PageHeader";
 import { PageLoading } from "../PageLoading";
 import { QRFrame } from "../QRFrame";
@@ -13,14 +18,10 @@ Object.assign(globalThis, { React });
 
 vi.mock("next/link", () => ({
   default: ({
-    href,
-    className,
     children,
-  }: {
-    href: string;
-    className?: string;
-    children: React.ReactNode;
-  }) => React.createElement("a", { href, className }, children),
+    ...props
+  }: React.ComponentProps<"a"> & { children: React.ReactNode }) =>
+    React.createElement("a", props, children),
 }));
 
 describe("BackLink", () => {
@@ -36,20 +37,12 @@ describe("BackLink", () => {
 });
 
 describe("PageHeader", () => {
-  it("renders the title as the one h1, in the member size by default", () => {
+  it("renders the title as the one h1", () => {
     const html = renderToStaticMarkup(<PageHeader title="Club projects" />);
     expect(html.match(/<h1/g)).toHaveLength(1);
-    expect(html).toMatch(/<h1[^>]*text-\[56px\][^>]*>Club projects<\/h1>/);
+    expect(html).toMatch(/<h1[^>]*portal-title[^>]*>Club projects<\/h1>/);
     expect(html).not.toContain("<p");
     expect(html).not.toContain("\u2190");
-  });
-
-  it("uses the admin size for the admin variant", () => {
-    const html = renderToStaticMarkup(
-      <PageHeader title="Members" variant="admin" />,
-    );
-    expect(html).toMatch(/<h1[^>]*text-\[32px\][^>]*>Members<\/h1>/);
-    expect(html).not.toContain("text-[56px]");
   });
 
   it("puts the back link, kicker, dek and actions around the title", () => {
@@ -77,13 +70,65 @@ describe("PageLoading", () => {
     const html = renderToStaticMarkup(<PageLoading />);
     expect(html).toContain('role="status"');
     expect(html).toContain('aria-label="Loading"');
-    expect(html).toContain("max-w-5xl");
+    expect(html).toContain("md:pt-14");
   });
 
-  it("uses the wider admin container for admin pages", () => {
+  it("uses the tighter admin container for admin pages", () => {
     expect(renderToStaticMarkup(<PageLoading variant="admin" />)).toContain(
-      "max-w-7xl",
+      "md:pt-8",
     );
+  });
+});
+
+describe("SectionChips", () => {
+  it("draws links and buttons, and says which one is current", () => {
+    const host = document.createElement("div");
+    host.innerHTML = renderToStaticMarkup(
+      <SectionChips
+        label="Section"
+        items={[
+          { label: "Club", href: "/club", current: true },
+          { label: "Bootcamp", href: "/club/bootcamp" },
+          { label: "Account", onClick: () => {}, current: true },
+        ]}
+      />,
+    );
+    expect(host.querySelector("nav")?.getAttribute("aria-label")).toBe(
+      "Section",
+    );
+    expect(
+      [...host.querySelectorAll("a, button")].map((chip) => [
+        chip.textContent,
+        chip.getAttribute("href") ?? chip.getAttribute("type"),
+        chip.getAttribute("aria-current"),
+      ]),
+    ).toEqual([
+      ["Club", "/club", "page"],
+      ["Bootcamp", "/club/bootcamp", null],
+      ["Account", "button", "true"],
+    ]);
+  });
+});
+
+describe("decorative art", () => {
+  it("is hidden from a screen reader", () => {
+    const host = document.createElement("div");
+    host.innerHTML = renderToStaticMarkup(
+      <>
+        <ClubWave />
+        <ClubWave crop="more" />
+        <FlowerBed />
+        <FlowerBed variant="hero" />
+        <Globe />
+      </>,
+    );
+    const drawn = [...host.querySelectorAll("svg, img")];
+    expect(drawn.length).toBeGreaterThan(0);
+    for (const piece of drawn) {
+      expect(piece.closest('[aria-hidden="true"]'), piece.outerHTML).not.toBe(
+        null,
+      );
+    }
   });
 });
 

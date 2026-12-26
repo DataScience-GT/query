@@ -101,9 +101,7 @@ function ApplicationActions({
       )}
       {approved && !accepted && canAttendInPerson === false && (
         <div className={card}>
-          <p className={fieldHint}>
-            You told us you can&apos;t make it. Changed your mind?
-          </p>
+          <p className={fieldHint}>You said you can&apos;t make it.</p>
           <button
             type="button"
             disabled={save.isPending}
@@ -134,16 +132,14 @@ function ApplicationActions({
       {!approved && canAttendInPerson == null && (
         <div className={card}>
           <FormChipSelect
-            label={`Can you attend ${hackathonName} in person? Please answer so organizers can plan.`}
+            label={`Can you attend ${hackathonName} in person?`}
             options={["Yes", "No"]}
             value={answer}
             onChange={(value) => send(value, value === "Yes")}
           />
           <p className={`mt-2 ${fieldHint}`}>
             Judging is in person at Georgia Tech in Atlanta, on Sunday only. We
-            can&apos;t pay for travel or lodging. You&apos;re welcome to join us
-            earlier in the weekend, but nothing is scheduled for judges before
-            Sunday.
+            can&apos;t pay for travel or lodging.
           </p>
           {failed}
         </div>
@@ -425,8 +421,7 @@ export default function JudgePage() {
             >
               <p className={`${itemTitle} truncate`}>{h.name}</p>
               <p className={`mt-1 ${meta}`}>
-                Judge applications are closed. We already have the maximum
-                number of judges.
+                We have the maximum number of judges.
               </p>
             </li>
           ))}
@@ -445,25 +440,13 @@ export default function JudgePage() {
             See hackathons
           </Link>
         }
-      >
-        No hackathon is taking judge applications right now. When one opens, you
-        can apply here, and an organizer approves you before judging day.
-      </EmptyState>,
+      />,
     );
   }
 
   return (
     <main className={page}>
-      <PageHeader
-        title="Judging"
-        dek={
-          judging.length > 0
-            ? "On judging day, open your hackathon and scan the QR code at your room or table to take your seat."
-            : canApply.length === 0 && full.length > 0
-              ? "An organizer approves each judge before judging day."
-              : "Apply to judge a hackathon. An organizer approves you before judging day."
-        }
-      />
+      <PageHeader title="Judging" />
 
       {blocks.map((block, i) => (
         <Block key={i} index={i}>

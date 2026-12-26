@@ -22,6 +22,21 @@ func (q *Queries) InitiativeAcceptedSeats(ctx context.Context, initiativeID stri
 	return column_1, err
 }
 
+const initiativeActiveApplications = `-- name: InitiativeActiveApplications :one
+SELECT count(*)::int FROM initiative_application a
+JOIN initiative i ON i.id = a.initiative_id
+WHERE a.user_id = $1 AND a.status IN ('pending', 'accepted') AND i.archived_at IS NULL
+`
+
+// What counts against a person's limit. Exact because every new application
+// takes InitiativeLockApplicant before counting.
+func (q *Queries) InitiativeActiveApplications(ctx context.Context, userID string) (int32, error) {
+	row := q.db.QueryRow(ctx, initiativeActiveApplications, userID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const initiativeApplicantResume = `-- name: InitiativeApplicantResume :one
 SELECT resume_file_name, resume_data
 FROM initiative_application
@@ -615,6 +630,17 @@ func (q *Queries) InitiativeListProposals(ctx context.Context) ([]InitiativeList
 		return nil, err
 	}
 	return items, nil
+}
+
+const initiativeLockApplicant = `-- name: InitiativeLockApplicant :exec
+SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
+`
+
+// Serialises one person's applications until the transaction ends. Transaction
+// level, so it is safe behind a pooler.
+func (q *Queries) InitiativeLockApplicant(ctx context.Context, key string) error {
+	_, err := q.db.Exec(ctx, initiativeLockApplicant, key)
+	return err
 }
 
 const initiativeMemberActive = `-- name: InitiativeMemberActive :one

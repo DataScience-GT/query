@@ -68,10 +68,8 @@ export default function JudgeInterestPage() {
   return (
     <main className={adminPage}>
       <PageHeader
-        variant="admin"
         back={{ href: "/admin/judging", label: "Judging" }}
         title="Judge interest"
-        dek="People who filled in the short form on the Hacklytics site. They have no account yet: invite them to apply on the portal."
       />
 
       <section className="space-y-6">
@@ -119,10 +117,7 @@ export default function JudgeInterestPage() {
             </div>
 
             {data.rows.length === 0 ? (
-              <EmptyState>
-                Nobody yet. Submissions from the Hacklytics site appear here,
-                newest first.
-              </EmptyState>
+              <EmptyState>Nobody yet</EmptyState>
             ) : (
               <div className={tableWrap}>
                 <table className={`${table} min-w-[720px]`}>

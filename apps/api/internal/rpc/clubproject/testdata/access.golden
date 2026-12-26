@@ -1,0 +1,3 @@
+query.v1.ClubProjectService.List ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
+query.v1.ClubProjectService.SetOpen ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=initiative:*
+query.v1.ClubProjectService.Save ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=

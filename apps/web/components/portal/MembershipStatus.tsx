@@ -2,7 +2,7 @@ import type { DateLike } from "@/lib/rpc/time";
 import { longDate } from "@/lib/venue-time";
 
 import type { Tone } from "@query/ui/classes";
-import { body, meta, status } from "@query/ui/classes";
+import { meta, status } from "@query/ui/classes";
 
 /**
  * Days left are only worth a line once the term is nearly over, which is also
@@ -62,31 +62,24 @@ export function daysLeftLabel({
  * every other page links to /club#membership instead of drawing its own.
  */
 export function MembershipStatus({ state }: { state: MembershipState }) {
-  const { isMember, hasLapsed } = state;
+  const { isMember } = state;
   const { tone, text } = membershipLabel(state);
   const daysLeft = daysLeftLabel(state);
 
   return (
     <div>
       {/* One element in every state, so a join or renewal is announced. */}
-      <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className={status(tone)}>{text}</span>
-        {daysLeft && (
-          <span className={`${meta} text-[var(--warning)]`}>{daysLeft}</span>
-        )}
-      </p>
-      {isMember ? (
-        <p className={`${body} mt-1.5 max-w-xl`}>
-          You can renew for free in the last {DAYS_LEFT_NOTICE} days. The new
-          year starts when this one ends.
+      <div role="status">
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className={status(tone)}>{isMember ? "Member" : text}</span>
+          {daysLeft && (
+            <span className={`${meta} text-[var(--warning)]`}>{daysLeft}</span>
+          )}
         </p>
-      ) : (
-        hasLapsed && (
-          <p className={`${body} mt-1.5 max-w-xl`}>
-            Renew to apply to club projects and subteams again.
-          </p>
-        )
-      )}
+        {isMember && (
+          <p className="mt-1 text-[15px] text-[var(--text-muted)]">{text}</p>
+        )}
+      </div>
     </div>
   );
 }

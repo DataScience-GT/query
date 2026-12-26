@@ -1,5 +1,6 @@
 import type { FoodGroup } from "@/lib/discord-config";
 import { QRCodeSVG } from "qrcode.react";
+
 import {
   BLOOM_FLOWERS,
   headRows,
@@ -21,6 +22,18 @@ const INK = "#131715";
 const PAPER = "#ffffff";
 /** Level H repairs 30% of the code; the flower covers well under a tenth. */
 const HEAD_SHARE = 0.22;
+
+/**
+ * A ref for a QR code that fills its box: rounds the width down so every module
+ * covers a whole number of screen pixels. A module split across pixels blurs
+ * under a camera. Stable, so React calls it once as the code mounts.
+ */
+export function wholePixels(svg: SVGSVGElement | null) {
+  const cells = Number(svg?.getAttribute("viewBox")?.split(" ")[2]);
+  if (svg && cells) {
+    svg.style.width = `round(down, 100%, ${cells / window.devicePixelRatio}px)`;
+  }
+}
 
 /** Black or white, whichever reads better on the flower's colour. */
 function inkOn(tint: string) {
@@ -50,12 +63,13 @@ export function BloomQr({
   const pixel = Math.floor((QR_SIZE * HEAD_SHARE) / cols);
   return (
     <QRCodeSVG
+      ref={wholePixels}
       value={value}
       size={QR_SIZE}
       level="H"
       fgColor={INK}
       bgColor={PAPER}
-      className="block h-auto w-full"
+      className="mx-auto block h-auto w-full"
       imageSettings={{
         src: spriteUri(rows, flower.colors),
         width: cols * pixel,
@@ -67,31 +81,34 @@ export function BloomQr({
 }
 
 /** The Digital Bloom ticket: the code on white, the flower's colour around it. */
-export function BloomPass({ value, bloom }: { value: string; bloom: PassBloom }) {
+export function BloomPass({
+  value,
+  bloom,
+}: {
+  value: string;
+  bloom: PassBloom;
+}) {
   const { tint } = BLOOM_FLOWERS[bloom.key];
   const ink = inkOn(tint);
   return (
     <div
       data-testid="bloom-pass"
-      className="mx-auto mt-5 w-full max-w-[320px] overflow-hidden rounded-[var(--radius-sm)] border-[3px]"
+      className="w-full overflow-hidden rounded-[10px] border-[3px]"
       style={{
         borderColor: tint,
         boxShadow: `0 0 0 1px ${tint}33, 0 0 26px ${tint}40`,
       }}
     >
-      <div className="bg-[#ffffff] p-4">
+      <div className="bg-[#ffffff] p-4 md:p-6">
         <BloomQr value={value} flowerKey={bloom.key} />
       </div>
       <div
-        className="flex items-center gap-3 border-t-[3px] border-dashed px-4 py-3"
+        className="flex items-center gap-3.5 border-t-[3px] border-dashed px-[18px] py-3"
         style={{ background: tint, color: ink, borderColor: ink }}
       >
-        <FlowerSprite groupKey={bloom.key} scale={3} headOnly />
+        <FlowerSprite groupKey={bloom.key} scale={4} headOnly />
         <div className="min-w-0">
-          <p
-            className="text-[15px] leading-5 text-balance"
-            style={{ fontFamily: "var(--font-display)" }}
-          >
+          <p className="portal-pixel text-base leading-5 text-balance uppercase">
             {bloom.name} bloom
           </p>
           {bloom.holder && (

@@ -9,7 +9,7 @@ import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
 
 import HackathonDetailPage from "./HackathonDetailPage";
 
-// The edition's name, which is also the page's h1 and the sidebar's "My ..."
+// The edition's name, which is also the page's h1 and the nav's "My ..."
 // item. The page reads the same edition below, and `load` shares one request.
 export async function generateMetadata({
   params,

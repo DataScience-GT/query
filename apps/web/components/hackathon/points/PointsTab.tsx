@@ -116,10 +116,10 @@ export function PointsTab({ hackathonId }: { hackathonId: string }) {
         <div className="max-w-xl space-y-4">
           <p className={body}>
             {code === Code.NotFound
-              ? "Points are for registered hackers. Register from the Overview tab."
+              ? "Register to earn points."
               : code === Code.PermissionDenied
                 ? errorText(summary.error)
-                : "Couldn't load your points. Check your connection and try again."}
+                : "Couldn't load your points."}
           </p>
           {code !== Code.NotFound && code !== Code.PermissionDenied && (
             <button
@@ -157,11 +157,11 @@ export function PointsTab({ hackathonId }: { hackathonId: string }) {
             <p id="points-available" className={label}>
               Points to spend
             </p>
-            <div className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-2">
-              <p className="font-[family-name:var(--font-display)] text-[72px] leading-[0.9] font-semibold tracking-[-0.03em] text-[var(--text-primary)] tabular-nums md:text-[88px]">
+            <div className="mt-2 flex flex-wrap items-end gap-x-6 gap-y-2">
+              <p className="font-[family-name:var(--font-display)] text-[32px] leading-none font-semibold text-[var(--text-primary)] tabular-nums">
                 {available.toLocaleString("en-US")}
               </p>
-              <dl className={`pb-1.5 tabular-nums ${meta}`}>
+              <dl className={`tabular-nums ${meta}`}>
                 <div className="flex gap-1.5">
                   <dt>Earned</dt>
                   <dd className="text-[var(--text-secondary)]">
@@ -181,19 +181,19 @@ export function PointsTab({ hackathonId }: { hackathonId: string }) {
 
         <section className={fresh ? "" : sectionRule}>
           <h3 className={itemTitle}>
-            {checkedIn ? "Check in to an event" : "Get your pass scanned"}
+            {checkedIn ? "Event check-in" : "Not checked in"}
           </h3>
           <p className={`mt-1 mb-5 ${body}`}>
             {checkedIn
-              ? "No pass needed: scan the QR code shown at the event with your phone's camera."
-              : "Points, event check-ins and the store start once you're checked in at the door."}
+              ? "Scan the QR code at the event."
+              : "Points start after door check-in."}
           </p>
           {!checkedIn && (
             <Link
               href={`/hackathons/${hackathonId}?tab=SCHEDULE`}
               className={`min-h-11 ${btnSecondary}`}
             >
-              Show my pass
+              Show pass
             </Link>
           )}
         </section>
@@ -206,8 +206,7 @@ export function PointsTab({ hackathonId }: { hackathonId: string }) {
             ) : store.isError ? (
               <p className={`mt-2 ${body}`}>
                 {(store.error ? errorText(store.error) : "") ||
-                  "Couldn't load the store."}{" "}
-                It refreshes on its own.
+                  "Couldn't load the store."}
               </p>
             ) : (
               <p className={`mt-2 ${meta}`}>Loading the store…</p>
@@ -219,10 +218,7 @@ export function PointsTab({ hackathonId }: { hackathonId: string }) {
           <section className={sectionRule}>
             <h3 className={itemTitle}>History</h3>
             {history.length === 0 ? (
-              <p className={`mt-2 ${body}`}>
-                Nothing yet. Check in to workshops, meals and talks to collect
-                points.
-              </p>
+              <p className={`mt-2 ${body}`}>No points yet</p>
             ) : (
               <>
                 <ul className="mt-3 border-t border-[var(--border-subtle)]">
@@ -276,8 +272,7 @@ export function PointsTab({ hackathonId }: { hackathonId: string }) {
           ) : board.isError ? (
             <p className={`mt-2 ${body}`}>
               {(board.error ? errorText(board.error) : "") ||
-                "Couldn't load the leaderboard."}{" "}
-              It refreshes on its own.
+                "Couldn't load the leaderboard."}
             </p>
           ) : (
             <p className={`mt-2 ${meta}`}>Loading the leaderboard…</p>
@@ -299,12 +294,10 @@ function Leaderboard({ board }: { board: PointsServiceMyLeaderboardResponse }) {
       <p className={`mt-1 ${meta}`}>
         {board.me
           ? `You are ${ordinal(board.me.rank)} of ${board.ranked.toLocaleString("en-US")}.`
-          : "You join the board once you're checked in at the door."}
+          : "Not ranked yet"}
       </p>
       {board.entries.length === 0 ? (
-        <p className={`mt-3 ${body}`}>
-          Nobody has points yet. The first check-in puts someone on top.
-        </p>
+        <p className={`mt-3 ${body}`}>No points yet</p>
       ) : (
         <ol className="mt-3 border-t border-[var(--border-subtle)]">
           {board.entries.map((entry, index) => (
@@ -390,17 +383,11 @@ function StoreView({ store }: { store: PointsServiceMyStoreResponse }) {
       </p>
 
       {!store.catalogVisible ? (
-        <p className={`mt-3 ${body}`}>
-          The catalog goes up here before the store opens.
-        </p>
+        <p className={`mt-3 ${body}`}>No items yet</p>
       ) : !store.checkedIn ? (
-        <p className={`mt-3 ${body}`}>
-          Check in at the door to see what is on the table.
-        </p>
+        <p className={`mt-3 ${body}`}>Check in to see items.</p>
       ) : store.items.length === 0 ? (
-        <EmptyState className="mt-3">
-          Nothing in the store yet. Items appear here as organizers add them.
-        </EmptyState>
+        <EmptyState className="mt-3">No items yet</EmptyState>
       ) : (
         <ul className="mt-3 border-t border-[var(--border-subtle)]">
           {store.items.map((item) => (

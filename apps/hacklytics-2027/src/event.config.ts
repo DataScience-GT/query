@@ -184,17 +184,29 @@ export default defineEvent({
       cta: { label: "Apply to volunteer", href: VOLUNTEER_URL },
     },
 
-    // An empty plot: the seedlings are the 2027 partners, not announced yet.
     sponsors: {
       body: [
         `Hosted by ${ORG}. A Major League Hacking member event.`,
-        [
-          `${YEAR} partners are not announced yet. To sponsor, email `,
-          email,
-          " for the partner deck.",
-        ],
+        ["To sponsor, email ", email, " for the partner deck."],
       ],
-      tiers: [],
+      tiers: [
+        {
+          name: `${YEAR}`,
+          sponsors: [
+            {
+              name: "Databricks",
+              url: "https://www.databricks.com",
+              logo: "/sponsors/databricks.png",
+            },
+            { name: "D. E. Shaw", url: "https://www.deshaw.com", logo: "/sponsors/deshaw.png" },
+            {
+              name: "National Security Agency",
+              url: "https://www.nsa.gov",
+              logo: "/sponsors/nsa.png",
+            },
+          ],
+        },
+      ],
     },
 
     faqs: [

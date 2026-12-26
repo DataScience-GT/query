@@ -480,7 +480,7 @@ export default function AdminPage({
     if (eventsError && !events) {
       return (
         <main className={adminPage}>
-          <PageHeader variant="admin" title="Club event" back={back} />
+          <PageHeader title="Club event" back={back} />
           <Alert size={13}>{errorText(eventsError)}</Alert>
         </main>
       );
@@ -489,7 +489,7 @@ export default function AdminPage({
     if (eventsLoading || !events) {
       return (
         <main className={adminPage} aria-busy="true">
-          <PageHeader variant="admin" title="Club event" back={back} />
+          <PageHeader title="Club event" back={back} />
           <Skeleton className="h-48 rounded-[var(--radius-md)]" />
         </main>
       );
@@ -498,7 +498,7 @@ export default function AdminPage({
     if (!event) {
       return (
         <main className={adminPage}>
-          <PageHeader variant="admin" title="Club event" back={back} />
+          <PageHeader title="Club event" back={back} />
           {isBootcamp ? (
             <EmptyState
               title="That is a bootcamp session"
@@ -507,20 +507,16 @@ export default function AdminPage({
                   Open bootcamp
                 </Link>
               }
-            >
-              Bootcamp attendance is kept on the Bootcamp page.
-            </EmptyState>
+            />
           ) : (
             <EmptyState
               title="Event not found"
               action={
                 <Link href="/admin" className={btnSecondary}>
-                  Back to club events
+                  Club events
                 </Link>
               }
-            >
-              It may have been deleted, or the link is out of date.
-            </EmptyState>
+            />
           )}
         </main>
       );
@@ -532,7 +528,6 @@ export default function AdminPage({
         {dialogs}
         <main className={adminPage}>
           <PageHeader
-            variant="admin"
             back={back}
             kicker={event.eventDate ? eventWhen(event.eventDate) : undefined}
             title={event.title}
@@ -587,9 +582,7 @@ export default function AdminPage({
       {dialogs}
       <main className={adminPage}>
         <PageHeader
-          variant="admin"
           title="Club events"
-          dek="Club meetings and workshops: open check-in, show the QR code, see who came."
           actions={events?.length ? newEventButton(!featured) : undefined}
         />
 
@@ -615,9 +608,7 @@ export default function AdminPage({
             ))}
           </div>
         ) : !events || events.length === 0 ? (
-          <EmptyState title="No club events yet" action={newEventButton(true)}>
-            Create an event to get a check-in QR code members scan at the door.
-          </EmptyState>
+          <EmptyState title="No events yet" action={newEventButton(true)} />
         ) : (
           <>
             {featured && (
@@ -660,14 +651,10 @@ export default function AdminPage({
                     onClick={() => setPickedFilter("all")}
                     className={`${btnSecondary} min-h-11`}
                   >
-                    Show all events
+                    All events
                   </button>
                 }
-              >
-                {filter === "upcoming"
-                  ? "Create an event to schedule the next meeting."
-                  : "Events show up here once their day has passed."}
-              </EmptyState>
+              />
             ) : (
               <EventList events={shown} now={now} handlers={handlers} />
             )}

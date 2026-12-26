@@ -256,11 +256,6 @@ export function ChallengesSection({
       <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4">
         <div>
           <h2 className={sectionTitle}>Challenges</h2>
-          <p className={`mt-1 max-w-2xl ${meta}`}>
-            Projects opt into challenges. A group holds challenges one level
-            deep and lends them its mode; a room or table judges a top-level
-            challenge or group.
-          </p>
         </div>
         <button
           type="button"
@@ -284,8 +279,7 @@ export function ChallengesSection({
           <h3 className={itemTitle}>Starter groups</h3>
           <p className={`mt-1 max-w-2xl ${body}`}>
             General (every project, scheduled) and MLH Challenges (collects
-            imported labels containing “MLH”, unscheduled). Importing or
-            promoting projects creates them too.
+            imported labels containing “MLH”, unscheduled).
           </p>
           <button
             type="button"
@@ -369,10 +363,7 @@ export function ChallengesSection({
             </button>
           </p>
         ) : roots.length === 0 ? (
-          <EmptyState>
-            No challenges yet. Create the starter groups, or import projects and
-            their Devpost prizes become challenges.
-          </EmptyState>
+          <EmptyState>No challenges yet</EmptyState>
         ) : (
           <>
             <h3 className={label}>{plural(list.length, "challenge")}</h3>

@@ -157,8 +157,8 @@ export function LiveBoard({
         <div className="shrink-0 sm:max-w-xs">
           {!schedule.canDrop ? (
             <p className={meta}>
-              Judges have submitted results against this schedule, so it can no
-              longer be dropped. Move appointments one at a time instead.
+              Results exist, so this schedule can&apos;t be dropped. Move
+              appointments instead.
             </p>
           ) : confirmingDrop ? (
             <div className="space-y-3">
@@ -236,8 +236,7 @@ export function LiveBoard({
               no appointment
             </h3>
             <p className={`mt-1 ${meta}`}>
-              Entered after the schedule was saved. Book each into an open slot
-              at a staffed room or table.
+              Entered after the schedule was saved.
             </p>
           </div>
           <ul className="max-w-3xl border-t border-[var(--border-subtle)]">
@@ -314,8 +313,7 @@ export function LiveBoard({
 
         {missed > 0 && filter !== "missed" && (
           <p className={meta}>
-            {plural(missed, "presentation was", "presentations were")} missed.
-            Move each to an open slot at a staffed room or table.{" "}
+            {plural(missed, "presentation was", "presentations were")} missed.{" "}
             <button
               type="button"
               onClick={() => setFilter("missed")}
@@ -328,13 +326,10 @@ export function LiveBoard({
 
         {board.appointments.length === 0 ? (
           <p className={body}>
-            This schedule has no appointments. Drop it and preview again once
-            projects are entered.
+            No appointments. Drop the schedule and preview again.
           </p>
         ) : shown.length === 0 ? (
-          <p className={body}>
-            No appointment matches. Clear the search or pick another status.
-          </p>
+          <p className={body}>No matching appointments</p>
         ) : (
           <>
             <h3 className="sr-only">Appointments by room or table</h3>

@@ -10,7 +10,7 @@ export default function JudgeError(props: {
     <PortalError
       {...props}
       title="The desk did not load"
-      hint="Something went wrong. Check your connection, then try again. Evaluations you already submitted are unaffected."
+      hint="Check your connection and try again. Submitted evaluations are safe."
     />
   );
 }

@@ -245,7 +245,6 @@ export default function AdminHackathonDashboard() {
   return (
     <main className={adminPage}>
       <PageHeader
-        variant="admin"
         back={{ href: "/admin/hackathons", label: "Hackathons" }}
         title={hackathon.name}
         dek={when || undefined}
@@ -314,11 +313,9 @@ export default function AdminHackathonDashboard() {
               <ScannerTab hackathonId={hackathon.id} />
             )}
             <p className={`mt-10 ${meta}`}>
-              Working the door from a phone?{" "}
               <Link href="/scan" className={textLink}>
-                Open the check-in desk
+                Check-in desk
               </Link>
-              .
             </p>
           </>
         )}
@@ -396,7 +393,6 @@ function DashboardUnavailable({
   return (
     <main className={adminPage}>
       <PageHeader
-        variant="admin"
         back={{ href: "/admin/hackathons", label: "Hackathons" }}
         title="Hackathon unavailable"
         dek={<span className="break-words">{message}</span>}

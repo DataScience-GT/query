@@ -358,11 +358,9 @@ export function JudgesTab({
             {roster.length - approved} waiting
           </p>
           <p className={`mt-1 max-w-xl ${meta}`}>
-            Approved judges sign in and pick a room or table on their judge
-            desk, but cannot grade until you check them in: scan their pass at
-            the check-in desk, or use Check in below for a judge with no phone.
-            Guest judges scan the QR code at a room or table instead and are
-            not listed here.
+            Judges can&apos;t grade until checked in: scan their pass at the
+            check-in desk, or use Check in below. Guest judges aren&apos;t
+            listed.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -434,13 +432,10 @@ export function JudgesTab({
             </button>
           </form>
           <p className={meta}>
-            The person needs a portal account; signing in once creates one.
-            Judges added here are approved straight away.
+            They must have signed in once. Added judges are approved right away.
           </p>
           <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-4 border-t border-[var(--border-subtle)]">
-            <p className={`flex-1 ${meta}`}>
-              Or send judges the application link. You approve each one below.
-            </p>
+            <p className={`flex-1 ${meta}`}>Or send the application link.</p>
             <button
               type="button"
               onClick={() => {
@@ -469,9 +464,7 @@ export function JudgesTab({
 
       <section className={sectionRule}>
         {roster.length === 0 ? (
-          <EmptyState>
-            No judges yet. Add one by email, or send the application link.
-          </EmptyState>
+          <EmptyState>No judges yet</EmptyState>
         ) : (
           <>
           <div
@@ -520,7 +513,7 @@ export function JudgesTab({
                         className="rounded-full bg-[var(--bg-secondary)] shrink-0"
                       />
                       <div className="min-w-0">
-                        <p className={`${itemTitle} text-[17px] truncate`}>
+                        <p className={`${itemTitle} truncate`}>
                           {name}
                         </p>
                         <p className={`truncate ${meta}`}>

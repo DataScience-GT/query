@@ -152,10 +152,9 @@ function Overview() {
   return (
     <>
       <Prose>
-        Query is the monorepo behind datasciencegt.org: the public club site,
-        the member portal and the hackathon tools. The Next.js app in{" "}
-        <C>apps/web</C> and the Go service in <C>apps/api</C> sit with five
-        internal packages. Hacklytics is a static Astro site. Only the Go
+        The code behind datasciencegt.org: the public club site, member portal
+        and hackathon tools. Next.js in <C>apps/web</C>, Go in{" "}
+        <C>apps/api</C>, a static Astro site for Hacklytics. Only the Go
         service connects to Postgres.
       </Prose>
       <Heading>Stack</Heading>
@@ -163,9 +162,9 @@ function Overview() {
       <Heading>Run it locally</Heading>
       <CodeBlock label="terminal" code={QUICK_START} />
       <Prose>
-        Google sign-in and email codes need their own credentials; public
-        pages do not. The full walkthrough, including the first admin
-        account, is in{" "}
+        Sign in as <C>admin@example.test</C>; the code arrives at{" "}
+        <C>http://localhost:8025</C>. Google and Discord need their own
+        credentials. Full steps are in{" "}
         <GithubLink path="docs/getting-started.md">Getting started</GithubLink>.
       </Prose>
       <Heading>Read next</Heading>
@@ -178,28 +177,24 @@ function Architecture() {
   return (
     <>
       <Prose>
-        A pnpm and Turborepo monorepo. The Next.js app, the static Hacklytics
-        sites and the Go backend sit together. Only the Go backend talks to
-        the database.
+        A pnpm and Turborepo monorepo. Only the Go backend talks to the
+        database.
       </Prose>
       <CodeBlock label="layout" code={TREE} />
       <Heading>Two products, one database</Heading>
       <Prose>
-        The club side is year-round: membership, events, bootcamp and
-        initiatives. It is not tied to any hackathon. The hackathon side is
-        scoped to an edition: registration, teams, submissions, check-in, points
-        and judging. Hackathon registration is open to non-members. They share
-        Postgres but are modeled apart, so drafting next year&apos;s edition
-        cannot change who counts as a member.
+        Club: membership, events, bootcamp and projects, year-round. Hackathon:
+        registration, teams, submissions, check-in, points and judging, per
+        edition, open to non-members. They share one Postgres database and are
+        modeled apart.
       </Prose>
       <Heading>Packages</Heading>
       <Rows rows={PACKAGES} />
       <Heading>Request path</Heading>
       <Steps items={REQUEST_PATH} />
       <Prose>
-        The cache is in-memory and per server instance, not Redis. Auth and
-        caching are covered in{" "}
-        <GithubLink path="docs/architecture.md">Architecture</GithubLink>.
+        Each instance caches in memory; optional Redis keeps instances in step.
+        More in <GithubLink path="docs/architecture.md">Architecture</GithubLink>.
       </Prose>
     </>
   );
@@ -209,16 +204,13 @@ function Api() {
   return (
     <>
       <Prose>
-        The server API is Connect RPC, served by the Go backend in{" "}
-        <C>apps/api</C> from the protobuf contract in{" "}
-        <C>packages/contract</C>. Every input is validated in Go. The site is
-        its only client.
+        Connect RPC, served by Go in <C>apps/api</C> from the contract in{" "}
+        <C>packages/contract</C>. Go validates every input.
       </Prose>
       <Heading>Services</Heading>
       <Rows rows={ROUTERS} />
       <Prose>
-        There is deliberately no admin call that skips a role check. Gates and
-        notes per feature are in{" "}
+        Every admin call checks a role. See{" "}
         <GithubLink path="docs/operations/security.md">Security</GithubLink>.
       </Prose>
     </>
@@ -229,25 +221,22 @@ function Database() {
   return (
     <>
       <Prose>
-        Postgres, owned by the Go backend. The schema is goose migrations in{" "}
-        <C>apps/api/db/migrations</C> and the queries are sqlc files in{" "}
-        <C>apps/api/db/queries</C>. Production runs on Neon; local
-        development uses Docker Postgres.
+        Postgres, used only by the Go backend. goose migrations are in{" "}
+        <C>apps/api/db/migrations</C>, sqlc queries in{" "}
+        <C>apps/api/db/queries</C>. Neon in production, PGBoxDB locally.
       </Prose>
-      <Heading>Rules worth knowing</Heading>
+      <Heading>Rules</Heading>
       <Prose>
-        Club tables are not keyed by a hackathon. A person is a member only
-        while their membership is active and unexpired. Nearly every foreign key
-        cascades, so deleting a user or an edition removes what hangs off it.
-        Hackathon editions move through <C>draft</C>, <C>announced</C>,{" "}
-        <C>open</C>, <C>closed</C>, <C>in_progress</C> and <C>completed</C>, or{" "}
-        <C>cancelled</C>.
+        Club tables are not keyed by a hackathon. A member is someone with an
+        active, unexpired membership. Many foreign keys cascade, so deleting a
+        user or an edition also deletes related rows. Edition statuses:{" "}
+        <C>draft</C>, <C>announced</C>, <C>open</C>, <C>closed</C>,{" "}
+        <C>in_progress</C>, <C>completed</C>, <C>cancelled</C>.
       </Prose>
       <Heading>Changing the schema</Heading>
       <Prose>
-        A schema change is a new numbered migration file. The deploy applies
-        migrations before the new backend revision starts, so add first and
-        drop in a later release.
+        Add a new numbered migration. The deploy runs it before the new backend
+        starts, so add first and drop in a later release.
       </Prose>
       <CodeBlock label="terminal" code={DB_COMMANDS} />
     </>
@@ -258,18 +247,17 @@ function Frontend() {
   return (
     <>
       <Prose>
-        The public site and the portal are one Next.js App Router app in{" "}
-        <C>apps/web</C>. Portal routes live in the <C>(portal)</C> route
-        group and are served without caching.
+        One Next.js App Router app in <C>apps/web</C>. Portal routes are in{" "}
+        <C>(portal)</C> and are not cached.
       </Prose>
       <Heading>Public routes</Heading>
       <Rows rows={PUBLIC_ROUTES} />
       <Heading>Portal routes</Heading>
       <Rows rows={PORTAL_ROUTES} />
-      <Heading>Look and feel</Heading>
+      <Heading>Design</Heading>
       <Rows rows={DESIGN} mono={false} />
       <Prose>
-        The full route list and client data helpers are in{" "}
+        All routes are listed in{" "}
         <GithubLink path="docs/apps/web.md">Main website</GithubLink>.
       </Prose>
     </>
@@ -279,20 +267,17 @@ function Frontend() {
 function Deployment() {
   return (
     <>
-      <Prose>
-        Two surfaces, two platforms. Secrets are never committed; the
-        environment variable names the app reads are listed in the repo docs.
-      </Prose>
+      <Prose>Three services. Secrets are never committed.</Prose>
       <Heading>Hosting</Heading>
       <Rows rows={HOSTING} mono={false} />
-      <Heading>mainweb build</Heading>
+      <Heading>Web app build</Heading>
       <Steps items={BUILD_STEPS} />
       <Heading>CI</Heading>
       <Rows rows={CI} mono={false} />
       <Heading>Scripts</Heading>
       <CodeBlock label="terminal" code={SCRIPTS} />
       <Prose>
-        Source of record:{" "}
+        Source:{" "}
         <a
           href={REPO_URL}
           target="_blank"

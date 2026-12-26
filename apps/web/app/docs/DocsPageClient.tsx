@@ -6,6 +6,7 @@ import { useSession } from "next-auth/react";
 import { ChevronDown } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import { TYPE } from "@/components/PublicPage/parts";
 import { useLoginRedirect } from "@/lib/use-login-redirect";
 import { SECTIONS } from "./content";
 import type { DocSection } from "./content";
@@ -69,11 +70,11 @@ export default function DocsPageClient() {
   const Body = SECTION_BODY[active];
 
   return (
-    <div className="selection:bg-dsgt-teal/30 relative min-h-screen overflow-x-hidden bg-[#050505] pt-20 font-sans text-neutral-400">
+    <div className="selection:bg-dsgt-teal/30 relative min-h-screen overflow-x-clip bg-[#050505] font-sans text-neutral-400">
       <Navbar />
 
       {/* Phones: a native select is the most usable switcher for six items. */}
-      <div className="sticky top-20 z-40 border-b border-white/10 bg-[#050505]/95 px-6 py-2 backdrop-blur lg:hidden">
+      <div className="sticky top-[68px] z-20 border-b border-white/10 bg-[#050505]/95 px-6 py-2 backdrop-blur nav:top-[92px] lg:hidden">
         <label htmlFor="docs-section" className="sr-only">
           Documentation section
         </label>
@@ -136,14 +137,14 @@ export default function DocsPageClient() {
           <p className="font-mono text-xs tracking-[0.3em] text-dsgt-teal uppercase">
             Developer docs
           </p>
-          <h1 className="mt-4 text-5xl leading-none font-bold tracking-tighter text-white md:text-7xl">
+          <h1 className={`mt-4 ${TYPE.page}`}>
             {current.id === "overview" ? "Query" : current.label}
           </h1>
           <Body />
         </article>
       </main>
 
-      <Footer className="relative z-10 border-t border-white/5" />
+      <Footer />
     </div>
   );
 }

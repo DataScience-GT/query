@@ -638,9 +638,7 @@ export function AnnouncementsTab({
 
       <section>
         <h2 className={sectionTitle}>Send an announcement</h2>
-        <p className={`mt-1 ${meta}`}>
-          Plain text only. Sent exactly as typed, no HTML.
-        </p>
+        <p className={`mt-1 ${meta}`}>Plain text only, no HTML.</p>
 
         <fieldset className="mt-6">
           <legend className={`${label} mb-3`}>Audience</legend>
@@ -663,7 +661,7 @@ export function AnnouncementsTab({
                   {option.label}
                 </p>
                 <p className={`mt-0.5 ${meta}`}>{option.hint}</p>
-                <p className="mt-auto pt-3 font-[family-name:var(--font-display)] text-[22px] leading-none font-semibold text-[var(--text-primary)] tabular-nums">
+                <p className="mt-auto pt-3 font-[family-name:var(--font-display)] text-xl leading-none font-semibold text-[var(--text-primary)] tabular-nums">
                   {counts?.counts[option.id] ?? "—"}
                 </p>
               </button>
@@ -845,10 +843,7 @@ export function AnnouncementsTab({
               disabled={sending || byName}
               className="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-[var(--accent)] disabled:cursor-not-allowed"
             />
-            <span className={bodyText}>
-              In app only. Show it on each recipient&apos;s event page and send
-              no email.
-            </span>
+            <span className={bodyText}>In app only. No email is sent.</span>
           </label>
 
           <div className="flex flex-col gap-3 sm:flex-row">
@@ -906,10 +901,6 @@ export function AnnouncementsTab({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h2 className={itemTitle}>Who is on the interest list</h2>
-            <p className={`mt-1 max-w-2xl ${meta}`}>
-              School, country, graduation year and experience: the answers the
-              public form collects.
-            </p>
           </div>
           <button
             type="button"
@@ -923,10 +914,7 @@ export function AnnouncementsTab({
         {showInterest && (
           <div className="mt-4">
             {(interestRows?.items.length ?? 0) === 0 ? (
-              <EmptyState>
-                Nobody has registered interest yet. People join the list from
-                the edition&apos;s public page.
-              </EmptyState>
+              <EmptyState>Nobody yet</EmptyState>
             ) : (
               <div className={tableWrap}>
                 <table className={`${table} min-w-[640px]`}>

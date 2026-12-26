@@ -27,6 +27,17 @@
   --accent-hover: #14BDBD;
   --accent-dim: rgba(0, 168, 168, 0.12);
 
+  /* The raised card, chips, grey buttons, the top pill and the tab bar. */
+  --bg-raised: #101415;
+  --bg-chip: #121617;
+  --bg-chip-hover: #202627;
+  --bg-button: #202627;
+  --bg-button-hover: #2c3435;
+  --nav-bg: rgba(8, 22, 23, 0.86);
+  --nav-bar: #161819;
+  --nav-border: rgba(173, 225, 229, 0.16);
+  --nav-hover: rgba(0, 168, 168, 0.24);
+
   /* Semantic, only where state needs it. */
   --success: #7CC79A;
   --warning: #FBBF24;
@@ -84,6 +95,16 @@
   --accent-hover: #006364;
   --accent-dim: rgba(0, 168, 168, 0.1);
 
+  --bg-raised: #ffffff;
+  --bg-chip: #e9ecec;
+  --bg-chip-hover: #dde2e2;
+  --bg-button: #e3e8e8;
+  --bg-button-hover: #d6dddd;
+  --nav-bg: #ffffff;
+  --nav-bar: #ffffff;
+  --nav-border: rgba(10, 10, 10, 0.12);
+  --nav-hover: rgba(0, 168, 168, 0.14);
+
   --success: #2E7048;
   --warning: #92400E;
   --warning-glow: rgba(146, 64, 14, 0.08);
@@ -101,6 +122,216 @@
   --font-ui: var(--font-display);
   --font-sans: var(--font-ui);
   /* Legacy heading class used across admin resolves to the display face. */
+}
+
+/* ===== SHELL ===== */
+/* The top bar sits in the flow; the phone's tab bar floats over the page. */
+.portal-shell {
+  --portal-header: 4rem;
+  --portal-tabbar: calc(5.75rem + env(safe-area-inset-bottom));
+}
+@media (min-width: 64rem) {
+  .portal-shell {
+    --portal-header: 5.125rem;
+    --portal-tabbar: 0px;
+  }
+}
+
+/* The page behind the phone's More list does not scroll. */
+@media not all and (min-width: 64rem) {
+  html:has(#portal-more:popover-open) {
+    overflow: hidden;
+  }
+}
+
+/* ===== TYPE ===== */
+/* Size shows order, not drama. The member pages' one scale: page title, section
+   heading, item title, and the one lead item a page may have. Shell only, so
+   signed-out pages keep their headline sizes; `body:has` also reaches a dialog
+   drawn outside the shell. */
+.portal-shell .portal-title {
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+body:has(.portal-shell) .portal-section {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+body:has(.portal-shell) .portal-item {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+}
+/* The page starts close under the top bar. */
+.portal-shell .portal-page {
+  padding-top: 1.25rem;
+}
+.portal-shell .portal-head {
+  margin-bottom: 1.25rem;
+}
+@media (min-width: 48rem) {
+  .portal-shell .portal-title {
+    font-size: 2.75rem;
+  }
+  body:has(.portal-shell) .portal-section {
+    font-size: 1.5rem;
+  }
+  body:has(.portal-shell) .portal-item {
+    font-size: 1.25rem;
+  }
+  body:has(.portal-shell) .portal-lead {
+    font-size: 1.5rem;
+  }
+  .portal-shell .portal-page {
+    padding-top: 2rem;
+  }
+  .portal-shell .portal-head {
+    margin-bottom: 1.5rem;
+  }
+}
+
+/* ===== DIGITAL BLOOM ===== */
+/* The Hacklytics pages, in the event site's colours. One class resets the
+   portal's tokens, so shared components pick them up. Dark in both themes. */
+.portal-bloom {
+  color-scheme: dark;
+  --bg-primary: #0e0f13;
+  --bg-secondary: #15171d;
+  --bg-card: #15171d;
+  --bg-elevated: #23262f;
+  --bg-input: #15171d;
+  --bg-raised: #15171d;
+  --bg-chip: #23262f;
+  --bg-chip-hover: #2d313c;
+  --bg-button: #23262f;
+  --bg-button-hover: #2d313c;
+  --nav-bg: #15171d;
+  --nav-bar: #161819;
+  --nav-border: #262731;
+  --nav-hover: rgba(255, 191, 207, 0.16);
+
+  --text-primary: #f3f5f8;
+  --text-secondary: #b4bac6;
+  --text-muted: #b4bac6;
+  --text-subtle: #8f96a5;
+  --text-on-accent: #1a0a10;
+
+  --border-subtle: #262731;
+  --border-medium: #3a3d4a;
+  --border-hover: #5a5e6e;
+  --border-accent: #ffbfcf;
+
+  --accent: #ffbfcf;
+  --accent-hover: #ffd3dd;
+  --accent-dim: rgba(255, 191, 207, 0.16);
+
+  --success: #7cc79a;
+  --warning: #fbbf24;
+  --warning-glow: rgba(251, 191, 36, 0.12);
+  --danger: #f87171;
+  --danger-glow: rgba(248, 113, 113, 0.12);
+
+  --ui-white: #ffffff;
+  --ui-black: #000000;
+  --ui-gray-200: #e5e7eb;
+  --ui-gray-300: #d1d5db;
+  --ui-gray-400: #9ca3af;
+  --ui-gray-500: #6b7280;
+  --ui-gray-600: #4b5563;
+  --ui-gray-700: #374151;
+  --ui-scrim: rgba(0, 0, 0, 0.6);
+
+  background: var(--bg-primary);
+  color: var(--text-primary);
+}
+html body:has(.portal-shell.portal-bloom) {
+  background: #0e0f13;
+}
+.portal-bloom .portal-pill:active {
+  background: #b03a5f;
+  color: #ffffff;
+}
+/* Raised cards and round buttons, as on Home. */
+.portal-bloom .portal-object {
+  border-color: transparent;
+  border-radius: 1.5rem;
+}
+.portal-bloom .portal-panel-head {
+  border-bottom: 0;
+}
+.portal-bloom .portal-panel-head + div {
+  padding-top: 0.25rem;
+}
+.portal-bloom .portal-btn {
+  border-radius: 9999px;
+  padding-inline: 1.375rem;
+}
+.portal-bloom .portal-btn-quiet {
+  border-color: transparent;
+  background: var(--bg-button);
+}
+.portal-bloom .portal-btn-quiet:hover {
+  background: var(--bg-button-hover);
+}
+/* Club wave lines never appear in the Hacklytics world. */
+.portal-bloom .portal-wave {
+  display: none;
+}
+
+/* Silkscreen, for Hacklytics titles. It is sharp in steps of 8px. */
+.portal-pixel,
+.portal-bloom .portal-title {
+  font-family: var(--font-silkscreen), ui-monospace, monospace;
+  font-weight: 400;
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+}
+.portal-bloom .portal-title {
+  margin-left: -0.11em;
+  font-size: 2rem;
+}
+/* Home's hero, then a list card's or an edition's name. */
+.portal-pixel-hero {
+  font-size: 2rem;
+}
+.portal-pixel-name {
+  font-size: 1.5rem;
+  text-wrap: balance;
+}
+@media (min-width: 48rem) {
+  .portal-bloom .portal-title,
+  .portal-pixel-name {
+    font-size: 2.5rem;
+  }
+  .portal-pixel-hero {
+    font-size: 3.5rem;
+  }
+}
+
+/* A Hacklytics block that opens a page reaches up under the top bar. Put it
+   beside `portal-bloom` on that block. The bar over it then reads as on a dark
+   page, in either theme, and keeps its teal. */
+.portal-bloom-top {
+  margin-top: calc(-1 * var(--portal-header));
+  padding-top: var(--portal-header);
+}
+.portal-shell:not(.portal-bloom):has(.portal-bloom-top) > .portal-header {
+  color-scheme: dark;
+  --text-primary: #ffffff;
+  --text-secondary: #d1d5db;
+  --text-subtle: #9ca3af;
+  --accent: #00a8a8;
+  --text-on-accent: #021414;
+  --bg-raised: #101415;
+  --nav-bg: rgba(8, 22, 23, 0.86);
+  --nav-border: rgba(173, 225, 229, 0.16);
+  --nav-hover: rgba(0, 168, 168, 0.24);
 }
 
 /* ===== FLAT DEV CONTAINERS ===== */

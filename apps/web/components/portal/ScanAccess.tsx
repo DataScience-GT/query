@@ -45,16 +45,15 @@ export function ScanAccess({
 
   if (club && !canViewAdmin(portalContext)) {
     return (
-      <div className="flex min-h-screen items-center justify-center px-5 py-10">
+      <div className="flex min-h-[calc(100dvh-var(--portal-header,0px)-var(--portal-tabbar,0px))] items-center justify-center px-5 py-10">
         <div className="w-full max-w-md">
           <h1 className={sectionTitle}>Club admins only</h1>
           <p className={`${body} mt-3`}>
-            The club door is for club admins. Hackathon check-in is on the
-            Check-in desk.
+            Hackathon check-in is on the Check-in desk.
           </p>
           {portalContext?.isScanner ? (
             <Link href="/scan" className={`${textLink} mt-6 min-h-11`}>
-              Open the Check-in desk
+              Check-in desk
             </Link>
           ) : (
             <Link href="/dashboard" className={`${textLink} mt-6 min-h-11`}>
@@ -68,13 +67,10 @@ export function ScanAccess({
 
   if (!club && !portalContext?.isScanner) {
     return (
-      <div className="flex min-h-screen items-center justify-center px-5 py-10">
+      <div className="flex min-h-[calc(100dvh-var(--portal-header,0px)-var(--portal-tabbar,0px))] items-center justify-center px-5 py-10">
         <div className="w-full max-w-md">
           <h1 className={sectionTitle}>You&apos;re not on event staff</h1>
-          <p className={`${body} mt-3`}>
-            This is the event check-in desk. Ask an organizer to add you as
-            event staff.
-          </p>
+          <p className={`${body} mt-3`}>Ask an organizer to add you.</p>
           <Link href="/dashboard" className={`${textLink} mt-6`}>
             Back to dashboard
           </Link>

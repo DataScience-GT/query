@@ -83,7 +83,7 @@ export function ResumeSection() {
         body.originalBytes - body.sizeBytes > 20 * 1024
       ) {
         setNotice(
-          `Compressed from ${formatSize(body.originalBytes)} to ${formatSize(body.sizeBytes)} — same text, same links.`,
+          `Compressed from ${formatSize(body.originalBytes)} to ${formatSize(body.sizeBytes)}.`,
         );
       }
 
@@ -227,10 +227,7 @@ export function ResumeSection() {
         >
           <Upload className="w-4 h-4 text-[var(--text-subtle)]" strokeWidth={1.75} />
           <span className="text-[15px] font-semibold text-[var(--text-primary)]">
-            {busy ? "Uploading…" : "Upload your resume"}
-          </span>
-          <span className={meta}>
-            No resume on file yet. PDF only, up to {formatSize(MAX_RESUME_BYTES)}.
+            {busy ? "Uploading…" : "Upload resume"}
           </span>
         </button>
       )}

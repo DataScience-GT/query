@@ -522,7 +522,7 @@ export default function AdminBootcampPage({
   if (loadError || !attendance.data) {
     return (
       <main className={adminPage}>
-        <PageHeader variant="admin" title="Bootcamp" />
+        <PageHeader title="Bootcamp" />
         <Alert>
           The bootcamp did not load: {errorText(loadError)} Reload the page to
           try again.
@@ -553,10 +553,8 @@ export default function AdminBootcampPage({
   return (
     <main className={adminPage}>
       <PageHeader
-        variant="admin"
         kicker={termLabel(data.term)}
         title="Bootcamp"
-        dek="Who is enrolled, who turned up, and what each week hands out."
         actions={
           /* Attendance outlives its semester, so past terms stay reachable. The
              next one is listed so its weeks can be prepared. */
@@ -614,8 +612,8 @@ export default function AdminBootcampPage({
             </h2>
             <p className={`mt-1 ${meta}`}>
               {fallTerm
-                ? `Spring uses the recordings of ${termLabel(fallTerm)}. Add or change the weeks there.`
-                : "What members download each week. New weeks start as drafts."}
+                ? `Spring uses the recordings of ${termLabel(fallTerm)}. Edit weeks there.`
+                : "New weeks start as drafts."}
             </p>
           </div>
           {fallTerm ? (
@@ -704,10 +702,10 @@ export default function AdminBootcampPage({
         <section className="mt-12 border-t border-[var(--border-subtle)] pt-6">
           <h2 className={sectionTitle}>Enrolled members</h2>
           {members.length === 0 ? (
-            <EmptyState title="Nobody enrolled yet" className="mt-4 max-w-2xl">
-              Members add the bootcamp for free when they join or on the
-              Bootcamp page, and they appear here right away.
-            </EmptyState>
+            <EmptyState
+              title="Nobody enrolled yet"
+              className="mt-4 max-w-2xl"
+            />
           ) : (
             <ul className="mt-5 border-t border-[var(--border-subtle)]">
               {members.map((member) => (
@@ -728,8 +726,7 @@ export default function AdminBootcampPage({
         <section className="mt-12 border-t border-[var(--border-subtle)] pt-6">
           <h2 className={sectionTitle}>Session check-in</h2>
           <p className={`mt-1 ${meta}`}>
-            Show the QR code at the door, then close check-in when the session
-            ends.
+            Close check-in when the session ends.
           </p>
 
           {sessions.length > 0 && (
@@ -816,23 +813,18 @@ export default function AdminBootcampPage({
             <EmptyState
               title="No sessions scheduled"
               className="mt-4 max-w-2xl"
-            >
-              Nothing is scheduled for {termLabel(data.term)}. Give a workshop a
-              session date under Workshop materials, and its QR code, check-in
-              controls and attendance column appear here.
-            </EmptyState>
+            />
           ) : members.length === 0 ? (
-            <EmptyState title="Nobody enrolled yet" className="mt-4 max-w-2xl">
-              Members add the bootcamp for free when they join or on the
-              Bootcamp page, and they appear here right away.
-            </EmptyState>
+            <EmptyState
+              title="Nobody enrolled yet"
+              className="mt-4 max-w-2xl"
+            />
           ) : (
             /* Twelve weeks will not fit a phone; scrolling beats squeezing. */
             <div className={`${tableWrap} mt-4`}>
               <table className={`${table} min-w-[640px]`}>
                 <caption className="sr-only">
-                  Bootcamp attendance for {termLabel(data.term)}: one row per
-                  enrolled member, one column per session.
+                  Bootcamp attendance for {termLabel(data.term)}
                 </caption>
                 <thead className="border-b border-[var(--border-subtle)]">
                   <tr>
@@ -938,9 +930,8 @@ export default function AdminBootcampPage({
 
           {sessions.length > 0 && (
             <p className={`mt-4 max-w-2xl ${meta}`}>
-              A session counts anyone who scanned in, member of this bootcamp or
-              not, so a per-session total can run ahead of the rows above. Fix a
-              wrong check-in from that session&rsquo;s Attendance list.
+              Session totals include anyone who scanned in, enrolled or not. Fix
+              a wrong check-in from that session&rsquo;s Attendance list.
             </p>
           )}
         </section>

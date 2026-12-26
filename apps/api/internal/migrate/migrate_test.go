@@ -18,7 +18,7 @@ import (
 )
 
 // Every case that runs the baseline runs one after the other: it takes a lock
-// for each of the 73 tables and their indexes, and Postgres has a fixed number
+// for each of the 74 tables and their indexes, and Postgres has a fixed number
 // of them (max_locks_per_transaction times max_connections), which a dozen
 // baselines at once exhaust.
 
@@ -119,13 +119,40 @@ func TestUpBuildsTheSchemaAndRecordsTheBaseline(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertApplied(t, results, files(t))
-	if n := publicTables(t, conn); n != 73 {
-		t.Errorf("%d public tables, want 73", n)
+	if n := publicTables(t, conn); n != 74 {
+		t.Errorf("%d public tables, want 74", n)
 	}
 	if got, want := ledger(t, conn), wantLedger(t, files(t)); !slices.Equal(got, want) {
 		t.Errorf("ledger = %v, want %v", got, want)
 	}
 	assertIndexesMigrated(t, conn)
+}
+
+// 00010 counts the semesters of the cards already on the site as opened, so none
+// of those cards drops off it. Spring 2027 and later are left for an admin.
+func TestUpOpensTheSemestersOfTheCardsOnTheSite(t *testing.T) {
+	conn := open(t, testdb.Empty(t))
+	p, err := goose.NewProvider(goose.DialectPostgres, conn, migrations.FS, goose.WithTableName(migrate.Ledger))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(t.Context(), 9); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.ExecContext(t.Context(), `INSERT INTO club_project (slug, name, summary, tech, term) VALUES
+		('a', 'a', 's', '{}', 'Fall 2025'), ('b', 'b', 's', '{}', 'Fall 2025'), ('c', 'c', 's', '{}', 'Spring 2026'),
+		('d', 'd', 's', '{}', 'Spring 2027'), ('e', 'e', 's', '{}', 'Ongoing'), ('f', 'f', 's', '{}', NULL),
+		('g', 'g', 's', '{}', 'Fall 2027')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := migrate.Up(t.Context(), conn); err != nil {
+		t.Fatal(err)
+	}
+	var got string
+	err = conn.QueryRowContext(t.Context(), `SELECT string_agg(term, ',' ORDER BY term) FROM club_project_opening`).Scan(&got)
+	if err != nil || got != "2025-fall,2026-fall,2026-spring" {
+		t.Errorf("opened %q, %v", got, err)
+	}
 }
 
 // assertIndexesMigrated is what 00002_indexes.sql leaves: its new indexes valid (a

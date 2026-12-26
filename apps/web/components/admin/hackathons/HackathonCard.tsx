@@ -114,7 +114,7 @@ export function HackathonCard({
                 {announced && interestCount === undefined ? (
                   <Skeleton className="h-7 w-36" />
                 ) : (
-                  <span className="font-[family-name:var(--font-display)] text-[22px] leading-tight font-semibold text-[var(--text-primary)] tabular-nums">
+                  <span className="font-[family-name:var(--font-display)] text-xl leading-tight font-semibold text-[var(--text-primary)] tabular-nums">
                     {announced
                       ? `${interestCount?.value} interested`
                       : `${hackathon.currentParticipants}${
@@ -165,7 +165,7 @@ export function HackathonCard({
                   </Link>
                 }
               >
-                No schedule yet. Workshops and meals for this edition go here.
+                No schedule yet
               </EmptyState>
             ) : (
               <ul className="mt-2 grid grid-cols-1 md:grid-cols-2 md:gap-x-8">
@@ -230,8 +230,8 @@ export function HackathonCard({
                 readOnly
                   ? READ_ONLY_TITLE
                   : hackathon.isPublic
-                    ? "Hiding removes this edition from the public funnel and from /judge/register and /scan. Staff judging tools keep showing it."
-                    : "Hidden: invisible on the public funnel, /judge/register and /scan. Staff judging tools still show it."
+                    ? "Hides it from the public, /judge/register and /scan. Staff judging tools still show it."
+                    : "Hidden from the public, /judge/register and /scan."
               }
             >
               {hackathon.isPublic ? (
@@ -267,8 +267,7 @@ export function HackathonCard({
             </button>
             {!hackathon.isPublic && (
               <p className="basis-full text-[13px] text-[var(--warning)]">
-                Hidden. Judges can&apos;t find it at /judge/register, and it
-                isn&apos;t listed on /scan.
+                Hidden from judge sign-up and /scan.
               </p>
             )}
           </div>

@@ -17,12 +17,12 @@ const applicationTones: Record<
   { member: string; leader: string; tone: Tone }
 > = {
   pending: {
-    member: "Waiting on the leader",
+    member: "Pending",
     leader: "Undecided",
     tone: "warning",
   },
   accepted: {
-    member: "On the team",
+    member: "Joined",
     leader: "Accepted",
     tone: "success",
   },

@@ -296,7 +296,7 @@ export function StoreItems({ hackathonId }: { hackathonId: string }) {
                 value={form.stock}
                 onChange={(e) => setForm({ ...form, stock: e.target.value })}
                 className="tabular-nums"
-                hint="Leave blank if nobody is counting. Counted stock goes down with each sale and sells out at zero."
+                hint="Blank means uncounted. Counted stock sells out at zero."
               />
               <FormInput
                 label="Position"
@@ -325,14 +325,13 @@ export function StoreItems({ hackathonId }: { hackathonId: string }) {
               <p className={`-mt-1 ${fieldHint}`}>
                 {counted
                   ? "Counted stock sells out on its own at zero."
-                  : "For items nobody is counting: switch on when the last one goes."}
+                  : "Switch on when the last one goes."}
               </p>
             </div>
 
             {changedUnderneath && !formError && (
               <p className="border-l-2 border-[var(--warning)] pl-3 text-[15px] text-[var(--warning)]">
-                This item changed since you opened it, by a sale or another
-                organizer. Saving will be refused; reload it first.
+                This item changed since you opened it. Reload before saving.
               </p>
             )}
 
@@ -394,8 +393,7 @@ export function StoreItems({ hackathonId }: { hackathonId: string }) {
         </Alert>
       ) : all.length === 0 ? (
         <EmptyState className="border-t border-[var(--border-subtle)] pt-5">
-          No items yet. Add the first one; hackers see it once the catalog is
-          shown.
+          No items yet
         </EmptyState>
       ) : (
         <ul className="border-t border-[var(--border-subtle)]">

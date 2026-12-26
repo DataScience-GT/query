@@ -17,6 +17,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 
 import { BootcampService } from "@query/contract/gen/query/v1/bootcamp_pb";
+import { ClubProjectService } from "@query/contract/gen/query/v1/club_project_pb";
 import { InitiativeService } from "@query/contract/gen/query/v1/initiative_pb";
 import { SemesterService } from "@query/contract/gen/query/v1/semester_pb";
 import { SubteamService } from "@query/contract/gen/query/v1/subteam_pb";
@@ -25,6 +26,7 @@ import {
   adminPage,
   body,
   btnPrimary,
+  btnSecondary,
   itemTitle,
   label,
   meta,
@@ -41,7 +43,7 @@ const SETUP_DAYS = 45;
 
 const weekCount = (n: number) => `${n} ${n === 1 ? "week" : "weeks"}`;
 
-// Copying removes the focused button, so its answer takes the focus.
+// Copying and opening take the focus off their button, so the answer takes it.
 const focusOnMount = (answer: HTMLParagraphElement | null) => answer?.focus();
 
 /** One thing to get ready: where it stands and where to do it. */
@@ -49,12 +51,15 @@ function Step({
   title,
   done,
   state,
+  answer,
   children,
 }: {
   title: string;
   /** Absent when the page cannot tell. */
   done?: boolean;
   state: string;
+  /** What came of pressing the step's own button. */
+  answer?: ReactNode;
   children?: ReactNode;
 }) {
   return (
@@ -71,6 +76,7 @@ function Step({
           )}
           <span className={meta}>{state}</span>
         </p>
+        {answer}
       </div>
       <div className="shrink-0">{children}</div>
     </li>
@@ -125,6 +131,28 @@ export default function SemesterPage({
     undefined,
     { enabled },
   );
+  const projects = useQuery(ClubProjectService.method.list, undefined, {
+    enabled,
+  });
+
+  const setOpen = useMutation(ClubProjectService.method.setOpen, {
+    // The switch also changes what the portal's own project pages answer.
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: ClubProjectService.method.list,
+            cardinality: undefined,
+          }),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: InitiativeService,
+            cardinality: undefined,
+          }),
+        }),
+      ]),
+  });
 
   const copy = useMutation(SemesterService.method.copyBootcamp, {
     onSuccess: () =>
@@ -157,7 +185,7 @@ export default function SemesterPage({
   if (!current?.startsAt || !next?.startsAt || !target) {
     return (
       <main className={adminPage}>
-        <PageHeader variant="admin" title="Semester" />
+        <PageHeader title="Semester" />
         <Alert>
           The semester did not load.
           {semester.error ? ` ${errorText(semester.error)}` : ""} Reload the
@@ -177,14 +205,21 @@ export default function SemesterPage({
     (subteam) => subteam.isOpen && subteam.archivedAt === undefined,
   ).length;
   const waiting = proposals.data?.items.length;
+  // The projects' semester turns over before the portal's, so it is not always
+  // the one this checklist is for.
+  const season = projects.data;
+  const seasonName = season ? termLabel(season.term) : undefined;
+  const ready =
+    season?.items.filter(
+      (project) =>
+        project.isPublished &&
+        project.status !== "past" &&
+        project.term === seasonName,
+    ).length ?? 0;
 
   return (
     <main className={adminPage}>
-      <PageHeader
-        variant="admin"
-        title="Semester"
-        dek="The portal changes semester by itself. Nothing here has to be pressed for that to happen."
-      />
+      <PageHeader title="Semester" />
 
       <dl className={`${sectionRule} grid gap-x-10 gap-y-6 md:grid-cols-2`}>
         <div>
@@ -201,17 +236,15 @@ export default function SemesterPage({
         </div>
       </dl>
       <p className={`${body} mt-4 max-w-2xl`}>
-        That switches the bootcamp people can add, the public bootcamp page and
-        this semester&apos;s staff numbers. Memberships never reset, and files,
-        attendance and past semesters stay.
+        Memberships never reset. Files, attendance and past semesters stay.
       </p>
 
       <section className={`${sectionRule} mt-12`}>
         <h2 className={sectionTitle}>Get {termLabel(target.term)} ready</h2>
         {spring && target.startsAt && (
           <p className={`${body} mt-3 max-w-2xl`}>
-            The spring bootcamp is the recordings of {termLabel(materialTerm)}.
-            From {longDate(target.startsAt)} a week opens every week by itself.
+            Spring uses the {termLabel(materialTerm)} recordings. A week opens
+            weekly from {longDate(target.startsAt)}.
           </p>
         )}
 
@@ -270,7 +303,7 @@ export default function SemesterPage({
                   workshops > 0
                     ? weekCount(workshops)
                     : target.copyFrom
-                      ? "None yet. Copying brings week numbers and titles as drafts, with no files, recordings or dates."
+                      ? "None yet. Copying brings only week numbers and titles, as drafts."
                       : "None yet. Add them on the Bootcamp page."
                 }
               >
@@ -308,7 +341,7 @@ export default function SemesterPage({
                 done={workshops > 0 && workshopsPublished >= workshops}
                 state={
                   workshops > 0
-                    ? `${workshopsPublished} of ${workshops} published. A week can wait until it is taught.`
+                    ? `${workshopsPublished} of ${workshops} published`
                     : "Add the weeks first."
                 }
               >
@@ -350,8 +383,66 @@ export default function SemesterPage({
           </Step>
 
           <Step
+            title={
+              seasonName ? `${seasonName} club projects` : "New club projects"
+            }
+            done={season?.open}
+            state={
+              !season
+                ? projects.error
+                  ? "Could not check."
+                  : "Checking…"
+                : season.open
+                  ? "Showing on the website and open to applications"
+                  : `Hidden from the website and portal. ${
+                      ready === 0
+                        ? "None are ready yet."
+                        : `${ready} ${ready === 1 ? "is" : "are"} ready.`
+                    }`
+            }
+            answer={
+              <>
+                {setOpen.error && (
+                  <Alert size={13} className="mt-2">
+                    {errorText(setOpen.error)}
+                  </Alert>
+                )}
+                {setOpen.data && (
+                  <p
+                    ref={focusOnMount}
+                    tabIndex={-1}
+                    className={`mt-2 ${statusDot("success")}`}
+                    role="status"
+                  >
+                    {setOpen.data.open ? "Opened." : "Hidden again."} The
+                    website catches up within about 10 minutes.
+                  </p>
+                )}
+              </>
+            }
+          >
+            {season && (
+              <button
+                type="button"
+                onClick={() =>
+                  setOpen.mutate({ term: season.term, open: !season.open })
+                }
+                disabled={readOnly || setOpen.isPending}
+                title={readOnly ? READ_ONLY_TITLE : undefined}
+                className={`${season.open ? btnSecondary : btnPrimary} min-h-11`}
+              >
+                {setOpen.isPending
+                  ? "Saving…"
+                  : season.open
+                    ? "Hide again"
+                    : `Open ${seasonName} projects`}
+              </button>
+            )}
+          </Step>
+
+          <Step
             title="Officers and roles"
-            state="Check by hand: add new officers and end the roles of those who left."
+            state="Check by hand: add and remove officers."
           >
             {!readOnly && (
               <StepLink href="/admin/staff">Staff and roles</StepLink>

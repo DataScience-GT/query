@@ -53,11 +53,7 @@ export default function ClubScanPage() {
           padding is added here to keep the same left edge. */}
       <div className="p-4 md:p-6">
         <main className={adminPage}>
-          <PageHeader
-            variant="admin"
-            title="Club door scanner"
-            dek="Check members in to a club event: scan their pass, or type their email."
-          />
+          <PageHeader title="Club door scanner" />
 
           <div className="max-w-2xl">
             <div className="max-w-sm">
@@ -80,15 +76,13 @@ export default function ClubScanPage() {
                 <ClubScannerTab key={eventId} eventId={eventId} />
               ) : isPending ? null : (
                 <EmptyState
-                  title="No club event is open for check-in"
+                  title="No event is open"
                   action={
                     <Link href="/admin" className={`${btnSecondary} min-h-11`}>
-                      Open check-in on Club events
+                      Open Club events
                     </Link>
                   }
-                >
-                  Open check-in for the meeting, then come back to scan passes.
-                </EmptyState>
+                />
               )}
             </div>
           </div>

@@ -4,13 +4,13 @@ name: Prune preview channels
 # (ci.yml, channel pr-<number>). A site holds at most 50 channels, and a busy
 # day of PRs filled hacklytics2027 before the 7-day expiry freed any, so every
 # new preview failed with "channel quota reached". This deletes the pr-<n>
-# channels of PRs that are no longer open: on close, and daily as a sweep for
+# channels of PRs that are no longer open: on close, and weekly as a sweep for
 # closes this missed. The live channel is never touched.
 on:
   pull_request:
     types: [closed]
   schedule:
-    - cron: "30 6 * * *"
+    - cron: "30 6 * * 1"
   workflow_dispatch:
 
 permissions:

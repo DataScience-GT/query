@@ -1,0 +1,113 @@
+import type { ReactNode } from "react";
+import Link from "next/link";
+import { formatDateRange } from "@/components/hackathon/date-range";
+import { ClubWave } from "@/components/portal/page/ClubWave";
+import { FlowerBed } from "@/components/portal/page/FlowerBed";
+import { Globe } from "@/components/portal/page/Globe";
+import { PageHeader } from "@/components/portal/page/PageHeader";
+import { RaisedCard } from "@/components/portal/page/RaisedCard";
+import { hackathonSlug } from "@/lib/hackathon-slug";
+import { monthDay } from "@/lib/venue-time";
+
+import { page, pillPrimary, sectionTitle } from "@query/ui/classes";
+import { Skeleton } from "@query/ui/Skeleton";
+
+import type { HomeEdition } from "./HackathonHome";
+import { offeredEditions } from "./HackathonHome";
+import { JoinClubButton } from "./JoinClubButton";
+
+const action = `${pillPrimary} relative z-10 w-full md:w-fit md:px-8`;
+
+/**
+ * Home for somebody with neither side yet: join the club, or register for a
+ * hackathon. The menu holds only Home until they do one.
+ */
+export function JoinHome({
+  editions,
+  loading,
+  now,
+}: {
+  editions: HomeEdition[];
+  /** The list of editions is still being read. */
+  loading?: boolean;
+  now: Date;
+}) {
+  const offered = offeredEditions(editions, now);
+
+  return (
+    <main className={page}>
+      <PageHeader title="Join" />
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-5">
+        <RaisedCard className="relative isolate flex min-h-52 flex-col items-start gap-4 overflow-hidden md:!p-9 md:!pb-28">
+          <h2 className={`${sectionTitle} relative z-10`}>The club</h2>
+          <p className="relative z-10 text-[var(--text-secondary)] md:text-lg">
+            Free membership
+          </p>
+          <JoinClubButton label="Join the club" className={action} />
+          <ClubWave crop="card" />
+        </RaisedCard>
+
+        {loading ? (
+          <Skeleton className="min-h-80 w-full rounded-[var(--radius-md)]" />
+        ) : (
+          offered.length === 0 && (
+            <Card title="Hackathons">
+              <Link href="/hackathons" className={`${action} mt-auto`}>
+                All hackathons
+              </Link>
+            </Card>
+          )
+        )}
+        {offered.map((edition) => (
+          <Card key={edition.id} title={edition.name}>
+            <div className="relative z-10 text-[var(--text-secondary)] md:text-lg">
+              {edition.startDate && edition.endDate && (
+                <p>{formatDateRange(edition.startDate, edition.endDate)}</p>
+              )}
+              {edition.status === "announced" ? (
+                <p>Opens soon</p>
+              ) : (
+                edition.registrationDeadline && (
+                  <p>
+                    Applications close {monthDay(edition.registrationDeadline)}
+                  </p>
+                )
+              )}
+            </div>
+            <Link
+              href={`/hackathons/${hackathonSlug(edition.name)}`}
+              className={`${action} mt-auto`}
+            >
+              {edition.status === "announced"
+                ? "Join interest list"
+                : "Register"}
+            </Link>
+          </Card>
+        ))}
+      </div>
+    </main>
+  );
+}
+
+/** A hackathon's card, in the Hacklytics look, on a bed of flowers. */
+function Card({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <RaisedCard className="portal-bloom relative isolate flex min-h-80 flex-col items-start gap-4 overflow-hidden !bg-[var(--bg-primary)] !pb-28 md:!px-9 md:!pt-9">
+      <h2 className="portal-pixel portal-pixel-name relative z-10 [overflow-wrap:anywhere]">
+        {title}
+      </h2>
+      {children}
+      <Globe
+        sizes="240px"
+        className="absolute -right-6 bottom-3 hidden w-[200px] lg:block xl:w-[240px]"
+      />
+      <FlowerBed variant="card" className="absolute inset-x-0 bottom-0" />
+    </RaisedCard>
+  );
+}

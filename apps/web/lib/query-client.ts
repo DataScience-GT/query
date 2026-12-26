@@ -1,7 +1,4 @@
-import {
-  defaultShouldDehydrateQuery,
-  QueryClient,
-} from "@tanstack/react-query";
+import { QueryClient } from "@tanstack/react-query";
 import superjson from "superjson";
 
 export function createAppQueryClient() {
@@ -21,8 +18,8 @@ export function createAppQueryClient() {
 /**
  * The QueryClient of a server render. What it holds reaches the browser through
  * RSC props as `RpcHydrate` reads them: dehydrated with superjson, because a
- * protobuf Timestamp holds a bigint, and with the queries still pending, which
- * stream to the browser when they settle.
+ * protobuf Timestamp holds a bigint. A query still pending stays behind, so the
+ * browser never gets one that could settle in the middle of hydration.
  */
 export function createServerQueryClient() {
   return new QueryClient({
@@ -31,12 +28,7 @@ export function createServerQueryClient() {
         // A query a page prefetches and also loads is read once.
         staleTime: 5 * 60 * 1000,
       },
-      dehydrate: {
-        serializeData: superjson.serialize,
-        shouldDehydrateQuery: (query) =>
-          defaultShouldDehydrateQuery(query) ||
-          query.state.status === "pending",
-      },
+      dehydrate: { serializeData: superjson.serialize },
     },
   });
 }

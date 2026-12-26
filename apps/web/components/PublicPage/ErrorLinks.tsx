@@ -13,17 +13,17 @@ const DESTINATIONS = [
 export function ErrorLinks() {
   return (
     <nav aria-label="Pages on this site">
-      <ul className="grid gap-px overflow-hidden rounded-lg border border-white/5 bg-white/5 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid gap-3 sm:grid-cols-2 nav:grid-cols-3">
         {DESTINATIONS.map(({ href, label, note }) => (
           <li key={href}>
             <Link
               href={href}
-              className="group flex h-full flex-col gap-1 bg-[#0a0a0a] p-6 transition-colors hover:bg-[#101010]"
+              className="group flex h-full flex-col gap-1 rounded-[22px] border border-[#ADE1E5]/15 p-6 transition-colors hover:bg-[#0C2A2B]"
             >
-              <span className="group-hover:text-dsgt-teal font-semibold text-white transition-colors">
+              <span className="group-hover:text-dsgt-teal text-xl font-semibold tracking-tight text-white transition-colors">
                 {label} <span aria-hidden="true">&rarr;</span>
               </span>
-              <span className="text-sm text-[#7a7a7a]">{note}</span>
+              <span className="text-[15px] text-neutral-400">{note}</span>
             </Link>
           </li>
         ))}

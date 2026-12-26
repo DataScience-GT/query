@@ -41,8 +41,8 @@ export function ShiftGate({
       <h2 className={itemTitle}>You&apos;re not checked in yet</h2>
       <p role="status" className={`mt-2 ${body}`}>
         {passId
-          ? "Show this pass to an organizer at the registration desk. This desk opens as soon as they check you in, so you can leave it open."
-          : "You have no approved volunteer application for this hackathon, so you can't staff it yet. Ask an organizer."}
+          ? "Show this pass at the registration desk."
+          : "No approved volunteer application. Ask an organizer."}
       </p>
       {passId && (
         <div className="mt-6">

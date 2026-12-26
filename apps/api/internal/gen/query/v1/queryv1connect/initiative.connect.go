@@ -120,12 +120,15 @@ type InitiativeServiceClient interface {
 	// (tRPC initiative.decide). Deciding the same way twice does nothing.
 	Decide(context.Context, *connect.Request[v1.InitiativeServiceDecideRequest]) (*connect.Response[v1.InitiativeServiceDecideResponse], error)
 	// List is the open initiatives, for any signed-in user (tRPC initiative.list).
+	// There are none while the semester being prepared is closed
+	// (ClubProjectService).
 	List(context.Context, *connect.Request[v1.InitiativeServiceListRequest]) (*connect.Response[v1.InitiativeServiceListResponse], error)
 	// MyApplications is the caller's applications, but not withdrawn ones (tRPC
 	// initiative.myApplications). The leader's email is there once accepted.
 	MyApplications(context.Context, *connect.Request[v1.InitiativeServiceMyApplicationsRequest]) (*connect.Response[v1.InitiativeServiceMyApplicationsResponse], error)
 	// RequestToJoin applies to an open initiative, or applies again after a
-	// withdrawal (tRPC initiative.requestToJoin). It needs an unlapsed membership.
+	// withdrawal (tRPC initiative.requestToJoin). It needs an unlapsed membership,
+	// and is refused while the semester being prepared is closed.
 	RequestToJoin(context.Context, *connect.Request[v1.InitiativeServiceRequestToJoinRequest]) (*connect.Response[v1.InitiativeServiceRequestToJoinResponse], error)
 	// Withdraw takes the caller's application back (tRPC initiative.withdraw).
 	Withdraw(context.Context, *connect.Request[v1.InitiativeServiceWithdrawRequest]) (*connect.Response[v1.InitiativeServiceWithdrawResponse], error)
@@ -436,12 +439,15 @@ type InitiativeServiceHandler interface {
 	// (tRPC initiative.decide). Deciding the same way twice does nothing.
 	Decide(context.Context, *connect.Request[v1.InitiativeServiceDecideRequest]) (*connect.Response[v1.InitiativeServiceDecideResponse], error)
 	// List is the open initiatives, for any signed-in user (tRPC initiative.list).
+	// There are none while the semester being prepared is closed
+	// (ClubProjectService).
 	List(context.Context, *connect.Request[v1.InitiativeServiceListRequest]) (*connect.Response[v1.InitiativeServiceListResponse], error)
 	// MyApplications is the caller's applications, but not withdrawn ones (tRPC
 	// initiative.myApplications). The leader's email is there once accepted.
 	MyApplications(context.Context, *connect.Request[v1.InitiativeServiceMyApplicationsRequest]) (*connect.Response[v1.InitiativeServiceMyApplicationsResponse], error)
 	// RequestToJoin applies to an open initiative, or applies again after a
-	// withdrawal (tRPC initiative.requestToJoin). It needs an unlapsed membership.
+	// withdrawal (tRPC initiative.requestToJoin). It needs an unlapsed membership,
+	// and is refused while the semester being prepared is closed.
 	RequestToJoin(context.Context, *connect.Request[v1.InitiativeServiceRequestToJoinRequest]) (*connect.Response[v1.InitiativeServiceRequestToJoinResponse], error)
 	// Withdraw takes the caller's application back (tRPC initiative.withdraw).
 	Withdraw(context.Context, *connect.Request[v1.InitiativeServiceWithdrawRequest]) (*connect.Response[v1.InitiativeServiceWithdrawResponse], error)

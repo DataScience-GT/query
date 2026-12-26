@@ -167,7 +167,7 @@ describe("ScannerTab for a volunteer who is not checked in", () => {
     state.shift = approvedShift;
     const { el } = render();
     expect(el.textContent).toContain("You're not checked in yet");
-    expect(el.textContent).toContain("Show this pass to an organizer");
+    expect(el.textContent).toContain("Show this pass at the registration desk");
     expect(el.querySelector('[role="img"]')?.getAttribute("aria-label")).toBe(
       "Your volunteer check-in pass",
     );
@@ -258,7 +258,7 @@ describe("ScannerTab when nothing can be scanned yet", () => {
     expect(button?.getAttribute("aria-disabled")).toBe("true");
     expect(button?.className).not.toContain("bg-accent");
     // An admin is the organizer, so they are not told to ask one.
-    expect(el.textContent).toContain("This hackathon has no events yet.");
+    expect(el.textContent).toContain("No events yet.");
     expect(el.textContent).not.toContain("Ask an organizer");
     expect(button?.getAttribute("aria-describedby")).toBe(
       el.querySelector("p[id]")?.id,
@@ -282,7 +282,7 @@ describe("ScannerTab when nothing can be scanned yet", () => {
     state.isAdmin = false;
     const { el } = render();
     expect(el.textContent).toContain(
-      "This hackathon has no events yet. Ask an organizer to add one.",
+      "No events yet. Ask an organizer to add one.",
     );
     // Only an admin can add one, so only they get the link.
     expect(el.querySelector('a[href$="#schedule"]')).toBeNull();

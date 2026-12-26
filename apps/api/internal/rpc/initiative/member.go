@@ -13,7 +13,9 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/db"
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
+	"github.com/DataScience-GT/query/apps/api/internal/membership"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
+	"github.com/DataScience-GT/query/apps/api/internal/rpc/clubproject"
 )
 
 // RequireActiveMember refuses a user whose membership has lapsed or never was,
@@ -36,13 +38,25 @@ const (
 	// A queue an admin has to read is a shared resource. Three open at once is
 	// plenty for one person and stops a single member flooding it.
 	maxWaitingProposals = 3
+	// Pending and accepted applications to projects that are not archived, per
+	// person.
+	maxActiveApplications = 2
 )
 
 // List is the open initiatives. It is visible to any signed-in user, not just
 // members: somebody deciding whether to join should see what they would get.
-// Applying is where the membership check bites.
+// Applying is where the membership check bites. While the semester being
+// prepared is closed there are none.
 func (s *Service) List(ctx context.Context, _ *connect.Request[queryv1.InitiativeServiceListRequest]) (*connect.Response[queryv1.InitiativeServiceListResponse], error) {
-	rows, err := dbq.New(s.db).InitiativeListOpen(ctx, rpc.CallerFrom(ctx).ID)
+	q := dbq.New(s.db)
+	term, open, err := clubproject.Season(ctx, q, s.Now())
+	if err != nil {
+		return nil, err
+	}
+	if !open {
+		return connect.NewResponse(&queryv1.InitiativeServiceListResponse{Term: term}), nil
+	}
+	rows, err := q.InitiativeListOpen(ctx, rpc.CallerFrom(ctx).ID)
 	if err != nil {
 		return nil, err
 	}
@@ -60,7 +74,7 @@ func (s *Service) List(ctx context.Context, _ *connect.Request[queryv1.Initiativ
 			IsFull: r.MaxMembers != nil && r.Accepted >= *r.MaxMembers,
 		}
 	}
-	return connect.NewResponse(&queryv1.InitiativeServiceListResponse{Items: items}), nil
+	return connect.NewResponse(&queryv1.InitiativeServiceListResponse{Items: items, Term: term, Open: open}), nil
 }
 
 // MyApplications is the caller's applications. The leader's address is contact
@@ -97,9 +111,17 @@ func isPDF(dataURL string) bool {
 
 // RequestToJoin applies to an open initiative. It answers a draft, proposed,
 // declined or archived one exactly as it answers a made-up id, so nobody learns
-// that somebody pitched an idea.
+// that somebody pitched an idea. While the semester being prepared is closed it
+// refuses before reading any project, so then no id tells anything.
 func (s *Service) RequestToJoin(ctx context.Context, req *connect.Request[queryv1.InitiativeServiceRequestToJoinRequest]) (*connect.Response[queryv1.InitiativeServiceRequestToJoinResponse], error) {
 	m, c := req.Msg, rpc.CallerFrom(ctx)
+	term, open, err := clubproject.Season(ctx, dbq.New(s.db), s.Now())
+	if err != nil {
+		return nil, err
+	}
+	if !open {
+		return nil, rpc.PreconditionFailed("Project applications reopen when " + membership.TermLabel(term) + " projects open.")
+	}
 	f := &Form{}
 	pitch := f.Text("pitch", m.Pitch, 1, 1000, "Tell the leader why you want to join.")
 	var fileName, dataURL *string
@@ -119,8 +141,14 @@ func (s *Service) RequestToJoin(ctx context.Context, req *connect.Request[queryv
 		uploadedAt = &stamp
 	}
 
-	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		q := dbq.New(tx)
+		// One person's applications take turns, or two to different projects would
+		// each count without the other. Taken before the initiative row, so whoever
+		// waits here holds no lock that somebody else needs.
+		if err := q.InitiativeLockApplicant(ctx, "project-application:"+c.ID); err != nil {
+			return err
+		}
 		// Locked before it is read, so every guard sees the row as it is now:
 		// otherwise a leader closing, archiving or lowering the cap mid-flight is
 		// invisible and the application lands anyway.
@@ -152,6 +180,13 @@ func (s *Service) RequestToJoin(ctx context.Context, req *connect.Request[queryv
 		// extra body, so they are told where they stand.
 		if applied && existing.Status != "withdrawn" {
 			return rpc.Refuse(connect.CodeAlreadyExists, alreadyApplied(existing.Status))
+		}
+		active, err := q.InitiativeActiveApplications(ctx, c.ID)
+		if err != nil {
+			return err
+		}
+		if active >= maxActiveApplications {
+			return rpc.BadRequest("You can apply to 2 projects at most. Withdraw from one first.")
 		}
 		if initiative.MaxMembers != nil {
 			taken, err := q.InitiativeAcceptedSeats(ctx, initiative.ID)

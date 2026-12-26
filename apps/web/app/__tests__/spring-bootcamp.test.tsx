@@ -1,5 +1,5 @@
 import * as React from "react";
-import Hero from "@/components/Hero";
+import HomeBootcamp from "@/components/HomeBootcamp";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -81,9 +81,13 @@ describe("the public pages in spring", () => {
     expect(html).not.toMatch(WAITING);
   });
 
-  it("says the same at the top of the home page", () => {
+  it("says the same in the home page's bootcamp section", () => {
     const html = renderToStaticMarkup(
-      <Hero nextSession={null} termOver={false} recordings="2026-fall" />,
+      <HomeBootcamp
+        nextSession={null}
+        termOver={false}
+        recordings="2026-fall"
+      />,
     );
 
     expect(html).toContain(

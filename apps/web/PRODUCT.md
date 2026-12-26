@@ -26,7 +26,7 @@ The one signed-in portal for DS@GT and Hacklytics. Success: a first-time hacker 
 
 ## Capabilities and Constraints
 
-- Next.js 16 App Router in `apps/web` (public site plus portal under `app/(portal)`), backed by a Go Connect service in `apps/api`. Auth.js sessions: Google or an emailed code.
+- Next.js 16 App Router in `apps/web` (public site plus portal under `app/(portal)`), backed by a Go Connect service in `apps/api`. Auth.js sessions: Google, Discord when configured, or an emailed code.
 - Shared styling in `@query/ui` (`packages/ui/src/classes.ts`): page and admin containers, titles, buttons, inputs, tabs, empty states.
 - Roles: visitor, hacker (per edition registration status), member, project leader, judge, volunteer, scanner, admin, super admin, bug tester (read-only admin).
 - Old URLs must keep working: a page that moves or merges leaves a redirect.
@@ -34,7 +34,7 @@ The one signed-in portal for DS@GT and Hacklytics. Success: a first-time hacker 
 ## Brand Commitments
 
 - Name: "DS@GT" for short mentions, "Data Science at Georgia Tech" in sentences; never "DSGT".
-- Portal look decided for 4.0 and kept: dark #050505 default, brand teal #00A8A8, Geist type, light theme as a toggle. `/hacklytics` keeps the event's own pink pixel style.
+- Portal look: dark #050505 default, brand teal #00A8A8, Geist type, light theme as a toggle. `/hacklytics` keeps the event's own pink pixel style.
 - Copy is sentence case, plain and direct.
 
 ## Product Principles

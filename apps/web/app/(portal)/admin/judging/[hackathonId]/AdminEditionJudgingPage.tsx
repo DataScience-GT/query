@@ -185,7 +185,6 @@ export default function AdminEditionJudgingPage() {
       {/* Named for the edition, so it is not the fourth page called "Judging".
           The live state is the dek. */}
       <PageHeader
-        variant="admin"
         back={{ href: "/admin/judging", label: "Judging" }}
         title={data ? `${data.hackathon.name} judging` : "Edition judging"}
         dek={

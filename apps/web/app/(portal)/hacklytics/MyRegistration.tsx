@@ -45,18 +45,19 @@ export function MyRegistration({
   return (
     <div className="space-y-4">
       <h2 className={itemTitle}>Your registration</h2>
-      <p className={body}>
-        Your status: <StatusBadge status={myReg.registrationStatus} />
+      <p>
+        <StatusBadge status={myReg.registrationStatus} />
       </p>
-      {/* A waiting or final state has nothing to click, so it is text: the
-          label, which the detail leans on, and the detail. An action reads as
-          a link. */}
+      {/* A waiting or final state has nothing to click, so it is text. An
+          action reads as a link. */}
       {nextStep &&
         (nextStep.passive ? (
           <div>
-            <p className="text-[15px] font-semibold text-[var(--text-primary)]">
-              {nextStep.label}
-            </p>
+            {nextStep.label && (
+              <p className="text-[15px] font-semibold text-[var(--text-primary)]">
+                {nextStep.label}
+              </p>
+            )}
             {nextStep.detail && (
               <p className={`mt-1 ${body}`}>{nextStep.detail}</p>
             )}

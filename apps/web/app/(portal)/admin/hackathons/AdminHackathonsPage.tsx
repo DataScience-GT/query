@@ -87,9 +87,7 @@ export default function AdminHackathonsPage() {
     <>
       <main className={adminPage}>
         <PageHeader
-          variant="admin"
           title="Hackathons"
-          dek="Every edition, its schedule and who has signed up. Open one to review applications, check people in and run judging."
           actions={
             <button
               type="button"
@@ -184,11 +182,11 @@ export default function AdminHackathonsPage() {
                   title={readOnly ? READ_ONLY_TITLE : undefined}
                   className={btnSecondary}
                 >
-                  Create the first one
+                  Create one
                 </button>
               }
             >
-              No hackathons yet. Each edition you create will be listed here.
+              No hackathons yet
             </EmptyState>
           ) : (
             <div className="space-y-8">

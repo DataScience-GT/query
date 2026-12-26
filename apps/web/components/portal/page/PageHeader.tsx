@@ -1,11 +1,6 @@
 import type { ReactNode } from "react";
 
-import {
-  adminTitle,
-  kicker as kickerClass,
-  pageDek,
-  pageTitle,
-} from "@query/ui/classes";
+import { kicker as kickerClass, pageDek, pageTitle } from "@query/ui/classes";
 
 import { BackLink } from "./BackLink";
 
@@ -18,10 +13,8 @@ export type PageHeaderProps = {
   dek?: ReactNode;
   /** Buttons and links for the page. At most one is the filled primary. */
   actions?: ReactNode;
-  /** The parent page, when the sidebar does not already show where you are. */
+  /** The parent page, when the top bar does not already show where you are. */
   back?: { href: string; label: string };
-  /** `member` pages use `page` + `pageTitle`; `admin` pages `adminPage` + `adminTitle`. */
-  variant?: "member" | "admin";
 };
 
 /**
@@ -36,10 +29,9 @@ export function PageHeader({
   dek,
   actions,
   back,
-  variant = "member",
 }: PageHeaderProps) {
   return (
-    <header className="mb-8 md:mb-10">
+    <header className="portal-head mb-8 md:mb-10">
       {back && (
         <div className="-mt-2 mb-2">
           <BackLink href={back.href} label={back.label} />
@@ -48,9 +40,7 @@ export function PageHeader({
       <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
         <div className="min-w-0">
           {kicker && <p className={`${kickerClass} mb-3`}>{kicker}</p>}
-          <h1 className={variant === "admin" ? adminTitle : pageTitle}>
-            {title}
-          </h1>
+          <h1 className={`portal-title ${pageTitle}`}>{title}</h1>
           {dek && <p className={pageDek}>{dek}</p>}
         </div>
         {actions && (

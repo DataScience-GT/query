@@ -110,9 +110,8 @@ func (s *Service) teams(ctx context.Context, hackathonID string) ([]*queryv1.Tea
 	return teams, nil
 }
 
-// SubmissionWindow is the submission clock for one edition, so /submit can say
-// whether it is open before somebody fills the form in. It is the computation
-// SubmitProject enforces with, so the two cannot drift.
+// SubmissionWindow is the submission clock for one edition. It is the
+// computation SubmitProject enforces with, so the two cannot drift.
 func (s *Service) SubmissionWindow(ctx context.Context, req *connect.Request[queryv1.TeamServiceSubmissionWindowRequest]) (*connect.Response[queryv1.TeamServiceSubmissionWindowResponse], error) {
 	h, err := s.hackathon(ctx, req.Msg.HackathonId)
 	if err != nil {
@@ -125,9 +124,8 @@ func (s *Service) SubmissionWindow(ctx context.Context, req *connect.Request[que
 	}), nil
 }
 
-// MySubmission is the one project the caller owns, so the form is filled from
-// exactly the record a resubmit overwrites. Without it a solo hacker sees a blank
-// form over a live submission and a typo fix wipes the links already filed.
+// MySubmission is the one project the caller owns, through their team or filed
+// solo: exactly the record a resubmit overwrites.
 func (s *Service) MySubmission(ctx context.Context, req *connect.Request[queryv1.TeamServiceMySubmissionRequest]) (*connect.Response[queryv1.TeamServiceMySubmissionResponse], error) {
 	id := req.Msg.HackathonId
 	p, err := s.q.TeamParticipant(ctx, dbq.TeamParticipantParams{HackathonID: id, UserID: rpc.CallerFrom(ctx).ID})

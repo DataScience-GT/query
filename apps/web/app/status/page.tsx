@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import PublicPage, { SectionHeading } from "@/components/PublicPage";
+import PublicPage from "@/components/PublicPage";
+import { Block } from "@/components/PublicPage/parts";
 import {
   DayTable,
   HoursTable,
@@ -63,6 +64,32 @@ const sinceLabel = (day: string) =>
     timeZone: "UTC",
   });
 
+/** The uptime percentages, one per window. */
+function Figures({ items }: { items: [number | null, string][] }) {
+  return (
+    <div className="flex flex-wrap items-end gap-x-8 gap-y-4 md:gap-x-12">
+      {items.map(([value, name]) => (
+        <p key={name}>
+          <span className="block text-2xl font-semibold text-white">
+            {pct(value)}
+          </span>
+          <span className="mt-1 block text-[15px] text-neutral-400">
+            {name}
+          </span>
+        </p>
+      ))}
+    </div>
+  );
+}
+
+/** The dates under each end of an uptime strip. */
+const stripAxis = (
+  <div className="mt-2.5 flex justify-between text-sm text-neutral-400">
+    <span>90 days ago</span>
+    <span>Today</span>
+  </div>
+);
+
 export default async function StatusPage() {
   const [data, uptime] = await Promise.all([loadStatus(), loadUptime()]);
   const outside = uptime ? externalState(uptime, data.generatedAt) : null;
@@ -76,16 +103,17 @@ export default async function StatusPage() {
 
   return (
     <PublicPage
-      eyebrow="Status"
       title="System status"
       lede="Uptime and response times for this site, read from real traffic."
       action={
         <div aria-live="polite" className="space-y-3">
-          <p
-            className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-[#0a0a0a] px-4 py-2 text-sm font-semibold"
-            style={{ color }}
-          >
-            <Icon strokeWidth={2.25} className="size-4 shrink-0" aria-hidden />
+          <p className="flex items-center gap-3 text-[21px] font-semibold text-white">
+            <Icon
+              strokeWidth={2.25}
+              className="size-5 shrink-0"
+              style={{ color }}
+              aria-hidden
+            />
             {label}
           </p>
           {level !== "operational" && (
@@ -95,95 +123,77 @@ export default async function StatusPage() {
       }
     >
       <AutoRefresh />
-      <div className="max-w-4xl space-y-24">
-        <section aria-labelledby="uptime-heading">
-          <SectionHeading id="uptime-heading">
-            Uptime, last 90 days
-          </SectionHeading>
-          <p className="mb-5 flex gap-8 tabular-nums">
-            <span>
-              <span className="block text-3xl leading-none font-black text-white">
-                {pct(uptime90)}
-              </span>
-              <span className="mt-1 block text-xs text-neutral-400">
-                {firstDay ? `90 days, since ${sinceLabel(firstDay)}` : "90 days"}
-              </span>
-            </span>
-            <span>
-              <span className="block text-3xl leading-none font-black text-white">
-                {pct(uptime30)}
-              </span>
-              <span className="mt-1 block text-xs text-neutral-400">30 days</span>
-            </span>
-          </p>
+        <Block
+          id="uptime-heading"
+          title="Uptime, last 90 days"
+          aside={
+            <Figures
+              items={[
+                [
+                  uptime90,
+                  firstDay
+                    ? `90 days, since ${sinceLabel(firstDay)}`
+                    : "90 days",
+                ],
+                [uptime30, "30 days"],
+              ]}
+            />
+          }
+        >
           <UptimeStrip days={data.days} />
-          <div className="mt-2 flex justify-between text-xs text-neutral-400">
-            <span>90 days ago</span>
-            <span>Today</span>
-          </div>
+          {stripAxis}
           <div className="mt-4">
             <UptimeLegend />
           </div>
           <DayTable days={data.days} />
-        </section>
+        </Block>
 
-        {uptime && windows && (
-          <section aria-labelledby="outside-heading">
-            <SectionHeading id="outside-heading">
-              Outside check, last 90 days
-            </SectionHeading>
-            <p className="mb-5 flex gap-8 tabular-nums">
-              {(
-                [
-                  [windows.d90, "90 days"],
-                  [windows.d30, "30 days"],
-                  [windows.h24, "24 hours"],
-                ] as const
-              ).map(([value, name]) => (
-                <span key={name}>
-                  <span className="block text-3xl leading-none font-black text-white">
-                    {pct(value)}
-                  </span>
-                  <span className="mt-1 block text-xs text-neutral-400">
-                    {name}
-                  </span>
-                </span>
-              ))}
-            </p>
-            <UptimeStrip days={probeDays(uptime, data.generatedAt)} probe />
-            <div className="mt-2 flex justify-between text-xs text-neutral-400">
-              <span>90 days ago</span>
-              <span>Today</span>
-            </div>
-          </section>
-        )}
+      {uptime && windows && (
+        <Block
+          id="outside-heading"
+          title="Outside check, last 90 days"
+          aside={
+            <Figures
+              items={[
+                [windows.d90, "90 days"],
+                [windows.d30, "30 days"],
+                [windows.h24, "24 hours"],
+              ]}
+            />
+          }
+        >
+          <UptimeStrip days={probeDays(uptime, data.generatedAt)} probe />
+          {stripAxis}
+        </Block>
+      )}
 
-        <section aria-labelledby="latency-heading">
-          <SectionHeading id="latency-heading">
-            Response time, last 24 hours
-          </SectionHeading>
-          <LatencyChart hours={data.hours} lastT={lastT} />
-        </section>
+      <Block
+        id="latency-heading"
+        title="Response time, last 24 hours"
+      >
+        <LatencyChart hours={data.hours} lastT={lastT} />
+      </Block>
 
-        <section aria-labelledby="traffic-heading">
-          <SectionHeading id="traffic-heading">
-            Requests and errors, last 24 hours
-          </SectionHeading>
-          <RequestsChart hours={data.hours} lastT={lastT} />
-          <div className="mt-3">
-            <RequestsLegend />
-          </div>
-          <HoursTable hours={data.hours} lastT={lastT} />
-        </section>
+      <Block
+        id="traffic-heading"
+        title="Requests and errors, last 24 hours"
+      >
+        <RequestsChart hours={data.hours} lastT={lastT} />
+        <div className="mt-3">
+          <RequestsLegend />
+        </div>
+        <HoursTable hours={data.hours} lastT={lastT} />
+      </Block>
 
-        {!data.historyOk && (
-          <p className="max-w-2xl border-t border-white/5 pt-6 text-sm leading-relaxed text-neutral-400">
+      {!data.historyOk && (
+        <Block>
+          <p className="max-w-2xl border-t border-[#ADE1E5]/15 pt-6 text-sm leading-relaxed text-neutral-400">
             The history could not be read just now, so the charts are empty.
             This is a limit of the status page and says nothing about earlier
             uptime.
           </p>
-        )}
-      </div>
+        </Block>
+      )}
     </PublicPage>
   );
 }

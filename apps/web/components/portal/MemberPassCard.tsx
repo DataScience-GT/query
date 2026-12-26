@@ -13,12 +13,12 @@ import { QRCodeSVG } from "qrcode.react";
 
 import { MemberService } from "@query/contract/gen/query/v1/member_pb";
 import { Alert } from "@query/ui/Alert";
-import { btnDanger, btnSecondary, itemTitle, meta } from "@query/ui/classes";
+import { btnDanger, btnSecondary, itemTitle } from "@query/ui/classes";
 import { Modal } from "@query/ui/Modal";
 
 /**
  * The member's own pass, full screen, for an officer to scan at a club event
- * door. Opened from "Show my pass" on the Club page, so the code is large and
+ * door. Opened from "Show pass" on the Club page, so the code is large and
  * the rest of the page is out of the way.
  */
 export function MemberPassCard({ onClose }: { onClose: () => void }) {
@@ -45,11 +45,7 @@ export function MemberPassCard({ onClose }: { onClose: () => void }) {
   return (
     <Modal onClose={onClose} maxWidth="sm" label="Member pass">
       <div className="flex flex-col items-center text-center">
-        <h2 className={itemTitle}>Member pass</h2>
-        <p className={`${meta} mt-1.5 mb-5 max-w-xs leading-relaxed`}>
-          Show this at the door and an officer scans it. Turn your screen
-          brightness up.
-        </p>
+        <h2 className={`${itemTitle} mb-5`}>Member pass</h2>
 
         {pass.isLoading ? (
           <div className="h-[272px] w-[272px] rounded-[var(--radius-sm)] bg-[var(--bg-secondary)]" />
@@ -72,9 +68,7 @@ export function MemberPassCard({ onClose }: { onClose: () => void }) {
             )}
           </>
         ) : (
-          <p className="max-w-xs text-[15px] text-[var(--text-muted)]">
-            Your pass appears here once you have a member profile.
-          </p>
+          <p className="text-[15px] text-[var(--text-muted)]">No pass yet</p>
         )}
 
         {code && (
@@ -82,7 +76,8 @@ export function MemberPassCard({ onClose }: { onClose: () => void }) {
             {confirmRotate ? (
               <div className="space-y-3">
                 <p className="text-[13px] text-[var(--warning)]">
-                  The old pass stops working immediately.
+                  Use this if someone has a photo of your pass. The old one stops
+                  working immediately.
                 </p>
                 <div className="flex justify-center gap-2">
                   <button
@@ -103,18 +98,13 @@ export function MemberPassCard({ onClose }: { onClose: () => void }) {
                 </div>
               </div>
             ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setConfirmRotate(true)}
-                  className="inline-flex min-h-11 items-center text-[13px] font-semibold text-[var(--text-muted)] underline underline-offset-4 transition-colors hover:text-[var(--text-primary)]"
-                >
-                  Rotate pass
-                </button>
-                <p className={`${meta} mx-auto max-w-xs`}>
-                  Use if someone else has a photo of your pass.
-                </p>
-              </>
+              <button
+                type="button"
+                onClick={() => setConfirmRotate(true)}
+                className="inline-flex min-h-11 items-center text-[13px] font-semibold text-[var(--text-muted)] underline underline-offset-4 transition-colors hover:text-[var(--text-primary)]"
+              >
+                Rotate pass
+              </button>
             )}
 
             {rotate.error && (

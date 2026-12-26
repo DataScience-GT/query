@@ -133,8 +133,8 @@ export function ManualCheckIn({
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Ada or ada@gatech.edu"
-        // Clears the fixed top bar on a phone, so the field rises above the
-        // keyboard with the first results beneath it. Touch only: with a
+        // On a phone the field rises to the top, above the keyboard, with the
+        // first results beneath it. Touch only: with a
         // mouse there is no keyboard to clear, and the page would jump.
         onFocus={(e) => {
           if (window.matchMedia("(pointer: coarse)").matches)
@@ -143,8 +143,8 @@ export function ManualCheckIn({
               behavior: "smooth",
             });
         }}
-        className="scroll-mt-20 min-h-11"
-        hint="Tap a name to check them in. Check photo ID before Admit."
+        className="scroll-mt-6 min-h-11"
+        hint="Check photo ID before Admit."
       />
 
       {outcome && (

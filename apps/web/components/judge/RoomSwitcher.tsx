@@ -136,8 +136,7 @@ export function RoomSwitcher({
         </Alert>
       ) : rooms.data.rooms.length === 0 ? (
         <p className={`mt-3 ${deskMeta}`}>
-          Organizers have not opened any rooms or tables yet. You can still
-          judge projects without one.
+          No rooms or tables yet. You can still judge.
         </p>
       ) : (
         stationGroups(rooms.data.rooms).map((group) => (

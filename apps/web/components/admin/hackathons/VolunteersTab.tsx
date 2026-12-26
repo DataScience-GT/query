@@ -119,13 +119,13 @@ function CoverageList({
   children,
 }: {
   title: string;
-  note: string;
+  note?: string;
   children: React.ReactNode;
 }) {
   return (
     <div>
       <h4 className={itemTitle}>{title}</h4>
-      <p className={`mt-1 ${meta}`}>{note}</p>
+      {note && <p className={`mt-1 ${meta}`}>{note}</p>}
       <ul className="mt-3 border-t border-[var(--border-subtle)]">{children}</ul>
     </div>
   );
@@ -313,13 +313,10 @@ export function VolunteersTab({
             {counts.declined} declined · {counts.withdrawn} withdrawn
           </p>
           <p className={`mt-1 max-w-xl ${meta}`}>
-            Volunteers with the volunteer role can&apos;t use the check-in tools
-            until you check them in: scan their pass at the registration desk,
-            or use Check in on their row.
+            Volunteers can&apos;t use check-in tools until checked in.
           </p>
           <p className={`mt-1 max-w-xl ${meta}`}>
-            Approving doesn&apos;t give check-in scanner access. Grant that on
-            the{" "}
+            Approving doesn&apos;t grant scanner access. Use the{" "}
             <Link href="/admin/staff" className={textLink}>
               Staff page
             </Link>
@@ -340,10 +337,7 @@ export function VolunteersTab({
       {error && <Alert rule>{error}</Alert>}
 
       {everyone === 0 ? (
-        <EmptyState>
-          No volunteer applications yet. The apply link on hacklytics.io goes to
-          the volunteer page for this edition.
-        </EmptyState>
+        <EmptyState>No volunteer applications yet.</EmptyState>
       ) : (
         <>
           <section className="space-y-10">
@@ -372,15 +366,9 @@ export function VolunteersTab({
 
             <div>
               <h3 className={sectionTitle}>In person</h3>
-              <p className={`mt-1 ${meta}`}>
-                Volunteers who chose in person or both. Press a row to filter
-                the list.
-              </p>
+              <p className={`mt-1 ${meta}`}>In person or both.</p>
               <div className="mt-4 grid gap-x-12 gap-y-8 md:grid-cols-2">
-                <CoverageList
-                  title="Time blocks"
-                  note="Who could cover each one."
-                >
+                <CoverageList title="Time blocks">
                   {VOLUNTEER_BLOCKS.map((b) => (
                     <CoverageRow
                       key={b.id}
@@ -393,7 +381,7 @@ export function VolunteersTab({
                 </CoverageList>
                 <CoverageList
                   title="Roles"
-                  note="Volunteers who left roles blank are happy anywhere, and are not counted here."
+                  note="Blank means any role; not counted here."
                 >
                   {VOLUNTEER_ROLES.map((r) => (
                     <CoverageRow
@@ -410,15 +398,9 @@ export function VolunteersTab({
 
             <div>
               <h3 className={sectionTitle}>Online mentors</h3>
-              <p className={`mt-1 ${meta}`}>
-                Volunteers who chose online mentor or both. Hours are Eastern
-                time.
-              </p>
+              <p className={`mt-1 ${meta}`}>Online or both. Eastern time.</p>
               <div className="mt-4 grid gap-x-12 gap-y-8 md:grid-cols-2">
-                <CoverageList
-                  title="Hours online"
-                  note="Who could be reachable in each window."
-                >
+                <CoverageList title="Hours online">
                   {VOLUNTEER_ONLINE_BLOCKS.map((b) => (
                     <CoverageRow
                       key={b.id}
@@ -431,10 +413,7 @@ export function VolunteersTab({
                     />
                   ))}
                 </CoverageList>
-                <CoverageList
-                  title="Topics"
-                  note="What hackers could ask about, and who could answer."
-                >
+                <CoverageList title="Topics">
                   {VOLUNTEER_TOPICS.map((t) => (
                     <CoverageRow
                       key={t.id}
@@ -529,7 +508,7 @@ export function VolunteersTab({
                             className="shrink-0 rounded-full bg-[var(--bg-secondary)]"
                           />
                           <div className="min-w-0">
-                            <p className={`${itemTitle} truncate text-[17px]`}>
+                            <p className={`${itemTitle} truncate`}>
                               {name}
                             </p>
                             <p className={`truncate ${meta}`}>

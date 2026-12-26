@@ -76,7 +76,6 @@ export function CpsatPanel({
   const [seconds, setSeconds] = useState(SECONDS[0]);
   const [download, setDownload] = useState<{
     command: string;
-    hinted: boolean;
   } | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
@@ -131,7 +130,7 @@ export function CpsatPanel({
         new Blob([problem.contents], { type: "application/json" }),
         problem.fileName,
       );
-      setDownload({ command: problem.command, hinted: problem.hinted });
+      setDownload({ command: problem.command });
     } catch (error) {
       setDownloadError(errorText(error) || "Could not download the problem.");
     } finally {
@@ -164,10 +163,10 @@ export function CpsatPanel({
         </h3>
         <p className={`mt-1 max-w-2xl ${body}`}>
           {backup
-            ? "CP-SAT built the schedule above. A longer search may do better, though it does not always. Compare the figures and save the one you prefer."
+            ? "A longer search may do better. Compare, then save one."
             : found
-              ? "CP-SAT searches longer than the preview and starts from its schedule, though it does not always beat it. Compare the figures and save the one you prefer."
-              : "The in-app solver can miss a schedule that exists. CP-SAT searches longer, and either finds one for this timing or proves none fits."}
+              ? "CP-SAT searches longer but may not beat the preview. Compare, then save one."
+              : "CP-SAT searches longer: it finds a schedule or proves none fits."}
         </p>
       </div>
 
@@ -220,8 +219,7 @@ export function CpsatPanel({
             </h4>
             {!canRun && (
               <p className={`mt-1 ${meta}`}>
-                This server does not run CP-SAT itself. Download the problem,
-                run the script, and upload the solution it writes.
+                Download the problem, run the script, upload its solution.
               </p>
             )}
           </div>
@@ -246,11 +244,6 @@ export function CpsatPanel({
                 <code className="block overflow-x-auto whitespace-nowrap rounded-[var(--radius-sm)] bg-[var(--bg-secondary)] px-3 py-2 text-[13px] text-[var(--text-primary)]">
                   {download.command}
                 </code>
-                {download.hinted && (
-                  <p className={meta}>
-                    CP-SAT starts from the preview&apos;s schedule.
-                  </p>
-                )}
               </div>
             )}
           </div>

@@ -18,8 +18,8 @@ const applicationTones: Record<
   SubteamApplicationStatus,
   { member: string; admin: string; tone: Tone }
 > = {
-  pending: { member: "Waiting on review", admin: "Waiting", tone: "warning" },
-  accepted: { member: "On the team", admin: "Accepted", tone: "success" },
+  pending: { member: "Pending", admin: "Waiting", tone: "warning" },
+  accepted: { member: "Joined", admin: "Accepted", tone: "success" },
   rejected: { member: "Not this time", admin: "Rejected", tone: "neutral" },
   withdrawn: { member: "Withdrawn", admin: "Withdrawn", tone: "neutral" },
   removed: {

@@ -103,11 +103,11 @@ afterEach(() => {
 describe("VolunteerStatusView", () => {
   it("shows a pending application with its answers, and lets the person edit or withdraw", () => {
     const view = render("pending");
-    expect(view.el.textContent).toContain("Pending review");
-    expect(view.el.textContent).toContain("Application received");
+    expect(view.el.textContent).toContain("Pending");
     expect(view.el.textContent).toContain("Friday, Feb 26: Afternoon setup");
     expect(view.el.textContent).toContain("(404) 555-0142");
     expect(view.buttons()).toEqual(["Edit answers", "Withdraw"]);
+    expect(view.el.textContent).not.toContain("Editing is closed.");
 
     view.press("Edit answers");
     view.press("Withdraw");
@@ -118,20 +118,20 @@ describe("VolunteerStatusView", () => {
   it("takes the edit button away once the edition is over", () => {
     const view = render("pending", { canEdit: false });
     expect(view.buttons()).toEqual(["Withdraw"]);
-    expect(view.el.textContent).toContain("It can no longer be edited.");
+    expect(view.el.textContent).toContain("Editing is closed.");
   });
 
   it("confirms an approved volunteer, says the Discord is required, and points at the event page", () => {
     const view = render("approved");
     expect(view.el.textContent).toContain("Confirmed");
-    expect(view.el.textContent).toContain("You're confirmed as a volunteer");
     expect(view.el.textContent).toContain(
-      "Join the Hacklytics Discord. It's required for volunteers",
+      "Join the Hacklytics Discord. Required for volunteers.",
     );
     expect(
       view.el.querySelector<HTMLAnchorElement>("a")?.getAttribute("href"),
     ).toBe("/hackathons/hacklytics-digital-bloom");
     // Plans change after approval too, so the way out stays.
+    expect(view.el.textContent).toContain("Plans changed? Withdraw.");
     expect(view.buttons()).toEqual(["Withdraw"]);
   });
 
@@ -148,7 +148,7 @@ describe("VolunteerStatusView", () => {
 
   it("shows an approved in-person volunteer the pass to scan until they are checked in", () => {
     const view = render("approved");
-    expect(view.el.textContent).toContain("You're not checked in yet");
+    expect(view.el.textContent).toContain("Not checked in");
     expect(view.el.textContent).toContain("Show this pass at the registration desk");
     const pass = view.el.querySelector('[role="img"]');
     expect(pass?.getAttribute("aria-label")).toBe("Your volunteer check-in pass");
@@ -158,7 +158,7 @@ describe("VolunteerStatusView", () => {
   it("swaps the pass for a checked-in mark once organizers have checked them in", () => {
     const view = render("approved", { checkedInAt: new Date("2027-02-26T23:00:00Z") });
     expect(view.el.textContent).toContain("Checked in");
-    expect(view.el.textContent).not.toContain("not checked in yet");
+    expect(view.el.textContent).not.toContain("Not checked in");
     expect(view.el.querySelector('[role="img"]')).toBeNull();
   });
 
@@ -173,7 +173,7 @@ describe("VolunteerStatusView", () => {
 
   it("declines kindly, with no answers and nothing to do", () => {
     const view = render("declined");
-    expect(view.el.textContent).toContain("Not placed this time");
+    expect(view.el.textContent).toContain("Not placed");
     expect(view.el.textContent).toContain("hello@hacklytics.io");
     expect(view.el.textContent).not.toContain("(404) 555-0142");
     expect(view.buttons()).toEqual([]);
@@ -187,7 +187,7 @@ describe("VolunteerStatusView", () => {
 
     const closed = render("withdrawn", { accepting: false });
     expect(closed.buttons()).toEqual([]);
-    expect(closed.el.textContent).toContain("Applications are closed");
+    expect(closed.el.textContent).toContain("Applications closed");
   });
 
   it("keeps the copy calm: no exclamation marks in any state", () => {
@@ -201,11 +201,8 @@ describe("VolunteerStatusView", () => {
     expect(view.el.textContent).toContain("Join the event Discord.");
   });
 
-  it("tells an online mentor the Discord is where hackers' questions come in, and shows only their half", () => {
+  it("shows an online mentor only their half", () => {
     const view = render("approved", { answers: mentorAnswers });
-    expect(view.el.textContent).toContain(
-      "hackers' questions come in through its mentor channels",
-    );
     expect(view.el.textContent).toContain("Online mentor");
     expect(view.el.textContent).toContain("Python");
     expect(view.el.textContent).toContain("Other: Rust");
@@ -217,17 +214,12 @@ describe("VolunteerStatusView", () => {
     expect(view.el.textContent).toContain("Not given");
   });
 
-  it("names shifts, changes and questions for someone who chose both, and shows both halves", () => {
+  it("shows both halves to someone who chose both", () => {
     const view = render("pending", { answers: bothAnswers });
     expect(view.el.textContent).toContain("In person and online mentor");
     expect(view.el.textContent).toContain("Friday, Feb 26: Afternoon setup");
     expect(view.el.textContent).toContain("Friday, Feb 26: 6 to 10 pm ET");
     expect(view.el.textContent).toContain("Shirt size");
     expect(view.el.textContent).toContain("Mentoring experience");
-
-    const approved = render("approved", { answers: bothAnswers });
-    expect(approved.el.textContent).toContain(
-      "shifts, changes and hackers' questions are all there",
-    );
   });
 });

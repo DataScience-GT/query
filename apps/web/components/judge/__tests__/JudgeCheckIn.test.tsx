@@ -54,7 +54,7 @@ describe("JudgeCheckIn", () => {
 
   it("tells a judge with no roster row to ask an organizer, with no pass", () => {
     const html = renderToStaticMarkup(<JudgeCheckIn context={context(null)} />);
-    expect(html).toContain("You are not on this hackathon&#x27;s judge roster");
+    expect(html).toContain("Ask an organizer to add you");
     // Not "not checked in yet": there is nothing to check in.
     expect(html).toContain("Not on the judge list");
     expect(html).not.toContain("Not checked in yet");

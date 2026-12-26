@@ -28,7 +28,7 @@ import { Skeleton } from "@query/ui/Skeleton";
 type Room = JudgingAdminServiceListRoomsResponse["rooms"][number];
 
 // Every live room and table QR, ready to print for each door or each table's
-// judges. The portal's sidebar and header would print too, so the sheet
+// judges. The portal's top bar would print too, so the sheet
 // that prints is a copy mounted straight under <body>, and the print
 // stylesheet hides everything else. Paper is white whatever the screen theme.
 const PRINT_CSS = `
@@ -65,10 +65,9 @@ export default function RoomQrSheetPage() {
     <main className={adminPage}>
       <style>{PRINT_CSS}</style>
       <PageHeader
-        variant="admin"
         back={{ href: `/admin/judging/${hackathonId}#rooms`, label: "Rooms" }}
         title="Judging QR"
-        dek="One room or table per page. Tape each room's sheet by its door, and hand each table's to its judges rather than leaving it on the table: teams sit there, and anyone who scans a code can judge."
+        dek="Anyone who scans a code can judge. Hand table sheets to judges; don't leave them on tables."
         actions={
           <button
             type="button"
@@ -113,8 +112,7 @@ export default function RoomQrSheetPage() {
             </Link>
           }
         >
-          No room or table has a QR link yet. Generate links in Rooms, then come
-          back to print.
+          No QR links yet
         </EmptyState>
       ) : (
         <>
@@ -181,9 +179,7 @@ function Sheet({
       </p>
       <p
         className={`font-[family-name:var(--font-display)] leading-tight font-semibold ${
-          print
-            ? "mt-2 text-[40pt]"
-            : "mt-1 text-[28px] text-[var(--text-primary)]"
+          print ? "mt-2 text-[40pt]" : "mt-1 text-xl text-[var(--text-primary)]"
         }`}
       >
         {room.name}
@@ -210,7 +206,7 @@ function Sheet({
         />
       </QRFrame>
       <p className={print ? "mt-10 text-[14pt]" : `mt-4 ${meta}`}>
-        Judges: scan with your phone camera to join this {room.kind}.
+        Judges: scan to join this {room.kind}.
       </p>
       <p className={print ? "mt-2 text-[12pt]" : `mt-1 ${meta}`}>
         Club judges: sign in on your phone before scanning.

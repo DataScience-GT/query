@@ -160,7 +160,7 @@ func main() {
 		os.Exit(1)
 	}
 	mountMetrics(engine, pool, os.Getenv)
-	mountCron(engine, os.Getenv, newCronJobs(pool, os.Getenv))
+	mountCron(engine, os.Getenv, newCronJobs(pool, os.Getenv, time.Now))
 	mountBootcamp(engine, pool, os.Getenv)
 	mountForms(engine, pool, os.Getenv)
 	mountResume(engine, pool, rpcCache, os.Getenv)

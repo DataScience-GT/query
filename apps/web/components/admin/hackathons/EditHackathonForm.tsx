@@ -281,7 +281,7 @@ export function EditHackathonForm({
                   value={tracks}
                   onChange={(e) => setTracks(e.target.value)}
                   placeholder="AI, Healthcare, Finance"
-                  hint="Comma separated. Teams pick from these when they submit, and judges are matched on them."
+                  hint="Comma separated. Judges are matched on these."
                 />
                 <FormInput
                   label="Sponsor challenges"
@@ -327,7 +327,7 @@ export function EditHackathonForm({
                   type="datetime-local"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
-                  hint="When doors open and the schedule begins."
+                  hint="Doors open."
                 />
                 <FormInput
                   label="End date"
@@ -335,7 +335,6 @@ export function EditHackathonForm({
                   type="datetime-local"
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
-                  hint="When the event closes."
                 />
               </div>
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -353,7 +352,6 @@ export function EditHackathonForm({
                   type="datetime-local"
                   value={regDeadline}
                   onChange={(e) => setRegDeadline(e.target.value)}
-                  hint="Last chance for participants to sign up."
                 />
               </div>
             </div>
@@ -367,7 +365,7 @@ export function EditHackathonForm({
               value={maxParticipants}
               onChange={(e) => setMaxParticipants(e.target.value)}
               placeholder="Leave blank for no cap"
-              hint="Counts accepted people, not applications, so you can take more applications than seats and accept in waves. Leave blank for no cap."
+              hint="Counts accepted people, not applications."
             />
 
             {error && <Alert rule>{error}</Alert>}

@@ -73,7 +73,7 @@ describe("portalNavSections", () => {
       "Subteams",
     ]);
     // Check-in, the pass and membership all live on /club now, and Settings
-    // moved to the sidebar footer.
+    // moved to the account menu.
     expect(hrefs(sections)).not.toContain("/checkin");
     expect(hrefs(sections)).not.toContain("/settings");
   });
@@ -487,17 +487,15 @@ describe("navHackathon", () => {
 describe("portalNavSections with a hackathon in progress", () => {
   const hackathon = { id: "uuid-bloom", name: "Hacklytics: Bloom" };
 
-  it("leads Hackathon with My <edition> on the event page, and adds Submit project", () => {
+  it("leads Hackathon with My <edition> on the event page", () => {
     const sections = portalNavSections(ctx(), hackathon);
     expect(names(sections, "hackathon")).toEqual([
       "My Hacklytics: Bloom",
       "Hackathons",
-      "Submit project",
     ]);
     expect(hrefsIn(sections, "hackathon")).toEqual([
       "/hackathons/hacklytics-bloom",
       "/hackathons",
-      "/submit",
     ]);
     // Home stays first and alone.
     expect(names(sections, "home")).toEqual(["Home"]);
@@ -511,7 +509,7 @@ describe("portalNavSections with a hackathon in progress", () => {
     }
   });
 
-  it("puts Judging and the check-in desk after Submit project", () => {
+  it("puts Judging and the check-in desk after Hackathons", () => {
     const sections = portalNavSections(
       ctx({ isJudge: true, isScanner: true }),
       hackathon,
@@ -519,7 +517,6 @@ describe("portalNavSections with a hackathon in progress", () => {
     expect(names(sections, "hackathon")).toEqual([
       "My Hacklytics: Bloom",
       "Hackathons",
-      "Submit project",
       "Judging",
       "Check-in desk",
     ]);
@@ -529,7 +526,12 @@ describe("portalNavSections with a hackathon in progress", () => {
     expect(names(portalNavSections(ctx(), null), "hackathon")).toEqual(
       names(portalNavSections(ctx()), "hackathon"),
     );
-    expect(hrefs(portalNavSections(ctx(), null))).not.toContain("/submit");
+    // Projects are submitted on Devpost: nobody is sent to a portal page.
+    for (const viewer of [ctx(), memberCtx(), ctx({ isAdmin: true })]) {
+      expect(hrefs(portalNavSections(viewer, hackathon))).not.toContain(
+        "/submit",
+      );
+    }
     const admin = portalNavSections(
       ctx({ isAdmin: true, isScanner: true, role: "admin" }),
       hackathon,
@@ -544,7 +546,7 @@ describe("portalNavSections with a hackathon in progress", () => {
 });
 
 describe("isPortalNavActive with a deeper item", () => {
-  const hrefs = ["/hackathons", "/hackathons/hacklytics-bloom", "/submit"];
+  const hrefs = ["/hackathons", "/hackathons/hacklytics-bloom", "/scan"];
 
   it("lights only My <edition> on its own page", () => {
     expect(

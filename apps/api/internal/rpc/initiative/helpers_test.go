@@ -15,6 +15,7 @@ import (
 
 	"github.com/DataScience-GT/query/apps/api/internal/gen/query/v1/queryv1connect"
 	"github.com/DataScience-GT/query/apps/api/internal/mail/mailtest"
+	"github.com/DataScience-GT/query/apps/api/internal/membership"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/initiative"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/rpctest"
 	"github.com/DataScience-GT/query/apps/api/internal/testdb"
@@ -42,7 +43,10 @@ func newRigOn(t *testing.T, pool *pgxpool.Pool, db initiative.DB) *rig {
 	srv := rpctest.Start(t, pool, func(opts ...connect.HandlerOption) (string, http.Handler) {
 		return queryv1connect.NewInitiativeServiceHandler(initiative.New(db, out), opts...)
 	})
-	return &rig{pool: pool, srv: srv, out: out}
+	r := &rig{pool: pool, srv: srv, out: out}
+	// The tests list and join, which needs the semester being prepared open.
+	r.exec(t, `INSERT INTO club_project_opening (term) VALUES ($1) ON CONFLICT DO NOTHING`, membership.ProjectsTerm(time.Now()))
+	return r
 }
 
 // as is a client that calls as the user id, or anonymously when it is empty.

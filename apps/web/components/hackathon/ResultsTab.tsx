@@ -97,9 +97,7 @@ export function ResultsTab({ hackathonId }: { hackathonId: string }) {
   if (isError) {
     return (
       <div className="flex flex-col items-start gap-4">
-        <p className={body}>
-          We could not load the results just now. Try again in a moment.
-        </p>
+        <p className={body}>Results didn&apos;t load.</p>
         <button
           type="button"
           onClick={() => refetch()}
@@ -113,14 +111,7 @@ export function ResultsTab({ hackathonId }: { hackathonId: string }) {
 
   if (!results || results.items.length === 0) {
     return (
-      <div>
-        <h3 className={itemTitle}>Results not published yet</h3>
-        <p className={`mt-1 ${body}`}>
-          They will appear here once judging is finished and the organizers
-          release them.
-          {inProgress && " This tab checks every 30 seconds."}
-        </p>
-      </div>
+      <h3 className={itemTitle}>No results yet</h3>
     );
   }
 
@@ -151,15 +142,13 @@ export function ResultsTab({ hackathonId }: { hackathonId: string }) {
               return (
                 <li
                   key={row.id}
-                  className="flex items-baseline gap-5 sm:gap-8 border-b border-[var(--border-subtle)] py-5"
+                  className="flex items-baseline gap-4 border-b border-[var(--border-subtle)] py-4"
                 >
                   <span
-                    className={`w-10 sm:w-14 shrink-0 font-[family-name:var(--font-display)] text-[40px] sm:text-[56px] font-semibold leading-none tabular-nums ${
-                      row.placement === 1
-                        ? "text-accent"
-                        : row.placement <= 3
-                          ? "text-[var(--text-primary)]"
-                          : "text-[var(--text-subtle)]"
+                    className={`w-6 shrink-0 text-lg font-semibold tabular-nums ${
+                      row.placement <= 3
+                        ? "text-[var(--text-primary)]"
+                        : "text-[var(--text-subtle)]"
                     }`}
                   >
                     {row.placement}

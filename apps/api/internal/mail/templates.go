@@ -309,12 +309,12 @@ func JudgingClaim(p JudgingClaimParams) Email {
 	}
 }
 
-// ApplicationReminderParams: sent once, three days after somebody last touched
-// an application they never submitted. The only message here that nobody asked
-// for, so it is short, says plainly that nothing is lost, and tells them they
-// can ignore it. HackathonURL is the edition's page in the portal, where the
-// form reopens on their draft. Deadline is when applications close, if the
-// edition has one.
+// ApplicationReminderParams: sent once, on the first Monday at least three days
+// after somebody last touched an application they never submitted. The only
+// message here that nobody asked for, so it is short, says plainly that nothing
+// is lost, and tells them they can ignore it. HackathonURL is the edition's page
+// in the portal, where the form reopens on their draft. Deadline is when
+// applications close, if the edition has one.
 type ApplicationReminderParams struct {
 	To, HackathonName, HackathonURL string
 	Deadline                        *time.Time

@@ -47,9 +47,9 @@ export async function hasSession() {
 
 /**
  * Starts a query for a client component to find, as `useQuery` would build it,
- * and puts it in the QueryClient `HydrateClient` dehydrates. Call it without
- * `await`: the query then streams to the browser when it settles. A failure is
- * swallowed here, and the browser asks again through `/api/rpc`.
+ * and puts it in the QueryClient `HydrateClient` dehydrates. `PrefetchedPage`
+ * waits for it to settle. A failure is swallowed here, and the browser asks
+ * again through `/api/rpc`.
  */
 export function prefetch<I extends DescMessage, O extends DescMessage>(
   method: DescMethodUnary<I, O>,

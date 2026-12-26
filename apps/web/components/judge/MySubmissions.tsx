@@ -63,12 +63,7 @@ export function MySubmissions({
     );
   }
   if (mine.data.items.length === 0) {
-    return (
-      <p className={`mt-8 ${body}`}>
-        Nothing submitted yet. Open a project from Projects to judge it; it
-        shows here once you submit.
-      </p>
-    );
+    return <p className={`mt-8 ${body}`}>Nothing submitted yet</p>;
   }
 
   return (

@@ -3,55 +3,57 @@
 import { useState } from "react";
 import { useEventCheckIn } from "@/components/portal/EventCheckIn";
 import { MemberPassCard } from "@/components/portal/MemberPassCard";
-import { Panel } from "@/components/portal/page/Panel";
-import { IdCard, ScanLine } from "lucide-react";
+import { QrCode, ScanLine } from "lucide-react";
 
-import { btnPrimary, btnSecondary } from "@query/ui/classes";
+import { pillPrimary, pillQuiet, sectionTitle } from "@query/ui/classes";
 
 /**
  * Club check-in, anchored at /club#checkin. QR only. Check-in is the job at the
- * door, so it is the strongest thing in the panel: when there is a pass to show,
- * "Show my pass" is the teal button and "Scan event code" sits beside it; with
- * no pass, scanning is the only way in and it takes the teal. On a phone the
- * buttons stack at full width and 48px tall. A hackathon QR is refused by the
+ * door: with a pass to show, "Show pass" is the teal button and "Scan code"
+ * sits under it; with no pass, scanning is the only way in and it takes the
+ * teal. A card from `lg`, bare buttons below. A hackathon QR is refused by the
  * scanner.
  */
 export function CheckInPanel({ hasPass }: { hasPass: boolean }) {
   const checkIn = useEventCheckIn();
   const [showPass, setShowPass] = useState(false);
 
-  const scanButton = (
-    <button
-      type="button"
-      onClick={checkIn.openScanner}
-      disabled={checkIn.scannerOpen}
-      className={`h-12 w-full ${hasPass ? btnSecondary : `${btnPrimary} sm:w-auto sm:px-8`}`}
-    >
-      <ScanLine aria-hidden="true" strokeWidth={1.75} className="h-4 w-4" />
-      Scan event code
-    </button>
-  );
-
   return (
-    <Panel id="checkin" title="Check in">
+    <section
+      id="checkin"
+      aria-labelledby="checkin-title"
+      className="-mt-4 scroll-mt-6 lg:mt-0 lg:rounded-[24px] lg:bg-[var(--bg-raised)] lg:p-[30px]"
+    >
       {checkIn.modals}
       {showPass && <MemberPassCard onClose={() => setShowPass(false)} />}
 
-      {hasPass ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <h2
+        id="checkin-title"
+        className={`sr-only lg:not-sr-only ${sectionTitle}`}
+      >
+        Check in
+      </h2>
+      <div className="flex flex-col gap-2.5 lg:mt-5">
+        {hasPass && (
           <button
             type="button"
             onClick={() => setShowPass(true)}
-            className={`h-12 w-full ${btnPrimary}`}
+            className={`h-[58px] w-full ${pillPrimary}`}
           >
-            <IdCard aria-hidden="true" strokeWidth={1.75} className="h-4 w-4" />
-            Show my pass
+            <QrCode aria-hidden="true" strokeWidth={1.8} className="h-6 w-6" />
+            Show pass
           </button>
-          {scanButton}
-        </div>
-      ) : (
-        scanButton
-      )}
-    </Panel>
+        )}
+        <button
+          type="button"
+          onClick={checkIn.openScanner}
+          disabled={checkIn.scannerOpen}
+          className={`h-[58px] w-full ${hasPass ? pillQuiet : pillPrimary}`}
+        >
+          <ScanLine aria-hidden="true" strokeWidth={1.8} className="h-6 w-6" />
+          Scan code
+        </button>
+      </div>
+    </section>
   );
 }

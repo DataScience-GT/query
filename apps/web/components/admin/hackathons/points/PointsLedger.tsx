@@ -137,10 +137,7 @@ export function PointsLedger({
           onClose={() => onSelect(null)}
         />
       ) : (
-        <p className={body}>
-          Pick someone from the leaderboard or search for them to see their
-          points and adjust them.
-        </p>
+        <p className={body}>Pick a hacker</p>
       )}
     </div>
   );
@@ -254,7 +251,7 @@ function ParticipantLedger({
       <dl className="flex flex-wrap gap-x-8 gap-y-3 tabular-nums">
         <div>
           <dt className={label}>To spend</dt>
-          <dd className="font-[family-name:var(--font-display)] text-[32px] leading-tight font-semibold text-[var(--text-primary)]">
+          <dd className="font-[family-name:var(--font-display)] text-2xl leading-tight font-semibold text-[var(--text-primary)]">
             {balance.available.toLocaleString("en-US")}
           </dd>
         </div>
@@ -315,8 +312,7 @@ function ParticipantLedger({
           />
         </div>
         <p className={fieldHint}>
-          Negative to take points away, up to 1,000 either way. The hacker sees
-          the reason on their history.
+          Negative takes away, up to 1,000. The hacker sees the reason.
         </p>
         {adjust.error && (
           <Alert size={13}>
@@ -352,9 +348,7 @@ function ParticipantLedger({
           History
         </p>
         {rows.length === 0 ? (
-          <p className={`mt-2 ${body}`}>
-            Nothing yet: no check-ins, adjustments or purchases.
-          </p>
+          <p className={`mt-2 ${body}`}>Nothing yet</p>
         ) : (
           <ul className="mt-2 border-t border-[var(--border-subtle)]">
             {rows.map((row) => (

@@ -130,11 +130,7 @@ export default function ProjectsPage() {
 
   return (
     <main className={adminPage}>
-      <PageHeader
-        variant="admin"
-        title="Submissions"
-        dek="The projects participants submitted to a hackathon. Fix their details or withdraw one."
-      />
+      <PageHeader title="Submissions" />
 
       <div className="space-y-6">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
@@ -169,8 +165,8 @@ export default function ProjectsPage() {
           {!selectedHackathon ? (
             <EmptyState>
               {hackathonList && hackathonList.items.length === 0
-                ? "No hackathons yet, so nothing has been submitted."
-                : "Choose a hackathon above to see its submitted projects."}
+                ? "No hackathons yet"
+                : "Choose a hackathon"}
             </EmptyState>
           ) : isLoading ? (
             <div
@@ -188,11 +184,11 @@ export default function ProjectsPage() {
                   href={`/admin/judging/${encodeURIComponent(selectedHackathon)}`}
                   className={textLink}
                 >
-                  Open judging for this edition
+                  Open judging
                 </Link>
               }
             >
-              No projects yet. They appear here once participants submit them.
+              No projects yet
             </EmptyState>
           ) : (
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">

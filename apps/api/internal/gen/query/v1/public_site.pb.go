@@ -418,8 +418,12 @@ func (*PublicSiteServiceClubProjectsRequest) Descriptor() ([]byte, []int) {
 }
 
 type PublicSiteServiceClubProjectsResponse struct {
-	state         protoimpl.MessageState          `protogen:"open.v1"`
-	Items         []*PublicSiteServiceClubProject `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	state protoimpl.MessageState          `protogen:"open.v1"`
+	Items []*PublicSiteServiceClubProject `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	// The semester projects are being prepared for, such as 2027-spring, and
+	// whether an admin has opened it.
+	Term          string `protobuf:"bytes,2,opt,name=term,proto3" json:"term,omitempty"`
+	Open          bool   `protobuf:"varint,3,opt,name=open,proto3" json:"open,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -459,6 +463,20 @@ func (x *PublicSiteServiceClubProjectsResponse) GetItems() []*PublicSiteServiceC
 		return x.Items
 	}
 	return nil
+}
+
+func (x *PublicSiteServiceClubProjectsResponse) GetTerm() string {
+	if x != nil {
+		return x.Term
+	}
+	return ""
+}
+
+func (x *PublicSiteServiceClubProjectsResponse) GetOpen() bool {
+	if x != nil {
+		return x.Open
+	}
+	return false
 }
 
 type PublicSiteServiceClubProject struct {
@@ -636,9 +654,11 @@ const file_query_v1_public_site_proto_rawDesc = "" +
 	"event_date\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\teventDate\x12(\n" +
 	"\rbootcamp_week\x18\x05 \x01(\x05H\x00R\fbootcampWeek\x88\x01\x01B\x10\n" +
 	"\x0e_bootcamp_weekJ\x04\b\x03\x10\x04R\blocation\"&\n" +
-	"$PublicSiteServiceClubProjectsRequest\"e\n" +
+	"$PublicSiteServiceClubProjectsRequest\"\x8d\x01\n" +
 	"%PublicSiteServiceClubProjectsResponse\x12<\n" +
-	"\x05items\x18\x01 \x03(\v2&.query.v1.PublicSiteServiceClubProjectR\x05items\"\xdf\x03\n" +
+	"\x05items\x18\x01 \x03(\v2&.query.v1.PublicSiteServiceClubProjectR\x05items\x12\x12\n" +
+	"\x04term\x18\x02 \x01(\tR\x04term\x12\x12\n" +
+	"\x04open\x18\x03 \x01(\bR\x04open\"\xdf\x03\n" +
 	"\x1cPublicSiteServiceClubProject\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04slug\x18\x02 \x01(\tR\x04slug\x12\x12\n" +

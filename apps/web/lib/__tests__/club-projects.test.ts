@@ -4,11 +4,10 @@ import type { ClubProjectCard } from "../club-projects";
 import {
   byDisplayOrder,
   groupClubProjects,
-  isExternalJoin,
+  httpsUrl,
   JOIN_HREF,
   joinHref,
   joinLabel,
-  STATUS_CLASSES,
   STATUS_LABELS,
 } from "../club-projects";
 
@@ -83,6 +82,25 @@ describe("byDisplayOrder", () => {
   });
 });
 
+describe("httpsUrl", () => {
+  it("answers the parsed address of an https link", () => {
+    expect(httpsUrl("HTTPS://GitHub.com/dsgt")?.href).toBe(
+      "https://github.com/dsgt",
+    );
+  });
+
+  it.each([
+    "http://github.com/dsgt",
+    "javascript:alert(1)",
+    "not a url",
+    "",
+    null,
+    undefined,
+  ])("refuses %s", (url) => {
+    expect(httpsUrl(url)).toBeNull();
+  });
+});
+
 describe("joinHref", () => {
   it("sends a project with an initiative into the portal", () => {
     expect(joinHref(card({ initiativeId: "abc" }))).toBe(JOIN_HREF);
@@ -107,7 +125,6 @@ describe("joinHref", () => {
   it("links a project that recruits on its own site there", () => {
     const arc = card({ joinUrl: "https://dsgt-arc.org/join" });
     expect(joinHref(arc)).toBe("https://dsgt-arc.org/join");
-    expect(isExternalJoin(arc)).toBe(true);
   });
 
   it.each([
@@ -122,7 +139,6 @@ describe("joinHref", () => {
   ])("sends %s to the portal instead", (joinUrl) => {
     const project = card({ joinUrl });
     expect(joinHref(project)).toBe(JOIN_HREF);
-    expect(isExternalJoin(project)).toBe(false);
   });
 
   it("never leaves a card without somewhere to go", () => {
@@ -141,16 +157,9 @@ describe("joinLabel", () => {
 });
 
 describe("status presentation", () => {
-  it("labels and colours every status", () => {
+  it("labels every status", () => {
     for (const status of Object.keys(STATUS_LABELS)) {
       expect(STATUS_LABELS[status as keyof typeof STATUS_LABELS]).toBeTruthy();
-      expect(
-        STATUS_CLASSES[status as keyof typeof STATUS_CLASSES],
-      ).toBeTruthy();
     }
-  });
-
-  it("does not present past projects in the active colour", () => {
-    expect(STATUS_CLASSES.past).not.toBe(STATUS_CLASSES.active);
   });
 });

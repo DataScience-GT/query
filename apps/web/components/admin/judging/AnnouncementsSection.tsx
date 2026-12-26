@@ -68,9 +68,7 @@ export function AnnouncementsSection({ hackathonId }: { hackathonId: string }) {
       <div>
         <h2 className={sectionTitle}>Announcements</h2>
         <p className={`mt-1 max-w-2xl ${meta}`}>
-          Shown at the top of judges&apos; screens, in the app only. There is
-          one message for everyone and one per room or table; posting replaces
-          the one already there.
+          In app only, at the top of judges&apos; screens.
         </p>
       </div>
 
@@ -91,9 +89,7 @@ export function AnnouncementsSection({ hackathonId }: { hackathonId: string }) {
             </button>
           </p>
         ) : live.length === 0 ? (
-          <p className={`mt-3 ${body}`}>
-            Nothing on judges&apos; screens. Post a message below.
-          </p>
+          <p className={`mt-3 ${body}`}>Nothing on judges&apos; screens.</p>
         ) : (
           <ul className="mt-3 border-t border-[var(--border-subtle)]">
             {live.map((a) => (
@@ -194,7 +190,6 @@ export function AnnouncementsSection({ hackathonId }: { hackathonId: string }) {
               maxLength={MAX_LENGTH}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              placeholder="Lunch is in the atrium at 12:30. Finish your current evaluation first."
               className={`${input} resize-y`}
             />
             <p className={`${fieldHint} tabular-nums`}>

@@ -1,12 +1,14 @@
 import type { BootcampSession } from "@/lib/bootcamp-sessions.server";
 import type { Metadata } from "next";
-import Link from "next/link";
 import lectureHall from "@/assets/images/photos/hacklytics-2025-lecture-hall.jpg";
-import Photo from "@/components/Photo";
 import PublicPage from "@/components/PublicPage";
+import { Block, ButtonLink, NextStep, TYPE } from "@/components/PublicPage/parts";
+import WeekArt from "@/components/WeekArt";
 import { BOOTCAMP_CURRICULUM } from "@/lib/bootcamp-schedule";
 import { loadBootcampSessions } from "@/lib/bootcamp-sessions.server";
+import { startOfEasternDay } from "@/lib/eastern-time";
 import {
+  bootcampBreakNote,
   bootcampSummary,
   eventDateParts,
   eventWhenWhere,
@@ -16,8 +18,6 @@ import {
   splitByDay,
   termLabel,
 } from "@/lib/public-events";
-
-import { startOfEasternDay } from "@/lib/eastern-time";
 
 export const metadata: Metadata = {
   title: "Bootcamp",
@@ -41,35 +41,29 @@ export const metadata: Metadata = {
  */
 export const revalidate = 300;
 
-function SessionRow({
-  session,
-  past,
-}: {
-  session: BootcampSession;
-  past?: boolean;
-}) {
+function SessionRow({ session }: { session: BootcampSession }) {
   const { month, day } = eventDateParts(session.eventDate);
+  const week = session.bootcampWeek;
 
   return (
-    <li className="grid grid-cols-[3.5rem_1fr] gap-x-5 py-5 first:pt-0 last:pb-0 sm:grid-cols-[4.5rem_1fr] sm:gap-x-8">
-      <div className={past ? "text-[#7a7a7a]" : "text-dsgt-teal"}>
-        <p className="font-mono text-xs tracking-[0.2em] uppercase">{month}</p>
-        <p className="text-3xl leading-none font-bold tabular-nums">{day}</p>
-      </div>
-      <div>
-        <p className="font-mono text-[11px] tracking-[0.2em] text-neutral-400 uppercase">
-          {session.bootcampWeek ? `Week ${session.bootcampWeek}` : "Session"}
-        </p>
-        <h3
-          className={`mt-1 text-lg font-semibold ${past ? "text-neutral-300" : "text-white"}`}
-        >
-          {sessionTitle(session.title)}
-        </h3>
-        <p className="mt-1 text-sm text-neutral-400">
-          {/* No room: enrolled members see it in the portal. */}
-          {eventWhenWhere(session.eventDate, null)}
-        </p>
-      </div>
+    <li className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 border-t border-[#ADE1E5]/15 py-4 lg:grid-cols-[5.5rem_1fr_12.5rem_8.75rem] lg:gap-x-6">
+      <p className={TYPE.date}>
+        {month} {day}
+      </p>
+      <h4 className={`col-start-1 lg:col-start-2 ${TYPE.row}`}>
+        {sessionTitle(session.title)}
+      </h4>
+      <p className="col-start-1 text-base text-neutral-400 lg:col-start-3">
+        <span className="block">{week ? `Week ${week}` : "Session"}</span>
+        {/* No room: enrolled members see it in the portal. */}
+        {eventWhenWhere(session.eventDate, null)}
+      </p>
+      {week !== null && (
+        <WeekArt
+          week={week}
+          className={`col-start-2 row-span-3 row-start-1 h-auto justify-self-end lg:col-start-4 lg:row-span-1 ${week < 7 ? "w-14 lg:w-20" : "w-24 lg:w-[140px]"}`}
+        />
+      )}
     </li>
   );
 }
@@ -84,120 +78,112 @@ export default async function BootcampPage() {
   const facts = fall
     ? recordingsSummary(fall)
     : bootcampSummary({ upcoming, past });
+  const termOver = upcoming.length === 0 && past.length > 0;
 
   return (
     <PublicPage
-      eyebrow={term && termLabel(term)}
-      title="Python data science bootcamp"
+      title="Bootcamp"
       lede={
         fall
           ? "Eight weeks from data wrangling to deep learning. It is taught in person each fall. In spring you get the recordings and notebooks, one week at a time."
-          : "Eight weeks, in person, from data wrangling to deep learning. The last two weeks go to a project of your own."
+          : "Eight weeks of Python and data science, in person, from data wrangling to deep learning. The last two weeks go to a project of your own."
       }
+      action={<ButtonLink href="/club/bootcamp">Join in the portal</ButtonLink>}
+      photo={{
+        src: lectureHall,
+        alt: "A presenter at the front of a full lecture hall during a Hacklytics 2025 workshop",
+        className: "object-[50%_65%]",
+      }}
     >
-      <Photo
-        src={lectureHall}
-        alt="A presenter at the front of a full lecture hall during a Hacklytics 2025 workshop"
-        className="mb-16 h-64 w-full rounded-lg object-cover object-[50%_65%] sm:h-80 md:mb-20 lg:h-[28rem]"
-        sizes="(min-width: 1280px) 1184px, 100vw"
-        placeholder="blur"
-      />
-      <div className="max-w-4xl text-white">
-        <dl className="grid grid-cols-1 gap-x-10 gap-y-6 border-y border-white/10 py-8 sm:grid-cols-3">
-          {facts.map((fact) => (
-            <div key={fact.label}>
-              <dt className="font-mono text-[11px] tracking-[0.2em] text-neutral-400 uppercase">
-                {fact.label}
-              </dt>
-              <dd className="mt-2 text-xl font-semibold text-white">
-                {fact.value}
-              </dd>
-            </div>
-          ))}
-        </dl>
-
-        {!fall && (
-          <section className="mt-24" aria-labelledby="sessions">
-            <h2 id="sessions" className="text-3xl font-bold tracking-tight">
-              Sessions
-            </h2>
-            {sessions.length === 0 ? (
-              <p className="mt-6 max-w-xl text-neutral-300">
-                Dates{term && ` for ${termLabel(term)}`} have not been posted
-                yet. They appear here once the officers schedule them.
-              </p>
-            ) : (
-              <div className="mt-8 space-y-14">
-                {upcoming.length > 0 && (
-                  <div>
-                    <h3 className="mb-6 font-mono text-xs tracking-[0.3em] text-neutral-300 uppercase">
-                      Upcoming
-                    </h3>
-                    <ul className="divide-y divide-white/5">
-                      {upcoming.map((session) => (
-                        <SessionRow key={session.id} session={session} />
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {past.length > 0 && (
-                  <div>
-                    <h3 className="mb-6 font-mono text-xs tracking-[0.3em] text-neutral-400 uppercase">
-                      Past
-                    </h3>
-                    <ul className="divide-y divide-white/5">
-                      {past.map((session) => (
-                        <SessionRow key={session.id} session={session} past />
-                      ))}
-                    </ul>
-                  </div>
-                )}
+      {!termOver && (
+        <Block>
+          <dl className="grid gap-x-10 sm:grid-cols-3">
+            {facts.map((fact) => (
+              <div key={fact.label} className="border-t border-[#ADE1E5]/15 py-4">
+                <dt className="text-sm text-neutral-400">{fact.label}</dt>
+                <dd className="mt-1 text-xl font-semibold text-white">
+                  {fact.value}
+                </dd>
               </div>
-            )}
-          </section>
-        )}
+            ))}
+          </dl>
+        </Block>
+      )}
 
-        {(fall || sessions.length === 0) && BOOTCAMP_CURRICULUM.length > 0 && (
-          <section className="mt-24" aria-labelledby="syllabus">
-            <h2 id="syllabus" className="text-3xl font-bold tracking-tight">
-              Syllabus
-            </h2>
-            <ol className="mt-8 grid gap-x-12 sm:grid-cols-2">
-              {BOOTCAMP_CURRICULUM.map((item) => (
-                <li
-                  key={item.week}
-                  className="flex items-baseline gap-4 border-b border-white/5 py-3"
-                >
-                  <span className="text-dsgt-teal w-6 shrink-0 font-mono text-sm tabular-nums">
-                    {item.week}
-                  </span>
-                  <span className="text-neutral-200">{item.title}</span>
-                </li>
-              ))}
-            </ol>
-          </section>
-        )}
-
-        <section
-          className="mt-24 border-t border-white/10 pt-12"
-          aria-labelledby="join"
+      {!fall && (
+        <Block
+          id="sessions"
+          title={term ? `${termLabel(term)} sessions` : "Sessions"}
+          aside={termOver ? bootcampBreakNote(true) : undefined}
         >
-          <h2 id="join" className="text-3xl font-bold tracking-tight">
-            Join the bootcamp
-          </h2>
-          <p className="mt-4 max-w-xl leading-relaxed text-neutral-300">
-            The bootcamp is a free, optional add-on to a DS@GT membership, which
-            is free too. It covers one semester. Sign in to the portal to join
-            the club and add it.
-          </p>
-          <Link
-            href="/club/bootcamp"
-            className="bg-dsgt-teal mt-8 inline-flex h-12 items-center justify-center rounded-sm px-6 text-[15px] font-medium text-black transition-colors hover:bg-white"
-          >
-            Join in the portal
-          </Link>
-        </section>
-      </div>
+          {sessions.length === 0 ? (
+            <p className="max-w-xl text-lg text-neutral-300">
+              Dates{term && ` for ${termLabel(term)}`} have not been posted yet.
+              They appear here once the officers schedule them.
+            </p>
+          ) : (
+            <div className="space-y-10">
+              {(
+                [
+                  ["Upcoming", upcoming],
+                  ["Past", past],
+                ] as const
+              ).map(
+                ([label, rows]) =>
+                  rows.length > 0 && (
+                    <div key={label}>
+                      {/* One group needs no visible label; the heading stays for screen readers. */}
+                      <h3
+                        className={
+                          upcoming.length > 0 && past.length > 0
+                            ? `mb-3 ${TYPE.row}`
+                            : "sr-only"
+                        }
+                      >
+                        {label}
+                      </h3>
+                      <ul>
+                        {rows.map((session) => (
+                          <SessionRow key={session.id} session={session} />
+                        ))}
+                      </ul>
+                    </div>
+                  ),
+              )}
+            </div>
+          )}
+        </Block>
+      )}
+
+      {(fall || sessions.length === 0) && BOOTCAMP_CURRICULUM.length > 0 && (
+        <Block id="syllabus" title="Syllabus">
+          <ol className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4">
+            {BOOTCAMP_CURRICULUM.map((item) => (
+              <li key={item.week}>
+                <div className="mb-3 flex h-24 items-end">
+                  <WeekArt
+                    week={item.week}
+                    className={`h-auto ${item.week < 7 ? "w-20" : "w-[140px]"}`}
+                  />
+                </div>
+                <p className="text-sm text-neutral-400">Week {item.week}</p>
+                <p className="mt-1 leading-snug font-medium text-white">
+                  {item.title}
+                </p>
+              </li>
+            ))}
+          </ol>
+        </Block>
+      )}
+
+      <NextStep title="Join the bootcamp.">
+        <p>
+          The bootcamp is a free, optional add-on to a DS@GT membership, which
+          is free too. It covers one semester. Sign in to the portal to join the
+          club and add it.
+        </p>
+        <ButtonLink href="/club/bootcamp">Join in the portal</ButtonLink>
+      </NextStep>
     </PublicPage>
   );
 }

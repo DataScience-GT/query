@@ -15,6 +15,7 @@ import {
 import { PageHeader } from "@/components/portal/page/PageHeader";
 import { PageLoading } from "@/components/portal/page/PageLoading";
 import { StickyActions } from "@/components/portal/StickyActions";
+import { termLabel } from "@/lib/public-events";
 import { errorText as errorMessage } from "@/lib/rpc/errors";
 import { useLoginRedirect } from "@/lib/use-login-redirect";
 import { Code } from "@connectrpc/connect";
@@ -106,7 +107,7 @@ function InitiativeForm({
 
       {!initiative && (
         <p className={`${meta} mt-3`}>
-          It starts as a draft. Nothing reaches members until you open it.
+          Drafts stay hidden from members until you open them.
         </p>
       )}
 
@@ -305,9 +306,7 @@ export default function LeadPage() {
         <PageHeader
           title="Projects you lead"
           dek={
-            forbidden
-              ? "This page is for project leaders. Pitch a project from the club projects page. If it is approved, you lead it and manage it here."
-              : undefined
+            forbidden ? "Only project leaders can use this page." : undefined
           }
         />
         {!forbidden && (
@@ -323,7 +322,7 @@ export default function LeadPage() {
           </div>
         )}
         <Link href="/initiatives" className={`${textLink} mt-6 min-h-11`}>
-          Browse club projects instead
+          Browse club projects
         </Link>
       </main>
     );
@@ -331,6 +330,7 @@ export default function LeadPage() {
 
   const initiatives = listing.data?.items ?? [];
   const waiting = initiatives.reduce((total, row) => total + row.pending, 0);
+  const season = listing.data;
 
   return (
     <main className={page}>
@@ -341,7 +341,6 @@ export default function LeadPage() {
             ? `${waiting} application${waiting === 1 ? "" : "s"} waiting on you`
             : undefined
         }
-        dek="Open a project to members, review who applies, and keep the team list current."
         actions={
           !creating ? (
             <button
@@ -354,6 +353,13 @@ export default function LeadPage() {
           ) : undefined
         }
       />
+
+      {season?.term && !season.open && (
+        <p className={`${body} mb-6 max-w-2xl`}>
+          Members see open projects once an admin opens {termLabel(season.term)}{" "}
+          projects.
+        </p>
+      )}
 
       {creating && (
         <section className="mb-10 border-t border-[var(--border-subtle)] pt-6">
@@ -386,8 +392,7 @@ export default function LeadPage() {
               </button>
             }
           >
-            You have no projects yet. A new one starts as a draft, so you can
-            write it up now and open it to members when you are ready.
+            No projects yet
           </EmptyState>
         )
       )}

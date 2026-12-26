@@ -327,8 +327,8 @@ export function RegistrationControls({
             {interestCount === undefined
               ? "Checking this edition's list…"
               : interestCount === 0
-                ? "Nobody has joined yet. The public form writes to this hackathon."
-                : `${interestCount} ${interestCount === 1 ? "person is" : "people are"} on this edition's list. Applications stay empty until you open registration. The Announcements tab has the roster.`}
+                ? "Nobody has joined yet"
+                : `${interestCount} ${interestCount === 1 ? "person is" : "people are"} on this edition's list.`}
           </p>
         </div>
       )}

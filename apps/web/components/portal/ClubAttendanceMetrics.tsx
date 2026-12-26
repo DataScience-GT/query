@@ -294,7 +294,7 @@ export function ClubAttendanceMetrics({
         </EmptyState>
       ) : !loading && summary?.eventsHeld === 0 ? (
         <EmptyState
-          title="No club events were held in this range"
+          title="No events in this range"
           className="mt-8"
           action={
             range !== "all" ? (
@@ -307,9 +307,7 @@ export function ClubAttendanceMetrics({
               </button>
             ) : undefined
           }
-        >
-          Attendance fills in once a club event has check-ins.
-        </EmptyState>
+        />
       ) : (
         <>
           <dl className="mt-8 grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-5">
@@ -489,12 +487,10 @@ export function ClubAttendanceMetrics({
                 className="mt-6"
                 action={
                   <Link href="/scan/club" className={textLink}>
-                    Open the club door scanner
+                    Open door scanner
                   </Link>
                 }
-              >
-                People appear here once they check in to a club event.
-              </EmptyState>
+              />
             ) : !loading && people.length === 0 ? (
               <EmptyState
                 title="Nobody matches that search"
@@ -508,9 +504,7 @@ export function ClubAttendanceMetrics({
                     Clear search
                   </button>
                 }
-              >
-                Try part of a name or an email address.
-              </EmptyState>
+              />
             ) : (
               <div className={`${tableWrap} mt-6`}>
                 <table className={`${table} min-w-[720px]`}>

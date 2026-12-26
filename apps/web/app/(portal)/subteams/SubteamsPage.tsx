@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { PageHeader } from "@/components/portal/page/PageHeader";
+import { ApplicationCard } from "@/components/portal/ApplicationCard";
+import { ClubHeader, openRow } from "@/components/portal/ClubHeader";
 import { PageLoading } from "@/components/portal/page/PageLoading";
 import {
   shortDate,
@@ -27,19 +28,15 @@ import { SubteamService } from "@query/contract/gen/query/v1/subteam_pb";
 import { Alert } from "@query/ui/Alert";
 import {
   body,
-  btnDanger,
-  btnPrimary,
-  btnSecondary,
   fieldLabel,
   input,
   itemTitle,
   meta,
-  object,
   page,
+  pillPrimary,
+  pillQuiet,
   sectionTitle,
-  textLink,
 } from "@query/ui/classes";
-import { EmptyState } from "@query/ui/EmptyState";
 
 type OpenSubteam = SubteamServiceListResponse["items"][number];
 type MyApplication = SubteamServiceMyApplicationsResponse["items"][number];
@@ -49,7 +46,6 @@ const quietAction =
   "inline-flex min-h-11 items-center text-sm font-semibold text-[var(--text-subtle)] transition-colors hover:text-[var(--text-primary)] disabled:opacity-50";
 const inlineLink =
   "font-semibold text-[var(--text-primary)] underline decoration-accent underline-offset-4 hover:decoration-[var(--text-primary)]";
-const listRow = "border-b border-[var(--border-subtle)] py-5";
 const quote = `${body} whitespace-pre-line border-l-2 border-[var(--border-medium)] pl-3`;
 
 // Mirrors the router's limits, so the browser stops the typing rather than the
@@ -96,7 +92,7 @@ function ApplyForm({
 
   return (
     <form
-      className="mt-5 space-y-5 border-t border-[var(--border-subtle)] pt-5"
+      className="mt-4 space-y-5"
       onSubmit={(event) => {
         event.preventDefault();
         join.mutate({
@@ -142,7 +138,7 @@ function ApplyForm({
 
       <div>
         <label htmlFor={`note-${subteam.id}`} className={fieldLabel}>
-          Anything else we should know?{" "}
+          Anything else?{" "}
           <span className="font-normal text-[var(--text-subtle)]">
             (optional)
           </span>
@@ -161,9 +157,9 @@ function ApplyForm({
         <button
           type="submit"
           disabled={join.isPending || missing}
-          className={`min-h-11 ${btnPrimary}`}
+          className={pillPrimary}
         >
-          {join.isPending ? "Sending…" : "Send application"}
+          {join.isPending ? "Sending…" : "Send"}
         </button>
         <button
           type="button"
@@ -171,7 +167,7 @@ function ApplyForm({
             join.reset();
             onDone();
           }}
-          className={`min-h-11 ${btnSecondary}`}
+          className={pillQuiet}
         >
           Cancel
         </button>
@@ -186,7 +182,7 @@ function ApplyForm({
   );
 }
 
-function SubteamCard({
+function OpenSubteamRow({
   subteam,
   canApply,
 }: {
@@ -194,42 +190,41 @@ function SubteamCard({
   canApply: boolean;
 }) {
   const [writing, setWriting] = useState(false);
+  // The summary leads, or the description without one; the rest of the
+  // description is under "Details".
+  const summary = subteam.summary?.trim();
+  const description = subteam.description?.trim();
+  const blurb = summary || description;
+  const details = description && description !== summary ? description : null;
 
   return (
-    <li className={`${object} p-5`}>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          <h3 className={itemTitle}>{subteam.name}</h3>
-          {subteam.summary && (
-            <p className="mt-1 text-[15px] leading-relaxed text-[var(--text-secondary)]">
-              {subteam.summary}
+    <li className={openRow}>
+      <div className="flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h3 className={`${itemTitle} break-words`}>{subteam.name}</h3>
+          {blurb && (
+            <p className="mt-1 line-clamp-2 text-[15px] leading-normal text-[var(--text-muted)] md:text-base">
+              {blurb}
             </p>
           )}
         </div>
 
-        {subteam.myStatus ? (
-          <SubteamApplicationChip status={subteam.myStatus} />
-        ) : (
-          !writing &&
-          canApply && (
-            <button
-              type="button"
-              onClick={() => setWriting(true)}
-              className={`min-h-11 ${btnSecondary} shrink-0`}
-            >
-              Apply
-            </button>
-          )
+        {!writing && canApply && (
+          <button
+            type="button"
+            onClick={() => setWriting(true)}
+            className={`shrink-0 ${pillQuiet}`}
+          >
+            Apply
+          </button>
         )}
       </div>
 
-      {subteam.description && (
-        <div className="mt-4">
-          <p className={meta}>What you would do</p>
-          <p className={`${body} mt-1 whitespace-pre-line`}>
-            {subteam.description}
-          </p>
-        </div>
+      {details && (
+        <details>
+          <summary className={`${quietAction} cursor-pointer`}>Details</summary>
+          <p className={`${body} whitespace-pre-line`}>{details}</p>
+        </details>
       )}
 
       {writing && (
@@ -239,9 +234,8 @@ function SubteamCard({
   );
 }
 
-function ApplicationRow({ application }: { application: MyApplication }) {
+function OwnSubteam({ application }: { application: MyApplication }) {
   const queryClient = useQueryClient();
-  const [confirm, setConfirm] = useState(false);
 
   const withdraw = useMutation(SubteamService.method.withdraw, {
     onSuccess: async () => {
@@ -263,82 +257,47 @@ function ApplicationRow({ application }: { application: MyApplication }) {
   });
 
   return (
-    <li className={listRow}>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">
-              {application.subteamName}
-            </h3>
-            <SubteamApplicationChip status={application.status} />
-          </div>
-          <p className={`${meta} mt-1`}>
-            Applied {shortDate(application.appliedAt)}
-            {application.subteamArchivedAt ? " · archived" : ""}
-          </p>
-          {application.decisionNote && (
-            <p className={`${quote} mt-3`}>{application.decisionNote}</p>
-          )}
-          {application.answers.length > 0 && (
-            <details className="mt-3">
-              <summary className={`${quietAction} cursor-pointer`}>
-                Your answers
-              </summary>
-              <dl className="mt-3 space-y-3">
-                {application.answers.map((row) => (
-                  <div key={row.questionId}>
-                    <dt className={meta}>{row.prompt}</dt>
-                    <dd className={`${body} mt-0.5 whitespace-pre-line`}>
-                      {row.answer}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </details>
-          )}
-        </div>
-
-        {/* Only while nobody has decided: after that it is the admins' record. */}
-        {application.status === "pending" &&
-          (confirm ? (
-            <span className="flex flex-wrap items-center gap-3">
-              <span className="text-sm text-[var(--text-muted)]">
-                Withdraw your application?
-              </span>
-              <button
-                type="button"
-                disabled={withdraw.isPending}
-                onClick={() => {
-                  withdraw.mutate({ applicationId: application.id });
-                  setConfirm(false);
-                }}
-                className={`min-h-11 ${btnDanger}`}
-              >
-                Withdraw
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirm(false)}
-                className={`min-h-11 ${btnSecondary}`}
-              >
-                Cancel
-              </button>
-            </span>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setConfirm(true)}
-              className={`${quietAction} shrink-0`}
-            >
-              Withdraw
-            </button>
-          ))}
-      </div>
-
-      {withdraw.error && (
-        <p className={`${errorText} mt-3`}>{errorMessage(withdraw.error)}</p>
+    <ApplicationCard
+      title={application.subteamName}
+      status={<SubteamApplicationChip status={application.status} />}
+      // Only while nobody has decided: after that it is the admins' record.
+      leave={
+        application.status === "pending"
+          ? {
+              label: "Withdraw",
+              question: "Withdraw your application?",
+              pending: withdraw.isPending,
+              run: () => withdraw.mutate({ applicationId: application.id }),
+            }
+          : undefined
+      }
+      error={withdraw.error ? errorMessage(withdraw.error) : undefined}
+    >
+      <p className={`${meta} mt-1`}>
+        Applied {shortDate(application.appliedAt)}
+        {application.subteamArchivedAt ? " · archived" : ""}
+      </p>
+      {application.decisionNote && (
+        <p className={`${quote} mt-3`}>{application.decisionNote}</p>
       )}
-    </li>
+      {application.answers.length > 0 && (
+        <details className="mt-1">
+          <summary className={`${quietAction} cursor-pointer`}>
+            Your answers
+          </summary>
+          <dl className="mt-2 space-y-3">
+            {application.answers.map((row) => (
+              <div key={row.questionId}>
+                <dt className={meta}>{row.prompt}</dt>
+                <dd className={`${body} mt-0.5 whitespace-pre-line`}>
+                  {row.answer}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      )}
+    </ApplicationCard>
   );
 }
 
@@ -362,17 +321,15 @@ export default function SubteamsPage() {
     return <PageLoading />;
   }
 
-  const subteams = open.data?.items ?? [];
   const applications = mine.data?.items ?? [];
+  // Already applied leads the page, so it is not offered a second time below.
+  const subteams = (open.data?.items ?? []).filter((row) => !row.myStatus);
   const canApply = !!memberStatus.data?.isActive;
   const loadError = open.error ?? mine.error;
 
   return (
     <main className={page}>
-      <PageHeader
-        title="Subteams"
-        dek="The groups that run the club. Pick one you want to help with and tell us a little about yourself."
-      />
+      <ClubHeader current="/subteams" />
 
       {loadError && (
         <div className="mb-6 flex flex-wrap items-center gap-3">
@@ -382,31 +339,46 @@ export default function SubteamsPage() {
             onClick={() => {
               void Promise.all([open.refetch(), mine.refetch()]);
             }}
-            className={`min-h-11 ${btnSecondary}`}
+            className={pillQuiet}
           >
             Retry
           </button>
         </div>
       )}
 
-      {!canApply && memberStatus.isSuccess && (
-        <p className={`${meta} mb-6 flex flex-wrap items-center gap-x-1.5`}>
-          Applying needs an active membership.
-          <Link
-            href="/club#membership"
-            className={`${inlineLink} inline-flex min-h-11 items-center`}
+      {/* Always here, so an application that lands in it is announced. */}
+      <div aria-live="polite">
+        {applications.length > 0 && (
+          <section
+            aria-label="Your subteams"
+            className="mb-10 space-y-3 md:mb-14"
           >
-            Join the club
-          </Link>
-        </p>
-      )}
+            {applications.map((application) => (
+              <OwnSubteam key={application.id} application={application} />
+            ))}
+          </section>
+        )}
+      </div>
 
       <section>
-        <h2 className={sectionTitle}>Taking applications</h2>
+        <h2 className={sectionTitle}>Open</h2>
+
+        {!canApply && memberStatus.isSuccess && (
+          <p className={`${body} mt-2`}>
+            Members only.{" "}
+            <Link
+              href="/club#membership"
+              className={`${inlineLink} inline-flex min-h-11 items-center`}
+            >
+              Join the club
+            </Link>
+          </p>
+        )}
+
         {subteams.length > 0 ? (
-          <ul className="mt-5 space-y-4">
+          <ul className="mt-2 grid grid-cols-1 items-start lg:grid-cols-2 lg:gap-x-12">
             {subteams.map((subteam) => (
-              <SubteamCard
+              <OpenSubteamRow
                 key={subteam.id}
                 subteam={subteam}
                 canApply={canApply}
@@ -414,36 +386,11 @@ export default function SubteamsPage() {
             ))}
           </ul>
         ) : (
-          <EmptyState
-            className="mt-3 max-w-xl"
-            title="No subteams are taking applications right now"
-            action={
-              <span className="flex flex-wrap gap-x-6 gap-y-1">
-                <Link href="/initiatives" className={`${textLink} min-h-11`}>
-                  Browse club projects
-                </Link>
-                <Link href="/club#upcoming" className={`${textLink} min-h-11`}>
-                  Upcoming meetings
-                </Link>
-              </span>
-            }
-          >
-            Most subteams open at the start of a semester. Until then, join a
-            club project or come to a meeting and ask what is being planned.
-          </EmptyState>
+          <p className="mt-3 text-base text-[var(--text-muted)]">
+            {applications.length > 0 ? "Nothing else open" : "No open subteams"}
+          </p>
         )}
       </section>
-
-      {applications.length > 0 && (
-        <section className="mt-12">
-          <h2 className={sectionTitle}>Your applications</h2>
-          <ul className="mt-4 border-t border-[var(--border-subtle)]">
-            {applications.map((application) => (
-              <ApplicationRow key={application.id} application={application} />
-            ))}
-          </ul>
-        </section>
-      )}
     </main>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import type { DateLike } from "@/lib/rpc/time";
-import { PageHeader } from "@/components/portal/page/PageHeader";
+import { ClubHeader } from "@/components/portal/ClubHeader";
 import { PageLoading } from "@/components/portal/page/PageLoading";
 import { toDate } from "@/lib/rpc/time";
 import { useLoginRedirect } from "@/lib/use-login-redirect";
@@ -10,16 +10,13 @@ import { useSession } from "next-auth/react";
 
 import { BootcampService } from "@query/contract/gen/query/v1/bootcamp_pb";
 import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
-import { InitiativeService } from "@query/contract/gen/query/v1/initiative_pb";
 import { MemberService } from "@query/contract/gen/query/v1/member_pb";
-import { SubteamService } from "@query/contract/gen/query/v1/subteam_pb";
 import { page } from "@query/ui/classes";
 
 import type { Occurrence } from "./EventPanels";
 import { CheckInPanel } from "./CheckInPanel";
 import { RecentCheckInsPanel, UpcomingPanel, UpNextPanel } from "./EventPanels";
 import { MembershipPanel } from "./MembershipPanel";
-import { YourClubPanel } from "./YourClubPanel";
 
 const UPCOMING_LIMIT = 5;
 
@@ -27,10 +24,9 @@ const time = (date?: DateLike) => (date ? toDate(date).getTime() : 0);
 
 /**
  * The Club page, for everyone signed in: attending a meeting needs no
- * membership. A member reads top to bottom: what is next, how to check in,
- * membership, your place in the club, what is coming, and what you attended.
- * Somebody who is not a member gets the door job and what is happening first
- * and membership after, so it never sits between them and the scanner.
+ * membership. What is next, how to check in, what else is coming, what you
+ * attended, and membership. On a phone they stack in that order; from `lg` the
+ * check-in and membership cards sit in a column on the right.
  * Hackathons are a separate system and appear nowhere here.
  */
 export default function ClubPage() {
@@ -52,16 +48,6 @@ export default function ClubPage() {
     enabled,
   });
   const bootcamp = useQuery(BootcampService.method.myProgress, undefined, {
-    enabled,
-  });
-  const projects = useQuery(
-    InitiativeService.method.myApplications,
-    undefined,
-    {
-      enabled,
-    },
-  );
-  const subteams = useQuery(SubteamService.method.myApplications, undefined, {
     enabled,
   });
 
@@ -89,7 +75,7 @@ export default function ClubPage() {
     .sort((a, b) => time(a.date) - time(b.date));
 
   // An enrolled member's next bootcamp session competes with the club events
-  // for the "Up next" slot. Everything else is listed once, under it.
+  // for the "Next event" slot. Everything else is listed once, under it.
   const nextSession = (bootcamp.data?.sessions ?? [])
     .filter((row) => !row.past && row.eventDate)
     .sort((a, b) => time(a.eventDate) - time(b.eventDate))[0];
@@ -112,40 +98,35 @@ export default function ClubPage() {
     (a, b) => time(b.checkedInAt) - time(a.checkedInAt),
   );
 
-  const isMember = !!memberStatus.data?.isMember;
-
   return (
     <main className={page}>
-      <PageHeader
-        title="Club"
-        dek="Meetings, check-ins, membership, and your place in the club."
-      />
+      <ClubHeader current="/club" />
 
-      <div className="space-y-5">
+      {/* The cards span both rows from lg, so neither column leaves a hole
+          beside the other. */}
+      <div className="flex flex-col gap-y-10 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-16 lg:gap-y-5 xl:grid-cols-[minmax(0,1fr)_400px]">
         <UpNextPanel next={next} />
-        <CheckInPanel hasPass={!!pass.data?.pass?.passCode} />
-        <MembershipPanel
-          state={{
-            isMember,
-            hasLapsed: !!memberStatus.data?.hasLapsed,
-            expiresAt: memberStatus.data?.expiresAt,
-            daysRemaining: memberStatus.data?.daysRemaining,
-          }}
-          bootcampTerm={
-            bootcamp.data?.enrolled ? undefined : bootcamp.data?.term
-          }
-        />
-        <YourClubPanel
-          progress={bootcamp.data}
-          projects={projects.data?.items ?? []}
-          subteams={subteams.data?.items ?? []}
-          isMember={isMember}
-        />
-        <UpcomingPanel events={upcoming} />
-        <RecentCheckInsPanel
-          checkIns={checkIns}
-          total={myStats.data?.totalEvents ?? 0}
-        />
+        <div className="flex flex-col gap-y-10 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:gap-y-5">
+          <CheckInPanel hasPass={!!pass.data?.pass?.passCode} />
+          <MembershipPanel
+            state={{
+              isMember: !!memberStatus.data?.isMember,
+              hasLapsed: !!memberStatus.data?.hasLapsed,
+              expiresAt: memberStatus.data?.expiresAt,
+              daysRemaining: memberStatus.data?.daysRemaining,
+            }}
+            bootcampTerm={
+              bootcamp.data?.enrolled ? undefined : bootcamp.data?.term
+            }
+          />
+        </div>
+        <div className="flex min-w-0 flex-col gap-y-10 lg:gap-y-5">
+          <UpcomingPanel events={upcoming} />
+          <RecentCheckInsPanel
+            checkIns={checkIns}
+            total={myStats.data?.totalEvents ?? 0}
+          />
+        </div>
       </div>
     </main>
   );

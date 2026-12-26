@@ -179,8 +179,8 @@ export function EventAttendancePanel({
           </button>
         </div>
         <p className={fieldHint}>
-          Recorded as a manual check-in. They don&apos;t need to be a member,
-          but they must have signed in to the portal at least once.
+          Manual check-in. They must have signed in once; membership isn&apos;t
+          needed.
         </p>
       </form>
 
@@ -230,10 +230,7 @@ export function EventAttendancePanel({
             The list could not be loaded. Reload the page to try again.
           </p>
         ) : attendees.length === 0 ? (
-          <EmptyState title="Nobody has checked in yet">
-            People appear here as they scan the QR code. Use the field above for
-            anyone who cannot.
-          </EmptyState>
+          <EmptyState title="Nobody has checked in yet" />
         ) : (
           <div className={tableWrap}>
             <table className={table}>

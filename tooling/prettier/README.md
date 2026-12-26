@@ -1,11 +1,9 @@
 # `@query/prettier-config`
 
-Shared Prettier config (`@ianvs/prettier-plugin-sort-imports` + `prettier-plugin-tailwindcss`).
+Shared Prettier config with import sorting and Tailwind class sorting. The root `package.json` uses it:
 
-```js
-{
-  "prettier": "@query/prettier-config"
-}
+```json
+{ "prettier": "@query/prettier-config" }
 ```
 
-From the repo root: `pnpm format`. See [docs/tooling.md](../../docs/tooling.md).
+Format from the repo root with `pnpm format`. See [docs/tooling.md](../../docs/tooling.md).
