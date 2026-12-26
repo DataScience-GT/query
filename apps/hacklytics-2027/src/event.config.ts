@@ -76,7 +76,7 @@ export default defineEvent({
     portalPath: "/hacklytics",
     // The portal in local dev: the judge-interest form posts here from localhost.
     devPortal: "http://localhost:3001",
-    mlh: "https://mlh.io/na?utm_source=na-hackathon&utm_medium=TrustBadge&utm_campaign=2026-season&utm_content=white",
+    mlh: "https://www.mlh.com/na?utm_source=na-hackathon&utm_medium=TrustBadge&utm_campaign=2027-season&utm_content=white",
     codeOfConduct: CODE_OF_CONDUCT,
     social: [
       { label: "Instagram", href: SOCIAL_LINKS.instagram },
@@ -143,7 +143,6 @@ export default defineEvent({
       items: [
         { label: "Best overall", detail: "Top project across all tracks, purse to be announced" },
         { label: "Track prizes", detail: "First and second place in each track" },
-        { label: "MLH challenges", detail: "Sponsor challenges stack on top of a track" },
         { label: "Beginner", detail: "A beginner-friendly award" },
       ],
     },
