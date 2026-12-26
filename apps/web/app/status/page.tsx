@@ -64,23 +64,13 @@ const sinceLabel = (day: string) =>
     timeZone: "UTC",
   });
 
-/** Set smaller than the other pages' headings, to share a row with the figures. */
-function Heading({ children }: { children: string }) {
-  return (
-    // At the phone size the other headings' -0.03em joins l and a.
-    <span className="block text-[clamp(2.25rem,9vw,2.75rem)] max-sm:tracking-[-0.02em]">
-      {children}
-    </span>
-  );
-}
-
-/** The big uptime percentages, one per window. */
+/** The uptime percentages, one per window. */
 function Figures({ items }: { items: [number | null, string][] }) {
   return (
     <div className="flex flex-wrap items-end gap-x-8 gap-y-4 md:gap-x-12">
       {items.map(([value, name]) => (
         <p key={name}>
-          <span className="block text-[clamp(2.25rem,5vw,4rem)] leading-none font-black tracking-tighter text-white">
+          <span className="block text-2xl font-semibold text-white">
             {pct(value)}
           </span>
           <span className="mt-1 block text-[15px] text-neutral-400">
@@ -133,11 +123,9 @@ export default async function StatusPage() {
       }
     >
       <AutoRefresh />
-      {/* The first section sits closer to the title than the shared spacing. */}
-      <div className="nav:-mt-16">
         <Block
           id="uptime-heading"
-          title={<Heading>Uptime, last 90 days</Heading>}
+          title="Uptime, last 90 days"
           aside={
             <Figures
               items={[
@@ -159,12 +147,11 @@ export default async function StatusPage() {
           </div>
           <DayTable days={data.days} />
         </Block>
-      </div>
 
       {uptime && windows && (
         <Block
           id="outside-heading"
-          title={<Heading>Outside check, last 90 days</Heading>}
+          title="Outside check, last 90 days"
           aside={
             <Figures
               items={[
@@ -182,14 +169,14 @@ export default async function StatusPage() {
 
       <Block
         id="latency-heading"
-        title={<Heading>Response time, last 24 hours</Heading>}
+        title="Response time, last 24 hours"
       >
         <LatencyChart hours={data.hours} lastT={lastT} />
       </Block>
 
       <Block
         id="traffic-heading"
-        title={<Heading>Requests and errors, last 24 hours</Heading>}
+        title="Requests and errors, last 24 hours"
       >
         <RequestsChart hours={data.hours} lastT={lastT} />
         <div className="mt-3">

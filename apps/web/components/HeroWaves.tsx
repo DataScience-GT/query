@@ -26,34 +26,34 @@ interface Shape {
 
 const WIDE: Shape = {
   width: 1280,
-  height: 1130,
-  photo: 830,
+  height: 970,
+  photo: 670,
   lines: 22,
-  base: 858,
-  rise: 190,
+  base: 700,
+  rise: 100,
   swell: 34,
   ripple: 16,
   gap: 24,
-  drop: 176,
-  spread: 22,
-  flare: 46,
-  count: [1040, 1232],
+  drop: 68,
+  spread: 16,
+  flare: 40,
+  count: [960, 1232],
 };
 
 const NARROW: Shape = {
   width: 390,
-  height: 900,
-  photo: 710,
+  height: 820,
+  photo: 630,
   lines: 12,
-  base: 690,
-  rise: 64,
+  base: 610,
+  rise: 30,
   swell: 14,
   ripple: 0,
   gap: 32,
-  drop: 112,
-  spread: 15,
-  flare: 20,
-  count: [300, 370],
+  drop: 70,
+  spread: 12,
+  flare: 16,
+  count: [190, 370],
 };
 
 /** The frame the server draws. */
@@ -150,15 +150,10 @@ function Scene({
         )}
       </svg>
       <p
-        className="absolute right-5 text-right text-[#050505] nav:right-12"
+        className="absolute right-5 text-[17px] font-medium text-[#050505] nav:right-12 nav:text-xl"
         style={{ top: countTop(shape, STILL) }}
       >
-        <span className="block text-[52px] leading-[0.9] font-black tracking-[-0.06em] nav:text-[80px]">
-          {VERIFIED_MEMBERS_LABEL}
-        </span>
-        <span className="block text-sm font-semibold nav:text-lg">
-          verified members
-        </span>
+        <b className="font-bold">{VERIFIED_MEMBERS_LABEL}</b> verified members
       </p>
     </div>
   );
@@ -212,11 +207,11 @@ export default function HeroWaves() {
 
   return (
     <>
-      <Scene shape={NARROW} className="h-[900px] nav:hidden" />
+      <Scene shape={NARROW} className="h-[820px] nav:hidden" />
       <Scene
         ref={wide}
         shape={WIDE}
-        className="hidden h-[1130px] nav:block"
+        className="hidden h-[970px] nav:block"
       />
     </>
   );

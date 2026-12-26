@@ -4,6 +4,7 @@ import DeadlineBar from "@/components/DeadlineBar";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
 import Photo from "@/components/Photo";
+import { TYPE } from "./parts";
 
 interface PublicPageProps {
   title: string;
@@ -37,10 +38,10 @@ const contours = (fan: number) =>
   Array.from({ length: 16 }, (_, i) => contour((fan * i) / 15));
 const TEAL_TOP = contour(0);
 
-// Phones get a shorter fan, which stays clear of the text above.
+// Both fans stop short of the text above; a phone's is the shorter one.
 const FANS = [
   { show: "nav:hidden", lines: contours(0.3) },
-  { show: "max-nav:hidden", lines: contours(1) },
+  { show: "max-nav:hidden", lines: contours(0.6) },
 ];
 
 function Contours() {
@@ -118,32 +119,29 @@ export default function PublicPage({
       <Navbar />
       <main>
         <header
-          className={`relative -mt-[68px] pt-[104px] nav:-mt-[92px] nav:min-h-[470px] nav:pt-[158px] ${
-            photo ? "pb-20 nav:pb-6" : "pb-28 nav:pb-24"
+          className={`relative -mt-[68px] pt-[96px] nav:-mt-[92px] nav:pt-[132px] ${
+            photo ? "pb-20 nav:pb-16" : "pb-12 nav:pb-14"
           }`}
         >
-          {/* With no photo to meet, the lines end 24px above the content. */}
+          {/* With no photo to meet, the lines run into the space below. */}
           {!photo && (
             <svg
               aria-hidden="true"
               viewBox="0 0 1280 88"
               preserveAspectRatio="none"
-              className="absolute inset-x-0 bottom-6 h-[51px] w-full overflow-visible sm:h-[66px] nav:h-[88px]"
+              className="nav:h-16 pointer-events-none absolute inset-x-0 -bottom-6 h-9 w-full overflow-visible"
             >
               <Contours />
             </svg>
           )}
           <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 nav:px-12">
-            {/* No kerning: at this weight it runs r into y. */}
-            <h1 className="text-[clamp(4rem,11.25vw,9rem)] leading-[0.88] font-black tracking-[-0.04em] text-balance text-white [font-kerning:none]">
-              {title}
-            </h1>
+            <h1 className={TYPE.page}>{title}</h1>
             {lede && (
-              <p className="mt-6 max-w-[560px] text-[17px] leading-normal text-neutral-300 nav:text-[19px]">
+              <p className="mt-4 max-w-[560px] text-[17px] leading-normal text-neutral-300 nav:mt-5 nav:text-[19px]">
                 {lede}
               </p>
             )}
-            {action && <div className="mt-[22px]">{action}</div>}
+            {action && <div className="mt-5">{action}</div>}
           </div>
         </header>
         {photo && <PhotoBand {...photo} />}

@@ -7,6 +7,7 @@ import {
   ButtonLink,
   NextStep,
   TextLink,
+  TYPE,
 } from "@/components/PublicPage/parts";
 import { groupClubProjects, JOIN_HREF } from "@/lib/club-projects";
 import { loadClubProjects } from "@/lib/club-projects.server";
@@ -90,11 +91,9 @@ export default async function ProjectsPage() {
             {past.map((project) => (
               <li
                 key={project.id}
-                className="border-t border-[#ADE1E5]/15 py-6"
+                className="border-t border-[#ADE1E5]/15 py-5"
               >
-                <h3 className="text-2xl leading-tight font-semibold tracking-tight text-white">
-                  {project.name}
-                </h3>
+                <h3 className={TYPE.row}>{project.name}</h3>
                 {(project.leadName || (open && project.capacityNote)) && (
                   <p className="mt-2 text-sm text-neutral-400">
                     {[

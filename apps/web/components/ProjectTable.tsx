@@ -1,5 +1,5 @@
 import type { ClubProjectCard } from "@/lib/club-projects";
-import { SiteLink } from "@/components/PublicPage/parts";
+import { SiteLink, TYPE } from "@/components/PublicPage/parts";
 import { joinHref, joinLabel, STATUS_LABELS } from "@/lib/club-projects";
 
 // `!` beats the touch rule in globals.css that lets links in cells shrink.
@@ -41,7 +41,7 @@ export default function ProjectTable({
   const teamColumn = open || showLead || projects.some(statusFlag);
 
   return (
-    <table className="max-nav:-mx-5 max-nav:block sm:max-nav:-mx-8 nav:mt-11 nav:w-full mt-8 text-left">
+    <table className="max-nav:-mx-5 max-nav:block sm:max-nav:-mx-8 nav:w-full mt-6 text-left">
       <thead className="max-nav:hidden">
         <tr className="text-sm text-neutral-400">
           <th scope="col" className="pr-5 pb-3.5 pl-7 font-medium">
@@ -63,7 +63,7 @@ export default function ProjectTable({
       <tbody className="max-nav:block">
         {rows.map((project) => {
           const hot = project === featured;
-          const cellPad = hot ? "nav:py-[30px]" : "nav:py-[22px]";
+          const cellPad = hot ? "nav:py-6" : "nav:py-[18px]";
           const flag = statusFlag(project);
           // A capacity note says who is wanted, so it waits for the opening.
           const note = open ? project.capacityNote : null;
@@ -79,14 +79,12 @@ export default function ProjectTable({
               key={project.id}
               className={`max-nav:block max-nav:px-5 sm:max-nav:px-8 border-b ${
                 hot
-                  ? "border-dsgt-teal max-nav:py-7 bg-[#0C2A2B]"
-                  : "max-nav:py-[22px] nav:last:border-0 nav:hover:bg-[#0A1414] border-[#ADE1E5]/15"
+                  ? "border-dsgt-teal max-nav:py-6 bg-[#0C2A2B]"
+                  : "max-nav:py-5 nav:last:border-0 nav:hover:bg-[#0A1414] border-[#ADE1E5]/15"
               }`}
             >
               <td className={`max-nav:block nav:pr-5 nav:pl-7 ${cellPad}`}>
-                <h3 className="text-[24px] leading-[1.1] font-semibold tracking-[-0.035em] text-white">
-                  {project.name}
-                </h3>
+                <h3 className={TYPE.row}>{project.name}</h3>
                 <p className="mt-2 max-w-[440px] text-[15px] leading-[1.45] text-neutral-300">
                   {project.summary}
                 </p>

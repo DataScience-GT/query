@@ -10,6 +10,25 @@ interface LinkProps {
   className?: string;
 }
 
+/**
+ * The public pages' type scale: size shows order. Desktop sizes start at
+ * `nav:`, and a title never leaves one word alone on a line.
+ */
+export const TYPE = {
+  hero: "text-[44px] leading-[1.05] font-bold tracking-[-0.03em] text-balance text-white nav:text-[72px]",
+  page: "text-[36px] leading-[1.05] font-bold tracking-[-0.02em] text-balance text-white nav:text-[56px]",
+  section:
+    "text-[26px] leading-[1.15] font-bold tracking-[-0.02em] text-balance text-white nav:text-[36px]",
+  closing:
+    "text-[28px] leading-[1.1] font-bold tracking-[-0.02em] text-balance text-white nav:text-[40px]",
+  /** Board leads and faculty. */
+  person:
+    "text-[22px] leading-tight font-semibold tracking-tight text-balance text-white nav:text-[26px]",
+  /** Events, projects, years, and every other titled row. */
+  row: "text-xl leading-tight font-semibold tracking-tight text-balance text-white nav:text-2xl",
+  date: "text-[17px] font-semibold whitespace-nowrap text-white",
+} as const;
+
 /** next/link for paths, a new tab for other sites, a plain link for mailto. */
 export function SiteLink({ href, children, className }: LinkProps) {
   if (href.startsWith("http")) {
@@ -83,15 +102,12 @@ export function Block({
   return (
     <section
       aria-labelledby={title ? id : undefined}
-      className="nav:px-12 nav:pt-28 mx-auto w-full max-w-7xl scroll-mt-24 px-5 pt-[88px] sm:px-8"
+      className="nav:px-12 nav:pt-[72px] mx-auto w-full max-w-7xl scroll-mt-24 px-5 pt-14 sm:px-8"
     >
       {title && (
         // The margin collapses with a larger one on the first child.
-        <div className="mb-10 flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
-          <h2
-            id={id}
-            className="scroll-mt-24 text-[clamp(3.125rem,4.4vw,3.5rem)] leading-none font-bold tracking-[-0.03em] text-balance text-white [font-kerning:none]"
-          >
+        <div className="nav:mb-8 mb-6 flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+          <h2 id={id} className={`scroll-mt-24 ${TYPE.section}`}>
             {title}
           </h2>
           {typeof aside === "string" ? (
@@ -117,10 +133,8 @@ export function NextStep({
   children: ReactNode;
 }) {
   return (
-    <section className="nav:grid-cols-[minmax(0,1fr)_26rem] nav:gap-12 nav:px-12 nav:pt-32 mx-auto grid w-full max-w-7xl items-end gap-6 px-5 pt-[88px] sm:px-8">
-      <h2 className="text-[clamp(3.5rem,7.5vw,6rem)] leading-[0.88] font-black tracking-[-0.04em] text-balance text-white [font-kerning:none]">
-        {title}
-      </h2>
+    <section className="nav:grid-cols-[minmax(0,1fr)_26rem] nav:gap-12 nav:px-12 nav:pt-[72px] mx-auto grid w-full max-w-7xl items-start gap-4 px-5 pt-14 sm:px-8">
+      <h2 className={TYPE.closing}>{title}</h2>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-lg leading-normal text-neutral-300 [&>p]:mb-2.5 [&>p]:w-full">
         {children}
       </div>
