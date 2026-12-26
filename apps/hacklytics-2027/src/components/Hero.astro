@@ -24,7 +24,7 @@ const sponsors = event.sponsors.tiers.flatMap((tier) => tier.sponsors).filter((s
 
   {/* Top padding clears the navbar and the MLH badge, which hangs to
       98px on phones and 158px from md (90px wide, 1:1.75). */}
-  <div class="wrap relative z-20 flex flex-1 flex-col pt-28 md:pt-40 short:pt-24">
+  <div class="wrap relative z-20 flex flex-1 flex-col pt-28 md:pt-40 lg:pt-24">
     <div class="text-center">
       <p class="kicker text-[13px] md:text-[15px] uppercase tracking-[0.2em] text-ink-2 mb-3">
         Data Science @ Georgia Tech
@@ -46,10 +46,10 @@ const sponsors = event.sponsors.tiers.flatMap((tier) => tier.sponsors).filter((s
         <a
           href="#sponsors"
           aria-label={`Sponsors: ${sponsors.map((s) => s.name).join(", ")}`}
-          class="mt-5 md:mt-2 inline-flex max-w-full items-center justify-center gap-x-5 sm:gap-x-10 rounded-lg border border-line bg-logo-tile px-4 sm:px-8 py-2"
+          class="mt-3 md:mt-2 inline-flex max-w-full items-center justify-center gap-x-5 sm:gap-x-10 rounded-lg border border-line bg-logo-tile px-4 sm:px-8 py-2"
         >
           {sponsors.map((s) => (
-            <img src={s.logo} alt="" class="h-10 sm:h-12 w-auto min-w-0 max-w-[6.5rem] sm:max-w-[9rem] object-contain" />
+            <img src={s.logo} alt="" class="h-8 sm:h-12 w-auto min-w-0 max-w-[6.5rem] sm:max-w-[9rem] object-contain" />
           ))}
         </a>
       )}
@@ -59,7 +59,7 @@ const sponsors = event.sponsors.tiers.flatMap((tier) => tier.sponsors).filter((s
         and above it below that. -mb-24 sets it down on the soil, past
         the bed's 96px row, in the gap the bed leaves for it. This box is
         above the bed, so no flower can ever cover the globe. */}
-    <div class="mt-6 md:mt-4 grid flex-1 grid-cols-1 lg:grid-cols-[1fr_24rem_1fr] xl:grid-cols-[1fr_30rem_1fr] short:grid-cols-[1fr_auto_1fr] gap-x-8 gap-y-8">
+    <div class="mt-4 grid flex-1 grid-cols-1 lg:grid-cols-[1fr_24rem_1fr] xl:grid-cols-[1fr_30rem_1fr] short:grid-cols-[1fr_auto_1fr] gap-x-8 gap-y-6 md:gap-y-8">
       <div class="text-center lg:text-left lg:self-center lg:pb-10 short:pb-4">
         <p class="font-sans text-[17px] leading-[1.5] text-ink-2">
           <span class="text-ink">
@@ -69,7 +69,7 @@ const sponsors = event.sponsors.tiers.flatMap((tier) => tier.sponsors).filter((s
           Free to attend; meals and swag are covered.
         </p>
 
-        <div class="mt-8 flex flex-col min-[360px]:grid min-[360px]:grid-cols-[8rem_1fr] sm:flex sm:flex-row sm:justify-center lg:flex-col lg:items-start xl:flex-row xl:justify-start gap-3">
+        <div class="mt-6 md:mt-8 flex flex-col min-[360px]:grid min-[360px]:grid-cols-[8rem_1fr] sm:flex sm:flex-row sm:justify-center lg:flex-col lg:items-start xl:flex-row xl:justify-start gap-3">
           <a
             href={event.registration.url}
             target="_blank"
@@ -90,7 +90,7 @@ const sponsors = event.sponsors.tiers.flatMap((tier) => tier.sponsors).filter((s
             data-deadline
             data-closes={event.closesMs}
             data-tz={event.timeZone}
-            class="mt-5 font-sans text-[17px] leading-7 text-ink"
+            class="mt-4 md:mt-5 font-sans text-[15px] md:text-[17px] leading-7 text-ink"
           >
             {deadline.open ? (
               <>
@@ -121,7 +121,7 @@ const sponsors = event.sponsors.tiers.flatMap((tier) => tier.sponsors).filter((s
         height={705}
         alt="A flat illustration of the Americas on a globe, crossed by a pale pink ribbon of pixelated cherry blossoms, with lines of binary code over the oceans."
         fetchpriority="high"
-        class="pointer-events-none order-last lg:order-none mx-auto block h-auto self-end w-[240px] min-[390px]:w-[270px] sm:w-[23rem] md:w-[26rem] lg:w-full short:w-[min(calc(100svh-19rem),42vw)] -mb-24 -translate-x-[1%]"
+        class="pointer-events-none order-last lg:order-none mx-auto block h-auto self-end w-[240px] min-[390px]:w-[270px] sm:w-[23rem] md:w-[26rem] lg:w-full short:w-[min(calc(100svh-23.5rem),42vw)] -mb-24 -translate-x-[1%]"
       />
 
       {/* Quiet figures: a big number over a small unit, no colour. The dim
