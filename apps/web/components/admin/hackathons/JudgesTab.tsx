@@ -181,6 +181,7 @@ function ScheduleApprovals({
   onError: (message: string) => void;
 }) {
   const [parsed, setParsed] = useState<Parsed | null>(null);
+  const [today] = useState(() => easternDay(new Date()));
   const [date, setDate] = useState("");
   const [result, setResult] =
     useState<JudgeServiceScheduleApprovalsResponse | null>(null);
@@ -248,7 +249,7 @@ function ScheduleApprovals({
           label="Approval date"
           id="schedule-date"
           type="date"
-          min={easternDay(new Date())}
+          min={today}
           value={date}
           onChange={(e) => setDate(e.target.value)}
         />

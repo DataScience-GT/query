@@ -169,7 +169,7 @@ async function renderRoster() {
 describe("JudgesTab review", () => {
   const waiting = judge({
     id: "w",
-    name: "Wendy",
+    name: "Waiting Wendy",
     company: "Acme Corp",
     phone: "555-0100",
     githubUrl: "https://github.com/wendy",
