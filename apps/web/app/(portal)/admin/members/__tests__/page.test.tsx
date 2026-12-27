@@ -58,7 +58,7 @@ describe("granting a membership", () => {
       );
 
     press("Pick");
-    const note = host.querySelector<HTMLInputElement>("#grant-note")!;
+    const note = host.querySelector("#grant-note") as HTMLInputElement;
     act(() => {
       Object.getOwnPropertyDescriptor(
         HTMLInputElement.prototype,

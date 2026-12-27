@@ -51,11 +51,12 @@ let root: Root;
 let host: HTMLDivElement;
 
 const render = () => act(() => root.render(<SettingsPage />));
-const name = () => host.querySelector<HTMLInputElement>("#display-name")!;
+const name = () =>
+  host.querySelector("#display-name") as HTMLInputElement;
 const saveButton = () =>
   [...host.querySelectorAll("button")].find(
     (b) => b.textContent === "Save changes",
-  )!;
+  ) as HTMLButtonElement;
 const type = (value: string) =>
   act(() => {
     Object.getOwnPropertyDescriptor(

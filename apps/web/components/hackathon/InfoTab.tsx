@@ -180,6 +180,7 @@ export function InfoTab({
     { enabled: hackathon.status === "open" && !isRegistered },
   );
 
+  // oxlint-disable-next-line react/purity
   const now = new Date();
   // Projects come from Devpost, so most editions have none to link to.
   const projects = useQuery(
@@ -293,7 +294,6 @@ export function InfoTab({
     hackathon.maxParticipants &&
     hackathon.currentParticipants >= hackathon.maxParticipants
   );
-  // oxlint-disable-next-line react/purity
   const deadlinePassed = !!(
     hackathon.registrationDeadline &&
     toDate(hackathon.registrationDeadline) < now
