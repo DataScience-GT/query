@@ -78,7 +78,6 @@ function PhotoBand({
         alt={alt}
         className={`block h-[280px] w-full object-cover sm:h-[360px] nav:h-[480px] ${className}`}
         sizes="100vw"
-        placeholder="blur"
       />
       {/* One drawing for the lines and the band, so they meet at every width. */}
       <svg
