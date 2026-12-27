@@ -101,7 +101,7 @@ Organiser only, in `JudgingResultsService` (`apps/api/internal/rpc/judgingresult
 
 | Method | Does |
 | --- | --- |
-| `Compute` | Submits due drafts, then replaces the draft placings. Refused while any placing is published |
+| `Compute` | Submits every due draft, then replaces the draft placings. Refused while any placing is published, and for the 15 seconds after a deadline while a draft is still waiting |
 | `List` | Placings by scope with Overall first, evaluations saved since the last compute, withdrawn and ineligible flags, open check-in flags and the calibration summary |
 | `Publish` | Publishes every draft placing. Refused if nothing is computed. The first publish ever notifies accepted hackers and every member of a judged project. Later publishes do not |
 | `Unpublish` | Takes the results down |
