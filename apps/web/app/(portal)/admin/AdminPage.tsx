@@ -385,6 +385,10 @@ export default function AdminPage({
     });
   };
 
+  // Open, close, delete and the QR have no form to report into.
+  const rowError = toggleCheckInMutation.error ?? deleteEventMutation.error;
+  const actionError = rowError ? errorText(rowError) : qr.error;
+
   /** `datetime-local` wants local wall-clock, not the UTC ISO string. */
   const toLocalInput = (date: Date) => {
     const local = new Date(
@@ -401,6 +405,7 @@ export default function AdminPage({
           : "Delete this event?",
       )
     ) {
+      toggleCheckInMutation.reset();
       deleteEventMutation.mutate(
         { eventId: event.id },
         { onSuccess: () => event.id === eventId && router.push("/admin") },
@@ -412,8 +417,10 @@ export default function AdminPage({
     readOnly,
     qrBusy: (event) => qr.generatingFor === event.qrCode,
     onQR: (event) => void qr.show(event),
-    onToggle: (event, enabled) =>
-      toggleCheckInMutation.mutate({ eventId: event.id, enabled }),
+    onToggle: (event, enabled) => {
+      deleteEventMutation.reset();
+      toggleCheckInMutation.mutate({ eventId: event.id, enabled });
+    },
     onEdit: setEditingEvent,
     onDelete: (event) => void confirmDelete(event),
   };
@@ -434,9 +441,17 @@ export default function AdminPage({
     <>
       {showCreateEvent && (
         <EventFormModal
-          onClose={() => setShowCreateEvent(false)}
+          onClose={() => {
+            setShowCreateEvent(false);
+            createEventMutation.reset();
+          }}
           onSubmit={handleCreateEvent}
           isSubmitting={createEventMutation.isPending}
+          error={
+            createEventMutation.error
+              ? errorText(createEventMutation.error)
+              : null
+          }
         />
       )}
 
@@ -552,6 +567,11 @@ export default function AdminPage({
               />
             }
           />
+          {actionError && (
+            <Alert size={13} className="mb-6">
+              {actionError}
+            </Alert>
+          )}
           {event.description && (
             <p className={`${body} -mt-4 mb-10 max-w-2xl`}>
               {event.description}
@@ -598,6 +618,12 @@ export default function AdminPage({
               page.
             </p>
           )}
+
+        {actionError && (
+          <Alert size={13} className="mb-6">
+            {actionError}
+          </Alert>
+        )}
 
         {eventsError && !events ? (
           <Alert size={13}>{errorText(eventsError)}</Alert>

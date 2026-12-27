@@ -216,6 +216,8 @@ export default function AdminBootcampPage({
     title: string;
   } | null>(null);
   const toggleCheckIn = useMutation(ClubEventService.method.toggleCheckIn, {
+    onMutate: () => setError(null),
+    onError: (e) => setError(errorText(e)),
     onSuccess: () =>
       queryClient.invalidateQueries({
         queryKey: createConnectQueryKey({
@@ -644,7 +646,9 @@ export default function AdminBootcampPage({
           )}
         </div>
 
-        {error && !modalOpen && <Alert className="mb-4">{error}</Alert>}
+        {(error ?? qr.error) && !modalOpen && (
+          <Alert className="mb-4">{error ?? qr.error}</Alert>
+        )}
         {notice && (
           <p className={`mb-4 ${statusDot("success")}`} role="status">
             {notice}
