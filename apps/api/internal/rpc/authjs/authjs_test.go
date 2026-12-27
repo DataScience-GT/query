@@ -476,6 +476,33 @@ func TestARefusedNewAddressSpendsNothingFromEitherBudget(t *testing.T) {
 	}
 }
 
+// One network's requests for an address leave the owner's own network its codes,
+// and an address with no account answers the same way.
+func TestAnAddressIsCappedPerNetworkAndOverall(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	for i, email := range []string{r.withAccount(t, "owner", "school.test"), "nobody@school.test"} {
+		ask := func(network int) bool {
+			// Drop the live code, or a repeat inside the minute sends nothing.
+			r.exec(t, `DELETE FROM "verificationToken"`)
+			return r.sent(t, fmt.Sprintf("100.%d.%d.1", 80+i, network), email)
+		}
+		for network := range 4 {
+			for n := range 5 {
+				if !ask(network) {
+					t.Fatalf("%s: request %d from network %d was refused", email, n+1, network)
+				}
+			}
+			if ask(network) {
+				t.Errorf("%s: a sixth from network %d was sent", email, network)
+			}
+		}
+		if ask(9) {
+			t.Errorf("%s: a 21st in the hour was sent", email)
+		}
+	}
+}
+
 // ---- a locked address ----
 
 // lock gives the address 20 wrong guesses, as the code route charges them.

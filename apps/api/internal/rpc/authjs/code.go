@@ -87,7 +87,11 @@ func (s *Service) IssueCode(ctx context.Context, req *connect.Request[queryv1.Au
 			return n > 0, err
 		}
 		caps := requesterCodeCaps(identifier, clientIP, existing)
-		caps = append(caps, slot{identifier, codesPerIdentifierPerHour})
+		// The address's own caps are the same with or without an account, so
+		// they say nothing about whether there is one.
+		caps = append(caps,
+			slot{"from:" + networkOf(clientIP) + " " + identifier, codesPerIdentifierPerHour},
+			slot{identifier, codesPerIdentifierAllNetworksPerHour})
 		if !existing {
 			caps = append(caps, slot{newAddressKey, newAddressCodesPerHour})
 		}

@@ -8,7 +8,11 @@ import (
 // The caps on email sign-in codes, held in the database because the in-memory
 // limiters are per Cloud Run instance. They port packages/db's auth-throttle.
 const (
+	// codesPerIdentifierPerHour is what one network may ask for one address, so
+	// what one requester spends is not taken from the address's owner elsewhere.
 	codesPerIdentifierPerHour = 5
+	// codesPerIdentifierAllNetworksPerHour bounds one inbox across all networks.
+	codesPerIdentifierAllNetworksPerHour = 20
 	// globalCodesPerHour keeps a loop over many addresses from draining the SMTP quota.
 	globalCodesPerHour = 300
 	// dailyCodesPerDay is the sign-in share of a consumer mailbox that sends about
