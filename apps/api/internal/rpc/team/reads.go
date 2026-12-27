@@ -95,17 +95,21 @@ func (s *Service) teams(ctx context.Context, hackathonID string) ([]*queryv1.Tea
 			UserId: r.UserID, User: &queryv1.TeamServiceUser{Id: r.UserID, Name: r.UserName, Image: r.UserImage, School: r.UserSchool},
 		})
 	}
-	teams := make([]*queryv1.TeamServiceTeam, len(rows))
-	for i, r := range rows {
+	teams := make([]*queryv1.TeamServiceTeam, 0, len(rows))
+	for _, r := range rows {
 		t := r.HackathonTeam
-		teams[i] = &queryv1.TeamServiceTeam{
+		// A team nobody sits on is kept only for its draft project.
+		if len(seats[t.ID]) == 0 {
+			continue
+		}
+		teams = append(teams, &queryv1.TeamServiceTeam{
 			Id: t.ID, HackathonId: t.HackathonID, Name: t.Name, Description: t.Description, MaxMembers: t.MaxMembers,
 			CaptainId: t.CaptainID, IsOpen: t.IsOpen, CreatedAt: rpc.TS(t.CreatedAt), UpdatedAt: rpc.TS(t.UpdatedAt),
 			Captain:      &queryv1.TeamServiceUser{Id: t.CaptainID, Name: r.CaptainName, Image: r.CaptainImage},
 			Participants: seats[t.ID],
 			// Every seat row of the team is loaded above, so that is the roster size.
 			CurrentMembers: int32(len(seats[t.ID])), //nolint:gosec // a team has at most a handful of seats.
-		}
+		})
 	}
 	return teams, nil
 }

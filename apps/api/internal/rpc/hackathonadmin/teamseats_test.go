@@ -81,3 +81,16 @@ func TestABatchRejectionTakesEveryoneNamedOffTheirTeam(t *testing.T) {
 		t.Error("an empty team was kept")
 	}
 }
+
+func TestABanFreesTheSeat(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, nil)
+	admin := r.staff("ban-seat-admin", "admin")
+	h := r.hackathon("banned")
+	team, p := r.team(h, "barred", 1, 2)
+
+	r.ban(t, admin, "barred0@example.test", "a reason")
+	if r.seated(p[0]) != 0 || r.captain(team) != p[1] {
+		t.Error("the banned captain kept the seat or the team")
+	}
+}

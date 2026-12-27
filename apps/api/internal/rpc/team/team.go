@@ -73,7 +73,7 @@ func (s *Service) CreateTeam(ctx context.Context, req *connect.Request[queryv1.T
 			return err
 		}
 		if claimed == 0 {
-			return rpc.Conflict("You are already in a team for this hackathon.")
+			return seatRefused(ctx, q, m.HackathonId, "You are already in a team for this hackathon.")
 		}
 		return nil
 	})
@@ -134,7 +134,7 @@ func (s *Service) JoinTeam(ctx context.Context, req *connect.Request[queryv1.Tea
 			return err
 		}
 		if joined == 0 {
-			return rpc.Conflict("You are already in a team.")
+			return seatRefused(ctx, q, m.HackathonId, "You are already in a team.")
 		}
 		return nil
 	})
@@ -250,7 +250,11 @@ func (s *Service) DisbandTeam(ctx context.Context, req *connect.Request[queryv1.
 		if err != nil {
 			return err
 		}
-		if team.CaptainID != rpc.CallerFrom(ctx).ID {
+		seated, err := holdsSeat(ctx, q, m.HackathonId, team.ID)
+		if err != nil {
+			return err
+		}
+		if !seated || team.CaptainID != rpc.CallerFrom(ctx).ID {
 			return rpc.Forbidden("Only the captain can disband the team.")
 		}
 		if err := requireWithdrawnTeamProject(ctx, q, team, "disband the team"); err != nil {
@@ -278,7 +282,11 @@ func (s *Service) SetOpen(ctx context.Context, req *connect.Request[queryv1.Team
 	if err != nil {
 		return nil, err
 	}
-	if team.CaptainID != rpc.CallerFrom(ctx).ID {
+	seated, err := holdsSeat(ctx, s.q, m.HackathonId, team.ID)
+	if err != nil {
+		return nil, err
+	}
+	if !seated || team.CaptainID != rpc.CallerFrom(ctx).ID {
 		return nil, rpc.Forbidden("Only the captain can open or close the team.")
 	}
 	if err := s.q.TeamSetOpen(ctx, dbq.TeamSetOpenParams{ID: team.ID, IsOpen: m.IsOpen, Now: jstime.Millis(s.now())}); err != nil {

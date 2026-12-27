@@ -273,20 +273,21 @@ func (r *rig) list(t *testing.T, caller, edition string) ([]*queryv1.TeamService
 func TestListReturnsEveryTeamWithItsCaptainAndRosterSize(t *testing.T) {
 	t.Parallel()
 	f := newFiled(t)
-	empty := f.team(t, f.open, "empty", "frank")
+	newer := f.team(t, f.open, "newer", "frank")
+	f.exec(t, `UPDATE hackathon_participant SET team_id = $1 WHERE user_id = 'frank'`, newer)
 	f.exec(t, `UPDATE "user" SET name = 'Alice Account', image = 'https://example.com/a.png' WHERE id = 'alice'`)
-	f.exec(t, `UPDATE hackathon_team SET created_at = created_at + interval '1 minute' WHERE id = $1`, empty)
+	f.exec(t, `UPDATE hackathon_team SET created_at = created_at + interval '1 minute' WHERE id = $1`, newer)
 	teams, err := f.list(t, "bob", f.open)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(teams) != 2 || teams[0].Id != empty {
+	if len(teams) != 2 || teams[0].Id != newer {
 		t.Fatalf("got %v", teams)
 	}
 	// Newest first.
 	t1 := teams[1]
-	if t1.Name != "t1" || t1.CurrentMembers != 2 || teams[0].CurrentMembers != 0 || len(teams[0].Participants) != 0 {
-		t.Errorf("t1 %v, empty %v", t1, teams[0])
+	if t1.Name != "t1" || t1.CurrentMembers != 2 || teams[0].CurrentMembers != 1 || len(teams[0].Participants) != 1 {
+		t.Errorf("t1 %v, newer %v", t1, teams[0])
 	}
 	if t1.Captain.GetId() != "alice" || t1.Captain.GetName() != "Alice Account" || t1.Captain.GetImage() != "https://example.com/a.png" || !t1.IsOpen || t1.MaxMembers != 4 {
 		t.Errorf("t1 = %v", t1)
@@ -324,7 +325,8 @@ func TestListIsKeptBrieflyAndAJoinEvictsIt(t *testing.T) {
 	if teams, _ := f.list(t, "bob", f.open); teams[0].Name != "t1" {
 		t.Errorf("the list was not served from the cache: %q", teams[0].Name)
 	}
-	f.team(t, f.open, "unused", "frank") // a row the cache does not know of
+	unused := f.team(t, f.open, "unused", "frank") // a row the cache does not know of
+	f.exec(t, `UPDATE hackathon_participant SET team_id = $1 WHERE user_id = 'frank'`, unused)
 	f.register(t, f.open, "late", "approved")
 	if err := f.join(t, "late", f.open, f.t1); err != nil {
 		t.Fatal(err)
