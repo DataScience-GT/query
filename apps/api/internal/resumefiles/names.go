@@ -142,10 +142,13 @@ func uniqueZipName(taken map[string]bool, displayName string) string {
 	return candidate
 }
 
-// csvCell is one CSV cell, safe to open in a spreadsheet. A leading = + - @ (or
-// tab or CR) makes Excel evaluate the cell as a formula; an apostrophe keeps it text.
+// csvCell is one CSV cell, safe to open in a spreadsheet, by the rule of
+// apps/web/lib/csv.ts. A leading = + - @, even after white space, or a leading
+// tab, CR or LF, can make Excel evaluate the cell as a formula; an apostrophe
+// keeps it text.
 func csvCell(s string) string {
-	if s != "" && strings.IndexByte("=+-@\t\r", s[0]) >= 0 {
+	start := strings.TrimLeftFunc(s, jstext.IsSpace)
+	if (start != "" && strings.IndexByte("=+-@", start[0]) >= 0) || (s != "" && strings.IndexByte("\t\r\n", s[0]) >= 0) {
 		s = "'" + s
 	}
 	if strings.ContainsAny(s, "\",\r\n") {
