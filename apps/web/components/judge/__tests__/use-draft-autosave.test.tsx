@@ -142,3 +142,64 @@ describe("useDraftAutosave after a failed save", () => {
     expect(save.mock.calls.length).toBeGreaterThan(1);
   });
 });
+
+describe("useDraftAutosave after a lost reply", () => {
+  const lost = () => new ConnectError("dropped", Code.Unavailable);
+  const stale = () => new ConnectError("another window", Code.AlreadyExists);
+  const base = { enabled: true, revision: 0, serverKey: "a", storageKey: null };
+
+  it("adopts the draft it sent and carries on", async () => {
+    const save = vi
+      .fn(async (_revision: number) => saved())
+      .mockRejectedValueOnce(lost())
+      .mockRejectedValueOnce(stale());
+    const match = vi.fn(async () => ({
+      key: "b",
+      revision: 1,
+      savedAt: new Date(),
+    }));
+
+    render({ ...base, answersKey: "b", save, match });
+    await act(async () => void (await vi.advanceTimersByTimeAsync(5_000)));
+    expect(match).toHaveBeenCalledWith(["b"]);
+
+    render({ ...base, answersKey: "c", save, match });
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1_000)));
+    expect(save).toHaveBeenLastCalledWith(1);
+  });
+
+  it("stops when the server holds another window's answers", async () => {
+    const save = vi
+      .fn(async (_revision: number) => saved())
+      .mockRejectedValueOnce(lost())
+      .mockRejectedValue(stale());
+    const match = vi.fn(async () => null);
+
+    render({ ...base, answersKey: "b", save, match });
+    await act(async () => void (await vi.advanceTimersByTimeAsync(60_000)));
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries the last save when time is up, then holds", async () => {
+    const save = vi
+      .fn(async (_revision: number) => saved())
+      .mockRejectedValueOnce(lost());
+    let autosave!: ReturnType<typeof useDraftAutosave>;
+    function Sheet() {
+      autosave = useDraftAutosave({
+        ...base,
+        enabled: false,
+        answersKey: "b",
+        save,
+      });
+      return null;
+    }
+    act(() => root.render(React.createElement(Sheet)));
+
+    await act(async () => {
+      void autosave.finish(13_000);
+      await vi.advanceTimersByTimeAsync(20_000);
+    });
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+});

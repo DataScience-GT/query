@@ -83,6 +83,12 @@ A guest's seat ends when the link is revoked or the room is archived. When the 8
 
 The same list (`LoadQueue`) checks a judge's first claim of a project, so a judge can only claim what is on offer.
 
+### Autosave
+
+The sheet saves as the judge types, one save at a time, each naming the draft revision it last saw. A stale revision means another window saved, and autosave stops. After a failed connection it first reads the draft: if that holds answers this window sent, the save did land, and autosave carries on from it.
+
+When a countdown reaches zero the sheet sends what is left, retrying for 13 seconds, inside the 15 second grace.
+
 ## Itinerary and appointment status
 
 The desk itinerary lists the judge's assigned presentations whose deadline has not passed, soonest first: title, room and building, start and deadline, `graded`, `takenOver` and `inRoom`. It also runs the [re-balance](./adaptive.md#4-live-re-balance), at most every 30 seconds per server process.

@@ -56,6 +56,8 @@ import { useScreenWake } from "./use-screen-wake";
 import { useServerNow } from "./use-server-now";
 
 const MAX_RESPONSE = 2000;
+// The server takes a save until 15 seconds after the deadline; stop short of it.
+const LAST_SAVE_MS = 13_000;
 
 /** One project, opened for evaluation. */
 export function EvaluationSheet({
@@ -380,6 +382,27 @@ function EvaluationForm({
     revision: draft?.revision ?? 0,
     serverKey: JSON.stringify([serverRatings, serverResponses]),
     storageKey,
+    match: async (keys) => {
+      const fresh = await callUnaryMethod(
+        transport,
+        JudgingDeskService.method.project,
+        { hackathonId, entryId: entry.id, challengeId: challenge.id },
+      );
+      if (!isProjectSheet(fresh) || !fresh.draft) return null;
+      const { ratings, responses, revision, updatedAt } = fresh.draft;
+      const held = storedForm(rubric, ratings, responses);
+      const key = keys.find((sent) => {
+        const [ratings, responses] = JSON.parse(sent);
+        return storedForm(rubric, ratings, responses) === held;
+      });
+      return key === undefined
+        ? null
+        : {
+            key,
+            revision,
+            savedAt: updatedAt ? toDate(updatedAt) : new Date(),
+          };
+    },
     save: async (revision) => {
       const saved = await callUnaryMethod(
         transport,
@@ -399,19 +422,26 @@ function EvaluationForm({
       };
     },
   });
-  const { hold, release } = autosave;
+  const { hold, release, finish } = autosave;
 
   // A phone that locks mid-presentation leaves a countdown nobody can see.
   useScreenWake(deadlineAt !== undefined);
 
-  // When the clock runs out the server submits the draft on its next read.
-  // Ask for that read now rather than wait for the poll.
+  // When the clock runs out, send what is left while the server still takes it.
+  // The server then submits the draft on a read; ask for one rather than wait
+  // for the poll.
   useEffect(() => {
     if (!timeUp) return;
-    void hold();
-    const timer = setTimeout(() => void refresh(), 1500);
-    return () => clearTimeout(timer);
-  }, [timeUp, hold, refresh]);
+    let left = false;
+    let timer: ReturnType<typeof setTimeout>;
+    void finish(LAST_SAVE_MS).then(() => {
+      if (!left) timer = setTimeout(() => void refresh(), 1500);
+    });
+    return () => {
+      left = true;
+      clearTimeout(timer);
+    };
+  }, [timeUp, finish, refresh]);
 
   // Likewise when the presentation starts.
   useEffect(() => {
