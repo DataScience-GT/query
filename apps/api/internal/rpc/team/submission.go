@@ -118,6 +118,14 @@ func (s *Service) SubmitProject(ctx context.Context, req *connect.Request[queryv
 	var out dbq.HackathonProject
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := dbq.New(tx)
+		// Team ownership comes from the team row, not from the request: otherwise this
+		// is an IDOR. It locks the team first, so a rejection cannot move the seat
+		// or the captaincy while the project is written.
+		if teamID != nil {
+			if err := requireCaptain(ctx, q, m.HackathonId, *teamID, userID); err != nil {
+				return err
+			}
+		}
 		// Read inside the transaction, since the update-or-insert decision turns on it.
 		// A solo entry is found by its author exactly as a team entry is found by its
 		// team, so editing works the same either way instead of filing a second row or
@@ -131,13 +139,6 @@ func (s *Service) SubmitProject(ctx context.Context, req *connect.Request[queryv
 				return rpc.Forbidden("Project edits are closed. Submissions must be final 34 hours after the hacking starts.")
 			}
 			if err := requireNotPulled(ctx, q, existing); err != nil {
-				return err
-			}
-		}
-		// Team ownership comes from the team row, not from the request: otherwise this
-		// is an IDOR.
-		if teamID != nil {
-			if err := requireCaptain(ctx, q, m.HackathonId, *teamID, userID); err != nil {
 				return err
 			}
 		}
@@ -186,16 +187,21 @@ func requireNotPulled(ctx context.Context, q *dbq.Queries, p dbq.HackathonProjec
 	return nil
 }
 
-// requireCaptain: only the captain of a team in this edition may submit for it.
+// requireCaptain: only the captain of a team in this edition, still seated on it,
+// may submit for it. It holds the team row for the transaction.
 func requireCaptain(ctx context.Context, q *dbq.Queries, hackathonID, teamID, userID string) error {
-	team, err := q.TeamInHackathon(ctx, dbq.TeamInHackathonParams{ID: teamID, HackathonID: hackathonID})
+	team, err := q.TeamLock(ctx, dbq.TeamLockParams{ID: teamID, HackathonID: hackathonID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return rpc.NotFound("Team not found for this hackathon.")
 	}
 	if err != nil {
 		return err
 	}
-	if team.CaptainID != userID {
+	seated, err := holdsSeat(ctx, q, hackathonID, teamID)
+	if err != nil {
+		return err
+	}
+	if !seated || team.CaptainID != userID {
 		return rpc.Forbidden("Only the team captain can submit the project.")
 	}
 	return nil
