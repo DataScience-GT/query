@@ -208,6 +208,23 @@ func IsStaff(ctx context.Context) (bool, error) {
 	return c.isStaff(ctx)
 }
 
+// RefuseBugTester turns a bug tester away. ACCESS_ADMIN and ACCESS_SCANNER let
+// one run reads, but not the reads that hand over judging results or people's
+// personal data.
+func RefuseBugTester(ctx context.Context) error {
+	if IsBugTester(ctx) {
+		return Refuse(connect.CodePermissionDenied, msgAdmin)
+	}
+	return nil
+}
+
+// IsBugTester reports whether the caller of a staff method is a bug tester, for
+// one that answers them with personal fields left out.
+func IsBugTester(ctx context.Context) bool {
+	c := CallerFrom(ctx)
+	return c != nil && c.Admin != nil && auth.IsBugTester(c.Admin.Role)
+}
+
 // RequireNotBanned refuses a caller whose email is banned from hackathons. A
 // handler calls it first, on the methods where someone takes part: registering,
 // the interest list, teams, submitting, applying to judge and event-code

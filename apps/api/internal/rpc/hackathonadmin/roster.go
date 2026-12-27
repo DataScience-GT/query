@@ -68,7 +68,7 @@ func newFilter(hackathonID string, search, status *string, unconfirmed *bool, sc
 // the first version shipped every participant row, resumes and essays included, so
 // the client could filter an array it had already downloaded.
 func (s *Service) AdminGetAttendees(ctx context.Context, req *connect.Request[queryv1.HackathonAdminServiceAdminGetAttendeesRequest]) (*connect.Response[queryv1.HackathonAdminServiceAdminGetAttendeesResponse], error) {
-	if err := RefuseBugTester(ctx); err != nil {
+	if err := rpc.RefuseBugTester(ctx); err != nil {
 		return nil, err
 	}
 	m := req.Msg
@@ -107,7 +107,7 @@ func (s *Service) AdminGetAttendees(ctx context.Context, req *connect.Request[qu
 // instead of re-evaluating a filter that may have moved. With ids, it is which of
 // them are on this edition's roster, for an imported selection.
 func (s *Service) AdminGetAttendeeIds(ctx context.Context, req *connect.Request[queryv1.HackathonAdminServiceAdminGetAttendeeIdsRequest]) (*connect.Response[queryv1.HackathonAdminServiceAdminGetAttendeeIdsResponse], error) {
-	if err := RefuseBugTester(ctx); err != nil {
+	if err := rpc.RefuseBugTester(ctx); err != nil {
 		return nil, err
 	}
 	m := req.Msg
@@ -129,7 +129,7 @@ func (s *Service) AdminGetAttendeeIds(ctx context.Context, req *connect.Request[
 // than a flag, so the one call that hands over every attendee's personal data is
 // explicit at the call site and is audited.
 func (s *Service) ExportAttendees(ctx context.Context, req *connect.Request[queryv1.HackathonAdminServiceExportAttendeesRequest]) (*connect.Response[queryv1.HackathonAdminServiceExportAttendeesResponse], error) {
-	if err := RefuseBugTester(ctx); err != nil {
+	if err := rpc.RefuseBugTester(ctx); err != nil {
 		return nil, err
 	}
 	m := req.Msg
@@ -161,7 +161,7 @@ func (s *Service) ExportAttendees(ctx context.Context, req *connect.Request[quer
 // the search reaches names and emails, so a search for one person would read back
 // their school.
 func (s *Service) AdminApplicantSchools(ctx context.Context, req *connect.Request[queryv1.HackathonAdminServiceAdminApplicantSchoolsRequest]) (*connect.Response[queryv1.HackathonAdminServiceAdminApplicantSchoolsResponse], error) {
-	if err := RefuseBugTester(ctx); err != nil {
+	if err := rpc.RefuseBugTester(ctx); err != nil {
 		return nil, err
 	}
 	m := req.Msg
