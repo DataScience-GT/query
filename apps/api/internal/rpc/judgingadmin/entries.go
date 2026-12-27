@@ -283,7 +283,7 @@ func (s *Service) RemoveEntry(ctx context.Context, req *connect.Request[queryv1.
 			return err
 		}
 		if scheduled > 0 {
-			return rpc.PreconditionFailed(entry.Title + " is on the saved schedule (" + jstext.Plural(int(scheduled), "presentation", "presentations") + "). Drop the schedule on the Schedule tab before removing it.")
+			return rpc.PreconditionFailed(entry.Title + " is on the saved schedule (" + jstext.Plural(int(scheduled), "presentation", "presentations") + "). If the team withdrew, mark it ineligible for prizes instead.")
 		}
 		removed = true
 		return q.IntakeEntryRemove(ctx, dbq.IntakeEntryRemoveParams{Now: s.clock(), UserID: new(userID(ctx)), ID: entry.ID})

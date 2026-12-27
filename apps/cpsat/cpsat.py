@@ -113,6 +113,7 @@ class Judge:
     challenge_ids: frozenset[str]
     room_id: str | None
     max_consecutive: int
+    excluded_entry_ids: frozenset[str] = frozenset()  # their own team's projects
 
 
 @dataclass
@@ -200,8 +201,18 @@ def load_problem(raw: dict) -> Problem:
         max_consecutive = j.get("maxConsecutive", MAX_CONSECUTIVE)
         if not isinstance(max_consecutive, int) or isinstance(max_consecutive, bool) or max_consecutive < 1:
             raise InputError(f"{where}.maxConsecutive must be a positive integer")
+        excluded = j.get("excludedEntryIds", [])
+        if not isinstance(excluded, list) or not all(isinstance(e, str) for e in excluded):
+            raise InputError(f"{where}.excludedEntryIds must be strings")
         judges.append(
-            Judge(_require(j, "id", str, where), kind, frozenset(challenge_ids), room_id, max_consecutive)
+            Judge(
+                _require(j, "id", str, where),
+                kind,
+                frozenset(challenge_ids),
+                room_id,
+                max_consecutive,
+                frozenset(excluded),
+            )
         )
     if len({j.id for j in judges}) != len(judges):
         raise InputError("judge ids repeat")
@@ -663,7 +674,7 @@ JUDGE_GOALS = ["unassigned", "memberOnSponsor", "maxLoad", "loadSpread", "repeat
 
 
 def may_grade(judge: Judge, task: Task, room: Room) -> bool:
-    if task.challenge_id not in judge.challenge_ids:
+    if task.challenge_id not in judge.challenge_ids or task.entry_id in judge.excluded_entry_ids:
         return False
     # A guest grades only in their own room, and with no room grades nowhere.
     if judge.room_id is not None:

@@ -121,7 +121,8 @@ WHERE entry_id = ANY(sqlc.arg(entry_ids)::uuid[]);
 
 -- name: DeskItineraryDrafts :many
 SELECT entry_id, challenge_id, judge_id, updated_at, deadline_at FROM judging_evaluation_draft
-WHERE entry_id = ANY(sqlc.arg(entry_ids)::uuid[]);
+WHERE entry_id = ANY(sqlc.arg(entry_ids)::uuid[])
+  AND (appointment_id IS NULL OR deadline_at IS NOT NULL);
 
 -- name: DeskEntryMembers :many
 SELECT name FROM judging_entry_member WHERE entry_id = $1 ORDER BY display_order, created_at;
@@ -159,7 +160,8 @@ SELECT judge_id FROM judging_evaluation WHERE entry_id = $1 AND challenge_id = $
 
 -- name: DeskHolders :many
 -- Every judge's draft of the project for the challenge.
-SELECT judge_id, updated_at, deadline_at FROM judging_evaluation_draft WHERE entry_id = $1 AND challenge_id = $2;
+SELECT judge_id, updated_at, deadline_at FROM judging_evaluation_draft WHERE entry_id = $1 AND challenge_id = $2
+  AND (appointment_id IS NULL OR deadline_at IS NOT NULL);
 
 -- name: DeskEntryEvaluations :many
 SELECT id, challenge_id FROM judging_evaluation WHERE entry_id = $1;

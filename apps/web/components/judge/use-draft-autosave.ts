@@ -14,10 +14,17 @@ import { clearMirror, writeMirror } from "./draft-mirror";
 // as long as it takes: venue wifi comes back. Only an error that trying again
 // cannot change stops it (a stale revision, a session that ended). Meanwhile
 // the answers are mirrored on the device.
+//
+// A save can commit and lose its reply, which makes the next one look stale. So
+// after a failed connection, a refusal for a stale revision first asks what the
+// server holds: if it is something this editor sent, the editor takes that
+// revision and carries on. Anything else is another window's, and stops it.
 
 const QUIET_MS = 250;
 const SWEEP_MS = 1000;
 const BACKOFF_MS = [1000, 2000, 4000, 8000, 15_000];
+// How long one of the last saves may hang before it is given up and sent again.
+const LAST_TRY_MS = 4000;
 const FINAL = new Set([
   Code.InvalidArgument,
   Code.AlreadyExists,
@@ -42,6 +49,7 @@ function isFinal(error: unknown) {
 export function useDraftAutosave({
   answersKey,
   enabled,
+  match,
   onSaved,
   revision: openedRevision,
   save,
@@ -51,12 +59,23 @@ export function useDraftAutosave({
   /** The answers, serialised. A change is what calls for a save. */
   answersKey: string;
   enabled: boolean;
+  /**
+   * The server's draft, if it holds the answers of one of these keys: that key
+   * and the draft's revision. Null otherwise.
+   */
+  match?: (
+    keys: string[],
+    signal: AbortSignal,
+  ) => Promise<{ key: string; revision: number; savedAt: Date } | null>;
   /** Called each time a save reaches the server. */
   onSaved?: () => void;
   /** The draft revision the editor opened with, 0 for none. */
   revision: number;
   /** Sends the current answers; resolves with the draft's new revision. */
-  save: (revision: number) => Promise<{ revision: number; savedAt: Date }>;
+  save: (
+    revision: number,
+    signal: AbortSignal,
+  ) => Promise<{ revision: number; savedAt: Date }>;
   /**
    * The answers the server holds, serialised like `answersKey`. They differ
    * when the editor opened on newer answers kept on the device.
@@ -69,7 +88,11 @@ export function useDraftAutosave({
   const revision = useRef(openedRevision);
   // Opening a project is not an edit: what the server held counts as saved.
   const savedKey = useRef(serverKey);
-  const latest = useRef({ key: answersKey, save, storageKey, onSaved });
+  const latest = useRef({ key: answersKey, save, match, storageKey, onSaved });
+  // Sent with no reply to say whether the server took them.
+  const unconfirmed = useRef<string[]>([]);
+  // Gives up on the save under way.
+  const abort = useRef<AbortController | null>(null);
   const inFlight = useRef<Promise<void> | null>(null);
   const failures = useRef(0);
   const retryAt = useRef(0);
@@ -77,7 +100,7 @@ export function useDraftAutosave({
   const held = useRef(false);
 
   useEffect(() => {
-    latest.current = { key: answersKey, save, storageKey, onSaved };
+    latest.current = { key: answersKey, save, match, storageKey, onSaved };
   });
 
   // What the server lacks is on the device too; what it has is not.
@@ -89,22 +112,37 @@ export function useDraftAutosave({
 
   const saveNow = useCallback((force = false): Promise<void> => {
     if (inFlight.current) return inFlight.current;
-    const { key, save: send } = latest.current;
+    const { key, save: send, match: find } = latest.current;
     if (
       held.current ||
       stopped.current ||
-      key === savedKey.current ||
+      (key === savedKey.current && unconfirmed.current.length === 0) ||
       (!force && Date.now() < retryAt.current)
     ) {
       return Promise.resolve();
     }
 
     setStatus({ kind: "saving" });
-    const attempt = send(revision.current)
+    const controller = new AbortController();
+    abort.current = controller;
+    const attempt = send(revision.current, controller.signal)
+      .then(
+        (saved) => ({ ...saved, key }),
+        async (error: unknown) => {
+          const stale = ConnectError.from(error).code === Code.AlreadyExists;
+          if (stale && find && unconfirmed.current.length > 0) {
+            const held = await find(unconfirmed.current, controller.signal);
+            // One save of ours can have landed unseen; more is another window.
+            if (held && held.revision === revision.current + 1) return held;
+          }
+          throw error;
+        },
+      )
       .then(
         (saved) => {
           revision.current = saved.revision;
-          savedKey.current = key;
+          savedKey.current = saved.key;
+          unconfirmed.current = [];
           failures.current = 0;
           retryAt.current = 0;
           // Newer keystrokes may have landed while this one was in flight.
@@ -112,7 +150,7 @@ export function useDraftAutosave({
           // read as newer than the server's copy.
           const { key: current, storageKey: mirror } = latest.current;
           if (mirror) {
-            if (current === key) clearMirror(mirror);
+            if (current === saved.key) clearMirror(mirror);
             else writeMirror(mirror, current);
           }
           setStatus({ kind: "saved", at: saved.savedAt });
@@ -126,6 +164,7 @@ export function useDraftAutosave({
             setStatus({ kind: "stopped", message });
             return;
           }
+          unconfirmed.current.push(key);
           const wait =
             BACKOFF_MS[Math.min(failures.current, BACKOFF_MS.length) - 1];
           retryAt.current = Date.now() + wait;
@@ -165,6 +204,37 @@ export function useDraftAutosave({
     held.current = false;
   }, []);
 
+  /**
+   * The last save, when time is up: sends what the server lacks, trying again
+   * until it lands, is refused for good, or graceMs has passed. Then holds.
+   */
+  const finish = useCallback(
+    async (graceMs: number) => {
+      const until = Date.now() + graceMs;
+      // A submit under way holds. If it fails it lets go, and this sends.
+      while (held.current && Date.now() < until) {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      }
+      do {
+        const last = saveNow(true);
+        const giveUp = setTimeout(() => abort.current?.abort(), LAST_TRY_MS);
+        await last;
+        clearTimeout(giveUp);
+        if (
+          held.current ||
+          stopped.current ||
+          (latest.current.key === savedKey.current &&
+            unconfirmed.current.length === 0)
+        ) {
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      } while (Date.now() < until);
+      held.current = true;
+    },
+    [saveNow],
+  );
+
   /** Tries again now, whatever the back-off or a stop says. */
   const retry = useCallback(() => {
     failures.current = 0;
@@ -173,5 +243,5 @@ export function useDraftAutosave({
     void saveNow();
   }, [saveNow]);
 
-  return { status, hold, release, retry };
+  return { status, hold, release, retry, finish };
 }

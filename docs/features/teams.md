@@ -66,7 +66,8 @@ A leader moves a project among `draft`, `open` and `closed`. Members see only `o
 `InitiativeService.RequestToJoin` takes a pitch (1 to 1000 characters) and an optional PDF resume.
 
 - The applicant needs an active membership and cannot apply to a project they lead.
-- A person can have 2 pending or accepted applications at once, not counting archived projects.
+- A person can have 2 pending or accepted applications at once, not counting archived projects. `Decide` holds the same limit when it accepts a rejected application.
+- `Withdraw` takes back a `pending` or `accepted` application. A rejected one stays rejected.
 - `max_members` counts accepted members, not the leader. The default is 3, a team of four. `null` means no cap. The cap is checked at apply and at decision time.
 - Re-applying after withdrawing reuses the same row. Leaving out the resume keeps the one on file.
 - `Decide` (leader) refuses a withdrawn application, ignores a repeat of the same decision, and sends one email.

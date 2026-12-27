@@ -187,7 +187,7 @@ Redo step 1 whenever `cpsat.py` or its problem format changes. To test, run `pyt
 
 ## Assigning judges
 
-`AssignJudges` (`judges.go`) only gives a judge a presentation they may grade.
+`AssignJudges` (`judges.go`) only gives a judge a presentation they may grade. A judge never gets a project whose team they are on, by the same rule the judge desk uses; the judge picker and `SetAssignedJudge` leave them out too.
 
 | Kind | Where they grade | Challenges |
 | --- | --- | --- |

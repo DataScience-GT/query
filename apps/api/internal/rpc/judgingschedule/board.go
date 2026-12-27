@@ -130,7 +130,9 @@ func (a appointment) removed(planned map[string]bool) bool {
 
 // judgingState is the board's judges: who can be given presentations, and the saved
 // appointments the way the assigner takes them. An appointment is open to a new judge
-// while it has not started and nobody has begun an evaluation.
+// while it has not started and nobody has begun an evaluation. A draft that lost its
+// deadline is not a beginning: it stayed behind when its time ran out unsubmitted, and
+// the presentation may have been moved since. Its answers are kept either way.
 type judgingState struct {
 	roster schedule.Roster
 	saved  []schedule.SavedAppointment
@@ -163,7 +165,7 @@ func loadJudging(ctx context.Context, db dbq.DBTX, b *board, now time.Time) (*ju
 	planned := b.planned()
 	started := func(a appointment) bool {
 		return slices.ContainsFunc(drafts, func(d dbq.ScheduleDraftsRow) bool {
-			if d.EntryID != a.EntryID {
+			if d.EntryID != a.EntryID || (d.AppointmentID != nil && d.DeadlineAt == nil) {
 				return false
 			}
 			if d.AppointmentID != nil {

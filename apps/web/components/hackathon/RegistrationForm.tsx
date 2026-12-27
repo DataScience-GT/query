@@ -38,11 +38,14 @@ import { useSession } from "next-auth/react";
 import { MLH_CODE_OF_CONDUCT_URL } from "@query/core";
 import {
   body,
+  btnPrimary,
+  btnSecondary,
   fieldHint,
   meta,
   sectionTitle,
   textLink,
 } from "@query/ui/classes";
+import { Alert } from "@query/ui/Alert";
 import { FormChipSelect, FormMultiChipSelect } from "@query/ui/FormChipSelect";
 import { FormInput } from "@query/ui/FormInput";
 import { FormTextarea } from "@query/ui/FormTextarea";
@@ -85,6 +88,10 @@ const INLINE_ERROR_FIELDS = new Set([
   "travelFromCity",
   "travelFromCountry",
   "dietaryOther",
+  "hackathonsAttended",
+  "resumeUrl",
+  "linkedinUrl",
+  "githubUrl",
 ]);
 
 const YES_NO = ["Yes", "No"];
@@ -119,12 +126,38 @@ const CURRENT_YEAR = new Date().getFullYear();
 const MIN_GRAD_YEAR = CURRENT_YEAR - 1;
 const MAX_GRAD_YEAR = CURRENT_YEAR + 8;
 
+/** A typed link with https:// added when it has no scheme of its own. */
+function withScheme(value: string): string {
+  const link = value.trim();
+  return !link || /^[a-z][a-z0-9+.-]*:\/\//i.test(link)
+    ? link
+    : `https://${link}`;
+}
+
+/** Whether a link is one the server would refuse, or names no site. */
+function badLink(value: string): boolean {
+  const link = withScheme(value);
+  if (!link) return false;
+  try {
+    const { protocol, hostname, username, password } = new URL(link);
+    return (
+      !/^https?:$/.test(protocol) ||
+      !hostname.includes(".") ||
+      // An email address reads as a user at a site.
+      !!(username || password) ||
+      link.length > 500
+    );
+  } catch {
+    return true;
+  }
+}
+
 /** A field that shows `seed` until the person edits it, so a seed that arrives
  *  late still lands and one they have typed over never comes back. `start` is
  *  an answer already in hand, which counts as typed. */
 function useSeededField(seed: string, start: string | null) {
   const [edited, setEdited] = useState<string | null>(start);
-  return [edited ?? seed, setEdited] as const;
+  return [edited ?? seed, setEdited, edited] as const;
 }
 
 /** A stored E.164 number as the form shows it. Only a US number loses its +1
@@ -275,22 +308,83 @@ type RegistrationFormProps = {
  *  draft kept on the server, or on this browser if that is newer. */
 export function RegistrationForm(props: RegistrationFormProps) {
   const editing = props.saved !== undefined;
+  const { data: session } = useSession();
+  // Per account too, so someone else signing in on this browser never gets
+  // these answers back. The first account seen is kept: a session being read
+  // again is briefly empty.
+  const userId = session?.user?.id;
+  const [draftKey, setDraftKey] = useState("");
+  if (!draftKey && userId) {
+    setDraftKey(`reg-draft:${props.hackathonId}:${userId}`);
+  }
+  // Once the form is up it is never swapped out, which would lose what was
+  // typed and not kept in a draft.
+  const [opened, setOpened] = useState(false);
+  const [useLocal, setUseLocal] = useState(false);
   // The form reads its draft once, as it opens, so it has to be here first. A
-  // failed read is not worth holding the form for: the browser's copy applies.
+  // failed read offers to read again: a blank form, or an older copy on this
+  // browser, could be saved over the draft on the server.
   // Dropped once unmounted and never refetched while open, so reopening asks the
   // server again and never starts from an older answer than the last save.
   const draft = useQuery(
     HackathonService.method.getMyDraft,
     { hackathonId: props.hackathonId },
-    { enabled: !editing, gcTime: 0, staleTime: Infinity, retry: false },
+    {
+      enabled: !editing,
+      gcTime: 0,
+      staleTime: Infinity,
+      retry: false,
+    },
   );
-  if (!editing && draft.isPending) return <p className={body}>Loading…</p>;
+  const loading = <p className={body}>Loading…</p>;
+  if (!opened && !editing) {
+    if (!draftKey || draft.isPending) return loading;
+  }
+  if (!opened && !editing && draft.isError && !useLocal) {
+    return (
+      <div className="space-y-4">
+        <Alert>We couldn&apos;t load your saved application.</Alert>
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={() => void draft.refetch()}
+            className={`min-h-11 ${btnPrimary}`}
+          >
+            Try again
+          </button>
+          {readLocalDraft(draftKey) && (
+            <button
+              type="button"
+              onClick={() => setUseLocal(true)}
+              className={`min-h-11 ${btnSecondary}`}
+            >
+              Use the copy on this device
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={props.onCancel}
+            className={`min-h-11 ${btnSecondary}`}
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    );
+  }
+  if (!opened) setOpened(true);
   const found = draft.data?.value;
   const serverDraft =
     found?.data && found.updatedAt
       ? { data: found.data, updatedAt: found.updatedAt }
       : null;
-  return <RegistrationFormBody {...props} serverDraft={serverDraft} />;
+  return (
+    <RegistrationFormBody
+      {...props}
+      draftKey={draftKey}
+      serverDraft={serverDraft}
+    />
+  );
 }
 
 function RegistrationFormBody({
@@ -301,11 +395,15 @@ function RegistrationFormBody({
   tracks,
   interest,
   saved,
+  draftKey,
   serverDraft,
   onRegistered,
   onUpdated,
   onCancel,
-}: RegistrationFormProps & { serverDraft: ServerDraft | null }) {
+}: RegistrationFormProps & {
+  draftKey: string;
+  serverDraft: ServerDraft | null;
+}) {
   const editing = saved !== undefined;
   const askRamadan = overlapsRamadan(startDate, endDate);
   const [step, setStep] = useState<RegistrationStep>(0);
@@ -315,9 +413,6 @@ function RegistrationFormBody({
   const formTop = useRef<HTMLDivElement>(null);
 
   const { data: session } = useSession();
-  // Per account too, so someone else signing in on this browser never gets
-  // these answers back.
-  const draftKey = `reg-draft:${hackathonId}:${session?.user?.id ?? ""}`;
 
   // Read once, as the form opens.
   const [start] = useState(() =>
@@ -326,17 +421,19 @@ function RegistrationFormBody({
       : startFromDraft(newestDraft(readLocalDraft(draftKey), serverDraft)),
   );
 
-  // The account's name stands in until they type their own.
-  const [accountFirst = "", ...accountRest] = (session?.user?.name ?? "")
-    .trim()
-    .split(/\s+/);
+  // The account's name stands in until they type their own. The first one seen is
+  // kept: a session being read again is briefly empty.
+  const sessionName = session?.user?.name ?? "";
+  const [accountName, setAccountName] = useState(sessionName);
+  if (!accountName && sessionName) setAccountName(sessionName);
+  const [accountFirst = "", ...accountRest] = accountName.trim().split(/\s+/);
 
   // Step 1: Personal Info
-  const [firstName, setFirstName] = useSeededField(
+  const [firstName, setFirstName, typedFirstName] = useSeededField(
     accountFirst,
     start.firstName,
   );
-  const [lastName, setLastName] = useSeededField(
+  const [lastName, setLastName, typedLastName] = useSeededField(
     accountRest.join(" "),
     start.lastName,
   );
@@ -371,14 +468,17 @@ function RegistrationFormBody({
     interestYear <= MAX_GRAD_YEAR
       ? String(interestYear)
       : "";
-  const [school, setSchool] = useSeededField(seedSchool, start.school);
+  const [school, setSchool, typedSchool] = useSeededField(
+    seedSchool,
+    start.school,
+  );
   const [major, setMajor] = useState(start.major);
-  const [graduationYear, setGraduationYear] = useSeededField(
+  const [graduationYear, setGraduationYear, typedYear] = useSeededField(
     seedYear,
     start.graduationYear,
   );
   const [levelOfStudy, setLevelOfStudy] = useState(start.levelOfStudy);
-  const [country, setCountry] = useSeededField(
+  const [country, setCountry, typedCountry] = useSeededField(
     interest?.country?.trim() || "United States",
     start.country,
   );
@@ -447,7 +547,7 @@ function RegistrationFormBody({
   // So are phone, age, gender, race and the emergency contact: this portal is used on
   // shared and borrowed laptops, and sensitive personal details should not
   // sit in localStorage in clear text.
-  const draft = JSON.stringify({
+  const kept = {
     firstName,
     lastName,
     pronouns,
@@ -484,13 +584,29 @@ function RegistrationFormBody({
     shirtSize,
     dietary,
     needsHardware,
+  };
+  const draft = JSON.stringify(kept);
+
+  // Nothing is kept until the person changes something: opening the form, or a
+  // seed arriving late, must not stamp a copy newer than the one saved.
+  const typed = JSON.stringify({
+    ...kept,
+    firstName: typedFirstName,
+    lastName: typedLastName,
+    school: typedSchool,
+    graduationYear: typedYear,
+    country: typedCountry,
   });
+  const [opened] = useState(typed);
+  const [changed, setChanged] = useState(false);
+  if (!changed && typed !== opened) setChanged(true);
+
   useEffect(() => {
     // An edit starts from the saved application, so it must not overwrite the
     // draft kept for a first submission.
-    if (editing) return;
+    if (editing || !changed) return;
     writeLocalDraft(draftKey, draft);
-  }, [editing, draftKey, draft]);
+  }, [editing, changed, draftKey, draft]);
 
   // The form stands in for the overview, but the header and tabs are still
   // above it, so bring it into view on open and the new step's heading on
@@ -565,7 +681,10 @@ function RegistrationFormBody({
     hackathonId,
     answersKey: draft,
     enabled:
-      !editing && !registerMutation.isPending && !registerMutation.isSuccess,
+      !editing &&
+      changed &&
+      !registerMutation.isPending &&
+      !registerMutation.isSuccess,
   });
 
   // Every field that fails on a step, in form order, as [field, message].
@@ -577,6 +696,16 @@ function RegistrationFormBody({
     if (s === 0) {
       need("firstName", !firstName.trim(), "First name is required.");
       need("lastName", !lastName.trim(), "Last name is required.");
+      need(
+        "firstName",
+        firstName.trim().length > 100,
+        "First name must be 100 characters or fewer.",
+      );
+      need(
+        "lastName",
+        lastName.trim().length > 100,
+        "Last name must be 100 characters or fewer.",
+      );
       need(
         "phone",
         phoneDigits(phone).length < 10,
@@ -592,7 +721,17 @@ function RegistrationFormBody({
       need("usCitizen", !usCitizen, "Tell us if you are a U.S. citizen.");
     } else if (s === 1) {
       need("school", !school.trim(), "School / university is required.");
+      need(
+        "school",
+        school.trim().length > 300,
+        "School / university must be 300 characters or fewer.",
+      );
       need("major", !major.trim(), "Major / field of study is required.");
+      need(
+        "major",
+        major.trim().length > 300,
+        "Major / field of study must be 300 characters or fewer.",
+      );
       need(
         "graduationYear",
         !graduationYear ||
@@ -602,6 +741,11 @@ function RegistrationFormBody({
       );
       need("levelOfStudy", !levelOfStudy, "Level of study is required.");
       need("country", !country.trim(), "Country is required.");
+      need(
+        "country",
+        country.trim().length > 100,
+        "Country must be 100 characters or fewer.",
+      );
       need(
         "isGtStudent",
         !isGtStudent,
@@ -653,7 +797,33 @@ function RegistrationFormBody({
         !resumeOnFile?.file && !resumeUrl.trim(),
         "Upload your resume or paste a link to it.",
       );
+      need(
+        "resumeUrl",
+        badLink(resumeUrl),
+        "Check your resume link. It is not a valid web address.",
+      );
+      need(
+        "linkedinUrl",
+        badLink(linkedinUrl),
+        "Check your LinkedIn link. It is not a valid web address.",
+      );
+      need(
+        "githubUrl",
+        badLink(githubUrl),
+        "Check your GitHub link. It is not a valid web address.",
+      );
+      const attended = Number(hackathonsAttended);
+      need(
+        "hackathonsAttended",
+        !Number.isInteger(attended) || attended < 0 || attended > 100,
+        "Hackathons attended must be a whole number from 0 to 100.",
+      );
     } else if (s === 3) {
+      need(
+        "emergencyContact",
+        emergencyContact.trim().length > 200,
+        "Emergency contact must be 200 characters or fewer.",
+      );
       need(
         "dietaryOther",
         dietary.includes(DIETARY_OTHER) && !dietaryOther.trim(),
@@ -764,11 +934,11 @@ function RegistrationFormBody({
       levelOfStudy: levelOfStudy as LevelOfStudy,
       country: country.trim(),
       hackathonsAttended: hackathonsAttended
-        ? parseInt(hackathonsAttended)
+        ? Number(hackathonsAttended)
         : undefined,
-      resumeUrl: resumeUrl.trim() || undefined,
-      linkedinUrl: linkedinUrl.trim() || undefined,
-      githubUrl: githubUrl.trim() || undefined,
+      resumeUrl: withScheme(resumeUrl) || undefined,
+      linkedinUrl: withScheme(linkedinUrl) || undefined,
+      githubUrl: withScheme(githubUrl) || undefined,
       whyAttend: whyAttend.trim(),
       isGtStudent: isGtStudent === "Yes",
       isDsgtMember: isDsgtMember === "Yes",
@@ -839,6 +1009,7 @@ function RegistrationFormBody({
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
                 error={fieldErrors.firstName}
+                maxLength={100}
                 placeholder="John"
               />
               <FormInput
@@ -847,6 +1018,7 @@ function RegistrationFormBody({
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
                 error={fieldErrors.lastName}
+                maxLength={100}
                 placeholder="Doe"
               />
             </div>
@@ -885,6 +1057,7 @@ function RegistrationFormBody({
                 label="Pronouns"
                 value={pronouns}
                 onChange={(e) => setPronouns(e.target.value)}
+                maxLength={50}
                 placeholder="they/them"
               />
               <FormInput
@@ -966,6 +1139,7 @@ function RegistrationFormBody({
               value={country}
               onChange={(e) => setCountry(e.target.value)}
               error={fieldErrors.country}
+              maxLength={100}
               placeholder="United States"
             />
             <FormChipSelect
@@ -1007,6 +1181,7 @@ function RegistrationFormBody({
               value={hackathonsAttended}
               onChange={(e) => setHackathonsAttended(e.target.value)}
               placeholder="0"
+              error={fieldErrors.hackathonsAttended}
               min={0}
               max={100}
             />
@@ -1100,6 +1275,7 @@ function RegistrationFormBody({
               type="url"
               value={resumeUrl}
               onChange={(e) => setResumeUrl(e.target.value)}
+              error={fieldErrors.resumeUrl}
               placeholder="https://…"
             />
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -1108,6 +1284,7 @@ function RegistrationFormBody({
                 type="url"
                 value={linkedinUrl}
                 onChange={(e) => setLinkedinUrl(e.target.value)}
+                error={fieldErrors.linkedinUrl}
                 placeholder="https://linkedin.com/in/…"
               />
               <FormInput
@@ -1115,6 +1292,7 @@ function RegistrationFormBody({
                 type="url"
                 value={githubUrl}
                 onChange={(e) => setGithubUrl(e.target.value)}
+                error={fieldErrors.githubUrl}
                 placeholder="https://github.com/…"
               />
             </div>
@@ -1162,6 +1340,7 @@ function RegistrationFormBody({
                 label="Emergency contact"
                 value={emergencyContact}
                 onChange={(e) => setEmergencyContact(e.target.value)}
+                maxLength={200}
                 placeholder="Full name"
               />
               <FormInput

@@ -472,6 +472,22 @@ func TestWithdrawIsANoOpTheSecondTime(t *testing.T) {
 	}
 }
 
+func TestWithdrawLeavesARejectionStanding(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	r.users(t, "lead", "m")
+	r.leader(t, "lead")
+	id := r.initiative(t, "lead", "open", 3)
+	r.apply(t, id, "m", "rejected")
+	res, err := r.as("m").Withdraw(t.Context(), connect.NewRequest(&queryv1.InitiativeServiceWithdrawRequest{InitiativeId: id}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := r.status(t, id, "m"); res.Msg.Withdrawn || got != "rejected" {
+		t.Errorf("withdrawn = %v, status = %q", res.Msg.Withdrawn, got)
+	}
+}
+
 func TestProposing(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
