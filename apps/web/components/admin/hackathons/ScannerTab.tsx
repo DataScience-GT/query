@@ -10,6 +10,7 @@ import { ScanButton } from "@/components/checkin-desk/ScanButton";
 import { QRScannerModal } from "@/components/portal/QRScannerModal";
 import { ScanResultModal } from "@/components/portal/ScanResultModal";
 import { errorText } from "@/lib/rpc/errors";
+import { Code } from "@connectrpc/connect";
 import { toDate } from "@/lib/rpc/time";
 import {
   READ_ONLY_TITLE,
@@ -135,7 +136,12 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
   const roster = useQuery(
     HackathonCheckInService.method.getEventAttendees,
     { hackathonId, eventId: selectedEventId },
-    { enabled: !!selectedEventId, refetchInterval: 10_000 },
+    {
+      enabled: !!selectedEventId,
+      // A refusal does not change on the next poll; other failures can.
+      refetchInterval: (query) =>
+        query.state.error?.code === Code.PermissionDenied ? false : 10_000,
+    },
   );
 
   const removeAttendance = useMutation(
@@ -443,18 +449,21 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
         <section className={`mt-10 ${sectionRule}`}>
           <div className="mb-2 flex items-baseline justify-between">
             <h3 className={itemTitle}>Checked in</h3>
-            <span className={`tabular-nums ${meta}`}>
-              {(roster.data?.attendees.length ?? 0) <
-              (roster.data?.matching ?? 0)
-                ? `Latest ${roster.data?.attendees.length} of ${roster.data?.matching}`
-                : `${roster.data?.matching ?? 0} total`}
-            </span>
+            {roster.data && (
+              <span className={`tabular-nums ${meta}`}>
+                {roster.data.attendees.length < roster.data.matching
+                  ? `Latest ${roster.data.attendees.length} of ${roster.data.matching}`
+                  : `${roster.data.matching} total`}
+              </span>
+            )}
           </div>
 
           {undoError && <Alert className="mb-2">{undoError}</Alert>}
 
           {roster.isLoading ? (
             <Skeleton className="h-20" />
+          ) : roster.error && !roster.data ? (
+            <Alert>{errorText(roster.error)}</Alert>
           ) : (roster.data?.attendees.length ?? 0) === 0 ? (
             <EmptyState>Nobody has scanned yet</EmptyState>
           ) : (

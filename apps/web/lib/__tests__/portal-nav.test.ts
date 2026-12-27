@@ -328,6 +328,7 @@ describe("portalNavSections for bug testers", () => {
     // Pages whose queries refuse anyone but full staff.
     expect(hrefs(sections)).not.toContain("/admin/staff");
     expect(hrefs(sections)).not.toContain("/lead");
+    expect(hrefs(sections)).not.toContain("/admin/resumes");
     expect(names(sections, "admin")).toEqual(["Semester", "Docs"]);
   });
 });

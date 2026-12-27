@@ -199,7 +199,11 @@ export function AttendeesTab({
     id: hackathonId,
   });
   const announced = (hackathon?.status ?? status) === "announced";
-  const { data: interestRows, isLoading: interestLoading } = useQuery(
+  const {
+    data: interestRows,
+    error: interestError,
+    isLoading: interestLoading,
+  } = useQuery(
     HackathonService.method.listInterest,
     { hackathonId },
     { enabled: announced },
@@ -1315,6 +1319,8 @@ export function AttendeesTab({
             </p>
             {interestLoading ? (
               <Skeleton className="h-24" />
+            ) : interestError && !interestRows ? (
+              <Alert>{errorText(interestError)}</Alert>
             ) : (interestRows?.items.length ?? 0) === 0 ? (
               <EmptyState>Nobody has joined yet</EmptyState>
             ) : (

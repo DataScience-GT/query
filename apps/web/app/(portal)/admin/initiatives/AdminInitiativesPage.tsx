@@ -78,8 +78,12 @@ function ProposalRow({
         <div className="min-w-0 flex-1">
           <h3 className={itemTitle}>{proposal.title}</h3>
           <p className={`${meta} mt-0.5 break-all`}>
-            {proposal.proposerName ?? proposal.proposerEmail} ·{" "}
-            {proposal.proposerEmail}
+            {[
+              proposal.proposerName ?? proposal.proposerEmail,
+              proposal.proposerEmail,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
           {proposal.summary && (
             <p className="mt-3 text-[15px] text-[var(--text-secondary)]">
@@ -202,15 +206,6 @@ export default function AdminInitiativesPage() {
     return <PageLoading variant="admin" />;
   }
 
-  if (leaders.error) {
-    return (
-      <main className={adminPage}>
-        <PageHeader title="Club projects" />
-        <Alert className="mt-3">{errorText(leaders.error)}</Alert>
-      </main>
-    );
-  }
-
   const rows = leaders.data?.items ?? [];
   const queued = proposals.data?.items ?? [];
   const activeLeaders = new Set(
@@ -309,7 +304,11 @@ export default function AdminInitiativesPage() {
           </Alert>
         )}
 
-        {rows.length > 0 ? (
+        {leaders.error ? (
+          <Alert size={13} className="mt-6">
+            {errorText(leaders.error)}
+          </Alert>
+        ) : rows.length > 0 ? (
           <div className={`${tableWrap} mt-8`}>
             <table className={table}>
               <caption className="sr-only">Project leaders</caption>
