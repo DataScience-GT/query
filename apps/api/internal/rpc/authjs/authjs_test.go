@@ -476,8 +476,7 @@ func TestARefusedNewAddressSpendsNothingFromEitherBudget(t *testing.T) {
 	}
 }
 
-// One network's requests for an address leave the owner's own network its codes,
-// and an address with no account answers the same way.
+// Each network has its own cap for an address.
 func TestAnAddressIsCappedPerNetworkAndOverall(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
@@ -499,6 +498,16 @@ func TestAnAddressIsCappedPerNetworkAndOverall(t *testing.T) {
 		}
 		if ask(9) {
 			t.Errorf("%s: a 21st in the hour was sent", email)
+		}
+		// The day's caps, after the hour's have started over.
+		r.exec(t, `UPDATE auth_code_throttle SET issue_window_start = now() - interval '2 hours' WHERE identifier NOT LIKE 'day%'`)
+		r.exec(t, `UPDATE auth_code_throttle SET codes_issued = 15 WHERE identifier = $1`, fmt.Sprintf("day-from:100.%d.0.0/24 %s", 80+i, email))
+		if ask(0) {
+			t.Errorf("%s: a 16th of the day from one network was sent", email)
+		}
+		r.exec(t, `UPDATE auth_code_throttle SET codes_issued = 60 WHERE identifier = $1`, "day:"+email)
+		if ask(9) {
+			t.Errorf("%s: a 61st of the day was sent", email)
 		}
 	}
 }

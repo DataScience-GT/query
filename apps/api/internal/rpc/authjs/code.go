@@ -87,8 +87,7 @@ func (s *Service) IssueCode(ctx context.Context, req *connect.Request[queryv1.Au
 			return n > 0, err
 		}
 		caps := requesterCodeCaps(identifier, clientIP, existing)
-		// The address's own caps are the same with or without an account, so
-		// they say nothing about whether there is one.
+		// The address's own caps are the same for every address.
 		caps = append(caps,
 			slot{"from:" + networkOf(clientIP) + " " + identifier, codesPerIdentifierPerHour},
 			slot{identifier, codesPerIdentifierAllNetworksPerHour})
@@ -98,6 +97,17 @@ func (s *Service) IssueCode(ctx context.Context, req *connect.Request[queryv1.Au
 		caps = append(caps, slot{globalKey, globalCodesPerHour})
 		for _, c := range caps {
 			if ok, err := take(c.key, c.max, false); err != nil {
+				return err
+			} else if !ok {
+				return errBusy
+			}
+		}
+		// The address's day, from this network and from all of them.
+		for _, c := range []slot{
+			{"day-from:" + networkOf(clientIP) + " " + identifier, codesPerIdentifierPerDay},
+			{"day:" + identifier, codesPerIdentifierAllNetworksPerDay},
+		} {
+			if ok, err := take(c.key, c.max, true); err != nil {
 				return err
 			} else if !ok {
 				return errBusy
