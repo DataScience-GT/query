@@ -136,8 +136,11 @@ export default async function EventsPage() {
     loadBootcampSessions(),
   ]);
   const { upcoming } = events;
+  // A kickoff is listed while it is coming up, not once it is over.
   const { past } = splitByDay(
-    [...events.past, ...PAST_EVENTS],
+    [...events.past, ...PAST_EVENTS].filter(
+      ({ title }) => !/kickoff/i.test(title),
+    ),
     startOfToday(),
   );
   const bootcamp = splitByDay(sessions, startOfToday());
