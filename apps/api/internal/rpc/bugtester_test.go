@@ -12,8 +12,10 @@ import (
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/gen/query/v1/queryv1connect"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/clubevent"
+	"github.com/DataScience-GT/query/apps/api/internal/rpc/hackathon"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/hackathonadmin"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/hackathoncheckin"
+	"github.com/DataScience-GT/query/apps/api/internal/rpc/initiative"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/points"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/resume"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/rpctest"
@@ -46,6 +48,12 @@ func TestBugTestersAreRefusedListsOfPeople(t *testing.T) {
 		func(o ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewPointsServiceHandler(points.New(pool, desk, rec), o...)
 		},
+		func(o ...connect.HandlerOption) (string, http.Handler) {
+			return queryv1connect.NewHackathonServiceHandler(hackathon.New(pool, nil, nil, func(string) string { return "" }), o...)
+		},
+		func(o ...connect.HandlerOption) (string, http.Handler) {
+			return queryv1connect.NewInitiativeServiceHandler(initiative.New(pool, nil), o...)
+		},
 	)
 	rpctest.User(t, pool, "tester")
 	rpctest.Admin(t, pool, "tester", "bug_tester")
@@ -57,6 +65,8 @@ func TestBugTestersAreRefusedListsOfPeople(t *testing.T) {
 	events := queryv1connect.NewClubEventServiceClient(http.DefaultClient, srv.URL, as)
 	checkIns := queryv1connect.NewHackathonCheckInServiceClient(http.DefaultClient, srv.URL, as)
 	store := queryv1connect.NewPointsServiceClient(http.DefaultClient, srv.URL, as)
+	editions := queryv1connect.NewHackathonServiceClient(http.DefaultClient, srv.URL, as)
+	initiatives := queryv1connect.NewInitiativeServiceClient(http.DefaultClient, srv.URL, as)
 
 	const id = "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b"
 	const staffOnly, deskOnly = "Admin access required", "Event staff access required"
@@ -90,6 +100,14 @@ func TestBugTestersAreRefusedListsOfPeople(t *testing.T) {
 		}},
 		{"store lookup", deskOnly, func(ctx context.Context) error {
 			_, err := store.StoreLookupParticipant(ctx, connect.NewRequest(&queryv1.PointsServiceStoreLookupParticipantRequest{HackathonId: id, ParticipantId: id}))
+			return err
+		}},
+		{"interest list", staffOnly, func(ctx context.Context) error {
+			_, err := editions.ListInterest(ctx, connect.NewRequest(&queryv1.HackathonServiceListInterestRequest{HackathonId: id}))
+			return err
+		}},
+		{"project leaders", staffOnly, func(ctx context.Context) error {
+			_, err := initiatives.ListLeaders(ctx, connect.NewRequest(&queryv1.InitiativeServiceListLeadersRequest{}))
 			return err
 		}},
 	} {

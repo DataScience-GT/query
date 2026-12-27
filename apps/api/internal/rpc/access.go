@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -223,6 +224,15 @@ func RefuseBugTester(ctx context.Context) error {
 func IsBugTester(ctx context.Context) bool {
 	c := CallerFrom(ctx)
 	return c != nil && c.Admin != nil && auth.IsBugTester(c.Admin.Role)
+}
+
+// HideAddress is name, or "" when it is an email address: a stored name can be
+// one where the person had no other.
+func HideAddress(name string) string {
+	if strings.Contains(name, "@") {
+		return ""
+	}
+	return name
 }
 
 // RequireNotBanned refuses a caller whose email is banned from hackathons. A

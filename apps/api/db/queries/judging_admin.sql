@@ -52,7 +52,7 @@ SELECT id FROM judging_entry WHERE hackathon_id = $1 AND deleted_at IS NULL;
 
 -- name: JudgingAdminEntriesCount :one
 -- The projects a list filter keeps. source is all, devpost or portal, status is live,
--- removed or all. A null only_ids, challenge_id or pattern is no filter; an empty
+-- removed or all. With hide_email the pattern does not match members' addresses. A null only_ids, challenge_id or pattern is no filter; an empty
 -- only_ids keeps nothing.
 SELECT count(*)::int
 FROM judging_entry e
@@ -64,7 +64,8 @@ WHERE e.hackathon_id = sqlc.arg(hackathon_id)
     SELECT 1 FROM judging_entry_challenge ec WHERE ec.entry_id = e.id AND ec.challenge_id = sqlc.narg(challenge_id)::uuid))
   AND (sqlc.narg(pattern)::text IS NULL OR e.title ILIKE sqlc.narg(pattern)::text OR EXISTS (
     SELECT 1 FROM judging_entry_member m
-    WHERE m.entry_id = e.id AND (m.name ILIKE sqlc.narg(pattern)::text OR m.email ILIKE sqlc.narg(pattern)::text)));
+    WHERE m.entry_id = e.id AND (m.name ILIKE sqlc.narg(pattern)::text
+      OR (NOT sqlc.arg(hide_email)::bool AND m.email ILIKE sqlc.narg(pattern)::text))));
 
 -- name: JudgingAdminEntriesPage :many
 -- One page of the projects JudgingAdminEntriesCount counts, by title.
@@ -80,7 +81,8 @@ WHERE e.hackathon_id = sqlc.arg(hackathon_id)
     SELECT 1 FROM judging_entry_challenge ec WHERE ec.entry_id = e.id AND ec.challenge_id = sqlc.narg(challenge_id)::uuid))
   AND (sqlc.narg(pattern)::text IS NULL OR e.title ILIKE sqlc.narg(pattern)::text OR EXISTS (
     SELECT 1 FROM judging_entry_member m
-    WHERE m.entry_id = e.id AND (m.name ILIKE sqlc.narg(pattern)::text OR m.email ILIKE sqlc.narg(pattern)::text)))
+    WHERE m.entry_id = e.id AND (m.name ILIKE sqlc.narg(pattern)::text
+      OR (NOT sqlc.arg(hide_email)::bool AND m.email ILIKE sqlc.narg(pattern)::text))))
 ORDER BY e.title, e.id
 LIMIT sqlc.arg(page_size) OFFSET sqlc.arg(skip);
 

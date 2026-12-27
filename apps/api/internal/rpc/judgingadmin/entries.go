@@ -35,6 +35,9 @@ func (s *Service) ListEntries(ctx context.Context, req *connect.Request[queryv1.
 	filter := dbq.JudgingAdminEntriesCountParams{
 		HackathonID: m.HackathonId, Source: cmp.Or(m.GetSource(), "all"), Status: cmp.Or(m.GetStatus(), "live"), ChallengeID: m.ChallengeId,
 	}
+	// A bug tester gets no addresses, and cannot search by one.
+	blind := rpc.IsBugTester(ctx)
+	filter.HideEmail = blind
 	if search != nil && *search != "" {
 		filter.Pattern = new("%" + likeEscape.Replace(*search) + "%")
 	}
@@ -64,6 +67,7 @@ func (s *Service) ListEntries(ctx context.Context, req *connect.Request[queryv1.
 	}
 	rows, err := q.JudgingAdminEntriesPage(ctx, dbq.JudgingAdminEntriesPageParams{
 		HackathonID: filter.HackathonID, Source: filter.Source, Status: filter.Status, OnlyIds: filter.OnlyIds,
+		HideEmail:   filter.HideEmail,
 		ChallengeID: filter.ChallengeID, Pattern: filter.Pattern, Skip: (page - 1) * pageSize, PageSize: pageSize,
 	})
 	if err != nil {
@@ -83,6 +87,14 @@ func (s *Service) ListEntries(ctx context.Context, req *connect.Request[queryv1.
 		return nil, err
 	}
 
+	if blind {
+		for _, team := range members {
+			for _, member := range team {
+				member.Email, member.Name = "", rpc.HideAddress(member.Name)
+			}
+		}
+	}
+
 	for _, r := range rows {
 		entry := &queryv1.JudgingAdminServiceEntry{
 			Id: r.ID, Source: r.Source, SourceProjectId: r.SourceProjectID, Title: r.Title, SubmissionUrl: r.SubmissionUrl,
@@ -93,8 +105,12 @@ func (s *Service) ListEntries(ctx context.Context, req *connect.Request[queryv1.
 			Members: members[r.ID], Challenges: memberships[r.ID], CheckInFlags: []*queryv1.JudgingAdminServiceCheckInFlag{},
 		}
 		for _, f := range flags[r.ID] {
+			name := f.ParticipantName
+			if blind {
+				name = rpc.HideAddress(name)
+			}
 			entry.CheckInFlags = append(entry.CheckInFlags, &queryv1.JudgingAdminServiceCheckInFlag{
-				Id: f.ID, ParticipantName: f.ParticipantName, Rule: f.Rule, EventName: f.EventName,
+				Id: f.ID, ParticipantName: name, Rule: f.Rule, EventName: f.EventName,
 				ConflictEventName: f.ConflictEventName, Method: f.Method, Attempts: f.Attempts,
 				CreatedAt: rpc.TS(f.CreatedAt), LastAttemptAt: rpc.TS(f.LastAttemptAt), Dismissed: f.Dismissed,
 			})

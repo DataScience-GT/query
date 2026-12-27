@@ -659,7 +659,8 @@ WHERE e.hackathon_id = $1
     SELECT 1 FROM judging_entry_challenge ec WHERE ec.entry_id = e.id AND ec.challenge_id = $5::uuid))
   AND ($6::text IS NULL OR e.title ILIKE $6::text OR EXISTS (
     SELECT 1 FROM judging_entry_member m
-    WHERE m.entry_id = e.id AND (m.name ILIKE $6::text OR m.email ILIKE $6::text)))
+    WHERE m.entry_id = e.id AND (m.name ILIKE $6::text
+      OR (NOT $7::bool AND m.email ILIKE $6::text))))
 `
 
 type JudgingAdminEntriesCountParams struct {
@@ -669,10 +670,11 @@ type JudgingAdminEntriesCountParams struct {
 	OnlyIds     []string
 	ChallengeID *string
 	Pattern     *string
+	HideEmail   bool
 }
 
 // The projects a list filter keeps. source is all, devpost or portal, status is live,
-// removed or all. A null only_ids, challenge_id or pattern is no filter; an empty
+// removed or all. With hide_email the pattern does not match members' addresses. A null only_ids, challenge_id or pattern is no filter; an empty
 // only_ids keeps nothing.
 func (q *Queries) JudgingAdminEntriesCount(ctx context.Context, arg JudgingAdminEntriesCountParams) (int32, error) {
 	row := q.db.QueryRow(ctx, judgingAdminEntriesCount,
@@ -682,6 +684,7 @@ func (q *Queries) JudgingAdminEntriesCount(ctx context.Context, arg JudgingAdmin
 		arg.OnlyIds,
 		arg.ChallengeID,
 		arg.Pattern,
+		arg.HideEmail,
 	)
 	var column_1 int32
 	err := row.Scan(&column_1)
@@ -701,9 +704,10 @@ WHERE e.hackathon_id = $1
     SELECT 1 FROM judging_entry_challenge ec WHERE ec.entry_id = e.id AND ec.challenge_id = $5::uuid))
   AND ($6::text IS NULL OR e.title ILIKE $6::text OR EXISTS (
     SELECT 1 FROM judging_entry_member m
-    WHERE m.entry_id = e.id AND (m.name ILIKE $6::text OR m.email ILIKE $6::text)))
+    WHERE m.entry_id = e.id AND (m.name ILIKE $6::text
+      OR (NOT $7::bool AND m.email ILIKE $6::text))))
 ORDER BY e.title, e.id
-LIMIT $8 OFFSET $7
+LIMIT $9 OFFSET $8
 `
 
 type JudgingAdminEntriesPageParams struct {
@@ -713,6 +717,7 @@ type JudgingAdminEntriesPageParams struct {
 	OnlyIds     []string
 	ChallengeID *string
 	Pattern     *string
+	HideEmail   bool
 	Skip        int32
 	PageSize    int32
 }
@@ -745,6 +750,7 @@ func (q *Queries) JudgingAdminEntriesPage(ctx context.Context, arg JudgingAdminE
 		arg.OnlyIds,
 		arg.ChallengeID,
 		arg.Pattern,
+		arg.HideEmail,
 		arg.Skip,
 		arg.PageSize,
 	)
