@@ -353,6 +353,18 @@ describe("Discord sign-in", () => {
     await expect(signInCallback(google, undefined)).resolves.toBe(false);
   });
 
+  // Nothing calls Google after sign-in, so a long-lived token would only be stored.
+  it("asks Google for no offline access and keeps the CSRF checks", () => {
+    const google = (authConfig.providers as { id?: string; options?: { checks?: string[]; authorization?: { params?: object } } }[]).find(
+      ({ id }) => id === "google",
+    );
+    expect(google?.options?.authorization?.params).toEqual({
+      prompt: "select_account",
+      response_type: "code",
+    });
+    expect(google?.options?.checks).toEqual(["pkce", "state"]);
+  });
+
   it("leaves other providers alone", async () => {
     await expect(
       signInCallback({ provider: "google" }, { email_verified: true }),
