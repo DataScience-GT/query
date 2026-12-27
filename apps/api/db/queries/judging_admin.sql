@@ -64,7 +64,7 @@ WHERE e.hackathon_id = sqlc.arg(hackathon_id)
     SELECT 1 FROM judging_entry_challenge ec WHERE ec.entry_id = e.id AND ec.challenge_id = sqlc.narg(challenge_id)::uuid))
   AND (sqlc.narg(pattern)::text IS NULL OR e.title ILIKE sqlc.narg(pattern)::text OR EXISTS (
     SELECT 1 FROM judging_entry_member m
-    WHERE m.entry_id = e.id AND (m.name ILIKE sqlc.narg(pattern)::text
+    WHERE m.entry_id = e.id AND ((m.name ILIKE sqlc.narg(pattern)::text AND (NOT sqlc.arg(hide_email)::bool OR m.name NOT LIKE '%@%'))
       OR (NOT sqlc.arg(hide_email)::bool AND m.email ILIKE sqlc.narg(pattern)::text))));
 
 -- name: JudgingAdminEntriesPage :many
@@ -81,7 +81,7 @@ WHERE e.hackathon_id = sqlc.arg(hackathon_id)
     SELECT 1 FROM judging_entry_challenge ec WHERE ec.entry_id = e.id AND ec.challenge_id = sqlc.narg(challenge_id)::uuid))
   AND (sqlc.narg(pattern)::text IS NULL OR e.title ILIKE sqlc.narg(pattern)::text OR EXISTS (
     SELECT 1 FROM judging_entry_member m
-    WHERE m.entry_id = e.id AND (m.name ILIKE sqlc.narg(pattern)::text
+    WHERE m.entry_id = e.id AND ((m.name ILIKE sqlc.narg(pattern)::text AND (NOT sqlc.arg(hide_email)::bool OR m.name NOT LIKE '%@%'))
       OR (NOT sqlc.arg(hide_email)::bool AND m.email ILIKE sqlc.narg(pattern)::text))))
 ORDER BY e.title, e.id
 LIMIT sqlc.arg(page_size) OFFSET sqlc.arg(skip);

@@ -28,7 +28,7 @@ func (s *Service) ListProposals(ctx context.Context, _ *connect.Request[queryv1.
 			ProposerId: r.ProposerID, ProposerName: r.ProposerName, ProposerEmail: r.ProposerEmail,
 		}
 		if rpc.IsBugTester(ctx) {
-			items[i].ProposerEmail = ""
+			items[i].ProposerEmail, items[i].ProposerName = "", rpc.HideAddressPtr(items[i].ProposerName)
 		}
 	}
 	return connect.NewResponse(&queryv1.InitiativeServiceListProposalsResponse{Items: items}), nil

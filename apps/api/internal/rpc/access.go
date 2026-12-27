@@ -235,6 +235,14 @@ func HideAddress(name string) string {
 	return name
 }
 
+// HideAddressPtr is HideAddress for a name that may be missing.
+func HideAddressPtr(name *string) *string {
+	if name == nil || HideAddress(*name) == "" {
+		return nil
+	}
+	return name
+}
+
 // RequireNotBanned refuses a caller whose email is banned from hackathons. A
 // handler calls it first, on the methods where someone takes part: registering,
 // the interest list, teams, submitting, applying to judge and event-code

@@ -117,7 +117,7 @@ func (s *Service) GetById(ctx context.Context, req *connect.Request[queryv1.Club
 	if noQR(rpc.CallerFrom(ctx)) {
 		out.QrCode = ""
 		for _, checkIn := range checkIns {
-			checkIn.User.Email = ""
+			checkIn.User.Email, checkIn.User.Name = "", rpc.HideAddressPtr(checkIn.User.Name)
 		}
 	}
 	// Every check-in row is loaded above, so that is the count.

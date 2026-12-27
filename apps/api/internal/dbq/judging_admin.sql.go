@@ -659,7 +659,7 @@ WHERE e.hackathon_id = $1
     SELECT 1 FROM judging_entry_challenge ec WHERE ec.entry_id = e.id AND ec.challenge_id = $5::uuid))
   AND ($6::text IS NULL OR e.title ILIKE $6::text OR EXISTS (
     SELECT 1 FROM judging_entry_member m
-    WHERE m.entry_id = e.id AND (m.name ILIKE $6::text
+    WHERE m.entry_id = e.id AND ((m.name ILIKE $6::text AND (NOT $7::bool OR m.name NOT LIKE '%@%'))
       OR (NOT $7::bool AND m.email ILIKE $6::text))))
 `
 
@@ -704,7 +704,7 @@ WHERE e.hackathon_id = $1
     SELECT 1 FROM judging_entry_challenge ec WHERE ec.entry_id = e.id AND ec.challenge_id = $5::uuid))
   AND ($6::text IS NULL OR e.title ILIKE $6::text OR EXISTS (
     SELECT 1 FROM judging_entry_member m
-    WHERE m.entry_id = e.id AND (m.name ILIKE $6::text
+    WHERE m.entry_id = e.id AND ((m.name ILIKE $6::text AND (NOT $7::bool OR m.name NOT LIKE '%@%'))
       OR (NOT $7::bool AND m.email ILIKE $6::text))))
 ORDER BY e.title, e.id
 LIMIT $9 OFFSET $8

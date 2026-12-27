@@ -68,9 +68,9 @@ func (s *Service) ClaimOverview(ctx context.Context, req *connect.Request[queryv
 			member.ClaimedBy = &queryv1.JudgingHackerServiceClaimedBy{Name: r.ClaimedByName, Email: *r.ClaimedByEmail}
 		}
 		if blind {
-			member.Email = ""
+			member.Email, member.Name = "", rpc.HideAddress(member.Name)
 			if member.ClaimedBy != nil {
-				member.ClaimedBy.Email = ""
+				member.ClaimedBy.Email, member.ClaimedBy.Name = "", rpc.HideAddressPtr(member.ClaimedBy.Name)
 			}
 		}
 		p.entry.Members = append(p.entry.Members, member)
