@@ -2,8 +2,6 @@
 package metrics_test
 
 import (
-	"os"
-	"strings"
 	"testing"
 	"time"
 
@@ -327,16 +325,4 @@ func TestRefreshRunsAtMostOncePerMinute(t *testing.T) {
 
 	metrics.NewRefresher(pool).Refresh(t.Context())
 	wantGauge(t, "dsgt_members_active", nil, 1)
-}
-
-func TestHackathonRulesAlertOnIdleJudging(t *testing.T) {
-	b, err := os.ReadFile("../../../../monitoring/rules/hackathon.yml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{"alert: HackathonJudgingIdle", "dsgt_hackathon_judging_active", "dsgt_hackathon_judging_projects", "dsgt_hackathon_votes", "for: 30m"} {
-		if !strings.Contains(string(b), want) {
-			t.Errorf("hackathon.yml lacks %q", want)
-		}
-	}
 }

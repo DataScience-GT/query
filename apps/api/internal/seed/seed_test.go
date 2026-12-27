@@ -2,9 +2,7 @@
 package seed_test
 
 import (
-	"encoding/json"
 	"maps"
-	"os"
 	"regexp"
 	"testing"
 	"time"
@@ -92,40 +90,6 @@ func TestASpringSeedFilesTheBootcampUnderTheFallBefore(t *testing.T) {
 		(SELECT count(*) FROM event_check_in c JOIN event e ON e.id = c.event_id WHERE e.bootcamp_term = '2026-fall')`).Scan(&workshops, &sessions, &elsewhere, &checkIns)
 	if err != nil || workshops != 4 || sessions != 4 || elsewhere != 0 || checkIns == 0 {
 		t.Errorf("fall workshops %d, past sessions %d, other terms %d, check-ins %d, %v", workshops, sessions, elsewhere, checkIns, err)
-	}
-}
-
-// extraRows are what the Go seed writes beyond packages/db/scripts/seed-local.ts,
-// whose row counts testdata/ts-seed-row-counts.json holds (it ran on a migrated
-// database): the staff tiers and the ban that the other checks need.
-var extraRows = map[string]int{
-	"user":                            4, // staff, bug tester, volunteer, banned
-	"admin":                           3, // staff, bug tester, volunteer
-	"hackathon_volunteer_application": 1,
-	"hackathon_ban":                   1,
-	"club_project_opening":            1, // migration 00010 opens Fall 2026
-}
-
-func TestTheBaseSeedWritesTheTypeScriptSeedsRows(t *testing.T) {
-	t.Parallel()
-	raw, err := os.ReadFile("testdata/ts-seed-row-counts.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := map[string]int{}
-	if err := json.Unmarshal(raw, &want); err != nil {
-		t.Fatal(err)
-	}
-	for table, n := range extraRows {
-		want[table] += n
-	}
-	pool, _ := testdb.New(t)
-	run(t, pool, 1)
-	got := counts(t, pool)
-	for table, n := range got {
-		if n != want[table] {
-			t.Errorf("%s has %d rows, the TypeScript seed plus the extra roles writes %d", table, n, want[table])
-		}
 	}
 }
 

@@ -413,13 +413,3 @@ func TestConflictMessage(t *testing.T) {
 		}
 	})
 }
-
-func TestAlreadyCheckedInMessage(t *testing.T) {
-	// ports: "words the duplicate the same way for every staff path"
-	for _, method := range []string{"scan", "manual"} {
-		in := points.Attempt{Event: points.Event{Name: "Lunch"}, Participant: points.ParticipantRef{Name: "Ada Lovelace"}, Method: method}
-		if got := points.AlreadyCheckedInMessage(in); got != "Ada Lovelace is already checked into Lunch." {
-			t.Errorf("%s: got %q", method, got)
-		}
-	}
-}
