@@ -275,22 +275,28 @@ func (s *Service) SetOpen(ctx context.Context, req *connect.Request[queryv1.Team
 	if _, err := s.checkTeamEditWindow(ctx, m.HackathonId); err != nil {
 		return nil, err
 	}
-	team, err := s.q.TeamInHackathon(ctx, dbq.TeamInHackathonParams{ID: m.TeamId, HackathonID: m.HackathonId})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, rpc.NotFound("Team not found.")
-	}
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := dbq.New(tx)
+		// Locked, so a rejection that closes the team cannot land between the check
+		// and the write.
+		team, err := q.TeamLock(ctx, dbq.TeamLockParams{ID: m.TeamId, HackathonID: m.HackathonId})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return rpc.NotFound("Team not found.")
+		}
+		if err != nil {
+			return err
+		}
+		seated, err := holdsSeat(ctx, q, m.HackathonId, team.ID)
+		if err != nil {
+			return err
+		}
+		if !seated || team.CaptainID != rpc.CallerFrom(ctx).ID {
+			return rpc.Forbidden("Only the captain can open or close the team.")
+		}
+		return q.TeamSetOpen(ctx, dbq.TeamSetOpenParams{ID: team.ID, IsOpen: m.IsOpen, Now: jstime.Millis(s.now())})
+	})
 	if err != nil {
-		return nil, err
-	}
-	seated, err := holdsSeat(ctx, s.q, m.HackathonId, team.ID)
-	if err != nil {
-		return nil, err
-	}
-	if !seated || team.CaptainID != rpc.CallerFrom(ctx).ID {
-		return nil, rpc.Forbidden("Only the captain can open or close the team.")
-	}
-	if err := s.q.TeamSetOpen(ctx, dbq.TeamSetOpenParams{ID: team.ID, IsOpen: m.IsOpen, Now: jstime.Millis(s.now())}); err != nil {
-		return nil, err
+		return nil, failed("update team", err)
 	}
 	// Not under the evicts the other writes declare: the namespace pattern would
 	// sweep team:* and leave the cached roster list showing the old flag.
