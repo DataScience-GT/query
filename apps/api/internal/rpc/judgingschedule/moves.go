@@ -223,30 +223,6 @@ func clearsJudge(j *judgingState, a *appointment, to choice) bool {
 	})
 }
 
-// Stranded says the project's presentation for the challenge is past its deadline
-// and no free slot is left to move it to, so no judge could grade it again. A room
-// nobody sits in now counts: a judge can still walk to it.
-func Stranded(ctx context.Context, db dbq.DBTX, hackathonID, entryID, challengeID string, now time.Time) (bool, error) {
-	b, err := loadBoard(ctx, db, hackathonID, now, false)
-	if err != nil {
-		return false, err
-	}
-	for _, a := range b.appointments {
-		if a.EntryID != entryID || a.ChallengeID != challengeID {
-			continue
-		}
-		if now.Before(a.DeadlineAt) {
-			return false, nil
-		}
-		b.staffed = map[string]bool{}
-		for _, r := range b.inv.plan.Rooms {
-			b.staffed[r.ID] = true
-		}
-		return len(b.rankChoices(schedule.TaskRef{EntryID: entryID, ChallengeID: challengeID}, &a, now)) == 0, nil
-	}
-	return false, nil
-}
-
 // assertAssignable is the saved schedule, once task is known to need an appointment
 // in it.
 func (b *board) assertAssignable(task schedule.TaskRef) error {

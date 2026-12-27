@@ -14,7 +14,6 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/judging/intake"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/initiative"
-	"github.com/DataScience-GT/query/apps/api/internal/rpc/judgingschedule"
 )
 
 // unshowable is what an announcement may not hold. Line breaks are allowed; other
@@ -114,9 +113,7 @@ func (s *Service) ClearAnnouncement(ctx context.Context, req *connect.Request[qu
 // same transaction. Publishing needs a compute after the project is graded again; until
 // then there is nothing to publish.
 //
-// Refused while results are published: the public list was ranked on it. Also refused
-// when the presentation is over and there is no slot left to move it to, since nobody
-// could grade the project again.
+// Refused while results are published: the public list was ranked on it.
 func (s *Service) ReopenGrade(ctx context.Context, req *connect.Request[queryv1.JudgingAdminServiceReopenGradeRequest]) (*connect.Response[queryv1.JudgingAdminServiceReopenGradeResponse], error) {
 	m := req.Msg
 	var evaluation dbq.JudgingAdminEvaluationToReopenRow
@@ -141,14 +138,6 @@ func (s *Service) ReopenGrade(ctx context.Context, req *connect.Request[queryv1.
 		}
 		if err != nil {
 			return err
-		}
-
-		stranded, err := judgingschedule.Stranded(ctx, tx, m.HackathonId, evaluation.EntryID, evaluation.ChallengeID, s.clock())
-		if err != nil {
-			return err
-		}
-		if stranded {
-			return rpc.PreconditionFailed("Its presentation is over and no free slot is left to move it to, so nobody could grade it again. The grade stays.")
 		}
 
 		// The drafts first, then the project's grading lock: the order the deadline
