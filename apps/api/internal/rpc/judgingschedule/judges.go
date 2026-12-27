@@ -352,7 +352,10 @@ func (s *Service) SetAssignedJudge(ctx context.Context, req *connect.Request[que
 			if !ok {
 				name = "That judge"
 			}
-			if !judge.MayGrade(saved.ChallengeID, saved.RoomID) {
+			if slices.Contains(judge.TeamEntryIDs, saved.EntryID) {
+				return rpc.BadRequest(name + " is on this project's team, so they can't grade it.")
+			}
+			if !judge.MayGrade(saved.EntryID, saved.ChallengeID, saved.RoomID) {
 				room, _ := b.inv.names.room(saved.RoomID)
 				return rpc.BadRequest(name + " cannot grade " + b.inv.names.label(saved.ChallengeID) + " at " + room + ".")
 			}

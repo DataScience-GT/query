@@ -50,6 +50,9 @@ type JudgeInput struct {
 	RoomID *string
 	// MaxConsecutive is the most slots in a row; 0 means MaxConsecutive.
 	MaxConsecutive int
+	// TeamEntryIDs are the projects this judge is on the team of, which the judge
+	// desk refuses to let them grade (grade.LoadEntryInChallenge).
+	TeamEntryIDs []string
 }
 
 // JudgeAssignment is the judge of one presentation.
@@ -96,10 +99,10 @@ func (j JudgeInput) poolKey() string {
 	return strings.Join(slices.Sorted(slices.Values(j.ChallengeIDs)), ",") + "|" + room
 }
 
-// MayGrade says whether the judge may grade a presentation of challengeID held in
-// roomID.
-func (j JudgeInput) MayGrade(challengeID, roomID string) bool {
-	if !slices.Contains(j.ChallengeIDs, challengeID) {
+// MayGrade says whether the judge may grade a presentation of entryID for
+// challengeID held in roomID.
+func (j JudgeInput) MayGrade(entryID, challengeID, roomID string) bool {
+	if !slices.Contains(j.ChallengeIDs, challengeID) || slices.Contains(j.TeamEntryIDs, entryID) {
 		return false
 	}
 	// A guest grades only in their own room, and with no room grades nowhere.
@@ -206,7 +209,7 @@ func contextOf(in PlanInputs, placements []Placement, judges []JudgeInput) *judg
 	eligible := make([][]int, len(items))
 	for i, it := range items {
 		for j, judge := range prepared {
-			if judge.input.MayGrade(it.challengeID, it.roomID) {
+			if judge.input.MayGrade(it.entryID, it.challengeID, it.roomID) {
 				eligible[i] = append(eligible[i], j)
 			}
 		}
@@ -493,7 +496,9 @@ func ValidateJudgeAssignment(in PlanInputs, placements []Placement, judges []Jud
 		it := &ctx.items[i]
 		if !slices.Contains(judge.ChallengeIDs, it.challengeID) {
 			problem("Judge %s may not grade %s: wrong challenge.", judge.ID, key)
-		} else if !judge.MayGrade(it.challengeID, it.roomID) {
+		} else if slices.Contains(judge.TeamEntryIDs, it.entryID) {
+			problem("Judge %s may not grade %s: they are on the team.", judge.ID, key)
+		} else if !judge.MayGrade(it.entryID, it.challengeID, it.roomID) {
 			problem("Judge %s may not grade %s: wrong room.", judge.ID, key)
 		}
 		mine[j] = append(mine[j], i)

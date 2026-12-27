@@ -28,6 +28,9 @@ type GuestSeat struct {
 	CreatedAt       time.Time
 }
 
+// TeamMember says a judge is on the team behind a project.
+type TeamMember struct{ JudgeID, EntryID string }
+
 type Roster struct {
 	// Judges can be given presentations: members, and guests with a room. They are in
 	// id order.
@@ -39,7 +42,9 @@ type Roster struct {
 type RosterSource struct {
 	Judges []JudgeRow
 	// Seats are the sessions that have not been revoked.
-	Seats      []GuestSeat
+	Seats []GuestSeat
+	// Teams are the judges who are on a project's team.
+	Teams      []TeamMember
 	Challenges []dbq.JudgingChallenge
 	// Rooms are the rooms that take appointments.
 	Rooms []PlanRoom
@@ -62,6 +67,11 @@ func RosterOf(source RosterSource) Roster {
 		}
 	}
 
+	teamsOf := map[string][]string{}
+	for _, t := range source.Teams {
+		teamsOf[t.JudgeID] = append(teamsOf[t.JudgeID], t.EntryID)
+	}
+
 	// Only the scope is read from these principals.
 	inScope := func(principal *judging.Principal) []string {
 		var ids []string
@@ -77,7 +87,7 @@ func RosterOf(source RosterSource) Roster {
 	for _, row := range source.Judges {
 		names[row.ID] = row.DisplayName
 		if row.Kind == judging.KindMember {
-			judges = append(judges, JudgeInput{ID: row.ID, Kind: judging.KindMember, ChallengeIDs: inScope(&judging.Principal{Kind: judging.KindMember})})
+			judges = append(judges, JudgeInput{ID: row.ID, Kind: judging.KindMember, ChallengeIDs: inScope(&judging.Principal{Kind: judging.KindMember}), TeamEntryIDs: teamsOf[row.ID]})
 			continue
 		}
 		room, ok := rooms[seatOf[row.ID].RoomID]
@@ -85,7 +95,7 @@ func RosterOf(source RosterSource) Roster {
 			continue
 		}
 		judges = append(judges, JudgeInput{
-			ID: row.ID, Kind: judging.KindGuest, RoomID: &room.ID,
+			ID: row.ID, Kind: judging.KindGuest, RoomID: &room.ID, TeamEntryIDs: teamsOf[row.ID],
 			ChallengeIDs: inScope(&judging.Principal{Kind: judging.KindGuest, RoomID: room.ID, RoomChallengeID: room.ChallengeID}),
 		})
 	}
@@ -199,7 +209,7 @@ type JudgeChoice struct {
 func JudgeChoices(roster Roster, appointment SavedAppointment, all []SavedAppointment) []JudgeChoice {
 	var choices []JudgeChoice
 	for _, judge := range roster.Judges {
-		if !judge.MayGrade(appointment.ChallengeID, appointment.RoomID) {
+		if !judge.MayGrade(appointment.EntryID, appointment.ChallengeID, appointment.RoomID) {
 			continue
 		}
 		choice := JudgeChoice{JudgeID: judge.ID}
