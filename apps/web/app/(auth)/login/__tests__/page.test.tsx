@@ -7,12 +7,16 @@ import { describe, expect, it, vi } from "vitest";
 
 Object.assign(globalThis, { React });
 
-const mocks = vi.hoisted(() => ({ discord: true, limited: false }));
+const mocks = vi.hoisted(() => ({
+  discord: true,
+  limited: Promise.resolve(false),
+  passed: undefined as Promise<boolean> | undefined,
+}));
 
 vi.mock("@query/auth", () => ({
   auth: async () => null,
   discordLoginEnabled: () => mocks.discord,
-  emailSignInLimited: async () => mocks.limited,
+  emailSignInLimited: () => mocks.limited,
 }));
 vi.mock("@/lib/rpc/server", () => ({ load: async () => ({}) }));
 vi.mock("next/headers", () => ({
@@ -24,15 +28,17 @@ vi.mock("../LoginActions", () => ({
     callbackUrl: string | null;
     discord: boolean;
     inAppBrowser: boolean;
-    emailLimited: boolean;
-  }) => (
-    <div
-      data-callback={props.callbackUrl ?? ""}
-      data-discord={String(props.discord)}
-      data-in-app={String(props.inAppBrowser)}
-      data-limited={String(props.emailLimited)}
-    />
-  ),
+    emailLimited: Promise<boolean>;
+  }) => {
+    mocks.passed = props.emailLimited;
+    return (
+      <div
+        data-callback={props.callbackUrl ?? ""}
+        data-discord={String(props.discord)}
+        data-in-app={String(props.inAppBrowser)}
+      />
+    );
+  },
 }));
 
 import LoginPage from "../page";
@@ -88,13 +94,13 @@ describe("login page", () => {
     }
   });
 
-  it("tells the buttons when email codes are paused", async () => {
-    expect(await render()).toContain('data-limited="false"');
-    mocks.limited = true;
+  it("does not wait to hear whether email codes are paused", async () => {
+    mocks.limited = new Promise(() => undefined);
     try {
-      expect(await render()).toContain('data-limited="true"');
+      expect(await render()).toContain("data-discord");
+      expect(mocks.passed).toBe(mocks.limited);
     } finally {
-      mocks.limited = false;
+      mocks.limited = Promise.resolve(false);
     }
   });
 });

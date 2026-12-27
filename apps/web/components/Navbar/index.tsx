@@ -54,6 +54,7 @@ export default function Navbar() {
             onClick={close}
           >
             <Image
+              unoptimized
               src={logo}
               alt="DS@GT logo"
               width={36}

@@ -32,4 +32,5 @@ const { home = false } = Astro.props;
     </Fragment>
   )}
   <slot />
+  {import.meta.env.PROD && <script>import "../scripts/wake-portal";</script>}
 </EventLayout>

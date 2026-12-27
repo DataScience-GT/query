@@ -23,6 +23,9 @@ const outDir = path.join(root, "public/photos");
 // next/image's own AVIF settings for quality={90}, which the photos used
 // before: round(90 * 50 / 80), effort 3. Effort 6 saved 3% and took 8 minutes.
 const avif = { quality: 56, effort: 3 };
+// The home page tints this one and draws waves over it, so the loss does not
+// show. It is the largest file on that page: 102KB at 1920 wide, not 181KB.
+const avifQuality: Record<string, number> = { "home-crowd": 40 };
 // Only browsers without AVIF get this.
 const webp = { quality: 80 };
 
@@ -60,7 +63,12 @@ for (const entry of await readdir(sourceDir)) {
           withoutEnlargement: true,
         });
         await (
-          format === "avif" ? resized.avif(avif) : resized.webp(webp)
+          format === "avif"
+            ? resized.avif({
+                ...avif,
+                quality: avifQuality[name] ?? avif.quality,
+              })
+            : resized.webp(webp)
         ).toFile(file);
       });
     }

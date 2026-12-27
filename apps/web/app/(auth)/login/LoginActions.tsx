@@ -37,8 +37,11 @@ export default function LoginActions({
   /** Whether the server registered the Discord provider (packages/auth). */
   discord: boolean;
   inAppBrowser: boolean;
-  /** The mail account is out of quota, so no code can be sent. */
-  emailLimited?: boolean;
+  /**
+   * The mail account is out of quota, so no code can be sent. A promise when
+   * the answer may come after the buttons.
+   */
+  emailLimited?: boolean | Promise<boolean>;
 }) {
   const { status } = useSession();
   const router = useRouter();
@@ -51,7 +54,7 @@ export default function LoginActions({
   const emailInputRef = useRef<HTMLInputElement>(null);
   const emailLimit = useEmailLimitDialog();
   const [sawLimit, setSawLimit] = useState(false);
-  const limited = emailLimited || sawLimit;
+  const limited = emailLimited === true || sawLimit;
 
   // A redirect to this page, such as /docs sending a signed-out visitor here,
   // arrives with the fragment of the page it left. It goes back on the
@@ -62,6 +65,20 @@ export default function LoginActions({
       : callbackUrl;
 
   const isRedirecting = status === "authenticated";
+
+  useEffect(() => {
+    if (typeof emailLimited === "boolean") return;
+    let open = true;
+    emailLimited.then(
+      (yes) => {
+        if (open && yes) setSawLimit(true);
+      },
+      () => undefined,
+    );
+    return () => {
+      open = false;
+    };
+  }, [emailLimited]);
 
   useEffect(() => {
     // The server owns where a signed-in visitor goes (the callback, else the

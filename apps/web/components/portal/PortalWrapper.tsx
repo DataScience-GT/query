@@ -4,17 +4,17 @@ import { usePathname } from "next/navigation";
 
 import type { PortalShellSection } from "./portal-nav-sections";
 import { PortalTabBar } from "./shell/PortalTabBar";
-import { PortalTopBar } from "./shell/PortalTopBar";
+import { PortalTopBar, PortalTopBarLoading } from "./shell/PortalTopBar";
 
 // The Hacklytics look: every hackathon page, and Home for someone who only has
 // the hackathon side.
-function isBloomRoute(pathname: string, sections: PortalShellSection[]) {
+function isBloomRoute(pathname: string, sections?: PortalShellSection[]) {
   if (pathname === "/hackathons" || pathname.startsWith("/hackathons/")) {
     return true;
   }
   return (
     pathname === "/dashboard" &&
-    sections.map((s) => s.id).join() === "home,hackathon"
+    sections?.map((s) => s.id).join() === "home,hackathon"
   );
 }
 
@@ -22,7 +22,8 @@ export default function PortalWrapper({
   sections,
   children,
 }: {
-  sections: PortalShellSection[];
+  /** Left out while the visitor's menu is still being read. */
+  sections?: PortalShellSection[];
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -43,13 +44,18 @@ export default function PortalWrapper({
     <div
       className={`flex min-h-screen flex-col bg-[var(--bg-primary)] text-[var(--text-primary)] ${shell}`}
     >
-      {!isAuthPage && <PortalTopBar sections={sections} />}
+      {!isAuthPage &&
+        (sections ? (
+          <PortalTopBar sections={sections} />
+        ) : (
+          <PortalTopBarLoading />
+        ))}
       <div
         className={`w-full flex-1 ${isAuthPage ? "" : "pb-[var(--portal-tabbar)]"}`}
       >
         {children}
       </div>
-      {!isAuthPage && <PortalTabBar sections={sections} />}
+      {!isAuthPage && sections && <PortalTabBar sections={sections} />}
     </div>
   );
 }

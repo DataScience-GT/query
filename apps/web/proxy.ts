@@ -104,7 +104,10 @@ const securityHeaders = {
 };
 
 export const config = {
-  matcher: ["/((?!_next/static|favicon.ico|api/trpc|api/auth).*)"],
+  // api/wake sets its own Cache-Control, by whether the database answered.
+  matcher: [
+    "/((?!_next/static|favicon.ico|api/trpc|api/auth|api/wake).*)",
+  ],
   headers: true,
 };
 
