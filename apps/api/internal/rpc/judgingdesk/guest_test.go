@@ -130,20 +130,11 @@ func TestAnAdmittedGuestOnTheirOwnTeam(t *testing.T) {
 		}
 	})
 
-	t.Run("is refused their own team's project, as the account that scanned", func(t *testing.T) {
+	t.Run("is refused their own team's project", func(t *testing.T) {
 		w := newGuestWorld(t)
 		g := w.arrive(w.linkA, "Hana", signedInAs(w.hacker))
 		w.admit(g, w.organizer)
-		// Signed out in this browser now; the session remembers who scanned.
 		refusedOwn(t, w, who{guest: g.token})
-	})
-
-	t.Run("is refused their own team's project, as the account signed in now", func(t *testing.T) {
-		w := newGuestWorld(t)
-		// The account signed in now counts too, beside the one that scanned.
-		g := w.arrive(w.linkA, "Hana B")
-		w.admit(g, w.organizer)
-		refusedOwn(t, w, who{user: w.hacker, guest: g.token})
 	})
 }
 

@@ -70,9 +70,8 @@ type Principal struct {
 	// Admitted says an organizer has let this guest in. Anyone who holds the room's
 	// code gets a session, so until then the guest cannot judge.
 	Admitted bool
-	// AccountIDs are the portal accounts this guest has shown: the one signed in
-	// when the code was scanned, and the one signed in now. A guest is on a
-	// project's team when any of them is.
+	// AccountIDs is the portal account the guest session belongs to. A guest is on
+	// a project's team when that account is.
 	AccountIDs []string
 }
 
@@ -212,7 +211,8 @@ type DeskInput struct{ HackathonID, UserID, UserName, GuestToken string }
 
 // ResolveDeskPrincipal is the desk principal for a request: the signed-in member
 // judge if there is one, otherwise the guest the cookie belongs to, as long as the
-// guest's room is in this edition. It is nil when neither applies.
+// guest's room is in this edition and the session belongs to the signed-in account.
+// It is nil when neither applies.
 func ResolveDeskPrincipal(ctx context.Context, db dbq.DBTX, in DeskInput, now time.Time) (*Principal, error) {
 	if in.UserID != "" {
 		member, err := ResolveMemberJudge(ctx, db, MemberInput{UserID: in.UserID, HackathonID: in.HackathonID, UserName: in.UserName}, now)
@@ -224,13 +224,8 @@ func ResolveDeskPrincipal(ctx context.Context, db dbq.DBTX, in DeskInput, now ti
 		return nil, nil
 	}
 	guest, err := resolveGuestSession(ctx, db, in.GuestToken, now)
-	if err != nil || guest == nil || guest.HackathonID != in.HackathonID {
+	if err != nil || guest == nil || guest.HackathonID != in.HackathonID || !slices.Contains(guest.AccountIDs, in.UserID) {
 		return nil, err
-	}
-	// Signed in as someone who is not a judge: their account counts too, whether or
-	// not they were signed in when they scanned.
-	if in.UserID != "" && !slices.Contains(guest.AccountIDs, in.UserID) {
-		guest.AccountIDs = append(guest.AccountIDs, in.UserID)
 	}
 	return guest, nil
 }

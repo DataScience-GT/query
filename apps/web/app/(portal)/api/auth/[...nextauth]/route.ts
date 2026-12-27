@@ -4,6 +4,8 @@ import { authService } from "@query/auth/backend";
 import { siteOrigin } from "@query/core/server";
 import { resolveClientIp } from "@/lib/rpc/client-ip";
 import { CODES_BUSY, CODES_PAUSED, EMAIL_LIMITED } from "@/lib/email-sign-in";
+import { JUDGE_GUEST_COOKIE } from "@query/contract/headers";
+import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 
 export const { GET } = handlers;
@@ -46,7 +48,14 @@ const linkSent = (from: Response) => {
 // the whole deployment. This per-IP bucket stops a single host before it
 // reaches them (Go, AuthService.CheckRate).
 export async function POST(request: NextRequest) {
-  if (!new URL(request.url).pathname.endsWith("/signin/nodemailer")) {
+  const { pathname } = new URL(request.url);
+  // A guest judge's desk belongs to the session it was opened in.
+  if (pathname.endsWith("/signout")) {
+    const response = await handlers.POST(request);
+    (await cookies()).delete(JUDGE_GUEST_COOKIE);
+    return response;
+  }
+  if (!pathname.endsWith("/signin/nodemailer")) {
     return handlers.POST(request);
   }
 

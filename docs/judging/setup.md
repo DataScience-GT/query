@@ -112,6 +112,7 @@ Guest sessions:
 
 - A session lasts 8 hours, in the cookie `query_judging_guest`. Only the sha256 of its value is stored.
 - The cookie lasts 4 hours longer. A guest who scans another room's code in that time, on the same account, stays the same judge and keeps admission.
+- The desk answers a guest only while they are signed in as the account that scanned. Signing out removes the cookie; signing in again and scanning starts a new guest session.
 - A guest cannot grade a project their account is on.
 
 ## Judges

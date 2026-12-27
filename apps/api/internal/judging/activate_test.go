@@ -297,21 +297,11 @@ func TestGuestAdmission(t *testing.T) {
 		}
 	})
 
-	t.Run("reports the accounts a guest has shown: the scanner's and the one signed in now", func(t *testing.T) {
-		d := newDeskWorld(t)
-		hacker, outsider := d.user("hacker"), d.user("outsider")
-		token := d.arrive(d.linkA, "Yael", scanOpts{user: hacker})
-		got := d.resolve(token, outsider)
-		if got.Kind != judging.KindGuest || !reflect.DeepEqual(got.AccountIDs, []string{hacker, outsider}) {
-			t.Errorf("got %+v", got)
-		}
-	})
-
 	t.Run("will not resolve a session that was signed out", func(t *testing.T) {
 		d := newDeskWorld(t)
 		token := d.arrive(d.linkA, "Vale", scanOpts{})
 		d.exec(`UPDATE judging_guest_session SET revoked_at = now()`)
-		p, err := judging.ResolveDeskPrincipal(t.Context(), d.pool, judging.DeskInput{HackathonID: d.hackathon, GuestToken: token}, time.Now())
+		p, err := judging.ResolveDeskPrincipal(t.Context(), d.pool, judging.DeskInput{HackathonID: d.hackathon, UserID: d.accountOf(token), GuestToken: token}, time.Now())
 		if p != nil || err != nil {
 			t.Errorf("got %+v, %v", p, err)
 		}
