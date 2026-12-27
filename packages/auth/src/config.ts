@@ -64,8 +64,7 @@ export const authConfig: NextAuthConfig = {
       checks: ["pkce", "state"],
       authorization: {
         params: {
-          prompt: "consent",
-          access_type: "offline",
+          prompt: "select_account",
           response_type: "code",
         },
       },
