@@ -46,8 +46,10 @@ import { venueDayNumber } from "@/lib/venue-time";
 import { useQuery } from "@connectrpc/connect-query";
 import { useSession } from "next-auth/react";
 
+import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
 import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
-import { page, status } from "@query/ui/classes";
+import { Alert } from "@query/ui/Alert";
+import { btnSecondary, page, status } from "@query/ui/classes";
 
 // Only the open tab is needed to draw, so the others stay out of the first
 // load. They are fetched once the browser is idle, so a click finds them ready.
@@ -134,29 +136,29 @@ export default function HackathonDetailPage() {
     loaded?.startDate && loaded.endDate
       ? { ...loaded, startDate: loaded.startDate, endDate: loaded.endDate }
       : undefined;
-  const { data: myRegs } = useQuery(
-    HackathonService.method.myRegistrations,
-    undefined,
-    {
-      enabled: !!session,
-      // An accepted hacker is waiting on the door scan. While the event runs,
-      // re-read so the page flips to checked in without a reload.
-      refetchInterval: (query) => {
-        const today = startOfDay(new Date());
-        return query.state.data?.items.some(
-          (r) =>
-            r.hackathonId === hackathon?.id &&
-            r.registrationStatus === "approved" &&
-            r.hackathon?.startDate &&
-            r.hackathon.endDate &&
-            startOfDay(r.hackathon.startDate) <= today &&
-            today <= startOfDay(r.hackathon.endDate),
-        )
-          ? 30_000
-          : false;
-      },
+  const {
+    data: myRegs,
+    isError: regsFailed,
+    refetch: refetchRegs,
+  } = useQuery(HackathonService.method.myRegistrations, undefined, {
+    enabled: !!session,
+    // An accepted hacker is waiting on the door scan. While the event runs,
+    // re-read so the page flips to checked in without a reload.
+    refetchInterval: (query) => {
+      const today = startOfDay(new Date());
+      return query.state.data?.items.some(
+        (r) =>
+          r.hackathonId === hackathon?.id &&
+          r.registrationStatus === "approved" &&
+          r.hackathon?.startDate &&
+          r.hackathon.endDate &&
+          startOfDay(r.hackathon.startDate) <= today &&
+          today <= startOfDay(r.hackathon.endDate),
+      )
+        ? 30_000
+        : false;
     },
-  );
+  });
 
   const myReg = myRegs?.items.find((r) => r.hackathonId === hackathon?.id);
 
@@ -183,6 +185,14 @@ export default function HackathonDetailPage() {
     registration: myReg,
   });
 
+  // Projects come from Devpost, so most editions have none to show.
+  const { data: projects } = useQuery(
+    HackathonContentService.method.getPublicProjects,
+    { hackathonId: hackathon?.id ?? "" },
+    { enabled: !!hackathon && isEventLive(hackathon, now) },
+  );
+  const hasProjects = !!projects?.items.length;
+
   useLoginRedirect(authStatus);
 
   if (authStatus === "loading" || isLoading) return <PageLoading />;
@@ -194,13 +204,27 @@ export default function HackathonDetailPage() {
     return (
       <HackathonUnavailable message={error ? errorText(error) : undefined} />
     );
+  // Without this a failed read offers registration to somebody registered.
+  if (regsFailed && !myRegs)
+    return (
+      <div className={`${page} flex flex-col items-start gap-4`}>
+        <Alert rule>Couldn&apos;t load your registration</Alert>
+        <button
+          type="button"
+          onClick={() => refetchRegs()}
+          className={btnSecondary}
+        >
+          Try again
+        </button>
+      </div>
+    );
 
   const isRegistered = !!myReg;
   const tabs = visibleTabs({
     eventLive: isEventLive(hackathon, now),
     isRegistered,
     hasPass: isAdmitted(regStatus),
-  });
+  }).filter((t) => t.id !== "PROJECTS" || hasProjects);
   const opensOn = defaultTab({
     admitted: isAdmitted(regStatus),
     onEditionDays:

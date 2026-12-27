@@ -79,7 +79,7 @@ function ClosedRegistration({
     judgeApplicationsClosed?: boolean;
   };
   state: "closed" | "ended" | "cancelled";
-  /** The event has started, so the Projects tab is there to link to. */
+  /** The Projects tab is there to link to. */
   hasProjects: boolean;
 }) {
   const slug = hackathonSlug(hackathon.name);
@@ -178,6 +178,13 @@ export function InfoTab({
     HackathonService.method.myInterest,
     { hackathonId: hackathon.id },
     { enabled: hackathon.status === "open" && !isRegistered },
+  );
+
+  // Projects come from Devpost, so most editions have none to link to.
+  const projects = useQuery(
+    HackathonContentService.method.getPublicProjects,
+    { hackathonId: hackathon.id },
+    { enabled: !isRegistered },
   );
 
   const queryClient = useQueryClient();
@@ -427,7 +434,9 @@ export function InfoTab({
           ) : (
             <ClosedRegistration
               hackathon={hackathon}
-              hasProjects={isEventLive(hackathon, now)}
+              hasProjects={
+                isEventLive(hackathon, now) && !!projects.data?.items.length
+              }
               state={
                 hackathon.status === "cancelled"
                   ? "cancelled"
