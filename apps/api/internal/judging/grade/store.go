@@ -242,9 +242,8 @@ func LoadEntryInChallenge(ctx context.Context, db dbq.DBTX, in EntryInput) (Entr
 
 	// A judge who also competed must not score their own team. Registering is refused
 	// for judges, but a judge can be added to a Devpost entry by email or invited onto
-	// a team. A guest has no judge account of their own, so the accounts they were
-	// signed in as stand in for it: the one that scanned the room's code and the one
-	// signed in now.
+	// a team. A guest has no judge account of their own, so the account their session
+	// belongs to stands in for it.
 	if in.Judge != nil {
 		accounts := in.Judge.AccountIDs
 		if in.Judge.Kind == judging.KindMember {
