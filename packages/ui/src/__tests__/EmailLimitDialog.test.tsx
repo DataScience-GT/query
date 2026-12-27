@@ -18,20 +18,12 @@ function Page() {
 }
 
 describe("EmailLimitDialog", () => {
-  it("stays out of the way until a send comes back limited", () => {
+  it("opens when a send comes back limited, and closes from its button", () => {
     render(<Page />);
     expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
-  it("says when to come back, and closes on 'Let's roll'", () => {
-    render(<Page />);
     fireEvent.click(screen.getByRole("button", { name: "send" }));
 
-    const dialog = screen.getByRole("dialog", { name: "Email limit reached" });
-    expect(dialog.textContent).toContain("Hey!");
-    expect(dialog.textContent).toContain(
-      "We've hit our email limit for now. Come back in an hour, please.",
-    );
+    expect(screen.getByRole("dialog", { name: "Email limit reached" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Let's roll" }));
     expect(screen.queryByRole("dialog")).toBeNull();

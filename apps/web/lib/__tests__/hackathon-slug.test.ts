@@ -32,6 +32,10 @@ describe("hackathonSlug", () => {
     expect(hackathonSlug(once)).toBe(once);
   });
 
+  it("turns a letter outside a-z into a separator", () => {
+    expect(hackathonSlug("Café Hack")).toBe("caf-hack");
+  });
+
   it("returns empty when a name has nothing sluggable, so callers can fall back", () => {
     expect(hackathonSlug("!!!")).toBe("");
     expect(hackathonSlug("")).toBe("");

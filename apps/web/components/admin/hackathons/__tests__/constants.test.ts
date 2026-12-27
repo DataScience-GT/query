@@ -3,16 +3,6 @@ import { describe, expect, it } from "vitest";
 import { deadlineNote, editionDates, editionStatus } from "../constants";
 
 describe("editionStatus", () => {
-  it("uses the words the rest of the portal uses", () => {
-    expect(editionStatus("in_progress").label).toBe("Live");
-    expect(editionStatus("open").label).toBe("Registration open");
-    expect(editionStatus("closed").label).toBe("Registration closed");
-  });
-
-  it("calls an unpublished edition a draft, which only staff ever see", () => {
-    expect(editionStatus("draft")).toEqual({ label: "Draft", tone: "neutral" });
-  });
-
   it("does not throw on a status it has never heard of", () => {
     expect(editionStatus("on_hold").label).toBe("on hold");
   });

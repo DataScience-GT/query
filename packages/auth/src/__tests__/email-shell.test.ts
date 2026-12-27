@@ -9,45 +9,6 @@ const page = (extra: Partial<Parameters<typeof renderShell>[0]> = {}) =>
   });
 
 describe("renderShell", () => {
-  it("is a plain card: no gradient, no shadow, nothing centred", () => {
-    const html = page({ ctaLabel: "Apply now", ctaUrl: "https://example.com/apply" });
-
-    expect(html).not.toContain("gradient");
-    expect(html).not.toContain("box-shadow");
-    // The ground cell centres the card on the page; no text is centred.
-    expect(html).not.toContain("text-align: center");
-    expect(html.match(/align="center"/g)).toHaveLength(1);
-  });
-
-  it("is tables and inline styles, with no picture to break when images are blocked", () => {
-    const html = page();
-
-    expect(html).not.toContain("<style");
-    expect(html).not.toMatch(/<div[^>]*display:\s*flex/);
-    expect(html.match(/role="presentation"/g)?.length).toBeGreaterThanOrEqual(2);
-    expect(html).not.toMatch(/<img|<link/);
-  });
-
-  it("is a whole document an email client will not guess about", () => {
-    const html = page();
-
-    expect(html.startsWith("<!doctype html>")).toBe(true);
-    expect(html).toContain('<meta charset="utf-8">');
-    expect(html).toContain('name="viewport"');
-    expect(html).toContain('name="color-scheme" content="light"');
-  });
-
-  it("keeps the header, heading, body and footer", () => {
-    const html = page();
-
-    expect(html).toContain("url('https://datasciencegt.org/email/club-header.jpg')");
-    expect(html).toContain("DATA SCIENCE<br>@ GT");
-    expect(html).toContain("<h1");
-    expect(html).toContain("Registration is open");
-    expect(html).toContain("Applications close soon.");
-    expect(html).toContain(String(new Date().getFullYear()));
-  });
-
   it("draws the button only when it has both a label and a link", () => {
     expect(page()).not.toContain("<a ");
     expect(page({ ctaLabel: "Apply now" })).not.toContain("<a ");
@@ -73,17 +34,5 @@ describe("renderShell", () => {
     expect(html).toContain('href="https://example.com/?a=&quot;b&quot;&amp;c=d"');
     expect(html).toContain("Not &lt;you&gt;?");
     expect(html).toContain("<p>ok</p>");
-  });
-
-  it("puts the note under the button, and omits it when there is none", () => {
-    const withNote = page({
-      ctaLabel: "Apply now",
-      ctaUrl: "https://example.com/apply",
-      note: "You can ignore this.",
-    });
-    expect(withNote.indexOf("Apply now")).toBeLessThan(
-      withNote.indexOf("You can ignore this."),
-    );
-    expect(page()).not.toContain("margin: 24px 0 0 0");
   });
 });

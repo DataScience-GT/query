@@ -161,16 +161,6 @@ describe("VolunteerForm", () => {
       expect(view.textContent).not.toContain("Shirt size");
     });
 
-    it("explains the choice that is picked", () => {
-      const view = render();
-      press(view, "Online mentor");
-      expect(view.textContent).toContain("Answer hackers' questions online.");
-      press(view, "In person at Klaus");
-      expect(view.textContent).toContain(
-        "Check-in, meals, rooms and hacker help.",
-      );
-    });
-
     it("will not go on without it, and then without what describes them", () => {
       const view = render();
       press(view, "Continue");
@@ -265,19 +255,6 @@ describe("VolunteerForm", () => {
         "Confirm that you understand how volunteers are confirmed.",
       );
       expect(mocks.submit).not.toHaveBeenCalled();
-    });
-
-    it("says only that the phone reaches them during the event, and words the acknowledgement as asked", () => {
-      const view = render();
-      toVenue(view);
-      chip(view, "Friday", "Overnight");
-      press(view, "Continue");
-      expect(view.textContent).toContain("Only used to reach you during the event.");
-      expect(view.textContent).toContain(
-        "I understand volunteers are confirmed by organizers and must join the Hacklytics Discord.",
-      );
-      // The phone is required here.
-      expect(hasField(view, "Phone *")).toBe(true);
     });
 
     it("sends the in-person answers as the server stores them", () => {

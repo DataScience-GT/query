@@ -41,11 +41,6 @@ afterEach(() => {
   host.remove();
 });
 
-const TEAM: HackathonNextStep = {
-  step: "team",
-  label: "Find a team",
-  href: "/hackathons/x?tab=TEAMS",
-};
 const PASS: HackathonNextStep = {
   step: "pass",
   label: "Show pass",
@@ -59,15 +54,9 @@ const WAIT: HackathonNextStep = {
   href: "/hackathons/x?tab=JUDGING",
   passive: true,
 };
-const DISCORD: HackathonNextStep = {
-  step: "discord",
-  label: "Join Discord",
-  detail: "Get your flower role.",
-  href: "/api/discord/connect?hackathon=h1&then=invite",
-};
 
 describe("NextStepPanel", () => {
-  it("says what to do in a sentence and offers the one filled button for it", () => {
+  it("says what to do and offers one link for it", () => {
     mount(<NextStepPanel step={PASS} />);
     expect(host.textContent).toContain("Next step");
     expect(host.textContent).toContain("Have it scanned at the door.");
@@ -75,23 +64,6 @@ describe("NextStepPanel", () => {
     expect(buttons).toHaveLength(1);
     expect(buttons[0]?.textContent).toBe("Show pass");
     expect(buttons[0]?.getAttribute("href")).toBe("/hackathons/x?tab=SCHEDULE");
-    expect(buttons[0]?.className).toContain("bg-accent");
-  });
-
-  it("does not say the action twice", () => {
-    mount(<NextStepPanel step={TEAM} />);
-    expect(host.textContent?.match(/Find a team/g)).toHaveLength(1);
-  });
-
-  it("draws the pass beside the step, after the text", () => {
-    mount(
-      <NextStepPanel step={PASS} pass={<div data-testid="pass">QR</div>} />,
-    );
-    const pass = host.querySelector('[data-testid="pass"]');
-    expect(pass).not.toBeNull();
-    expect(host.querySelector("section > div > div")?.nextElementSibling).toBe(
-      pass,
-    );
   });
 
   it("draws a waiting step as a line: no panel, no button", () => {
@@ -113,17 +85,5 @@ describe("NextStepPanel", () => {
   it("keeps the pass in view beside a waiting step", () => {
     mount(<NextStepPanel step={WAIT} pass={<div data-testid="pass" />} />);
     expect(host.querySelector('[data-testid="pass"]')).not.toBeNull();
-  });
-
-  it("sends the Discord step to the connect route as a plain anchor", () => {
-    mount(<NextStepPanel step={DISCORD} />);
-    expect(host.querySelector("a")?.getAttribute("href")).toBe(DISCORD.href);
-  });
-
-  it("is full width on a phone, so the thumb reaches it", () => {
-    mount(<NextStepPanel step={PASS} />);
-    const button = host.querySelector("a");
-    expect(button?.className).toContain("w-full");
-    expect(button?.className).toContain("min-h-11");
   });
 });

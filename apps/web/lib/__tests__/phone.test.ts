@@ -20,6 +20,7 @@ describe("normalizePhone", () => {
   it("keeps a country code the applicant typed", () => {
     expect(normalizePhone("+44 7911 123456")).toBe("+447911123456");
     expect(normalizePhone("+91 98765 43210")).toBe("+919876543210");
+    expect(normalizePhone("  +442079460958")).toBe("+442079460958");
   });
 
   it("does not invent +1 for a number that is not ten digits", () => {
@@ -29,6 +30,7 @@ describe("normalizePhone", () => {
   it("returns empty for input with no digits", () => {
     expect(normalizePhone("")).toBe("");
     expect(normalizePhone("(   ) -")).toBe("");
+    expect(normalizePhone("+")).toBe("");
   });
 });
 
@@ -38,6 +40,7 @@ describe("formatPhoneAsTyped", () => {
     expect(formatPhoneAsTyped("404")).toBe("(404");
     expect(formatPhoneAsTyped("4045")).toBe("(404) 5");
     expect(formatPhoneAsTyped("404555")).toBe("(404) 555");
+    expect(formatPhoneAsTyped("4045550")).toBe("(404) 555-0");
     expect(formatPhoneAsTyped("4045550199")).toBe("(404) 555-0199");
   });
 

@@ -316,4 +316,4 @@ All on `JudgingScheduleService` (`apps/api/internal/rpc/judgingschedule/`), orga
 | Judges | `judges.go`, `plan.go` |
 | Board and moves | `board.go`, `moves.go`, `progress.go` |
 
-Handlers are in `apps/api/internal/rpc/judgingschedule/`, and the UI in `apps/web/components/admin/judging/schedule/`. `golden_test.go` and `plan_golden_test.go` replay recorded runs from `testdata/`. `fullevent_test.go` schedules 420 presentations (63 tables, 4 sponsors, 60 judges) and expects every one to have a judge.
+Handlers are in `apps/api/internal/rpc/judgingschedule/`, and the UI in `apps/web/components/admin/judging/schedule/`. `fullevent_test.go` schedules 420 presentations (63 tables, 4 sponsors, 60 judges) and expects every one to have a judge.

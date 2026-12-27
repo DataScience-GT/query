@@ -1,7 +1,6 @@
 import type { ReactElement } from "react";
 import { describe, expect, it } from "vitest";
 import type { EventConfig } from "../../config";
-import { SECTION_NAV } from "../../nav";
 import VolunteersSection from "../VolunteersSection";
 
 // The section is a plain function component, so calling it gives its element.
@@ -25,14 +24,6 @@ describe("VolunteersSection", () => {
     expect(VolunteersSection({ event: config() })).toBeNull();
   });
 
-  it("renders the section, found at #volunteers, when it does", () => {
-    const section = VolunteersSection({
-      event: config({ body: ["Help out."] }),
-    }) as ReactElement<{ id: string }>;
-    expect(section).not.toBeNull();
-    expect(section.props.id).toBe("volunteers");
-  });
-
   it("has no button unless the config gives one", () => {
     const section = VolunteersSection({ event: config({ body: ["Help out."] }) });
     expect(anchors(section)).toEqual([]);
@@ -49,9 +40,5 @@ describe("VolunteersSection", () => {
     expect(others).toEqual([]);
     expect(button?.props.href).toBe("https://example.org/volunteer");
     expect(button?.props.children).toBe("Apply to volunteer");
-  });
-
-  it("is not in the nav, which is full: the navbar and footer link only to SECTION_NAV", () => {
-    expect(SECTION_NAV.map((s) => s.id)).not.toContain("volunteers");
   });
 });

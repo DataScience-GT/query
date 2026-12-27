@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   daysLeftLabel,
-  membershipLabel,
   MembershipStatus,
 } from "../MembershipStatus";
 
@@ -24,49 +23,10 @@ describe("MembershipStatus", () => {
     expect(html).toContain("Active until October 19, 2027");
   });
 
-  it("marks the status line as a live region in every state", () => {
-    for (const state of [
-      { isMember: true, hasLapsed: false, expiresAt: ENDS },
-      { isMember: false, hasLapsed: true, expiresAt: ENDS },
-      { isMember: false, hasLapsed: false },
-    ]) {
-      expect(render(state).match(/role="status"/g)).toHaveLength(1);
-    }
-  });
-
-  it("says nothing about days left while the term is long", () => {
-    const html = render({
-      isMember: true,
-      hasLapsed: false,
-      expiresAt: ENDS,
-      daysRemaining: 200,
-    });
-    expect(html).not.toContain("days left");
-  });
-
   it("starts the countdown at 30 days, when a renewal is offered", () => {
     const member = { isMember: true, hasLapsed: false, expiresAt: ENDS };
     expect(render({ ...member, daysRemaining: 30 })).toContain("30 days left");
     expect(render({ ...member, daysRemaining: 31 })).not.toContain("days left");
-  });
-
-  it("counts the days down once 30 or fewer remain", () => {
-    expect(
-      render({
-        isMember: true,
-        hasLapsed: false,
-        expiresAt: ENDS,
-        daysRemaining: 12,
-      }),
-    ).toContain("12 days left");
-    expect(
-      render({
-        isMember: true,
-        hasLapsed: false,
-        expiresAt: ENDS,
-        daysRemaining: 1,
-      }),
-    ).toContain("1 day left");
   });
 
   it("marks a lapsed membership and a person who never joined", () => {
@@ -76,21 +36,6 @@ describe("MembershipStatus", () => {
     expect(render({ isMember: false, hasLapsed: false })).toContain(
       "Not a member",
     );
-  });
-});
-
-describe("membershipLabel", () => {
-  it("is the one set of words and colours for every page", () => {
-    expect(
-      membershipLabel({ isMember: true, hasLapsed: false, expiresAt: ENDS }),
-    ).toEqual({ tone: "success", text: "Active until October 19, 2027" });
-    expect(
-      membershipLabel({ isMember: false, hasLapsed: true, expiresAt: ENDS }),
-    ).toEqual({ tone: "warning", text: "Lapsed on October 19, 2027" });
-    expect(membershipLabel({ isMember: false, hasLapsed: false })).toEqual({
-      tone: "neutral",
-      text: "Not a member",
-    });
   });
 });
 

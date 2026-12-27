@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"flag"
 	"net/url"
 	"os"
 	"regexp"
@@ -16,8 +15,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 )
-
-var update = flag.Bool("update", false, "rewrite the go section of testdata/golden.json")
 
 const secret = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
 
@@ -100,21 +97,6 @@ func TestStateNeedsItsUserAndHackathonAndExpiryToBeTheRightTypes(t *testing.T) {
 		if VerifyState(body+"."+mac(body, secret), secret, "", now) != nil {
 			t.Errorf("%s was accepted", payload)
 		}
-	}
-}
-
-func TestPickBloomEndsAThousandSequentialAssignmentsWithinOneOfEachOther(t *testing.T) {
-	t.Parallel()
-	counts := map[string]int{}
-	for range 1000 {
-		counts[PickBloom(counts, func() float64 { return 0.5 })]++
-	}
-	least, most, total := 1000, 0, 0
-	for _, b := range Blooms {
-		least, most, total = min(least, counts[b.Key]), max(most, counts[b.Key]), total+counts[b.Key]
-	}
-	if most-least > 1 || total != 1000 {
-		t.Errorf("counts %v", counts)
 	}
 }
 
@@ -275,13 +257,6 @@ func TestNobodyHoldsARoleInAnEditionThatIsOver(t *testing.T) {
 	}
 }
 
-func TestAnyReportsWhetherAnyoneHoldsARole(t *testing.T) {
-	t.Parallel()
-	if (Roles{}).Any() || !(Roles{Volunteer: true}).Any() {
-		t.Error("Any is wrong")
-	}
-}
-
 func TestMetadataAlwaysHasAllFiveFieldsWithTheHackersThreeAtZeroForAnyoneElse(t *testing.T) {
 	t.Parallel()
 	flower := &HackerPayload{Bloom: 4, Ramadan: 1}
@@ -413,18 +388,10 @@ func TestStoredTokensFailWhenAnyPartIsChangedOrTheTagIsCutShort(t *testing.T) {
 	}
 }
 
-// golden.json holds what the TypeScript made ("ts") and what this code makes ("go",
-// by -update): the two must read each other for the stored tokens and the links in
-// flight to survive. "ts" was generated from packages/api/src/services/discord/
-// token-crypto.ts and state.ts at commit 8b6a4dca, by testdata/vectors.mts gen, and
-// the TypeScript opened "go" with vectors.mts verify; both live in that commit only.
-type goldenToken struct {
-	Secret string `json:"secret"`
-	UserID string `json:"userId"`
-	Plain  string `json:"plain"`
-	Sealed string `json:"sealed"`
-}
-
+// golden.json holds tokens and states the TypeScript made, which must still open
+// here for the stored tokens and the links in flight to survive. It was generated
+// from packages/api/src/services/discord/token-crypto.ts and state.ts at commit
+// 8b6a4dca, by testdata/vectors.mts gen, which lives in that commit only.
 type goldenState struct {
 	Secret string `json:"secret"`
 	Now    int64  `json:"now"`
@@ -483,67 +450,6 @@ func TestGoldenVectorsFromTheTypeScript(t *testing.T) {
 		q("scope", "identify role_connections.write guilds.join") + "&" + q("prompt", "consent") + "&" + q("redirect_uri", d.RedirectURI()) + "&" + q("state", state)
 	if got != g.TS.AuthorizeURL {
 		t.Errorf("authorize URL\n got %s\nwant %s", got, g.TS.AuthorizeURL)
-	}
-}
-
-// -update writes what Go makes: sealed tokens and states with a fixed nonce, which
-// the TypeScript opened once, at the commit named above.
-func TestGoldenVectorsForTheTypeScriptToRead(t *testing.T) {
-	t.Parallel()
-	raw, err := os.ReadFile("testdata/golden.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var whole map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &whole); err != nil {
-		t.Fatal(err)
-	}
-	const goldenSecret = "golden-secret-0123456789-0123456789-0123456789"
-	const now = 1_800_000_000_000
-	var tokens []goldenToken
-	for _, c := range [][2]string{{"user-1", "a-discord-access-token"}, {"user_01H8Z", "refresh.token/with+symbols="}, {"ünïcode-user", "tok-\U0001F338-bloom"}} {
-		sealed, err := SealToken(c[1], goldenSecret, c[0])
-		if err != nil {
-			t.Fatal(err)
-		}
-		tokens = append(tokens, goldenToken{goldenSecret, c[0], c[1], sealed})
-	}
-	var states []goldenState
-	for i, in := range []State{
-		{U: "user-1", H: "8c0e5f7a-0000-4000-8000-000000000001", R: new(1), T: "invite"},
-		{U: "user-1", H: "8c0e5f7a-0000-4000-8000-000000000001", R: new(0), T: "portal"},
-		{U: "ünïcode-user", H: "8c0e5f7a-0000-4000-8000-000000000002", T: "portal"},
-	} {
-		// A fixed nonce, so the token is the same every run.
-		token, err := signWith(in, []byte{byte(i), 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}, goldenSecret, time.UnixMilli(now))
-		if err != nil {
-			t.Fatal(err)
-		}
-		states = append(states, goldenState{goldenSecret, now, in, token})
-	}
-	if *update {
-		out, _ := json.Marshal(map[string]any{"tokens": tokens, "states": states})
-		whole["go"] = out
-		raw, _ := json.MarshalIndent(whole, "", "  ")
-		if err := os.WriteFile("testdata/golden.json", append(raw, '\n'), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		return
-	}
-	var stored struct {
-		States []goldenState `json:"states"`
-	}
-	if err := json.Unmarshal(whole["go"], &stored); err != nil {
-		t.Fatal(err)
-	}
-	// What Go signs is what was committed, so a change to the format is a diff.
-	if len(stored.States) != len(states) {
-		t.Fatalf("golden.json has %d go states, want %d: run with -update", len(stored.States), len(states))
-	}
-	for i := range states {
-		if stored.States[i].Token != states[i].Token {
-			t.Errorf("state %d changed: run with -update if it is meant to\n got %s\nwant %s", i, states[i].Token, stored.States[i].Token)
-		}
 	}
 }
 

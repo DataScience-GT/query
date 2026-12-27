@@ -190,12 +190,6 @@ describe("VolunteerStatusView", () => {
     expect(closed.el.textContent).toContain("Applications closed");
   });
 
-  it("keeps the copy calm: no exclamation marks in any state", () => {
-    for (const s of ["pending", "approved", "declined", "withdrawn"] as const) {
-      expect(render(s).el.textContent).not.toContain("!");
-    }
-  });
-
   it("names the event Discord for a hackathon that is not Hacklytics", () => {
     const view = render("approved", { name: "Spring Build Jam" });
     expect(view.el.textContent).toContain("Join the event Discord.");

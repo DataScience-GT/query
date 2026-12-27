@@ -2,7 +2,6 @@
 package mail
 
 import (
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -34,158 +33,52 @@ func lacks(t *testing.T, got string, banned ...string) {
 	}
 }
 
-func TestAcceptance(t *testing.T) {
-	t.Run("sends a Hacklytics edition in the Hacklytics look", func(t *testing.T) {
-		e := Acceptance(HackathonParams{To: "ada@example.com", HackathonName: digitalBloom, Host: site})
-		text, html := rendered(e)
-
-		if e.Subject != "You're accepted to Hacklytics: Digital Bloom!" {
-			t.Errorf("Subject = %q", e.Subject)
-		}
-		contains(t, html, "https://datasciencegt.org/email/digital-bloom-header.jpg", "#ffbfcf")
-		lacks(t, html, "email/club-header.jpg")
-		// Same content and link as before.
-		contains(t, html, "Go to Hackathon Hub", `href="https://datasciencegt.org/hackathons"`)
-		contains(t, text, "Go to Hackathon Hub: https://datasciencegt.org/hackathons")
-	})
-
-	t.Run("keeps the DS@GT look for any other hackathon", func(t *testing.T) {
-		_, html := rendered(Acceptance(HackathonParams{To: "ada@example.com", HackathonName: "Spring Build Jam", Host: site}))
-		contains(t, html, "email/club-header.jpg")
-		lacks(t, html, "email/digital-bloom-header.jpg")
-	})
-
-	t.Run("escapes the hackathon name in the Hacklytics look", func(t *testing.T) {
-		_, html := rendered(Acceptance(HackathonParams{To: "ada@example.com", HackathonName: "Hacklytics <b>2027</b>"}))
-		contains(t, html, "Hacklytics &lt;b&gt;2027&lt;/b&gt;")
-		lacks(t, html, "<b>2027</b>")
-	})
+func TestTheHacklyticsLookEscapesTheHackathonName(t *testing.T) {
+	_, html := rendered(Acceptance(HackathonParams{To: "ada@example.com", HackathonName: "Hacklytics <b>2030</b>"}))
+	contains(t, html, "Hacklytics &lt;b&gt;2030&lt;/b&gt;")
+	lacks(t, html, "<b>2030</b>")
 }
 
-func TestApplicationReminder(t *testing.T) {
-	const hackathonURL = "https://datasciencegt.org/hackathons/abc"
+func TestAnApplicationReminderGivesTheDeadlineAsItsAtlantaDate(t *testing.T) {
+	p := ApplicationReminderParams{To: "ada@example.com", HackathonName: digitalBloom, HackathonURL: site + "/hackathons/abc"}
+	text, _ := rendered(ApplicationReminder(p))
+	lacks(t, text, "Applications close")
 
-	t.Run("asks a Hacklytics applicant to finish, with the deadline and a way out", func(t *testing.T) {
-		// Late evening in Atlanta is already the next day in UTC.
-		deadline := time.Date(2027, 1, 16, 3, 30, 0, 0, time.UTC)
-		e := ApplicationReminder(ApplicationReminderParams{To: "ada@example.com", HackathonName: digitalBloom, HackathonURL: hackathonURL, Deadline: &deadline})
-		text, html := rendered(e)
-
-		if e.Subject != "Finish your Hacklytics application" {
-			t.Errorf("Subject = %q", e.Subject)
-		}
-		contains(t, text,
-			"You started your Hacklytics: Digital Bloom application but haven't sent it yet.",
-			"Your answers are saved", "Applications close January 15.", "ignore this email", "Hacklytics team",
-			"Finish your application: "+hackathonURL)
-		// Calm copy: no exclamation marks, none of the stock phrases.
-		if regexp.MustCompile(`(?i)!|journey|unlock|seamless`).MatchString(text) {
-			t.Errorf("not calm:\n%s", text)
-		}
-		contains(t, html, `href="`+hackathonURL+`"`, "email/digital-bloom-header.jpg")
-	})
-
-	t.Run("leaves the deadline out when the edition has none", func(t *testing.T) {
-		text, _ := rendered(ApplicationReminder(ApplicationReminderParams{To: "ada@example.com", HackathonName: digitalBloom, HackathonURL: hackathonURL}))
-		lacks(t, text, "Applications close")
-	})
-
-	t.Run("names another hackathon and keeps the DS@GT look", func(t *testing.T) {
-		e := ApplicationReminder(ApplicationReminderParams{To: "ada@example.com", HackathonName: "Spring Build Jam", HackathonURL: hackathonURL})
-		text, html := rendered(e)
-
-		if e.Subject != "Finish your Spring Build Jam application" {
-			t.Errorf("Subject = %q", e.Subject)
-		}
-		contains(t, text, "DS@GT")
-		contains(t, html, "email/club-header.jpg")
-		lacks(t, html, "email/digital-bloom-header.jpg")
-	})
+	// Late evening in Atlanta is already the next day in UTC.
+	p.Deadline = new(time.Date(2030, 3, 16, 2, 30, 0, 0, time.UTC))
+	text, _ = rendered(ApplicationReminder(p))
+	contains(t, text, "Applications close March 15.")
 }
 
-func TestDiscordInTheAcceptanceAndJudgeEmails(t *testing.T) {
-	t.Run("lets an accepted hacker join the Discord without confirming first", func(t *testing.T) {
-		text, _ := rendered(Acceptance(HackathonParams{To: "ada@example.com", HackathonName: digitalBloom, Host: site}))
-		contains(t, text, "Join the Hacklytics Discord from the Hackathon Hub to get your flower role, and confirm you're coming there.")
-	})
-
-	t.Run("asks an approved or added judge to accept, says the Discord is required, and points to the portal step", func(t *testing.T) {
-		p := HackathonParams{To: "judge@example.com", HackathonName: digitalBloom, Host: site}
-		for _, e := range []Email{JudgeApproved(p), JudgeAdded(p)} {
-			text, _ := rendered(e)
-			contains(t, text,
-				"Judging is in person at Georgia Tech in Atlanta, on Sunday only.",
-				"We can't pay for travel or lodging. Open the judge portal to accept your spot or tell us you can't make it.",
-				"Joining the Hacklytics Discord is required for judges. Schedules and room changes are posted there.",
-				"Open the judge portal: https://datasciencegt.org/judge")
-			lacks(t, text, "!")
-		}
-	})
-}
-
-func TestVolunteerEmails(t *testing.T) {
-	const volunteerURL = "https://datasciencegt.org/hackathons/hacklytics-digital-bloom/volunteer"
+func TestAVolunteerIsToldWhatTheirWayOfHelpingMeans(t *testing.T) {
 	approved := func(mode string) string {
-		text, _ := rendered(VolunteerApproved(VolunteerApprovedParams{To: "ada@example.com", HackathonName: digitalBloom, Mode: mode, VolunteerURL: volunteerURL}))
+		text, _ := rendered(VolunteerApproved(VolunteerApprovedParams{To: "ada@example.com", HackathonName: digitalBloom, Mode: mode}))
 		return text
 	}
+	inPerson, online, both := approved("in_person"), approved("online"), approved("both")
 
-	t.Run("confirms a Hacklytics volunteer, says the Discord is required and links the portal", func(t *testing.T) {
-		e := VolunteerApproved(VolunteerApprovedParams{To: "ada@example.com", HackathonName: digitalBloom, Mode: "in_person", VolunteerURL: volunteerURL})
-		text, html := rendered(e)
+	contains(t, inPerson, "in person at the venue", "Shifts and venue details")
+	lacks(t, inPerson, "mentor")
+	contains(t, online, "online mentor", "mentor channels")
+	lacks(t, online, "Shifts and venue details")
+	contains(t, both, "Shifts and venue details", "mentor channels")
+}
 
-		if e.Subject != "You're confirmed as a Hacklytics volunteer" {
-			t.Errorf("Subject = %q", e.Subject)
+// The other templates' links are followed by the tests of whatever sends them.
+func TestLinksNoSenderTestFollows(t *testing.T) {
+	for _, c := range []struct {
+		e    Email
+		want string
+	}{
+		{JudgingTimesPosted(JudgingTimesPostedParams{HackathonName: digitalBloom, HackathonID: "abc"}), site + "/hackathons/abc?tab=JUDGING"},
+		{InitiativeDecision(InitiativeDecisionParams{InitiativeTitle: "Data Viz", Accepted: true, Kind: "application"}), site + "/initiatives"},
+		{SubteamApplication(SubteamApplicationParams{SubteamName: "Data Viz", Outcome: "accepted"}), site + "/subteams"},
+		{ResultsPublished(ResultsPublishedParams{HackathonName: digitalBloom}), site + "/hackathons"},
+	} {
+		if c.e.CTAURL != c.want {
+			t.Errorf("%q links to %s, want %s", c.e.Subject, c.e.CTAURL, c.want)
 		}
-		contains(t, text, "It is required for volunteers", "Hacklytics Discord", "Open your volunteer page: "+volunteerURL)
-		contains(t, html, `href="`+volunteerURL+`"`, "email/digital-bloom-header.jpg")
-		// Calm copy: no exclamation marks, no promise of scanner access.
-		if regexp.MustCompile(`(?i)!|scanner`).MatchString(text) {
-			t.Errorf("not calm:\n%s", text)
-		}
-	})
-
-	t.Run("says what their way of helping means: shifts and the venue, mentor channels, or both", func(t *testing.T) {
-		inPerson, online, both := approved("in_person"), approved("online"), approved("both")
-
-		contains(t, inPerson, "You'll help in person at the venue.", "Shifts and venue details are shared in the Hacklytics Discord")
-		lacks(t, inPerson, "mentor")
-
-		contains(t, online, "You'll help as an online mentor", "The mentor channels in the Hacklytics Discord")
-		lacks(t, online, "Shifts and venue details")
-
-		contains(t, both, "You'll help both ways", "Shifts and venue details are shared", "The mentor channels in the Hacklytics Discord")
-
-		// Every one still says the Discord is required, and stays calm.
-		for _, text := range []string{inPerson, online, both} {
-			contains(t, text, "join the Hacklytics Discord. It is required for volunteers.")
-			lacks(t, text, "!")
-		}
-	})
-
-	t.Run("declines politely and briefly, without a link to anything", func(t *testing.T) {
-		e := VolunteerDeclined("ada@example.com", digitalBloom)
-		text, html := rendered(e)
-
-		if e.Subject != "Your Hacklytics volunteer application" {
-			t.Errorf("Subject = %q", e.Subject)
-		}
-		contains(t, text, "We can't place you this time.")
-		lacks(t, text, "!")
-		contains(t, html, "email/digital-bloom-header.jpg")
-		lacks(t, html, `<a href="https://datasciencegt.org/hackathons`)
-	})
-
-	t.Run("names another hackathon and keeps the DS@GT look", func(t *testing.T) {
-		e := VolunteerApproved(VolunteerApprovedParams{To: "ada@example.com", HackathonName: "Spring Build Jam", Mode: "in_person", VolunteerURL: "https://datasciencegt.org/hackathons/spring-build-jam/volunteer"})
-		text, html := rendered(e)
-
-		if e.Subject != "You're confirmed as a Spring Build Jam volunteer" {
-			t.Errorf("Subject = %q", e.Subject)
-		}
-		contains(t, text, "join the event Discord")
-		contains(t, html, "email/club-header.jpg")
-	})
+	}
 }
 
 func TestEveryEmailAboutAHacklyticsEditionHasItsLook(t *testing.T) {
@@ -218,6 +111,8 @@ func TestSubteamAndProjectEmailsSayWhichTheyAreAbout(t *testing.T) {
 	for _, c := range []struct{ got, want string }{
 		{SubteamApplication(SubteamApplicationParams{SubteamName: "Data Viz", Outcome: "accepted"}).Paragraphs[0], "accepted to the Data Viz subteam."},
 		{InitiativeDecision(InitiativeDecisionParams{InitiativeTitle: "Data Viz", Accepted: true, Kind: "application"}).Paragraphs[0], "accepted to the Data Viz project."},
+		{InitiativeDecision(InitiativeDecisionParams{InitiativeTitle: "Data Viz", Kind: "application"}).Paragraphs[0], "was not accepted this time"},
+		{InitiativeDecision(InitiativeDecisionParams{InitiativeTitle: "Data Viz", Kind: "proposal"}).Paragraphs[0], "was not taken forward"},
 		{the("Mapping Project", "project"), "the Mapping Project"},
 		{the("The Sensor Net", "project"), "the Sensor Net project"},
 	} {

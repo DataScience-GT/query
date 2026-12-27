@@ -213,7 +213,7 @@ func TestABatchThatRevokesMoreRolesThanOneRequestCanSync(t *testing.T) {
 				synced++
 			}
 		}
-		if synced < 50 || synced+pending != people {
+		if synced < 50 || synced > 100 || synced+pending != people {
 			t.Errorf("%d synced, %d pending", synced, pending)
 		}
 		for range 3 {

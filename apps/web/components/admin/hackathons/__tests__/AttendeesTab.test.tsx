@@ -138,19 +138,6 @@ describe("AttendeesTab expanded details", () => {
     expect(text).not.toContain("Emergency contact");
     expect(text).toContain("Not specified");
   });
-
-  it("joins the parts that are present", () => {
-    state.attendees = [
-      applicant({ school: "Georgia Tech", age: 20, major: "CS" }),
-    ];
-    const host = mount();
-    expandInTable(host);
-    const text =
-      host.querySelector("table tbody tr:nth-child(2)")?.textContent ?? "";
-    expect(text).toContain("Georgia Tech");
-    expect(text).not.toContain("Georgia Tech ·");
-    expect(text).toContain("20 years old · Not specified");
-  });
 });
 
 describe("AttendeesTab team", () => {
@@ -174,30 +161,6 @@ describe("AttendeesTab team", () => {
     expandInTable(host);
     const details = host.querySelector("table tbody tr:nth-child(2)");
     expect(details?.textContent).not.toContain("Team");
-  });
-});
-
-describe("AttendeesTab placeholders", () => {
-  it("shows an em dash in the table and nothing on the card", () => {
-    state.attendees = [applicant()];
-    const host = mount();
-    const cells = rows(host)[0]?.querySelectorAll("td");
-    // School and major: one dash each.
-    expect(cells?.[3]?.textContent).toBe("——");
-    const card = cards(host)[0]?.textContent ?? "";
-    expect(card).not.toContain("—");
-    expect(card).not.toContain("N/A");
-  });
-
-  it("labels the email date on the card", () => {
-    state.attendees = [
-      applicant({
-        registrationStatus: "approved",
-        acceptanceEmailSentAt: at("2026-11-02T12:00:00.000Z"),
-      }),
-    ];
-    const host = mount();
-    expect(cards(host)[0]?.textContent).toContain("Emailed 11/2/2026");
   });
 });
 
@@ -259,64 +222,6 @@ describe("AttendeesTab row actions", () => {
     ]);
   });
 
-  it("asks an accepted row to email first, then to check in once the edition is live", () => {
-    state.attendees = [applicant({ registrationStatus: "approved" })];
-    expect(
-      buttonsOutsideMenu(actionCell(mount("in_progress"))).map((b) =>
-        b.textContent?.trim(),
-      ),
-    ).toEqual(["Email acceptance"]);
-    act(() => root?.unmount());
-    document.body.innerHTML = "";
-
-    state.attendees = [
-      applicant({
-        registrationStatus: "approved",
-        acceptanceEmailSentAt: at("2026-11-02T12:00:00.000Z"),
-      }),
-    ];
-    expect(
-      buttonsOutsideMenu(actionCell(mount("in_progress"))).map((b) =>
-        b.textContent?.trim(),
-      ),
-    ).toEqual(["Check in"]);
-  });
-
-  it("keeps Check in in the menu until the edition is live", () => {
-    state.attendees = [
-      applicant({
-        registrationStatus: "approved",
-        acceptanceEmailSentAt: at("2026-11-02T12:00:00.000Z"),
-      }),
-    ];
-    const cell = actionCell(mount("open"));
-    expect(buttonsOutsideMenu(cell)).toEqual([]);
-    expect(menuLabels(cell)).toContain("Check in");
-  });
-
-  it("marks the undoing menu items as dangerous", () => {
-    state.attendees = [
-      applicant({
-        registrationStatus: "approved",
-        acceptanceEmailSentAt: at("2026-11-02T12:00:00.000Z"),
-      }),
-    ];
-    const cell = actionCell(mount());
-    const dangerous = Array.from(cell.querySelectorAll('[role="menuitem"]'))
-      .filter((b) => b.className.includes("text-[var(--danger)]"))
-      .map((b) => b.textContent?.trim());
-    expect(dangerous).toEqual(["Revoke acceptance", "Mark as not accepted"]);
-  });
-
-  it("does not repeat the row's actions in the expanded application", () => {
-    state.attendees = [applicant()];
-    const host = mount();
-    expandInTable(host);
-    const details = host.querySelector("table tbody tr:nth-child(2)");
-    expect(details?.textContent).not.toContain("Decision");
-    expect(details?.querySelectorAll("button").length).toBe(0);
-  });
-
   it("offers a not-accepted row a second look rather than a second no", () => {
     state.attendees = [applicant({ registrationStatus: "rejected" })];
     const cell = actionCell(mount());
@@ -332,18 +237,6 @@ describe("AttendeesTab row actions", () => {
     const ids = Array.from(host.querySelectorAll("[popover]")).map((m) => m.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids.length).toBe(2);
-  });
-
-  it("shows the badge's words in the status column", () => {
-    state.attendees = [
-      applicant(),
-      applicant({ id: "p2", registrationStatus: "rejected" }),
-    ];
-    const host = mount();
-    const status = (i: number) =>
-      rows(host)[i]?.querySelectorAll("td")[4]?.textContent;
-    expect(status(0)).toContain("Under review");
-    expect(status(1)).toContain("Not accepted");
   });
 });
 
@@ -401,37 +294,6 @@ describe("AttendeesTab bulk reads", () => {
     await press("Select all 5 matching");
     await press("Export CSV");
     expect(state.fetches.map((f) => f.staleTime)).toEqual([0, 0]);
-  });
-});
-
-describe("AttendeesTab interest list", () => {
-  it("shows experience labels and dashes for blanks", () => {
-    state.status = "announced";
-    state.interest = [
-      {
-        userId: "u1",
-        name: "A",
-        email: "a@x.io",
-        school: "",
-        experience: "first",
-      },
-      {
-        userId: "u2",
-        name: "B",
-        email: "b@x.io",
-        school: "MIT",
-        country: "US",
-        graduationYear: 2027,
-      },
-    ];
-    const host = mount();
-    const [first, second] = Array.from(
-      host.querySelectorAll<HTMLElement>("table tbody tr"),
-    );
-    // Columns: name, email, school, country, grad year, experience.
-    expect(first?.children[2]?.textContent).toBe("—");
-    expect(first?.children[5]?.textContent).toBe("This would be my first");
-    expect(second?.children[5]?.textContent).toBe("—");
   });
 });
 

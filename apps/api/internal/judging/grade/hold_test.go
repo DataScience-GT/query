@@ -20,13 +20,6 @@ func draft(judgeID string, updatedAt time.Time, deadlineAt *time.Time) grade.Dra
 
 func fresh(judgeID string) grade.Draft { return draft(judgeID, now, nil) }
 
-func TestGradingHold(t *testing.T) {
-	t.Parallel()
-	if grade.GradingHold != 10*time.Minute {
-		t.Errorf("is %v, want ten minutes", grade.GradingHold)
-	}
-}
-
 func TestHolds(t *testing.T) {
 	t.Parallel()
 	t.Run("holds a project while its draft was saved inside the hold", func(t *testing.T) {

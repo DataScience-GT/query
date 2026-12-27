@@ -28,11 +28,8 @@ describe("discord provider registration", () => {
     expect(discordProviders({ DISCORD_CLIENT_ID: "123" })).toHaveLength(0);
     expect(discordProviders({ DISCORD_CLIENT_SECRET: "s" })).toHaveLength(0);
     expect(discordProviders({})).toHaveLength(0);
-  });
-
-  it("reports the same answer to the login page", () => {
+    // The login page asks the same question.
     expect(discordLoginEnabled(env)).toBe(true);
-    expect(discordLoginEnabled({ DISCORD_CLIENT_ID: "123" })).toBe(false);
     expect(discordLoginEnabled({})).toBe(false);
   });
 

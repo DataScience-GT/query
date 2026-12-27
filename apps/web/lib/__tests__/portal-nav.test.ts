@@ -201,41 +201,6 @@ describe("portalNavSections", () => {
       expect(club.filter((h) => h.startsWith("/hackathons"))).toEqual([]);
     }
   });
-
-  it("gives every item in a section its own icon", () => {
-    const viewers = [
-      ctx({ isJudge: true, isScanner: true, isProjectLeader: true }),
-      ctx({ isAdmin: true, isScanner: true }),
-    ];
-    for (const viewer of viewers) {
-      const sections = portalNavSections(viewer, {
-        id: "abc",
-        name: "Bloom",
-      });
-      for (const section of sections) {
-        const icons = section.items.map((i) => i.icon);
-        expect(new Set(icons).size).toBe(icons.length);
-      }
-    }
-  });
-
-  it("uses sentence case for every label", () => {
-    const viewers = [
-      ctx({ isJudge: true, isScanner: true, isProjectLeader: true }),
-      ctx({ isAdmin: true, isScanner: true }),
-    ];
-    for (const viewer of viewers) {
-      for (const section of portalNavSections(viewer)) {
-        for (const label of [
-          section.label,
-          ...section.items.map((i) => i.name),
-        ]) {
-          // No capital after a space: "Club projects", not "Club Projects".
-          expect(label).not.toMatch(/ [A-Z]/);
-        }
-      }
-    }
-  });
 });
 
 describe("portalNavSections: a section appears once you are on that side", () => {

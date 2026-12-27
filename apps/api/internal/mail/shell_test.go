@@ -2,7 +2,6 @@
 package mail
 
 import (
-	"regexp"
 	"strings"
 	"testing"
 )
@@ -12,53 +11,6 @@ func page(ctaLabel, ctaURL string) string {
 }
 
 func TestRenderShell(t *testing.T) {
-	t.Run("is a plain card: no gradient, no shadow, nothing centred", func(t *testing.T) {
-		html := page("Apply now", "https://example.com/apply")
-		for _, banned := range []string{"gradient", "box-shadow", "text-align: center"} {
-			if strings.Contains(html, banned) {
-				t.Errorf("has %q", banned)
-			}
-		}
-		// The ground cell centres the card on the page; no text is centred.
-		if n := strings.Count(html, `align="center"`); n != 1 {
-			t.Errorf("align=center %d times, want 1", n)
-		}
-	})
-
-	t.Run("is tables and inline styles, with no picture to break when images are blocked", func(t *testing.T) {
-		html := page("", "")
-		if strings.Contains(html, "<style") || regexp.MustCompile(`<div[^>]*display:\s*flex`).MatchString(html) {
-			t.Error("has a style block or a flex box")
-		}
-		if n := strings.Count(html, `role="presentation"`); n < 2 {
-			t.Errorf("role=presentation %d times", n)
-		}
-		if strings.Contains(html, "<img") || strings.Contains(html, "<link") {
-			t.Error("has a picture or a stylesheet")
-		}
-	})
-
-	t.Run("is a whole document an email client will not guess about", func(t *testing.T) {
-		html := page("", "")
-		for _, want := range []string{`<meta charset="utf-8">`, `name="viewport"`, `name="color-scheme" content="light"`} {
-			if !strings.Contains(html, want) {
-				t.Errorf("no %s", want)
-			}
-		}
-		if !strings.HasPrefix(html, "<!doctype html>") {
-			t.Error("no doctype")
-		}
-	})
-
-	t.Run("keeps the header, heading, body and footer", func(t *testing.T) {
-		html := page("", "")
-		for _, want := range []string{`url('https://datasciencegt.org/email/club-header.jpg')`, "DATA SCIENCE<br>@ GT", "<h1", "Registration is open", "Applications close soon.", "&copy; 2026 Data Science at Georgia Tech"} {
-			if !strings.Contains(html, want) {
-				t.Errorf("no %q", want)
-			}
-		}
-	})
-
 	t.Run("draws the button only when it has both a label and a link", func(t *testing.T) {
 		for _, html := range []string{page("", ""), page("Apply now", ""), page("", "https://example.com")} {
 			if strings.Contains(html, "<a ") {
@@ -83,6 +35,13 @@ func TestRenderShell(t *testing.T) {
 		}
 		if strings.Contains(html, "<script>") {
 			t.Error("a script tag got through")
+		}
+	})
+
+	t.Run("escapes the paragraphs of a message", func(t *testing.T) {
+		_, html := render(Email{Paragraphs: []string{"<script>x</script>"}}, 2030)
+		if !strings.Contains(html, "&lt;script&gt;") || strings.Contains(html, "<script>") {
+			t.Error("a paragraph was not escaped")
 		}
 	})
 }

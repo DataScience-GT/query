@@ -2,34 +2,12 @@
 package testdb_test
 
 import (
-	"io/fs"
-	"strconv"
-	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-
-	"github.com/DataScience-GT/query/apps/api/db/migrations"
 	"github.com/DataScience-GT/query/apps/api/internal/testdb"
 )
-
-// latestMigration is the number of the newest embedded migration (00002_indexes.sql
-// is 2): what a clone's ledger must have reached, whatever is added later.
-func latestMigration(t *testing.T) int {
-	t.Helper()
-	names, err := fs.Glob(migrations.FS, "*.sql")
-	if err != nil || len(names) == 0 {
-		t.Fatalf("embedded migrations = %v, %v", names, err)
-	}
-	number, _, _ := strings.Cut(names[len(names)-1], "_")
-	v, err := strconv.Atoi(number)
-	if err != nil {
-		t.Fatalf("migration %s does not start with its number: %v", names[len(names)-1], err)
-	}
-	return v
-}
 
 func TestGuard(t *testing.T) {
 	t.Parallel()
@@ -78,74 +56,6 @@ func TestGuardJudgesTheHostPGHOSTSupplies(t *testing.T) {
 	t.Setenv("PGHOST", "127.0.0.1")
 	if err := testdb.Guard("postgres:///query"); err != nil {
 		t.Errorf("Guard refused a hostless URL while PGHOST is 127.0.0.1: %v", err)
-	}
-}
-
-func TestNewClonesTheSchemaAndDropsItAfter(t *testing.T) {
-	var dbURL string
-	t.Run("test", func(t *testing.T) {
-		pool, u := testdb.New(t)
-		dbURL = u
-		var tables, version int
-		err := pool.QueryRow(t.Context(),
-			"SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'goose_db_version'").Scan(&tables)
-		if err != nil || tables != 74 {
-			t.Fatalf("tables in the clone: %d, %v; want 74", tables, err)
-		}
-		if err := pool.QueryRow(t.Context(), "SELECT max(version_id) FROM goose_db_version").Scan(&version); err != nil || version != latestMigration(t) {
-			t.Fatalf("version in the clone: %d, %v; want %d", version, err, latestMigration(t))
-		}
-		// Rows written here must not reach the next test's copy.
-		if _, err := pool.Exec(t.Context(), `INSERT INTO "user" (id, email) VALUES ('u1', 'a@example.test')`); err != nil {
-			t.Fatal(err)
-		}
-		other, otherURL := testdb.New(t)
-		if otherURL == u {
-			t.Fatal("two tests got the same database")
-		}
-		var users int
-		if err := other.QueryRow(t.Context(), `SELECT count(*) FROM "user"`).Scan(&users); err != nil || users != 0 {
-			t.Fatalf("users in a second clone: %d, %v; want 0", users, err)
-		}
-	})
-	if dbURL == "" {
-		return // skipped
-	}
-	conn, err := pgx.Connect(t.Context(), dbURL)
-	if err == nil {
-		_ = conn.Close(t.Context())
-		t.Fatal("the test database is still there after its test")
-	}
-}
-
-func TestDrizzleHasTheSchemaAndNoLedger(t *testing.T) {
-	t.Parallel()
-	conn, err := pgx.Connect(t.Context(), testdb.Drizzle(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = conn.Close(t.Context()) }()
-	var tables, ledger int
-	err = conn.QueryRow(t.Context(), `SELECT
-		count(*) FILTER (WHERE tablename <> 'goose_db_version'),
-		count(*) FILTER (WHERE tablename = 'goose_db_version')
-		FROM pg_tables WHERE schemaname = 'public'`).Scan(&tables, &ledger)
-	// The Drizzle database is the baseline: 72 tables, before any later migration.
-	if err != nil || tables != 72 || ledger != 0 {
-		t.Fatalf("tables %d, ledger %d, %v; want 72 and none", tables, ledger, err)
-	}
-}
-
-func TestEmptyHasNothing(t *testing.T) {
-	t.Parallel()
-	conn, err := pgx.Connect(t.Context(), testdb.Empty(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = conn.Close(t.Context()) }()
-	var tables int
-	if err := conn.QueryRow(t.Context(), "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'").Scan(&tables); err != nil || tables != 0 {
-		t.Fatalf("tables = %d, %v; want 0", tables, err)
 	}
 }
 

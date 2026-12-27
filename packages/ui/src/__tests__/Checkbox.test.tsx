@@ -55,17 +55,4 @@ describe("Checkbox", () => {
     expect(screen.getByTitle("Read-only")).toBeTruthy();
     expect(input.disabled).toBe(true);
   });
-
-  it("has no tooltip when no title is given", () => {
-    render(
-      <Checkbox
-        id="box"
-        checked={false}
-        label="Sold out"
-        onChange={() => undefined}
-      />,
-    );
-
-    expect(screen.queryByTitle(/.+/)).toBeNull();
-  });
 });

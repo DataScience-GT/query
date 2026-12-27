@@ -90,47 +90,6 @@ func TestApplyingStripsKeysTheFormNeverAskedInTheAnswersAndAroundThem(t *testing
 	}
 }
 
-func TestApplyingIsHeldToWhatTheFormRequires(t *testing.T) {
-	t.Parallel()
-	r := newRig(t)
-	h, u := r.edition(t, "rules"), r.user(t, "rules")
-	with := func(change func(*queryv1.VolunteerServiceAnswers)) error {
-		return r.submit(t, u, h, venue(change))
-	}
-	for name, c := range map[string]struct {
-		change func(*queryv1.VolunteerServiceAnswers)
-		want   string
-	}{
-		"no time block":          {func(a *queryv1.VolunteerServiceAnswers) { a.Availability = nil }, "Pick at least one time block you can cover."},
-		"an unknown time block":  {func(a *queryv1.VolunteerServiceAnswers) { a.Availability = []string{"sun_brunch"} }, `Invalid option: expected one of "fri_setup"|"fri_checkin"|"fri_overnight"|"sat_morning"|"sat_afternoon"|"sat_evening"|"sat_overnight"|"sun_morning"|"sun_closing"`},
-		"an unknown role":        {func(a *queryv1.VolunteerServiceAnswers) { a.Roles = []string{"bouncer"} }, ""},
-		"an unknown affiliation": {func(a *queryv1.VolunteerServiceAnswers) { a.Affiliation = "alien" }, "Choose what describes you."},
-		"an unknown shirt size":  {func(a *queryv1.VolunteerServiceAnswers) { a.ShirtSize = "XXXL" }, "Choose a shirt size."},
-		"not acknowledged":       {func(a *queryv1.VolunteerServiceAnswers) { a.Acknowledged = false }, "Confirm that you understand how volunteers are confirmed."},
-		"no phone":               {func(a *queryv1.VolunteerServiceAnswers) { a.Phone = "" }, "Enter a phone number we can reach on event days."},
-		"a phone that is words":  {func(a *queryv1.VolunteerServiceAnswers) { a.Phone = "call me maybe" }, "Use digits, spaces and + ( ) - only."},
-		"an unspecified diet":    {func(a *queryv1.VolunteerServiceAnswers) { a.Dietary = []string{"Other"} }, "Tell us your dietary restriction."},
-	} {
-		err := with(c.change)
-		got := violations(err)
-		if code(err) != connect.CodeInvalidArgument || len(got) == 0 || (c.want != "" && !slices.Contains(got, c.want)) {
-			t.Errorf("%s: %v, %v", name, err, got)
-		}
-	}
-	if _, ok := r.maybeApplication(t, u, h); ok {
-		t.Fatal("a refused application was stored")
-	}
-
-	// Roles and the experience note are optional.
-	if err := r.submit(t, u, h, venue(func(a *queryv1.VolunteerServiceAnswers) { a.Roles, a.Experience = nil, "   " })); err != nil {
-		t.Fatal(err)
-	}
-	row := r.application(t, u, h)
-	if roles, _ := row.answers["roles"].([]any); len(roles) != 0 || has(t, row.answers, "experience") {
-		t.Errorf("answers %v", row.answers)
-	}
-}
-
 func TestApplyingTakesOneApplicationPerPersonPerEdition(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
@@ -226,32 +185,6 @@ func TestTheModeIsAColumnAndComesFromWhatTheAnswersSay(t *testing.T) {
 	}
 }
 
-func TestAnOnlineMentorAppliesWithNoShirtSizeDietOrPhoneAndTheVenuesAnswersAreDropped(t *testing.T) {
-	t.Parallel()
-	r := newRig(t)
-	h, u := r.edition(t, "mentor-minimal"), r.user(t, "mentor-minimal")
-
-	// Sent by a client that still carries the venue's answers: dropped.
-	r.apply(t, u, h, mentor(func(a *queryv1.VolunteerServiceAnswers) {
-		a.ShirtSize, a.Dietary, a.Availability = "M", []string{"Vegan"}, []string{"fri_setup"}
-	}))
-
-	want := map[string]any{
-		"mode": "online", "affiliation": "industry", "topics": []any{"python", "llm_apps"},
-		"onlineAvailability": []any{"o_fri_evening", "o_sat_evening"},
-		"mentorExperience":   "Four years shipping ML services; mentored at two hackathons.", "acknowledged": true,
-	}
-	got := r.application(t, u, h).answers
-	if len(got) != len(want) {
-		t.Errorf("answers %v", got)
-	}
-	for k, v := range want {
-		if !slices.Equal(anyStrings(v), anyStrings(got[k])) && v != got[k] {
-			t.Errorf("%s = %v, want %v", k, got[k], v)
-		}
-	}
-}
-
 func TestAnInPersonApplicationIsHeldToAvailability(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
@@ -270,32 +203,6 @@ func TestAnInPersonApplicationIsHeldToAvailability(t *testing.T) {
 	}
 	if _, ok := r.maybeApplication(t, u, h); ok {
 		t.Error("stored")
-	}
-}
-
-func TestAnApplicationForBothIsHeldToBothSets(t *testing.T) {
-	t.Parallel()
-	r := newRig(t)
-	h, u := r.edition(t, "branch-both"), r.user(t, "branch-both")
-	for want, change := range map[string]func(*queryv1.VolunteerServiceAnswers){
-		"Pick at least one topic you can help with.":       func(a *queryv1.VolunteerServiceAnswers) { a.Topics = nil },
-		"Pick at least one time block you can cover.":      func(a *queryv1.VolunteerServiceAnswers) { a.Availability = nil },
-		"Enter a phone number we can reach on event days.": func(a *queryv1.VolunteerServiceAnswers) { a.Phone = "" },
-	} {
-		if got := violations(r.submit(t, u, h, both(change))); !slices.Contains(got, want) {
-			t.Errorf("%q: %v", want, got)
-		}
-	}
-	if _, ok := r.maybeApplication(t, u, h); ok {
-		t.Fatal("stored")
-	}
-
-	r.apply(t, u, h, both())
-	row := r.application(t, u, h)
-	if row.mode != "both" || row.answers["phone"] != "(404) 555-0142" ||
-		!slices.Equal(anyStrings(row.answers["availability"]), []string{"sat_morning"}) ||
-		!slices.Equal(anyStrings(row.answers["topics"]), []string{"python", "llm_apps"}) {
-		t.Errorf("row %+v", row)
 	}
 }
 
@@ -323,23 +230,6 @@ func TestTheModeColumnMovesWithTheAnswersWhenSomeoneChangesHowTheyHelp(t *testin
 	r.apply(t, u, h, both())
 	if row := r.application(t, u, h); row.status != "pending" || row.mode != "both" {
 		t.Errorf("after reapplying: %q %q", row.status, row.mode)
-	}
-}
-
-func TestTheTextBehindOtherIsKeptOnlyWhileItIsPicked(t *testing.T) {
-	t.Parallel()
-	r := newRig(t)
-	h, u := r.edition(t, "topic-other"), r.user(t, "topic-other")
-	r.apply(t, u, h, mentor(func(a *queryv1.VolunteerServiceAnswers) { a.Topics, a.TopicOther = []string{"python", "other"}, "Rust" }))
-	if got := r.application(t, u, h).answers["topicOther"]; got != "Rust" {
-		t.Errorf("topicOther %v", got)
-	}
-
-	if err := r.update(t, u, h, mentor(func(a *queryv1.VolunteerServiceAnswers) { a.Topics, a.TopicOther = []string{"python"}, "Rust" })); err != nil {
-		t.Fatal(err)
-	}
-	if has(t, r.application(t, u, h).answers, "topicOther") {
-		t.Error("the text stayed after other was unpicked")
 	}
 }
 

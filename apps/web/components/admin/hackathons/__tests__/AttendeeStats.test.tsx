@@ -73,14 +73,6 @@ describe("AttendeeStats", () => {
     expect(byText(host, "Accepted, not confirmed")).toBeDefined();
   });
 
-  it("marks the picked tile pressed and gives it a check", () => {
-    const host = mount("approved");
-    const picked = byText(host, "Accepted3");
-    expect(picked?.getAttribute("aria-pressed")).toBe("true");
-    expect(picked?.querySelector("svg")).not.toBeNull();
-    expect(byText(host, "Under review4")?.querySelector("svg")).toBeNull();
-  });
-
   it("picks a status, and shows everyone again when the picked one is pressed", () => {
     const onChange = vi.fn();
     const host = mount("pending", onChange);

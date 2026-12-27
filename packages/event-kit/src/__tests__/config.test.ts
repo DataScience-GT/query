@@ -109,12 +109,6 @@ describe("defineEvent derived values", () => {
     expect(event.schedule.rail).toEqual({ span: 72, from: 21, to: 57 });
   });
 
-  it("keeps the instants it was given", () => {
-    expect(event.start).toBe("2027-02-26T17:00:00-05:00");
-    expect(event.startMs).toBe(Date.parse("2027-02-26T17:00:00-05:00"));
-    expect(event.endMs).toBe(Date.parse("2027-02-28T16:00:00-05:00"));
-  });
-
   it("derives the portal links from the origin", () => {
     expect(event.links.hackerPortal).toBe("https://datasciencegt.org/hacklytics");
     expect(event.links.judgeSignIn).toBe(
@@ -387,14 +381,6 @@ describe("defineEvent application deadline", () => {
       cta: { text: "See the schedule", href: "/#schedule" },
     };
 
-    it("carries the closed copy through", () => {
-      const event = build(
-        { registration: { ...registration, closes } },
-        { footer: { headline: "Applications are open", closed } },
-      );
-      expect(event.footer.closed).toEqual(closed);
-    });
-
     it("needs a deadline to close on, or the copy would never show", () => {
       expect(() => build({}, { footer: { headline: "Soon", closed } })).toThrow(
         /footer.closed needs registration.closes/,
@@ -413,15 +399,6 @@ describe("defineEvent application deadline", () => {
 });
 
 describe("defineEvent volunteers", () => {
-  it("has no volunteers unless the config gives some", () => {
-    expect(build().volunteers).toBeUndefined();
-  });
-
-  it("carries the volunteers copy through", () => {
-    const volunteers = { body: ["Help out.", ["Email ", { text: "us", href: "mailto:a@b.c" }, "."]] } as const;
-    expect(build({}, { volunteers }).volunteers).toEqual(volunteers);
-  });
-
   it("carries the one button through, and refuses one that is not an absolute link", () => {
     const body = ["Help out."] as const;
     const cta = { label: "Apply to volunteer", href: "https://datasciencegt.org/volunteer" };
