@@ -402,6 +402,35 @@ func TestAMovedPresentationCanGetANewJudgeAndKeepsTheOldDraft(t *testing.T) {
 	}
 }
 
+func TestNoJudgeIsOfferedTheirOwnTeamsProject(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	for _, id := range []string{"ada", "bea", "grace"} {
+		r.exec(`INSERT INTO "user" (id, email) VALUES ($1, $1 || '@example.com')`, id)
+	}
+	r.exec(`UPDATE judging_judge SET user_id = 'ada' WHERE id = $1`, r.ada)
+	r.exec(`UPDATE judging_judge SET user_id = 'bea' WHERE id = $1`, r.bea)
+	r.exec(`UPDATE judging_guest_session SET user_id = 'grace' WHERE id = $1`, r.graceSession)
+
+	// Ada is listed on Project 2 by email, typed with capitals.
+	r.exec(`INSERT INTO judging_entry_member (entry_id, hackathon_id, name, email) VALUES ($1, $2, 'Ada', 'ADA@Example.com')`, r.e2, r.hack)
+	// Bea is on the portal team that submitted Project 3.
+	team := r.id(`INSERT INTO hackathon_team (hackathon_id, name, captain_id) VALUES ($1, 'Tide', 'bea') RETURNING id`, r.hack)
+	participant := r.id(`INSERT INTO hackathon_participant (hackathon_id, user_id, team_id) VALUES ($1, 'bea', $2) RETURNING id`, r.hack, team)
+	project := r.id(`INSERT INTO hackathon_project (hackathon_id, team_id, submitted_by_id, name, description) VALUES ($1, $2, $3, 'Project 3', '') RETURNING id`, r.hack, team, participant)
+	r.exec(`UPDATE judging_entry SET source_project_id = $1 WHERE id = $2`, project, r.e3)
+	// Grace scanned the room's code with the account linked to Project 1.
+	r.exec(`INSERT INTO judging_entry_member (entry_id, hackathon_id, name, email, user_id) VALUES ($1, $2, 'Grace', 'other@example.com', 'grace')`, r.e1, r.hack)
+
+	for appointment, own := range map[string]string{r.p2: r.ada, r.p3: r.bea, r.p4: r.grace} {
+		for _, choice := range r.judgeChoices(t, appointment).Choices {
+			if choice.JudgeId == own {
+				t.Errorf("appointment %s offers %s their own team's project", appointment, choice.Name)
+			}
+		}
+	}
+}
+
 func TestSetAssignedJudgeRefusesAnAppointmentThatDoesNotExist(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
