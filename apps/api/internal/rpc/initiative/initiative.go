@@ -316,6 +316,13 @@ func (s *Service) Decide(ctx context.Context, req *connect.Request[queryv1.Initi
 	var status, title, applicant string
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		q := dbq.New(tx)
+		// An acceptance after a rejection counts against the applicant's limit, so it
+		// takes their turn as RequestToJoin does: this lock before the initiative row.
+		if m.Decision == "accepted" {
+			if err := q.InitiativeLockApplicant(ctx, "project-application:"+m.UserId); err != nil {
+				return err
+			}
+		}
 		// Locked before it is read: a concurrent archive or lowered cap is seen, and
 		// a cap with one seat left holds.
 		initiative, err := manageable(ctx, q.InitiativeForUpdate, c, m.InitiativeId)
@@ -338,6 +345,17 @@ func (s *Service) Decide(ctx context.Context, req *connect.Request[queryv1.Initi
 		if application.Status == m.Decision {
 			status = application.Status
 			return nil
+		}
+		// A rejected application left the applicant's count, so taking it back
+		// needs room there again.
+		if m.Decision == "accepted" && application.Status == "rejected" {
+			active, err := q.InitiativeActiveApplications(ctx, m.UserId)
+			if err != nil {
+				return err
+			}
+			if active >= maxActiveApplications {
+				return rpc.BadRequest("They are already on or applying to 2 projects.")
+			}
 		}
 		if m.Decision == "accepted" && initiative.MaxMembers != nil {
 			taken, err := q.InitiativeAcceptedSeats(ctx, initiative.ID)
