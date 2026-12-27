@@ -112,8 +112,9 @@ func (q *Queries) InitiativeApplicants(ctx context.Context, initiativeID string)
 	return items, nil
 }
 
-const initiativeApplicationDecide = `-- name: InitiativeApplicationDecide :exec
-UPDATE initiative_application SET status = $2, decided_at = $3, decided_by_id = $4 WHERE id = $1
+const initiativeApplicationDecide = `-- name: InitiativeApplicationDecide :execrows
+UPDATE initiative_application SET status = $2, decided_at = $3, decided_by_id = $4
+WHERE id = $1 AND status <> 'withdrawn'
 `
 
 type InitiativeApplicationDecideParams struct {
@@ -123,14 +124,18 @@ type InitiativeApplicationDecideParams struct {
 	DecidedByID *string
 }
 
-func (q *Queries) InitiativeApplicationDecide(ctx context.Context, arg InitiativeApplicationDecideParams) error {
-	_, err := q.db.Exec(ctx, initiativeApplicationDecide,
+// A withdrawal that lands after the application was read stands.
+func (q *Queries) InitiativeApplicationDecide(ctx context.Context, arg InitiativeApplicationDecideParams) (int64, error) {
+	result, err := q.db.Exec(ctx, initiativeApplicationDecide,
 		arg.ID,
 		arg.Status,
 		arg.DecidedAt,
 		arg.DecidedByID,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const initiativeApplicationFor = `-- name: InitiativeApplicationFor :one

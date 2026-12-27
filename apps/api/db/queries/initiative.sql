@@ -76,8 +76,10 @@ SELECT * FROM initiative_application WHERE initiative_id = $1 AND user_id = $2;
 -- Exact because every writer locks the initiative row before counting.
 SELECT count(*)::int FROM initiative_application WHERE initiative_id = $1 AND status = 'accepted';
 
--- name: InitiativeApplicationDecide :exec
-UPDATE initiative_application SET status = $2, decided_at = $3, decided_by_id = $4 WHERE id = $1;
+-- name: InitiativeApplicationDecide :execrows
+-- A withdrawal that lands after the application was read stands.
+UPDATE initiative_application SET status = $2, decided_at = $3, decided_by_id = $4
+WHERE id = $1 AND status <> 'withdrawn';
 
 -- name: InitiativeMemberActive :one
 -- Applying is a member benefit, so it needs an unlapsed membership. Keyed on the

@@ -367,10 +367,14 @@ func (s *Service) Decide(ctx context.Context, req *connect.Request[queryv1.Initi
 			}
 		}
 		decidedAt := rpc.Now()
-		if err := q.InitiativeApplicationDecide(ctx, dbq.InitiativeApplicationDecideParams{
+		decided, err := q.InitiativeApplicationDecide(ctx, dbq.InitiativeApplicationDecideParams{
 			ID: application.ID, Status: m.Decision, DecidedAt: &decidedAt, DecidedByID: &c.ID,
-		}); err != nil {
+		})
+		if err != nil {
 			return err
+		}
+		if decided == 0 {
+			return rpc.BadRequest("They withdrew their application.")
 		}
 		status = m.Decision
 		user, err := q.UserEmailName(ctx, m.UserId)
