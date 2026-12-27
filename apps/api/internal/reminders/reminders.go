@@ -1,6 +1,7 @@
-// Package reminders is the weekly nudge to finish a hackathon application: one
-// email to each person who started an application, stopped, and has not touched it
-// for three days. The cron route runs it on Mondays.
+// Package reminders is the mail that chases people. The weekly nudge to finish a
+// hackathon application (this file): one email to each person who started one,
+// stopped, and has not touched it for three days; the cron route runs it on
+// Mondays. The reminders to accept a spot (accept.go) run daily.
 package reminders
 
 import (
@@ -34,11 +35,12 @@ const (
 
 // Run is what one run did.
 type Run struct {
-	// Claimed is the drafts this run took the right to mail.
+	// Claimed is the reminders this run took the right to mail.
 	Claimed int
 	Sent    int
 	// Failed is the mails the provider refused. Their claim is released, so the
-	// next run tries them again.
+	// next run tries them again, but for an address a reminder to accept a spot
+	// finds no good (accept.go).
 	Failed int
 }
 

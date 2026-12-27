@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/textproto"
 	"regexp"
+	"strings"
 	"time"
 )
 
@@ -41,6 +42,38 @@ var dailyQuota = regexp.MustCompile(`(?i)(?:^|\s)(?:\d{3}-)?5\.4\.5(?:\s|$)|dail
 // lasts far longer than the other refusals Limited reports.
 func DailyQuota(err error) bool {
 	return err != nil && dailyQuota.MatchString(err.Error())
+}
+
+// Rejected reports whether the server said the recipient's address is no good: a
+// refusal at RCPT TO with 550, 551 or 553 and an enhanced status of class 5.1,
+// which is about the address. A policy refusal (5.7) and anything about our own
+// account are not.
+func Rejected(err error) bool {
+	var at *stepError
+	var reply *textproto.Error
+	if Limited(err) || !errors.As(err, &at) || at.command != "RCPT TO" || !errors.As(err, &reply) {
+		return false
+	}
+	switch reply.Code {
+	case 550, 551, 553:
+		return strings.HasPrefix(reply.Msg, "5.1.")
+	}
+	return false
+}
+
+// AccountWide reports whether a send failed before it got to anybody's address:
+// reaching the server, logging in or naming the sender. The next send would fail
+// the same way.
+func AccountWide(err error) bool {
+	var at *stepError
+	if !errors.As(err, &at) {
+		return false
+	}
+	switch at.command {
+	case "connect", "greeting", "EHLO", "STARTTLS", "AUTH", "MAIL FROM":
+		return true
+	}
+	return false
 }
 
 // Limited reports whether a failed send says the sending account is out of

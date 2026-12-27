@@ -559,7 +559,7 @@ func (q *Queries) ContentMyAnnouncements(ctx context.Context, arg ContentMyAnnou
 }
 
 const contentMyParticipant = `-- name: ContentMyParticipant :one
-SELECT p.id, p.hackathon_id, p.user_id, p.member_id, p.registration_status, p.team_id, p.first_name, p.last_name, p.phone, p.age, p.gender, p.pronouns, p.race, p.underrepresented, p.school, p.major, p.first_generation, p.graduation_year, p.level_of_study, p.country, p.hackathons_attended, p.resume_url, p.linkedin_url, p.github_url, p.why_attend, p.shirt_size, p.dietary_restrictions, p.emergency_contact, p.emergency_phone, p.needs_hardware, p.is_gt_student, p.is_dsgt_member, p.attended_hacklytics_before, p.us_citizen, p.travel_reimbursement, p.travel_from_city, p.travel_from_state, p.travel_from_country, p.travel_distance, p.travel_method, p.tech_journey, p.helpful_feedback, p.track_interest, p.dream_build, p.referral_source, p.ramadan_fasting, p.anything_else, p.favorite_flower, p.favorite_snack, p.excitement, p.agree_to_code_of_conduct, p.mlh_code_of_conduct, p.mlh_data_sharing, p.mlh_informational_emails, p.checked_in_at, p.attendance_confirmed_at, p.has_submitted_project, p.acceptance_email_sent_at, p.acceptance_wave, p.discord_user_id, p.discord_username, p.discord_linked_at, p.food_group, p.ramadan_role_opt_in, p.registered_at, p.updated_at,
+SELECT p.id, p.hackathon_id, p.user_id, p.member_id, p.registration_status, p.team_id, p.first_name, p.last_name, p.phone, p.age, p.gender, p.pronouns, p.race, p.underrepresented, p.school, p.major, p.first_generation, p.graduation_year, p.level_of_study, p.country, p.hackathons_attended, p.resume_url, p.linkedin_url, p.github_url, p.why_attend, p.shirt_size, p.dietary_restrictions, p.emergency_contact, p.emergency_phone, p.needs_hardware, p.is_gt_student, p.is_dsgt_member, p.attended_hacklytics_before, p.us_citizen, p.travel_reimbursement, p.travel_from_city, p.travel_from_state, p.travel_from_country, p.travel_distance, p.travel_method, p.tech_journey, p.helpful_feedback, p.track_interest, p.dream_build, p.referral_source, p.ramadan_fasting, p.anything_else, p.favorite_flower, p.favorite_snack, p.excitement, p.agree_to_code_of_conduct, p.mlh_code_of_conduct, p.mlh_data_sharing, p.mlh_informational_emails, p.checked_in_at, p.attendance_confirmed_at, p.has_submitted_project, p.acceptance_email_sent_at, p.acceptance_wave, p.discord_user_id, p.discord_username, p.discord_linked_at, p.food_group, p.ramadan_role_opt_in, p.registered_at, p.updated_at, p.approved_at, p.spot_reminded_at, p.spot_reminder_count,
   t.id AS team_ref_id, t.hackathon_id AS team_hackathon_id, t.name AS team_name, t.description AS team_description,
   t.max_members AS team_max_members, t.captain_id AS team_captain_id, t.is_open AS team_is_open,
   t.created_at AS team_created_at, t.updated_at AS team_updated_at
@@ -657,6 +657,9 @@ func (q *Queries) ContentMyParticipant(ctx context.Context, arg ContentMyPartici
 		&i.HackathonParticipant.RamadanRoleOptIn,
 		&i.HackathonParticipant.RegisteredAt,
 		&i.HackathonParticipant.UpdatedAt,
+		&i.HackathonParticipant.ApprovedAt,
+		&i.HackathonParticipant.SpotRemindedAt,
+		&i.HackathonParticipant.SpotReminderCount,
 		&i.TeamRefID,
 		&i.TeamHackathonID,
 		&i.TeamName,

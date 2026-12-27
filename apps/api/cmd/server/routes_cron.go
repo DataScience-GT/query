@@ -25,7 +25,12 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/upstash"
 )
 
-// cronJobs are the four jobs of the daily run. A nil *cronJobs is no database.
+// acceptBy is how far into a request the reminders to accept a spot may still
+// send: Scheduler stops waiting at 180 seconds, and giving claims back takes up
+// to 10.
+const acceptBy = 160 * time.Second
+
+// cronJobs are the five jobs of the daily run. A nil *cronJobs is no database.
 type cronJobs struct {
 	reminders func(context.Context) (reminders.Run, error)
 	// sweep takes the Discord volunteer role back from volunteers whose term has
@@ -42,6 +47,10 @@ type cronJobs struct {
 	// judge, one at a time. It stops starting new approvals after the time limit,
 	// and the rest go next run.
 	approve func(context.Context) (approved, failed int, err error)
+	// accept reminds judges and hackers who have not accepted their spot, at most
+	// reminders.AcceptBatch a run and for at most a minute, less if ctx ends
+	// sooner.
+	accept func(context.Context) (reminders.Run, error)
 }
 
 // reminderDay reports whether a run at now mails reminders. They go out once a
@@ -51,8 +60,8 @@ func reminderDay(now time.Time) bool {
 }
 
 // newCronJobs is the jobs on pool, which may be nil. c is the cache the RPC
-// services read through. clock is the time the reminders and the scheduled
-// approvals go by, their day included.
+// services read through. clock is the time both kinds of reminders and the
+// scheduled approvals go by, their day included.
 func newCronJobs(pool *pgxpool.Pool, c *cache.Cache, getenv func(string) string, clock func() time.Time) *cronJobs {
 	if pool == nil {
 		return nil
@@ -71,6 +80,9 @@ func newCronJobs(pool *pgxpool.Pool, c *cache.Cache, getenv func(string) string,
 		sweep:   func(ctx context.Context) (int, int) { return d.SweepExpired(ctx, domain.SweepOptions{}) },
 		cleanup: func(ctx context.Context) map[string]int64 { return cleanup.Run(ctx, pool, time.Now()) },
 		approve: func(ctx context.Context) (int, int, error) { return judges.ApproveScheduled(ctx, c, clock()) },
+		accept: func(ctx context.Context) (reminders.Run, error) {
+			return reminders.SendAcceptance(ctx, pool, sender, clock())
+		},
 	}
 }
 
@@ -79,14 +91,14 @@ func newCronJobs(pool *pgxpool.Pool, c *cache.Cache, getenv func(string) string,
 // Cloud Scheduler posts here with the shared secret.
 //
 // POST /cron/application-reminders is called daily. Every run sweeps Discord
-// roles, cleans up old data and applies judge approvals whose date has come; only
-// a Monday's mails the nudge to finish an application. Never cached: every call
-// has to do the work.
+// roles, cleans up old data, applies judge approvals whose date has come and
+// reminds people to accept their spot; only a Monday's mails the nudge to finish
+// an application. Never cached: every call has to do the work.
 //
 // Without CRON_SECRET the route answers 404, as if it did not exist, so a deploy
 // that forgot the secret is not an open endpoint. A wrong or missing token is a
-// 401. A repeated run is harmless, since reminders.Send mails each draft at most
-// once, but the limit below still keeps a guessing attack from running unchecked.
+// 401. A repeated run is harmless, since each reminder is claimed before it is
+// sent, but the limit below still keeps a guessing attack from running unchecked.
 func mountCron(engine *gin.Engine, getenv func(string) string, jobs *cronJobs) {
 	secret := getenv("CRON_SECRET")
 	shared := ratelimit.NewShared(upstash.FromEnv(getenv), ratelimit.NewBucket(nil))
@@ -121,8 +133,10 @@ func mountCron(engine *gin.Engine, getenv func(string) string, jobs *cronJobs) {
 		// and a draft already stamped is not claimed again. The sweep is safe to
 		// overlap too: each person's Discord work takes a per-person lock. So is the
 		// cleanup, which only takes rows past their age, and so are the approvals:
-		// each judge is claimed by one UPDATE. They go last, so that nothing they do
-		// holds up the others.
+		// each judge is claimed by one UPDATE. They go after the others, so that
+		// nothing they do holds those up. The reminders to accept a spot go last
+		// and stop in time for Scheduler's deadline.
+		started := time.Now()
 		ctx := c.Request.Context()
 		removed := jobs.cleanup(ctx)
 		run, err := jobs.reminders(ctx)
@@ -135,7 +149,13 @@ func mountCron(engine *gin.Engine, getenv func(string) string, jobs *cronJobs) {
 		if approveErr != nil {
 			slog.ErrorContext(ctx, "scheduled judge approvals failed", "err", approveErr)
 		}
-		if err != nil || approveErr != nil {
+		acceptCtx, cancel := context.WithDeadline(ctx, started.Add(acceptBy))
+		defer cancel()
+		spots, acceptErr := jobs.accept(acceptCtx)
+		if acceptErr != nil {
+			slog.ErrorContext(ctx, "spot reminders run failed", "err", acceptErr)
+		}
+		if err != nil || approveErr != nil || acceptErr != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Run failed"})
 			return
 		}
@@ -144,6 +164,7 @@ func mountCron(engine *gin.Engine, getenv func(string) string, jobs *cronJobs) {
 			"discord": gin.H{"checked": checked, "synced": synced},
 			"cleanup": removed,
 			"judges":  gin.H{"approved": approved, "failed": unapproved},
+			"spots":   gin.H{"claimed": spots.Claimed, "sent": spots.Sent, "failed": spots.Failed},
 		})
 	})
 }

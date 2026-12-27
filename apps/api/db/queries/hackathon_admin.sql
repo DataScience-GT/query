@@ -148,9 +148,12 @@ WHERE id = $1 AND hackathon_id = $2;
 -- name: ParticipantSetStatus :many
 -- Checking in only reaches somebody seated, whatever the read before saw. The
 -- arrival is stamped the first time only, when checked_in_at is given.
+-- approved_at is when a seat was last given, which the reminders count from.
 UPDATE hackathon_participant
 SET registration_status = @status::text,
-    checked_in_at = coalesce(sqlc.narg('checked_in_at'), checked_in_at)
+    checked_in_at = coalesce(sqlc.narg('checked_in_at'), checked_in_at),
+    approved_at = CASE WHEN @status::text = 'approved' AND registration_status NOT IN ('approved', 'checked_in')
+      THEN sqlc.arg(now)::pg_catalog.timestamptz ELSE approved_at END
 WHERE id = @id::uuid
   AND (@status::text <> 'checked_in' OR registration_status IN ('approved', 'checked_in'))
 RETURNING id;
@@ -161,6 +164,7 @@ RETURNING id;
 UPDATE hackathon_participant
 SET registration_status = @status::text,
     updated_at = @now,
+    approved_at = CASE WHEN @status::text = 'approved' AND registration_status NOT IN ('approved', 'checked_in') THEN @now ELSE approved_at END,
     checked_in_at = CASE WHEN @status::text = 'checked_in' THEN coalesce(checked_in_at, @now) ELSE checked_in_at END
 WHERE id = ANY(@ids::uuid[])
   AND hackathon_id = @hackathon_id::uuid
@@ -199,7 +203,7 @@ FOR UPDATE SKIP LOCKED;
 
 -- name: WaveAccept :exec
 UPDATE hackathon_participant
-SET registration_status = 'approved', acceptance_wave = @wave::int, updated_at = @now
+SET registration_status = 'approved', acceptance_wave = @wave::int, updated_at = @now, approved_at = @now
 WHERE id = ANY(@ids::uuid[]);
 
 -- name: MassRecipients :many
@@ -214,7 +218,8 @@ ORDER BY p.registered_at, p.id;
 -- name: MassAccept :exec
 -- Somebody already checked in stays checked in, which submitting a project needs.
 UPDATE hackathon_participant
-SET registration_status = 'approved', updated_at = @now
+SET registration_status = 'approved', updated_at = @now,
+    approved_at = CASE WHEN registration_status <> 'approved' THEN @now ELSE approved_at END
 WHERE id = ANY(@ids::uuid[])
   AND hackathon_id = @hackathon_id::uuid
   AND registration_status <> 'checked_in';

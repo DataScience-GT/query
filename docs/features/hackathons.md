@@ -32,7 +32,7 @@ Methods are on `HackathonService` unless noted.
    - The Ramadan fasting question is asked only when the event overlaps Ramadan (`apps/web/lib/ramadan.ts`).
 3. **Edit or leave.** `UpdateMyRegistration` works while the edition is `open`, before the deadline, and while the participant is `pending`. `WithdrawRegistration` is refused once the person is on a team, checked in, has a project, is `rejected` or `waitlisted`, or the edition is `completed` or `cancelled`.
 4. **Decision.** An organizer accepts, rejects or waitlists ([Acceptance](#acceptance-hackathonadminservice)). `checked_in` can only follow `approved`.
-5. **Confirm.** `ConfirmAttendance` stamps `attendance_confirmed_at` once, so organizers can free the seats of people who never answer. It does not gate [Discord](./discord.md).
+5. **Confirm.** `ConfirmAttendance` stamps `attendance_confirmed_at` once, so organizers can free the seats of people who never answer. It does not gate [Discord](./discord.md). Somebody who has not answered is reminded: see [Reminders to accept a spot](#reminders-to-accept-a-spot).
 6. **Check in.** The first event scan or desk admit moves `approved` to `checked_in` ([Events and check-in](#hackathon-events-and-check-in)).
 7. **Team.** `TeamService` (`team.proto`) needs an `approved` or `checked_in` participant, so teams can form before the event. Teams close 34 hours after hacking starts. Leaving and disbanding stop at 24 hours.
 8. **Submit.** Hackers submit on Devpost, and organizers import it ([Judging setup](../judging/setup.md)). The portal has no submit page. `TeamService.SubmitProject` still works on the server and needs `checked_in`. Submissions open 12 hours after hacking starts and close at 36. An existing project can be edited until 34. Solo entries are allowed.
@@ -60,13 +60,24 @@ It sends at most 100 a run (`reminders.Batch`), oldest first, with the Hacklytic
 
 ### Reminder setup
 
-App Hosting has no scheduler, so a daily job posts to `POST /api/cron/application-reminders` with `Authorization: Bearer <CRON_SECRET>`. The Next route (`apps/web/app/(portal)/api/cron/application-reminders/route.ts`) only passes the header on; the work is the Go service's `POST /cron/application-reminders` (`apps/api/cmd/server/routes_cron.go`). The job is the Cloud Scheduler job `application-reminders` in project `dsgt-website`, region `us-east4`, daily at 10:00 America/New_York; it is set up in the console, not in the repository. The job stays daily although reminders are weekly, because the Discord sweep and the data cleanup run in the same request. The route answers 404 when `CRON_SECRET` is unset on the Go service (so it does nothing until then), 401 on a wrong token, 429 past 10 calls an hour from one address, and 200 with `{ claimed, sent, failed, discord: { checked, synced }, cleanup: { sessions, codes, throttles, resumes, drafts }, judges: { approved, failed } }`. The same secret has to be on the Go service and in the scheduler job. Once: The same daily run also finishes Discord role changes still pending and takes the volunteer role back from volunteers whose term has ended, capped at 200 people and 20 seconds a run (see [Discord](./discord.md#taking-roles-back)). Before the mail and those role changes, it removes data with no further use, within 20 seconds (see [Data retention](../operations/data-retention.md)). Judge approvals whose date has come take effect in the same run.
+App Hosting has no scheduler, so a daily job posts to `POST /api/cron/application-reminders` with `Authorization: Bearer <CRON_SECRET>`. The Next route (`apps/web/app/(portal)/api/cron/application-reminders/route.ts`) only passes the header on; the work is the Go service's `POST /cron/application-reminders` (`apps/api/cmd/server/routes_cron.go`). The job is the Cloud Scheduler job `application-reminders` in project `dsgt-website`, region `us-east4`, daily at 10:00 America/New_York; it is set up in the console, not in the repository. The job stays daily although reminders are weekly, because the Discord sweep and the data cleanup run in the same request. The route answers 404 when `CRON_SECRET` is unset on the Go service (so it does nothing until then), 401 on a wrong token, 429 past 10 calls an hour from one address, and 200 with `{ claimed, sent, failed, discord: { checked, synced }, cleanup: { sessions, codes, throttles, resumes, drafts }, judges: { approved, failed }, spots: { claimed, sent, failed } }`. The same secret has to be on the Go service and in the scheduler job. Once: The same daily run also finishes Discord role changes still pending and takes the volunteer role back from volunteers whose term has ended, capped at 200 people and 20 seconds a run (see [Discord](./discord.md#taking-roles-back)). Before the mail and those role changes, it removes data with no further use, within 20 seconds (see [Data retention](../operations/data-retention.md)). Judge approvals whose date has come take effect in the same run, and the reminders to accept a spot go after them.
 
 1. Generate a value: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
 2. Create the Secret Manager secret `CRON_SECRET` with that value and give the Cloud Run runtime service account access to it.
 3. Run the `deploy-backend` job (`.github/workflows/ci.yml`), which mounts `CRON_SECRET` on the Go service. The secret has to exist first, because a reference to a missing secret fails the deploy.
 4. Create a Cloud Scheduler job that sends `POST https://datasciencegt.org/api/cron/application-reminders` once a day (mid-morning Eastern is a good hour) with the header `Authorization: Bearer <the same value>`.
 5. Run the job once by hand. A 200 means it works; a 404 means the Go service has no `CRON_SECRET`, and a 401 means the two values differ. Running it again is safe: every draft is mailed at most once.
+
+## Reminders to accept a spot
+
+`reminders.SendAcceptance` (`apps/api/internal/reminders/accept.go`) runs in the daily cron request. It mails:
+
+- approved judges who have not accepted their spot and have not said they can't attend ([Judge portal](./judge-portal.md#accepting-the-spot));
+- `approved` participants who were sent the acceptance email and have not confirmed.
+
+The edition has to be `announced`, `open`, `closed` or `in_progress` with `start_date` ahead. Banned accounts and people already checked in are skipped, and a judge is reminded only for a public edition, which is all `/judge` offers the answer for. The first reminder goes no sooner than three days after the approval (for a participant, the later of that and the acceptance email), then one a week, four at most. Taking the approval away and giving it again starts over. A hacker's earlier confirmation survives losing and regaining a seat, so they are not reminded again.
+
+A run sends at most 100 (`reminders.AcceptBatch`), judges first, then whoever has waited longest, for at most a minute and never past 160 seconds into the request. Each one is claimed by one `UPDATE` that stamps `spot_reminded_at` and `spot_reminder_count` before the mail, so overlapping runs cannot double-send. A mail the provider refuses has both put back and is tried the next day. One sent with no reply keeps them, and so does one to an address the server says is no good (`mail.Rejected`), which uses up its four tries. An out-of-quota answer, or a failure before the address is named (`mail.AccountWide`: connecting, logging in, the sender), stops the run.
 
 ## Edition lifecycle and visibility
 
@@ -193,7 +204,7 @@ Schema: the `hackathon*` tables in `apps/api/db/migrations/`.
 | Table | Holds |
 | --- | --- |
 | `hackathon` | Edition: dates, deadline, status, `max_participants`, prizes, tracks, challenges, `is_public`, `judging_active` |
-| `hackathon_participant` | One per user per edition: status, answers, consent, `acceptance_wave`, `attendance_confirmed_at`, `checked_in_at`, team |
+| `hackathon_participant` | One per user per edition: status, answers, consent, `acceptance_wave`, `attendance_confirmed_at`, `checked_in_at`, `approved_at`, `spot_reminded_at`, `spot_reminder_count`, team |
 | `hackathon_interest` | Interest list with email sent and failed stamps |
 | `hackathon_application_draft` | Unsubmitted applications. Deleted on registering, or once both the edition's end and the last save are a year old |
 | `hackathon_team`, `hackathon_project` | Teams (max 4 by default) and submissions (`draft`, `submitted`, `judging`, `winner`) |
