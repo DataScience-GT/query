@@ -191,3 +191,50 @@ func TestLimitedOnAnythingElse(t *testing.T) {
 		}
 	})
 }
+
+func TestRejectedIsOnlyAnAddressTheServerRefusesAtRcptTo(t *testing.T) {
+	for _, c := range []struct {
+		name, command string
+		code          int
+		msg           string
+		want          bool
+	}{
+		{"no such user", "RCPT TO", 550, "5.1.1 The email account does not exist", true},
+		{"moved", "RCPT TO", 551, "5.1.6 The mailbox has moved", true},
+		{"bad address", "RCPT TO", 553, "5.1.3 Not a valid address", true},
+		{"policy", "RCPT TO", 550, "5.7.1 Relaying denied", false},
+		{"no enhanced status", "RCPT TO", 550, "Mailbox unavailable", false},
+		{"another code", "RCPT TO", 554, "5.1.1 No such user", false},
+		{"full mailbox", "RCPT TO", 452, "4.2.2 Over quota", false},
+		{"our quota", "RCPT TO", 550, "5.1.1 Daily user sending quota exceeded", false},
+		{"at the sender", "MAIL FROM", 550, "5.1.8 Bad sender", false},
+		{"at the body", "DATA", 550, "5.1.1 No such user", false},
+	} {
+		if got := Rejected(&stepError{c.command, &textproto.Error{Code: c.code, Msg: c.msg}}); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+	if Rejected(nil) || Rejected(errors.New("550 5.1.1 No such user")) {
+		t.Error("an error with no step is rejected")
+	}
+	if err := sendThrough(t, map[string]string{"rcpt": "550 5.1.1 No such user\r\n"}, ""); !Rejected(err) || AccountWide(err) {
+		t.Errorf("a send to nobody: %v", err)
+	}
+}
+
+func TestAccountWideIsEveryStepBeforeTheAddress(t *testing.T) {
+	for command, want := range map[string]bool{
+		"connect": true, "greeting": true, "EHLO": true, "STARTTLS": true, "AUTH": true, "MAIL FROM": true,
+		"RCPT TO": false, "DATA": false,
+	} {
+		if got := AccountWide(&stepError{command, errors.New("x")}); got != want {
+			t.Errorf("%s: %v, want %v", command, got, want)
+		}
+	}
+	if AccountWide(nil) || AccountWide(errors.New("x")) {
+		t.Error("an error with no step is the account's")
+	}
+	if err := sendThrough(t, map[string]string{"auth": "535 5.7.8 Username and Password not accepted\r\n"}, ""); !AccountWide(err) || Rejected(err) {
+		t.Errorf("a refused login: %v", err)
+	}
+}

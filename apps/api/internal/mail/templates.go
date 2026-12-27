@@ -134,6 +134,42 @@ func JudgeApproved(p HackathonParams) Email {
 	}
 }
 
+// JudgeSpotReminder chases an approved judge who has not accepted their spot.
+func JudgeSpotReminder(p HackathonParams) Email {
+	return Email{
+		To:      p.To,
+		Subject: "Reminder: accept your spot as a judge for " + p.HackathonName,
+		Heading: "Accept your spot as a judge",
+		Paragraphs: []string{
+			"You're approved to judge " + p.HackathonName + ", but you haven't accepted your spot yet.",
+			"Please open the judge portal to accept it or tell us you can't make it.",
+		},
+		CTALabel:   "Open the judge portal",
+		CTAURL:     or(p.Host, siteOrigin) + "/judge",
+		Hacklytics: isHacklytics(p.HackathonName),
+	}
+}
+
+type AttendanceReminderParams struct {
+	To, HackathonName, HackathonURL string
+}
+
+// AttendanceReminder chases an accepted hacker who has not confirmed. Its page
+// has the confirm button, and withdrawing the registration is the way to say no.
+func AttendanceReminder(p AttendanceReminderParams) Email {
+	return Email{
+		To:      p.To,
+		Subject: "Reminder: confirm your spot at " + p.HackathonName,
+		Heading: "Confirm your spot",
+		Paragraphs: []string{
+			"You're accepted to " + p.HackathonName + ", but you haven't confirmed that you're coming.",
+			"Please confirm, or withdraw your registration if you can't make it.",
+		},
+		CTALabel: "Confirm your spot", CTAURL: p.HackathonURL,
+		Hacklytics: isHacklytics(p.HackathonName),
+	}
+}
+
 // JudgeAdded is for someone an organiser added as a judge, so there was no
 // application to approve. Reusing the approval copy would thank them for one
 // they never made.

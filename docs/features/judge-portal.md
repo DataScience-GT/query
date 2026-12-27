@@ -30,6 +30,7 @@ flowchart TD
 - `SetMyAttendance` with yes sets `judge.spot_accepted_at`. No leaves it empty and records that they cannot attend. A yes before approval records attendance only.
 - `SetActive` false, or any later answer other than yes (`UpdateMyApplication`, `Register`, `SetCanAttendInPerson`), clears it.
 - Nothing is gated on it. Judging, check-in and Discord work without it.
+- An approved judge who has not answered is reminded by email, at most four times: see [Reminders to accept a spot](./hackathons.md#reminders-to-accept-a-spot). `judge.approved_at` is stamped on each new approval and cleared by `SetActive` false.
 - The admin Judges tab shows who accepted, filters "Approved, not accepted" and exports it, and asks before approving someone who has not said they can attend.
 
 ### Checking judges in
@@ -97,7 +98,7 @@ A short form on the Hacklytics site collects people who might judge, before they
 
 | Table | Holds |
 | --- | --- |
-| `judge` | One row per person per edition: contact and background, `is_active`, `spot_accepted_at`, `checked_in_at`, `checked_in_by_id` |
+| `judge` | One row per person per edition: contact and background, `is_active`, `approved_at`, `spot_accepted_at`, `spot_reminded_at`, `spot_reminder_count`, `checked_in_at`, `checked_in_by_id` |
 | `judge_assignment` | The application: edition, `track`, `status` (`pending`, `approved`, `rejected`), `is_lead` |
 | `judge_interest` | Interest leads |
 

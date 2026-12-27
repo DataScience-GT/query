@@ -554,7 +554,8 @@ func (s *Service) Create(ctx context.Context, req *connect.Request[queryv1.Judge
 	if m.GetName() != "" {
 		name = m.Name
 	}
-	row, err := q.JudgeAdd(ctx, dbq.JudgeAddParams{UserID: user.id, HackathonID: m.HackathonId, Name: name, Email: &user.email})
+	approvedAt := rpc.Now()
+	row, err := q.JudgeAdd(ctx, dbq.JudgeAddParams{UserID: user.id, HackathonID: m.HackathonId, Name: name, Email: &user.email, ApprovedAt: &approvedAt})
 	if err != nil {
 		return nil, err
 	}
@@ -581,7 +582,7 @@ func (s *Service) Create(ctx context.Context, req *connect.Request[queryv1.Judge
 // has to know whether this click was the transition.
 func (s *Service) SetActive(ctx context.Context, req *connect.Request[queryv1.JudgeServiceSetActiveRequest]) (*connect.Response[queryv1.JudgeServiceSetActiveResponse], error) {
 	m, q := req.Msg, dbq.New(s.db)
-	updated, err := q.JudgeSetActive(ctx, dbq.JudgeSetActiveParams{Active: m.IsActive, ID: m.JudgeId})
+	updated, err := q.JudgeSetActive(ctx, dbq.JudgeSetActiveParams{Active: m.IsActive, ID: m.JudgeId, Now: rpc.Now()})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, rpc.NotFound("Judge not found")
 	}

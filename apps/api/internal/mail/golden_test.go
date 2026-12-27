@@ -40,6 +40,12 @@ var templates = map[string]func(a map[string]any) Email{
 	"sendJudgeAddedEmail": func(a map[string]any) Email {
 		return JudgeAdded(HackathonParams{To: str(a, "email"), HackathonName: str(a, "hackathonName"), Host: str(a, "host")})
 	},
+	"sendJudgeSpotReminderEmail": func(a map[string]any) Email {
+		return JudgeSpotReminder(HackathonParams{To: str(a, "email"), HackathonName: str(a, "hackathonName"), Host: str(a, "host")})
+	},
+	"sendAttendanceReminderEmail": func(a map[string]any) Email {
+		return AttendanceReminder(AttendanceReminderParams{To: str(a, "email"), HackathonName: str(a, "hackathonName"), HackathonURL: str(a, "hackathonUrl")})
+	},
 	"sendJudgingTimesPostedEmail": func(a map[string]any) Email {
 		return JudgingTimesPosted(JudgingTimesPostedParams{To: str(a, "email"), HackathonName: str(a, "hackathonName"), HackathonID: str(a, "hackathonId"), Host: str(a, "host")})
 	},
