@@ -40,7 +40,7 @@ const cta = registration.ariaLabel ?? registration.label;
     {/* Six links, the logo and the button do not fit below 1024px. Centred on
          the page from xl, under nothing but the hero title's own centre line.
          There is no room for that at lg. */}
-    <nav class="hidden lg:flex items-center gap-3 xl:absolute xl:left-1/2 xl:-translate-x-1/2">
+    <nav aria-label="Main" class="hidden lg:flex items-center gap-3 xl:absolute xl:left-1/2 xl:-translate-x-1/2">
       {navItems.map(({ name, href }) => (
         <a
           href={href}
@@ -92,7 +92,7 @@ const cta = registration.ariaLabel ?? registration.label;
   class="fixed inset-0 z-40 flex flex-col bg-ground transition-[opacity,visibility] duration-200 ease-(--ease) opacity-0 pointer-events-none invisible data-[open]:opacity-100 data-[open]:pointer-events-auto data-[open]:visible"
   style={{ paddingTop: "var(--navbar-height)" }}
 >
-  <nav class="wrap flex flex-col pt-8 gap-0">
+  <nav aria-label="Mobile menu" class="wrap flex flex-col pt-8 gap-0">
     {navItems.map(({ name, href }) => (
       <a
         href={href}

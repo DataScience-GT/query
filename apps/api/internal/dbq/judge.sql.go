@@ -8,6 +8,8 @@ package dbq
 import (
 	"context"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const judgeAccountByEmail = `-- name: JudgeAccountByEmail :one
@@ -46,7 +48,7 @@ func (q *Queries) JudgeAccountByID(ctx context.Context, id string) (JudgeAccount
 
 const judgeAdd = `-- name: JudgeAdd :one
 INSERT INTO judge (user_id, hackathon_id, name, email, is_active) VALUES ($1, $2, $3, $4, true)
-RETURNING id, user_id, hackathon_id, name, email, phone, company, title, specialty, linkedin_url, github_url, previous_experience, dietary_restrictions, shirt_size, can_attend_in_person, why_judge, is_active, checked_in_at, checked_in_by_id, created_at, updated_at, spot_accepted_at
+RETURNING id, user_id, hackathon_id, name, email, phone, company, title, specialty, linkedin_url, github_url, previous_experience, dietary_restrictions, shirt_size, can_attend_in_person, why_judge, is_active, checked_in_at, checked_in_by_id, created_at, updated_at, spot_accepted_at, approve_on
 `
 
 type JudgeAddParams struct {
@@ -88,6 +90,7 @@ func (q *Queries) JudgeAdd(ctx context.Context, arg JudgeAddParams) (Judge, erro
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.SpotAcceptedAt,
+		&i.ApproveOn,
 	)
 	return i, err
 }
@@ -264,20 +267,38 @@ func (q *Queries) JudgeAssignmentsOf(ctx context.Context, judgeIds []string) ([]
 	return items, nil
 }
 
-const judgeBefore = `-- name: JudgeBefore :one
-SELECT is_active, checked_in_at, checked_in_by_id FROM judge WHERE id = $1
+const judgeClaimScheduled = `-- name: JudgeClaimScheduled :one
+UPDATE judge
+SET is_active = true, approve_on = NULL
+WHERE id = (
+  SELECT j.id FROM judge j
+  JOIN "user" u ON u.id = j.user_id
+  WHERE j.id = $1 AND NOT j.is_active AND j.approve_on <= $2
+    AND j.can_attend_in_person IS DISTINCT FROM false
+    AND btrim(coalesce(j.email, '')) <> ''
+    AND NOT EXISTS (SELECT 1 FROM hackathon_ban b WHERE b.email = lower(btrim(u.email)))
+  FOR UPDATE OF j SKIP LOCKED
+)
+RETURNING user_id, hackathon_id, email
 `
 
-type JudgeBeforeRow struct {
-	IsActive      bool
-	CheckedInAt   *time.Time
-	CheckedInByID *string
+type JudgeClaimScheduledParams struct {
+	ID    string
+	Today pgtype.Date
 }
 
-func (q *Queries) JudgeBefore(ctx context.Context, id string) (JudgeBeforeRow, error) {
-	row := q.db.QueryRow(ctx, judgeBefore, id)
-	var i JudgeBeforeRow
-	err := row.Scan(&i.IsActive, &i.CheckedInAt, &i.CheckedInByID)
+type JudgeClaimScheduledRow struct {
+	UserID      string
+	HackathonID string
+	Email       *string
+}
+
+// Approves one due judge, once, in the caller's transaction. A run that overlaps
+// skips the locked row, and finds no date left once it is committed.
+func (q *Queries) JudgeClaimScheduled(ctx context.Context, arg JudgeClaimScheduledParams) (JudgeClaimScheduledRow, error) {
+	row := q.db.QueryRow(ctx, judgeClaimScheduled, arg.ID, arg.Today)
+	var i JudgeClaimScheduledRow
+	err := row.Scan(&i.UserID, &i.HackathonID, &i.Email)
 	return i, err
 }
 
@@ -513,7 +534,7 @@ func (q *Queries) JudgeMirrorApproval(ctx context.Context, arg JudgeMirrorApprov
 }
 
 const judgeOfUser = `-- name: JudgeOfUser :one
-SELECT id, user_id, hackathon_id, name, email, phone, company, title, specialty, linkedin_url, github_url, previous_experience, dietary_restrictions, shirt_size, can_attend_in_person, why_judge, is_active, checked_in_at, checked_in_by_id, created_at, updated_at, spot_accepted_at FROM judge WHERE user_id = $1 AND hackathon_id = $2
+SELECT id, user_id, hackathon_id, name, email, phone, company, title, specialty, linkedin_url, github_url, previous_experience, dietary_restrictions, shirt_size, can_attend_in_person, why_judge, is_active, checked_in_at, checked_in_by_id, created_at, updated_at, spot_accepted_at, approve_on FROM judge WHERE user_id = $1 AND hackathon_id = $2
 `
 
 type JudgeOfUserParams struct {
@@ -547,6 +568,7 @@ func (q *Queries) JudgeOfUser(ctx context.Context, arg JudgeOfUserParams) (Judge
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.SpotAcceptedAt,
+		&i.ApproveOn,
 	)
 	return i, err
 }
@@ -620,7 +642,7 @@ const judgeRoster = `-- name: JudgeRoster :many
 SELECT j.id, j.user_id, j.hackathon_id, j.name, j.email, j.phone, j.company, j.title, j.specialty,
        j.linkedin_url, j.github_url, j.previous_experience, j.dietary_restrictions, j.shirt_size,
        j.can_attend_in_person, j.why_judge, j.is_active, j.checked_in_at, j.checked_in_by_id,
-       j.spot_accepted_at,
+       j.spot_accepted_at, j.approve_on,
        j.created_at, j.updated_at,
        u.name AS user_name, u.email AS user_email, u.image AS user_image
 FROM judge j
@@ -650,6 +672,7 @@ type JudgeRosterRow struct {
 	CheckedInAt         *time.Time
 	CheckedInByID       *string
 	SpotAcceptedAt      *time.Time
+	ApproveOn           pgtype.Date
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
 	UserName            *string
@@ -688,6 +711,7 @@ func (q *Queries) JudgeRoster(ctx context.Context, hackathonID *string) ([]Judge
 			&i.CheckedInAt,
 			&i.CheckedInByID,
 			&i.SpotAcceptedAt,
+			&i.ApproveOn,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.UserName,
@@ -752,14 +776,77 @@ func (q *Queries) JudgeRosterAssignments(ctx context.Context, judgeIds []string)
 	return items, nil
 }
 
+const judgeScheduleCandidates = `-- name: JudgeScheduleCandidates :many
+SELECT j.id, j.name, j.is_active, j.can_attend_in_person,
+       btrim(coalesce(j.email, ''))::text AS email, btrim(u.email)::text AS account_email,
+       EXISTS (SELECT 1 FROM hackathon_ban b WHERE b.email = lower(btrim(u.email))) AS banned
+FROM judge j
+JOIN "user" u ON u.id = j.user_id
+WHERE j.hackathon_id = $1
+  AND (j.id = ANY($2::uuid[]) OR lower(btrim(j.email)) = ANY($3::text[]) OR lower(btrim(u.email)) = ANY($3::text[]))
+ORDER BY j.created_at, j.id
+`
+
+type JudgeScheduleCandidatesParams struct {
+	HackathonID string
+	Ids         []string
+	Emails      []string
+}
+
+type JudgeScheduleCandidatesRow struct {
+	ID                string
+	Name              *string
+	IsActive          bool
+	CanAttendInPerson *bool
+	Email             string
+	AccountEmail      string
+	Banned            bool
+}
+
+// The edition's judges that have one of the ids, or one of the addresses,
+// lowercased and trimmed, on the judge row or on the account.
+func (q *Queries) JudgeScheduleCandidates(ctx context.Context, arg JudgeScheduleCandidatesParams) ([]JudgeScheduleCandidatesRow, error) {
+	rows, err := q.db.Query(ctx, judgeScheduleCandidates, arg.HackathonID, arg.Ids, arg.Emails)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JudgeScheduleCandidatesRow
+	for rows.Next() {
+		var i JudgeScheduleCandidatesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.IsActive,
+			&i.CanAttendInPerson,
+			&i.Email,
+			&i.AccountEmail,
+			&i.Banned,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const judgeSetActive = `-- name: JudgeSetActive :one
+WITH prev AS (
+  SELECT p.id, p.is_active, p.checked_in_at, p.checked_in_by_id FROM judge p WHERE p.id = $2 FOR UPDATE
+)
 UPDATE judge
 SET is_active = $1,
-    checked_in_at = CASE WHEN $1 THEN checked_in_at ELSE NULL END,
-    checked_in_by_id = CASE WHEN $1 THEN checked_in_by_id ELSE NULL END,
-    spot_accepted_at = CASE WHEN $1 THEN spot_accepted_at ELSE NULL END
-WHERE id = $2
-RETURNING user_id, hackathon_id, email
+    approve_on = NULL,
+    checked_in_at = CASE WHEN $1 THEN judge.checked_in_at ELSE NULL END,
+    checked_in_by_id = CASE WHEN $1 THEN judge.checked_in_by_id ELSE NULL END,
+    spot_accepted_at = CASE WHEN $1 THEN judge.spot_accepted_at ELSE NULL END
+FROM prev
+WHERE judge.id = prev.id
+RETURNING judge.user_id, judge.hackathon_id, judge.email,
+          prev.is_active AS was_active, prev.checked_in_at AS was_checked_in_at, prev.checked_in_by_id AS was_checked_in_by_id
 `
 
 type JudgeSetActiveParams struct {
@@ -768,19 +855,50 @@ type JudgeSetActiveParams struct {
 }
 
 type JudgeSetActiveRow struct {
-	UserID      string
-	HackathonID string
-	Email       *string
+	UserID           string
+	HackathonID      string
+	Email            *string
+	WasActive        bool
+	WasCheckedInAt   *time.Time
+	WasCheckedInByID *string
 }
 
 // Taking approval away takes the check-in and the accepted spot with it: a judge
 // approved again later has to be seen at the desk and accept again, and the stamps
-// would otherwise wait to be inherited.
+// would otherwise wait to be inherited. Either way an approval date is dropped,
+// so a judge approved by hand is not mailed again and one removed stays removed.
+// The row as it was comes back too, locked first, so that what follows is decided
+// on the change this call made.
 func (q *Queries) JudgeSetActive(ctx context.Context, arg JudgeSetActiveParams) (JudgeSetActiveRow, error) {
 	row := q.db.QueryRow(ctx, judgeSetActive, arg.Active, arg.ID)
 	var i JudgeSetActiveRow
-	err := row.Scan(&i.UserID, &i.HackathonID, &i.Email)
+	err := row.Scan(
+		&i.UserID,
+		&i.HackathonID,
+		&i.Email,
+		&i.WasActive,
+		&i.WasCheckedInAt,
+		&i.WasCheckedInByID,
+	)
 	return i, err
+}
+
+const judgeSetApproveOn = `-- name: JudgeSetApproveOn :execrows
+UPDATE judge SET approve_on = $1 WHERE id = ANY($2::uuid[]) AND NOT is_active
+`
+
+type JudgeSetApproveOnParams struct {
+	ApproveOn pgtype.Date
+	Ids       []string
+}
+
+// Sets the approval date of the pending judges among ids, or clears it with none.
+func (q *Queries) JudgeSetApproveOn(ctx context.Context, arg JudgeSetApproveOnParams) (int64, error) {
+	result, err := q.db.Exec(ctx, judgeSetApproveOn, arg.ApproveOn, arg.Ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const judgeSetCanAttend = `-- name: JudgeSetCanAttend :one
@@ -830,6 +948,50 @@ func (q *Queries) JudgeSetOwnAttendance(ctx context.Context, arg JudgeSetOwnAtte
 	var id string
 	err := row.Scan(&id)
 	return id, err
+}
+
+const judgesDueForApproval = `-- name: JudgesDueForApproval :many
+SELECT j.id, (btrim(coalesce(j.email, '')) <> '')::boolean AS has_email
+FROM judge j
+JOIN hackathon h ON h.id = j.hackathon_id
+JOIN "user" u ON u.id = j.user_id
+WHERE NOT j.is_active AND j.approve_on <= $1
+  AND j.can_attend_in_person IS DISTINCT FROM false
+  AND h.status IN ('announced', 'open', 'closed', 'in_progress') AND h.end_date >= $2
+  AND NOT EXISTS (SELECT 1 FROM hackathon_ban b WHERE b.email = lower(btrim(u.email)))
+ORDER BY j.approve_on, j.created_at, j.id
+`
+
+type JudgesDueForApprovalParams struct {
+	Today pgtype.Date
+	Now   time.Time
+}
+
+type JudgesDueForApprovalRow struct {
+	ID       string
+	HasEmail bool
+}
+
+// Pending judges whose date has come, in editions that are not over. One who said
+// they can't attend, or whose account is banned from hackathons, stays pending.
+func (q *Queries) JudgesDueForApproval(ctx context.Context, arg JudgesDueForApprovalParams) ([]JudgesDueForApprovalRow, error) {
+	rows, err := q.db.Query(ctx, judgesDueForApproval, arg.Today, arg.Now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JudgesDueForApprovalRow
+	for rows.Next() {
+		var i JudgesDueForApprovalRow
+		if err := rows.Scan(&i.ID, &i.HasEmail); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const judgesOfUser = `-- name: JudgesOfUser :many

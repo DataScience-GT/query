@@ -53,7 +53,7 @@ export function TrackArt({ track, index }: { track: { title: string }; index: nu
 }
 
 // A seed, a bud and a bloom, growing one after another when the block is seen.
-export const ThemeArt = () => (
+export const AboutArt = () => (
   <>
     <BloomSprite map={SPROUT} scale={6} blooms index={0} />
     <BloomSprite map={BUD} scale={8} blooms tint="tulip" index={1} />

@@ -12,6 +12,19 @@ export const csvCell = (value: unknown): string => {
 };
 
 /**
+ * The filled cells under the column headed `name`, in any case, trimmed; null
+ * when no column is headed that.
+ */
+export const csvColumn = (text: string, name: string): string[] | null => {
+  const [header = [], ...rows] = parseCsv(text);
+  const column = header.findIndex(
+    (h) => h.trim().toLowerCase() === name.toLowerCase(),
+  );
+  if (column < 0) return null;
+  return rows.map((row) => row[column]?.trim() ?? "").filter(Boolean);
+};
+
+/**
  * The rows of a CSV file, as Excel and Sheets save it: a quoted cell may hold
  * commas, line breaks and doubled quotes, lines end in LF or CRLF, and a
  * leading byte-order mark is dropped.

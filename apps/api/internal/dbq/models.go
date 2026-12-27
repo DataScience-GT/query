@@ -8,6 +8,8 @@ import (
 	"database/sql/driver"
 	"fmt"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type SecuritySeverity string
@@ -539,6 +541,7 @@ type Judge struct {
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
 	SpotAcceptedAt      *time.Time
+	ApproveOn           pgtype.Date
 }
 
 type JudgeAssignment struct {

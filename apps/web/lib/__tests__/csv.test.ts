@@ -1,4 +1,4 @@
-import { csvCell, parseCsv } from "@/lib/csv";
+import { csvCell, csvColumn, parseCsv } from "@/lib/csv";
 import { describe, expect, it } from "vitest";
 
 describe("csvCell", () => {
@@ -49,5 +49,21 @@ describe("parseCsv", () => {
 
   it("is empty for an empty file", () => {
     expect(parseCsv("")).toEqual([]);
+  });
+});
+
+describe("csvColumn", () => {
+  it("reads one column by its heading in any case, past quoted cells", () => {
+    const text =
+      '\uFEFFName,EMAIL ,Why\r\n"Lovelace, Ada", ada@example.com ,"one\ntwo, three"\r\nNo address,,x\r\nBo,"bo@example.com",y\r\n';
+    expect(csvColumn(text, "email")).toEqual([
+      "ada@example.com",
+      "bo@example.com",
+    ]);
+  });
+
+  it("is null without that column", () => {
+    expect(csvColumn("Name,Id\nAda,1", "Email")).toBeNull();
+    expect(csvColumn("", "Email")).toBeNull();
   });
 });

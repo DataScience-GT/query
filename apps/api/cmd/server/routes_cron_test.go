@@ -21,12 +21,12 @@ import (
 
 const cronSecret = "s3cret-token-value"
 
-// fakeJobs counts the calls of the three jobs of the run.
+// fakeJobs counts the calls of the four jobs of the run.
 type fakeJobs struct {
-	reminded, swept, cleaned atomic.Int32
-	cleanedBeforeMail        atomic.Bool
-	fail                     bool
-	jobs                     *cronJobs
+	reminded, swept, cleaned, approved atomic.Int32
+	cleanedBeforeMail                  atomic.Bool
+	fail, failApprovals                bool
+	jobs                               *cronJobs
 }
 
 func newFakeJobs() *fakeJobs {
@@ -44,6 +44,13 @@ func newFakeJobs() *fakeJobs {
 		cleanup: func(context.Context) map[string]int64 {
 			f.cleaned.Add(1)
 			return map[string]int64{"sessions": 4, "drafts": 0}
+		},
+		approve: func(context.Context) (int, int, error) {
+			f.approved.Add(1)
+			if f.failApprovals {
+				return 0, 0, errors.New("connection string postgres://secret")
+			}
+			return 5, 1, nil
 		},
 	}
 	return f
@@ -111,11 +118,11 @@ func TestTheCronRouteRunsTheRemindersAndReportsTheCountsOnAGoodToken(t *testing.
 	if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-store" || !strings.HasPrefix(rec.Header().Get("Content-Type"), "application/json") {
 		t.Fatalf("%d %v", rec.Code, rec.Header())
 	}
-	if got, want := strings.TrimSpace(rec.Body.String()), `{"claimed":3,"cleanup":{"drafts":0,"sessions":4},"discord":{"checked":2,"synced":1},"failed":1,"sent":2}`; got != want {
+	if got, want := strings.TrimSpace(rec.Body.String()), `{"claimed":3,"cleanup":{"drafts":0,"sessions":4},"discord":{"checked":2,"synced":1},"failed":1,"judges":{"approved":5,"failed":1},"sent":2}`; got != want {
 		t.Errorf("body %s, want %s", got, want)
 	}
-	if f.reminded.Load() != 1 || f.swept.Load() != 1 || f.cleaned.Load() != 1 {
-		t.Errorf("reminders ran %d times, the sweep %d and the cleanup %d", f.reminded.Load(), f.swept.Load(), f.cleaned.Load())
+	if f.reminded.Load() != 1 || f.swept.Load() != 1 || f.cleaned.Load() != 1 || f.approved.Load() != 1 {
+		t.Errorf("reminders ran %d times, the sweep %d, the cleanup %d and the approvals %d", f.reminded.Load(), f.swept.Load(), f.cleaned.Load(), f.approved.Load())
 	}
 	if !f.cleanedBeforeMail.Load() {
 		t.Error("the mail went before the cleanup, which a hung mail server could then starve")
@@ -131,8 +138,21 @@ func TestTheCronRouteStillSweepsAndCleansUpWhenTheRemindersFailAndShowsNoErrorTe
 	if rec.Code != http.StatusInternalServerError || rec.Header().Get("Cache-Control") != "no-store" || strings.Contains(rec.Body.String(), "postgres") || !strings.Contains(rec.Body.String(), `"Run failed"`) {
 		t.Errorf("%d %v %q", rec.Code, rec.Header(), rec.Body)
 	}
-	if f.swept.Load() != 1 || f.cleaned.Load() != 1 {
-		t.Errorf("the sweep ran %d times and the cleanup %d", f.swept.Load(), f.cleaned.Load())
+	if f.swept.Load() != 1 || f.cleaned.Load() != 1 || f.approved.Load() != 1 {
+		t.Errorf("the sweep ran %d times, the cleanup %d and the approvals %d", f.swept.Load(), f.cleaned.Load(), f.approved.Load())
+	}
+}
+
+func TestTheCronRouteRunsTheOtherJobsWhenTheApprovalsFailAndShowsNoErrorText(t *testing.T) {
+	f := newFakeJobs()
+	f.failApprovals = true
+	engine := cronEngine(map[string]string{"CRON_SECRET": cronSecret}, f.jobs)
+	rec := cronPost(t, engine, "Bearer "+cronSecret, "")
+	if rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "postgres") || !strings.Contains(rec.Body.String(), `"Run failed"`) {
+		t.Errorf("%d %q", rec.Code, rec.Body)
+	}
+	if f.reminded.Load() != 1 || f.swept.Load() != 1 || f.cleaned.Load() != 1 {
+		t.Errorf("reminders ran %d times, the sweep %d and the cleanup %d", f.reminded.Load(), f.swept.Load(), f.cleaned.Load())
 	}
 }
 
@@ -223,6 +243,8 @@ func TestTheCronRouteRunsTheRealJobsOnADatabaseAndMailsRemindersOnMondayOnly(t *
 	// The edition ends far ahead, so the cleanup never takes the draft.
 	if _, err := pool.Exec(t.Context(), `WITH u AS (INSERT INTO "user" (id, email) VALUES ('u', 'u@example.test') RETURNING id),
 		h AS (INSERT INTO hackathon (name, start_date, end_date, status) VALUES ('Edition', '2099-03-01', '2099-03-03', 'open') RETURNING id),
+		v AS (INSERT INTO "user" (id, email) VALUES ('v', 'v@example.test') RETURNING id),
+		j AS (INSERT INTO judge (user_id, hackathon_id, email, is_active, approve_on) SELECT v.id, h.id, 'v@example.test', false, '2020-03-15' FROM v, h),
 		d AS (INSERT INTO hackathon_application_draft (user_id, hackathon_id, data, updated_at) SELECT u.id, h.id, '{}', '2027-01-01' FROM u, h)
 		INSERT INTO session ("sessionToken", "userId", expires) SELECT 'old', id, now() - interval '8 days' FROM u`); err != nil {
 		t.Fatal(err)
@@ -232,16 +254,16 @@ func TestTheCronRouteRunsTheRealJobsOnADatabaseAndMailsRemindersOnMondayOnly(t *
 		at   time.Time
 		want string
 	}{
-		{aTuesday, `{"claimed":0,"cleanup":{"codes":0,"drafts":0,"resumes":0,"sessions":1,"throttles":0},"discord":{"checked":0,"synced":0},"failed":0,"sent":0}`},
-		{aMonday, `{"claimed":1,"cleanup":{"codes":0,"drafts":0,"resumes":0,"sessions":0,"throttles":0},"discord":{"checked":0,"synced":0},"failed":1,"sent":0}`},
+		{aTuesday, `{"claimed":0,"cleanup":{"codes":0,"drafts":0,"resumes":0,"sessions":1,"throttles":0},"discord":{"checked":0,"synced":0},"failed":0,"judges":{"approved":0,"failed":1},"sent":0}`},
+		{aMonday, `{"claimed":1,"cleanup":{"codes":0,"drafts":0,"resumes":0,"sessions":0,"throttles":0},"discord":{"checked":0,"synced":0},"failed":1,"judges":{"approved":0,"failed":1},"sent":0}`},
 	} {
-		engine := cronEngine(vars, newCronJobs(pool, env(vars), func() time.Time { return c.at }))
+		engine := cronEngine(vars, newCronJobs(pool, nil, env(vars), func() time.Time { return c.at }))
 		rec := cronPost(t, engine, "Bearer "+cronSecret, "")
 		if got := strings.TrimSpace(rec.Body.String()); rec.Code != http.StatusOK || got != c.want {
 			t.Errorf("%s: %d %s", c.at.Weekday(), rec.Code, got)
 		}
 	}
-	if newCronJobs(nil, env(vars), time.Now) != nil {
+	if newCronJobs(nil, nil, env(vars), time.Now) != nil {
 		t.Error("jobs without a database")
 	}
 }

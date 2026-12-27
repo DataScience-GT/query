@@ -36,7 +36,7 @@ pnpm --filter hacklytics2027 typecheck  # tsc --noEmit
 | `src/styles/globals.css`, `fonts.generated.css`, `src/lib/fonts.generated.ts`, `public/fonts/` | Theme and fonts. The font files are committed output of `scripts/subset-fonts.py` |
 | `public/sw.js` | Service worker |
 
-The navbar, footer, theme toggle, MLH badge and the Theme, About, Tracks, Prizes, Schedule, Judges, Volunteers, Sponsors and FAQ sections are in `packages/event-kit` and render at build time.
+The navbar, footer, theme toggle, MLH badge and the About, Tracks, Prizes, Schedule, Sponsors, Judges, Volunteers and FAQ sections are in `packages/event-kit` and render at build time.
 
 ## JavaScript and hydration
 
@@ -110,7 +110,7 @@ The Volunteers section links "Apply to volunteer" to the same address plus `/vol
 
 ## Judge interest form
 
-Judge applications for 2027 are closed: `judges.applicationsClosed` is set in `src/event.config.ts`, so the Judges section says so and draws neither the Apply button nor this form. The site is static and does not read the portal's switch, so change both to reopen.
+Judge applications for 2027 are closed: `judges.applicationsClosed` is set in `src/event.config.ts`, so the Judges section is one line and draws neither the Apply button nor this form. The site is static and does not read the portal's switch, so change both to reopen.
 
 With the flag unset, `JudgeInterestForm` (`packages/event-kit/src/components/JudgeInterestForm.tsx`) appears below the Judges section. It collects name, email, company, title, expertise, LinkedIn and a note, with no account, and posts JSON to `{links.portal}/api/judge-interest`. On `localhost` it posts to `links.devPortal` (`http://localhost:3001`), so dev never touches the real list.
 

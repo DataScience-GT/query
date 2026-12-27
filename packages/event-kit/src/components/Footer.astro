@@ -78,7 +78,7 @@ const isClosed =
     {/* Two rows at every width: side by side, the links wrapped FAQ and
          "MLH Code of Conduct" onto lines of their own even at 1440px. */}
     <div class:list={["flex flex-col gap-4 pt-8", home && "border-t border-rule"]}>
-      <nav class="grid grid-cols-3 gap-x-6 sm:flex sm:flex-wrap">
+      <nav aria-label="Footer" class="grid grid-cols-3 gap-x-6 sm:flex sm:flex-wrap">
         {SECTION_NAV.map(({ id, label }) => (
           <a
             href={`/#${id}`}
@@ -104,7 +104,7 @@ const isClosed =
           rel="noopener noreferrer"
           class="font-sans text-[15px] text-ink-2 hover:text-ink transition-colors inline-flex min-h-11 items-center"
         >
-          Judge {event.brand}
+          Judge sign-in
         </a>
         <a
           href={`mailto:${event.contactEmail}`}

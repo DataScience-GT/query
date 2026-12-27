@@ -76,7 +76,7 @@ export default defineEvent({
     portalPath: "/hacklytics",
     // The portal in local dev: the judge-interest form posts here from localhost.
     devPortal: "http://localhost:3001",
-    mlh: "https://mlh.io/na?utm_source=na-hackathon&utm_medium=TrustBadge&utm_campaign=2026-season&utm_content=white",
+    mlh: "https://www.mlh.com/na?utm_source=na-hackathon&utm_medium=TrustBadge&utm_campaign=2027-season&utm_content=white",
     codeOfConduct: CODE_OF_CONDUCT,
     social: [
       { label: "Instagram", href: SOCIAL_LINKS.instagram },
@@ -122,12 +122,8 @@ export default defineEvent({
     about: {
       heading: "The Southeast’s data science hackathon",
       body: [
-        `${BRAND} is a ${hackHours}-hour data science and AI hackathon run by ${ORG} at the Klaus Advanced Computing Building in Atlanta, ${dates.long}.`,
-        "Room for 1,000+ hackers. It costs nothing to attend: meals and swag are covered.",
-      ],
-      theme: [
-        `Every project starts as a seed: a dataset and a question. Over ${hackHours} hours, your team grows it into something that works.`,
-        "That is why the site is a garden. Every accepted hacker gets a flower of their own for the weekend.",
+        `The ${YEAR} theme is Digital Bloom. Every project starts as a seed: a dataset and a question. Over ${hackHours} hours, your team grows it into something that works.`,
+        "There is room for 1,000+ hackers, and every accepted hacker gets a flower of their own.",
       ],
     },
 
@@ -143,7 +139,6 @@ export default defineEvent({
       items: [
         { label: "Best overall", detail: "Top project across all tracks, purse to be announced" },
         { label: "Track prizes", detail: "First and second place in each track" },
-        { label: "MLH challenges", detail: "Sponsor challenges stack on top of a track" },
         { label: "Beginner", detail: "A beginner-friendly award" },
       ],
     },
@@ -176,10 +171,7 @@ export default defineEvent({
 
     volunteers: {
       body: [
-        "Volunteers keep the weekend running. Help in person at Klaus (the check-in desk, badge scans at meals and workshops, helping hackers find their way) or online as a mentor answering hackers' questions. You can do both.",
-        "Apply on the portal: you sign in, then answer a few short steps about how you want to help and the times you can.",
-        "Organizers confirm volunteers before the event.",
-        ["Questions? Email ", email, "."],
+        "Help in person at Klaus or mentor hackers online. An organizer confirms you before the event.",
       ],
       cta: { label: "Apply to volunteer", href: VOLUNTEER_URL },
     },
@@ -253,14 +245,6 @@ export default defineEvent({
         ],
       },
       {
-        q: "How much time does judging take?",
-        a: `Judging happens during the ${dates.long} weekend. Projects are due on Devpost Sunday at 9:00 AM. Exact judging times are not published yet.`,
-      },
-      {
-        q: "Who do I contact about judging?",
-        a: ["Email ", email, "."],
-      },
-      {
         q: "How do I volunteer?",
         a: [
           { text: "Apply to volunteer", href: VOLUNTEER_URL },
@@ -281,7 +265,7 @@ export default defineEvent({
 
     footer: {
       headline: "Applications are open",
-      note: closes ? `Apply by ${closes.long}. It’s free.` : "It’s free.",
+      note: closes ? `Apply by ${closes.long}.` : undefined,
       // After registration.closes the Apply link has nothing to apply to.
       closed: {
         headline: "Applications are closed",

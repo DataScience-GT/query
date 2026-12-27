@@ -4,9 +4,15 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"fmt"
 	"net"
 	"net/smtp"
+	"net/textproto"
 )
+
+// ErrUnconfirmed marks a send whose message went out whole and whose verdict
+// never came back: it may have been delivered.
+var ErrUnconfirmed = errors.New("sent, with no reply from the server")
 
 // session is one SMTP connection, kept for up to EMAIL_MAX_MESSAGES messages.
 type session struct {
@@ -124,7 +130,14 @@ func (s *session) deliver(from, to string, body []byte) error {
 		return step("DATA", err)
 	}
 	// The server's verdict on the whole message comes after the final dot.
-	return step("DATA", w.Close())
+	err = w.Close()
+	var reply *textproto.Error
+	// No verdict is not a refusal, once the dot has left: a failed flush, which
+	// Close does not report, stays with the writer.
+	if err != nil && !errors.As(err, &reply) && s.c.Text.W.Flush() == nil {
+		err = fmt.Errorf("%w: %w", ErrUnconfirmed, err)
+	}
+	return step("DATA", err)
 }
 
 // local reports whether host is this machine, where a server without TLS is a dev sink.

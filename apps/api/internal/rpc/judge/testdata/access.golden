@@ -7,6 +7,7 @@ query.v1.JudgeService.SetMyAttendance ACCESS_SIGNED_IN write INPUT_UNSPECIFIED e
 query.v1.JudgeService.List ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
 query.v1.JudgeService.Create ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=judge:*
 query.v1.JudgeService.SetActive ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=judge:*
+query.v1.JudgeService.ScheduleApprovals ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=judge:*
 query.v1.JudgeService.SetCheckedIn ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=judge:*
 query.v1.JudgeService.SetCanAttendInPerson ACCESS_ADMIN write INPUT_UNSPECIFIED evicts=judge:*
 query.v1.JudgeService.Remove ACCESS_SUPER_ADMIN write INPUT_UNSPECIFIED evicts=judge:*

@@ -11,7 +11,7 @@ It holds what every Hacklytics event site shares: page shell, navbar, footer, co
 | `defineEvent`, the `EventConfig` types, and date labels computed from ISO strings in the config's `timeZone` | `src/event.config.ts`: dates, links and text |
 | `Layout.astro`: `<head>`, meta and social tags, the JSON-LD Event, the no-flash theme script, navbar and footer | `src/styles/globals.css`: palette, two font families, the art's CSS |
 | `Navbar`, `Footer`, `MlhBadge`, `ThemeToggle` and their scripts | The hero, the 404 body and anything only one edition has |
-| The sections `Theme`, `About`, `Tracks`, `PrizeAndSpeaker`, `Schedule`, `Judges`, `Volunteers`, `Sponsors`, `FAQ` and the `JudgeInterestForm` island, composed by `HomeSections.astro` | The art drawn into the sections |
+| The sections `About`, `Tracks`, `PrizeAndSpeaker`, `Schedule`, `Sponsors`, `Judges`, `Volunteers`, `FAQ` and the `JudgeInterestForm` island, composed by `HomeSections.astro` | The art drawn into the sections |
 | `styles.css`: layout measure, section titles, buttons, links, badge, theme toggle icons, Tailwind color tokens | `public/`: favicons, share image, MLH badge, fonts, `sw.js` |
 | `data-bloom` and `data-bloom-watch` markers on the track row and schedule rail | `src/scripts/bloom.ts`, which flips them when the row is in view |
 
@@ -62,7 +62,7 @@ The hero and the 404 page place `MlhBadge` themselves.
 The kit never imports a site's art. A site passes it in two ways:
 
 - **Astro slots on `Layout`.** `head` for extra `<head>` tags, `menu-art` at the foot of the mobile menu, `footer-art` to close the home page, and the default slot for the page. Hydrated islands go in a slot like any other child.
-- **React components on `HomeSections`.** `art` takes `theme`, `track` (gets `{ track, index }`), `railStart`, `railEnd`, `judges`, `volunteers` and `sponsors`. Each renders at build time. A section without art keeps the same layout with an empty cell.
+- **React components on `HomeSections`.** `art` takes `about`, `track` (gets `{ track, index }`), `railStart`, `railEnd`, `judges`, `volunteers` and `sponsors`. Each renders at build time. A section without art keeps the same layout with an empty cell.
 
 The schedule shows one day at a time as tabs. `scripts/schedule-days.ts` builds an ARIA tablist (arrow keys, Home, End) that opens on today during the event and on the first day otherwise. Without JavaScript every day shows.
 
@@ -116,12 +116,12 @@ A browser script can use `describeMoment` (an instant on the venue's clock), `ca
 | Field | Type |
 | --- | --- |
 | `seo` | `{ tagline, description, shareDescription, summary, eventDescription, keywords[], url, image, twitter }` |
-| `about` | `{ heading, body: Rich[], theme?: Rich[] }`. The first paragraph leads. `theme` draws a block under the hero titled with `theme.name`, only when set |
+| `about` | `{ heading, body: Rich[] }`. The first paragraph leads |
 | `tracks` | `{ title, description }[]` |
 | `prizes` | `{ intro, items: { label, detail }[] }` |
 | `speakers` | `{ name, title?, company? }[]`. A Speakers block under the prizes when there are any |
 | `schedule` | `{ intro, board: { when, event, accent? }[] }`. `when` starts with the day's three-letter weekday |
-| `judges` | `{ body: Rich[], people: { name, title?, company? }[], applicationsClosed? }`. With `applicationsClosed`, a "maximum number of judges" note replaces the apply button and the interest form is not drawn |
+| `judges` | `{ body: Rich[], people: { name, title?, company? }[], applicationsClosed? }`. With `applicationsClosed`, one "maximum number of judges" line replaces the text, picture and apply button, and the interest form is not drawn |
 | `volunteers` | Optional. `{ body: Rich[], cta?: { label, href } }`. A section after Judges (`#volunteers`, not in the nav). `cta` is one button with an absolute link |
 | `sponsors` | `{ body: Rich[], tiers: { name, sponsors: { name, url?, logo? }[] }[] }`. Logos sit on a `--logo-tile` tile |
 | `faqs` | `{ q, a: Rich }[]`, split into two columns at the halfway point |

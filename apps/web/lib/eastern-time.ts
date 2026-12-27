@@ -15,6 +15,9 @@ const easternHour = new Intl.DateTimeFormat("en-US", {
   hourCycle: "h23",
 });
 
+/** Atlanta's calendar day at `now`, as YYYY-MM-DD. */
+export const easternDay = (now: Date): string => easternDate.format(now);
+
 /**
  * The instant Atlanta's current day began. Found by trying both Eastern
  * offsets for today's date and keeping the one that reads 00:00 there, so it

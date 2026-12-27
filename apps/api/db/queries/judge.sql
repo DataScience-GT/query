@@ -86,7 +86,7 @@ RETURNING id;
 SELECT j.id, j.user_id, j.hackathon_id, j.name, j.email, j.phone, j.company, j.title, j.specialty,
        j.linkedin_url, j.github_url, j.previous_experience, j.dietary_restrictions, j.shirt_size,
        j.can_attend_in_person, j.why_judge, j.is_active, j.checked_in_at, j.checked_in_by_id,
-       j.spot_accepted_at,
+       j.spot_accepted_at, j.approve_on,
        j.created_at, j.updated_at,
        u.name AS user_name, u.email AS user_email, u.image AS user_image
 FROM judge j
@@ -115,25 +115,76 @@ SELECT EXISTS (SELECT 1 FROM judge WHERE user_id = $1 AND hackathon_id = $2);
 INSERT INTO judge (user_id, hackathon_id, name, email, is_active) VALUES ($1, $2, $3, $4, true)
 RETURNING *;
 
--- name: JudgeBefore :one
-SELECT is_active, checked_in_at, checked_in_by_id FROM judge WHERE id = $1;
-
 -- name: JudgeSetActive :one
 -- Taking approval away takes the check-in and the accepted spot with it: a judge
 -- approved again later has to be seen at the desk and accept again, and the stamps
--- would otherwise wait to be inherited.
+-- would otherwise wait to be inherited. Either way an approval date is dropped,
+-- so a judge approved by hand is not mailed again and one removed stays removed.
+-- The row as it was comes back too, locked first, so that what follows is decided
+-- on the change this call made.
+WITH prev AS (
+  SELECT p.id, p.is_active, p.checked_in_at, p.checked_in_by_id FROM judge p WHERE p.id = @id FOR UPDATE
+)
 UPDATE judge
 SET is_active = @active,
-    checked_in_at = CASE WHEN @active THEN checked_in_at ELSE NULL END,
-    checked_in_by_id = CASE WHEN @active THEN checked_in_by_id ELSE NULL END,
-    spot_accepted_at = CASE WHEN @active THEN spot_accepted_at ELSE NULL END
-WHERE id = @id
-RETURNING user_id, hackathon_id, email;
+    approve_on = NULL,
+    checked_in_at = CASE WHEN @active THEN judge.checked_in_at ELSE NULL END,
+    checked_in_by_id = CASE WHEN @active THEN judge.checked_in_by_id ELSE NULL END,
+    spot_accepted_at = CASE WHEN @active THEN judge.spot_accepted_at ELSE NULL END
+FROM prev
+WHERE judge.id = prev.id
+RETURNING judge.user_id, judge.hackathon_id, judge.email,
+          prev.is_active AS was_active, prev.checked_in_at AS was_checked_in_at, prev.checked_in_by_id AS was_checked_in_by_id;
 
 -- name: JudgeMirrorApproval :exec
 -- Keeps the application's own status column honest. judge.is_active is what every
 -- judging gate reads; this column only mirrors it.
 UPDATE judge_assignment SET status = @status WHERE judge_id = @judge_id AND hackathon_id = @hackathon_id;
+
+-- name: JudgeScheduleCandidates :many
+-- The edition's judges that have one of the ids, or one of the addresses,
+-- lowercased and trimmed, on the judge row or on the account.
+SELECT j.id, j.name, j.is_active, j.can_attend_in_person,
+       btrim(coalesce(j.email, ''))::text AS email, btrim(u.email)::text AS account_email,
+       EXISTS (SELECT 1 FROM hackathon_ban b WHERE b.email = lower(btrim(u.email))) AS banned
+FROM judge j
+JOIN "user" u ON u.id = j.user_id
+WHERE j.hackathon_id = @hackathon_id
+  AND (j.id = ANY(@ids::uuid[]) OR lower(btrim(j.email)) = ANY(@emails::text[]) OR lower(btrim(u.email)) = ANY(@emails::text[]))
+ORDER BY j.created_at, j.id;
+
+-- name: JudgeSetApproveOn :execrows
+-- Sets the approval date of the pending judges among ids, or clears it with none.
+UPDATE judge SET approve_on = sqlc.narg(approve_on) WHERE id = ANY(@ids::uuid[]) AND NOT is_active;
+
+-- name: JudgesDueForApproval :many
+-- Pending judges whose date has come, in editions that are not over. One who said
+-- they can't attend, or whose account is banned from hackathons, stays pending.
+SELECT j.id, (btrim(coalesce(j.email, '')) <> '')::boolean AS has_email
+FROM judge j
+JOIN hackathon h ON h.id = j.hackathon_id
+JOIN "user" u ON u.id = j.user_id
+WHERE NOT j.is_active AND j.approve_on <= @today
+  AND j.can_attend_in_person IS DISTINCT FROM false
+  AND h.status IN ('announced', 'open', 'closed', 'in_progress') AND h.end_date >= @now
+  AND NOT EXISTS (SELECT 1 FROM hackathon_ban b WHERE b.email = lower(btrim(u.email)))
+ORDER BY j.approve_on, j.created_at, j.id;
+
+-- name: JudgeClaimScheduled :one
+-- Approves one due judge, once, in the caller's transaction. A run that overlaps
+-- skips the locked row, and finds no date left once it is committed.
+UPDATE judge
+SET is_active = true, approve_on = NULL
+WHERE id = (
+  SELECT j.id FROM judge j
+  JOIN "user" u ON u.id = j.user_id
+  WHERE j.id = @id AND NOT j.is_active AND j.approve_on <= @today
+    AND j.can_attend_in_person IS DISTINCT FROM false
+    AND btrim(coalesce(j.email, '')) <> ''
+    AND NOT EXISTS (SELECT 1 FROM hackathon_ban b WHERE b.email = lower(btrim(u.email)))
+  FOR UPDATE OF j SKIP LOCKED
+)
+RETURNING user_id, hackathon_id, email;
 
 -- name: JudgeSetCanAttend :one
 UPDATE judge
