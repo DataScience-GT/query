@@ -51,6 +51,7 @@ const STATIC_PAGES = new Set([
   "/bootcamp",
   "/events",
   "/history",
+  "/privacy",
   "/projects",
   "/status",
   "/team",

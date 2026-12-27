@@ -182,6 +182,7 @@ export const PUBLIC_ROUTES: Row[] = [
   { term: "/events", body: "Club events. Bootcamp is on `/bootcamp`." },
   { term: "/projects", body: "Current and past club projects." },
   { term: "/history", body: "Club history." },
+  { term: "/privacy", body: "What the site collects and who sees it." },
   {
     term: "/bootcamp",
     body: "Fall sessions, or in spring the recordings and syllabus, and how to join.",

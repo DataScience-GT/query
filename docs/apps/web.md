@@ -16,6 +16,7 @@ The public site and the signed-in portal. Portal routes are in the `(portal)` ro
 | `/events` | Public club events (`kind` is `club`). Bootcamp sessions are not listed |
 | `/projects` | Club projects: current roster and past archive |
 | `/history` | Club history |
+| `/privacy` | Privacy policy. The Google sign-in consent screen links here |
 | `/bootcamp` | Bootcamp page with a link to join in the portal. In fall it lists the semester's sessions, or the syllabus when none are posted. In spring it always shows the syllabus |
 | `/docs` | In-app docs UI |
 | `/status` | Uptime and latency from real traffic ([Status page](../features/status.md)) |
