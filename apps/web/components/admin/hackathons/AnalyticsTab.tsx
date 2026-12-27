@@ -119,7 +119,7 @@ export function AnalyticsTab({ hackathonId }: { hackathonId: string }) {
               />
               <StatTile title="Projects submitted" value={edition.projects} />
               <StatTile
-                title="Judging tables"
+                title="Projects to judge"
                 value={edition.judgingProjects}
               />
               <StatTile title="Judge scores" value={edition.votes} />

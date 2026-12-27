@@ -14,7 +14,7 @@ import (
 func (r *rig) hackathon(t *testing.T, name, status string) string {
 	t.Helper()
 	var id string
-	r.scan(t, `INSERT INTO hackathon (name, start_date, end_date, status, judging_active) VALUES ($1, now(), now() + interval '2 days', $2, true) RETURNING id`, name, status)(&id)
+	r.scan(t, `INSERT INTO hackathon (name, start_date, end_date, status) VALUES ($1, now(), now() + interval '2 days', $2) RETURNING id`, name, status)(&id)
 	return id
 }
 
@@ -87,6 +87,7 @@ func TestTheLiveEditionsCarryEachRegistrationStatusAndLeaveOutAFinishedOne(t *te
 	people := r.participants(t, open, "approved", 2)
 	r.participants(t, open, "pending", 1)
 	r.participants(t, done, "approved", 5)
+	r.exec(t, `INSERT INTO judging_config (hackathon_id, state) VALUES ($1, 'open')`, open)
 	r.exec(t, `INSERT INTO hackathon_project (hackathon_id, name, description, status) VALUES ($1, 'a', 'd', 'submitted'), ($1, 'b', 'd', 'draft')`, open)
 	var event string
 	r.scan(t, `INSERT INTO hackathon_event (hackathon_id, name, type, location, start_time, end_time) VALUES ($1, 'Lunch', 'meal', 'hall', now(), now()) RETURNING id`, open)(&event)
