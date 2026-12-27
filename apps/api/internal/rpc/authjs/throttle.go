@@ -27,6 +27,10 @@ const (
 	newAddressCodesPerDay = dailyCodesPerDay / 2
 	// codesPerNetworkPerHour is for addresses with no account: one /24 or /48.
 	codesPerNetworkPerHour = 40
+	// newAddressCodesPerNetworkPerDay keeps one /24 or /48 to half of the new
+	// addresses' share of the day. It is above two full hours at the cap above,
+	// for a campus where many first-time people share a network.
+	newAddressCodesPerNetworkPerDay = 100
 	// codesPerKnownNetworkPerHour is for addresses that have an account, so a
 	// venue on one network still gets in without one network taking the hour.
 	codesPerKnownNetworkPerHour = 150

@@ -503,6 +503,24 @@ func TestAnAddressIsCappedPerNetworkAndOverall(t *testing.T) {
 	}
 }
 
+func TestOneNetworkHasADailyShareOfNewAddresses(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	r.exec(t, `INSERT INTO auth_code_throttle (identifier, issue_window_start, codes_issued) VALUES ('ip-day:100.90.1.0/24', now(), 100)`)
+	for _, c := range []struct {
+		name, ip, email string
+		sent            bool
+	}{
+		{"a new address from the spent network", "100.90.1.1", "new@day.test", false},
+		{"an account from the spent network", "100.90.1.2", r.withAccount(t, "member", "school.test"), true},
+		{"a new address from another network", "100.90.2.1", "other@day.test", true},
+	} {
+		if got := r.sent(t, c.ip, c.email); got != c.sent {
+			t.Errorf("%s: sent = %v, want %v", c.name, got, c.sent)
+		}
+	}
+}
+
 // ---- a locked address ----
 
 // lock gives the address 20 wrong guesses, as the code route charges them.

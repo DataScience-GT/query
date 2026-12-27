@@ -103,8 +103,15 @@ func (s *Service) IssueCode(ctx context.Context, req *connect.Request[queryv1.Au
 				return errBusy
 			}
 		}
-		// The new addresses' share of the day goes before the shared one, so a
-		// refusal here spends nothing from it.
+		// The network's day and the new addresses' share of the day go before the
+		// shared one, so a refusal here spends nothing from it.
+		if !existing && clientIP != "" {
+			if ok, err := take("ip-day:"+networkOf(clientIP), newAddressCodesPerNetworkPerDay, true); err != nil {
+				return err
+			} else if !ok {
+				return errBusy
+			}
+		}
 		if !existing {
 			if ok, err := take(newDailyKey, newAddressCodesPerDay, true); err != nil {
 				return err
