@@ -10,6 +10,7 @@ import {
 } from "@/components/PublicPage/parts";
 import { loadBootcampSessions } from "@/lib/bootcamp-sessions.server";
 import { startOfEasternDay } from "@/lib/eastern-time";
+import { PAST_EVENTS } from "@/lib/past-events";
 import {
   bootcampBreakNote,
   eventDateParts,
@@ -89,7 +90,7 @@ async function loadEvents() {
 type ListedEvent = Awaited<ReturnType<typeof loadEvents>>["upcoming"][number];
 
 function EventRow({ event, past }: { event: ListedEvent; past?: boolean }) {
-  const { month, day } = eventDateParts(event.eventDate);
+  const { month, day, year } = eventDateParts(event.eventDate);
   const full =
     !past && !!event.maxCheckIns && event.currentCheckIns >= event.maxCheckIns;
 
@@ -97,6 +98,11 @@ function EventRow({ event, past }: { event: ListedEvent; past?: boolean }) {
     <li className="grid gap-x-6 gap-y-1.5 border-t border-[#ADE1E5]/15 py-5 lg:grid-cols-[5.5rem_1fr_19rem] lg:items-baseline">
       <p className={TYPE.date}>
         {month} {day}
+        {past && (
+          <span className="block text-base font-normal text-neutral-400">
+            {year}
+          </span>
+        )}
       </p>
       <div>
         <h3 className={TYPE.row}>{event.title}</h3>
@@ -123,10 +129,15 @@ function EventRow({ event, past }: { event: ListedEvent; past?: boolean }) {
 
 export default async function EventsPage() {
   // Two independent reads; the slower one is the whole cost.
-  const [{ upcoming, past }, { term, sessions }] = await Promise.all([
+  const [events, { term, sessions }] = await Promise.all([
     loadEvents(),
     loadBootcampSessions(),
   ]);
+  const { upcoming } = events;
+  const { past } = splitByDay(
+    [...events.past, ...PAST_EVENTS],
+    startOfToday(),
+  );
   const bootcamp = splitByDay(sessions, startOfToday());
   const nextSession = bootcamp.upcoming[0];
   const nextParts = nextSession && eventDateParts(nextSession.eventDate);
