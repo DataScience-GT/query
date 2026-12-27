@@ -43,7 +43,7 @@ Participant status values: `pending`, `approved`, `rejected`, `waitlisted`, `che
 
 ## Saved drafts and the reminder
 
-**Draft.** `hackathon_application_draft` holds one row per person per edition. The form saves 1.5 seconds after the last change, and on every step change and Cancel. On open it takes the newer of the server draft and the browser's `localStorage` copy.
+**Draft.** `hackathon_application_draft` holds one row per person per edition. The form saves 1.5 seconds after the last change, and on every step change and Cancel. On open it takes the newer of the server draft and the browser's `localStorage` copy. If the server draft cannot be read and the browser has none, the form shows an error with Try again. Neither copy is written until the person changes something.
 
 - Only the fields in `HackathonServiceDraftData` (`hackathon.proto`) are stored. A draft never holds citizenship, fasting, consents, the resume file, phone, age, gender, race or emergency contact. Keep it that way.
 - A draft over 32 KB is refused.

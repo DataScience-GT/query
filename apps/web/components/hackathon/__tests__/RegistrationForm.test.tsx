@@ -219,6 +219,55 @@ describe("RegistrationForm draft", () => {
     render();
     await wait(DRAFT_QUIET_MS * 4);
     expect(mocks.save).not.toHaveBeenCalled();
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it("offers to read again, not a blank form, when the draft can't be read", () => {
+    const refetch = vi.fn();
+    mocks.getMyDraft.mockReturnValue({
+      isPending: false,
+      isError: true,
+      data: undefined,
+      refetch,
+    });
+    const view = render();
+    expect(firstName(view)).toBeNull();
+    press(view, "Try again");
+    expect(refetch).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it("takes a link typed without https://, and stops at one that is not a link", () => {
+    const saved = {
+      firstName: "Ada",
+      lastName: "Lovelace",
+      phone: "+15551234567",
+      age: 21,
+      usCitizen: "Yes",
+      school: "Example University",
+      major: "Computer Science",
+      graduationYear: new Date().getFullYear() + 1,
+      levelOfStudy: "Junior",
+      country: "United States",
+      isGtStudent: false,
+      isDsgtMember: false,
+      attendedHacklyticsBefore: false,
+      whyAttend: "a",
+      techJourney: "b",
+      helpfulFeedback: "c",
+      trackInterest: "d",
+      dreamBuild: "e",
+      referralSource: "Other",
+      resumeUrl: "example.com/resume.pdf",
+      githubUrl: "not a link",
+    } as unknown as SavedRegistration;
+    const view = render({ saved });
+    press(view, "Continue");
+    press(view, "Continue");
+    press(view, "Continue");
+    expect(view.textContent).toContain("Experience and links");
+    expect(view.textContent).toContain("Check your GitHub link");
+    expect(view.textContent).not.toContain("Check your resume link");
   });
 
   it("saves once, a moment after the last change", async () => {
