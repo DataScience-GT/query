@@ -2,14 +2,17 @@
 package hackathonadmin_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
+	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/mail"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/rpctest"
@@ -327,5 +330,51 @@ func TestMassAcceptanceIsAuditedAsAWarning(t *testing.T) {
 	}
 	if severity != "warn" || resource != h || approved != "2" || emailed != "2" {
 		t.Errorf("audit %s %s %s %s", severity, resource, approved, emailed)
+	}
+}
+
+// The claim is what stops two sends mailing one person.
+func TestAMassMailClaimLosesToANewerStamp(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, nil)
+	h := r.hackathon("mass")
+	ids, _ := r.applicants(h, 1, "claim")
+	q := dbq.New(r.pool)
+	first := time.Date(2030, 3, 1, 12, 0, 0, 0, time.UTC)
+	second := first.Add(time.Minute)
+
+	if n, err := q.MassClaimMail(t.Context(), dbq.MassClaimMailParams{ID: ids[0], Now: first}); err != nil || n != 1 {
+		t.Fatalf("first claim: %d %v", n, err)
+	}
+	// Read before the first claim, so it still expects no stamp.
+	if n, err := q.MassClaimMail(t.Context(), dbq.MassClaimMailParams{ID: ids[0], Now: second}); err != nil || n != 0 {
+		t.Errorf("stale claim took %d rows, %v", n, err)
+	}
+	if n, err := q.MassClaimMail(t.Context(), dbq.MassClaimMailParams{ID: ids[0], Now: second, Was: &first}); err != nil || n != 1 {
+		t.Fatalf("resend claim: %d %v", n, err)
+	}
+	// The first send giving up late leaves the newer stamp alone.
+	if err := q.MassReleaseMail(t.Context(), dbq.MassReleaseMailParams{ID: ids[0], Now: first}); err != nil {
+		t.Fatal(err)
+	}
+	if r.stamped(ids[0]) != 1 {
+		t.Error("a late release removed a newer stamp")
+	}
+}
+
+func TestMassAcceptanceThatCannotReachTheMailServerKeepsNoMark(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, nil)
+	admin := r.staff("mass-admin", "admin")
+	h := r.hackathon("mass")
+	ids, _ := r.applicants(h, 2, "down")
+	// A real mailer against a closed port: the failure an outage gives.
+	down := mail.FromEnv(func(key string) string {
+		return map[string]string{"EMAIL_SERVER_HOST": "127.0.0.1", "EMAIL_SERVER_PORT": "1"}[key]
+	})
+	r.outbox.Fail = func(e mail.Email) error { return down.Send(context.Background(), e) }
+	res := r.mass(t, admin, h, false, ids...)
+	if !res.Unreachable || res.Limited || res.NotEmailed != 2 || len(res.FailedEmails) != 0 || r.stamped(ids...) != 0 {
+		t.Errorf("%+v, %d marked", res, r.stamped(ids...))
 	}
 }

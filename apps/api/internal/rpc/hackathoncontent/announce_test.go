@@ -2,6 +2,7 @@
 package hackathoncontent_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/textproto"
@@ -1172,5 +1173,25 @@ func TestListNotAppliedIsRefusedToANonAdminAndToABugTester(t *testing.T) {
 			_, err := a.as(who).ListNotApplied(t.Context(), connect.NewRequest(&queryv1.HackathonContentServiceListNotAppliedRequest{HackathonId: a.hackathon, Audience: audience}))
 			rpctest.Refused(t, who+" "+audience, err, connect.CodePermissionDenied, "Admin access required")
 		}
+	}
+}
+
+// An outage is not the address: marking them failed would burn the whole list.
+func TestSendBatchStopsWhenTheMailServerIsNotReached(t *testing.T) {
+	t.Parallel()
+	a := newAnnounced(t)
+	id := a.mustCreate(t, "interested")
+	// A real mailer against a closed port: the failure an outage gives.
+	down := mail.FromEnv(func(key string) string {
+		return map[string]string{"EMAIL_SERVER_HOST": "127.0.0.1", "EMAIL_SERVER_PORT": "1"}[key]
+	})
+	a.mail.Fail = func(e mail.Email) error { return down.Send(context.Background(), e) }
+	res := a.sendBatch(t, id)
+	if !res.Unreachable || res.Limited || res.Sent != 0 || len(res.Failed) != 0 || res.Done {
+		t.Errorf("got %v", res)
+	}
+	a.mail.Fail = nil
+	if again := a.sendBatch(t, id); again.Sent != res.Remaining || !again.Done {
+		t.Errorf("retry got %v", again)
 	}
 }

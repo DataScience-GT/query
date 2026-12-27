@@ -2079,8 +2079,11 @@ type HackathonAdminServiceSendMassAcceptanceEmailsResponse struct {
 	Limited    bool  `protobuf:"varint,6,opt,name=limited,proto3" json:"limited,omitempty"`
 	NotEmailed int32 `protobuf:"varint,7,opt,name=not_emailed,json=notEmailed,proto3" json:"not_emailed,omitempty"`
 	// Ids that are not registered for this hackathon.
-	Skipped       int32  `protobuf:"varint,8,opt,name=skipped,proto3" json:"skipped,omitempty"`
-	Message       string `protobuf:"bytes,9,opt,name=message,proto3" json:"message,omitempty"`
+	Skipped int32  `protobuf:"varint,8,opt,name=skipped,proto3" json:"skipped,omitempty"`
+	Message string `protobuf:"bytes,9,opt,name=message,proto3" json:"message,omitempty"`
+	// The mail server could not be reached or refused our login, so the rest were
+	// not tried.
+	Unreachable   bool `protobuf:"varint,10,opt,name=unreachable,proto3" json:"unreachable,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2176,6 +2179,13 @@ func (x *HackathonAdminServiceSendMassAcceptanceEmailsResponse) GetMessage() str
 		return x.Message
 	}
 	return ""
+}
+
+func (x *HackathonAdminServiceSendMassAcceptanceEmailsResponse) GetUnreachable() bool {
+	if x != nil {
+		return x.Unreachable
+	}
+	return false
 }
 
 type HackathonAdminServiceBatchUpdateParticipantStatusRequest struct {
@@ -3197,7 +3207,7 @@ const file_query_v1_hackathon_admin_proto_rawDesc = "" +
 	"4HackathonAdminServiceSendMassAcceptanceEmailsRequest\x12+\n" +
 	"\fhackathon_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\vhackathonId\x12;\n" +
 	"\x0fparticipant_ids\x18\x02 \x03(\tB\x12\xbaH\x0f\x92\x01\f\b\x01\x10\xc8\x01\"\x05r\x03\xb0\x01\x01R\x0eparticipantIds\x12\x16\n" +
-	"\x06resend\x18\x03 \x01(\bR\x06resend\"\xc4\x02\n" +
+	"\x06resend\x18\x03 \x01(\bR\x06resend\"\xe6\x02\n" +
 	"5HackathonAdminServiceSendMassAcceptanceEmailsResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12\x1a\n" +
 	"\bapproved\x18\x02 \x01(\x05R\bapproved\x12\x18\n" +
@@ -3208,7 +3218,9 @@ const file_query_v1_hackathon_admin_proto_rawDesc = "" +
 	"\vnot_emailed\x18\a \x01(\x05R\n" +
 	"notEmailed\x12\x18\n" +
 	"\askipped\x18\b \x01(\x05R\askipped\x12\x18\n" +
-	"\amessage\x18\t \x01(\tR\amessage\"\xf8\x01\n" +
+	"\amessage\x18\t \x01(\tR\amessage\x12 \n" +
+	"\vunreachable\x18\n" +
+	" \x01(\bR\vunreachable\"\xf8\x01\n" +
 	"8HackathonAdminServiceBatchUpdateParticipantStatusRequest\x12+\n" +
 	"\fhackathon_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\vhackathonId\x12;\n" +
 	"\x0fparticipant_ids\x18\x02 \x03(\tB\x12\xbaH\x0f\x92\x01\f\b\x01\x10\xc4\x13\"\x05r\x03\xb0\x01\x01R\x0eparticipantIds\x12R\n" +
