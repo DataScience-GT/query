@@ -457,6 +457,20 @@ func TestDecideEnforcesTheCap(t *testing.T) {
 	}
 }
 
+func TestDecideHoldsTheApplicantsLimitAfterARejection(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	r.users(t, "lead", "a")
+	r.leader(t, "lead")
+	id := r.initiative(t, "lead", "open", 3)
+	r.apply(t, id, "a", "rejected")
+	r.apply(t, r.initiative(t, "lead", "open", 3), "a", "accepted")
+	r.apply(t, r.initiative(t, "lead", "open", 3), "a", "pending")
+
+	_, err := r.as("lead").Decide(t.Context(), connect.NewRequest(&queryv1.InitiativeServiceDecideRequest{InitiativeId: id, UserId: "a", Decision: "accepted"}))
+	rpctest.Refused(t, "at the limit", err, connect.CodeInvalidArgument, "They are already on or applying to 2 projects.")
+}
+
 // Two leaders accept the last seat at once: decisions on one initiative are
 // serialised on its row, so only one of them gets it.
 func TestDecideHoldsTheLastSeatAgainstConcurrentAccepts(t *testing.T) {

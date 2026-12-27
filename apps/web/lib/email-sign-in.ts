@@ -14,9 +14,16 @@ export const EMAIL_LIMITED = "EmailLimited";
  */
 export const CODES_PAUSED = "CodesPaused";
 
+/**
+ * In-app browsers (Instagram, Facebook, TikTok, Line) that Google refuses to
+ * sign anybody into: its OAuth page rejects embedded webviews with
+ * "disallowed_useragent". Hackers arrive from social links, so the page has to
+ * say so before they tap a button that cannot work.
+ */
+export const IN_APP_BROWSER = /Instagram|FBAN|FBAV|TikTok|musical_ly|Line\//;
+
 type SignInResult =
-  | { ok?: boolean; error?: string; url?: string | null }
-  | undefined;
+  { ok?: boolean; error?: string; url?: string | null } | undefined;
 
 /** Whether the request failed because the mail account is out of quota. */
 export const isEmailLimited = (res: SignInResult): boolean =>

@@ -3,7 +3,7 @@
 import React, { Suspense, useState, useRef, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { signIn } from "next-auth/react";
+import { getProviders, signIn } from "next-auth/react";
 import { LoadingScreen } from "@/components/portal/LoadingScreen";
 import { Alert } from "@query/ui/Alert";
 import {
@@ -15,6 +15,9 @@ import {
 } from "@query/ui/classes";
 import { safeCallback } from "@/lib/safe-callback";
 import {
+  CODES_BUSY,
+  IN_APP_BROWSER,
+  emailSignInProblem,
   isEmailLimited,
   linkOnlySent,
   linkSentMessage,
@@ -181,9 +184,7 @@ function VerifyContent() {
         // /dashboard by the route, so the `||` below can never fall through to
         // anything else — reading the query param first is what actually
         // returns somebody to the page that sent them here.
-        window.location.assign(
-          callbackUrl || data.redirectUrl || "/dashboard",
-        );
+        window.location.assign(callbackUrl || data.redirectUrl || "/dashboard");
       } else {
         setError(
           data.error ||
@@ -222,6 +223,15 @@ function VerifyContent() {
       if (isEmailLimited(res)) {
         // Out of quota, not a problem with this address.
         emailLimit.show();
+      } else if (res?.error === CODES_BUSY) {
+        // A cap on codes: the same words as the sign-in page.
+        const providers = await getProviders();
+        setError(
+          emailSignInProblem(res, {
+            discord: !!providers?.discord,
+            inAppBrowser: IN_APP_BROWSER.test(navigator.userAgent),
+          }) ?? "",
+        );
       } else if (!res?.ok || res.error) {
         setError("We couldn't send a new code. Try again.");
       } else if (linkOnlySent(res)) {
@@ -294,11 +304,7 @@ function VerifyContent() {
           ))}
         </div>
 
-        {error && (
-          <Alert className="mt-4">
-            {error}
-          </Alert>
-        )}
+        {error && <Alert className="mt-4">{error}</Alert>}
 
         {/* Stays enabled: on an incomplete code it moves to the first empty box
             instead of sitting there greyed out with no reason. */}
