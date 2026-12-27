@@ -2913,9 +2913,12 @@ type HackathonContentServiceSendBatchResponse struct {
 	Failed []string `protobuf:"bytes,2,rep,name=failed,proto3" json:"failed,omitempty"`
 	// The mail account ran out of quota: the batch stopped early, and a retry
 	// sends the people it did not reach.
-	Limited       bool  `protobuf:"varint,3,opt,name=limited,proto3" json:"limited,omitempty"`
-	Remaining     int32 `protobuf:"varint,4,opt,name=remaining,proto3" json:"remaining,omitempty"`
-	Done          bool  `protobuf:"varint,5,opt,name=done,proto3" json:"done,omitempty"`
+	Limited   bool  `protobuf:"varint,3,opt,name=limited,proto3" json:"limited,omitempty"`
+	Remaining int32 `protobuf:"varint,4,opt,name=remaining,proto3" json:"remaining,omitempty"`
+	Done      bool  `protobuf:"varint,5,opt,name=done,proto3" json:"done,omitempty"`
+	// The mail server could not be reached or refused our login: the batch
+	// stopped early, as for limited.
+	Unreachable   bool `protobuf:"varint,6,opt,name=unreachable,proto3" json:"unreachable,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2981,6 +2984,13 @@ func (x *HackathonContentServiceSendBatchResponse) GetRemaining() int32 {
 func (x *HackathonContentServiceSendBatchResponse) GetDone() bool {
 	if x != nil {
 		return x.Done
+	}
+	return false
+}
+
+func (x *HackathonContentServiceSendBatchResponse) GetUnreachable() bool {
+	if x != nil {
+		return x.Unreachable
 	}
 	return false
 }
@@ -3395,13 +3405,14 @@ const file_query_v1_hackathon_content_proto_rawDesc = "" +
 	"(HackathonContentServiceListForMeResponse\x12E\n" +
 	"\x05items\x18\x01 \x03(\v2/.query.v1.HackathonContentServiceMyAnnouncementR\x05items\"\\\n" +
 	"'HackathonContentServiceSendBatchRequest\x121\n" +
-	"\x0fannouncement_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x0eannouncementId\"\xa2\x01\n" +
+	"\x0fannouncement_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x0eannouncementId\"\xc4\x01\n" +
 	"(HackathonContentServiceSendBatchResponse\x12\x12\n" +
 	"\x04sent\x18\x01 \x01(\x05R\x04sent\x12\x16\n" +
 	"\x06failed\x18\x02 \x03(\tR\x06failed\x12\x18\n" +
 	"\alimited\x18\x03 \x01(\bR\alimited\x12\x1c\n" +
 	"\tremaining\x18\x04 \x01(\x05R\tremaining\x12\x12\n" +
-	"\x04done\x18\x05 \x01(\bR\x04done2\xb8\x0e\n" +
+	"\x04done\x18\x05 \x01(\bR\x04done\x12 \n" +
+	"\vunreachable\x18\x06 \x01(\bR\vunreachable2\xb8\x0e\n" +
 	"\x17HackathonContentService\x12\x93\x01\n" +
 	"\x12AdminUpdateProject\x12:.query.v1.HackathonContentServiceAdminUpdateProjectRequest\x1a;.query.v1.HackathonContentServiceAdminUpdateProjectResponse\"\x04\x88\xb5\x18\x05\x12\x99\x01\n" +
 	"\x14AdminWithdrawProject\x12<.query.v1.HackathonContentServiceAdminWithdrawProjectRequest\x1a=.query.v1.HackathonContentServiceAdminWithdrawProjectResponse\"\x04\x88\xb5\x18\x05\x12~\n" +

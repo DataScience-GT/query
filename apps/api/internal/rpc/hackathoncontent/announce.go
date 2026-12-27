@@ -489,7 +489,7 @@ func (s *Service) SendBatch(ctx context.Context, req *connect.Request[queryv1.Ha
 
 	msg := message{subject: a.Subject, heading: a.Heading, body: a.Body, ctaLabel: a.CtaLabel, ctaURL: a.CtaUrl}
 	var sent atomic.Int32
-	var limited atomic.Bool
+	var limited, unreachable atomic.Bool
 	var mu sync.Mutex
 	var failed []string
 	var writeErr error
@@ -508,6 +508,11 @@ func (s *Service) SendBatch(ctx context.Context, req *connect.Request[queryv1.Ha
 			// pending for the next batch, once the quota is back.
 			limited.Store(true)
 			return
+		case mail.AccountWide(err):
+			// Nor is this about the address: the send never got as far as naming it.
+			unreachable.Store(true)
+			slog.Error("announcement stopped: mail server not reached", "err", err)
+			return
 		default:
 			mu.Lock()
 			failed = append(failed, r.Email)
@@ -521,19 +526,19 @@ func (s *Service) SendBatch(ctx context.Context, req *connect.Request[queryv1.Ha
 			writeErr = err
 			mu.Unlock()
 		}
-	}, limited.Load)
+	}, func() bool { return limited.Load() || unreachable.Load() })
 	if writeErr != nil {
 		return nil, writeErr
 	}
 
 	// Hand back the claim on everyone this batch never reached, or a retry within
 	// the claim window finds nothing to send.
-	if limited.Load() {
+	if limited.Load() || unreachable.Load() {
 		ids := make([]string, len(claimed))
 		for i, r := range claimed {
 			ids[i] = r.ID
 		}
-		if err := s.q.ContentReleaseClaims(ctx, ids); err != nil {
+		if err := s.q.ContentReleaseClaims(sendCtx, ids); err != nil {
 			return nil, err
 		}
 	}
@@ -542,6 +547,6 @@ func (s *Service) SendBatch(ctx context.Context, req *connect.Request[queryv1.Ha
 		return nil, err
 	}
 	return connect.NewResponse(&queryv1.HackathonContentServiceSendBatchResponse{
-		Sent: sent.Load(), Failed: failed, Limited: limited.Load(), Remaining: remaining, Done: remaining == 0,
+		Sent: sent.Load(), Failed: failed, Limited: limited.Load(), Unreachable: unreachable.Load(), Remaining: remaining, Done: remaining == 0,
 	}), nil
 }
