@@ -413,13 +413,15 @@ export function AttendeesTab({
     setExporting(true);
     let all: HackathonAdminServiceExportAttendeesResponse;
     try {
-      all = await queryClient.fetchQuery(
-        createQueryOptions(
+      all = await queryClient.fetchQuery({
+        ...createQueryOptions(
           HackathonAdminService.method.exportAttendees,
           filter,
           { transport },
         ),
-      );
+        // Statuses move; a cached file would list people as they were.
+        staleTime: 0,
+      });
     } catch (error) {
       setBulkError(errorText(error) || "Export failed");
       setExporting(false);
@@ -745,13 +747,15 @@ export function AttendeesTab({
   const selectAllMatching = async () => {
     setBulkError(null);
     try {
-      const ids = await queryClient.fetchQuery(
-        createQueryOptions(
+      const ids = await queryClient.fetchQuery({
+        ...createQueryOptions(
           HackathonAdminService.method.adminGetAttendeeIds,
           filter,
           { transport },
         ),
-      );
+        // A bulk action acts on these ids, so never a cached answer.
+        staleTime: 0,
+      });
       setSelectedIds(new Set(ids.items));
       setSelectedAllMatching(true);
     } catch (error) {

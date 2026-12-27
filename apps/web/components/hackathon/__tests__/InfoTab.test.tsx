@@ -439,6 +439,7 @@ describe("InfoTab when registration is closed", () => {
   });
 
   it("points a finished event at its results instead of asking for volunteers", async () => {
+    mocks.queryData.getPublicProjects = { items: [{ id: "pr1" }] };
     await mount({ hackathon: { ...closed, status: "completed" } });
 
     expect(host.textContent).toContain("Hackathon ended");

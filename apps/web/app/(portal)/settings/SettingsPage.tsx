@@ -69,9 +69,11 @@ export default function SettingsPage() {
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
 
-  const { data: userData } = useQuery(UserService.method.me, undefined, {
-    enabled: !!session,
-  });
+  const {
+    data: userData,
+    isError: meFailed,
+    refetch: refetchMe,
+  } = useQuery(UserService.method.me, undefined, { enabled: !!session });
   const updateProfile = useMutation(UserService.method.updateProfile);
   const updateProfileImage = useMutation(UserService.method.updateProfileImage);
   const queryClient = useQueryClient();
@@ -166,31 +168,24 @@ export default function SettingsPage() {
     }
   };
 
-  const [form, setForm] = useState({
-    name: "",
-    bio: "",
-    website: "",
-    location: "",
-    gtEmail: "",
-  });
+  // Only what has been typed. The rest follows the server, so a refetch (a new
+  // photo) cannot wipe an unsaved field.
+  const [edits, setEdits] = useState<
+    Partial<Record<"name" | "bio" | "website" | "location" | "gtEmail", string>>
+  >({});
+  const form = {
+    name: userData?.name || "",
+    bio: userData?.bio || "",
+    website: userData?.website || "",
+    location: userData?.location || "",
+    gtEmail: userData?.gtEmail || "",
+    ...edits,
+  };
 
   useLoginRedirect(status);
 
-  // Refill the form whenever new user data arrives. Done during render rather
-  // than in an effect, so the stale form never paints.
-  const [filledFrom, setFilledFrom] = useState<typeof userData>(undefined);
-  if (userData && userData !== filledFrom) {
-    setFilledFrom(userData);
-    setForm({
-      name: userData.name || "",
-      bio: userData.bio || "",
-      website: userData.website || "",
-      location: userData.location || "",
-      gtEmail: userData.gtEmail || "",
-    });
-  }
-
   const handleSave = async () => {
+    const sent = edits;
     setIsSaving(true);
     try {
       // Sent as-is, not `|| undefined`: an emptied field means "clear it", and
@@ -203,12 +198,18 @@ export default function SettingsPage() {
         location: form.location,
         gtEmail: form.gtEmail.trim(),
       });
-      await queryClient.invalidateQueries({
-        queryKey: createConnectQueryKey({
-          schema: UserService.method.me,
-          cardinality: undefined,
-        }),
-      });
+      // Shows what the server kept. After a failed read the typed text stays.
+      const reread = await refetchMe();
+      // Text typed while the save was in flight is not saved yet, so it stays.
+      if (!reread.isError) {
+        setEdits((now) =>
+          Object.fromEntries(
+            Object.entries(now).filter(
+              ([key, value]) => sent[key as keyof typeof sent] !== value,
+            ),
+          ),
+        );
+      }
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
     } catch (e) {
@@ -293,7 +294,7 @@ export default function SettingsPage() {
               id="display-name"
               type="text"
               value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              onChange={(e) => setEdits({ ...edits, name: e.target.value })}
             />
 
             {/* Most people sign in with a personal Google account, and the club
@@ -305,7 +306,7 @@ export default function SettingsPage() {
               autoComplete="off"
               spellCheck={false}
               value={form.gtEmail}
-              onChange={(e) => setForm({ ...form, gtEmail: e.target.value })}
+              onChange={(e) => setEdits({ ...edits, gtEmail: e.target.value })}
               placeholder="gburdell3@gatech.edu"
             />
 
@@ -315,7 +316,9 @@ export default function SettingsPage() {
                 id="location"
                 type="text"
                 value={form.location}
-                onChange={(e) => setForm({ ...form, location: e.target.value })}
+                onChange={(e) =>
+                  setEdits({ ...edits, location: e.target.value })
+                }
                 placeholder="City, State"
               />
               <FormInput
@@ -323,7 +326,9 @@ export default function SettingsPage() {
                 id="website"
                 type="url"
                 value={form.website}
-                onChange={(e) => setForm({ ...form, website: e.target.value })}
+                onChange={(e) =>
+                  setEdits({ ...edits, website: e.target.value })
+                }
                 placeholder="https://yoursite.com"
               />
             </div>
@@ -332,7 +337,7 @@ export default function SettingsPage() {
               label="Bio"
               id="bio"
               value={form.bio}
-              onChange={(e) => setForm({ ...form, bio: e.target.value })}
+              onChange={(e) => setEdits({ ...edits, bio: e.target.value })}
               rows={4}
             />
 
@@ -343,11 +348,26 @@ export default function SettingsPage() {
               </Alert>
             )}
 
+            {meFailed && !userData && (
+              <div className="flex flex-col items-start gap-4">
+                <Alert size={13}>Couldn&apos;t load your profile</Alert>
+                <button
+                  type="button"
+                  onClick={() => refetchMe()}
+                  className={pillQuiet}
+                >
+                  Try again
+                </button>
+              </div>
+            )}
+
             <StickyActions>
               <button
                 type="button"
                 onClick={handleSave}
-                disabled={isSaving}
+                // Before the profile is read, the boxes are empty and would
+                // save that way.
+                disabled={isSaving || !userData}
                 className={`w-full md:w-auto ${pillPrimary}`}
               >
                 {isSaving ? (

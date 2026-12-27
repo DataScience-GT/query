@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { clubCheckInUrl } from "@/components/portal/club-checkin-code";
 import { QRCodeModal } from "@/components/portal/QRCodeModal";
+import { errorText } from "@/lib/rpc/errors";
 import { createConnectQueryKey, useMutation } from "@connectrpc/connect-query";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -33,8 +34,11 @@ export function useEventQR() {
   // The QR encoder is fetched on demand, so the press has to say it is working.
   const [generatingFor, setGeneratingFor] = useState<string | null>(null);
 
+  const [encodeError, setEncodeError] = useState<string | null>(null);
+
   const show = async (event: QREvent) => {
     setGeneratingFor(event.qrCode);
+    setEncodeError(null);
     try {
       // ~240KB, and only needed once somebody asks to see a QR. Loading it up
       // front put it in the bundle of the page admins open most.
@@ -53,6 +57,7 @@ export function useEventQR() {
       setShownEvent(event);
     } catch (err) {
       console.error("Error generating QR code:", err);
+      setEncodeError("Couldn't make the QR code");
     } finally {
       setGeneratingFor(null);
     }
@@ -85,6 +90,16 @@ export function useEventQR() {
     },
   );
 
+  const error = regenerateQRMutation.error
+    ? errorText(regenerateQRMutation.error)
+    : encodeError;
+
+  const hide = () => {
+    setShownEvent(null);
+    setEncodeError(null);
+    regenerateQRMutation.reset();
+  };
+
   const download = () => {
     const link = document.createElement("a");
     link.download = `${shownEvent?.title || "event"}-qr.png`;
@@ -96,7 +111,8 @@ export function useEventQR() {
     <QRCodeModal
       event={shownEvent}
       qrCodeDataURL={qrCodeDataURL}
-      onClose={() => setShownEvent(null)}
+      onClose={hide}
+      error={error}
       onDownload={download}
       onRegenerate={() =>
         regenerateQRMutation.mutate({ eventId: shownEvent.id })
@@ -110,7 +126,9 @@ export function useEventQR() {
     /** The qrCode currently being encoded, for a button's busy state. */
     generatingFor,
     /** Close the QR, e.g. when its event is deleted. */
-    hide: () => setShownEvent(null),
+    hide,
+    /** For the page to show; the open QR shows its own. */
+    error: shownEvent ? null : error,
     modal,
   };
 }
