@@ -223,11 +223,12 @@ export function LaunchSection({
             hint={
               config.emergencyMode ? (
                 <span className={status("danger")}>
-                  On: project search, team rosters and feedback are hidden from
-                  hackers.
+                  {config.itineraryPublished
+                    ? "On: hackers can search any project. Team rosters and feedback are hidden."
+                    : "On: team rosters and feedback are hidden. Search opens when the itinerary is published."}
                 </span>
               ) : (
-                "Hides project search, team rosters and feedback from hackers."
+                "Opens project search while the itinerary is published. Hides team rosters and feedback."
               )
             }
             checked={config.emergencyMode}
@@ -237,7 +238,7 @@ export function LaunchSection({
               if (
                 next &&
                 !(await confirmDialog(
-                  "Turn on emergency mode? Hackers lose project search, team rosters and feedback until you turn it off.",
+                  "Turn on emergency mode? Hackers can search any project while the itinerary is published, and lose team rosters and feedback.",
                 ))
               )
                 return;
