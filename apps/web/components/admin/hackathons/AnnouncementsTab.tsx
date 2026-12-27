@@ -335,6 +335,7 @@ export function AnnouncementsTab({
     {
       hackathonId,
     },
+    { staleTime: 0 },
   );
 
   const queryClient = useQueryClient();
