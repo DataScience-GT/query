@@ -1,27 +1,16 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import {
-  auth,
-  discordLoginEnabled,
-  emailSignInLimited,
-} from "@query/auth";
+import { auth, discordLoginEnabled, emailSignInLimited } from "@query/auth";
 import { UserService } from "@query/contract/gen/query/v1/user_pb";
 import { load } from "@/lib/rpc/server";
 import { safeCallback } from "@/lib/safe-callback";
+import { IN_APP_BROWSER } from "@/lib/email-sign-in";
 import Image from "next/image";
 import { mastRule, pageDek, pageTitle } from "@query/ui/classes";
 import logo from "@/assets/images/dsgt/apple-touch-icon.png";
 import LoginActions from "./LoginActions";
 
 export const metadata = { title: "Sign in" };
-
-/**
- * In-app browsers (Instagram, Facebook, TikTok, Line) that Google refuses to
- * sign anybody into: its OAuth page rejects embedded webviews with
- * "disallowed_useragent". Hackers arrive from social links, so the page has to
- * say so before they tap a button that cannot work.
- */
-const IN_APP_BROWSER = /Instagram|FBAN|FBAV|TikTok|musical_ly|Line\//;
 
 /**
  * Where a signed-in visitor with no destination of their own belongs. Judges

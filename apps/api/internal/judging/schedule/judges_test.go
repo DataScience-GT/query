@@ -68,23 +68,30 @@ func members(n int) []JudgeInput {
 	return out
 }
 
+func TestMayGradeRefusesAJudgeTheirOwnTeamsProject(t *testing.T) {
+	judge := JudgeInput{ID: "m", Kind: judging.KindMember, ChallengeIDs: []string{"general"}, TeamEntryIDs: []string{"own"}}
+	if judge.MayGrade("own", "general", "g1") || !judge.MayGrade("other", "general", "g1") {
+		t.Error("want every project but their own")
+	}
+}
+
 func TestMayGrade(t *testing.T) {
 	t.Parallel()
 	t.Run("lets a member grade the challenges they are given, in any room", func(t *testing.T) {
 		judge := member("m")
 		judge.ChallengeIDs = []string{"general"}
-		if !judge.MayGrade("general", "g2") || judge.MayGrade("sponsor", "s1") {
+		if !judge.MayGrade("e", "general", "g2") || judge.MayGrade("e", "sponsor", "s1") {
 			t.Fatal("a member grades what they are given, anywhere")
 		}
 	})
 	t.Run("keeps a guest to their own room, and a guest with no room out", func(t *testing.T) {
-		if !guest("x", new("s1")).MayGrade("sponsor", "s1") {
+		if !guest("x", new("s1")).MayGrade("e", "sponsor", "s1") {
 			t.Error("a guest grades in their room")
 		}
-		if guest("x", new("s1")).MayGrade("sponsor", "s2") {
+		if guest("x", new("s1")).MayGrade("e", "sponsor", "s2") {
 			t.Error("a guest does not grade in another room")
 		}
-		if guest("x", nil).MayGrade("sponsor", "s1") {
+		if guest("x", nil).MayGrade("e", "sponsor", "s1") {
 			t.Error("a guest with no room grades nowhere")
 		}
 	})
@@ -470,7 +477,7 @@ func fewestLeftOut(plan PlanInputs, spots []Placement, judges []JudgeInput) int 
 		try(i + 1)
 		p := spots[i]
 		for _, judge := range judges {
-			if !judge.MayGrade(p.ChallengeID, p.RoomID) {
+			if !judge.MayGrade(p.EntryID, p.ChallengeID, p.RoomID) {
 				continue
 			}
 			rows = append(rows, judgeRow(p.EntryID, p.ChallengeID, judge.ID))

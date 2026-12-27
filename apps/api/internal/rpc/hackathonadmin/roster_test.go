@@ -424,7 +424,7 @@ func TestABugTesterIsRefusedTheRosterItsExportItsIdsAndItsCollegeList(t *testing
 	// The other staff reads still pass the gate, which is the point of the tier.
 	call(t, c.WaveStatus, &queryv1.HackathonAdminServiceWaveStatusRequest{HackathonId: h})
 	call(t, c.Analytics, &queryv1.HackathonAdminServiceAnalyticsRequest{HackathonId: h})
-	call(t, c.ListBans, &queryv1.HackathonAdminServiceListBansRequest{})
+	denied("bans", fails(t, c.ListBans, &queryv1.HackathonAdminServiceListBansRequest{}))
 }
 
 func TestAnAdminExportsTheRosterAndItIsAudited(t *testing.T) {

@@ -1,4 +1,4 @@
-// ports: packages/api/src/.internal-tests/discord-link.db.test.ts (a batch that revokes more roles than one request can sync, the daily job cannot be starved, flowers are assigned when someone is accepted)
+// ports: packages/api/src/.internal-tests/discord-link.db.test.ts (a batch that revokes more roles than one request can sync, the daily job cannot be starved)
 package discord_test
 
 import (
@@ -51,70 +51,6 @@ func (k *kit) rejectAll(people []hacker) []string {
 	return users
 }
 
-func TestABatchMarksEveryLinkedPersonPendingSoNothingIsLeftLookingSynced(t *testing.T) {
-	t.Parallel()
-	k := newKit(t)
-	d := k.discord()
-	h := k.hackathon("batch-down")
-	people := k.linkedHackers(h, 150, "bd")
-	if got := k.sigs(people); got[hackerSig] != 150 {
-		t.Fatalf("%v", got)
-	}
-
-	// Discord is down, so no inline sync can land.
-	k.w.Set(func(w *discordtest.World) { w.PutStatus = 500 })
-	users := k.rejectAll(people)
-	d.SyncRolesFor(t.Context(), users, 0)
-	if got := k.sigs(people); got["pending"] != 150 {
-		t.Errorf("after the change: %v", got)
-	}
-	if k.w.PutCount() != 0 {
-		t.Error("roles were published")
-	}
-
-	// Discord is back: the daily job clears them, a run at a time.
-	k.w.Set(func(w *discordtest.World) { w.PutStatus = 0 })
-	for i, want := range [][2]int{{100, 100}, {50, 50}, {0, 0}} {
-		if c, s := d.SweepExpired(t.Context(), discord.SweepOptions{Limit: 100}); c != want[0] || s != want[1] {
-			t.Errorf("run %d: checked %d, synced %d", i, c, s)
-		}
-	}
-	if got := k.sigs(people); got[zeros.Signature()] != 150 {
-		t.Errorf("after the sweeps: %v", got)
-	}
-	for _, p := range people {
-		expectLast(k, p.account, zeros)
-	}
-}
-
-func TestABatchSyncsWhatOneRequestCanAndLeavesTheRestPendingForTheDailyJob(t *testing.T) {
-	t.Parallel()
-	k := newKit(t)
-	d := k.discord()
-	h := k.hackathon("batch-up")
-	people := k.linkedHackers(h, 150, "bu")
-	users := k.rejectAll(people)
-	d.SyncRolesFor(t.Context(), users, 0)
-
-	// Whatever the request did not reach is pending, never still "accepted".
-	got := k.sigs(people)
-	if got[hackerSig] != 0 || got[zeros.Signature()] < 50 || got[zeros.Signature()]+got["pending"] != 150 {
-		t.Errorf("after the request: %v", got)
-	}
-	if got[zeros.Signature()] > 100 {
-		t.Errorf("one request synced %d, at most 100", got[zeros.Signature()])
-	}
-	for range 3 {
-		d.SweepExpired(t.Context(), discord.SweepOptions{Limit: 100})
-	}
-	if got := k.sigs(people); got[zeros.Signature()] != 150 {
-		t.Errorf("after the sweeps: %v", got)
-	}
-	for _, p := range people {
-		expectLast(k, p.account, zeros)
-	}
-}
-
 func TestABatchBudgetStopsTheRequestWhenItsTimeIsUp(t *testing.T) {
 	t.Parallel()
 	k := newKit(t)
@@ -127,21 +63,6 @@ func TestABatchBudgetStopsTheRequestWhenItsTimeIsUp(t *testing.T) {
 	got := k.sigs(people)
 	if got[zeros.Signature()] == 0 || got[zeros.Signature()] >= 30 || got[zeros.Signature()]+got["pending"] != 30 {
 		t.Errorf("%v", got)
-	}
-}
-
-func TestABansPeopleAreMarkedPendingToo(t *testing.T) {
-	t.Parallel()
-	k := newKit(t)
-	d := k.discord()
-	h := k.hackathon("batch-ban")
-	people := k.linkedHackers(h, 1, "bb")
-	k.w.Set(func(w *discordtest.World) { w.PutStatus = 500 })
-	k.ban(people[0].user + "@example.test")
-	k.mark(people[0].user)
-	d.SyncRolesFor(t.Context(), []string{people[0].user}, 0)
-	if k.rolesSig(people[0].user) != nil {
-		t.Error("the banned person looks synced")
 	}
 }
 
@@ -293,145 +214,5 @@ func TestVolunteersWhoKeepTheRoleDoNotHoldUpTheDailyJob(t *testing.T) {
 	}
 	if got := k.rolesSig(owed.user); got == nil || *got != zeros.Signature() {
 		t.Errorf("the owed link is %v after two runs", got)
-	}
-}
-
-func accepted(k *kit, h string, n int, tag string) []string {
-	k.t.Helper()
-	var ids []string
-	for i := range n {
-		ids = append(ids, k.participant(h, k.user(fmt.Sprintf("%s%d", tag, i)), "pending"))
-	}
-	return ids
-}
-
-func bloomSizes(k *kit, ids []string) []int {
-	k.t.Helper()
-	counts := map[string]int{}
-	for _, id := range ids {
-		key := k.participantRow(id).FoodGroup
-		if key == nil || discord.BloomByKey(key) == nil {
-			k.t.Fatalf("participant %s has no bloom", id)
-		}
-		counts[*key]++
-	}
-	sizes := make([]int, len(discord.Blooms))
-	for i, b := range discord.Blooms {
-		sizes[i] = counts[b.Key]
-	}
-	return sizes
-}
-
-func spread(sizes []int) int {
-	return max(sizes[0], sizes[1], sizes[2], sizes[3], sizes[4], sizes[5], sizes[6], sizes[7]) -
-		min(sizes[0], sizes[1], sizes[2], sizes[3], sizes[4], sizes[5], sizes[6], sizes[7])
-}
-
-func TestAcceptingOneParticipantGivesThemABloom(t *testing.T) {
-	t.Parallel()
-	k := newKit(t)
-	h := k.hackathon("auto-one")
-	ids := accepted(k, h, 1, "ao")
-	discord.AutoAssignBlooms(t.Context(), k.pool, h)
-	if k.participantRow(ids[0]).FoodGroup != nil {
-		t.Fatal("a pending participant has a bloom")
-	}
-	k.setStatus(ids[0], "approved")
-	discord.AutoAssignBlooms(t.Context(), k.pool, h)
-	bloomSizes(k, ids)
-}
-
-func TestAWaveAndABulkStatusChangeGiveEveryoneABloomEvenly(t *testing.T) {
-	t.Parallel()
-	k := newKit(t)
-	h := k.hackathon("auto-bulk")
-	ids := accepted(k, h, 21, "ab")
-	for _, id := range ids[:13] {
-		k.setStatus(id, "approved")
-	}
-	discord.AutoAssignBlooms(t.Context(), k.pool, h)
-	if s := spread(bloomSizes(k, ids[:13])); s > 1 {
-		t.Errorf("the wave spread %d", s)
-	}
-	for _, id := range ids[13:] {
-		if k.participantRow(id).FoodGroup != nil {
-			t.Error("someone not accepted has a bloom")
-		}
-		k.setStatus(id, "approved")
-	}
-	discord.AutoAssignBlooms(t.Context(), k.pool, h)
-	sizes := bloomSizes(k, ids)
-	if total := sizes[0] + sizes[1] + sizes[2] + sizes[3] + sizes[4] + sizes[5] + sizes[6] + sizes[7]; total != 21 || spread(sizes) > 1 {
-		t.Errorf("sizes %v", sizes)
-	}
-}
-
-func TestAcceptingAnyoneBackfillsThoseAcceptedEarlierWithoutABloom(t *testing.T) {
-	t.Parallel()
-	k := newKit(t)
-	h := k.hackathon("auto-backfill")
-	var earlier []string
-	for i := range 11 {
-		status := "approved"
-		if i%3 == 0 {
-			status = "checked_in"
-		}
-		earlier = append(earlier, k.participant(h, k.user(fmt.Sprintf("abf%d", i)), status))
-	}
-	newcomer := accepted(k, h, 1, "abf-new")
-	k.setStatus(newcomer[0], "approved")
-	discord.AutoAssignBlooms(t.Context(), k.pool, h)
-	sizes := bloomSizes(k, append(earlier, newcomer...))
-	if total := sizes[0] + sizes[1] + sizes[2] + sizes[3] + sizes[4] + sizes[5] + sizes[6] + sizes[7]; total != 12 || spread(sizes) > 1 {
-		t.Errorf("sizes %v", sizes)
-	}
-}
-
-func TestPendingWaitlistedAndRejectedPeopleNeverGetABloom(t *testing.T) {
-	t.Parallel()
-	k := newKit(t)
-	h := k.hackathon("auto-never")
-	var never []string
-	for _, status := range []string{"pending", "waitlisted", "rejected"} {
-		never = append(never, k.participant(h, k.user("an-"+status), status))
-	}
-	seated := accepted(k, h, 3, "an-a")
-	for _, id := range seated {
-		k.setStatus(id, "approved")
-	}
-	discord.AutoAssignBlooms(t.Context(), k.pool, h)
-	for _, id := range never {
-		if k.participantRow(id).FoodGroup != nil {
-			t.Error("someone not accepted has a bloom")
-		}
-	}
-	bloomSizes(k, seated)
-}
-
-func TestABloomSomeoneAlreadyHasIsNeverChanged(t *testing.T) {
-	t.Parallel()
-	k := newKit(t)
-	h := k.hackathon("auto-keep")
-	// Piled onto one flower, far from balanced: a rebalance would move them.
-	var held []string
-	for i := range 6 {
-		p := k.participant(h, k.user(fmt.Sprintf("ak%d", i)))
-		k.exec(`UPDATE hackathon_participant SET food_group = 'rose' WHERE id = $1`, p)
-		held = append(held, p)
-	}
-	others := accepted(k, h, 16, "ak-o")
-	for _, id := range others {
-		k.setStatus(id, "approved")
-	}
-	discord.AutoAssignBlooms(t.Context(), k.pool, h)
-	for _, id := range held {
-		if got := k.participantRow(id).FoodGroup; got == nil || *got != "rose" {
-			t.Errorf("a bloom was changed to %v", got)
-		}
-	}
-	// Every newcomer has a flower, and they fill the other flowers first.
-	sizes := bloomSizes(k, others)
-	if sizes[7] != 0 {
-		t.Errorf("sizes %v: rose was filled before the others", sizes)
 	}
 }

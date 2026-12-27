@@ -1,6 +1,7 @@
 package points
 
 import (
+	"cmp"
 	"context"
 	"errors"
 
@@ -68,6 +69,9 @@ func (s *Service) AdminAdjust(ctx context.Context, req *connect.Request[queryv1.
 	}), nil
 }
 
+// unnamed stands for a person whose only name is an address.
+const unnamed = "Unnamed"
+
 // AdminLedger is everything behind one person's balance, with the names of the
 // staff who made each row.
 func (s *Service) AdminLedger(ctx context.Context, req *connect.Request[queryv1.PointsServiceAdminLedgerRequest]) (*connect.Response[queryv1.PointsServiceAdminLedgerResponse], error) {
@@ -103,6 +107,8 @@ func (s *Service) AdminLedger(ctx context.Context, req *connect.Request[queryv1.
 			ids = append(ids, *r.VoidedByID)
 		}
 	}
+	// A bug tester gets the ledger without anyone's address.
+	blind := rpc.IsBugTester(ctx)
 	names := map[string]string{}
 	if len(ids) > 0 {
 		actors, err := dbq.New(s.db).PointsUserNames(ctx, ids)
@@ -113,6 +119,9 @@ func (s *Service) AdminLedger(ctx context.Context, req *connect.Request[queryv1.
 			names[a.ID] = a.Email
 			if a.Name != nil && *a.Name != "" {
 				names[a.ID] = *a.Name
+			}
+			if blind {
+				names[a.ID] = cmp.Or(rpc.HideAddress(names[a.ID]), unnamed)
 			}
 		}
 	}
@@ -131,6 +140,9 @@ func (s *Service) AdminLedger(ctx context.Context, req *connect.Request[queryv1.
 			Id: p.ID, Name: fullName(p.FirstName, p.LastName, p.AccountName, p.Email), Email: p.Email, RegistrationStatus: p.RegistrationStatus,
 		},
 		Balance: balanceOf(ledger.Balance),
+	}
+	if blind {
+		res.Participant.Email, res.Participant.Name = "", cmp.Or(rpc.HideAddress(res.Participant.Name), unnamed)
 	}
 	for _, r := range ledger.Attendance {
 		res.Attendance = append(res.Attendance, &queryv1.PointsServiceLedgerAttendance{
@@ -164,6 +176,9 @@ func (s *Service) AdminLeaderboard(ctx context.Context, req *connect.Request[que
 		items[i] = &queryv1.PointsServiceAdminLeaderboardEntry{
 			Rank: rpc.N32(r.Rank), ParticipantId: r.ID, Name: domain.FullName(r.Name, r.Email), Email: r.Email,
 			Earned: r.Balance.Earned, Spent: r.Balance.Spent, Available: r.Balance.Available,
+		}
+		if rpc.IsBugTester(ctx) {
+			items[i].Email, items[i].Name = "", cmp.Or(rpc.HideAddress(items[i].Name), unnamed)
 		}
 	}
 	return connect.NewResponse(&queryv1.PointsServiceAdminLeaderboardResponse{Items: items}), nil

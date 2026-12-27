@@ -8,7 +8,13 @@ import (
 // The caps on email sign-in codes, held in the database because the in-memory
 // limiters are per Cloud Run instance. They port packages/db's auth-throttle.
 const (
+	// codesPerIdentifierPerHour is what one network may ask for one address.
 	codesPerIdentifierPerHour = 5
+	// codesPerIdentifierAllNetworksPerHour bounds one inbox across all networks.
+	codesPerIdentifierAllNetworksPerHour = 20
+	// The same two over a UTC day, so one address cannot use up the day's mail.
+	codesPerIdentifierPerDay            = 15
+	codesPerIdentifierAllNetworksPerDay = 60
 	// globalCodesPerHour keeps a loop over many addresses from draining the SMTP quota.
 	globalCodesPerHour = 300
 	// dailyCodesPerDay is the sign-in share of a consumer mailbox that sends about
@@ -23,6 +29,10 @@ const (
 	newAddressCodesPerDay = dailyCodesPerDay / 2
 	// codesPerNetworkPerHour is for addresses with no account: one /24 or /48.
 	codesPerNetworkPerHour = 40
+	// newAddressCodesPerNetworkPerDay keeps one /24 or /48 to half of the new
+	// addresses' share of the day. It is above two full hours at the cap above,
+	// for a campus where many first-time people share a network.
+	newAddressCodesPerNetworkPerDay = 100
 	// codesPerKnownNetworkPerHour is for addresses that have an account, so a
 	// venue on one network still gets in without one network taking the hour.
 	codesPerKnownNetworkPerHour = 150

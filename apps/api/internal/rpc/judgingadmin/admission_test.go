@@ -54,7 +54,7 @@ func (d *door) scan(name, user string) string {
 	}
 	session := d.id(`SELECT id FROM judging_guest_session WHERE token_hash = $1`, judging.HashGuestToken(got.Token))
 	if name != "" {
-		guest, err := judging.ResolveDeskPrincipal(d.t.Context(), d.pool, judging.DeskInput{HackathonID: d.hackathon, GuestToken: got.Token}, now)
+		guest, err := judging.ResolveDeskPrincipal(d.t.Context(), d.pool, judging.DeskInput{HackathonID: d.hackathon, UserID: user, GuestToken: got.Token}, now)
 		if err != nil {
 			d.t.Fatal(err)
 		}

@@ -476,6 +476,60 @@ func TestARefusedNewAddressSpendsNothingFromEitherBudget(t *testing.T) {
 	}
 }
 
+// Each network has its own cap for an address.
+func TestAnAddressIsCappedPerNetworkAndOverall(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	for i, email := range []string{r.withAccount(t, "owner", "school.test"), "nobody@school.test"} {
+		ask := func(network int) bool {
+			// Drop the live code, or a repeat inside the minute sends nothing.
+			r.exec(t, `DELETE FROM "verificationToken"`)
+			return r.sent(t, fmt.Sprintf("100.%d.%d.1", 80+i, network), email)
+		}
+		for network := range 4 {
+			for n := range 5 {
+				if !ask(network) {
+					t.Fatalf("%s: request %d from network %d was refused", email, n+1, network)
+				}
+			}
+			if ask(network) {
+				t.Errorf("%s: a sixth from network %d was sent", email, network)
+			}
+		}
+		if ask(9) {
+			t.Errorf("%s: a 21st in the hour was sent", email)
+		}
+		// The day's caps, after the hour's have started over.
+		r.exec(t, `UPDATE auth_code_throttle SET issue_window_start = now() - interval '2 hours' WHERE identifier NOT LIKE 'day%'`)
+		r.exec(t, `UPDATE auth_code_throttle SET codes_issued = 15 WHERE identifier = $1`, fmt.Sprintf("day-from:100.%d.0.0/24 %s", 80+i, email))
+		if ask(0) {
+			t.Errorf("%s: a 16th of the day from one network was sent", email)
+		}
+		r.exec(t, `UPDATE auth_code_throttle SET codes_issued = 60 WHERE identifier = $1`, "day:"+email)
+		if ask(9) {
+			t.Errorf("%s: a 61st of the day was sent", email)
+		}
+	}
+}
+
+func TestOneNetworkHasADailyShareOfNewAddresses(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	r.exec(t, `INSERT INTO auth_code_throttle (identifier, issue_window_start, codes_issued) VALUES ('ip-day:100.90.1.0/24', now(), 100)`)
+	for _, c := range []struct {
+		name, ip, email string
+		sent            bool
+	}{
+		{"a new address from the spent network", "100.90.1.1", "new@day.test", false},
+		{"an account from the spent network", "100.90.1.2", r.withAccount(t, "member", "school.test"), true},
+		{"a new address from another network", "100.90.2.1", "other@day.test", true},
+	} {
+		if got := r.sent(t, c.ip, c.email); got != c.sent {
+			t.Errorf("%s: sent = %v, want %v", c.name, got, c.sent)
+		}
+	}
+}
+
 // ---- a locked address ----
 
 // lock gives the address 20 wrong guesses, as the code route charges them.

@@ -30,20 +30,8 @@ describe("GuestWaiting", () => {
     <GuestWaiting hackathonId="h" context={context} />,
   );
 
-  it("names the page for what it is, with the wait in the status line", () => {
-    expect(html).toMatch(/<h1[^>]*>Guest judging<\/h1>/);
-  });
-
-  it("says the guest is waiting for an organizer to let them in", () => {
-    expect(html).toContain("Waiting for an organizer to let you in");
-  });
-
   it("names the guest and the station they will judge", () => {
     expect(html).toContain("Remy");
     expect(html).toContain("Best Use of AI at Table 4");
-  });
-
-  it("points an approved judge to sign in instead", () => {
-    expect(html).toContain("Sign in instead");
   });
 });

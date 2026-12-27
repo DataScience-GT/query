@@ -243,8 +243,4 @@ func TestListReadsAPublishedEditionsTimeAndAnEmptyEditionAsEmpty(t *testing.T) {
 	if got.ComputedAt != nil || got.PublishedAt != nil || got.EvaluationsSinceCompute != 0 || len(got.Scopes) != 0 || len(got.Calibration) != 0 {
 		t.Errorf("an edition never computed = %v", got)
 	}
-	// A bug tester reads the list too.
-	if got := list(t, w.staff("tester", "bug_tester"), w.h); len(got.Scopes) == 0 {
-		t.Error("a bug tester saw no placings")
-	}
 }

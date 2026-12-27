@@ -43,7 +43,7 @@ Participant status values: `pending`, `approved`, `rejected`, `waitlisted`, `che
 
 ## Saved drafts and the reminder
 
-**Draft.** `hackathon_application_draft` holds one row per person per edition. The form saves 1.5 seconds after the last change, and on every step change and Cancel. On open it takes the newer of the server draft and the browser's `localStorage` copy.
+**Draft.** `hackathon_application_draft` holds one row per person per edition. The form saves 1.5 seconds after the last change, and on every step change and Cancel. On open it takes the newer of the server draft and the browser's `localStorage` copy. If the server draft cannot be read, the form shows an error with Try again, and the choice to use the browser's copy if there is one. Neither copy is written until the person changes something.
 
 - Only the fields in `HackathonServiceDraftData` (`hackathon.proto`) are stored. A draft never holds citizenship, fasting, consents, the resume file, phone, age, gender, race or emergency contact. Keep it that way.
 - A draft over 32 KB is refused.
@@ -112,7 +112,7 @@ Access comes from each method's `(query.v1.access)` option, enforced in `apps/ap
 | Method | Purpose |
 | --- | --- |
 | `AdminGetAttendees`, `AdminGetAttendeeIds`, `ExportAttendees` | Roster, ids for bulk work, export |
-| `UpdateParticipantStatus`, `BatchUpdateParticipantStatus` | Set a status by hand. Accepting checks seats |
+| `UpdateParticipantStatus`, `BatchUpdateParticipantStatus` | Set a status by hand. Accepting checks seats. A bulk approval leaves checked-in people checked in |
 | `WaveStatus`, `AcceptWave` | Accept the oldest N pending applications as a numbered wave (1 to 500, 200 in the admin page). Never passes `max_participants`, and two organizers take different people. Does not email |
 | `SendMassAcceptanceEmails` | Email accepted people in batches. Resumable through `acceptance_email_sent_at` |
 | `Analytics` | Counts for the dashboard |

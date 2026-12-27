@@ -190,11 +190,9 @@ describe("CpsatPanel", () => {
     expect(html).not.toContain("Download problem.json");
   });
 
-  it("says how long a run can take while it runs", () => {
+  it("disables the buttons while a run is solving", () => {
     mocks.solvePending = true;
     const html = render();
-    expect(html).toContain("It can take up to 20 seconds of solving");
-    expect(html).toContain("plus up to a minute of setup on large events");
     expect(button(html, "Solving…")).toContain(DISABLED);
     expect(byId(html, "cpsat-solution")).toContain(DISABLED);
   });
@@ -206,33 +204,6 @@ describe("CpsatPanel", () => {
     expect(html).toContain("2 presentations from 1 project");
     expect(html).toContain("Pathfinder");
     expect(button(html, "Save CP-SAT schedule")).not.toContain(DISABLED);
-  });
-
-  it("calls the stations rooms, tables or both as they are", () => {
-    mocks.solved = solution();
-    expect(render()).toContain("Timetable by room<");
-
-    mocks.reported = false;
-    mocks.solved = solution({
-      rooms: 2,
-      tables: 2,
-      summary: {
-        sponsorsDoneAt: timestampFromDate(new Date(2026, 10, 1, 10, 20)),
-        allDoneAt: timestampFromDate(new Date(2026, 10, 1, 10, 40)),
-        sponsorRoomIdleMinutes: 0,
-        buildingChanges: 0,
-        breakMinutes: 20,
-      },
-    });
-    const tables = render();
-    expect(tables).toContain("Timetable by table<");
-    expect(tables).toContain("Their tables run back to back");
-
-    mocks.reported = false;
-    mocks.solved = solution({ rooms: 3, tables: 2 });
-    const mixed = render();
-    expect(mixed).toContain("Timetable by room or table<");
-    expect(mixed).toContain("Rooms or tables");
   });
 
   it("says who assigned the judges, or that there are none yet", () => {

@@ -34,7 +34,7 @@ It streams: entries are written one at a time while reads run 8 ahead, so memory
 
 Each ZIP holds:
 
-- `index.csv` with name, email, school, major, graduation year, membership and file name. A cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading apostrophe, so a spreadsheet does not run it.
+- `index.csv` with name, email, school, major, graduation year, membership and file name. A cell that starts with `=`, `+`, `-` or `@`, even after white space, or with a tab or line break, gets a leading apostrophe, so a spreadsheet does not run it.
 - One `Firstname Lastname.pdf` per resume. A repeated name gets ` (2)`, compared without case, because Windows and macOS would overwrite one file with the other.
 - `skipped.txt`, if any resume could not be read from storage.
 

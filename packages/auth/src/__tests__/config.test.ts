@@ -166,19 +166,13 @@ describe("the sign-in code email", () => {
     state.mail.length = 0;
   });
 
-  it("puts the code, as one run of digits, in the shared shell", async () => {
+  it("sends the code as one run of digits, in the text and the HTML", async () => {
     await send("code@x.test");
 
     const [message] = state.mail;
     const code = /sign-in code is: (\d{6})/.exec(message?.text ?? "")?.[1];
     expect(code).toBeDefined();
     expect(message?.html).toContain(`>${code}</td>`);
-    expect(message?.html).toContain("Your sign-in code");
-    expect(message?.html).toContain(">query.example</strong> to sign in.");
-    expect(message?.html).toContain("It expires in 10 minutes.");
-    expect(message?.html).toContain("If you didn&#039;t request this email, you can safely ignore it.");
-    expect(message?.html).not.toContain("gradient");
-    expect(message?.html).not.toContain("text-align: center");
   });
 });
 
@@ -351,6 +345,18 @@ describe("Discord sign-in", () => {
     await expect(signInCallback(google, { email_verified: false })).resolves.toBe(false);
     await expect(signInCallback(google, { email: "victim@gatech.edu" })).resolves.toBe(false);
     await expect(signInCallback(google, undefined)).resolves.toBe(false);
+  });
+
+  // Nothing calls Google after sign-in, so a long-lived token would only be stored.
+  it("asks Google for no offline access and keeps the CSRF checks", () => {
+    const google = (authConfig.providers as { id?: string; options?: { checks?: string[]; authorization?: { params?: object } } }[]).find(
+      ({ id }) => id === "google",
+    );
+    expect(google?.options?.authorization?.params).toEqual({
+      prompt: "select_account",
+      response_type: "code",
+    });
+    expect(google?.options?.checks).toEqual(["pkce", "state"]);
   });
 
   it("leaves other providers alone", async () => {

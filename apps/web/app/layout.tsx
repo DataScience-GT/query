@@ -11,6 +11,7 @@ import {
 import "./fonts.generated.css";
 import "./globals.css";
 import { FONT_PRELOADS } from "@/lib/fonts.generated";
+import { SHARE } from "@/lib/share";
 
 // Geist comes from scripts/subset-fonts.py, which says when to rerun it.
 
@@ -50,21 +51,14 @@ export const metadata: Metadata = {
     },
   },
   openGraph: {
-    type: "website",
+    ...SHARE,
     url: SITE_ORIGIN,
-    siteName: ORG_NAME_SPOKEN,
     title: ORG_NAME,
     description:
       `${ORG_TAGLINE} Home of Hacklytics.`,
-    images: [{ url: "/logo512.png", width: 512, height: 512 }],
   },
-  twitter: {
-    card: "summary",
-    title: ORG_NAME,
-    description:
-      `${ORG_TAGLINE} Home of Hacklytics.`,
-    images: ["/logo512.png"],
-  },
+  // Title, description and picture come from each page's openGraph.
+  twitter: { card: "summary" },
 };
 
 export default function RootLayout({

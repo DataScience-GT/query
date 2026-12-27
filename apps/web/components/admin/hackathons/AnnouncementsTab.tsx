@@ -324,7 +324,7 @@ export function AnnouncementsTab({
 
   // The four questions the public form collects were shown to no organizer at
   // all — the data was gathered and then only ever read as a recipient count.
-  const { data: interestRows } = useQuery(
+  const { data: interestRows, error: interestError } = useQuery(
     HackathonService.method.listInterest,
     { hackathonId },
     { enabled: showInterest },
@@ -335,6 +335,7 @@ export function AnnouncementsTab({
     {
       hackathonId,
     },
+    { staleTime: 0 },
   );
 
   const queryClient = useQueryClient();
@@ -432,6 +433,7 @@ export function AnnouncementsTab({
     let sent = 0;
     let failed = 0;
     let limited = false;
+    let unreachable = false;
 
     // Bounded rather than `while (true)`: a server that stopped decreasing
     // `remaining` would otherwise loop forever, mailing the same batch.
@@ -452,6 +454,10 @@ export function AnnouncementsTab({
           limited = true;
           break;
         }
+        if (result.unreachable) {
+          unreachable = true;
+          break;
+        }
         if (result.done) break;
         // Nothing moved and nothing is left to try: stop rather than spin.
         if (result.sent === 0 && result.failed.length === 0) break;
@@ -466,7 +472,9 @@ export function AnnouncementsTab({
     setProgress(
       limited
         ? `Paused at the email limit. ${sent} delivered${failed > 0 ? `, ${failed} rejected` : ""}. In an hour, press Resume sending under Unfinished sends: only the people not yet emailed are sent.`
-        : `Done. ${sent} delivered${failed > 0 ? `, ${failed} failed` : ""}.`,
+        : unreachable
+          ? `Could not reach the mail server. ${sent} delivered${failed > 0 ? `, ${failed} rejected` : ""}. Later, press Resume sending under Unfinished sends.`
+          : `Done. ${sent} delivered${failed > 0 ? `, ${failed} failed` : ""}.`,
     );
     setSending(false);
     queryClient.invalidateQueries({
@@ -913,7 +921,9 @@ export function AnnouncementsTab({
 
         {showInterest && (
           <div className="mt-4">
-            {(interestRows?.items.length ?? 0) === 0 ? (
+            {interestError && !interestRows ? (
+              <Alert>{errorText(interestError)}</Alert>
+            ) : (interestRows?.items.length ?? 0) === 0 ? (
               <EmptyState>Nobody yet</EmptyState>
             ) : (
               <div className={tableWrap}>

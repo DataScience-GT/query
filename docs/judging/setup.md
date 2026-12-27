@@ -54,7 +54,7 @@ Projects land in `judging_entry` with a `source` of `devpost` or `portal`.
 ### Managing entries
 
 - `ListEntries` searches and filters.
-- `RemoveEntry` is a soft delete, refused while the project is on the saved schedule. `RestoreEntry` undoes it, except for a portal submission the team withdrew.
+- `RemoveEntry` is a soft delete, refused while the project is on the saved schedule. For a team that withdraws then, mark it ineligible for prizes instead. `RestoreEntry` undoes it, except for a portal submission the team withdrew.
 - `SetPrizeEligibility` pulls a project from prizes. Judges still score it and the schedule is unchanged. Placements and public results leave it out.
 - `DismissCheckInFlag` clears a check-in rule flag that judges see on a project.
 
@@ -112,6 +112,7 @@ Guest sessions:
 
 - A session lasts 8 hours, in the cookie `query_judging_guest`. Only the sha256 of its value is stored.
 - The cookie lasts 4 hours longer. A guest who scans another room's code in that time, on the same account, stays the same judge and keeps admission.
+- The desk answers a guest only while they are signed in as the account that scanned. Signing out removes the cookie; signing in again and scanning starts a new guest session.
 - A guest cannot grade a project their account is on.
 
 ## Judges

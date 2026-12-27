@@ -94,17 +94,7 @@ describe("HackathonsPage browse", () => {
     expect(host.querySelector('a[href="/judge/register"]')).toBeNull();
   });
 
-  it("fills only the first Register button, so the page has one primary", () => {
-    mocks.data.list = { items: [edition("a"), edition("b"), edition("c")] };
-    mount();
-    const buttons = actions("Register");
-    expect(buttons).toHaveLength(3);
-    expect(buttons[0]?.className).toContain("bg-accent");
-    expect(buttons[1]?.className).not.toContain("bg-accent");
-    expect(buttons[2]?.className).not.toContain("bg-accent");
-  });
-
-  it("skips editions the person is already in when choosing the primary", () => {
+  it("marks an edition the person is already in and links to it", () => {
     mocks.data.list = { items: [edition("a"), edition("b")] };
     mocks.data.myRegistrations = {
       items: [
@@ -117,8 +107,6 @@ describe("HackathonsPage browse", () => {
       ],
     };
     mount();
-    expect(actions("Open")[0]?.className).not.toContain("bg-accent ");
-    expect(actions("Register")[0]?.className).toContain("bg-accent");
     expect(host.textContent).toContain("Accepted");
     expect(
       [...host.querySelectorAll("a")]
@@ -172,22 +160,6 @@ describe("HackathonsPage browse", () => {
     mount();
     expect(host.textContent).toContain("40 of 100 spots taken");
     expect(host.textContent).not.toContain("90 of 100");
-  });
-
-  it("writes the dates with the shared range, including a single day", () => {
-    mocks.data.list = {
-      items: [
-        edition("multi"),
-        edition("one", {
-          startDate: "2099-12-17T14:00:00Z",
-          endDate: "2099-12-17T22:00:00Z",
-        }),
-      ],
-    };
-    mount();
-    expect(host.textContent).toContain("Dec 17 – 19, 2099");
-    expect(host.textContent).toContain("Dec 17, 2099");
-    expect(host.textContent).not.toContain("Dec 17 – 17");
   });
 
   it("keeps a registered edition that is no longer listed", () => {

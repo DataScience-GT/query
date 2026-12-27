@@ -160,7 +160,8 @@ RETURNING id;
 
 -- name: BatchSetStatus :many
 -- One statement for the whole selection. checked_in_at keeps the original time
--- of somebody who already arrived.
+-- of somebody who already arrived, and approving leaves them checked in, as
+-- MassAccept does.
 UPDATE hackathon_participant
 SET registration_status = @status::text,
     updated_at = @now,
@@ -169,6 +170,7 @@ SET registration_status = @status::text,
 WHERE id = ANY(@ids::uuid[])
   AND hackathon_id = @hackathon_id::uuid
   AND (@status::text <> 'checked_in' OR registration_status IN ('approved', 'checked_in'))
+  AND (@status::text <> 'approved' OR registration_status <> 'checked_in')
 RETURNING id, user_id;
 
 -- name: WaveTotals :one
@@ -224,9 +226,19 @@ WHERE id = ANY(@ids::uuid[])
   AND hackathon_id = @hackathon_id::uuid
   AND registration_status <> 'checked_in';
 
--- name: MassStampMailed :exec
--- The marker that keeps a run that died partway from mailing everyone twice.
-UPDATE hackathon_participant SET acceptance_email_sent_at = @now WHERE id = $1;
+-- name: MassClaimMail :execrows
+-- Marks one person as emailed before their mail goes, so overlapping sends and a
+-- rerun of one that died partway do not mail them twice. It takes the row only
+-- while the mark is still the one this send read (none, or the earlier send's
+-- when resending).
+UPDATE hackathon_participant SET acceptance_email_sent_at = @now::pg_catalog.timestamptz
+WHERE id = @id::uuid
+  AND acceptance_email_sent_at IS NOT DISTINCT FROM sqlc.narg('was')::pg_catalog.timestamptz;
+
+-- name: MassReleaseMail :exec
+-- Puts the mark back after a mail that did not go.
+UPDATE hackathon_participant SET acceptance_email_sent_at = sqlc.narg('was')::pg_catalog.timestamptz
+WHERE id = @id::uuid AND acceptance_email_sent_at = @now::pg_catalog.timestamptz;
 
 -- name: AnalyticsByStatus :many
 SELECT registration_status AS status, count(*)::int AS count
@@ -268,7 +280,7 @@ SET registration_status = 'rejected', updated_at = @now
 WHERE registration_status <> 'rejected'
   AND user_id IN (SELECT id FROM "user" WHERE lower(email) = @email::text)
   AND hackathon_id IN (SELECT id FROM hackathon WHERE status NOT IN ('completed', 'cancelled'))
-RETURNING user_id, hackathon_id;
+RETURNING id, user_id, hackathon_id;
 
 -- name: BansDeclineVolunteers :many
 -- Or an approved application would keep the volunteer role.

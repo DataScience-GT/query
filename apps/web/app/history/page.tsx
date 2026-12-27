@@ -6,6 +6,7 @@ import hacklytics2026 from "@/assets/images/photos/hacklytics-2026-crowd.jpg";
 import Photo from "@/components/Photo";
 import PublicPage from "@/components/PublicPage";
 import { Block, ButtonLink, NextStep, TYPE } from "@/components/PublicPage/parts";
+import { SHARE } from "@/lib/share";
 
 import { CONTACT_EMAIL, VERIFIED_MEMBERS_LABEL } from "@query/core";
 
@@ -15,6 +16,7 @@ export const metadata: Metadata = {
     "DS@GT since 2016, one school year at a time: from a student club to Hacklytics and the member portal.",
   alternates: { canonical: "/history" },
   openGraph: {
+    ...SHARE,
     title: "History | DS@GT",
     description:
       "DS@GT since 2016, one school year at a time: from a student club to Hacklytics and the member portal.",

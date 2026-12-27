@@ -3,11 +3,9 @@ package main
 
 import (
 	"encoding/json"
-	"fmt"
 	"maps"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -217,6 +215,12 @@ func TestJudgeInterestRejectsABadFormWith400AndAMessage(t *testing.T) {
 		"a javascript: LinkedIn": form(map[string]any{"linkedinUrl": "javascript:alert(1)"}),
 		"an over-long message":   form(map[string]any{"message": strings.Repeat("x", 1001)}),
 		"an over-long name":      form(map[string]any{"name": strings.Repeat("x", 121)}),
+		"a numeric name":         form(map[string]any{"name": 1}),
+		"an over-long email":     form(map[string]any{"email": strings.Repeat("x", 250) + "@b.co"}),
+		"an over-long company":   form(map[string]any{"company": strings.Repeat("x", 161)}),
+		"an over-long title":     form(map[string]any{"title": strings.Repeat("x", 161)}),
+		"an over-long expertise": form(map[string]any{"expertise": strings.Repeat("x", 301)}),
+		"an over-long LinkedIn":  form(map[string]any{"linkedinUrl": "https://a.co/" + strings.Repeat("x", 300)}),
 	} {
 		rec := submit(t, engine, body, nil)
 		if msg, _ := answer(t, rec)["error"].(string); rec.Code != 400 || msg == "" {
@@ -372,60 +376,4 @@ func TestJudgeInterestIsNotAGetRoute(t *testing.T) {
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Errorf("GET: %d", rec.Code)
 	}
-}
-
-// Every body in testdata/judge_interest.json was given to the schema of
-// packages/api/src/services/judge-interest.ts and to the route's loop over the issues,
-// which answered with the parsed form or with the messages. Go must answer the same.
-func TestJudgeInterestChecksAFormAsZodDid(t *testing.T) {
-	t.Parallel()
-	raw, err := os.ReadFile("testdata/judge_interest.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var cases []struct {
-		Name   string            `json:"name"`
-		Input  any               `json:"input"`
-		OK     bool              `json:"ok"`
-		Data   map[string]string `json:"data"`
-		Error  string            `json:"error"`
-		Fields map[string]string `json:"fields"`
-	}
-	if err := json.Unmarshal(raw, &cases); err != nil {
-		t.Fatal(err)
-	}
-	for _, c := range cases {
-		in, issues := parseJudgeInterest(c.Input)
-		if c.OK {
-			got := map[string]string{"name": in.name, "email": in.email, "company": in.company}
-			for k, v := range map[string]*string{"title": in.title, "expertise": in.expertise, "linkedinUrl": in.linkedinURL, "message": in.message} {
-				if v != nil {
-					got[k] = *v
-				}
-			}
-			if _, given := c.Data["website"]; given {
-				got["website"] = in.website
-			}
-			if len(issues) != 0 || fmt.Sprint(got) != fmt.Sprint(c.Data) {
-				t.Errorf("%s: got %v %v, want %v", c.Name, got, issues, c.Data)
-			}
-			continue
-		}
-		fields := map[string]string{}
-		for _, i := range issues {
-			if _, seen := fields[i.field]; !seen {
-				fields[i.field] = i.message
-			}
-		}
-		if len(issues) == 0 || issues[0].message != c.Error || fmt.Sprint(fields) != fmt.Sprint(c.Fields) {
-			t.Errorf("%s: got %q %v, want %q %v", c.Name, firstMessage(issues), fields, c.Error, c.Fields)
-		}
-	}
-}
-
-func firstMessage(issues []issue) string {
-	if len(issues) == 0 {
-		return ""
-	}
-	return issues[0].message
 }

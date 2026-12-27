@@ -2,6 +2,7 @@
 package hackathon_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strings"
@@ -483,5 +484,23 @@ func TestTheCountIsThisEditionsInterestRows(t *testing.T) {
 	r.exec(`INSERT INTO hackathon_interest (hackathon_id, user_id) VALUES ($1, 'hc-a')`, other)
 	if got := call(t, r.as(admin).InterestCount, &queryv1.HackathonServiceInterestCountRequest{HackathonId: h}); got.Value != 3 {
 		t.Errorf("got %v", got)
+	}
+}
+
+func TestNotifyStopsWhenTheMailServerIsNotReached(t *testing.T) {
+	t.Parallel()
+	r, h, admin, _ := interestRig(t, nil)
+	// A real mailer against a closed port: the failure an outage gives.
+	down := mail.FromEnv(func(key string) string {
+		return map[string]string{"EMAIL_SERVER_HOST": "127.0.0.1", "EMAIL_SERVER_PORT": "1"}[key]
+	})
+	r.outbox.Fail = func(e mail.Email) error { return down.Send(context.Background(), e) }
+	got := call(t, r.as(admin).NotifyRegistrationOpen, &queryv1.HackathonServiceNotifyRegistrationOpenRequest{HackathonId: h})
+	if !got.Unreachable || got.Sent != 0 || len(got.Failed) != 0 || got.Remaining != 2 {
+		t.Errorf("got %v", got)
+	}
+	r.outbox.Fail = nil
+	if again := call(t, r.as(admin).NotifyRegistrationOpen, &queryv1.HackathonServiceNotifyRegistrationOpenRequest{HackathonId: h}); again.Sent != 2 || !again.Done {
+		t.Errorf("retry: %v", again)
 	}
 }

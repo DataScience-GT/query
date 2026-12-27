@@ -27,6 +27,9 @@ func (s *Service) ListProposals(ctx context.Context, _ *connect.Request[queryv1.
 			MaxMembers: r.MaxMembers, Status: r.Status, CreatedAt: rpc.TS(r.CreatedAt),
 			ProposerId: r.ProposerID, ProposerName: r.ProposerName, ProposerEmail: r.ProposerEmail,
 		}
+		if rpc.IsBugTester(ctx) {
+			items[i].ProposerEmail, items[i].ProposerName = "", rpc.HideAddressPtr(items[i].ProposerName)
+		}
 	}
 	return connect.NewResponse(&queryv1.InitiativeServiceListProposalsResponse{Items: items}), nil
 }
@@ -119,6 +122,9 @@ func appoint(ctx context.Context, q *dbq.Queries, userID, by string, at time.Tim
 
 // ListLeaders is every project leader, active or revoked.
 func (s *Service) ListLeaders(ctx context.Context, _ *connect.Request[queryv1.InitiativeServiceListLeadersRequest]) (*connect.Response[queryv1.InitiativeServiceListLeadersResponse], error) {
+	if err := rpc.RefuseBugTester(ctx); err != nil {
+		return nil, err
+	}
 	rows, err := dbq.New(s.db).InitiativeListLeaders(ctx)
 	if err != nil {
 		return nil, err

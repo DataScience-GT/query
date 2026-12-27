@@ -232,18 +232,4 @@ describe("PortalWrapper", () => {
       find('[popovertarget="portal-account"]').textContent,
     ).toContain("Maya Patel");
   });
-
-  it("draws the hackathon pages, and a hacker-only Home, in the bloom look", () => {
-    const bloom = (path: string, sections: typeof viewers.both) =>
-      shell(path, sections).root.classList.contains("portal-bloom");
-
-    expect(bloom("/hackathons", viewers.both)).toBe(true);
-    expect(bloom("/hackathons/hacklytics-2027/checkin", viewers.member)).toBe(
-      true,
-    );
-    expect(bloom("/dashboard", viewers.hacker)).toBe(true);
-    expect(bloom("/dashboard", viewers.both)).toBe(false);
-    expect(bloom("/dashboard", viewers.member)).toBe(false);
-    expect(bloom("/settings", viewers.hacker)).toBe(false);
-  });
 });

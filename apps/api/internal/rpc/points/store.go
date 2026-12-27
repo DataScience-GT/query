@@ -1,6 +1,7 @@
 package points
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -290,6 +291,9 @@ func (s *Service) StoreLookupParticipant(ctx context.Context, req *connect.Reque
 	if err := s.desk.RequireHackathonScanner(ctx, m.HackathonId); err != nil {
 		return nil, err
 	}
+	if rpc.IsBugTester(ctx) {
+		return nil, rpc.Refuse(connect.CodePermissionDenied, "Event staff access required")
+	}
 	p, err := dbq.New(s.db).PointsParticipant(ctx, dbq.PointsParticipantParams{ID: m.ParticipantId, HackathonID: m.HackathonId})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, rpc.NotFound("That pass is not for this hackathon. Search for the person by name instead.")
@@ -512,6 +516,9 @@ func (s *Service) StorePurchases(ctx context.Context, req *connect.Request[query
 			UnitPrice: r.UnitPrice, Quantity: r.Quantity, Total: r.Total, StockTracked: r.StockTracked, CreatedAt: rpc.TS(r.CreatedAt),
 			VoidedAt: rpc.TSPtr(r.VoidedAt), VoidReason: r.VoidReason, Restocked: r.Restocked, ActorName: r.ActorName,
 			CanRestock: r.VoidedAt == nil && r.StockTracked && r.ItemStock != nil,
+		}
+		if rpc.IsBugTester(ctx) {
+			sales[i].ParticipantName = cmp.Or(rpc.HideAddress(sales[i].ParticipantName), unnamed)
 		}
 	}
 	return connect.NewResponse(&queryv1.PointsServiceStorePurchasesResponse{Purchases: sales, Matching: matching}), nil

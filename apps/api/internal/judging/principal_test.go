@@ -298,8 +298,23 @@ func (d *deskWorld) arrive(link, name string, o scanOpts) string {
 	return token
 }
 
+// accountOf is the account a guest session belongs to.
+func (d *deskWorld) accountOf(token string) string {
+	d.t.Helper()
+	var id string
+	if err := d.pool.QueryRow(d.t.Context(), `SELECT user_id FROM judging_guest_session WHERE token_hash = $1`, judging.HashGuestToken(token)).Scan(&id); err != nil {
+		d.t.Fatal(err)
+	}
+	return id
+}
+
+// resolve is the desk principal for the cookie, signed in as user, or as the
+// session's own account when user is empty.
 func (d *deskWorld) resolve(token, user string) *judging.Principal {
 	d.t.Helper()
+	if user == "" {
+		user = d.accountOf(token)
+	}
 	p, err := judging.ResolveDeskPrincipal(d.t.Context(), d.pool, judging.DeskInput{HackathonID: d.hackathon, UserID: user, GuestToken: token}, time.Now())
 	if err != nil || p == nil {
 		d.t.Fatalf("no principal: %v", err)
@@ -371,34 +386,30 @@ func TestResolveDeskPrincipal(t *testing.T) {
 		}
 	})
 
-	t.Run("knows the account that scanned the code, and the one signed in now", func(t *testing.T) {
+	t.Run("is the guest only for the account the session belongs to", func(t *testing.T) {
 		d := newDeskWorld(t)
-		scanner, current := d.user("scanner"), d.user("now")
+		scanner := d.user("scanner")
 		token := d.guestScan(d.linkA, scanOpts{user: scanner})
-		got := d.resolve(token, current)
-		if !reflect.DeepEqual(got.AccountIDs, []string{scanner, current}) {
-			t.Errorf("got %v", got.AccountIDs)
-		}
-		if got := d.resolve(token, scanner); !reflect.DeepEqual(got.AccountIDs, []string{scanner}) {
-			t.Errorf("the account that scanned is not listed twice: %v", got.AccountIDs)
+		for _, c := range []struct {
+			name, user string
+			guest      bool
+		}{
+			{"the account that scanned", scanner, true},
+			{"another account", d.user("other"), false},
+			{"signed out", "", false},
+		} {
+			got, err := judging.ResolveDeskPrincipal(t.Context(), d.pool, judging.DeskInput{HackathonID: d.hackathon, UserID: c.user, GuestToken: token}, now())
+			if err != nil || (got != nil) != c.guest {
+				t.Errorf("%s: got %+v, %v", c.name, got, err)
+			}
 		}
 	})
 
 	t.Run("does not let a guest cookie into another edition", func(t *testing.T) {
 		d := newDeskWorld(t)
 		token := d.guestScan(d.linkA, scanOpts{})
-		got, err := judging.ResolveDeskPrincipal(t.Context(), d.pool, judging.DeskInput{HackathonID: d.world.hackathon(), GuestToken: token}, now())
+		got, err := judging.ResolveDeskPrincipal(t.Context(), d.pool, judging.DeskInput{HackathonID: d.world.hackathon(), UserID: d.accountOf(token), GuestToken: token}, now())
 		if got != nil || err != nil {
-			t.Errorf("got %+v, %v", got, err)
-		}
-	})
-
-	t.Run("falls back to the guest cookie for a signed-in non-judge", func(t *testing.T) {
-		d := newDeskWorld(t)
-		u9, scanner := d.user("u9"), d.user("scan9")
-		token := d.guestScan(d.linkA, scanOpts{user: scanner})
-		got, err := judging.ResolveDeskPrincipal(t.Context(), d.pool, judging.DeskInput{HackathonID: d.hackathon, UserID: u9, GuestToken: token}, now())
-		if err != nil || got == nil || got.Kind != judging.KindGuest || got.SessionID != d.sessionOf(token).ID || !reflect.DeepEqual(got.AccountIDs, []string{scanner, u9}) {
 			t.Errorf("got %+v, %v", got, err)
 		}
 	})
@@ -413,7 +424,7 @@ func TestResolveDeskPrincipal(t *testing.T) {
 			d := newDeskWorld(t)
 			token := d.arrive(d.linkA, "Wren", scanOpts{})
 			d.exec(end)
-			got, err := judging.ResolveDeskPrincipal(t.Context(), d.pool, judging.DeskInput{HackathonID: d.hackathon, GuestToken: token}, now())
+			got, err := judging.ResolveDeskPrincipal(t.Context(), d.pool, judging.DeskInput{HackathonID: d.hackathon, UserID: d.accountOf(token), GuestToken: token}, now())
 			if got != nil || err != nil {
 				t.Errorf("%s: got %+v, %v", name, got, err)
 			}

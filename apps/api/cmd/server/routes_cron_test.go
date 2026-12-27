@@ -2,9 +2,13 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -181,6 +185,50 @@ func TestTheCronRouteRunsTheOtherJobsWhenTheApprovalsFailAndShowsNoErrorText(t *
 	}
 	if f.reminded.Load() != 1 || f.swept.Load() != 1 || f.cleaned.Load() != 1 {
 		t.Errorf("reminders ran %d times, the sweep %d and the cleanup %d", f.reminded.Load(), f.swept.Load(), f.cleaned.Load())
+	}
+}
+
+// Each run says what it did in one line, a run with a failed job too.
+func TestTheCronRouteLogsTheCountsOfEveryRun(t *testing.T) {
+	var logs bytes.Buffer
+	was, out, flags := slog.Default(), log.Writer(), log.Flags()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&logs, nil)))
+	t.Cleanup(func() {
+		slog.SetDefault(was)
+		log.SetOutput(out)
+		log.SetFlags(flags)
+	})
+
+	for _, failing := range []bool{false, true} {
+		logs.Reset()
+		f := newFakeJobs()
+		f.failApprovals = failing
+		rec := cronPost(t, cronEngine(map[string]string{"CRON_SECRET": cronSecret}, f.jobs), "Bearer "+cronSecret, "")
+
+		var found []string
+		for line := range strings.Lines(logs.String()) {
+			var entry struct {
+				Msg, Level string
+				OK         bool
+				Counts     json.RawMessage
+			}
+			if err := json.Unmarshal([]byte(line), &entry); err != nil {
+				t.Fatalf("%v: %s", err, line)
+			}
+			if entry.Msg != "daily run finished" {
+				continue
+			}
+			found = append(found, string(entry.Counts))
+			if entry.Level != "INFO" || entry.OK == failing || strings.Contains(line, "postgres") {
+				t.Errorf("failing %v: %s", failing, line)
+			}
+		}
+		if len(found) != 1 || !strings.Contains(found[0], `"spots":{"claimed":7,"failed":3,"sent":4}`) {
+			t.Fatalf("failing %v: lines %v", failing, found)
+		}
+		if body := strings.TrimSpace(rec.Body.String()); !failing && found[0] != body {
+			t.Errorf("logged %s, answered %s", found[0], body)
+		}
 	}
 }
 

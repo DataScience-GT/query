@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { errorText } from "@/lib/rpc/errors";
+import { Alert } from "@query/ui/Alert";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import {
   createConnectQueryKey,
@@ -153,10 +154,12 @@ export function ClubScannerTab({ eventId }: { eventId: string }) {
 
       <section className={sectionRule}>
         <p className={`${label} tabular-nums`}>
-          Checked in ({roster.data?.matching ?? 0})
+          Checked in{roster.data ? ` (${roster.data.matching})` : ""}
         </p>
 
-        {attendees.length === 0 ? (
+        {roster.error && !roster.data ? (
+          <Alert className="mt-2">{errorText(roster.error)}</Alert>
+        ) : attendees.length === 0 ? (
           <EmptyState title="Nobody has checked in yet" className="mt-2" />
         ) : (
           <ul className="mt-2 max-h-72 overflow-y-auto border-t border-[var(--border-subtle)]">

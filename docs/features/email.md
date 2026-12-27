@@ -45,9 +45,13 @@ Caps on code requests, in `auth_code_throttle`:
 | Cap | Per hour unless noted | Applies to |
 | --- | --- | --- |
 | Network (IPv4 /24, IPv6 /48) | 40 | addresses with no account |
+| Network | 100 a UTC day | addresses with no account |
 | Network | 150 | addresses with an account |
 | Email domain | 20, or 120 for `.edu` and large providers | addresses with no account |
-| Address | 5 | everyone |
+| Address, from one network | 5 | everyone |
+| Address, from all networks | 20 | everyone |
+| Address, from one network | 15 a UTC day | everyone |
+| Address, from all networks | 60 a UTC day | everyone |
 | New addresses, deployment-wide | 200, and 200 a UTC day | addresses with no account |
 | Deployment | 300 | everyone |
 | Deployment | 400 a UTC day | everyone |
@@ -65,7 +69,7 @@ Guessing:
 
 Gmail answers a spent daily quota with `550 5.4.5 Daily user sending quota exceeded` and a login burst with `454 4.7.0 Too many login attempts`. Every later send fails the same way, so none of these means a bad address.
 
-`mail.Limited` (`apps/api/internal/mail/limit.go`) decides which failures are the account's. It counts: quota wording or `5.4.5`, `421`, and `450`, `451`, `452` or `454` at any step but `RCPT TO` (a refusal there is about one recipient). A wrong password or refused connection is not limited. Sign-in mail uses the TypeScript copy in `packages/auth/src/mail-limit.ts`.
+`mail.Limited` (`apps/api/internal/mail/limit.go`) decides which failures are the account's. It counts: quota wording or `5.4.5`, `421`, and `450`, `451`, `452` or `454` at any step but `RCPT TO` (a refusal there is about one recipient). A wrong password or refused connection is not limited: that is `mail.AccountWide` (see below). Sign-in mail uses the TypeScript copy in `packages/auth/src/mail-limit.ts`.
 
 On a limited send:
 
@@ -73,6 +77,8 @@ On a limited send:
 - **`SendTestToMe`** returns `limited: true` and no `sent_to`.
 - **Sign-in codes** answer 429 `EmailLimited`.
 - **Judging notices and application reminders** run in the background and do not stop early. Judging notices log failures; reminders are retried on a later run.
+
+`mail.AccountWide` is a failure before the address is named: connecting, logging in, the sender. `SendMassAcceptanceEmails`, `SendBatch` and `NotifyRegistrationOpen` stop on it the same way and return `unreachable: true`. Nobody is marked failed, so running the send again picks them up.
 
 A limited send also hides the email code option on `/login`: one hour for a spent daily quota, 5 minutes otherwise. It is hidden too while the 400 daily codes are used up. `/verify` still accepts a code already sent. The flag is the `*mail-limited*` row of `auth_code_throttle`, read through `AuthService.GetEmailLimit`; if that read fails or takes over 1.5 seconds, the option is shown.
 
@@ -110,7 +116,7 @@ flowchart LR
   D --> E["Mailer pooled SMTP send"]
   E -- ok --> F["sentAt stamped"]
   E -- bad address --> G["failedAt stamped, skipped on retry"]
-  E -- out of quota --> L["stop, release the claim,<br/>return limited: true"]
+  E -- out of quota or server not reached --> L["stop, release the claim,<br/>return limited or unreachable"]
   F --> H{"remaining > 0?"}
   G --> H
   H -- yes --> C
@@ -135,8 +141,10 @@ Rejected and waitlisted people are never in `registered`, `approved` or `checked
 
 ### Acceptance and registration-open
 
-- `SendMassAcceptanceEmails` stamps `acceptance_email_sent_at` right after each message. A rerun skips stamped people unless `resend` is set.
-- `NotifyRegistrationOpen` claims and stamps the same way. It refuses unless the edition is `open` or `in_progress`.
+- `SendMassAcceptanceEmails` stamps `acceptance_email_sent_at` just before each message, in an `UPDATE` that succeeds only while the stamp is unchanged, so two sends at once mail each person once. A mail that did not go has the stamp put back. A rerun skips stamped people unless `resend` is set. The send goes on if the caller hangs up, until 4 minutes after the call started.
+- Someone who shows as emailed but got nothing (the server stopped between the stamp and the mail) is mailed again only by calling `SendMassAcceptanceEmails` with `resend` set. The admin pages have no button for it.
+- Do not send mass email during a deploy.
+- `NotifyRegistrationOpen` claims its batch first and stamps each person after their message. It refuses unless the edition is `open` or `in_progress`.
 
 Judging notices (`apps/api/internal/judging/notify.go`) go out after `SetLaunch` and `Publish` commit, one per unique address. A failure never fails the publish. Claim emails stamp `sent_at` per message.
 

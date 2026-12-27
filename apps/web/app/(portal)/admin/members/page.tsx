@@ -257,6 +257,13 @@ function ManageMember({
         cardinality: undefined,
       }),
     });
+    // Or reopening them shows the old end date, and a second grant adds more.
+    queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: MemberService.method.adminSearch,
+        cardinality: undefined,
+      }),
+    });
   };
 
   const grant = useMutation(MemberService.method.adminGrant, {

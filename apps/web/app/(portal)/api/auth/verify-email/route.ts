@@ -50,9 +50,14 @@ function isSameOriginJson(request: NextRequest) {
   return request.headers.get("sec-fetch-site") === "same-origin";
 }
 
+// One answer for a wrong code and for none live, which is also what too many
+// wrong tries leave behind, so it names both ways on.
 const invalidCode = () =>
   NextResponse.json(
-    { success: false, error: "Invalid or expired code. Please try again." },
+    {
+      success: false,
+      error: "That code didn't work. Check it, or request a new one.",
+    },
     { status: 401 },
   );
 

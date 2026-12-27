@@ -202,6 +202,37 @@ func (n names) tables(rooms []schedule.PlanRoom) int {
 	return count
 }
 
+// teamsOfJudges is the judge desk's own-team rule (grade.isOnEntryTeam) for every
+// judge at once: a member by their account, a guest by the accounts of their live
+// sessions; on a project by a linked member, by an address listed on it, or by the
+// portal team that submitted it.
+const teamsOfJudges = `
+WITH account AS (
+  SELECT id AS judge_id, user_id FROM judging_judge WHERE hackathon_id = $1 AND kind = 'member' AND user_id IS NOT NULL
+  UNION
+  SELECT judge_id, user_id FROM judging_guest_session
+  WHERE hackathon_id = $1 AND judge_id IS NOT NULL AND user_id IS NOT NULL
+    AND revoked_at IS NULL AND admitted_at IS NOT NULL AND expires_at > $2
+), address AS (
+  SELECT a.judge_id, lower(u.email) AS email FROM account a JOIN "user" u ON u.id = a.user_id
+  UNION
+  SELECT a.judge_id, lower(j.email) FROM account a JOIN judge j ON j.user_id = a.user_id AND j.hackathon_id = $1
+), member AS (
+  SELECT m.entry_id, m.user_id, lower(m.email) AS email
+  FROM judging_entry_member m JOIN judging_entry e ON e.id = m.entry_id
+  WHERE e.hackathon_id = $1
+)
+SELECT a.judge_id::text, m.entry_id::text FROM account a JOIN member m ON m.user_id = a.user_id
+UNION
+SELECT d.judge_id::text, m.entry_id::text FROM address d JOIN member m ON m.email = d.email
+UNION
+SELECT a.judge_id::text, e.id::text
+FROM account a
+JOIN hackathon_participant pa ON pa.user_id = a.user_id
+JOIN hackathon_project hp ON hp.team_id = pa.team_id OR hp.submitted_by_id = pa.id
+JOIN judging_entry e ON e.source_project_id = hp.id AND e.hackathon_id = $1
+ORDER BY 1, 2`
+
 // readRoster is the judges an edition can give presentations to, with every judge's
 // name. A guest whose session has run out, or whom no organizer has let in, is not
 // on it: nothing is handed to them, and what they hold is given again.
@@ -210,6 +241,7 @@ func readRoster(ctx context.Context, db dbq.DBTX, hackathonID string, inv *inven
 	var (
 		judges []dbq.JudgingJudge
 		seats  []dbq.ScheduleSeatsRow
+		teams  []schedule.TeamMember
 	)
 	err := reads(ctx, db,
 		func(ctx context.Context) (err error) { judges, err = q.ScheduleJudges(ctx, hackathonID); return },
@@ -217,11 +249,19 @@ func readRoster(ctx context.Context, db dbq.DBTX, hackathonID string, inv *inven
 			seats, err = q.ScheduleSeats(ctx, dbq.ScheduleSeatsParams{HackathonID: hackathonID, Now: now})
 			return
 		},
+		func(ctx context.Context) error {
+			rows, err := db.Query(ctx, teamsOfJudges, hackathonID, now)
+			if err != nil {
+				return err
+			}
+			teams, err = pgx.CollectRows(rows, pgx.RowToStructByPos[schedule.TeamMember])
+			return err
+		},
 	)
 	if err != nil {
 		return schedule.Roster{}, err
 	}
-	source := schedule.RosterSource{Challenges: inv.challenges, Rooms: inv.plan.Rooms}
+	source := schedule.RosterSource{Challenges: inv.challenges, Rooms: inv.plan.Rooms, Teams: teams}
 	for _, j := range judges {
 		source.Judges = append(source.Judges, schedule.JudgeRow{ID: j.ID, Kind: j.Kind, UserID: j.UserID, DisplayName: j.DisplayName})
 	}

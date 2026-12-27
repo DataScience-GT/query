@@ -328,6 +328,9 @@ func (s *Service) GetEventAttendees(ctx context.Context, req *connect.Request[qu
 	if err := s.desk.RequireHackathonScanner(ctx, m.HackathonId); err != nil {
 		return nil, err
 	}
+	if rpc.IsBugTester(ctx) {
+		return nil, rpc.Forbidden("Event staff access required")
+	}
 	if err := s.assertEvent(ctx, m.EventId, m.HackathonId); err != nil {
 		return nil, err
 	}

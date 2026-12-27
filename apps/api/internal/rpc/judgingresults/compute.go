@@ -2,6 +2,7 @@ package judgingresults
 
 import (
 	"context"
+	"errors"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -22,8 +23,8 @@ func (s *Service) Compute(ctx context.Context, req *connect.Request[queryv1.Judg
 		return nil, err
 	}
 	now := s.clock()
-	// Drafts past their deadline are evaluations too; rank with them in.
-	if err := grade.ReconcileDueDrafts(ctx, s.pool, id, now); err != nil {
+	// Drafts past their deadline are evaluations too; rank with them all in.
+	if err := grade.ReconcileAllDueDrafts(ctx, s.pool, id, now); err != nil {
 		return nil, err
 	}
 
@@ -39,6 +40,16 @@ func (s *Service) Compute(ctx context.Context, req *connect.Request[queryv1.Judg
 		}
 		if published > 0 {
 			return rpc.PreconditionFailed("Results are published. Unpublish them first, then compute again and republish.")
+		}
+		// A draft still due is inside the grace after its deadline (or another read is
+		// submitting it now), so its evaluation is not there to rank yet. The config
+		// lock keeps judges' saves out while this looks.
+		_, err = q.GradeDueAny(ctx, dbq.GradeDueAnyParams{HackathonID: id, Cutoff: now})
+		if err == nil {
+			return rpc.PreconditionFailed("The last answers are still being submitted. Wait 15 seconds, then compute again.")
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return err
 		}
 
 		// Judges still score a team an organiser pulled from prizes, so its evaluations

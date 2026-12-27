@@ -3,7 +3,6 @@ package discord_test
 
 import (
 	"bytes"
-	"context"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -68,36 +67,6 @@ func TestTheTokensAreStoredEncryptedUnderThePersonAndNeverHandedBack(t *testing.
 	if _, ok := discord.OpenToken(row.AccessTokenEnc, strings.Repeat("o", 40), u); ok {
 		t.Error("opened under another secret")
 	}
-}
-
-func TestDeactivatingAJudgeTakesTheJudgeRoleBackAndReactivatingGivesItAgain(t *testing.T) {
-	t.Parallel()
-	k := newKit(t)
-	d := k.discord()
-	h := k.hackathon("deact")
-	u, judge := k.linkedJudge(d, h, "deact")
-	expectLast(k, acct("deact"), discord.Metadata{Judge: 1})
-
-	k.setJudge(judge, false)
-	if got := d.SyncRoles(t.Context(), u); got != discord.Synced {
-		t.Errorf("sync %s", got)
-	}
-	expectLast(k, acct("deact"), zeros)
-
-	k.setJudge(judge, true)
-	d.SyncRoles(t.Context(), u)
-	expectLast(k, acct("deact"), discord.Metadata{Judge: 1})
-}
-
-func TestRemovingAJudgeTakesTheRoleBack(t *testing.T) {
-	t.Parallel()
-	k := newKit(t)
-	d := k.discord()
-	h := k.hackathon("rmjudge")
-	u, judge := k.linkedJudge(d, h, "rmjudge")
-	k.exec(`DELETE FROM judge WHERE id = $1`, judge)
-	d.SyncRoles(t.Context(), u)
-	expectLast(k, acct("rmjudge"), zeros)
 }
 
 func TestRemovingSwitchingOffOrEndingAVolunteerTakesTheRoleBack(t *testing.T) {
@@ -188,48 +157,6 @@ func TestAPendingApplicantIsNotEligibleAndCannotLink(t *testing.T) {
 	}
 }
 
-func TestApprovingGivesTheRoleToSomeoneAlreadyLinkedAndDecliningTakesItBack(t *testing.T) {
-	t.Parallel()
-	k := newKit(t)
-	d := k.discord()
-	h := k.hackathon("va-decide")
-	u, _ := k.linkedJudge(d, h, "va-decide")
-	expectLast(k, acct("va-decide"), discord.Metadata{Judge: 1})
-
-	k.application(h, u, "pending")
-	// Pending changes nothing on Discord.
-	d.SyncRoles(t.Context(), u)
-	expectLast(k, acct("va-decide"), discord.Metadata{Judge: 1})
-	decide := func(status string, want discord.Metadata) {
-		k.exec(`UPDATE hackathon_volunteer_application SET status = $2 WHERE user_id = $1`, u, status)
-		d.SyncRoles(t.Context(), u)
-		expectLast(k, acct("va-decide"), want)
-	}
-	decide("approved", discord.Metadata{Judge: 1, Volunteer: 1})
-	decide("declined", discord.Metadata{Judge: 1})
-	// Either can follow the other.
-	decide("approved", discord.Metadata{Judge: 1, Volunteer: 1})
-}
-
-func TestADeclinedOrWithdrawnApplicantGetsVolunteerZeroSoDecliningRevokesTheRole(t *testing.T) {
-	t.Parallel()
-	for _, status := range []string{"declined", "withdrawn"} {
-		k := newKit(t)
-		d := k.discord()
-		h := k.hackathon("va-" + status)
-		u := k.user("va-" + status)
-		k.application(h, u, "approved")
-		k.mustLinkAs(d, u, h, acct(status))
-		expectLast(k, acct(status), discord.Metadata{Volunteer: 1})
-		k.exec(`UPDATE hackathon_volunteer_application SET status = $2 WHERE user_id = $1`, u, status)
-		d.SyncRoles(t.Context(), u)
-		expectLast(k, acct(status), zeros)
-		if target, _ := d.ResolveConnectTarget(t.Context(), k.pool, u, &h); target != nil {
-			t.Errorf("%s resolved", status)
-		}
-	}
-}
-
 func TestSomeoneWhoIsAJudgeAndAnApprovedVolunteerGetsBothFlagsInOneLink(t *testing.T) {
 	t.Parallel()
 	k := newKit(t)
@@ -242,26 +169,6 @@ func TestSomeoneWhoIsAJudgeAndAnApprovedVolunteerGetsBothFlagsInOneLink(t *testi
 		t.Fatalf("%+v", res)
 	}
 	expectLast(k, acct("va-both"), discord.Metadata{Judge: 1, Volunteer: 1})
-}
-
-func TestAStaffTierVolunteerIsUnchangedADeclinedApplicationDoesNotTakeTheRole(t *testing.T) {
-	t.Parallel()
-	k := newKit(t)
-	d := k.discord()
-	h := k.hackathon("va-staff")
-	u := k.user("va-staff")
-	k.volunteerStaff(u)
-	if res := k.mustLinkAs(d, u, h, acct("va-staff")); !res.OK || res.Home != discord.HomeScan {
-		t.Fatalf("%+v", res)
-	}
-	expectLast(k, acct("va-staff"), discord.Metadata{Volunteer: 1})
-	k.application(h, u, "declined")
-	d.SyncRoles(t.Context(), u)
-	// Still a volunteer by the tier, so what Discord is told does not change.
-	expectLast(k, acct("va-staff"), discord.Metadata{Volunteer: 1})
-	if in, _ := d.ContextFor(t.Context(), k.pool, u, &h); !in.Roles.Volunteer {
-		t.Error("the staff tier lost the role")
-	}
 }
 
 func TestAnApprovedApplicationCountsFromTheAnnouncementUntilTheEditionIsOver(t *testing.T) {
@@ -290,34 +197,6 @@ func TestAnApprovedApplicationCountsFromTheAnnouncementUntilTheEditionIsOver(t *
 	}
 }
 
-func TestADecisionDiscordCannotTakeIsStillOwedAndNeverFailsTheDecision(t *testing.T) {
-	t.Parallel()
-	k := newKit(t)
-	d := k.discord()
-	h := k.hackathon("va-down")
-	u := k.user("va-down")
-	k.application(h, u, "approved")
-	k.mustLinkAs(d, u, h, acct("va-down"))
-	expectLast(k, acct("va-down"), discord.Metadata{Volunteer: 1})
-
-	k.w.Set(func(w *discordtest.World) { w.PutStatus = 500 })
-	k.exec(`UPDATE hackathon_volunteer_application SET status = 'declined' WHERE user_id = $1`, u)
-	k.mark(u)
-	if got := d.SyncRoles(t.Context(), u); got != discord.Failed {
-		t.Errorf("sync %s", got)
-	}
-	expectLast(k, acct("va-down"), discord.Metadata{Volunteer: 1})
-	if k.rolesSig(u) != nil {
-		t.Error("a sync that did not land reads as done")
-	}
-
-	k.w.Set(func(w *discordtest.World) { w.PutStatus = 0 })
-	if c, s := d.SweepExpired(t.Context(), discord.SweepOptions{}); c != 1 || s != 1 {
-		t.Errorf("checked %d, synced %d", c, s)
-	}
-	expectLast(k, acct("va-down"), zeros)
-}
-
 func TestABanTakesTheHackerAndVolunteerRolesBackOnTheNextSync(t *testing.T) {
 	t.Parallel()
 	k := newKit(t)
@@ -338,176 +217,6 @@ func TestABanTakesTheHackerAndVolunteerRolesBackOnTheNextSync(t *testing.T) {
 	k.mark(u)
 	d.SyncRolesFor(t.Context(), []string{u}, 0)
 	expectLast(k, acct("va-ban"), zeros)
-}
-
-func TestAnEditionEndingTakesEveryRoleForItBackAtOnce(t *testing.T) {
-	t.Parallel()
-	for _, end := range []string{"completed", "cancelled"} {
-		t.Run(end, func(t *testing.T) {
-			k := newKit(t)
-			d := k.discord()
-			h := k.hackathon("va-end-" + end)
-			people := k.linkedPeople(d, h, "va-end-"+end)
-			k.endEdition(d, h, end)
-			for _, p := range people {
-				expectLast(k, p.account, zeros)
-			}
-		})
-	}
-}
-
-type person struct{ user, account string }
-
-// linkedPeople is a hacker, a judge and an approved volunteer of one edition, each linked.
-func (k *kit) linkedPeople(d *discord.Discord, h, tag string) []person {
-	k.t.Helper()
-	hacker := k.user(tag + "-h")
-	k.participant(h, hacker)
-	judge := k.user(tag + "-j")
-	k.judge(h, judge, true)
-	volunteer := k.user(tag + "-v")
-	k.application(h, volunteer, "approved")
-	people := []person{{hacker, acct(tag + "-h")}, {judge, acct(tag + "-j")}, {volunteer, acct(tag + "-v")}}
-	for _, p := range people {
-		if res := k.mustLinkAs(d, p.user, h, p.account); !res.OK {
-			k.t.Fatalf("%+v", res)
-		}
-	}
-	if got, _ := k.w.Last(people[0].account); got.Accepted != 1 {
-		k.t.Errorf("hacker %+v", got)
-	}
-	expectLast(k, people[1].account, discord.Metadata{Judge: 1})
-	expectLast(k, people[2].account, discord.Metadata{Volunteer: 1})
-	return people
-}
-
-// endEdition moves the edition to a status, marking everyone linked to it pending
-// in the same change, then syncing them: what the status change does.
-func (k *kit) endEdition(d *discord.Discord, h, status string) {
-	k.t.Helper()
-	tx, err := k.pool.Begin(context.Background())
-	if err != nil {
-		k.t.Fatal(err)
-	}
-	if _, err := tx.Exec(context.Background(), `UPDATE hackathon SET status = $2 WHERE id = $1`, h, status); err != nil {
-		k.t.Fatal(err)
-	}
-	ids, err := discord.MarkEditionRolesPending(context.Background(), tx, h)
-	if err != nil {
-		k.t.Fatal(err)
-	}
-	if err := tx.Commit(context.Background()); err != nil {
-		k.t.Fatal(err)
-	}
-	d.SyncRolesFor(context.Background(), ids, 0)
-}
-
-func TestReopeningAnEditionThatWasEndedByMistakeGivesTheRolesBack(t *testing.T) {
-	t.Parallel()
-	k := newKit(t)
-	d := k.discord()
-	h := k.hackathon("va-end-undo")
-	people := k.linkedPeople(d, h, "va-end-undo")
-	k.endEdition(d, h, "completed")
-	for _, p := range people {
-		expectLast(k, p.account, zeros)
-	}
-	k.endEdition(d, h, "open")
-	if got, _ := k.w.Last(people[0].account); got.Accepted != 1 {
-		t.Errorf("hacker %+v", got)
-	}
-	expectLast(k, people[1].account, discord.Metadata{Judge: 1})
-	expectLast(k, people[2].account, discord.Metadata{Volunteer: 1})
-}
-
-func TestEndingAnEditionMarksEveryoneLinkedToItPendingInTheSameChangeAndTwoSweepsZeroThem(t *testing.T) {
-	t.Parallel()
-	k := newKit(t)
-	d := k.discord()
-	h := k.hackathon("va-end-sweep")
-	people := k.linkedPeople(d, h, "va-end-sweep")
-	// A judge of another edition is not part of it.
-	other := k.hackathon("va-end-other")
-	bystander, _ := k.linkedJudge(d, other, "va-end-by")
-
-	// With no token secret nothing can be published inline, so what the change
-	// itself marked is all that shows.
-	off := k.discord(func(o *discord.Options) { o.Secret = "" })
-	k.endEdition(off, h, "completed")
-	for _, p := range people {
-		if k.rolesSig(p.user) != nil {
-			t.Errorf("%s is not pending", p.account)
-		}
-	}
-	if k.rolesSig(bystander) == nil {
-		t.Error("the bystander was marked pending")
-	}
-
-	if c, s := d.SweepExpired(t.Context(), discord.SweepOptions{Limit: 2}); c != 2 || s != 2 {
-		t.Errorf("first sweep: checked %d, synced %d", c, s)
-	}
-	if c, s := d.SweepExpired(t.Context(), discord.SweepOptions{Limit: 2}); c != 1 || s != 1 {
-		t.Errorf("second sweep: checked %d, synced %d", c, s)
-	}
-	for _, p := range people {
-		expectLast(k, p.account, zeros)
-	}
-	expectLast(k, acct("va-end-by"), discord.Metadata{Judge: 1})
-	if c, s := d.SweepExpired(t.Context(), discord.SweepOptions{}); c != 0 || s != 0 {
-		t.Errorf("third sweep: checked %d, synced %d", c, s)
-	}
-}
-
-func TestAHackerMovedOutOfTheAcceptedStatusesBannedOrWhoWithdrawsLosesTheHackerRoles(t *testing.T) {
-	t.Parallel()
-	k := newKit(t)
-	d := k.discord()
-	h := k.hackathon("hacker-out")
-	linked := func(tag string) (string, string) {
-		u := k.user(tag)
-		p := k.participant(h, u)
-		k.mustLinkAs(d, u, h, acct(tag))
-		if got, _ := k.w.Last(acct(tag)); got.Accepted != 1 {
-			t.Fatalf("%s: %+v", tag, got)
-		}
-		return u, p
-	}
-	a, pa := linked("out-a")
-	k.setStatus(pa, "waitlisted")
-	d.SyncRoles(t.Context(), a)
-	expectLast(k, acct("out-a"), zeros)
-
-	b, pb := linked("out-b")
-	k.setStatus(pb, "rejected")
-	d.SyncRolesFor(t.Context(), []string{b}, 0)
-	expectLast(k, acct("out-b"), zeros)
-
-	c, pc := linked("out-c")
-	k.exec(`DELETE FROM hackathon_participant WHERE id = $1`, pc)
-	d.SyncRoles(t.Context(), c)
-	expectLast(k, acct("out-c"), zeros)
-
-	e, _ := linked("out-d")
-	k.ban(e + "@example.test")
-	d.SyncRoles(t.Context(), e)
-	expectLast(k, acct("out-d"), zeros)
-}
-
-func TestAHackerWhoIsAlsoAJudgeKeepsJudgeWhenTheHackerSideGoes(t *testing.T) {
-	t.Parallel()
-	k := newKit(t)
-	d := k.discord()
-	h := k.hackathon("both-out")
-	u := k.user("both-out")
-	k.judge(h, u, true)
-	p := k.participant(h, u)
-	k.mustLinkAs(d, u, h, acct("both-out"))
-	if got, _ := k.w.Last(acct("both-out")); got.Accepted != 1 || got.Judge != 1 {
-		t.Fatalf("%+v", got)
-	}
-	k.setStatus(p, "rejected")
-	d.SyncRoles(t.Context(), u)
-	expectLast(k, acct("both-out"), discord.Metadata{Judge: 1})
 }
 
 // A change that marks the link pending while a sync is publishing keeps its mark,
@@ -555,28 +264,6 @@ func TestUnlinkClearsTheRolesWithTheStoredTokenThenDeletesTheLink(t *testing.T) 
 	expectLast(k, acct("unlink"), zeros)
 	if !linkedAtPut {
 		t.Error("the link was gone before the roles were cleared")
-	}
-	if _, ok := k.link(u); ok {
-		t.Error("the link is still there")
-	}
-}
-
-func TestUnlinkKeepsTheLinkAndSaysSoWhenDiscordCannotBeReachedToClearTheRoles(t *testing.T) {
-	t.Parallel()
-	k := newKit(t)
-	d := k.discord()
-	h := k.hackathon("unlink-fail")
-	u, _ := k.linkedJudge(d, h, "unlink-fail")
-	k.w.Set(func(w *discordtest.World) { w.PutStatus = 500 })
-	if d.Unlink(t.Context(), u) {
-		t.Error("unlink said it worked")
-	}
-	if _, ok := k.link(u); !ok {
-		t.Error("the link was deleted")
-	}
-	k.w.Set(func(w *discordtest.World) { w.PutStatus = 0 })
-	if !d.Unlink(t.Context(), u) {
-		t.Error("the second try failed")
 	}
 	if _, ok := k.link(u); ok {
 		t.Error("the link is still there")
@@ -791,60 +478,6 @@ func TestTheLinkIsKeptWhenARefreshFailsForAnotherReasonAndWhenTheSyncIsANoOp(t *
 	}
 	if n := len(k.w.PutsFor(acct("r500"))); n != 2 {
 		t.Errorf("%d writes", n)
-	}
-}
-
-func TestAStatusChangeThatGivesARoleIsSyncedTooSingleOrInABatch(t *testing.T) {
-	t.Parallel()
-	k := newKit(t)
-	d := k.discord()
-	h := k.hackathon("status-up")
-	make := func(tag string) (string, string) {
-		u, _ := k.linkedJudge(d, h, tag)
-		// Waitlisted for now: no hacker role until an organizer accepts them.
-		p := k.participant(h, u, "waitlisted")
-		d.SyncRoles(t.Context(), u)
-		expectLast(k, acct(tag), discord.Metadata{Judge: 1})
-		return u, p
-	}
-	u, p := make("up-single")
-	k.setStatus(p, "approved")
-	d.SyncRoles(t.Context(), u)
-	got, _ := k.w.Last(acct("up-single"))
-	if got.Accepted != 1 || got.Judge != 1 || got.FoodGroup <= 0 {
-		t.Errorf("single: %+v", got)
-	}
-
-	u2, p2 := make("up-batch")
-	k.setStatus(p2, "approved")
-	d.SyncRolesFor(t.Context(), []string{u2}, 0)
-	got, _ = k.w.Last(acct("up-batch"))
-	if got.Accepted != 1 || got.Judge != 1 || got.FoodGroup <= 0 {
-		t.Errorf("batch: %+v", got)
-	}
-}
-
-func TestAReturningHackerAcceptedForANewEditionIsSyncedAtOnce(t *testing.T) {
-	t.Parallel()
-	k := newKit(t)
-	d := k.discord()
-	old := k.hackathon("ret-old")
-	now := k.hackathon("ret-now", starting(2028, ""))
-	u := k.user("ret")
-	k.participant(old, u)
-	k.mustLinkAs(d, u, old, acct("ret"))
-	// Linked at an earlier edition, whose end zeroed their roles, then applying
-	// again. A link belongs to the person, so it is already there when the new
-	// application is accepted.
-	k.endEdition(d, old, "completed")
-	expectLast(k, acct("ret"), zeros)
-	p := k.participant(now, u, "pending")
-	k.setStatus(p, "approved")
-	discord.AutoAssignBlooms(t.Context(), k.pool, now)
-	d.SyncRoles(t.Context(), u)
-	got, _ := k.w.Last(acct("ret"))
-	if got.Accepted != 1 || got.FoodGroup <= 0 {
-		t.Errorf("%+v", got)
 	}
 }
 

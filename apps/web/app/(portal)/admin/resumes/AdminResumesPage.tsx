@@ -9,6 +9,7 @@ import { useQuery } from "@connectrpc/connect-query";
 import { ChevronLeft, ChevronRight, Download, Search, X } from "lucide-react";
 
 import { ResumeService } from "@query/contract/gen/query/v1/resume_pb";
+import { Alert } from "@query/ui/Alert";
 import {
   adminPage,
   btnPrimary,
@@ -145,6 +146,17 @@ export default function AdminResumesPage() {
 
         {list.isLoading ? (
           <p className={`${meta} py-8`}>Loading…</p>
+        ) : list.isError && !list.data ? (
+          <div className="flex flex-col items-start gap-4 py-8">
+            <Alert rule>Couldn&apos;t load resumes</Alert>
+            <button
+              type="button"
+              onClick={() => list.refetch()}
+              className={btnSecondary}
+            >
+              Try again
+            </button>
+          </div>
         ) : rows.length === 0 ? (
           <EmptyState
             title={

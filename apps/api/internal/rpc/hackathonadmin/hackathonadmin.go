@@ -8,12 +8,10 @@ import (
 	"context"
 	"time"
 
-	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/DataScience-GT/query/apps/api/internal/audit"
-	"github.com/DataScience-GT/query/apps/api/internal/auth"
 	domain "github.com/DataScience-GT/query/apps/api/internal/discord"
 	"github.com/DataScience-GT/query/apps/api/internal/fanout"
 	"github.com/DataScience-GT/query/apps/api/internal/mail"
@@ -40,18 +38,6 @@ func New(pool *pgxpool.Pool, d *domain.Discord, sender mail.Sender, getenv func(
 		host:      cmp.Or(getenv("NEXTAUTH_URL"), getenv("AUTH_URL")),
 		mailWidth: fanout.EmailConcurrency(getenv),
 	}
-}
-
-// RefuseBugTester turns a bug tester away. ACCESS_ADMIN lets one run every admin
-// read, but the roster and its export hand over applicants' phones, emergency
-// contacts, citizenship and essays, and the ids and college counts let a search
-// for one person confirm they applied, so bug testers are refused here rather than
-// shown real people's data.
-func RefuseBugTester(ctx context.Context) error {
-	if c := rpc.CallerFrom(ctx); c != nil && c.Admin != nil && auth.IsBugTester(c.Admin.Role) {
-		return rpc.Refuse(connect.CodePermissionDenied, "Admin access required")
-	}
-	return nil
 }
 
 // warn records an admin action that cannot be undone, such as a ban or thousands

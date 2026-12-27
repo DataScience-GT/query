@@ -66,7 +66,8 @@ A leader moves a project among `draft`, `open` and `closed`. Members see only `o
 `InitiativeService.RequestToJoin` takes a pitch (1 to 1000 characters) and an optional PDF resume.
 
 - The applicant needs an active membership and cannot apply to a project they lead.
-- A person can have 2 pending or accepted applications at once, not counting archived projects.
+- A person can have 2 pending or accepted applications at once, not counting archived projects. `Decide` holds the same limit when it accepts a rejected application.
+- `Withdraw` takes back a `pending` or `accepted` application. A rejected one stays rejected.
 - `max_members` counts accepted members, not the leader. The default is 3, a team of four. `null` means no cap. The cap is checked at apply and at decision time.
 - Re-applying after withdrawing reuses the same row. Leaving out the resume keeps the one on file.
 - `Decide` (leader) refuses a withdrawn application, ignores a repeat of the same decision, and sends one email.
@@ -103,13 +104,20 @@ The project leader gate passes an active leader or full staff, not bug testers. 
 | `CreateTeam` | not banned | Name up to 100, description 500, size 2 to 4 (default 4). Needs an `approved` or `checked_in` registration, no team, and no submitted solo project. The creator is captain |
 | `JoinTeam` | not banned | Same requirements. The team must be open and not full |
 | `LeaveTeam` | signed in | Not after the roster lock. A captain with other members cannot leave. A sole captain leaving disbands the team, unless a project is submitted |
-| `DisbandTeam` | signed in | Captain only. Same lock. Refused while a project is submitted |
-| `SetOpen` | signed in | Captain only |
-| `List` | signed in | Every team with captain and members, not paginated. Cached 5 seconds. `school` is filled in only for the caller's own team |
+| `DisbandTeam` | signed in | Captain only, while on the team. Same lock. Refused while a project is submitted |
+| `SetOpen` | signed in | Captain only, while on the team |
+| `List` | signed in | Every team that has a member, with captain and members, not paginated. Cached 5 seconds. `school` is filled in only for the caller's own team |
 | `Window`, `SubmissionWindow` | signed in | The timetable below |
 | `SubmitProject` | not banned | Caller must be `checked_in`. The captain submits for a team. Name up to 120, description 10 to 5000, up to 30 technologies, 20 tracks, 20 challenges, optional GitHub, demo and video URLs. Tracks and challenges the edition does not offer are dropped silently |
 | `WithdrawProject` | signed in | Captain only on a team. Sets the project to `draft`. Refused once judging has it |
 | `MySubmission`, `MyProjects` | signed in | The caller's projects, with `inJudging` |
+
+A registration that becomes `rejected` (a status change, a bulk change or a ban) leaves its team in the same transaction. Waitlisted, pending, approved and checked-in people keep the seat.
+
+- A captain's role passes to the member who registered first.
+- An empty team is deleted. If it has a draft project it is closed and kept.
+- Nothing changes after the roster locks, or once the team's project is submitted, in judging or a winner.
+- Undoing the rejection does not put the person back.
 
 Timetable, counted from `hackingStartTime` (or `startDate` if unset), in `apps/api/internal/rpc/team/windows.go`:
 

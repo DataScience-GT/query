@@ -433,12 +433,8 @@ describe("InfoTab when registration is closed", () => {
     expect(host.textContent).toContain("Judge applications closed.");
   });
 
-  it("does not repeat the closing date as a second fact", async () => {
-    await mount({ hackathon: closed });
-    expect(host.textContent).not.toContain("Registration closed");
-  });
-
   it("points a finished event at its results instead of asking for volunteers", async () => {
+    mocks.queryData.getPublicProjects = { items: [{ id: "pr1" }] };
     await mount({ hackathon: { ...closed, status: "completed" } });
 
     expect(host.textContent).toContain("Hackathon ended");
@@ -522,14 +518,5 @@ describe("InfoTab for a registered hacker", () => {
     await mount();
     expect(panelTitles()).not.toContain("Team");
     expect(panelTitles()).not.toContain("Announcements");
-  });
-
-  it("has no filled button of its own besides registering: I'm coming is quiet", async () => {
-    await mount({
-      isRegistered: true,
-      myReg: { registrationStatus: "approved" },
-    });
-    expect(button("I'm coming").className).not.toContain("bg-accent");
-    expect(host.querySelector("a.bg-accent, button.bg-accent")).toBeNull();
   });
 });

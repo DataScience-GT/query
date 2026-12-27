@@ -179,11 +179,6 @@ func TestMethodsRefuseTheCallersWithoutTheRole(t *testing.T) {
 			rpctest.Refused(t, "AdminList "+who, err, connect.CodePermissionDenied, "Admin access required")
 		}
 	}
-	// A bug tester reads the resume book, as it reads every admin query.
-	r.staff(t, "tester", "bug_tester")
-	if _, err := r.as("tester").AdminList(ctx, connect.NewRequest(&queryv1.ResumeServiceAdminListRequest{})); err != nil {
-		t.Errorf("bug tester: %v", err)
-	}
 }
 
 func TestMeIsTheCallersOwnResumeMetadata(t *testing.T) {

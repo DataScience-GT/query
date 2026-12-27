@@ -6,6 +6,7 @@ import {
   editionStatus,
 } from "@/components/admin/hackathons/constants";
 import { adminHackathonPath } from "@/lib/hackathon-slug";
+import { errorText } from "@/lib/rpc/errors";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import {
   createConnectQueryKey,
@@ -18,6 +19,7 @@ import { Eye, EyeOff } from "lucide-react";
 import type { HackathonServiceHackathon } from "@query/contract/gen/query/v1/hackathon_pb";
 import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
 import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { Alert } from "@query/ui/Alert";
 import {
   body,
   btnSecondary,
@@ -265,6 +267,11 @@ export function HackathonCard({
                 ? "Judge applications closed"
                 : "Judge applications open"}
             </button>
+            {updateMutation.error && (
+              <Alert size={13} className="basis-full">
+                {errorText(updateMutation.error)}
+              </Alert>
+            )}
             {!hackathon.isPublic && (
               <p className="basis-full text-[13px] text-[var(--warning)]">
                 Hidden from judge sign-up and /scan.

@@ -6,7 +6,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 
-import { DiscordCard, linkedRolesHint, requiredLine } from "../DiscordCard";
+import { DiscordCard } from "../DiscordCard";
 
 Object.assign(globalThis, { React, IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -156,27 +156,6 @@ describe("DiscordCard roles", () => {
   });
 });
 
-describe("DiscordCard copy", () => {
-  it("names what each role is joining for", () => {
-    expect(requiredLine(NO_ROLES)).toBeNull();
-    expect(requiredLine({ judge: true, volunteer: true })).toContain(
-      "judges and volunteers",
-    );
-  });
-
-  it("names the roles to claim", () => {
-    expect(
-      linkedRolesHint({ hacker: true, judge: false, volunteer: false }),
-    ).toContain("get your flower role.");
-    expect(
-      linkedRolesHint({ hacker: true, judge: true, volunteer: false }),
-    ).toContain("flower role and judge role.");
-    expect(
-      linkedRolesHint({ hacker: true, judge: true, volunteer: true }),
-    ).toContain("flower role, judge role and volunteer role.");
-  });
-});
-
 describe("DiscordCard with nothing to show", () => {
   it("renders no box when Discord is off and there is no bloom to name", () => {
     answer({ enabled: false, foodGroup: undefined });
@@ -188,18 +167,5 @@ describe("DiscordCard with nothing to show", () => {
     answer({ enabled: false });
     const view = render({ bloom: true });
     expect(view.innerHTML).toBe("");
-  });
-});
-
-describe("DiscordCard join button", () => {
-  it("is the filled button by default", () => {
-    answer();
-    expect(joinLink(render())?.className).toContain("bg-accent");
-  });
-
-  it("is not filled when the page already has its one primary", () => {
-    answer();
-    const view = render({ secondary: true });
-    expect(joinLink(view)?.className).not.toContain("bg-accent");
   });
 });

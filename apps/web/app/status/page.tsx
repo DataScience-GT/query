@@ -18,6 +18,7 @@ import {
   probeDays,
   uptimeWindows,
 } from "@/lib/uptime";
+import { SHARE } from "@/lib/share";
 import { CircleCheck, CircleX, TriangleAlert } from "lucide-react";
 import AutoRefresh from "./AutoRefresh";
 import { loadStatus } from "./load";
@@ -30,7 +31,7 @@ export const metadata: Metadata = {
   title: "Status",
   description: DESCRIPTION,
   alternates: { canonical: "/status" },
-  openGraph: { title: "Status | DS@GT", description: DESCRIPTION },
+  openGraph: { ...SHARE, title: "Status | DS@GT", description: DESCRIPTION },
 };
 
 /**

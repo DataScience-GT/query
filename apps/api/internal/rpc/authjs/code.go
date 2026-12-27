@@ -87,7 +87,10 @@ func (s *Service) IssueCode(ctx context.Context, req *connect.Request[queryv1.Au
 			return n > 0, err
 		}
 		caps := requesterCodeCaps(identifier, clientIP, existing)
-		caps = append(caps, slot{identifier, codesPerIdentifierPerHour})
+		// The address's own caps are the same for every address.
+		caps = append(caps,
+			slot{"from:" + networkOf(clientIP) + " " + identifier, codesPerIdentifierPerHour},
+			slot{identifier, codesPerIdentifierAllNetworksPerHour})
 		if !existing {
 			caps = append(caps, slot{newAddressKey, newAddressCodesPerHour})
 		}
@@ -99,8 +102,26 @@ func (s *Service) IssueCode(ctx context.Context, req *connect.Request[queryv1.Au
 				return errBusy
 			}
 		}
-		// The new addresses' share of the day goes before the shared one, so a
-		// refusal here spends nothing from it.
+		// The address's day, from this network and from all of them.
+		for _, c := range []slot{
+			{"day-from:" + networkOf(clientIP) + " " + identifier, codesPerIdentifierPerDay},
+			{"day:" + identifier, codesPerIdentifierAllNetworksPerDay},
+		} {
+			if ok, err := take(c.key, c.max, true); err != nil {
+				return err
+			} else if !ok {
+				return errBusy
+			}
+		}
+		// The network's day and the new addresses' share of the day go before the
+		// shared one, so a refusal here spends nothing from it.
+		if !existing && clientIP != "" {
+			if ok, err := take("ip-day:"+networkOf(clientIP), newAddressCodesPerNetworkPerDay, true); err != nil {
+				return err
+			} else if !ok {
+				return errBusy
+			}
+		}
 		if !existing {
 			if ok, err := take(newDailyKey, newAddressCodesPerDay, true); err != nil {
 				return err

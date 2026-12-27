@@ -155,17 +155,21 @@ func mountCron(engine *gin.Engine, getenv func(string) string, jobs *cronJobs) {
 		if acceptErr != nil {
 			slog.ErrorContext(ctx, "spot reminders run failed", "err", acceptErr)
 		}
-		if err != nil || approveErr != nil || acceptErr != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Run failed"})
-			return
-		}
-		c.JSON(http.StatusOK, gin.H{
+		counts := gin.H{
 			"claimed": run.Claimed, "sent": run.Sent, "failed": run.Failed,
 			"discord": gin.H{"checked": checked, "synced": synced},
 			"cleanup": removed,
 			"judges":  gin.H{"approved": approved, "failed": unapproved},
 			"spots":   gin.H{"claimed": spots.Claimed, "sent": spots.Sent, "failed": spots.Failed},
-		})
+		}
+		failed := err != nil || approveErr != nil || acceptErr != nil
+		// The one record of what a run did, a failed one too. Counts only.
+		slog.InfoContext(ctx, "daily run finished", "ok", !failed, "counts", counts)
+		if failed {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Run failed"})
+			return
+		}
+		c.JSON(http.StatusOK, counts)
 	})
 }
 

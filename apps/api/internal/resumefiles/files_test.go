@@ -308,8 +308,17 @@ func TestNames(t *testing.T) {
 	if got := uploadedFileName("%E0%A4%A"); got != "%E0%A4%A" {
 		t.Errorf("undecodable: %q", got)
 	}
-	if got := csvCell("=SUM(A1)"); got != "'=SUM(A1)" {
-		t.Errorf("formula: %q", got)
+	for in, want := range map[string]string{
+		"=SUM(A1)":   "'=SUM(A1)",
+		"  =SUM(A1)": "'  =SUM(A1)",
+		"\u00a0+1":   "'\u00a0+1",
+		"\n@x":       "\"'\n@x\"",
+		"\tname":     "'\tname",
+		" name":      " name",
+	} {
+		if got := csvCell(in); got != want {
+			t.Errorf("csvCell(%q) = %q, want %q", in, got, want)
+		}
 	}
 	if got := csvCell(`a,"b"`); got != `"a,""b"""` {
 		t.Errorf("quoted: %q", got)

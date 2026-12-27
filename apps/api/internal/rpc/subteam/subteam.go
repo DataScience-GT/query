@@ -395,6 +395,9 @@ func (s *Service) SetArchived(ctx context.Context, req *connect.Request[queryv1.
 // Applicants is one subteam's applications, filtered by status and by name or
 // email, with how many each status holds regardless of the filter.
 func (s *Service) Applicants(ctx context.Context, req *connect.Request[queryv1.SubteamServiceApplicantsRequest]) (*connect.Response[queryv1.SubteamServiceApplicantsResponse], error) {
+	if err := rpc.RefuseBugTester(ctx); err != nil {
+		return nil, err
+	}
 	m := req.Msg
 	f := &initiative.Form{}
 	search := ptr.NilIfEmpty(f.Optional("search", m.Search, 100))
@@ -446,6 +449,9 @@ func (s *Service) Applicants(ctx context.Context, req *connect.Request[queryv1.S
 
 // Roster is who is on the subteam now.
 func (s *Service) Roster(ctx context.Context, req *connect.Request[queryv1.SubteamServiceRosterRequest]) (*connect.Response[queryv1.SubteamServiceRosterResponse], error) {
+	if err := rpc.RefuseBugTester(ctx); err != nil {
+		return nil, err
+	}
 	rows, err := dbq.New(s.db).SubteamRoster(ctx, req.Msg.SubteamId)
 	if err != nil {
 		return nil, err

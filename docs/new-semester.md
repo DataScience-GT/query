@@ -65,7 +65,8 @@ There is nothing to copy and there are no dates to set. **Make sure each fall we
 1. **Open the subteams** that are taking applications, on the Subteams page.
 2. **Answer project proposals** on the Club projects page.
 3. **Open the semester's projects** on the Semester page, once they are ready.
-4. **Update staff roles** on the Staff and roles page. Add new officers and end the roles of people who have left. Only a super admin can change roles other than volunteer.
+4. **Archive last semester's finished projects** on the Projects you lead page (staff see every project). A person may apply to two projects, and a pending or accepted application on an unarchived project still counts.
+5. **Update staff roles** on the Staff and roles page. Add new officers and end the roles of people who have left. Only a super admin can change roles other than volunteer.
 
 ## How to undo
 

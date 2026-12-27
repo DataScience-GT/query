@@ -23,8 +23,10 @@ RETURNING *;
 
 -- name: TeamClaimSeat :execrows
 -- team_id IS NULL carries the caller's read into the write, so a racing join
--- loses here instead of moving the user off the team it seated.
-UPDATE hackathon_participant SET team_id = sqlc.arg('team_id')::uuid WHERE id = $1 AND team_id IS NULL;
+-- loses here instead of moving the user off the team it seated. The status is
+-- repeated for a rejection that lands after the read.
+UPDATE hackathon_participant SET team_id = sqlc.arg('team_id')::uuid
+WHERE id = $1 AND team_id IS NULL AND registration_status IN ('approved', 'checked_in');
 
 -- name: TeamGiveUpSeat :exec
 -- A second Leave matches no row and is a no-op.
@@ -106,3 +108,38 @@ LEFT JOIN hackathon_team t ON t.id = p.team_id
 WHERE p.team_id IN (SELECT hp.team_id FROM hackathon_participant hp WHERE hp.user_id = $1 AND hp.team_id IS NOT NULL)
   OR (p.team_id IS NULL AND p.submitted_by_id IN (SELECT hp.id FROM hackathon_participant hp WHERE hp.user_id = $1 AND hp.team_id IS NULL))
 ORDER BY p.submitted_at DESC;
+
+-- name: TeamLockOfParticipants :many
+-- The teams these participants sit on, locked in id order, before a write that
+-- rejects them.
+SELECT id FROM hackathon_team
+WHERE id IN (SELECT team_id FROM hackathon_participant WHERE id = ANY(sqlc.arg('ids')::uuid[]))
+ORDER BY id
+FOR UPDATE;
+
+-- name: TeamLockOfEmail :many
+-- The same for a ban, which rejects by address.
+SELECT id FROM hackathon_team
+WHERE id IN (
+  SELECT p.team_id FROM hackathon_participant p
+  JOIN "user" u ON u.id = p.user_id
+  WHERE lower(u.email) = sqlc.arg('email')::text)
+ORDER BY id
+FOR UPDATE;
+
+-- name: TeamRejectedSeats :many
+SELECT id, user_id, hackathon_id, team_id
+FROM hackathon_participant
+WHERE id = ANY(sqlc.arg('ids')::uuid[]) AND registration_status = 'rejected' AND team_id IS NOT NULL
+ORDER BY team_id, id;
+
+-- name: TeamNextCaptain :one
+-- Whoever registered first of those still seated. A rejected person who kept a
+-- seat comes last.
+SELECT user_id FROM hackathon_participant
+WHERE team_id = sqlc.arg('team_id')::uuid
+ORDER BY registration_status = 'rejected', registered_at, id
+LIMIT 1;
+
+-- name: TeamSetCaptain :exec
+UPDATE hackathon_team SET captain_id = sqlc.arg('captain_id'), updated_at = sqlc.arg('now')::pg_catalog.timestamptz WHERE id = $1;

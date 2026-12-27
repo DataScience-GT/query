@@ -146,7 +146,8 @@
     },
     {
       "type": "stat",
-      "title": "Judging tables",
+      "title": "Projects to judge",
+      "description": "Projects in judging, not counting deleted ones.",
       "datasource": { "type": "prometheus", "uid": "dsgt-prometheus" },
       "gridPos": { "h": 5, "w": 4, "x": 16, "y": 7 },
       "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
@@ -161,7 +162,7 @@
     {
       "type": "stat",
       "title": "Judge scores",
-      "description": "Zero while judging is switched on is what HackathonJudgingIdle fires on.",
+      "description": "Evaluations holding a rating for every rating item. HackathonJudgingIdle fires when this stays at zero for 30 minutes of judging.",
       "datasource": { "type": "prometheus", "uid": "dsgt-prometheus" },
       "gridPos": { "h": 5, "w": 4, "x": 20, "y": 7 },
       "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },

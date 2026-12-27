@@ -36,6 +36,7 @@ export function eventDateParts(date: Date) {
   return {
     month: part({ month: "short" }),
     day: part({ day: "numeric" }),
+    year: part({ year: "numeric" }),
     weekday: part({ weekday: "long" }),
     time: part({ hour: "numeric", minute: "2-digit", timeZoneName: "short" }),
   };

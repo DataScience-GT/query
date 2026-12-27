@@ -6,12 +6,14 @@ import { redirect } from "next/navigation";
 import { SessionProvider } from "next-auth/react";
 import { auth } from "@query/auth";
 import DocsPageClient from "./DocsPageClient";
+import { SHARE } from "@/lib/share";
 
 export const metadata: Metadata = {
   title: "Docs",
   description:
     "Developer documentation for the Data Science at Georgia Tech website and portal.",
   openGraph: {
+    ...SHARE,
     title: "Docs | DS@GT",
     description:
       "Developer documentation for the Data Science at Georgia Tech website and portal.",

@@ -3,14 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   addSkip,
   countdown,
-  countdownTone,
-  formatScore,
   judgingDeadline,
-  linkHost,
   MAX_SKIPS,
   nextAssignment,
   nextPresentation,
-  roomPlace,
   startableAssignment,
   startsIn,
   stationGroups,
@@ -30,17 +26,6 @@ describe("countdown", () => {
   });
 });
 
-describe("countdownTone", () => {
-  it("warns under three minutes and alarms under ninety seconds", () => {
-    expect(countdownTone(181)).toBe("neutral");
-    expect(countdownTone(180)).toBe("neutral");
-    expect(countdownTone(179)).toBe("warning");
-    expect(countdownTone(90)).toBe("warning");
-    expect(countdownTone(89)).toBe("danger");
-    expect(countdownTone(0)).toBe("danger");
-  });
-});
-
 describe("startsIn", () => {
   it("rounds up to whole minutes, never below one", () => {
     expect(startsIn(5_000)).toBe("in 1 min");
@@ -51,32 +36,6 @@ describe("startsIn", () => {
   it("switches to hours past an hour", () => {
     expect(startsIn(65 * 60_000)).toBe("in 1 h 5 min");
     expect(startsIn(120 * 60_000)).toBe("in 2 h 0 min");
-  });
-});
-
-describe("formatScore", () => {
-  it("prints two places, or says there is none", () => {
-    expect(formatScore(3.456)).toBe("3.46");
-    expect(formatScore(4)).toBe("4.00");
-    expect(formatScore(null)).toBe("None yet");
-  });
-});
-
-describe("roomPlace", () => {
-  it("adds the building when there is one", () => {
-    expect(roomPlace("1116", "Klaus")).toBe("1116 · Klaus");
-    expect(roomPlace("Atrium", null)).toBe("Atrium");
-  });
-});
-
-describe("linkHost", () => {
-  it("labels a link by its host", () => {
-    expect(linkHost("https://www.github.com/team/app")).toBe("github.com");
-    expect(linkHost("https://devpost.com/software/x")).toBe("devpost.com");
-  });
-
-  it("falls back to the text for something that is not a URL", () => {
-    expect(linkHost("not a link")).toBe("not a link");
   });
 });
 

@@ -135,9 +135,14 @@ export function RegistrationControls({
         // again after the hour sends only them.
         if (result.limited) emailLimit.show();
         setNotifyError(
-          result.failed.length > 0
-            ? `The mail provider rejected ${result.failed.length} ${result.failed.length === 1 ? "address" : "addresses"}: ${result.failed.slice(0, 5).join(", ")}`
-            : null,
+          [
+            result.unreachable &&
+              "Could not reach the mail server. Try again later.",
+            result.failed.length > 0 &&
+              `The mail provider rejected ${result.failed.length} ${result.failed.length === 1 ? "address" : "addresses"}: ${result.failed.slice(0, 5).join(", ")}`,
+          ]
+            .filter(Boolean)
+            .join(" ") || null,
         );
         interestStatus.refetch();
       },

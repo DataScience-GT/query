@@ -530,4 +530,7 @@ message HackathonContentServiceSendBatchResponse {
   bool limited = 3;
   int32 remaining = 4;
   bool done = 5;
+  // The mail server could not be reached or refused our login: the batch
+  // stopped early, as for limited.
+  bool unreachable = 6;
 }

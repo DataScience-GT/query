@@ -233,7 +233,8 @@ func (s *Service) NotifyRegistrationOpen(ctx context.Context, req *connect.Reque
 		failed []string
 		// limited is set when the mail account is out of quota: every send after that
 		// fails too, so none is started.
-		limited atomic.Bool
+		limited     atomic.Bool
+		unreachable atomic.Bool
 	)
 	registerLink := ""
 	if in.RegisterUrl != nil {
@@ -261,6 +262,12 @@ func (s *Service) NotifyRegistrationOpen(ctx context.Context, req *connect.Reque
 			limited.Store(true)
 			return
 		}
+		// Nor is this about the address: the send never got as far as naming it.
+		if mail.AccountWide(err) {
+			unreachable.Store(true)
+			slog.ErrorContext(ctx, "registration-open stopped: mail server not reached", "err", err)
+			return
+		}
 		mu.Lock()
 		failed = append(failed, row.Email)
 		mu.Unlock()
@@ -271,11 +278,11 @@ func (s *Service) NotifyRegistrationOpen(ctx context.Context, req *connect.Reque
 		}
 		// The only record of which address the provider rejected.
 		slog.ErrorContext(ctx, "registration-open notice failed", "email", row.Email, "err", err.Error())
-	}, limited.Load)
+	}, func() bool { return limited.Load() || unreachable.Load() })
 
 	// Hand back the claim on everyone this send never reached, or a retry within
 	// the claim timeout finds nothing to send.
-	if limited.Load() {
+	if limited.Load() || unreachable.Load() {
 		if err := s.q.ReleaseInterestClaims(ctx, claimed); err != nil {
 			return nil, err
 		}
@@ -287,12 +294,15 @@ func (s *Service) NotifyRegistrationOpen(ctx context.Context, req *connect.Reque
 		return nil, err
 	}
 	return connect.NewResponse(&queryv1.HackathonServiceNotifyRegistrationOpenResponse{
-		Sent: sent, Failed: failed, Limited: limited.Load(), Remaining: remaining, Done: remaining == 0,
+		Sent: sent, Failed: failed, Limited: limited.Load(), Unreachable: unreachable.Load(), Remaining: remaining, Done: remaining == 0,
 	}), nil
 }
 
 // ListInterest is the list itself, for staff.
 func (s *Service) ListInterest(ctx context.Context, req *connect.Request[queryv1.HackathonServiceListInterestRequest]) (*connect.Response[queryv1.HackathonServiceListInterestResponse], error) {
+	if err := rpc.RefuseBugTester(ctx); err != nil {
+		return nil, err
+	}
 	rows, err := s.q.ListInterest(ctx, req.Msg.HackathonId)
 	if err != nil {
 		return nil, err

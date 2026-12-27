@@ -969,6 +969,9 @@ message HackathonServiceNotifyRegistrationOpenResponse {
   bool limited = 3;
   int32 remaining = 4;
   bool done = 5;
+  // The mail server could not be reached or refused our login, and the send
+  // stopped.
+  bool unreachable = 6;
 }
 
 message HackathonServiceListInterestRequest {
