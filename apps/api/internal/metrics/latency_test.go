@@ -69,3 +69,25 @@ func TestAlertsReadOnlyRecordedNamesThatExist(t *testing.T) {
 		}
 	}
 }
+
+func TestQuantilesComeFromTheBucketSeriesGroupedByLe(t *testing.T) {
+	chunks := strings.Split(rules(t), "histogram_quantile(")[1:]
+	if len(chunks) == 0 {
+		t.Fatal("no histogram_quantile in the rules")
+	}
+	for _, chunk := range chunks {
+		expr := chunk[:min(200, len(chunk))]
+		// histogram_quantile over anything but `_bucket` grouped by `le` returns
+		// nothing at all: a silent no-data alert that never fires.
+		if !strings.Contains(expr, "_bucket") || !regexp.MustCompile(`sum by \(le[,)]`).MatchString(expr) {
+			t.Errorf("quantile is not over _bucket grouped by le: %s", expr)
+		}
+	}
+}
+
+// The error-rate alert counts every call that did not end in ok.
+func TestTheErrorRateAlertReadsTheCodeLabel(t *testing.T) {
+	if !strings.Contains(rules(t), `dsgt_rpc_duration_seconds_count{code!="ok"}`) {
+		t.Error("PortalApiErrorRate does not count code!=\"ok\"")
+	}
+}

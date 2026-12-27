@@ -111,6 +111,8 @@ func TestSubteamAndProjectEmailsSayWhichTheyAreAbout(t *testing.T) {
 	for _, c := range []struct{ got, want string }{
 		{SubteamApplication(SubteamApplicationParams{SubteamName: "Data Viz", Outcome: "accepted"}).Paragraphs[0], "accepted to the Data Viz subteam."},
 		{InitiativeDecision(InitiativeDecisionParams{InitiativeTitle: "Data Viz", Accepted: true, Kind: "application"}).Paragraphs[0], "accepted to the Data Viz project."},
+		{InitiativeDecision(InitiativeDecisionParams{InitiativeTitle: "Data Viz", Kind: "application"}).Paragraphs[0], "was not accepted this time"},
+		{InitiativeDecision(InitiativeDecisionParams{InitiativeTitle: "Data Viz", Kind: "proposal"}).Paragraphs[0], "was not taken forward"},
 		{the("Mapping Project", "project"), "the Mapping Project"},
 		{the("The Sensor Net", "project"), "the Sensor Net project"},
 	} {
