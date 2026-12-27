@@ -63,6 +63,8 @@ type problemJudge struct {
 	ChallengeIDs   []string `json:"challengeIds"`
 	RoomID         *string  `json:"roomId"`
 	MaxConsecutive int      `json:"maxConsecutive"`
+	// ExcludedEntryIDs are the projects the judge is on the team of.
+	ExcludedEntryIDs []string `json:"excludedEntryIds,omitempty"`
 }
 
 type problemAssignment struct {
@@ -160,7 +162,7 @@ func problemAssignments(rows []JudgeAssignment) []problemAssignment {
 func judgesOf(judges []JudgeInput) []problemJudge {
 	out := make([]problemJudge, len(judges))
 	for i, j := range judges {
-		out[i] = problemJudge{ID: j.ID, Kind: j.Kind, ChallengeIDs: append([]string{}, j.ChallengeIDs...), RoomID: j.RoomID, MaxConsecutive: j.runLimit()}
+		out[i] = problemJudge{ID: j.ID, Kind: j.Kind, ChallengeIDs: append([]string{}, j.ChallengeIDs...), RoomID: j.RoomID, MaxConsecutive: j.runLimit(), ExcludedEntryIDs: j.TeamEntryIDs}
 	}
 	return out
 }

@@ -523,15 +523,34 @@ const reconcileBatch = 50
 // touches before it writes anything: in key order, and ahead of any write, so it
 // cannot deadlock with another batch or with a judge's submit.
 func ReconcileDueDrafts(ctx context.Context, db judging.DB, hackathonID string, now time.Time) error {
+	_, err := reconcileDue(ctx, db, hackathonID, now)
+	return err
+}
+
+// ReconcileAllDueDrafts is ReconcileDueDrafts until a batch finds nothing, for a
+// read that cannot leave the rest for the next one. A draft another reader holds is
+// theirs to submit.
+func ReconcileAllDueDrafts(ctx context.Context, db judging.DB, hackathonID string, now time.Time) error {
+	for {
+		if done, err := reconcileDue(ctx, db, hackathonID, now); err != nil || done == 0 {
+			return err
+		}
+	}
+}
+
+// reconcileDue submits one batch and says how many drafts it dealt with. Each one is
+// deleted or loses its deadline, so it is not due again.
+func reconcileDue(ctx context.Context, db judging.DB, hackathonID string, now time.Time) (int, error) {
 	// Waits out the grace a judge's own submit gets, so the two never race.
 	due := dbq.GradeDueAnyParams{HackathonID: hackathonID, Cutoff: now.Add(-judging.DeadlineGrace)}
 
 	// Cheap check first: on almost every read nothing is due.
 	if _, err := dbq.New(db).GradeDueAny(ctx, due); err != nil {
-		return ignoreNoRows(err)
+		return 0, ignoreNoRows(err)
 	}
 
-	return pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+	done := 0
+	err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
 		q := dbq.New(tx)
 		drafts, err := q.GradeDueDrafts(ctx, dbq.GradeDueDraftsParams{HackathonID: due.HackathonID, Cutoff: due.Cutoff, Batch: reconcileBatch})
 		if err != nil || len(drafts) == 0 {
@@ -579,8 +598,10 @@ func ReconcileDueDrafts(ctx context.Context, db judging.DB, hackathonID string, 
 				return err
 			}
 		}
+		done = len(drafts)
 		return nil
 	})
+	return done, err
 }
 
 // submitDue writes the evaluation a due draft stands for, and says whether it did.

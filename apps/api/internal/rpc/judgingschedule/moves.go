@@ -215,7 +215,7 @@ func clearsJudge(j *judgingState, a *appointment, to choice) bool {
 	}
 	judge := j.roster.Judges[i]
 	slot, ok := j.timing.SlotAt(to.StartsAt)
-	if !ok || !judge.MayGrade(a.ChallengeID, to.roomID) {
+	if !ok || !judge.MayGrade(a.EntryID, a.ChallengeID, to.roomID) {
 		return true
 	}
 	return slices.ContainsFunc(j.saved, func(other schedule.SavedAppointment) bool {

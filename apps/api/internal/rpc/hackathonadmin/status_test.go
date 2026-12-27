@@ -531,3 +531,14 @@ func TestAStatusChangeEvictsExactlyTheKeysItMoves(t *testing.T) {
 		}
 	}
 }
+
+func TestABatchApprovalLeavesTheCheckedInWhereTheyAre(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, nil)
+	admin := r.staff("keep-admin", "admin")
+	h := r.hackathon("keep")
+	inside := r.participant(h, r.user("keep-inside"), "checked_in")
+	if res := r.batch(t, admin, h, "approved", inside); res.Updated != 0 || res.Skipped != 1 || r.status(inside) != "checked_in" {
+		t.Errorf("%+v, now %s", res, r.status(inside))
+	}
+}

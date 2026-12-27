@@ -562,6 +562,7 @@ func (q *Queries) DeskHackathon(ctx context.Context, id string) (DeskHackathonRo
 
 const deskHolders = `-- name: DeskHolders :many
 SELECT judge_id, updated_at, deadline_at FROM judging_evaluation_draft WHERE entry_id = $1 AND challenge_id = $2
+  AND (appointment_id IS NULL OR deadline_at IS NOT NULL)
 `
 
 type DeskHoldersParams struct {
@@ -664,6 +665,7 @@ func (q *Queries) DeskItinerary(ctx context.Context, arg DeskItineraryParams) ([
 const deskItineraryDrafts = `-- name: DeskItineraryDrafts :many
 SELECT entry_id, challenge_id, judge_id, updated_at, deadline_at FROM judging_evaluation_draft
 WHERE entry_id = ANY($1::uuid[])
+  AND (appointment_id IS NULL OR deadline_at IS NOT NULL)
 `
 
 type DeskItineraryDraftsRow struct {

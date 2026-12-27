@@ -495,6 +495,7 @@ func (q *Queries) GradeLockGrading(ctx context.Context, key string) error {
 const gradeOtherDrafts = `-- name: GradeOtherDrafts :many
 SELECT judge_id, updated_at, deadline_at FROM judging_evaluation_draft
 WHERE entry_id = $1 AND challenge_id = $2 AND judge_id <> $3
+  AND (appointment_id IS NULL OR deadline_at IS NOT NULL)
 `
 
 type GradeOtherDraftsParams struct {
@@ -615,6 +616,7 @@ func (q *Queries) GradeQueueAppointments(ctx context.Context, arg GradeQueueAppo
 const gradeQueueDrafts = `-- name: GradeQueueDrafts :many
 SELECT entry_id, judge_id, updated_at, deadline_at, revision FROM judging_evaluation_draft
 WHERE challenge_id = $1 AND entry_id = ANY($2::uuid[])
+  AND (appointment_id IS NULL OR deadline_at IS NOT NULL)
 `
 
 type GradeQueueDraftsParams struct {

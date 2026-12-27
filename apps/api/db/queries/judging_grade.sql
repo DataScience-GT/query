@@ -85,7 +85,8 @@ WHERE entry_id = $1 AND challenge_id = $2 AND judge_id <> $3;
 
 -- name: GradeOtherDrafts :many
 SELECT judge_id, updated_at, deadline_at FROM judging_evaluation_draft
-WHERE entry_id = $1 AND challenge_id = $2 AND judge_id <> $3;
+WHERE entry_id = $1 AND challenge_id = $2 AND judge_id <> $3
+  AND (appointment_id IS NULL OR deadline_at IS NOT NULL);
 
 -- name: GradeEvaluationInsert :one
 INSERT INTO judging_evaluation (hackathon_id, judge_id, entry_id, challenge_id, appointment_id, is_complete, revision,
@@ -193,7 +194,8 @@ WHERE challenge_id = sqlc.arg(challenge_id) AND entry_id = ANY(sqlc.arg(entry_id
 
 -- name: GradeQueueDrafts :many
 SELECT entry_id, judge_id, updated_at, deadline_at, revision FROM judging_evaluation_draft
-WHERE challenge_id = sqlc.arg(challenge_id) AND entry_id = ANY(sqlc.arg(entry_ids)::uuid[]);
+WHERE challenge_id = sqlc.arg(challenge_id) AND entry_id = ANY(sqlc.arg(entry_ids)::uuid[])
+  AND (appointment_id IS NULL OR deadline_at IS NOT NULL);
 
 -- name: GradeQueueAppointments :many
 SELECT id, entry_id, starts_at, deadline_at, assigned_judge_id FROM judging_appointment

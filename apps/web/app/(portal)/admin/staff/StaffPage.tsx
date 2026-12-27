@@ -97,11 +97,12 @@ export default function StaffPage() {
   // be staffed without a super admin; every other role stays theirs alone.
   const canManage = isStaffRole(portalContext?.role);
 
-  const { data: staff, isLoading: staffLoading } = useQuery(
-    AdminService.method.list,
-    undefined,
-    { enabled: canManage },
-  );
+  const {
+    data: staff,
+    isLoading: staffLoading,
+    isError: staffFailed,
+    refetch: refetchStaff,
+  } = useQuery(AdminService.method.list, undefined, { enabled: canManage });
   const roleOptions = isSuperAdmin
     ? ROLES
     : ROLES.filter((option) => option.id === "volunteer");
@@ -198,7 +199,20 @@ export default function StaffPage() {
           <p className={fieldHint}>They must have signed in once.</p>
         </div>
 
-        {searchedEmail && !lookup.isPending && !found && (
+        {lookup.isError && !lookup.data && (
+          <div className="flex flex-col items-start gap-4">
+            <Alert size={13}>{errorText(lookup.error)}</Alert>
+            <button
+              type="button"
+              onClick={() => lookup.refetch()}
+              className={btnSecondary}
+            >
+              Try again
+            </button>
+          </div>
+        )}
+
+        {searchedEmail && !lookup.isPending && !lookup.isError && !found && (
           <p role="status" className={status("warning")}>
             No account for {searchedEmail}. Ask them to sign in once.
           </p>
@@ -323,6 +337,17 @@ export default function StaffPage() {
         <h2 className={`${sectionTitle} mb-4`}>Current staff</h2>
         {staffLoading ? (
           <p className={meta}>Loading…</p>
+        ) : staffFailed && !staff ? (
+          <div className="flex flex-col items-start gap-4">
+            <Alert size={13}>Couldn&apos;t load staff</Alert>
+            <button
+              type="button"
+              onClick={() => refetchStaff()}
+              className={btnSecondary}
+            >
+              Try again
+            </button>
+          </div>
         ) : (staff?.items.length ?? 0) === 0 ? (
           <EmptyState>No staff roles yet</EmptyState>
         ) : (

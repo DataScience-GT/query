@@ -16,6 +16,9 @@ const state = vi.hoisted(() => ({
   status: "open",
   attendees: [] as unknown[],
   interest: [] as unknown[],
+  // Matching rows beyond the page on screen.
+  offPage: 0,
+  fetches: [] as { staleTime?: number }[],
 }));
 
 vi.mock("@/lib/use-portal-context", () => ({
@@ -36,7 +39,7 @@ vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
     const answers: Record<string, unknown> = {
       adminGetAttendees: {
         attendees: state.attendees,
-        matching: state.attendees.length,
+        matching: state.attendees.length + state.offPage,
       },
       getById: { status: state.status },
       listInterest: { items: state.interest },
@@ -54,7 +57,10 @@ vi.mock("@tanstack/react-query", async (importOriginal) => ({
   useQueryClient: () => ({
     invalidateQueries: () => undefined,
     setQueryData: () => undefined,
-    fetchQuery: () => undefined,
+    fetchQuery: (options: { staleTime?: number }) => {
+      state.fetches.push(options);
+      return Promise.resolve({ items: [] });
+    },
   }),
 }));
 
@@ -93,6 +99,8 @@ afterEach(() => {
   act(() => root?.unmount());
   document.body.innerHTML = "";
   state.status = "open";
+  state.offPage = 0;
+  state.fetches = [];
 });
 
 // Both the phone cards and the table are in the DOM (CSS hides one), so every
@@ -369,6 +377,30 @@ describe("AttendeesTab selection", () => {
     act(() => selectAll?.click());
     expect(tableBoxes().map((b) => b.checked)).toEqual([true, true]);
     expect(selectAll?.checked).toBe(true);
+  });
+});
+
+describe("AttendeesTab bulk reads", () => {
+  it("never answers select all or export from the cache", async () => {
+    state.attendees = [applicant()];
+    state.offPage = 4;
+    const host = mount();
+    const press = (label: string) =>
+      act(async () =>
+        Array.from(host.querySelectorAll("button"))
+          .find((b) => b.textContent?.trim() === label)
+          ?.click(),
+      );
+    act(() =>
+      host
+        .querySelector<HTMLInputElement>(
+          'ul input[aria-label="Select all on this page"]',
+        )
+        ?.click(),
+    );
+    await press("Select all 5 matching");
+    await press("Export CSV");
+    expect(state.fetches.map((f) => f.staleTime)).toEqual([0, 0]);
   });
 });
 

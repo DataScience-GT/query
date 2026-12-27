@@ -542,7 +542,7 @@ export function TeamsTab({
                 id="team-description"
                 value={teamDesc}
                 onChange={(e) => setTeamDesc(e.target.value)}
-                maxLength={1000}
+                maxLength={500}
                 rows={4}
               />
 

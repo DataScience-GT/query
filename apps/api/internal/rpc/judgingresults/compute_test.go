@@ -225,6 +225,14 @@ func TestComputeCountsADraftPastItsDeadlineAsAnEvaluation(t *testing.T) {
 	if n := r.count(`SELECT count(*) FROM judging_evaluation WHERE auto_submitted_at IS NOT NULL`); n != 1 {
 		t.Error("the draft was not submitted at its deadline")
 	}
+
+	// A deadline still inside the grace is not ranked without.
+	r.exec(`INSERT INTO judging_evaluation_draft (hackathon_id, judge_id, entry_id, challenge_id, appointment_id, ratings, responses, deadline_at) VALUES ($1, $2, $3, $4, $5, '{}', '{}', $6)`,
+		h, judge, entry, general, appointment, clock.Add(-5*time.Second))
+	_, err = admin.Compute(t.Context(), connect.NewRequest(&queryv1.JudgingResultsServiceComputeRequest{HackathonId: h}))
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("compute inside the grace: %v", err)
+	}
 }
 
 func TestPublishMakesTheDraftsPublicEvictsTheResultsAndTellsHackersOnce(t *testing.T) {

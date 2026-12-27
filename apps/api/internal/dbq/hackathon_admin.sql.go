@@ -221,7 +221,7 @@ SET registration_status = 'rejected', updated_at = $1
 WHERE registration_status <> 'rejected'
   AND user_id IN (SELECT id FROM "user" WHERE lower(email) = $2::text)
   AND hackathon_id IN (SELECT id FROM hackathon WHERE status NOT IN ('completed', 'cancelled'))
-RETURNING user_id, hackathon_id
+RETURNING id, user_id, hackathon_id
 `
 
 type BansRejectParticipantsParams struct {
@@ -230,6 +230,7 @@ type BansRejectParticipantsParams struct {
 }
 
 type BansRejectParticipantsRow struct {
+	ID          string
 	UserID      string
 	HackathonID string
 }
@@ -245,7 +246,7 @@ func (q *Queries) BansRejectParticipants(ctx context.Context, arg BansRejectPart
 	var items []BansRejectParticipantsRow
 	for rows.Next() {
 		var i BansRejectParticipantsRow
-		if err := rows.Scan(&i.UserID, &i.HackathonID); err != nil {
+		if err := rows.Scan(&i.ID, &i.UserID, &i.HackathonID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -292,6 +293,7 @@ SET registration_status = $1::text,
 WHERE id = ANY($3::uuid[])
   AND hackathon_id = $4::uuid
   AND ($1::text <> 'checked_in' OR registration_status IN ('approved', 'checked_in'))
+  AND ($1::text <> 'approved' OR registration_status <> 'checked_in')
 RETURNING id, user_id
 `
 
@@ -308,7 +310,8 @@ type BatchSetStatusRow struct {
 }
 
 // One statement for the whole selection. checked_in_at keeps the original time
-// of somebody who already arrived.
+// of somebody who already arrived, and approving leaves them checked in, as
+// MassAccept does.
 func (q *Queries) BatchSetStatus(ctx context.Context, arg BatchSetStatusParams) ([]BatchSetStatusRow, error) {
 	rows, err := q.db.Query(ctx, batchSetStatus,
 		arg.Status,
@@ -366,6 +369,30 @@ func (q *Queries) MassAccept(ctx context.Context, arg MassAcceptParams) error {
 	return err
 }
 
+const massClaimMail = `-- name: MassClaimMail :execrows
+UPDATE hackathon_participant SET acceptance_email_sent_at = $1::pg_catalog.timestamptz
+WHERE id = $2::uuid
+  AND acceptance_email_sent_at IS NOT DISTINCT FROM $3::pg_catalog.timestamptz
+`
+
+type MassClaimMailParams struct {
+	Now time.Time
+	ID  string
+	Was *time.Time
+}
+
+// Marks one person as emailed before their mail goes, so overlapping sends and a
+// rerun of one that died partway do not mail them twice. It takes the row only
+// while the mark is still the one this send read (none, or the earlier send's
+// when resending).
+func (q *Queries) MassClaimMail(ctx context.Context, arg MassClaimMailParams) (int64, error) {
+	result, err := q.db.Exec(ctx, massClaimMail, arg.Now, arg.ID, arg.Was)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const massRecipients = `-- name: MassRecipients :many
 SELECT p.id, p.user_id, p.registration_status, p.acceptance_email_sent_at, a.email
 FROM hackathon_participant p
@@ -415,18 +442,20 @@ func (q *Queries) MassRecipients(ctx context.Context, arg MassRecipientsParams) 
 	return items, nil
 }
 
-const massStampMailed = `-- name: MassStampMailed :exec
-UPDATE hackathon_participant SET acceptance_email_sent_at = $2 WHERE id = $1
+const massReleaseMail = `-- name: MassReleaseMail :exec
+UPDATE hackathon_participant SET acceptance_email_sent_at = $1::pg_catalog.timestamptz
+WHERE id = $2::uuid AND acceptance_email_sent_at = $3::pg_catalog.timestamptz
 `
 
-type MassStampMailedParams struct {
+type MassReleaseMailParams struct {
+	Was *time.Time
 	ID  string
-	Now *time.Time
+	Now time.Time
 }
 
-// The marker that keeps a run that died partway from mailing everyone twice.
-func (q *Queries) MassStampMailed(ctx context.Context, arg MassStampMailedParams) error {
-	_, err := q.db.Exec(ctx, massStampMailed, arg.ID, arg.Now)
+// Puts the mark back after a mail that did not go.
+func (q *Queries) MassReleaseMail(ctx context.Context, arg MassReleaseMailParams) error {
+	_, err := q.db.Exec(ctx, massReleaseMail, arg.Was, arg.ID, arg.Now)
 	return err
 }
 
