@@ -4757,9 +4757,12 @@ type HackathonServiceNotifyRegistrationOpenResponse struct {
 	// The addresses the provider rejected.
 	Failed []string `protobuf:"bytes,2,rep,name=failed,proto3" json:"failed,omitempty"`
 	// The mail account ran out of quota, and the send stopped.
-	Limited       bool  `protobuf:"varint,3,opt,name=limited,proto3" json:"limited,omitempty"`
-	Remaining     int32 `protobuf:"varint,4,opt,name=remaining,proto3" json:"remaining,omitempty"`
-	Done          bool  `protobuf:"varint,5,opt,name=done,proto3" json:"done,omitempty"`
+	Limited   bool  `protobuf:"varint,3,opt,name=limited,proto3" json:"limited,omitempty"`
+	Remaining int32 `protobuf:"varint,4,opt,name=remaining,proto3" json:"remaining,omitempty"`
+	Done      bool  `protobuf:"varint,5,opt,name=done,proto3" json:"done,omitempty"`
+	// The mail server could not be reached or refused our login, and the send
+	// stopped.
+	Unreachable   bool `protobuf:"varint,6,opt,name=unreachable,proto3" json:"unreachable,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4825,6 +4828,13 @@ func (x *HackathonServiceNotifyRegistrationOpenResponse) GetRemaining() int32 {
 func (x *HackathonServiceNotifyRegistrationOpenResponse) GetDone() bool {
 	if x != nil {
 		return x.Done
+	}
+	return false
+}
+
+func (x *HackathonServiceNotifyRegistrationOpenResponse) GetUnreachable() bool {
+	if x != nil {
+		return x.Unreachable
 	}
 	return false
 }
@@ -5824,13 +5834,14 @@ const file_query_v1_hackathon_proto_rawDesc = "" +
 	"-HackathonServiceNotifyRegistrationOpenRequest\x12+\n" +
 	"\fhackathon_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\vhackathonId\x12&\n" +
 	"\fregister_url\x18\x02 \x01(\tH\x00R\vregisterUrl\x88\x01\x01B\x0f\n" +
-	"\r_register_url\"\xa8\x01\n" +
+	"\r_register_url\"\xca\x01\n" +
 	".HackathonServiceNotifyRegistrationOpenResponse\x12\x12\n" +
 	"\x04sent\x18\x01 \x01(\x05R\x04sent\x12\x16\n" +
 	"\x06failed\x18\x02 \x03(\tR\x06failed\x12\x18\n" +
 	"\alimited\x18\x03 \x01(\bR\alimited\x12\x1c\n" +
 	"\tremaining\x18\x04 \x01(\x05R\tremaining\x12\x12\n" +
-	"\x04done\x18\x05 \x01(\bR\x04done\"R\n" +
+	"\x04done\x18\x05 \x01(\bR\x04done\x12 \n" +
+	"\vunreachable\x18\x06 \x01(\bR\vunreachable\"R\n" +
 	"#HackathonServiceListInterestRequest\x12+\n" +
 	"\fhackathon_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\vhackathonId\"\xf5\x02\n" +
 	"\x1eHackathonServiceInterestPerson\x12\x17\n" +
