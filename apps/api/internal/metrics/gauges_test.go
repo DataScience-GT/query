@@ -40,15 +40,32 @@ func wantGauge(t *testing.T, name string, labels map[string]string, want float64
 	}
 }
 
+// newID runs an INSERT ... RETURNING id.
+func newID(t *testing.T, pool *pgxpool.Pool, sql string, args ...any) string {
+	t.Helper()
+	var id string
+	if err := pool.QueryRow(t.Context(), sql, args...).Scan(&id); err != nil {
+		t.Fatalf("%v\n%s", err, sql)
+	}
+	return id
+}
+
+func newEntry(t *testing.T, pool *pgxpool.Pool, hackathon string) string {
+	t.Helper()
+	return newID(t, pool, `INSERT INTO judging_entry (hackathon_id, source, title, demo_links, technologies, universities, prize_categories)
+		VALUES ($1, 'devpost', 'j', '{}', '{}', '{}', '{}') RETURNING id`, hackathon)
+}
+
 // editionRows builds one edition with users, participants, projects, a check-in
-// event, judging projects and votes. The counts a gauge should show are in the
-// test; what a gauge must leave out is here too: a draft and a withdrawn project,
-// a scan from before midnight Eastern, a withdrawn judging project and its vote.
+// event, open judging, its entries and evaluations. The counts a gauge should
+// show are in the test; what a gauge must leave out is here too: a draft and a
+// withdrawn project, a scan from before midnight Eastern, a deleted entry and its
+// evaluation, and an evaluation short of a rating.
 func editionRows(t *testing.T, pool *pgxpool.Pool, edition, status string) string {
 	t.Helper()
 	var id string
 	err := pool.QueryRow(t.Context(),
-		`INSERT INTO hackathon (name, start_date, end_date, status, judging_active) VALUES ($1, now(), now() + interval '2 days', $2, true) RETURNING id`,
+		`INSERT INTO hackathon (name, start_date, end_date, status) VALUES ($1, now(), now() + interval '2 days', $2) RETURNING id`,
 		edition, status).Scan(&id)
 	if err != nil {
 		t.Fatal(err)
@@ -79,20 +96,33 @@ func editionRows(t *testing.T, pool *pgxpool.Pool, edition, status string) strin
 	for who, at := range map[string]time.Time{"p1": start.Add(time.Second), "p2": time.Now(), "p3": start.Add(-time.Hour)} {
 		exec(t, pool, `INSERT INTO hackathon_event_attendee (event_id, participant_id, checked_in_at) VALUES ($1, $2, $3)`, event, ids[who], at)
 	}
-	exec(t, pool, `INSERT INTO "user" (id, email) VALUES ($1, $2)`, "judge"+id, "judge"+id+"@example.com")
-	var judge string
-	if err := pool.QueryRow(t.Context(), `INSERT INTO judge (user_id, hackathon_id) VALUES ($1, $2) RETURNING id`, "judge"+id, id).Scan(&judge); err != nil {
-		t.Fatal(err)
+	exec(t, pool, `INSERT INTO judging_config (hackathon_id, state) VALUES ($1, 'open')`, id)
+	challenge := newID(t, pool, `INSERT INTO judging_challenge (hackathon_id, label) VALUES ($1, 'c') RETURNING id`, id)
+	judge := func() string {
+		return newID(t, pool, `INSERT INTO judging_judge (hackathon_id, kind, display_name) VALUES ($1, 'guest', 'j') RETURNING id`, id)
 	}
-	for table, withdrawn := range []string{"NULL", "NULL", "now()"} {
-		var project string
-		if err := pool.QueryRow(t.Context(),
-			`INSERT INTO judging_project (hackathon_id, name, table_number, withdrawn_at) VALUES ($1, 'j', $2, `+withdrawn+`) RETURNING id`,
-			id, table+1).Scan(&project); err != nil {
-			t.Fatal(err)
+	first, second := judge(), judge()
+	item := func(kind, label string) string {
+		return newID(t, pool, `INSERT INTO judging_rubric_item (hackathon_id, kind, label) VALUES ($1, $2, $3) RETURNING id`, id, kind, label)
+	}
+	ratings := []string{item("rating", "Impact"), item("rating", "Craft")}
+	// No evaluation here has its response, which is required.
+	item("response", "Feedback")
+	evaluate := func(judge, entry string, complete bool, rated []string) {
+		evaluation := newID(t, pool, `INSERT INTO judging_evaluation (hackathon_id, judge_id, entry_id, challenge_id, is_complete) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+			id, judge, entry, challenge, complete)
+		for _, item := range rated {
+			exec(t, pool, `INSERT INTO judging_evaluation_rating (evaluation_id, item_id, value) VALUES ($1, $2, 4)`, evaluation, item)
 		}
-		exec(t, pool, `INSERT INTO judge_vote (judge_id, project_id, score) VALUES ($1, $2, 8)`, judge, project)
 	}
+	kept, other, deleted := newEntry(t, pool, id), newEntry(t, pool, id), newEntry(t, pool, id)
+	exec(t, pool, `UPDATE judging_entry SET deleted_at = now() WHERE id = $1`, deleted)
+	// Every rating and a blank response, as a submit at the deadline leaves it: counts.
+	evaluate(first, kept, false, ratings)
+	evaluate(first, other, true, ratings)
+	evaluate(first, deleted, true, ratings)
+	// A rating missing: does not count, whatever the flag says.
+	evaluate(second, kept, true, ratings[:1])
 	return id
 }
 
@@ -150,6 +180,72 @@ func TestLiveHackathonsListsOnlyOpenClosedAndInProgress(t *testing.T) {
 	want := map[string]string{"A": "open", "B": "closed", "C": "in_progress"}
 	if len(got) != len(want) || got["A"] != "open" || got["B"] != "closed" || got["C"] != "in_progress" {
 		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+// Judging is active while it is open, and with a saved schedule only from the
+// first presentation on.
+func TestJudgingIsActiveOnceItIsOpenAndTheFirstPresentationHasStarted(t *testing.T) {
+	pool, _ := testdb.New(t)
+	first := time.Date(2030, 3, 2, 15, 0, 0, 0, time.UTC)
+	// edition returns the entry of each slot, in the order of starts.
+	edition := func(name, state string, scheduled bool, starts ...time.Time) (entries []string) {
+		id := newID(t, pool, `INSERT INTO hackathon (name, start_date, end_date, status) VALUES ($1, now(), now() + interval '2 days', 'in_progress') RETURNING id`, name)
+		if state != "" {
+			exec(t, pool, `INSERT INTO judging_config (hackathon_id, state) VALUES ($1, $2)`, id, state)
+		}
+		if !scheduled {
+			return nil
+		}
+		schedule := newID(t, pool, `INSERT INTO judging_schedule (hackathon_id, window_start, window_end) VALUES ($1, $2, $3) RETURNING id`,
+			id, first.Add(-time.Hour), first.Add(4*time.Hour))
+		if len(starts) == 0 {
+			return nil
+		}
+		challenge := newID(t, pool, `INSERT INTO judging_challenge (hackathon_id, label) VALUES ($1, 'c') RETURNING id`, id)
+		room := newID(t, pool, `INSERT INTO judging_room (hackathon_id, challenge_id, name) VALUES ($1, $2, 'r') RETURNING id`, id, challenge)
+		for _, at := range starts {
+			entry := newEntry(t, pool, id)
+			exec(t, pool, `INSERT INTO judging_appointment (schedule_id, hackathon_id, entry_id, challenge_id, room_id, starts_at, deadline_at, ends_at)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $7)`,
+				schedule, id, entry, challenge, room, at, at.Add(8*time.Minute))
+			entries = append(entries, entry)
+		}
+		return entries
+	}
+	edition("no config", "", false)
+	edition("draft", "draft", false)
+	edition("open", "open", false)
+	edition("closed", "closed", false)
+	edition("open, schedule with no slots", "open", true)
+	edition("open, scheduled", "open", true, first.Add(time.Hour), first)
+	edition("draft, scheduled", "draft", true, first)
+	edition("closed, scheduled", "closed", true, first)
+	// A deleted entry's slot is not a presentation.
+	gone := edition("open, first entry deleted", "open", true, first, first.Add(time.Hour))
+	exec(t, pool, `UPDATE judging_entry SET deleted_at = now() WHERE id = $1`, gone[0])
+
+	for _, at := range []struct {
+		name string
+		now  time.Time
+		want map[string]bool
+	}{
+		{"before the first slot", first.Add(-time.Second), map[string]bool{"open": true, "open, schedule with no slots": true}},
+		{"at the first slot", first, map[string]bool{"open": true, "open, schedule with no slots": true, "open, scheduled": true}},
+		{"after it", first.Add(2 * time.Hour), map[string]bool{"open": true, "open, schedule with no slots": true, "open, scheduled": true, "open, first entry deleted": true}},
+	} {
+		live, err := metrics.LiveHackathons(t.Context(), dbq.New(pool), at.now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(live) != 9 {
+			t.Fatalf("%s: %d editions, want 9", at.name, len(live))
+		}
+		for _, e := range live {
+			if e.JudgingActive != at.want[e.Edition] {
+				t.Errorf("%s, %s: active %v, want %v", at.name, e.Edition, e.JudgingActive, at.want[e.Edition])
+			}
+		}
 	}
 }
 

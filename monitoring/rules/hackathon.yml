@@ -4,10 +4,11 @@
 groups:
   - name: hackathon
     rules:
-      # Judging switched on, tables assigned, and still no scores. Thirty
-      # minutes is long enough that flipping the switch before judges reach
-      # the room does not page, and short enough that a broken submit does
-      # not sit through a whole judging block.
+      # Judging is on, there are projects to judge, and still no scores. The
+      # gauge comes on when judging is open and, where a schedule is saved, its
+      # first presentation has started, so opening early does not page. Thirty
+      # minutes is long enough for the first scores to land, and short enough
+      # that a broken submit does not sit through a whole judging block.
       - alert: HackathonJudgingIdle
         expr: >-
           (
@@ -21,6 +22,6 @@ groups:
         annotations:
           summary: "Judging is on for {{ $labels.edition }} and no scores have landed"
           description: >-
-            The edition has judging switched on and projects on the floor, and
-            the vote count is still zero. Judges may be blocked from
-            submitting, or judging was opened before anyone was at a table.
+            Judging is open for this edition and no evaluation holds every
+            rating. Judges may be blocked from submitting, or nobody is at a
+            table yet.

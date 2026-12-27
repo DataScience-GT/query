@@ -128,7 +128,7 @@ Production runs several instances that come and go. All metric names start with 
 | `dsgt_bootcamp_enrolled{term}` | Members enrolled in the current term |
 | `dsgt_resumes_stored`, `dsgt_resume_bytes_stored` | Resume book size |
 | `dsgt_hackathon_participants{edition,phase,status}` | Registrations per live edition |
-| `dsgt_hackathon_projects`, `_checkins_today`, `_judging_projects`, `_votes`, `_judging_active` | Per edition that is `open`, `closed` or `in_progress`. Check-ins are hackathon badge scans since midnight Eastern |
+| `dsgt_hackathon_projects`, `_checkins_today`, `_judging_projects`, `_votes`, `_judging_active` | Per edition that is `open`, `closed` or `in_progress`. Check-ins are hackathon badge scans since midnight Eastern. `_judging_projects` and `_votes` are projects in judging and their evaluations that hold a rating for every rating item, without deleted projects. `_judging_active` is 1 while judging is open and, where a schedule is saved, its first presentation has started |
 
 **In process memory, a sample in production.** Each scrape hits one instance, and a scale-down loses its numbers. Read them as "at least this often".
 
@@ -152,7 +152,7 @@ Prometheus evaluates `monitoring/rules/`. There is no Alertmanager, so a firing 
 | `PortalApiErrorRate` | Over 10% of calls end in any code but `ok` for 10 minutes. Client errors count here, unlike on `/status` |
 | `PortalApiSlow` | p95 above 2s for 10 minutes |
 | `PortalApiTailSlow` | p99 above 5s for 10 minutes. Sort `procedure:dsgt_rpc_duration_seconds:p99` to find the method |
-| `HackathonJudgingIdle` | Judging on, tables assigned and no scores for 30 minutes. Judges may be unable to submit |
+| `HackathonJudgingIdle` | Judging open and past the first scheduled presentation, projects to judge and no score at all since judging began, for 30 minutes. Judges may be unable to submit |
 
 ## Admin analytics
 

@@ -81,7 +81,7 @@ describe("AnalyticsTab", () => {
     const markup = html();
     expect(markup).toContain("Badge scans today");
     expect(markup).toContain("Projects submitted");
-    expect(markup).toContain("Judging tables");
+    expect(markup).toContain("Projects to judge");
     expect(markup).toContain("Judge scores");
     expect(markup).toContain(">34<");
     expect(markup).toContain(">12<");

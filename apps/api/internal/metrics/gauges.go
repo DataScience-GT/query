@@ -3,6 +3,7 @@ package metrics
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -35,9 +36,9 @@ var (
 	participantGauge     = gaugeVec("dsgt_hackathon_participants", "Registrations for a live hackathon edition, by status.", "edition", "phase", "status")
 	projectGauge         = editionGauge("dsgt_hackathon_projects", "Submitted projects for a live edition, excluding admin withdrawals and drafts.")
 	checkinsTodayGauge   = editionGauge("dsgt_hackathon_checkins_today", "Hackathon badge scans since midnight Eastern, for a live edition.")
-	judgingProjectsGauge = editionGauge("dsgt_hackathon_judging_projects", "Projects on the judging floor for a live edition, excluding withdrawals.")
-	votesGauge           = editionGauge("dsgt_hackathon_votes", "Judge scores recorded for a live edition.")
-	judgingActiveGauge   = editionGauge("dsgt_hackathon_judging_active", "1 when judging is switched on for a live edition, otherwise 0.")
+	judgingProjectsGauge = editionGauge("dsgt_hackathon_judging_projects", "Projects in judging for a live edition, excluding deleted ones.")
+	votesGauge           = editionGauge("dsgt_hackathon_votes", "Judge evaluations of a live edition that hold a rating for every rating item, with or without written responses, excluding those of deleted projects.")
+	judgingActiveGauge   = editionGauge("dsgt_hackathon_judging_active", "1 when judging is open for a live edition and, if a schedule is saved, its first presentation has started, otherwise 0.")
 	editionGauges        = []*prometheus.GaugeVec{participantGauge, projectGauge, checkinsTodayGauge, judgingProjectsGauge, votesGauge, judgingActiveGauge}
 )
 
@@ -61,8 +62,10 @@ var participantStatuses = []string{"pending", "approved", "rejected", "waitliste
 // not finished) or in progress, with the counts the gauges and the admin
 // analytics page show.
 type LiveHackathon struct {
-	Edition       string
-	Phase         string
+	Edition string
+	Phase   string
+	// JudgingActive is that judging is open and past the first presentation of a
+	// saved schedule.
 	JudgingActive bool
 	Projects      int64
 	// CheckinsToday is hackathon badge scans since midnight Eastern, not club
@@ -118,6 +121,10 @@ func LiveHackathons(ctx context.Context, q *dbq.Queries, now time.Time) ([]LiveH
 	if err != nil {
 		return nil, err
 	}
+	scorable, err := q.JudgingScorable(ctx, dbq.JudgingScorableParams{HackathonIds: ids, Now: now})
+	if err != nil {
+		return nil, err
+	}
 	projectTotals, scanTotals, judgingTotals, voteTotals := countBy(projects), countBy(scans), countBy(judging), countBy(votes)
 
 	out := make([]LiveHackathon, len(editions))
@@ -129,7 +136,7 @@ func LiveHackathons(ctx context.Context, q *dbq.Queries, now time.Time) ([]LiveH
 		out[i] = LiveHackathon{
 			Edition:         e.Name,
 			Phase:           e.Status,
-			JudgingActive:   e.JudgingActive,
+			JudgingActive:   slices.Contains(scorable, e.ID),
 			Projects:        projectTotals[e.ID],
 			CheckinsToday:   scanTotals[e.ID],
 			JudgingProjects: judgingTotals[e.ID],
