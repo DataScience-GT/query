@@ -1,7 +1,13 @@
 import type { ImageLoader, ImageProps, StaticImageData } from "next/image";
 import { getImageProps } from "next/image";
 
-type PhotoProps = Omit<ImageProps, "src" | "loader" | "quality"> & {
+// No blur placeholder: getImageProps never takes it away once the photo has
+// loaded, and the browser redraws that full-width SVG blur at every zoom step,
+// for seconds each.
+type PhotoProps = Omit<
+  ImageProps,
+  "src" | "loader" | "quality" | "placeholder" | "blurDataURL"
+> & {
   src: StaticImageData;
 };
 
@@ -18,8 +24,8 @@ function photoLoader(format: "avif" | "webp"): ImageLoader {
 
 /**
  * A photo from `assets/images/photos`, served as an AVIF encoded at build with
- * a WebP fallback. Takes next/image props, so sizes, fill, placeholder="blur"
- * and lazy loading work as on `<Image>`.
+ * a WebP fallback. Takes next/image props, so sizes, fill and lazy
+ * loading work as on `<Image>`.
  */
 export default function Photo({ src, ...props }: PhotoProps) {
   const avif = getImageProps({ ...props, src, loader: photoLoader("avif") });

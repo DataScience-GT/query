@@ -217,7 +217,6 @@ export default function HistoryPage() {
                         alt={photo.alt}
                         className="mt-5 h-56 w-full rounded-[22px] object-cover sm:h-80 lg:h-[380px]"
                         sizes="(min-width: 1024px) 728px, 100vw"
-                        placeholder="blur"
                       />
                     )}
                   </div>

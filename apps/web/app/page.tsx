@@ -76,7 +76,6 @@ export default async function HomePage() {
               className="object-cover object-[50%_55%]"
               loading="eager"
               fetchPriority="high"
-              placeholder="blur"
             />
             <div className="absolute inset-0 bg-[#003c3d]/30" />
           </div>
@@ -222,7 +221,6 @@ export default async function HomePage() {
               fill
               sizes="100vw"
               className="object-cover object-[50%_62%]"
-              placeholder="blur"
             />
             <svg
               aria-hidden="true"
