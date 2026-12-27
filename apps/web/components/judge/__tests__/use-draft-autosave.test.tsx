@@ -153,7 +153,7 @@ function renderForFinish(props: Props) {
     return null;
   }
   act(() => root.render(React.createElement(Sheet, { onReady: take })));
-  return (graceMs: number) => finish!(graceMs);
+  return async (graceMs: number) => finish?.(graceMs);
 }
 
 describe("useDraftAutosave after a lost reply", () => {
