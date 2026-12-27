@@ -90,7 +90,7 @@ async function loadEvents() {
 type ListedEvent = Awaited<ReturnType<typeof loadEvents>>["upcoming"][number];
 
 function EventRow({ event, past }: { event: ListedEvent; past?: boolean }) {
-  const { month, day, year } = eventDateParts(event.eventDate);
+  const { month, day, year, weekday } = eventDateParts(event.eventDate);
   const full =
     !past && !!event.maxCheckIns && event.currentCheckIns >= event.maxCheckIns;
 
@@ -118,7 +118,9 @@ function EventRow({ event, past }: { event: ListedEvent; past?: boolean }) {
         )}
       </div>
       <p className="text-base text-neutral-400">
-        {eventWhenWhere(event.eventDate, event.location)}
+        {past
+          ? [weekday, event.location].filter(Boolean).join(" · ")
+          : eventWhenWhere(event.eventDate, event.location)}
         {past && event.currentCheckIns > 0 && (
           <span className="block">{event.currentCheckIns} checked in</span>
         )}
