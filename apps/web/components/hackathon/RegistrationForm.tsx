@@ -421,9 +421,11 @@ function RegistrationFormBody({
       : startFromDraft(newestDraft(readLocalDraft(draftKey), serverDraft)),
   );
 
-  // The account's name stands in until they type their own. Read as the form
-  // opens: a session being read again is briefly empty.
-  const [accountName] = useState(session?.user?.name ?? "");
+  // The account's name stands in until they type their own. The first one seen is
+  // kept: a session being read again is briefly empty.
+  const sessionName = session?.user?.name ?? "";
+  const [accountName, setAccountName] = useState(sessionName);
+  if (!accountName && sessionName) setAccountName(sessionName);
   const [accountFirst = "", ...accountRest] = accountName.trim().split(/\s+/);
 
   // Step 1: Personal Info
