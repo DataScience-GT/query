@@ -421,10 +421,10 @@ function RegistrationFormBody({
       : startFromDraft(newestDraft(readLocalDraft(draftKey), serverDraft)),
   );
 
-  // The account's name stands in until they type their own.
-  const [accountFirst = "", ...accountRest] = (session?.user?.name ?? "")
-    .trim()
-    .split(/\s+/);
+  // The account's name stands in until they type their own. Read as the form
+  // opens: a session being read again is briefly empty.
+  const [accountName] = useState(session?.user?.name ?? "");
+  const [accountFirst = "", ...accountRest] = accountName.trim().split(/\s+/);
 
   // Step 1: Personal Info
   const [firstName, setFirstName, typedFirstName] = useSeededField(
@@ -932,7 +932,7 @@ function RegistrationFormBody({
       levelOfStudy: levelOfStudy as LevelOfStudy,
       country: country.trim(),
       hackathonsAttended: hackathonsAttended
-        ? parseInt(hackathonsAttended)
+        ? Number(hackathonsAttended)
         : undefined,
       resumeUrl: withScheme(resumeUrl) || undefined,
       linkedinUrl: withScheme(linkedinUrl) || undefined,
