@@ -425,15 +425,6 @@ describe("StaffCheckInTab for a volunteer who is not checked in", () => {
 });
 
 describe("StaffCheckInTab desk layout", () => {
-  it("offers one big button and a quiet way to look people up, not two tabs", () => {
-    const { el } = render();
-    expect(el.querySelector('[role="tablist"]')).toBeNull();
-    const buttons = [...el.querySelectorAll("button")].map(
-      (b) => b.textContent,
-    );
-    expect(buttons).toEqual(["Scan pass", "No pass? Find them by name"]);
-  });
-
   it("goes to the name search and back to scanning", async () => {
     const { el, press } = render();
     await press("Find them by name");

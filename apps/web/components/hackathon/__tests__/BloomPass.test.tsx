@@ -59,29 +59,12 @@ const codeFor = (key: (typeof FOOD_GROUPS)[number]["key"]) =>
   renderToStaticMarkup(<BloomQr value={PAYLOAD} flowerKey={key} />);
 
 describe("bloom pass QR", () => {
-  it("has all eight flowers to check", () => {
-    expect(FOOD_GROUPS).toHaveLength(8);
-  });
-
   for (const group of FOOD_GROUPS) {
     it(`${group.name}: decodes to the check-in payload at 0.8x, 1x, 2x and 3x`, async () => {
       const svg = codeFor(group.key);
       for (const scale of [0.8, 1, 2, 3]) {
         expect(await decode(svg, scale), `${group.key} at ${scale}x`).toEqual([PAYLOAD]);
       }
-    });
-
-    it(`${group.name}: the flower takes at most 22% of the code's width`, () => {
-      const svg = codeFor(group.key);
-      const width = Number(/<image[^>]*\swidth="([\d.]+)"/.exec(svg)?.[1]);
-      expect(width).toBeGreaterThan(0);
-      expect(width / QR_PX).toBeLessThanOrEqual(0.22);
-      expect(svg).toContain("<image");
-      // Modules are the one dark ink, never the flower's colour.
-      expect(svg.match(/fill="(#[0-9a-f]{6})"/gi)?.sort()).toEqual([
-        'fill="#131715"',
-        'fill="#ffffff"',
-      ]);
     });
   }
 

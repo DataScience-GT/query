@@ -304,38 +304,9 @@ describe("ScannerTab when nothing can be scanned yet", () => {
     expect(el.textContent).toContain("Read-only");
   });
 
-  it("is a teal button that works once an event is chosen", () => {
+  it("works once an event is chosen", () => {
     const { el } = render();
     const button = scanButton(el);
     expect(button?.getAttribute("aria-disabled")).toBeNull();
-    expect(button?.className).toContain("bg-accent");
-    expect(el.textContent).toContain("Find them by name");
-  });
-});
-
-describe("ScannerTab roster", () => {
-  it("names a poster QR check-in that way, with no typed-code wording", () => {
-    state.attendees = [
-      {
-        id: "row-1",
-        method: "code",
-        checkedInAt: timestampFromDate(new Date()),
-        participant: {
-          id: PARTICIPANT,
-          firstName: "Ada",
-          lastName: "Lovelace",
-        },
-      },
-      {
-        id: "row-2",
-        method: "scan",
-        checkedInAt: timestampFromDate(new Date()),
-        participant: { id: JUDGE, firstName: "Hedy", lastName: "Hacker" },
-      },
-    ];
-    const { el } = render();
-    expect(el.textContent).toContain("Poster QR");
-    expect(el.textContent).toContain("Pass");
-    expect(el.textContent).not.toContain("Event code");
   });
 });

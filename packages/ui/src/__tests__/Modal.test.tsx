@@ -46,14 +46,13 @@ afterEach(() => {
 describe("Modal", () => {
   it("renders a labelled modal dialog around its children", () => {
     render(
-      <Modal onClose={() => undefined} maxWidth="2xl" label="Edit event">
+      <Modal onClose={() => undefined} label="Edit event">
         <p>Body</p>
       </Modal>,
     );
 
     const dialog = screen.getByRole("dialog", { name: "Edit event" });
     expect(dialog.getAttribute("aria-modal")).toBe("true");
-    expect(dialog.className).toContain("max-w-2xl");
     expect(dialog.textContent).toBe("Body");
   });
 

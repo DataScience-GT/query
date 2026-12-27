@@ -15,6 +15,7 @@ describe("safeCallback", () => {
     expect(safeCallback("")).toBeNull();
     expect(safeCallback("https://evil.example")).toBeNull();
     expect(safeCallback("javascript:alert(1)")).toBeNull();
+    expect(safeCallback("data:text/html,<script>alert(1)</script>")).toBeNull();
     expect(safeCallback("hacklytics")).toBeNull();
   });
 
@@ -27,6 +28,19 @@ describe("safeCallback", () => {
     expect(safeCallback("//evil.example")).toBeNull();
     expect(safeCallback("//evil.example/path")).toBeNull();
     expect(safeCallback("/\\evil.example")).toBeNull();
+    expect(safeCallback(" //evil.example")).toBeNull();
+  });
+
+  // Browsers drop ASCII tab and newline from a URL, so each of these reads
+  // as protocol-relative although a prefix check sees a path.
+  it.each([
+    "/\t/evil.example",
+    "/\n/evil.example",
+    "/\r/evil.example",
+    "/\t\\evil.example",
+    "/\t//evil.example",
+  ])("rejects a control character hidden in %j", (value) => {
+    expect(safeCallback(value)).toBeNull();
   });
 });
 

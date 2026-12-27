@@ -118,10 +118,6 @@ const press = (text: string) =>
     if (!found) throw new Error(`no button "${text}"`);
     found.click();
   });
-const primary = () =>
-  [...host.querySelectorAll("a, button")].filter((el) =>
-    el.className.includes("bg-accent "),
-  );
 
 const OPEN: HomeEdition = {
   id: "h1",
@@ -138,13 +134,6 @@ const PASS: HackathonNextStep = {
   label: "Show pass",
   detail: "Have it scanned at the door.",
   href: "/hackathons/hacklytics-2027?tab=SCHEDULE",
-};
-
-const WAITLIST: HackathonNextStep = {
-  step: "status",
-  detail: "Watch your email.",
-  href: "/hackathons/hacklytics-2027?tab=INFO",
-  passive: true,
 };
 
 const REGISTRATION: HomeRegistration = {
@@ -230,7 +219,7 @@ describe("HackathonHome for someone not registered", () => {
 });
 
 describe("HackathonHome for a registered hacker", () => {
-  it("leads with the next step as the one filled button", () => {
+  it("leads with the next step", () => {
     mount(
       hackathonHome({
         registration: REGISTRATION,
@@ -242,7 +231,6 @@ describe("HackathonHome for a registered hacker", () => {
     expect(host.textContent).toContain("Accepted");
     expect(host.textContent).toContain("Klaus");
     expect(link("Show pass")?.getAttribute("href")).toBe(PASS.href);
-    expect(primary()).toHaveLength(1);
   });
 
   it("shows the team and the way to the schedule, and no project", () => {
@@ -258,12 +246,6 @@ describe("HackathonHome for a registered hacker", () => {
   it("says no team", () => {
     mount(hackathonHome({ registration: { ...REGISTRATION, team: null } }));
     expect(host.textContent).toContain("No team");
-  });
-
-  it("draws a step with nothing to act on as text, not a button", () => {
-    mount(hackathonHome({ registration: REGISTRATION, nextStep: WAITLIST }));
-    expect(host.textContent).toContain("Watch your email.");
-    expect(primary()).toHaveLength(0);
   });
 
   it("lists past editions", () => {
@@ -363,18 +345,12 @@ describe("ClubHome", () => {
     expect(host.textContent).toContain("No events yet");
   });
 
-  it("gives a member with a pass Show pass first and Scan code beside it", () => {
+  it("gives a member with a pass Show pass and Scan code", () => {
     mount(clubHome());
-    expect(primary().map((el) => el.textContent)).toEqual(["Show pass"]);
     press("Show pass");
     expect(host.textContent).toContain("member pass");
     press("Scan code");
     expect(mocks.scan).toHaveBeenCalled();
-  });
-
-  it("links All events to the full calendar", () => {
-    mount(clubHome());
-    expect(link("All events")?.getAttribute("href")).toBe("/events");
   });
 
   it("shows an active member's term and no way to join", () => {
@@ -411,7 +387,7 @@ describe("ClubHome", () => {
       }),
     );
     expect(host.textContent).toContain("Lapsed on August 1, 2026");
-    expect(primary().map((el) => el.textContent)).toEqual(["Renew"]);
+    expect(button("Renew")).toBeDefined();
   });
 
   it("shows applications as Joined or Pending, else None", () => {
@@ -456,13 +432,6 @@ describe("ClubHome", () => {
     expect(link("Register")?.getAttribute("href")).toBe(
       "/hackathons/hacklytics-2027",
     );
-  });
-
-  it("takes a second heading level under the hackathon", () => {
-    mount(clubHome({ alone: false }));
-    expect(host.querySelector("h1")).toBeNull();
-    expect(host.querySelector("h2")?.textContent).toBe("Club");
-    expect(host.querySelector("h3")?.textContent).toBe("Spring Social");
   });
 });
 

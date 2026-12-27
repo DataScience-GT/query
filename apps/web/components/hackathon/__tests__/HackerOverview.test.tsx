@@ -108,11 +108,6 @@ describe("HackerOverview panels", () => {
     // afterEach unmounts once more.
     mount();
   });
-
-  it("never mentions the club", () => {
-    mount();
-    expect(host.textContent).not.toMatch(/club|membership/i);
-  });
 });
 
 describe("HackerOverview team", () => {

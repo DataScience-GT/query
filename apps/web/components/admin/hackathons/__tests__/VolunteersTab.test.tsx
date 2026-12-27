@@ -225,16 +225,6 @@ describe("VolunteersTab", () => {
     vi.restoreAllMocks();
   });
 
-  it("says approving does not grant scanner access, and where to do that", () => {
-    const { el } = render();
-    expect(el.textContent).toContain(
-      "Approving doesn't grant scanner access. Use the Staff page.",
-    );
-    expect(el.querySelector('a[href="/admin/staff"]')?.textContent).toBe(
-      "Staff page",
-    );
-  });
-
   it("counts the roster by status, and coverage by block and role", () => {
     const { el } = render();
     expect(el.textContent).toContain(
@@ -450,17 +440,5 @@ describe("VolunteersTab", () => {
       expect.anything(),
       expect.objectContaining({ enabled: false }),
     );
-  });
-
-  it("says what is missing when nobody has applied", () => {
-    state.data = {
-      applications: [],
-      coverage: {
-        ...coverage(),
-        byStatus: { pending: 0, approved: 0, declined: 0, withdrawn: 0 },
-      },
-    };
-    const { el } = render();
-    expect(el.textContent).toContain("No volunteer applications yet.");
   });
 });

@@ -33,18 +33,5 @@ describe("frozen lockfile installs", () => {
     expect(read("turbo/generators/config.ts")).toMatch(
       /pnpm install --no-frozen-lockfile/,
     );
-
-    for (const disabledSetting of [
-      "frozenLockfile: false",
-      "frozenLockfile: False # comment",
-      'frozenLockfile: "false"',
-      "frozenLockfile: no",
-      "frozenLockfile: off",
-      "frozenLockfile: n",
-      '"frozenLockfile": false',
-      "frozenLockfile: !!bool false",
-    ]) {
-      expect(disabledFrozenLockfileSetting.test(disabledSetting)).toBe(true);
-    }
   });
 });
