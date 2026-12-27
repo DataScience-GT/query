@@ -371,7 +371,6 @@ function EvaluationForm({
       : null;
   const opensNow = opensIn !== null && opensIn <= 0;
 
-  const submit = useMutation(JudgingDeskService.method.submit);
   const writable = access.canEdit && !timeUp && !refusal;
   const editable = writable && !sending;
 
@@ -382,11 +381,12 @@ function EvaluationForm({
     revision: draft?.revision ?? 0,
     serverKey: JSON.stringify([serverRatings, serverResponses]),
     storageKey,
-    match: async (keys) => {
+    match: async (keys, signal) => {
       const fresh = await callUnaryMethod(
         transport,
         JudgingDeskService.method.project,
         { hackathonId, entryId: entry.id, challengeId: challenge.id },
+        { signal },
       );
       if (!isProjectSheet(fresh) || !fresh.draft) return null;
       const { ratings, responses, revision, updatedAt } = fresh.draft;
@@ -403,7 +403,7 @@ function EvaluationForm({
             savedAt: updatedAt ? toDate(updatedAt) : new Date(),
           };
     },
-    save: async (revision) => {
+    save: async (revision, signal) => {
       const saved = await callUnaryMethod(
         transport,
         JudgingDeskService.method.saveDraft,
@@ -415,6 +415,7 @@ function EvaluationForm({
           responses,
           revision,
         },
+        { signal },
       );
       return {
         revision: saved.revision,
@@ -423,6 +424,11 @@ function EvaluationForm({
     },
   });
   const { hold, release, finish } = autosave;
+  // Let go here, not in the send's own callback: that one is dropped if the
+  // sheet reloads while the submit is out, and the answers still need saving.
+  const submit = useMutation(JudgingDeskService.method.submit, {
+    onError: () => release(),
+  });
 
   // A phone that locks mid-presentation leaves a countdown nobody can see.
   useScreenWake(deadlineAt !== undefined);
@@ -513,7 +519,6 @@ function EvaluationForm({
           if (!evaluation) onGraded?.();
         },
         onError: (error) => {
-          release();
           setSending(false);
           setSubmitError(
             errorText(error) || "Your evaluation did not submit. Try again.",

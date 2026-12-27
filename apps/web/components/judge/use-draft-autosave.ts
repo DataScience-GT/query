@@ -1,9 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { errorText } from "@/lib/rpc/errors";
 import { Code, ConnectError } from "@connectrpc/connect";
-
+import { errorText } from "@/lib/rpc/errors";
 import { clearMirror, writeMirror } from "./draft-mirror";
 
 // A draft saves a quarter second after the judge stops typing, and once a
@@ -24,6 +23,8 @@ import { clearMirror, writeMirror } from "./draft-mirror";
 const QUIET_MS = 250;
 const SWEEP_MS = 1000;
 const BACKOFF_MS = [1000, 2000, 4000, 8000, 15_000];
+// How long one of the last saves may hang before it is given up and sent again.
+const LAST_TRY_MS = 4000;
 const FINAL = new Set([
   Code.InvalidArgument,
   Code.AlreadyExists,
@@ -64,13 +65,17 @@ export function useDraftAutosave({
    */
   match?: (
     keys: string[],
+    signal: AbortSignal,
   ) => Promise<{ key: string; revision: number; savedAt: Date } | null>;
   /** Called each time a save reaches the server. */
   onSaved?: () => void;
   /** The draft revision the editor opened with, 0 for none. */
   revision: number;
   /** Sends the current answers; resolves with the draft's new revision. */
-  save: (revision: number) => Promise<{ revision: number; savedAt: Date }>;
+  save: (
+    revision: number,
+    signal: AbortSignal,
+  ) => Promise<{ revision: number; savedAt: Date }>;
   /**
    * The answers the server holds, serialised like `answersKey`. They differ
    * when the editor opened on newer answers kept on the device.
@@ -86,6 +91,8 @@ export function useDraftAutosave({
   const latest = useRef({ key: answersKey, save, match, storageKey, onSaved });
   // Sent with no reply to say whether the server took them.
   const unconfirmed = useRef<string[]>([]);
+  // Gives up on the save under way.
+  const abort = useRef<AbortController | null>(null);
   const inFlight = useRef<Promise<void> | null>(null);
   const failures = useRef(0);
   const retryAt = useRef(0);
@@ -116,14 +123,17 @@ export function useDraftAutosave({
     }
 
     setStatus({ kind: "saving" });
-    const attempt = send(revision.current)
+    const controller = new AbortController();
+    abort.current = controller;
+    const attempt = send(revision.current, controller.signal)
       .then(
         (saved) => ({ ...saved, key }),
         async (error: unknown) => {
           const stale = ConnectError.from(error).code === Code.AlreadyExists;
           if (stale && find && unconfirmed.current.length > 0) {
-            const held = await find(unconfirmed.current);
-            if (held) return held;
+            const held = await find(unconfirmed.current, controller.signal);
+            // One save of ours can have landed unseen; more is another window.
+            if (held && held.revision === revision.current + 1) return held;
           }
           throw error;
         },
@@ -201,8 +211,15 @@ export function useDraftAutosave({
   const finish = useCallback(
     async (graceMs: number) => {
       const until = Date.now() + graceMs;
+      // A submit under way holds. If it fails it lets go, and this sends.
+      while (held.current && Date.now() < until) {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      }
       do {
-        await saveNow(true);
+        const last = saveNow(true);
+        const giveUp = setTimeout(() => abort.current?.abort(), LAST_TRY_MS);
+        await last;
+        clearTimeout(giveUp);
         if (
           held.current ||
           stopped.current ||

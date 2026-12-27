@@ -143,6 +143,19 @@ describe("useDraftAutosave after a failed save", () => {
   });
 });
 
+/** Renders the hook and hands out its finish. */
+function renderForFinish(props: Props) {
+  let finish: ReturnType<typeof useDraftAutosave>["finish"] | undefined;
+  const take = (value: NonNullable<typeof finish>) => (finish = value);
+  function Sheet({ onReady }: { onReady: typeof take }) {
+    const autosave = useDraftAutosave(props);
+    React.useEffect(() => void onReady(autosave.finish));
+    return null;
+  }
+  act(() => root.render(React.createElement(Sheet, { onReady: take })));
+  return (graceMs: number) => finish!(graceMs);
+}
+
 describe("useDraftAutosave after a lost reply", () => {
   const lost = () => new ConnectError("dropped", Code.Unavailable);
   const stale = () => new ConnectError("another window", Code.AlreadyExists);
@@ -161,11 +174,11 @@ describe("useDraftAutosave after a lost reply", () => {
 
     render({ ...base, answersKey: "b", save, match });
     await act(async () => void (await vi.advanceTimersByTimeAsync(5_000)));
-    expect(match).toHaveBeenCalledWith(["b"]);
+    expect(match).toHaveBeenCalledWith(["b"], expect.any(AbortSignal));
 
     render({ ...base, answersKey: "c", save, match });
     await act(async () => void (await vi.advanceTimersByTimeAsync(1_000)));
-    expect(save).toHaveBeenLastCalledWith(1);
+    expect(save).toHaveBeenLastCalledWith(1, expect.any(AbortSignal));
   });
 
   it("stops when the server holds another window's answers", async () => {
@@ -184,21 +197,37 @@ describe("useDraftAutosave after a lost reply", () => {
     const save = vi
       .fn(async (_revision: number) => saved())
       .mockRejectedValueOnce(lost());
-    let autosave!: ReturnType<typeof useDraftAutosave>;
-    function Sheet() {
-      autosave = useDraftAutosave({
-        ...base,
-        enabled: false,
-        answersKey: "b",
-        save,
-      });
-      return null;
-    }
-    act(() => root.render(React.createElement(Sheet)));
+    const finish = renderForFinish({
+      ...base,
+      enabled: false,
+      answersKey: "b",
+      save,
+    });
 
     await act(async () => {
-      void autosave.finish(13_000);
+      void finish(13_000);
       await vi.advanceTimersByTimeAsync(20_000);
+    });
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+
+  it("gives up on a last save that hangs and sends again", async () => {
+    const save = vi
+      .fn(async (_revision: number, _signal: AbortSignal) => saved())
+      .mockImplementationOnce(
+        (_revision, signal) =>
+          new Promise((_resolve, reject) => {
+            signal.addEventListener("abort", () =>
+              reject(new ConnectError("given up", Code.Canceled)),
+            );
+          }),
+      );
+    const finish = renderForFinish({ ...base, answersKey: "b", save });
+    await act(async () => void (await vi.advanceTimersByTimeAsync(300)));
+
+    await act(async () => {
+      void finish(13_000);
+      await vi.advanceTimersByTimeAsync(10_000);
     });
     expect(save).toHaveBeenCalledTimes(2);
   });
