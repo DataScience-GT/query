@@ -656,7 +656,7 @@ export function AttendeesTab({
         ? `Paused at the email limit. Accepted ${approved} and emailed ${emailed}. ${notEmailed} accepted but not emailed yet${notStarted > 0 ? `, and ${notStarted} not started` : ""}. In an hour, select the accepted applicants and use Accept and email again. Anyone already emailed is skipped.`
         : unreachable
           ? `Could not reach the mail server. Accepted ${approved} and emailed ${emailed}. ${notEmailed} accepted but not emailed yet${notStarted > 0 ? `, and ${notStarted} not started` : ""}. Later, select the accepted applicants and use Accept and email again. Anyone already emailed is skipped.`
-          : `Accepted ${approved}. Emailed ${emailed}.${failed > 0 ? ` ${failed} could not be delivered.` : ""}`,
+          : `Accepted ${approved}. Emailed ${emailed}.${failed > 0 ? ` ${failed} could not be delivered.` : ""}${notEmailed > 0 ? ` ${notEmailed} not emailed yet. Select them and use Accept and email again.` : ""}`,
     );
     setEmailSending(false);
     setSelectedIds(new Set());

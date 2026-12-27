@@ -8,9 +8,11 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
+	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/mail"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/rpctest"
@@ -331,24 +333,32 @@ func TestMassAcceptanceIsAuditedAsAWarning(t *testing.T) {
 	}
 }
 
-// A second send that starts while the first is mailing must find the person
-// taken.
-func TestOverlappingMassAcceptancesMailEachPersonOnce(t *testing.T) {
+// The claim is what stops two sends mailing one person.
+func TestAMassMailClaimLosesToANewerStamp(t *testing.T) {
 	t.Parallel()
 	r := newRig(t, nil)
-	admin := r.staff("mass-admin", "admin")
 	h := r.hackathon("mass")
-	ids, _ := r.applicants(h, 1, "overlap")
-	var started atomic.Bool
-	r.outbox.Fail = func(mail.Email) error {
-		if started.CompareAndSwap(false, true) {
-			r.mass(t, admin, h, false, ids...)
-		}
-		return nil
+	ids, _ := r.applicants(h, 1, "claim")
+	q := dbq.New(r.pool)
+	first := time.Date(2030, 3, 1, 12, 0, 0, 0, time.UTC)
+	second := first.Add(time.Minute)
+
+	if n, err := q.MassClaimMail(t.Context(), dbq.MassClaimMailParams{ID: ids[0], Now: first}); err != nil || n != 1 {
+		t.Fatalf("first claim: %d %v", n, err)
 	}
-	r.mass(t, admin, h, false, ids...)
-	if got := r.mailed(); len(got) != 1 {
-		t.Errorf("mailed %v", got)
+	// Read before the first claim, so it still expects no stamp.
+	if n, err := q.MassClaimMail(t.Context(), dbq.MassClaimMailParams{ID: ids[0], Now: second}); err != nil || n != 0 {
+		t.Errorf("stale claim took %d rows, %v", n, err)
+	}
+	if n, err := q.MassClaimMail(t.Context(), dbq.MassClaimMailParams{ID: ids[0], Now: second, Was: &first}); err != nil || n != 1 {
+		t.Fatalf("resend claim: %d %v", n, err)
+	}
+	// The first send giving up late leaves the newer stamp alone.
+	if err := q.MassReleaseMail(t.Context(), dbq.MassReleaseMailParams{ID: ids[0], Now: first}); err != nil {
+		t.Fatal(err)
+	}
+	if r.stamped(ids[0]) != 1 {
+		t.Error("a late release removed a newer stamp")
 	}
 }
 

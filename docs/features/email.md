@@ -137,7 +137,9 @@ Rejected and waitlisted people are never in `registered`, `approved` or `checked
 
 ### Acceptance and registration-open
 
-- `SendMassAcceptanceEmails` stamps `acceptance_email_sent_at` just before each message, in an `UPDATE` that succeeds only while the stamp is unchanged, so two sends at once mail each person once. A mail that did not go has the stamp put back. A rerun skips stamped people unless `resend` is set. The send goes on if the caller hangs up, for at most 5 minutes.
+- `SendMassAcceptanceEmails` stamps `acceptance_email_sent_at` just before each message, in an `UPDATE` that succeeds only while the stamp is unchanged, so two sends at once mail each person once. A mail that did not go has the stamp put back. A rerun skips stamped people unless `resend` is set. The send goes on if the caller hangs up, until 4 minutes after the call started.
+- Someone who shows as emailed but got nothing (the server stopped between the stamp and the mail) is mailed again only by calling `SendMassAcceptanceEmails` with `resend` set. The admin pages have no button for it.
+- Do not send mass email during a deploy.
 - `NotifyRegistrationOpen` claims its batch first and stamps each person after their message. It refuses unless the edition is `open` or `in_progress`.
 
 Judging notices (`apps/api/internal/judging/notify.go`) go out after `SetLaunch` and `Publish` commit, one per unique address. A failure never fails the publish. Claim emails stamp `sent_at` per message.
