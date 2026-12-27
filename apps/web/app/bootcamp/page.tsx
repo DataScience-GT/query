@@ -18,6 +18,7 @@ import {
   splitByDay,
   termLabel,
 } from "@/lib/public-events";
+import { SHARE } from "@/lib/share";
 
 export const metadata: Metadata = {
   title: "Bootcamp",
@@ -25,6 +26,7 @@ export const metadata: Metadata = {
     "The DS bootcamp: weekly Python and data science sessions at Georgia Tech, with the schedule and how to join.",
   alternates: { canonical: "/bootcamp" },
   openGraph: {
+    ...SHARE,
     title: "Bootcamp | DS@GT",
     description:
       "The DS bootcamp: weekly Python and data science sessions at Georgia Tech, with the schedule and how to join.",
