@@ -8,6 +8,7 @@ const NETWORK = [
   ["LinkedIn", SOCIAL_LINKS.linkedin],
   ["Instagram", SOCIAL_LINKS.instagram],
   ["Email", `mailto:${CONTACT_EMAIL}`],
+  ["Privacy", "/privacy"],
 ] as const;
 
 // `!` beats the touch rule in globals.css that lets links in lists shrink.

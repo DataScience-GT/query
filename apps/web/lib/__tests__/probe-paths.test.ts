@@ -52,6 +52,7 @@ describe("isProbePath", () => {
     "/projects",
     "/status",
     "/history",
+    "/privacy",
     "/dashboard",
     "/admin/judging/interest",
     "/hackathons/abc/checkin",
