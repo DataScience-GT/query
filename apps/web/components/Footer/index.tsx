@@ -56,7 +56,10 @@ export default function Footer({ wave = true }: { wave?: boolean }) {
         </nav>
         <p className="text-sm font-normal text-neutral-400 sm:text-[15px] sm:font-medium">
           {/* oxlint-disable-next-line react/purity */}©{" "}
-          {new Date().getFullYear()} Data Science at Georgia Tech
+          {new Date().getFullYear()} Data Science at Georgia Tech ·{" "}
+          <SiteLink href="/privacy" className={LINK}>
+            Privacy
+          </SiteLink>
         </p>
       </div>
     </footer>
