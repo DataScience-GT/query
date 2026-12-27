@@ -131,6 +131,10 @@ func JudgeProgressByID(appointments []ProgressAppointment, evaluations []BoardEv
 			}
 		}
 		for _, d := range draftsOf[a.EntryID] {
+			// Left behind when its time ran out: not a start, wherever the slot is now.
+			if d.AppointmentID != nil && d.DeadlineAt == nil {
+				continue
+			}
 			if belongsTo(a.ID, a.ChallengeID, d.ChallengeID, d.AppointmentID, rootIDOf) {
 				in.Drafts = append(in.Drafts, d.Draft)
 			}

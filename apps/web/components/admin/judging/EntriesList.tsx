@@ -552,7 +552,7 @@ function EntryRow({
                 readOnly
                   ? READ_ONLY_TITLE
                   : entry.appointments > 0
-                    ? "On the saved schedule. Drop the schedule before removing it."
+                    ? "On the saved schedule. If the team withdrew, mark it ineligible for prizes instead."
                     : undefined
               }
               className={btnDanger}

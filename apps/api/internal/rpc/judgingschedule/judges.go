@@ -53,10 +53,19 @@ func applyJudgeChanges(ctx context.Context, tx pgx.Tx, changes []schedule.JudgeC
 func (j *judgingState) rebalanceOf(b *board, h attendance) (assignments []schedule.JudgeAssignment, kept int, ok bool) {
 	roster := givable(j.roster, h.absent, h.receivers)
 	ids := make(map[string]bool, len(roster.Judges))
+	teamOf := make(map[string][]string, len(roster.Judges))
 	for _, judge := range roster.Judges {
 		ids[judge.ID] = true
+		teamOf[judge.ID] = judge.TeamEntryIDs
 	}
-	plan := schedule.RebalancePlan(j.saved, ids)
+	// One held by a judge on the project's own team is free: they cannot grade it.
+	saved := slices.Clone(j.saved)
+	for i, a := range saved {
+		if a.AssignedJudgeID != nil && slices.Contains(teamOf[*a.AssignedJudgeID], a.EntryID) {
+			saved[i].AssignedJudgeID = nil
+		}
+	}
+	plan := schedule.RebalancePlan(saved, ids)
 	if len(plan.Free) == 0 {
 		return nil, 0, false
 	}
@@ -352,7 +361,10 @@ func (s *Service) SetAssignedJudge(ctx context.Context, req *connect.Request[que
 			if !ok {
 				name = "That judge"
 			}
-			if !judge.MayGrade(saved.ChallengeID, saved.RoomID) {
+			if slices.Contains(judge.TeamEntryIDs, saved.EntryID) {
+				return rpc.BadRequest(name + " is on this project's team, so they can't grade it.")
+			}
+			if !judge.MayGrade(saved.EntryID, saved.ChallengeID, saved.RoomID) {
 				room, _ := b.inv.names.room(saved.RoomID)
 				return rpc.BadRequest(name + " cannot grade " + b.inv.names.label(saved.ChallengeID) + " at " + room + ".")
 			}

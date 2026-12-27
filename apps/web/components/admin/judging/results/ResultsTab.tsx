@@ -711,7 +711,7 @@ function EvaluationAudit({
                 onReopen={async () => {
                   if (
                     !(await confirmDialog(
-                      `Reopen ${row.title} for grading? ${row.judgeName}'s grade is deleted, with its ratings, responses and history, and another judge can grade the project. The draft placings are cleared until you compute results again. This cannot be undone.`,
+                      `Reopen ${row.title} for grading? ${row.judgeName}'s grade is deleted, with its ratings, responses and history, and another judge can grade the project.${row.appointmentId ? " After reopening, move it on the Schedule tab if its time has passed. If no free slot is left, the project stays ungraded and unranked." : ""} The draft placings are cleared until you compute results again. This cannot be undone.`,
                     ))
                   )
                     return;
