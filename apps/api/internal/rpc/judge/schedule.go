@@ -183,7 +183,7 @@ func (s *Service) approveDue(ctx context.Context, c *cache.Cache, judgeID string
 	var userID, hackathonID string
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		q := dbq.New(tx)
-		j, err := q.JudgeClaimScheduled(ctx, dbq.JudgeClaimScheduledParams{ID: judgeID, Today: today})
+		j, err := q.JudgeClaimScheduled(ctx, dbq.JudgeClaimScheduledParams{ID: judgeID, Today: today, Now: rpc.Now()})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}

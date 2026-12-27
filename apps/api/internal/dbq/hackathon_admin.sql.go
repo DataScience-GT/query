@@ -287,6 +287,7 @@ const batchSetStatus = `-- name: BatchSetStatus :many
 UPDATE hackathon_participant
 SET registration_status = $1::text,
     updated_at = $2,
+    approved_at = CASE WHEN $1::text = 'approved' AND registration_status NOT IN ('approved', 'checked_in') THEN $2 ELSE approved_at END,
     checked_in_at = CASE WHEN $1::text = 'checked_in' THEN coalesce(checked_in_at, $2) ELSE checked_in_at END
 WHERE id = ANY($3::uuid[])
   AND hackathon_id = $4::uuid
@@ -346,7 +347,8 @@ func (q *Queries) EditionName(ctx context.Context, id string) (string, error) {
 
 const massAccept = `-- name: MassAccept :exec
 UPDATE hackathon_participant
-SET registration_status = 'approved', updated_at = $1
+SET registration_status = 'approved', updated_at = $1,
+    approved_at = CASE WHEN registration_status <> 'approved' THEN $1 ELSE approved_at END
 WHERE id = ANY($2::uuid[])
   AND hackathon_id = $3::uuid
   AND registration_status <> 'checked_in'
@@ -461,8 +463,10 @@ func (q *Queries) ParticipantForStatus(ctx context.Context, arg ParticipantForSt
 const participantSetStatus = `-- name: ParticipantSetStatus :many
 UPDATE hackathon_participant
 SET registration_status = $1::text,
-    checked_in_at = coalesce($2, checked_in_at)
-WHERE id = $3::uuid
+    checked_in_at = coalesce($2, checked_in_at),
+    approved_at = CASE WHEN $1::text = 'approved' AND registration_status NOT IN ('approved', 'checked_in')
+      THEN $3::pg_catalog.timestamptz ELSE approved_at END
+WHERE id = $4::uuid
   AND ($1::text <> 'checked_in' OR registration_status IN ('approved', 'checked_in'))
 RETURNING id
 `
@@ -470,13 +474,20 @@ RETURNING id
 type ParticipantSetStatusParams struct {
 	Status      string
 	CheckedInAt *time.Time
+	Now         time.Time
 	ID          string
 }
 
 // Checking in only reaches somebody seated, whatever the read before saw. The
 // arrival is stamped the first time only, when checked_in_at is given.
+// approved_at is when a seat was last given, which the reminders count from.
 func (q *Queries) ParticipantSetStatus(ctx context.Context, arg ParticipantSetStatusParams) ([]string, error) {
-	rows, err := q.db.Query(ctx, participantSetStatus, arg.Status, arg.CheckedInAt, arg.ID)
+	rows, err := q.db.Query(ctx, participantSetStatus,
+		arg.Status,
+		arg.CheckedInAt,
+		arg.Now,
+		arg.ID,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -652,7 +663,7 @@ func (q *Queries) RosterCount(ctx context.Context, arg RosterCountParams) (int32
 }
 
 const rosterExport = `-- name: RosterExport :many
-SELECT p.id, p.hackathon_id, p.user_id, p.member_id, p.registration_status, p.team_id, p.first_name, p.last_name, p.phone, p.age, p.gender, p.pronouns, p.race, p.underrepresented, p.school, p.major, p.first_generation, p.graduation_year, p.level_of_study, p.country, p.hackathons_attended, p.resume_url, p.linkedin_url, p.github_url, p.why_attend, p.shirt_size, p.dietary_restrictions, p.emergency_contact, p.emergency_phone, p.needs_hardware, p.is_gt_student, p.is_dsgt_member, p.attended_hacklytics_before, p.us_citizen, p.travel_reimbursement, p.travel_from_city, p.travel_from_state, p.travel_from_country, p.travel_distance, p.travel_method, p.tech_journey, p.helpful_feedback, p.track_interest, p.dream_build, p.referral_source, p.ramadan_fasting, p.anything_else, p.favorite_flower, p.favorite_snack, p.excitement, p.agree_to_code_of_conduct, p.mlh_code_of_conduct, p.mlh_data_sharing, p.mlh_informational_emails, p.checked_in_at, p.attendance_confirmed_at, p.has_submitted_project, p.acceptance_email_sent_at, p.acceptance_wave, p.discord_user_id, p.discord_username, p.discord_linked_at, p.food_group, p.ramadan_role_opt_in, p.registered_at, p.updated_at,
+SELECT p.id, p.hackathon_id, p.user_id, p.member_id, p.registration_status, p.team_id, p.first_name, p.last_name, p.phone, p.age, p.gender, p.pronouns, p.race, p.underrepresented, p.school, p.major, p.first_generation, p.graduation_year, p.level_of_study, p.country, p.hackathons_attended, p.resume_url, p.linkedin_url, p.github_url, p.why_attend, p.shirt_size, p.dietary_restrictions, p.emergency_contact, p.emergency_phone, p.needs_hardware, p.is_gt_student, p.is_dsgt_member, p.attended_hacklytics_before, p.us_citizen, p.travel_reimbursement, p.travel_from_city, p.travel_from_state, p.travel_from_country, p.travel_distance, p.travel_method, p.tech_journey, p.helpful_feedback, p.track_interest, p.dream_build, p.referral_source, p.ramadan_fasting, p.anything_else, p.favorite_flower, p.favorite_snack, p.excitement, p.agree_to_code_of_conduct, p.mlh_code_of_conduct, p.mlh_data_sharing, p.mlh_informational_emails, p.checked_in_at, p.attendance_confirmed_at, p.has_submitted_project, p.acceptance_email_sent_at, p.acceptance_wave, p.discord_user_id, p.discord_username, p.discord_linked_at, p.food_group, p.ramadan_role_opt_in, p.registered_at, p.updated_at, p.approved_at, p.spot_reminded_at, p.spot_reminder_count,
        a.name AS account_name, a.email AS account_email,
        EXISTS (SELECT 1 FROM member_resume r WHERE r.user_id = p.user_id) AS has_stored_resume,
        t.id AS team_id, t.name AS team_name
@@ -777,6 +788,9 @@ func (q *Queries) RosterExport(ctx context.Context, arg RosterExportParams) ([]R
 			&i.HackathonParticipant.RamadanRoleOptIn,
 			&i.HackathonParticipant.RegisteredAt,
 			&i.HackathonParticipant.UpdatedAt,
+			&i.HackathonParticipant.ApprovedAt,
+			&i.HackathonParticipant.SpotRemindedAt,
+			&i.HackathonParticipant.SpotReminderCount,
 			&i.AccountName,
 			&i.AccountEmail,
 			&i.HasStoredResume,
@@ -858,7 +872,7 @@ func (q *Queries) RosterIDs(ctx context.Context, arg RosterIDsParams) ([]string,
 
 const rosterPage = `-- name: RosterPage :many
 
-SELECT p.id, p.hackathon_id, p.user_id, p.member_id, p.registration_status, p.team_id, p.first_name, p.last_name, p.phone, p.age, p.gender, p.pronouns, p.race, p.underrepresented, p.school, p.major, p.first_generation, p.graduation_year, p.level_of_study, p.country, p.hackathons_attended, p.resume_url, p.linkedin_url, p.github_url, p.why_attend, p.shirt_size, p.dietary_restrictions, p.emergency_contact, p.emergency_phone, p.needs_hardware, p.is_gt_student, p.is_dsgt_member, p.attended_hacklytics_before, p.us_citizen, p.travel_reimbursement, p.travel_from_city, p.travel_from_state, p.travel_from_country, p.travel_distance, p.travel_method, p.tech_journey, p.helpful_feedback, p.track_interest, p.dream_build, p.referral_source, p.ramadan_fasting, p.anything_else, p.favorite_flower, p.favorite_snack, p.excitement, p.agree_to_code_of_conduct, p.mlh_code_of_conduct, p.mlh_data_sharing, p.mlh_informational_emails, p.checked_in_at, p.attendance_confirmed_at, p.has_submitted_project, p.acceptance_email_sent_at, p.acceptance_wave, p.discord_user_id, p.discord_username, p.discord_linked_at, p.food_group, p.ramadan_role_opt_in, p.registered_at, p.updated_at,
+SELECT p.id, p.hackathon_id, p.user_id, p.member_id, p.registration_status, p.team_id, p.first_name, p.last_name, p.phone, p.age, p.gender, p.pronouns, p.race, p.underrepresented, p.school, p.major, p.first_generation, p.graduation_year, p.level_of_study, p.country, p.hackathons_attended, p.resume_url, p.linkedin_url, p.github_url, p.why_attend, p.shirt_size, p.dietary_restrictions, p.emergency_contact, p.emergency_phone, p.needs_hardware, p.is_gt_student, p.is_dsgt_member, p.attended_hacklytics_before, p.us_citizen, p.travel_reimbursement, p.travel_from_city, p.travel_from_state, p.travel_from_country, p.travel_distance, p.travel_method, p.tech_journey, p.helpful_feedback, p.track_interest, p.dream_build, p.referral_source, p.ramadan_fasting, p.anything_else, p.favorite_flower, p.favorite_snack, p.excitement, p.agree_to_code_of_conduct, p.mlh_code_of_conduct, p.mlh_data_sharing, p.mlh_informational_emails, p.checked_in_at, p.attendance_confirmed_at, p.has_submitted_project, p.acceptance_email_sent_at, p.acceptance_wave, p.discord_user_id, p.discord_username, p.discord_linked_at, p.food_group, p.ramadan_role_opt_in, p.registered_at, p.updated_at, p.approved_at, p.spot_reminded_at, p.spot_reminder_count,
        a.name AS account_name, a.email AS account_email, a.image AS account_image,
        EXISTS (SELECT 1 FROM member_resume r WHERE r.user_id = p.user_id) AS has_stored_resume,
        t.name AS team_name
@@ -995,6 +1009,9 @@ func (q *Queries) RosterPage(ctx context.Context, arg RosterPageParams) ([]Roste
 			&i.HackathonParticipant.RamadanRoleOptIn,
 			&i.HackathonParticipant.RegisteredAt,
 			&i.HackathonParticipant.UpdatedAt,
+			&i.HackathonParticipant.ApprovedAt,
+			&i.HackathonParticipant.SpotRemindedAt,
+			&i.HackathonParticipant.SpotReminderCount,
 			&i.AccountName,
 			&i.AccountEmail,
 			&i.AccountImage,
@@ -1121,7 +1138,7 @@ func (q *Queries) SeatsWanted(ctx context.Context, arg SeatsWantedParams) (int32
 
 const waveAccept = `-- name: WaveAccept :exec
 UPDATE hackathon_participant
-SET registration_status = 'approved', acceptance_wave = $1::int, updated_at = $2
+SET registration_status = 'approved', acceptance_wave = $1::int, updated_at = $2, approved_at = $2
 WHERE id = ANY($3::uuid[])
 `
 

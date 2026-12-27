@@ -47,8 +47,8 @@ func (q *Queries) JudgeAccountByID(ctx context.Context, id string) (JudgeAccount
 }
 
 const judgeAdd = `-- name: JudgeAdd :one
-INSERT INTO judge (user_id, hackathon_id, name, email, is_active) VALUES ($1, $2, $3, $4, true)
-RETURNING id, user_id, hackathon_id, name, email, phone, company, title, specialty, linkedin_url, github_url, previous_experience, dietary_restrictions, shirt_size, can_attend_in_person, why_judge, is_active, checked_in_at, checked_in_by_id, created_at, updated_at, spot_accepted_at, approve_on
+INSERT INTO judge (user_id, hackathon_id, name, email, is_active, approved_at) VALUES ($1, $2, $3, $4, true, $5)
+RETURNING id, user_id, hackathon_id, name, email, phone, company, title, specialty, linkedin_url, github_url, previous_experience, dietary_restrictions, shirt_size, can_attend_in_person, why_judge, is_active, checked_in_at, checked_in_by_id, created_at, updated_at, spot_accepted_at, approve_on, approved_at, spot_reminded_at, spot_reminder_count
 `
 
 type JudgeAddParams struct {
@@ -56,6 +56,7 @@ type JudgeAddParams struct {
 	HackathonID string
 	Name        *string
 	Email       *string
+	ApprovedAt  *time.Time
 }
 
 // A judge added by an organizer is active by default.
@@ -65,6 +66,7 @@ func (q *Queries) JudgeAdd(ctx context.Context, arg JudgeAddParams) (Judge, erro
 		arg.HackathonID,
 		arg.Name,
 		arg.Email,
+		arg.ApprovedAt,
 	)
 	var i Judge
 	err := row.Scan(
@@ -91,6 +93,9 @@ func (q *Queries) JudgeAdd(ctx context.Context, arg JudgeAddParams) (Judge, erro
 		&i.UpdatedAt,
 		&i.SpotAcceptedAt,
 		&i.ApproveOn,
+		&i.ApprovedAt,
+		&i.SpotRemindedAt,
+		&i.SpotReminderCount,
 	)
 	return i, err
 }
@@ -269,11 +274,11 @@ func (q *Queries) JudgeAssignmentsOf(ctx context.Context, judgeIds []string) ([]
 
 const judgeClaimScheduled = `-- name: JudgeClaimScheduled :one
 UPDATE judge
-SET is_active = true, approve_on = NULL
+SET is_active = true, approve_on = NULL, approved_at = $1::pg_catalog.timestamptz
 WHERE id = (
   SELECT j.id FROM judge j
   JOIN "user" u ON u.id = j.user_id
-  WHERE j.id = $1 AND NOT j.is_active AND j.approve_on <= $2
+  WHERE j.id = $2 AND NOT j.is_active AND j.approve_on <= $3
     AND j.can_attend_in_person IS DISTINCT FROM false
     AND btrim(coalesce(j.email, '')) <> ''
     AND NOT EXISTS (SELECT 1 FROM hackathon_ban b WHERE b.email = lower(btrim(u.email)))
@@ -283,6 +288,7 @@ RETURNING user_id, hackathon_id, email
 `
 
 type JudgeClaimScheduledParams struct {
+	Now   time.Time
 	ID    string
 	Today pgtype.Date
 }
@@ -296,7 +302,7 @@ type JudgeClaimScheduledRow struct {
 // Approves one due judge, once, in the caller's transaction. A run that overlaps
 // skips the locked row, and finds no date left once it is committed.
 func (q *Queries) JudgeClaimScheduled(ctx context.Context, arg JudgeClaimScheduledParams) (JudgeClaimScheduledRow, error) {
-	row := q.db.QueryRow(ctx, judgeClaimScheduled, arg.ID, arg.Today)
+	row := q.db.QueryRow(ctx, judgeClaimScheduled, arg.Now, arg.ID, arg.Today)
 	var i JudgeClaimScheduledRow
 	err := row.Scan(&i.UserID, &i.HackathonID, &i.Email)
 	return i, err
@@ -534,7 +540,7 @@ func (q *Queries) JudgeMirrorApproval(ctx context.Context, arg JudgeMirrorApprov
 }
 
 const judgeOfUser = `-- name: JudgeOfUser :one
-SELECT id, user_id, hackathon_id, name, email, phone, company, title, specialty, linkedin_url, github_url, previous_experience, dietary_restrictions, shirt_size, can_attend_in_person, why_judge, is_active, checked_in_at, checked_in_by_id, created_at, updated_at, spot_accepted_at, approve_on FROM judge WHERE user_id = $1 AND hackathon_id = $2
+SELECT id, user_id, hackathon_id, name, email, phone, company, title, specialty, linkedin_url, github_url, previous_experience, dietary_restrictions, shirt_size, can_attend_in_person, why_judge, is_active, checked_in_at, checked_in_by_id, created_at, updated_at, spot_accepted_at, approve_on, approved_at, spot_reminded_at, spot_reminder_count FROM judge WHERE user_id = $1 AND hackathon_id = $2
 `
 
 type JudgeOfUserParams struct {
@@ -569,6 +575,9 @@ func (q *Queries) JudgeOfUser(ctx context.Context, arg JudgeOfUserParams) (Judge
 		&i.UpdatedAt,
 		&i.SpotAcceptedAt,
 		&i.ApproveOn,
+		&i.ApprovedAt,
+		&i.SpotRemindedAt,
+		&i.SpotReminderCount,
 	)
 	return i, err
 }
@@ -835,11 +844,13 @@ func (q *Queries) JudgeScheduleCandidates(ctx context.Context, arg JudgeSchedule
 
 const judgeSetActive = `-- name: JudgeSetActive :one
 WITH prev AS (
-  SELECT p.id, p.is_active, p.checked_in_at, p.checked_in_by_id FROM judge p WHERE p.id = $2 FOR UPDATE
+  SELECT p.id, p.is_active, p.checked_in_at, p.checked_in_by_id FROM judge p WHERE p.id = $3 FOR UPDATE
 )
 UPDATE judge
 SET is_active = $1,
     approve_on = NULL,
+    approved_at = CASE WHEN NOT $1 THEN NULL WHEN prev.is_active THEN judge.approved_at
+      ELSE $2::pg_catalog.timestamptz END,
     checked_in_at = CASE WHEN $1 THEN judge.checked_in_at ELSE NULL END,
     checked_in_by_id = CASE WHEN $1 THEN judge.checked_in_by_id ELSE NULL END,
     spot_accepted_at = CASE WHEN $1 THEN judge.spot_accepted_at ELSE NULL END
@@ -851,6 +862,7 @@ RETURNING judge.user_id, judge.hackathon_id, judge.email,
 
 type JudgeSetActiveParams struct {
 	Active bool
+	Now    time.Time
 	ID     string
 }
 
@@ -870,7 +882,7 @@ type JudgeSetActiveRow struct {
 // The row as it was comes back too, locked first, so that what follows is decided
 // on the change this call made.
 func (q *Queries) JudgeSetActive(ctx context.Context, arg JudgeSetActiveParams) (JudgeSetActiveRow, error) {
-	row := q.db.QueryRow(ctx, judgeSetActive, arg.Active, arg.ID)
+	row := q.db.QueryRow(ctx, judgeSetActive, arg.Active, arg.Now, arg.ID)
 	var i JudgeSetActiveRow
 	err := row.Scan(
 		&i.UserID,

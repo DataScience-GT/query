@@ -405,7 +405,7 @@ func (q *Queries) TeamMyProjects(ctx context.Context, userID string) ([]TeamMyPr
 }
 
 const teamParticipant = `-- name: TeamParticipant :one
-SELECT id, hackathon_id, user_id, member_id, registration_status, team_id, first_name, last_name, phone, age, gender, pronouns, race, underrepresented, school, major, first_generation, graduation_year, level_of_study, country, hackathons_attended, resume_url, linkedin_url, github_url, why_attend, shirt_size, dietary_restrictions, emergency_contact, emergency_phone, needs_hardware, is_gt_student, is_dsgt_member, attended_hacklytics_before, us_citizen, travel_reimbursement, travel_from_city, travel_from_state, travel_from_country, travel_distance, travel_method, tech_journey, helpful_feedback, track_interest, dream_build, referral_source, ramadan_fasting, anything_else, favorite_flower, favorite_snack, excitement, agree_to_code_of_conduct, mlh_code_of_conduct, mlh_data_sharing, mlh_informational_emails, checked_in_at, attendance_confirmed_at, has_submitted_project, acceptance_email_sent_at, acceptance_wave, discord_user_id, discord_username, discord_linked_at, food_group, ramadan_role_opt_in, registered_at, updated_at FROM hackathon_participant WHERE hackathon_id = $1 AND user_id = $2
+SELECT id, hackathon_id, user_id, member_id, registration_status, team_id, first_name, last_name, phone, age, gender, pronouns, race, underrepresented, school, major, first_generation, graduation_year, level_of_study, country, hackathons_attended, resume_url, linkedin_url, github_url, why_attend, shirt_size, dietary_restrictions, emergency_contact, emergency_phone, needs_hardware, is_gt_student, is_dsgt_member, attended_hacklytics_before, us_citizen, travel_reimbursement, travel_from_city, travel_from_state, travel_from_country, travel_distance, travel_method, tech_journey, helpful_feedback, track_interest, dream_build, referral_source, ramadan_fasting, anything_else, favorite_flower, favorite_snack, excitement, agree_to_code_of_conduct, mlh_code_of_conduct, mlh_data_sharing, mlh_informational_emails, checked_in_at, attendance_confirmed_at, has_submitted_project, acceptance_email_sent_at, acceptance_wave, discord_user_id, discord_username, discord_linked_at, food_group, ramadan_role_opt_in, registered_at, updated_at, approved_at, spot_reminded_at, spot_reminder_count FROM hackathon_participant WHERE hackathon_id = $1 AND user_id = $2
 `
 
 type TeamParticipantParams struct {
@@ -483,6 +483,9 @@ func (q *Queries) TeamParticipant(ctx context.Context, arg TeamParticipantParams
 		&i.RamadanRoleOptIn,
 		&i.RegisteredAt,
 		&i.UpdatedAt,
+		&i.ApprovedAt,
+		&i.SpotRemindedAt,
+		&i.SpotReminderCount,
 	)
 	return i, err
 }

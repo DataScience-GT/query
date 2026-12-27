@@ -49,7 +49,7 @@ func (s *Service) UpdateParticipantStatus(ctx context.Context, req *connect.Requ
 				return err
 			}
 		}
-		set := dbq.ParticipantSetStatusParams{ID: m.ParticipantId, Status: m.Status}
+		set := dbq.ParticipantSetStatusParams{ID: m.ParticipantId, Status: m.Status, Now: rpc.Now()}
 		// Stamp the arrival the first time only: checking somebody in again must not
 		// move the time the attendees table shows.
 		if m.Status == "checked_in" && participant.CheckedInAt == nil {

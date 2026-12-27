@@ -112,7 +112,7 @@ SELECT EXISTS (SELECT 1 FROM judge WHERE user_id = $1 AND hackathon_id = $2);
 
 -- name: JudgeAdd :one
 -- A judge added by an organizer is active by default.
-INSERT INTO judge (user_id, hackathon_id, name, email, is_active) VALUES ($1, $2, $3, $4, true)
+INSERT INTO judge (user_id, hackathon_id, name, email, is_active, approved_at) VALUES ($1, $2, $3, $4, true, $5)
 RETURNING *;
 
 -- name: JudgeSetActive :one
@@ -128,6 +128,8 @@ WITH prev AS (
 UPDATE judge
 SET is_active = @active,
     approve_on = NULL,
+    approved_at = CASE WHEN NOT @active THEN NULL WHEN prev.is_active THEN judge.approved_at
+      ELSE sqlc.arg(now)::pg_catalog.timestamptz END,
     checked_in_at = CASE WHEN @active THEN judge.checked_in_at ELSE NULL END,
     checked_in_by_id = CASE WHEN @active THEN judge.checked_in_by_id ELSE NULL END,
     spot_accepted_at = CASE WHEN @active THEN judge.spot_accepted_at ELSE NULL END
@@ -174,7 +176,7 @@ ORDER BY j.approve_on, j.created_at, j.id;
 -- Approves one due judge, once, in the caller's transaction. A run that overlaps
 -- skips the locked row, and finds no date left once it is committed.
 UPDATE judge
-SET is_active = true, approve_on = NULL
+SET is_active = true, approve_on = NULL, approved_at = sqlc.arg(now)::pg_catalog.timestamptz
 WHERE id = (
   SELECT j.id FROM judge j
   JOIN "user" u ON u.id = j.user_id

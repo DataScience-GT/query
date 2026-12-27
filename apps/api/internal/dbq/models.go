@@ -375,6 +375,9 @@ type HackathonParticipant struct {
 	RamadanRoleOptIn         *bool
 	RegisteredAt             time.Time
 	UpdatedAt                time.Time
+	ApprovedAt               *time.Time
+	SpotRemindedAt           *time.Time
+	SpotReminderCount        int32
 }
 
 type HackathonPointAdjustment struct {
@@ -542,6 +545,9 @@ type Judge struct {
 	UpdatedAt           time.Time
 	SpotAcceptedAt      *time.Time
 	ApproveOn           pgtype.Date
+	ApprovedAt          *time.Time
+	SpotRemindedAt      *time.Time
+	SpotReminderCount   int32
 }
 
 type JudgeAssignment struct {
