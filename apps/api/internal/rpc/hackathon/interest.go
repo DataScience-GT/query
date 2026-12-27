@@ -300,6 +300,9 @@ func (s *Service) NotifyRegistrationOpen(ctx context.Context, req *connect.Reque
 
 // ListInterest is the list itself, for staff.
 func (s *Service) ListInterest(ctx context.Context, req *connect.Request[queryv1.HackathonServiceListInterestRequest]) (*connect.Response[queryv1.HackathonServiceListInterestResponse], error) {
+	if err := rpc.RefuseBugTester(ctx); err != nil {
+		return nil, err
+	}
 	rows, err := s.q.ListInterest(ctx, req.Msg.HackathonId)
 	if err != nil {
 		return nil, err

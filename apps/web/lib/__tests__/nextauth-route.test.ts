@@ -127,3 +127,18 @@ describe("POST /api/auth/signin/nodemailer", () => {
     expect(state.ranFrom).toBeNull();
   });
 });
+
+describe("POST /api/auth/signout", () => {
+  it("expires the guest judge cookie only with the session cookie", async () => {
+    state.cookie = "authjs.session-token=; Path=/; Max-Age=0; HttpOnly";
+    const done = (await post("signout")).headers.getSetCookie();
+    expect(done).toHaveLength(2);
+    for (const cookie of done) expect(cookie).toContain("Max-Age=0");
+    expect(done[1]).toMatch(/^query_judging_guest=;/);
+
+    // A rejected sign-out leaves the session, so the guest cookie stays too.
+    state.cookie = "authjs.csrf-token=abc; Path=/";
+    const rejected = (await post("signout")).headers.getSetCookie();
+    expect(rejected).toEqual([state.cookie]);
+  });
+});

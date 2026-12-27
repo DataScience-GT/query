@@ -324,7 +324,7 @@ export function AnnouncementsTab({
 
   // The four questions the public form collects were shown to no organizer at
   // all — the data was gathered and then only ever read as a recipient count.
-  const { data: interestRows } = useQuery(
+  const { data: interestRows, error: interestError } = useQuery(
     HackathonService.method.listInterest,
     { hackathonId },
     { enabled: showInterest },
@@ -921,7 +921,9 @@ export function AnnouncementsTab({
 
         {showInterest && (
           <div className="mt-4">
-            {(interestRows?.items.length ?? 0) === 0 ? (
+            {interestError && !interestRows ? (
+              <Alert>{errorText(interestError)}</Alert>
+            ) : (interestRows?.items.length ?? 0) === 0 ? (
               <EmptyState>Nobody yet</EmptyState>
             ) : (
               <div className={tableWrap}>

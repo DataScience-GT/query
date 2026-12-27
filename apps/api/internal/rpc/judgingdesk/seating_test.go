@@ -185,7 +185,7 @@ func seatInvalid(t *testing.T, err error, message string) {
 	}
 }
 
-// seatPost sends body to a desk method with only the guest cookie, which the
+// seatPost sends body to a desk method as the guest, which the
 // generated client cannot do for a method it does not know.
 func seatPost(t *testing.T, r *rig, method, token, body string) rpctest.Reply {
 	t.Helper()
@@ -195,6 +195,7 @@ func seatPost(t *testing.T, r *rig, method, token, body string) rpctest.Reply {
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set(auth.JudgeGuestHeader, token)
+	req.Header.Set("x-test-caller", r.accountOf(token))
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)

@@ -45,9 +45,13 @@ Caps on code requests, in `auth_code_throttle`:
 | Cap | Per hour unless noted | Applies to |
 | --- | --- | --- |
 | Network (IPv4 /24, IPv6 /48) | 40 | addresses with no account |
+| Network | 100 a UTC day | addresses with no account |
 | Network | 150 | addresses with an account |
 | Email domain | 20, or 120 for `.edu` and large providers | addresses with no account |
-| Address | 5 | everyone |
+| Address, from one network | 5 | everyone |
+| Address, from all networks | 20 | everyone |
+| Address, from one network | 15 a UTC day | everyone |
+| Address, from all networks | 60 a UTC day | everyone |
 | New addresses, deployment-wide | 200, and 200 a UTC day | addresses with no account |
 | Deployment | 300 | everyone |
 | Deployment | 400 a UTC day | everyone |

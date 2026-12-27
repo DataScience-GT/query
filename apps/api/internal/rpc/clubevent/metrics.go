@@ -47,6 +47,8 @@ func (s *Service) AttendanceMetrics(ctx context.Context, req *connect.Request[qu
 	if m.from != nil {
 		out.From = rpc.TS(*m.from)
 	}
+	// A bug tester gets the counts and names without the addresses.
+	blind := rpc.IsBugTester(ctx)
 	var checkIns, attended int32
 	for i, e := range m.held {
 		checkIns += e.CheckIns
@@ -63,6 +65,9 @@ func (s *Service) AttendanceMetrics(ctx context.Context, req *connect.Request[qu
 		out.People[i] = &queryv1.ClubEventServicePerson{
 			UserId: p.UserID, Email: p.Email, IsMember: p.IsMember, EventsAttended: p.EventsAttended,
 			LastAttended: rpc.TS(p.LastAttended.Time), Name: cmp.Or(name, ptr.Deref(p.UserName), "Unknown"),
+		}
+		if blind {
+			out.People[i].Email, out.People[i].Name = "", cmp.Or(rpc.HideAddress(out.People[i].Name), "Unknown")
 		}
 	}
 	out.Summary = &queryv1.ClubEventServiceAttendanceSummary{

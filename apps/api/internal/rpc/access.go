@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -206,6 +207,40 @@ func IsStaff(ctx context.Context) (bool, error) {
 		return false, err
 	}
 	return c.isStaff(ctx)
+}
+
+// RefuseBugTester turns a bug tester away. ACCESS_ADMIN and ACCESS_SCANNER let
+// one run reads, but not the reads that hand over judging results or people's
+// personal data.
+func RefuseBugTester(ctx context.Context) error {
+	if IsBugTester(ctx) {
+		return Refuse(connect.CodePermissionDenied, msgAdmin)
+	}
+	return nil
+}
+
+// IsBugTester reports whether the caller of a staff method is a bug tester, for
+// one that answers them with personal fields left out.
+func IsBugTester(ctx context.Context) bool {
+	c := CallerFrom(ctx)
+	return c != nil && c.Admin != nil && auth.IsBugTester(c.Admin.Role)
+}
+
+// HideAddress is name, or "" when it is an email address: a stored name can be
+// one where the person had no other.
+func HideAddress(name string) string {
+	if strings.Contains(name, "@") {
+		return ""
+	}
+	return name
+}
+
+// HideAddressPtr is HideAddress for a name that may be missing.
+func HideAddressPtr(name *string) *string {
+	if name == nil || HideAddress(*name) == "" {
+		return nil
+	}
+	return name
 }
 
 // RequireNotBanned refuses a caller whose email is banned from hackathons. A

@@ -154,11 +154,11 @@ export function portalNavSections(
 ): PortalNavSection[] {
   const f = flags(ctx);
 
-  // Bug testers browse the same admin tools read-only. The two links that
-  // only staff can load at all (project ownership, the super-admin staff
-  // page) are left out rather than shown as dead ends.
+  // Bug testers browse the same admin tools read-only. The links that only
+  // staff can load at all (project ownership, the resume book, the
+  // super-admin staff page) are left out rather than shown as dead ends.
   if (f.isAdmin || f.isBugTester) {
-    const staffOnly = new Set(["/lead", "/admin/staff"]);
+    const staffOnly = new Set(["/lead", "/admin/resumes", "/admin/staff"]);
     const sections: PortalNavSection[] = [
       HOME,
       {

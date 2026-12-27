@@ -91,10 +91,11 @@ func TestAdjustIsForFullStaffAndNotForBugTesters(t *testing.T) {
 	}
 	// A bug tester reads the ledger, which a volunteer may not.
 	read := &queryv1.PointsServiceAdminLedgerRequest{HackathonId: r.hackathon, ParticipantId: pid}
-	if _, err := r.as(r.staff("tester", "bug_tester")).AdminLedger(t.Context(), connect.NewRequest(read)); err != nil {
-		t.Errorf("bug tester ledger: %v", err)
+	ledger, err := r.as(r.staff("tester", "bug_tester")).AdminLedger(t.Context(), connect.NewRequest(read))
+	if err != nil || ledger.Msg.Participant.GetEmail() != "" {
+		t.Errorf("bug tester ledger: %v, %v", ledger, err)
 	}
-	_, err := r.as(r.staff("vol", "volunteer")).AdminLedger(t.Context(), connect.NewRequest(read))
+	_, err = r.as(r.staff("vol", "volunteer")).AdminLedger(t.Context(), connect.NewRequest(read))
 	rpctest.Refused(t, "volunteer ledger", err, connect.CodePermissionDenied, "Admin access required")
 	if n := r.count(`SELECT count(*) FROM hackathon_point_adjustment`); n != 0 {
 		t.Errorf("%d adjustments by people who may not", n)

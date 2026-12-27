@@ -28,6 +28,9 @@ func values(ratings []dbq.JudgingResultsRatingsRow) []float64 {
 // AppointmentResults is one presentation's results: each judge who wrote or started
 // an evaluation, their ratings and responses once every rating is in, and the mean.
 func (s *Service) AppointmentResults(ctx context.Context, req *connect.Request[queryv1.JudgingResultsServiceAppointmentResultsRequest]) (*connect.Response[queryv1.JudgingResultsServiceAppointmentResultsResponse], error) {
+	if err := rpc.RefuseBugTester(ctx); err != nil {
+		return nil, err
+	}
 	m := req.Msg
 	if err := grade.ReconcileDueDrafts(ctx, s.pool, m.HackathonId, s.clock()); err != nil {
 		return nil, err
@@ -148,6 +151,9 @@ func (s *Service) AppointmentResults(ctx context.Context, req *connect.Request[q
 // EvaluationAudit is every evaluation in the edition, newest first: who scored which
 // project in which challenge, the score, and whether the deadline submitted it.
 func (s *Service) EvaluationAudit(ctx context.Context, req *connect.Request[queryv1.JudgingResultsServiceEvaluationAuditRequest]) (*connect.Response[queryv1.JudgingResultsServiceEvaluationAuditResponse], error) {
+	if err := rpc.RefuseBugTester(ctx); err != nil {
+		return nil, err
+	}
 	m := req.Msg
 	if err := grade.ReconcileDueDrafts(ctx, s.pool, m.HackathonId, s.clock()); err != nil {
 		return nil, err
@@ -192,6 +198,9 @@ func (s *Service) EvaluationAudit(ctx context.Context, req *connect.Request[quer
 // Revisions is every saved version of one evaluation, newest first, with the rubric so
 // the snapshots' item ids can be labelled.
 func (s *Service) Revisions(ctx context.Context, req *connect.Request[queryv1.JudgingResultsServiceRevisionsRequest]) (*connect.Response[queryv1.JudgingResultsServiceRevisionsResponse], error) {
+	if err := rpc.RefuseBugTester(ctx); err != nil {
+		return nil, err
+	}
 	m := req.Msg
 	q := dbq.New(s.pool)
 	evaluation, err := q.JudgingResultsRevisedEvaluation(ctx, dbq.JudgingResultsRevisedEvaluationParams{ID: m.EvaluationId, HackathonID: m.HackathonId})

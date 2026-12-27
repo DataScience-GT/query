@@ -4,6 +4,7 @@ import { authService } from "@query/auth/backend";
 import { siteOrigin } from "@query/core/server";
 import { resolveClientIp } from "@/lib/rpc/client-ip";
 import { CODES_BUSY, CODES_PAUSED, EMAIL_LIMITED } from "@/lib/email-sign-in";
+import { JUDGE_GUEST_COOKIE } from "@query/contract/headers";
 import type { NextRequest } from "next/server";
 
 export const { GET } = handlers;
@@ -40,13 +41,35 @@ const linkSent = (from: Response) => {
   );
 };
 
+// A guest judge's desk belongs to the session it was opened in, so its cookie
+// ends with a sign-out: one that Auth.js answers by expiring the session cookie.
+// The header is appended by hand, because a cookie set through next/headers
+// makes Next rewrite Auth.js's own and drop their Max-Age=0.
+const withoutGuestCookie = (from: Response) => {
+  const signedOut = from.headers
+    .getSetCookie()
+    .some((cookie) => /session-token[^=]*=;.*Max-Age=0/i.test(cookie));
+  if (!signedOut) return from;
+  const headers = new Headers(from.headers);
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  headers.append(
+    "set-cookie",
+    `${JUDGE_GUEST_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax${secure}`,
+  );
+  return new Response(from.body, { status: from.status, headers });
+};
+
 // Each email sign-in sends a message, so one address could otherwise ask for
 // mail to any number of inboxes. The caps that hold live in the database
 // (sendVerificationRequest): per address, per network, per email domain and for
 // the whole deployment. This per-IP bucket stops a single host before it
 // reaches them (Go, AuthService.CheckRate).
 export async function POST(request: NextRequest) {
-  if (!new URL(request.url).pathname.endsWith("/signin/nodemailer")) {
+  const { pathname } = new URL(request.url);
+  if (pathname.endsWith("/signout")) {
+    return withoutGuestCookie(await handlers.POST(request));
+  }
+  if (!pathname.endsWith("/signin/nodemailer")) {
     return handlers.POST(request);
   }
 

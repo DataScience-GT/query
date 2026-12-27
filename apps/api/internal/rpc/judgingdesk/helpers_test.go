@@ -69,8 +69,19 @@ func next() int64 { return counter.Add(1) }
 // who is whoever calls: a signed-in user, a guest's cookie, or both.
 type who struct{ user, guest string }
 
-// desk is a client that calls as w.
+// accountOf is the account a guest cookie's session belongs to, or "".
+func (r *rig) accountOf(token string) string {
+	var id string
+	_ = r.pool.QueryRow(r.t.Context(), `SELECT coalesce(user_id, '') FROM judging_guest_session WHERE token_hash = $1`, judging.HashGuestToken(token)).Scan(&id)
+	return id
+}
+
+// desk is a client that calls as w. A guest is signed in as the account their
+// session belongs to, unless w names another.
 func (r *rig) desk(w who) queryv1connect.JudgingDeskServiceClient {
+	if w.user == "" && w.guest != "" {
+		w.user = r.accountOf(w.guest)
+	}
 	opts := []connect.ClientOption{connect.WithInterceptors(connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
 			if w.guest != "" {

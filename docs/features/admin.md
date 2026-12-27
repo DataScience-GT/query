@@ -21,6 +21,8 @@ One row per user in the `admin` table (`apps/api/db/migrations/00001_baseline.sq
 - `permissions` is stored and returned by `AdminService.IsAdmin` and the portal context. No method uses it to allow or deny anything.
 - A method is a read only if it is marked `idempotency_level = NO_SIDE_EFFECTS`. Bug testers pass the staff levels for reads only, so a new unmarked write is closed to them by default.
 - Bug testers cannot call `AdminService.List` or `FindUserByEmail`, so they cannot confirm which accounts exist.
+- Judging results are for admins: bug testers cannot read them.
+- Bug testers are refused lists of people (resume book, subteam applicants and roster, hackathon bans, event attendees, store lookup). Attendance, claim, check-in and waiting-guest views leave the addresses out for them.
 
 ### Who may change roles
 

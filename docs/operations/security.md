@@ -23,7 +23,7 @@ Roles are database rows, not JWT claims.
 | `ACCESS_SUPER_ADMIN` | `super_admin` |
 | `ACCESS_PROJECT_LEADER` | Active `project_leader` or staff |
 
-- `bug_tester` is read-only: it passes `ACCESS_SCANNER` and `ACCESS_ADMIN` for reads, and every write at those levels is refused.
+- `bug_tester` is read-only: it passes `ACCESS_SCANNER` and `ACCESS_ADMIN` for reads, and every write at those levels is refused. Judging results and lists of people are for staff only; see [Admin tools](../features/admin.md#roles).
 - Volunteers can staff check-in desks but cannot delete editions, grant memberships or pass `ACCESS_ADMIN`.
 - A volunteer cannot check in their own judge row or hacker pass (`checkin.AssertNotSelfCheckIn`).
 - Every judge and volunteer check-in is audited with its method (`scan` or `manual`). An undo clears the stamp, so it logs the previous actor and time.

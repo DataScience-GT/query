@@ -689,7 +689,7 @@ export default function AdminBootcampPage({
         )}
       </section>
 
-      {members.length > 0 && (
+      {members.some((member) => member.email) && (
         <CohortEmails emails={members.map((member) => member.email)} />
       )}
 

@@ -272,6 +272,11 @@ func TestGetByIdListsEveryCheckInNewestFirst(t *testing.T) {
 	if err != nil || blind.Msg.Event.QrCode != "" || blind.Msg.Event.GetCurrentCheckIns() != 2 {
 		t.Errorf("bug tester: %v, %v", blind, err)
 	}
+	for _, checkIn := range blind.Msg.GetCheckIns() {
+		if checkIn.User.GetEmail() != "" {
+			t.Errorf("the bug tester got an address: %v", checkIn.User)
+		}
+	}
 	_, err = r.as("admin_user").GetById(t.Context(), connect.NewRequest(&queryv1.ClubEventServiceGetByIdRequest{Id: "00000000-0000-4000-8000-000000000001"}))
 	rpctest.Refused(t, "missing", err, connect.CodeNotFound, "Event not found")
 }

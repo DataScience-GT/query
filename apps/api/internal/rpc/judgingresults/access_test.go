@@ -51,46 +51,46 @@ func TestAccessGolden(t *testing.T) {
 // call is one method of the service with a request that names the edition and, where
 // the method needs one, the ids of a thing in it.
 type call struct {
-	name  string
-	write bool
-	run   func(ctx context.Context, c queryv1connect.JudgingResultsServiceClient, h string) error
+	name string
+	run  func(ctx context.Context, c queryv1connect.JudgingResultsServiceClient, h string) error
 }
 
 func calls() []call {
 	missing := uuidOf(7)
 	return []call{
-		{"compute", true, func(ctx context.Context, c queryv1connect.JudgingResultsServiceClient, h string) error {
+		{"compute", func(ctx context.Context, c queryv1connect.JudgingResultsServiceClient, h string) error {
 			_, err := c.Compute(ctx, connect.NewRequest(&queryv1.JudgingResultsServiceComputeRequest{HackathonId: h}))
 			return err
 		}},
-		{"publish", true, func(ctx context.Context, c queryv1connect.JudgingResultsServiceClient, h string) error {
+		{"publish", func(ctx context.Context, c queryv1connect.JudgingResultsServiceClient, h string) error {
 			_, err := c.Publish(ctx, connect.NewRequest(&queryv1.JudgingResultsServicePublishRequest{HackathonId: h}))
 			return err
 		}},
-		{"unpublish", true, func(ctx context.Context, c queryv1connect.JudgingResultsServiceClient, h string) error {
+		{"unpublish", func(ctx context.Context, c queryv1connect.JudgingResultsServiceClient, h string) error {
 			_, err := c.Unpublish(ctx, connect.NewRequest(&queryv1.JudgingResultsServiceUnpublishRequest{HackathonId: h}))
 			return err
 		}},
-		{"list", false, func(ctx context.Context, c queryv1connect.JudgingResultsServiceClient, h string) error {
+		{"list", func(ctx context.Context, c queryv1connect.JudgingResultsServiceClient, h string) error {
 			_, err := c.List(ctx, connect.NewRequest(&queryv1.JudgingResultsServiceListRequest{HackathonId: h}))
 			return err
 		}},
-		{"appointmentResults", false, func(ctx context.Context, c queryv1connect.JudgingResultsServiceClient, h string) error {
+		{"appointmentResults", func(ctx context.Context, c queryv1connect.JudgingResultsServiceClient, h string) error {
 			_, err := c.AppointmentResults(ctx, connect.NewRequest(&queryv1.JudgingResultsServiceAppointmentResultsRequest{HackathonId: h, AppointmentId: missing}))
 			return err
 		}},
-		{"evaluationAudit", false, func(ctx context.Context, c queryv1connect.JudgingResultsServiceClient, h string) error {
+		{"evaluationAudit", func(ctx context.Context, c queryv1connect.JudgingResultsServiceClient, h string) error {
 			_, err := c.EvaluationAudit(ctx, connect.NewRequest(&queryv1.JudgingResultsServiceEvaluationAuditRequest{HackathonId: h}))
 			return err
 		}},
-		{"revisions", false, func(ctx context.Context, c queryv1connect.JudgingResultsServiceClient, h string) error {
+		{"revisions", func(ctx context.Context, c queryv1connect.JudgingResultsServiceClient, h string) error {
 			_, err := c.Revisions(ctx, connect.NewRequest(&queryv1.JudgingResultsServiceRevisionsRequest{HackathonId: h, EvaluationId: missing}))
 			return err
 		}},
 	}
 }
 
-func TestEveryMethodIsForStaffAndABugTesterOnlyReads(t *testing.T) {
+// Judging results are for admins: a bug tester is refused every method.
+func TestEveryMethodIsForAdmins(t *testing.T) {
 	r := newRig(t)
 	h := r.hackathon("Hacklytics 2027")
 	rpctest.User(t, r.pool, "hacker")
@@ -108,11 +108,8 @@ func TestEveryMethodIsForStaffAndABugTesterOnlyReads(t *testing.T) {
 			}
 		}
 		got := code(c.run(t.Context(), tester, h))
-		if c.write && got != connect.CodePermissionDenied {
+		if got != connect.CodePermissionDenied {
 			t.Errorf("%s as a bug tester: code = %v, want permission_denied", c.name, got)
-		}
-		if !c.write && got == connect.CodePermissionDenied {
-			t.Errorf("%s as a bug tester was refused", c.name)
 		}
 	}
 	// The refused writes changed nothing.
