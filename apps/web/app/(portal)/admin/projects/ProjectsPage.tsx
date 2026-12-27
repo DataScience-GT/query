@@ -276,6 +276,13 @@ export default function ProjectsPage() {
                         >
                           {updateProject.isPending ? "Saving…" : "Save"}
                         </button>
+                        {(!form.name.trim() ||
+                          (!!project.description &&
+                            !form.description.trim())) && (
+                          <p className={`${meta} basis-full`}>
+                            Name and description can&apos;t be empty.
+                          </p>
+                        )}
                         <button
                           type="button"
                           onClick={() => {

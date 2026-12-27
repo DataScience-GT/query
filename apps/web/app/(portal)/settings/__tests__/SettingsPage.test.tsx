@@ -10,7 +10,8 @@ import SettingsPage from "../SettingsPage";
 Object.assign(globalThis, { React, IS_REACT_ACT_ENVIRONMENT: true });
 
 const state = vi.hoisted(() => ({
-  me: { name: "Ada", bio: "Old bio" } as Record<string, string>,
+  me: undefined as Record<string, string> | undefined,
+  save: () => Promise.resolve(),
 }));
 
 vi.mock("next-auth/react", () => ({
@@ -39,7 +40,7 @@ vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
     data: state.me,
     refetch: () => Promise.resolve({ isError: false }),
   }),
-  useMutation: () => ({ mutateAsync: () => Promise.resolve(), error: null }),
+  useMutation: () => ({ mutateAsync: () => state.save(), error: null }),
 }));
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -51,6 +52,10 @@ let host: HTMLDivElement;
 
 const render = () => act(() => root.render(<SettingsPage />));
 const name = () => host.querySelector<HTMLInputElement>("#display-name")!;
+const saveButton = () =>
+  [...host.querySelectorAll("button")].find(
+    (b) => b.textContent === "Save changes",
+  )!;
 const type = (value: string) =>
   act(() => {
     Object.getOwnPropertyDescriptor(
@@ -62,6 +67,7 @@ const type = (value: string) =>
 
 beforeEach(() => {
   state.me = { name: "Ada", bio: "Old bio" };
+  state.save = () => Promise.resolve();
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -87,11 +93,25 @@ describe("SettingsPage profile form", () => {
   it("shows what the server kept after a save", async () => {
     type("  Ada Lovelace  ");
     state.me = { ...state.me, name: "Ada Lovelace" };
-    await act(async () =>
-      [...host.querySelectorAll("button")]
-        .find((b) => b.textContent === "Save changes")
-        ?.click(),
-    );
+    await act(async () => saveButton().click());
+
+    expect(name().value).toBe("Ada Lovelace");
+  });
+
+  it("cannot save before the profile is read, which would wipe it", () => {
+    state.me = undefined;
+    render();
+
+    expect(saveButton().disabled).toBe(true);
+  });
+
+  it("keeps text typed while a save is in flight", async () => {
+    let finish = () => {};
+    state.save = () => new Promise<void>((resolve) => (finish = resolve));
+    type("Ada L");
+    act(() => saveButton().click());
+    type("Ada Lovelace");
+    await act(async () => finish());
 
     expect(name().value).toBe("Ada Lovelace");
   });

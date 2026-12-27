@@ -180,11 +180,12 @@ export function InfoTab({
     { enabled: hackathon.status === "open" && !isRegistered },
   );
 
+  const now = new Date();
   // Projects come from Devpost, so most editions have none to link to.
   const projects = useQuery(
     HackathonContentService.method.getPublicProjects,
     { hackathonId: hackathon.id },
-    { enabled: !isRegistered },
+    { enabled: !isRegistered && isEventLive(hackathon, now) },
   );
 
   const queryClient = useQueryClient();
@@ -293,7 +294,6 @@ export function InfoTab({
     hackathon.currentParticipants >= hackathon.maxParticipants
   );
   // oxlint-disable-next-line react/purity
-  const now = new Date();
   const deadlinePassed = !!(
     hackathon.registrationDeadline &&
     toDate(hackathon.registrationDeadline) < now
@@ -435,7 +435,7 @@ export function InfoTab({
             <ClosedRegistration
               hackathon={hackathon}
               hasProjects={
-                isEventLive(hackathon, now) && !!projects.data?.items.length
+                isEventLive(hackathon, now) && projects.data?.items.length !== 0
               }
               state={
                 hackathon.status === "cancelled"

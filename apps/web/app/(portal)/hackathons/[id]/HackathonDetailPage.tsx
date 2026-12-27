@@ -138,6 +138,7 @@ export default function HackathonDetailPage() {
       : undefined;
   const {
     data: myRegs,
+    isLoading: regsLoading,
     isError: regsFailed,
     refetch: refetchRegs,
   } = useQuery(HackathonService.method.myRegistrations, undefined, {
@@ -191,11 +192,14 @@ export default function HackathonDetailPage() {
     { hackathonId: hackathon?.id ?? "" },
     { enabled: !!hackathon && isEventLive(hackathon, now) },
   );
-  const hasProjects = !!projects?.items.length;
+  // Only a list read as empty hides the tab, so ?tab=PROJECTS survives the wait.
+  const hasProjects = projects?.items.length !== 0;
 
   useLoginRedirect(authStatus);
 
-  if (authStatus === "loading" || isLoading) return <PageLoading />;
+  // Until the registrations are in, somebody registered looks like a visitor.
+  if (authStatus === "loading" || isLoading || regsLoading)
+    return <PageLoading />;
   if (!session) return null;
   // A hackathon can be missing (bad link, deleted event) or hidden. Without
   // this branch the loading guard below never clears and the page spins

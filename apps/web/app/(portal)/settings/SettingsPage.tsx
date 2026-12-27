@@ -69,13 +69,11 @@ export default function SettingsPage() {
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
 
-  const { data: userData, refetch: refetchMe } = useQuery(
-    UserService.method.me,
-    undefined,
-    {
-      enabled: !!session,
-    },
-  );
+  const {
+    data: userData,
+    isError: meFailed,
+    refetch: refetchMe,
+  } = useQuery(UserService.method.me, undefined, { enabled: !!session });
   const updateProfile = useMutation(UserService.method.updateProfile);
   const updateProfileImage = useMutation(UserService.method.updateProfileImage);
   const queryClient = useQueryClient();
@@ -187,6 +185,7 @@ export default function SettingsPage() {
   useLoginRedirect(status);
 
   const handleSave = async () => {
+    const sent = edits;
     setIsSaving(true);
     try {
       // Sent as-is, not `|| undefined`: an emptied field means "clear it", and
@@ -201,7 +200,16 @@ export default function SettingsPage() {
       });
       // Shows what the server kept. After a failed read the typed text stays.
       const reread = await refetchMe();
-      if (!reread.isError) setEdits({});
+      // Text typed while the save was in flight is not saved yet, so it stays.
+      if (!reread.isError) {
+        setEdits((now) =>
+          Object.fromEntries(
+            Object.entries(now).filter(
+              ([key, value]) => sent[key as keyof typeof sent] !== value,
+            ),
+          ),
+        );
+      }
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
     } catch (e) {
@@ -340,11 +348,26 @@ export default function SettingsPage() {
               </Alert>
             )}
 
+            {meFailed && !userData && (
+              <div className="flex flex-col items-start gap-4">
+                <Alert size={13}>Couldn&apos;t load your profile</Alert>
+                <button
+                  type="button"
+                  onClick={() => refetchMe()}
+                  className={pillQuiet}
+                >
+                  Try again
+                </button>
+              </div>
+            )}
+
             <StickyActions>
               <button
                 type="button"
                 onClick={handleSave}
-                disabled={isSaving}
+                // Before the profile is read, the boxes are empty and would
+                // save that way.
+                disabled={isSaving || !userData}
                 className={`w-full md:w-auto ${pillPrimary}`}
               >
                 {isSaving ? (

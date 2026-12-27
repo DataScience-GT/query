@@ -201,7 +201,7 @@ export default function StaffPage() {
 
         {lookup.isError && !lookup.data && (
           <div className="flex flex-col items-start gap-4">
-            <Alert size={13}>Couldn&apos;t look up {searchedEmail}</Alert>
+            <Alert size={13}>{errorText(lookup.error)}</Alert>
             <button
               type="button"
               onClick={() => lookup.refetch()}
