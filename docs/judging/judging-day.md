@@ -136,7 +136,7 @@ Each project is graded once per root challenge, by one judge (`apps/api/internal
 | `reserved` | Free, but kept for its assigned judge until the takeover time |
 | `open` | Free to take |
 
-- A draft holds the project for 10 minutes (`GradingHold`) after its last save. On a scheduled presentation it also holds until the deadline. After both, another judge can start and take the hold.
+- A draft holds the project for 10 minutes (`GradingHold`) after its last save. On a scheduled presentation it also holds until the deadline. After both, another judge can start and take the hold. A draft whose time ran out unsubmitted holds nothing.
 - Opening a project (`StartGrading`) creates an empty draft, so the hold starts at open. It runs the same checks as a first save.
 - Skipping a project or closing an unsaved sheet releases it at once (`ReleaseGrading`, only a never-saved draft with no evaluation). A saved draft stays.
 

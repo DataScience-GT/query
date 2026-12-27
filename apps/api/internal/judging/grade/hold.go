@@ -41,6 +41,8 @@ const (
 )
 
 // Draft is a judge's unsubmitted answers to one project, as far as holding goes.
+// The reads leave out one with an appointment and no deadline: its time ran out
+// unsubmitted, and it holds nothing.
 type Draft struct {
 	JudgeID   string
 	UpdatedAt time.Time
