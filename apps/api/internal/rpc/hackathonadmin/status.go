@@ -8,6 +8,7 @@ import (
 	"slices"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -126,8 +127,9 @@ func (s *Service) BatchUpdateParticipantStatus(ctx context.Context, req *connect
 	return connect.NewResponse(&queryv1.HackathonAdminServiceBatchUpdateParticipantStatusResponse{
 		Success: true,
 		Updated: rpc.N32(len(rows)),
-		// Anything not updated was either not in this hackathon or not accepted yet.
-		// Reported so a check-in run that quietly did less cannot pass for complete.
+		// Anything not updated was not in this hackathon, not accepted yet (for a
+		// check-in) or already checked in (for an approval). Reported so a run that
+		// quietly did less cannot pass for complete.
 		Skipped: rpc.N32(len(m.ParticipantIds) - len(rows)),
 	}), nil
 }
@@ -244,10 +246,16 @@ func (s *Service) AcceptWave(ctx context.Context, req *connect.Request[queryv1.H
 	}), nil
 }
 
+// massSendBudget is how long after a call starts its sends may run. They no
+// longer end with the request, so they have to end well inside Cloud Run's 300 s,
+// past which a stamped person could be left unmailed.
+const massSendBudget = 4 * time.Minute
+
 // SendMassAcceptanceEmails accepts a selection and mails each person their
-// acceptance. The mail is stamped on each row right after it is sent, so a run
+// acceptance. Each row is stamped just before its mail goes, so a run
 // that died partway can be run again and mails only who is left.
 func (s *Service) SendMassAcceptanceEmails(ctx context.Context, req *connect.Request[queryv1.HackathonAdminServiceSendMassAcceptanceEmailsRequest]) (*connect.Response[queryv1.HackathonAdminServiceSendMassAcceptanceEmailsResponse], error) {
+	stopAt := time.Now().Add(massSendBudget)
 	m := req.Msg
 	// Deduplicated, so the skipped count means "not registered for this hackathon"
 	// and not "you sent the same id twice".
@@ -317,14 +325,23 @@ func (s *Service) SendMassAcceptanceEmails(ctx context.Context, req *connect.Req
 	}
 
 	var (
-		emailed, alreadyEmailed atomic.Int32
+		emailed, alreadyEmailed, takenElsewhere atomic.Int32
 		// limited is set when the mail account is out of quota. Every send after
 		// that fails too, so none is started; those people stay unstamped, and a run
 		// an hour later mails exactly them.
-		limited atomic.Bool
-		mu      sync.Mutex
-		failed  []string
+		limited, unreachable atomic.Bool
+		// unclaimed is set when a claim could not be written, so nothing was sent.
+		unclaimed atomic.Bool
+		mu        sync.Mutex
+		failed    []string
 	)
+	// A closed tab must not stop the send part way through somebody's mail.
+	writeCtx := context.WithoutCancel(ctx)
+	sendCtx, cancel := context.WithDeadline(writeCtx, stopAt)
+	defer cancel()
+	// The clock and not sendCtx.Err: a socket deadline can fire before the
+	// context reports it.
+	outOfTime := func() bool { return !time.Now().Before(stopAt) }
 	// The width of the SMTP pool; the per-row marker makes a partial batch safe to
 	// resume.
 	fanout.ForEach(toAccept, s.mailWidth, func(p dbq.MassRecipientsRow, _ int) {
@@ -338,19 +355,39 @@ func (s *Service) SendMassAcceptanceEmails(ctx context.Context, req *connect.Req
 			alreadyEmailed.Add(1)
 			return
 		}
-		err := s.mail.Send(ctx, mail.Acceptance(mail.HackathonParams{To: p.Email, HackathonName: name, Host: s.host}))
-		if err == nil {
-			// Stamped one row at a time, right after the send. A batch of hundreds can
-			// die partway (Cloud Run ends the request at 300 s), and this marker is what
-			// keeps a retry from mailing everyone twice.
-			at := rpc.Now()
-			err = q.MassStampMailed(ctx, dbq.MassStampMailedParams{ID: p.ID, Now: &at})
+		// Claimed before the send: another send running now, or this one run again,
+		// finds the mark and leaves them alone.
+		at := rpc.Now()
+		claimed, err := q.MassClaimMail(writeCtx, dbq.MassClaimMailParams{ID: p.ID, Now: at, Was: p.AcceptanceEmailSentAt})
+		if err != nil {
+			unclaimed.Store(true)
+			slog.ErrorContext(ctx, "acceptance email not claimed", "participant", p.ID, "err", err)
+			return
+		}
+		if claimed == 0 {
+			takenElsewhere.Add(1)
+			return
+		}
+		err = s.mail.Send(sendCtx, mail.Acceptance(mail.HackathonParams{To: p.Email, HackathonName: name, Host: s.host}))
+		// Sent with no reply counts as sent: a second one cannot be taken back.
+		if errors.Is(err, mail.ErrUnconfirmed) {
+			err = nil
+		}
+		if err != nil {
+			if release := q.MassReleaseMail(writeCtx, dbq.MassReleaseMailParams{ID: p.ID, Now: at, Was: p.AcceptanceEmailSentAt}); release != nil {
+				slog.ErrorContext(ctx, "acceptance email claim not released", "participant", p.ID, "err", release)
+			}
 		}
 		switch {
 		case err == nil:
 			emailed.Add(1)
+		case outOfTime():
+			// Cut off by us: nothing is known against the address.
 		case mail.Limited(err):
 			limited.Store(true)
+		case mail.AccountWide(err):
+			unreachable.Store(true)
+			slog.ErrorContext(ctx, "acceptance emails stopped: mail server not reached", "err", err)
 		default:
 			mu.Lock()
 			failed = append(failed, p.Email)
@@ -359,21 +396,21 @@ func (s *Service) SendMassAcceptanceEmails(ctx context.Context, req *connect.Req
 			// provider rejected.
 			slog.ErrorContext(ctx, "acceptance email failed", "email", p.Email, "err", err)
 		}
-	}, limited.Load)
+	}, func() bool { return limited.Load() || unreachable.Load() || unclaimed.Load() || outOfTime() })
 
 	// Thousands of emails that cannot be unsent, in one action.
-	s.warn(ctx, "hackathon.sendMassAcceptanceEmails", m.HackathonId, map[string]any{
+	s.warn(writeCtx, "hackathon.sendMassAcceptanceEmails", m.HackathonId, map[string]any{
 		"approved": len(toAccept), "checkedIn": checkedIn, "emailed": emailed.Load(), "alreadyEmailed": alreadyEmailed.Load(),
-		"failed": len(failed), "limited": limited.Load(), "resend": m.Resend,
+		"failed": len(failed), "limited": limited.Load(), "unreachable": unreachable.Load(), "resend": m.Resend,
 	})
 	EvictParticipantCaches(rpc.CacheFrom(ctx), m.HackathonId, pluck(people, func(r dbq.MassRecipientsRow) string { return r.UserID }))
 
 	skipped := len(ids) - len(people)
-	// Approved but neither mailed, already mailed nor rejected by the provider: what
-	// the quota stopped. Zero unless limited.
+	// Approved but neither mailed, already mailed, left to another send nor
+	// rejected by the provider: what a stopped send did not reach.
 	notEmailed := 0
-	if limited.Load() {
-		notEmailed = len(toAccept) - int(emailed.Load()) - int(alreadyEmailed.Load()) - len(failed)
+	if limited.Load() || unreachable.Load() || unclaimed.Load() || outOfTime() {
+		notEmailed = len(toAccept) - int(emailed.Load()) - int(alreadyEmailed.Load()) - int(takenElsewhere.Load()) - len(failed)
 	}
 	// Approved and emailed are reported separately because they differ: the provider
 	// throttles and addresses bounce, and an organiser told "sent to 500" when 80
@@ -385,11 +422,18 @@ func (s *Service) SendMassAcceptanceEmails(ctx context.Context, req *connect.Req
 	if n := alreadyEmailed.Load(); n > 0 {
 		message += fmt.Sprintf(" %d had already been emailed and were left alone.", n)
 	}
+	if n := takenElsewhere.Load(); n > 0 {
+		message += fmt.Sprintf(" %d left to another send running now.", n)
+	}
 	if len(failed) > 0 {
 		message += fmt.Sprintf(" %d could not be delivered.", len(failed))
 	}
 	if limited.Load() {
 		message += fmt.Sprintf(" The email limit was reached: %d not emailed yet. Run it again in an hour and only they are mailed.", notEmailed)
+	} else if unreachable.Load() {
+		message += fmt.Sprintf(" Could not reach the mail server: %d not emailed yet. Run it again later and only they are mailed.", notEmailed)
+	} else if notEmailed > 0 {
+		message += fmt.Sprintf(" %d not emailed yet. Run it again and only they are mailed.", notEmailed)
 	}
 	if skipped > 0 {
 		message += fmt.Sprintf(" %d id(s) are not registered for this hackathon and were skipped.", skipped)
@@ -401,6 +445,7 @@ func (s *Service) SendMassAcceptanceEmails(ctx context.Context, req *connect.Req
 		AlreadyEmailed: alreadyEmailed.Load(),
 		FailedEmails:   failed,
 		Limited:        limited.Load(),
+		Unreachable:    unreachable.Load(),
 		NotEmailed:     rpc.N32(notEmailed),
 		Skipped:        rpc.N32(skipped),
 		Message:        message,

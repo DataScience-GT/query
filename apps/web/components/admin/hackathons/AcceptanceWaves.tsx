@@ -22,9 +22,10 @@ import { useEmailLimitDialog } from "@query/ui/EmailLimitDialog";
  * them, then mail that wave.
  *
  * Two calls rather than one. A send of hundreds can die inside a Cloud Run
- * request, and the wave must survive that — accepting is committed first, then
- * the mailer walks the same ids with per-row markers so pressing the button
- * again finishes the send instead of congratulating anybody twice.
+ * request, and the wave must survive that, so accepting is committed first.
+ * Pressing the button again accepts the next wave: an unfinished send is
+ * finished from the table with Accept and email, which skips anyone already
+ * emailed.
  */
 export function AcceptanceWaves({ hackathonId }: { hackathonId: string }) {
   const queryClient = useQueryClient();
@@ -64,6 +65,7 @@ export function AcceptanceWaves({ hackathonId }: { hackathonId: string }) {
     setError(null);
     setResult(null);
 
+    let accepted: { wave: number; accepted: number } | undefined;
     try {
       const wave = await acceptWave.mutateAsync({
         hackathonId,
@@ -76,6 +78,7 @@ export function AcceptanceWaves({ hackathonId }: { hackathonId: string }) {
       }
 
       // Accepting is committed; the mail is the part that can run out.
+      accepted = wave;
       setResult(`Wave ${wave.wave}: ${wave.accepted} accepted. Emailing them…`);
 
       const sent = await sendEmails.mutateAsync({
@@ -89,13 +92,21 @@ export function AcceptanceWaves({ hackathonId }: { hackathonId: string }) {
           (sent.limited
             ? ` Paused at the email limit: ${sent.notEmailed} accepted but not emailed yet. In an hour, select them in the table below and use Accept and email. Anyone already emailed is skipped.`
             : "") +
+          (!sent.limited && sent.notEmailed > 0
+            ? `${sent.unreachable ? " Could not reach the mail server:" : ""} ${sent.notEmailed} accepted but not emailed yet. Later, select them in the table below and use Accept and email. Anyone already emailed is skipped.`
+            : "") +
           (sent.failedEmails.length > 0
-            ? ` ${sent.failedEmails.length} ${sent.failedEmails.length === 1 ? "address was" : "addresses were"} rejected. Press again to retry just those.`
+            ? ` Not delivered: ${sent.failedEmails.join(", ")}. To retry, select them in the table below and use Accept and email.`
             : ""),
       );
     } catch (e) {
-      // Not "Emailing them…" over an error that says the mail did not go.
-      setResult(null);
+      // Either way the button now offers the next wave, so say where this one is.
+      // A failed accept may still have committed.
+      setResult(
+        accepted
+          ? `Wave ${accepted.wave}: ${accepted.accepted} accepted, but the emails didn't all send. Select them below and use Accept and email.`
+          : "Check the wave list before accepting again.",
+      );
       setError(errorText(e) || "Wave failed");
     } finally {
       setBusy(false);

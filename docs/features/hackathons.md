@@ -112,7 +112,7 @@ Access comes from each method's `(query.v1.access)` option, enforced in `apps/ap
 | Method | Purpose |
 | --- | --- |
 | `AdminGetAttendees`, `AdminGetAttendeeIds`, `ExportAttendees` | Roster, ids for bulk work, export |
-| `UpdateParticipantStatus`, `BatchUpdateParticipantStatus` | Set a status by hand. Accepting checks seats |
+| `UpdateParticipantStatus`, `BatchUpdateParticipantStatus` | Set a status by hand. Accepting checks seats. A bulk approval leaves checked-in people checked in |
 | `WaveStatus`, `AcceptWave` | Accept the oldest N pending applications as a numbered wave (1 to 500, 200 in the admin page). Never passes `max_participants`, and two organizers take different people. Does not email |
 | `SendMassAcceptanceEmails` | Email accepted people in batches. Resumable through `acceptance_email_sent_at` |
 | `Analytics` | Counts for the dashboard |
