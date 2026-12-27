@@ -330,6 +330,8 @@ func (s *Service) SendMassAcceptanceEmails(ctx context.Context, req *connect.Req
 		// that fails too, so none is started; those people stay unstamped, and a run
 		// an hour later mails exactly them.
 		limited, unreachable atomic.Bool
+		// unclaimed is set when a claim could not be written, so nothing was sent.
+		unclaimed atomic.Bool
 		mu                   sync.Mutex
 		failed               []string
 	)
@@ -357,20 +359,23 @@ func (s *Service) SendMassAcceptanceEmails(ctx context.Context, req *connect.Req
 		// finds the mark and leaves them alone.
 		at := rpc.Now()
 		claimed, err := q.MassClaimMail(writeCtx, dbq.MassClaimMailParams{ID: p.ID, Now: at, Was: p.AcceptanceEmailSentAt})
-		if err == nil && claimed == 0 {
+		if err != nil {
+			unclaimed.Store(true)
+			slog.ErrorContext(ctx, "acceptance email not claimed", "participant", p.ID, "err", err)
+			return
+		}
+		if claimed == 0 {
 			takenElsewhere.Add(1)
 			return
 		}
-		if err == nil {
-			err = s.mail.Send(sendCtx, mail.Acceptance(mail.HackathonParams{To: p.Email, HackathonName: name, Host: s.host}))
-			// Sent with no reply counts as sent: a second one cannot be taken back.
-			if errors.Is(err, mail.ErrUnconfirmed) {
-				err = nil
-			}
-			if err != nil {
-				if release := q.MassReleaseMail(writeCtx, dbq.MassReleaseMailParams{ID: p.ID, Now: at, Was: p.AcceptanceEmailSentAt}); release != nil {
-					slog.ErrorContext(ctx, "acceptance email claim not released", "participant", p.ID, "err", release)
-				}
+		err = s.mail.Send(sendCtx, mail.Acceptance(mail.HackathonParams{To: p.Email, HackathonName: name, Host: s.host}))
+		// Sent with no reply counts as sent: a second one cannot be taken back.
+		if errors.Is(err, mail.ErrUnconfirmed) {
+			err = nil
+		}
+		if err != nil {
+			if release := q.MassReleaseMail(writeCtx, dbq.MassReleaseMailParams{ID: p.ID, Now: at, Was: p.AcceptanceEmailSentAt}); release != nil {
+				slog.ErrorContext(ctx, "acceptance email claim not released", "participant", p.ID, "err", release)
 			}
 		}
 		switch {
@@ -391,7 +396,7 @@ func (s *Service) SendMassAcceptanceEmails(ctx context.Context, req *connect.Req
 			// provider rejected.
 			slog.ErrorContext(ctx, "acceptance email failed", "email", p.Email, "err", err)
 		}
-	}, func() bool { return limited.Load() || unreachable.Load() || outOfTime() })
+	}, func() bool { return limited.Load() || unreachable.Load() || unclaimed.Load() || outOfTime() })
 
 	// Thousands of emails that cannot be unsent, in one action.
 	s.warn(writeCtx, "hackathon.sendMassAcceptanceEmails", m.HackathonId, map[string]any{
@@ -404,7 +409,7 @@ func (s *Service) SendMassAcceptanceEmails(ctx context.Context, req *connect.Req
 	// Approved but neither mailed, already mailed, left to another send nor
 	// rejected by the provider: what a stopped send did not reach.
 	notEmailed := 0
-	if limited.Load() || unreachable.Load() || outOfTime() {
+	if limited.Load() || unreachable.Load() || unclaimed.Load() || outOfTime() {
 		notEmailed = len(toAccept) - int(emailed.Load()) - int(alreadyEmailed.Load()) - int(takenElsewhere.Load()) - len(failed)
 	}
 	// Approved and emailed are reported separately because they differ: the provider
@@ -428,7 +433,7 @@ func (s *Service) SendMassAcceptanceEmails(ctx context.Context, req *connect.Req
 	} else if unreachable.Load() {
 		message += fmt.Sprintf(" Could not reach the mail server: %d not emailed yet. Run it again later and only they are mailed.", notEmailed)
 	} else if notEmailed > 0 {
-		message += fmt.Sprintf(" Ran out of time: %d not emailed yet. Run it again and only they are mailed.", notEmailed)
+		message += fmt.Sprintf(" %d not emailed yet. Run it again and only they are mailed.", notEmailed)
 	}
 	if skipped > 0 {
 		message += fmt.Sprintf(" %d id(s) are not registered for this hackathon and were skipped.", skipped)
