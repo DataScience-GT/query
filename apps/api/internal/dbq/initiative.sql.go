@@ -228,7 +228,7 @@ func (q *Queries) InitiativeApplicationReapply(ctx context.Context, arg Initiati
 const initiativeApplicationWithdraw = `-- name: InitiativeApplicationWithdraw :execrows
 UPDATE initiative_application
 SET status = 'withdrawn', decided_at = NULL, decided_by_id = NULL, withdrawn_at = now()
-WHERE initiative_id = $1 AND user_id = $2 AND status <> 'withdrawn'
+WHERE initiative_id = $1 AND user_id = $2 AND status IN ('pending', 'accepted')
 `
 
 type InitiativeApplicationWithdrawParams struct {
@@ -236,8 +236,9 @@ type InitiativeApplicationWithdrawParams struct {
 	UserID       string
 }
 
-// A repeat call is a genuine no-op. withdrawn_at is what the daily cleanup
-// counts a resume's year from.
+// A repeat call is a genuine no-op. A rejection stands: withdrawing it would
+// let them apply again. withdrawn_at is what the daily cleanup counts a
+// resume's year from.
 func (q *Queries) InitiativeApplicationWithdraw(ctx context.Context, arg InitiativeApplicationWithdrawParams) (int64, error) {
 	result, err := q.db.Exec(ctx, initiativeApplicationWithdraw, arg.InitiativeID, arg.UserID)
 	if err != nil {

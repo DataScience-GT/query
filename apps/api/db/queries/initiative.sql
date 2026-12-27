@@ -130,11 +130,12 @@ INSERT INTO initiative_application (initiative_id, user_id, pitch, resume_file_n
 VALUES ($1, $2, $3, $4, $5, $6, 'pending');
 
 -- name: InitiativeApplicationWithdraw :execrows
--- A repeat call is a genuine no-op. withdrawn_at is what the daily cleanup
--- counts a resume's year from.
+-- A repeat call is a genuine no-op. A rejection stands: withdrawing it would
+-- let them apply again. withdrawn_at is what the daily cleanup counts a
+-- resume's year from.
 UPDATE initiative_application
 SET status = 'withdrawn', decided_at = NULL, decided_by_id = NULL, withdrawn_at = now()
-WHERE initiative_id = $1 AND user_id = $2 AND status <> 'withdrawn';
+WHERE initiative_id = $1 AND user_id = $2 AND status IN ('pending', 'accepted');
 
 -- name: InitiativeProposedCount :one
 SELECT count(*)::int FROM initiative WHERE leader_user_id = $1 AND status = 'proposed';
