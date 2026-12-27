@@ -8,7 +8,6 @@ const NETWORK = [
   ["LinkedIn", SOCIAL_LINKS.linkedin],
   ["Instagram", SOCIAL_LINKS.instagram],
   ["Email", `mailto:${CONTACT_EMAIL}`],
-  ["Privacy", "/privacy"],
 ] as const;
 
 // `!` beats the touch rule in globals.css that lets links in lists shrink.
@@ -57,7 +56,10 @@ export default function Footer({ wave = true }: { wave?: boolean }) {
         </nav>
         <p className="text-sm font-normal text-neutral-400 sm:text-[15px] sm:font-medium">
           {/* oxlint-disable-next-line react/purity */}©{" "}
-          {new Date().getFullYear()} Data Science at Georgia Tech
+          {new Date().getFullYear()} Data Science at Georgia Tech ·{" "}
+          <SiteLink href="/privacy" className={LINK}>
+            Privacy
+          </SiteLink>
         </p>
       </div>
     </footer>
