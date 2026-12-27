@@ -432,6 +432,9 @@ message HackathonAdminServiceSendMassAcceptanceEmailsResponse {
   // Ids that are not registered for this hackathon.
   int32 skipped = 8;
   string message = 9;
+  // The mail server could not be reached or refused our login, so the rest were
+  // not tried.
+  bool unreachable = 10;
 }
 
 message HackathonAdminServiceBatchUpdateParticipantStatusRequest {

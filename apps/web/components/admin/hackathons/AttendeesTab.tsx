@@ -613,6 +613,7 @@ export function AttendeesTab({
     let notEmailed = 0;
     let reached = 0;
     let limited = false;
+    let unreachable = false;
 
     for (let i = 0; i < ids.length; i += MASS_EMAIL_BATCH) {
       const chunk = ids.slice(i, i + MASS_EMAIL_BATCH);
@@ -634,6 +635,10 @@ export function AttendeesTab({
           limited = true;
           break;
         }
+        if (result.unreachable) {
+          unreachable = true;
+          break;
+        }
       } catch (error) {
         // Stop rather than continue: whatever broke this batch — a timeout, a
         // provider limit — will break the next one too, and every extra
@@ -649,7 +654,9 @@ export function AttendeesTab({
     setEmailProgress(
       limited
         ? `Paused at the email limit. Accepted ${approved} and emailed ${emailed}. ${notEmailed} accepted but not emailed yet${notStarted > 0 ? `, and ${notStarted} not started` : ""}. In an hour, select the accepted applicants and use Accept and email again. Anyone already emailed is skipped.`
-        : `Accepted ${approved}. Emailed ${emailed}.${failed > 0 ? ` ${failed} could not be delivered.` : ""}`,
+        : unreachable
+          ? `Could not reach the mail server. Accepted ${approved} and emailed ${emailed}. ${notEmailed} accepted but not emailed yet${notStarted > 0 ? `, and ${notStarted} not started` : ""}. Later, select the accepted applicants and use Accept and email again. Anyone already emailed is skipped.`
+          : `Accepted ${approved}. Emailed ${emailed}.${failed > 0 ? ` ${failed} could not be delivered.` : ""}`,
     );
     setEmailSending(false);
     setSelectedIds(new Set());

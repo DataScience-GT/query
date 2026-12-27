@@ -2,6 +2,7 @@
 package hackathonadmin_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -327,5 +328,43 @@ func TestMassAcceptanceIsAuditedAsAWarning(t *testing.T) {
 	}
 	if severity != "warn" || resource != h || approved != "2" || emailed != "2" {
 		t.Errorf("audit %s %s %s %s", severity, resource, approved, emailed)
+	}
+}
+
+// A second send that starts while the first is mailing must find the person
+// taken.
+func TestOverlappingMassAcceptancesMailEachPersonOnce(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, nil)
+	admin := r.staff("mass-admin", "admin")
+	h := r.hackathon("mass")
+	ids, _ := r.applicants(h, 1, "overlap")
+	var started atomic.Bool
+	r.outbox.Fail = func(mail.Email) error {
+		if started.CompareAndSwap(false, true) {
+			r.mass(t, admin, h, false, ids...)
+		}
+		return nil
+	}
+	r.mass(t, admin, h, false, ids...)
+	if got := r.mailed(); len(got) != 1 {
+		t.Errorf("mailed %v", got)
+	}
+}
+
+func TestMassAcceptanceThatCannotReachTheMailServerKeepsNoMark(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, nil)
+	admin := r.staff("mass-admin", "admin")
+	h := r.hackathon("mass")
+	ids, _ := r.applicants(h, 2, "down")
+	// A real mailer against a closed port: the failure an outage gives.
+	down := mail.FromEnv(func(key string) string {
+		return map[string]string{"EMAIL_SERVER_HOST": "127.0.0.1", "EMAIL_SERVER_PORT": "1"}[key]
+	})
+	r.outbox.Fail = func(e mail.Email) error { return down.Send(context.Background(), e) }
+	res := r.mass(t, admin, h, false, ids...)
+	if !res.Unreachable || res.Limited || res.NotEmailed != 2 || len(res.FailedEmails) != 0 || r.stamped(ids...) != 0 {
+		t.Errorf("%+v, %d marked", res, r.stamped(ids...))
 	}
 }

@@ -89,8 +89,11 @@ export function AcceptanceWaves({ hackathonId }: { hackathonId: string }) {
           (sent.limited
             ? ` Paused at the email limit: ${sent.notEmailed} accepted but not emailed yet. In an hour, select them in the table below and use Accept and email. Anyone already emailed is skipped.`
             : "") +
+          (sent.unreachable
+            ? ` Could not reach the mail server: ${sent.notEmailed} accepted but not emailed yet. Later, select them in the table below and use Accept and email. Anyone already emailed is skipped.`
+            : "") +
           (sent.failedEmails.length > 0
-            ? ` ${sent.failedEmails.length} ${sent.failedEmails.length === 1 ? "address was" : "addresses were"} rejected. Press again to retry just those.`
+            ? ` Not delivered: ${sent.failedEmails.join(", ")}. To retry, select them in the table below and use Accept and email.`
             : ""),
       );
     } catch (e) {
