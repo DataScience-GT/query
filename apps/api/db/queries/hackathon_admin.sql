@@ -280,7 +280,7 @@ SET registration_status = 'rejected', updated_at = @now
 WHERE registration_status <> 'rejected'
   AND user_id IN (SELECT id FROM "user" WHERE lower(email) = @email::text)
   AND hackathon_id IN (SELECT id FROM hackathon WHERE status NOT IN ('completed', 'cancelled'))
-RETURNING user_id, hackathon_id;
+RETURNING id, user_id, hackathon_id;
 
 -- name: BansDeclineVolunteers :many
 -- Or an approved application would keep the volunteer role.

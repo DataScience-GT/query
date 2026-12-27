@@ -15,6 +15,7 @@ import (
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/jstext"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
+	"github.com/DataScience-GT/query/apps/api/internal/rpc/team"
 )
 
 // Hackathon bans: staff can bar someone from taking part in hackathons
@@ -88,7 +89,14 @@ func (s *Service) BanFromHackathons(ctx context.Context, req *connect.Request[qu
 			return err
 		}
 		at := rpc.Now()
+		if _, err = q.TeamLockOfEmail(ctx, email); err != nil {
+			return err
+		}
 		if rejected, err = q.BansRejectParticipants(ctx, dbq.BansRejectParticipantsParams{Now: at, Email: email}); err != nil {
+			return err
+		}
+		ids := pluck(rejected, func(r dbq.BansRejectParticipantsRow) string { return r.ID })
+		if _, err = team.ReleaseRejected(ctx, q, ids, at); err != nil {
 			return err
 		}
 		if declined, err = q.BansDeclineVolunteers(ctx, dbq.BansDeclineVolunteersParams{Reviewer: staff, Now: &at, Email: email}); err != nil {

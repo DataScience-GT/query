@@ -111,6 +111,13 @@ The project leader gate passes an active leader or full staff, not bug testers. 
 | `WithdrawProject` | signed in | Captain only on a team. Sets the project to `draft`. Refused once judging has it |
 | `MySubmission`, `MyProjects` | signed in | The caller's projects, with `inJudging` |
 
+A registration that becomes `rejected` (a status change, a bulk change or a ban) leaves its team in the same transaction. Waitlisted, pending, approved and checked-in people keep the seat.
+
+- A captain's role passes to the member who registered first.
+- An empty team is deleted. If it has a draft project it is closed and kept.
+- Nothing changes after the roster locks, or once the team's project is submitted, in judging or a winner.
+- Undoing the rejection does not put the person back.
+
 Timetable, counted from `hackingStartTime` (or `startDate` if unset), in `apps/api/internal/rpc/team/windows.go`:
 
 | Moment | Offset |

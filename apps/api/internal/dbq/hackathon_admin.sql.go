@@ -221,7 +221,7 @@ SET registration_status = 'rejected', updated_at = $1
 WHERE registration_status <> 'rejected'
   AND user_id IN (SELECT id FROM "user" WHERE lower(email) = $2::text)
   AND hackathon_id IN (SELECT id FROM hackathon WHERE status NOT IN ('completed', 'cancelled'))
-RETURNING user_id, hackathon_id
+RETURNING id, user_id, hackathon_id
 `
 
 type BansRejectParticipantsParams struct {
@@ -230,6 +230,7 @@ type BansRejectParticipantsParams struct {
 }
 
 type BansRejectParticipantsRow struct {
+	ID          string
 	UserID      string
 	HackathonID string
 }
@@ -245,7 +246,7 @@ func (q *Queries) BansRejectParticipants(ctx context.Context, arg BansRejectPart
 	var items []BansRejectParticipantsRow
 	for rows.Next() {
 		var i BansRejectParticipantsRow
-		if err := rows.Scan(&i.UserID, &i.HackathonID); err != nil {
+		if err := rows.Scan(&i.ID, &i.UserID, &i.HackathonID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
