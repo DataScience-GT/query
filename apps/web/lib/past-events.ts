@@ -56,7 +56,7 @@ const EVENTS: PastEvent[] = [
   ],
   [
     "2023-10-24",
-    "Industry panel at GT Data Days",
+    "Careers panel at GT Data Days",
     "Bill Moore Student Success Center",
   ],
   [
