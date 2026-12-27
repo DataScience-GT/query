@@ -106,6 +106,7 @@ The layout mounts only the theme and `SessionProvider`, to keep a first visit li
 | `/api/bootcamp/materials/[workshopId]/[kind]` | The `materials` or `solution` ZIP. `POST` uploads and `DELETE` clears (staff). `GET` downloads, gated on the workshop's term and publish state; in spring the previous fall opens too, one week at a time |
 | `/api/cron/application-reminders` | Scheduled job endpoint, guarded by `CRON_SECRET` |
 | `/api/metrics` | Prometheus target. Go answers 404 without the bearer token |
+| `/api/wake` | Wakes the database for a visitor on the home page or the Hacklytics site, at most once every four minutes |
 | `/api/ping` | Uptime probe. Touches no database, so it does not keep Neon awake |
 
 ## Client data
@@ -114,7 +115,7 @@ The layout mounts only the theme and `SessionProvider`, to keep a first visit li
 - `lib/rpc/server.ts`: `prefetch` and `load`, which call Go from server components as the visitor.
 - `lib/query-client.ts`: TanStack Query client.
 - `lib/use-portal-context.ts`: `UserService.GetPortalContext`.
-- `(portal)/providers.tsx`: Query and Connect providers.
+- `(portal)/providers.tsx`: session, Query and Connect providers.
 - `components/portal/portal-nav-sections.tsx`: the menu (a top bar, and a tab bar with More on phones), drawn on the server from `loadPortalBootstrap`. After a change to membership, roles or a registration, call `useInvalidatePortalContext` or `router.refresh()`, or the menu stays stale until the next page load.
 
 Which menu sections a non-staff viewer gets (`portalNavSections` in `lib/portal-nav.ts`):

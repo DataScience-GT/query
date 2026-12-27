@@ -10,6 +10,7 @@ export function Brand() {
       className="flex min-h-11 items-center gap-2.5 justify-self-start text-xl font-bold tracking-[-0.04em] text-[var(--text-primary)] lg:text-[21px]"
     >
       <Image
+        unoptimized
         src={logo}
         alt=""
         width={38}
