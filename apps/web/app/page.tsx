@@ -18,6 +18,7 @@ import { loadClubProjects } from "@/lib/club-projects.server";
 import { recordingsFrom, splitByDay, termLabel } from "@/lib/public-events";
 
 import { startOfEasternDay } from "@/lib/eastern-time";
+import { SHARE } from "@/lib/share";
 import { HACKLYTICS_URL } from "@query/core";
 
 export const metadata: Metadata = {
@@ -25,6 +26,7 @@ export const metadata: Metadata = {
     "DS@GT is the largest student-run data science organization at Georgia Tech: a weekly bootcamp, club projects, and Hacklytics, our annual datathon.",
   alternates: { canonical: "/" },
   openGraph: {
+    ...SHARE,
     title: "DS@GT | Data Science at Georgia Tech",
     description:
       "The largest student-run data science organization at Georgia Tech: a weekly bootcamp, club projects, and Hacklytics.",

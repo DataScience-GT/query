@@ -12,6 +12,7 @@ import {
 import { groupClubProjects, JOIN_HREF } from "@/lib/club-projects";
 import { loadClubProjects } from "@/lib/club-projects.server";
 import { termLabel } from "@/lib/public-events";
+import { SHARE } from "@/lib/share";
 
 import { CONTACT_EMAIL } from "@query/core";
 
@@ -21,6 +22,7 @@ export const metadata: Metadata = {
     "Club projects DS members are building this term, and the past projects they shipped.",
   alternates: { canonical: "/projects" },
   openGraph: {
+    ...SHARE,
     title: "Projects | DS@GT",
     description:
       "Club projects DS members are building this term, and the past projects they shipped.",
