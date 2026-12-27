@@ -332,8 +332,8 @@ func (s *Service) SendMassAcceptanceEmails(ctx context.Context, req *connect.Req
 		limited, unreachable atomic.Bool
 		// unclaimed is set when a claim could not be written, so nothing was sent.
 		unclaimed atomic.Bool
-		mu                   sync.Mutex
-		failed               []string
+		mu        sync.Mutex
+		failed    []string
 	)
 	// A closed tab must not stop the send part way through somebody's mail.
 	writeCtx := context.WithoutCancel(ctx)
