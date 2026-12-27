@@ -90,7 +90,7 @@ A member who has never been seen gets nothing new, and keeps what they hold unti
 
 ### What moves
 
-An appointment is open when it has not started and nothing is drafted or evaluated. Open appointments with no judge, or an absent one, are assigned again. The rest keep their judge and count toward that judge's load and breaks.
+An appointment is open when it has not started and nothing is drafted or evaluated. A draft whose time ran out unsubmitted does not count, so a presentation moved after that can get a new judge. The draft and its answers are kept. Open appointments with no judge, or an absent one, are assigned again. The rest keep their judge and count toward that judge's load and breaks.
 
 It uses the in-app assigner, never CP-SAT. It writes nothing if nothing changes, or if appointments, judges or presence changed while it planned. A presentation that no present judge can take becomes unassigned.
 

@@ -387,6 +387,21 @@ func TestSetAssignedJudgeRefusesOnceThePresentationHasStartedOrAJudgeHasBegunOnI
 	}
 }
 
+func TestAMovedPresentationCanGetANewJudgeAndKeepsTheOldDraft(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	// Bea's draft ran out of time unsubmitted, and P2 has since moved to a later slot.
+	r.begun(r.bea, r.e2, r.general, &r.p2)
+	r.exec(`UPDATE judging_evaluation_draft SET deadline_at = NULL`)
+
+	if _, err := r.setJudge(t, r.p2, &r.ada); err != nil {
+		t.Fatal(err)
+	}
+	if n := r.count(`SELECT count(*) FROM judging_evaluation_draft`); n != 1 {
+		t.Errorf("%d drafts, want Bea's kept", n)
+	}
+}
+
 func TestSetAssignedJudgeRefusesAnAppointmentThatDoesNotExist(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
