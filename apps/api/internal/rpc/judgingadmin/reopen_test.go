@@ -321,3 +321,20 @@ func TestReopenGradeTakesTheRatingsResponsesAndRevisionsWithTheEvaluation(t *tes
 		}
 	}
 }
+
+func TestReopenGradeRefusesWhenNoSlotIsLeftToGradeItAgain(t *testing.T) {
+	t.Parallel()
+	w := newReopenWorld(t)
+	schedule := w.id(`INSERT INTO judging_schedule (hackathon_id, window_start, window_end) VALUES ($1, '2020-03-01T10:00Z', '2020-03-01T18:00Z') RETURNING id`, w.a)
+	room := w.id(`INSERT INTO judging_room (hackathon_id, challenge_id, name) VALUES ($1, $2, 'Table 1') RETURNING id`, w.a, w.challenge)
+	w.exec(`INSERT INTO judging_appointment (schedule_id, hackathon_id, entry_id, challenge_id, room_id, starts_at, deadline_at, ends_at)
+		VALUES ($1, $2, $3, $4, $5, '2020-03-01T10:00Z', '2020-03-01T10:08Z', '2020-03-01T10:10Z')`, schedule, w.a, w.entry, w.challenge, room)
+
+	_, err := w.reopen(w.eval)
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("reopen = %v", err)
+	}
+	if evaluations, _, _ := w.left(); evaluations != 2 {
+		t.Errorf("%d evaluations left, want both", evaluations)
+	}
+}

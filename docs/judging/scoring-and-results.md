@@ -117,6 +117,7 @@ The public read is `HackathonContentService.GetResults`: published rows only, Ov
 
 - It also deletes every draft placing, because the grade fed rankings and calibration. Compute again after the re-grade.
 - It is refused while results are published.
+- A scheduled presentation past its deadline has to be moved to a later slot before anyone can grade it. When no free slot is left, reopening is refused.
 - It works while judging is closed, but nobody can grade until judging reopens.
 - It is audited at `critical` severity.
 
