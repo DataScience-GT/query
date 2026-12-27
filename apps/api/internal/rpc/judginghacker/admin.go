@@ -43,6 +43,9 @@ func (s *Service) ClaimOverview(ctx context.Context, req *connect.Request[queryv
 		return nil, err
 	}
 
+	// A bug tester gets the claim states without the addresses, and cannot search
+	// by one.
+	blind := rpc.IsBugTester(ctx)
 	// The rows arrive by project, so a project's places are one run of them.
 	type project struct {
 		entry            *queryv1.JudgingHackerServiceClaimEntry
@@ -63,6 +66,12 @@ func (s *Service) ClaimOverview(ctx context.Context, req *connect.Request[queryv
 		}
 		if r.UserID != nil && r.ClaimedByEmail != nil {
 			member.ClaimedBy = &queryv1.JudgingHackerServiceClaimedBy{Name: r.ClaimedByName, Email: *r.ClaimedByEmail}
+		}
+		if blind {
+			member.Email = ""
+			if member.ClaimedBy != nil {
+				member.ClaimedBy.Email = ""
+			}
 		}
 		p.entry.Members = append(p.entry.Members, member)
 	}

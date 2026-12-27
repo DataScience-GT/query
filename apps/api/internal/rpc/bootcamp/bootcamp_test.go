@@ -679,6 +679,11 @@ func TestAttendanceHidesTheDoorQRFromABugTesterAndRoundsTheAverage(t *testing.T)
 			t.Errorf("the bug tester got code %q", s.QrCode)
 		}
 	}
+	for _, m := range got.Members {
+		if m.Email != "" {
+			t.Errorf("the bug tester got address %q", m.Email)
+		}
+	}
 	// Five attendances over two held sessions: 2.5.
 	if got.Stats.AverageAttendance != 2.5 {
 		t.Errorf("average %v, want 2.5", got.Stats.AverageAttendance)

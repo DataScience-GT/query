@@ -470,15 +470,9 @@ func TestBugTestersReadAndNeverWrite(t *testing.T) {
 	ctx := t.Context()
 	caller := r.as("tester")
 
-	// lets a bug tester list subteams and applicants
+	// lets a bug tester list subteams, but not the people in them
 	if res, err := caller.AdminList(ctx, connect.NewRequest(&queryv1.SubteamServiceAdminListRequest{})); err != nil || len(res.Msg.Items) != 1 {
 		t.Errorf("AdminList: %v, %v", res, err)
-	}
-	if res, err := caller.Applicants(ctx, connect.NewRequest(&queryv1.SubteamServiceApplicantsRequest{SubteamId: id, Status: new("pending")})); err != nil || len(res.Msg.Applicants) != 1 {
-		t.Errorf("Applicants: %v, %v", res, err)
-	}
-	if res, err := caller.Roster(ctx, connect.NewRequest(&queryv1.SubteamServiceRosterRequest{SubteamId: id})); err != nil || len(res.Msg.Items) != 0 {
-		t.Errorf("Roster: %v, %v", res, err)
 	}
 
 	// refuses a bug tester every mutation, writing nothing

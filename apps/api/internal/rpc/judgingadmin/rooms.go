@@ -101,7 +101,12 @@ func (s *Service) ListRooms(ctx context.Context, req *connect.Request[queryv1.Ju
 	for _, g := range waiting {
 		waiter := &queryv1.JudgingAdminServiceGuestWaiting{SessionId: g.SessionID, RoomId: g.RoomID, RoomName: roomName(g.RoomID), Name: g.Name, Since: rpc.TS(g.Since)}
 		if g.AccountEmail != nil {
-			waiter.Account = new(fmt.Sprintf("%s (%s)", cmp.Or(ptr.Deref(g.AccountName), "Signed in"), *g.AccountEmail))
+			account := cmp.Or(ptr.Deref(g.AccountName), "Signed in")
+			// A bug tester gets the name without the address.
+			if !rpc.IsBugTester(ctx) {
+				account = fmt.Sprintf("%s (%s)", account, *g.AccountEmail)
+			}
+			waiter.Account = &account
 		}
 		res.GuestsWaiting = append(res.GuestsWaiting, waiter)
 	}

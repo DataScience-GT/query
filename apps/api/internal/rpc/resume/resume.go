@@ -52,6 +52,9 @@ func (s *Service) Me(ctx context.Context, _ *connect.Request[queryv1.ResumeServi
 // AdminList is one page of the resume book, with how many the filters match: the
 // table shows a page, and the ZIP takes everything.
 func (s *Service) AdminList(ctx context.Context, req *connect.Request[queryv1.ResumeServiceAdminListRequest]) (*connect.Response[queryv1.ResumeServiceAdminListResponse], error) {
+	if err := rpc.RefuseBugTester(ctx); err != nil {
+		return nil, err
+	}
 	m := req.Msg
 	var f initiative.Form
 	search := f.Optional("search", m.Search, 200)

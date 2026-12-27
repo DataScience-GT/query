@@ -471,6 +471,10 @@ func (s *Service) Attendance(ctx context.Context, req *connect.Request[queryv1.B
 			UserId: row.UserID, FirstName: row.FirstName, LastName: row.LastName, Email: row.Email, School: row.School,
 			Name: jstext.Trim(row.FirstName + " " + row.LastName),
 		}
+		// noQR is a bug tester, who gets the grid without the addresses.
+		if noQR {
+			attended.Email = ""
+		}
 		for _, session := range sessions {
 			if byUser[row.UserID][session.ID] {
 				attended.AttendedEventIds = append(attended.AttendedEventIds, session.ID)

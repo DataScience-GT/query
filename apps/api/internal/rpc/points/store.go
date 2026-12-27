@@ -290,6 +290,9 @@ func (s *Service) StoreLookupParticipant(ctx context.Context, req *connect.Reque
 	if err := s.desk.RequireHackathonScanner(ctx, m.HackathonId); err != nil {
 		return nil, err
 	}
+	if rpc.IsBugTester(ctx) {
+		return nil, rpc.Refuse(connect.CodePermissionDenied, "Event staff access required")
+	}
 	p, err := dbq.New(s.db).PointsParticipant(ctx, dbq.PointsParticipantParams{ID: m.ParticipantId, HackathonID: m.HackathonId})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, rpc.NotFound("That pass is not for this hackathon. Search for the person by name instead.")

@@ -39,6 +39,9 @@ func checkEmail(raw string) (string, []rpc.Violation) {
 
 // ListBans is the ban list, newest first, with the names of the people involved.
 func (s *Service) ListBans(ctx context.Context, _ *connect.Request[queryv1.HackathonAdminServiceListBansRequest]) (*connect.Response[queryv1.HackathonAdminServiceListBansResponse], error) {
+	if err := rpc.RefuseBugTester(ctx); err != nil {
+		return nil, err
+	}
 	rows, err := dbq.New(s.pool).BansList(ctx)
 	if err != nil {
 		return nil, err

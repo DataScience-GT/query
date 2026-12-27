@@ -10,7 +10,7 @@
 | **Member** | Someone whose `member` row is active and unexpired. A lapsed row does not count. |
 | **Pass** | `member.pass_code`, a QR code for club check-in. It can be rotated and does not depend on membership dates. |
 | **Volunteer** | `admin.role` for event helpers. Scans badges once checked in at the edition's registration desk. No admin access. |
-| **Bug tester** | Read-only `admin.role`. Reads what staff read, except super-admin pages. Every write is refused. |
+| **Bug tester** | Read-only `admin.role`. Reads what staff read, except super-admin pages, judging results and people's personal data. Every write is refused. |
 | **Staff** | Active, unexpired admin with role `super_admin`, `admin` or `moderator`. |
 | **Project leader** | `project_leader` row. Runs club projects. Not a staff role. |
 | **Club project** | An `initiative` row. Members apply with a pitch and an optional resume. Never judged. Public project cards are `club_project` rows. |

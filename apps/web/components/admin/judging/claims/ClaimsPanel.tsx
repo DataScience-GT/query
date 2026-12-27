@@ -313,7 +313,9 @@ export function ClaimsPanel({ hackathonId }: { hackathonId: string }) {
                             <div className="min-w-0 flex-1">
                               <p className="truncate text-[15px] text-[var(--text-primary)]">
                                 {member.name}
-                                <span className={meta}> · {member.email}</span>
+                                {member.email && (
+                                  <span className={meta}> · {member.email}</span>
+                                )}
                               </p>
                               <p className={meta}>
                                 {member.claimed

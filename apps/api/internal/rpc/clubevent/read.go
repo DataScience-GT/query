@@ -50,7 +50,7 @@ func (s *Service) ListAll(ctx context.Context, _ *connect.Request[queryv1.ClubEv
 		item.CurrentCheckIns = &row.CurrentCheckIns
 		item.CreatedBy = &queryv1.ClubEventServiceCreator{Name: row.CreatorName, Email: row.CreatorEmail}
 		if blind {
-			item.QrCode = ""
+			item.QrCode, item.CreatedBy.Email = "", ""
 		}
 		items[i] = item
 	}
@@ -111,10 +111,14 @@ func (s *Service) GetById(ctx context.Context, req *connect.Request[queryv1.Club
 			checkIns[i].Member = &queryv1.ClubEventServiceMemberName{FirstName: *r.MemberFirstName, LastName: *r.MemberLastName}
 		}
 	}
-	// The door QR checks anyone in from anywhere; a bug tester does not get it.
+	// The door QR checks anyone in from anywhere; a bug tester does not get it, or
+	// the attendees' addresses.
 	out := EventMessage(event)
 	if noQR(rpc.CallerFrom(ctx)) {
 		out.QrCode = ""
+		for _, checkIn := range checkIns {
+			checkIn.User.Email = ""
+		}
 	}
 	// Every check-in row is loaded above, so that is the count.
 	n := int32(len(checkIns)) //nolint:gosec // The rows of one event fit an int32.
@@ -124,6 +128,9 @@ func (s *Service) GetById(ctx context.Context, req *connect.Request[queryv1.Club
 
 // Attendees is the roster behind the scanner, so a mis-scan can be seen and undone.
 func (s *Service) Attendees(ctx context.Context, req *connect.Request[queryv1.ClubEventServiceAttendeesRequest]) (*connect.Response[queryv1.ClubEventServiceAttendeesResponse], error) {
+	if err := rpc.RefuseBugTester(ctx); err != nil {
+		return nil, err
+	}
 	m := req.Msg
 	var (
 		rows     []dbq.EventAttendeesRow
