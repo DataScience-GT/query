@@ -252,7 +252,14 @@ export default function ProjectsPage() {
                       <div className="flex flex-wrap gap-2 pt-1">
                         <button
                           type="button"
-                          disabled={readOnly || updateProject.isPending}
+                          // The server needs a name, and keeps an old description
+                          // rather than clear it.
+                          disabled={
+                            readOnly ||
+                            updateProject.isPending ||
+                            !form.name.trim() ||
+                            (!!project.description && !form.description.trim())
+                          }
                           title={readOnly ? READ_ONLY_TITLE : undefined}
                           onClick={() =>
                             updateProject.mutate({
@@ -269,6 +276,13 @@ export default function ProjectsPage() {
                         >
                           {updateProject.isPending ? "Saving…" : "Save"}
                         </button>
+                        {(!form.name.trim() ||
+                          (!!project.description &&
+                            !form.description.trim())) && (
+                          <p className={`${meta} basis-full`}>
+                            Name and description can&apos;t be empty.
+                          </p>
+                        )}
                         <button
                           type="button"
                           onClick={() => {

@@ -19,6 +19,7 @@ import (
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/mail"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
+	"github.com/DataScience-GT/query/apps/api/internal/rpc/team"
 )
 
 // UpdateParticipantStatus moves one applicant.
@@ -40,8 +41,14 @@ func (s *Service) UpdateParticipantStatus(ctx context.Context, req *connect.Requ
 		return nil, rpc.Refuse(connect.CodeAlreadyExists, fmt.Sprintf("This applicant is %s. Accept them first — checking somebody in also lets them submit a project.", participant.RegistrationStatus))
 	}
 
+	var rosters []string
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := dbq.New(tx)
+		if m.Status == "rejected" {
+			if _, err := q.TeamLockOfParticipants(ctx, []string{m.ParticipantId}); err != nil {
+				return err
+			}
+		}
 		// checked_in seats somebody too: the check above was read before this
 		// transaction, and a concurrent "waitlisted" would otherwise be checked in
 		// with no seat.
@@ -66,6 +73,11 @@ func (s *Service) UpdateParticipantStatus(ctx context.Context, req *connect.Requ
 		if len(updated) == 0 {
 			return rpc.Refuse(connect.CodeAlreadyExists, "This applicant's status changed just now. Refresh and check again before letting them in.")
 		}
+		if m.Status == "rejected" {
+			if rosters, err = team.ReleaseRejected(ctx, q, updated, rpc.Now()); err != nil {
+				return err
+			}
+		}
 		// A linked Discord account is owed a sync, whatever this request reaches.
 		return domain.MarkRolesPending(ctx, tx, []string{participant.UserID})
 	})
@@ -83,6 +95,7 @@ func (s *Service) UpdateParticipantStatus(ctx context.Context, req *connect.Requ
 	// assigned) it may gain them. Nothing is sent when nothing changed.
 	s.discord.SyncRoles(ctx, participant.UserID)
 	EvictParticipantCaches(rpc.CacheFrom(ctx), m.HackathonId, []string{participant.UserID})
+	team.EvictRosters(rpc.CacheFrom(ctx), rosters)
 	return connect.NewResponse(&queryv1.HackathonAdminServiceUpdateParticipantStatusResponse{Success: true}), nil
 }
 
@@ -93,10 +106,16 @@ func (s *Service) UpdateParticipantStatus(ctx context.Context, req *connect.Requ
 func (s *Service) BatchUpdateParticipantStatus(ctx context.Context, req *connect.Request[queryv1.HackathonAdminServiceBatchUpdateParticipantStatusRequest]) (*connect.Response[queryv1.HackathonAdminServiceBatchUpdateParticipantStatusResponse], error) {
 	m := req.Msg
 	var rows []dbq.BatchSetStatusRow
+	var rosters []string
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) (err error) {
 		q := dbq.New(tx)
 		if m.Status == "approved" {
 			if err := assertSeats(ctx, q, m.HackathonId, m.ParticipantIds); err != nil {
+				return err
+			}
+		}
+		if m.Status == "rejected" {
+			if _, err := q.TeamLockOfParticipants(ctx, m.ParticipantIds); err != nil {
 				return err
 			}
 		}
@@ -107,6 +126,12 @@ func (s *Service) BatchUpdateParticipantStatus(ctx context.Context, req *connect
 		rows, err = q.BatchSetStatus(ctx, dbq.BatchSetStatusParams{Status: m.Status, Now: rpc.Now(), Ids: m.ParticipantIds, HackathonID: m.HackathonId})
 		if err != nil {
 			return err
+		}
+		if m.Status == "rejected" {
+			ids := pluck(rows, func(r dbq.BatchSetStatusRow) string { return r.ID })
+			if rosters, err = team.ReleaseRejected(ctx, q, ids, rpc.Now()); err != nil {
+				return err
+			}
 		}
 		// Every linked Discord account among them is owed a sync, however many this
 		// request manages to reach.
@@ -124,6 +149,7 @@ func (s *Service) BatchUpdateParticipantStatus(ctx context.Context, req *connect
 	// already marked pending; this reaches as many as the request has time for.
 	s.discord.SyncRolesFor(ctx, users, 0)
 	EvictParticipantCaches(rpc.CacheFrom(ctx), m.HackathonId, users)
+	team.EvictRosters(rpc.CacheFrom(ctx), rosters)
 	return connect.NewResponse(&queryv1.HackathonAdminServiceBatchUpdateParticipantStatusResponse{
 		Success: true,
 		Updated: rpc.N32(len(rows)),

@@ -8,8 +8,10 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/rpctest"
+	"github.com/DataScience-GT/query/apps/api/internal/rpc/team"
 )
 
 func TestCreateTeamMakesTheCallerCaptainAndSeatsThem(t *testing.T) {
@@ -448,4 +450,24 @@ func TestLeaveTeamAndWithdrawProjectMayNotBeCalledSignedOut(t *testing.T) {
 	_, err := h.leave(t, "", h.edition)
 	rpctest.Refused(t, "leave", err, connect.CodeUnauthenticated, "Not authenticated")
 	rpctest.Refused(t, "withdraw", h.withdraw(t, "", h.edition), connect.CodeUnauthenticated, "Not authenticated")
+}
+
+// A rejected captain's team is kept when deleting it would take a draft with it.
+func TestATeamKeptForItsDraftIsNotListedAndItsOldCaptainIsRefused(t *testing.T) {
+	t.Parallel()
+	h := newHacking(t, 20*hour)
+	h.exec(t, `INSERT INTO hackathon_project (hackathon_id, team_id, submitted_by_id, name, description, status) VALUES ($1, $2, $3, 'Draft', 'a description', 'draft')`, h.edition, h.team, h.captainSeat)
+	h.exec(t, `UPDATE hackathon_participant SET registration_status = 'rejected' WHERE id = $1`, h.captainSeat)
+	if _, err := team.ReleaseRejected(t.Context(), dbq.New(h.pool), []string{h.captainSeat}, h.now); err != nil {
+		t.Fatal(err)
+	}
+
+	if teams, err := h.list(t, "captain", h.edition); err != nil || len(teams) != 0 {
+		t.Errorf("listed %v, %v", teams, err)
+	}
+	_, err := h.as("captain").DisbandTeam(t.Context(), connect.NewRequest(&queryv1.TeamServiceDisbandTeamRequest{HackathonId: h.edition, TeamId: h.team}))
+	rpctest.Refused(t, "disband", err, connect.CodePermissionDenied, "Only the captain can disband the team.")
+	if n := query[int](t, h.rig, `SELECT count(*) FROM hackathon_project WHERE team_id = $1`, h.team); n != 1 {
+		t.Error("the draft is gone")
+	}
 }

@@ -150,8 +150,9 @@ export function EditHackathonForm({
     updateMutation.mutate({
       id: hackathonId,
       name: name.trim(),
-      description: description.trim() || undefined,
-      location: location.trim() || undefined,
+      // "" empties these; undefined would keep what was there.
+      description: description.trim(),
+      location: location.trim(),
       startDate: startDate ? timestampFromDate(new Date(startDate)) : undefined,
       endDate: endDate ? timestampFromDate(new Date(endDate)) : undefined,
       // Blank sets the clear flag, not undefined: undefined means "leave
@@ -167,7 +168,7 @@ export function EditHackathonForm({
       clearRegistrationDeadline: !regDeadline,
       maxParticipants: maxParticipants ? parseInt(maxParticipants) : undefined,
       clearMaxParticipants: !maxParticipants,
-      theme: theme.trim() || undefined,
+      theme: theme.trim(),
       tracks: trackList ? { items: trackList } : undefined,
       clearTracks: !trackList,
       challenges: challengeList ? { items: challengeList } : undefined,

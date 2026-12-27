@@ -94,3 +94,27 @@ func requireNoLiveSoloSubmission(ctx context.Context, q *dbq.Queries, hackathonI
 	}
 	return nil
 }
+
+// holdsSeat reports whether the caller sits on the team. The captain on record is
+// not enough: a team kept for its draft still names the rejected person who left.
+func holdsSeat(ctx context.Context, q *dbq.Queries, hackathonID, teamID string) (bool, error) {
+	p, err := q.TeamParticipant(ctx, dbq.TeamParticipantParams{HackathonID: hackathonID, UserID: rpc.CallerFrom(ctx).ID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil && p.TeamID != nil && *p.TeamID == teamID, err
+}
+
+// seatRefused answers a seat claim that changed nothing. The registration is read
+// again first: a rejection that landed during the call is the reason then, not a
+// team they already have.
+func seatRefused(ctx context.Context, q *dbq.Queries, hackathonID, taken string) error {
+	p, err := participant(ctx, q, hackathonID)
+	if err != nil {
+		return err
+	}
+	if err := checkAdmitted(p.RegistrationStatus); err != nil {
+		return err
+	}
+	return rpc.Conflict(taken)
+}

@@ -188,7 +188,6 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
 
     const fields = {
       name: form.name,
-      description: form.description || undefined,
       type: form.type,
       location: form.location,
       startTime: timestampFromDate(new Date(form.startTime)),
@@ -196,10 +195,16 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
       points: Number(form.points) || 0,
       selfCheckIn: form.selfCheckIn,
     };
+    const description = form.description.trim();
     if (editingId) {
-      updateMutation.mutate({ eventId: editingId, ...fields });
+      // "" empties it; undefined would keep what was there.
+      updateMutation.mutate({ eventId: editingId, ...fields, description });
     } else {
-      createMutation.mutate({ hackathonId, ...fields });
+      createMutation.mutate({
+        hackathonId,
+        ...fields,
+        description: description || undefined,
+      });
     }
   }
 
@@ -366,9 +371,9 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
                   Self check-in
                 </label>
                 <p className={`-mt-1 ${fieldHint}`}>
-                  Hackers check themselves in by typing the event&apos;s code,
-                  from 15 minutes before the start until the end. Make the code
-                  from the event row once it is saved.
+                  Hackers scan the event&apos;s QR to check in, from 15 minutes
+                  before the start until the end. Make the QR from the event row
+                  after saving.
                 </p>
               </div>
             </div>

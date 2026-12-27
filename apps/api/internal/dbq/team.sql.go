@@ -11,7 +11,8 @@ import (
 )
 
 const teamClaimSeat = `-- name: TeamClaimSeat :execrows
-UPDATE hackathon_participant SET team_id = $2::uuid WHERE id = $1 AND team_id IS NULL
+UPDATE hackathon_participant SET team_id = $2::uuid
+WHERE id = $1 AND team_id IS NULL AND registration_status IN ('approved', 'checked_in')
 `
 
 type TeamClaimSeatParams struct {
@@ -20,7 +21,8 @@ type TeamClaimSeatParams struct {
 }
 
 // team_id IS NULL carries the caller's read into the write, so a racing join
-// loses here instead of moving the user off the team it seated.
+// loses here instead of moving the user off the team it seated. The status is
+// repeated for a rejection that lands after the read.
 func (q *Queries) TeamClaimSeat(ctx context.Context, arg TeamClaimSeatParams) (int64, error) {
 	result, err := q.db.Exec(ctx, teamClaimSeat, arg.ID, arg.TeamID)
 	if err != nil {
@@ -342,6 +344,66 @@ func (q *Queries) TeamLock(ctx context.Context, arg TeamLockParams) (HackathonTe
 	return i, err
 }
 
+const teamLockOfEmail = `-- name: TeamLockOfEmail :many
+SELECT id FROM hackathon_team
+WHERE id IN (
+  SELECT p.team_id FROM hackathon_participant p
+  JOIN "user" u ON u.id = p.user_id
+  WHERE lower(u.email) = $1::text)
+ORDER BY id
+FOR UPDATE
+`
+
+// The same for a ban, which rejects by address.
+func (q *Queries) TeamLockOfEmail(ctx context.Context, email string) ([]string, error) {
+	rows, err := q.db.Query(ctx, teamLockOfEmail, email)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const teamLockOfParticipants = `-- name: TeamLockOfParticipants :many
+SELECT id FROM hackathon_team
+WHERE id IN (SELECT team_id FROM hackathon_participant WHERE id = ANY($1::uuid[]))
+ORDER BY id
+FOR UPDATE
+`
+
+// The teams these participants sit on, locked in id order, before a write that
+// rejects them.
+func (q *Queries) TeamLockOfParticipants(ctx context.Context, ids []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, teamLockOfParticipants, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const teamMyProjects = `-- name: TeamMyProjects :many
 SELECT p.id, p.hackathon_id, p.team_id, p.submitted_by_id, p.name, p.description, p.technologies, p.tracks, p.challenges, p.is_create_x, p.team_members, p.github_url, p.demo_url, p.video_url, p.slides, p.status, p.score, p.ranking, p.submitted_at, p.withdrawn_by_admin_at, p.created_at, p.updated_at, t.id AS team_ref_id, t.name AS team_ref_name
 FROM hackathon_project p
@@ -402,6 +464,22 @@ func (q *Queries) TeamMyProjects(ctx context.Context, userID string) ([]TeamMyPr
 		return nil, err
 	}
 	return items, nil
+}
+
+const teamNextCaptain = `-- name: TeamNextCaptain :one
+SELECT user_id FROM hackathon_participant
+WHERE team_id = $1::uuid
+ORDER BY registration_status = 'rejected', registered_at, id
+LIMIT 1
+`
+
+// Whoever registered first of those still seated. A rejected person who kept a
+// seat comes last.
+func (q *Queries) TeamNextCaptain(ctx context.Context, teamID string) (string, error) {
+	row := q.db.QueryRow(ctx, teamNextCaptain, teamID)
+	var user_id string
+	err := row.Scan(&user_id)
+	return user_id, err
 }
 
 const teamParticipant = `-- name: TeamParticipant :one
@@ -529,6 +607,45 @@ func (q *Queries) TeamProject(ctx context.Context, arg TeamProjectParams) (Hacka
 	return i, err
 }
 
+const teamRejectedSeats = `-- name: TeamRejectedSeats :many
+SELECT id, user_id, hackathon_id, team_id
+FROM hackathon_participant
+WHERE id = ANY($1::uuid[]) AND registration_status = 'rejected' AND team_id IS NOT NULL
+ORDER BY team_id, id
+`
+
+type TeamRejectedSeatsRow struct {
+	ID          string
+	UserID      string
+	HackathonID string
+	TeamID      *string
+}
+
+func (q *Queries) TeamRejectedSeats(ctx context.Context, ids []string) ([]TeamRejectedSeatsRow, error) {
+	rows, err := q.db.Query(ctx, teamRejectedSeats, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TeamRejectedSeatsRow
+	for rows.Next() {
+		var i TeamRejectedSeatsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.HackathonID,
+			&i.TeamID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const teamRoster = `-- name: TeamRoster :many
 SELECT p.team_id, p.user_id, u.name AS user_name, u.image AS user_image, p.school AS user_school
 FROM hackathon_participant p
@@ -569,6 +686,21 @@ func (q *Queries) TeamRoster(ctx context.Context, hackathonID string) ([]TeamRos
 		return nil, err
 	}
 	return items, nil
+}
+
+const teamSetCaptain = `-- name: TeamSetCaptain :exec
+UPDATE hackathon_team SET captain_id = $2, updated_at = $3::pg_catalog.timestamptz WHERE id = $1
+`
+
+type TeamSetCaptainParams struct {
+	ID        string
+	CaptainID string
+	Now       time.Time
+}
+
+func (q *Queries) TeamSetCaptain(ctx context.Context, arg TeamSetCaptainParams) error {
+	_, err := q.db.Exec(ctx, teamSetCaptain, arg.ID, arg.CaptainID, arg.Now)
+	return err
 }
 
 const teamSetOpen = `-- name: TeamSetOpen :exec

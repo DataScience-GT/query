@@ -12,7 +12,8 @@ import { Lock } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 
 import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
-import { body, meta } from "@query/ui/classes";
+import { Alert } from "@query/ui/Alert";
+import { body, btnSecondary, meta } from "@query/ui/classes";
 import { Skeleton } from "@query/ui/Skeleton";
 
 /**
@@ -33,7 +34,7 @@ export function PassCard({
   bloom?: PassBloom | null;
   className?: string;
 }) {
-  const { data, isLoading } = useQuery(
+  const { data, isLoading, isError, refetch } = useQuery(
     HackathonContentService.method.myParticipantRecord,
     { hackathonId },
     {
@@ -74,6 +75,19 @@ export function PassCard({
         // Same box as the pass, so it does not flash "No pass yet" before the
         // record arrives.
         <Skeleton className="aspect-square w-full rounded-[10px]" />
+      ) : isError && !data ? (
+        <RaisedCard>
+          <div className="flex flex-col items-start gap-4">
+            <Alert>Couldn&apos;t load your pass</Alert>
+            <button
+              type="button"
+              onClick={() => refetch()}
+              className={btnSecondary}
+            >
+              Try again
+            </button>
+          </div>
+        </RaisedCard>
       ) : qrData && bloom ? (
         <BloomPass value={qrData} bloom={bloom} />
       ) : qrData ? (

@@ -11,7 +11,8 @@ import { useSession } from "next-auth/react";
 import { BootcampService } from "@query/contract/gen/query/v1/bootcamp_pb";
 import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
 import { MemberService } from "@query/contract/gen/query/v1/member_pb";
-import { page } from "@query/ui/classes";
+import { Alert } from "@query/ui/Alert";
+import { btnSecondary, page } from "@query/ui/classes";
 
 import type { Occurrence } from "./EventPanels";
 import { CheckInPanel } from "./CheckInPanel";
@@ -108,17 +109,30 @@ export default function ClubPage() {
         <UpNextPanel next={next} />
         <div className="flex flex-col gap-y-10 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:gap-y-5">
           <CheckInPanel hasPass={!!pass.data?.pass?.passCode} />
-          <MembershipPanel
-            state={{
-              isMember: !!memberStatus.data?.isMember,
-              hasLapsed: !!memberStatus.data?.hasLapsed,
-              expiresAt: memberStatus.data?.expiresAt,
-              daysRemaining: memberStatus.data?.daysRemaining,
-            }}
-            bootcampTerm={
-              bootcamp.data?.enrolled ? undefined : bootcamp.data?.term
-            }
-          />
+          {memberStatus.isError && !memberStatus.data ? (
+            <div className="flex flex-col items-start gap-4">
+              <Alert>Couldn&apos;t load your membership</Alert>
+              <button
+                type="button"
+                onClick={() => memberStatus.refetch()}
+                className={btnSecondary}
+              >
+                Try again
+              </button>
+            </div>
+          ) : (
+            <MembershipPanel
+              state={{
+                isMember: !!memberStatus.data?.isMember,
+                hasLapsed: !!memberStatus.data?.hasLapsed,
+                expiresAt: memberStatus.data?.expiresAt,
+                daysRemaining: memberStatus.data?.daysRemaining,
+              }}
+              bootcampTerm={
+                bootcamp.data?.enrolled ? undefined : bootcamp.data?.term
+              }
+            />
+          )}
         </div>
         <div className="flex min-w-0 flex-col gap-y-10 lg:gap-y-5">
           <UpcomingPanel events={upcoming} />

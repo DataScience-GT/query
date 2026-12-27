@@ -3,6 +3,7 @@
 import { QRFrame } from "@/components/portal/page/QRFrame";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 
+import { Alert } from "@query/ui/Alert";
 import {
   btnDanger,
   btnSecondary,
@@ -36,6 +37,7 @@ interface QRCodeModalProps {
   onDownload: () => void;
   onRegenerate: () => void;
   isRegenerating?: boolean;
+  error?: string | null;
 }
 
 export function QRCodeModal({
@@ -45,6 +47,7 @@ export function QRCodeModal({
   onDownload,
   onRegenerate,
   isRegenerating = false,
+  error = null,
 }: QRCodeModalProps) {
   const readOnly = useReadOnly();
 
@@ -118,6 +121,8 @@ export function QRCodeModal({
         >
           Download PNG
         </button>
+
+        {error && <Alert size={13}>{error}</Alert>}
 
         {/* Regenerate Button */}
         <div className="border-t border-[var(--border-subtle)] pt-5">
