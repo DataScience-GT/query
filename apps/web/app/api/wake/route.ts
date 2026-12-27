@@ -16,23 +16,27 @@ const EVERY_MS = 4 * 60_000;
 const TIMEOUT_MS = 5_000;
 
 let wokenAt = 0;
+let waking: Promise<boolean> | undefined;
 
 export async function GET() {
-  const now = Date.now();
-  let awake = true;
-  if (now - wokenAt >= EVERY_MS) {
-    // Set before the call, so visitors who arrive during it do not repeat it.
-    wokenAt = now;
-    awake = await wake();
-    if (!awake) wokenAt = 0;
+  let left = wokenAt + EVERY_MS - Date.now();
+  if (left <= 0) {
+    // Visitors who arrive during a wake share it.
+    waking ??= wake().finally(() => {
+      waking = undefined;
+    });
+    if (await waking) {
+      wokenAt = Date.now();
+      left = EVERY_MS;
+    }
   }
-  // The visitor never sees this answer, so a failure is not an error. It is not
-  // kept either: the next visitor tries again.
+  // Kept only until the next wake is due, or later visitors would be handed
+  // this answer after the database had gone back to sleep. The visitor never
+  // sees it, so a failure is not an error, only not kept.
   return new Response("ok", {
     headers: {
-      "cache-control": awake
-        ? `public, max-age=${EVERY_MS / 1000}`
-        : "no-store",
+      "cache-control":
+        left > 0 ? `public, max-age=${Math.ceil(left / 1000)}` : "no-store",
     },
   });
 }
@@ -43,6 +47,8 @@ async function wake() {
   try {
     const { ok } = await fetch(`${url}/healthz/db`, {
       headers: await serviceHeaders(url),
+      // The headers carry the service token, so it goes to Go and nowhere else.
+      redirect: "error",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     return ok;

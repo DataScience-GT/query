@@ -32,7 +32,12 @@ describe("GET /api/wake", () => {
     expect(go).toHaveBeenCalledTimes(1);
     expect(go.mock.calls[0]?.[0]).toBe(`${GO}/healthz/db`);
 
-    vi.advanceTimersByTime(4 * 60_000);
+    vi.advanceTimersByTime(3 * 60_000);
+    const later = await GET();
+    expect(later.headers.get("cache-control")).toBe("public, max-age=60");
+    expect(go).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(60_000);
     await GET();
     expect(go).toHaveBeenCalledTimes(2);
   });
@@ -41,9 +46,12 @@ describe("GET /api/wake", () => {
     const GET = await server();
     go.mockImplementationOnce(async () => new Response("", { status: 503 }));
 
-    const failed = await GET();
-    expect(failed.status).toBe(200);
-    expect(failed.headers.get("cache-control")).toBe("no-store");
+    const both = await Promise.all([GET(), GET()]);
+    for (const failed of both) {
+      expect(failed.status).toBe(200);
+      expect(failed.headers.get("cache-control")).toBe("no-store");
+    }
+    expect(go).toHaveBeenCalledTimes(1);
 
     await GET();
     expect(go).toHaveBeenCalledTimes(2);
