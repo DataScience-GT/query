@@ -139,10 +139,12 @@ function badLink(value: string): boolean {
   const link = withScheme(value);
   if (!link) return false;
   try {
-    const { protocol, hostname } = new URL(link);
+    const { protocol, hostname, username, password } = new URL(link);
     return (
       !/^https?:$/.test(protocol) ||
       !hostname.includes(".") ||
+      // An email address reads as a user at a site.
+      !!(username || password) ||
       link.length > 500
     );
   } catch {
@@ -308,11 +310,20 @@ export function RegistrationForm(props: RegistrationFormProps) {
   const editing = props.saved !== undefined;
   const { data: session } = useSession();
   // Per account too, so someone else signing in on this browser never gets
-  // these answers back.
-  const draftKey = `reg-draft:${props.hackathonId}:${session?.user?.id ?? ""}`;
+  // these answers back. The first account seen is kept: a session being read
+  // again is briefly empty.
+  const userId = session?.user?.id;
+  const [draftKey, setDraftKey] = useState("");
+  if (!draftKey && userId) {
+    setDraftKey(`reg-draft:${props.hackathonId}:${userId}`);
+  }
+  // Once the form is up it is never swapped out, which would lose what was
+  // typed and not kept in a draft.
+  const [opened, setOpened] = useState(false);
+  const [useLocal, setUseLocal] = useState(false);
   // The form reads its draft once, as it opens, so it has to be here first. A
-  // failed read opens on the browser's copy. With none, a blank form could be
-  // saved over the draft on the server, so it offers to read again instead.
+  // failed read offers to read again: a blank form, or an older copy on this
+  // browser, could be saved over the draft on the server.
   // Dropped once unmounted and never refetched while open, so reopening asks the
   // server again and never starts from an older answer than the last save.
   const draft = useQuery(
@@ -323,13 +334,13 @@ export function RegistrationForm(props: RegistrationFormProps) {
       gcTime: 0,
       staleTime: Infinity,
       retry: false,
-      // A failed read counts as stale, and reading again would close the form.
-      refetchOnWindowFocus: false,
-      refetchOnReconnect: false,
     },
   );
-  if (!editing && draft.isPending) return <p className={body}>Loading…</p>;
-  if (!editing && draft.isError && !readLocalDraft(draftKey)) {
+  const loading = <p className={body}>Loading…</p>;
+  if (!opened && !editing) {
+    if (!draftKey || draft.isPending) return loading;
+  }
+  if (!opened && !editing && draft.isError && !useLocal) {
     return (
       <div className="space-y-4">
         <Alert>We couldn&apos;t load your saved application.</Alert>
@@ -341,6 +352,15 @@ export function RegistrationForm(props: RegistrationFormProps) {
           >
             Try again
           </button>
+          {readLocalDraft(draftKey) && (
+            <button
+              type="button"
+              onClick={() => setUseLocal(true)}
+              className={`min-h-11 ${btnSecondary}`}
+            >
+              Use the copy on this device
+            </button>
+          )}
           <button
             type="button"
             onClick={props.onCancel}
@@ -352,6 +372,7 @@ export function RegistrationForm(props: RegistrationFormProps) {
       </div>
     );
   }
+  if (!opened) setOpened(true);
   const found = draft.data?.value;
   const serverDraft =
     found?.data && found.updatedAt
@@ -674,6 +695,16 @@ function RegistrationFormBody({
       need("firstName", !firstName.trim(), "First name is required.");
       need("lastName", !lastName.trim(), "Last name is required.");
       need(
+        "firstName",
+        firstName.trim().length > 100,
+        "First name must be 100 characters or fewer.",
+      );
+      need(
+        "lastName",
+        lastName.trim().length > 100,
+        "Last name must be 100 characters or fewer.",
+      );
+      need(
         "phone",
         phoneDigits(phone).length < 10,
         phone.trim()
@@ -708,6 +739,11 @@ function RegistrationFormBody({
       );
       need("levelOfStudy", !levelOfStudy, "Level of study is required.");
       need("country", !country.trim(), "Country is required.");
+      need(
+        "country",
+        country.trim().length > 100,
+        "Country must be 100 characters or fewer.",
+      );
       need(
         "isGtStudent",
         !isGtStudent,
@@ -781,6 +817,11 @@ function RegistrationFormBody({
         "Hackathons attended must be a whole number from 0 to 100.",
       );
     } else if (s === 3) {
+      need(
+        "emergencyContact",
+        emergencyContact.trim().length > 200,
+        "Emergency contact must be 200 characters or fewer.",
+      );
       need(
         "dietaryOther",
         dietary.includes(DIETARY_OTHER) && !dietaryOther.trim(),
@@ -1096,6 +1137,7 @@ function RegistrationFormBody({
               value={country}
               onChange={(e) => setCountry(e.target.value)}
               error={fieldErrors.country}
+              maxLength={100}
               placeholder="United States"
             />
             <FormChipSelect
@@ -1296,6 +1338,7 @@ function RegistrationFormBody({
                 label="Emergency contact"
                 value={emergencyContact}
                 onChange={(e) => setEmergencyContact(e.target.value)}
+                maxLength={200}
                 placeholder="Full name"
               />
               <FormInput

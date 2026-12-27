@@ -19,6 +19,7 @@ Element.prototype.scrollIntoView = vi.fn();
 const mocks = vi.hoisted(() => ({
   getMyDraft: vi.fn(),
   save: vi.fn(),
+  submit: vi.fn(),
 }));
 
 vi.mock("next-auth/react", () => ({
@@ -45,7 +46,7 @@ vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
   useMutation: (method: { localName: string }) => ({
     isPending: false,
     isSuccess: false,
-    mutate: () => undefined,
+    mutate: mocks.submit,
     mutateAsync:
       method.localName === "saveMyDraft" ? mocks.save : () => Promise.resolve(),
   }),
@@ -235,6 +236,17 @@ describe("RegistrationForm draft", () => {
     press(view, "Try again");
     expect(refetch).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem(KEY)).toBeNull();
+    expect(view.textContent).not.toContain("Use the copy on this device");
+
+    // A copy on this browser may be older, so it opens only when asked for.
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({ savedAt: 1, answers: { firstName: "Local" } }),
+    );
+    const again = render();
+    expect(firstName(again)).toBeNull();
+    press(again, "Use the copy on this device");
+    expect(firstName(again)?.value).toBe("Local");
   });
 
   it("takes a link typed without https://, and stops at one that is not a link", () => {
@@ -258,8 +270,15 @@ describe("RegistrationForm draft", () => {
       trackInterest: "d",
       dreamBuild: "e",
       referralSource: "Other",
+      travelReimbursement: false,
+      travelFromCity: "Example City",
+      travelFromCountry: "United States",
+      travelDistance: "Under 100 miles",
+      travelMethod: "Car",
+      ramadanFasting: "No",
+      excitement: 5,
       resumeUrl: "example.com/resume.pdf",
-      githubUrl: "not a link",
+      githubUrl: "me@example.com",
     } as unknown as SavedRegistration;
     const view = render({ saved });
     press(view, "Continue");
@@ -268,6 +287,24 @@ describe("RegistrationForm draft", () => {
     expect(view.textContent).toContain("Experience and links");
     expect(view.textContent).toContain("Check your GitHub link");
     expect(view.textContent).not.toContain("Check your resume link");
+
+    type(
+      must(
+        view.querySelector<HTMLInputElement>(
+          'input[placeholder="https://github.com/…"]',
+        ),
+      ),
+      "github.com/example",
+    );
+    press(view, "Continue");
+    press(view, "Continue");
+    press(view, "Save changes");
+    expect(mocks.submit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        resumeUrl: "https://example.com/resume.pdf",
+        githubUrl: "https://github.com/example",
+      }),
+    );
   });
 
   it("saves once, a moment after the last change", async () => {
