@@ -1,4 +1,3 @@
-// ports: packages/auth/src/email.ts Mailer (new in Go: the TypeScript Mailer is nodemailer's pool and was never tested on its own)
 package mail
 
 import (

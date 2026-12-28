@@ -1,4 +1,3 @@
-// ports: packages/api/src/services/latency.test.ts (the buckets, the quantiles and the rules; the middleware cases are in cmd/server)
 package metrics
 
 import (

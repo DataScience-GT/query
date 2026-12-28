@@ -1,4 +1,3 @@
-// ports: apps/web/app/events/page.tsx, lib/bootcamp-sessions.server.ts, lib/club-projects.server.ts
 package publicsite_test
 
 import (

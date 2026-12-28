@@ -1,4 +1,3 @@
-// ports: none, new in the Go backend (security.ts logged these events from a module-level queue and was never tested)
 package guard
 
 import (

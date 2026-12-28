@@ -1,4 +1,3 @@
-// ports: apps/web/lib/resume-file.test.ts (names and PDF magic); the route behaviour of app/(portal)/api/resume*/route.ts was untested
 package resumefiles
 
 import (

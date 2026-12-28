@@ -1,4 +1,3 @@
-// ports: apps/web/app/status/load.ts (the response is what loadStatus read)
 package status_test
 
 import (

@@ -1,4 +1,3 @@
-// ports: none, new in the Go backend (trpc.ts ran these middleware with no test of their own; the cases they guard are ported in internal/guard, internal/ratelimit and internal/cache)
 package rpc_test
 
 import (

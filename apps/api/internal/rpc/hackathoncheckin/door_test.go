@@ -1,9 +1,3 @@
-// ports: packages/api/src/.internal-tests/qr-checkin.test.ts (Hackathon participant pass)
-// ports: packages/api/src/.internal-tests/hackathon-admin-edge.test.ts (Volunteer scan tier, Bug tester tier, Badge scanning at the door, Event check-in rules)
-// ports: packages/api/src/.internal-tests/hackathon-flow.test.ts (participant statuses, check-in across multiple events)
-// ports: packages/api/src/.internal-tests/routers.test.ts (should scan participant event pass and prevent duplicate check-ins)
-// ports: packages/api/src/.internal-tests/discord-link.db.test.ts (a first check-in gives a flower to anyone who still has none)
-// ports: packages/api/src/.internal-tests/resilience.test.ts (double-scan cases)
 package hackathoncheckin_test
 
 import (

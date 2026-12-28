@@ -1,4 +1,3 @@
-// ports: packages/api/src/services/hackathon-metrics.test.ts
 package metrics_test
 
 import (

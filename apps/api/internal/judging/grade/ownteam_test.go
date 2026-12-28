@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/judging-own-team.db.test.ts
 package grade_test
 
 import (

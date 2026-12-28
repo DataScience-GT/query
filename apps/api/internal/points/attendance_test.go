@@ -1,5 +1,3 @@
-// ports: packages/api/src/services/points.test.ts (assignCheckInCode, recordEventAttendance)
-// ports: packages/api/src/.internal-tests/resilience.test.ts (double-scan case)
 package points_test
 
 import (

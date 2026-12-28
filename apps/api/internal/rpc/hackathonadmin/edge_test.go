@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/attendee-where.test.ts
 package hackathonadmin
 
 import (

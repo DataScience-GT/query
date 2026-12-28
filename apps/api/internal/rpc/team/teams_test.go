@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/participant-edge.test.ts (3. Roster changes during the freeze, 4. Registration status gates team actions, 5. Concurrent team mutations, 10. Post-mutation freshness, 13. A live solo submission blocks team formation), packages/api/src/.internal-tests/hackathon-flow.test.ts (6. Joining a team), packages/api/src/.internal-tests/routers.test.ts (7. Hackathon Teams, team.setOpen), packages/api/src/.internal-tests/hackathon-admin-edge.test.ts (Hackathon bans)
 package team_test
 
 import (

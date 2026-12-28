@@ -1,4 +1,3 @@
-// ports: none, new in the Go backend (archiveRooms is packages/api/src/.internal-tests/archive-rooms.test.ts, ported in internal/judging/intake)
 package judgingadmin_test
 
 import (

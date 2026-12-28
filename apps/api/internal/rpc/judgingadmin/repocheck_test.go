@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/repo-check-decisions.test.ts (the router's side: judging.admin.decideRepoCheck, reinstateRepoCheck, setRepoCheck; the rules and their storage are ported in internal/judging/intake)
 package judgingadmin_test
 
 import (

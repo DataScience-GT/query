@@ -1,4 +1,3 @@
-// ports: packages/db/src/services/membership.test.ts (splitName, currentTerm, compareTerms), packages/db/src/services/membership-edge.test.ts
 package membership
 
 import (

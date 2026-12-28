@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/judge-edge.test.ts (1. Approving a judge, 3. Removing a judge), packages/api/src/.internal-tests/query-semantics.db.test.ts (judge.list), packages/api/src/.internal-tests/routers.test.ts (13. Judge roster), packages/api/src/.internal-tests/judge-interest.test.ts, packages/api/src/.internal-tests/staff-check-in.db.test.ts (the judge.setCheckedIn and judge.setActive cases), packages/api/src/.internal-tests/discord-link.db.test.ts (deactivating and removing a judge)
 package judge_test
 
 import (

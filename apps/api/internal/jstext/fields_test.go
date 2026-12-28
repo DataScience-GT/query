@@ -1,4 +1,3 @@
-// ports: none, new in the Go backend (s.trim().split(/\s+/) in splitName, packages/db/src/services/membership.ts)
 package jstext
 
 import (

@@ -1,4 +1,3 @@
-// ports: packages/api/src/services/judging/room-link.test.ts (golden vectors)
 package judging
 
 import "testing"

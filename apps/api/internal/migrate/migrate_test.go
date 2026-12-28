@@ -1,4 +1,3 @@
-// ports: packages/db/scripts/check-drift.mts (the drift check, now a full comparison of the schema)
 package migrate_test
 
 import (

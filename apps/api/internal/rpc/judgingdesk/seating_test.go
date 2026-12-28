@@ -1,4 +1,3 @@
-// ports: none, new in the Go backend (the TypeScript desk tests did not cover these; spec is packages/api/src/routers/judging/desk/seating.ts)
 package judgingdesk_test
 
 import (

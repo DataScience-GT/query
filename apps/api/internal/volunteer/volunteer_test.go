@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/volunteer.db.test.ts (the volunteerAnswers cases and isApprovedVolunteer)
 package volunteer_test
 
 import (

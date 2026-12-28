@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/discord-link.db.test.ts (taking roles back: tokens, sync, unlink, the daily job, one person's changes taking turns)
 package discord_test
 
 import (

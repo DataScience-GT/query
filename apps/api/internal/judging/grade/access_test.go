@@ -1,4 +1,3 @@
-// ports: none, new in the Go backend (the TypeScript desk tests reached these through the routers)
 package grade_test
 
 import (

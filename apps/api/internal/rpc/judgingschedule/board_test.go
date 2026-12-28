@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/schedule-judges.test.ts (judging.schedule.get, and where each assigned judge has got)
 package judgingschedule_test
 
 import (

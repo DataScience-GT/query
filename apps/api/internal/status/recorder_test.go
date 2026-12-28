@@ -1,4 +1,3 @@
-// ports: packages/api/src/services/status-samples.test.ts (the error classification is in internal/metrics)
 package status
 
 import (

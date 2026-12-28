@@ -1,5 +1,3 @@
-// ports: packages/api/src/services/points.test.ts (ledgerTotals)
-// ports: packages/api/src/.internal-tests/store-sale.db.test.ts (the balance a scan shows)
 package points_test
 
 import (

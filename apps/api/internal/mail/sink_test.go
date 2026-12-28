@@ -1,4 +1,3 @@
-// ports: none, the SMTP server the sender is tested against
 package mail
 
 import (

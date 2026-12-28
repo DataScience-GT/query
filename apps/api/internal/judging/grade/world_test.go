@@ -1,4 +1,3 @@
-// ports: none, the database the store tests run against
 package grade_test
 
 import (

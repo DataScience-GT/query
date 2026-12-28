@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/initiative-edge.test.ts (4. Applying, 6. Proposals)
 package initiative_test
 
 import (

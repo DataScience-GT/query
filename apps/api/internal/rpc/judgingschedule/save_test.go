@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/schedule-judges.test.ts (saving a schedule, and the backup solver)
 package judgingschedule_test
 
 import (

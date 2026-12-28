@@ -1,4 +1,3 @@
-// ports: none, new in the Go backend (user.updateProfileImage has no TS test; its rules are in routers/user.ts)
 package user_test
 
 import (

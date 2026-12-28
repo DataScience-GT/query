@@ -1,4 +1,3 @@
-// ports: packages/api/src/services/judging/evaluation-store.test.ts (claimGrading)
 package grade_test
 
 import (

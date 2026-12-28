@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/participant-edge.test.ts (1. Project submission ownership, 4. Registration status gates team actions, 14. Withdrawal tracks the submission window), packages/api/src/.internal-tests/hackathon-flow.test.ts (7. Project submission window), packages/api/src/.internal-tests/routers.test.ts (7. Hackathon Teams, Judge and Project Submission Restrictions)
 package team_test
 
 import (

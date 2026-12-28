@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/hackathon-admin-edge.test.ts (Editing a hackathon after it exists, Authoring hackathon copy, the staff tiers on hackathon.delete), hackathon-flow.test.ts (an admin opens an edition), routers.test.ts (create, update and delete), discord-link.db.test.ts (an edition ending)
 package hackathon_test
 
 import (

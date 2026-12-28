@@ -1,4 +1,3 @@
-// ports: packages/api/src/services/judging/schedule/solve.test.ts (capacityProblems)
 package schedule
 
 import (

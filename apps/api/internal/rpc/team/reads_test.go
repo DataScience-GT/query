@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/hot-path-round-trips.db.test.ts (team.myProjects), packages/api/src/.internal-tests/query-semantics.db.test.ts (team.myProjects and ownProjectWhere), packages/api/src/.internal-tests/derived-counts.db.test.ts (team.list returns the roster size), packages/api/src/.internal-tests/hackathon-admin-edge.test.ts (Publishing: what an unannounced hackathon leaks)
 package team_test
 
 import (

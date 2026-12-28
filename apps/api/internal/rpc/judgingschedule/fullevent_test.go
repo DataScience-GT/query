@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/schedule-judges.test.ts (a full event: 63 tables, 4 sponsors, 60 table judges)
 package judgingschedule_test
 
 import (

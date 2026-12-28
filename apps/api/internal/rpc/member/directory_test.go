@@ -1,4 +1,3 @@
-// ports: packages/api/src/routers/member.ts (list, getById); no TS test
 package member_test
 
 import (

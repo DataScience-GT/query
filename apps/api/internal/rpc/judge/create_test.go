@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/routers.test.ts (13. Judge roster, an admin creates a judge profile)
 package judge_test
 
 import (

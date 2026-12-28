@@ -1,6 +1,3 @@
-// ports: packages/api/src/.internal-tests/qr-checkin.test.ts (Club event door QR, Bootcamp session, Check-in for non-members, Officer-side manual check-in)
-// ports: packages/api/src/.internal-tests/derived-counts.db.test.ts (the events.checkIn cases: a check-in follows the rows, not a stored counter)
-// ports: packages/api/src/.internal-tests/routers.test.ts (should allow member to check in using valid event QR code, should let non-members check into events)
 package clubevent_test
 
 import (

@@ -1,4 +1,3 @@
-// ports: packages/api/src/routers/judging/schedule.ts (the reads Promise.all ran together: the board and the preview are polled)
 package judgingschedule_test
 
 import (

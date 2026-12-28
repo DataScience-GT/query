@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/routers.test.ts (admin access), hackathon-admin-edge.test.ts (a bug tester's account lookup)
 package admin_test
 
 import (

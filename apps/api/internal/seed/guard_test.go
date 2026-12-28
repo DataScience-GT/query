@@ -1,4 +1,3 @@
-// ports: none, new in the Go backend (seed-local.ts was guarded by tooling/scripts/src/guard-local.ts)
 package seed_test
 
 import (

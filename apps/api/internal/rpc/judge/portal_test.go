@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/judge-edge.test.ts (3. Removing a judge, isJudge and its cache); no TS test for the rest of judge.isJudge
 package judge_test
 
 import (
