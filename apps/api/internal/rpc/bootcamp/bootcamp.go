@@ -301,7 +301,8 @@ func (s *Service) CreateWorkshop(ctx context.Context, req *connect.Request[query
 	return connect.NewResponse(&queryv1.BootcampServiceCreateWorkshopResponse{Workshop: workshopMessage(created)}), nil
 }
 
-// UpdateWorkshop changes a workshop's title or recording. Not its week: the
+// UpdateWorkshop changes a workshop's title or recording. A new title also
+// renames the week's session, which pages and check-in read. Not its week: the
 // session joins on (term, week), so moving a row would leave its session behind.
 // Delete and recreate to renumber.
 func (s *Service) UpdateWorkshop(ctx context.Context, req *connect.Request[queryv1.BootcampServiceUpdateWorkshopRequest]) (*connect.Response[queryv1.BootcampServiceUpdateWorkshopResponse], error) {
@@ -324,7 +325,22 @@ func (s *Service) UpdateWorkshop(ctx context.Context, req *connect.Request[query
 	if bad != nil {
 		return nil, rpc.Invalid(bad...)
 	}
-	updated, err := s.q.UpdateWorkshop(ctx, p)
+	var updated dbq.BootcampWorkshop
+	var renamed bool
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		q := dbq.New(tx)
+		old, err := q.WorkshopByID(ctx, m.WorkshopId)
+		if err != nil {
+			return err
+		}
+		if updated, err = q.UpdateWorkshop(ctx, p); err != nil {
+			return err
+		}
+		if renamed = updated.Title != old.Title; !renamed {
+			return nil
+		}
+		return q.RenameBootcampSession(ctx, dbq.RenameBootcampSessionParams{Title: updated.Title, UpdatedAt: p.Now, BootcampTerm: &updated.Term, BootcampWeek: &updated.Week})
+	})
 	if db.IsUniqueViolation(err) {
 		return nil, rpc.Refuse(connect.CodeAlreadyExists, "Another workshop row already uses that week.")
 	}
@@ -333,6 +349,10 @@ func (s *Service) UpdateWorkshop(ctx context.Context, req *connect.Request[query
 	}
 	if err != nil {
 		return nil, err
+	}
+	// The method only evicts bootcamp:*, and the event lists carry the title.
+	if renamed {
+		rpc.CacheFrom(ctx).DeletePattern("event*")
 	}
 	return connect.NewResponse(&queryv1.BootcampServiceUpdateWorkshopResponse{Workshop: workshopMessage(updated)}), nil
 }

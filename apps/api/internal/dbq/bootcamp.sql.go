@@ -84,6 +84,8 @@ SELECT m.user_id, m.first_name, m.last_name, u.email, m.school
 FROM member m
 JOIN "user" u ON u.id = m.user_id
 WHERE m.bootcamp_term = $1
+  OR EXISTS (SELECT 1 FROM event_check_in c JOIN event e ON e.id = c.event_id
+    WHERE c.user_id = m.user_id AND e.bootcamp_term = $1 AND e.bootcamp_week IS NOT NULL)
 ORDER BY m.last_name, m.first_name
 `
 
@@ -95,6 +97,8 @@ type BootcampRosterRow struct {
 	School    *string
 }
 
+// A member has one bootcamp_term, so adding a later one would drop them from an
+// earlier grid: whoever checked in at one of its sessions is listed too.
 func (q *Queries) BootcampRoster(ctx context.Context, bootcampTerm *string) ([]BootcampRosterRow, error) {
 	rows, err := q.db.Query(ctx, bootcampRoster, bootcampTerm)
 	if err != nil {
@@ -289,6 +293,27 @@ func (q *Queries) MemberBootcampTerm(ctx context.Context, userID string) (*strin
 	var bootcamp_term *string
 	err := row.Scan(&bootcamp_term)
 	return bootcamp_term, err
+}
+
+const renameBootcampSession = `-- name: RenameBootcampSession :exec
+UPDATE event SET title = $1, updated_at = $2 WHERE bootcamp_term = $3 AND bootcamp_week = $4
+`
+
+type RenameBootcampSessionParams struct {
+	Title        string
+	UpdatedAt    time.Time
+	BootcampTerm *string
+	BootcampWeek *int32
+}
+
+func (q *Queries) RenameBootcampSession(ctx context.Context, arg RenameBootcampSessionParams) error {
+	_, err := q.db.Exec(ctx, renameBootcampSession,
+		arg.Title,
+		arg.UpdatedAt,
+		arg.BootcampTerm,
+		arg.BootcampWeek,
+	)
+	return err
 }
 
 const sessionCheckIns = `-- name: SessionCheckIns :many

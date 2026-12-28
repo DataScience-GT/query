@@ -265,7 +265,24 @@ export default function AdminBootcampPage({
   };
 
   const saveWorkshop = async (form: BootcampWorkshopFormData) => {
+    // Before the question below, or Escape on it closes the editor too.
     setIsSaving(true);
+    // A new date after a cleared one makes a new session, leaving the old
+    // one's check-ins off the grid.
+    if (selected?.eventDate && !form.sessionDate) {
+      const checkIns = attendance.data?.sessions.find(
+        (s) => s.week === selected.week,
+      )?.attendance;
+      if (
+        checkIns !== 0 &&
+        !(await confirmDialog(
+          "Clear the date? A new date starts attendance from zero.",
+        ))
+      ) {
+        setIsSaving(false);
+        return;
+      }
+    }
     setError(null);
     setNotice(null);
     const wasEditing = !!selected;

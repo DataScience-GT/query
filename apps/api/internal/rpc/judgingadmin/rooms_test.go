@@ -314,6 +314,26 @@ func TestArchivingRooms(t *testing.T) {
 	}
 }
 
+func TestRestoringARoomRefusesAChallengeNowInsideAGroup(t *testing.T) {
+	t.Parallel()
+	w := newRoomWorld(t)
+	room, _ := w.createRoom("Room 1")
+	set := func(archived bool) error {
+		_, err := w.admin.SetRoomArchived(t.Context(), connect.NewRequest(&queryv1.JudgingAdminServiceSetRoomArchivedRequest{RoomId: room.Id, Archived: archived}))
+		return err
+	}
+	if err := set(true); err != nil {
+		t.Fatal(err)
+	}
+	group := w.id(`INSERT INTO judging_challenge (hackathon_id, label, is_group) VALUES ($1, 'Sponsors', true) RETURNING id`, w.h)
+	w.exec(`UPDATE judging_challenge SET parent_id = $1 WHERE id = $2`, group, w.challenge)
+
+	refused(t, "restore", set(false), connect.CodeInvalidArgument, "Rooms judge a top-level challenge or group. Pick the group this challenge sits in.")
+	if w.count(`SELECT count(*) FROM judging_room WHERE archived_at IS NOT NULL`) != 1 {
+		t.Error("the room came back")
+	}
+}
+
 func TestDeleteRoom(t *testing.T) {
 	t.Parallel()
 	w := newRoomWorld(t)
