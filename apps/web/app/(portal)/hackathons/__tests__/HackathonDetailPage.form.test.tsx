@@ -140,6 +140,8 @@ describe("an open application form", () => {
     await press("Type");
     failing = true;
     await act(() => client.refetchQueries());
+    // React Query reports the failure on a timer.
+    await act(() => new Promise<void>((r) => setTimeout(r, 20)));
     expect(host.querySelector("h1")?.textContent).toBe("Test Hack");
     expect(host.querySelector("output")?.textContent).toBe("my answer");
   });

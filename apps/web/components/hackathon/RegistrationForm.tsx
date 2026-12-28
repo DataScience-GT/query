@@ -543,7 +543,7 @@ function RegistrationFormBody({
     start.mlhInformationalEmails,
   );
 
-  // Switching tabs unmounts this one, so the answers are kept as they change.
+  // Leaving the page unmounts this one, so the answers are kept as they change.
   // The consents are left out on purpose: they are ticked fresh at submit.
   // So are phone, age, gender, race and the emergency contact: this portal is used on
   // shared and borrowed laptops, and sensitive personal details should not
@@ -709,7 +709,9 @@ function RegistrationFormBody({
       );
       need(
         "phone",
-        phoneDigits(phone).length < 10,
+        // "+1" and too few digits still adds up to ten.
+        phoneDigits(phone).length < 10 ||
+          /^\+1\d{0,9}$/.test(normalizePhone(phone)),
         phone.trim()
           ? "Please enter a complete phone number."
           : "Phone number is required.",

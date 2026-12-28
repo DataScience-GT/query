@@ -144,14 +144,16 @@ export default function HackathonDetailPage() {
     refetch: refetchRegs,
   } = useQuery(HackathonService.method.myRegistrations, undefined, {
     enabled: !!session,
-    // An accepted hacker is waiting on the door scan. While the event runs,
-    // re-read so the page flips to checked in without a reload.
+    // Someone at the door is waiting to be accepted or scanned in. While the
+    // event runs, re-read so the page follows without a reload.
     refetchInterval: (query) => {
       const today = startOfDay(new Date());
       return query.state.data?.items.some(
         (r) =>
           r.hackathonId === hackathon?.id &&
-          r.registrationStatus === "approved" &&
+          ["pending", "waitlisted", "approved"].includes(
+            r.registrationStatus,
+          ) &&
           r.hackathon?.startDate &&
           r.hackathon.endDate &&
           startOfDay(r.hackathon.startDate) <= today &&
