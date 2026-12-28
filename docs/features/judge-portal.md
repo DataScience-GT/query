@@ -28,6 +28,7 @@ flowchart TD
 
 - `/judge` shows "Accept your spot" to an approved judge while the edition can still be edited.
 - `SetMyAttendance` with yes sets `judge.spot_accepted_at`. No leaves it empty and records that they cannot attend. A yes before approval records attendance only.
+- An organizer's yes (`SetCanAttendInPerson`) for an approved judge sets it too.
 - `SetActive` false, or any later answer other than yes (`UpdateMyApplication`, `Register`, `SetCanAttendInPerson`), clears it.
 - Nothing is gated on it. Judging, check-in and Discord work without it.
 - An approved judge who has not answered is reminded by email, at most four times: see [Reminders to accept a spot](./hackathons.md#reminders-to-accept-a-spot). `judge.approved_at` is stamped on each new approval and cleared by `SetActive` false.

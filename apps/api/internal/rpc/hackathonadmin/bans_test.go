@@ -194,6 +194,26 @@ func TestBanningDeclinesTheirVolunteerApplicationsOrAnApprovedOneKeepsTheRole(t 
 	}
 }
 
+func TestBanningDeactivatesTheirJudgeRowsInRunningEditions(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, nil)
+	admin := r.staff("ban-admin", "admin")
+	person := r.user("judge")
+	row := func(h string) string {
+		return one[string](r, `INSERT INTO judge (user_id, hackathon_id, is_active, checked_in_at) VALUES ($1, $2, true, now()) RETURNING id`, person, h)
+	}
+	running, finished := row(r.hackathon("judge-open")), row(r.hackathon("judge-done", ended))
+
+	r.ban(t, admin, "judge@example.test", "Testing the ban")
+
+	if !one[bool](r, `SELECT NOT is_active AND checked_in_at IS NULL FROM judge WHERE id = $1`, running) {
+		t.Error("a running edition's judge stayed active")
+	}
+	if !one[bool](r, `SELECT is_active FROM judge WHERE id = $1`, finished) {
+		t.Error("a finished edition's judge was changed")
+	}
+}
+
 func TestLiftingABanRemovesItAndSaysWhetherThereWasOne(t *testing.T) {
 	t.Parallel()
 	r := newRig(t, nil)

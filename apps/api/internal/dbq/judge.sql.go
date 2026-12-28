@@ -409,6 +409,18 @@ func (q *Queries) JudgeHasVotes(ctx context.Context, judgeID string) (bool, erro
 	return exists, err
 }
 
+const judgeIsBanned = `-- name: JudgeIsBanned :one
+SELECT EXISTS (SELECT 1 FROM judge j JOIN "user" u ON u.id = j.user_id
+  JOIN hackathon_ban b ON b.email = lower(btrim(u.email)) WHERE j.id = $1)
+`
+
+func (q *Queries) JudgeIsBanned(ctx context.Context, id string) (bool, error) {
+	row := q.db.QueryRow(ctx, judgeIsBanned, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const judgeIDOfUser = `-- name: JudgeIDOfUser :one
 SELECT id FROM judge WHERE user_id = $1 AND hackathon_id = $2
 `
@@ -916,18 +928,21 @@ func (q *Queries) JudgeSetApproveOn(ctx context.Context, arg JudgeSetApproveOnPa
 const judgeSetCanAttend = `-- name: JudgeSetCanAttend :one
 UPDATE judge
 SET can_attend_in_person = $1,
-    spot_accepted_at = CASE WHEN $1 THEN spot_accepted_at END
-WHERE id = $2
+    spot_accepted_at = CASE WHEN $1 AND is_active THEN COALESCE(spot_accepted_at, $2::pg_catalog.timestamptz) END
+WHERE id = $3
 RETURNING id
 `
 
 type JudgeSetCanAttendParams struct {
 	CanAttendInPerson *bool
+	Now               time.Time
 	ID                string
 }
 
+// A yes an organizer records for an approved judge accepts the spot, or they would
+// still be reminded to.
 func (q *Queries) JudgeSetCanAttend(ctx context.Context, arg JudgeSetCanAttendParams) (string, error) {
-	row := q.db.QueryRow(ctx, judgeSetCanAttend, arg.CanAttendInPerson, arg.ID)
+	row := q.db.QueryRow(ctx, judgeSetCanAttend, arg.CanAttendInPerson, arg.Now, arg.ID)
 	var id string
 	err := row.Scan(&id)
 	return id, err

@@ -158,8 +158,13 @@ func (s *Service) RegistrationOpenEmailStatus(ctx context.Context, req *connect.
 	if err != nil {
 		return nil, err
 	}
+	// Not total less the rest: the banned and the already registered are not mailed.
+	pending, err := s.q.InterestMailRemaining(ctx, req.Msg.HackathonId)
+	if err != nil {
+		return nil, err
+	}
 	return connect.NewResponse(&queryv1.HackathonServiceRegistrationOpenEmailStatusResponse{
-		Total: c.Total, Sent: c.Sent, Failed: c.Failed, Pending: c.Total - c.Sent - c.Failed,
+		Total: c.Total, Sent: c.Sent, Failed: c.Failed, Pending: pending,
 	}), nil
 }
 

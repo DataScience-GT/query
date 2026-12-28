@@ -80,7 +80,7 @@ type rolesInput struct {
 // rolesFor is the roles one person holds in one edition. A banned person holds no
 // hacker role however their row reads: acceptance can land after a ban (a
 // status change does not check bans). Judge and volunteer follow their own rows,
-// which banning already acts on. An edition that is over holds nobody to a role.
+// which a ban deactivates and declines. An edition that is over holds nobody to a role.
 func rolesFor(in rolesInput) Roles {
 	if IsOverEdition(in.hackathonStatus) {
 		return Roles{}

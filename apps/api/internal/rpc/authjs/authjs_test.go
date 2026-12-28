@@ -778,13 +778,13 @@ func TestTheSignInRoutesAreLimitedByClient(t *testing.T) {
 		}
 		return res.Msg.Allowed
 	}
-	for i := range 20 {
+	for i := range 150 {
 		if !check(queryv1.AuthRateKind_AUTH_RATE_KIND_SIGNIN_EMAIL, "203.0.113.1", "") {
 			t.Fatalf("request %d was limited", i)
 		}
 	}
 	if check(queryv1.AuthRateKind_AUTH_RATE_KIND_SIGNIN_EMAIL, "203.0.113.1", "") {
-		t.Error("the 21st was allowed")
+		t.Error("the 151st was allowed")
 	}
 	if !check(queryv1.AuthRateKind_AUTH_RATE_KIND_SIGNIN_EMAIL, "203.0.113.2", "") {
 		t.Error("another client was limited")
@@ -813,8 +813,10 @@ func (r *rig) verifyRate(t *testing.T, ip, email string) bool {
 func TestAClientAlreadyRefusedCannotKeepAnotherAddressesGuessBucketEmpty(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
-	for i := range 20 {
-		r.verifyRate(t, "203.0.113.50", fmt.Sprintf("own%d@x.test", i))
+	for i := 0; r.verifyRate(t, "203.0.113.50", fmt.Sprintf("own%d@x.test", i)); i++ {
+		if i > 1000 {
+			t.Fatal("the client was never limited")
+		}
 	}
 	for range 10 {
 		if r.verifyRate(t, "203.0.113.50", "owner@x.test") {

@@ -63,6 +63,9 @@ const isJudgeTTL = time.Minute
 // judges are recruited from the announcement, before registration opens.
 var editable = []string{"announced", "open", "closed", "in_progress"}
 
+// msgBanned is what an organizer adding or approving a banned person is told.
+const msgBanned = "That person is banned from hackathons."
+
 // notApplied is what a change to an application the caller never made is answered with.
 func notApplied() error { return rpc.NotFound("You have not applied to judge this hackathon.") }
 
@@ -548,6 +551,17 @@ func (s *Service) Create(ctx context.Context, req *connect.Request[queryv1.Judge
 	} else if exists {
 		return nil, rpc.BadRequest("User is already a judge for this hackathon")
 	}
+	if banned, err := q.IsHackathonBanned(ctx, strings.ToLower(jstext.Trim(user.email))); err != nil {
+		return nil, err
+	} else if banned {
+		return nil, rpc.BadRequest(msgBanned)
+	}
+	// Register refuses this too: nobody judges the edition they compete in.
+	if participant, err := q.JudgeIsParticipant(ctx, dbq.JudgeIsParticipantParams{HackathonID: m.HackathonId, UserID: user.id}); err != nil {
+		return nil, err
+	} else if participant {
+		return nil, rpc.BadRequest("That person is registered as a participant for this hackathon.")
+	}
 
 	// A manually created judge is active by default.
 	name := user.name
@@ -582,6 +596,13 @@ func (s *Service) Create(ctx context.Context, req *connect.Request[queryv1.Judge
 // has to know whether this click was the transition.
 func (s *Service) SetActive(ctx context.Context, req *connect.Request[queryv1.JudgeServiceSetActiveRequest]) (*connect.Response[queryv1.JudgeServiceSetActiveResponse], error) {
 	m, q := req.Msg, dbq.New(s.db)
+	if m.IsActive {
+		if banned, err := q.JudgeIsBanned(ctx, m.JudgeId); err != nil {
+			return nil, err
+		} else if banned {
+			return nil, rpc.BadRequest(msgBanned)
+		}
+	}
 	updated, err := q.JudgeSetActive(ctx, dbq.JudgeSetActiveParams{Active: m.IsActive, ID: m.JudgeId, Now: rpc.Now()})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, rpc.NotFound("Judge not found")
@@ -640,7 +661,7 @@ func (s *Service) SetCheckedIn(ctx context.Context, req *connect.Request[queryv1
 // Leaving it out puts it back to not asked.
 func (s *Service) SetCanAttendInPerson(ctx context.Context, req *connect.Request[queryv1.JudgeServiceSetCanAttendInPersonRequest]) (*connect.Response[queryv1.JudgeServiceSetCanAttendInPersonResponse], error) {
 	m := req.Msg
-	_, err := dbq.New(s.db).JudgeSetCanAttend(ctx, dbq.JudgeSetCanAttendParams{ID: m.JudgeId, CanAttendInPerson: m.CanAttendInPerson})
+	_, err := dbq.New(s.db).JudgeSetCanAttend(ctx, dbq.JudgeSetCanAttendParams{ID: m.JudgeId, CanAttendInPerson: m.CanAttendInPerson, Now: rpc.Now()})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, rpc.NotFound("Judge not found")
 	}

@@ -31,6 +31,7 @@ type fakeJobs struct {
 	cleanedBeforeMail, acceptedLast              atomic.Bool
 	acceptWithin                                 atomic.Int64
 	fail, failApprovals, failAccept              bool
+	unapproved                                   int
 	jobs                                         *cronJobs
 }
 
@@ -55,7 +56,7 @@ func newFakeJobs() *fakeJobs {
 			if f.failApprovals {
 				return 0, 0, errors.New("connection string postgres://secret")
 			}
-			return 5, 1, nil
+			return 5, f.unapproved, nil
 		},
 		accept: func(ctx context.Context) (reminders.Run, error) {
 			f.accepted.Add(1)
@@ -134,7 +135,7 @@ func TestTheCronRouteRunsTheRemindersAndReportsTheCountsOnAGoodToken(t *testing.
 	if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-store" || !strings.HasPrefix(rec.Header().Get("Content-Type"), "application/json") {
 		t.Fatalf("%d %v", rec.Code, rec.Header())
 	}
-	if got, want := strings.TrimSpace(rec.Body.String()), `{"claimed":3,"cleanup":{"drafts":0,"sessions":4},"discord":{"checked":2,"synced":1},"failed":1,"judges":{"approved":5,"failed":1},"sent":2,"spots":{"claimed":7,"failed":3,"sent":4}}`; got != want {
+	if got, want := strings.TrimSpace(rec.Body.String()), `{"claimed":3,"cleanup":{"drafts":0,"sessions":4},"discord":{"checked":2,"synced":1},"failed":1,"judges":{"approved":5,"failed":0},"sent":2,"spots":{"claimed":7,"failed":3,"sent":4}}`; got != want {
 		t.Errorf("body %s, want %s", got, want)
 	}
 	if f.reminded.Load() != 1 || f.swept.Load() != 1 || f.cleaned.Load() != 1 || f.approved.Load() != 1 {
@@ -185,6 +186,16 @@ func TestTheCronRouteRunsTheOtherJobsWhenTheApprovalsFailAndShowsNoErrorText(t *
 	}
 	if f.reminded.Load() != 1 || f.swept.Load() != 1 || f.cleaned.Load() != 1 {
 		t.Errorf("reminders ran %d times, the sweep %d and the cleanup %d", f.reminded.Load(), f.swept.Load(), f.cleaned.Load())
+	}
+}
+
+// A judge who could not be approved fails the run, so the scheduler tries again.
+func TestTheCronRouteAnswers500WhenAnApprovalFails(t *testing.T) {
+	f := newFakeJobs()
+	f.unapproved = 1
+	engine := cronEngine(map[string]string{"CRON_SECRET": cronSecret}, f.jobs)
+	if rec := cronPost(t, engine, "Bearer "+cronSecret, ""); rec.Code != http.StatusInternalServerError {
+		t.Errorf("%d %q", rec.Code, rec.Body)
 	}
 }
 
