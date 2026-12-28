@@ -13,15 +13,14 @@ import {
   label,
   meta,
 } from "@query/ui/classes";
-import { ErrorLine, plural } from "@/components/admin/judging/shared";
-import { dateOf, slotTime } from "./format";
 import {
-  useQuery,
-  useMutation,
-  createConnectQueryKey,
-} from "@connectrpc/connect-query";
+  ErrorLine,
+  plural,
+  useRefreshBoard,
+} from "@/components/admin/judging/shared";
+import { dateOf, slotTime } from "./format";
+import { useQuery, useMutation } from "@connectrpc/connect-query";
 import { JudgingScheduleService } from "@query/contract/gen/query/v1/judging_schedule_pb";
-import { useQueryClient } from "@tanstack/react-query";
 import { errorText } from "@/lib/rpc/errors";
 
 /**
@@ -39,7 +38,6 @@ export function JudgeDialog({
   windowStart: Date;
   onClose: () => void;
 }) {
-  const queryClient = useQueryClient();
   const readOnly = useReadOnly();
   const [picked, setPicked] = useState<string | null>(null);
 
@@ -48,14 +46,7 @@ export function JudgeDialog({
     { hackathonId, appointmentId },
     { retry: false },
   );
-  const refresh = () =>
-    queryClient.invalidateQueries({
-      queryKey: createConnectQueryKey({
-        schema: JudgingScheduleService.method.get,
-        input: { hackathonId },
-        cardinality: undefined,
-      }),
-    });
+  const refresh = useRefreshBoard(hackathonId);
   const save = useMutation(JudgingScheduleService.method.setAssignedJudge, {
     onSuccess: async () => {
       await refresh();

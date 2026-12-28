@@ -24,6 +24,7 @@ import {
   ErrorLine,
   plural,
   stationCount,
+  useRefreshBoard,
 } from "@/components/admin/judging/shared";
 import {
   clock,
@@ -88,6 +89,7 @@ export function SchedulePlanner({
   initial: TimingFields;
 }) {
   const queryClient = useQueryClient();
+  const refreshBoard = useRefreshBoard(hackathonId);
   const transport = useTransport();
   const readOnly = useReadOnly();
   const [fields, setFields] = useState(initial);
@@ -161,13 +163,7 @@ export function SchedulePlanner({
           cardinality: undefined,
         }),
       }),
-      queryClient.invalidateQueries({
-        queryKey: createConnectQueryKey({
-          schema: JudgingScheduleService.method.get,
-          input: { hackathonId },
-          cardinality: undefined,
-        }),
-      }),
+      refreshBoard(),
     ]);
     if (submitted) void build(submitted);
   }
@@ -180,24 +176,12 @@ export function SchedulePlanner({
           cardinality: undefined,
         }),
       });
-      await queryClient.invalidateQueries({
-        queryKey: createConnectQueryKey({
-          schema: JudgingScheduleService.method.get,
-          input: { hackathonId },
-          cardinality: undefined,
-        }),
-      });
+      await refreshBoard();
     },
     onError: (error: ConnectError) => {
       // Another organiser saved one first; the board replaces this form.
       if (error.code === Code.AlreadyExists) {
-        void queryClient.invalidateQueries({
-          queryKey: createConnectQueryKey({
-            schema: JudgingScheduleService.method.get,
-            input: { hackathonId },
-            cardinality: undefined,
-          }),
-        });
+        void refreshBoard();
       }
     },
   };
