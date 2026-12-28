@@ -29,7 +29,7 @@ export default function JudgeInterestPage() {
     JudgeService.method.interestList,
   );
 
-  const downloadCsv = () => {
+  const exportCsv = () => {
     if (!data || data.rows.length === 0) return;
     const header = [
       "Submitted",
@@ -94,7 +94,7 @@ export default function JudgeInterestPage() {
               {data.rows.length > 0 && (
                 <button
                   type="button"
-                  onClick={downloadCsv}
+                  onClick={exportCsv}
                   className={btnSecondary}
                 >
                   <Download
