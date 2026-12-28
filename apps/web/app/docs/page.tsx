@@ -6,19 +6,14 @@ import { redirect } from "next/navigation";
 import { SessionProvider } from "next-auth/react";
 import { auth } from "@query/auth";
 import DocsPageClient from "./DocsPageClient";
-import { SHARE } from "@/lib/share";
+import { pageMetadata } from "@/lib/share";
 
 export const metadata: Metadata = {
-  title: "Docs",
-  description:
+  ...pageMetadata(
+    "Docs",
     "Developer documentation for the Data Science at Georgia Tech website and portal.",
-  openGraph: {
-    ...SHARE,
-    title: "Docs | DS@GT",
-    description:
-      "Developer documentation for the Data Science at Georgia Tech website and portal.",
-  },
-  alternates: { canonical: "/docs" },
+    "/docs",
+  ),
   // Signed-in only, so there is nothing for a crawler to index.
   robots: { index: false, follow: false },
 };

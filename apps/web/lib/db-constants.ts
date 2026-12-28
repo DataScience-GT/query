@@ -110,7 +110,7 @@ export const VOLUNTEER_ROLES = [
 export type VolunteerRole = (typeof VOLUNTEER_ROLES)[number]["id"];
 
 /** The shirt sizes of the hacker form, so one order covers everyone. */
-export const VOLUNTEER_SHIRT_SIZES = ["XS", "S", "M", "L", "XL", "XXL"] as const;
+export const VOLUNTEER_SHIRT_SIZES = SHIRT_SIZES;
 
 /**
  * How a volunteer wants to help. Stored as the `mode` column (so the roster

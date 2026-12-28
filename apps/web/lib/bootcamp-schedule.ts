@@ -7,10 +7,6 @@
 type BootcampWeek = {
   week: number;
   title: string;
-  /** Optional: a week may be published as a title alone. */
-  desc?: string;
-  /** The notebook for this week, if it has its own link. */
-  deepnoteUrl?: string;
 };
 
 /** The Deepnote workspace every session works out of. */

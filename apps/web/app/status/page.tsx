@@ -10,7 +10,7 @@ import {
   UptimeLegend,
   UptimeStrip,
 } from "@/components/status/charts";
-import { BUCKET_MS, uptimePercent } from "@/lib/status";
+import { BUCKET_MS, pctText, uptimePercent } from "@/lib/status";
 import type { Level } from "@/lib/status";
 import {
   externalState,
@@ -18,21 +18,17 @@ import {
   probeDays,
   uptimeWindows,
 } from "@/lib/uptime";
-import { SHARE } from "@/lib/share";
+import { pageMetadata } from "@/lib/share";
 import { CircleCheck, CircleX, TriangleAlert } from "lucide-react";
 import AutoRefresh from "./AutoRefresh";
 import { loadStatus } from "./load";
 import { loadUptime } from "./uptime";
 
-const DESCRIPTION =
-  "Live uptime and response times for the DS@GT website, read from real traffic and an outside check.";
-
-export const metadata: Metadata = {
-  title: "Status",
-  description: DESCRIPTION,
-  alternates: { canonical: "/status" },
-  openGraph: { ...SHARE, title: "Status | DS@GT", description: DESCRIPTION },
-};
+export const metadata: Metadata = pageMetadata(
+  "Status",
+  "Live uptime and response times for the DS@GT website, read from real traffic and an outside check.",
+  "/status",
+);
 
 /**
  * Uptime and latency from real traffic.
@@ -54,9 +50,6 @@ const LEVELS: Record<
   down: { label: "Down", color: "#f87171", Icon: CircleX },
 };
 
-const pct = (value: number | null) =>
-  value === null ? "No data" : `${value.toFixed(value >= 99.995 ? 0 : 2)}%`;
-
 const sinceLabel = (day: string) =>
   new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", {
     month: "short",
@@ -72,7 +65,7 @@ function Figures({ items }: { items: [number | null, string][] }) {
       {items.map(([value, name]) => (
         <p key={name}>
           <span className="block text-2xl font-semibold text-white">
-            {pct(value)}
+            {pctText(value)}
           </span>
           <span className="mt-1 block text-[15px] text-neutral-400">
             {name}

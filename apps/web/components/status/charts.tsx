@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { HOUR, VENUE_TZ } from "@query/core";
-import { uptimePercent, worstOf } from "@/lib/status";
+import { pctText, uptimePercent, worstOf } from "@/lib/status";
 import type { Bucket, Day } from "@/lib/status";
 
 // Hand-built SVG. The chart width is measured, not scaled from a viewBox, so
@@ -151,9 +151,6 @@ const dayColor = (day: Day) => {
   return COLORS.bad;
 };
 
-const pctText = (pct: number | null) =>
-  pct === null ? "No data" : `${pct.toFixed(pct >= 99.995 ? 0 : 2)}%`;
-
 /**
  * 90 bars, one per day, coloured by that day's uptime. With `probe`, the days
  * come from the outside check, where requests are probes and errors are failed
@@ -269,52 +266,83 @@ export function UptimeStrip({
   );
 }
 
-/** The same data as the strip, for anyone who cannot use colour or a pointer. */
-export function DayTable({ days }: { days: Day[] }) {
-  const shown = days.filter((d) => d.minutesWithData > 0).reverse();
+/** A table folded under its summary, with a sticky head and an empty row. */
+function TableDetails({
+  summary,
+  columns,
+  empty,
+  rows,
+}: {
+  summary: string;
+  columns: string[];
+  empty: string;
+  rows: ReactNode[];
+}) {
   return (
     <details className="mt-2 text-sm text-neutral-400">
       <summary className="cursor-pointer py-3 text-sm text-white">
-        View the days as a table
+        {summary}
       </summary>
       <div className="mt-3 max-h-72 overflow-auto">
         <table className="w-full text-left text-xs tabular-nums">
           <thead className="sticky top-0 bg-[#050505] text-neutral-400">
             <tr>
-              <th className="py-1 pr-3 font-medium">Day (UTC)</th>
-              <th className="py-1 pr-3 font-medium">Uptime</th>
-              <th className="py-1 pr-3 font-medium">Requests</th>
-              <th className="py-1 pr-3 font-medium">Errors</th>
-              <th className="py-1 pr-3 font-medium">Worst p95</th>
-              <th className="py-1 font-medium">Worst p99</th>
+              {columns.map((column, i) => (
+                <th
+                  key={column}
+                  className={
+                    i === columns.length - 1
+                      ? "py-1 font-medium"
+                      : "py-1 pr-3 font-medium"
+                  }
+                >
+                  {column}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
-            {shown.length === 0 && (
+            {rows.length === 0 && (
               <tr>
-                <td colSpan={6} className="py-2">
-                  No days with data yet.
+                <td colSpan={columns.length} className="py-2">
+                  {empty}
                 </td>
               </tr>
             )}
-            {shown.map((d) => (
-              <tr key={d.day} className="border-t border-white/5">
-                <td className="py-1 pr-3">{d.day}</td>
-                <td className="py-1 pr-3">{pctText(uptimePercent([d]))}</td>
-                <td className="py-1 pr-3">
-                  {d.requests.toLocaleString("en-US")}
-                </td>
-                <td className="py-1 pr-3">
-                  {d.errors.toLocaleString("en-US")}
-                </td>
-                <td className="py-1 pr-3">{d.worstP95Ms} ms</td>
-                <td className="py-1">{msText(d.worstP99Ms)}</td>
-              </tr>
-            ))}
+            {rows}
           </tbody>
         </table>
       </div>
     </details>
+  );
+}
+
+/** The same data as the strip, for anyone who cannot use colour or a pointer. */
+export function DayTable({ days }: { days: Day[] }) {
+  const shown = days.filter((d) => d.minutesWithData > 0).reverse();
+  return (
+    <TableDetails
+      summary="View the days as a table"
+      columns={[
+        "Day (UTC)",
+        "Uptime",
+        "Requests",
+        "Errors",
+        "Worst p95",
+        "Worst p99",
+      ]}
+      empty="No days with data yet."
+      rows={shown.map((d) => (
+        <tr key={d.day} className="border-t border-white/5">
+          <td className="py-1 pr-3">{d.day}</td>
+          <td className="py-1 pr-3">{pctText(uptimePercent([d]))}</td>
+          <td className="py-1 pr-3">{d.requests.toLocaleString("en-US")}</td>
+          <td className="py-1 pr-3">{d.errors.toLocaleString("en-US")}</td>
+          <td className="py-1 pr-3">{d.worstP95Ms} ms</td>
+          <td className="py-1">{msText(d.worstP99Ms)}</td>
+        </tr>
+      ))}
+    />
   );
 }
 
@@ -368,16 +396,6 @@ function byHour(buckets: (Bucket | null)[], lastT: number): (Hour | null)[] {
       p99Ms: worstOf(data.map((b) => b.p99Ms)),
     };
   });
-}
-
-function useCrosshair(width: number) {
-  const [index, setIndex] = useState<number | null>(null);
-  const plotW = width - MARGIN.l - MARGIN.r;
-  const move = (clientX: number, left: number) => {
-    const x = clientX - left - MARGIN.l;
-    setIndex(Math.min(SLOTS - 1, Math.max(0, Math.floor((x / plotW) * SLOTS))));
-  };
-  return { index, setIndex, move, plotW };
 }
 
 function XAxis({
@@ -466,47 +484,50 @@ function YAxis({
   );
 }
 
-export function LatencyChart({
+/**
+ * What the two 24 hour charts share: tooltip, crosshair, axes and empty text.
+ * `marks` draws the data between the axes and the crosshair.
+ */
+function ChartFrame({
   hours,
   lastT,
+  label,
+  value,
+  format,
+  rows,
+  marks,
 }: {
   hours: (Bucket | null)[];
   lastT: number;
+  label: string;
+  value: (hour: Hour) => number;
+  format: (n: number) => string;
+  rows: (hour: Hour) => ReactNode;
+  marks: (plot: {
+    slots: (Hour | null)[];
+    index: number | null;
+    max: number;
+    plotW: number;
+    plotH: number;
+  }) => ReactNode;
 }) {
   const [ref, width] = useWidth();
-  const { index, setIndex, move, plotW } = useCrosshair(width);
+  const [index, setIndex] = useState<number | null>(null);
+  const plotW = width - MARGIN.l - MARGIN.r;
   const height = 260;
   const plotH = height - MARGIN.t - MARGIN.b;
   const slots = byHour(hours, lastT);
-  const max = niceMax(Math.max(0, ...slots.map((h) => h?.p95Ms ?? 0)));
-  const x = (i: number) => slotCenter(i, plotW);
-  const y = (v: number) => MARGIN.t + plotH - (v / max) * plotH;
-  const points = slots.flatMap((h, i) => (h ? [{ i, v: h.p95Ms }] : []));
-  const first = points[0];
-  const last = points[points.length - 1];
-  const line = points.map((pt) => `${x(pt.i)},${y(pt.v)}`).join(" ");
-  const base = y(0);
+  const max = niceMax(Math.max(0, ...slots.map((h) => (h ? value(h) : 0))));
   const hit = index === null ? null : slots[index];
 
   const tip: Tip =
     index === null
       ? null
       : {
-          x: x(index),
+          x: slotCenter(index, plotW),
           title: stampLabel(slotStart(lastT, index)),
           rows: hit ? (
-            <>
-              <TipRow
-                label="Worst p95"
-                value={`${hit.p95Ms} ms`}
-                color={COLORS.accent}
-              />
-              <TipRow label="Worst p99" value={msText(hit.p99Ms)} />
-              <TipRow
-                label="Requests"
-                value={hit.requests.toLocaleString("en-US")}
-              />
-            </>
+            rows(hit)
           ) : (
             <div className="text-neutral-300">No data</div>
           ),
@@ -520,57 +541,29 @@ export function LatencyChart({
         height={height}
         className="block touch-pan-y overflow-visible"
         role="img"
-        aria-label="Line chart of the slowest 95th percentile response time in milliseconds for each hour of the last 24 hours."
-        onPointerMove={(e) =>
-          move(e.clientX, e.currentTarget.getBoundingClientRect().left)
-        }
+        aria-label={label}
+        onPointerMove={(e) => {
+          const left = e.currentTarget.getBoundingClientRect().left;
+          const x = e.clientX - left - MARGIN.l;
+          setIndex(
+            Math.min(SLOTS - 1, Math.max(0, Math.floor((x / plotW) * SLOTS))),
+          );
+        }}
         onPointerLeave={() => setIndex(null)}
       >
-        <YAxis
-          max={max}
-          width={width}
-          height={height}
-          format={(n) => `${Math.round(n)} ms`}
-        />
+        <YAxis max={max} width={width} height={height} format={format} />
         <XAxis lastT={lastT} width={width} height={height} plotW={plotW} />
-        {first && last && (
-          <g>
-            <polygon
-              points={`${x(first.i)},${base} ${line} ${x(last.i)},${base}`}
-              fill={COLORS.accent}
-              opacity={0.14}
-            />
-            <polyline
-              points={line}
-              fill="none"
-              stroke={COLORS.accent}
-              strokeWidth={3}
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
-          </g>
-        )}
-        {points.map((pt) => (
-          <circle
-            key={pt.i}
-            cx={x(pt.i)}
-            cy={y(pt.v)}
-            r={4}
-            fill={COLORS.surface}
-            stroke={COLORS.accent}
-            strokeWidth={2}
-          />
-        ))}
+        {marks({ slots, index, max, plotW, plotH })}
         {index !== null && (
           <line
-            x1={x(index)}
-            x2={x(index)}
+            x1={slotCenter(index, plotW)}
+            x2={slotCenter(index, plotW)}
             y1={MARGIN.t}
             y2={height - MARGIN.b}
             stroke="rgba(255,255,255,0.35)"
           />
         )}
-        {points.length === 0 && (
+        {slots.every((h) => !h) && (
           <text
             x={MARGIN.l + plotW / 2}
             y={MARGIN.t + plotH / 2}
@@ -586,6 +579,81 @@ export function LatencyChart({
   );
 }
 
+export function LatencyChart({
+  hours,
+  lastT,
+}: {
+  hours: (Bucket | null)[];
+  lastT: number;
+}) {
+  return (
+    <ChartFrame
+      hours={hours}
+      lastT={lastT}
+      label="Line chart of the slowest 95th percentile response time in milliseconds for each hour of the last 24 hours."
+      value={(h) => h.p95Ms}
+      format={(n) => `${Math.round(n)} ms`}
+      rows={(hit) => (
+        <>
+          <TipRow
+            label="Worst p95"
+            value={`${hit.p95Ms} ms`}
+            color={COLORS.accent}
+          />
+          <TipRow label="Worst p99" value={msText(hit.p99Ms)} />
+          <TipRow
+            label="Requests"
+            value={hit.requests.toLocaleString("en-US")}
+          />
+        </>
+      )}
+      marks={({ slots, max, plotW, plotH }) => {
+        const x = (i: number) => slotCenter(i, plotW);
+        const y = (v: number) => MARGIN.t + plotH - (v / max) * plotH;
+        const points = slots.flatMap((h, i) =>
+          h ? [{ i, v: h.p95Ms }] : [],
+        );
+        const first = points[0];
+        const last = points[points.length - 1];
+        const line = points.map((pt) => `${x(pt.i)},${y(pt.v)}`).join(" ");
+        const base = y(0);
+        return (
+          <>
+            {first && last && (
+              <g>
+                <polygon
+                  points={`${x(first.i)},${base} ${line} ${x(last.i)},${base}`}
+                  fill={COLORS.accent}
+                  opacity={0.14}
+                />
+                <polyline
+                  points={line}
+                  fill="none"
+                  stroke={COLORS.accent}
+                  strokeWidth={3}
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                />
+              </g>
+            )}
+            {points.map((pt) => (
+              <circle
+                key={pt.i}
+                cx={x(pt.i)}
+                cy={y(pt.v)}
+                r={4}
+                fill={COLORS.surface}
+                stroke={COLORS.accent}
+                strokeWidth={2}
+              />
+            ))}
+          </>
+        );
+      }}
+    />
+  );
+}
+
 export function RequestsChart({
   hours,
   lastT,
@@ -593,66 +661,32 @@ export function RequestsChart({
   hours: (Bucket | null)[];
   lastT: number;
 }) {
-  const [ref, width] = useWidth();
-  const { index, setIndex, move, plotW } = useCrosshair(width);
-  const height = 260;
-  const plotH = height - MARGIN.t - MARGIN.b;
-  const slots = byHour(hours, lastT);
-  const max = niceMax(Math.max(0, ...slots.map((h) => h?.requests ?? 0)));
-  const slot = plotW / SLOTS;
-  const barW = Math.max(1, Math.min(32, slot * 0.7));
-  const center = (i: number) => slotCenter(i, plotW);
-  const x = (i: number) => center(i) - barW / 2;
-  const h = (v: number) => (v / max) * plotH;
-  const hit = index === null ? null : slots[index];
-  const empty = slots.every((b) => !b);
-
-  const tip: Tip =
-    index === null
-      ? null
-      : {
-          x: center(index),
-          title: stampLabel(slotStart(lastT, index)),
-          rows: hit ? (
-            <>
-              <TipRow
-                label="Requests"
-                value={hit.requests.toLocaleString("en-US")}
-                color={COLORS.accent}
-              />
-              <TipRow
-                label="Server errors"
-                value={hit.errors.toLocaleString("en-US")}
-                color={COLORS.bad}
-              />
-            </>
-          ) : (
-            <div className="text-neutral-300">No data</div>
-          ),
-        };
-
   return (
-    <div ref={ref} className="relative">
-      <Tooltip tip={tip} width={width} />
-      <svg
-        width={width}
-        height={height}
-        className="block touch-pan-y overflow-visible"
-        role="img"
-        aria-label="Column chart of requests and server errors for each hour of the last 24 hours."
-        onPointerMove={(e) =>
-          move(e.clientX, e.currentTarget.getBoundingClientRect().left)
-        }
-        onPointerLeave={() => setIndex(null)}
-      >
-        <YAxis
-          max={max}
-          width={width}
-          height={height}
-          format={(n) => compact(Math.round(n))}
-        />
-        <XAxis lastT={lastT} width={width} height={height} plotW={plotW} />
-        {slots.map((b, i) => {
+    <ChartFrame
+      hours={hours}
+      lastT={lastT}
+      label="Column chart of requests and server errors for each hour of the last 24 hours."
+      value={(h) => h.requests}
+      format={(n) => compact(Math.round(n))}
+      rows={(hit) => (
+        <>
+          <TipRow
+            label="Requests"
+            value={hit.requests.toLocaleString("en-US")}
+            color={COLORS.accent}
+          />
+          <TipRow
+            label="Server errors"
+            value={hit.errors.toLocaleString("en-US")}
+            color={COLORS.bad}
+          />
+        </>
+      )}
+      marks={({ slots, index, max, plotW, plotH }) => {
+        const barW = Math.max(1, Math.min(32, (plotW / SLOTS) * 0.7));
+        const x = (i: number) => slotCenter(i, plotW) - barW / 2;
+        const h = (v: number) => (v / max) * plotH;
+        return slots.map((b, i) => {
           if (!b) return null;
           const base = MARGIN.t + plotH;
           const reqH = Math.max(1, h(b.requests));
@@ -679,29 +713,9 @@ export function RequestsChart({
               )}
             </g>
           );
-        })}
-        {index !== null && (
-          <line
-            x1={center(index)}
-            x2={center(index)}
-            y1={MARGIN.t}
-            y2={height - MARGIN.b}
-            stroke="rgba(255,255,255,0.35)"
-          />
-        )}
-        {empty && (
-          <text
-            x={MARGIN.l + plotW / 2}
-            y={MARGIN.t + plotH / 2}
-            textAnchor="middle"
-            fontSize={13}
-            fill={COLORS.text}
-          >
-            No traffic sampled in the last 24 hours
-          </text>
-        )}
-      </svg>
-    </div>
+        });
+      }}
+    />
   );
 }
 
@@ -729,45 +743,19 @@ export function HoursTable({
     .reverse();
 
   return (
-    <details className="mt-2 text-sm text-neutral-400">
-      <summary className="cursor-pointer py-3 text-sm text-white">
-        View the last 24 hours as a table
-      </summary>
-      <div className="mt-3 max-h-72 overflow-auto">
-        <table className="w-full text-left text-xs tabular-nums">
-          <thead className="sticky top-0 bg-[#050505] text-neutral-400">
-            <tr>
-              <th className="py-1 pr-3 font-medium">Hour (ET)</th>
-              <th className="py-1 pr-3 font-medium">Requests</th>
-              <th className="py-1 pr-3 font-medium">Errors</th>
-              <th className="py-1 pr-3 font-medium">Worst p95</th>
-              <th className="py-1 font-medium">Worst p99</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 && (
-              <tr>
-                <td colSpan={5} className="py-2">
-                  No traffic sampled in the last 24 hours.
-                </td>
-              </tr>
-            )}
-            {rows.map((r) => (
-              <tr key={r.t} className="border-t border-white/5">
-                <td className="py-1 pr-3">{stampLabel(r.t)}</td>
-                <td className="py-1 pr-3">
-                  {r.requests.toLocaleString("en-US")}
-                </td>
-                <td className="py-1 pr-3">
-                  {r.errors.toLocaleString("en-US")}
-                </td>
-                <td className="py-1 pr-3">{r.p95Ms} ms</td>
-                <td className="py-1">{msText(r.p99Ms)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </details>
+    <TableDetails
+      summary="View the last 24 hours as a table"
+      columns={["Hour (ET)", "Requests", "Errors", "Worst p95", "Worst p99"]}
+      empty="No traffic sampled in the last 24 hours."
+      rows={rows.map((r) => (
+        <tr key={r.t} className="border-t border-white/5">
+          <td className="py-1 pr-3">{stampLabel(r.t)}</td>
+          <td className="py-1 pr-3">{r.requests.toLocaleString("en-US")}</td>
+          <td className="py-1 pr-3">{r.errors.toLocaleString("en-US")}</td>
+          <td className="py-1 pr-3">{r.p95Ms} ms</td>
+          <td className="py-1">{msText(r.p99Ms)}</td>
+        </tr>
+      ))}
+    />
   );
 }
