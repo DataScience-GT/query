@@ -42,6 +42,9 @@ type QueueInput struct {
 	Challenge            dbq.JudgingChallenge
 	Seat                 *Seat
 	FilterID             string
+	// Accounts are the judge's portal accounts (see Accounts): their own team's
+	// projects are left out, since claiming one is refused.
+	Accounts             []string
 }
 
 // LoadQueue reads the projects a judge is offered at a challenge.
@@ -67,6 +70,13 @@ func LoadQueue(ctx context.Context, db dbq.DBTX, in QueueInput, now time.Time) (
 	entryIDs, err := q.GradeQueueEntries(ctx, dbq.GradeQueueEntriesParams{ChallengeID: prizeID, HackathonID: in.HackathonID})
 	if err != nil || len(entryIDs) == 0 {
 		return Queue{Timed: timed}, err
+	}
+	if len(in.Accounts) > 0 {
+		own, err := q.GradeOwnTeamEntries(ctx, dbq.GradeOwnTeamEntriesParams{EntryIds: entryIDs, UserIds: in.Accounts})
+		if err != nil {
+			return Queue{}, err
+		}
+		entryIDs = slices.DeleteFunc(entryIDs, func(id string) bool { return slices.Contains(own, id) })
 	}
 
 	evaluations, err := q.GradeQueueEvaluations(ctx, dbq.GradeQueueEvaluationsParams{ChallengeID: challenge.ID, EntryIds: entryIDs})
@@ -147,6 +157,8 @@ type OfferInput struct {
 	HackathonID, JudgeID, EntryID string
 	Challenge                     dbq.JudgingChallenge
 	Challenges                    []dbq.JudgingChallenge
+	// Accounts are as in QueueInput, so the check sees the window the pick did.
+	Accounts                      []string
 }
 
 // AssertQueueOffers is, for a judge's first claim of a project (they hold no draft of
@@ -161,7 +173,7 @@ func AssertQueueOffers(ctx context.Context, tx dbq.DBTX, in OfferInput, now time
 	}
 	// A timed challenge stops at the schedule check, so the seat is never read.
 	load := func(filterID string) (Queue, error) {
-		return LoadQueue(ctx, tx, QueueInput{HackathonID: in.HackathonID, JudgeID: in.JudgeID, Challenge: in.Challenge, FilterID: filterID}, now)
+		return LoadQueue(ctx, tx, QueueInput{HackathonID: in.HackathonID, JudgeID: in.JudgeID, Challenge: in.Challenge, FilterID: filterID, Accounts: in.Accounts}, now)
 	}
 
 	whole, err := load("")

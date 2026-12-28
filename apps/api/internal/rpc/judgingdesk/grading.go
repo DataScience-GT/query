@@ -67,7 +67,7 @@ func claim(ctx context.Context, tx pgx.Tx, judge *judging.Principal, hackathonID
 		return nil
 	}
 	return grade.AssertQueueOffers(ctx, tx, grade.OfferInput{
-		HackathonID: hackathonID, JudgeID: judge.JudgeID, EntryID: entryID, Challenge: challenge, Challenges: challenges,
+		HackathonID: hackathonID, JudgeID: judge.JudgeID, EntryID: entryID, Challenge: challenge, Challenges: challenges, Accounts: grade.Accounts(judge),
 	}, rpc.Now())
 }
 
@@ -114,7 +114,7 @@ func (s *Service) NextProject(ctx context.Context, req *connect.Request[queryv1.
 	}
 
 	queue, err := grade.LoadQueue(ctx, s.db, grade.QueueInput{
-		HackathonID: hackathonID, JudgeID: judge.JudgeID, Challenge: challenge, Seat: seat, FilterID: m.GetChallengeId(),
+		HackathonID: hackathonID, JudgeID: judge.JudgeID, Challenge: challenge, Seat: seat, FilterID: m.GetChallengeId(), Accounts: grade.Accounts(judge),
 	}, at)
 	if err != nil {
 		return nil, err

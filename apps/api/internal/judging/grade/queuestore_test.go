@@ -127,6 +127,19 @@ func TestLoadQueue(t *testing.T) {
 		}
 	})
 
+	t.Run("leaves out the judge's own team's project", func(t *testing.T) {
+		q := newQueueWorld(t)
+		q.enterAll(q.general, q.entries[:3]...)
+		q.user("competed")
+		q.exec(`INSERT INTO judging_entry_member (entry_id, hackathon_id, name, email, user_id) VALUES ($1, $2, 'Linked', 'linked@example.test', 'competed')`, q.entries[1], q.hack)
+
+		queue, err := grade.LoadQueue(t.Context(), q.pool, grade.QueueInput{HackathonID: q.hack, JudgeID: q.judge, Challenge: q.general, Accounts: []string{"competed"}}, queueNow)
+		want := map[int]grade.GradingState{0: grade.StateOpen, 2: grade.StateOpen}
+		if err != nil || !maps.Equal(states(queue, q.entries), want) {
+			t.Errorf("got %+v, %v", queue, err)
+		}
+	})
+
 	t.Run("narrows the projects to a prize when asked", func(t *testing.T) {
 		q := newQueueWorld(t)
 		q.enterAll(q.mlh, q.entries[:4]...)
