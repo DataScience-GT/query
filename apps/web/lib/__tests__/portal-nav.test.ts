@@ -11,6 +11,7 @@ import {
 
 import type { DateLike } from "../rpc/time";
 import {
+  isHackathonOnly,
   isPortalNavActive,
   navHackathon,
   portalNavSections,
@@ -48,6 +49,19 @@ const memberCtx = (overrides: Parameters<typeof ctx>[0] = {}) =>
     member: { ...emptyMember, isMember: true, isActive: true },
     ...overrides,
   });
+
+describe("isHackathonOnly", () => {
+  it("is a registration with no club side", () => {
+    expect(isHackathonOnly(ctx(), [{}])).toBe(true);
+  });
+
+  it("is not a member, a new person or an unfinished read", () => {
+    expect(isHackathonOnly(memberCtx(), [{}])).toBe(false);
+    expect(isHackathonOnly(ctx(), [])).toBe(false);
+    expect(isHackathonOnly(ctx(), undefined)).toBe(false);
+    expect(isHackathonOnly(undefined, [{}])).toBe(false);
+  });
+});
 
 describe("portalNavSections", () => {
   it("opens with an unlabelled Home, then Hackathon and Club", () => {

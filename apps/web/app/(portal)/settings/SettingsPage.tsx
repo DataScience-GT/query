@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
+import type { MembershipEdits } from "@/components/portal/MembershipTab";
 import { MembershipTab } from "@/components/portal/MembershipTab";
 import { ClubWave } from "@/components/portal/page/ClubWave";
 import { PageHeader } from "@/components/portal/page/PageHeader";
@@ -11,9 +12,11 @@ import { RaisedCard } from "@/components/portal/page/RaisedCard";
 import { SectionChips } from "@/components/portal/page/SectionChips";
 import { ResumeSection } from "@/components/portal/ResumeSection";
 import { StickyActions } from "@/components/portal/StickyActions";
+import { isHackathonOnly } from "@/lib/portal-nav";
 import { errorText } from "@/lib/rpc/errors";
 import { useIsClient } from "@/lib/use-is-client";
 import { useLoginRedirect } from "@/lib/use-login-redirect";
+import { usePortalContext } from "@/lib/use-portal-context";
 import {
   createConnectQueryKey,
   useMutation,
@@ -24,6 +27,7 @@ import { Check, LogOut } from "lucide-react";
 import { signOut, useSession } from "next-auth/react";
 import { useTheme } from "next-themes";
 
+import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
 import { UserService } from "@query/contract/gen/query/v1/user_pb";
 import { Alert } from "@query/ui/Alert";
 import {
@@ -56,7 +60,7 @@ const THEMES = [
 const fields = "[--radius-sm:14px] [&_input:not([type=file])]:min-h-[52px]";
 
 export default function SettingsPage() {
-  const { data: session, status } = useSession();
+  const { data: session, status, update: updateSession } = useSession();
   const { theme, setTheme } = useTheme();
   const mounted = useIsClient();
   // ?tab=membership opens that tab, for the Club page's link to it.
@@ -77,6 +81,23 @@ export default function SettingsPage() {
   const updateProfile = useMutation(UserService.method.updateProfile);
   const updateProfileImage = useMutation(UserService.method.updateProfileImage);
   const queryClient = useQueryClient();
+
+  const { data: portalContext } = usePortalContext();
+  const { data: myRegs } = useQuery(
+    HackathonService.method.myRegistrations,
+    undefined,
+    { enabled: !!session },
+  );
+  const hackathonOnly = isHackathonOnly(portalContext, myRegs?.items);
+  // A link to the tab still opens it: joining can need the form.
+  const tabs = TABS.filter(
+    (t) =>
+      t.id !== "membership" ||
+      !hackathonOnly ||
+      searchParams.get("tab") === "membership",
+  );
+  const [memberEdits, setMemberEdits] = useState<MembershipEdits>({});
+  const [nameMissing, setNameMissing] = useState(false);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -146,6 +167,8 @@ export default function SettingsPage() {
               cardinality: undefined,
             }),
           });
+          // The top bar draws the photo from the session.
+          await updateSession();
         } catch (err) {
           console.error("Failed to process and upload image:", err);
           setAvatarError("Couldn't upload that photo. Try again.");
@@ -186,6 +209,12 @@ export default function SettingsPage() {
 
   const handleSave = async () => {
     const sent = edits;
+    // Left out of the save, so it would report "Saved" and keep the old name.
+    if (sent.name !== undefined && !sent.name.trim()) {
+      setNameMissing(true);
+      return;
+    }
+    setNameMissing(false);
     setIsSaving(true);
     try {
       // Sent as-is, not `|| undefined`: an emptied field means "clear it", and
@@ -198,6 +227,8 @@ export default function SettingsPage() {
         location: form.location,
         gtEmail: form.gtEmail.trim(),
       });
+      // The top bar draws the name from the session.
+      void updateSession();
       // Shows what the server kept. After a failed read the typed text stays.
       const reread = await refetchMe();
       // Text typed while the save was in flight is not saved yet, so it stays.
@@ -219,7 +250,8 @@ export default function SettingsPage() {
     }
   };
 
-  if (status === "loading") return <PageLoading />;
+  // Refreshing the session reports "loading" too, with the old one still there.
+  if (status === "loading" && !session) return <PageLoading />;
   if (!session) return null;
 
   return (
@@ -228,7 +260,7 @@ export default function SettingsPage() {
       <PageHeader title="Settings" />
       <SectionChips
         label="Settings sections"
-        items={TABS.map((t) => ({
+        items={tabs.map((t) => ({
           label: t.label,
           current: activeTab === t.id,
           onClick: () => setActiveTab(t.id),
@@ -296,6 +328,9 @@ export default function SettingsPage() {
               value={form.name}
               onChange={(e) => setEdits({ ...edits, name: e.target.value })}
             />
+            {nameMissing && !form.name.trim() && (
+              <Alert size={13}>Enter a display name.</Alert>
+            )}
 
             {/* Most people sign in with a personal Google account, and the club
                 needs the school address on file. */}
@@ -385,14 +420,14 @@ export default function SettingsPage() {
               </button>
             </StickyActions>
 
-            <ResumeSection />
+            <ResumeSection hackathonOnly={hackathonOnly} />
           </div>
         </div>
       )}
 
       {activeTab === "membership" && (
         <div className={`${fields} max-w-3xl`}>
-          <MembershipTab />
+          <MembershipTab edits={memberEdits} setEdits={setMemberEdits} />
         </div>
       )}
 
@@ -456,13 +491,12 @@ export default function SettingsPage() {
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
               <div className="min-w-0">
                 <p className="text-base font-semibold text-[var(--text-primary)]">
-                  Google account
+                  Sign-in email
                 </p>
                 <p className={`${meta} mt-0.5 break-all`}>
                   {session.user?.email}
                 </p>
               </div>
-              <span className={statusClass("success")}>Connected</span>
             </div>
             <div className="pt-4">
               <p className="text-base font-semibold text-[var(--text-primary)]">

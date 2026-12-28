@@ -95,7 +95,7 @@ SELECT
 FROM initiative i
 JOIN "user" u ON u.id = i.leader_user_id
 LEFT JOIN initiative_application m ON m.initiative_id = i.id AND m.user_id = $1
-WHERE i.status = 'open' AND i.archived_at IS NULL
+WHERE i.status = 'open' AND i.archived_at IS NULL AND i.leader_user_id <> $1
 ORDER BY i.title, i.id
 LIMIT 60;
 

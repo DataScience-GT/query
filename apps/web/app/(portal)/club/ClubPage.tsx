@@ -2,6 +2,7 @@
 
 import type { DateLike } from "@/lib/rpc/time";
 import { ClubHeader } from "@/components/portal/ClubHeader";
+import { LoadError } from "@/components/portal/LoadError";
 import { PageLoading } from "@/components/portal/page/PageLoading";
 import { toDate } from "@/lib/rpc/time";
 import { useLoginRedirect } from "@/lib/use-login-redirect";
@@ -11,8 +12,7 @@ import { useSession } from "next-auth/react";
 import { BootcampService } from "@query/contract/gen/query/v1/bootcamp_pb";
 import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
 import { MemberService } from "@query/contract/gen/query/v1/member_pb";
-import { Alert } from "@query/ui/Alert";
-import { btnSecondary, page } from "@query/ui/classes";
+import { page } from "@query/ui/classes";
 
 import type { Occurrence } from "./EventPanels";
 import { CheckInPanel } from "./CheckInPanel";
@@ -99,6 +99,18 @@ export default function ClubPage() {
     (a, b) => time(b.checkedInAt) - time(a.checkedInAt),
   );
 
+  // A failed read must not read as "no events" or "never attended".
+  const eventsFailed = allEvents.isError && !allEvents.data;
+  const historyFailed =
+    (myEvents.isError && !myEvents.data) || (myStats.isError && !myStats.data);
+  const retry = () =>
+    void Promise.all([
+      memberStatus.refetch(),
+      allEvents.refetch(),
+      myEvents.refetch(),
+      myStats.refetch(),
+    ]);
+
   return (
     <main className={page}>
       <ClubHeader current="/club" />
@@ -106,20 +118,18 @@ export default function ClubPage() {
       {/* The cards span both rows from lg, so neither column leaves a hole
           beside the other. */}
       <div className="flex flex-col gap-y-10 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-16 lg:gap-y-5 xl:grid-cols-[minmax(0,1fr)_400px]">
-        <UpNextPanel next={next} />
+        {eventsFailed && !next ? (
+          <LoadError message="Couldn't load events" onRetry={retry} />
+        ) : (
+          <UpNextPanel next={next} />
+        )}
         <div className="flex flex-col gap-y-10 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:gap-y-5">
           <CheckInPanel hasPass={!!pass.data?.pass?.passCode} />
           {memberStatus.isError && !memberStatus.data ? (
-            <div className="flex flex-col items-start gap-4">
-              <Alert>Couldn&apos;t load your membership</Alert>
-              <button
-                type="button"
-                onClick={() => memberStatus.refetch()}
-                className={btnSecondary}
-              >
-                Try again
-              </button>
-            </div>
+            <LoadError
+              message="Couldn't load your membership"
+              onRetry={retry}
+            />
           ) : (
             <MembershipPanel
               state={{
@@ -135,11 +145,22 @@ export default function ClubPage() {
           )}
         </div>
         <div className="flex min-w-0 flex-col gap-y-10 lg:gap-y-5">
-          <UpcomingPanel events={upcoming} />
-          <RecentCheckInsPanel
-            checkIns={checkIns}
-            total={myStats.data?.totalEvents ?? 0}
-          />
+          {eventsFailed ? (
+            // With a bootcamp session on top, the error goes here instead.
+            next && (
+              <LoadError message="Couldn't load events" onRetry={retry} />
+            )
+          ) : (
+            <UpcomingPanel events={upcoming} />
+          )}
+          {historyFailed ? (
+            <LoadError message="Couldn't load your check-ins" onRetry={retry} />
+          ) : (
+            <RecentCheckInsPanel
+              checkIns={checkIns}
+              total={myStats.data?.totalEvents ?? 0}
+            />
+          )}
         </div>
       </div>
     </main>

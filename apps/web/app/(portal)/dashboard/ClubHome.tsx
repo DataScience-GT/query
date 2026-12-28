@@ -6,6 +6,7 @@ import { useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEventCheckIn } from "@/components/portal/EventCheckIn";
+import { LoadError } from "@/components/portal/LoadError";
 import { daysLeftLabel } from "@/components/portal/MembershipStatus";
 import { ClubWave } from "@/components/portal/page/ClubWave";
 import { RaisedCard } from "@/components/portal/page/RaisedCard";
@@ -75,6 +76,7 @@ export function ClubHome({
   membership,
   edition,
   now,
+  onRetry,
 }: {
   alone: boolean;
   /** `undefined` while the portal context loads. */
@@ -82,6 +84,8 @@ export function ClubHome({
   /** An open or announced edition, for the one line that points at it. */
   edition?: HomeEdition;
   now: Date;
+  /** Reads the membership again. */
+  onRetry?: () => void;
 }) {
   const { data: session } = useSession();
   const enabled = !!session;
@@ -111,6 +115,16 @@ export function ClubHome({
   const subteams = useQuery(SubteamService.method.myApplications, undefined, {
     enabled,
   });
+
+  const eventsFailed = events.isError && !events.data && (
+    <LoadError
+      message="Couldn't load events"
+      onRetry={() => {
+        void events.refetch();
+        onRetry?.();
+      }}
+    />
+  );
 
   const checkIn = useEventCheckIn();
   const [showPass, setShowPass] = useState(false);
@@ -318,7 +332,7 @@ export function ClubHome({
                 )}
               </>
             ) : (
-              !events.isLoading && <p>No events yet</p>
+              eventsFailed || (!events.isLoading && <p>No events yet</p>)
             )}
           </div>
         </div>
@@ -385,7 +399,7 @@ export function ClubHome({
               )}
             </>
           ) : (
-            <h3 className={leadTitle}>No events yet</h3>
+            eventsFailed || <h3 className={leadTitle}>No events yet</h3>
           )}
           <div className="mt-6 grid grid-cols-1 gap-2.5 md:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]">
             {actions}

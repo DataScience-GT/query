@@ -134,6 +134,7 @@ export function useEventCheckIn({
           onError={(error) => console.error("Scanner error:", error)}
           isProcessing={isProcessing}
           isPaused={isProcessing}
+          phoneCamera
         />
       )}
 

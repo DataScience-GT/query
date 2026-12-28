@@ -12,12 +12,18 @@ Object.assign(globalThis, { React, IS_REACT_ACT_ENVIRONMENT: true });
 const state = vi.hoisted(() => ({
   me: undefined as Record<string, string> | undefined,
   save: () => Promise.resolve(),
+  // How often the session was asked for again.
+  refreshed: 0,
 }));
 
 vi.mock("next-auth/react", () => ({
   useSession: () => ({
     data: { user: { email: "ada@example.com" } },
     status: "authenticated",
+    update: () => {
+      state.refreshed += 1;
+      return Promise.resolve();
+    },
   }),
   signOut: () => {},
 }));
@@ -69,6 +75,7 @@ const type = (value: string) =>
 beforeEach(() => {
   state.me = { name: "Ada", bio: "Old bio" };
   state.save = () => Promise.resolve();
+  state.refreshed = 0;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -104,6 +111,21 @@ describe("SettingsPage profile form", () => {
     render();
 
     expect(saveButton().disabled).toBe(true);
+  });
+
+  it("refreshes the session, which the top bar draws the name from", async () => {
+    type("Ada Lovelace");
+    await act(async () => saveButton().click());
+
+    expect(state.refreshed).toBe(1);
+  });
+
+  it("refuses an empty display name", async () => {
+    type("  ");
+    await act(async () => saveButton().click());
+
+    expect(host.textContent).toContain("Enter a display name.");
+    expect(state.refreshed).toBe(0);
   });
 
   it("keeps text typed while a save is in flight", async () => {

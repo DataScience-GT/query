@@ -26,7 +26,12 @@ function formatSize(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function ResumeSection() {
+export function ResumeSection({
+  hackathonOnly,
+}: {
+  /** Has no club side, so the resume book is not named. */
+  hackathonOnly?: boolean;
+}) {
   const { data, isLoading } = useQuery(ResumeService.method.me);
   const resume = data?.file;
   const queryClient = useQueryClient();
@@ -126,8 +131,11 @@ export function ResumeSection() {
       <div>
         <h3 className={itemTitle}>Resume</h3>
         <p className={`${meta} mt-1`}>
-          PDF, up to {formatSize(MAX_RESUME_BYTES)}. Shared with sponsors and
-          recruiters through the club resume book. Remove it any time.
+          PDF, up to {formatSize(MAX_RESUME_BYTES)}. Shared with sponsors and{" "}
+          {hackathonOnly
+            ? "recruiters."
+            : "recruiters through the club resume book."}{" "}
+          Remove it any time.
         </p>
       </div>
 
