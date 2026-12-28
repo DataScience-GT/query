@@ -372,7 +372,7 @@ func (s *Service) Invite(ctx context.Context, req *connect.Request[queryv1.Judgi
 			}); err != nil {
 				return err
 			}
-			if err := q.HackerEntryParticipants(ctx, dbq.HackerEntryParticipantsParams{ID: held.EntryID, ParticipantCount: size + 1, Now: at}); err != nil {
+			if err := q.HackerEntryParticipants(ctx, dbq.HackerEntryParticipantsParams{ID: held.EntryID, ParticipantCount: size + 1}); err != nil {
 				return err
 			}
 		}
