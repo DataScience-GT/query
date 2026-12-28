@@ -51,7 +51,7 @@ import {
 } from "./desk";
 import { clearMirror, mirrorKey, readMirror } from "./draft-mirror";
 import { ShortlistButton } from "./ShortlistButton";
-import { useDraftAutosave } from "./use-draft-autosave";
+import { isFinal, useDraftAutosave } from "./use-draft-autosave";
 import { useScreenWake } from "./use-screen-wake";
 import { useServerNow } from "./use-server-now";
 
@@ -148,7 +148,11 @@ export function EvaluationSheet({
     };
   }, [entryId, hackathonId, release]);
 
-  const { mutate: startGrading } = useMutation(
+  const {
+    mutate: startGrading,
+    error: startError,
+    variables: startVariables,
+  } = useMutation(
     JudgingDeskService.method.startGrading,
     {
       onSuccess: (result, variables) => {
@@ -172,12 +176,12 @@ export function EvaluationSheet({
       onError: (error, variables) => {
         if (error.code === Code.AlreadyExists) {
           void refetch();
-        } else {
+        } else if (isFinal(error)) {
           setRefused({
             entryId: variables.entryId ?? entryId,
             message:
               errorText(error) ||
-              "This project did not open for you. Try again.",
+              "This project did not open for you.",
           });
         }
       },
@@ -188,6 +192,15 @@ export function EvaluationSheet({
     started.current = openKey;
     startGrading({ hackathonId, entryId, challengeId: challengeToStart });
   }, [openKey, hackathonId, entryId, challengeToStart, startGrading]);
+
+  // A dropped connection or a server fault is not a refusal: the form stays
+  // open and the judge can ask again.
+  const unopened =
+    !!openKey &&
+    !!startError &&
+    !isFinal(startError) &&
+    startVariables?.entryId === entryId &&
+    startVariables.challengeId === challengeToStart;
 
   // The project list may have been scrolled far down; the project starts at
   // its title.
@@ -261,6 +274,16 @@ export function EvaluationSheet({
         onGraded={onGraded}
         onSaved={markSaved}
         refusal={refused?.entryId === entryId ? refused.message : null}
+        onRetryOpen={
+          unopened
+            ? () =>
+                startGrading({
+                  hackathonId,
+                  entryId,
+                  challengeId: challengeToStart,
+                })
+            : undefined
+        }
         onPickRoom={onPickRoom}
         canShortlist={canShortlist}
       />
@@ -280,6 +303,7 @@ function EvaluationForm({
   onGraded,
   onSaved,
   refusal,
+  onRetryOpen,
   onPickRoom,
   canShortlist,
 }: {
@@ -299,6 +323,8 @@ function EvaluationForm({
   onSaved?: () => void;
   /** Why opening the project for grading was refused, if it was. */
   refusal: string | null;
+  /** Set when opening the project did not get through. */
+  onRetryOpen?: () => void;
   onPickRoom?: () => void;
   canShortlist: boolean;
 }) {
@@ -637,6 +663,19 @@ function EvaluationForm({
         <div role="alert" className="mt-6">
           <p className={deskStatus("warning")}>Not open to you yet</p>
           <p className={`mt-1 ${body}`}>{refusal}</p>
+        </div>
+      )}
+
+      {onRetryOpen && (
+        <div role="alert" className="mt-6">
+          <p className={body}>This project did not open.</p>
+          <button
+            type="button"
+            className={`${btnSecondary} mt-3 min-h-11`}
+            onClick={onRetryOpen}
+          >
+            Try again
+          </button>
         </div>
       )}
 

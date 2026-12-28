@@ -41,8 +41,8 @@ export type SaveStatus =
   | { kind: "retrying"; message: string }
   | { kind: "stopped"; message: string };
 
-/** Whether the server refused the save in a way that a second try cannot fix. */
-function isFinal(error: unknown) {
+/** Whether the server refused a write in a way that a second try cannot fix. */
+export function isFinal(error: unknown) {
   return FINAL.has(ConnectError.from(error).code);
 }
 
