@@ -56,6 +56,7 @@ const jsonLd = {
     priceCurrency: registration.currency,
     availability: `https://schema.org/${registration.availability}`,
     validFrom: registration.validFrom,
+    validThrough: registration.closes,
   },
   organizer: {
     "@type": "Organization",

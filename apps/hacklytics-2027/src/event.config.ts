@@ -225,7 +225,7 @@ export default defineEvent({
         a: [
           "On the DS@GT portal. ",
           { text: "Apply here", href: APPLY_URL, external: true },
-          closes ? ` by ${closes.long}.` : ".",
+          closes ? `. Applications close ${closes.long}.` : ".",
         ],
       },
       {
@@ -269,7 +269,7 @@ export default defineEvent({
       // After registration.closes the Apply link has nothing to apply to.
       closed: {
         headline: "Applications are closed",
-        note: `Hacking starts ${dates.startLabel}. See you at Klaus.`,
+        note: `${dates.long} at Klaus.`,
         cta: { text: "See the schedule", href: "/#schedule" },
       },
     },

@@ -27,6 +27,17 @@ toggle.addEventListener("click", () => setOpen(toggle.getAttribute("aria-expande
 find("[data-nav-home]").addEventListener("click", () => setOpen(false));
 menu.querySelector("a[target=_blank]")?.addEventListener("click", () => setOpen(false));
 
+// From 1024px the menu button is gone, and an open menu would cover the page
+// and keep it from scrolling.
+window.matchMedia("(min-width: 1024px)").addEventListener("change", (e) => {
+  if (e.matches) setOpen(false);
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || toggle.getAttribute("aria-expanded") !== "true") return;
+  setOpen(false);
+  toggle.focus();
+});
+
 window.addEventListener(
   "scroll",
   () => {
@@ -77,6 +88,11 @@ document.addEventListener(
       top: section.getBoundingClientRect().top + window.scrollY - offset,
       behavior: "smooth",
     });
+    // preventDefault left focus behind, so Tab would carry on from the link.
+    // A mouse click (detail above 0) gets no ring around the whole section.
+    section.tabIndex = -1;
+    section.style.outline = e.detail > 0 ? "none" : "";
+    section.focus({ preventScroll: true });
     clearTimeout(scrollTimer);
     scrollTimer = setTimeout(() => {
       clickScrolling = false;
