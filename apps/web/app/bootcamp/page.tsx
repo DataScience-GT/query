@@ -41,7 +41,8 @@ export const metadata: Metadata = {
  * Read on the server like /events, since this page's audience is people who
  * are not signed in and the tRPC provider only exists inside the portal.
  */
-export const revalidate = 300;
+// Per request: a build cannot reach Go, so a prerendered copy would be empty.
+export const dynamic = "force-dynamic";
 
 function SessionRow({ session }: { session: BootcampSession }) {
   const { month, day } = eventDateParts(session.eventDate);

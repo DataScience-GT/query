@@ -22,7 +22,9 @@ The public site and the signed-in portal. Portal routes are in the `(portal)` ro
 | `/status` | Uptime and latency from real traffic ([Status page](../features/status.md)) |
 | `/sitemap.xml`, `/robots.txt` | From `app/sitemap.ts` and `app/robots.ts` |
 
-`/`, `/events`, `/projects` and `/bootcamp` are prerendered and revalidated every 300 seconds. `/status` renders on every request (`force-dynamic`).
+`/`, `/events`, `/projects`, `/bootcamp` and `/status` render on every request (`force-dynamic`), because a build cannot reach the private Go service. `proxy.ts` lets the CDN hold them for 300 seconds (`s-maxage`), and browsers revalidate. The data a link click or prefetch fetches for them is `private, no-store`. The header menu fully prefetches the first four.
+
+`/team`, `/history` and `/privacy` read nothing from Go: they are prerendered and revalidated every 300 seconds.
 
 These pages have no signed-in caller, so they read the Go service through `publicClient` in `lib/rpc/public.ts`, not the database:
 
@@ -30,10 +32,11 @@ These pages have no signed-in caller, so they read the Go service through `publi
 - `StatusService` gives `/status`.
 - The loaders are `lib/club-projects.server.ts`, `lib/bootcamp-sessions.server.ts`, the `Events` call in `app/events/page.tsx` and `app/status/load.ts`.
 
-Every public read times out after 10 seconds (`PUBLIC_TIMEOUT_MS`). When Go does not answer, `unreachable()` in `lib/rpc/public.ts` decides:
+Every public read times out after 10 seconds (`PUBLIC_TIMEOUT_MS`). `lastGood()` in `lib/rpc/public.ts` keeps each read's last good answer in the server instance's memory:
 
-- During `next build` and in dev, the page renders its empty state and the first revalidation fills it. A build has no identity token for the private Go service.
-- On a production server it rethrows, so Next keeps serving the last good page instead of caching an empty one.
+- For 5 minutes it is returned as is. Up to 30 minutes it is returned at once and refreshed in the background. Older, the page waits for Go.
+- If Go fails, the held answer stays.
+- With nothing held, the page waits for Go. If Go fails, `unreachable()` rethrows on a production server, so the visitor gets an error instead of an empty page. In dev the page renders its empty state.
 
 `/status` shows Down instead and asks Go again on the next view.
 
@@ -142,7 +145,7 @@ Production uses `apphosting.yaml`.
 - Portal: `@query/ui`, Lucide icons, QR scanner (`@yudiel/react-qr-scanner`), Chart.js on admin analytics.
 - Public pages: `components/PublicPage` (the frame for every public page but home, with `Block`, `NextStep`, `ButtonLink` and `TextLink` in `parts.tsx`), `Navbar`, `Footer`, `ProjectTable`, `WeekArt`.
 
-The deadline bar (`components/DeadlineBar.tsx`) hides itself once Hacklytics applications close, so a page that shows it needs `revalidate`.
+The deadline bar (`components/DeadlineBar.tsx`) hides itself once Hacklytics applications close, so a page that shows it needs `revalidate` or `force-dynamic`.
 
 ## Fonts
 

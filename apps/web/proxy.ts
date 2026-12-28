@@ -46,25 +46,27 @@ const PRIVATE_PREFIXES = [
 ];
 
 /** Exact paths only: a prefix would catch a dynamic page added under one. */
-const STATIC_PAGES = new Set([
+const PER_REQUEST_PAGES = new Set([
   "/",
   "/bootcamp",
   "/events",
-  "/history",
-  "/privacy",
   "/projects",
   "/status",
-  "/team",
 ]);
+const PRERENDERED_PAGES = new Set(["/history", "/privacy", "/team"]);
 
 function getCacheControl(pathname: string): string {
   if (PRIVATE_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
     return "private, no-store, must-revalidate";
   }
-  // Prerendered pages that read no cookie and revalidate every five minutes.
-  // `public` lets App Hosting's CDN serve them from an edge near the visitor;
-  // they fell through to no-store below, so every visit went to Cloud Run.
-  if (STATIC_PAGES.has(pathname)) {
+  // Public pages that read no cookie. `public` lets App Hosting's CDN serve
+  // them from an edge near the visitor. A page rendered per request can fail,
+  // and this header is set before the render: the CDN does not store a 500,
+  // and `max-age=0` keeps the browser from holding one.
+  if (PER_REQUEST_PAGES.has(pathname)) {
+    return "public, max-age=0, s-maxage=300, must-revalidate";
+  }
+  if (PRERENDERED_PAGES.has(pathname)) {
     return "public, max-age=300, must-revalidate";
   }
   // Must match next.config.mjs: this runs after it and would overwrite its day
@@ -155,7 +157,17 @@ export function proxy(req: NextRequest): Response {
 
   const response = NextResponse.next();
 
-  response.headers.set("Cache-Control", getCacheControl(req.nextUrl.pathname));
+  // A link click or prefetch fetches the page's data, which is answered 200
+  // even when the render throws, so no cache may keep it. Next strips its own
+  // RSC header before this runs; the browser's `empty` destination remains.
+  const { pathname } = req.nextUrl;
+  const pageData =
+    PER_REQUEST_PAGES.has(pathname) &&
+    req.headers.get("sec-fetch-dest") === "empty";
+  response.headers.set(
+    "Cache-Control",
+    pageData ? "private, no-store" : getCacheControl(pathname),
+  );
   response.headers.set("Vary", "Accept-Encoding, Cookie, Authorization");
 
   for (const [key, value] of Object.entries(securityHeaders)) {

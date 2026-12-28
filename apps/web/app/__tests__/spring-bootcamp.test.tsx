@@ -15,6 +15,7 @@ vi.mock("@/lib/bootcamp-sessions.server", () => ({
 }));
 vi.mock("@/lib/rpc/public", () => ({
   publicClient: () => ({ events: async () => ({ upcoming: [], past: [] }) }),
+  lastGood: (_key: string, read: () => unknown) => read(),
   unreachable: (_error: unknown, _what: string, fallback: unknown) => fallback,
 }));
 vi.mock("@/components/PublicPage", () => ({

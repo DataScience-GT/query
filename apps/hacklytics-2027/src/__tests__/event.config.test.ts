@@ -9,6 +9,6 @@ describe("the application deadline in the copy", () => {
     expect(closes.long).toBe("January 20");
     expect(event.footer.note).toContain(closes.long);
     const apply = event.faqs.find((f) => f.q === "Where do I apply?");
-    expect(JSON.stringify(apply?.a)).toContain(`by ${closes.long}.`);
+    expect(JSON.stringify(apply?.a)).toContain(`Applications close ${closes.long}.`);
   });
 });

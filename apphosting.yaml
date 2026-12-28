@@ -78,8 +78,8 @@ env:
   # runtime service account holds roles/run.invoker on it, and each call carries
   # a Google identity token, so the address is no secret. It is the service's
   # deterministic URL (name, project number, region). Unset, those routes answer
-  # "Backend unavailable". RUNTIME only: the build cannot reach it, so the
-  # prerendered public pages ship empty and fill in at their first revalidation.
+  # "Backend unavailable". RUNTIME only: the build cannot reach it, so the public
+  # pages that read from it render per request.
   - variable: BACKEND_URL
     value: https://query-backend-672446353769.us-east4.run.app
     availability:

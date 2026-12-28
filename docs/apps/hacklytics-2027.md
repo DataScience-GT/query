@@ -50,7 +50,7 @@ Everything renders to HTML at build time. Only the pieces below ship JavaScript.
 | Navbar (menu, hide on scroll, section links) | `packages/event-kit/src/scripts/navbar.ts` |
 | Theme toggle | `packages/event-kit/src/scripts/theme-toggle.ts`. CSS picks the icon, so it is right on first paint |
 | Theme without a flash | `is:inline` script in `<head>`. It must run before first paint |
-| Countdown | Inline script after the hero markup, so the figures are filled before first paint. Counts to the start of hacking, then reads "Hacking has begun" |
+| Countdown | Inline script after the hero markup, so the figures are filled before first paint. Counts to the start of hacking, then reads "Hacking has begun", and "Hacklytics 2027 has ended" after the event |
 | Application deadline | Script in `Hero.astro` using `@query/event-kit/dates`. Shows the closing date and days left (days change at midnight in Atlanta), then "Applications closed" after `registration.closes` |
 | Service worker | `packages/event-kit/src/scripts/service-worker.ts`. Production only, after `load` |
 | Hero flower bed | React island, `client:idle` |
@@ -104,6 +104,8 @@ Run it with `node`, not `pnpm vision`: pnpm prints a header on stdout that break
 
 The header keeps a compact Apply button from 356px wide. Below that, Apply is in the menu.
 
+After `registration.closes`, the script in the kit's `Footer.astro` renames the header, menu and hero buttons (marked `data-apply`) to "Hacker portal". The header one is then hidden below 640px.
+
 The Volunteers section links "Apply to volunteer" to the same address plus `/volunteer`. The footer links **Hacker portal** (`links.hackerPortal`) and **Judge Hacklytics** (`links.judgeSignIn`). The kit derives these from `links.portal`.
 
 `registration.closes` sets the deadline (January 20, 2027, 11:59 PM Eastern). The same instant is written in `apps/web/components/DeadlineBar.tsx`, so change both.
@@ -125,7 +127,7 @@ In `.github/workflows/ci.yml`, the `build` job builds the sites and uploads this
 - `preview-hacklytics` deploys it to channel `pr-N` on pull requests that change web files (not from forks or Dependabot).
 - `deploy-hacklytics` deploys it live on `main` when the site's files changed.
 
-Caching (`firebase.json`): `/_astro/` is `max-age=31536000, immutable`; fonts and images are `max-age=86400, stale-while-revalidate=604800`; HTML is `max-age=0, must-revalidate`. The service worker serves `/_astro/` cache-first.
+Caching (`firebase.json`): `/_astro/` is `max-age=31536000, immutable`; fonts and images are `max-age=86400, stale-while-revalidate=604800`; `/` and HTML files are `max-age=0, must-revalidate`. The service worker serves `/_astro/` cache-first.
 
 Images are plain `<img>` tags over files in `public/`, with no image pipeline.
 

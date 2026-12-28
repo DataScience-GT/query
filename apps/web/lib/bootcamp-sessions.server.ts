@@ -1,4 +1,4 @@
-import { publicClient, unreachable } from "@/lib/rpc/public";
+import { lastGood, publicClient, unreachable } from "@/lib/rpc/public";
 import { toDate } from "@/lib/rpc/time";
 
 import { PublicSiteService } from "@query/contract/gen/query/v1/public_site_pb";
@@ -19,9 +19,9 @@ export async function loadBootcampSessions(): Promise<{
   sessions: BootcampSession[];
 }> {
   try {
-    const { items, term } = await publicClient(
-      PublicSiteService,
-    ).bootcampSessions({});
+    const { items, term } = await lastGood("bootcamp sessions", () =>
+      publicClient(PublicSiteService).bootcampSessions({}),
+    );
     return {
       term,
       sessions: items.map((item) => ({

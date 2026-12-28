@@ -125,7 +125,7 @@ A browser script can use `describeMoment` (an instant on the venue's clock), `ca
 | `volunteers` | Optional. `{ body: Rich[], cta?: { label, href } }`. A section after Judges (`#volunteers`, not in the nav). `cta` is one button with an absolute link |
 | `sponsors` | `{ body: Rich[], tiers: { name, sponsors: { name, url?, logo? }[] }[] }`. Logos sit on a `--logo-tile` tile |
 | `faqs` | `{ q, a: Rich }[]`, split into two columns at the halfway point |
-| `footer` | `{ headline, note?, closed?: { headline, note?, cta: { text, href, external? } } }`. `closed` replaces the headline, note and Apply button once `registration.closes` passes, checked at build and again on page load. Needs `registration.closes` |
+| `footer` | `{ headline, note?, closed?: { headline, note?, cta: { text, href, external? } } }`. `closed` replaces the headline, note and Apply button once `registration.closes` passes, checked at build and again on page load, when the other sign-up buttons become "Hacker portal". Needs `registration.closes` |
 
 `Rich` is a string, or an array of strings and `{ text, href, external? }` links in reading order. Put the space beside a link inside the neighbouring string.
 

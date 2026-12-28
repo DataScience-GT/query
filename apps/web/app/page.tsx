@@ -34,7 +34,8 @@ export const metadata: Metadata = {
   },
 };
 
-export const revalidate = 300;
+// Per request: a build cannot reach Go, so a prerendered copy would be empty.
+export const dynamic = "force-dynamic";
 
 const HACKLYTICS_FACTS = [
   ["When", "February 26–28, 2027"],
