@@ -43,7 +43,7 @@ export function EventFormModal({
   error = null,
 }: EventFormModalProps) {
   const readOnly = useReadOnly();
-  const [form, setForm] = useState<EventFormData>({
+  const [form, setForm] = useState<EventFormData>(() => ({
     title: initial?.title ?? "",
     description: initial?.description ?? "",
     location: initial?.location ?? "",
@@ -52,7 +52,7 @@ export function EventFormModal({
     // Atlanta time, as every page shows it, whatever the laptop is set to.
     eventDate: initial?.eventDate || toVenueInput(new Date()),
     maxCheckIns: initial?.maxCheckIns ?? "",
-  });
+  }));
 
   const handleSubmit = () => {
     onSubmit(form);
