@@ -595,15 +595,22 @@ func (s *Service) Create(ctx context.Context, req *connect.Request[queryv1.Judge
 // row as it was too, from the same locked statement, because the approval email
 // has to know whether this click was the transition.
 func (s *Service) SetActive(ctx context.Context, req *connect.Request[queryv1.JudgeServiceSetActiveRequest]) (*connect.Response[queryv1.JudgeServiceSetActiveResponse], error) {
-	m, q := req.Msg, dbq.New(s.db)
-	if m.IsActive {
-		if banned, err := q.JudgeIsBanned(ctx, m.JudgeId); err != nil {
-			return nil, err
-		} else if banned {
-			return nil, rpc.BadRequest(msgBanned)
+	m := req.Msg
+	var updated dbq.JudgeSetActiveRow
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		q := dbq.New(tx)
+		var err error
+		if updated, err = q.JudgeSetActive(ctx, dbq.JudgeSetActiveParams{Active: m.IsActive, ID: m.JudgeId, Now: rpc.Now()}); err != nil || !m.IsActive {
+			return err
 		}
-	}
-	updated, err := q.JudgeSetActive(ctx, dbq.JudgeSetActiveParams{Active: m.IsActive, ID: m.JudgeId, Now: rpc.Now()})
+		// Asked once the row is locked: a ban that had it first is seen here, and
+		// one that comes later waits and takes the approval away.
+		banned, err := q.JudgeIsBanned(ctx, m.JudgeId)
+		if err == nil && banned {
+			return rpc.BadRequest(msgBanned)
+		}
+		return err
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, rpc.NotFound("Judge not found")
 	}
@@ -624,7 +631,7 @@ func (s *Service) SetActive(ctx context.Context, req *connect.Request[queryv1.Ju
 		}
 	}
 
-	if err := mirrorApproval(ctx, q, m.JudgeId, updated.HackathonID, m.IsActive); err != nil {
+	if err := mirrorApproval(ctx, dbq.New(s.db), m.JudgeId, updated.HackathonID, m.IsActive); err != nil {
 		return nil, err
 	}
 	s.approvalMoved(ctx, rpc.CacheFrom(ctx), updated.UserID)

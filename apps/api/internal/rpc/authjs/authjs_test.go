@@ -425,7 +425,7 @@ func TestOneNetworkCannotTakeTheWholeDeploymentsHourWithAccounts(t *testing.T) {
 	for i := range emails {
 		emails[i] = r.withAccount(t, fmt.Sprintf("known%d", i), "catchall.test")
 	}
-	for i := range 150 {
+	for i := range 300 {
 		if !r.sent(t, fmt.Sprintf("198.18.0.%d", i%250+1), emails[i]) {
 			t.Fatalf("request %d was refused", i)
 		}
@@ -778,13 +778,13 @@ func TestTheSignInRoutesAreLimitedByClient(t *testing.T) {
 		}
 		return res.Msg.Allowed
 	}
-	for i := range 150 {
+	for i := range 300 {
 		if !check(queryv1.AuthRateKind_AUTH_RATE_KIND_SIGNIN_EMAIL, "203.0.113.1", "") {
 			t.Fatalf("request %d was limited", i)
 		}
 	}
 	if check(queryv1.AuthRateKind_AUTH_RATE_KIND_SIGNIN_EMAIL, "203.0.113.1", "") {
-		t.Error("the 151st was allowed")
+		t.Error("the 301st was allowed")
 	}
 	if !check(queryv1.AuthRateKind_AUTH_RATE_KIND_SIGNIN_EMAIL, "203.0.113.2", "") {
 		t.Error("another client was limited")

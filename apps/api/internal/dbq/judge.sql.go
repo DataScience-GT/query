@@ -868,8 +868,6 @@ SET is_active = $1,
     spot_accepted_at = CASE WHEN $1 THEN judge.spot_accepted_at ELSE NULL END
 FROM prev
 WHERE judge.id = prev.id
-  AND (NOT $1 OR NOT EXISTS (
-    SELECT 1 FROM "user" u JOIN hackathon_ban b ON b.email = lower(btrim(u.email)) WHERE u.id = judge.user_id))
 RETURNING judge.user_id, judge.hackathon_id, judge.email,
           prev.is_active AS was_active, prev.checked_in_at AS was_checked_in_at, prev.checked_in_by_id AS was_checked_in_by_id
 `
