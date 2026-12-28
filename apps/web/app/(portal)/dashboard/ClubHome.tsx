@@ -100,8 +100,9 @@ export function ClubHome({
   });
   const progress = bootcamp.data;
   const fall = progress && recordingsFrom(progress.term);
+  // In spring, also for someone not enrolled: they may hold that fall already.
   const workshops = useQuery(BootcampService.method.workshops, undefined, {
-    enabled: enabled && !!progress?.enrolled && !!fall,
+    enabled: enabled && !!fall,
   });
   const projects = useQuery(
     InitiativeService.method.myApplications,
@@ -197,10 +198,14 @@ export function ClubHome({
   const nextSession = (progress?.sessions ?? [])
     .filter((s) => !s.past && s.eventDate)
     .sort((a, b) => time(a.eventDate) - time(b.eventDate))[0];
+  // Nothing to join for someone who has that fall, or before that is known.
+  const holdsFall =
+    !!fall &&
+    (!workshops.data || workshops.data.items[0]?.term === fall);
   const bootcampNote = !progress
     ? ""
     : !progress.enrolled
-      ? membership?.isMember
+      ? membership?.isMember && !holdsFall
         ? "Join"
         : ""
       : nextWeek?.opensAt

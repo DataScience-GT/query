@@ -317,6 +317,30 @@ describe("ClubHome", () => {
     mocks.data["MemberService.myPass"] = { pass: { passCode: "abc" } };
   });
 
+  it("offers no spring join to someone who already has that fall", () => {
+    mocks.data["BootcampService.myProgress"] = {
+      term: "2027-spring",
+      enrolled: false,
+      sessions: [],
+    };
+    const row = () =>
+      host.querySelector('a[href="/club/bootcamp"]')?.textContent;
+
+    // Not known yet, so no note.
+    mount(clubHome());
+    expect(row()).not.toContain("Join");
+
+    mocks.data["BootcampService.workshops"] = {
+      items: [{ term: "2026-fall", week: 1 }],
+    };
+    remount(clubHome());
+    expect(row()).not.toContain("Join");
+
+    mocks.data["BootcampService.workshops"] = { items: [] };
+    remount(clubHome());
+    expect(row()).toContain("Join");
+  });
+
   it("headlines the next club event with its place", () => {
     mount(clubHome());
     expect(host.querySelector("h1")?.textContent).toBe("Spring Social");

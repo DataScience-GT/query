@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   eventWhen,
+  fromVenueInput,
   longDate,
+  toVenueInput,
   venueDate,
   venueDayNumber,
   venueFormat,
@@ -13,6 +15,24 @@ import {
 // 2026-11-06 03:30 UTC is still the evening of the 5th in Atlanta, the
 // morning of the 6th in Auckland and the afternoon of the 5th in Los Angeles.
 const LATE_NIGHT_UTC = new Date("2026-11-06T03:30:00Z");
+
+describe("venue datetime-local values", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("reads and writes Atlanta time whatever the laptop's zone, in winter and summer", () => {
+    vi.stubEnv("TZ", "Asia/Kolkata");
+    for (const [typed, instant] of [
+      ["2027-01-15T18:00", "2027-01-15T23:00:00.000Z"],
+      ["2027-07-15T18:00", "2027-07-15T22:00:00.000Z"],
+      ["2027-01-15T00:00", "2027-01-15T05:00:00.000Z"],
+    ] as const) {
+      expect(fromVenueInput(typed).toISOString()).toBe(instant);
+      expect(toVenueInput(instant)).toBe(typed);
+    }
+  });
+});
 
 describe("venueFormat", () => {
   it("prints the venue's day, not the runtime's", () => {

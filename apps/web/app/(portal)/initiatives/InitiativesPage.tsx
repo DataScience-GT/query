@@ -49,6 +49,7 @@ import {
   pillPrimary,
   pillQuiet,
   sectionTitle,
+  status as statusClass,
   textLink,
 } from "@query/ui/classes";
 
@@ -451,7 +452,14 @@ function OwnProject({ application }: { application: MyApplication }) {
   return (
     <ApplicationCard
       title={application.title}
-      status={<ApplicationChip status={application.myStatus} />}
+      status={
+        // Nobody answers an archived project's queue.
+        application.archivedAt && application.myStatus === "pending" ? (
+          <span className={`${statusClass("neutral")} shrink-0`}>Closed</span>
+        ) : (
+          <ApplicationChip status={application.myStatus} />
+        )
+      }
       leave={
         canWithdraw
           ? {

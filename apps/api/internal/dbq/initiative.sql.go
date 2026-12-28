@@ -451,7 +451,7 @@ const initiativeListMine = `-- name: InitiativeListMine :many
 SELECT
   i.id, i.title, i.summary, i.description, i.commitment, i.status, i.max_members,
   i.archived_at, i.leader_user_id, u.name AS leader_name, i.created_at,
-  (SELECT count(*) FROM initiative_application a WHERE a.initiative_id = i.id AND a.status = 'pending')::int AS pending,
+  (SELECT count(*) FROM initiative_application a WHERE a.initiative_id = i.id AND a.status = 'pending' AND i.archived_at IS NULL)::int AS pending,
   (SELECT count(*) FROM initiative_application a WHERE a.initiative_id = i.id AND a.status = 'accepted')::int AS accepted
 FROM initiative i
 JOIN "user" u ON u.id = i.leader_user_id

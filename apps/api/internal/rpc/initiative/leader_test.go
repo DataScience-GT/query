@@ -85,6 +85,13 @@ func TestListMineCountsApplicationsAndLeavesProposalsOut(t *testing.T) {
 			t.Errorf("staff item = %v", i)
 		}
 	}
+
+	// An archived project has nothing left to answer.
+	r.exec(t, `UPDATE initiative SET archived_at = now() WHERE id = $1`, mine)
+	got, err = r.as("lead").ListMine(t.Context(), connect.NewRequest(&queryv1.InitiativeServiceListMineRequest{}))
+	if err != nil || len(got.Msg.Items) != 1 || got.Msg.Items[0].Pending != 0 {
+		t.Errorf("archived: %v, %v", got, err)
+	}
 }
 
 func TestOwnership(t *testing.T) {

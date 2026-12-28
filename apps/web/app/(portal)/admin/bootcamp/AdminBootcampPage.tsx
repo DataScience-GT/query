@@ -13,7 +13,11 @@ import { termLabel } from "@/lib/public-events";
 import { errorText } from "@/lib/rpc/errors";
 import { toDate } from "@/lib/rpc/time";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
-import { venueFormat } from "@/lib/venue-time";
+import {
+  fromVenueInput,
+  toVenueInput,
+  venueFormat,
+} from "@/lib/venue-time";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import {
   createConnectQueryKey,
@@ -51,12 +55,6 @@ import {
 import { confirmDialog } from "@query/ui/ConfirmDialog";
 import { EmptyState } from "@query/ui/EmptyState";
 import { StatTile } from "@query/ui/StatTile";
-
-/** `datetime-local` carries local wall-clock time rather than a UTC ISO value. */
-function toLocalInput(date: Date) {
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60 * 1000);
-  return local.toISOString().slice(0, 16);
-}
 
 /** The table reads null where the message has an absent field. */
 const toRow = (w: BootcampServiceWorkshop): BootcampMaterialRow => ({
@@ -273,7 +271,7 @@ export default function AdminBootcampPage({
     const wasEditing = !!selected;
     // What the form opened with, so an untouched date or room is not rewritten.
     const initialDate = selected?.eventDate
-      ? toLocalInput(new Date(selected.eventDate))
+      ? toVenueInput(selected.eventDate)
       : "";
     const initialLocation = selected?.location ?? "";
     const dateChanged = form.sessionDate !== initialDate;
@@ -323,7 +321,7 @@ export default function AdminBootcampPage({
         await upsertSession.mutateAsync({
           workshopId,
           sessionDate: form.sessionDate
-            ? timestampFromDate(new Date(form.sessionDate))
+            ? timestampFromDate(fromVenueInput(form.sessionDate))
             : undefined,
           ...(locationChanged ? { location: form.location.trim() } : {}),
         });
@@ -950,7 +948,7 @@ export default function AdminBootcampPage({
                   week: String(selected.week),
                   title: selected.title,
                   sessionDate: selected.eventDate
-                    ? toLocalInput(new Date(selected.eventDate))
+                    ? toVenueInput(selected.eventDate)
                     : "",
                   location: selected.location ?? "",
                   recordingUrl: selected.recordingUrl ?? "",
