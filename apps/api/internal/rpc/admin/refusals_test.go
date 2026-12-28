@@ -15,10 +15,6 @@ func (r *rig) methods(t *testing.T, targetRow string) map[string]func(caller str
 	t.Helper()
 	ctx := t.Context()
 	return map[string]func(string) error{
-		"IsAdmin": func(c string) error {
-			_, err := r.as(c).IsAdmin(ctx, connect.NewRequest(&queryv1.AdminServiceIsAdminRequest{}))
-			return err
-		},
 		"AnalyticsOverview": func(c string) error {
 			_, err := r.as(c).AnalyticsOverview(ctx, connect.NewRequest(&queryv1.AdminServiceAnalyticsOverviewRequest{}))
 			return err
@@ -61,7 +57,7 @@ func TestEveryMethodRefusesAnAnonymousCaller(t *testing.T) {
 }
 
 // A member holds no admin row, and a volunteer holds one that is not staff.
-func TestOnlyIsAdminAnswersAMemberOrAVolunteer(t *testing.T) {
+func TestEveryMethodRefusesAMemberAndAVolunteer(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	r.user(t, "member")
@@ -70,12 +66,6 @@ func TestOnlyIsAdminAnswersAMemberOrAVolunteer(t *testing.T) {
 	r.user(t, "newcomer")
 	for name, call := range r.methods(t, r.row(t, "target")) {
 		for _, who := range []string{"member", "vol"} {
-			if name == "IsAdmin" {
-				if err := call(who); err != nil {
-					t.Errorf("IsAdmin as %s: %v", who, err)
-				}
-				continue
-			}
 			rpctest.Refused(t, name+" as "+who, call(who), connect.CodePermissionDenied, notAdmin)
 		}
 	}

@@ -18,7 +18,7 @@ One row per user in the `admin` table (`apps/api/db/migrations/00001_baseline.sq
 
 - `expires_at` sets a fixed term; `NULL` is standing. An expired row counts as no row. The staff page still lists it so the term can be renewed.
 - `staffRoles` is an allow-list, copied for the browser in `apps/web/lib/staff-role.ts`. A new role is not staff until it is added.
-- `permissions` is stored and returned by `AdminService.IsAdmin` and the portal context. No method uses it to allow or deny anything.
+- `permissions` is stored and returned by the portal context. No method uses it to allow or deny anything.
 - A method is a read only if it is marked `idempotency_level = NO_SIDE_EFFECTS`. Bug testers pass the staff levels for reads only, so a new unmarked write is closed to them by default.
 - Bug testers cannot call `AdminService.List` or `FindUserByEmail`, so they cannot confirm which accounts exist.
 - Judging results are for admins: bug testers cannot read them.
@@ -45,7 +45,6 @@ Only `InitiativeService.SetLeader`, `HackathonService.Delete` and `JudgeService.
 
 | Method | Gate | Purpose |
 | --- | --- | --- |
-| `IsAdmin` | signed in | `isAdmin`, `role` and `permissions` for the caller. `isAdmin` is false for volunteers, bug testers and expired rows. Cached 60s |
 | `List` | admin, not bug tester | All staff and volunteers, newest first. Cached 60s |
 | `FindUserByEmail` | admin, not bug tester | Exact email match only. Returns the user and any admin row |
 | `Create` | admin + `mayManage` | Gives an existing user a role. Optional `permissions` (up to 50, 100 characters each) and `expiresAt`. `invalid_argument` if they already have a row |

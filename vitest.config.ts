@@ -14,15 +14,10 @@ const SKIPPED = [...configDefaults.exclude, ".claude/**", "**/.next/**"];
 // from the source so a new test lands in the right group by itself.
 const LEAKS_STATE =
   /vi\.(mock|doMock|stubEnv|stubGlobal)\(|process\.env\.\w+\s*=[^=]/;
-// The second pattern because globSync skips dot-folders, and a leading ** does
-// not reach into them either.
-const leaky = globSync(
-  ["**/*.test.{ts,tsx}", "packages/*/src/.internal-tests/*.test.ts"],
-  {
-    exclude: (name) =>
-      name === "node_modules" || name === ".next" || name === ".claude",
-  },
-)
+const leaky = globSync("**/*.test.{ts,tsx}", {
+  exclude: (name) =>
+    name === "node_modules" || name === ".next" || name === ".claude",
+})
   .filter((file) => LEAKS_STATE.test(readFileSync(file, "utf8")))
   // Backslashes on Windows, which vitest's globs do not match.
   .map((file) => file.replaceAll("\\", "/"));
@@ -42,7 +37,7 @@ export default defineConfig({
     exclude: SKIPPED,
     // next-auth imports "next/server" the way Next.js's bundler resolves it,
     // which Node's own resolver cannot. Run through Vite, a test can drive
-    // Auth.js's real handlers (packages/auth/src/magic-link.db.test.ts).
+    // Auth.js's real handlers.
     server: { deps: { inline: ["next-auth"] } },
     projects: [
       {

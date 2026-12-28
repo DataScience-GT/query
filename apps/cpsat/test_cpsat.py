@@ -35,7 +35,7 @@ KEYS = ["sponsorFinish", "sponsorIdle", "finish", "buildingChanges", "breakSlots
 
 
 def lexicographic(objective: dict[str, int]) -> tuple[int, ...]:
-    """rules.ts scoreSchedule order: lower is better, breaks count negative."""
+    """rules.go ScoreSchedule order: lower is better, breaks count negative."""
     return tuple(-objective[k] if k == "breakSlots" else objective[k] for k in KEYS)
 
 

@@ -43,8 +43,6 @@ const (
 	MemberServiceUpdateProcedure = "/query.v1.MemberService/Update"
 	// MemberServiceListProcedure is the fully-qualified name of the MemberService's List RPC.
 	MemberServiceListProcedure = "/query.v1.MemberService/List"
-	// MemberServiceGetByIdProcedure is the fully-qualified name of the MemberService's GetById RPC.
-	MemberServiceGetByIdProcedure = "/query.v1.MemberService/GetById"
 	// MemberServiceHistoryProcedure is the fully-qualified name of the MemberService's History RPC.
 	MemberServiceHistoryProcedure = "/query.v1.MemberService/History"
 	// MemberServiceMyPassProcedure is the fully-qualified name of the MemberService's MyPass RPC.
@@ -88,8 +86,6 @@ type MemberServiceClient interface {
 	// List is the active members, as the staff directory shows them (tRPC
 	// member.list).
 	List(context.Context, *connect.Request[v1.MemberServiceListRequest]) (*connect.Response[v1.MemberServiceListResponse], error)
-	// GetById is one member's directory entry (tRPC member.getById).
-	GetById(context.Context, *connect.Request[v1.MemberServiceGetByIdRequest]) (*connect.Response[v1.MemberServiceGetByIdResponse], error)
 	// History is the caller's last 50 membership changes, newest first (tRPC
 	// member.history).
 	History(context.Context, *connect.Request[v1.MemberServiceHistoryRequest]) (*connect.Response[v1.MemberServiceHistoryResponse], error)
@@ -160,13 +156,6 @@ func NewMemberServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
-		getById: connect.NewClient[v1.MemberServiceGetByIdRequest, v1.MemberServiceGetByIdResponse](
-			httpClient,
-			baseURL+MemberServiceGetByIdProcedure,
-			connect.WithSchema(memberServiceMethods.ByName("GetById")),
-			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
-			connect.WithClientOptions(opts...),
-		),
 		history: connect.NewClient[v1.MemberServiceHistoryRequest, v1.MemberServiceHistoryResponse](
 			httpClient,
 			baseURL+MemberServiceHistoryProcedure,
@@ -230,7 +219,6 @@ type memberServiceClient struct {
 	join         *connect.Client[v1.MemberServiceJoinRequest, v1.MemberServiceJoinResponse]
 	update       *connect.Client[v1.MemberServiceUpdateRequest, v1.MemberServiceUpdateResponse]
 	list         *connect.Client[v1.MemberServiceListRequest, v1.MemberServiceListResponse]
-	getById      *connect.Client[v1.MemberServiceGetByIdRequest, v1.MemberServiceGetByIdResponse]
 	history      *connect.Client[v1.MemberServiceHistoryRequest, v1.MemberServiceHistoryResponse]
 	myPass       *connect.Client[v1.MemberServiceMyPassRequest, v1.MemberServiceMyPassResponse]
 	rotatePass   *connect.Client[v1.MemberServiceRotatePassRequest, v1.MemberServiceRotatePassResponse]
@@ -264,11 +252,6 @@ func (c *memberServiceClient) Update(ctx context.Context, req *connect.Request[v
 // List calls query.v1.MemberService.List.
 func (c *memberServiceClient) List(ctx context.Context, req *connect.Request[v1.MemberServiceListRequest]) (*connect.Response[v1.MemberServiceListResponse], error) {
 	return c.list.CallUnary(ctx, req)
-}
-
-// GetById calls query.v1.MemberService.GetById.
-func (c *memberServiceClient) GetById(ctx context.Context, req *connect.Request[v1.MemberServiceGetByIdRequest]) (*connect.Response[v1.MemberServiceGetByIdResponse], error) {
-	return c.getById.CallUnary(ctx, req)
 }
 
 // History calls query.v1.MemberService.History.
@@ -330,8 +313,6 @@ type MemberServiceHandler interface {
 	// List is the active members, as the staff directory shows them (tRPC
 	// member.list).
 	List(context.Context, *connect.Request[v1.MemberServiceListRequest]) (*connect.Response[v1.MemberServiceListResponse], error)
-	// GetById is one member's directory entry (tRPC member.getById).
-	GetById(context.Context, *connect.Request[v1.MemberServiceGetByIdRequest]) (*connect.Response[v1.MemberServiceGetByIdResponse], error)
 	// History is the caller's last 50 membership changes, newest first (tRPC
 	// member.history).
 	History(context.Context, *connect.Request[v1.MemberServiceHistoryRequest]) (*connect.Response[v1.MemberServiceHistoryResponse], error)
@@ -395,13 +376,6 @@ func NewMemberServiceHandler(svc MemberServiceHandler, opts ...connect.HandlerOp
 		MemberServiceListProcedure,
 		svc.List,
 		connect.WithSchema(memberServiceMethods.ByName("List")),
-		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
-		connect.WithHandlerOptions(opts...),
-	)
-	memberServiceGetByIdHandler := connect.NewUnaryHandler(
-		MemberServiceGetByIdProcedure,
-		svc.GetById,
-		connect.WithSchema(memberServiceMethods.ByName("GetById")),
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
@@ -470,8 +444,6 @@ func NewMemberServiceHandler(svc MemberServiceHandler, opts ...connect.HandlerOp
 			memberServiceUpdateHandler.ServeHTTP(w, r)
 		case MemberServiceListProcedure:
 			memberServiceListHandler.ServeHTTP(w, r)
-		case MemberServiceGetByIdProcedure:
-			memberServiceGetByIdHandler.ServeHTTP(w, r)
 		case MemberServiceHistoryProcedure:
 			memberServiceHistoryHandler.ServeHTTP(w, r)
 		case MemberServiceMyPassProcedure:
@@ -515,10 +487,6 @@ func (UnimplementedMemberServiceHandler) Update(context.Context, *connect.Reques
 
 func (UnimplementedMemberServiceHandler) List(context.Context, *connect.Request[v1.MemberServiceListRequest]) (*connect.Response[v1.MemberServiceListResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("query.v1.MemberService.List is not implemented"))
-}
-
-func (UnimplementedMemberServiceHandler) GetById(context.Context, *connect.Request[v1.MemberServiceGetByIdRequest]) (*connect.Response[v1.MemberServiceGetByIdResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("query.v1.MemberService.GetById is not implemented"))
 }
 
 func (UnimplementedMemberServiceHandler) History(context.Context, *connect.Request[v1.MemberServiceHistoryRequest]) (*connect.Response[v1.MemberServiceHistoryResponse], error) {

@@ -42,7 +42,7 @@ from urllib.parse import parse_qs, urlsplit
 # The same file the portal and a laptop run, not a copy.
 SCRIPT = Path(__file__).with_name("cpsat.py")
 
-# The portal's CPSAT_SECONDS (cpsat-runner.ts): the time limit per attempt.
+# The portal's CPSATSeconds limits (cpsat_runner.go): the time limit per attempt.
 SECONDS_MIN, SECONDS_MAX, SECONDS_DEFAULT = 5, 60, 20
 # The script may use its whole limit for the strict attempt, the relaxed one
 # and the judges, and needs time to start and build the model.
