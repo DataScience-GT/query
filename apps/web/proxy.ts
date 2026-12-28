@@ -18,9 +18,6 @@ import { currentMediaUrl } from "@/lib/stale-media";
  * those users held a frozen document pointing at deleted `/_next/static`
  * chunks, with no server-side way to reach them. Next generates content-derived
  * validators on its own; letting it do that is the fix.
- *
- * The Last-Modified half was already inert — `getLastModified()` returned
- * `new Date()`, so `If-Modified-Since >= now` never held.
  */
 
 /**
@@ -110,7 +107,6 @@ export const config = {
   matcher: [
     "/((?!_next/static|favicon.ico|api/trpc|api/auth|api/wake).*)",
   ],
-  headers: true,
 };
 
 // This build's photo files, read once. Empty when the folder is missing (dev).

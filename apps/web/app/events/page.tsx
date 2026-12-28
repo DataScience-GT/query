@@ -21,23 +21,16 @@ import {
 } from "@/lib/public-events";
 import { lastGood, publicClient, unreachable } from "@/lib/rpc/public";
 import { toDate } from "@/lib/rpc/time";
-import { SHARE } from "@/lib/share";
+import { pageMetadata } from "@/lib/share";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 
 import { PublicSiteService } from "@query/contract/gen/query/v1/public_site_pb";
 
-export const metadata: Metadata = {
-  title: "Events",
-  description:
-    "Upcoming DS meetings, workshops and talks at Georgia Tech, open to members.",
-  alternates: { canonical: "/events" },
-  openGraph: {
-    ...SHARE,
-    title: "Events | DS@GT",
-    description:
-      "Upcoming DS meetings, workshops and talks at Georgia Tech, open to members.",
-  },
-};
+export const metadata: Metadata = pageMetadata(
+  "Events",
+  "Upcoming DS meetings, workshops and talks at Georgia Tech, open to members.",
+  "/events",
+);
 
 /**
  * The club's upcoming events.

@@ -12,22 +12,15 @@ import {
 import { groupClubProjects, JOIN_HREF } from "@/lib/club-projects";
 import { loadClubProjects } from "@/lib/club-projects.server";
 import { termLabel } from "@/lib/public-events";
-import { SHARE } from "@/lib/share";
+import { pageMetadata } from "@/lib/share";
 
 import { CONTACT_EMAIL } from "@query/core";
 
-export const metadata: Metadata = {
-  title: "Projects",
-  description:
-    "Club projects DS members are building this term, and the past projects they shipped.",
-  alternates: { canonical: "/projects" },
-  openGraph: {
-    ...SHARE,
-    title: "Projects | DS@GT",
-    description:
-      "Club projects DS members are building this term, and the past projects they shipped.",
-  },
-};
+export const metadata: Metadata = pageMetadata(
+  "Projects",
+  "Club projects DS members are building this term, and the past projects they shipped.",
+  "/projects",
+);
 
 // Per request: a build cannot reach Go, so a prerendered copy would be empty.
 export const dynamic = "force-dynamic";
