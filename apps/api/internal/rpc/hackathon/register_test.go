@@ -463,3 +463,19 @@ func TestEverySubmittedFormCanBeReadBackFromMyRegistrations(t *testing.T) {
 		t.Errorf("got %v", got)
 	}
 }
+
+func TestApplicantsAre18OrOlder(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	h := r.openEdition("age")
+	u := r.as(r.user("age"))
+	in := application(h)
+	in.Age = 17
+	if _, err := u.Register(t.Context(), connect.NewRequest(in)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("a 17-year-old got %v, want a refusal", err)
+	}
+	in.Age = 18
+	if _, err := u.Register(t.Context(), connect.NewRequest(in)); err != nil {
+		t.Errorf("an 18-year-old was refused: %v", err)
+	}
+}

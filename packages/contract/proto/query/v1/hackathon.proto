@@ -443,7 +443,7 @@ message HackathonServiceRegisterRequest {
   string first_name = 2 [(buf.validate.field).string = { min_len: 1 max_len: 100 }];
   string last_name = 3 [(buf.validate.field).string = { min_len: 1 max_len: 100 }];
   string phone = 4 [(buf.validate.field).string = { min_len: 1 max_len: 30 }];
-  int32 age = 5 [(buf.validate.field).int32 = { gte: 13 lte: 120 }];
+  int32 age = 5 [(buf.validate.field).int32 = { gte: 18 lte: 120 }];
   optional string gender = 6 [(buf.validate.field).string.max_len = 50];
   optional string pronouns = 7 [(buf.validate.field).string.max_len = 50];
   optional string race = 8 [(buf.validate.field).string.max_len = 100];
@@ -595,7 +595,7 @@ message HackathonServiceUpdateMyRegistrationRequest {
   string first_name = 2 [(buf.validate.field).string = { min_len: 1 max_len: 100 }];
   string last_name = 3 [(buf.validate.field).string = { min_len: 1 max_len: 100 }];
   string phone = 4 [(buf.validate.field).string = { min_len: 1 max_len: 30 }];
-  int32 age = 5 [(buf.validate.field).int32 = { gte: 13 lte: 120 }];
+  int32 age = 5 [(buf.validate.field).int32 = { gte: 18 lte: 120 }];
   optional string gender = 6 [(buf.validate.field).string.max_len = 50];
   optional string pronouns = 7 [(buf.validate.field).string.max_len = 50];
   optional string race = 8 [(buf.validate.field).string.max_len = 100];
