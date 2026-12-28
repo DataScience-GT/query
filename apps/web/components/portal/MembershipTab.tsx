@@ -283,7 +283,6 @@ export function MembershipTab({
             items={skills}
             setItems={(items) => set("skills", items)}
             placeholder="Add a skill"
-            maxItems={20}
           />
         </div>
 
@@ -293,7 +292,6 @@ export function MembershipTab({
             items={interests}
             setItems={(items) => set("interests", items)}
             placeholder="Add an interest"
-            maxItems={20}
           />
         </div>
 

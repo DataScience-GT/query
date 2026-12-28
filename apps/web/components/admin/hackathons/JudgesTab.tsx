@@ -46,9 +46,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { errorText } from "@/lib/rpc/errors";
 import { toDate } from "@/lib/rpc/time";
 import type { DateLike } from "@/lib/rpc/time";
-import { csvCell, csvColumn } from "@/lib/csv";
+import { csvColumn } from "@/lib/csv";
 import { easternDay } from "@/lib/eastern-time";
-import { downloadBlob } from "@/components/admin/download-blob";
+import { downloadCsv } from "@/components/admin/download-csv";
 
 type StatusFilter =
   "all" | "waiting" | "approved" | "unanswered" | "unaccepted";
@@ -129,16 +129,14 @@ const CSV_COLUMNS: [
   ["Applied", (j) => iso(j.createdAt)],
 ];
 
-function judgesCsv(judges: JudgeServiceListedJudge[], hackathonId: string) {
+function judgeRows(judges: JudgeServiceListedJudge[], hackathonId: string) {
   const rows = judges.map((judge) => {
     const application = judge.assignments.find(
       (a) => a.hackathon?.id === hackathonId,
     );
     return CSV_COLUMNS.map(([, cell]) => cell(judge, application));
   });
-  return [CSV_COLUMNS.map(([label]) => label), ...rows]
-    .map((row) => row.map(csvCell).join(","))
-    .join("\n");
+  return [CSV_COLUMNS.map(([label]) => label), ...rows];
 }
 
 // The most emails one schedule takes, as the server caps it.
@@ -579,11 +577,9 @@ export function JudgesTab({
             type="button"
             disabled={shown.length === 0}
             onClick={() =>
-              downloadBlob(
-                new Blob([judgesCsv(shown, hackathonId)], {
-                  type: "text/csv;charset=utf-8;",
-                }),
+              downloadCsv(
                 `${hackathonName.replace(/[^a-z0-9]/gi, "_").toLowerCase()}_judges.csv`,
+                judgeRows(shown, hackathonId),
               )
             }
             className={btnSecondary}

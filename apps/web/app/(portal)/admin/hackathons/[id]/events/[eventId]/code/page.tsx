@@ -4,8 +4,8 @@ import { useParams } from "next/navigation";
 import {
   pointsLabel,
   venueRange,
-  venueTime,
 } from "@/components/hackathon/points/format";
+import { venueTime } from "@/lib/venue-time";
 import { BackLink } from "@/components/portal/page/BackLink";
 import { PageHeader } from "@/components/portal/page/PageHeader";
 import { PageLoading } from "@/components/portal/page/PageLoading";

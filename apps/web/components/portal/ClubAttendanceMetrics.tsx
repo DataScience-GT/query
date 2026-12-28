@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { downloadBlob } from "@/components/admin/download-blob";
-import { csvCell } from "@/lib/csv";
+import { downloadCsv } from "@/components/admin/download-csv";
+import {
+  chartOptions,
+  useChartTokens,
+} from "@/components/portal/chart-tokens";
 import { toDate } from "@/lib/rpc/time";
 import { venueDate, venueFormat } from "@/lib/venue-time";
 import { useQuery } from "@connectrpc/connect-query";
 import { Download } from "lucide-react";
-import { useTheme } from "next-themes";
 
 import { ClubEventService } from "@query/contract/gen/query/v1/club_event_pb";
 import {
@@ -58,31 +60,6 @@ function Skeleton({ className }: { className: string }) {
   );
 }
 
-/** Canvas cannot read a CSS variable, so the tokens are resolved here. */
-interface ChartTokens {
-  accent: string;
-  ink: string;
-  muted: string;
-  subtle: string;
-  grid: string;
-  card: string;
-  font: string;
-}
-
-function readTokens(element: HTMLElement): ChartTokens {
-  const root = getComputedStyle(document.documentElement);
-  const read = (name: string) => root.getPropertyValue(name).trim();
-  return {
-    accent: read("--accent"),
-    ink: read("--text-primary"),
-    muted: read("--text-muted"),
-    subtle: read("--text-subtle"),
-    grid: read("--border-subtle"),
-    card: read("--bg-card"),
-    font: getComputedStyle(element).fontFamily,
-  };
-}
-
 const shortDate = (date: Date) =>
   venueFormat(date, { month: "short", day: "numeric" });
 
@@ -97,12 +74,11 @@ export function ClubAttendanceMetrics({
   /** A phone: fewer labels on the chart's axis. */
   compact?: boolean;
 }) {
-  const { resolvedTheme } = useTheme();
   const containerRef = useRef<HTMLDivElement>(null);
+  const tokens = useChartTokens(containerRef);
   const [range, setRange] = useState<Range>("term");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<SortKey>("count");
-  const [tokens, setTokens] = useState<ChartTokens | null>(null);
 
   const metrics = useQuery(
     ClubEventService.method.attendanceMetrics,
@@ -110,15 +86,6 @@ export function ClubAttendanceMetrics({
     // Matched to the server's cache entry.
     { refetchInterval: 60000 },
   );
-
-  // next-themes swaps the class on <html> in its own effect, so the tokens are
-  // read a frame later when the new theme is live.
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      if (containerRef.current) setTokens(readTokens(containerRef.current));
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [resolvedTheme]);
 
   const data = metrics.data;
   // Oldest first on the axis; the table below reads newest first.
@@ -129,47 +96,18 @@ export function ClubAttendanceMetrics({
 
   const options = useMemo(() => {
     if (!tokens) return undefined;
-    const font = { family: tokens.font, size: 12 };
+    const base = chartOptions(tokens, compact ? 5 : 12);
     return {
-      responsive: true,
-      maintainAspectRatio: false,
+      ...base,
       plugins: {
-        legend: { display: false },
+        ...base.plugins,
         tooltip: {
-          backgroundColor: tokens.card,
-          borderColor: tokens.grid,
-          borderWidth: 1,
-          cornerRadius: 4,
-          titleColor: tokens.ink,
-          bodyColor: tokens.muted,
-          titleFont: { ...font, weight: 600 },
-          bodyFont: font,
-          padding: 10,
+          ...base.plugins.tooltip,
           callbacks: {
             // Dates fit the axis; the tooltip names the meeting.
             title: (items: { dataIndex: number }[]) =>
               chronological[items[0]?.dataIndex ?? 0]?.title ?? "",
           },
-        },
-      },
-      scales: {
-        x: {
-          grid: { display: false },
-          border: { color: tokens.grid },
-          // Flat labels that skip a tick rather than rotate into each other.
-          ticks: {
-            color: tokens.subtle,
-            font,
-            maxRotation: 0,
-            autoSkip: true,
-            maxTicksLimit: compact ? 5 : 12,
-          },
-        },
-        y: {
-          beginAtZero: true,
-          grid: { color: tokens.grid },
-          border: { display: false },
-          ticks: { color: tokens.subtle, font, precision: 0 },
         },
       },
     };
@@ -194,7 +132,7 @@ export function ClubAttendanceMetrics({
 
   const handleExport = () => {
     if (people.length === 0) return;
-    const csv = [
+    downloadCsv(`club_attendance_${range}.csv`, [
       ["Name", "Email", "Member", "Events attended", "Last attended"],
       ...people.map((p) => [
         p.name,
@@ -203,14 +141,7 @@ export function ClubAttendanceMetrics({
         p.eventsAttended,
         p.lastAttended ? toDate(p.lastAttended).toISOString() : "",
       ]),
-    ]
-      .map((r) => r.map(csvCell).join(","))
-      .join("\n");
-
-    downloadBlob(
-      new Blob([csv], { type: "text/csv;charset=utf-8;" }),
-      `club_attendance_${range}.csv`,
-    );
+    ]);
   };
 
   const summary = data?.summary;

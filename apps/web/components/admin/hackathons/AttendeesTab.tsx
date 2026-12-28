@@ -3,12 +3,12 @@
 import type { ParticipantStatus } from "@/lib/db-constants";
 import React, { useRef, useState } from "react";
 import Image from "next/image";
-import { downloadBlob } from "@/components/admin/download-blob";
+import { downloadCsv } from "@/components/admin/download-csv";
 import { SendProgress } from "@/components/admin/SendProgress";
 import { EXPERIENCE_OPTIONS } from "@/components/hackathon/InterestForm";
 import { StatusBadge } from "@/components/hackathon/StatusBadge";
 import { isTrustedRemoteAvatar, safeAvatarSrc } from "@/lib/avatar";
-import { csvCell, parseCsv } from "@/lib/csv";
+import { parseCsv } from "@/lib/csv";
 import { foodGroupByKey } from "@/lib/discord-config";
 /**
  * Recipients per request, shared with the server so the chunk size and the
@@ -487,7 +487,7 @@ export function AttendeesTab({
       "Registered At",
       PARTICIPANT_ID,
     ];
-    // Every cell goes through csvCell: names, schools and answers are typed
+    // downloadCsv escapes every cell: names, schools and answers are typed
     // by applicants, and a leading = + - @ would run as a formula in Excel.
     const rows = all.items.map((a) => [
       `${a.firstName || ""} ${a.lastName || ""}`,
@@ -533,13 +533,9 @@ export function AttendeesTab({
       a.registeredAt ? toDate(a.registeredAt).toISOString() : "",
       a.id,
     ]);
-    const csvContent = [
-      headers.map(csvCell).join(","),
-      ...rows.map((r) => r.map(csvCell).join(",")),
-    ].join("\n");
-    downloadBlob(
-      new Blob([csvContent], { type: "text/csv;charset=utf-8;" }),
+    downloadCsv(
       `${hackathonName.replace(/[^a-z0-9]/gi, "_").toLowerCase()}_attendees.csv`,
+      [headers, ...rows],
     );
   };
 

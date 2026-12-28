@@ -17,13 +17,11 @@ export function FlowerSprite({
   scale,
   headOnly = false,
   glow = false,
-  className = "",
 }: {
   groupKey: FoodGroup["key"];
   scale: number;
   headOnly?: boolean;
   glow?: boolean;
-  className?: string;
 }) {
   const flower = BLOOM_FLOWERS[groupKey];
   const { map, colors, tint } = flower;
@@ -36,7 +34,7 @@ export function FlowerSprite({
       aria-hidden="true"
       width={width * scale}
       height={rows.length * scale}
-      className={`shrink-0 [image-rendering:pixelated] ${className}`}
+      className="shrink-0 [image-rendering:pixelated]"
       style={glow ? { filter: glowFilter(tint) } : undefined}
     />
   );
@@ -49,17 +47,15 @@ export function FlowerSprite({
  */
 export function FoodGroupBloom({
   group,
-  className = "",
 }: {
   group: Pick<FoodGroup, "key" | "name"> | null | undefined;
-  className?: string;
 }) {
   if (!group) return null;
   const { tint } = BLOOM_FLOWERS[group.key];
   return (
     <span
       data-testid="your-bloom"
-      className={`inline-flex items-center gap-2 rounded-full border py-1 pr-3 pl-2 text-[13px] font-semibold text-[var(--text-primary)] ${className}`}
+      className="inline-flex items-center gap-2 rounded-full border py-1 pr-3 pl-2 text-[13px] font-semibold text-[var(--text-primary)]"
       style={{ borderColor: `${tint}99` }}
     >
       <FlowerSprite groupKey={group.key} scale={2} headOnly glow />

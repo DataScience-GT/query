@@ -34,7 +34,7 @@ import { RetryButton } from "./RetryButton";
  * The public landing page for an edition that has been announced but is not yet
  * taking registrations, plus the interest form.
  *
- * Lives inside the (portal) route group so it inherits the tRPC and session
+ * Lives inside the (portal) route group so it inherits the RPC and session
  * providers, which are mounted only there — but it is NOT an authenticated
  * page. A signed-out stranger is the entire audience, so everything above the
  * form renders on the server without a session and the shell is left off

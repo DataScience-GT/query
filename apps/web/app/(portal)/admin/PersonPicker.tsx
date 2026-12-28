@@ -33,7 +33,6 @@ export function PersonPicker({
   onSelect,
   describe,
   unavailable,
-  placeholder = "Name or email",
 }: {
   id: string;
   label: string;
@@ -42,7 +41,6 @@ export function PersonPicker({
   describe?: (person: Person) => string;
   /** A reason a match cannot be picked (shown instead of the second line). */
   unavailable?: (person: Person) => string | undefined;
-  placeholder?: string;
 }) {
   const [text, setText] = useState("");
   const typed = text.trim();
@@ -71,7 +69,7 @@ export function PersonPicker({
         spellCheck={false}
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder={placeholder}
+        placeholder="Name or email"
         aria-describedby={`${id}-hint`}
         className={`${input} min-h-11`}
       />
