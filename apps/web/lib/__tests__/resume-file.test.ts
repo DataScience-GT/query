@@ -7,6 +7,7 @@ import {
   MAX_RESUME_BYTES,
   uploadedResumeFileName,
   resumeContentDisposition,
+  resumeFileNameHeader,
 } from "../resume-file";
 
 const bytes = (...values: number[]) => new Uint8Array(values);
@@ -129,5 +130,12 @@ describe("decodeStoredFileName", () => {
   it("returns a malformed escape as-is instead of throwing in a render", () => {
     expect(decodeStoredFileName("100%.pdf")).toBe("100%.pdf");
     expect(decodeStoredFileName("%E0%A4%A.pdf")).toBe("%E0%A4%A.pdf");
+  });
+});
+
+describe("resumeFileNameHeader", () => {
+  it("shortens a long name without splitting a character", () => {
+    const header = resumeFileNameHeader("é😀".repeat(200));
+    expect(decodeURIComponent(header)).toBe(`${"é😀".repeat(127)}é`);
   });
 });

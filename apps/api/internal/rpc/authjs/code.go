@@ -288,10 +288,12 @@ func (s *Service) VerifyCode(ctx context.Context, req *connect.Request[queryv1.A
 }
 
 // Limits of the sign-in routes. They hold across instances when Redis is on.
+// A whole venue shares one client address, so the per-client ones must not bite
+// before the database caps do.
 var (
-	signInEmailLimit = ratelimit.Limit{Max: 20, Refill: 0.01}
+	signInEmailLimit = ratelimit.Limit{Max: 2 * codesPerKnownNetworkPerHour, Refill: 2 * codesPerKnownNetworkPerHour / 3600.0}
 	verifyEmailLimit = ratelimit.Limit{Max: 5, Refill: 0.05}
-	verifyIPLimit    = ratelimit.Limit{Max: 20, Refill: 0.2}
+	verifyIPLimit    = ratelimit.Limit{Max: 2 * codesPerKnownNetworkPerHour, Refill: 0.2}
 )
 
 // CheckRate spends from the limits of the sign-in routes. A code guess spends the

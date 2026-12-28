@@ -162,7 +162,7 @@ func mountCron(engine *gin.Engine, getenv func(string) string, jobs *cronJobs) {
 			"judges":  gin.H{"approved": approved, "failed": unapproved},
 			"spots":   gin.H{"claimed": spots.Claimed, "sent": spots.Sent, "failed": spots.Failed},
 		}
-		failed := err != nil || approveErr != nil || acceptErr != nil
+		failed := err != nil || approveErr != nil || unapproved > 0 || acceptErr != nil
 		// The one record of what a run did, a failed one too. Counts only.
 		slog.InfoContext(ctx, "daily run finished", "ok", !failed, "counts", counts)
 		if failed {

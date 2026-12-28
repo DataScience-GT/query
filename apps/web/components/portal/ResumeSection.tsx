@@ -4,7 +4,11 @@ import { venueFormat } from "@/lib/venue-time";
 import { toDate } from "@/lib/rpc/time";
 import { useRef, useState } from "react";
 import { FileText, Upload, Trash2, Eye, EyeOff, ExternalLink } from "lucide-react";
-import { MAX_RESUME_BYTES, decodeStoredFileName } from "@/lib/resume-file";
+import {
+  MAX_RESUME_BYTES,
+  decodeStoredFileName,
+  resumeFileNameHeader,
+} from "@/lib/resume-file";
 import { ResumePreview } from "@/components/portal/ResumePreview";
 import { Alert } from "@query/ui/Alert";
 import { Skeleton } from "@query/ui/Skeleton";
@@ -68,7 +72,7 @@ export function ResumeSection({
         method: "POST",
         headers: {
           "content-type": "application/pdf",
-          "x-resume-filename": encodeURIComponent(file.name).slice(0, 255),
+          "x-resume-filename": resumeFileNameHeader(file.name),
         },
         body: file,
       });

@@ -110,6 +110,10 @@ SELECT id, name, email FROM "user" WHERE lower(email) = lower($1) LIMIT 1;
 -- name: JudgeExists :one
 SELECT EXISTS (SELECT 1 FROM judge WHERE user_id = $1 AND hackathon_id = $2);
 
+-- name: JudgeIsBanned :one
+SELECT EXISTS (SELECT 1 FROM judge j JOIN "user" u ON u.id = j.user_id
+  JOIN hackathon_ban b ON b.email = lower(btrim(u.email)) WHERE j.id = $1);
+
 -- name: JudgeAdd :one
 -- A judge added by an organizer is active by default.
 INSERT INTO judge (user_id, hackathon_id, name, email, is_active, approved_at) VALUES ($1, $2, $3, $4, true, $5)
@@ -189,9 +193,11 @@ WHERE id = (
 RETURNING user_id, hackathon_id, email;
 
 -- name: JudgeSetCanAttend :one
+-- A yes an organizer records for an approved judge accepts the spot, or they would
+-- still be reminded to.
 UPDATE judge
 SET can_attend_in_person = sqlc.narg(can_attend_in_person),
-    spot_accepted_at = CASE WHEN sqlc.narg(can_attend_in_person) THEN spot_accepted_at END
+    spot_accepted_at = CASE WHEN sqlc.narg(can_attend_in_person) AND is_active THEN COALESCE(spot_accepted_at, sqlc.arg(now)::pg_catalog.timestamptz) END
 WHERE id = @id
 RETURNING id;
 

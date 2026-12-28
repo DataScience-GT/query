@@ -194,6 +194,40 @@ func TestBanningDeclinesTheirVolunteerApplicationsOrAnApprovedOneKeepsTheRole(t 
 	}
 }
 
+func TestBanningDeactivatesTheirJudgeRowsInRunningEditions(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, nil)
+	admin := r.staff("ban-admin", "admin")
+	person := r.user("judge")
+	row := func(h string) string {
+		return one[string](r, `INSERT INTO judge (user_id, hackathon_id, is_active, checked_in_at) VALUES ($1, $2, true, now()) RETURNING id`, person, h)
+	}
+	running, finished := row(r.hackathon("judge-open")), row(r.hackathon("judge-done", ended))
+
+	r.ban(t, admin, "judge@example.test", "Testing the ban")
+
+	if !one[bool](r, `SELECT NOT is_active AND checked_in_at IS NULL FROM judge WHERE id = $1`, running) {
+		t.Error("a running edition's judge stayed active")
+	}
+	if !one[bool](r, `SELECT is_active FROM judge WHERE id = $1`, finished) {
+		t.Error("a finished edition's judge was changed")
+	}
+}
+
+func TestBanningClearsAPendingJudgesApprovalDate(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, nil)
+	admin := r.staff("ban-admin", "admin")
+	person := r.user("waiting")
+	id := one[string](r, `INSERT INTO judge (user_id, hackathon_id, is_active, approve_on) VALUES ($1, $2, false, '2099-01-01') RETURNING id`, person, r.hackathon("judge-waiting"))
+
+	r.ban(t, admin, "waiting@example.test", "Testing the ban")
+
+	if !one[bool](r, `SELECT NOT is_active AND approve_on IS NULL FROM judge WHERE id = $1`, id) {
+		t.Error("the approval date survived the ban")
+	}
+}
+
 func TestLiftingABanRemovesItAndSaysWhetherThereWasOne(t *testing.T) {
 	t.Parallel()
 	r := newRig(t, nil)

@@ -540,6 +540,8 @@ func TestAnAcceptanceLastsOnlyWhileTheInPersonAnswerIsYes(t *testing.T) {
 	accept()
 	adminSets(nil)
 	check("admin clear", false)
+	adminSets(new(true))
+	check("admin yes with none from the judge", true)
 }
 
 func TestABannedJudgeCannotAcceptTheirSpot(t *testing.T) {

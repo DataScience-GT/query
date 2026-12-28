@@ -192,6 +192,17 @@ func TestNotifyClaimsEmailsEveryonePendingAndMarksEachOneAsItGoes(t *testing.T) 
 	}
 }
 
+func TestNotifySkipsTheBannedAndTheAlreadyRegistered(t *testing.T) {
+	t.Parallel()
+	r, h, admin, people := interestRig(t, nil)
+	r.exec(`INSERT INTO hackathon_ban (email, reason) VALUES ('hc-ada@gatech.edu', 'test')`)
+	r.exec(`INSERT INTO hackathon_participant (hackathon_id, user_id) VALUES ($1, $2)`, h, people[1])
+	got := call(t, r.as(admin).NotifyRegistrationOpen, &queryv1.HackathonServiceNotifyRegistrationOpenRequest{HackathonId: h})
+	if got.Sent != 0 || !got.Done || len(r.outbox.Sent()) != 0 {
+		t.Errorf("got %v", got)
+	}
+}
+
 func TestNotifyPointsTheButtonWhereTheAdminSaid(t *testing.T) {
 	t.Parallel()
 	r, h, admin, _ := interestRig(t, nil)

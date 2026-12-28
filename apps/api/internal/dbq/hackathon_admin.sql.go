@@ -103,6 +103,42 @@ func (q *Queries) AnalyticsDietary(ctx context.Context, hackathonID string) ([]A
 	return items, nil
 }
 
+const bansDeactivateJudges = `-- name: BansDeactivateJudges :many
+UPDATE judge
+SET is_active = false, approve_on = NULL, approved_at = NULL, checked_in_at = NULL, checked_in_by_id = NULL, spot_accepted_at = NULL
+WHERE user_id IN (SELECT id FROM "user" WHERE lower(btrim(email)) = $1::text)
+  AND hackathon_id IN (SELECT id FROM hackathon WHERE status NOT IN ('completed', 'cancelled'))
+RETURNING id, user_id, hackathon_id
+`
+
+type BansDeactivateJudgesRow struct {
+	ID          string
+	UserID      string
+	HackathonID string
+}
+
+// Or an approved judge could still be checked in and grade. Pending rows too: it
+// drops their approval date, and waits out an approval in flight. Grades stay.
+func (q *Queries) BansDeactivateJudges(ctx context.Context, email string) ([]BansDeactivateJudgesRow, error) {
+	rows, err := q.db.Query(ctx, bansDeactivateJudges, email)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BansDeactivateJudgesRow
+	for rows.Next() {
+		var i BansDeactivateJudgesRow
+		if err := rows.Scan(&i.ID, &i.UserID, &i.HackathonID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const bansDeclineVolunteers = `-- name: BansDeclineVolunteers :many
 UPDATE hackathon_volunteer_application
 SET status = 'declined', reviewed_by_id = $1::text, reviewed_at = $2, updated_at = $2,
