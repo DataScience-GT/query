@@ -45,7 +45,7 @@ function render(
     accepting?: boolean;
     canEdit?: boolean;
     name?: string;
-    answers?: VolunteerAnswers;
+    answers?: VolunteerAnswers | null;
     discordCard?: React.ReactNode;
     checkedInAt?: Date | null;
   } = {},
@@ -66,7 +66,7 @@ function render(
         application={{
           id: "app-1",
           status,
-          answers: over.answers ?? answers,
+          answers: over.answers === undefined ? answers : over.answers,
           checkedInAt: over.checkedInAt ?? null,
         }}
         accepting={over.accepting ?? true}
@@ -206,6 +206,13 @@ describe("VolunteerStatusView", () => {
     expect(view.el.textContent).not.toContain("Shirt size");
     expect(view.el.textContent).not.toContain("Dietary restrictions");
     expect(view.el.textContent).toContain("Not given");
+  });
+
+  it("shows someone added at the desk their status and pass, with no answers", () => {
+    const view = render("approved", { answers: null });
+    expect(view.el.textContent).toContain("Confirmed");
+    expect(view.el.querySelector('[role="img"]')).not.toBeNull();
+    expect(view.el.textContent).not.toContain("Shirt size");
   });
 
   it("shows both halves to someone who chose both", () => {

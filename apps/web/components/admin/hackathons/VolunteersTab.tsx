@@ -268,10 +268,10 @@ export function VolunteersTab({
         },
       });
       const csvRows = rows.items.flatMap((app) => {
-        const answers = app.answers && volunteerAnswers(app.answers);
+        const answers = app.answers ? volunteerAnswers(app.answers) : null;
         const status = VOLUNTEER_STATUSES.find((s) => s === app.status);
         const mode = VOLUNTEER_MODES.find((m) => m.id === app.mode)?.id;
-        return answers && status && mode && app.createdAt
+        return status && mode && app.createdAt
           ? [
               {
                 status,

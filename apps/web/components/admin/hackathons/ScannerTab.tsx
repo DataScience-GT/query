@@ -9,6 +9,7 @@ import { ShiftGate } from "@/components/admin/hackathons/ShiftGate";
 import { ScanButton } from "@/components/checkin-desk/ScanButton";
 import { QRScannerModal } from "@/components/portal/QRScannerModal";
 import { ScanResultModal } from "@/components/portal/ScanResultModal";
+import { eventDayPoll } from "@/lib/event-days";
 import { errorText } from "@/lib/rpc/errors";
 import { Code } from "@connectrpc/connect";
 import { toDate } from "@/lib/rpc/time";
@@ -89,6 +90,10 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
   const [isProcessing, setIsProcessing] = useState(false);
   // An undo the server refused, shown beside the list instead of a browser alert.
   const [undoError, setUndoError] = useState<string | null>(null);
+  // Scans from this station that also marked the person arrived, which an undo
+  // does not take back.
+  const arrivals = useRef(new Set<string>());
+  const [stillArrived, setStillArrived] = useState(false);
   const lastRead = useRef({ value: "", at: 0 });
   const stripTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
@@ -107,9 +112,11 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
     isLoading,
     isError,
     refetch,
-  } = useQuery(HackathonCheckInService.method.getEvents, {
-    hackathonId,
-  });
+  } = useQuery(
+    HackathonCheckInService.method.getEvents,
+    { hackathonId },
+    { refetchInterval: (query) => eventDayPoll(query.state.data?.items) },
+  );
   const queryClient = useQueryClient();
   const readOnly = useReadOnly();
   // Volunteers work this same desk at /scan, and the staff page refuses them.
@@ -147,7 +154,10 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
   const removeAttendance = useMutation(
     HackathonCheckInService.method.removeEventAttendance,
     {
-      onSuccess: () => {
+      onSuccess: (_, input) => {
+        setStillArrived(
+          arrivals.current.has(`${input.eventId}:${input.participantId}`),
+        );
         queryClient.invalidateQueries({
           queryKey: createConnectQueryKey({
             schema: HackathonCheckInService.method.getEventAttendees,
@@ -226,6 +236,11 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
         eventId: selectedEventId,
         participantId: pass.participantId,
       });
+
+      if (res.checkedIn) {
+        arrivals.current.add(`${selectedEventId}:${pass.participantId}`);
+      }
+      setStillArrived(false);
 
       // The scanner stays open for the next badge.
       setLastCheckIn({
@@ -459,6 +474,11 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
           </div>
 
           {undoError && <Alert className="mb-2">{undoError}</Alert>}
+          {stillArrived && (
+            <p role="status" className={`mb-2 ${meta}`}>
+              Still marked as arrived
+            </p>
+          )}
 
           {roster.isLoading ? (
             <Skeleton className="h-20" />
@@ -509,6 +529,7 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
                         )
                           return;
                         setUndoError(null);
+                        setStillArrived(false);
                         removeAttendance.mutate({
                           hackathonId,
                           eventId: selectedEventId,
