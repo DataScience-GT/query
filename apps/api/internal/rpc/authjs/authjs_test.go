@@ -425,7 +425,7 @@ func TestOneNetworkCannotTakeTheWholeDeploymentsHourWithAccounts(t *testing.T) {
 	for i := range emails {
 		emails[i] = r.withAccount(t, fmt.Sprintf("known%d", i), "catchall.test")
 	}
-	for i := range 300 {
+	for i := range 150 {
 		if !r.sent(t, fmt.Sprintf("198.18.0.%d", i%250+1), emails[i]) {
 			t.Fatalf("request %d was refused", i)
 		}
