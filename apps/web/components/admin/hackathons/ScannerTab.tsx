@@ -368,7 +368,10 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
                   id="target-event"
                   className={`min-h-11 ${input}`}
                   value={selectedEventId}
-                  onChange={(e) => setSelectedEventId(e.target.value)}
+                  onChange={(e) => {
+                    setSelectedEventId(e.target.value);
+                    setStillArrived(false);
+                  }}
                 >
                   <option value="" disabled>
                     Select an event…

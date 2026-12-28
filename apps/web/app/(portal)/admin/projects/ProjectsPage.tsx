@@ -312,6 +312,7 @@ export default function ProjectsPage() {
                           onClick={() => {
                             setActionError(null);
                             setWithdrawing(null);
+                            setConfirming(null);
                             setEditing(project.id);
                             setForm({
                               name: project.name,

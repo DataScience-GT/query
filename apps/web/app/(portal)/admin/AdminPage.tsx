@@ -381,12 +381,17 @@ export default function AdminPage({
   const handleEditEvent = (formData: EventForm) => {
     if (!editingEvent) return;
     setEditError(null);
+    const dateKept =
+      editingEvent.eventDate &&
+      formData.eventDate === toVenueInput(editingEvent.eventDate);
     updateEventMutation.mutate({
       eventId: editingEvent.id,
       title: formData.title,
       description: formData.description,
       location: formData.location,
-      eventDate: timestampFromDate(fromVenueInput(formData.eventDate)),
+      eventDate: dateKept
+        ? undefined
+        : timestampFromDate(fromVenueInput(formData.eventDate)),
       maxCheckIns: parseCapacity(formData.maxCheckIns) ?? 0,
     });
   };
