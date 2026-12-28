@@ -219,7 +219,7 @@ const bansRejectParticipants = `-- name: BansRejectParticipants :many
 UPDATE hackathon_participant
 SET registration_status = 'rejected', updated_at = $1
 WHERE registration_status <> 'rejected'
-  AND user_id IN (SELECT id FROM "user" WHERE lower(email) = $2::text)
+  AND user_id IN (SELECT id FROM "user" WHERE lower(btrim(email)) = $2::text)
   AND hackathon_id IN (SELECT id FROM hackathon WHERE status NOT IN ('completed', 'cancelled'))
 RETURNING id, user_id, hackathon_id
 `
@@ -294,6 +294,8 @@ WHERE id = ANY($3::uuid[])
   AND hackathon_id = $4::uuid
   AND ($1::text <> 'checked_in' OR registration_status IN ('approved', 'checked_in'))
   AND ($1::text <> 'approved' OR registration_status <> 'checked_in')
+  AND ($1::text NOT IN ('approved', 'checked_in') OR NOT EXISTS (
+    SELECT 1 FROM "user" u JOIN hackathon_ban b ON b.email = lower(btrim(u.email)) WHERE u.id = hackathon_participant.user_id))
 RETURNING id, user_id
 `
 
@@ -311,7 +313,7 @@ type BatchSetStatusRow struct {
 
 // One statement for the whole selection. checked_in_at keeps the original time
 // of somebody who already arrived, and approving leaves them checked in, as
-// MassAccept does.
+// MassAccept does. Banned accounts are not accepted or checked in.
 func (q *Queries) BatchSetStatus(ctx context.Context, arg BatchSetStatusParams) ([]BatchSetStatusRow, error) {
 	rows, err := q.db.Query(ctx, batchSetStatus,
 		arg.Status,
@@ -355,6 +357,8 @@ SET registration_status = 'approved', updated_at = $1,
 WHERE id = ANY($2::uuid[])
   AND hackathon_id = $3::uuid
   AND registration_status <> 'checked_in'
+  AND NOT EXISTS (
+    SELECT 1 FROM "user" u JOIN hackathon_ban b ON b.email = lower(btrim(u.email)) WHERE u.id = hackathon_participant.user_id)
 `
 
 type MassAcceptParams struct {
@@ -373,6 +377,7 @@ const massClaimMail = `-- name: MassClaimMail :execrows
 UPDATE hackathon_participant SET acceptance_email_sent_at = $1::pg_catalog.timestamptz
 WHERE id = $2::uuid
   AND acceptance_email_sent_at IS NOT DISTINCT FROM $3::pg_catalog.timestamptz
+  AND registration_status <> 'rejected'
 `
 
 type MassClaimMailParams struct {
@@ -394,7 +399,8 @@ func (q *Queries) MassClaimMail(ctx context.Context, arg MassClaimMailParams) (i
 }
 
 const massRecipients = `-- name: MassRecipients :many
-SELECT p.id, p.user_id, p.registration_status, p.acceptance_email_sent_at, a.email
+SELECT p.id, p.user_id, p.registration_status, p.acceptance_email_sent_at, a.email,
+       EXISTS (SELECT 1 FROM hackathon_ban b WHERE b.email = lower(btrim(a.email))) AS banned
 FROM hackathon_participant p
 JOIN "user" a ON a.id = p.user_id
 WHERE p.id = ANY($1::uuid[]) AND p.hackathon_id = $2::uuid
@@ -412,6 +418,7 @@ type MassRecipientsRow struct {
 	RegistrationStatus    string
 	AcceptanceEmailSentAt *time.Time
 	Email                 string
+	Banned                bool
 }
 
 // Scoped to this edition: an id pasted from another one matches no row, and must
@@ -431,6 +438,7 @@ func (q *Queries) MassRecipients(ctx context.Context, arg MassRecipientsParams) 
 			&i.RegistrationStatus,
 			&i.AcceptanceEmailSentAt,
 			&i.Email,
+			&i.Banned,
 		); err != nil {
 			return nil, err
 		}
@@ -460,9 +468,11 @@ func (q *Queries) MassReleaseMail(ctx context.Context, arg MassReleaseMailParams
 }
 
 const participantForStatus = `-- name: ParticipantForStatus :one
-SELECT id, user_id, registration_status, checked_in_at
-FROM hackathon_participant
-WHERE id = $1 AND hackathon_id = $2
+SELECT p.id, p.user_id, p.registration_status, p.checked_in_at,
+       EXISTS (
+         SELECT 1 FROM "user" u JOIN hackathon_ban b ON b.email = lower(btrim(u.email)) WHERE u.id = p.user_id) AS banned
+FROM hackathon_participant p
+WHERE p.id = $1 AND p.hackathon_id = $2
 `
 
 type ParticipantForStatusParams struct {
@@ -475,6 +485,7 @@ type ParticipantForStatusRow struct {
 	UserID             string
 	RegistrationStatus string
 	CheckedInAt        *time.Time
+	Banned             bool
 }
 
 func (q *Queries) ParticipantForStatus(ctx context.Context, arg ParticipantForStatusParams) (ParticipantForStatusRow, error) {
@@ -485,6 +496,7 @@ func (q *Queries) ParticipantForStatus(ctx context.Context, arg ParticipantForSt
 		&i.UserID,
 		&i.RegistrationStatus,
 		&i.CheckedInAt,
+		&i.Banned,
 	)
 	return i, err
 }
@@ -497,6 +509,8 @@ SET registration_status = $1::text,
       THEN $3::pg_catalog.timestamptz ELSE approved_at END
 WHERE id = $4::uuid
   AND ($1::text <> 'checked_in' OR registration_status IN ('approved', 'checked_in'))
+  AND ($1::text NOT IN ('approved', 'checked_in') OR NOT EXISTS (
+    SELECT 1 FROM "user" u JOIN hackathon_ban b ON b.email = lower(btrim(u.email)) WHERE u.id = hackathon_participant.user_id))
 RETURNING id
 `
 
@@ -1150,6 +1164,8 @@ SELECT count(*)::int FROM hackathon_participant
 WHERE hackathon_id = $1::uuid
   AND id = ANY($2::uuid[])
   AND registration_status NOT IN ('approved', 'checked_in')
+  AND NOT EXISTS (
+    SELECT 1 FROM "user" u JOIN hackathon_ban b ON b.email = lower(btrim(u.email)) WHERE u.id = hackathon_participant.user_id)
 `
 
 type SeatsWantedParams struct {
@@ -1157,7 +1173,8 @@ type SeatsWantedParams struct {
 	Ids         []string
 }
 
-// Of these people, how many do not hold a seat yet.
+// Of these people, how many do not hold a seat yet. Banned accounts are never
+// given one.
 func (q *Queries) SeatsWanted(ctx context.Context, arg SeatsWantedParams) (int32, error) {
 	row := q.db.QueryRow(ctx, seatsWanted, arg.HackathonID, arg.Ids)
 	var column_1 int32
@@ -1199,7 +1216,7 @@ FROM hackathon_participant p
 WHERE p.hackathon_id = $1::uuid
   AND p.registration_status = 'pending'
   AND NOT EXISTS (
-    SELECT 1 FROM "user" u JOIN hackathon_ban b ON b.email = lower(u.email) WHERE u.id = p.user_id)
+    SELECT 1 FROM "user" u JOIN hackathon_ban b ON b.email = lower(btrim(u.email)) WHERE u.id = p.user_id)
 ORDER BY p.registered_at
 LIMIT $2::int
 FOR UPDATE SKIP LOCKED

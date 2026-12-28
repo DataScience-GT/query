@@ -74,32 +74,47 @@ export function EditHackathonForm({
   const [rules, setRules] = useState("");
   const [websiteUrl, setWebsiteUrl] = useState("");
   const [error, setError] = useState("");
-  const [loaded, setLoaded] = useState(false);
+  // What the boxes were filled with, so a save sends only what was changed here.
+  const [seed, setSeed] = useState<Record<string, string> | null>(null);
 
   // Seed the form once, during render rather than in an effect, so the empty
   // form never paints.
-  if (hackathon && !loaded) {
-    setName(hackathon.name);
-    setDescription(hackathon.description || "");
-    setLocation(hackathon.location || "");
-    setStartDate(hackathon.startDate ? toInputDate(hackathon.startDate) : "");
-    setEndDate(hackathon.endDate ? toInputDate(hackathon.endDate) : "");
-    setHackingStartTime(
-      hackathon.hackingStartTime ? toInputDate(hackathon.hackingStartTime) : "",
-    );
-    setRegDeadline(
-      hackathon.registrationDeadline
+  if (hackathon && !seed) {
+    const values = {
+      name: hackathon.name,
+      description: hackathon.description || "",
+      location: hackathon.location || "",
+      startDate: hackathon.startDate ? toInputDate(hackathon.startDate) : "",
+      endDate: hackathon.endDate ? toInputDate(hackathon.endDate) : "",
+      hackingStartTime: hackathon.hackingStartTime
+        ? toInputDate(hackathon.hackingStartTime)
+        : "",
+      regDeadline: hackathon.registrationDeadline
         ? toInputDate(hackathon.registrationDeadline)
         : "",
-    );
-    setMaxParticipants(hackathon.maxParticipants?.toString() || "");
-    setTheme(hackathon.theme || "");
-    setTracks((hackathon.tracks ?? []).join(", "));
-    setChallenges((hackathon.challenges ?? []).join(", "));
-    setRules(hackathon.rules || "");
-    setWebsiteUrl(hackathon.websiteUrl || "");
-    setStatus(hackathon.status);
-    setLoaded(true);
+      maxParticipants: hackathon.maxParticipants?.toString() || "",
+      theme: hackathon.theme || "",
+      tracks: (hackathon.tracks ?? []).join(", "),
+      challenges: (hackathon.challenges ?? []).join(", "),
+      rules: hackathon.rules || "",
+      websiteUrl: hackathon.websiteUrl || "",
+      status: hackathon.status,
+    };
+    setName(values.name);
+    setDescription(values.description);
+    setLocation(values.location);
+    setStartDate(values.startDate);
+    setEndDate(values.endDate);
+    setHackingStartTime(values.hackingStartTime);
+    setRegDeadline(values.regDeadline);
+    setMaxParticipants(values.maxParticipants);
+    setTheme(values.theme);
+    setTracks(values.tracks);
+    setChallenges(values.challenges);
+    setRules(values.rules);
+    setWebsiteUrl(values.websiteUrl);
+    setStatus(values.status);
+    setSeed(values);
   }
 
   const readOnly = useReadOnly();
@@ -139,45 +154,69 @@ export function EditHackathonForm({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
 
+  // A start or end date cannot be removed, only changed.
+  const startMissing = !!seed?.startDate && !startDate;
+  const endMissing = !!seed?.endDate && !endDate;
+
   function handleSubmit() {
     if (!name.trim()) {
       setError("Name is required.");
       return;
     }
+    if (startMissing || endMissing) {
+      setError("Dates are required.");
+      return;
+    }
     setError("");
     const trackList = splitList(tracks);
     const challengeList = splitList(challenges);
+    // Sending an untouched box would undo another admin's change to it.
+    const changed = (key: string, value: string) => value !== seed?.[key];
+    const at = (value: string) =>
+      value ? timestampFromDate(new Date(value)) : undefined;
+    // "" empties the text fields, and blank dates and lists set the clear flag:
+    // undefined means "leave unchanged".
     updateMutation.mutate({
       id: hackathonId,
-      name: name.trim(),
-      // "" empties these; undefined would keep what was there.
-      description: description.trim(),
-      location: location.trim(),
-      startDate: startDate ? timestampFromDate(new Date(startDate)) : undefined,
-      endDate: endDate ? timestampFromDate(new Date(endDate)) : undefined,
-      // Blank sets the clear flag, not undefined: undefined means "leave
-      // unchanged", so a deadline or cap that was set could otherwise never be
-      // cleared.
-      hackingStartTime: hackingStartTime
-        ? timestampFromDate(new Date(hackingStartTime))
-        : undefined,
-      clearHackingStartTime: !hackingStartTime,
-      registrationDeadline: regDeadline
-        ? timestampFromDate(new Date(regDeadline))
-        : undefined,
-      clearRegistrationDeadline: !regDeadline,
-      maxParticipants: maxParticipants ? parseInt(maxParticipants) : undefined,
-      clearMaxParticipants: !maxParticipants,
-      theme: theme.trim(),
-      tracks: trackList ? { items: trackList } : undefined,
-      clearTracks: !trackList,
-      challenges: challengeList ? { items: challengeList } : undefined,
-      clearChallenges: !challengeList,
-      rules: rules.trim() || undefined,
-      clearRules: !rules.trim(),
-      websiteUrl: websiteUrl.trim() || undefined,
-      clearWebsiteUrl: !websiteUrl.trim(),
-      status,
+      ...(changed("name", name) && { name: name.trim() }),
+      ...(changed("description", description) && {
+        description: description.trim(),
+      }),
+      ...(changed("location", location) && { location: location.trim() }),
+      ...(changed("startDate", startDate) && { startDate: at(startDate) }),
+      ...(changed("endDate", endDate) && { endDate: at(endDate) }),
+      ...(changed("hackingStartTime", hackingStartTime) && {
+        hackingStartTime: at(hackingStartTime),
+        clearHackingStartTime: !hackingStartTime,
+      }),
+      ...(changed("regDeadline", regDeadline) && {
+        registrationDeadline: at(regDeadline),
+        clearRegistrationDeadline: !regDeadline,
+      }),
+      ...(changed("maxParticipants", maxParticipants) && {
+        maxParticipants: maxParticipants
+          ? parseInt(maxParticipants)
+          : undefined,
+        clearMaxParticipants: !maxParticipants,
+      }),
+      ...(changed("theme", theme) && { theme: theme.trim() }),
+      ...(changed("tracks", tracks) && {
+        tracks: trackList ? { items: trackList } : undefined,
+        clearTracks: !trackList,
+      }),
+      ...(changed("challenges", challenges) && {
+        challenges: challengeList ? { items: challengeList } : undefined,
+        clearChallenges: !challengeList,
+      }),
+      ...(changed("rules", rules) && {
+        rules: rules.trim() || undefined,
+        clearRules: !rules.trim(),
+      }),
+      ...(changed("websiteUrl", websiteUrl) && {
+        websiteUrl: websiteUrl.trim() || undefined,
+        clearWebsiteUrl: !websiteUrl.trim(),
+      }),
+      ...(changed("status", status) && { status }),
     });
   }
 
@@ -328,6 +367,7 @@ export function EditHackathonForm({
                   type="datetime-local"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
+                  error={startMissing ? "Required" : undefined}
                   hint="Doors open."
                 />
                 <FormInput
@@ -336,6 +376,7 @@ export function EditHackathonForm({
                   type="datetime-local"
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
+                  error={endMissing ? "Required" : undefined}
                 />
               </div>
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">

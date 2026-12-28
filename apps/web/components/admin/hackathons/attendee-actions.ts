@@ -70,7 +70,7 @@ const ACTIONS: Record<RowActionId, RowAction> = {
   decline: {
     id: "decline",
     label: "Mark as not accepted",
-    hint: "Sets the status only. No email is sent.",
+    hint: "Also removes them from their team. No email is sent.",
   },
 };
 
