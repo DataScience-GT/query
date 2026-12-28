@@ -1,7 +1,3 @@
-// ports: packages/api/src/.internal-tests/security.test.ts (7. Rate Limiting Token Bucket and Exponential Violations, 8. DDoS Burst Interception)
-// ports: packages/api/src/.internal-tests/shared-redis.test.ts (shared Redis: rate limiting, off until UPSTASH_REDIS_FROM)
-// ports: packages/api/src/middleware/cache.test.ts (TokenBucketLimiter.sweep)
-// ports: packages/api/src/middleware/security.ts (RATE_LIMITS, BURST_LIMITS)
 package ratelimit
 
 import (

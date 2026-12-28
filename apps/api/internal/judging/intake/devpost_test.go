@@ -1,4 +1,3 @@
-// ports: packages/api/src/services/judging/devpost.test.ts
 package intake
 
 import (

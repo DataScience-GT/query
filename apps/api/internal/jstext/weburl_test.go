@@ -1,4 +1,3 @@
-// ports: packages/api/src/lib/web-url.test.ts (isWebUrl; webUrl is a zod schema builder, which has no Go counterpart)
 package jstext
 
 import "testing"

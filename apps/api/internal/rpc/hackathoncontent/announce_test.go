@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/announcements.test.ts, packages/api/src/.internal-tests/announcements-judges.db.test.ts
 package hackathoncontent_test
 
 import (

@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/volunteer.db.test.ts (applying, how they want to help, the edition window, editing and withdrawing)
 package volunteer_test
 
 import (

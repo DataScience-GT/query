@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/subteam.test.ts (1. Applying, 2. Required answers, 3. Closed and archived subteams, 4. Withdrawing)
 package subteam_test
 
 import (

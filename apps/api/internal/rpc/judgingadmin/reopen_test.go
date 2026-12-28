@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/reopen-grade.test.ts
 package judgingadmin_test
 
 import (

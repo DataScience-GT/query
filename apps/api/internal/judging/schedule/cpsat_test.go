@@ -1,4 +1,3 @@
-// ports: packages/api/src/services/judging/schedule/cpsat-bridge.test.ts
 package schedule
 
 import (

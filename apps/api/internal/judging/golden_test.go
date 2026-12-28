@@ -1,4 +1,3 @@
-// ports: packages/api/src/services/judging/checklist.ts and itinerary.ts (localeCompare ordering, golden vectors)
 package judging
 
 import (

@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/check-in-flags-organizer.test.ts
 package judgingadmin_test
 
 import (

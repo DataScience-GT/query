@@ -1,4 +1,3 @@
-// ports: apps/web/app/(portal)/api/cron/application-reminders/route.test.ts
 package main
 
 import (

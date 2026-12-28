@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/query-semantics.db.test.ts (hackathon.list), hot-path-round-trips.db.test.ts (hackathon.list), derived-counts.db.test.ts (hackathon.getById and hackathon.list), hackathon-admin-edge.test.ts (Publishing), hackathon-flow.test.ts (9. Portal links resolve), routers.test.ts (public listing)
 package hackathon_test
 
 import (

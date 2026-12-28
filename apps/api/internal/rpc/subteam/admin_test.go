@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/subteam.test.ts (5. Review is staff-only, 6. Bug testers read, never write)
 package subteam_test
 
 import (

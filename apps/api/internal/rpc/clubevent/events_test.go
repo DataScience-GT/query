@@ -1,7 +1,3 @@
-// ports: packages/api/src/.internal-tests/qr-checkin.test.ts (closes the door for scanners and for the public list in one toggle, Check-in cache invalidation, Editing a club event)
-// ports: packages/api/src/.internal-tests/routers.test.ts (3. Over-Fetching and Leakage Protections: the events cases; should create a new event)
-// ports: packages/api/src/.internal-tests/derived-counts.db.test.ts (events.list returns the row count)
-// ports: packages/api/src/.internal-tests/hot-path-round-trips.db.test.ts (events.list reads the list and the check-in counts in one round trip)
 package clubevent_test
 
 import (

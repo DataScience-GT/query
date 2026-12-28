@@ -1,5 +1,3 @@
-// ports: packages/api/src/.internal-tests/staff-check-in.db.test.ts (the judge and volunteer service cases)
-// ports: packages/api/src/.internal-tests/volunteer.db.test.ts (check-in and the scanner gate)
 package checkin_test
 
 import (

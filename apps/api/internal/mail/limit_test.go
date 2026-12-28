@@ -1,4 +1,3 @@
-// ports: packages/auth/src/mail-limit.test.ts
 package mail
 
 import (

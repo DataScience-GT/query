@@ -1,4 +1,3 @@
-// ports: packages/api/src/services/judging/evaluation-store.test.ts (guest scope, member scope, evaluatedChallenge)
 package grade_test
 
 import (

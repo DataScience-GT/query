@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/hackathon-admin-edge.test.ts (Admin roster safety, Staffing the check-in desk), routers.test.ts (admin.create, admin.isAdmin), discord-link.db.test.ts (removing, switching off or ending a volunteer)
 package admin_test
 
 import (

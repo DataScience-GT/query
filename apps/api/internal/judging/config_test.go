@@ -1,4 +1,3 @@
-// ports: packages/api/src/services/judging/config.test.ts
 package judging_test
 
 import (

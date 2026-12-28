@@ -1,4 +1,3 @@
-// ports: packages/api/src/services/image-dimensions.test.ts
 package user_test
 
 import (

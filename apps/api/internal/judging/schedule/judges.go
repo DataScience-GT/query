@@ -281,7 +281,7 @@ func (m *slotMap) values() []int {
 // judgeVector is the score, compared left to right; lower is better.
 type judgeVector [6]int
 
-func compareVectors(a, b judgeVector) int { return lexCompare(a[:], b[:]) }
+func compareVectors(a, b judgeVector) int { return slices.Compare(a[:], b[:]) }
 
 // judgeState is where the search stands: who grades what, and the counts the score
 // needs.

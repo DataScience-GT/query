@@ -1,4 +1,3 @@
-// ports: packages/api/src/services/judging/placements.test.ts
 package grade_test
 
 import (

@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/hackathon-admin-edge.test.ts (Volunteer scan tier, Bug tester tier, Participant status transitions), participant-edge.test.ts (6. Registration under contention: freeing a seat and the concurrent unseat), qr-checkin.test.ts (a batch update reports what changed), discord-link.db.test.ts (flowers are assigned when someone is accepted)
 package hackathonadmin_test
 
 import (

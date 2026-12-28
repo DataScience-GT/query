@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/routers.test.ts (Member registration) and participant-edge.test.ts (8. Membership writes, the update that clears a field); no TS test of me or the cache
 package member_test
 
 import (

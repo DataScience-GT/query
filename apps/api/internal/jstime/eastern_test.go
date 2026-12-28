@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/eastern-day.test.ts
 package jstime
 
 import (

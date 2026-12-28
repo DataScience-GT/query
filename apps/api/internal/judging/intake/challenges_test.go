@@ -1,4 +1,3 @@
-// ports: packages/api/src/services/judging/challenges.test.ts
 package intake
 
 import (

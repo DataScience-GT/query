@@ -1,4 +1,3 @@
-// ports: packages/api/src/routers/judging/results.ts (appointmentResults, evaluationAudit, revisions)
 package judgingresults_test
 
 import (

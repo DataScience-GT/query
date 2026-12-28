@@ -1,4 +1,3 @@
-// ports: packages/api/src/services/judging/devpost.ts, scope.ts and repo-check.ts (golden vectors)
 package intake
 
 import (

@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/staff-check-in.db.test.ts (the volunteer.setCheckedIn, volunteer.checkInByUser, volunteer.decide and volunteer.withdraw cases)
 package volunteer_test
 
 import (

@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/hackathon-admin-edge.test.ts (Mass acceptance)
 package hackathonadmin_test
 
 import (

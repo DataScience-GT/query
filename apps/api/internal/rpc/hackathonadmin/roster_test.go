@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/query-semantics.db.test.ts (the attendee roster, and hackathon.listBans in bans_test.go), hackathon-admin-edge.test.ts (Chasing unconfirmed seats; the roster and export cases of Bug tester tier), discord-link.db.test.ts (roster and export carry the Discord columns, and bug testers are refused)
 package hackathonadmin_test
 
 import (

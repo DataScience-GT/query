@@ -1,4 +1,3 @@
-// ports: packages/api/src/middleware/procedures.ts caches (admin row 5 s, staff 60 s, project leader 60 s, hackathon ban 60 s) and packages/api/src/routers/user.ts me (120 s), as tested in packages/api/src/.internal-tests/hot-path-round-trips.db.test.ts (round trips)
 package auth_test
 
 import (

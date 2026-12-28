@@ -1,4 +1,3 @@
-// ports: packages/api/src/trpc.ts (the namespace fallback of CACHE_INVALIDATION_MAP for volunteer.*); no TS test
 package volunteer_test
 
 import (

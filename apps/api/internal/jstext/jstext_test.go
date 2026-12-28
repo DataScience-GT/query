@@ -1,4 +1,3 @@
-// ports: none, new in the Go backend (the Trim cases were checked against node)
 package jstext
 
 import "testing"

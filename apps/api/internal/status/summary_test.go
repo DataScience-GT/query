@@ -1,4 +1,3 @@
-// ports: apps/web/app/status/load.test.ts (the deadlines); the history reads are new, from apps/web/app/status/load.ts
 package status
 
 import (

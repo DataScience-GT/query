@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/staff-check-in.db.test.ts (a judge at the desk, a volunteer at the scanner, staff who check people in, finding staff to check in by name, who checked whom in, a hacker's pass)
 package hackathoncheckin_test
 
 import (

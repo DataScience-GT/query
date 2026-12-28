@@ -1,4 +1,3 @@
-// ports: packages/api/src/services/judging/{placements,calibration,scoring}.ts (the numbers of testdata/scoring.json)
 package judgingresults_test
 
 import (

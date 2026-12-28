@@ -1,4 +1,3 @@
-// ports: packages/api/src/routers/judging/results.ts (list), packages/api/src/services/judging/calibration.ts
 package judgingresults_test
 
 import (

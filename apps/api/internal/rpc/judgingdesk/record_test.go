@@ -1,4 +1,3 @@
-// ports: none, helpers for the tests of this package
 package judgingdesk_test
 
 import (

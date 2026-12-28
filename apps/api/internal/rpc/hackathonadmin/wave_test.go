@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/participant-edge.test.ts (Acceptance waves; Bans and existing applications: keeps banned applicants out of an acceptance wave)
 package hackathonadmin_test
 
 import (

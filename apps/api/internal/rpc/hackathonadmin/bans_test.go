@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/query-semantics.db.test.ts (hackathon.listBans), hackathon-admin-edge.test.ts (Hackathon bans: stores the ban by lowercased email and audits it, refuses a bug tester banning or lifting, refuses a non-staff account the ban list), participant-edge.test.ts (rejects the banned person's existing applications in the same write as the ban)
 package hackathonadmin_test
 
 import (

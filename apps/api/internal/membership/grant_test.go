@@ -1,4 +1,3 @@
-// ports: packages/db/src/services/membership.test.ts (resolveCurrentHackathonId)
 package membership_test
 
 import (

@@ -14,7 +14,11 @@ import {
   sectionRule,
   status,
 } from "@query/ui/classes";
-import { ErrorLine, plural } from "@/components/admin/judging/shared";
+import {
+  ErrorLine,
+  plural,
+  useRefreshBoard,
+} from "@/components/admin/judging/shared";
 import { downloadBlob } from "@/components/admin/download-blob";
 import { timingInit } from "./format";
 import type { CpsatPreview, ScheduleBoard, Timing } from "./format";
@@ -334,6 +338,7 @@ function CpsatResult({
   candidate: Candidate;
 }) {
   const queryClient = useQueryClient();
+  const refreshBoard = useRefreshBoard(hackathonId);
   const readOnly = useReadOnly();
   const [acknowledged, setAcknowledged] = useState(false);
 
@@ -345,24 +350,12 @@ function CpsatResult({
           cardinality: undefined,
         }),
       });
-      await queryClient.invalidateQueries({
-        queryKey: createConnectQueryKey({
-          schema: JudgingScheduleService.method.get,
-          input: { hackathonId },
-          cardinality: undefined,
-        }),
-      });
+      await refreshBoard();
     },
     onError: (error) => {
       // Another organiser saved one first; the board replaces this form.
       if (error.code === Code.AlreadyExists) {
-        void queryClient.invalidateQueries({
-          queryKey: createConnectQueryKey({
-            schema: JudgingScheduleService.method.get,
-            input: { hackathonId },
-            cardinality: undefined,
-          }),
-        });
+        void refreshBoard();
       }
     },
   });

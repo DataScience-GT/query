@@ -1,4 +1,3 @@
-// ports: packages/api/src/services/judging/schedule/advice.test.ts
 package schedule
 
 import (

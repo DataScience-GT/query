@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/schedule-judges.test.ts (judging.schedule.preview: advice, and suggestTiming)
 package judgingschedule_test
 
 import (

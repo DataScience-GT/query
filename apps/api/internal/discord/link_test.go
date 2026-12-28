@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/discord-link.db.test.ts (balanced blooms, the Linked Roles callback, who may link, unlink)
 package discord_test
 
 import (

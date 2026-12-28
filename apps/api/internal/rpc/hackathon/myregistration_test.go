@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/participant-edge.test.ts (Withdrawing a registration, Confirming attendance, Editing a pending application), hot-path-round-trips.db.test.ts (hackathon.myRegistrations), routers.test.ts (myRegistrations), discord-link.db.test.ts (a hacker who withdraws loses the hacker roles)
 package hackathon_test
 
 import (
