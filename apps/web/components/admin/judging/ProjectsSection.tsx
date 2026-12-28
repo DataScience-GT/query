@@ -138,7 +138,7 @@ function DevpostImport({
       !needsName &&
       counts.entries.devpost > 0 &&
       !await confirmDialog(
-        `Replace deletes the ${plural(counts.entries.devpost, "Devpost project")} in judging and loads ${file.name} instead. Portal submissions stay. Continue?`,
+        `Replace deletes the ${plural(counts.entries.devpost, "Devpost project")} in judging and loads ${file.name} instead. Removals, prize pulls and portal submissions stay. Challenge edits may be replaced. Continue?`,
       )
     ) {
       return;
@@ -173,7 +173,7 @@ function DevpostImport({
         replaceBlocked ??
         (locked
           ? "Deletes every Devpost project and loads this file. Room QR links are out, so every link is retired and guest judges are signed out."
-          : "Deletes every Devpost project and loads this file. Portal submissions stay."),
+          : "Deletes every Devpost project and loads this file. Removals, prize pulls and portal submissions stay. Challenge edits may be replaced."),
     },
   ];
 

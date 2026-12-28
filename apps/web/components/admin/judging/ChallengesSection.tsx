@@ -306,7 +306,8 @@ export function ChallengesSection({
           <p className={status("warning")}>Grouping fixed</p>
           <p className={`mt-1 ${meta}`}>
             A schedule is saved or judges have scored, so groups, modes and
-            general are fixed. Labels can still be renamed.
+            general are fixed. Labels can still be renamed, but later imports
+            will not match the new name.
           </p>
         </div>
       )}

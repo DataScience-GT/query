@@ -159,6 +159,76 @@ func (q *Queries) IntakeDevpostEntriesDelete(ctx context.Context, hackathonID st
 	return result.RowsAffected(), nil
 }
 
+const intakeDevpostMarkRestore = `-- name: IntakeDevpostMarkRestore :exec
+UPDATE judging_entry
+SET deleted_at = $1::pg_catalog.timestamptz, deleted_by_id = $2,
+    prize_ineligible_at = $3::pg_catalog.timestamptz, prize_ineligible_by_id = $4
+WHERE hackathon_id = $5 AND source = 'devpost' AND submission_url = $6::text
+`
+
+type IntakeDevpostMarkRestoreParams struct {
+	DeletedAt           *time.Time
+	DeletedByID         *string
+	PrizeIneligibleAt   *time.Time
+	PrizeIneligibleByID *string
+	HackathonID         string
+	SubmissionUrl       string
+}
+
+func (q *Queries) IntakeDevpostMarkRestore(ctx context.Context, arg IntakeDevpostMarkRestoreParams) error {
+	_, err := q.db.Exec(ctx, intakeDevpostMarkRestore,
+		arg.DeletedAt,
+		arg.DeletedByID,
+		arg.PrizeIneligibleAt,
+		arg.PrizeIneligibleByID,
+		arg.HackathonID,
+		arg.SubmissionUrl,
+	)
+	return err
+}
+
+const intakeDevpostMarks = `-- name: IntakeDevpostMarks :many
+SELECT submission_url, deleted_at, deleted_by_id, prize_ineligible_at, prize_ineligible_by_id
+FROM judging_entry
+WHERE hackathon_id = $1 AND source = 'devpost' AND submission_url IS NOT NULL
+  AND (deleted_at IS NOT NULL OR prize_ineligible_at IS NOT NULL)
+`
+
+type IntakeDevpostMarksRow struct {
+	SubmissionUrl       *string
+	DeletedAt           *time.Time
+	DeletedByID         *string
+	PrizeIneligibleAt   *time.Time
+	PrizeIneligibleByID *string
+}
+
+// What an organiser decided about Devpost projects, read before a replace deletes them.
+func (q *Queries) IntakeDevpostMarks(ctx context.Context, hackathonID string) ([]IntakeDevpostMarksRow, error) {
+	rows, err := q.db.Query(ctx, intakeDevpostMarks, hackathonID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []IntakeDevpostMarksRow
+	for rows.Next() {
+		var i IntakeDevpostMarksRow
+		if err := rows.Scan(
+			&i.SubmissionUrl,
+			&i.DeletedAt,
+			&i.DeletedByID,
+			&i.PrizeIneligibleAt,
+			&i.PrizeIneligibleByID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const intakeDropAnnouncements = `-- name: IntakeDropAnnouncements :execrows
 DELETE FROM judging_announcement WHERE hackathon_id = $1
 `
