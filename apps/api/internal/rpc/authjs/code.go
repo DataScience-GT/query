@@ -291,7 +291,7 @@ func (s *Service) VerifyCode(ctx context.Context, req *connect.Request[queryv1.A
 // A whole venue shares one client address, so the per-client ones must not bite
 // before the database caps do.
 var (
-	signInEmailLimit = ratelimit.Limit{Max: codesPerKnownNetworkPerHour, Refill: codesPerKnownNetworkPerHour / 3600.0}
+	signInEmailLimit = ratelimit.Limit{Max: 2 * codesPerKnownNetworkPerHour, Refill: 2 * codesPerKnownNetworkPerHour / 3600.0}
 	verifyEmailLimit = ratelimit.Limit{Max: 5, Refill: 0.05}
 	verifyIPLimit    = ratelimit.Limit{Max: 2 * codesPerKnownNetworkPerHour, Refill: 0.2}
 )

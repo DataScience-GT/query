@@ -55,7 +55,7 @@ Caps on code requests, in `auth_code_throttle`:
 | New addresses, deployment-wide | 200, and 200 a UTC day | addresses with no account |
 | Deployment | 300 | everyone |
 | Deployment | 400 a UTC day | everyone |
-| One client IP (rate limiter, not `auth_code_throttle`) | 150 | every request |
+| One client IP (rate limiter, not `auth_code_throttle`) | 300 | every request |
 
 The daily 400 is there because the same mailbox sends the other mail. A refused request spends none of the caps. The client IP comes from the route (`TRUSTED_PROXY_HOPS`), not from a header the caller can set. A refusal answers 429 `CodesBusy`, and `/login` offers Google or Discord.
 
