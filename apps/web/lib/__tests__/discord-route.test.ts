@@ -22,7 +22,7 @@ describe("backToPortal", () => {
     expect(where("judge")).toBe("/judge?discord=linked");
     expect(where("scan")).toBe("/scan?discord=linked");
     expect(where("volunteer")).toMatch(/^\/hackathons\/.+\/volunteer\?discord=linked$/);
-    expect(where("hackathon")).toMatch(/^\/hackathons\/[^/]+\?discord=linked$/);
+    expect(where("hackathon")).toMatch(/^\/hackathons\/[^/]+\?tab=INFO&discord=linked$/);
   });
 
   it("goes to the dashboard when no edition is known", () => {

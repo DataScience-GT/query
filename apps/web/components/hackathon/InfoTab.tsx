@@ -137,6 +137,7 @@ export function InfoTab({
   hackathon,
   isRegistered,
   myReg,
+  onFormOpenChange,
 }: {
   hackathon: {
     id: string;
@@ -162,10 +163,17 @@ export function InfoTab({
     hasSubmittedProject?: boolean;
     team?: { name: string; currentMembers: number } | null;
   } | null;
+  onFormOpenChange?: (open: boolean) => void;
 }) {
   // The form stands in for the overview while open: a new registration, or
   // an edit of the existing, pending application with its saved answers.
-  const [form, setForm] = useState<{ saved?: SavedRegistration } | null>(null);
+  const [form, setFormState] = useState<{ saved?: SavedRegistration } | null>(
+    null,
+  );
+  function setForm(next: { saved?: SavedRegistration } | null) {
+    setFormState(next);
+    onFormOpenChange?.(next !== null);
+  }
   const [loadingEdit, setLoadingEdit] = useState(false);
   const [editError, setEditError] = useState("");
   const [updated, setUpdated] = useState(false);
@@ -318,6 +326,9 @@ export function InfoTab({
   // stands, so this column holds only what can be done about it. Decided or
   // waiting with nothing to do, it is not drawn.
   const hasStatusActions = isAdmitted(regStatus) || canEdit;
+  // Nothing left to confirm or withdraw from; the server refuses both.
+  const editionOver =
+    hackathon.status === "completed" || hackathon.status === "cancelled";
   const showsStatus = success || updated || !registered || hasStatusActions;
   // The register line carries the deadline, so the facts list skips it then.
   const registerOffered = !registered && canRegister;
@@ -362,7 +373,7 @@ export function InfoTab({
               {regStatus === "approved" &&
                 (attendanceConfirmed ? (
                   <span className={status("success")}>Confirmed</span>
-                ) : (
+                ) : editionOver ? null : (
                   <div className="flex flex-col items-start gap-2">
                     <button
                       type="button"
@@ -538,7 +549,7 @@ export function InfoTab({
           )}
 
           {/* Last, away from the status and the confirm button. */}
-          {registered && WITHDRAWABLE.has(regStatus) && (
+          {registered && !editionOver && WITHDRAWABLE.has(regStatus) && (
             <section className="border-t border-[var(--border-subtle)] pt-6 first:border-t-0 first:pt-0">
               <div className="flex flex-col items-start gap-3">
                 {/* On a team the server refuses until you leave it, so say
@@ -548,8 +559,7 @@ export function InfoTab({
                 ) : confirmWithdraw ? (
                   <div className="flex w-full flex-col gap-3">
                     <p className={body}>
-                      Withdraw your registration? You can apply again while
-                      registration is open.
+                      Withdraw your registration? Your answers are deleted.
                     </p>
                     <div className="flex flex-wrap gap-3">
                       <button

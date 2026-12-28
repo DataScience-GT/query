@@ -24,6 +24,10 @@ const (
 	msgBusy              = "Your registration changed just now. Refresh the page and try again."
 )
 
+// registrationsTTL is short because the page refetches right after joining a team
+// or withdrawing, and a write only clears the instance that served it.
+const registrationsTTL = 2 * time.Second
+
 // registrationsKey is a person's own list of registrations.
 func registrationsKey(userID string) string { return "hackathon:registrations:" + userID }
 
@@ -299,6 +303,13 @@ func (s *Service) ConfirmAttendance(ctx context.Context, req *connect.Request[qu
 	if !discord.IsAcceptedHacker(p.RegistrationStatus) {
 		return nil, rpc.Forbidden("Only accepted hackers can confirm they are coming.")
 	}
+	h, err := s.q.GetHackathon(ctx, req.Msg.HackathonId)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, err
+	}
+	if discord.IsOverEdition(h.Status) {
+		return nil, rpc.Forbidden("This hackathon is over, so there is nothing to confirm.")
+	}
 	if p.AttendanceConfirmedAt != nil {
 		return connect.NewResponse(&queryv1.HackathonServiceConfirmAttendanceResponse{ConfirmedAt: rpc.TS(*p.AttendanceConfirmedAt)}), nil
 	}
@@ -322,7 +333,7 @@ func (s *Service) ConfirmAttendance(ctx context.Context, req *connect.Request[qu
 // share one read.
 func (s *Service) MyRegistrations(ctx context.Context, _ *connect.Request[queryv1.HackathonServiceMyRegistrationsRequest]) (*connect.Response[queryv1.HackathonServiceMyRegistrationsResponse], error) {
 	userID := rpc.CallerFrom(ctx).ID
-	items, err := cache.GetOrSet(ctx, rpc.CacheFrom(ctx), registrationsKey(userID), 30*time.Second, func(ctx context.Context) ([]*queryv1.HackathonServiceRegistration, error) {
+	items, err := cache.GetOrSet(ctx, rpc.CacheFrom(ctx), registrationsKey(userID), registrationsTTL, func(ctx context.Context) ([]*queryv1.HackathonServiceRegistration, error) {
 		rows, err := s.q.MyRegistrations(ctx, userID)
 		if err != nil {
 			return nil, err
