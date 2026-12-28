@@ -17,4 +17,4 @@ Delete a line when it is done.
 
 ## Housekeeping
 
-- [ ] **Confirm the `/events` freshness.** It changed from `force-dynamic` to `revalidate = 300`, matching `/projects`, and `proxy.ts` caches it for 300 seconds. Someone should agree this is fresh enough.
+- [ ] **Confirm the `/events` freshness.** The server holds the answer for 5 minutes and the CDN holds the page for 300 seconds. Someone should agree this is fresh enough.

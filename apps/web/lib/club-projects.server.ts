@@ -1,4 +1,4 @@
-import { publicClient, unreachable } from "@/lib/rpc/public";
+import { lastGood, publicClient, unreachable } from "@/lib/rpc/public";
 
 import { PublicSiteService } from "@query/contract/gen/query/v1/public_site_pb";
 
@@ -16,9 +16,9 @@ export async function loadClubProjects(): Promise<{
   open: boolean;
 }> {
   try {
-    const { items, term, open } = await publicClient(
-      PublicSiteService,
-    ).clubProjects({});
+    const { items, term, open } = await lastGood("club projects", () =>
+      publicClient(PublicSiteService).clubProjects({}),
+    );
     const projects = items.map((item) => ({
       id: item.id,
       slug: item.slug,

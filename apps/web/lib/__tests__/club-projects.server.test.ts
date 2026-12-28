@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("@/lib/rpc/public", () => ({
   publicClient: () => ({ clubProjects: async () => state.response }),
+  lastGood: (_key: string, read: () => unknown) => read(),
   unreachable: (_error: unknown, _what: string, fallback: unknown) => fallback,
 }));
 

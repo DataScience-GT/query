@@ -61,11 +61,12 @@ function getCacheControl(pathname: string): string {
   if (PRIVATE_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
     return "private, no-store, must-revalidate";
   }
-  // Prerendered pages that read no cookie and revalidate every five minutes.
-  // `public` lets App Hosting's CDN serve them from an edge near the visitor;
-  // they fell through to no-store below, so every visit went to Cloud Run.
+  // Public pages that read no cookie. `s-maxage` lets App Hosting's CDN hold
+  // them five minutes near the visitor. The browser keeps none: this header is
+  // set before the render, so an error page carries it too, and the CDN does not
+  // store a 500.
   if (STATIC_PAGES.has(pathname)) {
-    return "public, max-age=300, must-revalidate";
+    return "public, max-age=0, s-maxage=300, must-revalidate";
   }
   // Must match next.config.mjs: this runs after it and would overwrite its day
   // of caching with no-store, re-downloading the school list on every step.

@@ -92,7 +92,7 @@ Event check-in:
 
 1. `apps/web/proxy.ts` sets Cache-Control, private `no-store` on signed-in routes. It does not set ETags.
 2. The browser calls `/api/rpc/*` with generated Connect clients (`lib/rpc/client.tsx`).
-3. `lib/rpc/forward.ts` checks the origin and forwards the call to the Go service under `/rpc`. It adds the `x-query-*` identity headers (session token, judge guest cookie, client IP from `X-Forwarded-For`), which only the Next server sets. Server components call Go the same way (`lib/rpc/server.ts`, or `lib/rpc/public.ts` for prerendered pages).
+3. `lib/rpc/forward.ts` checks the origin and forwards the call to the Go service under `/rpc`. It adds the `x-query-*` identity headers (session token, judge guest cookie, client IP from `X-Forwarded-For`), which only the Next server sets. Server components call Go the same way (`lib/rpc/server.ts`, or `lib/rpc/public.ts` for public pages).
 4. Go interceptors run in this order: metrics, failures, authenticate (reads the session row), guards (flood and rate limits, input size cap and markup scrub, cache eviction after a successful write), authorize, protovalidate.
 5. Every method has an access option (`packages/contract/proto/query/v1/options.proto`), and the server will not start without one. The levels are `ACCESS_PUBLIC`, `ACCESS_SIGNED_IN`, `ACCESS_SCANNER`, `ACCESS_PROJECT_LEADER`, `ACCESS_ADMIN`, `ACCESS_SUPER_ADMIN` and `ACCESS_INTERNAL` (under `/internal`, for the Next server only). No level skips a role check. See [Security](./operations/security.md).
 

@@ -29,7 +29,8 @@ export const metadata: Metadata = {
   },
 };
 
-export const revalidate = 300;
+// Per request: a build cannot reach Go, so a prerendered copy would be empty.
+export const dynamic = "force-dynamic";
 
 export default async function ProjectsPage() {
   const { projects, term: seasonTerm, open } = await loadClubProjects();
