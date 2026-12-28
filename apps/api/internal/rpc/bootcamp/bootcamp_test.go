@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/bootcamp.test.ts
 package bootcamp_test
 
 import (

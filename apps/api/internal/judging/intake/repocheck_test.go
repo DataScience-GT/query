@@ -1,4 +1,3 @@
-// ports: packages/api/src/services/judging/repo-check.test.ts
 package intake
 
 import (

@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/hackathon-admin-edge.test.ts (Hackathon bans: a banned hacker's event code check-in; the check-in rules, code check-ins and the flags they leave)
 package points_test
 
 import (

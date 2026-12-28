@@ -1,4 +1,3 @@
-// ports: none, the helpers of the tests in this package
 package judgingresults_test
 
 import (

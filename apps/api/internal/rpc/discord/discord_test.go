@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/discord-link.db.test.ts (myDiscord and unlinkDiscord as the portal reaches them), apps/web/app/(portal)/api/discord/{connect,callback}/route.ts (the checks the two routes made)
 package discord_test
 
 import (

@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/hackathon-admin-edge.test.ts (a plain admin looks up who they are about to add)
 package admin_test
 
 import (

@@ -1,4 +1,3 @@
-// ports: none, new in the Go backend (packages/api/src/middleware/audit.ts had no test)
 package audit
 
 import (

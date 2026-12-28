@@ -1,4 +1,3 @@
-// ports: packages/api/src/services/discord/discord.test.ts
 package discord
 
 import (

@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/judge-edge.test.ts (2. A judge's preferred track must exist on the edition, 6. Editing an application and the in-person answer), packages/api/src/.internal-tests/routers.test.ts (7. judge.register refusals)
 package judge_test
 
 import (

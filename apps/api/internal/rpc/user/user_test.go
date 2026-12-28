@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/routers.test.ts (14. User Profile & Image Validation: me, and me returning the stored gtEmail)
 package user_test
 
 import (

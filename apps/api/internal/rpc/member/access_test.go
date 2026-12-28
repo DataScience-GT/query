@@ -1,4 +1,3 @@
-// ports: packages/api/src/trpc.ts (protectedProcedure, isAdmin) and packages/api/src/.internal-tests/member-admin-search.test.ts (the bug tester); no TS test of the other gates of member
 package member_test
 
 import (

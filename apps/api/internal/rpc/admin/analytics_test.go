@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/hackathon-admin-edge.test.ts (Day-of dashboard)
 package admin_test
 
 import (

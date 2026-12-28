@@ -411,9 +411,6 @@ importers:
       '@ui-sdk/core':
         specifier: 0.1.0-beta.26
         version: 0.1.0-beta.26
-      '@ui-sdk/react':
-        specifier: 0.1.0-beta.26
-        version: 0.1.0-beta.26(@types/react@19.3.4)(@ui-sdk/core@0.1.0-beta.26)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@yudiel/react-qr-scanner':
         specifier: ^2.6.0
         version: 2.6.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2171,17 +2168,6 @@ packages:
 
   '@ui-sdk/core@0.1.0-beta.26':
     resolution: {integrity: sha512-VP0AQxU2PBtFuVSXFUew4p80KVy0HuQY9rDKTgqO6C3ipRDeVSEsG7gX/nT3pJmm0Lb0ecXF6aJnURHsvcUuqw==}
-
-  '@ui-sdk/react@0.1.0-beta.26':
-    resolution: {integrity: sha512-Msmdanp+He6IDc8A45BkzHRaLkXZ9yi3v4PTxl6/+0WJYcLjhPiTUlFEcYUmUFK0ixP6/TBp07ImihhbWYwuTg==}
-    peerDependencies:
-      '@types/react': '>=19.2.10'
-      '@ui-sdk/core': ^0.1.0-beta.26
-      react: '>=19'
-      react-dom: '>=19'
-    peerDependenciesMeta:
-      '@types/react':
-        optional: true
 
   '@ungap/structured-clone@1.4.0':
     resolution: {integrity: sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ==}
@@ -4624,14 +4610,6 @@ snapshots:
       - supports-color
 
   '@ui-sdk/core@0.1.0-beta.26': {}
-
-  '@ui-sdk/react@0.1.0-beta.26(@types/react@19.3.4)(@ui-sdk/core@0.1.0-beta.26)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
-    dependencies:
-      '@ui-sdk/core': 0.1.0-beta.26
-      react: 19.3.1
-      react-dom: 19.3.1(react@19.3.1)
-    optionalDependencies:
-      '@types/react': 19.3.4
 
   '@ungap/structured-clone@1.4.0': {}
 

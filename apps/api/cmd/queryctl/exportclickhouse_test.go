@@ -1,4 +1,3 @@
-// ports: none, new in the Go backend (packages/db/scripts/export-clickhouse.mts had no TS test)
 package main
 
 import (

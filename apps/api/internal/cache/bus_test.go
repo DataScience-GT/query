@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/shared-redis.test.ts (cross-instance cache invalidation, off until UPSTASH_REDIS_FROM)
 package cache
 
 import (

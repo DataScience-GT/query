@@ -1,4 +1,3 @@
-// ports: apps/web/lib/bootcamp-routes.test.ts (the 503 without a bucket, through the real routes)
 package main
 
 import (

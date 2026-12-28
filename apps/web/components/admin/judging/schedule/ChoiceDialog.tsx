@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { skipToken, useQueryClient } from "@tanstack/react-query";
+import { skipToken } from "@tanstack/react-query";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
 import { Modal } from "@query/ui/Modal";
 import {
@@ -14,13 +14,13 @@ import {
   status,
   textLink,
 } from "@query/ui/classes";
-import { ErrorLine, plural } from "@/components/admin/judging/shared";
-import { clock, dateOf, slotTime } from "./format";
 import {
-  useQuery,
-  useMutation,
-  createConnectQueryKey,
-} from "@connectrpc/connect-query";
+  ErrorLine,
+  plural,
+  useRefreshBoard,
+} from "@/components/admin/judging/shared";
+import { clock, dateOf, slotTime } from "./format";
+import { useQuery, useMutation } from "@connectrpc/connect-query";
 import { JudgingScheduleService } from "@query/contract/gen/query/v1/judging_schedule_pb";
 import { errorText } from "@/lib/rpc/errors";
 import { Code } from "@connectrpc/connect";
@@ -57,7 +57,7 @@ export function ChoiceDialog({
   sameBuildingBreakMinutes: number;
   onClose: () => void;
 }) {
-  const queryClient = useQueryClient();
+  const refreshBoard = useRefreshBoard(hackathonId);
   const readOnly = useReadOnly();
   const [picked, setPicked] = useState<string | null>(null);
   const [acknowledgedFor, setAcknowledgedFor] = useState<string | null>(null);
@@ -85,13 +85,7 @@ export function ChoiceDialog({
   const choicesQuery = moving ? moveChoices : assignChoices;
 
   const done = async () => {
-    await queryClient.invalidateQueries({
-      queryKey: createConnectQueryKey({
-        schema: JudgingScheduleService.method.get,
-        input: { hackathonId },
-        cardinality: undefined,
-      }),
-    });
+    await refreshBoard();
     onClose();
   };
   // A refusal over a slot that just filled, or a stale revision: the board
@@ -99,13 +93,7 @@ export function ChoiceDialog({
   const reloadOnConflict = (error: ConnectError) => {
     if (error.code !== Code.AlreadyExists) return;
     setPicked(null);
-    void queryClient.invalidateQueries({
-      queryKey: createConnectQueryKey({
-        schema: JudgingScheduleService.method.get,
-        input: { hackathonId },
-        cardinality: undefined,
-      }),
-    });
+    void refreshBoard();
     void choicesQuery.refetch();
   };
   const move = useMutation(JudgingScheduleService.method.move, {

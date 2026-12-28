@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/volunteer.db.test.ts (organizer decisions, the roster)
 package volunteer_test
 
 import (

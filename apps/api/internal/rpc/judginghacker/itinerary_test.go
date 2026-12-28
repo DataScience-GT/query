@@ -1,4 +1,3 @@
-// ports: packages/api/src/routers/judging/hacker.ts (itinerary, feedback, searchProjects), packages/api/src/.internal-tests/evaluation-counts.test.ts (the hacker cases)
 package judginghacker_test
 
 import (

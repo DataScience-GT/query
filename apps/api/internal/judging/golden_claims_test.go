@@ -1,4 +1,3 @@
-// ports: packages/api/src/services/judging/claims.test.ts (golden vectors)
 package judging
 
 import "testing"

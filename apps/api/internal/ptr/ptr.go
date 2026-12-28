@@ -17,3 +17,11 @@ func NilIfEmpty(s *string) *string {
 	}
 	return s
 }
+
+// NonNil is s, or an empty slice for nil, which would be written as null.
+func NonNil[T any](s []T) []T {
+	if s == nil {
+		return []T{}
+	}
+	return s
+}

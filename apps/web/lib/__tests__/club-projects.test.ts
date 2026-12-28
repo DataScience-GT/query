@@ -8,7 +8,6 @@ import {
   JOIN_HREF,
   joinHref,
   joinLabel,
-  STATUS_LABELS,
 } from "../club-projects";
 
 const card = (overrides: Partial<ClubProjectCard>): ClubProjectCard => ({
@@ -153,13 +152,5 @@ describe("joinLabel", () => {
 
   it("says apply otherwise", () => {
     expect(joinLabel(card({}))).toBe("Apply to join");
-  });
-});
-
-describe("status presentation", () => {
-  it("labels every status", () => {
-    for (const status of Object.keys(STATUS_LABELS)) {
-      expect(STATUS_LABELS[status as keyof typeof STATUS_LABELS]).toBeTruthy();
-    }
   });
 });

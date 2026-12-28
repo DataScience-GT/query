@@ -6,10 +6,8 @@ package hackathonadmin
 import (
 	"cmp"
 	"context"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/DataScience-GT/query/apps/api/internal/audit"
 	domain "github.com/DataScience-GT/query/apps/api/internal/discord"
@@ -47,11 +45,4 @@ func (s *Service) warn(ctx context.Context, action, resourceID string, metadata 
 		UserID: rpc.CallerFrom(ctx).ID, Action: action, ResourceID: resourceID,
 		Severity: "warn", Metadata: metadata,
 	})
-}
-
-func timestamp(t *time.Time) *timestamppb.Timestamp {
-	if t == nil {
-		return nil
-	}
-	return timestamppb.New(*t)
 }

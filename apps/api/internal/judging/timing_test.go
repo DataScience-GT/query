@@ -1,4 +1,3 @@
-// ports: packages/api/src/services/judging/timing.test.ts
 package judging_test
 
 import (

@@ -18,20 +18,13 @@ import {
   splitByDay,
   termLabel,
 } from "@/lib/public-events";
-import { SHARE } from "@/lib/share";
+import { pageMetadata } from "@/lib/share";
 
-export const metadata: Metadata = {
-  title: "Bootcamp",
-  description:
-    "The DS bootcamp: weekly Python and data science sessions at Georgia Tech, with the schedule and how to join.",
-  alternates: { canonical: "/bootcamp" },
-  openGraph: {
-    ...SHARE,
-    title: "Bootcamp | DS@GT",
-    description:
-      "The DS bootcamp: weekly Python and data science sessions at Georgia Tech, with the schedule and how to join.",
-  },
-};
+export const metadata: Metadata = pageMetadata(
+  "Bootcamp",
+  "The DS bootcamp: weekly Python and data science sessions at Georgia Tech, with the schedule and how to join.",
+  "/bootcamp",
+);
 
 /**
  * The current term's bootcamp: where and when it meets, the sessions the

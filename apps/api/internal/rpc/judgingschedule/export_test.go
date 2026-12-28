@@ -1,4 +1,3 @@
-// ports: none, what the tests reach into the service with
 package judgingschedule
 
 import (

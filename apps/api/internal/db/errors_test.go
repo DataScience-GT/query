@@ -1,4 +1,3 @@
-// ports: packages/api/src/middleware/db-errors.ts (the TS side has no test of its own)
 package db_test
 
 import (

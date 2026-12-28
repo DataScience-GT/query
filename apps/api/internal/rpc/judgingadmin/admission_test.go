@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/judging-guest-admission.db.test.ts (the organiser's side: judging.admin.admitGuest, judging.admin.listRooms), packages/api/src/.internal-tests/bug-tester-secrets.test.ts (judging.admin.listRooms)
 package judgingadmin_test
 
 import (

@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/application-drafts.db.test.ts (saving and reading, who may save; the reminder cases belong to the reminder cron)
 package hackathon_test
 
 import (

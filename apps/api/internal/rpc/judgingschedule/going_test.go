@@ -1,4 +1,3 @@
-// ports: none, a run that panics must not leave its edition marked as running
 package judgingschedule
 
 import (

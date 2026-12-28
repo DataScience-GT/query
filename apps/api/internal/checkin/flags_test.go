@@ -1,4 +1,3 @@
-// ports: packages/api/src/services/check-in-flags.test.ts
 package checkin_test
 
 import (

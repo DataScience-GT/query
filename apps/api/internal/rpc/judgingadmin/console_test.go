@@ -1,4 +1,3 @@
-// ports: none, new in the Go backend. The flow is the one the plan's result line names: import the Devpost fixture, create rooms, open judging, reopen a grade.
 package judgingadmin_test
 
 import (

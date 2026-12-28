@@ -1,4 +1,3 @@
-// ports: packages/api/src/services/judging/deliberation.test.ts
 package grade_test
 
 import (

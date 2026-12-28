@@ -1,4 +1,3 @@
-// ports: apps/web/app/api/csp-report/route.test.ts
 package main
 
 import (

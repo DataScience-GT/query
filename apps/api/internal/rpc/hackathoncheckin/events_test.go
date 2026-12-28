@@ -1,6 +1,3 @@
-// ports: packages/api/src/.internal-tests/qr-checkin.test.ts (refuses an edit that ends a hackathon event before it starts)
-// ports: packages/api/src/.internal-tests/hackathon-admin-edge.test.ts (hides a draft edition's schedule, Schedule editing)
-// ports: packages/api/src/.internal-tests/bug-tester-secrets.test.ts (hackathon.adminGetEvents, hackathon.getEventCheckInCode)
 package hackathoncheckin_test
 
 import (

@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/hackathon-interest.test.ts
 package hackathon_test
 
 import (

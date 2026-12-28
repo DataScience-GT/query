@@ -1,4 +1,3 @@
-// ports: packages/api/src/services/fanout.test.ts
 package fanout
 
 import (

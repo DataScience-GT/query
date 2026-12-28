@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/schedule-judges.test.ts (re-balancing judges on their own)
 package judgingschedule_test
 
 import (

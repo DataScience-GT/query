@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/initiative-edge.test.ts (1. The leader role is not an edition, 2. Ownership, 3. Creating on somebody's behalf, 5. Deciding, 8. Status and archiving)
 package initiative_test
 
 import (

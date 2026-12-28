@@ -1,4 +1,3 @@
-// ports: packages/api/src/services/judging/queue.test.ts
 package grade_test
 
 import (

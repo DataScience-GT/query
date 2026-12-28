@@ -1,6 +1,3 @@
-// ports: packages/api/src/.internal-tests/bug-tester-secrets.test.ts (the bug tester reads staff queries and writes nothing)
-// ports: packages/api/src/.internal-tests/routers.test.ts (1. Admin Permissions and Role Restrictons)
-// ports: packages/api/src/.internal-tests/hackathon-admin-edge.test.ts (Bug tester tier, Hackathon bans)
 package rpc_test
 
 import (

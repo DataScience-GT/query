@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/application-drafts.db.test.ts (the three-day reminder)
 package reminders_test
 
 import (

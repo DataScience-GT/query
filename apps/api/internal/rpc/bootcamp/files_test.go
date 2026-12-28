@@ -1,6 +1,3 @@
-// ports: apps/web/lib/bootcamp-routes.test.ts
-// ports: apps/web/lib/bootcamp-file.test.ts
-// ports: apps/web/lib/bootcamp-route-rules.test.ts
 package bootcamp_test
 
 import (

@@ -1,4 +1,3 @@
-// ports: packages/api/src/services/judging/evaluation-store.test.ts (reconcileDueDrafts, graded once)
 package grade_test
 
 import (

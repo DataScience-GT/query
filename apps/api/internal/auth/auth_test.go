@@ -1,4 +1,3 @@
-// ports: packages/api/src/middleware/procedures.ts role rules, as tested in packages/api/src/.internal-tests/hackathon-admin-edge.test.ts (Bug tester tier, Hackathon bans)
 package auth_test
 
 import (

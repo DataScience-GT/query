@@ -1,4 +1,3 @@
-// ports: packages/api/src/routers/resume.ts (me, adminList); no TS test
 package resume_test
 
 import (

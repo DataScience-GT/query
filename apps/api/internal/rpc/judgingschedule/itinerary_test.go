@@ -1,4 +1,3 @@
-// ports: none, the TypeScript tests stubbed the itinerary's re-balance (assigned-judge.test.ts) and never ran it
 package judgingschedule_test
 
 import (

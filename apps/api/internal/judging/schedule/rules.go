@@ -20,18 +20,7 @@ import (
 //	   breathing room wins once everything else ties
 type PlanScore [5]int
 
-func CompareScores(a, b PlanScore) int { return lexCompare(a[:], b[:]) }
-
-// lexCompare orders two equally long score vectors left to right: negative when a
-// is better (lower), positive when b is, zero on a tie.
-func lexCompare(a, b []int) int {
-	for i := range a {
-		if a[i] != b[i] {
-			return a[i] - b[i]
-		}
-	}
-	return 0
-}
+func CompareScores(a, b PlanScore) int { return slices.Compare(a[:], b[:]) }
 
 // ReducedBreak is two back-to-back presentations of one project in different
 // buildings with less than the cross-building break between them, allowed only

@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/hackathon-flow.test.ts (1. Registration opens and closes), participant-edge.test.ts (Judges and hackers are separate people, Application links, 6. Registration under contention), routers.test.ts (register), hackathon-admin-edge.test.ts (Hackathon bans)
 package hackathon_test
 
 import (

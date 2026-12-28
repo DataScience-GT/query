@@ -1,4 +1,3 @@
-// ports: packages/api/src/services/judging/room-link.test.ts
 package judging_test
 
 import (
