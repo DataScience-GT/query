@@ -117,17 +117,11 @@ describe("defineEvent derived values", () => {
     expect(event.links.judgeApply).toBe(
       "https://datasciencegt.org/login?callbackUrl=%2Fjudge%2Fregister",
     );
-    expect(event.links.portalInterest).toBe(
-      "https://datasciencegt.org/login?callbackUrl=%2Fhacklytics",
-    );
   });
 
   it("puts the edition's page where the config says", () => {
     const event = build({ links: { ...core.links, portalPath: "/hacklytics/2028" } });
     expect(event.links.hackerPortal).toBe("https://datasciencegt.org/hacklytics/2028");
-    expect(event.links.portalInterest).toBe(
-      "https://datasciencegt.org/login?callbackUrl=%2Fhacklytics%2F2028",
-    );
   });
 
   it("hands the derived values to the copy", () => {

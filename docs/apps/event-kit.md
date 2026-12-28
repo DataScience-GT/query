@@ -85,7 +85,7 @@ Islands must not import the config. `event.config.ts` holds all the page text, a
 | `schedule.rail` | `{ span: 72, from: 21, to: 57 }` | Rail positions |
 | `startMs`, `endMs` | epoch milliseconds | Which schedule day to open on |
 | `closes`, `closesMs` | `{ weekday: "Thu", label: "Jan 20", long: "January 20", year: 2027, time: "11:59 PM", zone: "EST" }` and epoch milliseconds. Only when `registration.closes` is set | Text, hero deadline |
-| `links.portalInterest`, `.hackerPortal`, `.judgeSignIn`, `.judgeApply` | `hackerPortal` is `{portal}{portalPath}`. The others are `{portal}/login?callbackUrl=...` | Buttons, text |
+| `links.hackerPortal`, `.judgeSignIn`, `.judgeApply` | `hackerPortal` is `{portal}{portalPath}`. The others are `{portal}/login?callbackUrl=...` | Buttons, text |
 
 `hackHours` is elapsed time and the rail is clock time. Across a daylight-saving change, a 9 PM to 9 AM window is 35 hours long and still ends at hour 57.
 

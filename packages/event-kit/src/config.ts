@@ -154,8 +154,6 @@ export interface EventLinks {
 
 /** Links the kit derives from the portal origin. */
 export interface PortalLinks {
-  /** The portal's interest form, entered through sign-in. */
-  portalInterest: string;
   /** The edition's page on the portal, where hackers apply and follow along. */
   hackerPortal: string;
   /** Judge sign-in, landing on the judging dashboard. */
@@ -409,7 +407,6 @@ export function defineEvent(input: EventInput): EventConfig {
   const callback = (path: string) =>
     `${core.links.portal}/login?callbackUrl=${encodeURIComponent(path)}`;
   const portalLinks: PortalLinks = {
-    portalInterest: callback(core.links.portalPath),
     hackerPortal: `${core.links.portal}${core.links.portalPath}`,
     judgeSignIn: callback("/judge"),
     judgeApply: callback("/judge/register"),

@@ -20,6 +20,7 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	"github.com/DataScience-GT/query/apps/api/internal/points"
 	"github.com/DataScience-GT/query/apps/api/internal/ptr"
+	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 )
 
 // Check-in rule breaks, as organisers and judges meet them. RecordEventAttendance
@@ -203,14 +204,7 @@ func FlagsForEntries(ctx context.Context, d dbq.DBTX, hackathonID string, entryI
 	return flagsFor(ctx, dbq.New(d), hackathonID, wanted)
 }
 
-// FlagsForAllEntries is FlagsForEntries for every live entry of the edition (the
-// "Flagged" filter).
-func FlagsForAllEntries(ctx context.Context, d dbq.DBTX, hackathonID string) (map[string][]*FlagView, error) {
-	return flagsFor(ctx, dbq.New(d), hackathonID, nil)
-}
-
-// flagsFor is the flags of the edition on the wanted entries, or on every entry
-// when wanted is nil.
+// flagsFor is the flags of the edition on the wanted entries.
 func flagsFor(ctx context.Context, q *dbq.Queries, hackathonID string, wanted map[string]bool) (map[string][]*FlagView, error) {
 	result := map[string][]*FlagView{}
 	rows, err := q.CheckInFlagsOfHackathon(ctx, hackathonID)
@@ -235,7 +229,7 @@ func flagsFor(ctx context.Context, q *dbq.Queries, hackathonID string, wanted ma
 	for _, r := range rows {
 		var entries []string
 		for id := range entriesByFlag[r.ID] {
-			if wanted == nil || wanted[id] {
+			if wanted[id] {
 				entries = append(entries, id)
 			}
 		}
@@ -260,7 +254,7 @@ func flagsFor(ctx context.Context, q *dbq.Queries, hackathonID string, wanted ma
 	// id last so equal timestamps never shuffle between polls.
 	slices.SortFunc(views, func(a, b placed) int {
 		return cmp.Or(
-			cmp.Compare(boolInt(a.view.Dismissed), boolInt(b.view.Dismissed)),
+			cmp.Compare(rpc.BoolRank(a.view.Dismissed), rpc.BoolRank(b.view.Dismissed)),
 			b.view.LastAttemptAt.Compare(a.view.LastAttemptAt),
 			cmp.Compare(a.view.ID, b.view.ID),
 		)
@@ -271,13 +265,6 @@ func flagsFor(ctx context.Context, q *dbq.Queries, hackathonID string, wanted ma
 		}
 	}
 	return result, nil
-}
-
-func boolInt(b bool) int {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 // FlaggedEntryIDs is which of the given entries carry at least one flag nobody has

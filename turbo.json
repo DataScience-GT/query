@@ -13,34 +13,14 @@
     }
   },
   "tasks": {
-    "test": {
-      "dependsOn": ["^build"],
-      "outputs": [],
-      "inputs": [
-        "src/**/*.ts",
-        "src/**/*.tsx",
-        "test/**/*.ts",
-        "test/**/*.tsx"
-      ],
-      "env": ["DATABASE_URL"]
-    },
     "build": {
       "dependsOn": ["^build"],
       "outputs": [".cache/tsbuildinfo.json", "dist/**"]
-    },
-    "start": {
-      "dependsOn": ["^start"],
-      "cache": false,
-      "persistent": true
     },
     "dev": {
       "dependsOn": ["^dev"],
       "cache": false,
       "persistent": false
-    },
-    "format": {
-      "outputs": [".cache/.prettiercache"],
-      "outputLogs": "new-only"
     },
     "lint": {
       "dependsOn": ["^build"],
@@ -49,9 +29,6 @@
     "typecheck": {
       "dependsOn": ["^build"],
       "outputs": [".cache/tsbuildinfo.json"]
-    },
-    "clean": {
-      "cache": false
     }
   },
   "globalPassThroughEnv": [
@@ -84,8 +61,6 @@
     "UPSTASH_REDIS_FROM",
     "DB_POOL_MAX",
     "DB_POOL_MIN",
-    "CLUB_PROJECT_OWNER_EMAIL",
-    "NEXT_RUNTIME",
     "DB_CONNECTION_TIMEOUT_MS",
     "RESUME_BUCKET",
     "BOOTCAMP_BUCKET",

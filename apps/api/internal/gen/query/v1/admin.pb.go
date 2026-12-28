@@ -23,105 +23,6 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-type AdminServiceIsAdminRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *AdminServiceIsAdminRequest) Reset() {
-	*x = AdminServiceIsAdminRequest{}
-	mi := &file_query_v1_admin_proto_msgTypes[0]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AdminServiceIsAdminRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AdminServiceIsAdminRequest) ProtoMessage() {}
-
-func (x *AdminServiceIsAdminRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_admin_proto_msgTypes[0]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AdminServiceIsAdminRequest.ProtoReflect.Descriptor instead.
-func (*AdminServiceIsAdminRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_admin_proto_rawDescGZIP(), []int{0}
-}
-
-type AdminServiceIsAdminResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Full staff: a volunteer and a bug tester hold a role but are not.
-	IsAdmin bool `protobuf:"varint,1,opt,name=is_admin,json=isAdmin,proto3" json:"is_admin,omitempty"`
-	// Absent for nobody, and for a term that has run out.
-	Role *string `protobuf:"bytes,2,opt,name=role,proto3,oneof" json:"role,omitempty"`
-	// Empty unless the caller is full staff.
-	Permissions   []string `protobuf:"bytes,3,rep,name=permissions,proto3" json:"permissions,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *AdminServiceIsAdminResponse) Reset() {
-	*x = AdminServiceIsAdminResponse{}
-	mi := &file_query_v1_admin_proto_msgTypes[1]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AdminServiceIsAdminResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AdminServiceIsAdminResponse) ProtoMessage() {}
-
-func (x *AdminServiceIsAdminResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_admin_proto_msgTypes[1]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AdminServiceIsAdminResponse.ProtoReflect.Descriptor instead.
-func (*AdminServiceIsAdminResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_admin_proto_rawDescGZIP(), []int{1}
-}
-
-func (x *AdminServiceIsAdminResponse) GetIsAdmin() bool {
-	if x != nil {
-		return x.IsAdmin
-	}
-	return false
-}
-
-func (x *AdminServiceIsAdminResponse) GetRole() string {
-	if x != nil && x.Role != nil {
-		return *x.Role
-	}
-	return ""
-}
-
-func (x *AdminServiceIsAdminResponse) GetPermissions() []string {
-	if x != nil {
-		return x.Permissions
-	}
-	return nil
-}
-
 type AdminServiceAnalyticsOverviewRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -130,7 +31,7 @@ type AdminServiceAnalyticsOverviewRequest struct {
 
 func (x *AdminServiceAnalyticsOverviewRequest) Reset() {
 	*x = AdminServiceAnalyticsOverviewRequest{}
-	mi := &file_query_v1_admin_proto_msgTypes[2]
+	mi := &file_query_v1_admin_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -142,7 +43,7 @@ func (x *AdminServiceAnalyticsOverviewRequest) String() string {
 func (*AdminServiceAnalyticsOverviewRequest) ProtoMessage() {}
 
 func (x *AdminServiceAnalyticsOverviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_admin_proto_msgTypes[2]
+	mi := &file_query_v1_admin_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -155,7 +56,7 @@ func (x *AdminServiceAnalyticsOverviewRequest) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use AdminServiceAnalyticsOverviewRequest.ProtoReflect.Descriptor instead.
 func (*AdminServiceAnalyticsOverviewRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_admin_proto_rawDescGZIP(), []int{2}
+	return file_query_v1_admin_proto_rawDescGZIP(), []int{0}
 }
 
 type AdminServiceAnalyticsOverviewResponse struct {
@@ -177,7 +78,7 @@ type AdminServiceAnalyticsOverviewResponse struct {
 
 func (x *AdminServiceAnalyticsOverviewResponse) Reset() {
 	*x = AdminServiceAnalyticsOverviewResponse{}
-	mi := &file_query_v1_admin_proto_msgTypes[3]
+	mi := &file_query_v1_admin_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -189,7 +90,7 @@ func (x *AdminServiceAnalyticsOverviewResponse) String() string {
 func (*AdminServiceAnalyticsOverviewResponse) ProtoMessage() {}
 
 func (x *AdminServiceAnalyticsOverviewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_admin_proto_msgTypes[3]
+	mi := &file_query_v1_admin_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -202,7 +103,7 @@ func (x *AdminServiceAnalyticsOverviewResponse) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use AdminServiceAnalyticsOverviewResponse.ProtoReflect.Descriptor instead.
 func (*AdminServiceAnalyticsOverviewResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_admin_proto_rawDescGZIP(), []int{3}
+	return file_query_v1_admin_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *AdminServiceAnalyticsOverviewResponse) GetTotalParticipants() int32 {
@@ -255,7 +156,7 @@ type AdminServiceHackathonLiveRequest struct {
 
 func (x *AdminServiceHackathonLiveRequest) Reset() {
 	*x = AdminServiceHackathonLiveRequest{}
-	mi := &file_query_v1_admin_proto_msgTypes[4]
+	mi := &file_query_v1_admin_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -267,7 +168,7 @@ func (x *AdminServiceHackathonLiveRequest) String() string {
 func (*AdminServiceHackathonLiveRequest) ProtoMessage() {}
 
 func (x *AdminServiceHackathonLiveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_admin_proto_msgTypes[4]
+	mi := &file_query_v1_admin_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -280,7 +181,7 @@ func (x *AdminServiceHackathonLiveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminServiceHackathonLiveRequest.ProtoReflect.Descriptor instead.
 func (*AdminServiceHackathonLiveRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_admin_proto_rawDescGZIP(), []int{4}
+	return file_query_v1_admin_proto_rawDescGZIP(), []int{2}
 }
 
 type AdminServiceHackathonLiveResponse struct {
@@ -292,7 +193,7 @@ type AdminServiceHackathonLiveResponse struct {
 
 func (x *AdminServiceHackathonLiveResponse) Reset() {
 	*x = AdminServiceHackathonLiveResponse{}
-	mi := &file_query_v1_admin_proto_msgTypes[5]
+	mi := &file_query_v1_admin_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -304,7 +205,7 @@ func (x *AdminServiceHackathonLiveResponse) String() string {
 func (*AdminServiceHackathonLiveResponse) ProtoMessage() {}
 
 func (x *AdminServiceHackathonLiveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_admin_proto_msgTypes[5]
+	mi := &file_query_v1_admin_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -317,7 +218,7 @@ func (x *AdminServiceHackathonLiveResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use AdminServiceHackathonLiveResponse.ProtoReflect.Descriptor instead.
 func (*AdminServiceHackathonLiveResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_admin_proto_rawDescGZIP(), []int{5}
+	return file_query_v1_admin_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *AdminServiceHackathonLiveResponse) GetItems() []*AdminServiceLiveHackathon {
@@ -345,7 +246,7 @@ type AdminServiceLiveHackathon struct {
 
 func (x *AdminServiceLiveHackathon) Reset() {
 	*x = AdminServiceLiveHackathon{}
-	mi := &file_query_v1_admin_proto_msgTypes[6]
+	mi := &file_query_v1_admin_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -357,7 +258,7 @@ func (x *AdminServiceLiveHackathon) String() string {
 func (*AdminServiceLiveHackathon) ProtoMessage() {}
 
 func (x *AdminServiceLiveHackathon) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_admin_proto_msgTypes[6]
+	mi := &file_query_v1_admin_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -370,7 +271,7 @@ func (x *AdminServiceLiveHackathon) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminServiceLiveHackathon.ProtoReflect.Descriptor instead.
 func (*AdminServiceLiveHackathon) Descriptor() ([]byte, []int) {
-	return file_query_v1_admin_proto_rawDescGZIP(), []int{6}
+	return file_query_v1_admin_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *AdminServiceLiveHackathon) GetEdition() string {
@@ -437,7 +338,7 @@ type AdminServiceGrowthRequest struct {
 
 func (x *AdminServiceGrowthRequest) Reset() {
 	*x = AdminServiceGrowthRequest{}
-	mi := &file_query_v1_admin_proto_msgTypes[7]
+	mi := &file_query_v1_admin_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -449,7 +350,7 @@ func (x *AdminServiceGrowthRequest) String() string {
 func (*AdminServiceGrowthRequest) ProtoMessage() {}
 
 func (x *AdminServiceGrowthRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_admin_proto_msgTypes[7]
+	mi := &file_query_v1_admin_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -462,7 +363,7 @@ func (x *AdminServiceGrowthRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminServiceGrowthRequest.ProtoReflect.Descriptor instead.
 func (*AdminServiceGrowthRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_admin_proto_rawDescGZIP(), []int{7}
+	return file_query_v1_admin_proto_rawDescGZIP(), []int{5}
 }
 
 type AdminServiceGrowthResponse struct {
@@ -478,7 +379,7 @@ type AdminServiceGrowthResponse struct {
 
 func (x *AdminServiceGrowthResponse) Reset() {
 	*x = AdminServiceGrowthResponse{}
-	mi := &file_query_v1_admin_proto_msgTypes[8]
+	mi := &file_query_v1_admin_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -490,7 +391,7 @@ func (x *AdminServiceGrowthResponse) String() string {
 func (*AdminServiceGrowthResponse) ProtoMessage() {}
 
 func (x *AdminServiceGrowthResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_admin_proto_msgTypes[8]
+	mi := &file_query_v1_admin_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -503,7 +404,7 @@ func (x *AdminServiceGrowthResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminServiceGrowthResponse.ProtoReflect.Descriptor instead.
 func (*AdminServiceGrowthResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_admin_proto_rawDescGZIP(), []int{8}
+	return file_query_v1_admin_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *AdminServiceGrowthResponse) GetMonths() []*AdminServiceGrowthMonth {
@@ -542,7 +443,7 @@ type AdminServiceGrowthMonth struct {
 
 func (x *AdminServiceGrowthMonth) Reset() {
 	*x = AdminServiceGrowthMonth{}
-	mi := &file_query_v1_admin_proto_msgTypes[9]
+	mi := &file_query_v1_admin_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -554,7 +455,7 @@ func (x *AdminServiceGrowthMonth) String() string {
 func (*AdminServiceGrowthMonth) ProtoMessage() {}
 
 func (x *AdminServiceGrowthMonth) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_admin_proto_msgTypes[9]
+	mi := &file_query_v1_admin_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -567,7 +468,7 @@ func (x *AdminServiceGrowthMonth) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminServiceGrowthMonth.ProtoReflect.Descriptor instead.
 func (*AdminServiceGrowthMonth) Descriptor() ([]byte, []int) {
-	return file_query_v1_admin_proto_rawDescGZIP(), []int{9}
+	return file_query_v1_admin_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *AdminServiceGrowthMonth) GetMonth() string {
@@ -615,7 +516,7 @@ type AdminServiceTermEnrollment struct {
 
 func (x *AdminServiceTermEnrollment) Reset() {
 	*x = AdminServiceTermEnrollment{}
-	mi := &file_query_v1_admin_proto_msgTypes[10]
+	mi := &file_query_v1_admin_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -627,7 +528,7 @@ func (x *AdminServiceTermEnrollment) String() string {
 func (*AdminServiceTermEnrollment) ProtoMessage() {}
 
 func (x *AdminServiceTermEnrollment) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_admin_proto_msgTypes[10]
+	mi := &file_query_v1_admin_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -640,7 +541,7 @@ func (x *AdminServiceTermEnrollment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminServiceTermEnrollment.ProtoReflect.Descriptor instead.
 func (*AdminServiceTermEnrollment) Descriptor() ([]byte, []int) {
-	return file_query_v1_admin_proto_rawDescGZIP(), []int{10}
+	return file_query_v1_admin_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *AdminServiceTermEnrollment) GetTerm() string {
@@ -671,7 +572,7 @@ type AdminServiceGrowthTotals struct {
 
 func (x *AdminServiceGrowthTotals) Reset() {
 	*x = AdminServiceGrowthTotals{}
-	mi := &file_query_v1_admin_proto_msgTypes[11]
+	mi := &file_query_v1_admin_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -683,7 +584,7 @@ func (x *AdminServiceGrowthTotals) String() string {
 func (*AdminServiceGrowthTotals) ProtoMessage() {}
 
 func (x *AdminServiceGrowthTotals) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_admin_proto_msgTypes[11]
+	mi := &file_query_v1_admin_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -696,7 +597,7 @@ func (x *AdminServiceGrowthTotals) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminServiceGrowthTotals.ProtoReflect.Descriptor instead.
 func (*AdminServiceGrowthTotals) Descriptor() ([]byte, []int) {
-	return file_query_v1_admin_proto_rawDescGZIP(), []int{11}
+	return file_query_v1_admin_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *AdminServiceGrowthTotals) GetMembers() int32 {
@@ -742,7 +643,7 @@ type AdminServiceListRequest struct {
 
 func (x *AdminServiceListRequest) Reset() {
 	*x = AdminServiceListRequest{}
-	mi := &file_query_v1_admin_proto_msgTypes[12]
+	mi := &file_query_v1_admin_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -754,7 +655,7 @@ func (x *AdminServiceListRequest) String() string {
 func (*AdminServiceListRequest) ProtoMessage() {}
 
 func (x *AdminServiceListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_admin_proto_msgTypes[12]
+	mi := &file_query_v1_admin_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -767,7 +668,7 @@ func (x *AdminServiceListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminServiceListRequest.ProtoReflect.Descriptor instead.
 func (*AdminServiceListRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_admin_proto_rawDescGZIP(), []int{12}
+	return file_query_v1_admin_proto_rawDescGZIP(), []int{10}
 }
 
 type AdminServiceListResponse struct {
@@ -779,7 +680,7 @@ type AdminServiceListResponse struct {
 
 func (x *AdminServiceListResponse) Reset() {
 	*x = AdminServiceListResponse{}
-	mi := &file_query_v1_admin_proto_msgTypes[13]
+	mi := &file_query_v1_admin_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -791,7 +692,7 @@ func (x *AdminServiceListResponse) String() string {
 func (*AdminServiceListResponse) ProtoMessage() {}
 
 func (x *AdminServiceListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_admin_proto_msgTypes[13]
+	mi := &file_query_v1_admin_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -804,7 +705,7 @@ func (x *AdminServiceListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminServiceListResponse.ProtoReflect.Descriptor instead.
 func (*AdminServiceListResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_admin_proto_rawDescGZIP(), []int{13}
+	return file_query_v1_admin_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *AdminServiceListResponse) GetItems() []*AdminServiceListedAdmin {
@@ -832,7 +733,7 @@ type AdminServiceListedAdmin struct {
 
 func (x *AdminServiceListedAdmin) Reset() {
 	*x = AdminServiceListedAdmin{}
-	mi := &file_query_v1_admin_proto_msgTypes[14]
+	mi := &file_query_v1_admin_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -844,7 +745,7 @@ func (x *AdminServiceListedAdmin) String() string {
 func (*AdminServiceListedAdmin) ProtoMessage() {}
 
 func (x *AdminServiceListedAdmin) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_admin_proto_msgTypes[14]
+	mi := &file_query_v1_admin_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -857,7 +758,7 @@ func (x *AdminServiceListedAdmin) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminServiceListedAdmin.ProtoReflect.Descriptor instead.
 func (*AdminServiceListedAdmin) Descriptor() ([]byte, []int) {
-	return file_query_v1_admin_proto_rawDescGZIP(), []int{14}
+	return file_query_v1_admin_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *AdminServiceListedAdmin) GetId() string {
@@ -935,7 +836,7 @@ type AdminServiceUser struct {
 
 func (x *AdminServiceUser) Reset() {
 	*x = AdminServiceUser{}
-	mi := &file_query_v1_admin_proto_msgTypes[15]
+	mi := &file_query_v1_admin_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -947,7 +848,7 @@ func (x *AdminServiceUser) String() string {
 func (*AdminServiceUser) ProtoMessage() {}
 
 func (x *AdminServiceUser) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_admin_proto_msgTypes[15]
+	mi := &file_query_v1_admin_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -960,7 +861,7 @@ func (x *AdminServiceUser) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminServiceUser.ProtoReflect.Descriptor instead.
 func (*AdminServiceUser) Descriptor() ([]byte, []int) {
-	return file_query_v1_admin_proto_rawDescGZIP(), []int{15}
+	return file_query_v1_admin_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *AdminServiceUser) GetId() string {
@@ -1002,7 +903,7 @@ type AdminServiceFindUserByEmailRequest struct {
 
 func (x *AdminServiceFindUserByEmailRequest) Reset() {
 	*x = AdminServiceFindUserByEmailRequest{}
-	mi := &file_query_v1_admin_proto_msgTypes[16]
+	mi := &file_query_v1_admin_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1014,7 +915,7 @@ func (x *AdminServiceFindUserByEmailRequest) String() string {
 func (*AdminServiceFindUserByEmailRequest) ProtoMessage() {}
 
 func (x *AdminServiceFindUserByEmailRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_admin_proto_msgTypes[16]
+	mi := &file_query_v1_admin_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1027,7 +928,7 @@ func (x *AdminServiceFindUserByEmailRequest) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use AdminServiceFindUserByEmailRequest.ProtoReflect.Descriptor instead.
 func (*AdminServiceFindUserByEmailRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_admin_proto_rawDescGZIP(), []int{16}
+	return file_query_v1_admin_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *AdminServiceFindUserByEmailRequest) GetEmail() string {
@@ -1047,7 +948,7 @@ type AdminServiceFindUserByEmailResponse struct {
 
 func (x *AdminServiceFindUserByEmailResponse) Reset() {
 	*x = AdminServiceFindUserByEmailResponse{}
-	mi := &file_query_v1_admin_proto_msgTypes[17]
+	mi := &file_query_v1_admin_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1059,7 +960,7 @@ func (x *AdminServiceFindUserByEmailResponse) String() string {
 func (*AdminServiceFindUserByEmailResponse) ProtoMessage() {}
 
 func (x *AdminServiceFindUserByEmailResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_admin_proto_msgTypes[17]
+	mi := &file_query_v1_admin_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1072,7 +973,7 @@ func (x *AdminServiceFindUserByEmailResponse) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use AdminServiceFindUserByEmailResponse.ProtoReflect.Descriptor instead.
 func (*AdminServiceFindUserByEmailResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_admin_proto_rawDescGZIP(), []int{17}
+	return file_query_v1_admin_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *AdminServiceFindUserByEmailResponse) GetUser() *AdminServiceFoundUser {
@@ -1096,7 +997,7 @@ type AdminServiceFoundUser struct {
 
 func (x *AdminServiceFoundUser) Reset() {
 	*x = AdminServiceFoundUser{}
-	mi := &file_query_v1_admin_proto_msgTypes[18]
+	mi := &file_query_v1_admin_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1108,7 +1009,7 @@ func (x *AdminServiceFoundUser) String() string {
 func (*AdminServiceFoundUser) ProtoMessage() {}
 
 func (x *AdminServiceFoundUser) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_admin_proto_msgTypes[18]
+	mi := &file_query_v1_admin_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1121,7 +1022,7 @@ func (x *AdminServiceFoundUser) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminServiceFoundUser.ProtoReflect.Descriptor instead.
 func (*AdminServiceFoundUser) Descriptor() ([]byte, []int) {
-	return file_query_v1_admin_proto_rawDescGZIP(), []int{18}
+	return file_query_v1_admin_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *AdminServiceFoundUser) GetId() string {
@@ -1171,7 +1072,7 @@ type AdminServiceExistingRole struct {
 
 func (x *AdminServiceExistingRole) Reset() {
 	*x = AdminServiceExistingRole{}
-	mi := &file_query_v1_admin_proto_msgTypes[19]
+	mi := &file_query_v1_admin_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1183,7 +1084,7 @@ func (x *AdminServiceExistingRole) String() string {
 func (*AdminServiceExistingRole) ProtoMessage() {}
 
 func (x *AdminServiceExistingRole) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_admin_proto_msgTypes[19]
+	mi := &file_query_v1_admin_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1196,7 +1097,7 @@ func (x *AdminServiceExistingRole) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminServiceExistingRole.ProtoReflect.Descriptor instead.
 func (*AdminServiceExistingRole) Descriptor() ([]byte, []int) {
-	return file_query_v1_admin_proto_rawDescGZIP(), []int{19}
+	return file_query_v1_admin_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *AdminServiceExistingRole) GetId() string {
@@ -1240,7 +1141,7 @@ type AdminServicePermissions struct {
 
 func (x *AdminServicePermissions) Reset() {
 	*x = AdminServicePermissions{}
-	mi := &file_query_v1_admin_proto_msgTypes[20]
+	mi := &file_query_v1_admin_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1252,7 +1153,7 @@ func (x *AdminServicePermissions) String() string {
 func (*AdminServicePermissions) ProtoMessage() {}
 
 func (x *AdminServicePermissions) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_admin_proto_msgTypes[20]
+	mi := &file_query_v1_admin_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1265,7 +1166,7 @@ func (x *AdminServicePermissions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminServicePermissions.ProtoReflect.Descriptor instead.
 func (*AdminServicePermissions) Descriptor() ([]byte, []int) {
-	return file_query_v1_admin_proto_rawDescGZIP(), []int{20}
+	return file_query_v1_admin_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *AdminServicePermissions) GetItems() []string {
@@ -1290,7 +1191,7 @@ type AdminServiceCreateRequest struct {
 
 func (x *AdminServiceCreateRequest) Reset() {
 	*x = AdminServiceCreateRequest{}
-	mi := &file_query_v1_admin_proto_msgTypes[21]
+	mi := &file_query_v1_admin_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1302,7 +1203,7 @@ func (x *AdminServiceCreateRequest) String() string {
 func (*AdminServiceCreateRequest) ProtoMessage() {}
 
 func (x *AdminServiceCreateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_admin_proto_msgTypes[21]
+	mi := &file_query_v1_admin_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1315,7 +1216,7 @@ func (x *AdminServiceCreateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminServiceCreateRequest.ProtoReflect.Descriptor instead.
 func (*AdminServiceCreateRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_admin_proto_rawDescGZIP(), []int{21}
+	return file_query_v1_admin_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *AdminServiceCreateRequest) GetUserId() string {
@@ -1363,7 +1264,7 @@ type AdminServiceCreateResponse struct {
 
 func (x *AdminServiceCreateResponse) Reset() {
 	*x = AdminServiceCreateResponse{}
-	mi := &file_query_v1_admin_proto_msgTypes[22]
+	mi := &file_query_v1_admin_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1375,7 +1276,7 @@ func (x *AdminServiceCreateResponse) String() string {
 func (*AdminServiceCreateResponse) ProtoMessage() {}
 
 func (x *AdminServiceCreateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_admin_proto_msgTypes[22]
+	mi := &file_query_v1_admin_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1388,7 +1289,7 @@ func (x *AdminServiceCreateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminServiceCreateResponse.ProtoReflect.Descriptor instead.
 func (*AdminServiceCreateResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_admin_proto_rawDescGZIP(), []int{22}
+	return file_query_v1_admin_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *AdminServiceCreateResponse) GetId() string {
@@ -1465,7 +1366,7 @@ type AdminServiceUpdateRequest struct {
 
 func (x *AdminServiceUpdateRequest) Reset() {
 	*x = AdminServiceUpdateRequest{}
-	mi := &file_query_v1_admin_proto_msgTypes[23]
+	mi := &file_query_v1_admin_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1477,7 +1378,7 @@ func (x *AdminServiceUpdateRequest) String() string {
 func (*AdminServiceUpdateRequest) ProtoMessage() {}
 
 func (x *AdminServiceUpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_admin_proto_msgTypes[23]
+	mi := &file_query_v1_admin_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1490,7 +1391,7 @@ func (x *AdminServiceUpdateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminServiceUpdateRequest.ProtoReflect.Descriptor instead.
 func (*AdminServiceUpdateRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_admin_proto_rawDescGZIP(), []int{23}
+	return file_query_v1_admin_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *AdminServiceUpdateRequest) GetAdminId() string {
@@ -1552,7 +1453,7 @@ type AdminServiceUpdateResponse struct {
 
 func (x *AdminServiceUpdateResponse) Reset() {
 	*x = AdminServiceUpdateResponse{}
-	mi := &file_query_v1_admin_proto_msgTypes[24]
+	mi := &file_query_v1_admin_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1564,7 +1465,7 @@ func (x *AdminServiceUpdateResponse) String() string {
 func (*AdminServiceUpdateResponse) ProtoMessage() {}
 
 func (x *AdminServiceUpdateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_admin_proto_msgTypes[24]
+	mi := &file_query_v1_admin_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1577,7 +1478,7 @@ func (x *AdminServiceUpdateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminServiceUpdateResponse.ProtoReflect.Descriptor instead.
 func (*AdminServiceUpdateResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_admin_proto_rawDescGZIP(), []int{24}
+	return file_query_v1_admin_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *AdminServiceUpdateResponse) GetId() string {
@@ -1645,7 +1546,7 @@ type AdminServiceRemoveRequest struct {
 
 func (x *AdminServiceRemoveRequest) Reset() {
 	*x = AdminServiceRemoveRequest{}
-	mi := &file_query_v1_admin_proto_msgTypes[25]
+	mi := &file_query_v1_admin_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1657,7 +1558,7 @@ func (x *AdminServiceRemoveRequest) String() string {
 func (*AdminServiceRemoveRequest) ProtoMessage() {}
 
 func (x *AdminServiceRemoveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_admin_proto_msgTypes[25]
+	mi := &file_query_v1_admin_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1670,7 +1571,7 @@ func (x *AdminServiceRemoveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminServiceRemoveRequest.ProtoReflect.Descriptor instead.
 func (*AdminServiceRemoveRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_admin_proto_rawDescGZIP(), []int{25}
+	return file_query_v1_admin_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *AdminServiceRemoveRequest) GetAdminId() string {
@@ -1689,7 +1590,7 @@ type AdminServiceRemoveResponse struct {
 
 func (x *AdminServiceRemoveResponse) Reset() {
 	*x = AdminServiceRemoveResponse{}
-	mi := &file_query_v1_admin_proto_msgTypes[26]
+	mi := &file_query_v1_admin_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1701,7 +1602,7 @@ func (x *AdminServiceRemoveResponse) String() string {
 func (*AdminServiceRemoveResponse) ProtoMessage() {}
 
 func (x *AdminServiceRemoveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_admin_proto_msgTypes[26]
+	mi := &file_query_v1_admin_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1714,7 +1615,7 @@ func (x *AdminServiceRemoveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminServiceRemoveResponse.ProtoReflect.Descriptor instead.
 func (*AdminServiceRemoveResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_admin_proto_rawDescGZIP(), []int{26}
+	return file_query_v1_admin_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *AdminServiceRemoveResponse) GetSuccess() bool {
@@ -1728,13 +1629,7 @@ var File_query_v1_admin_proto protoreflect.FileDescriptor
 
 const file_query_v1_admin_proto_rawDesc = "" +
 	"\n" +
-	"\x14query/v1/admin.proto\x12\bquery.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16query/v1/options.proto\"\x1c\n" +
-	"\x1aAdminServiceIsAdminRequest\"|\n" +
-	"\x1bAdminServiceIsAdminResponse\x12\x19\n" +
-	"\bis_admin\x18\x01 \x01(\bR\aisAdmin\x12\x17\n" +
-	"\x04role\x18\x02 \x01(\tH\x00R\x04role\x88\x01\x01\x12 \n" +
-	"\vpermissions\x18\x03 \x03(\tR\vpermissionsB\a\n" +
-	"\x05_role\"&\n" +
+	"\x14query/v1/admin.proto\x12\bquery.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16query/v1/options.proto\"&\n" +
 	"$AdminServiceAnalyticsOverviewRequest\"\xa7\x02\n" +
 	"%AdminServiceAnalyticsOverviewResponse\x12-\n" +
 	"\x12total_participants\x18\x01 \x01(\x05R\x11totalParticipants\x12!\n" +
@@ -1878,9 +1773,8 @@ const file_query_v1_admin_proto_rawDesc = "" +
 	"\x19AdminServiceRemoveRequest\x12#\n" +
 	"\badmin_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\aadminId\"6\n" +
 	"\x1aAdminServiceRemoveResponse\x12\x18\n" +
-	"\asuccess\x18\x01 \x01(\bR\asuccess2\xc2\a\n" +
-	"\fAdminService\x12_\n" +
-	"\aIsAdmin\x12$.query.v1.AdminServiceIsAdminRequest\x1a%.query.v1.AdminServiceIsAdminResponse\"\a\x88\xb5\x18\x02\x90\x02\x01\x12}\n" +
+	"\asuccess\x18\x01 \x01(\bR\asuccess2\xe1\x06\n" +
+	"\fAdminService\x12}\n" +
 	"\x11AnalyticsOverview\x12..query.v1.AdminServiceAnalyticsOverviewRequest\x1a/.query.v1.AdminServiceAnalyticsOverviewResponse\"\a\x88\xb5\x18\x05\x90\x02\x01\x12q\n" +
 	"\rHackathonLive\x12*.query.v1.AdminServiceHackathonLiveRequest\x1a+.query.v1.AdminServiceHackathonLiveResponse\"\a\x88\xb5\x18\x05\x90\x02\x01\x12\\\n" +
 	"\x06Growth\x12#.query.v1.AdminServiceGrowthRequest\x1a$.query.v1.AdminServiceGrowthResponse\"\a\x88\xb5\x18\x05\x90\x02\x01\x12V\n" +
@@ -1904,82 +1798,78 @@ func file_query_v1_admin_proto_rawDescGZIP() []byte {
 	return file_query_v1_admin_proto_rawDescData
 }
 
-var file_query_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
+var file_query_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_query_v1_admin_proto_goTypes = []any{
-	(*AdminServiceIsAdminRequest)(nil),            // 0: query.v1.AdminServiceIsAdminRequest
-	(*AdminServiceIsAdminResponse)(nil),           // 1: query.v1.AdminServiceIsAdminResponse
-	(*AdminServiceAnalyticsOverviewRequest)(nil),  // 2: query.v1.AdminServiceAnalyticsOverviewRequest
-	(*AdminServiceAnalyticsOverviewResponse)(nil), // 3: query.v1.AdminServiceAnalyticsOverviewResponse
-	(*AdminServiceHackathonLiveRequest)(nil),      // 4: query.v1.AdminServiceHackathonLiveRequest
-	(*AdminServiceHackathonLiveResponse)(nil),     // 5: query.v1.AdminServiceHackathonLiveResponse
-	(*AdminServiceLiveHackathon)(nil),             // 6: query.v1.AdminServiceLiveHackathon
-	(*AdminServiceGrowthRequest)(nil),             // 7: query.v1.AdminServiceGrowthRequest
-	(*AdminServiceGrowthResponse)(nil),            // 8: query.v1.AdminServiceGrowthResponse
-	(*AdminServiceGrowthMonth)(nil),               // 9: query.v1.AdminServiceGrowthMonth
-	(*AdminServiceTermEnrollment)(nil),            // 10: query.v1.AdminServiceTermEnrollment
-	(*AdminServiceGrowthTotals)(nil),              // 11: query.v1.AdminServiceGrowthTotals
-	(*AdminServiceListRequest)(nil),               // 12: query.v1.AdminServiceListRequest
-	(*AdminServiceListResponse)(nil),              // 13: query.v1.AdminServiceListResponse
-	(*AdminServiceListedAdmin)(nil),               // 14: query.v1.AdminServiceListedAdmin
-	(*AdminServiceUser)(nil),                      // 15: query.v1.AdminServiceUser
-	(*AdminServiceFindUserByEmailRequest)(nil),    // 16: query.v1.AdminServiceFindUserByEmailRequest
-	(*AdminServiceFindUserByEmailResponse)(nil),   // 17: query.v1.AdminServiceFindUserByEmailResponse
-	(*AdminServiceFoundUser)(nil),                 // 18: query.v1.AdminServiceFoundUser
-	(*AdminServiceExistingRole)(nil),              // 19: query.v1.AdminServiceExistingRole
-	(*AdminServicePermissions)(nil),               // 20: query.v1.AdminServicePermissions
-	(*AdminServiceCreateRequest)(nil),             // 21: query.v1.AdminServiceCreateRequest
-	(*AdminServiceCreateResponse)(nil),            // 22: query.v1.AdminServiceCreateResponse
-	(*AdminServiceUpdateRequest)(nil),             // 23: query.v1.AdminServiceUpdateRequest
-	(*AdminServiceUpdateResponse)(nil),            // 24: query.v1.AdminServiceUpdateResponse
-	(*AdminServiceRemoveRequest)(nil),             // 25: query.v1.AdminServiceRemoveRequest
-	(*AdminServiceRemoveResponse)(nil),            // 26: query.v1.AdminServiceRemoveResponse
-	nil,                                           // 27: query.v1.AdminServiceLiveHackathon.ParticipantsEntry
-	(*timestamppb.Timestamp)(nil),                 // 28: google.protobuf.Timestamp
+	(*AdminServiceAnalyticsOverviewRequest)(nil),  // 0: query.v1.AdminServiceAnalyticsOverviewRequest
+	(*AdminServiceAnalyticsOverviewResponse)(nil), // 1: query.v1.AdminServiceAnalyticsOverviewResponse
+	(*AdminServiceHackathonLiveRequest)(nil),      // 2: query.v1.AdminServiceHackathonLiveRequest
+	(*AdminServiceHackathonLiveResponse)(nil),     // 3: query.v1.AdminServiceHackathonLiveResponse
+	(*AdminServiceLiveHackathon)(nil),             // 4: query.v1.AdminServiceLiveHackathon
+	(*AdminServiceGrowthRequest)(nil),             // 5: query.v1.AdminServiceGrowthRequest
+	(*AdminServiceGrowthResponse)(nil),            // 6: query.v1.AdminServiceGrowthResponse
+	(*AdminServiceGrowthMonth)(nil),               // 7: query.v1.AdminServiceGrowthMonth
+	(*AdminServiceTermEnrollment)(nil),            // 8: query.v1.AdminServiceTermEnrollment
+	(*AdminServiceGrowthTotals)(nil),              // 9: query.v1.AdminServiceGrowthTotals
+	(*AdminServiceListRequest)(nil),               // 10: query.v1.AdminServiceListRequest
+	(*AdminServiceListResponse)(nil),              // 11: query.v1.AdminServiceListResponse
+	(*AdminServiceListedAdmin)(nil),               // 12: query.v1.AdminServiceListedAdmin
+	(*AdminServiceUser)(nil),                      // 13: query.v1.AdminServiceUser
+	(*AdminServiceFindUserByEmailRequest)(nil),    // 14: query.v1.AdminServiceFindUserByEmailRequest
+	(*AdminServiceFindUserByEmailResponse)(nil),   // 15: query.v1.AdminServiceFindUserByEmailResponse
+	(*AdminServiceFoundUser)(nil),                 // 16: query.v1.AdminServiceFoundUser
+	(*AdminServiceExistingRole)(nil),              // 17: query.v1.AdminServiceExistingRole
+	(*AdminServicePermissions)(nil),               // 18: query.v1.AdminServicePermissions
+	(*AdminServiceCreateRequest)(nil),             // 19: query.v1.AdminServiceCreateRequest
+	(*AdminServiceCreateResponse)(nil),            // 20: query.v1.AdminServiceCreateResponse
+	(*AdminServiceUpdateRequest)(nil),             // 21: query.v1.AdminServiceUpdateRequest
+	(*AdminServiceUpdateResponse)(nil),            // 22: query.v1.AdminServiceUpdateResponse
+	(*AdminServiceRemoveRequest)(nil),             // 23: query.v1.AdminServiceRemoveRequest
+	(*AdminServiceRemoveResponse)(nil),            // 24: query.v1.AdminServiceRemoveResponse
+	nil,                                           // 25: query.v1.AdminServiceLiveHackathon.ParticipantsEntry
+	(*timestamppb.Timestamp)(nil),                 // 26: google.protobuf.Timestamp
 }
 var file_query_v1_admin_proto_depIdxs = []int32{
-	6,  // 0: query.v1.AdminServiceHackathonLiveResponse.items:type_name -> query.v1.AdminServiceLiveHackathon
-	27, // 1: query.v1.AdminServiceLiveHackathon.participants:type_name -> query.v1.AdminServiceLiveHackathon.ParticipantsEntry
-	9,  // 2: query.v1.AdminServiceGrowthResponse.months:type_name -> query.v1.AdminServiceGrowthMonth
-	10, // 3: query.v1.AdminServiceGrowthResponse.terms:type_name -> query.v1.AdminServiceTermEnrollment
-	11, // 4: query.v1.AdminServiceGrowthResponse.totals:type_name -> query.v1.AdminServiceGrowthTotals
-	14, // 5: query.v1.AdminServiceListResponse.items:type_name -> query.v1.AdminServiceListedAdmin
-	28, // 6: query.v1.AdminServiceListedAdmin.expires_at:type_name -> google.protobuf.Timestamp
-	28, // 7: query.v1.AdminServiceListedAdmin.created_at:type_name -> google.protobuf.Timestamp
-	28, // 8: query.v1.AdminServiceListedAdmin.updated_at:type_name -> google.protobuf.Timestamp
-	15, // 9: query.v1.AdminServiceListedAdmin.user:type_name -> query.v1.AdminServiceUser
-	18, // 10: query.v1.AdminServiceFindUserByEmailResponse.user:type_name -> query.v1.AdminServiceFoundUser
-	19, // 11: query.v1.AdminServiceFoundUser.existing_role:type_name -> query.v1.AdminServiceExistingRole
-	28, // 12: query.v1.AdminServiceExistingRole.expires_at:type_name -> google.protobuf.Timestamp
-	20, // 13: query.v1.AdminServiceCreateRequest.permissions:type_name -> query.v1.AdminServicePermissions
-	28, // 14: query.v1.AdminServiceCreateRequest.expires_at:type_name -> google.protobuf.Timestamp
-	28, // 15: query.v1.AdminServiceCreateResponse.expires_at:type_name -> google.protobuf.Timestamp
-	28, // 16: query.v1.AdminServiceCreateResponse.created_at:type_name -> google.protobuf.Timestamp
-	28, // 17: query.v1.AdminServiceCreateResponse.updated_at:type_name -> google.protobuf.Timestamp
-	20, // 18: query.v1.AdminServiceUpdateRequest.permissions:type_name -> query.v1.AdminServicePermissions
-	28, // 19: query.v1.AdminServiceUpdateRequest.expires_at:type_name -> google.protobuf.Timestamp
-	28, // 20: query.v1.AdminServiceUpdateResponse.expires_at:type_name -> google.protobuf.Timestamp
-	28, // 21: query.v1.AdminServiceUpdateResponse.created_at:type_name -> google.protobuf.Timestamp
-	28, // 22: query.v1.AdminServiceUpdateResponse.updated_at:type_name -> google.protobuf.Timestamp
-	0,  // 23: query.v1.AdminService.IsAdmin:input_type -> query.v1.AdminServiceIsAdminRequest
-	2,  // 24: query.v1.AdminService.AnalyticsOverview:input_type -> query.v1.AdminServiceAnalyticsOverviewRequest
-	4,  // 25: query.v1.AdminService.HackathonLive:input_type -> query.v1.AdminServiceHackathonLiveRequest
-	7,  // 26: query.v1.AdminService.Growth:input_type -> query.v1.AdminServiceGrowthRequest
-	12, // 27: query.v1.AdminService.List:input_type -> query.v1.AdminServiceListRequest
-	16, // 28: query.v1.AdminService.FindUserByEmail:input_type -> query.v1.AdminServiceFindUserByEmailRequest
-	21, // 29: query.v1.AdminService.Create:input_type -> query.v1.AdminServiceCreateRequest
-	23, // 30: query.v1.AdminService.Update:input_type -> query.v1.AdminServiceUpdateRequest
-	25, // 31: query.v1.AdminService.Remove:input_type -> query.v1.AdminServiceRemoveRequest
-	1,  // 32: query.v1.AdminService.IsAdmin:output_type -> query.v1.AdminServiceIsAdminResponse
-	3,  // 33: query.v1.AdminService.AnalyticsOverview:output_type -> query.v1.AdminServiceAnalyticsOverviewResponse
-	5,  // 34: query.v1.AdminService.HackathonLive:output_type -> query.v1.AdminServiceHackathonLiveResponse
-	8,  // 35: query.v1.AdminService.Growth:output_type -> query.v1.AdminServiceGrowthResponse
-	13, // 36: query.v1.AdminService.List:output_type -> query.v1.AdminServiceListResponse
-	17, // 37: query.v1.AdminService.FindUserByEmail:output_type -> query.v1.AdminServiceFindUserByEmailResponse
-	22, // 38: query.v1.AdminService.Create:output_type -> query.v1.AdminServiceCreateResponse
-	24, // 39: query.v1.AdminService.Update:output_type -> query.v1.AdminServiceUpdateResponse
-	26, // 40: query.v1.AdminService.Remove:output_type -> query.v1.AdminServiceRemoveResponse
-	32, // [32:41] is the sub-list for method output_type
-	23, // [23:32] is the sub-list for method input_type
+	4,  // 0: query.v1.AdminServiceHackathonLiveResponse.items:type_name -> query.v1.AdminServiceLiveHackathon
+	25, // 1: query.v1.AdminServiceLiveHackathon.participants:type_name -> query.v1.AdminServiceLiveHackathon.ParticipantsEntry
+	7,  // 2: query.v1.AdminServiceGrowthResponse.months:type_name -> query.v1.AdminServiceGrowthMonth
+	8,  // 3: query.v1.AdminServiceGrowthResponse.terms:type_name -> query.v1.AdminServiceTermEnrollment
+	9,  // 4: query.v1.AdminServiceGrowthResponse.totals:type_name -> query.v1.AdminServiceGrowthTotals
+	12, // 5: query.v1.AdminServiceListResponse.items:type_name -> query.v1.AdminServiceListedAdmin
+	26, // 6: query.v1.AdminServiceListedAdmin.expires_at:type_name -> google.protobuf.Timestamp
+	26, // 7: query.v1.AdminServiceListedAdmin.created_at:type_name -> google.protobuf.Timestamp
+	26, // 8: query.v1.AdminServiceListedAdmin.updated_at:type_name -> google.protobuf.Timestamp
+	13, // 9: query.v1.AdminServiceListedAdmin.user:type_name -> query.v1.AdminServiceUser
+	16, // 10: query.v1.AdminServiceFindUserByEmailResponse.user:type_name -> query.v1.AdminServiceFoundUser
+	17, // 11: query.v1.AdminServiceFoundUser.existing_role:type_name -> query.v1.AdminServiceExistingRole
+	26, // 12: query.v1.AdminServiceExistingRole.expires_at:type_name -> google.protobuf.Timestamp
+	18, // 13: query.v1.AdminServiceCreateRequest.permissions:type_name -> query.v1.AdminServicePermissions
+	26, // 14: query.v1.AdminServiceCreateRequest.expires_at:type_name -> google.protobuf.Timestamp
+	26, // 15: query.v1.AdminServiceCreateResponse.expires_at:type_name -> google.protobuf.Timestamp
+	26, // 16: query.v1.AdminServiceCreateResponse.created_at:type_name -> google.protobuf.Timestamp
+	26, // 17: query.v1.AdminServiceCreateResponse.updated_at:type_name -> google.protobuf.Timestamp
+	18, // 18: query.v1.AdminServiceUpdateRequest.permissions:type_name -> query.v1.AdminServicePermissions
+	26, // 19: query.v1.AdminServiceUpdateRequest.expires_at:type_name -> google.protobuf.Timestamp
+	26, // 20: query.v1.AdminServiceUpdateResponse.expires_at:type_name -> google.protobuf.Timestamp
+	26, // 21: query.v1.AdminServiceUpdateResponse.created_at:type_name -> google.protobuf.Timestamp
+	26, // 22: query.v1.AdminServiceUpdateResponse.updated_at:type_name -> google.protobuf.Timestamp
+	0,  // 23: query.v1.AdminService.AnalyticsOverview:input_type -> query.v1.AdminServiceAnalyticsOverviewRequest
+	2,  // 24: query.v1.AdminService.HackathonLive:input_type -> query.v1.AdminServiceHackathonLiveRequest
+	5,  // 25: query.v1.AdminService.Growth:input_type -> query.v1.AdminServiceGrowthRequest
+	10, // 26: query.v1.AdminService.List:input_type -> query.v1.AdminServiceListRequest
+	14, // 27: query.v1.AdminService.FindUserByEmail:input_type -> query.v1.AdminServiceFindUserByEmailRequest
+	19, // 28: query.v1.AdminService.Create:input_type -> query.v1.AdminServiceCreateRequest
+	21, // 29: query.v1.AdminService.Update:input_type -> query.v1.AdminServiceUpdateRequest
+	23, // 30: query.v1.AdminService.Remove:input_type -> query.v1.AdminServiceRemoveRequest
+	1,  // 31: query.v1.AdminService.AnalyticsOverview:output_type -> query.v1.AdminServiceAnalyticsOverviewResponse
+	3,  // 32: query.v1.AdminService.HackathonLive:output_type -> query.v1.AdminServiceHackathonLiveResponse
+	6,  // 33: query.v1.AdminService.Growth:output_type -> query.v1.AdminServiceGrowthResponse
+	11, // 34: query.v1.AdminService.List:output_type -> query.v1.AdminServiceListResponse
+	15, // 35: query.v1.AdminService.FindUserByEmail:output_type -> query.v1.AdminServiceFindUserByEmailResponse
+	20, // 36: query.v1.AdminService.Create:output_type -> query.v1.AdminServiceCreateResponse
+	22, // 37: query.v1.AdminService.Update:output_type -> query.v1.AdminServiceUpdateResponse
+	24, // 38: query.v1.AdminService.Remove:output_type -> query.v1.AdminServiceRemoveResponse
+	31, // [31:39] is the sub-list for method output_type
+	23, // [23:31] is the sub-list for method input_type
 	23, // [23:23] is the sub-list for extension type_name
 	23, // [23:23] is the sub-list for extension extendee
 	0,  // [0:23] is the sub-list for field type_name
@@ -1991,22 +1881,21 @@ func file_query_v1_admin_proto_init() {
 		return
 	}
 	file_query_v1_options_proto_init()
-	file_query_v1_admin_proto_msgTypes[1].OneofWrappers = []any{}
-	file_query_v1_admin_proto_msgTypes[14].OneofWrappers = []any{}
-	file_query_v1_admin_proto_msgTypes[15].OneofWrappers = []any{}
-	file_query_v1_admin_proto_msgTypes[18].OneofWrappers = []any{}
+	file_query_v1_admin_proto_msgTypes[12].OneofWrappers = []any{}
+	file_query_v1_admin_proto_msgTypes[13].OneofWrappers = []any{}
+	file_query_v1_admin_proto_msgTypes[16].OneofWrappers = []any{}
+	file_query_v1_admin_proto_msgTypes[17].OneofWrappers = []any{}
 	file_query_v1_admin_proto_msgTypes[19].OneofWrappers = []any{}
+	file_query_v1_admin_proto_msgTypes[20].OneofWrappers = []any{}
 	file_query_v1_admin_proto_msgTypes[21].OneofWrappers = []any{}
 	file_query_v1_admin_proto_msgTypes[22].OneofWrappers = []any{}
-	file_query_v1_admin_proto_msgTypes[23].OneofWrappers = []any{}
-	file_query_v1_admin_proto_msgTypes[24].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_query_v1_admin_proto_rawDesc), len(file_query_v1_admin_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   28,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
