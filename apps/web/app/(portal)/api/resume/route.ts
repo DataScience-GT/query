@@ -7,9 +7,6 @@ import { MAX_RESUME_BYTES } from "@/lib/resume-file";
 /**
  * Upload and remove your own resume. Go checks the session, the PDF and the
  * limits and writes the bytes to storage.
- *
- * Not a tRPC procedure: superjson base64s the body and uploadProcedure caps at
- * 2MB, and raising that cap would loosen the avatar path with it.
  */
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

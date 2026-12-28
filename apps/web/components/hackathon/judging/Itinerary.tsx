@@ -4,8 +4,8 @@ import { Footprints, MapPin } from "lucide-react";
 import { body, itemTitle, label, meta, status } from "@query/ui/classes";
 import type { Tone } from "@query/ui/classes";
 import { useServerNow } from "@/components/judge/use-server-now";
-import { eventClock, eventDay } from "./event-time";
 import { toDate } from "@/lib/rpc/time";
+import { venueFormat, venueTime } from "@/lib/venue-time";
 import type { JudgingHackerServiceItineraryResponse } from "@query/contract/gen/query/v1/judging_hacker_pb";
 
 type ItineraryData = JudgingHackerServiceItineraryResponse;
@@ -143,7 +143,11 @@ export function Itinerary({
   // Rows under the venue-clock day they start on, in time order.
   const days: { day: string; rows: Appointment[] }[] = [];
   for (const appointment of appointments) {
-    const day = eventDay(appointment.startsAt);
+    const day = venueFormat(appointment.startsAt, {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+    });
     const last = days[days.length - 1];
     if (last && last.day === day) last.rows.push(appointment);
     else days.push({ day, rows: [appointment] });
@@ -199,13 +203,13 @@ export function Itinerary({
                           dateTime={appointment.startsAt.toISOString()}
                           className={`block text-[15px] font-semibold ${ink}`}
                         >
-                          {eventClock(appointment.startsAt)}
+                          {venueTime(appointment.startsAt)}
                         </time>
                         <time
                           dateTime={appointment.endsAt.toISOString()}
                           className={`block ${meta}`}
                         >
-                          to {eventClock(appointment.endsAt)}
+                          to {venueTime(appointment.endsAt)}
                         </time>
                       </div>
                       <div className="min-w-0">

@@ -17,10 +17,7 @@ import {
   status,
   textLink,
 } from "@query/ui/classes";
-import {
-  eventClock,
-  eventMoment,
-} from "@/components/hackathon/judging/event-time";
+import { eventWhen, venueTime } from "@/lib/venue-time";
 import {
   ErrorLine,
   NoticeLine,
@@ -224,10 +221,10 @@ export function ResultsTab({ hackathonId }: { hackathonId: string }) {
           <p className={`mt-2 ${meta}`}>
             {published && publishedAt ? (
               <span className={status("success")}>
-                Published {eventMoment(toDate(publishedAt))}
+                Published {eventWhen(toDate(publishedAt))}
               </span>
             ) : computedAt ? (
-              `Draft computed ${eventMoment(toDate(computedAt))}. Not public yet.`
+              `Draft computed ${eventWhen(toDate(computedAt))}. Not public yet.`
             ) : (
               "Not computed yet. Nothing is public until you publish."
             )}
@@ -769,7 +766,7 @@ function AuditItem({
           <p className={meta}>
             {row.judgeName}
             {row.kind === "guest" ? " (guest)" : ""} · saved{" "}
-            {row.updatedAt && eventMoment(toDate(row.updatedAt))}
+            {row.updatedAt && eventWhen(toDate(row.updatedAt))}
             {row.autoSubmitted ? " · submitted at the deadline" : ""}
           </p>
         </div>
@@ -855,8 +852,8 @@ function AppointmentDetail({
     <div className="mt-3 border-l-2 border-[var(--border-medium)] pl-4">
       <p className={meta}>
         {appointment.challenge} · {where} ·{" "}
-        {appointment.startsAt && eventMoment(toDate(appointment.startsAt))} to{" "}
-        {appointment.endsAt && eventClock(toDate(appointment.endsAt))}
+        {appointment.startsAt && eventWhen(toDate(appointment.startsAt))} to{" "}
+        {appointment.endsAt && venueTime(toDate(appointment.endsAt))}
       </p>
       <p className={`mt-1 ${body}`}>
         Average{" "}
@@ -982,7 +979,7 @@ function RevisionHistory({
                     {" "}
                     ·{" "}
                     {revision.createdAt &&
-                      eventMoment(toDate(revision.createdAt))}{" "}
+                      eventWhen(toDate(revision.createdAt))}{" "}
                     · {isComplete ? "complete" : "incomplete"}
                     {auto ? " · submitted at the deadline" : ""}
                   </span>

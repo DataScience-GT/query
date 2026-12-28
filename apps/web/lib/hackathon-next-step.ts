@@ -1,9 +1,8 @@
 import type { DateLike } from "@/lib/rpc/time";
 import { toDate } from "@/lib/rpc/time";
 
-import { eventMoment } from "../components/hackathon/judging/event-time";
 import { hackathonPathSegment } from "./hackathon-slug";
-import { VENUE_TZ, venueDayNumber } from "./venue-time";
+import { eventWhen, VENUE_TZ, venueDayNumber } from "./venue-time";
 
 /**
  * The one thing a hacker should do next, worked out from data the pages
@@ -341,7 +340,7 @@ export function hackathonNextStep(
       label:
         startsAt <= now
           ? "Your judging slot is on now"
-          : `Judging ${eventMoment(startsAt)}`,
+          : `Judging ${eventWhen(startsAt)}`,
       detail: place || "Room to be announced.",
       href: tab("JUDGING"),
     };

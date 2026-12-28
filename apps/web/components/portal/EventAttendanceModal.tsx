@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { downloadBlob } from "@/components/admin/download-blob";
-import { csvCell } from "@/lib/csv";
+import { downloadCsv } from "@/components/admin/download-csv";
 import { errorText } from "@/lib/rpc/errors";
 import { toDate } from "@/lib/rpc/time";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
@@ -123,25 +122,17 @@ export function EventAttendancePanel({
 
   const exportCsv = () => {
     if (attendees.length === 0) return;
-    const rows = attendees.map((a) =>
-      [
-        a.member ? `${a.member.firstName} ${a.member.lastName}` : a.user?.name,
-        a.user?.email,
-        a.checkInMethod,
-        a.checkedInAt ? toDate(a.checkedInAt).toISOString() : "",
-      ].map(csvCell),
-    );
+    const rows = attendees.map((a) => [
+      a.member ? `${a.member.firstName} ${a.member.lastName}` : a.user?.name,
+      a.user?.email,
+      a.checkInMethod,
+      a.checkedInAt ? toDate(a.checkedInAt).toISOString() : "",
+    ]);
     // No "Points" column: every row carried the same schema default, so the
     // export presented a constant as though it were tracked data.
-    const csv = [
-      ["Name", "Email", "Method", "Checked in at"].map(csvCell),
-      ...rows,
-    ]
-      .map((r) => r.join(","))
-      .join("\n");
-    downloadBlob(
-      new Blob([csv], { type: "text/csv;charset=utf-8;" }),
+    downloadCsv(
       `${eventTitle.replace(/[^a-z0-9]/gi, "_").toLowerCase() || "event"}_attendees.csv`,
+      [["Name", "Email", "Method", "Checked in at"], ...rows],
     );
   };
 

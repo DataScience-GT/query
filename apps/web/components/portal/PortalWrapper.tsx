@@ -28,7 +28,7 @@ export default function PortalWrapper({
 }) {
   const pathname = usePathname();
   // Pages inside (portal) that a signed-out stranger is meant to see. They need
-  // the tRPC and session providers this group mounts, but a portal nav full of
+  // the RPC and session providers this group mounts, but a portal nav full of
   // links they cannot use is the wrong first impression. Guest judges come in
   // through a room's QR code with no account at all.
   const isAuthPage =

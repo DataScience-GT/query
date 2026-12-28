@@ -2,9 +2,9 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 
 // The clock to the minute. React reads the snapshot more than once per render
 // and needs the same answer each time, so it is not Date.now() itself.
-const currentMinute = () => Math.floor(Date.now() / 60_000) * 60_000;
+export const currentMinute = () => Math.floor(Date.now() / 60_000) * 60_000;
 
-function subscribeMinute(onChange: () => void) {
+export function subscribeMinute(onChange: () => void) {
   const id = setInterval(onChange, 60_000);
   return () => clearInterval(id);
 }
