@@ -244,20 +244,13 @@ func (s *Service) results(ctx context.Context, hackathonID string) ([]*queryv1.H
 	}
 	slices.SortStableFunc(results, func(a, b *queryv1.HackathonContentServiceResult) int {
 		return cmp.Or(
-			cmp.Compare(btoi(b.Scope == "overall"), btoi(a.Scope == "overall")),
+			cmp.Compare(rpc.BoolRank(b.Scope == "overall"), rpc.BoolRank(a.Scope == "overall")),
 			jstext.LocaleCompare(a.ScopeLabel, b.ScopeLabel),
 			cmp.Compare(a.Placement, b.Placement),
 			jstext.LocaleCompare(a.ProjectName, b.ProjectName),
 		)
 	})
 	return results, nil
-}
-
-func btoi(b bool) int {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 // Projects is every project of an edition. The rows are cached whole and
