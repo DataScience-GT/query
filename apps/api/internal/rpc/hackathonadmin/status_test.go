@@ -11,6 +11,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/DataScience-GT/query/apps/api/internal/cache"
+	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	domain "github.com/DataScience-GT/query/apps/api/internal/discord"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/hackathonadmin"
@@ -51,6 +52,18 @@ func TestABannedAccountIsNotGivenASeat(t *testing.T) {
 	}
 	if r.status(ids[0]) != "pending" {
 		t.Error("a banned applicant was accepted")
+	}
+
+	// A ban that lands after the handler's read still holds at the write.
+	q := dbq.New(r.pool)
+	if updated, err := q.ParticipantSetStatus(context.Background(), dbq.ParticipantSetStatusParams{ID: ids[0], Status: "approved", Now: time.Now()}); err != nil || len(updated) != 0 {
+		t.Errorf("single write %v %v", updated, err)
+	}
+	if err := q.MassAccept(context.Background(), dbq.MassAcceptParams{Now: time.Now(), Ids: ids[:1], HackathonID: h}); err != nil {
+		t.Fatal(err)
+	}
+	if r.status(ids[0]) != "pending" {
+		t.Error("a write accepted a banned applicant")
 	}
 }
 

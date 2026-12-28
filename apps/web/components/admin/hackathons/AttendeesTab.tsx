@@ -301,7 +301,10 @@ export function AttendeesTab({
   const batchUpdateStatus = useMutation(
     HackathonAdminService.method.batchUpdateParticipantStatus,
     {
-      onSuccess: () => {
+      onSuccess: (result) => {
+        setEmailProgress(
+          result.skipped > 0 ? `${result.skipped} skipped` : null,
+        );
         // A bulk action can move rows out of the current filter, so unlike the
         // single-row path this genuinely has to refetch the page.
         queryClient.invalidateQueries({
@@ -634,6 +637,7 @@ export function AttendeesTab({
     let emailed = 0;
     let failed = 0;
     let notEmailed = 0;
+    let skipped = 0;
     let reached = 0;
     let limited = false;
     let unreachable = false;
@@ -650,6 +654,7 @@ export function AttendeesTab({
         emailed += result.emailed;
         failed += result.failedEmails.length;
         notEmailed += result.notEmailed;
+        skipped += result.skipped;
         reached = i + chunk.length;
         // The mail account is out of quota: every batch after this one would
         // fail the same way, so stop here. The server left the people it did
@@ -674,13 +679,13 @@ export function AttendeesTab({
     setSendRun(null);
     if (limited) emailLimit.show();
     const notStarted = ids.length - reached;
-    setEmailProgress(
+    const summary =
       limited
         ? `Paused at the email limit. Accepted ${approved} and emailed ${emailed}. ${notEmailed} accepted but not emailed yet${notStarted > 0 ? `, and ${notStarted} not started` : ""}. In an hour, select the accepted applicants and use Accept and email again. Anyone already emailed is skipped.`
         : unreachable
           ? `Could not reach the mail server. Accepted ${approved} and emailed ${emailed}. ${notEmailed} accepted but not emailed yet${notStarted > 0 ? `, and ${notStarted} not started` : ""}. Later, select the accepted applicants and use Accept and email again. Anyone already emailed is skipped.`
-          : `Accepted ${approved}. Emailed ${emailed}.${failed > 0 ? ` ${failed} could not be delivered.` : ""}${notEmailed > 0 ? ` ${notEmailed} not emailed yet. Select them and use Accept and email again.` : ""}`,
-    );
+          : `Accepted ${approved}. Emailed ${emailed}.${failed > 0 ? ` ${failed} could not be delivered.` : ""}${notEmailed > 0 ? ` ${notEmailed} not emailed yet. Select them and use Accept and email again.` : ""}`;
+    setEmailProgress(skipped > 0 ? `${summary} ${skipped} skipped` : summary);
     setEmailSending(false);
     setSelectedIds(new Set());
     setSelectedAllMatching(false);
@@ -1947,7 +1952,11 @@ export function AttendeesTab({
                     <button
                       type="button"
                       onClick={() => goToPage(page + 1)}
-                      disabled={page >= pageCount - 1 || isFetching}
+                      disabled={
+                        page >= pageCount - 1 ||
+                        isFetching ||
+                        updateStatus.isPending
+                      }
                       className={`min-h-11 ${btnSecondary}`}
                     >
                       Next

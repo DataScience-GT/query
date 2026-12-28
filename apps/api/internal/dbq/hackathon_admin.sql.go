@@ -219,7 +219,7 @@ const bansRejectParticipants = `-- name: BansRejectParticipants :many
 UPDATE hackathon_participant
 SET registration_status = 'rejected', updated_at = $1
 WHERE registration_status <> 'rejected'
-  AND user_id IN (SELECT id FROM "user" WHERE lower(email) = $2::text)
+  AND user_id IN (SELECT id FROM "user" WHERE lower(btrim(email)) = $2::text)
   AND hackathon_id IN (SELECT id FROM hackathon WHERE status NOT IN ('completed', 'cancelled'))
 RETURNING id, user_id, hackathon_id
 `
@@ -357,6 +357,8 @@ SET registration_status = 'approved', updated_at = $1,
 WHERE id = ANY($2::uuid[])
   AND hackathon_id = $3::uuid
   AND registration_status <> 'checked_in'
+  AND NOT EXISTS (
+    SELECT 1 FROM "user" u JOIN hackathon_ban b ON b.email = lower(btrim(u.email)) WHERE u.id = hackathon_participant.user_id)
 `
 
 type MassAcceptParams struct {
@@ -375,6 +377,7 @@ const massClaimMail = `-- name: MassClaimMail :execrows
 UPDATE hackathon_participant SET acceptance_email_sent_at = $1::pg_catalog.timestamptz
 WHERE id = $2::uuid
   AND acceptance_email_sent_at IS NOT DISTINCT FROM $3::pg_catalog.timestamptz
+  AND registration_status <> 'rejected'
 `
 
 type MassClaimMailParams struct {
@@ -506,6 +509,8 @@ SET registration_status = $1::text,
       THEN $3::pg_catalog.timestamptz ELSE approved_at END
 WHERE id = $4::uuid
   AND ($1::text <> 'checked_in' OR registration_status IN ('approved', 'checked_in'))
+  AND ($1::text NOT IN ('approved', 'checked_in') OR NOT EXISTS (
+    SELECT 1 FROM "user" u JOIN hackathon_ban b ON b.email = lower(btrim(u.email)) WHERE u.id = hackathon_participant.user_id))
 RETURNING id
 `
 
@@ -1211,7 +1216,7 @@ FROM hackathon_participant p
 WHERE p.hackathon_id = $1::uuid
   AND p.registration_status = 'pending'
   AND NOT EXISTS (
-    SELECT 1 FROM "user" u JOIN hackathon_ban b ON b.email = lower(u.email) WHERE u.id = p.user_id)
+    SELECT 1 FROM "user" u JOIN hackathon_ban b ON b.email = lower(btrim(u.email)) WHERE u.id = p.user_id)
 ORDER BY p.registered_at
 LIMIT $2::int
 FOR UPDATE SKIP LOCKED

@@ -161,6 +161,8 @@ SET registration_status = @status::text,
       THEN sqlc.arg(now)::pg_catalog.timestamptz ELSE approved_at END
 WHERE id = @id::uuid
   AND (@status::text <> 'checked_in' OR registration_status IN ('approved', 'checked_in'))
+  AND (@status::text NOT IN ('approved', 'checked_in') OR NOT EXISTS (
+    SELECT 1 FROM "user" u JOIN hackathon_ban b ON b.email = lower(btrim(u.email)) WHERE u.id = hackathon_participant.user_id))
 RETURNING id;
 
 -- name: BatchSetStatus :many
@@ -205,7 +207,7 @@ FROM hackathon_participant p
 WHERE p.hackathon_id = @hackathon_id::uuid
   AND p.registration_status = 'pending'
   AND NOT EXISTS (
-    SELECT 1 FROM "user" u JOIN hackathon_ban b ON b.email = lower(u.email) WHERE u.id = p.user_id)
+    SELECT 1 FROM "user" u JOIN hackathon_ban b ON b.email = lower(btrim(u.email)) WHERE u.id = p.user_id)
 ORDER BY p.registered_at
 LIMIT @take::int
 FOR UPDATE SKIP LOCKED;
@@ -232,7 +234,9 @@ SET registration_status = 'approved', updated_at = @now,
     approved_at = CASE WHEN registration_status <> 'approved' THEN @now ELSE approved_at END
 WHERE id = ANY(@ids::uuid[])
   AND hackathon_id = @hackathon_id::uuid
-  AND registration_status <> 'checked_in';
+  AND registration_status <> 'checked_in'
+  AND NOT EXISTS (
+    SELECT 1 FROM "user" u JOIN hackathon_ban b ON b.email = lower(btrim(u.email)) WHERE u.id = hackathon_participant.user_id);
 
 -- name: MassClaimMail :execrows
 -- Marks one person as emailed before their mail goes, so overlapping sends and a
@@ -241,7 +245,8 @@ WHERE id = ANY(@ids::uuid[])
 -- when resending).
 UPDATE hackathon_participant SET acceptance_email_sent_at = @now::pg_catalog.timestamptz
 WHERE id = @id::uuid
-  AND acceptance_email_sent_at IS NOT DISTINCT FROM sqlc.narg('was')::pg_catalog.timestamptz;
+  AND acceptance_email_sent_at IS NOT DISTINCT FROM sqlc.narg('was')::pg_catalog.timestamptz
+  AND registration_status <> 'rejected';
 
 -- name: MassReleaseMail :exec
 -- Puts the mark back after a mail that did not go.
@@ -286,7 +291,7 @@ RETURNING id, email, reason, banned_by, created_at;
 UPDATE hackathon_participant
 SET registration_status = 'rejected', updated_at = @now
 WHERE registration_status <> 'rejected'
-  AND user_id IN (SELECT id FROM "user" WHERE lower(email) = @email::text)
+  AND user_id IN (SELECT id FROM "user" WHERE lower(btrim(email)) = @email::text)
   AND hackathon_id IN (SELECT id FROM hackathon WHERE status NOT IN ('completed', 'cancelled'))
 RETURNING id, user_id, hackathon_id;
 

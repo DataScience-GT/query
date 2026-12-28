@@ -154,9 +154,17 @@ export function EditHackathonForm({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
 
+  // A start or end date cannot be removed, only changed.
+  const startMissing = !!seed?.startDate && !startDate;
+  const endMissing = !!seed?.endDate && !endDate;
+
   function handleSubmit() {
     if (!name.trim()) {
       setError("Name is required.");
+      return;
+    }
+    if (startMissing || endMissing) {
+      setError("Dates are required.");
       return;
     }
     setError("");
@@ -359,6 +367,7 @@ export function EditHackathonForm({
                   type="datetime-local"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
+                  error={startMissing ? "Required" : undefined}
                   hint="Doors open."
                 />
                 <FormInput
@@ -367,6 +376,7 @@ export function EditHackathonForm({
                   type="datetime-local"
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
+                  error={endMissing ? "Required" : undefined}
                 />
               </div>
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">

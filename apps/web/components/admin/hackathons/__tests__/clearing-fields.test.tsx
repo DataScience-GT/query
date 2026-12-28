@@ -135,6 +135,15 @@ describe("saving an emptied box", () => {
 });
 
 describe("saving an edition", () => {
+  it("refuses a removed end date instead of saying it saved", () => {
+    const host = mount(form());
+    delete sent.update;
+    type(host, "edit-end-date", "");
+    press(host, "Save changes");
+    expect(sent.update).toBeUndefined();
+    expect(host.textContent).toContain("Required");
+  });
+
   it("leaves another admin's status change alone on a description edit", () => {
     const host = mount(form());
     edition.status = "closed";

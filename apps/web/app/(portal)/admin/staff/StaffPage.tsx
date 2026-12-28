@@ -80,9 +80,12 @@ const roleLabel = (id: string) => ROLES.find((r) => r.id === id)?.label ?? id;
  *  locale-dependent string mismatches on hydration. */
 const termDate = (value: DateLike) => toDate(value).toISOString().slice(0, 10);
 
+const isExpired = (expiresAt: DateLike | undefined) =>
+  !!expiresAt && toDate(expiresAt) < new Date();
+
 /** A past term gives no access, so turning such a row back on has to end it. */
 const renewal = (expiresAt: DateLike | undefined) =>
-  expiresAt && toDate(expiresAt) < new Date() ? { clearExpiresAt: true } : {};
+  isExpired(expiresAt) ? { clearExpiresAt: true } : {};
 
 export default function StaffPage() {
   const queryClient = useQueryClient();
@@ -279,7 +282,7 @@ export default function StaffPage() {
                   if (
                     !(await confirmDialog({
                       title: "Change role",
-                      body: `Change ${target.name ?? target.email} from ${roleLabel(target.existingRole.role)} to ${roleLabel(role)}?`,
+                      body: `Change ${target.name ?? target.email} from ${roleLabel(target.existingRole.role)} to ${roleLabel(role)}${isExpired(target.existingRole.expiresAt) ? " with no end date" : ""}?`,
                       confirmLabel: "Change role",
                     }))
                   ) {
