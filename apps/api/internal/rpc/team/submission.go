@@ -15,6 +15,7 @@ import (
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/jstext"
 	"github.com/DataScience-GT/query/apps/api/internal/jstime"
+	"github.com/DataScience-GT/query/apps/api/internal/ptr"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 )
 
@@ -67,14 +68,6 @@ func link(v *string) *string {
 	return v
 }
 
-// orEmpty is s, or an empty list for none: a NULL array is not what was stored.
-func orEmpty(s []string) []string {
-	if s == nil {
-		return []string{}
-	}
-	return s
-}
-
 // SubmitProject files the caller's project, or updates the one already filed.
 func (s *Service) SubmitProject(ctx context.Context, req *connect.Request[queryv1.TeamServiceSubmitProjectRequest]) (*connect.Response[queryv1.TeamServiceSubmitProjectResponse], error) {
 	if err := rpc.RequireNotBanned(ctx); err != nil {
@@ -108,7 +101,7 @@ func (s *Service) SubmitProject(ctx context.Context, req *connect.Request[queryv
 		return nil, rpc.Forbidden("Project submission closed. The submission window ended 36 hours after the hacking started.")
 	}
 
-	technologies, tracks, challenges := orEmpty(m.Technologies), orEmpty(keepOffered(h.Tracks, m.Tracks)), orEmpty(keepOffered(h.Challenges, m.Challenges))
+	technologies, tracks, challenges := ptr.NonNil(m.Technologies), ptr.NonNil(keepOffered(h.Tracks, m.Tracks)), ptr.NonNil(keepOffered(h.Challenges, m.Challenges))
 	github, demo, video := link(m.GithubUrl), link(m.DemoUrl), link(m.VideoUrl)
 	submittedAt := jstime.Millis(now)
 	// Someone on a team always submits as that team, whether or not the client sent

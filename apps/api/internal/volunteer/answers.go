@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/DataScience-GT/query/apps/api/internal/jstext"
+	"github.com/DataScience-GT/query/apps/api/internal/ptr"
 )
 
 // Answers is what a volunteer application holds. Which fields are asked depends
@@ -214,13 +215,13 @@ func Validate(in Answers) (Answers, []Violation) {
 func (a Answers) JSON() []byte {
 	m := map[string]any{"mode": a.Mode, "affiliation": a.Affiliation, "acknowledged": a.Acknowledged}
 	if InPerson(a.Mode) {
-		m["availability"], m["roles"], m["shirtSize"], m["dietary"] = nonNil(a.Availability), nonNil(a.Roles), a.ShirtSize, nonNil(a.Dietary)
+		m["availability"], m["roles"], m["shirtSize"], m["dietary"] = ptr.NonNil(a.Availability), ptr.NonNil(a.Roles), a.ShirtSize, ptr.NonNil(a.Dietary)
 		if a.Experience != "" {
 			m["experience"] = a.Experience
 		}
 	}
 	if Online(a.Mode) {
-		m["topics"], m["onlineAvailability"], m["mentorExperience"] = nonNil(a.Topics), nonNil(a.OnlineAvailability), a.MentorExperience
+		m["topics"], m["onlineAvailability"], m["mentorExperience"] = ptr.NonNil(a.Topics), ptr.NonNil(a.OnlineAvailability), a.MentorExperience
 		if a.TopicOther != "" && slices.Contains(a.Topics, "other") {
 			m["topicOther"] = a.TopicOther
 		}
@@ -230,13 +231,6 @@ func (a Answers) JSON() []byte {
 	}
 	out, _ := json.Marshal(m)
 	return out
-}
-
-func nonNil(s []string) []string {
-	if s == nil {
-		return []string{}
-	}
-	return s
 }
 
 // ParseStored reads the answers column back.

@@ -69,13 +69,6 @@ const msgBanned = "That person is banned from hackathons."
 // notApplied is what a change to an application the caller never made is answered with.
 func notApplied() error { return rpc.NotFound("You have not applied to judge this hackathon.") }
 
-func nonNil(s []string) []string {
-	if s == nil {
-		return []string{}
-	}
-	return s
-}
-
 // forgetPortal drops the person's portal context, which the sidebar reads and keeps
 // five minutes: without it a judge approved or removed waits out that long for the
 // Judge tab to appear or go.
@@ -324,7 +317,7 @@ func (s *Service) Register(ctx context.Context, req *connect.Request[queryv1.Jud
 			judgeID, err = q.JudgeApply(ctx, dbq.JudgeApplyParams{
 				UserID: userID, HackathonID: a.hackathonID, Name: &a.name, Email: &a.email, Phone: a.phone, Company: a.company,
 				Title: a.title, Specialty: a.specialty, LinkedinUrl: ptr.NilIfEmpty(a.linkedin), GithubUrl: ptr.NilIfEmpty(a.github),
-				PreviousExperience: &a.previousExperience, DietaryRestrictions: nonNil(a.dietary), ShirtSize: a.shirtSize,
+				PreviousExperience: &a.previousExperience, DietaryRestrictions: ptr.NonNil(a.dietary), ShirtSize: a.shirtSize,
 				CanAttendInPerson: &a.canAttend, WhyJudge: &a.whyJudge,
 			})
 		case err == nil:
@@ -332,7 +325,7 @@ func (s *Service) Register(ctx context.Context, req *connect.Request[queryv1.Jud
 			err = q.JudgeReapply(ctx, dbq.JudgeReapplyParams{
 				Name: &a.name, Email: &a.email, Phone: a.phone, Company: a.company, Title: a.title, Specialty: a.specialty,
 				LinkedinUrl: a.linkedin, GithubUrl: a.github, PreviousExperience: &a.previousExperience,
-				DietaryRestrictions: nonNil(a.dietary), ShirtSize: a.shirtSize, CanAttendInPerson: &a.canAttend, WhyJudge: &a.whyJudge, ID: judgeID,
+				DietaryRestrictions: ptr.NonNil(a.dietary), ShirtSize: a.shirtSize, CanAttendInPerson: &a.canAttend, WhyJudge: &a.whyJudge, ID: judgeID,
 			})
 		}
 		if err != nil {
@@ -422,7 +415,7 @@ func (s *Service) UpdateMyApplication(ctx context.Context, req *connect.Request[
 		if err := q.JudgeEdit(ctx, dbq.JudgeEditParams{
 			Name: &a.name, Email: &a.email, Phone: ptr.NilIfEmpty(a.phone), Company: ptr.NilIfEmpty(a.company), Title: ptr.NilIfEmpty(a.title),
 			Specialty: ptr.NilIfEmpty(a.specialty), LinkedinUrl: ptr.NilIfEmpty(a.linkedin), GithubUrl: ptr.NilIfEmpty(a.github),
-			PreviousExperience: &a.previousExperience, DietaryRestrictions: nonNil(a.dietary), CanAttendInPerson: &a.canAttend,
+			PreviousExperience: &a.previousExperience, DietaryRestrictions: ptr.NonNil(a.dietary), CanAttendInPerson: &a.canAttend,
 			WhyJudge: &a.whyJudge, ID: judgeID,
 		}); err != nil {
 			return err

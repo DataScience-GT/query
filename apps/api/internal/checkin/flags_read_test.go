@@ -69,7 +69,7 @@ func TestFlagsForEntries(t *testing.T) {
 	t.Run("stops after one read when the edition has no flags", func(t *testing.T) {
 		f := newFloor(t)
 		counted, trips := testdb.CountQueries(ctx)
-		got, err := checkin.FlagsForAllEntries(counted, f.pool, f.hackathon)
+		got, err := checkin.FlagsForEntries(counted, f.pool, f.hackathon, []string{"00000000-0000-4000-8000-0000000000ff"})
 		if err != nil || len(got) != 0 || trips() != 1 {
 			t.Errorf("got %v, %v after %d trips", got, err, trips())
 		}
@@ -180,7 +180,7 @@ func TestFlagsForEntries(t *testing.T) {
 		if err != nil || !slices.Equal(slices.Collect(maps.Keys(some)), []string{e2}) {
 			t.Errorf("got %v, %v", slices.Collect(maps.Keys(some)), err)
 		}
-		all, err := checkin.FlagsForAllEntries(ctx, f.pool, f.hackathon)
+		all, err := checkin.FlagsForEntries(ctx, f.pool, f.hackathon, []string{e1, e2})
 		if err != nil || !slices.Equal(slices.Sorted(maps.Keys(all)), slices.Sorted(slices.Values([]string{e1, e2}))) {
 			t.Fatalf("got %v, %v", slices.Sorted(maps.Keys(all)), err)
 		}
@@ -192,7 +192,7 @@ func TestFlagsForEntries(t *testing.T) {
 	t.Run("leaves out a flag whose hacker is on no entry", func(t *testing.T) {
 		f := newFloor(t)
 		f.flag(f.hackathon, f.participant, &f.second, &f.first, at, nil)
-		if got, err := checkin.FlagsForAllEntries(ctx, f.pool, f.hackathon); err != nil || len(got) != 0 {
+		if got, err := checkin.FlagsForEntries(ctx, f.pool, f.hackathon, []string{f.devpostEntry(f.hackathon)}); err != nil || len(got) != 0 {
 			t.Errorf("got %v, %v", got, err)
 		}
 	})
@@ -205,7 +205,7 @@ func TestFlagsForEntries(t *testing.T) {
 			f.flag(f.hackathon, participant, &f.second, &f.first, at, nil)
 		}
 		counted, trips := testdb.CountQueries(ctx)
-		if _, err := checkin.FlagsForAllEntries(counted, f.pool, f.hackathon); err != nil {
+		if _, err := checkin.FlagsForEntries(counted, f.pool, f.hackathon, []string{"00000000-0000-4000-8000-0000000000ff"}); err != nil {
 			t.Fatal(err)
 		}
 		if trips() != 2 {
@@ -232,14 +232,16 @@ func TestFlagsForEntries(t *testing.T) {
 		f.exec(`UPDATE judging_entry SET deleted_at = now() WHERE id = $1`, devDeleted)
 
 		elsewhereUser, _ := flagged("elsewhere")
-		f.member(f.other, f.devpostEntry(f.other), &elsewhereUser)
+		elsewhere := f.devpostEntry(f.other)
+		f.member(f.other, elsewhere, &elsewhereUser)
 
 		teamUser, teamParticipant := flagged("team")
 		team2 := f.team(f.hackathon, teamUser)
 		f.onTeam(teamParticipant, team2)
-		f.exec(`UPDATE judging_entry SET deleted_at = now() WHERE id = $1`, f.portalEntry(f.hackathon, team2, teamParticipant))
+		portalDeleted := f.portalEntry(f.hackathon, team2, teamParticipant)
+		f.exec(`UPDATE judging_entry SET deleted_at = now() WHERE id = $1`, portalDeleted)
 
-		got, err := checkin.FlagsForAllEntries(ctx, f.pool, f.hackathon)
+		got, err := checkin.FlagsForEntries(ctx, f.pool, f.hackathon, []string{live, devLive, devDeleted, elsewhere, portalDeleted})
 		if want := slices.Sorted(slices.Values([]string{live, devLive})); err != nil || !slices.Equal(slices.Sorted(maps.Keys(got)), want) {
 			t.Errorf("got %v, %v, want %v", slices.Sorted(maps.Keys(got)), err, want)
 		}
