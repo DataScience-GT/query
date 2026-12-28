@@ -23,8 +23,8 @@ export const metadata: Metadata = {
   },
 };
 
-// Per request, so the deadline bar drops off on time on a new instance too.
-export const dynamic = "force-dynamic";
+// The deadline bar in PublicPage has to drop off once applications close.
+export const revalidate = 300;
 
 type Year = {
   year: string;

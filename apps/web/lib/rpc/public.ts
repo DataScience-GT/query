@@ -24,10 +24,11 @@ export const publicClient = <T extends DescService>(service: T) =>
   );
 
 const FRESH_MS = 5 * 60_000;
+const MAX_STALE_MS = 30 * 60_000;
 
 const held = new Map<
   string,
-  { value: unknown; at: number; refreshing: boolean }
+  { value: unknown; at: number; refresh?: Promise<unknown> }
 >();
 
 const warn = (what: string, error: unknown) =>
@@ -37,29 +38,31 @@ const warn = (what: string, error: unknown) =>
 
 /**
  * The last good answer to a public read, held by this server instance, so a page
- * rendered per request seldom waits for Go. An old answer is returned at once
- * and replaced in the background; a failed read keeps it. With nothing held the
- * caller waits, and a failure throws. `key` names the read and its arguments.
+ * rendered per request seldom waits for Go. Up to 30 minutes old it is returned
+ * at once and replaced in the background; older, the caller waits for Go. A
+ * failed read keeps it. With nothing held a failure throws. `key` names the
+ * read and its arguments.
  */
 export async function lastGood<T>(
   key: string,
   read: () => Promise<T>,
 ): Promise<T> {
-  const entry = held.get(key);
   const store = (value: T) => {
-    held.set(key, { value, at: Date.now(), refreshing: false });
+    held.set(key, { value, at: Date.now() });
     return value;
   };
+  const entry = held.get(key);
   if (!entry) return store(await read());
 
-  if (!entry.refreshing && Date.now() - entry.at >= FRESH_MS) {
-    entry.refreshing = true;
-    void read().then(store, (error: unknown) => {
-      entry.refreshing = false;
-      warn(key, error);
-    });
-  }
-  return entry.value as T;
+  const age = Date.now() - entry.at;
+  if (age < FRESH_MS) return entry.value as T;
+
+  entry.refresh ??= read().then(store, (error: unknown) => {
+    entry.refresh = undefined;
+    warn(key, error);
+    return entry.value;
+  });
+  return (age < MAX_STALE_MS ? entry.value : await entry.refresh) as T;
 }
 
 /**

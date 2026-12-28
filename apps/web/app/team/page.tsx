@@ -17,8 +17,8 @@ export const metadata: Metadata = {
   },
 };
 
-// Per request, so the deadline bar drops off on time on a new instance too.
-export const dynamic = "force-dynamic";
+// The deadline bar has to drop off after the deadline without a redeploy.
+export const revalidate = 300;
 
 type Person = { name: string; title: string; bio: string; href?: string };
 

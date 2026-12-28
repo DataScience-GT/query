@@ -68,13 +68,10 @@ const startOfToday = () => startOfEasternDay(new Date());
  */
 async function loadEvents() {
   try {
-    const since = startOfToday();
-    const { upcoming, past } = await lastGood(
-      `events since ${since.toISOString()}`,
-      () =>
-        publicClient(PublicSiteService).events({
-          since: timestampFromDate(since),
-        }),
+    const { upcoming, past } = await lastGood("events", () =>
+      publicClient(PublicSiteService).events({
+        since: timestampFromDate(startOfToday()),
+      }),
     );
     const listed = (event: (typeof upcoming)[number]) => ({
       id: event.id,

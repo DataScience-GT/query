@@ -52,6 +52,21 @@ describe("lastGood", () => {
     expect(read).toHaveBeenCalledTimes(2);
   });
 
+  it("waits for Go once the answer is half an hour old", async () => {
+    await lastGood("stale", async () => "one");
+    await vi.advanceTimersByTimeAsync(30 * MINUTE);
+    expect(await lastGood("stale", async () => "two")).toBe("two");
+  });
+
+  it("falls back to a half hour old answer when Go fails", async () => {
+    await lastGood("stale-down", async () => "one");
+    await vi.advanceTimersByTimeAsync(30 * MINUTE);
+    const read = async (): Promise<string> => {
+      throw new Error("down");
+    };
+    expect(await lastGood("stale-down", read)).toBe("one");
+  });
+
   it("throws with nothing held, and remembers no failure", async () => {
     await expect(
       lastGood("cold", async () => {
