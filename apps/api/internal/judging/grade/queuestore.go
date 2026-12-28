@@ -157,8 +157,9 @@ type OfferInput struct {
 	HackathonID, JudgeID, EntryID string
 	Challenge                     dbq.JudgingChallenge
 	Challenges                    []dbq.JudgingChallenge
-	// Accounts are as in QueueInput, so the check sees the window the pick did.
-	Accounts                      []string
+	// Accounts are as in QueueInput, and Skip as in NextToGrade, so the check sees
+	// the window the pick did.
+	Accounts, Skip                []string
 }
 
 // AssertQueueOffers is, for a judge's first claim of a project (they hold no draft of
@@ -169,7 +170,7 @@ type OfferInput struct {
 // transaction.
 func AssertQueueOffers(ctx context.Context, tx dbq.DBTX, in OfferInput, now time.Time) error {
 	offers := func(queue Queue) bool {
-		return slices.Contains(Window(in.JudgeID, in.Challenge.ID, queue.Candidates, QueueWindowSize), in.EntryID)
+		return slices.Contains(Offered(in.JudgeID, in.Challenge.ID, queue.Candidates, in.Skip, QueueWindowSize), in.EntryID)
 	}
 	// A timed challenge stops at the schedule check, so the seat is never read.
 	load := func(filterID string) (Queue, error) {

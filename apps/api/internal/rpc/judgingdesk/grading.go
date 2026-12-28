@@ -58,7 +58,8 @@ func readyToWrite(ctx context.Context, tx pgx.Tx, judge *judging.Principal, hack
 // claim is what a judge who has not graded a project yet and is about to write to it
 // needs first: the project is free, and at an untimed challenge their queue offers it.
 // hasDraft says the judge already holds a draft of it, which skips the queue check.
-func claim(ctx context.Context, tx pgx.Tx, judge *judging.Principal, hackathonID, entryID string, challenge dbq.JudgingChallenge, challenges []dbq.JudgingChallenge, hasDraft bool) error {
+// skip is what the judge turned down; only StartGrading is told.
+func claim(ctx context.Context, tx pgx.Tx, judge *judging.Principal, hackathonID, entryID string, challenge dbq.JudgingChallenge, challenges []dbq.JudgingChallenge, hasDraft bool, skip []string) error {
 	if err := grade.ClaimGrading(ctx, tx, grade.ClaimInput{JudgeID: judge.JudgeID, EntryID: entryID, Challenge: challenge}, rpc.Now()); err != nil {
 		return err
 	}
@@ -67,7 +68,7 @@ func claim(ctx context.Context, tx pgx.Tx, judge *judging.Principal, hackathonID
 		return nil
 	}
 	return grade.AssertQueueOffers(ctx, tx, grade.OfferInput{
-		HackathonID: hackathonID, JudgeID: judge.JudgeID, EntryID: entryID, Challenge: challenge, Challenges: challenges, Accounts: grade.Accounts(judge),
+		HackathonID: hackathonID, JudgeID: judge.JudgeID, EntryID: entryID, Challenge: challenge, Challenges: challenges, Accounts: grade.Accounts(judge), Skip: skip,
 	}, rpc.Now())
 }
 
@@ -184,7 +185,7 @@ func (s *Service) StartGrading(ctx context.Context, req *connect.Request[queryv1
 			return err
 		}
 
-		if err := claim(ctx, tx, judge, hackathonID, m.EntryId, challenge, challenges, hasDraft); err != nil {
+		if err := claim(ctx, tx, judge, hackathonID, m.EntryId, challenge, challenges, hasDraft, m.Skip); err != nil {
 			return err
 		}
 		access, err := grade.EvaluationAccess(ctx, tx, grade.AccessInput{
@@ -355,7 +356,7 @@ func (s *Service) SaveDraft(ctx context.Context, req *connect.Request[queryv1.Ju
 		// A project is graded once: a judge who has not graded it yet needs it free.
 		// Their own draft is locked above, ahead of this.
 		if !hasEvaluation {
-			if err := claim(ctx, tx, judge, hackathonID, m.EntryId, challenge, challenges, hasDraft); err != nil {
+			if err := claim(ctx, tx, judge, hackathonID, m.EntryId, challenge, challenges, hasDraft, nil); err != nil {
 				return err
 			}
 		}
@@ -469,7 +470,7 @@ func (s *Service) Submit(ctx context.Context, req *connect.Request[queryv1.Judgi
 		// A project is graded once: a first submission needs it free. The judge's own
 		// draft and evaluation are locked above, ahead of this.
 		if !hasExisting {
-			if err := claim(ctx, tx, judge, hackathonID, m.EntryId, challenge, challenges, hasDraft); err != nil {
+			if err := claim(ctx, tx, judge, hackathonID, m.EntryId, challenge, challenges, hasDraft, nil); err != nil {
 				return err
 			}
 		}

@@ -289,8 +289,11 @@ func TestNextToGradeWithSkips(t *testing.T) {
 	if next(grade.QueueWindowSize, order[0]) != order[1] || next(grade.QueueWindowSize, order[0], order[1]) != order[2] {
 		t.Error("a skipped project is not passed over to the next one in the window")
 	}
-	if got := next(grade.QueueWindowSize, order[:grade.QueueWindowSize]...); got != "" {
-		t.Errorf("every project in the window skipped, got %s", got)
+	if got := next(grade.QueueWindowSize, order[:grade.QueueWindowSize]...); got != order[grade.QueueWindowSize] {
+		t.Errorf("the window does not slide past three skipped projects, got %s", got)
+	}
+	if got := next(grade.QueueWindowSize, queueEntries...); got != "" {
+		t.Errorf("every project skipped, got %s", got)
 	}
 	if next(grade.QueueWindowSize, order[10]) != order[0] {
 		t.Error("a skipped project outside the window changes the pick")

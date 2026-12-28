@@ -333,6 +333,27 @@ func TestAssertQueueOffers(t *testing.T) {
 		}
 	})
 
+	t.Run("slides the window past the projects the judge skipped", func(t *testing.T) {
+		q, order := general(t)
+		skip := order[:grade.QueueWindowSize]
+		queue := q.mustLoad(q.general, nil)
+		fourth := order[grade.QueueWindowSize]
+		if got := grade.NextToGrade(q.judge, q.general.ID, queue.Candidates, skip, grade.QueueWindowSize); got != fourth {
+			t.Errorf("offered %s, want %s", got, fourth)
+		}
+		start := func(entry string) error {
+			return grade.AssertQueueOffers(t.Context(), q.pool, grade.OfferInput{
+				HackathonID: q.hack, JudgeID: q.judge, EntryID: entry, Challenge: q.general, Challenges: q.challenges, Skip: skip,
+			}, queueNow)
+		}
+		if err := start(fourth); err != nil {
+			t.Error(err)
+		}
+		refusal(t, start(order[0]), connect.CodeFailedPrecondition, grade.QueueRefusal)
+		// Without the skips, as a save or submit asks, it is still refused.
+		refusal(t, offered(q, fourth, q.general), connect.CodeFailedPrecondition, grade.QueueRefusal)
+	})
+
 	t.Run("says what to do instead", func(t *testing.T) {
 		if grade.QueueRefusal != "Grade the projects your queue offers so every judge sees a random mix. Use Grade next project." {
 			t.Errorf("got %q", grade.QueueRefusal)

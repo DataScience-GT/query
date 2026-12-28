@@ -78,10 +78,10 @@ A guest's seat ends when the link is revoked or the room is archived. When the 8
 
 `NextProject` picks the next one:
 
-- Untimed (`unscheduled`, `remote`, or `scheduled` before a schedule is saved): the first 3 open projects in the judge's own shuffled order. They can skip up to 20.
+- Untimed (`unscheduled`, `remote`, or `scheduled` before a schedule is saved): the first 3 open projects in the judge's own shuffled order. They can skip up to 20; a skipped project goes to the back, so the next one moves into the first 3.
 - Scheduled with a saved schedule: only presentations running now in the judge's room. With no seat there, the desk asks them to join a room.
 
-The same list (`LoadQueue`) checks a judge's first claim of a project, so a judge can only claim what is on offer.
+The same list (`LoadQueue`) checks a judge's first claim of a project, so a judge can only claim what is on offer. `StartGrading` takes the judge's skips; a save or submit with no draft does not.
 
 ### Autosave
 

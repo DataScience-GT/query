@@ -65,6 +65,7 @@ export function EvaluationSheet({
   judgeId,
   entryId,
   challengeId,
+  skipped,
   onClose,
   onGraded,
   onPickRoom,
@@ -75,6 +76,8 @@ export function EvaluationSheet({
   judgeId: string | null;
   entryId: string;
   challengeId: string | undefined;
+  /** Projects the judge turned down, so the queue's window has moved past them. */
+  skipped: string[];
   onClose: () => void;
   /** The judge submitted their first evaluation of this project. */
   onGraded?: () => void;
@@ -190,8 +193,14 @@ export function EvaluationSheet({
   useEffect(() => {
     if (!openKey || started.current === openKey) return;
     started.current = openKey;
-    startGrading({ hackathonId, entryId, challengeId: challengeToStart });
-  }, [openKey, hackathonId, entryId, challengeToStart, startGrading]);
+    startGrading({
+      hackathonId,
+      entryId,
+      challengeId: challengeToStart,
+      // Opening a skipped project takes the skip back.
+      skip: skipped.filter((id) => id !== entryId),
+    });
+  }, [openKey, hackathonId, entryId, challengeToStart, skipped, startGrading]);
 
   // A dropped connection or a server fault is not a refusal: the form stays
   // open and the judge can ask again.
@@ -281,6 +290,7 @@ export function EvaluationSheet({
                   hackathonId,
                   entryId,
                   challengeId: challengeToStart,
+                  skip: skipped.filter((id) => id !== entryId),
                 })
             : undefined
         }

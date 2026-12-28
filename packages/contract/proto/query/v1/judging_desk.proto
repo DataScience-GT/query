@@ -558,6 +558,11 @@ message JudgingDeskServiceStartGradingRequest {
   string hackathon_id = 1 [(buf.validate.field).string.uuid = true];
   string entry_id = 2 [(buf.validate.field).string.uuid = true];
   optional string challenge_id = 3 [(buf.validate.field).string.uuid = true];
+  // Projects the judge turned down, at most 20.
+  repeated string skip = 4 [(buf.validate.field).repeated = {
+    max_items: 20
+    items: {string: {uuid: true}}
+  }];
 }
 
 message JudgingDeskServiceStartGradingResponse {
