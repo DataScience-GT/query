@@ -82,7 +82,14 @@ async function loadEvents() {
       maxCheckIns: event.maxCheckIns ?? null,
       currentCheckIns: event.currentCheckIns,
     });
-    return { upcoming: upcoming.map(listed), past: past.map(listed) };
+    // A held answer can be from before midnight: yesterday's events have passed.
+    const since = startOfToday();
+    const next = upcoming.map(listed);
+    const ended = next.filter((event) => event.eventDate < since).reverse();
+    return {
+      upcoming: next.filter((event) => event.eventDate >= since),
+      past: [...ended, ...past.map(listed)],
+    };
   } catch (error) {
     return unreachable(error, "events", { upcoming: [], past: [] });
   }
