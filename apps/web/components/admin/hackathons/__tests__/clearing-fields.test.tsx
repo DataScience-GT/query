@@ -11,6 +11,8 @@ import { EventsTab } from "../EventsTab";
 Object.assign(globalThis, { React, IS_REACT_ACT_ENVIRONMENT: true });
 
 const sent = vi.hoisted(() => ({}) as Record<string, unknown>);
+// What another admin's save would change under an open form.
+const edition = vi.hoisted(() => ({ status: "draft" }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 vi.mock("@/lib/use-portal-context", () => ({
@@ -27,9 +29,8 @@ vi.mock("@connectrpc/connect-query", async (importOriginal) => {
     startDate: at("2099-01-01T12:00:00Z"),
     endDate: at("2099-01-02T12:00:00Z"),
   };
-  // Every optional box is empty, as after somebody cleared it.
+  // The event's description is empty, as after somebody cleared it.
   const answers: Record<string, unknown> = {
-    getById: { name: "Test", status: "draft", ...dates },
     adminGetEvents: {
       items: [
         {
@@ -50,7 +51,17 @@ vi.mock("@connectrpc/connect-query", async (importOriginal) => {
   return {
     ...(await importOriginal<Record<string, unknown>>()),
     useQuery: (method: { localName: string }) => ({
-      data: answers[method.localName],
+      data:
+        method.localName === "getById"
+          ? {
+              name: "Test",
+              description: "About",
+              location: "Hall",
+              theme: "Data",
+              status: edition.status,
+              ...dates,
+            }
+          : answers[method.localName],
       isLoading: false,
     }),
     useMutation: (method: { localName: string }) => ({
@@ -82,21 +93,31 @@ const press = (host: HTMLElement, label: string) =>
       .find((b) => b.textContent?.trim() === label)
       ?.click(),
   );
+const type = (host: HTMLElement, id: string, value: string) => {
+  const box = host.querySelector<HTMLInputElement>(`#${id}`);
+  if (!box) throw new Error(`no box ${id}`);
+  const proto = Object.getPrototypeOf(box) as object;
+  act(() => {
+    Object.getOwnPropertyDescriptor(proto, "value")?.set?.call(box, value);
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+};
+const form = () => (
+  <EditHackathonForm hackathonId="h1" onClose={() => {}} onSaved={() => {}} />
+);
 afterEach(() => {
   act(() => root?.unmount());
   document.body.innerHTML = "";
+  edition.status = "draft";
 });
 
 // undefined means "leave as it was" to the server, so an emptied box sends "".
 describe("saving an emptied box", () => {
   it("clears an edition's description, location and theme", () => {
-    const host = mount(
-      <EditHackathonForm
-        hackathonId="h1"
-        onClose={() => {}}
-        onSaved={() => {}}
-      />,
-    );
+    const host = mount(form());
+    type(host, "edit-description", "");
+    type(host, "edit-location", "");
+    type(host, "edit-theme", "");
     press(host, "Save changes");
     expect(sent.update).toMatchObject({
       description: "",
@@ -110,5 +131,15 @@ describe("saving an emptied box", () => {
     press(host, "Edit");
     press(host, "Save changes");
     expect(sent.updateEvent).toMatchObject({ description: "" });
+  });
+});
+
+describe("saving an edition", () => {
+  it("leaves another admin's status change alone on a description edit", () => {
+    const host = mount(form());
+    edition.status = "closed";
+    type(host, "edit-description", "New words");
+    press(host, "Save changes");
+    expect(sent.update).toEqual({ id: "h1", description: "New words" });
   });
 });

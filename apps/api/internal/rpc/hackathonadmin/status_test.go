@@ -32,6 +32,28 @@ func (r *rig) update(t *testing.T, admin, hackathon, participant, status string)
 	call(t, r.as(admin).UpdateParticipantStatus, &updateReq{HackathonId: hackathon, ParticipantId: participant, Status: status})
 }
 
+func TestABannedAccountIsNotGivenASeat(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, nil)
+	admin := r.staff("ban-admin", "admin")
+	h := r.hackathon("ban")
+	ids, users := r.applicants(h, 2, "bn")
+	r.exec(`INSERT INTO hackathon_ban (email, reason) VALUES ('bn0@example.test', 'test')`)
+	r.exec(`UPDATE "user" SET email = ' ' || upper(email) WHERE id = $1`, users[0])
+
+	err := fails(t, r.as(admin).UpdateParticipantStatus, &updateReq{HackathonId: h, ParticipantId: ids[0], Status: "approved"})
+	rpctest.Refused(t, "one banned", err, connect.CodeAlreadyExists, "This account is banned from hackathons.")
+	if res := r.batch(t, admin, h, "approved", ids...); res.Updated != 1 || res.Skipped != 1 {
+		t.Errorf("batch %+v", res)
+	}
+	if res := r.mass(t, admin, h, false, ids...); res.Approved != 1 || res.Skipped != 1 {
+		t.Errorf("mass %+v", res)
+	}
+	if r.status(ids[0]) != "pending" {
+		t.Error("a banned applicant was accepted")
+	}
+}
+
 // A volunteer holds an admin row, so without an explicit role check they would
 // pass every admin gate in the API, including the one that deletes the hackathon
 // and cascades every participant, team and vote with it.

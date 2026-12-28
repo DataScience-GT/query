@@ -134,16 +134,21 @@ SELECT count(*)::int FROM hackathon_participant
 WHERE hackathon_id = $1 AND registration_status IN ('approved', 'checked_in');
 
 -- name: SeatsWanted :one
--- Of these people, how many do not hold a seat yet.
+-- Of these people, how many do not hold a seat yet. Banned accounts are never
+-- given one.
 SELECT count(*)::int FROM hackathon_participant
 WHERE hackathon_id = @hackathon_id::uuid
   AND id = ANY(@ids::uuid[])
-  AND registration_status NOT IN ('approved', 'checked_in');
+  AND registration_status NOT IN ('approved', 'checked_in')
+  AND NOT EXISTS (
+    SELECT 1 FROM "user" u JOIN hackathon_ban b ON b.email = lower(btrim(u.email)) WHERE u.id = hackathon_participant.user_id);
 
 -- name: ParticipantForStatus :one
-SELECT id, user_id, registration_status, checked_in_at
-FROM hackathon_participant
-WHERE id = $1 AND hackathon_id = $2;
+SELECT p.id, p.user_id, p.registration_status, p.checked_in_at,
+       EXISTS (
+         SELECT 1 FROM "user" u JOIN hackathon_ban b ON b.email = lower(btrim(u.email)) WHERE u.id = p.user_id) AS banned
+FROM hackathon_participant p
+WHERE p.id = $1 AND p.hackathon_id = $2;
 
 -- name: ParticipantSetStatus :many
 -- Checking in only reaches somebody seated, whatever the read before saw. The
@@ -161,7 +166,7 @@ RETURNING id;
 -- name: BatchSetStatus :many
 -- One statement for the whole selection. checked_in_at keeps the original time
 -- of somebody who already arrived, and approving leaves them checked in, as
--- MassAccept does.
+-- MassAccept does. Banned accounts are not accepted or checked in.
 UPDATE hackathon_participant
 SET registration_status = @status::text,
     updated_at = @now,
@@ -171,6 +176,8 @@ WHERE id = ANY(@ids::uuid[])
   AND hackathon_id = @hackathon_id::uuid
   AND (@status::text <> 'checked_in' OR registration_status IN ('approved', 'checked_in'))
   AND (@status::text <> 'approved' OR registration_status <> 'checked_in')
+  AND (@status::text NOT IN ('approved', 'checked_in') OR NOT EXISTS (
+    SELECT 1 FROM "user" u JOIN hackathon_ban b ON b.email = lower(btrim(u.email)) WHERE u.id = hackathon_participant.user_id))
 RETURNING id, user_id;
 
 -- name: WaveTotals :one
@@ -211,7 +218,8 @@ WHERE id = ANY(@ids::uuid[]);
 -- name: MassRecipients :many
 -- Scoped to this edition: an id pasted from another one matches no row, and must
 -- not be mailed "you've been accepted".
-SELECT p.id, p.user_id, p.registration_status, p.acceptance_email_sent_at, a.email
+SELECT p.id, p.user_id, p.registration_status, p.acceptance_email_sent_at, a.email,
+       EXISTS (SELECT 1 FROM hackathon_ban b WHERE b.email = lower(btrim(a.email))) AS banned
 FROM hackathon_participant p
 JOIN "user" a ON a.id = p.user_id
 WHERE p.id = ANY(@ids::uuid[]) AND p.hackathon_id = @hackathon_id::uuid

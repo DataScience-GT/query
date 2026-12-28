@@ -33,6 +33,10 @@ func (s *Service) UpdateParticipantStatus(ctx context.Context, req *connect.Requ
 		return nil, err
 	}
 
+	if participant.Banned && seats(m.Status) {
+		return nil, rpc.Refuse(connect.CodeAlreadyExists, "This account is banned from hackathons.")
+	}
+
 	// checked_in is reachable from approved and nowhere else. Submitting a project
 	// requires it, so it is an authorisation state: setting it on somebody still
 	// pending hands them the event with no review. Refused rather than silently
@@ -154,8 +158,8 @@ func (s *Service) BatchUpdateParticipantStatus(ctx context.Context, req *connect
 		Success: true,
 		Updated: rpc.N32(len(rows)),
 		// Anything not updated was not in this hackathon, not accepted yet (for a
-		// check-in) or already checked in (for an approval). Reported so a run that
-		// quietly did less cannot pass for complete.
+		// check-in), already checked in (for an approval) or banned. Reported so a
+		// run that quietly did less cannot pass for complete.
 		Skipped: rpc.N32(len(m.ParticipantIds) - len(rows)),
 	}), nil
 }
@@ -302,10 +306,16 @@ func (s *Service) SendMassAcceptanceEmails(ctx context.Context, req *connect.Req
 	if err != nil {
 		return nil, err
 	}
+	registered := len(people)
+	people = slices.DeleteFunc(people, func(r dbq.MassRecipientsRow) bool { return r.Banned })
+	banned := registered - len(people)
 	if len(people) == 0 {
+		message := fmt.Sprintf("None of the %d id(s) are registered for this hackathon.", len(ids))
+		if banned > 0 {
+			message = fmt.Sprintf("Nobody was accepted: %d banned account(s) skipped.", banned)
+		}
 		return connect.NewResponse(&queryv1.HackathonAdminServiceSendMassAcceptanceEmailsResponse{
-			Success: true, Skipped: rpc.N32(len(ids)),
-			Message: fmt.Sprintf("None of the %d id(s) are registered for this hackathon.", len(ids)),
+			Success: true, Skipped: rpc.N32(len(ids)), Message: message,
 		}), nil
 	}
 
@@ -461,8 +471,11 @@ func (s *Service) SendMassAcceptanceEmails(ctx context.Context, req *connect.Req
 	} else if notEmailed > 0 {
 		message += fmt.Sprintf(" %d not emailed yet. Run it again and only they are mailed.", notEmailed)
 	}
-	if skipped > 0 {
-		message += fmt.Sprintf(" %d id(s) are not registered for this hackathon and were skipped.", skipped)
+	if unknown := len(ids) - registered; unknown > 0 {
+		message += fmt.Sprintf(" %d id(s) are not registered for this hackathon and were skipped.", unknown)
+	}
+	if banned > 0 {
+		message += fmt.Sprintf(" %d banned account(s) were skipped.", banned)
 	}
 	return connect.NewResponse(&queryv1.HackathonAdminServiceSendMassAcceptanceEmailsResponse{
 		Success:        true,

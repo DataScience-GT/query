@@ -246,6 +246,15 @@ export function AttendeesTab({
                 }
               : previous,
         );
+        // Other cached pages have shifted under a status filter. Stale, not
+        // refetched: the row stays on screen until the page is left.
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: HackathonAdminService.method.adminGetAttendees,
+            cardinality: undefined,
+          }),
+          refetchType: "none",
+        });
         // Under a status filter the counts move with the status.
         queryClient.invalidateQueries({
           queryKey: createConnectQueryKey({
@@ -335,6 +344,7 @@ export function AttendeesTab({
           }),
         });
         setSelectedIds(new Set());
+        setSelectedAllMatching(false);
         setBulkError(null);
       },
       // Without this a rejected batch looks identical to a successful one: the
@@ -540,7 +550,14 @@ export function AttendeesTab({
     updateStatus.mutate({ hackathonId, participantId, status: newStatus });
   };
 
-  const handleBulkAction = (newStatus: ParticipantStatus) => {
+  const handleBulkAction = async (newStatus: ParticipantStatus) => {
+    if (
+      newStatus === "rejected" &&
+      !(await confirmDialog(
+        `Mark ${selectedIds.size} ${selectedIds.size === 1 ? "applicant" : "applicants"} as not accepted? They also leave their teams.`,
+      ))
+    )
+      return;
     setBulkError(null);
     batchUpdateStatus.mutate({
       hackathonId,
@@ -666,6 +683,7 @@ export function AttendeesTab({
     );
     setEmailSending(false);
     setSelectedIds(new Set());
+    setSelectedAllMatching(false);
     refreshAfterAccept();
   };
 
@@ -848,7 +866,15 @@ export function AttendeesTab({
    * so in words.
    */
   const goToPage = (next: number) => {
-    setPage(Math.max(0, Math.min(pageCount - 1, next)));
+    // A row decided out of the filter has left the server's list, so the next
+    // page would skip as many applicants. Refill this one first.
+    const rowsLeft = filteredAttendees.some((a) =>
+      unconfirmedOnly
+        ? a.registrationStatus !== "approved"
+        : statusFilter !== "all" && a.registrationStatus !== statusFilter,
+    );
+    if (next > page && rowsLeft) void refetch();
+    else setPage(Math.max(0, Math.min(pageCount - 1, next)));
     // An imported selection is named in the bar, so it may span pages too.
     if (!selectedAllMatching && !activeImport) {
       setSelectedIds(new Set());
@@ -975,7 +1001,16 @@ export function AttendeesTab({
       return;
     }
     const next = ACTION_STATUS[action.id];
-    if (next) handleStatusUpdate(attendee.id, next);
+    if (!next) return;
+    if (next === "rejected" && attendee.teamName) {
+      void confirmDialog(
+        `Mark ${attendee.user?.email ?? "this applicant"} as not accepted? They also leave ${attendee.teamName}.`,
+      ).then((ok) => {
+        if (ok) handleStatusUpdate(attendee.id, next);
+      });
+      return;
+    }
+    handleStatusUpdate(attendee.id, next);
   };
   const actionsOf = (attendee: Attendee) =>
     rowActions(
@@ -1504,7 +1539,7 @@ export function AttendeesTab({
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleBulkAction("approved")}
+                  onClick={() => void handleBulkAction("approved")}
                   disabled={readOnly || batchUpdateStatus.isPending}
                   title={
                     readOnly
@@ -1517,7 +1552,7 @@ export function AttendeesTab({
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleBulkAction("waitlisted")}
+                  onClick={() => void handleBulkAction("waitlisted")}
                   disabled={readOnly || batchUpdateStatus.isPending}
                   title={readOnly ? READ_ONLY_TITLE : undefined}
                   className={btnSecondary}
@@ -1526,7 +1561,7 @@ export function AttendeesTab({
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleBulkAction("rejected")}
+                  onClick={() => void handleBulkAction("rejected")}
                   disabled={readOnly || batchUpdateStatus.isPending}
                   title={readOnly ? READ_ONLY_TITLE : undefined}
                   className={btnSecondary}
