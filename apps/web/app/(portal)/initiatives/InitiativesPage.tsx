@@ -528,7 +528,11 @@ export default function InitiativesPage() {
   // Closed for the season. An empty term is a backend without seasons.
   const reopens =
     open.data?.term && !open.data.open ? termLabel(open.data.term) : undefined;
-  const loadError = open.error ?? mine.error ?? proposals.error;
+  const loadError =
+    open.error ??
+    mine.error ??
+    proposals.error ??
+    (memberStatus.data ? null : memberStatus.error);
 
   // Confirms an application for a few seconds, in the spot the row left, so
   // the member sees what happened where they were looking.
@@ -593,6 +597,7 @@ export default function InitiativesPage() {
                 open.refetch(),
                 mine.refetch(),
                 proposals.refetch(),
+                memberStatus.refetch(),
               ]);
             }}
             className={pillQuiet}
@@ -664,7 +669,7 @@ export default function InitiativesPage() {
               ),
             )}
           </ul>
-        ) : (
+        ) : open.isError && !open.data ? null : (
           <p className="mt-3 text-base text-[var(--text-muted)] md:col-span-2 md:row-start-3">
             {reopens
               ? `Reopens ${reopens}`

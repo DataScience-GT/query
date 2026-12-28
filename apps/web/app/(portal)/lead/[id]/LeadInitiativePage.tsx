@@ -11,12 +11,14 @@ import {
 import { PageHeader } from "@/components/portal/page/PageHeader";
 import { PageLoading } from "@/components/portal/page/PageLoading";
 import { errorText as errorMessage } from "@/lib/rpc/errors";
+import { useLoginRedirect } from "@/lib/use-login-redirect";
 import {
   createConnectQueryKey,
   useMutation,
   useQuery,
 } from "@connectrpc/connect-query";
 import { useQueryClient } from "@tanstack/react-query";
+import { useSession } from "next-auth/react";
 
 import type { InitiativeServiceGetByIdResponse } from "@query/contract/gen/query/v1/initiative_pb";
 import { InitiativeService } from "@query/contract/gen/query/v1/initiative_pb";
@@ -247,9 +249,16 @@ export default function LeadInitiativePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const detail = useQuery(InitiativeService.method.getById, { id });
+  const { data: session, status } = useSession();
+  // The query waits on the session, so a signed-out visitor is sent to sign in.
+  useLoginRedirect(status);
+  const detail = useQuery(
+    InitiativeService.method.getById,
+    { id },
+    { enabled: !!session },
+  );
 
-  if (detail.isPending) return <PageLoading />;
+  if (status === "loading" || detail.isPending) return <PageLoading />;
 
   const initiative = detail.data?.initiative;
   if (detail.error || !initiative) {

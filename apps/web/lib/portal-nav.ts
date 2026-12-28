@@ -280,6 +280,19 @@ export function portalNavSections(
   return sections;
 }
 
+/**
+ * On the hackathon side alone, so shown no club content. Unlike the nav, a
+ * read that has not landed answers no.
+ */
+export function isHackathonOnly(
+  ctx: PortalContext | undefined | null,
+  registrations: readonly unknown[] | null | undefined,
+): boolean {
+  if (!ctx || !registrations) return false;
+  const sides = portalNavSections(ctx, null, registrations).map((s) => s.id);
+  return sides.includes("hackathon") && !sides.includes("club");
+}
+
 /** Nav items that own child routes with items of their own, or with none. */
 const PARENT_HREFS = new Set(["/admin", "/club", "/scan"]);
 

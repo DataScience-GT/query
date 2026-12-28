@@ -325,7 +325,10 @@ export default function SubteamsPage() {
   // Already applied leads the page, so it is not offered a second time below.
   const subteams = (open.data?.items ?? []).filter((row) => !row.myStatus);
   const canApply = !!memberStatus.data?.isActive;
-  const loadError = open.error ?? mine.error;
+  const loadError =
+    open.error ??
+    mine.error ??
+    (memberStatus.data ? null : memberStatus.error);
 
   return (
     <main className={page}>
@@ -337,7 +340,11 @@ export default function SubteamsPage() {
           <button
             type="button"
             onClick={() => {
-              void Promise.all([open.refetch(), mine.refetch()]);
+              void Promise.all([
+                open.refetch(),
+                mine.refetch(),
+                memberStatus.refetch(),
+              ]);
             }}
             className={pillQuiet}
           >
@@ -385,7 +392,7 @@ export default function SubteamsPage() {
               />
             ))}
           </ul>
-        ) : (
+        ) : open.isError && !open.data ? null : (
           <p className="mt-3 text-base text-[var(--text-muted)]">
             {applications.length > 0 ? "Nothing else open" : "No open subteams"}
           </p>

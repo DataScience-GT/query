@@ -4,6 +4,7 @@ import type { BootcampMaterialRow } from "@/components/portal/BootcampMaterialsT
 import Link from "next/link";
 import { BootcampWeeks } from "@/components/portal/BootcampWeeks";
 import { ClubHeader } from "@/components/portal/ClubHeader";
+import { LoadError } from "@/components/portal/LoadError";
 import { PageLoading } from "@/components/portal/page/PageLoading";
 import { BOOTCAMP_WORKSPACE_URL } from "@/lib/bootcamp-schedule";
 import { recordingsFrom, termLabel } from "@/lib/public-events";
@@ -176,6 +177,22 @@ function NotEnrolled({
     );
   }
 
+  // Or a member is told to join, and posted dates read as none.
+  if (
+    (posted.isError && !posted.data) ||
+    (memberStatus.isError && !memberStatus.data)
+  ) {
+    return (
+      <LoadError
+        message="Couldn't load the bootcamp"
+        onRetry={() => {
+          void memberStatus.refetch();
+          if (!fall) void posted.refetch();
+        }}
+      />
+    );
+  }
+
   const weeks: BootcampMaterialRow[] = (posted.data?.items ?? [])
     .filter((row) => row.eventDate)
     .sort(
@@ -311,21 +328,20 @@ export default function BootcampPortalPage() {
   const fall = data && recordingsFrom(data.term);
   const materials = workshops.data?.items ?? [];
   const materialsTerm = materials[0]?.term;
+  const loadError = progress.error ?? workshops.error;
 
   return (
     <main className={page}>
       <ClubHeader current="/club/bootcamp" />
 
-      {progress.error && (
-        <Alert size={14} className="mb-6">
-          {errorText(progress.error)}
-        </Alert>
-      )}
-
-      {workshops.error && (
-        <Alert size={14} className="mb-6">
-          {errorText(workshops.error)}
-        </Alert>
+      {loadError && (
+        <LoadError
+          className="mb-6"
+          message={errorText(loadError)}
+          onRetry={() =>
+            void Promise.all([progress.refetch(), workshops.refetch()])
+          }
+        />
       )}
 
       {/* Enrolled members came for the room and time, or in spring for what has
@@ -364,7 +380,9 @@ export default function BootcampPortalPage() {
           />
         </section>
       ) : (
-        enrolled && !fall && <p className={empty}>No materials yet</p>
+        enrolled &&
+        !fall &&
+        !workshops.error && <p className={empty}>No materials yet</p>
       )}
 
       <div className="mt-7 flex flex-col items-start gap-4">

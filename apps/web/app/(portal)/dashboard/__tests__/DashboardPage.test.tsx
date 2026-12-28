@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   portal: undefined as unknown,
   registrations: undefined as { items: unknown[] } | undefined,
   loadingEditions: false,
+  registrationsFail: false,
 }));
 
 vi.mock("next-auth/react", () => ({
@@ -32,6 +33,8 @@ vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
     data:
       method.localName === "myRegistrations" ? state.registrations : undefined,
     isLoading: method.localName === "list" && state.loadingEditions,
+    isError:
+      method.localName === "myRegistrations" && state.registrationsFail,
   }),
 }));
 vi.mock("../ClubHome", () => ({
@@ -60,6 +63,7 @@ beforeEach(() => {
   state.portal = nonMember;
   state.registrations = { items: [] };
   state.loadingEditions = false;
+  state.registrationsFail = false;
 });
 
 describe("which Home", () => {
@@ -90,6 +94,13 @@ describe("which Home", () => {
     state.portal = member;
     state.registrations = registered;
     expect(home()).toContain("<p>hackathon over</p><p>club under</p>");
+  });
+
+  it("offers a retry when the registrations could not be read", () => {
+    state.registrations = undefined;
+    state.registrationsFail = true;
+    expect(home()).toContain("Try again");
+    expect(home()).not.toContain("hackathon alone");
   });
 
   it("takes no side away when a read is missing", () => {

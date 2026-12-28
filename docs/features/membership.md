@@ -123,7 +123,7 @@ To put someone out, use "End membership" (`AdminRevoke`). A membership that is o
 | --- | --- |
 | `/login` | Sign-in. Hides the Discord button when that provider is not set up |
 | `/dashboard` | Home. Someone in neither the club nor a hackathon gets the Join page. Someone with only a hackathon gets one "Join the club" line |
-| `/settings` | Tabs: profile (with resume), membership, appearance, account. `?tab=membership` opens the membership tab |
+| `/settings` | Tabs: profile (with resume), membership, appearance, account. `?tab=membership` opens the membership tab. Someone with only a hackathon sees no membership tab unless the link asks for it |
 | `/club` | Upcoming events, check-in (member pass and event QR scan), membership (`#membership`: status, free join, renewal in the last 30 days), your club, recent check-ins |
 | `/checkin` | With `?code=`, confirms a door QR. Without it, redirects to `/club#checkin` |
 | `/club/bootcamp` | Add or remove this semester's bootcamp. In fall: meeting details, attendance and materials. In spring: the recordings opened so far |

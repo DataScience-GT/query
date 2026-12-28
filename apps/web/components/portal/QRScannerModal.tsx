@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import dynamic from "next/dynamic";
+import { Alert } from "@query/ui/Alert";
 import { Modal } from "@query/ui/Modal";
 import { Spinner } from "@query/ui/Spinner";
 import { itemTitle, meta } from "@query/ui/classes";
@@ -23,6 +25,28 @@ interface QRScannerModalProps {
   onError?: (error: unknown) => void;
   isProcessing?: boolean;
   isPaused?: boolean;
+  /** The code is a link too, so the phone's own camera app works. */
+  phoneCamera?: boolean;
+}
+
+// The scanner's error kinds that leave no picture. Others (the torch, say)
+// happen while the camera is running.
+const BLOCKED = ["permission-denied", "security"];
+const NO_CAMERA = ["no-camera", "in-use", "insecure-context", "unsupported"];
+
+function cameraProblem(error: unknown, phoneCamera: boolean): string | null {
+  const kind = String((error as { kind?: unknown } | null)?.kind);
+  if (BLOCKED.includes(kind)) {
+    return phoneCamera
+      ? "Camera blocked. Allow it in browser settings, or use your phone's camera app."
+      : "Camera blocked. Allow it in browser settings.";
+  }
+  if (NO_CAMERA.includes(kind)) {
+    return phoneCamera
+      ? "Camera did not start. Use your phone's camera app."
+      : "Camera did not start.";
+  }
+  return null;
 }
 
 export function QRScannerModal({
@@ -31,7 +55,15 @@ export function QRScannerModal({
   onError,
   isProcessing = false,
   isPaused = false,
+  phoneCamera = false,
 }: QRScannerModalProps) {
+  const [problem, setProblem] = useState<string | null>(null);
+  const handleError = (error: unknown) => {
+    onError?.(error);
+    const found = cameraProblem(error, phoneCamera);
+    if (found) setProblem(found);
+  };
+
   const handleClose = () => {
     if (!isProcessing) {
       onClose();
@@ -53,6 +85,12 @@ export function QRScannerModal({
         </button>
       </div>
 
+      {problem && (
+        <Alert size={14} className="mb-3">
+          {problem}
+        </Alert>
+      )}
+
       {/* Camera Feed */}
       <div className="relative rounded-[var(--radius-sm)] overflow-hidden border border-[var(--border-medium)]">
         {isProcessing && (
@@ -67,7 +105,7 @@ export function QRScannerModal({
         )}
         <Scanner
           onScan={onScan}
-          onError={onError}
+          onError={handleError}
           paused={isPaused || isProcessing}
           constraints={{
             facingMode: "environment",

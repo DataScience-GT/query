@@ -1,5 +1,7 @@
 "use client";
 
+import { LoadError } from "@/components/portal/LoadError";
+import { PageHeader } from "@/components/portal/page/PageHeader";
 import { PageLoading } from "@/components/portal/page/PageLoading";
 import { isWithinEditionDates } from "@/lib/hackathon-next-step";
 import { hackathonSlug } from "@/lib/hackathon-slug";
@@ -15,6 +17,7 @@ import { useSession } from "next-auth/react";
 
 import type { HackathonServiceRegistration } from "@query/contract/gen/query/v1/hackathon_pb";
 import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { page } from "@query/ui/classes";
 
 import { ClubHome } from "./ClubHome";
 import { HackathonHome, offeredEditions } from "./HackathonHome";
@@ -48,8 +51,17 @@ function datedRegistrations(items: HackathonServiceRegistration[] = []) {
 export default function Dashboard() {
   const { data: session, status } = useSession();
 
-  const { data: portalContext } = usePortalContext();
-  const { data: myRegs, isLoading: loadingRegs } = useQuery(
+  const {
+    data: portalContext,
+    isError: portalFailed,
+    refetch: refetchPortal,
+  } = usePortalContext();
+  const {
+    data: myRegs,
+    isLoading: loadingRegs,
+    isError: regsFailed,
+    refetch: refetchRegs,
+  } = useQuery(
     HackathonService.method.myRegistrations,
     undefined,
     {
@@ -70,11 +82,12 @@ export default function Dashboard() {
     },
   );
   // The public list holds each edition's venue and what a newcomer can join.
-  const { data: editions, isLoading: loadingEditions } = useQuery(
-    HackathonService.method.list,
-    {},
-    { enabled: !!session },
-  );
+  const {
+    data: editions,
+    isLoading: loadingEditions,
+    isError: editionsFailed,
+    refetch: refetchEditions,
+  } = useQuery(HackathonService.method.list, {}, { enabled: !!session });
 
   // oxlint-disable-next-line react/purity
   const now = new Date();
@@ -104,6 +117,29 @@ export default function Dashboard() {
   if (status === "loading") return <PageLoading />;
   if (!session) return null;
 
+  // Without these, Home would say there is nothing where nothing was read.
+  if (
+    (portalFailed && !portalContext) ||
+    (regsFailed && !myRegs) ||
+    (editionsFailed && !editions)
+  ) {
+    return (
+      <main className={page}>
+        <PageHeader title="Home" />
+        <LoadError
+          message="Couldn't load this page"
+          onRetry={() =>
+            void Promise.all([
+              refetchPortal(),
+              refetchRegs(),
+              refetchEditions(),
+            ])
+          }
+        />
+      </main>
+    );
+  }
+
   const sides = portalNavSections(portalContext, null, myRegs?.items).map(
     (section) => section.id,
   );
@@ -124,6 +160,7 @@ export default function Dashboard() {
       daysRemaining: member.daysRemaining,
     },
     now,
+    onRetry: () => void refetchPortal(),
   };
 
   if (!hackathonSide) {
