@@ -43,14 +43,6 @@ WHERE m.is_active AND m.membership_end_date > now()
 ORDER BY m.joined_at, m.id
 LIMIT sqlc.arg('row_limit') OFFSET sqlc.arg('row_offset');
 
--- name: MemberDirectoryGet :one
--- One directory entry, active or not.
-SELECT m.id, m.first_name, m.last_name, m.school, m.major, m.skills, m.interests, m.joined_at, m.member_type,
-       u.id AS user_id, u.name AS user_name, u.image AS user_image
-FROM member m
-JOIN "user" u ON u.id = m.user_id
-WHERE m.id = $1;
-
 -- name: MemberHistoryList :many
 -- A member's membership changes, newest first.
 SELECT * FROM membership_history WHERE member_id = $1 ORDER BY created_at DESC, id LIMIT $2;

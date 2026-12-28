@@ -18,7 +18,7 @@ if (!clientId || !token) {
 }
 
 // type 3 = integer_equal, type 7 = boolean_equal. `key` is what the callback
-// sends (roleMetadata in packages/api/src/services/discord/roles.ts); do not
+// sends (MetadataFor in apps/api/internal/discord/roles.go); do not
 // rename it. Discord allows at most 5 fields, and this is all 5.
 const records = [
   {

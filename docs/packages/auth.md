@@ -13,7 +13,6 @@ NextAuth v5 configuration for the portal, in `packages/auth`.
 | `adapter` | `src/adapter.ts` |
 | `discordLoginEnabled`: whether Discord sign-in is registered, read by the provider list and `/login` | `src/discord.ts` |
 | `runCodeRequest`, `emailSignInLimited` | `src/sign-in-attempt.ts`, `src/email-limit.ts` |
-| `classifyMailError`, `isMailLimited` | `src/mail-limit.ts`, as `@query/auth/mail-limit` |
 | Go service client | `src/backend.ts`, as `@query/auth/backend` |
 
 `src/email-shell.ts` has `renderShell` and `escapeHtml`, the HTML card for the sign-in emails.

@@ -1113,94 +1113,6 @@ func (x *MemberServiceDirectoryUser) GetImage() string {
 	return ""
 }
 
-type MemberServiceGetByIdRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *MemberServiceGetByIdRequest) Reset() {
-	*x = MemberServiceGetByIdRequest{}
-	mi := &file_query_v1_member_proto_msgTypes[14]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *MemberServiceGetByIdRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*MemberServiceGetByIdRequest) ProtoMessage() {}
-
-func (x *MemberServiceGetByIdRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_member_proto_msgTypes[14]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use MemberServiceGetByIdRequest.ProtoReflect.Descriptor instead.
-func (*MemberServiceGetByIdRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_member_proto_rawDescGZIP(), []int{14}
-}
-
-func (x *MemberServiceGetByIdRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-type MemberServiceGetByIdResponse struct {
-	state         protoimpl.MessageState       `protogen:"open.v1"`
-	Member        *MemberServiceDirectoryEntry `protobuf:"bytes,1,opt,name=member,proto3" json:"member,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *MemberServiceGetByIdResponse) Reset() {
-	*x = MemberServiceGetByIdResponse{}
-	mi := &file_query_v1_member_proto_msgTypes[15]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *MemberServiceGetByIdResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*MemberServiceGetByIdResponse) ProtoMessage() {}
-
-func (x *MemberServiceGetByIdResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_member_proto_msgTypes[15]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use MemberServiceGetByIdResponse.ProtoReflect.Descriptor instead.
-func (*MemberServiceGetByIdResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_member_proto_rawDescGZIP(), []int{15}
-}
-
-func (x *MemberServiceGetByIdResponse) GetMember() *MemberServiceDirectoryEntry {
-	if x != nil {
-		return x.Member
-	}
-	return nil
-}
-
 type MemberServiceHistoryRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1209,7 +1121,7 @@ type MemberServiceHistoryRequest struct {
 
 func (x *MemberServiceHistoryRequest) Reset() {
 	*x = MemberServiceHistoryRequest{}
-	mi := &file_query_v1_member_proto_msgTypes[16]
+	mi := &file_query_v1_member_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1221,7 +1133,7 @@ func (x *MemberServiceHistoryRequest) String() string {
 func (*MemberServiceHistoryRequest) ProtoMessage() {}
 
 func (x *MemberServiceHistoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_member_proto_msgTypes[16]
+	mi := &file_query_v1_member_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1234,7 +1146,7 @@ func (x *MemberServiceHistoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberServiceHistoryRequest.ProtoReflect.Descriptor instead.
 func (*MemberServiceHistoryRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_member_proto_rawDescGZIP(), []int{16}
+	return file_query_v1_member_proto_rawDescGZIP(), []int{14}
 }
 
 type MemberServiceHistoryResponse struct {
@@ -1246,7 +1158,7 @@ type MemberServiceHistoryResponse struct {
 
 func (x *MemberServiceHistoryResponse) Reset() {
 	*x = MemberServiceHistoryResponse{}
-	mi := &file_query_v1_member_proto_msgTypes[17]
+	mi := &file_query_v1_member_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1258,7 +1170,7 @@ func (x *MemberServiceHistoryResponse) String() string {
 func (*MemberServiceHistoryResponse) ProtoMessage() {}
 
 func (x *MemberServiceHistoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_member_proto_msgTypes[17]
+	mi := &file_query_v1_member_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1271,7 +1183,7 @@ func (x *MemberServiceHistoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberServiceHistoryResponse.ProtoReflect.Descriptor instead.
 func (*MemberServiceHistoryResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_member_proto_rawDescGZIP(), []int{17}
+	return file_query_v1_member_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *MemberServiceHistoryResponse) GetItems() []*MemberServiceHistoryEntry {
@@ -1298,7 +1210,7 @@ type MemberServiceHistoryEntry struct {
 
 func (x *MemberServiceHistoryEntry) Reset() {
 	*x = MemberServiceHistoryEntry{}
-	mi := &file_query_v1_member_proto_msgTypes[18]
+	mi := &file_query_v1_member_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1310,7 +1222,7 @@ func (x *MemberServiceHistoryEntry) String() string {
 func (*MemberServiceHistoryEntry) ProtoMessage() {}
 
 func (x *MemberServiceHistoryEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_member_proto_msgTypes[18]
+	mi := &file_query_v1_member_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1323,7 +1235,7 @@ func (x *MemberServiceHistoryEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberServiceHistoryEntry.ProtoReflect.Descriptor instead.
 func (*MemberServiceHistoryEntry) Descriptor() ([]byte, []int) {
-	return file_query_v1_member_proto_rawDescGZIP(), []int{18}
+	return file_query_v1_member_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *MemberServiceHistoryEntry) GetId() string {
@@ -1383,7 +1295,7 @@ type MemberServiceMyPassRequest struct {
 
 func (x *MemberServiceMyPassRequest) Reset() {
 	*x = MemberServiceMyPassRequest{}
-	mi := &file_query_v1_member_proto_msgTypes[19]
+	mi := &file_query_v1_member_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1395,7 +1307,7 @@ func (x *MemberServiceMyPassRequest) String() string {
 func (*MemberServiceMyPassRequest) ProtoMessage() {}
 
 func (x *MemberServiceMyPassRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_member_proto_msgTypes[19]
+	mi := &file_query_v1_member_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1408,7 +1320,7 @@ func (x *MemberServiceMyPassRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberServiceMyPassRequest.ProtoReflect.Descriptor instead.
 func (*MemberServiceMyPassRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_member_proto_rawDescGZIP(), []int{19}
+	return file_query_v1_member_proto_rawDescGZIP(), []int{17}
 }
 
 type MemberServiceMyPassResponse struct {
@@ -1421,7 +1333,7 @@ type MemberServiceMyPassResponse struct {
 
 func (x *MemberServiceMyPassResponse) Reset() {
 	*x = MemberServiceMyPassResponse{}
-	mi := &file_query_v1_member_proto_msgTypes[20]
+	mi := &file_query_v1_member_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1433,7 +1345,7 @@ func (x *MemberServiceMyPassResponse) String() string {
 func (*MemberServiceMyPassResponse) ProtoMessage() {}
 
 func (x *MemberServiceMyPassResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_member_proto_msgTypes[20]
+	mi := &file_query_v1_member_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1446,7 +1358,7 @@ func (x *MemberServiceMyPassResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberServiceMyPassResponse.ProtoReflect.Descriptor instead.
 func (*MemberServiceMyPassResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_member_proto_rawDescGZIP(), []int{20}
+	return file_query_v1_member_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *MemberServiceMyPassResponse) GetPass() *MemberServicePass {
@@ -1467,7 +1379,7 @@ type MemberServicePass struct {
 
 func (x *MemberServicePass) Reset() {
 	*x = MemberServicePass{}
-	mi := &file_query_v1_member_proto_msgTypes[21]
+	mi := &file_query_v1_member_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1479,7 +1391,7 @@ func (x *MemberServicePass) String() string {
 func (*MemberServicePass) ProtoMessage() {}
 
 func (x *MemberServicePass) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_member_proto_msgTypes[21]
+	mi := &file_query_v1_member_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1492,7 +1404,7 @@ func (x *MemberServicePass) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberServicePass.ProtoReflect.Descriptor instead.
 func (*MemberServicePass) Descriptor() ([]byte, []int) {
-	return file_query_v1_member_proto_rawDescGZIP(), []int{21}
+	return file_query_v1_member_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *MemberServicePass) GetPassCode() string {
@@ -1524,7 +1436,7 @@ type MemberServiceRotatePassRequest struct {
 
 func (x *MemberServiceRotatePassRequest) Reset() {
 	*x = MemberServiceRotatePassRequest{}
-	mi := &file_query_v1_member_proto_msgTypes[22]
+	mi := &file_query_v1_member_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1536,7 +1448,7 @@ func (x *MemberServiceRotatePassRequest) String() string {
 func (*MemberServiceRotatePassRequest) ProtoMessage() {}
 
 func (x *MemberServiceRotatePassRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_member_proto_msgTypes[22]
+	mi := &file_query_v1_member_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1549,7 +1461,7 @@ func (x *MemberServiceRotatePassRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberServiceRotatePassRequest.ProtoReflect.Descriptor instead.
 func (*MemberServiceRotatePassRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_member_proto_rawDescGZIP(), []int{22}
+	return file_query_v1_member_proto_rawDescGZIP(), []int{20}
 }
 
 type MemberServiceRotatePassResponse struct {
@@ -1562,7 +1474,7 @@ type MemberServiceRotatePassResponse struct {
 
 func (x *MemberServiceRotatePassResponse) Reset() {
 	*x = MemberServiceRotatePassResponse{}
-	mi := &file_query_v1_member_proto_msgTypes[23]
+	mi := &file_query_v1_member_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1574,7 +1486,7 @@ func (x *MemberServiceRotatePassResponse) String() string {
 func (*MemberServiceRotatePassResponse) ProtoMessage() {}
 
 func (x *MemberServiceRotatePassResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_member_proto_msgTypes[23]
+	mi := &file_query_v1_member_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1587,7 +1499,7 @@ func (x *MemberServiceRotatePassResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberServiceRotatePassResponse.ProtoReflect.Descriptor instead.
 func (*MemberServiceRotatePassResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_member_proto_rawDescGZIP(), []int{23}
+	return file_query_v1_member_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *MemberServiceRotatePassResponse) GetPassCode() string {
@@ -1605,7 +1517,7 @@ type MemberServiceCheckStatusRequest struct {
 
 func (x *MemberServiceCheckStatusRequest) Reset() {
 	*x = MemberServiceCheckStatusRequest{}
-	mi := &file_query_v1_member_proto_msgTypes[24]
+	mi := &file_query_v1_member_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1617,7 +1529,7 @@ func (x *MemberServiceCheckStatusRequest) String() string {
 func (*MemberServiceCheckStatusRequest) ProtoMessage() {}
 
 func (x *MemberServiceCheckStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_member_proto_msgTypes[24]
+	mi := &file_query_v1_member_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1630,7 +1542,7 @@ func (x *MemberServiceCheckStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberServiceCheckStatusRequest.ProtoReflect.Descriptor instead.
 func (*MemberServiceCheckStatusRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_member_proto_rawDescGZIP(), []int{24}
+	return file_query_v1_member_proto_rawDescGZIP(), []int{22}
 }
 
 type MemberServiceCheckStatusResponse struct {
@@ -1652,7 +1564,7 @@ type MemberServiceCheckStatusResponse struct {
 
 func (x *MemberServiceCheckStatusResponse) Reset() {
 	*x = MemberServiceCheckStatusResponse{}
-	mi := &file_query_v1_member_proto_msgTypes[25]
+	mi := &file_query_v1_member_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1664,7 +1576,7 @@ func (x *MemberServiceCheckStatusResponse) String() string {
 func (*MemberServiceCheckStatusResponse) ProtoMessage() {}
 
 func (x *MemberServiceCheckStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_member_proto_msgTypes[25]
+	mi := &file_query_v1_member_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1677,7 +1589,7 @@ func (x *MemberServiceCheckStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberServiceCheckStatusResponse.ProtoReflect.Descriptor instead.
 func (*MemberServiceCheckStatusResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_member_proto_rawDescGZIP(), []int{25}
+	return file_query_v1_member_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *MemberServiceCheckStatusResponse) GetIsMember() bool {
@@ -1742,7 +1654,7 @@ type MemberServiceAdminSearchRequest struct {
 
 func (x *MemberServiceAdminSearchRequest) Reset() {
 	*x = MemberServiceAdminSearchRequest{}
-	mi := &file_query_v1_member_proto_msgTypes[26]
+	mi := &file_query_v1_member_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1754,7 +1666,7 @@ func (x *MemberServiceAdminSearchRequest) String() string {
 func (*MemberServiceAdminSearchRequest) ProtoMessage() {}
 
 func (x *MemberServiceAdminSearchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_member_proto_msgTypes[26]
+	mi := &file_query_v1_member_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1767,7 +1679,7 @@ func (x *MemberServiceAdminSearchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberServiceAdminSearchRequest.ProtoReflect.Descriptor instead.
 func (*MemberServiceAdminSearchRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_member_proto_rawDescGZIP(), []int{26}
+	return file_query_v1_member_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *MemberServiceAdminSearchRequest) GetQuery() string {
@@ -1793,7 +1705,7 @@ type MemberServiceAdminSearchResponse struct {
 
 func (x *MemberServiceAdminSearchResponse) Reset() {
 	*x = MemberServiceAdminSearchResponse{}
-	mi := &file_query_v1_member_proto_msgTypes[27]
+	mi := &file_query_v1_member_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1805,7 +1717,7 @@ func (x *MemberServiceAdminSearchResponse) String() string {
 func (*MemberServiceAdminSearchResponse) ProtoMessage() {}
 
 func (x *MemberServiceAdminSearchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_member_proto_msgTypes[27]
+	mi := &file_query_v1_member_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1818,7 +1730,7 @@ func (x *MemberServiceAdminSearchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberServiceAdminSearchResponse.ProtoReflect.Descriptor instead.
 func (*MemberServiceAdminSearchResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_member_proto_rawDescGZIP(), []int{27}
+	return file_query_v1_member_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *MemberServiceAdminSearchResponse) GetItems() []*MemberServiceSearchResult {
@@ -1850,7 +1762,7 @@ type MemberServiceSearchResult struct {
 
 func (x *MemberServiceSearchResult) Reset() {
 	*x = MemberServiceSearchResult{}
-	mi := &file_query_v1_member_proto_msgTypes[28]
+	mi := &file_query_v1_member_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1862,7 +1774,7 @@ func (x *MemberServiceSearchResult) String() string {
 func (*MemberServiceSearchResult) ProtoMessage() {}
 
 func (x *MemberServiceSearchResult) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_member_proto_msgTypes[28]
+	mi := &file_query_v1_member_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1875,7 +1787,7 @@ func (x *MemberServiceSearchResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberServiceSearchResult.ProtoReflect.Descriptor instead.
 func (*MemberServiceSearchResult) Descriptor() ([]byte, []int) {
-	return file_query_v1_member_proto_rawDescGZIP(), []int{28}
+	return file_query_v1_member_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *MemberServiceSearchResult) GetUserId() string {
@@ -1971,7 +1883,7 @@ type MemberServiceAdminHistoryRequest struct {
 
 func (x *MemberServiceAdminHistoryRequest) Reset() {
 	*x = MemberServiceAdminHistoryRequest{}
-	mi := &file_query_v1_member_proto_msgTypes[29]
+	mi := &file_query_v1_member_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1983,7 +1895,7 @@ func (x *MemberServiceAdminHistoryRequest) String() string {
 func (*MemberServiceAdminHistoryRequest) ProtoMessage() {}
 
 func (x *MemberServiceAdminHistoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_member_proto_msgTypes[29]
+	mi := &file_query_v1_member_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1996,7 +1908,7 @@ func (x *MemberServiceAdminHistoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberServiceAdminHistoryRequest.ProtoReflect.Descriptor instead.
 func (*MemberServiceAdminHistoryRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_member_proto_rawDescGZIP(), []int{29}
+	return file_query_v1_member_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *MemberServiceAdminHistoryRequest) GetUserId() string {
@@ -2016,7 +1928,7 @@ type MemberServiceAdminHistoryResponse struct {
 
 func (x *MemberServiceAdminHistoryResponse) Reset() {
 	*x = MemberServiceAdminHistoryResponse{}
-	mi := &file_query_v1_member_proto_msgTypes[30]
+	mi := &file_query_v1_member_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2028,7 +1940,7 @@ func (x *MemberServiceAdminHistoryResponse) String() string {
 func (*MemberServiceAdminHistoryResponse) ProtoMessage() {}
 
 func (x *MemberServiceAdminHistoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_member_proto_msgTypes[30]
+	mi := &file_query_v1_member_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2041,7 +1953,7 @@ func (x *MemberServiceAdminHistoryResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use MemberServiceAdminHistoryResponse.ProtoReflect.Descriptor instead.
 func (*MemberServiceAdminHistoryResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_member_proto_rawDescGZIP(), []int{30}
+	return file_query_v1_member_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *MemberServiceAdminHistoryResponse) GetItems() []*MemberServiceHistoryEntry {
@@ -2066,7 +1978,7 @@ type MemberServiceAdminGrantRequest struct {
 
 func (x *MemberServiceAdminGrantRequest) Reset() {
 	*x = MemberServiceAdminGrantRequest{}
-	mi := &file_query_v1_member_proto_msgTypes[31]
+	mi := &file_query_v1_member_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2078,7 +1990,7 @@ func (x *MemberServiceAdminGrantRequest) String() string {
 func (*MemberServiceAdminGrantRequest) ProtoMessage() {}
 
 func (x *MemberServiceAdminGrantRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_member_proto_msgTypes[31]
+	mi := &file_query_v1_member_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2091,7 +2003,7 @@ func (x *MemberServiceAdminGrantRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberServiceAdminGrantRequest.ProtoReflect.Descriptor instead.
 func (*MemberServiceAdminGrantRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_member_proto_rawDescGZIP(), []int{31}
+	return file_query_v1_member_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *MemberServiceAdminGrantRequest) GetUserId() string {
@@ -2125,7 +2037,7 @@ type MemberServiceAdminGrantResponse struct {
 
 func (x *MemberServiceAdminGrantResponse) Reset() {
 	*x = MemberServiceAdminGrantResponse{}
-	mi := &file_query_v1_member_proto_msgTypes[32]
+	mi := &file_query_v1_member_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2137,7 +2049,7 @@ func (x *MemberServiceAdminGrantResponse) String() string {
 func (*MemberServiceAdminGrantResponse) ProtoMessage() {}
 
 func (x *MemberServiceAdminGrantResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_member_proto_msgTypes[32]
+	mi := &file_query_v1_member_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2150,7 +2062,7 @@ func (x *MemberServiceAdminGrantResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberServiceAdminGrantResponse.ProtoReflect.Descriptor instead.
 func (*MemberServiceAdminGrantResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_member_proto_rawDescGZIP(), []int{32}
+	return file_query_v1_member_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *MemberServiceAdminGrantResponse) GetMembershipEndDate() *timestamppb.Timestamp {
@@ -2178,7 +2090,7 @@ type MemberServiceAdminRevokeRequest struct {
 
 func (x *MemberServiceAdminRevokeRequest) Reset() {
 	*x = MemberServiceAdminRevokeRequest{}
-	mi := &file_query_v1_member_proto_msgTypes[33]
+	mi := &file_query_v1_member_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2190,7 +2102,7 @@ func (x *MemberServiceAdminRevokeRequest) String() string {
 func (*MemberServiceAdminRevokeRequest) ProtoMessage() {}
 
 func (x *MemberServiceAdminRevokeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_member_proto_msgTypes[33]
+	mi := &file_query_v1_member_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2203,7 +2115,7 @@ func (x *MemberServiceAdminRevokeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberServiceAdminRevokeRequest.ProtoReflect.Descriptor instead.
 func (*MemberServiceAdminRevokeRequest) Descriptor() ([]byte, []int) {
-	return file_query_v1_member_proto_rawDescGZIP(), []int{33}
+	return file_query_v1_member_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *MemberServiceAdminRevokeRequest) GetUserId() string {
@@ -2229,7 +2141,7 @@ type MemberServiceAdminRevokeResponse struct {
 
 func (x *MemberServiceAdminRevokeResponse) Reset() {
 	*x = MemberServiceAdminRevokeResponse{}
-	mi := &file_query_v1_member_proto_msgTypes[34]
+	mi := &file_query_v1_member_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2241,7 +2153,7 @@ func (x *MemberServiceAdminRevokeResponse) String() string {
 func (*MemberServiceAdminRevokeResponse) ProtoMessage() {}
 
 func (x *MemberServiceAdminRevokeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_query_v1_member_proto_msgTypes[34]
+	mi := &file_query_v1_member_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2254,7 +2166,7 @@ func (x *MemberServiceAdminRevokeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberServiceAdminRevokeResponse.ProtoReflect.Descriptor instead.
 func (*MemberServiceAdminRevokeResponse) Descriptor() ([]byte, []int) {
-	return file_query_v1_member_proto_rawDescGZIP(), []int{34}
+	return file_query_v1_member_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *MemberServiceAdminRevokeResponse) GetSuccess() bool {
@@ -2409,11 +2321,7 @@ const file_query_v1_member_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x12\x19\n" +
 	"\x05image\x18\x03 \x01(\tH\x01R\x05image\x88\x01\x01B\a\n" +
 	"\x05_nameB\b\n" +
-	"\x06_image\"7\n" +
-	"\x1bMemberServiceGetByIdRequest\x12\x18\n" +
-	"\x02id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\x02id\"]\n" +
-	"\x1cMemberServiceGetByIdResponse\x12=\n" +
-	"\x06member\x18\x01 \x01(\v2%.query.v1.MemberServiceDirectoryEntryR\x06member\"\x1d\n" +
+	"\x06_image\"\x1d\n" +
 	"\x1bMemberServiceHistoryRequest\"Y\n" +
 	"\x1cMemberServiceHistoryResponse\x129\n" +
 	"\x05items\x18\x01 \x03(\v2#.query.v1.MemberServiceHistoryEntryR\x05items\"\xc4\x02\n" +
@@ -2509,14 +2417,14 @@ const file_query_v1_member_proto_rawDesc = "" +
 	"\xbaH\ar\x05\x10\x01\x18\xff\x01R\x06userId\x12\x12\n" +
 	"\x04note\x18\x02 \x01(\tR\x04note\"<\n" +
 	" MemberServiceAdminRevokeResponse\x12\x18\n" +
-	"\asuccess\x18\x01 \x01(\bR\asuccess2\xe2\v\n" +
+	"\asuccess\x18\x01 \x01(\bR\asuccess2\xff\n" +
+	"\n" +
 	"\rMemberService\x12R\n" +
 	"\x02Me\x12 .query.v1.MemberServiceMeRequest\x1a!.query.v1.MemberServiceMeResponse\"\a\x88\xb5\x18\x02\x90\x02\x01\x12m\n" +
 	"\bRegister\x12&.query.v1.MemberServiceRegisterRequest\x1a'.query.v1.MemberServiceRegisterResponse\"\x10\x88\xb5\x18\x02\x92\xb5\x18\bmember:*\x12a\n" +
 	"\x04Join\x12\".query.v1.MemberServiceJoinRequest\x1a#.query.v1.MemberServiceJoinResponse\"\x10\x88\xb5\x18\x02\x92\xb5\x18\bmember:*\x12y\n" +
 	"\x06Update\x12$.query.v1.MemberServiceUpdateRequest\x1a%.query.v1.MemberServiceUpdateResponse\"\"\x88\xb5\x18\x02\x92\xb5\x18\bmember:*\x92\xb5\x18\x0euser:*:profile\x12X\n" +
 	"\x04List\x12\".query.v1.MemberServiceListRequest\x1a#.query.v1.MemberServiceListResponse\"\a\x88\xb5\x18\x05\x90\x02\x01\x12a\n" +
-	"\aGetById\x12%.query.v1.MemberServiceGetByIdRequest\x1a&.query.v1.MemberServiceGetByIdResponse\"\a\x88\xb5\x18\x05\x90\x02\x01\x12a\n" +
 	"\aHistory\x12%.query.v1.MemberServiceHistoryRequest\x1a&.query.v1.MemberServiceHistoryResponse\"\a\x88\xb5\x18\x02\x90\x02\x01\x12^\n" +
 	"\x06MyPass\x12$.query.v1.MemberServiceMyPassRequest\x1a%.query.v1.MemberServiceMyPassResponse\"\a\x88\xb5\x18\x02\x90\x02\x01\x12s\n" +
 	"\n" +
@@ -2541,7 +2449,7 @@ func file_query_v1_member_proto_rawDescGZIP() []byte {
 	return file_query_v1_member_proto_rawDescData
 }
 
-var file_query_v1_member_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
+var file_query_v1_member_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
 var file_query_v1_member_proto_goTypes = []any{
 	(*MemberServiceMember)(nil),               // 0: query.v1.MemberServiceMember
 	(*MemberServiceTextList)(nil),             // 1: query.v1.MemberServiceTextList
@@ -2557,88 +2465,83 @@ var file_query_v1_member_proto_goTypes = []any{
 	(*MemberServiceListResponse)(nil),         // 11: query.v1.MemberServiceListResponse
 	(*MemberServiceDirectoryEntry)(nil),       // 12: query.v1.MemberServiceDirectoryEntry
 	(*MemberServiceDirectoryUser)(nil),        // 13: query.v1.MemberServiceDirectoryUser
-	(*MemberServiceGetByIdRequest)(nil),       // 14: query.v1.MemberServiceGetByIdRequest
-	(*MemberServiceGetByIdResponse)(nil),      // 15: query.v1.MemberServiceGetByIdResponse
-	(*MemberServiceHistoryRequest)(nil),       // 16: query.v1.MemberServiceHistoryRequest
-	(*MemberServiceHistoryResponse)(nil),      // 17: query.v1.MemberServiceHistoryResponse
-	(*MemberServiceHistoryEntry)(nil),         // 18: query.v1.MemberServiceHistoryEntry
-	(*MemberServiceMyPassRequest)(nil),        // 19: query.v1.MemberServiceMyPassRequest
-	(*MemberServiceMyPassResponse)(nil),       // 20: query.v1.MemberServiceMyPassResponse
-	(*MemberServicePass)(nil),                 // 21: query.v1.MemberServicePass
-	(*MemberServiceRotatePassRequest)(nil),    // 22: query.v1.MemberServiceRotatePassRequest
-	(*MemberServiceRotatePassResponse)(nil),   // 23: query.v1.MemberServiceRotatePassResponse
-	(*MemberServiceCheckStatusRequest)(nil),   // 24: query.v1.MemberServiceCheckStatusRequest
-	(*MemberServiceCheckStatusResponse)(nil),  // 25: query.v1.MemberServiceCheckStatusResponse
-	(*MemberServiceAdminSearchRequest)(nil),   // 26: query.v1.MemberServiceAdminSearchRequest
-	(*MemberServiceAdminSearchResponse)(nil),  // 27: query.v1.MemberServiceAdminSearchResponse
-	(*MemberServiceSearchResult)(nil),         // 28: query.v1.MemberServiceSearchResult
-	(*MemberServiceAdminHistoryRequest)(nil),  // 29: query.v1.MemberServiceAdminHistoryRequest
-	(*MemberServiceAdminHistoryResponse)(nil), // 30: query.v1.MemberServiceAdminHistoryResponse
-	(*MemberServiceAdminGrantRequest)(nil),    // 31: query.v1.MemberServiceAdminGrantRequest
-	(*MemberServiceAdminGrantResponse)(nil),   // 32: query.v1.MemberServiceAdminGrantResponse
-	(*MemberServiceAdminRevokeRequest)(nil),   // 33: query.v1.MemberServiceAdminRevokeRequest
-	(*MemberServiceAdminRevokeResponse)(nil),  // 34: query.v1.MemberServiceAdminRevokeResponse
-	(*timestamppb.Timestamp)(nil),             // 35: google.protobuf.Timestamp
+	(*MemberServiceHistoryRequest)(nil),       // 14: query.v1.MemberServiceHistoryRequest
+	(*MemberServiceHistoryResponse)(nil),      // 15: query.v1.MemberServiceHistoryResponse
+	(*MemberServiceHistoryEntry)(nil),         // 16: query.v1.MemberServiceHistoryEntry
+	(*MemberServiceMyPassRequest)(nil),        // 17: query.v1.MemberServiceMyPassRequest
+	(*MemberServiceMyPassResponse)(nil),       // 18: query.v1.MemberServiceMyPassResponse
+	(*MemberServicePass)(nil),                 // 19: query.v1.MemberServicePass
+	(*MemberServiceRotatePassRequest)(nil),    // 20: query.v1.MemberServiceRotatePassRequest
+	(*MemberServiceRotatePassResponse)(nil),   // 21: query.v1.MemberServiceRotatePassResponse
+	(*MemberServiceCheckStatusRequest)(nil),   // 22: query.v1.MemberServiceCheckStatusRequest
+	(*MemberServiceCheckStatusResponse)(nil),  // 23: query.v1.MemberServiceCheckStatusResponse
+	(*MemberServiceAdminSearchRequest)(nil),   // 24: query.v1.MemberServiceAdminSearchRequest
+	(*MemberServiceAdminSearchResponse)(nil),  // 25: query.v1.MemberServiceAdminSearchResponse
+	(*MemberServiceSearchResult)(nil),         // 26: query.v1.MemberServiceSearchResult
+	(*MemberServiceAdminHistoryRequest)(nil),  // 27: query.v1.MemberServiceAdminHistoryRequest
+	(*MemberServiceAdminHistoryResponse)(nil), // 28: query.v1.MemberServiceAdminHistoryResponse
+	(*MemberServiceAdminGrantRequest)(nil),    // 29: query.v1.MemberServiceAdminGrantRequest
+	(*MemberServiceAdminGrantResponse)(nil),   // 30: query.v1.MemberServiceAdminGrantResponse
+	(*MemberServiceAdminRevokeRequest)(nil),   // 31: query.v1.MemberServiceAdminRevokeRequest
+	(*MemberServiceAdminRevokeResponse)(nil),  // 32: query.v1.MemberServiceAdminRevokeResponse
+	(*timestamppb.Timestamp)(nil),             // 33: google.protobuf.Timestamp
 }
 var file_query_v1_member_proto_depIdxs = []int32{
-	35, // 0: query.v1.MemberServiceMember.joined_at:type_name -> google.protobuf.Timestamp
-	35, // 1: query.v1.MemberServiceMember.membership_start_date:type_name -> google.protobuf.Timestamp
-	35, // 2: query.v1.MemberServiceMember.membership_end_date:type_name -> google.protobuf.Timestamp
-	35, // 3: query.v1.MemberServiceMember.created_at:type_name -> google.protobuf.Timestamp
-	35, // 4: query.v1.MemberServiceMember.updated_at:type_name -> google.protobuf.Timestamp
+	33, // 0: query.v1.MemberServiceMember.joined_at:type_name -> google.protobuf.Timestamp
+	33, // 1: query.v1.MemberServiceMember.membership_start_date:type_name -> google.protobuf.Timestamp
+	33, // 2: query.v1.MemberServiceMember.membership_end_date:type_name -> google.protobuf.Timestamp
+	33, // 3: query.v1.MemberServiceMember.created_at:type_name -> google.protobuf.Timestamp
+	33, // 4: query.v1.MemberServiceMember.updated_at:type_name -> google.protobuf.Timestamp
 	0,  // 5: query.v1.MemberServiceMeResponse.member:type_name -> query.v1.MemberServiceMember
 	0,  // 6: query.v1.MemberServiceRegisterResponse.member:type_name -> query.v1.MemberServiceMember
-	35, // 7: query.v1.MemberServiceJoinResponse.membership_end_date:type_name -> google.protobuf.Timestamp
+	33, // 7: query.v1.MemberServiceJoinResponse.membership_end_date:type_name -> google.protobuf.Timestamp
 	1,  // 8: query.v1.MemberServiceUpdateRequest.skills:type_name -> query.v1.MemberServiceTextList
 	1,  // 9: query.v1.MemberServiceUpdateRequest.interests:type_name -> query.v1.MemberServiceTextList
 	0,  // 10: query.v1.MemberServiceUpdateResponse.member:type_name -> query.v1.MemberServiceMember
 	12, // 11: query.v1.MemberServiceListResponse.items:type_name -> query.v1.MemberServiceDirectoryEntry
-	35, // 12: query.v1.MemberServiceDirectoryEntry.joined_at:type_name -> google.protobuf.Timestamp
+	33, // 12: query.v1.MemberServiceDirectoryEntry.joined_at:type_name -> google.protobuf.Timestamp
 	13, // 13: query.v1.MemberServiceDirectoryEntry.user:type_name -> query.v1.MemberServiceDirectoryUser
-	12, // 14: query.v1.MemberServiceGetByIdResponse.member:type_name -> query.v1.MemberServiceDirectoryEntry
-	18, // 15: query.v1.MemberServiceHistoryResponse.items:type_name -> query.v1.MemberServiceHistoryEntry
-	35, // 16: query.v1.MemberServiceHistoryEntry.start_date:type_name -> google.protobuf.Timestamp
-	35, // 17: query.v1.MemberServiceHistoryEntry.end_date:type_name -> google.protobuf.Timestamp
-	35, // 18: query.v1.MemberServiceHistoryEntry.created_at:type_name -> google.protobuf.Timestamp
-	21, // 19: query.v1.MemberServiceMyPassResponse.pass:type_name -> query.v1.MemberServicePass
-	35, // 20: query.v1.MemberServiceCheckStatusResponse.expires_at:type_name -> google.protobuf.Timestamp
-	28, // 21: query.v1.MemberServiceAdminSearchResponse.items:type_name -> query.v1.MemberServiceSearchResult
-	35, // 22: query.v1.MemberServiceSearchResult.membership_end_date:type_name -> google.protobuf.Timestamp
-	18, // 23: query.v1.MemberServiceAdminHistoryResponse.items:type_name -> query.v1.MemberServiceHistoryEntry
-	35, // 24: query.v1.MemberServiceAdminGrantResponse.membership_end_date:type_name -> google.protobuf.Timestamp
-	2,  // 25: query.v1.MemberService.Me:input_type -> query.v1.MemberServiceMeRequest
-	4,  // 26: query.v1.MemberService.Register:input_type -> query.v1.MemberServiceRegisterRequest
-	6,  // 27: query.v1.MemberService.Join:input_type -> query.v1.MemberServiceJoinRequest
-	8,  // 28: query.v1.MemberService.Update:input_type -> query.v1.MemberServiceUpdateRequest
-	10, // 29: query.v1.MemberService.List:input_type -> query.v1.MemberServiceListRequest
-	14, // 30: query.v1.MemberService.GetById:input_type -> query.v1.MemberServiceGetByIdRequest
-	16, // 31: query.v1.MemberService.History:input_type -> query.v1.MemberServiceHistoryRequest
-	19, // 32: query.v1.MemberService.MyPass:input_type -> query.v1.MemberServiceMyPassRequest
-	22, // 33: query.v1.MemberService.RotatePass:input_type -> query.v1.MemberServiceRotatePassRequest
-	24, // 34: query.v1.MemberService.CheckStatus:input_type -> query.v1.MemberServiceCheckStatusRequest
-	26, // 35: query.v1.MemberService.AdminSearch:input_type -> query.v1.MemberServiceAdminSearchRequest
-	29, // 36: query.v1.MemberService.AdminHistory:input_type -> query.v1.MemberServiceAdminHistoryRequest
-	31, // 37: query.v1.MemberService.AdminGrant:input_type -> query.v1.MemberServiceAdminGrantRequest
-	33, // 38: query.v1.MemberService.AdminRevoke:input_type -> query.v1.MemberServiceAdminRevokeRequest
-	3,  // 39: query.v1.MemberService.Me:output_type -> query.v1.MemberServiceMeResponse
-	5,  // 40: query.v1.MemberService.Register:output_type -> query.v1.MemberServiceRegisterResponse
-	7,  // 41: query.v1.MemberService.Join:output_type -> query.v1.MemberServiceJoinResponse
-	9,  // 42: query.v1.MemberService.Update:output_type -> query.v1.MemberServiceUpdateResponse
-	11, // 43: query.v1.MemberService.List:output_type -> query.v1.MemberServiceListResponse
-	15, // 44: query.v1.MemberService.GetById:output_type -> query.v1.MemberServiceGetByIdResponse
-	17, // 45: query.v1.MemberService.History:output_type -> query.v1.MemberServiceHistoryResponse
-	20, // 46: query.v1.MemberService.MyPass:output_type -> query.v1.MemberServiceMyPassResponse
-	23, // 47: query.v1.MemberService.RotatePass:output_type -> query.v1.MemberServiceRotatePassResponse
-	25, // 48: query.v1.MemberService.CheckStatus:output_type -> query.v1.MemberServiceCheckStatusResponse
-	27, // 49: query.v1.MemberService.AdminSearch:output_type -> query.v1.MemberServiceAdminSearchResponse
-	30, // 50: query.v1.MemberService.AdminHistory:output_type -> query.v1.MemberServiceAdminHistoryResponse
-	32, // 51: query.v1.MemberService.AdminGrant:output_type -> query.v1.MemberServiceAdminGrantResponse
-	34, // 52: query.v1.MemberService.AdminRevoke:output_type -> query.v1.MemberServiceAdminRevokeResponse
-	39, // [39:53] is the sub-list for method output_type
-	25, // [25:39] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	16, // 14: query.v1.MemberServiceHistoryResponse.items:type_name -> query.v1.MemberServiceHistoryEntry
+	33, // 15: query.v1.MemberServiceHistoryEntry.start_date:type_name -> google.protobuf.Timestamp
+	33, // 16: query.v1.MemberServiceHistoryEntry.end_date:type_name -> google.protobuf.Timestamp
+	33, // 17: query.v1.MemberServiceHistoryEntry.created_at:type_name -> google.protobuf.Timestamp
+	19, // 18: query.v1.MemberServiceMyPassResponse.pass:type_name -> query.v1.MemberServicePass
+	33, // 19: query.v1.MemberServiceCheckStatusResponse.expires_at:type_name -> google.protobuf.Timestamp
+	26, // 20: query.v1.MemberServiceAdminSearchResponse.items:type_name -> query.v1.MemberServiceSearchResult
+	33, // 21: query.v1.MemberServiceSearchResult.membership_end_date:type_name -> google.protobuf.Timestamp
+	16, // 22: query.v1.MemberServiceAdminHistoryResponse.items:type_name -> query.v1.MemberServiceHistoryEntry
+	33, // 23: query.v1.MemberServiceAdminGrantResponse.membership_end_date:type_name -> google.protobuf.Timestamp
+	2,  // 24: query.v1.MemberService.Me:input_type -> query.v1.MemberServiceMeRequest
+	4,  // 25: query.v1.MemberService.Register:input_type -> query.v1.MemberServiceRegisterRequest
+	6,  // 26: query.v1.MemberService.Join:input_type -> query.v1.MemberServiceJoinRequest
+	8,  // 27: query.v1.MemberService.Update:input_type -> query.v1.MemberServiceUpdateRequest
+	10, // 28: query.v1.MemberService.List:input_type -> query.v1.MemberServiceListRequest
+	14, // 29: query.v1.MemberService.History:input_type -> query.v1.MemberServiceHistoryRequest
+	17, // 30: query.v1.MemberService.MyPass:input_type -> query.v1.MemberServiceMyPassRequest
+	20, // 31: query.v1.MemberService.RotatePass:input_type -> query.v1.MemberServiceRotatePassRequest
+	22, // 32: query.v1.MemberService.CheckStatus:input_type -> query.v1.MemberServiceCheckStatusRequest
+	24, // 33: query.v1.MemberService.AdminSearch:input_type -> query.v1.MemberServiceAdminSearchRequest
+	27, // 34: query.v1.MemberService.AdminHistory:input_type -> query.v1.MemberServiceAdminHistoryRequest
+	29, // 35: query.v1.MemberService.AdminGrant:input_type -> query.v1.MemberServiceAdminGrantRequest
+	31, // 36: query.v1.MemberService.AdminRevoke:input_type -> query.v1.MemberServiceAdminRevokeRequest
+	3,  // 37: query.v1.MemberService.Me:output_type -> query.v1.MemberServiceMeResponse
+	5,  // 38: query.v1.MemberService.Register:output_type -> query.v1.MemberServiceRegisterResponse
+	7,  // 39: query.v1.MemberService.Join:output_type -> query.v1.MemberServiceJoinResponse
+	9,  // 40: query.v1.MemberService.Update:output_type -> query.v1.MemberServiceUpdateResponse
+	11, // 41: query.v1.MemberService.List:output_type -> query.v1.MemberServiceListResponse
+	15, // 42: query.v1.MemberService.History:output_type -> query.v1.MemberServiceHistoryResponse
+	18, // 43: query.v1.MemberService.MyPass:output_type -> query.v1.MemberServiceMyPassResponse
+	21, // 44: query.v1.MemberService.RotatePass:output_type -> query.v1.MemberServiceRotatePassResponse
+	23, // 45: query.v1.MemberService.CheckStatus:output_type -> query.v1.MemberServiceCheckStatusResponse
+	25, // 46: query.v1.MemberService.AdminSearch:output_type -> query.v1.MemberServiceAdminSearchResponse
+	28, // 47: query.v1.MemberService.AdminHistory:output_type -> query.v1.MemberServiceAdminHistoryResponse
+	30, // 48: query.v1.MemberService.AdminGrant:output_type -> query.v1.MemberServiceAdminGrantResponse
+	32, // 49: query.v1.MemberService.AdminRevoke:output_type -> query.v1.MemberServiceAdminRevokeResponse
+	37, // [37:50] is the sub-list for method output_type
+	24, // [24:37] is the sub-list for method input_type
+	24, // [24:24] is the sub-list for extension type_name
+	24, // [24:24] is the sub-list for extension extendee
+	0,  // [0:24] is the sub-list for field type_name
 }
 
 func init() { file_query_v1_member_proto_init() }
@@ -2654,18 +2557,18 @@ func file_query_v1_member_proto_init() {
 	file_query_v1_member_proto_msgTypes[10].OneofWrappers = []any{}
 	file_query_v1_member_proto_msgTypes[12].OneofWrappers = []any{}
 	file_query_v1_member_proto_msgTypes[13].OneofWrappers = []any{}
+	file_query_v1_member_proto_msgTypes[16].OneofWrappers = []any{}
 	file_query_v1_member_proto_msgTypes[18].OneofWrappers = []any{}
-	file_query_v1_member_proto_msgTypes[20].OneofWrappers = []any{}
-	file_query_v1_member_proto_msgTypes[25].OneofWrappers = []any{}
+	file_query_v1_member_proto_msgTypes[23].OneofWrappers = []any{}
+	file_query_v1_member_proto_msgTypes[24].OneofWrappers = []any{}
 	file_query_v1_member_proto_msgTypes[26].OneofWrappers = []any{}
-	file_query_v1_member_proto_msgTypes[28].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_query_v1_member_proto_rawDesc), len(file_query_v1_member_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   35,
+			NumMessages:   33,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

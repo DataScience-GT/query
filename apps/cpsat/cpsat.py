@@ -4,8 +4,8 @@
 # ///
 """Judging schedule fallback: solve with Google OR-Tools CP-SAT.
 
-The portal schedules room judging with a TypeScript solver
-(packages/api/src/services/judging/schedule). That solver is greedy plus local
+The portal schedules room judging with a Go solver
+(apps/api/internal/judging/schedule). That solver is greedy plus local
 search: fast and repeatable, but it can miss a schedule that exists, and it
 never proves one is the best. When it fails, or an organiser wants a better
 schedule, export the problem from the schedule section of the judging
@@ -18,7 +18,7 @@ bad schedule.
 Without uv: `pip install ortools`, then `python cpsat.py problem.json -o solution.json`.
 Try it on the bundled example first: `uv run cpsat.py example-problem.json`.
 
-It solves the same model as the TypeScript solver:
+It solves the same model as the Go solver:
 
   hard   every presentation in exactly one room that serves its challenge;
          one presentation per room per slot;
@@ -82,7 +82,7 @@ PROBLEM_FORMAT = "query-judging-schedule-problem"
 SOLUTION_FORMAT = "query-judging-schedule-solution"
 VERSION = 1
 
-# Same as MAX_CONSECUTIVE and DAY_PARTS in judges.ts.
+# Same as MAX_CONSECUTIVE and DAY_PARTS in judges.go.
 MAX_CONSECUTIVE = 4
 DAY_PARTS = 4
 

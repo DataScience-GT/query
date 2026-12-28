@@ -16,13 +16,6 @@ import "query/v1/options.proto";
 // namespace fallback, and the handler also forgets the person's portal context
 // and the staff list.
 service AdminService {
-  // IsAdmin says whether the caller is full staff, with their role and
-  // permissions (tRPC admin.isAdmin). A lapsed term answers as no role at all.
-  rpc IsAdmin(AdminServiceIsAdminRequest) returns (AdminServiceIsAdminResponse) {
-    option idempotency_level = NO_SIDE_EFFECTS;
-    option (query.v1.access) = ACCESS_SIGNED_IN;
-  }
-
   // AnalyticsOverview is the headline counts of the analytics page, kept 15
   // seconds because the page polls (tRPC admin.analyticsOverview).
   rpc AnalyticsOverview(AdminServiceAnalyticsOverviewRequest) returns (AdminServiceAnalyticsOverviewResponse) {
@@ -81,17 +74,6 @@ service AdminService {
     option (query.v1.access) = ACCESS_ADMIN;
     option (query.v1.evicts) = "admin:*";
   }
-}
-
-message AdminServiceIsAdminRequest {}
-
-message AdminServiceIsAdminResponse {
-  // Full staff: a volunteer and a bug tester hold a role but are not.
-  bool is_admin = 1;
-  // Absent for nobody, and for a term that has run out.
-  optional string role = 2;
-  // Empty unless the caller is full staff.
-  repeated string permissions = 3;
 }
 
 message AdminServiceAnalyticsOverviewRequest {}

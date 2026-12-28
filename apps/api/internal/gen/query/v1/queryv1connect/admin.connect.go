@@ -33,8 +33,6 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// AdminServiceIsAdminProcedure is the fully-qualified name of the AdminService's IsAdmin RPC.
-	AdminServiceIsAdminProcedure = "/query.v1.AdminService/IsAdmin"
 	// AdminServiceAnalyticsOverviewProcedure is the fully-qualified name of the AdminService's
 	// AnalyticsOverview RPC.
 	AdminServiceAnalyticsOverviewProcedure = "/query.v1.AdminService/AnalyticsOverview"
@@ -58,9 +56,6 @@ const (
 
 // AdminServiceClient is a client for the query.v1.AdminService service.
 type AdminServiceClient interface {
-	// IsAdmin says whether the caller is full staff, with their role and
-	// permissions (tRPC admin.isAdmin). A lapsed term answers as no role at all.
-	IsAdmin(context.Context, *connect.Request[v1.AdminServiceIsAdminRequest]) (*connect.Response[v1.AdminServiceIsAdminResponse], error)
 	// AnalyticsOverview is the headline counts of the analytics page, kept 15
 	// seconds because the page polls (tRPC admin.analyticsOverview).
 	AnalyticsOverview(context.Context, *connect.Request[v1.AdminServiceAnalyticsOverviewRequest]) (*connect.Response[v1.AdminServiceAnalyticsOverviewResponse], error)
@@ -101,13 +96,6 @@ func NewAdminServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 	baseURL = strings.TrimRight(baseURL, "/")
 	adminServiceMethods := v1.File_query_v1_admin_proto.Services().ByName("AdminService").Methods()
 	return &adminServiceClient{
-		isAdmin: connect.NewClient[v1.AdminServiceIsAdminRequest, v1.AdminServiceIsAdminResponse](
-			httpClient,
-			baseURL+AdminServiceIsAdminProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("IsAdmin")),
-			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
-			connect.WithClientOptions(opts...),
-		),
 		analyticsOverview: connect.NewClient[v1.AdminServiceAnalyticsOverviewRequest, v1.AdminServiceAnalyticsOverviewResponse](
 			httpClient,
 			baseURL+AdminServiceAnalyticsOverviewProcedure,
@@ -166,7 +154,6 @@ func NewAdminServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 
 // adminServiceClient implements AdminServiceClient.
 type adminServiceClient struct {
-	isAdmin           *connect.Client[v1.AdminServiceIsAdminRequest, v1.AdminServiceIsAdminResponse]
 	analyticsOverview *connect.Client[v1.AdminServiceAnalyticsOverviewRequest, v1.AdminServiceAnalyticsOverviewResponse]
 	hackathonLive     *connect.Client[v1.AdminServiceHackathonLiveRequest, v1.AdminServiceHackathonLiveResponse]
 	growth            *connect.Client[v1.AdminServiceGrowthRequest, v1.AdminServiceGrowthResponse]
@@ -175,11 +162,6 @@ type adminServiceClient struct {
 	create            *connect.Client[v1.AdminServiceCreateRequest, v1.AdminServiceCreateResponse]
 	update            *connect.Client[v1.AdminServiceUpdateRequest, v1.AdminServiceUpdateResponse]
 	remove            *connect.Client[v1.AdminServiceRemoveRequest, v1.AdminServiceRemoveResponse]
-}
-
-// IsAdmin calls query.v1.AdminService.IsAdmin.
-func (c *adminServiceClient) IsAdmin(ctx context.Context, req *connect.Request[v1.AdminServiceIsAdminRequest]) (*connect.Response[v1.AdminServiceIsAdminResponse], error) {
-	return c.isAdmin.CallUnary(ctx, req)
 }
 
 // AnalyticsOverview calls query.v1.AdminService.AnalyticsOverview.
@@ -224,9 +206,6 @@ func (c *adminServiceClient) Remove(ctx context.Context, req *connect.Request[v1
 
 // AdminServiceHandler is an implementation of the query.v1.AdminService service.
 type AdminServiceHandler interface {
-	// IsAdmin says whether the caller is full staff, with their role and
-	// permissions (tRPC admin.isAdmin). A lapsed term answers as no role at all.
-	IsAdmin(context.Context, *connect.Request[v1.AdminServiceIsAdminRequest]) (*connect.Response[v1.AdminServiceIsAdminResponse], error)
 	// AnalyticsOverview is the headline counts of the analytics page, kept 15
 	// seconds because the page polls (tRPC admin.analyticsOverview).
 	AnalyticsOverview(context.Context, *connect.Request[v1.AdminServiceAnalyticsOverviewRequest]) (*connect.Response[v1.AdminServiceAnalyticsOverviewResponse], error)
@@ -263,13 +242,6 @@ type AdminServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	adminServiceMethods := v1.File_query_v1_admin_proto.Services().ByName("AdminService").Methods()
-	adminServiceIsAdminHandler := connect.NewUnaryHandler(
-		AdminServiceIsAdminProcedure,
-		svc.IsAdmin,
-		connect.WithSchema(adminServiceMethods.ByName("IsAdmin")),
-		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
-		connect.WithHandlerOptions(opts...),
-	)
 	adminServiceAnalyticsOverviewHandler := connect.NewUnaryHandler(
 		AdminServiceAnalyticsOverviewProcedure,
 		svc.AnalyticsOverview,
@@ -325,8 +297,6 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 	)
 	return "/query.v1.AdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case AdminServiceIsAdminProcedure:
-			adminServiceIsAdminHandler.ServeHTTP(w, r)
 		case AdminServiceAnalyticsOverviewProcedure:
 			adminServiceAnalyticsOverviewHandler.ServeHTTP(w, r)
 		case AdminServiceHackathonLiveProcedure:
@@ -351,10 +321,6 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 
 // UnimplementedAdminServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedAdminServiceHandler struct{}
-
-func (UnimplementedAdminServiceHandler) IsAdmin(context.Context, *connect.Request[v1.AdminServiceIsAdminRequest]) (*connect.Response[v1.AdminServiceIsAdminResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("query.v1.AdminService.IsAdmin is not implemented"))
-}
 
 func (UnimplementedAdminServiceHandler) AnalyticsOverview(context.Context, *connect.Request[v1.AdminServiceAnalyticsOverviewRequest]) (*connect.Response[v1.AdminServiceAnalyticsOverviewResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("query.v1.AdminService.AnalyticsOverview is not implemented"))

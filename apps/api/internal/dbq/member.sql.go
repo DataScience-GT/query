@@ -140,50 +140,6 @@ func (q *Queries) MemberAdminTermSet(ctx context.Context, arg MemberAdminTermSet
 	return err
 }
 
-const memberDirectoryGet = `-- name: MemberDirectoryGet :one
-SELECT m.id, m.first_name, m.last_name, m.school, m.major, m.skills, m.interests, m.joined_at, m.member_type,
-       u.id AS user_id, u.name AS user_name, u.image AS user_image
-FROM member m
-JOIN "user" u ON u.id = m.user_id
-WHERE m.id = $1
-`
-
-type MemberDirectoryGetRow struct {
-	ID         string
-	FirstName  string
-	LastName   string
-	School     *string
-	Major      *string
-	Skills     []string
-	Interests  []string
-	JoinedAt   time.Time
-	MemberType string
-	UserID     string
-	UserName   *string
-	UserImage  *string
-}
-
-// One directory entry, active or not.
-func (q *Queries) MemberDirectoryGet(ctx context.Context, id string) (MemberDirectoryGetRow, error) {
-	row := q.db.QueryRow(ctx, memberDirectoryGet, id)
-	var i MemberDirectoryGetRow
-	err := row.Scan(
-		&i.ID,
-		&i.FirstName,
-		&i.LastName,
-		&i.School,
-		&i.Major,
-		&i.Skills,
-		&i.Interests,
-		&i.JoinedAt,
-		&i.MemberType,
-		&i.UserID,
-		&i.UserName,
-		&i.UserImage,
-	)
-	return i, err
-}
-
 const memberDirectoryList = `-- name: MemberDirectoryList :many
 SELECT m.id, m.first_name, m.last_name, m.school, m.major, m.skills, m.interests, m.joined_at, m.member_type,
        u.id AS user_id, u.name AS user_name, u.image AS user_image

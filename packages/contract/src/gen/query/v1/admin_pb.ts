@@ -14,53 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file query/v1/admin.proto.
  */
 export const file_query_v1_admin: GenFile = /*@__PURE__*/
-  fileDesc("ChRxdWVyeS92MS9hZG1pbi5wcm90bxIIcXVlcnkudjEiHAoaQWRtaW5TZXJ2aWNlSXNBZG1pblJlcXVlc3QiYAobQWRtaW5TZXJ2aWNlSXNBZG1pblJlc3BvbnNlEhAKCGlzX2FkbWluGAEgASgIEhEKBHJvbGUYAiABKAlIAIgBARITCgtwZXJtaXNzaW9ucxgDIAMoCUIHCgVfcm9sZSImCiRBZG1pblNlcnZpY2VBbmFseXRpY3NPdmVydmlld1JlcXVlc3QiwwEKJUFkbWluU2VydmljZUFuYWx5dGljc092ZXJ2aWV3UmVzcG9uc2USGgoSdG90YWxfcGFydGljaXBhbnRzGAEgASgFEhQKDHRvdGFsX2V2ZW50cxgCIAEoBRIYChB0b3RhbF9oYWNrYXRob25zGAMgASgFEhYKDmNoZWNraW5zX3RvZGF5GAQgASgFEhkKEWJhZGdlX3NjYW5zX3RvZGF5GAUgASgFEhsKE2Rvb3JfY2hlY2tpbnNfdG9kYXkYBiABKAUiIgogQWRtaW5TZXJ2aWNlSGFja2F0aG9uTGl2ZVJlcXVlc3QiVwohQWRtaW5TZXJ2aWNlSGFja2F0aG9uTGl2ZVJlc3BvbnNlEjIKBWl0ZW1zGAEgAygLMiMucXVlcnkudjEuQWRtaW5TZXJ2aWNlTGl2ZUhhY2thdGhvbiKoAgoZQWRtaW5TZXJ2aWNlTGl2ZUhhY2thdGhvbhIPCgdlZGl0aW9uGAEgASgJEg0KBXBoYXNlGAIgASgJEhYKDmp1ZGdpbmdfYWN0aXZlGAMgASgIEhAKCHByb2plY3RzGAQgASgFEhYKDmNoZWNraW5zX3RvZGF5GAUgASgFEhgKEGp1ZGdpbmdfcHJvamVjdHMYBiABKAUSDQoFdm90ZXMYByABKAUSSwoMcGFydGljaXBhbnRzGAggAygLMjUucXVlcnkudjEuQWRtaW5TZXJ2aWNlTGl2ZUhhY2thdGhvbi5QYXJ0aWNpcGFudHNFbnRyeRozChFQYXJ0aWNpcGFudHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAU6AjgBIhsKGUFkbWluU2VydmljZUdyb3d0aFJlcXVlc3QiuAEKGkFkbWluU2VydmljZUdyb3d0aFJlc3BvbnNlEjEKBm1vbnRocxgBIAMoCzIhLnF1ZXJ5LnYxLkFkbWluU2VydmljZUdyb3d0aE1vbnRoEjMKBXRlcm1zGAIgAygLMiQucXVlcnkudjEuQWRtaW5TZXJ2aWNlVGVybUVucm9sbG1lbnQSMgoGdG90YWxzGAMgASgLMiIucXVlcnkudjEuQWRtaW5TZXJ2aWNlR3Jvd3RoVG90YWxzInwKF0FkbWluU2VydmljZUdyb3d0aE1vbnRoEg0KBW1vbnRoGAEgASgJEg4KBmpvaW5lZBgCIAEoBRIXCg9qb2luZWRfYm9vdGNhbXAYAyABKAUSDwoHbWVtYmVycxgEIAEoBRIYChBib290Y2FtcF9tZW1iZXJzGAUgASgFIjwKGkFkbWluU2VydmljZVRlcm1FbnJvbGxtZW50EgwKBHRlcm0YASABKAkSEAoIZW5yb2xsZWQYAiABKAUikAEKGEFkbWluU2VydmljZUdyb3d0aFRvdGFscxIPCgdtZW1iZXJzGAEgASgFEhYKDmFjdGl2ZV9tZW1iZXJzGAIgASgFEhkKEWJvb3RjYW1wX2FsbF90aW1lGAMgASgFEhoKEmJvb3RjYW1wX3RoaXNfdGVybRgEIAEoBRIUCgxjdXJyZW50X3Rlcm0YBSABKAkiGQoXQWRtaW5TZXJ2aWNlTGlzdFJlcXVlc3QiTAoYQWRtaW5TZXJ2aWNlTGlzdFJlc3BvbnNlEjAKBWl0ZW1zGAEgAygLMiEucXVlcnkudjEuQWRtaW5TZXJ2aWNlTGlzdGVkQWRtaW4iugIKF0FkbWluU2VydmljZUxpc3RlZEFkbWluEgoKAmlkGAEgASgJEg8KB3VzZXJfaWQYAiABKAkSDAoEcm9sZRgDIAEoCRITCgtwZXJtaXNzaW9ucxgEIAMoCRIRCglpc19hY3RpdmUYBSABKAgSMwoKZXhwaXJlc19hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBIAIgBARIuCgpjcmVhdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIoCgR1c2VyGAkgASgLMhoucXVlcnkudjEuQWRtaW5TZXJ2aWNlVXNlckINCgtfZXhwaXJlc19hdCJnChBBZG1pblNlcnZpY2VVc2VyEgoKAmlkGAEgASgJEhEKBG5hbWUYAiABKAlIAIgBARINCgVlbWFpbBgDIAEoCRISCgVpbWFnZRgEIAEoCUgBiAEBQgcKBV9uYW1lQggKBl9pbWFnZSIzCiJBZG1pblNlcnZpY2VGaW5kVXNlckJ5RW1haWxSZXF1ZXN0Eg0KBWVtYWlsGAEgASgJIlQKI0FkbWluU2VydmljZUZpbmRVc2VyQnlFbWFpbFJlc3BvbnNlEi0KBHVzZXIYASABKAsyHy5xdWVyeS52MS5BZG1pblNlcnZpY2VGb3VuZFVzZXIivgEKFUFkbWluU2VydmljZUZvdW5kVXNlchIKCgJpZBgBIAEoCRIRCgRuYW1lGAIgASgJSACIAQESDQoFZW1haWwYAyABKAkSEgoFaW1hZ2UYBCABKAlIAYgBARI+Cg1leGlzdGluZ19yb2xlGAUgASgLMiIucXVlcnkudjEuQWRtaW5TZXJ2aWNlRXhpc3RpbmdSb2xlSAKIAQFCBwoFX25hbWVCCAoGX2ltYWdlQhAKDl9leGlzdGluZ19yb2xlIosBChhBZG1pblNlcnZpY2VFeGlzdGluZ1JvbGUSCgoCaWQYASABKAkSDAoEcm9sZRgCIAEoCRIRCglpc19hY3RpdmUYAyABKAgSMwoKZXhwaXJlc19hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBIAIgBAUINCgtfZXhwaXJlc19hdCI4ChdBZG1pblNlcnZpY2VQZXJtaXNzaW9ucxIdCgVpdGVtcxgBIAMoCUIOukgLkgEIEDIiBHICGGQilAIKGUFkbWluU2VydmljZUNyZWF0ZVJlcXVlc3QSGwoHdXNlcl9pZBgBIAEoCUIKukgHcgUQARj/ARJJCgRyb2xlGAIgASgJQju6SDhyNlILc3VwZXJfYWRtaW5SBWFkbWluUgltb2RlcmF0b3JSCXZvbHVudGVlclIKYnVnX3Rlc3RlchI7CgtwZXJtaXNzaW9ucxgDIAEoCzIhLnF1ZXJ5LnYxLkFkbWluU2VydmljZVBlcm1pc3Npb25zSACIAQESMwoKZXhwaXJlc19hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBIAYgBAUIOCgxfcGVybWlzc2lvbnNCDQoLX2V4cGlyZXNfYXQikwIKGkFkbWluU2VydmljZUNyZWF0ZVJlc3BvbnNlEgoKAmlkGAEgASgJEg8KB3VzZXJfaWQYAiABKAkSDAoEcm9sZRgDIAEoCRITCgtwZXJtaXNzaW9ucxgEIAMoCRIRCglpc19hY3RpdmUYBSABKAgSMwoKZXhwaXJlc19hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBIAIgBARIuCgpjcmVhdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEINCgtfZXhwaXJlc19hdCLmAwoZQWRtaW5TZXJ2aWNlVXBkYXRlUmVxdWVzdBIaCghhZG1pbl9pZBgBIAEoCUIIukgFcgOwAQESTgoEcm9sZRgCIAEoCUI7ukg4cjZSC3N1cGVyX2FkbWluUgVhZG1pblIJbW9kZXJhdG9yUgl2b2x1bnRlZXJSCmJ1Z190ZXN0ZXJIAIgBARI7CgtwZXJtaXNzaW9ucxgDIAEoCzIhLnF1ZXJ5LnYxLkFkbWluU2VydmljZVBlcm1pc3Npb25zSAGIAQESFgoJaXNfYWN0aXZlGAQgASgISAKIAQESMwoKZXhwaXJlc19hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBIA4gBARIYChBjbGVhcl9leHBpcmVzX2F0GAYgASgIOoIBukh/Gn0KE2FkbWluLnNldF9hbmRfY2xlYXISNFRoZSBlbmQgZGF0ZSBjYW5ub3QgYmUgc2V0IGFuZCBjbGVhcmVkIGluIG9uZSB1cGRhdGUaMCEoaGFzKHRoaXMuZXhwaXJlc19hdCkgJiYgdGhpcy5jbGVhcl9leHBpcmVzX2F0KUIHCgVfcm9sZUIOCgxfcGVybWlzc2lvbnNCDAoKX2lzX2FjdGl2ZUINCgtfZXhwaXJlc19hdCKTAgoaQWRtaW5TZXJ2aWNlVXBkYXRlUmVzcG9uc2USCgoCaWQYASABKAkSDwoHdXNlcl9pZBgCIAEoCRIMCgRyb2xlGAMgASgJEhMKC3Blcm1pc3Npb25zGAQgAygJEhEKCWlzX2FjdGl2ZRgFIAEoCBIzCgpleHBpcmVzX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEgAiAEBEi4KCmNyZWF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQg0KC19leHBpcmVzX2F0IjcKGUFkbWluU2VydmljZVJlbW92ZVJlcXVlc3QSGgoIYWRtaW5faWQYASABKAlCCLpIBXIDsAEBIi0KGkFkbWluU2VydmljZVJlbW92ZVJlc3BvbnNlEg8KB3N1Y2Nlc3MYASABKAgywgcKDEFkbWluU2VydmljZRJfCgdJc0FkbWluEiQucXVlcnkudjEuQWRtaW5TZXJ2aWNlSXNBZG1pblJlcXVlc3QaJS5xdWVyeS52MS5BZG1pblNlcnZpY2VJc0FkbWluUmVzcG9uc2UiB5ACAYi1GAISfQoRQW5hbHl0aWNzT3ZlcnZpZXcSLi5xdWVyeS52MS5BZG1pblNlcnZpY2VBbmFseXRpY3NPdmVydmlld1JlcXVlc3QaLy5xdWVyeS52MS5BZG1pblNlcnZpY2VBbmFseXRpY3NPdmVydmlld1Jlc3BvbnNlIgeQAgGItRgFEnEKDUhhY2thdGhvbkxpdmUSKi5xdWVyeS52MS5BZG1pblNlcnZpY2VIYWNrYXRob25MaXZlUmVxdWVzdBorLnF1ZXJ5LnYxLkFkbWluU2VydmljZUhhY2thdGhvbkxpdmVSZXNwb25zZSIHkAIBiLUYBRJcCgZHcm93dGgSIy5xdWVyeS52MS5BZG1pblNlcnZpY2VHcm93dGhSZXF1ZXN0GiQucXVlcnkudjEuQWRtaW5TZXJ2aWNlR3Jvd3RoUmVzcG9uc2UiB5ACAYi1GAUSVgoETGlzdBIhLnF1ZXJ5LnYxLkFkbWluU2VydmljZUxpc3RSZXF1ZXN0GiIucXVlcnkudjEuQWRtaW5TZXJ2aWNlTGlzdFJlc3BvbnNlIgeQAgGItRgFEncKD0ZpbmRVc2VyQnlFbWFpbBIsLnF1ZXJ5LnYxLkFkbWluU2VydmljZUZpbmRVc2VyQnlFbWFpbFJlcXVlc3QaLS5xdWVyeS52MS5BZG1pblNlcnZpY2VGaW5kVXNlckJ5RW1haWxSZXNwb25zZSIHkAIBiLUYBRJkCgZDcmVhdGUSIy5xdWVyeS52MS5BZG1pblNlcnZpY2VDcmVhdGVSZXF1ZXN0GiQucXVlcnkudjEuQWRtaW5TZXJ2aWNlQ3JlYXRlUmVzcG9uc2UiD4i1GAWStRgHYWRtaW46KhJkCgZVcGRhdGUSIy5xdWVyeS52MS5BZG1pblNlcnZpY2VVcGRhdGVSZXF1ZXN0GiQucXVlcnkudjEuQWRtaW5TZXJ2aWNlVXBkYXRlUmVzcG9uc2UiD4i1GAWStRgHYWRtaW46KhJkCgZSZW1vdmUSIy5xdWVyeS52MS5BZG1pblNlcnZpY2VSZW1vdmVSZXF1ZXN0GiQucXVlcnkudjEuQWRtaW5TZXJ2aWNlUmVtb3ZlUmVzcG9uc2UiD4i1GAWStRgHYWRtaW46KkKjAQoMY29tLnF1ZXJ5LnYxQgpBZG1pblByb3RvUAFaRmdpdGh1Yi5jb20vRGF0YVNjaWVuY2UtR1QvcXVlcnkvYXBwcy9hcGkvaW50ZXJuYWwvZ2VuL3F1ZXJ5L3YxO3F1ZXJ5djGiAgNRWFiqAghRdWVyeS5WMcoCCFF1ZXJ5XFYx4gIUUXVlcnlcVjFcR1BCTWV0YWRhdGHqAglRdWVyeTo6VjFiBnByb3RvMw", [file_buf_validate_validate, file_google_protobuf_timestamp, file_query_v1_options]);
-
-/**
- * @generated from message query.v1.AdminServiceIsAdminRequest
- */
-export type AdminServiceIsAdminRequest = Message<"query.v1.AdminServiceIsAdminRequest"> & {
-};
-
-/**
- * Describes the message query.v1.AdminServiceIsAdminRequest.
- * Use `create(AdminServiceIsAdminRequestSchema)` to create a new message.
- */
-export const AdminServiceIsAdminRequestSchema: GenMessage<AdminServiceIsAdminRequest> = /*@__PURE__*/
-  messageDesc(file_query_v1_admin, 0);
-
-/**
- * @generated from message query.v1.AdminServiceIsAdminResponse
- */
-export type AdminServiceIsAdminResponse = Message<"query.v1.AdminServiceIsAdminResponse"> & {
-  /**
-   * Full staff: a volunteer and a bug tester hold a role but are not.
-   *
-   * @generated from field: bool is_admin = 1;
-   */
-  isAdmin: boolean;
-
-  /**
-   * Absent for nobody, and for a term that has run out.
-   *
-   * @generated from field: optional string role = 2;
-   */
-  role?: string | undefined;
-
-  /**
-   * Empty unless the caller is full staff.
-   *
-   * @generated from field: repeated string permissions = 3;
-   */
-  permissions: string[];
-};
-
-/**
- * Describes the message query.v1.AdminServiceIsAdminResponse.
- * Use `create(AdminServiceIsAdminResponseSchema)` to create a new message.
- */
-export const AdminServiceIsAdminResponseSchema: GenMessage<AdminServiceIsAdminResponse> = /*@__PURE__*/
-  messageDesc(file_query_v1_admin, 1);
+  fileDesc("ChRxdWVyeS92MS9hZG1pbi5wcm90bxIIcXVlcnkudjEiJgokQWRtaW5TZXJ2aWNlQW5hbHl0aWNzT3ZlcnZpZXdSZXF1ZXN0IsMBCiVBZG1pblNlcnZpY2VBbmFseXRpY3NPdmVydmlld1Jlc3BvbnNlEhoKEnRvdGFsX3BhcnRpY2lwYW50cxgBIAEoBRIUCgx0b3RhbF9ldmVudHMYAiABKAUSGAoQdG90YWxfaGFja2F0aG9ucxgDIAEoBRIWCg5jaGVja2luc190b2RheRgEIAEoBRIZChFiYWRnZV9zY2Fuc190b2RheRgFIAEoBRIbChNkb29yX2NoZWNraW5zX3RvZGF5GAYgASgFIiIKIEFkbWluU2VydmljZUhhY2thdGhvbkxpdmVSZXF1ZXN0IlcKIUFkbWluU2VydmljZUhhY2thdGhvbkxpdmVSZXNwb25zZRIyCgVpdGVtcxgBIAMoCzIjLnF1ZXJ5LnYxLkFkbWluU2VydmljZUxpdmVIYWNrYXRob24iqAIKGUFkbWluU2VydmljZUxpdmVIYWNrYXRob24SDwoHZWRpdGlvbhgBIAEoCRINCgVwaGFzZRgCIAEoCRIWCg5qdWRnaW5nX2FjdGl2ZRgDIAEoCBIQCghwcm9qZWN0cxgEIAEoBRIWCg5jaGVja2luc190b2RheRgFIAEoBRIYChBqdWRnaW5nX3Byb2plY3RzGAYgASgFEg0KBXZvdGVzGAcgASgFEksKDHBhcnRpY2lwYW50cxgIIAMoCzI1LnF1ZXJ5LnYxLkFkbWluU2VydmljZUxpdmVIYWNrYXRob24uUGFydGljaXBhbnRzRW50cnkaMwoRUGFydGljaXBhbnRzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgFOgI4ASIbChlBZG1pblNlcnZpY2VHcm93dGhSZXF1ZXN0IrgBChpBZG1pblNlcnZpY2VHcm93dGhSZXNwb25zZRIxCgZtb250aHMYASADKAsyIS5xdWVyeS52MS5BZG1pblNlcnZpY2VHcm93dGhNb250aBIzCgV0ZXJtcxgCIAMoCzIkLnF1ZXJ5LnYxLkFkbWluU2VydmljZVRlcm1FbnJvbGxtZW50EjIKBnRvdGFscxgDIAEoCzIiLnF1ZXJ5LnYxLkFkbWluU2VydmljZUdyb3d0aFRvdGFscyJ8ChdBZG1pblNlcnZpY2VHcm93dGhNb250aBINCgVtb250aBgBIAEoCRIOCgZqb2luZWQYAiABKAUSFwoPam9pbmVkX2Jvb3RjYW1wGAMgASgFEg8KB21lbWJlcnMYBCABKAUSGAoQYm9vdGNhbXBfbWVtYmVycxgFIAEoBSI8ChpBZG1pblNlcnZpY2VUZXJtRW5yb2xsbWVudBIMCgR0ZXJtGAEgASgJEhAKCGVucm9sbGVkGAIgASgFIpABChhBZG1pblNlcnZpY2VHcm93dGhUb3RhbHMSDwoHbWVtYmVycxgBIAEoBRIWCg5hY3RpdmVfbWVtYmVycxgCIAEoBRIZChFib290Y2FtcF9hbGxfdGltZRgDIAEoBRIaChJib290Y2FtcF90aGlzX3Rlcm0YBCABKAUSFAoMY3VycmVudF90ZXJtGAUgASgJIhkKF0FkbWluU2VydmljZUxpc3RSZXF1ZXN0IkwKGEFkbWluU2VydmljZUxpc3RSZXNwb25zZRIwCgVpdGVtcxgBIAMoCzIhLnF1ZXJ5LnYxLkFkbWluU2VydmljZUxpc3RlZEFkbWluIroCChdBZG1pblNlcnZpY2VMaXN0ZWRBZG1pbhIKCgJpZBgBIAEoCRIPCgd1c2VyX2lkGAIgASgJEgwKBHJvbGUYAyABKAkSEwoLcGVybWlzc2lvbnMYBCADKAkSEQoJaXNfYWN0aXZlGAUgASgIEjMKCmV4cGlyZXNfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wSACIAQESLgoKY3JlYXRlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdXBkYXRlZF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKAoEdXNlchgJIAEoCzIaLnF1ZXJ5LnYxLkFkbWluU2VydmljZVVzZXJCDQoLX2V4cGlyZXNfYXQiZwoQQWRtaW5TZXJ2aWNlVXNlchIKCgJpZBgBIAEoCRIRCgRuYW1lGAIgASgJSACIAQESDQoFZW1haWwYAyABKAkSEgoFaW1hZ2UYBCABKAlIAYgBAUIHCgVfbmFtZUIICgZfaW1hZ2UiMwoiQWRtaW5TZXJ2aWNlRmluZFVzZXJCeUVtYWlsUmVxdWVzdBINCgVlbWFpbBgBIAEoCSJUCiNBZG1pblNlcnZpY2VGaW5kVXNlckJ5RW1haWxSZXNwb25zZRItCgR1c2VyGAEgASgLMh8ucXVlcnkudjEuQWRtaW5TZXJ2aWNlRm91bmRVc2VyIr4BChVBZG1pblNlcnZpY2VGb3VuZFVzZXISCgoCaWQYASABKAkSEQoEbmFtZRgCIAEoCUgAiAEBEg0KBWVtYWlsGAMgASgJEhIKBWltYWdlGAQgASgJSAGIAQESPgoNZXhpc3Rpbmdfcm9sZRgFIAEoCzIiLnF1ZXJ5LnYxLkFkbWluU2VydmljZUV4aXN0aW5nUm9sZUgCiAEBQgcKBV9uYW1lQggKBl9pbWFnZUIQCg5fZXhpc3Rpbmdfcm9sZSKLAQoYQWRtaW5TZXJ2aWNlRXhpc3RpbmdSb2xlEgoKAmlkGAEgASgJEgwKBHJvbGUYAiABKAkSEQoJaXNfYWN0aXZlGAMgASgIEjMKCmV4cGlyZXNfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wSACIAQFCDQoLX2V4cGlyZXNfYXQiOAoXQWRtaW5TZXJ2aWNlUGVybWlzc2lvbnMSHQoFaXRlbXMYASADKAlCDrpIC5IBCBAyIgRyAhhkIpQCChlBZG1pblNlcnZpY2VDcmVhdGVSZXF1ZXN0EhsKB3VzZXJfaWQYASABKAlCCrpIB3IFEAEY/wESSQoEcm9sZRgCIAEoCUI7ukg4cjZSC3N1cGVyX2FkbWluUgVhZG1pblIJbW9kZXJhdG9yUgl2b2x1bnRlZXJSCmJ1Z190ZXN0ZXISOwoLcGVybWlzc2lvbnMYAyABKAsyIS5xdWVyeS52MS5BZG1pblNlcnZpY2VQZXJtaXNzaW9uc0gAiAEBEjMKCmV4cGlyZXNfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wSAGIAQFCDgoMX3Blcm1pc3Npb25zQg0KC19leHBpcmVzX2F0IpMCChpBZG1pblNlcnZpY2VDcmVhdGVSZXNwb25zZRIKCgJpZBgBIAEoCRIPCgd1c2VyX2lkGAIgASgJEgwKBHJvbGUYAyABKAkSEwoLcGVybWlzc2lvbnMYBCADKAkSEQoJaXNfYWN0aXZlGAUgASgIEjMKCmV4cGlyZXNfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wSACIAQESLgoKY3JlYXRlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdXBkYXRlZF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCDQoLX2V4cGlyZXNfYXQi5gMKGUFkbWluU2VydmljZVVwZGF0ZVJlcXVlc3QSGgoIYWRtaW5faWQYASABKAlCCLpIBXIDsAEBEk4KBHJvbGUYAiABKAlCO7pIOHI2UgtzdXBlcl9hZG1pblIFYWRtaW5SCW1vZGVyYXRvclIJdm9sdW50ZWVyUgpidWdfdGVzdGVySACIAQESOwoLcGVybWlzc2lvbnMYAyABKAsyIS5xdWVyeS52MS5BZG1pblNlcnZpY2VQZXJtaXNzaW9uc0gBiAEBEhYKCWlzX2FjdGl2ZRgEIAEoCEgCiAEBEjMKCmV4cGlyZXNfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wSAOIAQESGAoQY2xlYXJfZXhwaXJlc19hdBgGIAEoCDqCAbpIfxp9ChNhZG1pbi5zZXRfYW5kX2NsZWFyEjRUaGUgZW5kIGRhdGUgY2Fubm90IGJlIHNldCBhbmQgY2xlYXJlZCBpbiBvbmUgdXBkYXRlGjAhKGhhcyh0aGlzLmV4cGlyZXNfYXQpICYmIHRoaXMuY2xlYXJfZXhwaXJlc19hdClCBwoFX3JvbGVCDgoMX3Blcm1pc3Npb25zQgwKCl9pc19hY3RpdmVCDQoLX2V4cGlyZXNfYXQikwIKGkFkbWluU2VydmljZVVwZGF0ZVJlc3BvbnNlEgoKAmlkGAEgASgJEg8KB3VzZXJfaWQYAiABKAkSDAoEcm9sZRgDIAEoCRITCgtwZXJtaXNzaW9ucxgEIAMoCRIRCglpc19hY3RpdmUYBSABKAgSMwoKZXhwaXJlc19hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBIAIgBARIuCgpjcmVhdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEINCgtfZXhwaXJlc19hdCI3ChlBZG1pblNlcnZpY2VSZW1vdmVSZXF1ZXN0EhoKCGFkbWluX2lkGAEgASgJQgi6SAVyA7ABASItChpBZG1pblNlcnZpY2VSZW1vdmVSZXNwb25zZRIPCgdzdWNjZXNzGAEgASgIMuEGCgxBZG1pblNlcnZpY2USfQoRQW5hbHl0aWNzT3ZlcnZpZXcSLi5xdWVyeS52MS5BZG1pblNlcnZpY2VBbmFseXRpY3NPdmVydmlld1JlcXVlc3QaLy5xdWVyeS52MS5BZG1pblNlcnZpY2VBbmFseXRpY3NPdmVydmlld1Jlc3BvbnNlIgeQAgGItRgFEnEKDUhhY2thdGhvbkxpdmUSKi5xdWVyeS52MS5BZG1pblNlcnZpY2VIYWNrYXRob25MaXZlUmVxdWVzdBorLnF1ZXJ5LnYxLkFkbWluU2VydmljZUhhY2thdGhvbkxpdmVSZXNwb25zZSIHkAIBiLUYBRJcCgZHcm93dGgSIy5xdWVyeS52MS5BZG1pblNlcnZpY2VHcm93dGhSZXF1ZXN0GiQucXVlcnkudjEuQWRtaW5TZXJ2aWNlR3Jvd3RoUmVzcG9uc2UiB5ACAYi1GAUSVgoETGlzdBIhLnF1ZXJ5LnYxLkFkbWluU2VydmljZUxpc3RSZXF1ZXN0GiIucXVlcnkudjEuQWRtaW5TZXJ2aWNlTGlzdFJlc3BvbnNlIgeQAgGItRgFEncKD0ZpbmRVc2VyQnlFbWFpbBIsLnF1ZXJ5LnYxLkFkbWluU2VydmljZUZpbmRVc2VyQnlFbWFpbFJlcXVlc3QaLS5xdWVyeS52MS5BZG1pblNlcnZpY2VGaW5kVXNlckJ5RW1haWxSZXNwb25zZSIHkAIBiLUYBRJkCgZDcmVhdGUSIy5xdWVyeS52MS5BZG1pblNlcnZpY2VDcmVhdGVSZXF1ZXN0GiQucXVlcnkudjEuQWRtaW5TZXJ2aWNlQ3JlYXRlUmVzcG9uc2UiD4i1GAWStRgHYWRtaW46KhJkCgZVcGRhdGUSIy5xdWVyeS52MS5BZG1pblNlcnZpY2VVcGRhdGVSZXF1ZXN0GiQucXVlcnkudjEuQWRtaW5TZXJ2aWNlVXBkYXRlUmVzcG9uc2UiD4i1GAWStRgHYWRtaW46KhJkCgZSZW1vdmUSIy5xdWVyeS52MS5BZG1pblNlcnZpY2VSZW1vdmVSZXF1ZXN0GiQucXVlcnkudjEuQWRtaW5TZXJ2aWNlUmVtb3ZlUmVzcG9uc2UiD4i1GAWStRgHYWRtaW46KkKjAQoMY29tLnF1ZXJ5LnYxQgpBZG1pblByb3RvUAFaRmdpdGh1Yi5jb20vRGF0YVNjaWVuY2UtR1QvcXVlcnkvYXBwcy9hcGkvaW50ZXJuYWwvZ2VuL3F1ZXJ5L3YxO3F1ZXJ5djGiAgNRWFiqAghRdWVyeS5WMcoCCFF1ZXJ5XFYx4gIUUXVlcnlcVjFcR1BCTWV0YWRhdGHqAglRdWVyeTo6VjFiBnByb3RvMw", [file_buf_validate_validate, file_google_protobuf_timestamp, file_query_v1_options]);
 
 /**
  * @generated from message query.v1.AdminServiceAnalyticsOverviewRequest
@@ -73,7 +27,7 @@ export type AdminServiceAnalyticsOverviewRequest = Message<"query.v1.AdminServic
  * Use `create(AdminServiceAnalyticsOverviewRequestSchema)` to create a new message.
  */
 export const AdminServiceAnalyticsOverviewRequestSchema: GenMessage<AdminServiceAnalyticsOverviewRequest> = /*@__PURE__*/
-  messageDesc(file_query_v1_admin, 2);
+  messageDesc(file_query_v1_admin, 0);
 
 /**
  * @generated from message query.v1.AdminServiceAnalyticsOverviewResponse
@@ -125,7 +79,7 @@ export type AdminServiceAnalyticsOverviewResponse = Message<"query.v1.AdminServi
  * Use `create(AdminServiceAnalyticsOverviewResponseSchema)` to create a new message.
  */
 export const AdminServiceAnalyticsOverviewResponseSchema: GenMessage<AdminServiceAnalyticsOverviewResponse> = /*@__PURE__*/
-  messageDesc(file_query_v1_admin, 3);
+  messageDesc(file_query_v1_admin, 1);
 
 /**
  * @generated from message query.v1.AdminServiceHackathonLiveRequest
@@ -138,7 +92,7 @@ export type AdminServiceHackathonLiveRequest = Message<"query.v1.AdminServiceHac
  * Use `create(AdminServiceHackathonLiveRequestSchema)` to create a new message.
  */
 export const AdminServiceHackathonLiveRequestSchema: GenMessage<AdminServiceHackathonLiveRequest> = /*@__PURE__*/
-  messageDesc(file_query_v1_admin, 4);
+  messageDesc(file_query_v1_admin, 2);
 
 /**
  * @generated from message query.v1.AdminServiceHackathonLiveResponse
@@ -155,7 +109,7 @@ export type AdminServiceHackathonLiveResponse = Message<"query.v1.AdminServiceHa
  * Use `create(AdminServiceHackathonLiveResponseSchema)` to create a new message.
  */
 export const AdminServiceHackathonLiveResponseSchema: GenMessage<AdminServiceHackathonLiveResponse> = /*@__PURE__*/
-  messageDesc(file_query_v1_admin, 5);
+  messageDesc(file_query_v1_admin, 3);
 
 /**
  * @generated from message query.v1.AdminServiceLiveHackathon
@@ -211,7 +165,7 @@ export type AdminServiceLiveHackathon = Message<"query.v1.AdminServiceLiveHackat
  * Use `create(AdminServiceLiveHackathonSchema)` to create a new message.
  */
 export const AdminServiceLiveHackathonSchema: GenMessage<AdminServiceLiveHackathon> = /*@__PURE__*/
-  messageDesc(file_query_v1_admin, 6);
+  messageDesc(file_query_v1_admin, 4);
 
 /**
  * @generated from message query.v1.AdminServiceGrowthRequest
@@ -224,7 +178,7 @@ export type AdminServiceGrowthRequest = Message<"query.v1.AdminServiceGrowthRequ
  * Use `create(AdminServiceGrowthRequestSchema)` to create a new message.
  */
 export const AdminServiceGrowthRequestSchema: GenMessage<AdminServiceGrowthRequest> = /*@__PURE__*/
-  messageDesc(file_query_v1_admin, 7);
+  messageDesc(file_query_v1_admin, 5);
 
 /**
  * @generated from message query.v1.AdminServiceGrowthResponse
@@ -255,7 +209,7 @@ export type AdminServiceGrowthResponse = Message<"query.v1.AdminServiceGrowthRes
  * Use `create(AdminServiceGrowthResponseSchema)` to create a new message.
  */
 export const AdminServiceGrowthResponseSchema: GenMessage<AdminServiceGrowthResponse> = /*@__PURE__*/
-  messageDesc(file_query_v1_admin, 8);
+  messageDesc(file_query_v1_admin, 6);
 
 /**
  * @generated from message query.v1.AdminServiceGrowthMonth
@@ -296,7 +250,7 @@ export type AdminServiceGrowthMonth = Message<"query.v1.AdminServiceGrowthMonth"
  * Use `create(AdminServiceGrowthMonthSchema)` to create a new message.
  */
 export const AdminServiceGrowthMonthSchema: GenMessage<AdminServiceGrowthMonth> = /*@__PURE__*/
-  messageDesc(file_query_v1_admin, 9);
+  messageDesc(file_query_v1_admin, 7);
 
 /**
  * @generated from message query.v1.AdminServiceTermEnrollment
@@ -318,7 +272,7 @@ export type AdminServiceTermEnrollment = Message<"query.v1.AdminServiceTermEnrol
  * Use `create(AdminServiceTermEnrollmentSchema)` to create a new message.
  */
 export const AdminServiceTermEnrollmentSchema: GenMessage<AdminServiceTermEnrollment> = /*@__PURE__*/
-  messageDesc(file_query_v1_admin, 10);
+  messageDesc(file_query_v1_admin, 8);
 
 /**
  * @generated from message query.v1.AdminServiceGrowthTotals
@@ -357,7 +311,7 @@ export type AdminServiceGrowthTotals = Message<"query.v1.AdminServiceGrowthTotal
  * Use `create(AdminServiceGrowthTotalsSchema)` to create a new message.
  */
 export const AdminServiceGrowthTotalsSchema: GenMessage<AdminServiceGrowthTotals> = /*@__PURE__*/
-  messageDesc(file_query_v1_admin, 11);
+  messageDesc(file_query_v1_admin, 9);
 
 /**
  * @generated from message query.v1.AdminServiceListRequest
@@ -370,7 +324,7 @@ export type AdminServiceListRequest = Message<"query.v1.AdminServiceListRequest"
  * Use `create(AdminServiceListRequestSchema)` to create a new message.
  */
 export const AdminServiceListRequestSchema: GenMessage<AdminServiceListRequest> = /*@__PURE__*/
-  messageDesc(file_query_v1_admin, 12);
+  messageDesc(file_query_v1_admin, 10);
 
 /**
  * @generated from message query.v1.AdminServiceListResponse
@@ -387,7 +341,7 @@ export type AdminServiceListResponse = Message<"query.v1.AdminServiceListRespons
  * Use `create(AdminServiceListResponseSchema)` to create a new message.
  */
 export const AdminServiceListResponseSchema: GenMessage<AdminServiceListResponse> = /*@__PURE__*/
-  messageDesc(file_query_v1_admin, 13);
+  messageDesc(file_query_v1_admin, 11);
 
 /**
  * @generated from message query.v1.AdminServiceListedAdmin
@@ -446,7 +400,7 @@ export type AdminServiceListedAdmin = Message<"query.v1.AdminServiceListedAdmin"
  * Use `create(AdminServiceListedAdminSchema)` to create a new message.
  */
 export const AdminServiceListedAdminSchema: GenMessage<AdminServiceListedAdmin> = /*@__PURE__*/
-  messageDesc(file_query_v1_admin, 14);
+  messageDesc(file_query_v1_admin, 12);
 
 /**
  * @generated from message query.v1.AdminServiceUser
@@ -478,7 +432,7 @@ export type AdminServiceUser = Message<"query.v1.AdminServiceUser"> & {
  * Use `create(AdminServiceUserSchema)` to create a new message.
  */
 export const AdminServiceUserSchema: GenMessage<AdminServiceUser> = /*@__PURE__*/
-  messageDesc(file_query_v1_admin, 15);
+  messageDesc(file_query_v1_admin, 13);
 
 /**
  * @generated from message query.v1.AdminServiceFindUserByEmailRequest
@@ -498,7 +452,7 @@ export type AdminServiceFindUserByEmailRequest = Message<"query.v1.AdminServiceF
  * Use `create(AdminServiceFindUserByEmailRequestSchema)` to create a new message.
  */
 export const AdminServiceFindUserByEmailRequestSchema: GenMessage<AdminServiceFindUserByEmailRequest> = /*@__PURE__*/
-  messageDesc(file_query_v1_admin, 16);
+  messageDesc(file_query_v1_admin, 14);
 
 /**
  * @generated from message query.v1.AdminServiceFindUserByEmailResponse
@@ -517,7 +471,7 @@ export type AdminServiceFindUserByEmailResponse = Message<"query.v1.AdminService
  * Use `create(AdminServiceFindUserByEmailResponseSchema)` to create a new message.
  */
 export const AdminServiceFindUserByEmailResponseSchema: GenMessage<AdminServiceFindUserByEmailResponse> = /*@__PURE__*/
-  messageDesc(file_query_v1_admin, 17);
+  messageDesc(file_query_v1_admin, 15);
 
 /**
  * @generated from message query.v1.AdminServiceFoundUser
@@ -556,7 +510,7 @@ export type AdminServiceFoundUser = Message<"query.v1.AdminServiceFoundUser"> & 
  * Use `create(AdminServiceFoundUserSchema)` to create a new message.
  */
 export const AdminServiceFoundUserSchema: GenMessage<AdminServiceFoundUser> = /*@__PURE__*/
-  messageDesc(file_query_v1_admin, 18);
+  messageDesc(file_query_v1_admin, 16);
 
 /**
  * @generated from message query.v1.AdminServiceExistingRole
@@ -588,7 +542,7 @@ export type AdminServiceExistingRole = Message<"query.v1.AdminServiceExistingRol
  * Use `create(AdminServiceExistingRoleSchema)` to create a new message.
  */
 export const AdminServiceExistingRoleSchema: GenMessage<AdminServiceExistingRole> = /*@__PURE__*/
-  messageDesc(file_query_v1_admin, 19);
+  messageDesc(file_query_v1_admin, 17);
 
 /**
  * AdminServicePermissions is a list of permissions as the request names it. It is
@@ -610,7 +564,7 @@ export type AdminServicePermissions = Message<"query.v1.AdminServicePermissions"
  * Use `create(AdminServicePermissionsSchema)` to create a new message.
  */
 export const AdminServicePermissionsSchema: GenMessage<AdminServicePermissions> = /*@__PURE__*/
-  messageDesc(file_query_v1_admin, 20);
+  messageDesc(file_query_v1_admin, 18);
 
 /**
  * @generated from message query.v1.AdminServiceCreateRequest
@@ -647,7 +601,7 @@ export type AdminServiceCreateRequest = Message<"query.v1.AdminServiceCreateRequ
  * Use `create(AdminServiceCreateRequestSchema)` to create a new message.
  */
 export const AdminServiceCreateRequestSchema: GenMessage<AdminServiceCreateRequest> = /*@__PURE__*/
-  messageDesc(file_query_v1_admin, 21);
+  messageDesc(file_query_v1_admin, 19);
 
 /**
  * The new row.
@@ -701,7 +655,7 @@ export type AdminServiceCreateResponse = Message<"query.v1.AdminServiceCreateRes
  * Use `create(AdminServiceCreateResponseSchema)` to create a new message.
  */
 export const AdminServiceCreateResponseSchema: GenMessage<AdminServiceCreateResponse> = /*@__PURE__*/
-  messageDesc(file_query_v1_admin, 22);
+  messageDesc(file_query_v1_admin, 20);
 
 /**
  * @generated from message query.v1.AdminServiceUpdateRequest
@@ -750,7 +704,7 @@ export type AdminServiceUpdateRequest = Message<"query.v1.AdminServiceUpdateRequ
  * Use `create(AdminServiceUpdateRequestSchema)` to create a new message.
  */
 export const AdminServiceUpdateRequestSchema: GenMessage<AdminServiceUpdateRequest> = /*@__PURE__*/
-  messageDesc(file_query_v1_admin, 23);
+  messageDesc(file_query_v1_admin, 21);
 
 /**
  * The updated row.
@@ -804,7 +758,7 @@ export type AdminServiceUpdateResponse = Message<"query.v1.AdminServiceUpdateRes
  * Use `create(AdminServiceUpdateResponseSchema)` to create a new message.
  */
 export const AdminServiceUpdateResponseSchema: GenMessage<AdminServiceUpdateResponse> = /*@__PURE__*/
-  messageDesc(file_query_v1_admin, 24);
+  messageDesc(file_query_v1_admin, 22);
 
 /**
  * @generated from message query.v1.AdminServiceRemoveRequest
@@ -821,7 +775,7 @@ export type AdminServiceRemoveRequest = Message<"query.v1.AdminServiceRemoveRequ
  * Use `create(AdminServiceRemoveRequestSchema)` to create a new message.
  */
 export const AdminServiceRemoveRequestSchema: GenMessage<AdminServiceRemoveRequest> = /*@__PURE__*/
-  messageDesc(file_query_v1_admin, 25);
+  messageDesc(file_query_v1_admin, 23);
 
 /**
  * @generated from message query.v1.AdminServiceRemoveResponse
@@ -838,7 +792,7 @@ export type AdminServiceRemoveResponse = Message<"query.v1.AdminServiceRemoveRes
  * Use `create(AdminServiceRemoveResponseSchema)` to create a new message.
  */
 export const AdminServiceRemoveResponseSchema: GenMessage<AdminServiceRemoveResponse> = /*@__PURE__*/
-  messageDesc(file_query_v1_admin, 26);
+  messageDesc(file_query_v1_admin, 24);
 
 /**
  * AdminService is the staff roster and the numbers the admin analytics pages
@@ -854,17 +808,6 @@ export const AdminServiceRemoveResponseSchema: GenMessage<AdminServiceRemoveResp
  * @generated from service query.v1.AdminService
  */
 export const AdminService: GenService<{
-  /**
-   * IsAdmin says whether the caller is full staff, with their role and
-   * permissions (tRPC admin.isAdmin). A lapsed term answers as no role at all.
-   *
-   * @generated from rpc query.v1.AdminService.IsAdmin
-   */
-  isAdmin: {
-    methodKind: "unary";
-    input: typeof AdminServiceIsAdminRequestSchema;
-    output: typeof AdminServiceIsAdminResponseSchema;
-  },
   /**
    * AnalyticsOverview is the headline counts of the analytics page, kept 15
    * seconds because the page polls (tRPC admin.analyticsOverview).

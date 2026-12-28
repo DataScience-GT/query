@@ -65,7 +65,6 @@ func TestMethodsRefuseTheCallersWithoutTheRole(t *testing.T) {
 	r.users(t, "plain")
 	r.staff(t, "volunteer", "volunteer")
 	ctx := t.Context()
-	uid := "00000000-0000-4000-8000-000000000000"
 
 	signedIn := map[string]func(who string) error{
 		"Me": func(who string) error {
@@ -96,10 +95,6 @@ func TestMethodsRefuseTheCallersWithoutTheRole(t *testing.T) {
 	staff := map[string]func(who string) error{
 		"List": func(who string) error {
 			_, err := r.as(who).List(ctx, connect.NewRequest(&queryv1.MemberServiceListRequest{}))
-			return err
-		},
-		"GetById": func(who string) error {
-			_, err := r.as(who).GetById(ctx, connect.NewRequest(&queryv1.MemberServiceGetByIdRequest{Id: uid}))
 			return err
 		},
 		"AdminSearch": func(who string) error {
