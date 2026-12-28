@@ -106,6 +106,7 @@ export default function HackathonDetailPage() {
   const tabParam = searchParams.get("tab");
   const urlTab = TABS.find((t) => t.id === tabParam)?.id ?? null;
   const [shownTab, setShownTab] = useOptimistic<TabType | null>(urlTab);
+  const [formOpen, setFormOpen] = useState(false);
 
   useEffect(() => {
     const id = window.setTimeout(preloadTabs, 1000);
@@ -204,7 +205,8 @@ export default function HackathonDetailPage() {
   // A hackathon can be missing (bad link, deleted event) or hidden. Without
   // this branch the loading guard below never clears and the page spins
   // forever with nothing to click.
-  if (error || !hackathon)
+  // A failed refetch keeps the page, and any open form, up.
+  if (!hackathon)
     return (
       <HackathonUnavailable message={error ? errorText(error) : undefined} />
     );
@@ -376,40 +378,54 @@ export default function HackathonDetailPage() {
       <FlowerBed variant="full" className="mt-8" />
 
       {/* Content */}
-      <div
-        role="tabpanel"
-        id={`panel-${tab}`}
-        aria-labelledby={`tab-${tab}`}
-        className={`${page} !pt-10`}
-      >
-        {tab === "INFO" ? (
+      {/* The overview stays mounted while its form is open, so another tab
+          does not lose what was typed. */}
+      {(tab === "INFO" || formOpen) && (
+        <div
+          role="tabpanel"
+          id="panel-INFO"
+          aria-labelledby="tab-INFO"
+          hidden={tab !== "INFO"}
+          className={`${page} !pt-10`}
+        >
           <InfoTab
             hackathon={hackathon}
             isRegistered={isRegistered}
             myReg={myReg}
+            onFormOpenChange={setFormOpen}
           />
-        ) : tab === "SCHEDULE" ? (
-          <ScheduleTab
-            hackathonId={hackathon.id}
-            team={myReg ? (myReg.team ?? null) : undefined}
-          />
-        ) : tab === "JUDGING" ? (
-          <HackerJudgingTab hackathonId={hackathon.id} />
-        ) : tab === "POINTS" ? (
-          <PointsTab hackathonId={hackathon.id} />
-        ) : tab === "RESULTS" ? (
-          <ResultsTab hackathonId={hackathon.id} />
-        ) : tab === "PROJECTS" ? (
-          <ProjectsTab hackathonId={hackathon.id} />
-        ) : (
-          <TeamsTab
-            hackathonId={hackathon.id}
-            isRegistered={isRegistered}
-            registrationStatus={myReg?.registrationStatus ?? null}
-            myTeamId={myReg?.teamId ?? null}
-          />
-        )}
-      </div>
+        </div>
+      )}
+      {tab !== "INFO" && (
+        <div
+          role="tabpanel"
+          id={`panel-${tab}`}
+          aria-labelledby={`tab-${tab}`}
+          className={`${page} !pt-10`}
+        >
+          {tab === "SCHEDULE" ? (
+            <ScheduleTab
+              hackathonId={hackathon.id}
+              team={myReg ? (myReg.team ?? null) : undefined}
+            />
+          ) : tab === "JUDGING" ? (
+            <HackerJudgingTab hackathonId={hackathon.id} />
+          ) : tab === "POINTS" ? (
+            <PointsTab hackathonId={hackathon.id} />
+          ) : tab === "RESULTS" ? (
+            <ResultsTab hackathonId={hackathon.id} />
+          ) : tab === "PROJECTS" ? (
+            <ProjectsTab hackathonId={hackathon.id} />
+          ) : (
+            <TeamsTab
+              hackathonId={hackathon.id}
+              isRegistered={isRegistered}
+              registrationStatus={myReg?.registrationStatus ?? null}
+              myTeamId={myReg?.teamId ?? null}
+            />
+          )}
+        </div>
+      )}
     </main>
   );
 }

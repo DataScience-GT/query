@@ -69,7 +69,7 @@ describe("GET /api/discord/callback", () => {
   });
 
   it("sends a hacker back to the hackathon page, and each other role to its own page", async () => {
-    expect(where(await call())).toMatch(/^\/hackathons\/[^/]+\?discord=linked$/);
+    expect(where(await call())).toMatch(/^\/hackathons\/[^/]+\?tab=INFO&discord=linked$/);
     for (const [home, path] of [
       ["judge", "/judge?discord=linked"],
       ["scan", "/scan?discord=linked"],

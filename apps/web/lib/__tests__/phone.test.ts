@@ -59,6 +59,17 @@ describe("formatPhoneAsTyped", () => {
     expect(formatPhoneAsTyped("1 404 555 0199")).toBe("+1 (404) 555-0199");
   });
 
+  it("can be typed one key at a time", () => {
+    const type = (keys: string) =>
+      [...keys].reduce((shown, key) => formatPhoneAsTyped(shown + key), "");
+    expect(type("+44 7911 123456")).toBe("+447911123456");
+    expect(type("447911123456")).toBe("447911123456");
+    expect(type("4045550199")).toBe("(404) 555-0199");
+    expect(type("+1 404 555 0199")).toBe("+14045550199");
+    expect(normalizePhone(type("14045550199"))).toBe("+14045550199");
+    expect(phoneDigits(type("91987654321"))).toBe("91987654321");
+  });
+
   it("does not silently drop digits past a US number's length", () => {
     expect(phoneDigits(formatPhoneAsTyped("447911123456"))).toBe(
       "447911123456",

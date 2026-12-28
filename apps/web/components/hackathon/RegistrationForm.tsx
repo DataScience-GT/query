@@ -92,6 +92,7 @@ const INLINE_ERROR_FIELDS = new Set([
   "resumeUrl",
   "linkedinUrl",
   "githubUrl",
+  "emergencyPhone",
 ]);
 
 const YES_NO = ["Yes", "No"];
@@ -714,6 +715,11 @@ function RegistrationFormBody({
           : "Phone number is required.",
       );
       need(
+        "phone",
+        normalizePhone(phone).length > 30,
+        "Phone number is too long.",
+      );
+      need(
         "age",
         !age || parseInt(age) < 13 || parseInt(age) > 120,
         "Please enter a valid age (13-120).",
@@ -823,6 +829,11 @@ function RegistrationFormBody({
         "emergencyContact",
         emergencyContact.trim().length > 200,
         "Emergency contact must be 200 characters or fewer.",
+      );
+      need(
+        "emergencyPhone",
+        normalizePhone(emergencyPhone).length > 20,
+        "Emergency phone is too long.",
       );
       need(
         "dietaryOther",
@@ -1064,6 +1075,7 @@ function RegistrationFormBody({
                 label="Race / ethnicity"
                 value={race}
                 onChange={(e) => setRace(e.target.value)}
+                maxLength={100}
                 placeholder="e.g. Asian, Hispanic, White, etc."
               />
             </div>
@@ -1351,6 +1363,7 @@ function RegistrationFormBody({
                 onChange={(e) =>
                   setEmergencyPhone(formatPhoneAsTyped(e.target.value))
                 }
+                error={fieldErrors.emergencyPhone}
                 placeholder="(555) 123-4567"
               />
             </div>

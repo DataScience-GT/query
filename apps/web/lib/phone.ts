@@ -17,13 +17,14 @@ export function normalizePhone(raw: string): string {
 /** What the applicant sees while typing; international input is left plain. */
 export function formatPhoneAsTyped(raw: string): string {
   const digits = phoneDigits(raw);
+  // Kept even with no digits yet, or "+" could never be typed first.
+  if (raw.trim().startsWith("+")) return `+${digits}`;
   if (!digits) return "";
-
-  const international = raw.trim().startsWith("+") || digits.length > 11;
-  if (international) return `+${digits}`;
 
   const us = digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits;
   const prefix = us !== digits ? "+1 " : "";
+  // Too long for a US number: left plain so no digit is cut.
+  if (us.length > 10) return digits;
 
   if (us.length <= 3) return `${prefix}(${us}`;
   if (us.length <= 6) return `${prefix}(${us.slice(0, 3)}) ${us.slice(3)}`;

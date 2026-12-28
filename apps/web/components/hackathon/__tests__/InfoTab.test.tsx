@@ -520,3 +520,31 @@ describe("InfoTab for a registered hacker", () => {
     expect(panelTitles()).not.toContain("Announcements");
   });
 });
+
+describe("InfoTab once the edition is over", () => {
+  const registered = {
+    isRegistered: true,
+    myReg: { registrationStatus: "approved" },
+  };
+
+  it("offers to confirm and to withdraw while it is on", async () => {
+    await mount(registered);
+    await click("Withdraw registration");
+    expect(button("I'm coming")).toBeTruthy();
+    expect(host.textContent).toContain("Your answers are deleted.");
+  });
+
+  it.each(["completed", "cancelled"])("offers neither when %s", async (s) => {
+    await mount({ ...registered, hackathon: { ...hackathon, status: s } });
+    expect(host.textContent).not.toContain("I'm coming");
+    expect(host.textContent).not.toContain("Withdraw registration");
+  });
+});
+
+describe("InfoTab form fields", () => {
+  it("stops race / ethnicity at the server's length", async () => {
+    await mount();
+    await click("Start registration");
+    expect(field("Race / ethnicity").maxLength).toBe(100);
+  });
+});
