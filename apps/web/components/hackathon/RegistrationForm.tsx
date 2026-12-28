@@ -723,8 +723,10 @@ function RegistrationFormBody({
       );
       need(
         "age",
-        !age || parseInt(age) < 13 || parseInt(age) > 120,
-        "Please enter a valid age (13-120).",
+        !age || parseInt(age) < 18 || parseInt(age) > 120,
+        parseInt(age) < 18
+          ? "You must be 18 or older."
+          : "Please enter a valid age.",
       );
       need("usCitizen", !usCitizen, "Tell us if you are a U.S. citizen.");
     } else if (s === 1) {
@@ -1054,7 +1056,7 @@ function RegistrationFormBody({
                 onChange={(e) => setAge(e.target.value)}
                 error={fieldErrors.age}
                 placeholder="21"
-                min={13}
+                min={18}
                 max={120}
               />
             </div>
