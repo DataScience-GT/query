@@ -8,6 +8,7 @@ import {
   initiativeState,
   seatLabel,
 } from "@/components/portal/initiatives/chips";
+import { LoadError } from "@/components/portal/LoadError";
 import { PageHeader } from "@/components/portal/page/PageHeader";
 import { PageLoading } from "@/components/portal/page/PageLoading";
 import { errorText as errorMessage } from "@/lib/rpc/errors";
@@ -261,14 +262,20 @@ export default function LeadInitiativePage({
   if (status === "loading" || detail.isPending) return <PageLoading />;
 
   const initiative = detail.data?.initiative;
-  if (detail.error || !initiative) {
+  if (!detail.data || !initiative) {
     return (
       <main className={page}>
         <PageHeader
           title="This project did not load"
           back={{ href: "/lead", label: "Projects you lead" }}
-          dek={detail.error ? errorMessage(detail.error) : "Project not found."}
+          dek={detail.error ? undefined : "Project not found."}
         />
+        {detail.error && (
+          <LoadError
+            message={errorMessage(detail.error)}
+            onRetry={() => void detail.refetch()}
+          />
+        )}
       </main>
     );
   }

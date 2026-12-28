@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   registrations: undefined as { items: unknown[] } | undefined,
   loadingEditions: false,
   registrationsFail: false,
+  editionsFail: false,
 }));
 
 vi.mock("next-auth/react", () => ({
@@ -34,7 +35,8 @@ vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
       method.localName === "myRegistrations" ? state.registrations : undefined,
     isLoading: method.localName === "list" && state.loadingEditions,
     isError:
-      method.localName === "myRegistrations" && state.registrationsFail,
+      (method.localName === "myRegistrations" && state.registrationsFail) ||
+      (method.localName === "list" && state.editionsFail),
   }),
 }));
 vi.mock("../ClubHome", () => ({
@@ -64,6 +66,7 @@ beforeEach(() => {
   state.registrations = { items: [] };
   state.loadingEditions = false;
   state.registrationsFail = false;
+  state.editionsFail = false;
 });
 
 describe("which Home", () => {
@@ -101,6 +104,21 @@ describe("which Home", () => {
     state.registrationsFail = true;
     expect(home()).toContain("Try again");
     expect(home()).not.toContain("hackathon alone");
+  });
+
+  it("keeps the club half when a member's registrations fail", () => {
+    state.portal = member;
+    state.registrations = undefined;
+    state.registrationsFail = true;
+    expect(home()).toContain("Try again");
+    expect(home()).toContain("club under");
+  });
+
+  it("shows the club when only the edition list fails", () => {
+    state.portal = member;
+    state.editionsFail = true;
+    expect(home()).toContain("club alone");
+    expect(home()).not.toContain("Try again");
   });
 
   it("takes no side away when a read is missing", () => {

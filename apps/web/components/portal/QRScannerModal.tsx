@@ -32,7 +32,13 @@ interface QRScannerModalProps {
 // The scanner's error kinds that leave no picture. Others (the torch, say)
 // happen while the camera is running.
 const BLOCKED = ["permission-denied", "security"];
-const NO_CAMERA = ["no-camera", "in-use", "insecure-context", "unsupported"];
+const NO_CAMERA = [
+  "no-camera",
+  "in-use",
+  "aborted",
+  "insecure-context",
+  "unsupported",
+];
 
 function cameraProblem(error: unknown, phoneCamera: boolean): string | null {
   const kind = String((error as { kind?: unknown } | null)?.kind);
@@ -62,6 +68,12 @@ export function QRScannerModal({
     onError?.(error);
     const found = cameraProblem(error, phoneCamera);
     if (found) setProblem(found);
+  };
+
+  // A read code proves the camera is working after all.
+  const handleScan = (detectedCodes: { rawValue: string }[]) => {
+    setProblem(null);
+    onScan(detectedCodes);
   };
 
   const handleClose = () => {
@@ -104,7 +116,7 @@ export function QRScannerModal({
           </div>
         )}
         <Scanner
-          onScan={onScan}
+          onScan={handleScan}
           onError={handleError}
           paused={isPaused || isProcessing}
           constraints={{

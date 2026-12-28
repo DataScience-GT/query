@@ -118,7 +118,7 @@ export default function ClubPage() {
       {/* The cards span both rows from lg, so neither column leaves a hole
           beside the other. */}
       <div className="flex flex-col gap-y-10 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-16 lg:gap-y-5 xl:grid-cols-[minmax(0,1fr)_400px]">
-        {eventsFailed ? (
+        {eventsFailed && !next ? (
           <LoadError message="Couldn't load events" onRetry={retry} />
         ) : (
           <UpNextPanel next={next} />
@@ -145,7 +145,14 @@ export default function ClubPage() {
           )}
         </div>
         <div className="flex min-w-0 flex-col gap-y-10 lg:gap-y-5">
-          {!eventsFailed && <UpcomingPanel events={upcoming} />}
+          {eventsFailed ? (
+            // With a bootcamp session on top, the error goes here instead.
+            next && (
+              <LoadError message="Couldn't load events" onRetry={retry} />
+            )
+          ) : (
+            <UpcomingPanel events={upcoming} />
+          )}
           {historyFailed ? (
             <LoadError message="Couldn't load your check-ins" onRetry={retry} />
           ) : (
