@@ -4,7 +4,7 @@
 -- club door check-in in event_check_in. `since` is midnight in Atlanta.
 SELECT
   (SELECT count(*) FROM hackathon_participant)::int AS total_participants,
-  (SELECT count(*) FROM event WHERE kind = 'club')::int AS total_events,
+  (SELECT count(*) FROM event WHERE kind = 'club' AND event_date <= now())::int AS total_events,
   (SELECT count(*) FROM hackathon WHERE status IN ('open', 'in_progress'))::int AS total_hackathons,
   (SELECT count(*) FROM hackathon_event_attendee a WHERE a.checked_in_at >= sqlc.arg(since))::int AS badge_scans_today,
   (SELECT count(*) FROM event_check_in c WHERE c.checked_in_at >= sqlc.arg(since))::int AS door_checkins_today;

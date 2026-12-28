@@ -559,6 +559,10 @@ func (s *Service) SetRoomArchived(ctx context.Context, req *connect.Request[quer
 			room, signedOut = archived.Room, archived.SignedOut
 			return err
 		}
+		// Its challenge may have moved into a group since it was archived.
+		if err = assertRoomChallenge(ctx, tx, room.HackathonID, room.ChallengeID); err != nil {
+			return err
+		}
 		room, err = dbq.New(tx).JudgingAdminRoomUnarchive(ctx, room.ID)
 		return err
 	})

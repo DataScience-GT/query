@@ -67,6 +67,9 @@ UPDATE event SET bootcamp_week = NULL, bootcamp_only = false, updated_at = $3
 WHERE bootcamp_week = $1 AND bootcamp_term = $2
 RETURNING *;
 
+-- name: RenameBootcampSession :exec
+UPDATE event SET title = $1, updated_at = $2 WHERE bootcamp_term = $3 AND bootcamp_week = $4;
+
 -- name: UpsertBootcampSession :one
 -- The QR code is insert-only, so printed signs survive a reschedule. The room is
 -- written only when set_location says the caller named it.
@@ -80,10 +83,14 @@ ON CONFLICT (bootcamp_week, bootcamp_term) DO UPDATE SET
 RETURNING *;
 
 -- name: BootcampRoster :many
+-- A member has one bootcamp_term, so adding a later one would drop them from an
+-- earlier grid: whoever checked in at one of its sessions is listed too.
 SELECT m.user_id, m.first_name, m.last_name, u.email, m.school
 FROM member m
 JOIN "user" u ON u.id = m.user_id
 WHERE m.bootcamp_term = $1
+  OR EXISTS (SELECT 1 FROM event_check_in c JOIN event e ON e.id = c.event_id
+    WHERE c.user_id = m.user_id AND e.bootcamp_term = $1 AND e.bootcamp_week IS NOT NULL)
 ORDER BY m.last_name, m.first_name;
 
 -- name: EventBootcampTerms :many

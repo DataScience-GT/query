@@ -265,6 +265,21 @@ export default function AdminBootcampPage({
   };
 
   const saveWorkshop = async (form: BootcampWorkshopFormData) => {
+    // A new date after a cleared one makes a new session, leaving the old
+    // one's check-ins off the grid.
+    if (selected?.eventDate && !form.sessionDate) {
+      const checkIns = attendance.data?.sessions.find(
+        (s) => s.week === selected.week,
+      )?.attendance;
+      if (
+        checkIns !== 0 &&
+        !(await confirmDialog(
+          "Clear the date? A new date starts attendance from zero.",
+        ))
+      ) {
+        return;
+      }
+    }
     setIsSaving(true);
     setError(null);
     setNotice(null);
