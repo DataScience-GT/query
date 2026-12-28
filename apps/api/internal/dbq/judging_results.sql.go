@@ -221,6 +221,26 @@ func (q *Queries) JudgingResultsAudit(ctx context.Context, arg JudgingResultsAud
 	return items, nil
 }
 
+const judgingResultsChangesSince = `-- name: JudgingResultsChangesSince :one
+SELECT (
+  (SELECT count(*) FROM judging_evaluation v WHERE v.hackathon_id = $1 AND v.updated_at > $2::pg_catalog.timestamptz)
+  + (SELECT count(*) FROM judging_entry n WHERE n.hackathon_id = $1 AND n.updated_at > $2::pg_catalog.timestamptz)
+)::int AS changes
+`
+
+type JudgingResultsChangesSinceParams struct {
+	HackathonID string
+	Since       time.Time
+}
+
+// Evaluations saved and projects changed after a compute.
+func (q *Queries) JudgingResultsChangesSince(ctx context.Context, arg JudgingResultsChangesSinceParams) (int32, error) {
+	row := q.db.QueryRow(ctx, judgingResultsChangesSince, arg.HackathonID, arg.Since)
+	var changes int32
+	err := row.Scan(&changes)
+	return changes, err
+}
+
 const judgingResultsEntryFingerprint = `-- name: JudgingResultsEntryFingerprint :one
 SELECT count(*)::int AS n, coalesce(max(updated_at), 'epoch')::pg_catalog.timestamptz AS latest
 FROM judging_entry
@@ -330,23 +350,6 @@ func (q *Queries) JudgingResultsEvaluations(ctx context.Context, hackathonID str
 		return nil, err
 	}
 	return items, nil
-}
-
-const judgingResultsEvaluationsSince = `-- name: JudgingResultsEvaluationsSince :one
-SELECT count(*)::int FROM judging_evaluation
-WHERE hackathon_id = $1 AND updated_at > $2::pg_catalog.timestamptz
-`
-
-type JudgingResultsEvaluationsSinceParams struct {
-	HackathonID string
-	Since       time.Time
-}
-
-func (q *Queries) JudgingResultsEvaluationsSince(ctx context.Context, arg JudgingResultsEvaluationsSinceParams) (int32, error) {
-	row := q.db.QueryRow(ctx, judgingResultsEvaluationsSince, arg.HackathonID, arg.Since)
-	var column_1 int32
-	err := row.Scan(&column_1)
-	return column_1, err
 }
 
 const judgingResultsJudges = `-- name: JudgingResultsJudges :many

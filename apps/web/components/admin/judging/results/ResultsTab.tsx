@@ -319,10 +319,8 @@ export function ResultsTab({ hackathonId }: { hackathonId: string }) {
       {evaluationsSinceCompute > 0 && (
         <p className={WARNING_BANNER}>
           {evaluationsSinceCompute}{" "}
-          {evaluationsSinceCompute === 1
-            ? "evaluation was"
-            : "evaluations were"}{" "}
-          saved after this ranking was computed.{" "}
+          {evaluationsSinceCompute === 1 ? "change" : "changes"} since this
+          ranking was computed.{" "}
           {published
             ? "Unpublish, compute again and republish to include them."
             : "Compute again to include them."}
