@@ -1,4 +1,3 @@
-// ports: packages/api/src/routers/judging/results.ts (isAdmin on every procedure), the rest new in the Go backend
 package judgingresults_test
 
 import (

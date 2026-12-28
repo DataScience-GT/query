@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/member-admin-search.test.ts and packages/api/src/.internal-tests/participant-edge.test.ts (12. Admin membership operations)
 package member_test
 
 import (

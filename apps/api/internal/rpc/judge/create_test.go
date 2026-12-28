@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/routers.test.ts (13. Judge roster, an admin creates a judge profile)
 package judge_test
 
 import (
@@ -164,5 +163,21 @@ func TestAddingAJudgeForgetsTheirPortalContext(t *testing.T) {
 	}
 	if _, kept := cache.Get[string](r.cache, portalctx.Key(u)); kept {
 		t.Error("the portal context outlived the change")
+	}
+}
+
+func TestAddingABannedPersonOrARegisteredHackerIsRefused(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	h, admin, banned, hacker := r.edition(t, "create-barred"), r.user(t, "admin", "admin"), r.user(t, "banned"), r.user(t, "hacker")
+	r.exec(t, `INSERT INTO hackathon_ban (email, reason) VALUES ('banned@gatech.edu', 'test')`)
+	r.exec(t, `INSERT INTO hackathon_participant (hackathon_id, user_id) VALUES ($1, $2)`, h, hacker)
+
+	_, err := r.create(t, admin, &queryv1.JudgeServiceCreateRequest{UserId: &banned, HackathonId: h})
+	rpctest.Refused(t, "banned", err, connect.CodeInvalidArgument, "That person is banned from hackathons.")
+	_, err = r.create(t, admin, &queryv1.JudgeServiceCreateRequest{UserId: &hacker, HackathonId: h})
+	rpctest.Refused(t, "participant", err, connect.CodeInvalidArgument, "That person is registered as a participant for this hackathon.")
+	if n := r.count(t, `SELECT count(*) FROM judge`); n != 0 {
+		t.Errorf("%d judges added", n)
 	}
 }

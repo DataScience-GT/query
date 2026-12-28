@@ -1,4 +1,3 @@
-// ports: packages/api/src/routers/user/portal-context.test.ts (user.getPortalContext), packages/api/src/services/portal-context.test.ts (the flags a caller reads)
 package user_test
 
 import (

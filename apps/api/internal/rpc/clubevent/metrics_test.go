@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/club-attendance.test.ts
 package clubevent_test
 
 import (

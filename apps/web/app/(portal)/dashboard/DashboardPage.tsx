@@ -1,5 +1,7 @@
 "use client";
 
+import { LoadError } from "@/components/portal/LoadError";
+import { PageHeader } from "@/components/portal/page/PageHeader";
 import { PageLoading } from "@/components/portal/page/PageLoading";
 import { isWithinEditionDates } from "@/lib/hackathon-next-step";
 import { hackathonSlug } from "@/lib/hackathon-slug";
@@ -15,6 +17,7 @@ import { useSession } from "next-auth/react";
 
 import type { HackathonServiceRegistration } from "@query/contract/gen/query/v1/hackathon_pb";
 import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
+import { page } from "@query/ui/classes";
 
 import { ClubHome } from "./ClubHome";
 import { HackathonHome, offeredEditions } from "./HackathonHome";
@@ -48,8 +51,17 @@ function datedRegistrations(items: HackathonServiceRegistration[] = []) {
 export default function Dashboard() {
   const { data: session, status } = useSession();
 
-  const { data: portalContext } = usePortalContext();
-  const { data: myRegs, isLoading: loadingRegs } = useQuery(
+  const {
+    data: portalContext,
+    isError: portalFailed,
+    refetch: refetchPortal,
+  } = usePortalContext();
+  const {
+    data: myRegs,
+    isLoading: loadingRegs,
+    isError: regsFailed,
+    refetch: refetchRegs,
+  } = useQuery(
     HackathonService.method.myRegistrations,
     undefined,
     {
@@ -109,6 +121,19 @@ export default function Dashboard() {
   );
   const hackathonSide = sides.includes("hackathon");
   const clubSide = sides.includes("club");
+  // Without these, Home would say there is nothing where nothing was read.
+  const regsUnread = regsFailed && !myRegs;
+  if ((portalFailed && !portalContext) || (regsUnread && !clubSide)) {
+    return (
+      <main className={page}>
+        <PageHeader title="Home" />
+        <LoadError
+          message="Couldn't load this page"
+          onRetry={() => void Promise.all([refetchPortal(), refetchRegs()])}
+        />
+      </main>
+    );
+  }
   const list = editions?.items ?? [];
 
   if (!hackathonSide && !clubSide) {
@@ -124,6 +149,7 @@ export default function Dashboard() {
       daysRemaining: member.daysRemaining,
     },
     now,
+    onRetry: () => void refetchPortal(),
   };
 
   if (!hackathonSide) {
@@ -132,36 +158,46 @@ export default function Dashboard() {
 
   return (
     <main>
-      <HackathonHome
-        alone={!clubSide}
-        loading={loadingRegs || loadingEditions}
-        registration={latestReg}
-        venue={list.find((e) => e.id === latestReg?.hackathonId)?.location}
-        nextStep={nextStep}
-        stepLoading={stepLoading}
-        editions={editions?.items}
-        pastRegistrations={pastRegs.map((r) => ({
-          id: r.id,
-          name: r.hackathon.name,
-          status: r.registrationStatus,
-          slug: hackathonSlug(r.hackathon.name),
-        }))}
-        now={now}
-        footer={
-          <div className="mt-6">
-            <JoinClubButton
-              label="Join the club"
-              className="focus-visible:outline-accent inline-flex min-h-11 items-center gap-2 font-semibold text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2"
-            >
-              <ArrowRight
-                aria-hidden="true"
-                strokeWidth={1.8}
-                className="text-accent h-5 w-5"
-              />
-            </JoinClubButton>
-          </div>
-        }
-      />
+      {regsUnread ? (
+        <div className={page}>
+          <PageHeader title="Home" />
+          <LoadError
+            message="Couldn't load your hackathons"
+            onRetry={() => void refetchRegs()}
+          />
+        </div>
+      ) : (
+        <HackathonHome
+          alone={!clubSide}
+          loading={loadingRegs || loadingEditions}
+          registration={latestReg}
+          venue={list.find((e) => e.id === latestReg?.hackathonId)?.location}
+          nextStep={nextStep}
+          stepLoading={stepLoading}
+          editions={editions?.items}
+          pastRegistrations={pastRegs.map((r) => ({
+            id: r.id,
+            name: r.hackathon.name,
+            status: r.registrationStatus,
+            slug: hackathonSlug(r.hackathon.name),
+          }))}
+          now={now}
+          footer={
+            <div className="mt-6">
+              <JoinClubButton
+                label="Join the club"
+                className="focus-visible:outline-accent inline-flex min-h-11 items-center gap-2 font-semibold text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2"
+              >
+                <ArrowRight
+                  aria-hidden="true"
+                  strokeWidth={1.8}
+                  className="text-accent h-5 w-5"
+                />
+              </JoinClubButton>
+            </div>
+          }
+        />
+      )}
       {clubSide && <ClubHome alone={false} {...club} />}
     </main>
   );

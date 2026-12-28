@@ -1,6 +1,7 @@
 package intake
 
 import (
+	"cmp"
 	"fmt"
 	"regexp"
 	"slices"
@@ -514,7 +515,7 @@ func ReadDevpostExport(text string) (DevpostExport, error) {
 			if rawURL != "" {
 				reason = fmt.Sprintf(`Its submission URL "%s" is not an http or https link.`, rawURL)
 			}
-			rejected = append(rejected, Rejection{Project: orElse(title, fmt.Sprintf("Line %d", line)), Reason: reason})
+			rejected = append(rejected, Rejection{Project: cmp.Or(title, fmt.Sprintf("Line %d", line)), Reason: reason})
 			continue
 		}
 
@@ -532,7 +533,7 @@ func ReadDevpostExport(text string) (DevpostExport, error) {
 		group := groups[submissionURL]
 		project, err := r.readProject(submissionURL, group)
 		if err != nil {
-			rejected = append(rejected, Rejection{Project: orElse(r.at(group[0].cells, colTitle), submissionURL), Reason: err.Error()})
+			rejected = append(rejected, Rejection{Project: cmp.Or(r.at(group[0].cells, colTitle), submissionURL), Reason: err.Error()})
 			continue
 		}
 		projects = append(projects, project)
@@ -566,14 +567,6 @@ func ReadDevpostExport(text string) (DevpostExport, error) {
 	return DevpostExport{Projects: projects, Labels: labels, Rejected: rejected, Drafts: draftCount, CollapsedRows: collapsed}, nil
 }
 
-// orElse is a, or b when a is empty: JavaScript's `a || b`.
-func orElse(a, b string) string {
-	if a != "" {
-		return a
-	}
-	return b
-}
-
 func (r *reader) readProject(submissionURL string, group []row) (Project, error) {
 	first := group[0].cells
 
@@ -598,7 +591,7 @@ func (r *reader) readProject(submissionURL string, group []row) (Project, error)
 	}
 
 	countCell := jstext.Trim(cellAt(first, r.teammatesAt))
-	additional := jsNumber(orElse(countCell, "0"))
+	additional := jsNumber(cmp.Or(countCell, "0"))
 	if !isInteger(additional) || additional < 0 {
 		return Project{}, problem(fmt.Sprintf(`Its Additional Team Member Count "%s" is not a whole number.`, countCell))
 	}

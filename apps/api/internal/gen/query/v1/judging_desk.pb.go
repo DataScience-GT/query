@@ -3035,10 +3035,12 @@ func (x *JudgingDeskServiceNextProjectResponse) GetAllSkipped() bool {
 }
 
 type JudgingDeskServiceStartGradingRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	HackathonId   string                 `protobuf:"bytes,1,opt,name=hackathon_id,json=hackathonId,proto3" json:"hackathon_id,omitempty"`
-	EntryId       string                 `protobuf:"bytes,2,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
-	ChallengeId   *string                `protobuf:"bytes,3,opt,name=challenge_id,json=challengeId,proto3,oneof" json:"challenge_id,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	HackathonId string                 `protobuf:"bytes,1,opt,name=hackathon_id,json=hackathonId,proto3" json:"hackathon_id,omitempty"`
+	EntryId     string                 `protobuf:"bytes,2,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
+	ChallengeId *string                `protobuf:"bytes,3,opt,name=challenge_id,json=challengeId,proto3,oneof" json:"challenge_id,omitempty"`
+	// Projects the judge turned down, at most 20.
+	Skip          []string `protobuf:"bytes,4,rep,name=skip,proto3" json:"skip,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3092,6 +3094,13 @@ func (x *JudgingDeskServiceStartGradingRequest) GetChallengeId() string {
 		return *x.ChallengeId
 	}
 	return ""
+}
+
+func (x *JudgingDeskServiceStartGradingRequest) GetSkip() []string {
+	if x != nil {
+		return x.Skip
+	}
+	return nil
 }
 
 type JudgingDeskServiceStartGradingResponse struct {
@@ -5431,11 +5440,12 @@ const file_query_v1_judging_desk_proto_rawDesc = "" +
 	"needs_room\x18\x03 \x01(\bR\tneedsRoom\x12\x1f\n" +
 	"\vall_skipped\x18\x04 \x01(\bR\n" +
 	"allSkippedB\v\n" +
-	"\t_entry_id\"\xbc\x01\n" +
+	"\t_entry_id\"\xe1\x01\n" +
 	"%JudgingDeskServiceStartGradingRequest\x12+\n" +
 	"\fhackathon_id\x18\x01 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\vhackathonId\x12#\n" +
 	"\bentry_id\x18\x02 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01R\aentryId\x120\n" +
-	"\fchallenge_id\x18\x03 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x00R\vchallengeId\x88\x01\x01B\x0f\n" +
+	"\fchallenge_id\x18\x03 \x01(\tB\b\xbaH\x05r\x03\xb0\x01\x01H\x00R\vchallengeId\x88\x01\x01\x12#\n" +
+	"\x04skip\x18\x04 \x03(\tB\x0f\xbaH\f\x92\x01\t\x10\x14\"\x05r\x03\xb0\x01\x01R\x04skipB\x0f\n" +
 	"\r_challenge_id\"\xaa\x01\n" +
 	"&JudgingDeskServiceStartGradingResponse\x12\x12\n" +
 	"\x04held\x18\x01 \x01(\bR\x04held\x12\x1a\n" +

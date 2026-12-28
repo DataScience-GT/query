@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import heroCrowd from "@/assets/images/photos/hacklytics-2026-crowd.jpg";
+import heroCrowd from "@/assets/images/photos/home-crowd.jpg";
 import signPhoto from "@/assets/images/photos/hacklytics-2024-sign.jpg";
 import hallPhoto from "@/assets/images/photos/hacklytics-2025-hall.jpg";
 import atriumPhoto from "@/assets/images/photos/hacklytics-2026-atrium.jpg";
@@ -12,6 +12,7 @@ import Navbar from "@/components/Navbar";
 import Photo from "@/components/Photo";
 import ProjectTable from "@/components/ProjectTable";
 import { ButtonLink, TextLink, TYPE } from "@/components/PublicPage/parts";
+import WakeBackend from "@/components/WakeBackend";
 import { loadBootcampSessions } from "@/lib/bootcamp-sessions.server";
 import { groupClubProjects } from "@/lib/club-projects";
 import { loadClubProjects } from "@/lib/club-projects.server";
@@ -33,7 +34,8 @@ export const metadata: Metadata = {
   },
 };
 
-export const revalidate = 300;
+// Per request: a build cannot reach Go, so a prerendered copy would be empty.
+export const dynamic = "force-dynamic";
 
 const HACKLYTICS_FACTS = [
   ["When", "February 26–28, 2027"],
@@ -68,6 +70,7 @@ export default async function HomePage() {
 
       <main>
         {/* HERO */}
+        <WakeBackend />
         <section className="relative isolate -mt-[68px] min-h-[820px] overflow-hidden pt-[96px] pb-[240px] nav:-mt-[92px] nav:min-h-[970px] nav:pt-[132px]">
           <div className="absolute inset-x-0 bottom-0 h-[190px] nav:h-[300px]">
             <Photo

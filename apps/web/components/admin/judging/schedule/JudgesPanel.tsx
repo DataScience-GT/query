@@ -11,12 +11,15 @@ import {
   sectionRule,
   textLink,
 } from "@query/ui/classes";
-import { ErrorLine, plural } from "@/components/admin/judging/shared";
+import {
+  ErrorLine,
+  plural,
+  useRefreshBoard,
+} from "@/components/admin/judging/shared";
 import { clock, dateOf, slotTime } from "./format";
 import type { ScheduleBoard } from "./format";
-import { useMutation, createConnectQueryKey } from "@connectrpc/connect-query";
+import { useMutation } from "@connectrpc/connect-query";
 import { JudgingScheduleService } from "@query/contract/gen/query/v1/judging_schedule_pb";
-import { useQueryClient } from "@tanstack/react-query";
 import { errorText } from "@/lib/rpc/errors";
 import { Code } from "@connectrpc/connect";
 
@@ -37,43 +40,23 @@ export function JudgesPanel({
   judging: Judging;
   windowStart: Date;
 }) {
-  const queryClient = useQueryClient();
+  const refreshBoard = useRefreshBoard(hackathonId);
   const readOnly = useReadOnly();
   const [showAll, setShowAll] = useState(false);
 
   const assign = useMutation(JudgingScheduleService.method.assignJudges, {
-    onSuccess: () =>
-      queryClient.invalidateQueries({
-        queryKey: createConnectQueryKey({
-          schema: JudgingScheduleService.method.get,
-          input: { hackathonId },
-          cardinality: undefined,
-        }),
-      }),
+    onSuccess: () => refreshBoard(),
     // Appointments or judges changed while it worked: the board reloads and
     // the message says to run it again.
     onError: (error) => {
       if (error.code === Code.AlreadyExists) {
-        void queryClient.invalidateQueries({
-          queryKey: createConnectQueryKey({
-            schema: JudgingScheduleService.method.get,
-            input: { hackathonId },
-            cardinality: undefined,
-          }),
-        });
+        void refreshBoard();
       }
     },
   });
 
   const setAuto = useMutation(JudgingScheduleService.method.setAutoRebalance, {
-    onSuccess: () =>
-      queryClient.invalidateQueries({
-        queryKey: createConnectQueryKey({
-          schema: JudgingScheduleService.method.get,
-          input: { hackathonId },
-          cardinality: undefined,
-        }),
-      }),
+    onSuccess: () => refreshBoard(),
   });
 
   const { warnings, loads } = judging;

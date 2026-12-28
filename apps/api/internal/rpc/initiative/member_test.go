@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/initiative-edge.test.ts (4. Applying, 6. Proposals)
 package initiative_test
 
 import (
@@ -395,6 +394,8 @@ func TestListShowsOpenInitiativesWithTheCallersStanding(t *testing.T) {
 	r.initiative(t, "lead", "closed", 0)
 	archived := r.initiative(t, "lead", "open", 0)
 	r.exec(t, `UPDATE initiative SET archived_at = now() WHERE id = $1`, archived)
+	// Nobody is offered the project they lead.
+	r.initiative(t, "m", "open", 0)
 
 	// Any signed-in user may look, member or not.
 	res, err := r.as("m").List(t.Context(), connect.NewRequest(&queryv1.InitiativeServiceListRequest{}))

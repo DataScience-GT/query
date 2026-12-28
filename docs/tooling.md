@@ -13,18 +13,15 @@ Lint warnings fail the run. `base.json` also turns on type-aware rules, which ne
 
 ## Turbo
 
-The root `turbo.json` defines `build`, `start`, `dev`, `lint`, `typecheck`, `test`, `format` and `clean`.
+The root `turbo.json` defines `build`, `dev`, `lint` and `typecheck`.
 
 - `globalPassThroughEnv` makes secrets and tunables visible to every task without hashing them.
-- `test` also hashes `DATABASE_URL`.
 - `apps/web/turbo.json` sets the Next.js build outputs and hashes the variables that build reads.
 
 `turbo/generators/` holds two generators:
 
 - `pnpm turbo gen init` creates `packages/<name>` with an oxlint config, `package.json`, `tsconfig.json` and `src/index.ts`. It does not create `turbo.json`, so add one with a [layer tag](./architecture.md#package-layers).
 - `pnpm turbo gen hacklytics` creates a Hacklytics edition site and wires its deploy. See [Starting a new edition](./apps/new-edition.md).
-
-If a tool rewrites internal dependencies to `"*"`, run `node tooling/scripts/src/restore-workspace.ts` from the repo root to restore `workspace:*`.
 
 ## Build version
 

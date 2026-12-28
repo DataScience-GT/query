@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/discord-link.db.test.ts (taking roles back: a hacker moved out of the accepted statuses or banned, a ban declining volunteer applications, a batch that revokes more roles than one request can sync, a status change that gives a role, a returning hacker accepted for a new edition)
 package hackathonadmin_test
 
 import (

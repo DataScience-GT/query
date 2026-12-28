@@ -102,6 +102,8 @@ export function backToPortal(
         ? "/scan"
         : `/hackathons/${hackathonPathSegment(hackathon.name, hackathon.id)}${home === "volunteer" ? "/volunteer" : ""}`;
   const url = new URL(path, siteOrigin());
+  // The card is on the overview tab, which is not the default on event days.
+  if (hackathon && home === "hackathon") url.searchParams.set("tab", "INFO");
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   return NextResponse.redirect(url);
 }

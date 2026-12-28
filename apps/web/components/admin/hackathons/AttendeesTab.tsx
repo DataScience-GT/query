@@ -3,12 +3,12 @@
 import type { ParticipantStatus } from "@/lib/db-constants";
 import React, { useRef, useState } from "react";
 import Image from "next/image";
-import { downloadBlob } from "@/components/admin/download-blob";
+import { downloadCsv } from "@/components/admin/download-csv";
 import { SendProgress } from "@/components/admin/SendProgress";
 import { EXPERIENCE_OPTIONS } from "@/components/hackathon/InterestForm";
 import { StatusBadge } from "@/components/hackathon/StatusBadge";
 import { isTrustedRemoteAvatar, safeAvatarSrc } from "@/lib/avatar";
-import { csvCell, parseCsv } from "@/lib/csv";
+import { parseCsv } from "@/lib/csv";
 import { foodGroupByKey } from "@/lib/discord-config";
 /**
  * Recipients per request, shared with the server so the chunk size and the
@@ -246,6 +246,15 @@ export function AttendeesTab({
                 }
               : previous,
         );
+        // Other cached pages have shifted under a status filter. Stale, not
+        // refetched: the row stays on screen until the page is left.
+        queryClient.invalidateQueries({
+          queryKey: createConnectQueryKey({
+            schema: HackathonAdminService.method.adminGetAttendees,
+            cardinality: undefined,
+          }),
+          refetchType: "none",
+        });
         // Under a status filter the counts move with the status.
         queryClient.invalidateQueries({
           queryKey: createConnectQueryKey({
@@ -292,7 +301,10 @@ export function AttendeesTab({
   const batchUpdateStatus = useMutation(
     HackathonAdminService.method.batchUpdateParticipantStatus,
     {
-      onSuccess: () => {
+      onSuccess: (result) => {
+        setEmailProgress(
+          result.skipped > 0 ? `${result.skipped} skipped` : null,
+        );
         // A bulk action can move rows out of the current filter, so unlike the
         // single-row path this genuinely has to refetch the page.
         queryClient.invalidateQueries({
@@ -335,6 +347,7 @@ export function AttendeesTab({
           }),
         });
         setSelectedIds(new Set());
+        setSelectedAllMatching(false);
         setBulkError(null);
       },
       // Without this a rejected batch looks identical to a successful one: the
@@ -474,7 +487,7 @@ export function AttendeesTab({
       "Registered At",
       PARTICIPANT_ID,
     ];
-    // Every cell goes through csvCell: names, schools and answers are typed
+    // downloadCsv escapes every cell: names, schools and answers are typed
     // by applicants, and a leading = + - @ would run as a formula in Excel.
     const rows = all.items.map((a) => [
       `${a.firstName || ""} ${a.lastName || ""}`,
@@ -520,13 +533,9 @@ export function AttendeesTab({
       a.registeredAt ? toDate(a.registeredAt).toISOString() : "",
       a.id,
     ]);
-    const csvContent = [
-      headers.map(csvCell).join(","),
-      ...rows.map((r) => r.map(csvCell).join(",")),
-    ].join("\n");
-    downloadBlob(
-      new Blob([csvContent], { type: "text/csv;charset=utf-8;" }),
+    downloadCsv(
       `${hackathonName.replace(/[^a-z0-9]/gi, "_").toLowerCase()}_attendees.csv`,
+      [headers, ...rows],
     );
   };
 
@@ -540,7 +549,14 @@ export function AttendeesTab({
     updateStatus.mutate({ hackathonId, participantId, status: newStatus });
   };
 
-  const handleBulkAction = (newStatus: ParticipantStatus) => {
+  const handleBulkAction = async (newStatus: ParticipantStatus) => {
+    if (
+      newStatus === "rejected" &&
+      !(await confirmDialog(
+        `Mark ${selectedIds.size} ${selectedIds.size === 1 ? "applicant" : "applicants"} as not accepted? They also leave their teams.`,
+      ))
+    )
+      return;
     setBulkError(null);
     batchUpdateStatus.mutate({
       hackathonId,
@@ -617,6 +633,7 @@ export function AttendeesTab({
     let emailed = 0;
     let failed = 0;
     let notEmailed = 0;
+    let skipped = 0;
     let reached = 0;
     let limited = false;
     let unreachable = false;
@@ -633,6 +650,7 @@ export function AttendeesTab({
         emailed += result.emailed;
         failed += result.failedEmails.length;
         notEmailed += result.notEmailed;
+        skipped += result.skipped;
         reached = i + chunk.length;
         // The mail account is out of quota: every batch after this one would
         // fail the same way, so stop here. The server left the people it did
@@ -657,15 +675,16 @@ export function AttendeesTab({
     setSendRun(null);
     if (limited) emailLimit.show();
     const notStarted = ids.length - reached;
-    setEmailProgress(
+    const summary =
       limited
         ? `Paused at the email limit. Accepted ${approved} and emailed ${emailed}. ${notEmailed} accepted but not emailed yet${notStarted > 0 ? `, and ${notStarted} not started` : ""}. In an hour, select the accepted applicants and use Accept and email again. Anyone already emailed is skipped.`
         : unreachable
           ? `Could not reach the mail server. Accepted ${approved} and emailed ${emailed}. ${notEmailed} accepted but not emailed yet${notStarted > 0 ? `, and ${notStarted} not started` : ""}. Later, select the accepted applicants and use Accept and email again. Anyone already emailed is skipped.`
-          : `Accepted ${approved}. Emailed ${emailed}.${failed > 0 ? ` ${failed} could not be delivered.` : ""}${notEmailed > 0 ? ` ${notEmailed} not emailed yet. Select them and use Accept and email again.` : ""}`,
-    );
+          : `Accepted ${approved}. Emailed ${emailed}.${failed > 0 ? ` ${failed} could not be delivered.` : ""}${notEmailed > 0 ? ` ${notEmailed} not emailed yet. Select them and use Accept and email again.` : ""}`;
+    setEmailProgress(skipped > 0 ? `${summary} ${skipped} skipped` : summary);
     setEmailSending(false);
     setSelectedIds(new Set());
+    setSelectedAllMatching(false);
     refreshAfterAccept();
   };
 
@@ -848,7 +867,15 @@ export function AttendeesTab({
    * so in words.
    */
   const goToPage = (next: number) => {
-    setPage(Math.max(0, Math.min(pageCount - 1, next)));
+    // A row decided out of the filter has left the server's list, so the next
+    // page would skip as many applicants. Refill this one first.
+    const rowsLeft = filteredAttendees.some((a) =>
+      unconfirmedOnly
+        ? a.registrationStatus !== "approved"
+        : statusFilter !== "all" && a.registrationStatus !== statusFilter,
+    );
+    if (next > page && rowsLeft) void refetch();
+    else setPage(Math.max(0, Math.min(pageCount - 1, next)));
     // An imported selection is named in the bar, so it may span pages too.
     if (!selectedAllMatching && !activeImport) {
       setSelectedIds(new Set());
@@ -975,7 +1002,16 @@ export function AttendeesTab({
       return;
     }
     const next = ACTION_STATUS[action.id];
-    if (next) handleStatusUpdate(attendee.id, next);
+    if (!next) return;
+    if (next === "rejected" && attendee.teamName) {
+      void confirmDialog(
+        `Mark ${attendee.user?.email ?? "this applicant"} as not accepted? They also leave ${attendee.teamName}.`,
+      ).then((ok) => {
+        if (ok) handleStatusUpdate(attendee.id, next);
+      });
+      return;
+    }
+    handleStatusUpdate(attendee.id, next);
   };
   const actionsOf = (attendee: Attendee) =>
     rowActions(
@@ -1504,7 +1540,7 @@ export function AttendeesTab({
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleBulkAction("approved")}
+                  onClick={() => void handleBulkAction("approved")}
                   disabled={readOnly || batchUpdateStatus.isPending}
                   title={
                     readOnly
@@ -1517,7 +1553,7 @@ export function AttendeesTab({
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleBulkAction("waitlisted")}
+                  onClick={() => void handleBulkAction("waitlisted")}
                   disabled={readOnly || batchUpdateStatus.isPending}
                   title={readOnly ? READ_ONLY_TITLE : undefined}
                   className={btnSecondary}
@@ -1526,7 +1562,7 @@ export function AttendeesTab({
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleBulkAction("rejected")}
+                  onClick={() => void handleBulkAction("rejected")}
                   disabled={readOnly || batchUpdateStatus.isPending}
                   title={readOnly ? READ_ONLY_TITLE : undefined}
                   className={btnSecondary}
@@ -1912,7 +1948,11 @@ export function AttendeesTab({
                     <button
                       type="button"
                       onClick={() => goToPage(page + 1)}
-                      disabled={page >= pageCount - 1 || isFetching}
+                      disabled={
+                        page >= pageCount - 1 ||
+                        isFetching ||
+                        updateStatus.isPending
+                      }
                       className={`min-h-11 ${btnSecondary}`}
                     >
                       Next

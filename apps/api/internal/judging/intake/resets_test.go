@@ -1,4 +1,3 @@
-// ports: none. The TypeScript resets (services/judging/resets.ts) had no test; these run each against the real tables.
 package intake
 
 import (

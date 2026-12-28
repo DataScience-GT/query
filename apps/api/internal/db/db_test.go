@@ -1,4 +1,3 @@
-// ports: packages/db/src/client.ts (the pool settings; the TS side has no test)
 package db_test
 
 import (

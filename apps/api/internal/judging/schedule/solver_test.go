@@ -1,4 +1,3 @@
-// ports: packages/api/src/services/judging/schedule/aamogh-cp-solver.test.ts
 package schedule
 
 import (

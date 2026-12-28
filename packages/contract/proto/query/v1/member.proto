@@ -54,12 +54,6 @@ service MemberService {
     option (query.v1.access) = ACCESS_ADMIN;
   }
 
-  // GetById is one member's directory entry (tRPC member.getById).
-  rpc GetById(MemberServiceGetByIdRequest) returns (MemberServiceGetByIdResponse) {
-    option idempotency_level = NO_SIDE_EFFECTS;
-    option (query.v1.access) = ACCESS_ADMIN;
-  }
-
   // History is the caller's last 50 membership changes, newest first (tRPC
   // member.history).
   rpc History(MemberServiceHistoryRequest) returns (MemberServiceHistoryResponse) {
@@ -284,14 +278,6 @@ message MemberServiceDirectoryUser {
   string id = 1;
   optional string name = 2;
   optional string image = 3;
-}
-
-message MemberServiceGetByIdRequest {
-  string id = 1 [(buf.validate.field).string.uuid = true];
-}
-
-message MemberServiceGetByIdResponse {
-  MemberServiceDirectoryEntry member = 1;
 }
 
 message MemberServiceHistoryRequest {}

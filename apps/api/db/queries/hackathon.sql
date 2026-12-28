@@ -245,6 +245,8 @@ WHERE id IN (
     AND i.registration_open_email_sent_at IS NULL
     AND i.registration_open_email_failed_at IS NULL
     AND (i.registration_open_email_claimed_at IS NULL OR i.registration_open_email_claimed_at < @claim_cutoff)
+    AND NOT EXISTS (SELECT 1 FROM hackathon_ban b WHERE b.email = lower(trim(u.email)))
+    AND NOT EXISTS (SELECT 1 FROM hackathon_participant p WHERE p.hackathon_id = i.hackathon_id AND p.user_id = i.user_id)
   ORDER BY i.id
   LIMIT @recipient_limit
 )
@@ -281,7 +283,9 @@ FROM hackathon_interest i
 JOIN "user" u ON u.id = i.user_id
 WHERE i.hackathon_id = $1
   AND i.registration_open_email_sent_at IS NULL
-  AND i.registration_open_email_failed_at IS NULL;
+  AND i.registration_open_email_failed_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM hackathon_ban b WHERE b.email = lower(trim(u.email)))
+  AND NOT EXISTS (SELECT 1 FROM hackathon_participant p WHERE p.hackathon_id = i.hackathon_id AND p.user_id = i.user_id);
 
 -- name: ListInterest :many
 -- Joined to the user rather than storing a copy of the email, so a person who

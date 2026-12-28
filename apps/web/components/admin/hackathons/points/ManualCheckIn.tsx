@@ -53,7 +53,8 @@ export function ManualCheckIn({
   hackathonId: string;
   eventId: string;
   readOnly: boolean;
-  onCheckedIn: () => void;
+  /** Given who arrived, when the check-in also admitted them. */
+  onCheckedIn: (arrivedId?: string) => void;
 }) {
   const queryClient = useQueryClient();
   const [query, setQuery] = useState("");
@@ -70,7 +71,7 @@ export function ManualCheckIn({
   );
 
   const admit = useMutation(HackathonCheckInService.method.admit, {
-    onSuccess: (result) => {
+    onSuccess: (result, input) => {
       setOutcome({
         ok: true,
         text:
@@ -85,7 +86,7 @@ export function ManualCheckIn({
           cardinality: undefined,
         }),
       });
-      onCheckedIn();
+      onCheckedIn(input.participantId);
     },
     onError: (error) =>
       setOutcome({

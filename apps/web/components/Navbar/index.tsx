@@ -11,6 +11,9 @@ import logo from "../../assets/images/dsgt/apple-touch-icon.png";
 // The full menu replaces the menu button from this width.
 const WIDTH_THRESHOLD = 1000;
 
+// Rendered per request, so fetched whole ahead of a click.
+const FULL_PREFETCH = ["/bootcamp", "/projects", "/events"];
+
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -50,10 +53,12 @@ export default function Navbar() {
         <div className="nav:px-12 mx-auto flex h-full max-w-7xl items-center justify-between px-5 sm:px-8">
           <Link
             href="/"
+            prefetch
             className="flex min-h-11 shrink-0 items-center gap-2.5 text-[21px] font-bold tracking-[-0.04em] text-white"
             onClick={close}
           >
             <Image
+              unoptimized
               src={logo}
               alt="DS@GT logo"
               width={36}
@@ -71,6 +76,7 @@ export default function Navbar() {
               <Link
                 key={name}
                 href={to}
+                prefetch={FULL_PREFETCH.includes(to) || undefined}
                 aria-current={isCurrent(to) ? "page" : undefined}
                 className={`inline-flex min-h-10 items-center rounded-full px-2.5 text-[15px] whitespace-nowrap transition-colors min-[75rem]:px-[15px] ${
                   isCurrent(to)
@@ -137,6 +143,7 @@ export default function Navbar() {
             <Link
               key={name}
               href={to}
+              prefetch={FULL_PREFETCH.includes(to) || undefined}
               aria-current={isCurrent(to) ? "page" : undefined}
               onClick={close}
               className={`flex min-h-14 items-center border-b border-[#ADE1E5]/15 text-[32px] font-black tracking-[-0.02em] [font-kerning:none] ${

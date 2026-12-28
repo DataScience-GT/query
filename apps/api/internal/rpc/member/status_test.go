@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/routers.test.ts (member.checkStatus) and participant-edge.test.ts (7. Membership status arithmetic); no TS test of history
 package member_test
 
 import (

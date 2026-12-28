@@ -1,5 +1,3 @@
-// ports: packages/api/src/services/judging/scoring.test.ts
-// ports: packages/api/src/services/judging/scoring-sql.test.ts (the rule; its SQL is checked in ratingssql_test.go)
 package grade_test
 
 import (

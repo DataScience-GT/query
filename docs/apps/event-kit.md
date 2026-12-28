@@ -85,7 +85,7 @@ Islands must not import the config. `event.config.ts` holds all the page text, a
 | `schedule.rail` | `{ span: 72, from: 21, to: 57 }` | Rail positions |
 | `startMs`, `endMs` | epoch milliseconds | Which schedule day to open on |
 | `closes`, `closesMs` | `{ weekday: "Thu", label: "Jan 20", long: "January 20", year: 2027, time: "11:59 PM", zone: "EST" }` and epoch milliseconds. Only when `registration.closes` is set | Text, hero deadline |
-| `links.portalInterest`, `.hackerPortal`, `.judgeSignIn`, `.judgeApply` | `hackerPortal` is `{portal}{portalPath}`. The others are `{portal}/login?callbackUrl=...` | Buttons, text |
+| `links.hackerPortal`, `.judgeSignIn`, `.judgeApply` | `hackerPortal` is `{portal}{portalPath}`. The others are `{portal}/login?callbackUrl=...` | Buttons, text |
 
 `hackHours` is elapsed time and the rail is clock time. Across a daylight-saving change, a 9 PM to 9 AM window is 35 hours long and still ends at hour 57.
 
@@ -125,7 +125,7 @@ A browser script can use `describeMoment` (an instant on the venue's clock), `ca
 | `volunteers` | Optional. `{ body: Rich[], cta?: { label, href } }`. A section after Judges (`#volunteers`, not in the nav). `cta` is one button with an absolute link |
 | `sponsors` | `{ body: Rich[], tiers: { name, sponsors: { name, url?, logo? }[] }[] }`. Logos sit on a `--logo-tile` tile |
 | `faqs` | `{ q, a: Rich }[]`, split into two columns at the halfway point |
-| `footer` | `{ headline, note?, closed?: { headline, note?, cta: { text, href, external? } } }`. `closed` replaces the headline, note and Apply button once `registration.closes` passes, checked at build and again on page load. Needs `registration.closes` |
+| `footer` | `{ headline, note?, closed?: { headline, note?, cta: { text, href, external? } } }`. `closed` replaces the headline, note and Apply button once `registration.closes` passes, checked at build and again on page load, when the other sign-up buttons become "Hacker portal". Needs `registration.closes` |
 
 `Rich` is a string, or an array of strings and `{ text, href, external? }` links in reading order. Put the space beside a link inside the neighbouring string.
 

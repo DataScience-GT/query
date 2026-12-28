@@ -18,6 +18,20 @@ const pill = (current: boolean) =>
       : "font-medium text-[var(--text-secondary)] hover:bg-[var(--nav-hover)] hover:text-[var(--text-primary)]"
   }`;
 
+const bar =
+  "mx-auto flex h-[var(--portal-header)] w-full max-w-7xl items-center px-5 sm:px-8 md:px-12 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-4 lg:pt-7";
+
+/** The bar before the visitor's menu is known: the logo, in its place. */
+export function PortalTopBarLoading() {
+  return (
+    <header className="portal-header relative z-10 print:hidden">
+      <div className={bar}>
+        <Brand />
+      </div>
+    </header>
+  );
+}
+
 /**
  * The top of every portal page. From `lg` it carries the nav as a pill and the
  * account menu; below that it is the logo alone and `PortalTabBar` has both.
@@ -37,7 +51,7 @@ export function PortalTopBar({ sections }: { sections: PortalShellSection[] }) {
 
   return (
     <header className="portal-header relative z-10 print:hidden">
-      <div className="mx-auto flex h-[var(--portal-header)] w-full max-w-7xl items-center px-5 sm:px-8 md:px-12 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-4 lg:pt-7">
+      <div className={bar}>
         <Brand />
         <nav
           aria-label="Portal"

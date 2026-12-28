@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/graded-once.test.ts (lines 688-1178)
 package judgingdesk_test
 
 import (

@@ -30,7 +30,7 @@ The default for a new challenge is `scheduled`. `InitializeGroups` makes two sta
 
 **Timed judging.** `CheckTiming` (`apps/api/internal/judging/timing.go`) checks that the judge is seated in a room for the challenge, the presentation has started and the deadline has not passed. A draft still open at the deadline is submitted for the judge. Until a schedule is saved, a `scheduled` challenge is untimed, judged from the queue with no seat check.
 
-**The queue.** `QueueOrder` (`apps/api/internal/judging/grade/queue.go`) hashes `judgeId:entryId:challengeId`, so each judge walks the same projects in a different, stable order. Only the first 3 open projects (`QueueWindowSize`) are offered. A judge can skip a team that is away but cannot pick projects, and this random sampling is what makes [calibration](./scoring-and-results.md#calibration) valid. Scheduled challenges are graded by the judges the assigner picks instead, and calibration runs on those grades too.
+**The queue.** `QueueOrder` (`apps/api/internal/judging/grade/queue.go`) hashes `judgeId:entryId:challengeId`, so each judge walks the same projects in a different, stable order. Only the first 3 open projects (`QueueWindowSize`) are offered. A judge can skip a team that is away, which moves the next project into those 3, but cannot otherwise pick projects, and this random sampling is what makes [calibration](./scoring-and-results.md#calibration) valid. Scheduled challenges are graded by the judges the assigner picks instead, and calibration runs on those grades too.
 
 ## Who does what
 

@@ -1,4 +1,3 @@
-// ports: none, the rig the other test files in this package share
 package hackathon_test
 
 import (

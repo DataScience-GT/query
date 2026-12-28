@@ -1,5 +1,3 @@
-// ports: packages/api/src/middleware/cache.test.ts (CacheService: getOrSet, null results, deletePattern, cleanup)
-// ports: packages/api/src/.internal-tests/shared-redis.test.ts (cache without Redis)
 // Not ported: `has` that is not a read, and the hit and miss counters, which Go does not have because nothing reads them.
 package cache_test
 

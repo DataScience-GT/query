@@ -13,6 +13,7 @@ package grade
 
 import (
 	"encoding/json"
+	"maps"
 	"math"
 	"slices"
 
@@ -125,7 +126,7 @@ func CheckAnswers(rubric []dbq.JudgingRubricItem, answers Answers, kind string, 
 	}
 
 	if mode == Strict {
-		for _, id := range sortedKeys(answers.Ratings) {
+		for _, id := range slices.Sorted(maps.Keys(answers.Ratings)) {
 			if item, ok := byID[id]; !ok || item.Kind != "rating" {
 				return CheckedAnswers{}, rpc.Refuse(connect.CodeInvalidArgument, mismatch)
 			}
@@ -133,7 +134,7 @@ func CheckAnswers(rubric []dbq.JudgingRubricItem, answers Answers, kind string, 
 				return CheckedAnswers{}, rpc.Refuse(connect.CodeInvalidArgument, notWhole)
 			}
 		}
-		for _, id := range sortedKeys(answers.Responses) {
+		for _, id := range slices.Sorted(maps.Keys(answers.Responses)) {
 			if item, ok := byID[id]; !ok || item.Kind != "response" {
 				return CheckedAnswers{}, rpc.Refuse(connect.CodeInvalidArgument, mismatch)
 			}
@@ -185,13 +186,4 @@ func SnapshotOf(checked CheckedAnswers) Answers {
 		snapshot.Responses[response.ItemID] = Response{Value: response.Value, IsPublic: response.IsPublic}
 	}
 	return snapshot
-}
-
-func sortedKeys[V any](m map[string]V) []string {
-	keys := make([]string, 0, len(m))
-	for key := range m {
-		keys = append(keys, key)
-	}
-	slices.Sort(keys)
-	return keys
 }

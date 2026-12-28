@@ -1,4 +1,3 @@
-// ports: none, the methods the TypeScript tests reached only through the planner
 package judgingschedule_test
 
 import (

@@ -1,4 +1,3 @@
-// ports: apps/web/app/(portal)/api/cron/application-reminders/route.test.ts
 package main
 
 import (
@@ -31,6 +30,7 @@ type fakeJobs struct {
 	cleanedBeforeMail, acceptedLast              atomic.Bool
 	acceptWithin                                 atomic.Int64
 	fail, failApprovals, failAccept              bool
+	unapproved                                   int
 	jobs                                         *cronJobs
 }
 
@@ -55,7 +55,7 @@ func newFakeJobs() *fakeJobs {
 			if f.failApprovals {
 				return 0, 0, errors.New("connection string postgres://secret")
 			}
-			return 5, 1, nil
+			return 5, f.unapproved, nil
 		},
 		accept: func(ctx context.Context) (reminders.Run, error) {
 			f.accepted.Add(1)
@@ -134,7 +134,7 @@ func TestTheCronRouteRunsTheRemindersAndReportsTheCountsOnAGoodToken(t *testing.
 	if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-store" || !strings.HasPrefix(rec.Header().Get("Content-Type"), "application/json") {
 		t.Fatalf("%d %v", rec.Code, rec.Header())
 	}
-	if got, want := strings.TrimSpace(rec.Body.String()), `{"claimed":3,"cleanup":{"drafts":0,"sessions":4},"discord":{"checked":2,"synced":1},"failed":1,"judges":{"approved":5,"failed":1},"sent":2,"spots":{"claimed":7,"failed":3,"sent":4}}`; got != want {
+	if got, want := strings.TrimSpace(rec.Body.String()), `{"claimed":3,"cleanup":{"drafts":0,"sessions":4},"discord":{"checked":2,"synced":1},"failed":1,"judges":{"approved":5,"failed":0},"sent":2,"spots":{"claimed":7,"failed":3,"sent":4}}`; got != want {
 		t.Errorf("body %s, want %s", got, want)
 	}
 	if f.reminded.Load() != 1 || f.swept.Load() != 1 || f.cleaned.Load() != 1 || f.approved.Load() != 1 {
@@ -185,6 +185,16 @@ func TestTheCronRouteRunsTheOtherJobsWhenTheApprovalsFailAndShowsNoErrorText(t *
 	}
 	if f.reminded.Load() != 1 || f.swept.Load() != 1 || f.cleaned.Load() != 1 {
 		t.Errorf("reminders ran %d times, the sweep %d and the cleanup %d", f.reminded.Load(), f.swept.Load(), f.cleaned.Load())
+	}
+}
+
+// A judge who could not be approved fails the run: it is reported as failed.
+func TestTheCronRouteAnswers500WhenAnApprovalFails(t *testing.T) {
+	f := newFakeJobs()
+	f.unapproved = 1
+	engine := cronEngine(map[string]string{"CRON_SECRET": cronSecret}, f.jobs)
+	if rec := cronPost(t, engine, "Bearer "+cronSecret, ""); rec.Code != http.StatusInternalServerError {
+		t.Errorf("%d %q", rec.Code, rec.Body)
 	}
 }
 
@@ -314,7 +324,8 @@ func TestReminderDayIsMondayEastern(t *testing.T) {
 // The real jobs, on a database with one expired session, one draft old enough to
 // be nudged and one approved judge who has not accepted, on a fixed clock. No
 // mail server listens, so the mail a run tries comes back as failed, and the
-// judge's is tried again by the next.
+// judge's is tried again by the next. The failed approval fails each run, so the
+// counts are read from its log line.
 func TestTheCronRouteRunsTheRealJobsOnADatabaseAndMailsRemindersOnMondayOnly(t *testing.T) {
 	pool, _ := testdb.New(t)
 	// The edition ends far ahead, so the cleanup never takes the draft.
@@ -329,6 +340,14 @@ func TestTheCronRouteRunsTheRealJobsOnADatabaseAndMailsRemindersOnMondayOnly(t *
 		t.Fatal(err)
 	}
 	vars := map[string]string{"CRON_SECRET": cronSecret, "EMAIL_SERVER_HOST": "127.0.0.1", "EMAIL_SERVER_PORT": "1"}
+	var logs bytes.Buffer
+	was, out, flags := slog.Default(), log.Writer(), log.Flags()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&logs, nil)))
+	t.Cleanup(func() {
+		slog.SetDefault(was)
+		log.SetOutput(out)
+		log.SetFlags(flags)
+	})
 	for _, c := range []struct {
 		at   time.Time
 		want string
@@ -337,9 +356,26 @@ func TestTheCronRouteRunsTheRealJobsOnADatabaseAndMailsRemindersOnMondayOnly(t *
 		{aMonday, `{"claimed":1,"cleanup":{"codes":0,"drafts":0,"resumes":0,"sessions":0,"throttles":0},"discord":{"checked":0,"synced":0},"failed":1,"judges":{"approved":0,"failed":1},"sent":0,"spots":{"claimed":1,"failed":1,"sent":0}}`},
 	} {
 		engine := cronEngine(vars, newCronJobs(pool, nil, env(vars), func() time.Time { return c.at }))
+		logs.Reset()
 		rec := cronPost(t, engine, "Bearer "+cronSecret, "")
-		if got := strings.TrimSpace(rec.Body.String()); rec.Code != http.StatusOK || got != c.want {
-			t.Errorf("%s: %d %s", c.at.Weekday(), rec.Code, got)
+		if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), `"Run failed"`) {
+			t.Errorf("%s: %d %s", c.at.Weekday(), rec.Code, rec.Body)
+		}
+		var found []string
+		for line := range strings.Lines(logs.String()) {
+			var entry struct {
+				Msg    string
+				Counts json.RawMessage
+			}
+			if err := json.Unmarshal([]byte(line), &entry); err != nil {
+				t.Fatalf("%v: %s", err, line)
+			}
+			if entry.Msg == "daily run finished" {
+				found = append(found, string(entry.Counts))
+			}
+		}
+		if len(found) != 1 || found[0] != c.want {
+			t.Errorf("%s: counts %v", c.at.Weekday(), found)
 		}
 	}
 	if newCronJobs(nil, nil, env(vars), time.Now) != nil {

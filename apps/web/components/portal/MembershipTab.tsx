@@ -1,8 +1,10 @@
 "use client";
 
 import type { DescMethodUnary } from "@bufbuild/protobuf";
+import type { Dispatch, SetStateAction } from "react";
 import { useState } from "react";
 import Link from "next/link";
+import { LoadError } from "@/components/portal/LoadError";
 import SkillsInterestsInput from "@/components/portal/profile/SkillsInterestsInput";
 import { StickyActions } from "@/components/portal/StickyActions";
 import { errorText } from "@/lib/rpc/errors";
@@ -38,10 +40,36 @@ import { FormInput } from "@query/ui/FormInput";
  * profile fields.
  */
 
-export function MembershipTab() {
+/** Only what has been typed. The rest follows the server. */
+export type MembershipEdits = Partial<{
+  firstName: string;
+  lastName: string;
+  school: string;
+  major: string;
+  graduationYear: string;
+  linkedinUrl: string;
+  githubUrl: string;
+  portfolioUrl: string;
+  skills: string[];
+  interests: string[];
+}>;
+
+export function MembershipTab({
+  edits,
+  setEdits,
+}: {
+  /** Held by the Settings page, so switching tabs keeps them. */
+  edits: MembershipEdits;
+  setEdits: Dispatch<SetStateAction<MembershipEdits>>;
+}) {
   const queryClient = useQueryClient();
 
-  const { data: meData, isPending } = useQuery(MemberService.method.me);
+  const {
+    data: meData,
+    isPending,
+    isError,
+    refetch,
+  } = useQuery(MemberService.method.me);
   const member = meData?.member;
   const { data: history } = useQuery(MemberService.method.history, undefined, {
     // Throws NOT_FOUND for somebody who has no member row at all, which is a
@@ -50,62 +78,74 @@ export function MembershipTab() {
     retry: false,
   });
 
-  const [form, setForm] = useState({
-    firstName: "",
-    lastName: "",
-    school: "",
-    major: "",
-    graduationYear: "",
-    linkedinUrl: "",
-    githubUrl: "",
-    portfolioUrl: "",
-  });
-  const [skills, setSkills] = useState<string[]>([]);
-  const [interests, setInterests] = useState<string[]>([]);
+  const {
+    skills = member?.skills ?? [],
+    interests = member?.interests ?? [],
+    ...typed
+  } = edits;
+  const form = {
+    firstName: member?.firstName ?? "",
+    lastName: member?.lastName ?? "",
+    school: member?.school ?? "",
+    major: member?.major ?? "",
+    graduationYear: member?.graduationYear ? String(member.graduationYear) : "",
+    linkedinUrl: member?.linkedinUrl ?? "",
+    githubUrl: member?.githubUrl ?? "",
+    portfolioUrl: member?.portfolioUrl ?? "",
+    ...typed,
+  };
+  const set = <K extends keyof MembershipEdits>(
+    field: K,
+    value: MembershipEdits[K],
+  ) => setEdits((now) => ({ ...now, [field]: value }));
+
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
-  // Refill the form whenever a new member record arrives. Done during render
-  // rather than in an effect, so the stale form never paints.
-  const [filledFrom, setFilledFrom] = useState<typeof member>(undefined);
-  if (member && member !== filledFrom) {
-    setFilledFrom(member);
-    setForm({
-      firstName: member.firstName ?? "",
-      lastName: member.lastName ?? "",
-      school: member.school ?? "",
-      major: member.major ?? "",
-      graduationYear: member.graduationYear
-        ? String(member.graduationYear)
-        : "",
-      linkedinUrl: member.linkedinUrl ?? "",
-      githubUrl: member.githubUrl ?? "",
-      portfolioUrl: member.portfolioUrl ?? "",
-    });
-    setSkills(member.skills ?? []);
-    setInterests(member.interests ?? []);
-  }
-
-  const done = () => {
+  const done = async (sent: MembershipEdits | undefined) => {
     setError(null);
     setSaved(true);
+    setTimeout(() => setSaved(false), 3000);
     // myPass too: the member pass shows the name.
     const { me, history, myPass } = MemberService.method;
-    const reads: DescMethodUnary[] = [me, history, myPass];
-    for (const schema of reads) {
+    const others: DescMethodUnary[] = [history, myPass];
+    for (const schema of others) {
       queryClient.invalidateQueries({
         queryKey: createConnectQueryKey({ schema, cardinality: undefined }),
       });
     }
-    setTimeout(() => setSaved(false), 3000);
+    try {
+      await queryClient.invalidateQueries(
+        {
+          queryKey: createConnectQueryKey({
+            schema: me,
+            cardinality: undefined,
+          }),
+        },
+        { throwOnError: true },
+      );
+    } catch {
+      // The typed text stays when the new record could not be read.
+      return;
+    }
+    // Text typed while the save was in flight is not saved yet, so it stays.
+    setEdits((now) =>
+      Object.fromEntries(
+        Object.entries(now).filter(
+          ([key, value]) => sent?.[key as keyof MembershipEdits] !== value,
+        ),
+      ),
+    );
   };
 
   const create = useMutation(MemberService.method.register, {
-    onSuccess: done,
+    onMutate: () => edits,
+    onSuccess: (_data, _input, sent) => done(sent),
     onError: (e) => setError(errorText(e)),
   });
   const update = useMutation(MemberService.method.update, {
-    onSuccess: done,
+    onMutate: () => edits,
+    onSuccess: (_data, _input, sent) => done(sent),
     onError: (e) => setError(errorText(e)),
   });
 
@@ -173,6 +213,15 @@ export function MembershipTab() {
   if (isPending) {
     return <p className="text-[13px] text-[var(--text-subtle)]">Loading…</p>;
   }
+  // A blank form would read as "nothing on file", and saving it would register.
+  if (isError && !meData) {
+    return (
+      <LoadError
+        message="Couldn't load your membership"
+        onRetry={() => void refetch()}
+      />
+    );
+  }
 
   return (
     <div className="space-y-8">
@@ -187,14 +236,14 @@ export function MembershipTab() {
             label="First name"
             id="member-first"
             value={form.firstName}
-            onChange={(e) => setForm({ ...form, firstName: e.target.value })}
+            onChange={(e) => set("firstName", e.target.value)}
             maxLength={100}
           />
           <FormInput
             label="Last name"
             id="member-last"
             value={form.lastName}
-            onChange={(e) => setForm({ ...form, lastName: e.target.value })}
+            onChange={(e) => set("lastName", e.target.value)}
             maxLength={100}
           />
         </div>
@@ -204,7 +253,7 @@ export function MembershipTab() {
             label="School"
             id="member-school"
             value={form.school}
-            onChange={(e) => setForm({ ...form, school: e.target.value })}
+            onChange={(e) => set("school", e.target.value)}
             placeholder="Georgia Institute of Technology"
             maxLength={200}
           />
@@ -212,7 +261,7 @@ export function MembershipTab() {
             label="Major"
             id="member-major"
             value={form.major}
-            onChange={(e) => setForm({ ...form, major: e.target.value })}
+            onChange={(e) => set("major", e.target.value)}
             placeholder="Computer Science"
             maxLength={200}
           />
@@ -221,7 +270,7 @@ export function MembershipTab() {
             id="member-grad"
             value={form.graduationYear}
             onChange={(e) =>
-              setForm({ ...form, graduationYear: e.target.value })
+              set("graduationYear", e.target.value)
             }
             placeholder="2029"
             inputMode="numeric"
@@ -232,9 +281,8 @@ export function MembershipTab() {
           <p className={fieldLabel}>Skills</p>
           <SkillsInterestsInput
             items={skills}
-            setItems={setSkills}
+            setItems={(items) => set("skills", items)}
             placeholder="Add a skill"
-            maxItems={20}
           />
         </div>
 
@@ -242,9 +290,8 @@ export function MembershipTab() {
           <p className={fieldLabel}>Interests</p>
           <SkillsInterestsInput
             items={interests}
-            setItems={setInterests}
+            setItems={(items) => set("interests", items)}
             placeholder="Add an interest"
-            maxItems={20}
           />
         </div>
 
@@ -264,7 +311,7 @@ export function MembershipTab() {
                 id={`member-${field}`}
                 className={input}
                 value={form[field]}
-                onChange={(e) => setForm({ ...form, [field]: e.target.value })}
+                onChange={(e) => set(field, e.target.value)}
                 placeholder={placeholder}
                 maxLength={500}
               />

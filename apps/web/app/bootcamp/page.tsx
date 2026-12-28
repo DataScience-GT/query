@@ -18,20 +18,13 @@ import {
   splitByDay,
   termLabel,
 } from "@/lib/public-events";
-import { SHARE } from "@/lib/share";
+import { pageMetadata } from "@/lib/share";
 
-export const metadata: Metadata = {
-  title: "Bootcamp",
-  description:
-    "The DS bootcamp: weekly Python and data science sessions at Georgia Tech, with the schedule and how to join.",
-  alternates: { canonical: "/bootcamp" },
-  openGraph: {
-    ...SHARE,
-    title: "Bootcamp | DS@GT",
-    description:
-      "The DS bootcamp: weekly Python and data science sessions at Georgia Tech, with the schedule and how to join.",
-  },
-};
+export const metadata: Metadata = pageMetadata(
+  "Bootcamp",
+  "The DS bootcamp: weekly Python and data science sessions at Georgia Tech, with the schedule and how to join.",
+  "/bootcamp",
+);
 
 /**
  * The current term's bootcamp: where and when it meets, the sessions the
@@ -41,7 +34,8 @@ export const metadata: Metadata = {
  * Read on the server like /events, since this page's audience is people who
  * are not signed in and the tRPC provider only exists inside the portal.
  */
-export const revalidate = 300;
+// Per request: a build cannot reach Go, so a prerendered copy would be empty.
+export const dynamic = "force-dynamic";
 
 function SessionRow({ session }: { session: BootcampSession }) {
   const { month, day } = eventDateParts(session.eventDate);

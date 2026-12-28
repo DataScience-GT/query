@@ -62,7 +62,8 @@ const cta = registration.ariaLabel ?? registration.label;
         target="_blank"
         rel="noopener noreferrer"
         aria-label={cta}
-        class="btn btn-bloom h-11 px-2.5 text-[12px] max-[356px]:hidden sm:px-4 sm:text-[15px] shrink-0 group-data-[open]/h:invisible"
+        data-apply="max-sm:hidden"
+        class="btn btn-bloom h-11 whitespace-nowrap px-2.5 text-[12px] max-[356px]:hidden sm:px-4 sm:text-[15px] shrink-0 group-data-[open]/h:invisible"
       >
         {registration.label}
       </a>
@@ -89,7 +90,7 @@ const cta = registration.ariaLabel ?? registration.label;
   id="mobile-menu"
   data-nav-menu
   inert
-  class="fixed inset-0 z-40 flex flex-col bg-ground transition-[opacity,visibility] duration-200 ease-(--ease) opacity-0 pointer-events-none invisible data-[open]:opacity-100 data-[open]:pointer-events-auto data-[open]:visible"
+  class="fixed inset-0 z-40 flex flex-col overflow-y-auto overscroll-contain bg-ground transition-[opacity,visibility] duration-200 ease-(--ease) opacity-0 pointer-events-none invisible data-[open]:opacity-100 data-[open]:pointer-events-auto data-[open]:visible"
   style={{ paddingTop: "var(--navbar-height)" }}
 >
   <nav aria-label="Mobile menu" class="wrap flex flex-col pt-8 gap-0">
@@ -108,6 +109,7 @@ const cta = registration.ariaLabel ?? registration.label;
       target="_blank"
       rel="noopener noreferrer"
       aria-label={cta}
+      data-apply
       class="btn btn-bloom w-full"
     >
       {registration.label}

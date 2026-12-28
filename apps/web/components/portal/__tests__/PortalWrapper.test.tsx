@@ -120,6 +120,14 @@ const PILL = 'nav[aria-label="Portal"]';
 const TABS = 'nav[aria-label="Portal tabs"]';
 
 describe("PortalWrapper", () => {
+  it("shows the logo and the page, and no menu, until the menu is read", () => {
+    const { host, root } = shell("/hackathons/x", undefined);
+    expect(host.querySelector("nav")).toBeNull();
+    expect(hrefs(host)).toEqual(["/dashboard"]);
+    expect(root.className).toContain("portal-bloom");
+    expect(root.textContent).toContain("page");
+  });
+
   it("leaves the shell off the pages a signed-out stranger sees", () => {
     for (const path of ["/hacklytics", "/judge/guest/x", "/judge/activate/x"]) {
       const { host, root } = shell(path, viewers.both);

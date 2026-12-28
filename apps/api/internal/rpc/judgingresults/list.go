@@ -37,7 +37,7 @@ func round2(value float64) float64 {
 }
 
 // List is the placings as computed, grouped by scope with Overall first, and how many
-// evaluations were saved after the last compute (a stale ranking).
+// evaluations and projects changed after the last compute (a stale ranking).
 func (s *Service) List(ctx context.Context, req *connect.Request[queryv1.JudgingResultsServiceListRequest]) (*connect.Response[queryv1.JudgingResultsServiceListResponse], error) {
 	if err := rpc.RefuseBugTester(ctx); err != nil {
 		return nil, err
@@ -64,7 +64,7 @@ func (s *Service) List(ctx context.Context, req *connect.Request[queryv1.Judging
 	res.ComputedAt = rpc.TSPtr(computedAt)
 
 	if computedAt != nil {
-		since, err := q.JudgingResultsEvaluationsSince(ctx, dbq.JudgingResultsEvaluationsSinceParams{HackathonID: id, Since: *computedAt})
+		since, err := q.JudgingResultsChangesSince(ctx, dbq.JudgingResultsChangesSinceParams{HackathonID: id, Since: *computedAt})
 		if err != nil {
 			return nil, err
 		}

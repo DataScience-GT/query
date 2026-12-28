@@ -259,6 +259,7 @@ func ImportDevpost(ctx context.Context, db judging.DB, in ImportInput, now time.
 		q := dbq.New(tx)
 		var removed int64
 		var revoked judging.RevokedAccess
+		var marks []dbq.IntakeDevpostMarksRow
 		if plan.Replace {
 			if err := assertRoomsKeepProjects(ctx, tx, in.HackathonID, parsed.Labels); err != nil {
 				return err
@@ -268,16 +269,15 @@ func ImportDevpost(ctx context.Context, db judging.DB, in ImportInput, now time.
 					return err
 				}
 			}
+			// Removals and prize pulls outlive the rows they are on.
+			if marks, err = q.IntakeDevpostMarks(ctx, in.HackathonID); err != nil {
+				return err
+			}
 			// Hard delete: nothing scored or claimed them (PlanImport made sure),
 			// and their submission URLs must be free for the new rows.
 			if removed, err = q.IntakeDevpostEntriesDelete(ctx, in.HackathonID); err != nil {
 				return err
 			}
-		}
-
-		labels, err := ResolveLabels(ctx, tx, in.HackathonID, parsed.Labels)
-		if err != nil {
-			return err
 		}
 
 		known, err := q.IntakeKnownSubmissionURLs(ctx, in.HackathonID)
@@ -289,13 +289,29 @@ func ImportDevpost(ctx context.Context, db judging.DB, in ImportInput, now time.
 			knownURLs[*url] = true
 		}
 		var fresh []newEntry
+		var freshLabels []string
 		for _, p := range parsed.Projects {
 			if !knownURLs[p.SubmissionURL] {
 				fresh = append(fresh, fromDevpost(p))
+				freshLabels = append(freshLabels, p.PrizeCategories...)
 			}
+		}
+		// Only for projects being added: a skipped row under a renamed challenge
+		// would bring the old label back, empty.
+		labels, err := ResolveLabels(ctx, tx, in.HackathonID, freshLabels)
+		if err != nil {
+			return err
 		}
 		if err := insertEntries(ctx, tx, in.HackathonID, fresh, labels); err != nil {
 			return err
+		}
+		for _, m := range marks {
+			if err := q.IntakeDevpostMarkRestore(ctx, dbq.IntakeDevpostMarkRestoreParams{
+				DeletedAt: m.DeletedAt, DeletedByID: m.DeletedByID, PrizeIneligibleAt: m.PrizeIneligibleAt,
+				PrizeIneligibleByID: m.PrizeIneligibleByID, HackathonID: in.HackathonID, SubmissionUrl: *m.SubmissionUrl,
+			}); err != nil {
+				return err
+			}
 		}
 
 		result = ImportResult{

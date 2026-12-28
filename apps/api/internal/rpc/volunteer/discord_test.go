@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/discord-link.db.test.ts (the volunteer.decide and volunteer.withdraw cases of "volunteer applicants")
 package volunteer_test
 
 import (

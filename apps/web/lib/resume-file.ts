@@ -31,6 +31,14 @@ export function resumeFileName(name: string | null | undefined) {
 }
 
 /**
+ * The `x-resume-filename` header. Cut by whole characters before encoding: a cut
+ * after it can split an escape, and then the name is shown as percent codes.
+ */
+export function resumeFileNameHeader(name: string) {
+  return encodeURIComponent(Array.from(name).slice(0, 255).join(""));
+}
+
+/**
  * The original filename from `x-resume-filename`. Stored decoded so the
  * settings page can render it; a sliced `%xx` must not crash `decodeURIComponent`.
  */

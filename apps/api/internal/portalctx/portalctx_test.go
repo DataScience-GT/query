@@ -1,4 +1,3 @@
-// ports: packages/api/src/services/portal-context.test.ts, packages/api/src/routers/user/portal-context.test.ts (getPortalContext)
 package portalctx
 
 import (

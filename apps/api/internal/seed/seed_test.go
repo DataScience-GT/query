@@ -1,4 +1,3 @@
-// ports: none, new in the Go backend (seed-local.ts and seed-club-projects.ts had no TS tests)
 package seed_test
 
 import (

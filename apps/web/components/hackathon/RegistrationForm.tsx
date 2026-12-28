@@ -92,6 +92,7 @@ const INLINE_ERROR_FIELDS = new Set([
   "resumeUrl",
   "linkedinUrl",
   "githubUrl",
+  "emergencyPhone",
 ]);
 
 const YES_NO = ["Yes", "No"];
@@ -542,7 +543,7 @@ function RegistrationFormBody({
     start.mlhInformationalEmails,
   );
 
-  // Switching tabs unmounts this one, so the answers are kept as they change.
+  // Leaving the page unmounts this one, so the answers are kept as they change.
   // The consents are left out on purpose: they are ticked fresh at submit.
   // So are phone, age, gender, race and the emergency contact: this portal is used on
   // shared and borrowed laptops, and sensitive personal details should not
@@ -708,15 +709,24 @@ function RegistrationFormBody({
       );
       need(
         "phone",
-        phoneDigits(phone).length < 10,
+        // "+1" and too few digits still adds up to ten.
+        phoneDigits(phone).length < 10 ||
+          /^\+1\d{0,9}$/.test(normalizePhone(phone)),
         phone.trim()
           ? "Please enter a complete phone number."
           : "Phone number is required.",
       );
       need(
+        "phone",
+        normalizePhone(phone).length > 30,
+        "Phone number is too long.",
+      );
+      need(
         "age",
-        !age || parseInt(age) < 13 || parseInt(age) > 120,
-        "Please enter a valid age (13-120).",
+        !age || parseInt(age) < 18 || parseInt(age) > 120,
+        parseInt(age) < 18
+          ? "You must be 18 or older."
+          : "Please enter a valid age.",
       );
       need("usCitizen", !usCitizen, "Tell us if you are a U.S. citizen.");
     } else if (s === 1) {
@@ -823,6 +833,11 @@ function RegistrationFormBody({
         "emergencyContact",
         emergencyContact.trim().length > 200,
         "Emergency contact must be 200 characters or fewer.",
+      );
+      need(
+        "emergencyPhone",
+        normalizePhone(emergencyPhone).length > 20,
+        "Emergency phone is too long.",
       );
       need(
         "dietaryOther",
@@ -1041,7 +1056,7 @@ function RegistrationFormBody({
                 onChange={(e) => setAge(e.target.value)}
                 error={fieldErrors.age}
                 placeholder="21"
-                min={13}
+                min={18}
                 max={120}
               />
             </div>
@@ -1064,6 +1079,7 @@ function RegistrationFormBody({
                 label="Race / ethnicity"
                 value={race}
                 onChange={(e) => setRace(e.target.value)}
+                maxLength={100}
                 placeholder="e.g. Asian, Hispanic, White, etc."
               />
             </div>
@@ -1351,6 +1367,7 @@ function RegistrationFormBody({
                 onChange={(e) =>
                   setEmergencyPhone(formatPhoneAsTyped(e.target.value))
                 }
+                error={fieldErrors.emergencyPhone}
                 placeholder="(555) 123-4567"
               />
             </div>

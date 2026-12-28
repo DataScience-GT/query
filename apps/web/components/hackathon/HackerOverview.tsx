@@ -5,6 +5,7 @@ import Link from "next/link";
 import { HackerAnnouncements } from "@/components/hackathon/HackerAnnouncements";
 import { venueDayTime } from "@/components/hackathon/points/format";
 import { Panel, panelAction } from "@/components/portal/page/Panel";
+import { eventDayPoll } from "@/lib/event-days";
 import { isAdmitted, projectSubmitted } from "@/lib/hackathon-next-step";
 import { toDate } from "@/lib/rpc/time";
 import { useQuery } from "@connectrpc/connect-query";
@@ -155,9 +156,11 @@ function SchedulePanel({
   hackathonId: string;
   now: Date;
 }) {
-  const events = useQuery(HackathonCheckInService.method.getEvents, {
-    hackathonId,
-  });
+  const events = useQuery(
+    HackathonCheckInService.method.getEvents,
+    { hackathonId },
+    { refetchInterval: (query) => eventDayPoll(query.state.data?.items) },
+  );
   // The query returns them in start order. Go always sets both times; an event
   // without them has nothing to show.
   const upcoming: {

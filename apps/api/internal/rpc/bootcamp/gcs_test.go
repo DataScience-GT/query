@@ -1,4 +1,3 @@
-// ports: none, new in the Go backend (the TypeScript route ran against the real bucket and was never tested against one)
 package bootcamp_test
 
 import (

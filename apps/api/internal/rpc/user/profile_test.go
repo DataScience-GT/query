@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/routers.test.ts (14. User Profile & Image Validation: updateProfile, Georgia Tech email), packages/api/src/.internal-tests/participant-edge.test.ts (11. Profile updates)
 package user_test
 
 import (

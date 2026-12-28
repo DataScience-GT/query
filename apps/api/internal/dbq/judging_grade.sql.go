@@ -239,36 +239,6 @@ func (q *Queries) GradeEntryInChallenge(ctx context.Context, arg GradeEntryInCha
 	return i, err
 }
 
-const gradeEntryMemberOnTeam = `-- name: GradeEntryMemberOnTeam :one
-SELECT m.id FROM judging_entry_member m
-WHERE m.entry_id = $1
-  AND (
-    m.user_id = $2::text
-    OR lower(m.email) IN (
-      SELECT lower(u.email) FROM "user" u WHERE u.id = $2::text
-      UNION
-      SELECT lower(j.email) FROM judge j
-      WHERE j.user_id = $2::text AND j.hackathon_id = $3 AND j.email IS NOT NULL
-    )
-  )
-LIMIT 1
-`
-
-type GradeEntryMemberOnTeamParams struct {
-	EntryID     string
-	UserID      string
-	HackathonID string
-}
-
-// The entry lists the user: linked by account, or by email compared with the
-// one on the account and the one on the judge application, in lower case.
-func (q *Queries) GradeEntryMemberOnTeam(ctx context.Context, arg GradeEntryMemberOnTeamParams) (string, error) {
-	row := q.db.QueryRow(ctx, gradeEntryMemberOnTeam, arg.EntryID, arg.UserID, arg.HackathonID)
-	var id string
-	err := row.Scan(&id)
-	return id, err
-}
-
 const gradeEntryPrizes = `-- name: GradeEntryPrizes :many
 SELECT challenge_id FROM judging_entry_challenge
 WHERE entry_id = $1 AND challenge_id = ANY($2::uuid[])
@@ -554,6 +524,60 @@ func (q *Queries) GradeOtherEvaluators(ctx context.Context, arg GradeOtherEvalua
 			return nil, err
 		}
 		items = append(items, judge_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const gradeOwnTeamEntries = `-- name: GradeOwnTeamEntries :many
+SELECT e.id
+FROM judging_entry e
+WHERE e.id = ANY($1::uuid[])
+  AND (
+    EXISTS (
+      SELECT 1 FROM judging_entry_member m
+      WHERE m.entry_id = e.id
+        AND (
+          m.user_id = ANY($2::text[])
+          OR lower(m.email) IN (
+            SELECT lower(u.email) FROM "user" u WHERE u.id = ANY($2::text[])
+            UNION
+            SELECT lower(j.email) FROM judge j
+            WHERE j.user_id = ANY($2::text[]) AND j.hackathon_id = e.hackathon_id AND j.email IS NOT NULL
+          )
+        )
+    )
+    OR EXISTS (
+      SELECT 1 FROM hackathon_project hp
+      JOIN hackathon_participant pa ON pa.team_id = hp.team_id OR pa.id = hp.submitted_by_id
+      WHERE hp.id = e.source_project_id AND pa.user_id = ANY($2::text[])
+    )
+  )
+`
+
+type GradeOwnTeamEntriesParams struct {
+	EntryIds []string
+	UserIds  []string
+}
+
+// The entries that have one of the users on their team: linked by account, listed by
+// the email on the account or the judge application (in lower case), or on the portal
+// team that submitted it.
+func (q *Queries) GradeOwnTeamEntries(ctx context.Context, arg GradeOwnTeamEntriesParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, gradeOwnTeamEntries, arg.EntryIds, arg.UserIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -896,27 +920,6 @@ func (q *Queries) GradeSeat(ctx context.Context, judgeID string) (GradeSeatRow, 
 	var i GradeSeatRow
 	err := row.Scan(&i.RoomID, &i.RoomName, &i.ChallengeID)
 	return i, err
-}
-
-const gradeSubmittedProjectTeam = `-- name: GradeSubmittedProjectTeam :one
-SELECT pa.id
-FROM hackathon_project hp
-JOIN hackathon_participant pa ON pa.team_id = hp.team_id OR pa.id = hp.submitted_by_id
-WHERE hp.id = $1 AND pa.user_id = $2
-LIMIT 1
-`
-
-type GradeSubmittedProjectTeamParams struct {
-	ProjectID string
-	UserID    string
-}
-
-// The user is on the portal team that submitted the project, or submitted it.
-func (q *Queries) GradeSubmittedProjectTeam(ctx context.Context, arg GradeSubmittedProjectTeamParams) (string, error) {
-	row := q.db.QueryRow(ctx, gradeSubmittedProjectTeam, arg.ProjectID, arg.UserID)
-	var id string
-	err := row.Scan(&id)
-	return id, err
 }
 
 const gradeSwitches = `-- name: GradeSwitches :one

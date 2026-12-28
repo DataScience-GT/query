@@ -83,10 +83,26 @@ func Window(judgeID, challengeID string, candidates []Candidate, window int) []s
 	return offered[:min(window, len(offered))]
 }
 
+// Offered is the projects a judge may start: the Window once those they skipped have
+// gone to the back of their queue, so teams away from their tables cannot fill it.
+// Both the next-project pick and the check on a claim go through it.
+func Offered(judgeID, challengeID string, candidates []Candidate, skip []string, window int) []string {
+	var kept, passed []string
+	for _, entryID := range Window(judgeID, challengeID, candidates, Unlimited) {
+		if slices.Contains(skip, entryID) {
+			passed = append(passed, entryID)
+		} else {
+			kept = append(kept, entryID)
+		}
+	}
+	ordered := append(kept, passed...)
+	return ordered[:min(window, len(ordered))]
+}
+
 // NextToGrade is the next project for the judge to grade: the first of the projects
 // their queue offers that they have not skipped, or "" when there is none.
 func NextToGrade(judgeID, challengeID string, candidates []Candidate, skip []string, window int) string {
-	for _, entryID := range Window(judgeID, challengeID, candidates, window) {
+	for _, entryID := range Offered(judgeID, challengeID, candidates, skip, window) {
 		if !slices.Contains(skip, entryID) {
 			return entryID
 		}

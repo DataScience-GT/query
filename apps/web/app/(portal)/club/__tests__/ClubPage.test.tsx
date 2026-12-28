@@ -9,7 +9,7 @@ import ClubPage from "../ClubPage";
 
 Object.assign(globalThis, { React, IS_REACT_ACT_ENVIRONMENT: true });
 
-const state = vi.hoisted(() => ({ isMember: false }));
+const state = vi.hoisted(() => ({ isMember: false, eventsFail: false }));
 
 vi.mock("next-auth/react", () => ({
   useSession: () => ({
@@ -43,6 +43,7 @@ vi.mock("@connectrpc/connect-query", () => ({
       myProgress: { enrolled: false, term: "2026-fall", sessions: [] },
     }[method.localName],
     isPending: false,
+    isError: method.localName === "list" && state.eventsFail,
   }),
   useMutation: () => ({ error: null, isPending: false, mutate: () => {} }),
 }));
@@ -55,6 +56,7 @@ const status = () => host.querySelector('[role="status"]');
 
 beforeEach(() => {
   state.isMember = false;
+  state.eventsFail = false;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -69,6 +71,13 @@ describe("ClubPage", () => {
     render();
 
     expect(host.textContent).toContain("Add the Fall 2026 bootcamp");
+  });
+
+  it("says the events did not load, not that there are none", () => {
+    state.eventsFail = true;
+    render();
+
+    expect(host.textContent).toContain("Couldn't load events");
   });
 
   it("keeps the status line in place across a join, so it is announced", () => {

@@ -1,4 +1,3 @@
-// ports: packages/api/src/services/judging/{calibration,placements,queue}.ts (golden vectors)
 package grade_test
 
 import (

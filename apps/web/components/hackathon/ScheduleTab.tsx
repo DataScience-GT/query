@@ -2,19 +2,20 @@
 
 import React from "react";
 import Link from "next/link";
+import { currentMinute, subscribeMinute } from "@/app/(portal)/admin/use-now";
 import {
   pointsLabel,
   venueDayTime,
-  venueTime,
 } from "@/components/hackathon/points/format";
 import { RaisedCard } from "@/components/portal/page/RaisedCard";
+import { eventDayPoll } from "@/lib/event-days";
 import { errorText } from "@/lib/rpc/errors";
 import { toDate } from "@/lib/rpc/time";
+import { venueFormat, venueTime } from "@/lib/venue-time";
 import { useQuery } from "@connectrpc/connect-query";
 import { ArrowRight } from "lucide-react";
 
 import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
-import { VENUE_TZ } from "@query/core";
 import {
   body,
   btnSecondary,
@@ -22,15 +23,6 @@ import {
   meta,
   sectionTitle,
 } from "@query/ui/classes";
-
-// The event runs in Atlanta; pinning the zone keeps every viewer, and the
-// server render, on the venue's clock rather than the browser's.
-const dayFmt = new Intl.DateTimeFormat("en-US", {
-  timeZone: VENUE_TZ,
-  weekday: "short",
-  month: "short",
-  day: "numeric",
-});
 
 // Types whose name does not already say what they are.
 const TAGGED = new Set(["workshop", "sponsor_session"]);
@@ -41,21 +33,15 @@ const TAGGED = new Set(["workshop", "sponsor_session"]);
 function formatEventTime(start: Date | string, end: Date | string) {
   const s = new Date(start);
   const e = new Date(end);
-  const startDay = dayFmt.format(s);
-  const endDay = dayFmt.format(e);
+  const dayOf = (at: Date) =>
+    venueFormat(at, { weekday: "short", month: "short", day: "numeric" });
+  const startDay = dayOf(s);
+  const endDay = dayOf(e);
   return {
     day: startDay,
     start: venueTime(s),
     end: endDay === startDay ? venueTime(e) : venueDayTime(e),
   };
-}
-
-// The clock to the minute. React reads the snapshot more than once per render
-// and needs the same answer each time, so it is not Date.now() itself.
-const currentMinute = () => Math.floor(Date.now() / 60_000) * 60_000;
-function subscribeMinute(onChange: () => void) {
-  const id = setInterval(onChange, 60_000);
-  return () => clearInterval(id);
 }
 
 export function ScheduleTab({
@@ -72,7 +58,11 @@ export function ScheduleTab({
     isError: eventsError,
     error,
     refetch,
-  } = useQuery(HackathonCheckInService.method.getEvents, { hackathonId });
+  } = useQuery(
+    HackathonCheckInService.method.getEvents,
+    { hackathonId },
+    { refetchInterval: (query) => eventDayPoll(query.state.data?.items) },
+  );
 
   const events = eventsData?.items;
 

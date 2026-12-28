@@ -1,4 +1,3 @@
-// ports: packages/api/src/services/points.test.ts (the pure rules)
 package points_test
 
 import (

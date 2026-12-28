@@ -1,8 +1,7 @@
 "use client";
 
-import { downloadBlob } from "@/components/admin/download-blob";
+import { downloadCsv } from "@/components/admin/download-csv";
 import { PageHeader } from "@/components/portal/page/PageHeader";
-import { csvCell } from "@/lib/csv";
 import { toDate } from "@/lib/rpc/time";
 import { useQuery } from "@connectrpc/connect-query";
 import { Download } from "lucide-react";
@@ -30,7 +29,7 @@ export default function JudgeInterestPage() {
     JudgeService.method.interestList,
   );
 
-  const downloadCsv = () => {
+  const exportCsv = () => {
     if (!data || data.rows.length === 0) return;
     const header = [
       "Submitted",
@@ -43,26 +42,18 @@ export default function JudgeInterestPage() {
       "LinkedIn",
       "Message",
     ];
-    const lines = data.rows.map((r) =>
-      [
-        r.createdAt ? toDate(r.createdAt).toISOString() : "",
-        r.edition,
-        r.name,
-        r.email,
-        r.company,
-        r.title,
-        r.expertise,
-        r.linkedinUrl,
-        r.message,
-      ].map(csvCell),
-    );
-    const csv = [header.map(csvCell), ...lines]
-      .map((l) => l.join(","))
-      .join("\n");
-    downloadBlob(
-      new Blob([csv], { type: "text/csv;charset=utf-8;" }),
-      "judge_interest.csv",
-    );
+    const lines = data.rows.map((r) => [
+      r.createdAt ? toDate(r.createdAt).toISOString() : "",
+      r.edition,
+      r.name,
+      r.email,
+      r.company,
+      r.title,
+      r.expertise,
+      r.linkedinUrl,
+      r.message,
+    ]);
+    downloadCsv("judge_interest.csv", [header, ...lines]);
   };
 
   return (
@@ -103,7 +94,7 @@ export default function JudgeInterestPage() {
               {data.rows.length > 0 && (
                 <button
                   type="button"
-                  onClick={downloadCsv}
+                  onClick={exportCsv}
                   className={btnSecondary}
                 >
                   <Download

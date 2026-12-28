@@ -52,10 +52,10 @@ export function RegistrationControls({
   const editionStatus = hackathon?.status ?? status;
 
   const refresh = () => {
+    // Every key: the page header reads this edition by slug, not by id.
     queryClient.invalidateQueries({
       queryKey: createConnectQueryKey({
         schema: HackathonService.method.getById,
-        input: { id: hackathonId },
         cardinality: undefined,
       }),
     });

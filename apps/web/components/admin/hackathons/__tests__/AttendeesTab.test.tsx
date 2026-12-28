@@ -19,6 +19,11 @@ const state = vi.hoisted(() => ({
   // Matching rows beyond the page on screen.
   offPage: 0,
   fetches: [] as { staleTime?: number }[],
+  ids: [] as string[],
+  refetches: 0,
+  invalidations: [] as { refetchType?: string }[],
+  mutations: [] as unknown[],
+  confirms: [] as string[],
 }));
 
 vi.mock("@/lib/use-portal-context", () => ({
@@ -30,11 +35,33 @@ vi.mock("../RegistrationControls", () => ({
   RegistrationControls: () => null,
 }));
 vi.mock("../AcceptanceWaves", () => ({ AcceptanceWaves: () => null }));
-vi.mock("../AttendeeStats", () => ({ AttendeeStats: () => null }));
+vi.mock("../AttendeeStats", () => ({
+  AttendeeStats: (props: { onFilterChange: (view: string) => void }) => (
+    <button type="button" onClick={() => props.onFilterChange("pending")}>
+      Only pending
+    </button>
+  ),
+}));
+// Answers no, so a test sees what waits for a yes.
+vi.mock("@query/ui/ConfirmDialog", () => ({
+  confirmDialog: (message: string) => {
+    state.confirms.push(message);
+    return Promise.resolve(false);
+  },
+}));
 vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useTransport: () => ({}),
-  useMutation: () => ({ isPending: false, mutate: () => undefined }),
+  useMutation: (
+    _method: unknown,
+    options?: { onSuccess?: (result: unknown, input: unknown) => void },
+  ) => ({
+    isPending: false,
+    mutate: (input: unknown) => {
+      state.mutations.push(input);
+      options?.onSuccess?.({}, input);
+    },
+  }),
   useQuery: (method: { localName: string }) => {
     const answers: Record<string, unknown> = {
       adminGetAttendees: {
@@ -49,17 +76,22 @@ vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
       data: answers[method.localName],
       isLoading: false,
       isFetching: false,
+      refetch: () => {
+        state.refetches += 1;
+      },
     };
   },
 }));
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useQueryClient: () => ({
-    invalidateQueries: () => undefined,
+    invalidateQueries: (filters: { refetchType?: string }) => {
+      state.invalidations.push(filters);
+    },
     setQueryData: () => undefined,
     fetchQuery: (options: { staleTime?: number }) => {
       state.fetches.push(options);
-      return Promise.resolve({ items: [] });
+      return Promise.resolve({ items: state.ids });
     },
   }),
 }));
@@ -101,6 +133,11 @@ afterEach(() => {
   state.status = "open";
   state.offPage = 0;
   state.fetches = [];
+  state.ids = [];
+  state.refetches = 0;
+  state.invalidations = [];
+  state.mutations = [];
+  state.confirms = [];
 });
 
 // Both the phone cards and the table are in the DOM (CSS hides one), so every
@@ -361,5 +398,98 @@ describe("AttendeesTab avatars", () => {
     const host = mount();
     const img = rows(host)[0]?.querySelector<HTMLImageElement>("img");
     expect(img?.getAttribute("src")).toBe(dataUri);
+  });
+});
+
+// The bulk bar's buttons and the page buttons, not the menu items of a row.
+const press = (host: HTMLElement, label: string) =>
+  act(async () =>
+    Array.from(host.querySelectorAll("button"))
+      .find(
+        (b) =>
+          b.getAttribute("role") !== "menuitem" &&
+          b.textContent?.trim() === label,
+      )
+      ?.click(),
+  );
+const pickFromMenu = (host: HTMLElement, label: string) =>
+  act(async () =>
+    Array.from(host.querySelectorAll<HTMLElement>('table [role="menuitem"]'))
+      .find((b) => b.textContent?.trim() === label)
+      ?.click(),
+  );
+const selectPage = (host: HTMLElement) =>
+  act(() =>
+    host
+      .querySelector<HTMLInputElement>(
+        'ul input[aria-label="Select all on this page"]',
+      )
+      ?.click(),
+  );
+
+describe("AttendeesTab paging under a status filter", () => {
+  it("refills the page instead of skipping once a row has left the filter", async () => {
+    state.attendees = [applicant({ registrationStatus: "waitlisted" })];
+    state.offPage = 100;
+    const host = mount();
+    await press(host, "Only pending");
+    await press(host, "Next");
+    expect(state.refetches).toBe(1);
+    expect(host.textContent).toContain("Showing 1\u20131");
+  });
+
+  it("turns the page when every row still matches", async () => {
+    state.attendees = [applicant()];
+    state.offPage = 100;
+    const host = mount();
+    await press(host, "Only pending");
+    await press(host, "Next");
+    expect(state.refetches).toBe(0);
+    expect(host.textContent).toContain("Showing 51\u201351");
+  });
+
+  it("marks cached pages stale without refetching after one row changes", async () => {
+    state.attendees = [applicant()];
+    await pickFromMenu(mount(), "Mark as waitlisted");
+    expect(state.invalidations.some((i) => i.refetchType === "none")).toBe(true);
+  });
+});
+
+describe("AttendeesTab not accepted", () => {
+  it("asks first when it would take somebody off a team", async () => {
+    state.attendees = [applicant({ teamName: "Gradient Gang" })];
+    await pickFromMenu(mount(), "Mark as not accepted");
+    expect(state.confirms[0]).toContain("Gradient Gang");
+    expect(state.mutations).toEqual([]);
+  });
+
+  it("does not ask for somebody without a team", async () => {
+    state.attendees = [applicant()];
+    await pickFromMenu(mount(), "Mark as not accepted");
+    expect(state.confirms).toEqual([]);
+    expect(state.mutations).toHaveLength(1);
+  });
+
+  it("asks before a bulk one", async () => {
+    state.attendees = [applicant()];
+    const host = mount();
+    selectPage(host);
+    await press(host, "Mark as not accepted");
+    expect(state.confirms).toHaveLength(1);
+    expect(state.mutations).toEqual([]);
+  });
+});
+
+describe("AttendeesTab after a bulk action", () => {
+  it("forgets that every match was selected", async () => {
+    state.attendees = [applicant()];
+    state.offPage = 4;
+    state.ids = ["p1", "p2", "p3", "p4", "p5"];
+    const host = mount();
+    selectPage(host);
+    await press(host, "Select all 5 matching");
+    await press(host, "Mark as waitlisted");
+    selectPage(host);
+    expect(host.textContent).toContain("Select all 5 matching");
   });
 });

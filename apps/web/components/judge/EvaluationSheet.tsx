@@ -4,7 +4,7 @@ import type { DateLike } from "@/lib/rpc/time";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { errorText } from "@/lib/rpc/errors";
 import { toDate } from "@/lib/rpc/time";
-import { Code } from "@connectrpc/connect";
+import { Code, ConnectError } from "@connectrpc/connect";
 import {
   callUnaryMethod,
   createConnectQueryKey,
@@ -51,7 +51,7 @@ import {
 } from "./desk";
 import { clearMirror, mirrorKey, readMirror } from "./draft-mirror";
 import { ShortlistButton } from "./ShortlistButton";
-import { useDraftAutosave } from "./use-draft-autosave";
+import { isFinal, useDraftAutosave } from "./use-draft-autosave";
 import { useScreenWake } from "./use-screen-wake";
 import { useServerNow } from "./use-server-now";
 
@@ -65,6 +65,7 @@ export function EvaluationSheet({
   judgeId,
   entryId,
   challengeId,
+  skipped,
   onClose,
   onGraded,
   onPickRoom,
@@ -75,6 +76,8 @@ export function EvaluationSheet({
   judgeId: string | null;
   entryId: string;
   challengeId: string | undefined;
+  /** Projects the judge turned down, so the queue's window has moved past them. */
+  skipped: string[];
   onClose: () => void;
   /** The judge submitted their first evaluation of this project. */
   onGraded?: () => void;
@@ -148,7 +151,12 @@ export function EvaluationSheet({
     };
   }, [entryId, hackathonId, release]);
 
-  const { mutate: startGrading } = useMutation(
+  const {
+    mutate: startGrading,
+    error: startError,
+    isPending: opening,
+    variables: startVariables,
+  } = useMutation(
     JudgingDeskService.method.startGrading,
     {
       onSuccess: (result, variables) => {
@@ -172,12 +180,12 @@ export function EvaluationSheet({
       onError: (error, variables) => {
         if (error.code === Code.AlreadyExists) {
           void refetch();
-        } else {
+        } else if (isFinal(error)) {
           setRefused({
             entryId: variables.entryId ?? entryId,
             message:
               errorText(error) ||
-              "This project did not open for you. Try again.",
+              "This project did not open for you.",
           });
         }
       },
@@ -186,8 +194,23 @@ export function EvaluationSheet({
   useEffect(() => {
     if (!openKey || started.current === openKey) return;
     started.current = openKey;
-    startGrading({ hackathonId, entryId, challengeId: challengeToStart });
-  }, [openKey, hackathonId, entryId, challengeToStart, startGrading]);
+    startGrading({
+      hackathonId,
+      entryId,
+      challengeId: challengeToStart,
+      // Opening a skipped project takes the skip back.
+      skip: skipped.filter((id) => id !== entryId),
+    });
+  }, [openKey, hackathonId, entryId, challengeToStart, skipped, startGrading]);
+
+  // A dropped connection or a server fault is not a refusal: the form stays
+  // open and the judge can ask again.
+  const unopened =
+    !!openKey &&
+    !!startError &&
+    !isFinal(startError) &&
+    startVariables?.entryId === entryId &&
+    startVariables.challengeId === challengeToStart;
 
   // The project list may have been scrolled far down; the project starts at
   // its title.
@@ -261,6 +284,18 @@ export function EvaluationSheet({
         onGraded={onGraded}
         onSaved={markSaved}
         refusal={refused?.entryId === entryId ? refused.message : null}
+        opening={opening}
+        onRetryOpen={
+          unopened
+            ? () =>
+                startGrading({
+                  hackathonId,
+                  entryId,
+                  challengeId: challengeToStart,
+                  skip: skipped.filter((id) => id !== entryId),
+                })
+            : undefined
+        }
         onPickRoom={onPickRoom}
         canShortlist={canShortlist}
       />
@@ -280,6 +315,8 @@ function EvaluationForm({
   onGraded,
   onSaved,
   refusal,
+  opening,
+  onRetryOpen,
   onPickRoom,
   canShortlist,
 }: {
@@ -299,6 +336,10 @@ function EvaluationForm({
   onSaved?: () => void;
   /** Why opening the project for grading was refused, if it was. */
   refusal: string | null;
+  /** Opening the project for grading is still under way. */
+  opening: boolean;
+  /** Set when opening the project did not get through. */
+  onRetryOpen?: () => void;
   onPickRoom?: () => void;
   canShortlist: boolean;
 }) {
@@ -404,6 +445,12 @@ function EvaluationForm({
           };
     },
     save: async (revision, signal) => {
+      // The server refuses, for good, a first save that beats the opening of a
+      // project past the window. Wait: the answers stay on the device.
+      onRetryOpen?.();
+      if (opening || onRetryOpen) {
+        throw new ConnectError("Opening the project.", Code.Unavailable);
+      }
       const saved = await callUnaryMethod(
         transport,
         JudgingDeskService.method.saveDraft,
@@ -637,6 +684,19 @@ function EvaluationForm({
         <div role="alert" className="mt-6">
           <p className={deskStatus("warning")}>Not open to you yet</p>
           <p className={`mt-1 ${body}`}>{refusal}</p>
+        </div>
+      )}
+
+      {onRetryOpen && (
+        <div role="alert" className="mt-6">
+          <p className={body}>This project did not open.</p>
+          <button
+            type="button"
+            className={`${btnSecondary} mt-3 min-h-11`}
+            onClick={onRetryOpen}
+          >
+            Try again
+          </button>
         </div>
       )}
 

@@ -1,4 +1,3 @@
-// ports: none, the database and the CP-SAT service the tests run against
 package judgingschedule_test
 
 import (

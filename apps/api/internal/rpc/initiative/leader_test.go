@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/initiative-edge.test.ts (1. The leader role is not an edition, 2. Ownership, 3. Creating on somebody's behalf, 5. Deciding, 8. Status and archiving)
 package initiative_test
 
 import (
@@ -84,6 +83,13 @@ func TestListMineCountsApplicationsAndLeavesProposalsOut(t *testing.T) {
 		if i.IsMine || (i.Id != mine && i.Id != theirs) {
 			t.Errorf("staff item = %v", i)
 		}
+	}
+
+	// An archived project has nothing left to answer.
+	r.exec(t, `UPDATE initiative SET archived_at = now() WHERE id = $1`, mine)
+	got, err = r.as("lead").ListMine(t.Context(), connect.NewRequest(&queryv1.InitiativeServiceListMineRequest{}))
+	if err != nil || len(got.Msg.Items) != 1 || got.Msg.Items[0].Pending != 0 {
+		t.Errorf("archived: %v, %v", got, err)
 	}
 }
 

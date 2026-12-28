@@ -2,20 +2,13 @@ import type { Metadata } from "next";
 import hacklyticsTeam from "@/assets/images/photos/hacklytics-2026-team.jpg";
 import PublicPage from "@/components/PublicPage";
 import { Block, ButtonLink, NextStep, TYPE } from "@/components/PublicPage/parts";
-import { SHARE } from "@/lib/share";
+import { pageMetadata } from "@/lib/share";
 
-export const metadata: Metadata = {
-  title: "Team",
-  description:
-    "The students who run DS: the bootcamp, club projects, events and Hacklytics.",
-  alternates: { canonical: "/team" },
-  openGraph: {
-    ...SHARE,
-    title: "Team | DS@GT",
-    description:
-      "The students who run DS: the bootcamp, club projects, events and Hacklytics.",
-  },
-};
+export const metadata: Metadata = pageMetadata(
+  "Team",
+  "The students who run DS: the bootcamp, club projects, events and Hacklytics.",
+  "/team",
+);
 
 // The deadline bar has to drop off after the deadline without a redeploy.
 export const revalidate = 300;

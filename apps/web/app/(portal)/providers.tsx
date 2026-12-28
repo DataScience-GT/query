@@ -7,7 +7,6 @@ import { useState } from "react";
 import { createAppQueryClient } from "@/lib/query-client";
 import { RpcProvider } from "@/lib/rpc/client";
 import { ConfirmHost } from "@query/ui/ConfirmDialog";
-import { AppThemeProvider } from "@/components/portal/AppThemeProvider";
 
 export function Providers({
   children,
@@ -19,13 +18,11 @@ export function Providers({
   const [queryClient] = useState(() => createAppQueryClient());
 
   return (
-    <AppThemeProvider attribute="class" defaultTheme="dark" enableSystem={false}>
-      <SessionProvider basePath="/api/auth" session={session}>
-        <QueryClientProvider client={queryClient}>
-          <RpcProvider>{children}</RpcProvider>
-          <ConfirmHost />
-        </QueryClientProvider>
-      </SessionProvider>
-    </AppThemeProvider>
+    <SessionProvider basePath="/api/auth" session={session}>
+      <QueryClientProvider client={queryClient}>
+        <RpcProvider>{children}</RpcProvider>
+        <ConfirmHost />
+      </QueryClientProvider>
+    </SessionProvider>
   );
 }

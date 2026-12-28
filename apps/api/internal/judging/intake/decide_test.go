@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/repo-check-decisions.test.ts (decideRepoCheck, reinstateRepoCheck)
 package intake
 
 import (

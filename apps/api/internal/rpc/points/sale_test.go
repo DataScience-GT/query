@@ -1,5 +1,3 @@
-// ports: packages/api/src/.internal-tests/store-sale.db.test.ts
-// ports: packages/api/src/.internal-tests/staff-check-in.db.test.ts (a volunteer is held out of every points.store tool)
 package points_test
 
 import (

@@ -68,6 +68,28 @@ async function requestCode() {
 }
 
 describe("asking for an emailed code", () => {
+  it("offers a code until it hears that codes are paused", async () => {
+    let answer: (limited: boolean) => void = () => undefined;
+    const emailLimited = new Promise<boolean>((resolve) => {
+      answer = resolve;
+    });
+    await act(async () =>
+      root.render(
+        <LoginActions
+          callbackUrl={null}
+          discord={false}
+          inAppBrowser={false}
+          emailLimited={emailLimited}
+        />,
+      ),
+    );
+    expect(button("Email me a code")).toBeDefined();
+
+    await act(async () => answer(true));
+    expect(button("Email me a code")).toBeUndefined();
+    expect(document.body.textContent).toContain("Email codes are paused");
+  });
+
   it("shows the 'come back in an hour' popup, not an error, when the mail account is out of quota", async () => {
     signIn.mockResolvedValue({ ok: false, error: "EmailLimited", url: null });
 

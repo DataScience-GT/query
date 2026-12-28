@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/participant-edge.test.ts (Withdrawing a registration, Confirming attendance, Editing a pending application), hot-path-round-trips.db.test.ts (hackathon.myRegistrations), routers.test.ts (myRegistrations), discord-link.db.test.ts (a hacker who withdraws loses the hacker roles)
 package hackathon_test
 
 import (
@@ -348,6 +347,21 @@ func TestConfirmAttendanceRefusesWhoIsNotAccepted(t *testing.T) {
 		}
 	}
 	refused(t, "never registered", r.as(r.user("nobody")).ConfirmAttendance, &queryv1.HackathonServiceConfirmAttendanceRequest{HackathonId: h}, connect.CodeNotFound, "You are not registered for this hackathon.")
+}
+
+func TestConfirmAttendanceRefusesOnceTheEventIsOver(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	h := r.openEdition("over-confirm")
+	u := r.user("a")
+	p := r.participant(h, u, "approved")
+	for _, st := range []string{"completed", "cancelled"} {
+		r.exec(`UPDATE hackathon SET status = $2 WHERE id = $1`, h, st)
+		refused(t, st, r.as(u).ConfirmAttendance, &queryv1.HackathonServiceConfirmAttendanceRequest{HackathonId: h}, connect.CodePermissionDenied, "This hackathon is over, so there is nothing to confirm.")
+	}
+	if r.count(`SELECT count(*) FROM hackathon_participant WHERE id = $1 AND attendance_confirmed_at IS NULL`, p) != 1 {
+		t.Error("stamped anyway")
+	}
 }
 
 // Rejected between the read and the write: the WHERE matches nothing, and the

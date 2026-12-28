@@ -3,9 +3,11 @@
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { useState } from "react";
 import { Panel, panelAction } from "@/components/portal/page/Panel";
+import { eventDayPoll } from "@/lib/event-days";
 import { venueFormat } from "@/lib/venue-time";
 import { useQuery } from "@connectrpc/connect-query";
 
+import { HackathonCheckInService } from "@query/contract/gen/query/v1/hackathon_checkin_pb";
 import { HackathonContentService } from "@query/contract/gen/query/v1/hackathon_content_pb";
 import { body as bodyText, meta, textLink } from "@query/ui/classes";
 import { Skeleton } from "@query/ui/Skeleton";
@@ -100,11 +102,14 @@ const LATEST_SHOWN = 3;
  * them.
  */
 export function HackerAnnouncements({ hackathonId }: { hackathonId: string }) {
+  // The schedule says which days are event days; the overview reads it anyway.
+  const schedule = useQuery(HackathonCheckInService.method.getEvents, {
+    hackathonId,
+  });
   const { data: announcements, isLoading } = useQuery(
     HackathonContentService.method.listForMe,
-    {
-      hackathonId,
-    },
+    { hackathonId },
+    { refetchInterval: () => eventDayPoll(schedule.data?.items) },
   );
   const [all, setAll] = useState(false);
 

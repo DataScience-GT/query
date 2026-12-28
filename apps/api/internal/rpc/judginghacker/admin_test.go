@@ -1,4 +1,3 @@
-// ports: packages/api/src/routers/judging/hacker.ts (claimOverview, claimLink, sendClaimEmails)
 package judginghacker_test
 
 import (

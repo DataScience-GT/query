@@ -27,16 +27,8 @@ describe("BOOTCAMP_CURRICULUM", () => {
 
   it("gives every week something to render", () => {
     for (const entry of BOOTCAMP_CURRICULUM) {
-      // A week may be a title alone, but a blank one renders as an empty card.
+      // A blank title renders as an empty card.
       expect(entry.title.trim()).not.toBe("");
-      if (entry.desc !== undefined) expect(entry.desc.trim()).not.toBe("");
-    }
-  });
-
-  it("links notebooks over https, or not at all", () => {
-    for (const entry of BOOTCAMP_CURRICULUM) {
-      if (entry.deepnoteUrl === undefined) continue;
-      expect(entry.deepnoteUrl).toMatch(/^https:\/\//);
     }
   });
 });

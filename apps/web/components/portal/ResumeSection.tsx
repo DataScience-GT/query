@@ -4,7 +4,11 @@ import { venueFormat } from "@/lib/venue-time";
 import { toDate } from "@/lib/rpc/time";
 import { useRef, useState } from "react";
 import { FileText, Upload, Trash2, Eye, EyeOff, ExternalLink } from "lucide-react";
-import { MAX_RESUME_BYTES, decodeStoredFileName } from "@/lib/resume-file";
+import {
+  MAX_RESUME_BYTES,
+  decodeStoredFileName,
+  resumeFileNameHeader,
+} from "@/lib/resume-file";
 import { ResumePreview } from "@/components/portal/ResumePreview";
 import { Alert } from "@query/ui/Alert";
 import { Skeleton } from "@query/ui/Skeleton";
@@ -26,7 +30,12 @@ function formatSize(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function ResumeSection() {
+export function ResumeSection({
+  hackathonOnly,
+}: {
+  /** Has no club side, so the resume book is not named. */
+  hackathonOnly?: boolean;
+}) {
   const { data, isLoading } = useQuery(ResumeService.method.me);
   const resume = data?.file;
   const queryClient = useQueryClient();
@@ -63,7 +72,7 @@ export function ResumeSection() {
         method: "POST",
         headers: {
           "content-type": "application/pdf",
-          "x-resume-filename": encodeURIComponent(file.name).slice(0, 255),
+          "x-resume-filename": resumeFileNameHeader(file.name),
         },
         body: file,
       });
@@ -126,8 +135,11 @@ export function ResumeSection() {
       <div>
         <h3 className={itemTitle}>Resume</h3>
         <p className={`${meta} mt-1`}>
-          PDF, up to {formatSize(MAX_RESUME_BYTES)}. Shared with sponsors and
-          recruiters through the club resume book. Remove it any time.
+          PDF, up to {formatSize(MAX_RESUME_BYTES)}. Shared with sponsors and{" "}
+          {hackathonOnly
+            ? "recruiters."
+            : "recruiters through the club resume book."}{" "}
+          Remove it any time.
         </p>
       </div>
 

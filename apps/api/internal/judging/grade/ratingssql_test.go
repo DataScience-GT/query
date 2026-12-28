@@ -1,5 +1,3 @@
-// ports: packages/api/src/services/judging/scoring-sql.test.ts
-// ports: packages/api/src/.internal-tests/evaluation-counts.test.ts (the rule the counts read: every rating, not "submitted whole")
 package grade_test
 
 import (

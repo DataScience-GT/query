@@ -1,4 +1,3 @@
-// ports: apps/web/lib/judge-interest-route.test.ts (every case), packages/api/src/.internal-tests/judge-interest.test.ts is the organizer's list and is ported in internal/rpc/judge
 package main
 
 import (

@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/shared-redis.test.ts (shared Redis: configuration, the real client's replies, off until UPSTASH_REDIS_FROM)
 package upstash_test
 
 import (

@@ -2,11 +2,15 @@
 export const dynamic = "force-dynamic";
 export const revalidate = 0; // Disable ISR for authenticated pages
 
+import { Suspense } from "react";
 import localFont from "next/font/local";
 import { Providers } from "./providers";
 import { loadPortalBootstrap } from "@/lib/portal-bootstrap.server";
 import "@query/ui/portal.css";
 import "./liquid-glass.css";
+import { hasSession } from "@/lib/rpc/server";
+import { AppThemeProvider } from "@/components/portal/AppThemeProvider";
+import { PageLoading } from "@/components/portal/page/PageLoading";
 import PortalWrapper from "@/components/portal/PortalWrapper";
 import { portalShellSections } from "@/components/portal/portal-nav-sections";
 import { HydrateClient } from "@/components/rpc/HydrateClient";
@@ -20,26 +24,54 @@ const silkscreen = localFont({
   preload: false,
 });
 
-export default async function PortalLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+async function PortalShell({ children }: { children: React.ReactNode }) {
   const { session, portal, registrations, navFailed } =
     await loadPortalBootstrap();
 
   return (
     <Providers session={session}>
       <HydrateClient>
-        <div className={`portal-type ${silkscreen.variable}`}>
-          {navFailed && <RetryPortalNav />}
-          <PortalWrapper
-            sections={portalShellSections(portal, registrations)}
-          >
-            {children}
-          </PortalWrapper>
-        </div>
+        {navFailed && <RetryPortalNav />}
+        <PortalWrapper sections={portalShellSections(portal, registrations)}>
+          {children}
+        </PortalWrapper>
       </HydrateClient>
     </Providers>
+  );
+}
+
+export default async function PortalLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const shell = <PortalShell>{children}</PortalShell>;
+
+  return (
+    <AppThemeProvider
+      attribute="class"
+      defaultTheme="dark"
+      enableSystem={false}
+    >
+      <div className={`portal-type ${silkscreen.variable}`}>
+        {/* The menu and the page wait on the database, which may be asleep, so
+            a signed-in visitor gets the frame first. A signed-out one has
+            nothing to wait for, and a page's redirect to /login stays a real
+            one. */}
+        {(await hasSession()) ? (
+          <Suspense
+            fallback={
+              <PortalWrapper>
+                <PageLoading />
+              </PortalWrapper>
+            }
+          >
+            {shell}
+          </Suspense>
+        ) : (
+          shell
+        )}
+      </div>
+    </AppThemeProvider>
   );
 }

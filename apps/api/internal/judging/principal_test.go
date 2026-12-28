@@ -1,5 +1,3 @@
-// ports: packages/api/src/services/judging/principal.test.ts
-// ports: packages/api/src/.internal-tests/judging-guest-admission.db.test.ts
 package judging_test
 
 import (

@@ -10,10 +10,12 @@ import (
 
 	"github.com/DataScience-GT/query/apps/api/internal/audit"
 	"github.com/DataScience-GT/query/apps/api/internal/auth"
+	"github.com/DataScience-GT/query/apps/api/internal/checkin"
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	domain "github.com/DataScience-GT/query/apps/api/internal/discord"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/jstext"
+	"github.com/DataScience-GT/query/apps/api/internal/portalctx"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/team"
 )
@@ -69,7 +71,7 @@ func (s *Service) ListBans(ctx context.Context, _ *connect.Request[queryv1.Hacka
 // and covers every hackathon, so it rejects in every hackathon that is still
 // running; finished ones stay as the record of who took part. Their volunteer
 // applications are declined the same way, or an approved one would keep the
-// volunteer role.
+// volunteer role. Their judge rows there are deactivated for the same reason.
 func (s *Service) BanFromHackathons(ctx context.Context, req *connect.Request[queryv1.HackathonAdminServiceBanFromHackathonsRequest]) (*connect.Response[queryv1.HackathonAdminServiceBanFromHackathonsResponse], error) {
 	email, violations := checkEmail(req.Msg.Email)
 	reason := jstext.Trim(req.Msg.Reason)
@@ -86,6 +88,7 @@ func (s *Service) BanFromHackathons(ctx context.Context, req *connect.Request[qu
 	var ban dbq.HackathonBan
 	var rejected []dbq.BansRejectParticipantsRow
 	var declined []string
+	var judges []dbq.BansDeactivateJudgesRow
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) (err error) {
 		q := dbq.New(tx)
 		if ban, err = q.BansUpsert(ctx, dbq.BansUpsertParams{Email: email, Reason: reason, BannedBy: &staff}); err != nil {
@@ -105,8 +108,20 @@ func (s *Service) BanFromHackathons(ctx context.Context, req *connect.Request[qu
 		if declined, err = q.BansDeclineVolunteers(ctx, dbq.BansDeclineVolunteersParams{Reviewer: staff, Now: &at, Email: email}); err != nil {
 			return err
 		}
-		// Rejected or declined, so a linked Discord account is owed a sync.
-		return domain.MarkRolesPending(ctx, tx, append(pluck(rejected, func(r dbq.BansRejectParticipantsRow) string { return r.UserID }), declined...))
+		if judges, err = q.BansDeactivateJudges(ctx, email); err != nil {
+			return err
+		}
+		for _, j := range judges {
+			if err = q.JudgeMirrorApproval(ctx, dbq.JudgeMirrorApprovalParams{Status: "pending", JudgeID: j.ID, HackathonID: j.HackathonID}); err != nil {
+				return err
+			}
+			if err = checkin.CloseJudgeSeats(ctx, tx, j.HackathonID, j.UserID, at); err != nil {
+				return err
+			}
+		}
+		// Rejected, declined or deactivated, so a linked Discord account is owed a sync.
+		owed := append(pluck(rejected, func(r dbq.BansRejectParticipantsRow) string { return r.UserID }), declined...)
+		return domain.MarkRolesPending(ctx, tx, append(owed, pluck(judges, func(j dbq.BansDeactivateJudgesRow) string { return j.UserID })...))
 	})
 	if err != nil {
 		return nil, err
@@ -117,8 +132,14 @@ func (s *Service) BanFromHackathons(ctx context.Context, req *connect.Request[qu
 	for _, r := range rejected {
 		EvictParticipantCaches(c, r.HackathonID, []string{r.UserID})
 	}
-	// Rejected or declined, so any Discord roles they linked come back off.
-	s.discord.SyncRolesFor(ctx, append(users, declined...), 0)
+	users = append(users, declined...)
+	for _, j := range judges {
+		// The sidebar reads this; without it the Judge tab stays until it expires.
+		c.Delete(portalctx.Key(j.UserID))
+		users = append(users, j.UserID)
+	}
+	// So any Discord roles they linked come back off.
+	s.discord.SyncRolesFor(ctx, users, 0)
 	auth.ForgetBan(c, email)
 	s.warn(ctx, "hackathon.ban", email, map[string]any{"reason": reason})
 	return connect.NewResponse(&queryv1.HackathonAdminServiceBanFromHackathonsResponse{

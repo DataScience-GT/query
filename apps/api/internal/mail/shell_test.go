@@ -1,4 +1,3 @@
-// ports: packages/auth/src/email-shell.test.ts
 package mail
 
 import (

@@ -22,7 +22,6 @@
     "@query/ui": "workspace:*",
     "@tanstack/react-query": "catalog:",
     "@ui-sdk/core": "0.1.0-beta.26",
-    "@ui-sdk/react": "0.1.0-beta.26",
     "@yudiel/react-qr-scanner": "^2.6.0",
     "babel-plugin-react-compiler": "1.0.0",
     "chart.js": "^4.6.3",

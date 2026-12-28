@@ -116,6 +116,19 @@ describe("InitiativesPage", () => {
     expect(host.textContent).toContain("1 of 2 projects");
   });
 
+  it("shows an unanswered application to an archived project as closed", () => {
+    state.applications = [
+      own(1, {
+        myStatus: "pending",
+        archivedAt: { seconds: 0n, nanos: 0 },
+      }),
+    ];
+    render();
+
+    expect(host.textContent).toContain("Closed");
+    expect(host.textContent).not.toContain("Pending");
+  });
+
   it("offers nothing to apply to while their applications are unknown", () => {
     state.applicationsFail = true;
     render();

@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/participant-edge.test.ts (2. Team window milestones), packages/api/src/.internal-tests/hackathon-flow.test.ts (5. Team window)
 package team_test
 
 import (

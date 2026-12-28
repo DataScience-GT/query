@@ -19,25 +19,18 @@ import {
   recordingsNote,
   splitByDay,
 } from "@/lib/public-events";
-import { publicClient, unreachable } from "@/lib/rpc/public";
+import { lastGood, publicClient, unreachable } from "@/lib/rpc/public";
 import { toDate } from "@/lib/rpc/time";
-import { SHARE } from "@/lib/share";
+import { pageMetadata } from "@/lib/share";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 
 import { PublicSiteService } from "@query/contract/gen/query/v1/public_site_pb";
 
-export const metadata: Metadata = {
-  title: "Events",
-  description:
-    "Upcoming DS meetings, workshops and talks at Georgia Tech, open to members.",
-  alternates: { canonical: "/events" },
-  openGraph: {
-    ...SHARE,
-    title: "Events | DS@GT",
-    description:
-      "Upcoming DS meetings, workshops and talks at Georgia Tech, open to members.",
-  },
-};
+export const metadata: Metadata = pageMetadata(
+  "Events",
+  "Upcoming DS meetings, workshops and talks at Georgia Tech, open to members.",
+  "/events",
+);
 
 /**
  * The club's upcoming events.
@@ -47,13 +40,12 @@ export const metadata: Metadata = {
  * for whoever was standing in front of the QR code.
  *
  * Read on the server from Go: this page's whole audience is people who are not
- * signed in, so it carries no caller and stays prerendered.
+ * signed in, so it carries no caller.
  */
 // Bootcamp sessions share this table and are listed on /bootcamp, which is why
 // every query below filters on bootcamp_term being null.
-// Every five minutes, not every request, matching /projects. force-dynamic
-// bought freshness nobody saw — proxy.ts already serves this max-age=3600.
-export const revalidate = 300;
+// Per request: a build cannot reach Go, so a prerendered copy would be empty.
+export const dynamic = "force-dynamic";
 
 // From the start of today, so an event running this afternoon counts as
 // upcoming until it is actually over rather than dropping off at lunchtime.
@@ -69,9 +61,11 @@ const startOfToday = () => startOfEasternDay(new Date());
  */
 async function loadEvents() {
   try {
-    const { upcoming, past } = await publicClient(PublicSiteService).events({
-      since: timestampFromDate(startOfToday()),
-    });
+    const { upcoming, past } = await lastGood("events", () =>
+      publicClient(PublicSiteService).events({
+        since: timestampFromDate(startOfToday()),
+      }),
+    );
     const listed = (event: (typeof upcoming)[number]) => ({
       id: event.id,
       title: event.title,
@@ -81,7 +75,14 @@ async function loadEvents() {
       maxCheckIns: event.maxCheckIns ?? null,
       currentCheckIns: event.currentCheckIns,
     });
-    return { upcoming: upcoming.map(listed), past: past.map(listed) };
+    // A held answer can be from before midnight: yesterday's events have passed.
+    const since = startOfToday();
+    const next = upcoming.map(listed);
+    const ended = next.filter((event) => event.eventDate < since).reverse();
+    return {
+      upcoming: next.filter((event) => event.eventDate >= since),
+      past: [...ended, ...past.map(listed)],
+    };
   } catch (error) {
     return unreachable(error, "events", { upcoming: [], past: [] });
   }

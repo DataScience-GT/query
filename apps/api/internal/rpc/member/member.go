@@ -292,19 +292,6 @@ func (s *Service) List(ctx context.Context, req *connect.Request[queryv1.MemberS
 	return connect.NewResponse(&queryv1.MemberServiceListResponse{Items: entries}), nil
 }
 
-// GetById is one member's directory entry, active or not.
-func (s *Service) GetById(ctx context.Context, req *connect.Request[queryv1.MemberServiceGetByIdRequest]) (*connect.Response[queryv1.MemberServiceGetByIdResponse], error) {
-	r, err := dbq.New(s.db).MemberDirectoryGet(ctx, req.Msg.Id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, rpc.NotFound("Member not found")
-	}
-	if err != nil {
-		return nil, err
-	}
-	// The two queries select the same columns.
-	return connect.NewResponse(&queryv1.MemberServiceGetByIdResponse{Member: directoryEntry(dbq.MemberDirectoryListRow(r))}), nil
-}
-
 // ownHistory is what History keeps for a user: found is false for somebody with no
 // member row, which is not the same as a member with nothing in their history.
 type ownHistory struct {

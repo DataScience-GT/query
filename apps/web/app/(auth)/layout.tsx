@@ -34,6 +34,7 @@ export default async function AuthLayout({
             <header className="flex h-16 items-center justify-between px-5 sm:px-8 md:px-12">
               <Link href="/" className="group flex items-center gap-2.5">
                 <Image
+                  unoptimized
                   src={logo}
                   alt=""
                   className="h-7 w-7 transition-transform duration-500 group-hover:rotate-[360deg]"

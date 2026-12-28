@@ -1,4 +1,3 @@
-// ports: none, the TypeScript tests reach the catalog, the sales log and the settings only through store-sale.db.test.ts
 package points_test
 
 import (

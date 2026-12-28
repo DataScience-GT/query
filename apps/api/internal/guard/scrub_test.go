@@ -1,5 +1,3 @@
-// ports: packages/api/src/.internal-tests/security.test.ts (1. executable markup, 2. object shape, 3. complexity limits, 6. payload size)
-// ports: packages/api/src/.internal-tests/resilience.test.ts (1. Zalgo Character Abuse, 2. double file extensions)
 package guard
 
 import (

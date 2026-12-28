@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/routers.test.ts (4. Secure Error Formatting: the masked internal error, the zod messages kept)
 package rpc_test
 
 import (

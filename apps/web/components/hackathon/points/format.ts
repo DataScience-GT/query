@@ -1,28 +1,15 @@
-import { VENUE_TZ } from "@query/core";
+import { venueFormat, venueTime } from "@/lib/venue-time";
 
 // Times on the venue's clock, as the schedule shows them: "2:00 PM" should be
 // the time on the wall at the event, whatever zone the phone is set to.
 
-const dayTimeFmt = new Intl.DateTimeFormat("en-US", {
-  timeZone: VENUE_TZ,
-  weekday: "short",
-  hour: "numeric",
-  minute: "2-digit",
-});
-const timeFmt = new Intl.DateTimeFormat("en-US", {
-  timeZone: VENUE_TZ,
-  hour: "numeric",
-  minute: "2-digit",
-});
-
 /** "Sat 2:00 PM" */
 export function venueDayTime(date: Date | string): string {
-  return dayTimeFmt.format(new Date(date));
-}
-
-/** "2:00 PM" */
-export function venueTime(date: Date | string): string {
-  return timeFmt.format(new Date(date));
+  return venueFormat(date, {
+    weekday: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
 }
 
 /** "Sat 2:00 PM – 4:00 PM" */

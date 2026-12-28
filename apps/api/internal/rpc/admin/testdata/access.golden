@@ -1,4 +1,3 @@
-query.v1.AdminService.IsAdmin ACCESS_SIGNED_IN read INPUT_UNSPECIFIED evicts=
 query.v1.AdminService.AnalyticsOverview ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
 query.v1.AdminService.HackathonLive ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=
 query.v1.AdminService.Growth ACCESS_ADMIN read INPUT_UNSPECIFIED evicts=

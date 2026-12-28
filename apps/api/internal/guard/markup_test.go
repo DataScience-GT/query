@@ -1,5 +1,3 @@
-// ports: packages/api/src/.internal-tests/security.test.ts (1. Input sanitization, executable markup)
-// ports: packages/api/src/.internal-tests/resilience.test.ts (1. Zalgo Character Abuse and Regex Performance Limits, 2. double file extensions)
 package guard
 
 import (

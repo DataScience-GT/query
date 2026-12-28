@@ -1,4 +1,3 @@
-// ports: none, the TypeScript tests reach points.admin.* only through the role gates of bug-tester-secrets.test.ts and staff-check-in.db.test.ts
 package points_test
 
 import (

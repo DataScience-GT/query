@@ -15,7 +15,7 @@ Config: [`apphosting.yaml`](../../apphosting.yaml). Node 24, Next standalone out
 The build runs `pnpm install --frozen-lockfile` and `turbo build --filter=web`, then copies the static files into the standalone tree. It runs `node apps/web/.next/standalone/apps/web/server.js`.
 
 - The web app has no `DATABASE_URL` and never touches the database. Schema changes are applied by `deploy-backend`.
-- `next build` cannot reach the Go service, so the prerendered pages that need it build empty and fill in at their first revalidation ([Public routes](../apps/web.md#public-routes)).
+- `next build` cannot reach the Go service, so the pages that need it render per request ([Public routes](../apps/web.md#public-routes)).
 - Without `BACKEND_URL`, every route that forwards to Go answers "Backend unavailable".
 
 Secrets come from Secret Manager. Grant the App Hosting backend access once per secret:

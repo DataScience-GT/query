@@ -43,10 +43,9 @@ func New(db dbq.DBTX, d *discord.Discord) *Service {
 // open all weekend, so an entry caps the load at one round of aggregates per
 // interval, and GetOrSet makes every tab that polled in the same tick share it.
 const (
-	isAdminTTL = time.Minute
-	liveTTL    = 15 * time.Second
-	growthTTL  = 5 * time.Minute
-	listTTL    = time.Minute
+	liveTTL   = 15 * time.Second
+	growthTTL = 5 * time.Minute
+	listTTL   = time.Minute
 )
 
 // staffListKey is the cache key of List, which every change to a role forgets. The
@@ -97,33 +96,6 @@ func (s *Service) settle(ctx context.Context, userID string, affectsDiscord bool
 	}
 	e.UserID, e.ResourceID, e.Severity = rpc.CallerFrom(ctx).ID, userID, dbq.SecuritySeverityWarn
 	s.audit.Record(context.WithoutCancel(ctx), e)
-}
-
-// IsAdmin says whether the caller is full staff. A lapsed term has no role at all.
-// The answer is kept a minute, the negative one too.
-func (s *Service) IsAdmin(ctx context.Context, _ *connect.Request[queryv1.AdminServiceIsAdminRequest]) (*connect.Response[queryv1.AdminServiceIsAdminResponse], error) {
-	userID := rpc.CallerFrom(ctx).ID
-	res, err := cache.GetOrSet(ctx, rpc.CacheFrom(ctx), "admin:"+userID, isAdminTTL, func(ctx context.Context) (*queryv1.AdminServiceIsAdminResponse, error) {
-		out := &queryv1.AdminServiceIsAdminResponse{}
-		admin, err := dbq.New(s.db).ActiveAdmin(ctx, userID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return out, nil
-		}
-		if err != nil {
-			return nil, err
-		}
-		if !auth.Expired(&admin, time.Now()) {
-			out.Role = &admin.Role
-			if out.IsAdmin = auth.IsStaff(admin.Role); out.IsAdmin {
-				out.Permissions = admin.Permissions
-			}
-		}
-		return out, nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	return connect.NewResponse(res), nil
 }
 
 // AnalyticsOverview is the headline counts. Today starts at midnight in Atlanta,

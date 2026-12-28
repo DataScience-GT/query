@@ -1,19 +1,16 @@
 "use client";
 
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
+import {
+  chartOptions,
+  useChartTokens,
+} from "@/components/portal/chart-tokens";
 import { ClubAttendanceMetrics } from "@/components/portal/ClubAttendanceMetrics";
 import { PageHeader } from "@/components/portal/page/PageHeader";
 import { termLabel } from "@/lib/public-events";
 import { useQuery } from "@connectrpc/connect-query";
 import { useSession } from "next-auth/react";
-import { useTheme } from "next-themes";
 
 import { AdminService } from "@query/contract/gen/query/v1/admin_pb";
 import {
@@ -93,35 +90,6 @@ function useNarrow() {
   );
 }
 
-/**
- * Canvas cannot read a CSS variable, so the portal tokens are resolved to
- * literal colours here. One colour per series on every chart: members in the
- * accent, bootcamp in muted ink.
- */
-interface ChartTokens {
-  accent: string;
-  muted: string;
-  ink: string;
-  subtle: string;
-  grid: string;
-  card: string;
-  font: string;
-}
-
-function readTokens(element: HTMLElement): ChartTokens {
-  const root = getComputedStyle(document.documentElement);
-  const read = (name: string) => root.getPropertyValue(name).trim();
-  return {
-    accent: read("--accent"),
-    muted: read("--text-muted"),
-    ink: read("--text-primary"),
-    subtle: read("--text-subtle"),
-    grid: read("--border-subtle"),
-    card: read("--bg-card"),
-    font: getComputedStyle(element).fontFamily,
-  };
-}
-
 /** `2026-01` becomes `Jan 26`. Twelve of these have to fit one axis. */
 function monthLabel(month: string) {
   const [year, index] = month.split("-");
@@ -157,10 +125,11 @@ function visibleMonths<T>(months: T[], narrow: boolean) {
 
 export default function AnalyticsPage() {
   const { data: session } = useSession();
-  const { resolvedTheme } = useTheme();
   const narrow = useNarrow();
   const containerRef = useRef<HTMLElement>(null);
-  const [tokens, setTokens] = useState<ChartTokens | null>(null);
+  // One colour per series on every chart: members in the accent, bootcamp in
+  // muted ink.
+  const tokens = useChartTokens(containerRef);
   const [tableView, setTableView] = useState(false);
 
   const { data: stats, isLoading } = useQuery(
@@ -177,58 +146,11 @@ export default function AnalyticsPage() {
     enabled: !!session,
   });
 
-  // next-themes swaps the class on <html> in its own effect, which runs after
-  // this one, so the tokens are read a frame later when the new theme is live.
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      if (containerRef.current) setTokens(readTokens(containerRef.current));
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [resolvedTheme]);
-
   const options = useMemo(() => {
     if (!tokens) return undefined;
-    const font = { family: tokens.font, size: 12 };
     return {
-      responsive: true,
-      maintainAspectRatio: false,
+      ...chartOptions(tokens, narrow ? 6 : 12),
       interaction: { mode: "index" as const, intersect: false },
-      plugins: {
-        // The legend is rendered as HTML above the chart, where it can carry a
-        // line style as well as a colour.
-        legend: { display: false },
-        tooltip: {
-          backgroundColor: tokens.card,
-          borderColor: tokens.grid,
-          borderWidth: 1,
-          cornerRadius: 4,
-          titleColor: tokens.ink,
-          bodyColor: tokens.muted,
-          titleFont: { ...font, weight: 600 },
-          bodyFont: font,
-          padding: 10,
-        },
-      },
-      scales: {
-        x: {
-          grid: { display: false },
-          border: { color: tokens.grid },
-          // Flat labels that skip a tick rather than rotate into each other.
-          ticks: {
-            color: tokens.subtle,
-            font,
-            maxRotation: 0,
-            autoSkip: true,
-            maxTicksLimit: narrow ? 6 : 12,
-          },
-        },
-        y: {
-          beginAtZero: true,
-          grid: { color: tokens.grid },
-          border: { display: false },
-          ticks: { color: tokens.subtle, font, precision: 0 },
-        },
-      },
     };
   }, [tokens, narrow]);
 

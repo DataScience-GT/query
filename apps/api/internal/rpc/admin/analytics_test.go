@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/hackathon-admin-edge.test.ts (Day-of dashboard)
 package admin_test
 
 import (
@@ -57,6 +56,8 @@ func TestTheOverviewCountsEachKindOfCheckInApartAndTodayOnly(t *testing.T) {
 	var club, bootcamp string
 	r.scan(t, `INSERT INTO event (title, event_date, qr_code, created_by_id) VALUES ('Club', now(), 'qr-club', 'staff') RETURNING id`)(&club)
 	r.scan(t, `INSERT INTO event (title, event_date, qr_code, created_by_id, bootcamp_term) VALUES ('Session', now(), 'qr-boot', 'staff', '2026-fall') RETURNING id`)(&bootcamp)
+	// Not held yet, so not counted.
+	r.exec(t, `INSERT INTO event (title, event_date, qr_code, created_by_id) VALUES ('Later', now() + interval '1 day', 'qr-later', 'staff')`)
 	r.exec(t, `INSERT INTO event_check_in (event_id, user_id) VALUES ($1, 'staff'), ($2, 'staff')`, club, bootcamp)
 	r.exec(t, `INSERT INTO event_check_in (event_id, user_id, checked_in_at) VALUES ($1, 'p', now() - interval '2 days')`, club)
 

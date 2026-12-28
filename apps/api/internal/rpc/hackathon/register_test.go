@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/hackathon-flow.test.ts (1. Registration opens and closes), participant-edge.test.ts (Judges and hackers are separate people, Application links, 6. Registration under contention), routers.test.ts (register), hackathon-admin-edge.test.ts (Hackathon bans)
 package hackathon_test
 
 import (
@@ -461,5 +460,21 @@ func TestEverySubmittedFormCanBeReadBackFromMyRegistrations(t *testing.T) {
 	got := call(t, r.as(u).MyRegistrations, &queryv1.HackathonServiceMyRegistrationsRequest{}).Items
 	if len(got) != 1 || got[0].RegistrationStatus != "pending" || got[0].Hackathon.Name != "HC mine" || got[0].Team != nil {
 		t.Errorf("got %v", got)
+	}
+}
+
+func TestApplicantsAre18OrOlder(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	h := r.openEdition("age")
+	u := r.as(r.user("age"))
+	in := application(h)
+	in.Age = 17
+	if _, err := u.Register(t.Context(), connect.NewRequest(in)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("a 17-year-old got %v, want a refusal", err)
+	}
+	in.Age = 18
+	if _, err := u.Register(t.Context(), connect.NewRequest(in)); err != nil {
+		t.Errorf("an 18-year-old was refused: %v", err)
 	}
 }

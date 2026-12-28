@@ -71,6 +71,34 @@ export function venueDayNumber(value: DateLike): number {
   return Date.UTC(year, month - 1, day) / DAY;
 }
 
+/** A `datetime-local` value holding the venue's wall-clock time. */
+export function toVenueInput(value: DateLike): string {
+  const parts: Partial<Record<Intl.DateTimeFormatPartTypes, string>> = {};
+  for (const part of formatter({
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(toDate(value))) {
+    parts[part.type] = part.value;
+  }
+  const { year, month, day, hour, minute } = parts;
+  return `${year}-${month}-${day}T${hour}:${minute}`;
+}
+
+/**
+ * The instant a `datetime-local` value names on the venue's clock. Both Eastern
+ * offsets are tried, so it holds either side of a DST change. A time the spring
+ * change skips reads as an hour later.
+ */
+export function fromVenueInput(value: string): Date {
+  const daylight = new Date(`${value}-04:00`);
+  const standard = new Date(`${value}-05:00`);
+  return toVenueInput(daylight) === value ? daylight : standard;
+}
+
 // Newer ICU puts a narrow no-break space before AM/PM and older ICU a plain
 // one, so the server and the browser could print different strings. Times are
 // printed with the plain one always.

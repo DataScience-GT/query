@@ -177,12 +177,16 @@ function EventCodeCheckIn() {
     // scan again.
     const notArrived =
       refusal === Code.PermissionDenied && arrival.data?.checkedIn === false;
+    // A failed fetch keeps the browser's error as its cause: nothing was
+    // refused, so scanning the QR is not the advice.
+    const dropped =
+      checkIn.error.cause !== undefined || refusal === Code.Unavailable;
     // The server's words are shown where they say something the hacker can
-    // use (already in, not taking check-ins yet, ended). For a code it did not
-    // recognise, and for the rate limit, they tell people to retype a code, so
-    // the page says to scan again.
+    // use (already in, not registered, not taking check-ins yet, ended).
     const serverText =
-      refusal === Code.AlreadyExists || refusal === Code.PermissionDenied
+      refusal === Code.AlreadyExists ||
+      refusal === Code.PermissionDenied ||
+      refusal === Code.NotFound
         ? errorText(checkIn.error)
         : "";
     return (
@@ -193,7 +197,9 @@ function EventCodeCheckIn() {
           dek={
             notArrived
               ? "Check in at the door first."
-              : serverText ||
+              : dropped
+                ? "No connection. Reload to try again."
+                : serverText ||
                 (refusal === Code.AlreadyExists
                   ? "Already checked in."
                   : refusal === Code.ResourceExhausted

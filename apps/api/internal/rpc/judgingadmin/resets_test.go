@@ -1,4 +1,3 @@
-// ports: none. The TypeScript resets had no router test; the rules are run against the real tables in internal/judging/intake, and these check each reset is wired to its name, its audit row and the results cache.
 package judgingadmin_test
 
 import (

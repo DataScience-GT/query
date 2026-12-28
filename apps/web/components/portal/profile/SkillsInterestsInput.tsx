@@ -4,25 +4,25 @@ import { useState } from "react";
 import type { KeyboardEvent } from "react";
 import { input, fieldHint } from "@query/ui/classes";
 
+const MAX_ITEMS = 20;
+
 interface SkillsInterestsInputProps {
   items: string[];
   setItems: (items: string[]) => void;
   placeholder: string;
-  maxItems: number;
 }
 
 export default function SkillsInterestsInput({
   items,
   setItems,
   placeholder,
-  maxItems,
 }: SkillsInterestsInputProps) {
   const [inputValue, setInputValue] = useState("");
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter" && inputValue.trim()) {
       e.preventDefault();
-      if (items.length < maxItems && !items.includes(inputValue.trim())) {
+      if (items.length < MAX_ITEMS && !items.includes(inputValue.trim())) {
         setItems([...items, inputValue.trim()]);
         setInputValue("");
       }
@@ -61,12 +61,12 @@ export default function SkillsInterestsInput({
         onChange={(e) => setInputValue(e.target.value)}
         onKeyDown={handleKeyDown}
         maxLength={50}
-        disabled={items.length >= maxItems}
+        disabled={items.length >= MAX_ITEMS}
         className={`${input} disabled:cursor-not-allowed`}
-        placeholder={items.length >= maxItems ? `Limit reached` : placeholder}
+        placeholder={items.length >= MAX_ITEMS ? `Limit reached` : placeholder}
       />
       <p className={fieldHint}>
-        Press Enter to add · {items.length}/{maxItems}
+        Press Enter to add · {items.length}/{MAX_ITEMS}
       </p>
     </div>
   );

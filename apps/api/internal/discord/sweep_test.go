@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/discord-link.db.test.ts (a batch that revokes more roles than one request can sync, the daily job cannot be starved)
 package discord_test
 
 import (

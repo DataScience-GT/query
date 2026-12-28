@@ -51,6 +51,9 @@ export const isUp = (bucket: Bucket) =>
   bucket.dbOk &&
   (bucket.requests === 0 || bucket.errors / bucket.requests < ERROR_RATE_LIMIT);
 
+export const pctText = (pct: number | null) =>
+  pct === null ? "No data" : `${pct.toFixed(pct >= 99.995 ? 0 : 2)}%`;
+
 /** Uptime % over some days, or null when none of them have data. */
 export function uptimePercent(
   days: Pick<Day, "minutesUp" | "minutesWithData">[],

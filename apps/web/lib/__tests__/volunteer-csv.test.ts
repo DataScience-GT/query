@@ -113,6 +113,15 @@ describe("volunteerCsv", () => {
     expect(cells).toContain(",L,None,");
   });
 
+  it("keeps someone added at the desk, with their answers blank", () => {
+    const line = volunteerCsv([{ ...inPerson, answers: null }], start).split(
+      "\n",
+    )[1];
+    expect(line).toBe(
+      "Mara Okafor,mara@example.com,,approved,In person,,,,,,,,,,2027-01-12T15:30:00.000Z",
+    );
+  });
+
   it("does not let a typed cell run as a spreadsheet formula", () => {
     const csv = volunteerCsv(
       [

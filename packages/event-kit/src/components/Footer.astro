@@ -14,7 +14,8 @@ const portalHost = new URL(links.portal).host;
 
 // The closing call to action turns to its closed copy once applications have
 // closed. The state is right for the day the site was built; the script at the
-// foot of this file recounts it for the day the page is read.
+// foot of this file recounts it for the day the page is read, and renames the
+// sign-up links marked `data-apply`. It is here because every page has a footer.
 const { closed } = footer;
 const isClosed =
   closed !== undefined &&
@@ -22,10 +23,14 @@ const isClosed =
   !deadlineStatus(event.timeZone, event.closesMs, Date.now()).open;
 ---
 
-<footer class="relative w-full overflow-hidden">
+<footer
+  class="relative w-full overflow-hidden"
+  data-closes={event.closesMs}
+  data-tz={event.timeZone}
+>
   <div class:list={["wrap pb-10", home ? "pt-12 md:pt-24" : "pt-2"]}>
     {home && (
-      <div data-footer-cta data-closes={event.closesMs} data-tz={event.timeZone}>
+      <div data-footer-cta>
         <div data-footer-open hidden={isClosed}>
           <h2 class="display -ml-[0.125em] text-[32px] md:text-[40px] lg:text-[56px] xl:text-[72px] leading-[1.05] mb-8">
             {footer.headline}
@@ -168,16 +173,27 @@ const isClosed =
 <script>
   import { deadlineStatus } from "../dates";
 
-  const cta = document.querySelector<HTMLElement>("[data-footer-cta]");
-  const open = cta?.querySelector<HTMLElement>("[data-footer-open]");
-  const closed = cta?.querySelector<HTMLElement>("[data-footer-closed]");
-  if (cta && open && closed) {
+  const footer = document.querySelector<HTMLElement>("footer[data-closes]");
+  if (footer) {
     const isClosed = !deadlineStatus(
-      cta.dataset.tz ?? "",
-      Number(cta.dataset.closes),
+      footer.dataset.tz ?? "",
+      Number(footer.dataset.closes),
       Date.now(),
     ).open;
-    open.hidden = isClosed;
-    closed.hidden = !isClosed;
+    const open = footer.querySelector<HTMLElement>("[data-footer-open]");
+    const closed = footer.querySelector<HTMLElement>("[data-footer-closed]");
+    if (open && closed) {
+      open.hidden = isClosed;
+      closed.hidden = !isClosed;
+    }
+    // Same address, but nothing left to apply to. The attribute's value is
+    // any classes the longer label needs to fit.
+    if (isClosed) {
+      document.querySelectorAll<HTMLAnchorElement>("a[data-apply]").forEach((link) => {
+        link.textContent = "Hacker portal";
+        link.removeAttribute("aria-label");
+        link.classList.add(...(link.dataset.apply ?? "").split(" ").filter(Boolean));
+      });
+    }
   }
 </script>

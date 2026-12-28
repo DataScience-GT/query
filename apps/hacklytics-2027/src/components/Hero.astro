@@ -74,7 +74,8 @@ const sponsors = event.sponsors.tiers.flatMap((tier) => tier.sponsors).filter((s
             href={event.registration.url}
             target="_blank"
             rel="noopener noreferrer"
-            class="btn btn-bloom"
+            data-apply="max-sm:px-2"
+            class="btn btn-bloom whitespace-nowrap"
           >
             {event.registration.label}
           </a>
@@ -129,7 +130,8 @@ const sponsors = event.sponsors.tiers.flatMap((tier) => tier.sponsors).filter((s
           real numbers while the page is still being parsed, before first
           paint, so the figures never jump from "00" to "112". It then ticks
           them each second. The label says what they count to; once hacking
-          has begun the script swaps the figures for a line that says so. */}
+          has begun the script swaps the figures for a line that says so, or
+          that the event has ended. */}
       <div data-countdown class="flex flex-col items-center gap-5 lg:self-center lg:justify-self-end lg:items-end lg:pb-10 short:pb-4">
         <div data-countdown-units class="flex flex-wrap justify-center gap-x-8 max-[340px]:gap-x-4 gap-y-4 lg:grid lg:grid-cols-[auto_auto] xl:flex">
           {units.map((unit) => (
@@ -161,7 +163,7 @@ const sponsors = event.sponsors.tiers.flatMap((tier) => tier.sponsors).filter((s
   </div>
 </section>
 
-<script is:inline define:vars={{ start: hackStartMs }}>
+<script is:inline define:vars={{ start: hackStartMs, end: event.endMs, name: event.name }}>
   {
     const figures = document.querySelectorAll("[data-countdown-unit]");
     const units = document.querySelector("[data-countdown-units]");
@@ -169,10 +171,10 @@ const sponsors = event.sponsors.tiers.flatMap((tier) => tier.sponsors).filter((s
     const tick = () => {
       const distance = start - Date.now();
       if (distance <= 0) {
-        // Hacking has begun: a count to a moment in the past would say so no longer.
+        // A count to a moment in the past says nothing: say where the weekend is.
         clearInterval(timer);
         units.hidden = true;
-        label.textContent = "Hacking has begun";
+        label.textContent = Date.now() < end ? "Hacking has begun" : `${name} has ended`;
         label.classList.replace("text-ink-3", "text-ink-2");
         label.classList.replace("text-[13px]", "text-[15px]");
         return;

@@ -1,4 +1,3 @@
-// ports: none, new in the Go backend (the TypeScript computed this inline in admin.growth)
 package admin
 
 import (

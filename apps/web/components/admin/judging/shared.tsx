@@ -3,6 +3,7 @@
 import { venueFormat } from "@/lib/venue-time";
 import type { DateLike } from "@/lib/rpc/time";
 import { useQueryClient } from "@tanstack/react-query";
+import { createConnectQueryKey } from "@connectrpc/connect-query";
 import type { ConnectQueryKey } from "@connectrpc/connect-query";
 import { Alert } from "@query/ui/Alert";
 import { fieldHint, fieldLabel, input } from "@query/ui/classes";
@@ -143,6 +144,19 @@ export function useRefreshJudging() {
       predicate: ({ queryKey }) =>
         queryKey[0] === "connect-query" &&
         JUDGING_SERVICES.includes((queryKey as ConnectQueryKey)[1].serviceName),
+    });
+}
+
+/** The schedule board alone, for a write that changes nothing else. */
+export function useRefreshBoard(hackathonId: string) {
+  const queryClient = useQueryClient();
+  return () =>
+    queryClient.invalidateQueries({
+      queryKey: createConnectQueryKey({
+        schema: JudgingScheduleService.method.get,
+        input: { hackathonId },
+        cardinality: undefined,
+      }),
     });
 }
 

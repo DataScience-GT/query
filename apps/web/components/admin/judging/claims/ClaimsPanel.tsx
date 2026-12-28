@@ -16,7 +16,7 @@ import {
   status,
 } from "@query/ui/classes";
 import type { Tone } from "@query/ui/classes";
-import { eventMoment } from "@/components/hackathon/judging/event-time";
+import { eventWhen } from "@/lib/venue-time";
 import { OFFICER_POLL_MS } from "@/components/admin/judging/shared";
 import { useDebounced } from "@/components/admin/hackathons/points/use-debounced";
 import { confirmDialog } from "@query/ui/ConfirmDialog";
@@ -176,7 +176,7 @@ export function ClaimsPanel({ hackathonId }: { hackathonId: string }) {
         <p className={`mt-2 ${meta}`}>
           {summary.claimed} of {summary.members} team members claimed across{" "}
           {summary.projects} projects · links work until{" "}
-          {eventMoment(linksExpireAt)}
+          {eventWhen(linksExpireAt)}
         </p>
         <dl
           className={`mt-6 grid grid-cols-2 gap-y-4 sm:grid-cols-3 lg:grid-cols-5 ${sectionRule}`}
@@ -324,10 +324,10 @@ export function ClaimsPanel({ hackathonId }: { hackathonId: string }) {
                                       member.email.toLowerCase()
                                     ? `Claimed by ${member.claimedBy.name ?? member.claimedBy.email} (${member.claimedBy.email})`
                                     : member.claimedAt
-                                      ? `Claimed ${eventMoment(toDate(member.claimedAt))}`
+                                      ? `Claimed ${eventWhen(toDate(member.claimedAt))}`
                                       : "Linked from a portal submission"
                                   : member.emailedAt
-                                    ? `Emailed ${eventMoment(toDate(member.emailedAt))}`
+                                    ? `Emailed ${eventWhen(toDate(member.emailedAt))}`
                                     : "Not emailed"}
                                 {member.addedByTeammate
                                   ? " · added by a teammate"

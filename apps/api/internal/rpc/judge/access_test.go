@@ -1,4 +1,3 @@
-// ports: none, new in the Go backend
 package judge_test
 
 import (

@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/query-semantics.db.test.ts (public project lists), packages/api/src/.internal-tests/hackathon-admin-edge.test.ts (Publishing: what an unannounced hackathon leaks)
 package hackathoncontent_test
 
 import (

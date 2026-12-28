@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/portal/page/PageHeader";
 import { errorText } from "@/lib/rpc/errors";
 import { loginHref } from "@/lib/safe-callback";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
+import { Code } from "@connectrpc/connect";
 import {
   createConnectQueryKey,
   useMutation,
@@ -69,6 +70,8 @@ export default function ProjectsPage() {
   });
   const [actionError, setActionError] = useState<string | null>(null);
   const [withdrawing, setWithdrawing] = useState<string | null>(null);
+  // The project whose withdrawal the server refused until it is forced.
+  const [confirming, setConfirming] = useState<string | null>(null);
 
   const queryClient = useQueryClient();
 
@@ -101,12 +104,18 @@ export default function ProjectsPage() {
     {
       onSuccess: () => {
         setWithdrawing(null);
+        setConfirming(null);
         setActionError(null);
         refresh();
       },
       // A project already in judging comes back as CONFLICT with what that
-      // means; the second press confirms it.
-      onError: (error) => setActionError(errorText(error)),
+      // means; the second press confirms it. Other failures are a plain retry.
+      onError: (error, input) => {
+        setActionError(errorText(error));
+        setConfirming(
+          error.code === Code.AlreadyExists ? (input.projectId ?? null) : null,
+        );
+      },
     },
   );
 
@@ -303,6 +312,7 @@ export default function ProjectsPage() {
                           onClick={() => {
                             setActionError(null);
                             setWithdrawing(null);
+                            setConfirming(null);
                             setEditing(project.id);
                             setForm({
                               name: project.name,
@@ -327,15 +337,15 @@ export default function ProjectsPage() {
                               setActionError(null);
                               withdrawProject.mutate({
                                 projectId: project.id,
-                                // Forced only on the second press, after the
-                                // server has said what withdrawing costs.
-                                force: withdrawing === project.id,
+                                // Forced only after the server has said what
+                                // withdrawing costs.
+                                force: confirming === project.id,
                               });
                               setWithdrawing(project.id);
                             }}
                             className={btnDanger}
                           >
-                            {withdrawing === project.id
+                            {confirming === project.id
                               ? "Withdraw anyway"
                               : "Withdraw"}
                           </button>

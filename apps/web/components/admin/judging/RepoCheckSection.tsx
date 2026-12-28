@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
-import { eventMoment } from "@/components/hackathon/judging/event-time";
+import { eventWhen } from "@/lib/venue-time";
 import {
   body,
   btnDanger,
@@ -167,7 +167,7 @@ export function RepoCheckSection({ hackathonId }: { hackathonId: string }) {
             >
               <h3 className={label}>Deadline</h3>
               <p className={body}>
-                Submissions close {eventMoment(deadline)} (Eastern).
+                Submissions close {eventWhen(deadline)} (Eastern).
               </p>
               <FormInput
                 label="Grace in minutes"
@@ -202,7 +202,7 @@ export function RepoCheckSection({ hackathonId }: { hackathonId: string }) {
               {data.running
                 ? "Checking repos…"
                 : data.lastRunAt
-                  ? `Last run ${eventMoment(toDate(data.lastRunAt))} Eastern.`
+                  ? `Last run ${eventWhen(toDate(data.lastRunAt))} Eastern.`
                   : "Not run yet."}{" "}
               {plural(data.checked, "project")} checked.
             </p>
@@ -308,7 +308,7 @@ function FlagRow({
         <span className={status(outcome.tone)}>{outcome.label}</span>
         <span className={status(decision.tone)}>{decision.label}</span>
         {flag.checkedAt && (
-          <span>Checked {eventMoment(toDate(flag.checkedAt))}</span>
+          <span>Checked {eventWhen(toDate(flag.checkedAt))}</span>
         )}
       </p>
       {flag.lastOutcome && flag.lastOutcome !== flag.outcome && (
@@ -428,8 +428,8 @@ function RepoPart({
       </p>
       {part.outcome === "late" && part.pushedAt && (
         <p className={`mt-1 ${body}`}>
-          Last push {eventMoment(new Date(part.pushedAt))}, deadline{" "}
-          {eventMoment(deadline)}
+          Last push {eventWhen(new Date(part.pushedAt))}, deadline{" "}
+          {eventWhen(deadline)}
           {graceMinutes > 0 ? ` plus ${graceMinutes} minutes` : ""} (Eastern).
         </p>
       )}
@@ -446,7 +446,7 @@ function RepoPart({
                 <ul className="mt-1 space-y-1">
                   {pushes.map((push) => (
                     <li key={`${push.at}${push.ref}`} className={body}>
-                      {eventMoment(new Date(push.at))} · {push.ref ?? "a branch"}
+                      {eventWhen(new Date(push.at))} · {push.ref ?? "a branch"}
                       {push.pusher ? ` · ${push.pusher}` : ""}
                     </li>
                   ))}
@@ -473,7 +473,7 @@ function RepoPart({
                       {commit.message}
                       {commit.author ? ` · ${commit.author}` : ""}
                       {commit.committedAt
-                        ? ` · ${eventMoment(new Date(commit.committedAt))}`
+                        ? ` · ${eventWhen(new Date(commit.committedAt))}`
                         : ""}
                     </li>
                   ))}

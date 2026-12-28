@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/judging-guest-admission.db.test.ts (the desk cases: what the desk lets a guest do, and when)
 package judgingdesk_test
 
 import (

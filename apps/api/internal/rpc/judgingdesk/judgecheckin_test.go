@@ -1,5 +1,3 @@
-// ports: packages/api/src/.internal-tests/judge-check-in.test.ts
-// ports: packages/api/src/.internal-tests/staff-check-in.db.test.ts (a judge at the desk, and a judge who is no longer checked in)
 package judgingdesk_test
 
 import (

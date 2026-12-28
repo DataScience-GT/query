@@ -1,4 +1,3 @@
-// ports: packages/api/src/services/latency.test.ts (what gets measured); the scrape rules are from apps/web/app/(portal)/api/metrics/route.ts
 package main
 
 import (

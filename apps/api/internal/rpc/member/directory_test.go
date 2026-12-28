@@ -1,4 +1,3 @@
-// ports: packages/api/src/routers/member.ts (list, getById); no TS test
 package member_test
 
 import (
@@ -9,7 +8,6 @@ import (
 
 	"github.com/DataScience-GT/query/apps/api/internal/cache"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
-	"github.com/DataScience-GT/query/apps/api/internal/rpc/rpctest"
 )
 
 func (r *rig) list(t *testing.T, req *queryv1.MemberServiceListRequest) []*queryv1.MemberServiceDirectoryEntry {
@@ -138,24 +136,4 @@ func TestListIsKeptAndTheKeyCarriesTheFilter(t *testing.T) {
 	if got := r.list(t, &queryv1.MemberServiceListRequest{}); len(got) != 4 {
 		t.Errorf("after the eviction: %d entries", len(got))
 	}
-}
-
-func TestGetByIdIsOneEntryActiveOrNot(t *testing.T) {
-	t.Parallel()
-	r := newRig(t)
-	r.directory(t)
-	var id string
-	r.scan(t, `SELECT id FROM member WHERE user_id = 'd'`)(&id)
-
-	res, err := r.as("staff").GetById(t.Context(), connect.NewRequest(&queryv1.MemberServiceGetByIdRequest{Id: id}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if e := res.Msg.Member; e.Id != id || e.FirstName != "First-d" || e.User.Id != "d" || e.User.GetName() != "Name d" {
-		t.Errorf("entry = %+v", e)
-	}
-	_, err = r.as("staff").GetById(t.Context(), connect.NewRequest(&queryv1.MemberServiceGetByIdRequest{Id: "00000000-0000-4000-8000-000000000000"}))
-	rpctest.Refused(t, "missing", err, connect.CodeNotFound, "Member not found")
-	_, err = r.as("staff").GetById(t.Context(), connect.NewRequest(&queryv1.MemberServiceGetByIdRequest{Id: "not-a-uuid"}))
-	rejected(t, "not a uuid", err)
 }

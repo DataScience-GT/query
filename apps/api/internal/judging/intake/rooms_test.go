@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/archive-rooms.test.ts
 package intake
 
 import (

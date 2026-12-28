@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/assigned-judge.test.ts
 package judgingdesk_test
 
 import (

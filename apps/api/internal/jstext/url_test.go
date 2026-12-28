@@ -1,4 +1,3 @@
-// ports: packages/api/src/routers/user.ts (hasSafeScheme, which asks new URL() for the protocol); no TS test
 package jstext
 
 import (

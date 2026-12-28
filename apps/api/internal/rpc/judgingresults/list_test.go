@@ -1,4 +1,3 @@
-// ports: packages/api/src/routers/judging/results.ts (list), packages/api/src/services/judging/calibration.ts
 package judgingresults_test
 
 import (
@@ -162,6 +161,12 @@ func TestListKeepsTheCalibrationAMinuteAndRecalibratesWhenAnEvaluationMoves(t *t
 	w.exec(`UPDATE judging_entry SET prize_ineligible_at = now(), updated_at = now() WHERE id = $1`, w.Entries[1].ID)
 	if w.calibrationKey() == moved {
 		t.Error("the key did not move with a project pulled from prizes")
+	}
+
+	// A project changed after the compute counts as stale too.
+	w.exec(`UPDATE judging_entry SET updated_at = $2 WHERE id = $1`, w.Entries[1].ID, clock.Add(time.Minute))
+	if n := list(t, admin, w.h).EvaluationsSinceCompute; n != 2 {
+		t.Errorf("since compute = %d, want the evaluation and the project", n)
 	}
 }
 

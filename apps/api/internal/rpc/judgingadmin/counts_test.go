@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/evaluation-counts.test.ts (judging.admin.overview, judging.admin.listEntries)
 package judgingadmin_test
 
 import (

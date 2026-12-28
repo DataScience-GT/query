@@ -84,8 +84,11 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<EventFormData>(emptyForm);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
-  /** Server's refusal message when the event already has check-ins. */
-  const [deleteBlocked, setDeleteBlocked] = useState<string | null>(null);
+  // Why the last delete failed. Only a refusal over check-ins can be forced.
+  const [deleteError, setDeleteError] = useState<{
+    message: string;
+    hasCheckIns: boolean;
+  } | null>(null);
 
   const queryClient = useQueryClient();
   const readOnly = useReadOnly();
@@ -143,16 +146,19 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
       onSuccess: () => {
         refreshEvents();
         setDeleteConfirm(null);
-        setDeleteBlocked(null);
+        setDeleteError(null);
       },
       // The server refuses when people have already scanned in, and says how
       // many. Overriding is only offered once that count has been shown.
-      onError: (error) =>
-        setDeleteBlocked(
-          error.code === Code.AlreadyExists
+      onError: (error) => {
+        const hasCheckIns = error.code === Code.AlreadyExists;
+        setDeleteError({
+          hasCheckIns,
+          message: hasCheckIns
             ? errorText(error)
             : `Could not delete: ${errorText(error)}`,
-        ),
+        });
+      },
     },
   );
 
@@ -509,12 +515,12 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
                     </button>
                     {deleteConfirm === event.id ? (
                       <div className="flex flex-col items-end gap-2">
-                        {deleteBlocked && (
+                        {deleteError && (
                           <p
                             role="alert"
                             className="max-w-xs text-right text-[13px] text-[var(--warning)]"
                           >
-                            {deleteBlocked}
+                            {deleteError.message}
                           </p>
                         )}
                         <div className="flex items-center gap-2">
@@ -524,7 +530,7 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
                               deleteMutation.mutate({
                                 eventId: event.id,
                                 // Only after the refusal has been read.
-                                force: !!deleteBlocked,
+                                force: !!deleteError?.hasCheckIns,
                               })
                             }
                             disabled={readOnly || deleteMutation.isPending}
@@ -533,7 +539,7 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
                           >
                             {deleteMutation.isPending
                               ? "Deleting…"
-                              : deleteBlocked
+                              : deleteError?.hasCheckIns
                                 ? "Delete anyway"
                                 : "Delete event"}
                           </button>
@@ -541,7 +547,7 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
                             type="button"
                             onClick={() => {
                               setDeleteConfirm(null);
-                              setDeleteBlocked(null);
+                              setDeleteError(null);
                             }}
                             className={btnSecondary}
                           >
@@ -553,7 +559,7 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
                       <button
                         type="button"
                         onClick={() => {
-                          setDeleteBlocked(null);
+                          setDeleteError(null);
                           setDeleteConfirm(event.id);
                         }}
                         disabled={readOnly}

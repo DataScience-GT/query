@@ -1,4 +1,3 @@
-// ports: packages/api/src/.internal-tests/bootcamp.test.ts
 package bootcamp_test
 
 import (
@@ -257,6 +256,26 @@ func TestUpdateWorkshopRenamesAndSetsOrClearsTheRecording(t *testing.T) {
 	}
 	_, err = r.as("admin_user").UpdateWorkshop(t.Context(), connect.NewRequest(&queryv1.BootcampServiceUpdateWorkshopRequest{WorkshopId: "00000000-0000-4000-8000-000000000001", Title: new("x")}))
 	rpctest.Refused(t, "missing", err, connect.CodeNotFound, "Workshop not found")
+}
+
+func TestUpdateWorkshopRenamesOnlyItsOwnSession(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	r.admin(t, "admin_user", "admin")
+	id := r.workshop(t, thisTerm, 1, "Python", false)
+	own := r.session(t, thisTerm, 1, "Python", time.Now())
+	week := r.session(t, thisTerm, 2, "Control Flow", time.Now())
+	term := r.session(t, lastTerm, 1, "Another cohort", time.Now())
+
+	if _, err := r.as("admin_user").UpdateWorkshop(t.Context(), connect.NewRequest(&queryv1.BootcampServiceUpdateWorkshopRequest{WorkshopId: id, Title: new("Pandas")})); err != nil {
+		t.Fatal(err)
+	}
+	for event, want := range map[string]string{own: "Pandas", week: "Control Flow", term: "Another cohort"} {
+		var got string
+		if err := r.pool.QueryRow(t.Context(), `SELECT title FROM event WHERE id = $1`, event).Scan(&got); err != nil || got != want {
+			t.Errorf("title %q, want %q, %v", got, want, err)
+		}
+	}
 }
 
 func TestSetPublishedShowsAndHidesAWorkshopAndRefusesAMissingOne(t *testing.T) {
@@ -555,6 +574,24 @@ func TestAttendancePutsEveryMemberAgainstEverySession(t *testing.T) {
 	}
 	if bob.Name != "Bob Brown" || bob.AttendedCount != 2 || !slices.Equal(bob.AttendedEventIds, []string{week1, week2}) {
 		t.Errorf("bob %v", bob)
+	}
+}
+
+func TestAttendanceKeepsWhoeverAttendedAfterTheyAddALaterTerm(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	r.admin(t, "admin_user", "admin")
+	r.member(t, "alice", "Alice", "Adams", &thisTerm)
+	r.member(t, "bob", "Bob", "Brown", &thisTerm)
+	old := r.session(t, lastTerm, 1, "Python Basics", time.Now().Add(-day))
+	r.exec(t, `INSERT INTO event_check_in (event_id, user_id) VALUES ($1, 'alice')`, old)
+
+	got, err := attendance(t, r, "admin_user", &lastTerm)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Members) != 1 || got.Members[0].UserId != "alice" || got.Members[0].AttendedCount != 1 || got.Stats.Enrolled != 1 {
+		t.Errorf("got %v", got)
 	}
 }
 

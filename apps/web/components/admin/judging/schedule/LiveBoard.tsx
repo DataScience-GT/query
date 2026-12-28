@@ -15,7 +15,11 @@ import {
   sectionTitle,
   status,
 } from "@query/ui/classes";
-import { ErrorLine, plural } from "@/components/admin/judging/shared";
+import {
+  ErrorLine,
+  plural,
+  useRefreshBoard,
+} from "@/components/admin/judging/shared";
 import {
   clock,
   dateOf,
@@ -63,6 +67,7 @@ export function LiveBoard({
   onDropped: (timing: TimingFields) => void;
 }) {
   const queryClient = useQueryClient();
+  const refreshBoard = useRefreshBoard(hackathonId);
   const readOnly = useReadOnly();
   const { schedule } = board;
   const windowStart = dateOf(schedule.windowStart);
@@ -81,13 +86,7 @@ export function LiveBoard({
           cardinality: undefined,
         }),
       });
-      await queryClient.invalidateQueries({
-        queryKey: createConnectQueryKey({
-          schema: JudgingScheduleService.method.get,
-          input: { hackathonId },
-          cardinality: undefined,
-        }),
-      });
+      await refreshBoard();
     },
     onError: () => setConfirmingDrop(false),
   });

@@ -80,6 +80,13 @@ const roleLabel = (id: string) => ROLES.find((r) => r.id === id)?.label ?? id;
  *  locale-dependent string mismatches on hydration. */
 const termDate = (value: DateLike) => toDate(value).toISOString().slice(0, 10);
 
+const isExpired = (expiresAt: DateLike | undefined) =>
+  !!expiresAt && toDate(expiresAt) < new Date();
+
+/** A past term gives no access, so turning such a row back on has to end it. */
+const renewal = (expiresAt: DateLike | undefined) =>
+  isExpired(expiresAt) ? { clearExpiresAt: true } : {};
+
 export default function StaffPage() {
   const queryClient = useQueryClient();
   const { data: portalContext, isLoading: contextLoading } = usePortalContext();
@@ -275,7 +282,7 @@ export default function StaffPage() {
                   if (
                     !(await confirmDialog({
                       title: "Change role",
-                      body: `Change ${target.name ?? target.email} from ${roleLabel(target.existingRole.role)} to ${roleLabel(role)}?`,
+                      body: `Change ${target.name ?? target.email} from ${roleLabel(target.existingRole.role)} to ${roleLabel(role)}${isExpired(target.existingRole.expiresAt) ? " with no end date" : ""}?`,
                       confirmLabel: "Change role",
                     }))
                   ) {
@@ -285,6 +292,7 @@ export default function StaffPage() {
                     adminId: target.existingRole.id,
                     role,
                     isActive: true,
+                    ...renewal(target.existingRole.expiresAt),
                   });
                 } else {
                   createStaff.mutate({ userId: target.id, role });
@@ -409,6 +417,7 @@ export default function StaffPage() {
                         updateStaff.mutate({
                           adminId: row.id,
                           isActive: !row.isActive,
+                          ...(row.isActive ? {} : renewal(row.expiresAt)),
                         });
                       }}
                       disabled={updateStaff.isPending}

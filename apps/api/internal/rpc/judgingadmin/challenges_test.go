@@ -1,4 +1,3 @@
-// ports: none, new in the Go backend (the rules are packages/api/src/services/judging/challenges.test.ts, ported in internal/judging/intake)
 package judgingadmin_test
 
 import (

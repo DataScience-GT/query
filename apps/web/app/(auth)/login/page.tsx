@@ -36,7 +36,8 @@ export default async function LoginPage({
     Array.isArray(rawCallback) ? rawCallback[0] : rawCallback,
   );
 
-  // Asked before the session is awaited, so the two waits overlap.
+  // Not awaited: it can wait on a sleeping database, and the buttons can show
+  // without it.
   const emailLimited = emailSignInLimited();
 
   // An explicit destination wins over the role default: somebody sent here by
@@ -55,6 +56,7 @@ export default async function LoginPage({
         <div>
           <div className={`flex items-center gap-3 ${mastRule}`}>
             <Image
+              unoptimized
               src={logo}
               alt=""
               width={32}
@@ -79,7 +81,7 @@ export default async function LoginPage({
           callbackUrl={callbackUrl}
           discord={discordLoginEnabled()}
           inAppBrowser={inAppBrowser}
-          emailLimited={await emailLimited}
+          emailLimited={emailLimited}
         />
       </div>
     </main>
