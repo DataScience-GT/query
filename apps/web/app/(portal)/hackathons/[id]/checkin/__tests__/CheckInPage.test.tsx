@@ -116,15 +116,37 @@ describe("event check-in page", () => {
 
   it("asks for another scan, not another typed code, when a check-in is refused", () => {
     mocks.search = "code=ABC123";
+    mocks.mutation.error = new ConnectError("", Code.InvalidArgument);
+    mount();
+    expect(host.textContent).toContain("Scan the QR code at the event again");
+    expect(host.querySelector("input")).toBeNull();
+    expect(host.textContent).not.toMatch(/type/i);
+  });
+
+  it("says what the server could not find", () => {
+    mocks.search = "code=ABC123";
     mocks.mutation.error = new ConnectError(
-      "That QR is not for an event at this hackathon. Scan the QR on the event screen.",
+      "You are not registered for this hackathon.",
       Code.NotFound,
     );
     mount();
-    expect(host.textContent).toContain("Scan the QR code at the event again");
-    expect(host.textContent).not.toContain("on the screen");
-    expect(host.querySelector("input")).toBeNull();
-    expect(host.textContent).not.toMatch(/type/i);
+    expect(host.textContent).toContain(
+      "You are not registered for this hackathon.",
+    );
+  });
+
+  it("does not ask for another scan when the connection drops", () => {
+    mocks.search = "code=ABC123";
+    mocks.mutation.error = new ConnectError(
+      "Failed to fetch",
+      Code.Unknown,
+      undefined,
+      undefined,
+      new TypeError("Failed to fetch"),
+    );
+    mount();
+    expect(host.textContent).toContain("No connection.");
+    expect(host.textContent).not.toContain("Scan the QR");
   });
 
   it("asks for a wait and another scan when rate limited", () => {

@@ -70,9 +70,12 @@ vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
         return { data: undefined, isLoading: false };
     }
   },
-  useMutation: (method: { localName: string }) => ({
+  useMutation: (
+    method: { localName: string },
+    options?: { onSuccess?: (data: unknown, input: unknown) => void },
+  ) => ({
     isPending: false,
-    mutate: () => undefined,
+    mutate: (input: unknown) => options?.onSuccess?.({}, input),
     mutateAsync: (input: unknown) =>
       method.localName === "scanParticipantPass"
         ? state.scanHacker(input)
@@ -83,6 +86,10 @@ vi.mock("@connectrpc/connect-query", async (importOriginal) => ({
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useQueryClient: () => ({ invalidateQueries: () => undefined }),
+}));
+
+vi.mock("@query/ui/ConfirmDialog", () => ({
+  confirmDialog: async () => true,
 }));
 
 // The camera is a stand-in with one button: pressing it reads `state.raw`.
@@ -133,7 +140,7 @@ function render() {
     await press("Scan pass");
     await press("read");
   };
-  return { el, scan };
+  return { el, scan, press };
 }
 
 beforeEach(() => {
@@ -199,6 +206,23 @@ describe("ScannerTab reading passes", () => {
     });
     expect(el.textContent).toContain("Hedy Hacker");
     expect(el.textContent).toContain("First arrival");
+  });
+
+  it("says an undone first scan leaves them arrived", async () => {
+    state.attendees = [{ id: "row-1", participant: { id: PARTICIPANT } }];
+    const { el, scan, press } = render();
+    await press("Undo");
+    expect(el.textContent).not.toContain("Still marked as arrived");
+
+    await scan(
+      JSON.stringify({
+        type: "CHECK_IN",
+        hackathonId: HACKATHON,
+        participantId: PARTICIPANT,
+      }),
+    );
+    await press("Undo");
+    expect(el.textContent).toContain("Still marked as arrived");
   });
 
   it("sends a judge or volunteer pass to their own desk without asking the server", async () => {

@@ -44,13 +44,16 @@ const isStatus = (value: string): value is VolunteerStatus =>
 
 /**
  * The application as the status view reads it. Go sends one flat answers
- * message for every mode; `volunteerAnswers` turns it into the shared union,
- * and an application whose answers do not fit it reads as none.
+ * message for every mode; `volunteerAnswers` turns it into the shared union.
+ * Answers that do not fit it are null: someone added at the desk was asked
+ * nothing, and has applied all the same.
  */
 function ownApplication(application: VolunteerServiceOwnApplication) {
   const { status } = application;
-  const answers = application.answers && volunteerAnswers(application.answers);
-  if (!answers || !isStatus(status)) return undefined;
+  const answers = application.answers
+    ? volunteerAnswers(application.answers)
+    : null;
+  if (!isStatus(status)) return undefined;
   return {
     id: application.id,
     status,
@@ -177,7 +180,7 @@ export default function VolunteerPage() {
       {showForm ? (
         <VolunteerForm
           hackathon={event}
-          saved={application?.answers}
+          saved={application?.answers ?? undefined}
           editing={application?.status === "pending"}
           onDone={() => setFormOpen(false)}
           onCancel={() =>

@@ -24,7 +24,8 @@ type Props = {
   application: {
     id: string;
     status: VolunteerStatus;
-    answers: VolunteerAnswers;
+    /** Null for someone added at the desk, who was asked nothing. */
+    answers: VolunteerAnswers | null;
     /** When organizers checked them in at the registration desk, or null. */
     checkedInAt: Date | null;
   };
@@ -94,7 +95,8 @@ export function VolunteerStatusView({
             Join {discord}. Required for volunteers.
           </p>
           <p className={`mt-2 ${body}`}>Plans changed? Withdraw.</p>
-          {isInPerson(answers) && (
+          {/* The desk only adds people in person. */}
+          {(!answers || isInPerson(answers)) && (
             <div className="mt-6 max-w-md">
               {application.checkedInAt ? (
                 <p className={status("success")}>Checked in</p>
@@ -133,7 +135,7 @@ export function VolunteerStatusView({
         </p>
       )}
 
-      {current !== "declined" && (
+      {current !== "declined" && answers && (
         <div className="mt-8">
           <VolunteerSummary answers={answers} startDate={hackathon.startDate} />
         </div>

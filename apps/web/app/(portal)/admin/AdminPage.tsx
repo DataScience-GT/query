@@ -17,7 +17,13 @@ import {
   usePortalContext,
   useReadOnly,
 } from "@/lib/use-portal-context";
-import { eventWhen, longDate, venueDayNumber } from "@/lib/venue-time";
+import {
+  eventWhen,
+  fromVenueInput,
+  longDate,
+  toVenueInput,
+  venueDayNumber,
+} from "@/lib/venue-time";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import {
   createConnectQueryKey,
@@ -367,7 +373,7 @@ export default function AdminPage({
       title: formData.title,
       description: formData.description || undefined,
       location: formData.location || undefined,
-      eventDate: timestampFromDate(new Date(formData.eventDate)),
+      eventDate: timestampFromDate(fromVenueInput(formData.eventDate)),
       maxCheckIns: parseCapacity(formData.maxCheckIns),
     });
   };
@@ -375,12 +381,17 @@ export default function AdminPage({
   const handleEditEvent = (formData: EventForm) => {
     if (!editingEvent) return;
     setEditError(null);
+    const dateKept =
+      editingEvent.eventDate &&
+      formData.eventDate === toVenueInput(editingEvent.eventDate);
     updateEventMutation.mutate({
       eventId: editingEvent.id,
       title: formData.title,
       description: formData.description,
       location: formData.location,
-      eventDate: timestampFromDate(new Date(formData.eventDate)),
+      eventDate: dateKept
+        ? undefined
+        : timestampFromDate(fromVenueInput(formData.eventDate)),
       maxCheckIns: parseCapacity(formData.maxCheckIns) ?? 0,
     });
   };
@@ -388,14 +399,6 @@ export default function AdminPage({
   // Open, close, delete and the QR have no form to report into.
   const rowError = toggleCheckInMutation.error ?? deleteEventMutation.error;
   const actionError = rowError ? errorText(rowError) : qr.error;
-
-  /** `datetime-local` wants local wall-clock, not the UTC ISO string. */
-  const toLocalInput = (date: Date) => {
-    const local = new Date(
-      date.getTime() - new Date(date).getTimezoneOffset() * 60 * 1000,
-    );
-    return local.toISOString().slice(0, 16);
-  };
 
   const confirmDelete = async (event: ClubEvent) => {
     if (
@@ -463,7 +466,7 @@ export default function AdminPage({
             description: editingEvent.description ?? "",
             location: editingEvent.location ?? "",
             eventDate: editingEvent.eventDate
-              ? toLocalInput(editingEvent.eventDate)
+              ? toVenueInput(editingEvent.eventDate)
               : "",
             maxCheckIns: editingEvent.maxCheckIns
               ? String(editingEvent.maxCheckIns)

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
+import { toVenueInput } from "@/lib/venue-time";
 import { Modal } from "@query/ui/Modal";
 import {
   btnPrimary,
@@ -33,13 +34,6 @@ interface EventFormModalProps {
   error?: string | null;
 }
 
-function getCurrentDateTimeLocal(): string {
-  const now = new Date();
-  const offset = now.getTimezoneOffset();
-  const localDate = new Date(now.getTime() - offset * 60 * 1000);
-  return localDate.toISOString().slice(0, 16);
-}
-
 export function EventFormModal({
   onClose,
   onSubmit,
@@ -49,15 +43,16 @@ export function EventFormModal({
   error = null,
 }: EventFormModalProps) {
   const readOnly = useReadOnly();
-  const [form, setForm] = useState<EventFormData>({
+  const [form, setForm] = useState<EventFormData>(() => ({
     title: initial?.title ?? "",
     description: initial?.description ?? "",
     location: initial?.location ?? "",
     // Auto-fill date/time when creating. An edit already carries the event's
     // own date, and overwriting it with "now" would silently reschedule it.
-    eventDate: initial?.eventDate || getCurrentDateTimeLocal(),
+    // Atlanta time, as every page shows it, whatever the laptop is set to.
+    eventDate: initial?.eventDate || toVenueInput(new Date()),
     maxCheckIns: initial?.maxCheckIns ?? "",
-  });
+  }));
 
   const handleSubmit = () => {
     onSubmit(form);

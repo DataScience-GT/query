@@ -8,6 +8,7 @@ import {
   venueTime,
 } from "@/components/hackathon/points/format";
 import { RaisedCard } from "@/components/portal/page/RaisedCard";
+import { eventDayPoll } from "@/lib/event-days";
 import { errorText } from "@/lib/rpc/errors";
 import { toDate } from "@/lib/rpc/time";
 import { useQuery } from "@connectrpc/connect-query";
@@ -72,7 +73,11 @@ export function ScheduleTab({
     isError: eventsError,
     error,
     refetch,
-  } = useQuery(HackathonCheckInService.method.getEvents, { hackathonId });
+  } = useQuery(
+    HackathonCheckInService.method.getEvents,
+    { hackathonId },
+    { refetchInterval: (query) => eventDayPoll(query.state.data?.items) },
+  );
 
   const events = eventsData?.items;
 

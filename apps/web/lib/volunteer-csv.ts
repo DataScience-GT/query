@@ -21,7 +21,8 @@ export type VolunteerCsvRow = {
   status: VolunteerStatus;
   mode: VolunteerMode;
   createdAt: Date | string;
-  answers: VolunteerAnswers;
+  /** Null for someone added at the desk: their cells stay empty. */
+  answers: VolunteerAnswers | null;
   user: { name: string | null; email: string | null } | null;
 };
 
@@ -61,15 +62,15 @@ export function volunteerCsv(
   const lines = rows.map((row) => {
     const a = row.answers;
     // Cells for the half of the application the person did not fill in stay empty.
-    const venue = isInPerson(a) ? a : null;
-    const mentor = isOnline(a) ? a : null;
+    const venue = a && isInPerson(a) ? a : null;
+    const mentor = a && isOnline(a) ? a : null;
     return [
       row.user?.name ?? "",
       row.user?.email ?? "",
-      a.phone ?? "",
+      a?.phone ?? "",
       row.status,
       volunteerModeLabel(row.mode),
-      label(VOLUNTEER_AFFILIATIONS, a.affiliation),
+      a ? label(VOLUNTEER_AFFILIATIONS, a.affiliation) : "",
       venue?.availability
         .map((id) => volunteerBlockLabel(id, startDate))
         .join("; ") ?? "",
