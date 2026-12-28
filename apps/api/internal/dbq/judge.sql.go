@@ -409,18 +409,6 @@ func (q *Queries) JudgeHasVotes(ctx context.Context, judgeID string) (bool, erro
 	return exists, err
 }
 
-const judgeIsBanned = `-- name: JudgeIsBanned :one
-SELECT EXISTS (SELECT 1 FROM judge j JOIN "user" u ON u.id = j.user_id
-  JOIN hackathon_ban b ON b.email = lower(btrim(u.email)) WHERE j.id = $1)
-`
-
-func (q *Queries) JudgeIsBanned(ctx context.Context, id string) (bool, error) {
-	row := q.db.QueryRow(ctx, judgeIsBanned, id)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const judgeIDOfUser = `-- name: JudgeIDOfUser :one
 SELECT id FROM judge WHERE user_id = $1 AND hackathon_id = $2
 `
@@ -516,6 +504,18 @@ func (q *Queries) JudgeInterestTotal(ctx context.Context) (int32, error) {
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const judgeIsBanned = `-- name: JudgeIsBanned :one
+SELECT EXISTS (SELECT 1 FROM judge j JOIN "user" u ON u.id = j.user_id
+  JOIN hackathon_ban b ON b.email = lower(btrim(u.email)) WHERE j.id = $1)
+`
+
+func (q *Queries) JudgeIsBanned(ctx context.Context, id string) (bool, error) {
+	row := q.db.QueryRow(ctx, judgeIsBanned, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const judgeIsParticipant = `-- name: JudgeIsParticipant :one

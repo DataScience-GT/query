@@ -293,11 +293,11 @@ WHERE status IN ('pending', 'approved')
 RETURNING user_id;
 
 -- name: BansDeactivateJudges :many
--- Or an approved judge could still be checked in and grade. Grades stay.
+-- Or an approved judge could still be checked in and grade. Pending rows too: it
+-- drops their approval date, and waits out an approval in flight. Grades stay.
 UPDATE judge
 SET is_active = false, approve_on = NULL, approved_at = NULL, checked_in_at = NULL, checked_in_by_id = NULL, spot_accepted_at = NULL
-WHERE is_active
-  AND user_id IN (SELECT id FROM "user" WHERE lower(btrim(email)) = @email::text)
+WHERE user_id IN (SELECT id FROM "user" WHERE lower(btrim(email)) = @email::text)
   AND hackathon_id IN (SELECT id FROM hackathon WHERE status NOT IN ('completed', 'cancelled'))
 RETURNING id, user_id, hackathon_id;
 

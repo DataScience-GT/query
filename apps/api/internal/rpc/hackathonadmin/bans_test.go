@@ -214,6 +214,20 @@ func TestBanningDeactivatesTheirJudgeRowsInRunningEditions(t *testing.T) {
 	}
 }
 
+func TestBanningClearsAPendingJudgesApprovalDate(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, nil)
+	admin := r.staff("ban-admin", "admin")
+	person := r.user("waiting")
+	id := one[string](r, `INSERT INTO judge (user_id, hackathon_id, is_active, approve_on) VALUES ($1, $2, false, '2099-01-01') RETURNING id`, person, r.hackathon("judge-waiting"))
+
+	r.ban(t, admin, "waiting@example.test", "Testing the ban")
+
+	if !one[bool](r, `SELECT NOT is_active AND approve_on IS NULL FROM judge WHERE id = $1`, id) {
+		t.Error("the approval date survived the ban")
+	}
+}
+
 func TestLiftingABanRemovesItAndSaysWhetherThereWasOne(t *testing.T) {
 	t.Parallel()
 	r := newRig(t, nil)
