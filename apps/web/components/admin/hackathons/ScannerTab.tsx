@@ -407,7 +407,11 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
               hackathonId={hackathonId}
               eventId={selectedEventId}
               readOnly={readOnly}
-              onCheckedIn={() =>
+              onCheckedIn={(arrivedId) => {
+                if (arrivedId) {
+                  arrivals.current.add(`${selectedEventId}:${arrivedId}`);
+                }
+                setStillArrived(false);
                 void queryClient.invalidateQueries({
                   queryKey: createConnectQueryKey({
                     schema: HackathonCheckInService.method.getEventAttendees,
@@ -417,8 +421,8 @@ function EventScanner({ hackathonId }: { hackathonId: string }) {
                     },
                     cardinality: undefined,
                   }),
-                })
-              }
+                });
+              }}
             />
             <button
               type="button"

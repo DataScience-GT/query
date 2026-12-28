@@ -14,11 +14,11 @@ describe("eventDayPoll", () => {
     vi.useRealTimers();
   });
 
-  it("polls only on a venue day the schedule covers", () => {
+  it("polls on the venue days the schedule covers and the day before", () => {
     vi.useFakeTimers();
     for (const [now, expected] of [
-      ["2027-02-12T04:59:00Z", false],
-      ["2027-02-12T05:00:00Z", 60_000],
+      ["2027-02-11T04:59:00Z", false],
+      ["2027-02-11T05:00:00Z", 60_000],
       ["2027-02-14T04:59:00Z", 60_000],
       ["2027-02-14T05:00:00Z", false],
     ] as const) {
