@@ -44,7 +44,7 @@ type QueueInput struct {
 	FilterID             string
 	// Accounts are the judge's portal accounts (see Accounts): their own team's
 	// projects are left out, since claiming one is refused.
-	Accounts             []string
+	Accounts []string
 }
 
 // LoadQueue reads the projects a judge is offered at a challenge.
@@ -159,7 +159,7 @@ type OfferInput struct {
 	Challenges                    []dbq.JudgingChallenge
 	// Accounts are as in QueueInput, and Skip as in NextToGrade, so the check sees
 	// the window the pick did.
-	Accounts, Skip                []string
+	Accounts, Skip []string
 }
 
 // AssertQueueOffers is, for a judge's first claim of a project (they hold no draft of

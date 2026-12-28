@@ -4,7 +4,7 @@ import type { DateLike } from "@/lib/rpc/time";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { errorText } from "@/lib/rpc/errors";
 import { toDate } from "@/lib/rpc/time";
-import { Code } from "@connectrpc/connect";
+import { Code, ConnectError } from "@connectrpc/connect";
 import {
   callUnaryMethod,
   createConnectQueryKey,
@@ -154,6 +154,7 @@ export function EvaluationSheet({
   const {
     mutate: startGrading,
     error: startError,
+    isPending: opening,
     variables: startVariables,
   } = useMutation(
     JudgingDeskService.method.startGrading,
@@ -283,6 +284,7 @@ export function EvaluationSheet({
         onGraded={onGraded}
         onSaved={markSaved}
         refusal={refused?.entryId === entryId ? refused.message : null}
+        opening={opening}
         onRetryOpen={
           unopened
             ? () =>
@@ -313,6 +315,7 @@ function EvaluationForm({
   onGraded,
   onSaved,
   refusal,
+  opening,
   onRetryOpen,
   onPickRoom,
   canShortlist,
@@ -333,6 +336,8 @@ function EvaluationForm({
   onSaved?: () => void;
   /** Why opening the project for grading was refused, if it was. */
   refusal: string | null;
+  /** Opening the project for grading is still under way. */
+  opening: boolean;
   /** Set when opening the project did not get through. */
   onRetryOpen?: () => void;
   onPickRoom?: () => void;
@@ -440,6 +445,12 @@ function EvaluationForm({
           };
     },
     save: async (revision, signal) => {
+      // The server refuses, for good, a first save that beats the opening of a
+      // project past the window. Wait: the answers stay on the device.
+      onRetryOpen?.();
+      if (opening || onRetryOpen) {
+        throw new ConnectError("Opening the project.", Code.Unavailable);
+      }
       const saved = await callUnaryMethod(
         transport,
         JudgingDeskService.method.saveDraft,

@@ -23,7 +23,7 @@ const (
 	qwinNotPresented    = "This project has not presented yet. You can judge it once its presentation starts."
 	// qwinQueueRead starts the statement that reads a challenge's projects for a
 	// queue. The check that a project is entered reads more columns.
-	qwinQueueRead     = "SELECT e.id FROM judging_entry e"
+	qwinQueueRead     = "SELECT e.id FROM judging_entry e JOIN judging_entry_challenge"
 	qwinEvaluationsOf = `SELECT count(*)::int FROM judging_evaluation WHERE judge_id = $1`
 )
 
@@ -306,9 +306,10 @@ func TestQwinNextProjectTheQueueWindowAndSkips(t *testing.T) {
 		w.offers(w.order[2], false, w.order[:2]...)
 	})
 
-	t.Run("says everything is skipped once the whole window is, and never reaches past it", func(t *testing.T) {
+	t.Run("slides past a skipped window, and says so once every project is skipped", func(t *testing.T) {
 		w := newQwinWorld(t, 8)
-		w.offers("", true, w.order[:grade.QueueWindowSize]...)
+		w.offers(w.order[grade.QueueWindowSize], false, w.order[:grade.QueueWindowSize]...)
+		w.offers("", true, w.order...)
 	})
 
 	t.Run("ignores a skip outside the window", func(t *testing.T) {
@@ -331,14 +332,14 @@ func TestQwinNextProjectTheQueueWindowAndSkips(t *testing.T) {
 		w.evaluation(other, w.order[0], w.general)
 
 		// order[0] is graded, so the window is order[1..3]; skipping order[0] and
-		// order[1] leaves order[2].
+		// order[1] leaves order[2], and skipping all three moves on to order[4].
 		w.offers(w.order[2], false, w.order[:grade.QueueWindowSize-1]...)
-		w.offers("", true, w.order[1:grade.QueueWindowSize+1]...)
+		w.offers(w.order[grade.QueueWindowSize+1], false, w.order[1:grade.QueueWindowSize+1]...)
 	})
 
-	t.Run("keeps a project the judge opened and skipped inside the window", func(t *testing.T) {
-		// Opening a project holds it for the judge (an empty draft); skipping it must
-		// not let them reach past the window.
+	t.Run("moves past projects the judge opened and then skipped", func(t *testing.T) {
+		// Opening a project holds it for the judge (an empty draft); skipping it
+		// still sends it to the back.
 		w := newQwinWorld(t, 8)
 		opened := func(entries ...string) {
 			for _, entry := range entries {
@@ -351,7 +352,7 @@ func TestQwinNextProjectTheQueueWindowAndSkips(t *testing.T) {
 		w.offers(w.order[1], false, w.order[0])
 
 		opened(w.order[1:grade.QueueWindowSize]...)
-		w.offers("", true, w.order[:grade.QueueWindowSize]...)
+		w.offers(w.order[grade.QueueWindowSize], false, w.order[:grade.QueueWindowSize]...)
 	})
 
 	t.Run("takes at most 20 skips, and only project ids", func(t *testing.T) {
