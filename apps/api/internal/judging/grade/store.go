@@ -185,24 +185,26 @@ func AssertGuestSeated(ctx context.Context, tx dbq.DBTX, judge *judging.Principa
 	return nil
 }
 
-// isOnEntryTeam says whether userID is on the team behind an entry: linked to one of
-// its members, listed on it by email, or on the portal team that submitted it.
+// isOnEntryTeam says whether one of userIDs is on the team behind an entry: linked to
+// one of its members, listed on it by email, or on the portal team that submitted it.
 //
 // Email counts because a Devpost entry keeps its members as a name and an address,
 // unlinked until they claim it, and claiming needs a checked-in participant row that
 // an approved judge cannot have. The address is compared with the one on the account
 // and the one on the judge application, in lower case, since either may be what
 // Devpost has.
-func isOnEntryTeam(ctx context.Context, q *dbq.Queries, hackathonID string, entry dbq.GradeEntryInChallengeRow, userID string) (bool, error) {
-	_, err := q.GradeEntryMemberOnTeam(ctx, dbq.GradeEntryMemberOnTeamParams{EntryID: entry.ID, UserID: userID, HackathonID: hackathonID})
-	if err == nil {
-		return true, nil
+func isOnEntryTeam(ctx context.Context, q *dbq.Queries, entryID string, userIDs []string) (bool, error) {
+	own, err := q.GradeOwnTeamEntries(ctx, dbq.GradeOwnTeamEntriesParams{EntryIds: []string{entryID}, UserIds: userIDs})
+	return len(own) > 0, err
+}
+
+// Accounts are the portal accounts the own-team rule checks for a judge. A guest has
+// no judge account of their own, so the account their session belongs to stands in.
+func Accounts(judge *judging.Principal) []string {
+	if judge.Kind == judging.KindMember {
+		return []string{judge.UserID}
 	}
-	if !errors.Is(err, pgx.ErrNoRows) || entry.SourceProjectID == nil {
-		return false, ignoreNoRows(err)
-	}
-	_, err = q.GradeSubmittedProjectTeam(ctx, dbq.GradeSubmittedProjectTeamParams{ProjectID: *entry.SourceProjectID, UserID: userID})
-	return err == nil, ignoreNoRows(err)
+	return judge.AccountIDs
 }
 
 func ignoreNoRows(err error) error {
@@ -242,21 +244,14 @@ func LoadEntryInChallenge(ctx context.Context, db dbq.DBTX, in EntryInput) (Entr
 
 	// A judge who also competed must not score their own team. Registering is refused
 	// for judges, but a judge can be added to a Devpost entry by email or invited onto
-	// a team. A guest has no judge account of their own, so the account their session
-	// belongs to stands in for it.
+	// a team.
 	if in.Judge != nil {
-		accounts := in.Judge.AccountIDs
-		if in.Judge.Kind == judging.KindMember {
-			accounts = []string{in.Judge.UserID}
+		onTeam, err := isOnEntryTeam(ctx, q, row.ID, Accounts(in.Judge))
+		if err != nil {
+			return Entry{}, err
 		}
-		for _, userID := range accounts {
-			onTeam, err := isOnEntryTeam(ctx, q, in.HackathonID, row, userID)
-			if err != nil {
-				return Entry{}, err
-			}
-			if onTeam {
-				return Entry{}, rpc.Refuse(connect.CodePermissionDenied, "You are on this project's team, so you can't grade it.")
-			}
+		if onTeam {
+			return Entry{}, rpc.Refuse(connect.CodePermissionDenied, "You are on this project's team, so you can't grade it.")
 		}
 	}
 

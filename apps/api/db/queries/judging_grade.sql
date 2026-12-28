@@ -33,29 +33,33 @@ WHERE s.id = sqlc.arg(id)
 LIMIT 1
 FOR SHARE OF s;
 
--- name: GradeEntryMemberOnTeam :one
--- The entry lists the user: linked by account, or by email compared with the
--- one on the account and the one on the judge application, in lower case.
-SELECT m.id FROM judging_entry_member m
-WHERE m.entry_id = sqlc.arg(entry_id)
+-- name: GradeOwnTeamEntries :many
+-- The entries that have one of the users on their team: linked by account, listed by
+-- the email on the account or the judge application (in lower case), or on the portal
+-- team that submitted it.
+SELECT e.id
+FROM judging_entry e
+WHERE e.id = ANY(sqlc.arg(entry_ids)::uuid[])
   AND (
-    m.user_id = sqlc.arg(user_id)::text
-    OR lower(m.email) IN (
-      SELECT lower(u.email) FROM "user" u WHERE u.id = sqlc.arg(user_id)::text
-      UNION
-      SELECT lower(j.email) FROM judge j
-      WHERE j.user_id = sqlc.arg(user_id)::text AND j.hackathon_id = sqlc.arg(hackathon_id) AND j.email IS NOT NULL
+    EXISTS (
+      SELECT 1 FROM judging_entry_member m
+      WHERE m.entry_id = e.id
+        AND (
+          m.user_id = ANY(sqlc.arg(user_ids)::text[])
+          OR lower(m.email) IN (
+            SELECT lower(u.email) FROM "user" u WHERE u.id = ANY(sqlc.arg(user_ids)::text[])
+            UNION
+            SELECT lower(j.email) FROM judge j
+            WHERE j.user_id = ANY(sqlc.arg(user_ids)::text[]) AND j.hackathon_id = e.hackathon_id AND j.email IS NOT NULL
+          )
+        )
     )
-  )
-LIMIT 1;
-
--- name: GradeSubmittedProjectTeam :one
--- The user is on the portal team that submitted the project, or submitted it.
-SELECT pa.id
-FROM hackathon_project hp
-JOIN hackathon_participant pa ON pa.team_id = hp.team_id OR pa.id = hp.submitted_by_id
-WHERE hp.id = sqlc.arg(project_id) AND pa.user_id = sqlc.arg(user_id)
-LIMIT 1;
+    OR EXISTS (
+      SELECT 1 FROM hackathon_project hp
+      JOIN hackathon_participant pa ON pa.team_id = hp.team_id OR pa.id = hp.submitted_by_id
+      WHERE hp.id = e.source_project_id AND pa.user_id = ANY(sqlc.arg(user_ids)::text[])
+    )
+  );
 
 -- name: GradeEntryInChallenge :one
 SELECT e.id, e.source_project_id, e.title, e.description, e.submission_url, e.demo_links,

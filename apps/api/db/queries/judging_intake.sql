@@ -66,6 +66,19 @@ WHERE e.hackathon_id = $1 AND e.source = 'portal' AND e.deleted_at IS NULL;
 -- name: IntakeDevpostEntriesDelete :execrows
 DELETE FROM judging_entry WHERE hackathon_id = $1 AND source = 'devpost';
 
+-- name: IntakeDevpostMarks :many
+-- What an organiser decided about Devpost projects, read before a replace deletes them.
+SELECT submission_url, deleted_at, deleted_by_id, prize_ineligible_at, prize_ineligible_by_id
+FROM judging_entry
+WHERE hackathon_id = $1 AND source = 'devpost' AND submission_url IS NOT NULL
+  AND (deleted_at IS NOT NULL OR prize_ineligible_at IS NOT NULL);
+
+-- name: IntakeDevpostMarkRestore :exec
+UPDATE judging_entry
+SET deleted_at = sqlc.narg(deleted_at)::pg_catalog.timestamptz, deleted_by_id = sqlc.narg(deleted_by_id),
+    prize_ineligible_at = sqlc.narg(prize_ineligible_at)::pg_catalog.timestamptz, prize_ineligible_by_id = sqlc.narg(prize_ineligible_by_id)
+WHERE hackathon_id = sqlc.arg(hackathon_id) AND source = 'devpost' AND submission_url = sqlc.arg(submission_url)::text;
+
 -- name: IntakeKnownSubmissionURLs :many
 -- Removed entries keep their URL, so an organiser's removal survives a re-import.
 SELECT submission_url FROM judging_entry WHERE hackathon_id = $1 AND submission_url IS NOT NULL;

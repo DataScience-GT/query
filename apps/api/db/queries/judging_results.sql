@@ -49,9 +49,12 @@ JOIN judging_entry e ON e.id = p.entry_id
 WHERE p.hackathon_id = $1
 ORDER BY p.scope_label, p.placement, e.title;
 
--- name: JudgingResultsEvaluationsSince :one
-SELECT count(*)::int FROM judging_evaluation
-WHERE hackathon_id = sqlc.arg(hackathon_id) AND updated_at > sqlc.arg(since)::pg_catalog.timestamptz;
+-- name: JudgingResultsChangesSince :one
+-- Evaluations saved and projects changed after a compute.
+SELECT (
+  (SELECT count(*) FROM judging_evaluation v WHERE v.hackathon_id = sqlc.arg(hackathon_id) AND v.updated_at > sqlc.arg(since)::pg_catalog.timestamptz)
+  + (SELECT count(*) FROM judging_entry n WHERE n.hackathon_id = sqlc.arg(hackathon_id) AND n.updated_at > sqlc.arg(since)::pg_catalog.timestamptz)
+)::int AS changes;
 
 -- name: JudgingResultsEvaluationFingerprint :one
 -- How many evaluations the edition has and when one was last saved (the epoch for none).

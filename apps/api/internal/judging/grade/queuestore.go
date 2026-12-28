@@ -42,6 +42,9 @@ type QueueInput struct {
 	Challenge            dbq.JudgingChallenge
 	Seat                 *Seat
 	FilterID             string
+	// Accounts are the judge's portal accounts (see Accounts): their own team's
+	// projects are left out, since claiming one is refused.
+	Accounts []string
 }
 
 // LoadQueue reads the projects a judge is offered at a challenge.
@@ -67,6 +70,13 @@ func LoadQueue(ctx context.Context, db dbq.DBTX, in QueueInput, now time.Time) (
 	entryIDs, err := q.GradeQueueEntries(ctx, dbq.GradeQueueEntriesParams{ChallengeID: prizeID, HackathonID: in.HackathonID})
 	if err != nil || len(entryIDs) == 0 {
 		return Queue{Timed: timed}, err
+	}
+	if len(in.Accounts) > 0 {
+		own, err := q.GradeOwnTeamEntries(ctx, dbq.GradeOwnTeamEntriesParams{EntryIds: entryIDs, UserIds: in.Accounts})
+		if err != nil {
+			return Queue{}, err
+		}
+		entryIDs = slices.DeleteFunc(entryIDs, func(id string) bool { return slices.Contains(own, id) })
 	}
 
 	evaluations, err := q.GradeQueueEvaluations(ctx, dbq.GradeQueueEvaluationsParams{ChallengeID: challenge.ID, EntryIds: entryIDs})
@@ -147,6 +157,9 @@ type OfferInput struct {
 	HackathonID, JudgeID, EntryID string
 	Challenge                     dbq.JudgingChallenge
 	Challenges                    []dbq.JudgingChallenge
+	// Accounts are as in QueueInput, and Skip as in NextToGrade, so the check sees
+	// the window the pick did.
+	Accounts, Skip []string
 }
 
 // AssertQueueOffers is, for a judge's first claim of a project (they hold no draft of
@@ -157,11 +170,11 @@ type OfferInput struct {
 // transaction.
 func AssertQueueOffers(ctx context.Context, tx dbq.DBTX, in OfferInput, now time.Time) error {
 	offers := func(queue Queue) bool {
-		return slices.Contains(Window(in.JudgeID, in.Challenge.ID, queue.Candidates, QueueWindowSize), in.EntryID)
+		return slices.Contains(Offered(in.JudgeID, in.Challenge.ID, queue.Candidates, in.Skip, QueueWindowSize), in.EntryID)
 	}
 	// A timed challenge stops at the schedule check, so the seat is never read.
 	load := func(filterID string) (Queue, error) {
-		return LoadQueue(ctx, tx, QueueInput{HackathonID: in.HackathonID, JudgeID: in.JudgeID, Challenge: in.Challenge, FilterID: filterID}, now)
+		return LoadQueue(ctx, tx, QueueInput{HackathonID: in.HackathonID, JudgeID: in.JudgeID, Challenge: in.Challenge, FilterID: filterID, Accounts: in.Accounts}, now)
 	}
 
 	whole, err := load("")

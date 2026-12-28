@@ -101,8 +101,8 @@ func newScoringWorld(t *testing.T) *scoringWorld {
 		if e.Ineligible {
 			ineligible = new(time.Now())
 		}
-		r.exec(`INSERT INTO judging_entry (id, hackathon_id, source, title, demo_links, technologies, universities, prize_categories, participant_count, deleted_at, prize_ineligible_at)
-			VALUES ($1, $2, 'devpost', $3, '{}', '{}', '{}', '{}', 1, $4, $5)`, e.ID, w.h, e.Title, deleted, ineligible)
+		r.exec(`INSERT INTO judging_entry (id, hackathon_id, source, title, demo_links, technologies, universities, prize_categories, participant_count, deleted_at, prize_ineligible_at, updated_at)
+			VALUES ($1, $2, 'devpost', $3, '{}', '{}', '{}', '{}', 1, $4, $5, $6)`, e.ID, w.h, e.Title, deleted, ineligible, clock.Add(-time.Hour))
 	}
 	for _, m := range w.Memberships {
 		r.exec(`INSERT INTO judging_entry_challenge (entry_id, challenge_id, hackathon_id) VALUES ($1, $2, $3)`, m[0], m[1], w.h)

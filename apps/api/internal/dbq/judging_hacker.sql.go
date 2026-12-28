@@ -293,18 +293,18 @@ func (q *Queries) HackerClaimRows(ctx context.Context, hackathonID string) ([]Ha
 
 const hackerEntryParticipants = `-- name: HackerEntryParticipants :exec
 UPDATE judging_entry
-SET participant_count = $1, updated_at = $2::pg_catalog.timestamptz
-WHERE id = $3
+SET participant_count = $1
+WHERE id = $2
 `
 
 type HackerEntryParticipantsParams struct {
 	ParticipantCount int32
-	Now              time.Time
 	ID               string
 }
 
+// updated_at is left alone: results read it as a change to what was ranked.
 func (q *Queries) HackerEntryParticipants(ctx context.Context, arg HackerEntryParticipantsParams) error {
-	_, err := q.db.Exec(ctx, hackerEntryParticipants, arg.ParticipantCount, arg.Now, arg.ID)
+	_, err := q.db.Exec(ctx, hackerEntryParticipants, arg.ParticipantCount, arg.ID)
 	return err
 }
 

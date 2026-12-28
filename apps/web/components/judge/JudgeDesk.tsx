@@ -362,6 +362,7 @@ function Desk({
               entryId={projectId}
               challengeId={projectChallenge}
               onClose={close}
+              skipped={skips.skipped}
               onGraded={() => setSkips(NO_SKIPS)}
               canShortlist={isMember && judgingOpen}
               onPickRoom={

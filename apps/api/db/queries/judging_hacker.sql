@@ -40,8 +40,9 @@ VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING id;
 
 -- name: HackerEntryParticipants :exec
+-- updated_at is left alone: results read it as a change to what was ranked.
 UPDATE judging_entry
-SET participant_count = sqlc.arg(participant_count), updated_at = sqlc.arg(now)::pg_catalog.timestamptz
+SET participant_count = sqlc.arg(participant_count)
 WHERE id = sqlc.arg(id);
 
 -- name: HackerClaimLinkSent :exec

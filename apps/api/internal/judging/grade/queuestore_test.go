@@ -127,6 +127,19 @@ func TestLoadQueue(t *testing.T) {
 		}
 	})
 
+	t.Run("leaves out the judge's own team's project", func(t *testing.T) {
+		q := newQueueWorld(t)
+		q.enterAll(q.general, q.entries[:3]...)
+		q.user("competed")
+		q.exec(`INSERT INTO judging_entry_member (entry_id, hackathon_id, name, email, user_id) VALUES ($1, $2, 'Linked', 'linked@example.test', 'competed')`, q.entries[1], q.hack)
+
+		queue, err := grade.LoadQueue(t.Context(), q.pool, grade.QueueInput{HackathonID: q.hack, JudgeID: q.judge, Challenge: q.general, Accounts: []string{"competed"}}, queueNow)
+		want := map[int]grade.GradingState{0: grade.StateOpen, 2: grade.StateOpen}
+		if err != nil || !maps.Equal(states(queue, q.entries), want) {
+			t.Errorf("got %+v, %v", queue, err)
+		}
+	})
+
 	t.Run("narrows the projects to a prize when asked", func(t *testing.T) {
 		q := newQueueWorld(t)
 		q.enterAll(q.mlh, q.entries[:4]...)
@@ -318,6 +331,27 @@ func TestAssertQueueOffers(t *testing.T) {
 		for _, entry := range order[grade.QueueWindowSize:] {
 			refusal(t, offered(q, entry, q.general), connect.CodeFailedPrecondition, grade.QueueRefusal)
 		}
+	})
+
+	t.Run("slides the window past the projects the judge skipped", func(t *testing.T) {
+		q, order := general(t)
+		skip := order[:grade.QueueWindowSize]
+		queue := q.mustLoad(q.general, nil)
+		fourth := order[grade.QueueWindowSize]
+		if got := grade.NextToGrade(q.judge, q.general.ID, queue.Candidates, skip, grade.QueueWindowSize); got != fourth {
+			t.Errorf("offered %s, want %s", got, fourth)
+		}
+		start := func(entry string) error {
+			return grade.AssertQueueOffers(t.Context(), q.pool, grade.OfferInput{
+				HackathonID: q.hack, JudgeID: q.judge, EntryID: entry, Challenge: q.general, Challenges: q.challenges, Skip: skip,
+			}, queueNow)
+		}
+		if err := start(fourth); err != nil {
+			t.Error(err)
+		}
+		refusal(t, start(order[0]), connect.CodeFailedPrecondition, grade.QueueRefusal)
+		// Without the skips, as a save or submit asks, it is still refused.
+		refusal(t, offered(q, fourth, q.general), connect.CodeFailedPrecondition, grade.QueueRefusal)
 	})
 
 	t.Run("says what to do instead", func(t *testing.T) {

@@ -278,6 +278,37 @@ func TestImportDevpostModes(t *testing.T) {
 	})
 }
 
+func TestImportDevpostKeepsOrganizerDecisions(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	w.user("organiser")
+	h := w.hackathon()
+	csv := smallExport + "Second,https://devpost.com/software/second,Submitted,,,Jo,Lee,jo@gatech.edu,0,Best Use of Snowflake\n"
+	if _, err := ImportDevpost(t.Context(), w.pool, importOf(h, csv, ModeAutomatic, nil), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	w.exec(`UPDATE judging_entry SET deleted_at = now(), deleted_by_id = 'organiser' WHERE hackathon_id = $1 AND title = 'Tidewater'`, h)
+	w.exec(`UPDATE judging_entry SET prize_ineligible_at = now() WHERE hackathon_id = $1 AND title = 'Second'`, h)
+
+	if _, err := ImportDevpost(t.Context(), w.pool, importOf(h, csv, ModeReplace, nil), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if n := w.count(`SELECT count(*) FROM judging_entry WHERE hackathon_id = $1 AND title = 'Tidewater' AND deleted_at IS NOT NULL AND deleted_by_id = 'organiser'`, h); n != 1 {
+		t.Error("a removed project came back")
+	}
+	if n := w.count(`SELECT count(*) FROM judging_entry WHERE hackathon_id = $1 AND title = 'Second' AND prize_ineligible_at IS NOT NULL AND deleted_at IS NULL`, h); n != 1 {
+		t.Error("a project pulled from prizes is eligible again")
+	}
+
+	// An adding import skips both, so a renamed challenge gets no empty twin.
+	w.exec(`UPDATE judging_challenge SET label = 'Snow' WHERE hackathon_id = $1 AND label = 'Best Use of Snowflake'`, h)
+	w.exec(`UPDATE judging_config SET inventory_locked_at = now() WHERE hackathon_id = $1`, h)
+	added, err := ImportDevpost(t.Context(), w.pool, importOf(h, csv, ModeAutomatic, nil), time.Now())
+	if err != nil || added.Imported != 0 || added.NewChallenges != 0 {
+		t.Errorf("adding import = %+v, %v", added, err)
+	}
+}
+
 func TestPromoteSubmissions(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
