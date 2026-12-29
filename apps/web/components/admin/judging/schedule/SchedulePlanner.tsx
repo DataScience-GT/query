@@ -19,7 +19,6 @@ import {
   status,
   textLink,
 } from "@query/ui/classes";
-import { localTimeZone } from "@/components/admin/hackathons/constants";
 import {
   ErrorLine,
   plural,
@@ -277,7 +276,7 @@ export function SchedulePlanner({
               />
             </div>
           </div>
-          <p className={fieldHint}>Times are in {localTimeZone()}.</p>
+          <p className={fieldHint}>Atlanta time.</p>
           {advised?.basis && suggested && (
             <p className={fieldHint}>
               Suggested from {plural(advised.basis.projects, "project")},{" "}

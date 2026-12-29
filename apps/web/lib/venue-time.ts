@@ -91,10 +91,12 @@ export function toVenueInput(value: DateLike): string {
 /**
  * The instant a `datetime-local` value names on the venue's clock. Both Eastern
  * offsets are tried, so it holds either side of a DST change. A time the spring
- * change skips reads as an hour later.
+ * change skips reads as an hour later. An empty or unreadable value gives an
+ * invalid date, as `new Date` does.
  */
 export function fromVenueInput(value: string): Date {
-  const daylight = new Date(`${value}-04:00`);
+  const daylight = new Date(value && `${value}-04:00`);
+  if (Number.isNaN(daylight.getTime())) return daylight;
   const standard = new Date(`${value}-05:00`);
   return toVenueInput(daylight) === value ? daylight : standard;
 }
