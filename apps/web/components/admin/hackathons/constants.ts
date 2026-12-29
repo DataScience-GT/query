@@ -1,6 +1,5 @@
 import type { DateLike } from "@/lib/rpc/time";
 import { hackathonStatus } from "@/lib/hackathon-status";
-import { toDate } from "@/lib/rpc/time";
 import { venueFormat } from "@/lib/venue-time";
 
 import type { Tone } from "@query/ui/classes";
@@ -70,15 +69,6 @@ export function deadlineNote(
 }
 
 /**
- * The browser's time zone, e.g. "America/New_York". Date inputs on the
- * hackathon forms are read in it, so the forms name it rather than leave the
- * organizer to guess which clock a bare "9:00 AM" is on.
- */
-export function localTimeZone() {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone;
-}
-
-/**
  * Comma-separated text to the array the API stores, or null when empty.
  *
  * Judge assignment matches these strings exactly, so entries are trimmed and
@@ -91,11 +81,4 @@ export function splitList(value: string): string[] | null {
     .map((item) => item.trim())
     .filter(Boolean);
   return items.length > 0 ? items : null;
-}
-
-export function toInputDate(d: DateLike) {
-  const dt = toDate(d);
-  // Adjust for timezone offset to keep local time in the YYYY-MM-DDTHH:mm format
-  const offset = dt.getTimezoneOffset() * 60000;
-  return new Date(dt.getTime() - offset).toISOString().slice(0, 16);
 }

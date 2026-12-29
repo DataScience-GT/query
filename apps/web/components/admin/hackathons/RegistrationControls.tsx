@@ -1,14 +1,11 @@
 "use client";
 
 import React from "react";
-import {
-  deadlineNote,
-  localTimeZone,
-  toInputDate,
-} from "@/components/admin/hackathons/constants";
+import { deadlineNote } from "@/components/admin/hackathons/constants";
 import { errorText } from "@/lib/rpc/errors";
 import { toDate } from "@/lib/rpc/time";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
+import { fromVenueInput, toVenueInput } from "@/lib/venue-time";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import {
   createConnectQueryKey,
@@ -168,7 +165,7 @@ export function RegistrationControls({
               htmlFor={`reg-deadline-${hackathonId}`}
               className={fieldLabel}
             >
-              Registration deadline ({localTimeZone()})
+              Registration deadline (Atlanta time)
               <span
                 role="status"
                 className={`ml-2 font-normal ${saveDeadline.isError ? "text-[var(--danger)]" : "text-[var(--text-subtle)]"}`}
@@ -189,21 +186,21 @@ export function RegistrationControls({
               key={regDeadline?.toISOString() ?? "none"}
               id={`reg-deadline-${hackathonId}`}
               type="datetime-local"
-              aria-label={`Registration deadline (${localTimeZone()})`}
-              defaultValue={regDeadline ? toInputDate(regDeadline) : ""}
+              aria-label="Registration deadline (Atlanta time)"
+              defaultValue={regDeadline ? toVenueInput(regDeadline) : ""}
               onChange={() => saveDeadline.reset()}
               onBlur={(e) => {
                 // A half-typed date reads as "", and saving that would clear
                 // the deadline the organiser was only part-way through editing.
                 if (e.target.validity.badInput) return;
                 const value = e.target.value;
-                if (value === (regDeadline ? toInputDate(regDeadline) : "")) {
+                if (value === (regDeadline ? toVenueInput(regDeadline) : "")) {
                   return;
                 }
                 saveDeadline.mutate({
                   id: hackathonId,
                   registrationDeadline: value
-                    ? timestampFromDate(new Date(value))
+                    ? timestampFromDate(fromVenueInput(value))
                     : undefined,
                   clearRegistrationDeadline: !value,
                 });

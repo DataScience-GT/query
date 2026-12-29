@@ -1,15 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
-import {
-  localTimeZone,
-  toInputDate,
-} from "@/components/admin/hackathons/constants";
 import { EventCheckInControls } from "@/components/admin/hackathons/points/EventCheckInControls";
 import { venueRange } from "@/components/hackathon/points/format";
 import { errorText } from "@/lib/rpc/errors";
 import { toDate } from "@/lib/rpc/time";
 import { READ_ONLY_TITLE, useReadOnly } from "@/lib/use-portal-context";
+import { fromVenueInput, toVenueInput } from "@/lib/venue-time";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code } from "@connectrpc/connect";
 import {
@@ -173,8 +170,8 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
       description: event.description || "",
       type: event.type as EventType,
       location: event.location,
-      startTime: event.startTime ? toInputDate(event.startTime) : "",
-      endTime: event.endTime ? toInputDate(event.endTime) : "",
+      startTime: event.startTime ? toVenueInput(event.startTime) : "",
+      endTime: event.endTime ? toVenueInput(event.endTime) : "",
       points: String(event.points),
       selfCheckIn: event.selfCheckIn,
     });
@@ -196,8 +193,8 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
       name: form.name,
       type: form.type,
       location: form.location,
-      startTime: timestampFromDate(new Date(form.startTime)),
-      endTime: timestampFromDate(new Date(form.endTime)),
+      startTime: timestampFromDate(fromVenueInput(form.startTime)),
+      endTime: timestampFromDate(fromVenueInput(form.endTime)),
       points: Number(form.points) || 0,
       selfCheckIn: form.selfCheckIn,
     };
@@ -312,7 +309,7 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div>
                 <label htmlFor="start-time" className={fieldLabel}>
-                  Start ({localTimeZone()})
+                  Start (Atlanta time)
                 </label>
                 <input
                   id="start-time"
@@ -327,7 +324,7 @@ export function EventsTab({ hackathonId }: { hackathonId: string }) {
               </div>
               <div>
                 <label htmlFor="end-time" className={fieldLabel}>
-                  End ({localTimeZone()})
+                  End (Atlanta time)
                 </label>
                 <input
                   id="end-time"
