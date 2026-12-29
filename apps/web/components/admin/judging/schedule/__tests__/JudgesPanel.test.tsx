@@ -57,7 +57,7 @@ vi.mock("@connectrpc/connect-query", async (importOriginal) => {
   };
 });
 
-const windowStart = new Date(2026, 10, 1, 10, 0);
+const windowStart = new Date("2026-11-01T10:00:00-05:00");
 
 const judging = (overrides: Record<string, unknown> = {}) => ({
   judges: 3,
@@ -145,7 +145,7 @@ describe("JudgesPanel", () => {
       warnings: [
         {
           slot: 9,
-          startsAt: timestampFromDate(new Date(2026, 10, 1, 11, 30)),
+          startsAt: timestampFromDate(new Date("2026-11-01T11:30:00-05:00")),
           challengeId: "general",
           challengeLabel: "General",
           presentations: 2,
@@ -186,7 +186,7 @@ describe("JudgesPanel", () => {
 
     html = panel({
       autoRebalance: false,
-      lastRebalancedAt: timestampFromDate(new Date(2026, 10, 1, 17, 32)),
+      lastRebalancedAt: timestampFromDate(new Date("2026-11-01T17:32:00-05:00")),
       lastRebalanceChanged: 3,
     });
     expect(html).not.toContain('checked=""');
@@ -224,7 +224,7 @@ const choices = (over: Record<string, unknown> = {}) => ({
     entryTitle: "Pathfinder",
     challengeLabel: "General",
     roomName: "Table G1",
-    startsAt: timestampFromDate(new Date(2026, 10, 1, 11, 30)),
+    startsAt: timestampFromDate(new Date("2026-11-01T11:30:00-05:00")),
     assignedJudgeId: "m1",
     canAssignJudge: true,
   },
