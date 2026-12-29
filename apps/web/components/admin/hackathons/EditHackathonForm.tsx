@@ -4,9 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   editionStatus,
-  localTimeZone,
   splitList,
-  toInputDate,
 } from "@/components/admin/hackathons/constants";
 import { HACKATHON_STATUSES } from "@/lib/db-constants";
 import { errorText } from "@/lib/rpc/errors";
@@ -15,6 +13,7 @@ import {
   usePortalContext,
   useReadOnly,
 } from "@/lib/use-portal-context";
+import { fromVenueInput, toVenueInput } from "@/lib/venue-time";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import {
   createConnectQueryKey,
@@ -84,13 +83,13 @@ export function EditHackathonForm({
       name: hackathon.name,
       description: hackathon.description || "",
       location: hackathon.location || "",
-      startDate: hackathon.startDate ? toInputDate(hackathon.startDate) : "",
-      endDate: hackathon.endDate ? toInputDate(hackathon.endDate) : "",
+      startDate: hackathon.startDate ? toVenueInput(hackathon.startDate) : "",
+      endDate: hackathon.endDate ? toVenueInput(hackathon.endDate) : "",
       hackingStartTime: hackathon.hackingStartTime
-        ? toInputDate(hackathon.hackingStartTime)
+        ? toVenueInput(hackathon.hackingStartTime)
         : "",
       regDeadline: hackathon.registrationDeadline
-        ? toInputDate(hackathon.registrationDeadline)
+        ? toVenueInput(hackathon.registrationDeadline)
         : "",
       maxParticipants: hackathon.maxParticipants?.toString() || "",
       theme: hackathon.theme || "",
@@ -173,7 +172,7 @@ export function EditHackathonForm({
     // Sending an untouched box would undo another admin's change to it.
     const changed = (key: string, value: string) => value !== seed?.[key];
     const at = (value: string) =>
-      value ? timestampFromDate(new Date(value)) : undefined;
+      value ? timestampFromDate(fromVenueInput(value)) : undefined;
     // "" empties the text fields, and blank dates and lists set the clear flag:
     // undefined means "leave unchanged".
     updateMutation.mutate({
@@ -357,9 +356,7 @@ export function EditHackathonForm({
 
             <div className="border-t border-[var(--border-subtle)] pt-5">
               <h4 className={`mb-1 ${itemTitle}`}>Timing</h4>
-              <p className={`mb-4 ${fieldHint}`}>
-                Times are entered in your local time zone ({localTimeZone()}).
-              </p>
+              <p className={`mb-4 ${fieldHint}`}>Atlanta time.</p>
               <div className="mb-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <FormInput
                   label="Start date"

@@ -1,6 +1,12 @@
 import type { Tone } from "@query/ui/classes";
-import { toInputDate } from "@/components/admin/hackathons/constants";
 import { toDate } from "@/lib/rpc/time";
+import {
+  fromVenueInput,
+  toVenueInput,
+  venueDayNumber,
+  venueFormat,
+  venueTime,
+} from "@/lib/venue-time";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
@@ -90,8 +96,8 @@ export function fieldsFromTiming(
   timing: Omit<JudgingScheduleServiceSuggestedTiming, "$typeName" | "$unknown">,
 ): TimingFields {
   return {
-    windowStart: toInputDate(dateOf(timing.windowStart)),
-    windowEnd: toInputDate(dateOf(timing.windowEnd)),
+    windowStart: toVenueInput(dateOf(timing.windowStart)),
+    windowEnd: toVenueInput(dateOf(timing.windowEnd)),
     setupMinutes: String(timing.setupMinutes),
     judgingMinutes: String(timing.judgingMinutes),
     teardownMinutes: String(timing.teardownMinutes),
@@ -100,11 +106,11 @@ export function fieldsFromTiming(
   };
 }
 
-/** datetime-local values are read as local time, which is what the organiser typed. */
+/** The window is typed and shown on the venue's clock, whatever the laptop's zone. */
 export function timingFromFields(fields: TimingFields): Required<Timing> {
   return {
-    windowStart: new Date(fields.windowStart),
-    windowEnd: new Date(fields.windowEnd),
+    windowStart: fromVenueInput(fields.windowStart),
+    windowEnd: fromVenueInput(fields.windowEnd),
     setupMinutes: Number(fields.setupMinutes),
     judgingMinutes: Number(fields.judgingMinutes),
     teardownMinutes: Number(fields.teardownMinutes),
@@ -128,23 +134,18 @@ export function stationWord(stations: number, tables: number, many = false) {
 export const sameTiming = (a: Timing, b: Timing) =>
   JSON.stringify(a) === JSON.stringify(b);
 
-export const clock = (date: Date) =>
-  date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+export const clock = (date: Date) => venueTime(date);
 
 const day = (date: Date) =>
-  date.toLocaleDateString([], {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  });
+  venueFormat(date, { weekday: "short", month: "short", day: "numeric" });
 
-const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+const sameDay = (a: Date, b: Date) => venueDayNumber(a) === venueDayNumber(b);
 
 /** A slot's time, with the weekday in front when the window runs past midnight. */
 export function slotTime(date: Date, windowStart: Date) {
   return sameDay(date, windowStart)
     ? clock(date)
-    : `${date.toLocaleDateString([], { weekday: "short" })} ${clock(date)}`;
+    : `${venueFormat(date, { weekday: "short" })} ${clock(date)}`;
 }
 
 export function windowLabel(start: Date, end: Date) {

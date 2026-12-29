@@ -14,14 +14,12 @@ import {
 } from "@query/ui/classes";
 import { FormInput } from "@query/ui/FormInput";
 import { FormTextarea } from "@query/ui/FormTextarea";
-import {
-  localTimeZone,
-  splitList,
-} from "@/components/admin/hackathons/constants";
+import { splitList } from "@/components/admin/hackathons/constants";
 import { useMutation } from "@connectrpc/connect-query";
 import { HackathonService } from "@query/contract/gen/query/v1/hackathon_pb";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { errorText } from "@/lib/rpc/errors";
+import { fromVenueInput } from "@/lib/venue-time";
 
 export function CreateHackathonForm({
   onClose,
@@ -66,13 +64,13 @@ export function CreateHackathonForm({
       name: name.trim(),
       description: description.trim() || undefined,
       location: location.trim() || undefined,
-      startDate: timestampFromDate(new Date(startDate)),
-      endDate: timestampFromDate(new Date(endDate)),
+      startDate: timestampFromDate(fromVenueInput(startDate)),
+      endDate: timestampFromDate(fromVenueInput(endDate)),
       registrationDeadline: regDeadline
-        ? timestampFromDate(new Date(regDeadline))
+        ? timestampFromDate(fromVenueInput(regDeadline))
         : undefined,
       hackingStartTime: hackingStartTime
-        ? timestampFromDate(new Date(hackingStartTime))
+        ? timestampFromDate(fromVenueInput(hackingStartTime))
         : undefined,
       maxParticipants: maxParticipants ? parseInt(maxParticipants) : undefined,
       theme: theme.trim() || undefined,
@@ -191,9 +189,7 @@ export function CreateHackathonForm({
 
         <div className="border-t border-[var(--border-subtle)] pt-5">
           <h3 className={`mb-1 ${itemTitle}`}>Timing</h3>
-          <p className={`mb-4 ${fieldHint}`}>
-            Times are entered in your local time zone ({localTimeZone()}).
-          </p>
+          <p className={`mb-4 ${fieldHint}`}>Atlanta time.</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-5">
             <FormInput
               label="Start date"
