@@ -431,7 +431,7 @@ importers:
         version: 16.5.3(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       next-auth:
         specifier: 'catalog:'
-        version: 5.0.0-beta.32(next@16.5.3(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(nodemailer@10.6.11)(react@19.3.1)
+        version: 5.0.0-beta.32(next@16.5.3(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(nodemailer@11.4.1)(react@19.3.1)
       next-themes:
         specifier: ^0.4.6
         version: 0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -522,10 +522,10 @@ importers:
         version: link:../core
       next-auth:
         specifier: 'catalog:'
-        version: 5.0.0-beta.32(next@16.5.3(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(nodemailer@10.6.11)(react@19.3.1)
+        version: 5.0.0-beta.32(next@16.5.3(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(nodemailer@11.4.1)(react@19.3.1)
       nodemailer:
-        specifier: ^10.6.10
-        version: 10.6.11
+        specifier: ^11.4.1
+        version: 11.4.1
     devDependencies:
       '@query/oxlint-config':
         specifier: workspace:*
@@ -2844,8 +2844,8 @@ packages:
   node-mock-http@1.0.5:
     resolution: {integrity: sha512-KQyt/wLjG3TAc7DOUhpqWzgd4ERxR80JOlTK5VE5R1S12IaPVN5qkj4klBce9HPG1Njuup4Sb5bljaT34lIyjw==}
 
-  nodemailer@10.6.11:
-    resolution: {integrity: sha512-Y5u2wkYQx/PmCG7UdN35eBSbp6SZV4fk59TRmgSWtqDFgoSZyOJI1tbCeCmyTUQGq/tmlS4Wl2an/reKg/g71Q==}
+  nodemailer@11.4.1:
+    resolution: {integrity: sha512-Vfj6SpGMgdMBoWm9YD3Z90aNNc8Aln5fUYFeaBebKzcAsgTJ1oBqqW/QqtQOHVbBlyMkl+6W/1ms2B7tz7K+zg==}
     engines: {node: '>=20.0.0'}
 
   normalize-path@3.0.0:
@@ -3694,7 +3694,7 @@ snapshots:
     transitivePeerDependencies:
       - '@typescript-eslint/types'
 
-  '@auth/core@0.41.3(nodemailer@10.6.11)':
+  '@auth/core@0.41.3(nodemailer@11.4.1)':
     dependencies:
       '@panva/hkdf': 1.2.1
       jose: 6.2.3
@@ -3702,7 +3702,7 @@ snapshots:
       preact: 10.24.3
       preact-render-to-string: 6.5.11(preact@10.24.3)
     optionalDependencies:
-      nodemailer: 10.6.11
+      nodemailer: 11.4.1
 
   '@babel/code-frame@7.29.0':
     dependencies:
@@ -5210,13 +5210,13 @@ snapshots:
 
   neotraverse@1.0.2: {}
 
-  next-auth@5.0.0-beta.32(next@16.5.3(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(nodemailer@10.6.11)(react@19.3.1):
+  next-auth@5.0.0-beta.32(next@16.5.3(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(nodemailer@11.4.1)(react@19.3.1):
     dependencies:
-      '@auth/core': 0.41.3(nodemailer@10.6.11)
+      '@auth/core': 0.41.3(nodemailer@11.4.1)
       next: 16.5.3(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
     optionalDependencies:
-      nodemailer: 10.6.11
+      nodemailer: 11.4.1
 
   next-themes@0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
@@ -5259,7 +5259,7 @@ snapshots:
 
   node-mock-http@1.0.5: {}
 
-  nodemailer@10.6.11: {}
+  nodemailer@11.4.1: {}
 
   normalize-path@3.0.0: {}
 
