@@ -22,7 +22,7 @@ catalog:
   eslint-plugin-turbo: 2.11.17
   next: 16.5.3
   next-auth: 5.0.0-beta.32
-  oxlint: 1.99.0
+  oxlint: 1.100.0
   oxlint-tsgolint: 7.1.2000
   postcss: 8.5.35
   prettier: 3.10.3
