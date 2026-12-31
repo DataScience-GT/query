@@ -1,4 +1,5 @@
-import { describe, it, expect } from "vitest";
+import { describe, expect, it } from "vitest";
+
 import { loginHref, safeCallback } from "../safe-callback";
 
 describe("safeCallback", () => {
@@ -39,6 +40,8 @@ describe("safeCallback", () => {
     "/\r/evil.example",
     "/\t\\evil.example",
     "/\t//evil.example",
+    "/\0/dashboard",
+    "/\u007f/dashboard",
   ])("rejects a control character hidden in %j", (value) => {
     expect(safeCallback(value)).toBeNull();
   });

@@ -10,6 +10,36 @@ const cacheControl = (path: string, dest: string) =>
     }),
   ).headers.get("cache-control");
 
+describe("proxy caching of signed-in pages", () => {
+  it.each(["/admin", "/dashboard", "/docs", "/settings", "/login"])(
+    "keeps %s out of shared caches",
+    (path) => {
+      expect(cacheControl(path, "document")).toBe(
+        "private, no-store, must-revalidate",
+      );
+    },
+  );
+});
+
+describe("proxy security headers", () => {
+  it("sets the headers that stop a page being framed or sniffed", () => {
+    const headers = proxy(
+      new NextRequest("http://localhost/events", {
+        headers: { "sec-fetch-dest": "document" },
+      }),
+    ).headers;
+    expect(headers.get("x-frame-options")).toBe("SAMEORIGIN");
+    expect(headers.get("x-content-type-options")).toBe("nosniff");
+  });
+
+  it("answers a scanner probe with a cacheable 404 and no page render", async () => {
+    const response = proxy(new NextRequest("http://localhost/.env"));
+    expect(response.status).toBe(404);
+    expect(response.headers.get("cache-control")).toBe("public, max-age=86400");
+    expect(await response.text()).toBe("Not found");
+  });
+});
+
 describe("proxy caching of public pages", () => {
   it("lets the CDN hold a page rendered per request, not the browser", () => {
     expect(cacheControl("/events", "document")).toBe(

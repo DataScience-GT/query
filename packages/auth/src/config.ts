@@ -1,22 +1,25 @@
+import { randomInt } from "node:crypto";
 import type { NextAuthConfig } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
 import EmailProvider from "next-auth/providers/nodemailer";
+
 import { backendUrl } from "@query/contract/backend";
 import { AuthIssueOutcome } from "@query/contract/gen/query/v1/authjs_pb";
 import { NOREPLY_EMAIL } from "@query/core";
 import { siteOrigin } from "@query/core/server";
-import { randomInt } from "node:crypto";
+
+import { authService } from "./backend";
 import { discordProviders, hasVerifiedDiscordEmail } from "./discord";
+import { recordEmailLimit } from "./email-limit";
+import { escapeHtml, renderShell } from "./email-shell";
+import { isDailyQuota, isMailLimited } from "./mail-limit";
+import { safeAuthRedirect } from "./safe-callback";
 import {
   currentClientIp,
   markCodesBusy,
   markEmailLimited,
   markLinkOnly,
 } from "./sign-in-attempt";
-import { isDailyQuota, isMailLimited } from "./mail-limit";
-import { recordEmailLimit } from "./email-limit";
-import { escapeHtml, renderShell } from "./email-shell";
-import { authService } from "./backend";
 
 // The sign-in code in the site's look (email-shell.ts). The code is one run of
 // text, not a box per digit: it can be selected and copied whole, and no
@@ -200,7 +203,10 @@ export const authConfig: NextAuthConfig = {
       if (account?.provider === "google" && profile?.email_verified !== true) {
         return false;
       }
-      if (account?.provider === "discord" && !hasVerifiedDiscordEmail(profile)) {
+      if (
+        account?.provider === "discord" &&
+        !hasVerifiedDiscordEmail(profile)
+      ) {
         return false;
       }
       return true;
@@ -217,11 +223,7 @@ export const authConfig: NextAuthConfig = {
       return session;
     },
     async redirect({ url, baseUrl }) {
-      return url.startsWith("/")
-        ? `${baseUrl}${url}`
-        : new URL(url).origin === baseUrl
-          ? url
-          : baseUrl;
+      return safeAuthRedirect(url, baseUrl);
     },
   },
   events: {

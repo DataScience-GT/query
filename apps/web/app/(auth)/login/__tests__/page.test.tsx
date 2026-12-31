@@ -2,6 +2,8 @@ import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
+import LoginPage from "../page";
+
 // The page is one page. Where the visitor came from decides where they land
 // afterwards (callbackUrl), never what the page says.
 
@@ -40,8 +42,6 @@ vi.mock("../LoginActions", () => ({
     );
   },
 }));
-
-import LoginPage from "../page";
 
 const render = async (callbackUrl?: string) =>
   renderToStaticMarkup(
@@ -83,6 +83,20 @@ describe("login page", () => {
       'data-callback="/hackathons/hacklytics-digital-bloom"',
     );
   });
+
+  it.each([
+    "//evil.example",
+    "/\\evil.example",
+    "https://evil.example",
+    "/\t/evil.example",
+  ])(
+    "drops an unsafe callbackUrl %j before the buttons see it",
+    async (callbackUrl) => {
+      const html = await render(callbackUrl);
+      expect(html).toContain('data-callback=""');
+      expect(html).not.toContain("evil.example");
+    },
+  );
 
   it("passes the server's Discord answer to the buttons", async () => {
     expect(await render()).toContain('data-discord="true"');
