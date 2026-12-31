@@ -8,20 +8,20 @@
 - Too many wrong guesses lock an address out of code sign-in for 15 minutes, doubling each time up to 24 hours. Any successful sign-in clears it. While locked, the sign-in email carries Auth.js's one-hour link instead of a code, so the owner can still get in.
 - Code requests are capped per client network, email domain, address and deployment. A capped request is answered as busy, never as sent ([email](../features/email.md#sign-in-codes-are-separate)).
 - `allowDangerousEmailAccountLinking` is on so Google and Discord attach to an existing verified email. Keep CSRF protection on the OAuth callback, and keep refusing Discord sign-in unless Discord marks the email `verified`.
-- The redirect callback allows only same-origin URLs.
+- The redirect callback and the login/verify screens share `safeCallback`: only a same-origin path is honoured, including after Auth.js prefixes the site origin.
 - Discord linking stores the person's OAuth tokens so roles can be removed later. They are encrypted with AES-256-GCM under a key derived from `AUTH_SECRET` (HKDF, bound to the person) and never logged or returned. See [Discord link](../features/discord.md#taking-roles-back).
 
 ## Authorization
 
 Roles are database rows, not JWT claims.
 
-| Access level (`options.proto`) | Who |
-| --- | --- |
-| `ACCESS_SIGNED_IN` | Any `user` |
-| `ACCESS_SCANNER` | Any active `admin`, including `volunteer`. Hackathon methods also call `Desk.RequireHackathonScanner` (`apps/api/internal/checkin/desk.go`), which refuses a volunteer not checked in for that edition |
-| `ACCESS_ADMIN` | Active `super_admin`, `admin` or `moderator` |
-| `ACCESS_SUPER_ADMIN` | `super_admin` |
-| `ACCESS_PROJECT_LEADER` | Active `project_leader` or staff |
+| Access level (`options.proto`) | Who                                                                                                                                                                                                    |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ACCESS_SIGNED_IN`             | Any `user`                                                                                                                                                                                             |
+| `ACCESS_SCANNER`               | Any active `admin`, including `volunteer`. Hackathon methods also call `Desk.RequireHackathonScanner` (`apps/api/internal/checkin/desk.go`), which refuses a volunteer not checked in for that edition |
+| `ACCESS_ADMIN`                 | Active `super_admin`, `admin` or `moderator`                                                                                                                                                           |
+| `ACCESS_SUPER_ADMIN`           | `super_admin`                                                                                                                                                                                          |
+| `ACCESS_PROJECT_LEADER`        | Active `project_leader` or staff                                                                                                                                                                       |
 
 - `bug_tester` is read-only: it passes `ACCESS_SCANNER` and `ACCESS_ADMIN` for reads, and every write at those levels is refused. Judging results and lists of people are for staff only; see [Admin tools](../features/admin.md#roles).
 - Volunteers can staff check-in desks but cannot delete editions, grant memberships or pass `ACCESS_ADMIN`.
@@ -63,7 +63,7 @@ Web app (`next.config.mjs`, `proxy.ts`):
 - Signed-in route prefixes send `Cache-Control: private, no-store`.
 - `proxy.ts` must not generate pathname ETags: that once froze pages for a year after a deploy.
 
-Hacklytics Hosting sends `X-Content-Type-Options: nosniff`, long caching for hashed assets and no caching for `sw.js`.
+Hacklytics Hosting sends `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN` and `Referrer-Policy: strict-origin-when-cross-origin`, long caching for hashed assets and no caching for `sw.js`.
 
 ## Caller check
 

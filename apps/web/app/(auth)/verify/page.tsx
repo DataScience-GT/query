@@ -1,10 +1,20 @@
 "use client";
 
-import React, { Suspense, useState, useRef, useEffect } from "react";
-import { useSearchParams } from "next/navigation";
+import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { getProviders, signIn } from "next-auth/react";
+import { useSearchParams } from "next/navigation";
 import { LoadingScreen } from "@/components/portal/LoadingScreen";
+import {
+  CODES_BUSY,
+  emailSignInProblem,
+  IN_APP_BROWSER,
+  isEmailLimited,
+  linkOnlySent,
+  linkSentMessage,
+} from "@/lib/email-sign-in";
+import { safeCallback } from "@/lib/safe-callback";
+import { getProviders, signIn } from "next-auth/react";
+
 import { Alert } from "@query/ui/Alert";
 import {
   btnPrimary,
@@ -13,15 +23,6 @@ import {
   pageTitle,
   textLink,
 } from "@query/ui/classes";
-import { safeCallback } from "@/lib/safe-callback";
-import {
-  CODES_BUSY,
-  IN_APP_BROWSER,
-  emailSignInProblem,
-  isEmailLimited,
-  linkOnlySent,
-  linkSentMessage,
-} from "@/lib/email-sign-in";
 import { useEmailLimitDialog } from "@query/ui/EmailLimitDialog";
 
 /**
@@ -184,7 +185,9 @@ function VerifyContent() {
         // /dashboard by the route, so the `||` below can never fall through to
         // anything else — reading the query param first is what actually
         // returns somebody to the page that sent them here.
-        window.location.assign(callbackUrl || data.redirectUrl || "/dashboard");
+        window.location.assign(
+          callbackUrl || safeCallback(data.redirectUrl) || "/dashboard",
+        );
       } else {
         setError(
           data.error ||
@@ -253,14 +256,14 @@ function VerifyContent() {
   };
 
   return (
-    <main className="min-h-[calc(100vh-4rem)] flex items-start md:items-center px-5 sm:px-8">
+    <main className="flex min-h-[calc(100vh-4rem)] items-start px-5 sm:px-8 md:items-center">
       {emailLimit.dialog}
       <div className="mx-auto w-full max-w-lg py-10 md:py-16">
         <h1 className={pageTitle}>Check your email</h1>
         {email ? (
           <p className={pageDek}>
             We sent a 6-digit code to
-            <span className="block font-semibold text-[var(--text-primary)] wrap-anywhere">
+            <span className="block font-semibold wrap-anywhere text-[var(--text-primary)]">
               {email}
             </span>
           </p>
@@ -291,12 +294,12 @@ function VerifyContent() {
               onChange={(e) => handleChange(i, e.target.value)}
               onKeyDown={(e) => handleKeyDown(i, e)}
               disabled={verifying}
-              className={`h-14 min-w-0 flex-1 sm:h-16 sm:w-12 sm:flex-none rounded-[var(--radius-sm)] border bg-[var(--bg-input)] text-center font-mono text-2xl font-semibold text-[var(--text-primary)] focus:outline-none focus:ring-2 transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
+              className={`h-14 min-w-0 flex-1 rounded-[var(--radius-sm)] border bg-[var(--bg-input)] text-center font-mono text-2xl font-semibold text-[var(--text-primary)] transition-colors focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:h-16 sm:w-12 sm:flex-none ${
                 i === 3 ? "ml-2 sm:ml-3" : ""
               } ${
                 error
                   ? "border-[var(--danger)] focus:ring-[var(--danger-glow)]"
-                  : "border-[var(--border-medium)] focus:border-accent focus:ring-[var(--accent-dim)]"
+                  : "focus:border-accent border-[var(--border-medium)] focus:ring-[var(--accent-dim)]"
               }`}
               autoComplete={i === 0 ? "one-time-code" : "off"}
               autoFocus={i === 0}

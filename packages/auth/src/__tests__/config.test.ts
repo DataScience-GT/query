@@ -359,6 +359,19 @@ describe("Discord sign-in", () => {
     expect(google?.options?.checks).toEqual(["pkce", "state"]);
   });
 
+  it("keeps a sign-in redirect on this site", async () => {
+    const redirect = authConfig.callbacks?.redirect as (params: {
+      url: string;
+      baseUrl: string;
+    }) => Promise<string>;
+    await expect(
+      redirect({ url: "/dashboard", baseUrl: "https://query.example" }),
+    ).resolves.toBe("https://query.example/dashboard");
+    await expect(
+      redirect({ url: "//evil.example", baseUrl: "https://query.example" }),
+    ).resolves.toBe("https://query.example");
+  });
+
   it("leaves other providers alone", async () => {
     await expect(
       signInCallback({ provider: "google" }, { email_verified: true }),

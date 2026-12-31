@@ -1,16 +1,20 @@
 // app/layout.tsx
 import type { Metadata } from "next";
 import { preload } from "react-dom";
+
 import {
   ORG_NAME,
-  ORG_SHORT,
   ORG_NAME_SPOKEN,
+  ORG_SHORT,
   ORG_TAGLINE,
   SITE_ORIGIN,
 } from "@query/core";
+
 import "./fonts.generated.css";
 import "./globals.css";
+
 import { FONT_PRELOADS } from "@/lib/fonts.generated";
+import { serializeJsonLd } from "@/lib/json-ld";
 import { SHARE } from "@/lib/share";
 
 // Geist comes from scripts/subset-fonts.py, which says when to rerun it.
@@ -24,8 +28,7 @@ export const metadata: Metadata = {
     // Pages set their own; this keeps the organisation attached to each.
     template: "%s | DS@GT",
   },
-  description:
-    `${ORG_TAGLINE} Home of Hacklytics, our annual data science hackathon.`,
+  description: `${ORG_TAGLINE} Home of Hacklytics, our annual data science hackathon.`,
   applicationName: ORG_NAME,
   keywords: [
     "Hacklytics",
@@ -54,8 +57,7 @@ export const metadata: Metadata = {
     ...SHARE,
     url: SITE_ORIGIN,
     title: ORG_NAME,
-    description:
-      `${ORG_TAGLINE} Home of Hacklytics.`,
+    description: `${ORG_TAGLINE} Home of Hacklytics.`,
   },
   // Title, description and picture come from each page's openGraph.
   twitter: { card: "summary" },
@@ -75,21 +77,20 @@ export default function RootLayout({
     // suppressHydrationWarning on <html>: next-themes writes the theme class
     // here before hydration, so the server markup never matches.
     <html lang="en" suppressHydrationWarning>
-      <body className="antialiased bg-[#050505] text-gray-400">
+      <body className="bg-[#050505] text-gray-400 antialiased">
         {/* Identifies the publisher behind every page, which is what a crawler
             needs before it will attribute an event to an organization. */}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify({
+            __html: serializeJsonLd({
               "@context": "https://schema.org",
               "@type": "Organization",
               name: ORG_NAME,
               alternateName: [ORG_SHORT, "DSGT"],
               url: SITE_ORIGIN,
               logo: `${SITE_ORIGIN}/logo512.png`,
-              description:
-                ORG_TAGLINE,
+              description: ORG_TAGLINE,
               parentOrganization: {
                 "@type": "CollegeOrUniversity",
                 name: "Georgia Institute of Technology",

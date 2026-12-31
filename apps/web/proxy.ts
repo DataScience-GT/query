@@ -40,6 +40,10 @@ const PRIVATE_PREFIXES = [
   "/verify",
   "/login",
   "/scan",
+  // Signed-in only, and outside the portal prefixes above. Without this the
+  // redirect and the signed-in document both fall through to no-store without
+  // `private`, which is the header shared caches look at.
+  "/docs",
 ];
 
 /** Exact paths only: a prefix would catch a dynamic page added under one. */
@@ -104,9 +108,7 @@ const securityHeaders = {
 
 export const config = {
   // api/wake sets its own Cache-Control, by whether the database answered.
-  matcher: [
-    "/((?!_next/static|favicon.ico|api/trpc|api/auth|api/wake).*)",
-  ],
+  matcher: ["/((?!_next/static|favicon.ico|api/trpc|api/auth|api/wake).*)"],
 };
 
 // This build's photo files, read once. Empty when the folder is missing (dev).

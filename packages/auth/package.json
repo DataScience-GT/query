@@ -7,7 +7,8 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./backend": "./src/backend.ts"
+    "./backend": "./src/backend.ts",
+    "./safe-callback": "./src/safe-callback.ts"
   },
   "scripts": {
     "lint": "oxlint .",
