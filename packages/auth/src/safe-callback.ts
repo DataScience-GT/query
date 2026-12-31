@@ -37,6 +37,9 @@ export function safeCallback(raw: string | null | undefined): string | null {
 
   if (!raw.startsWith("/")) return null;
   if (raw.startsWith("//") || raw.startsWith("/\\")) return null;
+  // Parsing collapses dot segments, so `/.//evil.example` has the path
+  // `//evil.example`: another origin to anything that uses the path alone.
+  if (new URL(raw, "http://x").pathname.startsWith("//")) return null;
   return raw;
 }
 
