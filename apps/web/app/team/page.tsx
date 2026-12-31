@@ -20,12 +20,12 @@ const OFFICERS: Person[] = [
     name: "Aamogh Sawant",
     title: "President",
     href: "https://aamogh.vercel.app/",
-    bio: "Aamogh oversees DS@GT operations, leading the executive board and coordinating with faculty and industry partners to shape data science at Georgia Tech.",
+    bio: "Leads the executive board and works with faculty and industry partners.",
   },
   {
     name: "Diya Kaimal",
     title: "Vice President & Co-Director of Hacklytics",
-    bio: "Diya serves as Vice President and Co-Director of Hacklytics, DS@GT's flagship datathon, managing event organization, corporate sponsorships, and member-facing programming.",
+    bio: "Runs Hacklytics, sponsorships and member programs.",
   },
 ];
 
@@ -33,42 +33,42 @@ const BOARD: Person[] = [
   {
     name: "Nitya Patil",
     title: "Director of Marketing",
-    bio: "Nitya directs social media, graphic design, and outreach strategies to increase engagement with DS@GT both on and off campus.",
+    bio: "Runs social media, graphic design and outreach.",
   },
   {
     name: "Aishi Agarwal",
     title: "Co-Director of External Affairs",
-    bio: "Aishi develops strategic partnerships and manages sponsor communications to support club initiatives and industry collaboration.",
+    bio: "Works with sponsors and industry partners.",
   },
   {
     name: "Vishal Luthra",
     title: "Co-Director of External Affairs",
-    bio: "Vishal manages sponsor communications and builds industry partnerships that support DS@GT initiatives.",
+    bio: "Works with sponsors and industry partners.",
   },
   {
     name: "Minjee Yi",
     title: "Co-Director of Logistics",
-    bio: "Minjee coordinates logistics for club events and Hacklytics, managing smooth operations and collaborating with external sponsors.",
+    bio: "Plans logistics for club events and Hacklytics, and works with sponsors.",
   },
   {
     name: "Francisco Valentinotti",
     title: "Co-Director of Logistics",
-    bio: "Francisco manages event logistics so club programs and Hacklytics run on schedule.",
+    bio: "Plans logistics for club events and Hacklytics.",
   },
   {
     name: "Yashika Reddy",
     title: "Director of Events",
-    bio: "Yashika manages room bookings, catering, and volunteer coordination, ensuring technical workshops and socials execute perfectly.",
+    bio: "Books rooms, orders catering and coordinates volunteers for workshops and socials.",
   },
   {
     name: "Sahith Rajesh",
     title: "Co-Director of Content",
-    bio: "Sahith leads the Content team in managing Bootcamp and Udemy courses, helping members build professional ML projects.",
+    bio: "Runs the bootcamp and Udemy courses, and helps members build ML projects.",
   },
   {
     name: "Victor Gong",
     title: "Co-Director of Content",
-    bio: "Victor oversees Bootcamp workshops, ensuring members learn core data science skills and complete polished, industry-ready projects.",
+    bio: "Runs the bootcamp workshops and helps members finish their projects.",
   },
 ];
 
@@ -81,7 +81,7 @@ const FACULTY: Person[] = [
   {
     name: "IDEaS @ Georgia Tech",
     title: "Supervising Lab",
-    bio: "The Institute for Data Engineering and Science (IDEaS) is the Georgia Tech lab that oversees DS@GT. It connects government, industry, and academia to advance foundational data science research and provides the faculty expertise that powers our club.",
+    bio: "The Institute for Data Engineering and Science (IDEaS) is the Georgia Tech lab that oversees DS@GT. It connects government, industry and academia on data science research, and provides our faculty support.",
   },
 ];
 
