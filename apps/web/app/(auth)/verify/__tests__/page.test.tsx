@@ -86,7 +86,7 @@ describe("verify page", () => {
   });
 
   describe("after a matching code", () => {
-    const finish = async (callbackUrl?: string) => {
+    const finish = async (callbackUrl?: string, redirectUrl = "/dashboard") => {
       search.value = callbackUrl
         ? `email=a%40b.co&callbackUrl=${encodeURIComponent(callbackUrl)}`
         : "email=a%40b.co";
@@ -97,7 +97,7 @@ describe("verify page", () => {
         vi.fn().mockResolvedValue({
           json: async () => ({
             success: Boolean(1),
-            redirectUrl: "/dashboard",
+            redirectUrl,
           }),
         }),
       );
@@ -123,6 +123,12 @@ describe("verify page", () => {
       const assign = await finish("//evil.example");
       expect(assign).toHaveBeenCalledWith("/dashboard");
       expect(assign).not.toHaveBeenCalledWith("//evil.example");
+    });
+
+    it("ignores a server redirect that would leave this site", async () => {
+      const assign = await finish(undefined, "https://evil.example");
+      expect(assign).toHaveBeenCalledWith("/dashboard");
+      expect(assign).not.toHaveBeenCalledWith("https://evil.example");
     });
   });
 

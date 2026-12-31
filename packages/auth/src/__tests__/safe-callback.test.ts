@@ -10,6 +10,9 @@ describe("safeCallback", () => {
     expect(safeCallback("/hackathons/123?tab=teams")).toBe(
       "/hackathons/123?tab=teams",
     );
+    expect(safeCallback("/login?next=https://a//b")).toBe(
+      "/login?next=https://a//b",
+    );
   });
 
   it("rejects anything that is not a path", () => {
@@ -27,6 +30,13 @@ describe("safeCallback", () => {
     expect(safeCallback("/\\evil.example")).toBeNull();
     expect(safeCallback(" //evil.example")).toBeNull();
   });
+
+  it.each(["/.//evil.example", "/x/..//evil.example", "/.\\/evil.example"])(
+    "rejects %j, whose parsed path is protocol-relative",
+    (value) => {
+      expect(safeCallback(value)).toBeNull();
+    },
+  );
 
   it.each([
     "/\t/evil.example",
@@ -50,6 +60,7 @@ describe("safeAuthRedirect", () => {
     "//evil.example",
     "/\\evil.example",
     "/\t/evil.example",
+    "/.//evil.example",
     "https://evil.example/phish",
     "https://query.example.evil.example/",
     "javascript:alert(1)",
