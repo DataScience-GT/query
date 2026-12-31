@@ -91,8 +91,6 @@ export default async function HomePage() {
             </h1>
             <p className="mt-5 max-w-[440px] text-[17px] leading-normal nav:mt-6 nav:text-[19px]">
               The largest student-run data science organization at Georgia Tech.
-              We bridge the gap between classroom theory and production
-              engineering.
             </p>
             <div className="mt-5 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-7 nav:mt-7">
               <ButtonLink href="/login?callbackUrl=%2Fdashboard">
