@@ -19,7 +19,7 @@
     "@query/contract": "workspace:*",
     "@query/core": "workspace:*",
     "next-auth": "catalog:",
-    "nodemailer": "^10.6.10"
+    "nodemailer": "^11.4.1"
   },
   "peerDependencies": {
     "next": ">=15.0.0"
