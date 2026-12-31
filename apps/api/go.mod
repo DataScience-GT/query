@@ -12,7 +12,7 @@ require (
 	connectrpc.com/validate v0.9.0
 	github.com/gin-gonic/gin v1.12.0
 	github.com/jackc/pgx/v5 v5.13.0
-	github.com/nationallibraryofnorway/whatwg-url v0.9.1
+	github.com/nationallibraryofnorway/whatwg-url v0.9.2
 	github.com/pdfcpu/pdfcpu v0.16.4
 	github.com/pressly/goose/v3 v3.30.2
 	github.com/prometheus/client_golang v1.25.0
