@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect } from "react";
-
 import { PORTAL_INVITES } from "@/lib/public-nav";
 
 // Hover, keyboard focus and press.

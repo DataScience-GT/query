@@ -78,9 +78,7 @@ describe("/api/rpc", () => {
   it.each([500, 503, 504])(
     "makes the public pages ask Go again when a write ends in %i",
     async (status) => {
-      vi.mocked(forward).mockResolvedValueOnce(
-        new Response(null, { status }),
-      );
+      vi.mocked(forward).mockResolvedValueOnce(new Response(null, { status }));
       await lastGood(`failed ${status}`, async () => "old");
       await call(["query.v1.ClubEventService", "Update"]);
       expect(await lastGood(`failed ${status}`, async () => "new")).toBe("new");

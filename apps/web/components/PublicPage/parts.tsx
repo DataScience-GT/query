@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { PORTAL_INVITES } from "@/lib/public-nav";
 import { ArrowRight } from "lucide-react";
 
-import { PORTAL_INVITES } from "@/lib/public-nav";
 import { PortalLink } from "./PortalLink";
 
 // Apart from index.tsx because a test replaces that module with a stub.

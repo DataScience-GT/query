@@ -1,6 +1,6 @@
-import { HACKLYTICS_URL } from "@query/core";
-
 import { JOIN_HREF } from "@/lib/club-projects";
+
+import { HACKLYTICS_URL } from "@query/core";
 
 /** The public site's pages, as the header, the phone menu and the footer list them. */
 export const PUBLIC_PAGES = [
