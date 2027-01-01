@@ -17,7 +17,7 @@ import (
 )
 
 // Every case that runs the baseline runs one after the other: it takes a lock
-// for each of the 70 tables and their indexes, and Postgres has a fixed number
+// for each of the 72 tables and their indexes, and Postgres has a fixed number
 // of them (max_locks_per_transaction times max_connections), which a dozen
 // baselines at once exhaust.
 

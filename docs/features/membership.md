@@ -133,7 +133,7 @@ Resume upload and the resume book are in [Resume book](../resume-book.md).
 
 ## Historical tables
 
-Migration `00017_drop_unused_tables` drops the old payment tables: `stripe_payment`, `payment_grant` and `user_account_link`. They are the record of money the club has taken, so export their rows before the release that runs it.
+Migration `00017_drop_unused_tables` drops the old payment tables: `stripe_payment`, `payment_grant` and `user_account_link`. They are the record of money the club has taken, so export their rows before the release that runs it. The export holds names, emails and Stripe ids, so it belongs in the club's private storage, never in the repo.
 
 ## Code and tests
 

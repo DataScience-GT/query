@@ -1,18 +1,12 @@
 -- +goose Up
--- The payment tables are left from Stripe, which the site no longer uses, and
--- only the local seed ever wrote system_settings.
+-- The payment tables are left from Stripe, which the site no longer uses. Since
+-- June 2026 only the local seed has written system_settings.
 --
 -- Before this is released, a person exports stripe_payment, payment_grant and
 -- user_account_link. Those rows are the record of money the club has taken.
 --
 -- No CASCADE, so anything unexpected that depends on one of these stops the
 -- whole migration.
-
--- The only filter on audit_logs.severity is <> 'critical', which an index cannot
--- serve, and nothing filters the other two columns.
-DROP INDEX "audit_severity_idx";
-DROP INDEX "event_type_idx";
-DROP INDEX "club_project_status_idx";
 
 DROP TABLE "system_settings";
 -- These go last: dropping their foreign keys locks "user", which every signed-in
@@ -72,7 +66,3 @@ CREATE TABLE "system_settings" (
 	"allow_public_registration" boolean DEFAULT true NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
-
-CREATE INDEX "audit_severity_idx" ON "audit_logs" ("severity");
-CREATE INDEX "event_type_idx" ON "hackathon_event" ("type");
-CREATE INDEX "club_project_status_idx" ON "club_project" ("status");
