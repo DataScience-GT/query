@@ -18,6 +18,7 @@ var commands = map[string]func(ctx context.Context, args []string, out io.Writer
 	"cleanup":           cleanupCommand,
 	"export-clickhouse": exportClickhouseCommand,
 	"migrate":           migrateCommand,
+	"move-photos":       movePhotosCommand,
 	"seed":              seedCommand,
 	"session":           sessionCommand,
 }

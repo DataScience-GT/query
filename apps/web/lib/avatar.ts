@@ -26,6 +26,13 @@ const UPLOADED_DATA_URI =
   /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 
 /**
+ * The link an uploaded photo is stored as (apps/api/internal/photos). It only
+ * reads the photo, so it is safe to load with the viewer's cookies.
+ */
+const UPLOADED_PHOTO =
+  /^\/api\/photo\/[0-9a-f]{16}-[A-Z2-7]{26}\.(?:jpg|png|webp)$/;
+
+/**
  * Reports whether `src` is an HTTPS URL on one of the trusted OAuth avatar
  * hosts configured in `images.remotePatterns`.
  */
@@ -47,17 +54,17 @@ export function isTrustedRemoteAvatar(src: string): boolean {
  * Avatar source safe to pass to `next/image` when rendering another user's
  * profile photo.
  *
- * Only uploaded JPEG/PNG/WebP data URIs and HTTPS URLs on trusted OAuth avatar
- * hosts pass through; anything else falls back to `DEFAULT_AVATAR`. That keeps
- * applicant-controlled profile URLs from leaking staff IP/view-time to
- * arbitrary hosts or triggering credentialed same-origin GETs (such as
- * `/judge/activate/[linkId]`).
+ * Only uploaded photos (links or JPEG/PNG/WebP data URIs) and HTTPS URLs on
+ * trusted OAuth avatar hosts pass through; anything else falls back to
+ * `DEFAULT_AVATAR`. That keeps applicant-controlled profile URLs from leaking
+ * staff IP/view-time to arbitrary hosts or triggering credentialed same-origin
+ * GETs (such as `/judge/activate/[linkId]`).
  */
 export function safeAvatarSrc(raw: string | null | undefined): string {
   const src = raw?.trim();
   if (!src) return DEFAULT_AVATAR;
   if (src === DEFAULT_AVATAR) return DEFAULT_AVATAR;
-  if (UPLOADED_DATA_URI.test(src)) return src;
+  if (UPLOADED_PHOTO.test(src) || UPLOADED_DATA_URI.test(src)) return src;
   if (isTrustedRemoteAvatar(src)) return src;
   return DEFAULT_AVATAR;
 }

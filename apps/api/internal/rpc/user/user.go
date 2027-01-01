@@ -14,15 +14,19 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/db"
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
+	"github.com/DataScience-GT/query/apps/api/internal/photos"
 	"github.com/DataScience-GT/query/apps/api/internal/portalctx"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 )
 
 // Service is query.v1.UserService.
-type Service struct{ q *dbq.Queries }
+type Service struct {
+	q      *dbq.Queries
+	photos photos.Store // nil keeps uploaded photos in the database
+}
 
-// New reads through db.
-func New(db dbq.DBTX) *Service { return &Service{q: dbq.New(db)} }
+// New reads through db and puts uploaded photos in store.
+func New(db dbq.DBTX, store photos.Store) *Service { return &Service{q: dbq.New(db), photos: store} }
 
 // Me is the signed-in user with their profile, kept for two minutes. A column
 // that is NULL, or a user with no profile row, is an absent field.
@@ -90,8 +94,12 @@ func (s *Service) UpdateProfile(ctx context.Context, req *connect.Request[queryv
 	id := rpc.CallerFrom(ctx).ID
 
 	if p.name != nil || p.image != nil {
-		if err := s.q.UpdateUserNameImage(ctx, dbq.UpdateUserNameImageParams{ID: id, Name: p.name, Image: p.image}); err != nil {
+		before, err := s.q.UpdateUserNameImage(ctx, dbq.UpdateUserNameImageParams{ID: id, Name: p.name, Image: p.image})
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
+		}
+		if p.image != nil {
+			photos.Release(ctx, s.photos, id, before, *p.image)
 		}
 	}
 	if p.bio != nil || p.website != nil || p.location != nil || p.setGtEmail {
@@ -115,21 +123,40 @@ func (s *Service) UpdateProfile(ctx context.Context, req *connect.Request[queryv
 // maxImageSide is the most pixels an avatar may be wide or tall.
 const maxImageSide = 2000
 
+const msgCorrupt = "Invalid image dimensions. File may be corrupt."
+
 // UpdateProfileImage stores a JPEG, PNG or WebP data URI as the caller's image,
 // after reading its header: the request's pattern admits only those three, and a
-// header that says otherwise, or is cut short, is refused.
+// header that says otherwise, or is cut short, is refused. With a photo bucket
+// the bytes go there and the image is a link to them.
 func (s *Service) UpdateProfileImage(ctx context.Context, req *connect.Request[queryv1.UserServiceUpdateProfileImageRequest]) (*connect.Response[queryv1.UserServiceUpdateProfileImageResponse], error) {
 	dataURI := req.Msg.Base64Image
 	_, payload, _ := strings.Cut(dataURI, ",")
-	size, ok := readImageSize(decodeBase64(payload))
+	data := decodeBase64(payload)
+	size, ok := readImageSize(data)
 	if !ok {
-		return nil, rpc.Refuse(connect.CodeInvalidArgument, "Invalid image dimensions. File may be corrupt.")
+		return nil, rpc.Refuse(connect.CodeInvalidArgument, msgCorrupt)
 	}
 	if size.width > maxImageSide || size.height > maxImageSide {
 		return nil, rpc.Refuse(connect.CodeInvalidArgument, "Image dimensions exceed the maximum allowed size of 2000x2000 pixels.")
 	}
-	if err := s.q.UpdateUserImage(ctx, dbq.UpdateUserImageParams{ID: rpc.CallerFrom(ctx).ID, Image: &dataURI}); err != nil {
+	id := rpc.CallerFrom(ctx).ID
+	image := dataURI
+	if s.photos != nil {
+		link, err := photos.Save(ctx, s.photos, id, data)
+		if errors.Is(err, photos.ErrNotImage) {
+			return nil, rpc.Refuse(connect.CodeInvalidArgument, msgCorrupt)
+		}
+		if err != nil {
+			return nil, err
+		}
+		image = link
+	}
+	before, err := s.q.UpdateUserNameImage(ctx, dbq.UpdateUserNameImageParams{ID: id, Image: &image})
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		// The new object stays: the write may have landed and only its answer got lost.
 		return nil, err
 	}
+	photos.Release(ctx, s.photos, id, before, image)
 	return connect.NewResponse(&queryv1.UserServiceUpdateProfileImageResponse{Success: true}), nil
 }

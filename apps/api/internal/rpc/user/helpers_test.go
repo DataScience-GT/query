@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/DataScience-GT/query/apps/api/internal/gen/query/v1/queryv1connect"
+	"github.com/DataScience-GT/query/apps/api/internal/photos"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/rpctest"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/user"
 	"github.com/DataScience-GT/query/apps/api/internal/testdb"
@@ -24,9 +25,15 @@ type rig struct {
 
 func newRig(t *testing.T) *rig {
 	t.Helper()
+	return newRigStoring(t, nil)
+}
+
+// newRigStoring is a rig whose uploads go to store.
+func newRigStoring(t *testing.T, store photos.Store) *rig {
+	t.Helper()
 	pool, _ := testdb.New(t)
 	srv := rpctest.Start(t, pool, func(opts ...connect.HandlerOption) (string, http.Handler) {
-		return queryv1connect.NewUserServiceHandler(user.New(pool), opts...)
+		return queryv1connect.NewUserServiceHandler(user.New(pool, store), opts...)
 	})
 	return &rig{pool: pool, srv: srv}
 }

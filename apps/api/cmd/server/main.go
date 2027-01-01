@@ -20,6 +20,7 @@ import (
 	"google.golang.org/api/option"
 
 	"github.com/DataScience-GT/query/apps/api/internal/db"
+	"github.com/DataScience-GT/query/apps/api/internal/photos"
 )
 
 // dbTimeout bounds the readiness probe, so a database that is down or asleep
@@ -164,6 +165,7 @@ func main() {
 	mountBootcamp(engine, pool, os.Getenv)
 	mountForms(engine, pool, os.Getenv)
 	mountResume(engine, pool, rpcCache, os.Getenv)
+	mountPhotos(engine, photos.FromEnv(os.Getenv))
 	mountCSPReport(engine)
 	slog.Info("listening", "addr", ln.Addr().String())
 	if err := run(ctx, ln, engine); err != nil {

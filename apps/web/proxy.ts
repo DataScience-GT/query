@@ -107,8 +107,11 @@ const securityHeaders = {
 };
 
 export const config = {
-  // api/wake sets its own Cache-Control, by whether the database answered.
-  matcher: ["/((?!_next/static|favicon.ico|api/trpc|api/auth|api/wake).*)"],
+  // api/wake sets its own Cache-Control, by whether the database answered, and
+  // api/photo keeps the one Go sends.
+  matcher: [
+    "/((?!_next/static|favicon.ico|api/trpc|api/auth|api/wake|api/photo/).*)",
+  ],
 };
 
 // This build's photo files, read once. Empty when the folder is missing (dev).

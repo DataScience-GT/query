@@ -14,6 +14,8 @@ import (
 
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/gen/query/v1/queryv1connect"
+	"github.com/DataScience-GT/query/apps/api/internal/photos"
+	"github.com/DataScience-GT/query/apps/api/internal/photos/photostest"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/authjs"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/rpctest"
 	"github.com/DataScience-GT/query/apps/api/internal/testdb"
@@ -27,9 +29,15 @@ type rig struct {
 
 func newRig(t *testing.T) *rig {
 	t.Helper()
+	return newRigStoring(t, nil)
+}
+
+// newRigStoring is a rig with a photo bucket.
+func newRigStoring(t *testing.T, store photos.Store) *rig {
+	t.Helper()
 	pool, _ := testdb.New(t)
 	srv := rpctest.Start(t, pool, func(opts ...connect.HandlerOption) (string, http.Handler) {
-		return queryv1connect.NewAuthServiceHandler(authjs.New(pool), opts...)
+		return queryv1connect.NewAuthServiceHandler(authjs.New(pool, store), opts...)
 	})
 	return &rig{pool: pool, srv: srv, c: queryv1connect.NewAuthServiceClient(http.DefaultClient, srv.InternalURL)}
 }
@@ -1002,4 +1010,32 @@ func (r *rig) post(t *testing.T, base, procedure, body string) int {
 	}
 	_ = res.Body.Close()
 	return res.StatusCode
+}
+
+func TestUpdateUserDropsTheUploadedPhotoItReplaces(t *testing.T) {
+	t.Parallel()
+	store := &photostest.Store{}
+	r := newRigStoring(t, store)
+	link, err := photos.Save(t.Context(), store, "u1", []byte("\x89PNG\r\n\x1a\n png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.exec(t, `INSERT INTO "user" (id, email, image) VALUES ('u1', 'u1@example.test', $1)`, link)
+	update := func(req *queryv1.AuthServiceUpdateUserRequest) {
+		t.Helper()
+		if _, err := r.c.UpdateUser(t.Context(), connect.NewRequest(req)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Neither a change of something else nor the same image back loses it.
+	update(&queryv1.AuthServiceUpdateUserRequest{Id: "u1", Name: new("Ada")})
+	update(&queryv1.AuthServiceUpdateUserRequest{Id: "u1", Image: &link})
+	if len(store.Keys()) != 1 {
+		t.Fatalf("objects: %v", store.Keys())
+	}
+	update(&queryv1.AuthServiceUpdateUserRequest{Id: "u1", Image: new("https://lh3.googleusercontent.com/a/x")})
+	if keys := store.Keys(); len(keys) != 0 {
+		t.Errorf("objects left: %v", keys)
+	}
 }
