@@ -110,7 +110,7 @@ The layout mounts only the theme and `SessionProvider`, to keep a first visit li
 | `/api/bootcamp/materials/[workshopId]/[kind]` | The `materials` or `solution` ZIP. `POST` uploads and `DELETE` clears (staff). `GET` downloads, gated on the workshop's term and publish state; in spring the previous fall opens too, one week at a time |
 | `/api/cron/application-reminders` | Scheduled job endpoint, guarded by `CRON_SECRET` |
 | `/api/metrics` | Prometheus target. Go answers 404 without the bearer token |
-| `/api/wake` | Wakes the database when someone on the public site or the Hacklytics site reaches for a sign-in or Apply link, at most once every four minutes |
+| `/api/wake` | Wakes the database when someone on the public site or the Hacklytics site reaches for a sign-in, Join or Apply link, at most once every four minutes |
 | `/api/ping` | Uptime probe. Touches no database, so it does not keep Neon awake |
 
 ## Client data

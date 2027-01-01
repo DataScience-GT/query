@@ -18,12 +18,12 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-const fetched = vi.fn(async () => undefined);
+const fetched = vi.fn(async () => new Response("ok"));
 let root: Root;
 let host: HTMLDivElement;
 
 beforeEach(async () => {
-  // The header only wakes once per page load, so each test loads it fresh.
+  // The header remembers its last wake, so each test loads it fresh.
   vi.resetModules();
   fetched.mockClear();
   vi.stubGlobal("fetch", fetched);
@@ -37,6 +37,7 @@ beforeEach(async () => {
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -70,11 +71,47 @@ describe("the public header", () => {
     },
   );
 
-  it("wakes only once, and stays quiet when that fails", async () => {
-    fetched.mockRejectedValueOnce(new Error("offline"));
-    await fire(find('a[href="/login"]'), "pointerover");
-    await fire(find('a[href="/login"]'), "pointerdown");
+  // The header has no such links itself; the pages under it do.
+  it.each([
+    "/login?callbackUrl=%2Fdashboard",
+    "/club/bootcamp",
+    "/initiatives",
+  ])("wakes the database for a link to %s", async (href) => {
+    host.insertAdjacentHTML("beforeend", `<a href="${href}">Go</a>`);
+    await fire(find(`a[href="${href}"]`), "pointerdown");
     expect(fetched).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits four minutes before waking again", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const link = find('a[href="/login"]');
+    await fire(link, "pointerover");
+    vi.setSystemTime(Date.now() + 3 * 60_000);
+    await fire(link, "pointerdown");
+    expect(fetched).toHaveBeenCalledTimes(1);
+    vi.setSystemTime(Date.now() + 60_000);
+    await fire(link, "pointerdown");
+    expect(fetched).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    [
+      "the request fails",
+      () => fetched.mockRejectedValueOnce(new Error("offline")),
+    ],
+    [
+      "the database could not be reached",
+      () =>
+        fetched.mockResolvedValueOnce(
+          new Response("ok", { headers: { "cache-control": "no-store" } }),
+        ),
+    ],
+  ])("tries again on the next hover when %s", async (_, fail) => {
+    fail();
+    const link = find('a[href="/login"]');
+    await fire(link, "pointerover");
+    await fire(link, "pointerover");
+    expect(fetched).toHaveBeenCalledTimes(2);
   });
 
   it("leaves the database alone on other links", async () => {

@@ -1,8 +1,8 @@
 import { backendUrl, serviceHeaders } from "@query/contract/backend";
 
 /**
- * Wakes the database when someone reaches for a sign-in or Apply link, so the
- * next page doesn't wait on it. Just reading the site never calls this.
+ * Wakes the database when someone reaches for a sign-in, Join or Apply link, so
+ * the next page doesn't wait on it. Just reading the site never calls this.
  *
  * Neon bills for time awake and naps after five quiet minutes, so we only do it
  * every four. The CDN and browser hang on to the answer that long, and `wokenAt`
