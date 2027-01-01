@@ -59,7 +59,7 @@ func TestEveryCallIsTimedByProcedureAndOutcome(t *testing.T) {
 	pool, _ := testdb.New(t)
 	rpctest.User(t, pool, "u1")
 	srv := rpctest.Start(t, pool, func(opts ...connect.HandlerOption) (string, http.Handler) {
-		return queryv1connect.NewUserServiceHandler(user.New(pool), opts...)
+		return queryv1connect.NewUserServiceHandler(user.New(pool, nil), opts...)
 	})
 	const me = queryv1connect.UserServiceMeProcedure
 	okBefore, refusedBefore := calls(t, me, "ok"), calls(t, me, "unauthenticated")

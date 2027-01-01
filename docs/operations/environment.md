@@ -8,7 +8,7 @@ The names the services read. Never commit values.
 | Service | Reads |
 | --- | --- |
 | Web app | `AUTH_SECRET`, `NEXTAUTH_SECRET`, `AUTH_URL`, `NEXTAUTH_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `EMAIL_SERVER_*`, `EMAIL_FROM`, `BACKEND_URL`, `CSP_ENFORCE`, `TRUSTED_PROXY_HOPS`, `UPSTASH_REDIS_FROM`, `PORT`, `HOSTNAME`, `NODE_ENV` |
-| Go service | `BACKEND_ALLOWED_CALLER`, `DATABASE_URL`, `AUTH_SECRET`, `NEXTAUTH_SECRET`, `AUTH_URL`, `NEXTAUTH_URL`, `RESUME_BUCKET`, `BOOTCAMP_BUCKET`, `DISCORD_*`, `EMAIL_SERVER_*`, `EMAIL_FROM`, `CRON_SECRET`, `METRICS_TOKEN`, `DDOS_*`, `UPSTASH_REDIS_FROM`. Optional, not set today: `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `CACHE_PREFIX`, `GITHUB_TOKEN`, `JUDGING_CPSAT_*`, `DB_POOL_*`, `EMAIL_MAX_*` |
+| Go service | `BACKEND_ALLOWED_CALLER`, `DATABASE_URL`, `AUTH_SECRET`, `NEXTAUTH_SECRET`, `AUTH_URL`, `NEXTAUTH_URL`, `RESUME_BUCKET`, `BOOTCAMP_BUCKET`, `DISCORD_*`, `EMAIL_SERVER_*`, `EMAIL_FROM`, `CRON_SECRET`, `METRICS_TOKEN`, `DDOS_*`, `UPSTASH_REDIS_FROM`. Optional, not set today: `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `CACHE_PREFIX`, `GITHUB_TOKEN`, `JUDGING_CPSAT_*`, `PHOTO_BUCKET`, `DB_POOL_*`, `EMAIL_MAX_*` |
 
 The web app never connects to the database.
 
@@ -84,6 +84,14 @@ Go service. Both buckets use its service account, which needs `roles/storage.obj
 | --- | --- |
 | `RESUME_BUCKET` | Resume PDFs, the resume book's and project applications' (`dsgt-resumes`). See [Resume book](../resume-book.md) |
 | `BOOTCAMP_BUCKET` | Bootcamp workshop ZIPs (`dsgt-bootcamp`). Downloads are proxied and checked against the caller's bootcamp term, so keep public access prevention on |
+
+## Profile photos
+
+Go service.
+
+| Variable | Notes |
+| --- | --- |
+| `PHOTO_BUCKET` | Uploaded profile photos ([Profile photos](../features/membership.md#profile-photos)). A bucket of their own, never one of the two above. Unset, uploads are stored in the database. Once links exist, unsetting it breaks them |
 
 ## Judging schedule
 

@@ -16,10 +16,13 @@ LEFT JOIN judge j ON j.id = (
 LEFT JOIN project_leader pl ON pl.user_id = $1 AND pl.is_active
 LEFT JOIN member m ON m.user_id = $1;
 
--- name: UpdateUserNameImage :exec
--- A field left NULL is left as it was.
-UPDATE "user" SET name = COALESCE(sqlc.narg('name'), name), image = COALESCE(sqlc.narg('image'), image)
-WHERE id = $1;
+-- name: UpdateUserNameImage :one
+-- A field left NULL is left as it was. Returns the image from before the write,
+-- read under the row lock, so two writes at once each see what they replaced.
+UPDATE "user" u SET name = COALESCE(sqlc.narg('name'), u.name), image = COALESCE(sqlc.narg('image'), u.image)
+FROM (SELECT o.id, o.image FROM "user" o WHERE o.id = sqlc.arg('id') FOR UPDATE) was
+WHERE u.id = was.id
+RETURNING was.image;
 
 -- name: UpsertProfile :exec
 -- A field left NULL is left as it was, except gt_email, which is set (to NULL
@@ -33,5 +36,17 @@ ON CONFLICT (user_id) DO UPDATE SET
   gt_email = CASE WHEN sqlc.arg('set_gt_email')::bool THEN EXCLUDED.gt_email ELSE user_profile.gt_email END,
   updated_at = sqlc.arg('now');
 
--- name: UpdateUserImage :exec
-UPDATE "user" SET image = $2 WHERE id = $1;
+-- name: PhotoInlineTotals :one
+-- The photos still held in the row as data URIs, for `queryctl move-photos`.
+SELECT count(*) AS photos, COALESCE(sum(octet_length(image)), 0)::bigint AS bytes
+FROM "user" WHERE image LIKE 'data:image/%';
+
+-- name: PhotoInlineBatch :many
+SELECT id, image FROM "user"
+WHERE image LIKE 'data:image/%' AND id > sqlc.arg('after')
+ORDER BY id
+LIMIT sqlc.arg('batch');
+
+-- name: PhotoMove :execrows
+-- Only while the row still holds what was uploaded, so a newer photo stays.
+UPDATE "user" SET image = sqlc.arg('link') WHERE id = sqlc.arg('id') AND image = sqlc.arg('inline');

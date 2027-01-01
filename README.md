@@ -69,7 +69,7 @@ flowchart LR
   pg[("Postgres")]
 
   smtp["SMTP provider"]
-  gcs["Cloud Storage: resumes, bootcamp materials"]
+  gcs["Cloud Storage: resumes, bootcamp materials, profile photos"]
   oauth["Google and Discord"]
   devpost["Devpost export"]
 

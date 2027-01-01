@@ -21,6 +21,7 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/judging"
 	"github.com/DataScience-GT/query/apps/api/internal/judging/schedule"
 	"github.com/DataScience-GT/query/apps/api/internal/mail"
+	"github.com/DataScience-GT/query/apps/api/internal/photos"
 	"github.com/DataScience-GT/query/apps/api/internal/ratelimit"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/admin"
@@ -61,15 +62,16 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 	// Proves the bot can do its job before anyone is accepted; never delays boot.
 	go d.LogBotCheck(context.Background())
 	desk := checkin.New(pool, audit.New(pool), d)
+	photoStore := photos.FromEnv(os.Getenv)
 	// Links in a notice outlive the request, so they use the configured address.
 	origin := judging.PortalOrigin(cmp.Or(os.Getenv("NEXTAUTH_URL"), os.Getenv("AUTH_URL")))
 	scheduler := judgingschedule.New(pool, audit.New(pool), schedule.NewRunner(os.Getenv))
 	for _, newHandler := range []func(...connect.HandlerOption) (string, http.Handler){
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
-			return queryv1connect.NewUserServiceHandler(user.New(pool), opts...)
+			return queryv1connect.NewUserServiceHandler(user.New(pool, photoStore), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
-			return queryv1connect.NewAuthServiceHandler(authjs.New(pool), opts...)
+			return queryv1connect.NewAuthServiceHandler(authjs.New(pool, photoStore), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewStatusServiceHandler(rpcstatus.New(pool), opts...)

@@ -15,6 +15,7 @@ What the database keeps, and for how long. A daily cleanup removes what has no f
 | Status history (`status_sample`) | 90 days. Pruned once a day. |
 | Accounts, members and membership history (`user`, `account`, `member`, `membership_history`) | Forever |
 | Club events, check-ins and bootcamp workshops (`event`, `event_check_in`, `bootcamp_workshop`) | Forever |
+| Uploaded profile photos (`PHOTO_BUCKET`, or `user.image` without one) | Until the person replaces it |
 | Hackathons with participants, teams, projects, judging and results | Forever |
 | Projects, project applications and club projects (`initiative`, `initiative_application`, `club_project`, `club_project_opening`) | Forever, apart from the resume above |
 | Everything else | Until someone removes it in the site |
@@ -43,11 +44,24 @@ Prints how many rows each rule would remove now, including more than one run tak
 
 Ages and run limits are constants at the top of `apps/api/internal/cleanup/cleanup.go`. Each rule in `apps/api/db/queries/cleanup.sql` has a removal and a count, which must keep the same `WHERE`. Update this page too.
 
+## Deleting an account
+
+Accounts are deleted by hand. With `PHOTO_BUCKET` set, the photo is not in the database, so delete the row first and then the photo:
+
+```bash
+tag=$(printf %s "$USER_ID" | sha256sum | cut -c1-16)
+gcloud storage rm "gs://<bucket>/photos/$tag-*"
+```
+
+It also removes any older photo of theirs that a failed delete left behind. `gcloud` reports an error if there was none.
+
+A new Cloud Storage bucket keeps deleted objects for 7 days unless soft delete is turned off. The command that creates the [profile photo bucket](deployment.md#profile-photo-bucket) turns it off.
+
 ## Not covered
 
 - Resume book files in Cloud Storage.
 - Project resume objects whose delete failed (logged with the key), or whose application went with a user or project deleted by hand.
-- Profile photos in `user.image`.
+- Profile photos. Nothing on a schedule removes them.
 - Applications withdrawn before migration `00006_cleanup`, or during its deploy, have no withdrawal date. The first count their year from the day the migration ran; the second keep the resume until a year after the project is archived.
 - Deleted rows and files can remain in database backups and history until those expire.
 - Postgres reuses freed space but usually does not shrink the database at once.

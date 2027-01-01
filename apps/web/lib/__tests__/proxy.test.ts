@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
 
-import { proxy } from "../../proxy";
+import { config, proxy } from "../../proxy";
 
 const cacheControl = (path: string, dest: string) =>
   proxy(
@@ -57,5 +57,15 @@ describe("proxy caching of public pages", () => {
         "public, max-age=300, must-revalidate",
       );
     }
+  });
+});
+
+describe("proxy matcher", () => {
+  it("leaves an uploaded photo's own caching alone", () => {
+    const runs = (path: string) =>
+      new RegExp(`^${config.matcher[0]}$`).test(path);
+    expect(runs("/api/photo/a.png")).toBe(false);
+    expect(runs("/settings")).toBe(true);
+    expect(runs("/api/resume/me")).toBe(true);
   });
 });

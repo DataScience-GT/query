@@ -25,6 +25,24 @@ describe("safeAvatarSrc", () => {
     );
   });
 
+  it("allows the link of an uploaded photo, and nothing else under /api", () => {
+    const name = "bb82030dbc2bcaba-ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    for (const type of ["jpg", "png", "webp"]) {
+      expect(safeAvatarSrc(`/api/photo/${name}.${type}`)).toBe(
+        `/api/photo/${name}.${type}`,
+      );
+    }
+    for (const path of [
+      "/api/photo/../resume/me",
+      `/api/photo/${name}.svg`,
+      `/api/photo/${name}.png?x=1`,
+      `/api/photo/${name}.png/../../resume/me`,
+      "/api/resume/me",
+    ]) {
+      expect(safeAvatarSrc(path)).toBe(DEFAULT_AVATAR);
+    }
+  });
+
   it("rejects SVG and malformed data URIs", () => {
     expect(safeAvatarSrc("data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=")).toBe(
       DEFAULT_AVATAR,
