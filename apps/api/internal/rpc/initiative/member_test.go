@@ -2,6 +2,7 @@ package initiative_test
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -302,10 +303,10 @@ func TestApplyingAgainAfterWithdrawingReusesTheRow(t *testing.T) {
 	if err := r.join(t, "m", id, "Again", &queryv1.InitiativeServiceResume{FileName: " new.pdf ", DataUrl: pdfURI}); err != nil {
 		t.Fatal(err)
 	}
-	var data string
-	r.scan(t, `SELECT resume_file_name, resume_data FROM initiative_application`)(&file, &data)
-	if file != "new.pdf" || data != pdfURI {
-		t.Errorf("resume = %q %q", file, data)
+	var data, key *string
+	r.scan(t, `SELECT resume_file_name, resume_data, resume_key FROM initiative_application`)(&file, &data, &key)
+	if file != "new.pdf" || data != nil || key == nil || !slices.Equal(r.files.Keys(), []string{*key}) {
+		t.Errorf("resume = %q %v %v, objects %q", file, data, key, r.files.Keys())
 	}
 }
 

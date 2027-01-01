@@ -9,7 +9,7 @@ What the database keeps, and for how long. A daily cleanup removes what has no f
 | Sessions (`session`) | 7 days past expiry. A session lasts 30 days. |
 | Sign-in codes and links (`verificationToken`) | 7 days past expiry. A code lasts 10 minutes, a link an hour. |
 | Sign-in counters (`auth_code_throttle`) | 7 days past the last counting window and lock. A row with a lockout on record stays until a sign-in clears it, so each new lock is twice the last. |
-| Resume PDFs on project applications (`initiative_application`) | 1 year after the application was accepted, rejected or withdrawn, or after its project was archived. A pending application on a live project keeps its resume. Only the file, its name and upload date are cleared; the application stays. |
+| Resume PDFs on project applications (`initiative_application`) | 1 year after the application was accepted, rejected or withdrawn, or after its project was archived. A pending application on a live project keeps its resume. Only the file, its name and upload date are cleared, and the object in the [resume bucket](../resume-book.md#project-application-resumes) deleted; the application stays. |
 | Unsubmitted hackathon applications (`hackathon_application_draft`) | 1 year past both the hackathon's end date and the last save. Deleted sooner when the person registers. |
 | Audit log (`audit_logs`) | 90 days, `critical` entries 1 year. Pruned as entries are written. |
 | Status history (`status_sample`) | 90 days. Pruned once a day. |
@@ -25,7 +25,8 @@ What the database keeps, and for how long. A daily cleanup removes what has no f
 It is the first job of the daily cron run, before reminder mail and the Discord sweep ([Reminder setup](../features/hackathons.md#reminder-setup)), so a hanging mail server cannot use up its time. Without `CRON_SECRET` on the Go service, none of the three runs.
 
 - Each rule removes 500 rows per statement (10 for resumes), at most 20 statements a run. Each statement commits on its own.
-- A run takes at most 20 seconds, 4 per rule. The rest waits for the next day.
+- A run takes at most 20 seconds of database work, 4 per rule, and up to 5 more to delete resume objects. The rest waits for the next day.
+- A resume object that will not delete is logged with its key and stops the resume rule after that batch. Without `RESUME_BUCKET`, resumes in a bucket are left.
 - A row someone is changing is skipped until the next run. Running it twice, or two at once, is safe.
 - The response counts removed rows: `"cleanup": { "sessions", "codes", "throttles", "resumes", "drafts" }`. The Go service logs the same as `cleanup run`.
 - A failing rule logs `cleanup rule failed`. The other rules, the reminders and the sweep still run.
@@ -46,6 +47,7 @@ Ages and run limits are constants at the top of `apps/api/internal/cleanup/clean
 ## Not covered
 
 - Resume book files in Cloud Storage.
+- Project resume objects whose delete failed (logged with the key), or whose application went with a user or project deleted by hand.
 - Profile photos in `user.image`.
 - Applications withdrawn before migration `00006_cleanup`, or during its deploy, have no withdrawal date. The first count their year from the day the migration ran; the second keep the resume until a year after the project is archived.
 - Deleted rows and files can remain in database backups and history until those expire.

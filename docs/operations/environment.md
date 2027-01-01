@@ -82,7 +82,7 @@ Go service. Both buckets use its service account, which needs `roles/storage.obj
 
 | Variable | Notes |
 | --- | --- |
-| `RESUME_BUCKET` | Resume PDFs (`dsgt-resumes`). See [Resume book](../resume-book.md) |
+| `RESUME_BUCKET` | Resume PDFs, the resume book's and project applications' (`dsgt-resumes`). See [Resume book](../resume-book.md) |
 | `BOOTCAMP_BUCKET` | Bootcamp workshop ZIPs (`dsgt-bootcamp`). Downloads are proxied and checked against the caller's bootcamp term, so keep public access prevention on |
 
 ## Judging schedule

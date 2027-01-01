@@ -16,6 +16,8 @@ import (
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/mail"
 	"github.com/DataScience-GT/query/apps/api/internal/portalctx"
+	"github.com/DataScience-GT/query/apps/api/internal/ptr"
+	"github.com/DataScience-GT/query/apps/api/internal/resumefiles"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/clubproject"
 )
@@ -32,14 +34,17 @@ type DB interface {
 type Service struct {
 	db   DB
 	mail mail.Sender
+	// files is the bucket of the applicants' resumes. Nil when none is configured.
+	files resumefiles.Store
 	// Now is the clock that names the semester being prepared. A test sets it; New
 	// leaves time.Now.
 	Now func() time.Time
 }
 
-// New reads and writes through db.
-func New(db DB, sender mail.Sender) *Service {
-	return &Service{db: db, mail: sender, Now: time.Now}
+// New reads and writes through db, and keeps resume PDFs in files, which may be
+// nil.
+func New(db DB, sender mail.Sender, files resumefiles.Store) *Service {
+	return &Service{db: db, mail: sender, files: files, Now: time.Now}
 }
 
 // A team is the leader plus the people they accept, so the stored cap counts
@@ -57,6 +62,17 @@ func errProject() *connect.Error { return rpc.NotFound("Project not found") }
 func (s *Service) send(ctx context.Context, e mail.Email) {
 	if err := s.mail.Send(ctx, e); err != nil {
 		slog.Error("initiative: notice not sent", "subject", e.Subject, "err", err)
+	}
+}
+
+// discard deletes a resume object no row points at. It runs even if the caller
+// has hung up. One that will not go stays in the bucket, and the log line names
+// it.
+func (s *Service) discard(ctx context.Context, key string) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	if err := resumefiles.DeleteProjectKey(ctx, s.files, key); err != nil {
+		slog.Error("initiative: resume object not deleted", "key", key, "err", err)
 	}
 }
 
@@ -295,17 +311,43 @@ func (s *Service) ApplicantResume(ctx context.Context, req *connect.Request[quer
 		return nil, err
 	}
 	r, err := q.InitiativeApplicantResume(ctx, dbq.InitiativeApplicantResumeParams{InitiativeID: req.Msg.InitiativeId, UserID: req.Msg.UserId})
-	if errors.Is(err, pgx.ErrNoRows) || (err == nil && r.ResumeData == nil) {
-		return nil, rpc.NotFound("No resume on this application.")
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && r.ResumeData == nil && r.ResumeKey == nil) {
+		return nil, rpc.NotFound(msgNoResume)
 	}
 	if err != nil {
 		return nil, err
+	}
+	// Only a server still on the old code writes resume_data beside a key, so
+	// when both are there the data is the newer one.
+	dataURL := ptr.Deref(r.ResumeData)
+	if r.ResumeData == nil {
+		if dataURL, err = s.stored(ctx, *r.ResumeKey); err != nil {
+			return nil, err
+		}
 	}
 	name := "resume.pdf"
 	if r.ResumeFileName != nil {
 		name = *r.ResumeFileName
 	}
-	return connect.NewResponse(&queryv1.InitiativeServiceApplicantResumeResponse{FileName: name, DataUrl: *r.ResumeData}), nil
+	return connect.NewResponse(&queryv1.InitiativeServiceApplicantResumeResponse{FileName: name, DataUrl: dataURL}), nil
+}
+
+const msgNoResume = "No resume on this application."
+
+// stored is the resume at key in the bucket, as a data URI.
+func (s *Service) stored(ctx context.Context, key string) (string, error) {
+	if s.files == nil {
+		return "", rpc.Refuse(connect.CodeUnavailable, "Resume storage is not configured.")
+	}
+	pdf, err := s.files.Get(ctx, key)
+	if errors.Is(err, resumefiles.ErrNotFound) {
+		return "", rpc.NotFound(msgNoResume)
+	}
+	if err != nil {
+		slog.Error("initiative: resume not read", "key", key, "err", err)
+		return "", rpc.Refuse(connect.CodeUnavailable, "Resume storage is unavailable right now.")
+	}
+	return resumefiles.DataURL(pdf), nil
 }
 
 // Decide accepts or rejects an application. A decision can be taken back: a
