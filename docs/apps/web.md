@@ -22,7 +22,7 @@ The public site and the signed-in portal. Portal routes are in the `(portal)` ro
 | `/status` | Uptime and latency from real traffic ([Status page](../features/status.md)) |
 | `/sitemap.xml`, `/robots.txt` | From `app/sitemap.ts` and `app/robots.ts` |
 
-`/`, `/events`, `/projects`, `/bootcamp` and `/status` render on every request (`force-dynamic`), because a build cannot reach the private Go service. `proxy.ts` lets the CDN hold them for 300 seconds (`s-maxage`), and browsers revalidate. The data a link click or prefetch fetches for them is `private, no-store`. The header menu fully prefetches the first four.
+`/`, `/events`, `/projects`, `/bootcamp` and `/status` render on every request (`force-dynamic`), because a build cannot reach the private Go service. `proxy.ts` lets the CDN hold them for 300 seconds (`s-maxage`), and browsers revalidate. The data a link click or prefetch fetches for them is `private, no-store`. The header only fetches the first four ahead once someone hovers, focuses or touches their link, so looking around does not wake the database. The automatic prefetch of other links renders no page data.
 
 `/team`, `/history` and `/privacy` read nothing from Go: they are prerendered and revalidated every 300 seconds.
 
@@ -34,9 +34,10 @@ These pages have no signed-in caller, so they read the Go service through `publi
 
 Every public read times out after 10 seconds (`PUBLIC_TIMEOUT_MS`). `lastGood()` in `lib/rpc/public.ts` keeps each read's last good answer in the server instance's memory:
 
-- For 5 minutes it is returned as is. Up to 30 minutes it is returned at once and refreshed in the background. Older, the page waits for Go.
+- For an hour it is returned as is. Up to two hours it is returned at once and refreshed in the background. Older, the page waits for Go.
 - If Go fails, the held answer stays.
 - With nothing held, the page waits for Go. If Go fails, `unreachable()` rethrows on a production server, so the visitor gets an error instead of an empty page. In dev the page renders its empty state.
+- When staff save something in club events, club projects or bootcamp, the held answers expire, so the next visit asks Go again. Only the server instance that passed the save along knows. Other instances can be up to an hour behind (two for the first visitor after a quiet spell), and the CDN can add 5 minutes.
 
 `/status` shows Down instead and asks Go again on the next view.
 
@@ -109,7 +110,7 @@ The layout mounts only the theme and `SessionProvider`, to keep a first visit li
 | `/api/bootcamp/materials/[workshopId]/[kind]` | The `materials` or `solution` ZIP. `POST` uploads and `DELETE` clears (staff). `GET` downloads, gated on the workshop's term and publish state; in spring the previous fall opens too, one week at a time |
 | `/api/cron/application-reminders` | Scheduled job endpoint, guarded by `CRON_SECRET` |
 | `/api/metrics` | Prometheus target. Go answers 404 without the bearer token |
-| `/api/wake` | Wakes the database for a visitor on the home page or the Hacklytics site, at most once every four minutes |
+| `/api/wake` | Wakes the database when someone on the public site or the Hacklytics site reaches for a sign-in or Apply link, at most once every four minutes |
 | `/api/ping` | Uptime probe. Touches no database, so it does not keep Neon awake |
 
 ## Client data

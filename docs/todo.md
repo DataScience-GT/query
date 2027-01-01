@@ -17,4 +17,4 @@ Delete a line when it is done.
 
 ## Housekeeping
 
-- [ ] **Confirm the `/events` freshness.** The server holds the answer for 5 minutes and the CDN holds the page for 300 seconds. Someone should agree this is fresh enough.
+- [ ] **Confirm the `/events` freshness.** The server holds the answer for an hour and the CDN holds the page for 300 seconds. A staff save clears it on the server instance that took it, but others can be an hour behind. Someone should agree this is fresh enough.

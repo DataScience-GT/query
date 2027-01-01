@@ -93,7 +93,7 @@ If the call to Go fails, the page still says the database did not answer, though
 - 24 hour charts of p95 latency and of requests and errors. Times are Eastern.
 - The outside check, when available: its own 90 day strip, 24 hour, 30 day and 90 day uptime, the last probe and the last deploy.
 
-The loader (`apps/web/app/status/load.ts`) gives up on Go after 10 seconds, and Go gives each database read 3 seconds. Unlike other [public pages](../apps/web.md#public-routes), `/status` does not rethrow a failure: showing Down is its job. An open tab refreshes every 5 minutes while visible.
+The loader (`apps/web/app/status/load.ts`) gives up on Go after 10 seconds, and Go gives each database read 3 seconds. Unlike other [public pages](../apps/web.md#public-routes), `/status` does not rethrow a failure: showing Down is its job. An open tab does not refresh itself, so that it cannot keep Neon awake. Reload for newer numbers.
 
 ## Metrics endpoint
 
