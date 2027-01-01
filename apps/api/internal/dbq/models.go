@@ -965,11 +965,6 @@ type MembershipHistory struct {
 	CreatedAt time.Time
 }
 
-type PaymentGrant struct {
-	StripePaymentID string
-	GrantedAt       time.Time
-}
-
 type ProjectLeader struct {
 	ID          string
 	UserID      string
@@ -995,23 +990,6 @@ type StatusSample struct {
 	P99Ms       *int32
 	DbOk        bool
 	DbMs        int32
-}
-
-type StripePayment struct {
-	ID                    string
-	StripeSessionID       string
-	StripeCustomerID      *string
-	StripePaymentIntentID *string
-	CustomerEmail         string
-	CustomerName          *string
-	AmountTotal           *int32
-	Currency              *string
-	PaymentStatus         string
-	LinkedUserID          *string
-	LinkedAt              *time.Time
-	Metadata              *string
-	CreatedAt             time.Time
-	UpdatedAt             time.Time
 }
 
 type Subteam struct {
@@ -1040,33 +1018,12 @@ type SubteamApplication struct {
 	DecisionNote *string
 }
 
-type SystemSetting struct {
-	ID                       string
-	SystemName               string
-	MaintenanceMode          bool
-	RequireEmailVerification bool
-	MaxEventCapacity         int32
-	AllowPublicRegistration  bool
-	UpdatedAt                time.Time
-}
-
 type User struct {
 	ID            string
 	Name          *string
 	Email         string
 	EmailVerified *time.Time
 	Image         *string
-}
-
-type UserAccountLink struct {
-	ID                string
-	UserID            string
-	StripePaymentID   string
-	ProvidedFirstName string
-	ProvidedLastName  string
-	ProvidedEmail     string
-	IsVerified        bool
-	CreatedAt         time.Time
 }
 
 type UserProfile struct {

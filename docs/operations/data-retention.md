@@ -17,7 +17,6 @@ What the database keeps, and for how long. A daily cleanup removes what has no f
 | Club events, check-ins and bootcamp workshops (`event`, `event_check_in`, `bootcamp_workshop`) | Forever |
 | Hackathons with participants, teams, projects, judging and results | Forever |
 | Projects, project applications and club projects (`initiative`, `initiative_application`, `club_project`, `club_project_opening`) | Forever, apart from the resume above |
-| Old payment tables | Forever |
 | Everything else | Until someone removes it in the site |
 
 ## How the cleanup runs

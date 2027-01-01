@@ -17,7 +17,7 @@ import (
 )
 
 // Every case that runs the baseline runs one after the other: it takes a lock
-// for each of the 74 tables and their indexes, and Postgres has a fixed number
+// for each of the 70 tables and their indexes, and Postgres has a fixed number
 // of them (max_locks_per_transaction times max_connections), which a dozen
 // baselines at once exhaust.
 
@@ -118,8 +118,8 @@ func TestUpBuildsTheSchemaAndRecordsTheBaseline(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertApplied(t, results, files(t))
-	if n := publicTables(t, conn); n != 74 {
-		t.Errorf("%d public tables, want 74", n)
+	if n := publicTables(t, conn); n != 70 {
+		t.Errorf("%d public tables, want 70", n)
 	}
 	if got, want := ledger(t, conn), wantLedger(t, files(t)); !slices.Equal(got, want) {
 		t.Errorf("ledger = %v, want %v", got, want)
