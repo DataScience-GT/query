@@ -2,6 +2,9 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
+import { PORTAL_INVITES } from "@/lib/public-nav";
+import { PortalLink } from "./PortalLink";
+
 // Apart from index.tsx because a test replaces that module with a stub.
 
 interface LinkProps {
@@ -48,6 +51,13 @@ export function SiteLink({ href, children, className }: LinkProps) {
       <a href={href} className={className}>
         {children}
       </a>
+    );
+  }
+  if (PORTAL_INVITES.includes(href)) {
+    return (
+      <PortalLink href={href} className={className}>
+        {children}
+      </PortalLink>
     );
   }
   return (

@@ -22,7 +22,7 @@ The public site and the signed-in portal. Portal routes are in the `(portal)` ro
 | `/status` | Uptime and latency from real traffic ([Status page](../features/status.md)) |
 | `/sitemap.xml`, `/robots.txt` | From `app/sitemap.ts` and `app/robots.ts` |
 
-`/`, `/events`, `/projects`, `/bootcamp` and `/status` render on every request (`force-dynamic`), because a build cannot reach the private Go service. `proxy.ts` lets the CDN hold them for 300 seconds (`s-maxage`), and browsers revalidate. The data a link click or prefetch fetches for them is `private, no-store`. The header only fetches the first four ahead once someone hovers, focuses or touches their link, so looking around does not wake the database. The automatic prefetch of other links renders no page data.
+`/`, `/events`, `/projects`, `/bootcamp` and `/status` render on every request (`force-dynamic`), because a build cannot reach the private Go service. `proxy.ts` lets the CDN hold them for 300 seconds (`s-maxage`), and browsers revalidate. The data a link click or prefetch fetches for them is `private, no-store`. The header only fetches the first four ahead once someone hovers, focuses or touches their link, so looking around does not wake the database. Even Next's default prefetch of a portal page renders the portal layout, which reads Go for a signed-in visitor, so the Join and Apply links are also fetched only on hover, focus or touch, and the Portal card on the 404 and error pages is not fetched ahead at all. The automatic prefetch of other links renders no page data.
 
 `/team`, `/history` and `/privacy` read nothing from Go: they are prerendered and revalidated every 300 seconds.
 
