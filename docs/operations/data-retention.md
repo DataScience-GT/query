@@ -55,6 +55,8 @@ gcloud storage rm "gs://<bucket>/photos/$tag-*"
 
 It also removes any older photo of theirs that a failed delete left behind. `gcloud` reports an error if there was none.
 
+A new Cloud Storage bucket keeps deleted objects for 7 days unless soft delete is turned off. The command that creates the [profile photo bucket](deployment.md#profile-photo-bucket) turns it off.
+
 ## Not covered
 
 - Resume book files in Cloud Storage.

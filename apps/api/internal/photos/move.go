@@ -17,6 +17,9 @@ type Tally struct {
 	// Unreadable counts values that are not a picture Serve could hand out. They
 	// stay as they are.
 	Unreadable int
+	// TooLarge counts photos bigger than Get will read. They are skipped, since a
+	// link to one would not load.
+	TooLarge int
 }
 
 // Move uploads the photos still held in user.image as data URIs and puts links
@@ -37,6 +40,10 @@ func Move(ctx context.Context, q *dbq.Queries, store Store, batch int32) (Tally,
 			data, err := base64.RawStdEncoding.DecodeString(strings.TrimRight(payload, "="))
 			if err != nil {
 				tally.Unreadable++
+				continue
+			}
+			if len(data) > maxStoredBytes {
+				tally.TooLarge++
 				continue
 			}
 			link, err := Save(ctx, store, row.ID, data)

@@ -83,7 +83,7 @@ Until this is done, uploaded photos stay in the database. Do it only once the we
 
    ```bash
    gcloud storage buckets create gs://<bucket> --project dsgt-website --location us-east4 \
-     --uniform-bucket-level-access --public-access-prevention
+     --uniform-bucket-level-access --public-access-prevention --soft-delete-duration=0
    gcloud storage buckets add-iam-policy-binding gs://<bucket> \
      --member serviceAccount:query-backend@dsgt-website.iam.gserviceaccount.com --role roles/storage.objectAdmin
    ```
@@ -102,7 +102,7 @@ Until this is done, uploaded photos stay in the database. Do it only once the we
    gcloud run jobs execute query-move-photos --project dsgt-website --region us-east4 --wait
    ```
 
-   Read the count in the job's log. To move them, run both commands again with `--args move-photos,--apply`. It is safe to repeat, and a photo someone replaces meanwhile is kept.
+   Read the count in the job's log. To move them, run both commands again with `--args move-photos,--apply`. It is safe to repeat, and a photo someone replaces meanwhile is kept. A photo over 2 MiB is skipped and stays in the database.
 
 Rolling either app back to before `/api/photo` breaks uploaded photos until it is rolled forward again.
 

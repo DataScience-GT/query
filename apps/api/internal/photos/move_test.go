@@ -3,6 +3,7 @@ package photos_test
 import (
 	"encoding/base64"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -105,5 +106,23 @@ func TestMoveLeavesTheRowWhenTheUploadFails(t *testing.T) {
 	tally, err := photos.Move(t.Context(), dbq.New(pool), &photostest.Store{PutErr: boom}, 2)
 	if !errors.Is(err, boom) || tally != (photos.Tally{}) || imageOf(t, pool, "a") != inline {
 		t.Errorf("got %+v, %v, image changed: %t", tally, err, imageOf(t, pool, "a") != inline)
+	}
+}
+
+func TestMoveSkipsAPhotoTooLargeToReadBack(t *testing.T) {
+	t.Parallel()
+	pool, _ := testdb.New(t)
+	sized := func(n int) []byte { return append(slices.Clone(jpeg), make([]byte, n-len(jpeg))...) }
+	over := dataURI("jpeg", sized(2<<20+1))
+	addUser(t, pool, "over", &over)
+	addUser(t, pool, "limit", new(dataURI("jpeg", sized(2<<20))))
+	store := &photostest.Store{}
+
+	tally, err := photos.Move(t.Context(), dbq.New(pool), store, 2)
+	if err != nil || tally != (photos.Tally{Moved: 1, TooLarge: 1}) {
+		t.Fatalf("got %+v, %v", tally, err)
+	}
+	if imageOf(t, pool, "over") != over || len(store.Keys()) != 1 {
+		t.Errorf("the large photo moved: objects %v", store.Keys())
 	}
 }

@@ -106,6 +106,7 @@ The layout mounts only the theme and `SessionProvider`, to keep a first visit li
 | `/api/discord/connect`, `/api/discord/callback` | Discord role linking ([Discord](../features/discord.md)) |
 | `/api/judge-interest` | The judge interest form on the Hacklytics site. Public; Go checks the origin and limits |
 | `/api/resume`, `/api/resume/[userId]`, `/api/resume-book` | Upload or remove your own resume, download one, download the book as a ZIP |
+| `/api/photo/[name]` | A profile photo. Public to anyone with the link. It reads the bucket and never the database ([Profile photos](../features/membership.md#profile-photos)) |
 | `/api/bootcamp/materials/[workshopId]` | Delete a workshop and its ZIPs (`DELETE`, staff) |
 | `/api/bootcamp/materials/[workshopId]/[kind]` | The `materials` or `solution` ZIP. `POST` uploads and `DELETE` clears (staff). `GET` downloads, gated on the workshop's term and publish state; in spring the previous fall opens too, one week at a time |
 | `/api/cron/application-reminders` | Scheduled job endpoint, guarded by `CRON_SECRET` |

@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Path is where the web app serves a stored photo. user.image holds Path plus
@@ -69,9 +70,18 @@ func Release(ctx context.Context, store Store, userID string, old *string, curre
 	if m := namePattern.FindStringSubmatch(name); !ok || m == nil || m[1] != owner(userID) {
 		return
 	}
-	if err := store.Delete(ctx, dir+name); err != nil {
-		slog.Error("old photo delete failed", "err", err)
+	// The row is already written, so a closed tab must not leave the old photo
+	// reachable. A name is never used twice, which makes trying again safe.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	var err error
+	for _, wait := range []time.Duration{0, 200 * time.Millisecond, time.Second} {
+		time.Sleep(wait)
+		if err = store.Delete(ctx, dir+name); err == nil {
+			return
+		}
 	}
+	slog.Error("old photo delete failed", "err", err)
 }
 
 // Serve answers GET /files/photo/{name}. It reads the bucket and nothing else,

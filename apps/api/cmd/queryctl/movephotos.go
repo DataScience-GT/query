@@ -55,7 +55,7 @@ func movePhotosCommand(ctx context.Context, args []string, out io.Writer) error 
 
 	// The counts are printed after a failure too: they say how far it got.
 	tally, err := photos.Move(ctx, q, store, movePhotosBatch)
-	_, printErr := fmt.Fprintf(out, "in %s: %d moved, %d replaced while moving, %d left because they could not be read\n",
-		target(dbURL), tally.Moved, tally.Changed, tally.Unreadable)
+	_, printErr := fmt.Fprintf(out, "in %s: %d moved, %d replaced while moving, %d left because they could not be read, %d skipped as over 2 MiB\n",
+		target(dbURL), tally.Moved, tally.Changed, tally.Unreadable, tally.TooLarge)
 	return errors.Join(err, printErr)
 }

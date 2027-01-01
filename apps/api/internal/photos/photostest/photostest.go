@@ -3,6 +3,7 @@ package photostest
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"slices"
 	"sync"
@@ -10,10 +11,12 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/photos"
 )
 
-// Store is a photos.Store over a map. Set its fields before the first call.
+// Store is a photos.Store over a map. Do not set its fields during a call.
 type Store struct {
 	// PutErr and DeleteErr, when set, are what Put and Delete answer.
 	PutErr, DeleteErr error
+	// DeleteFails is how many more Deletes fail before one works.
+	DeleteFails int
 	// OnPut runs after each object Put stores.
 	OnPut func()
 
@@ -45,12 +48,19 @@ func (s *Store) Get(_ context.Context, key string) ([]byte, error) {
 	return nil, photos.ErrNotFound
 }
 
-func (s *Store) Delete(_ context.Context, key string) error {
+func (s *Store) Delete(ctx context.Context, key string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if s.DeleteErr != nil {
 		return s.DeleteErr
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.DeleteFails > 0 {
+		s.DeleteFails--
+		return errors.New("photostest: delete failed")
+	}
 	delete(s.objects, key)
 	return nil
 }

@@ -1,6 +1,7 @@
 package photos_test
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -150,4 +151,29 @@ func TestReleaseDeletesOnlyTheUsersOwnReplacedPhoto(t *testing.T) {
 	}
 	// No bucket is no reason to fail.
 	photos.Release(t.Context(), nil, "u2", &theirs, "")
+}
+
+func TestReleaseStillDeletesWhenTheRequestIsGone(t *testing.T) {
+	t.Parallel()
+	store := &photostest.Store{}
+	old := save(t, store, "u1", png)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	photos.Release(ctx, store, "u1", &old, "")
+	if got := store.Keys(); len(got) != 0 {
+		t.Errorf("objects are still %v", got)
+	}
+}
+
+func TestReleaseTriesAFailedDeleteAgain(t *testing.T) {
+	t.Parallel()
+	store := &photostest.Store{}
+	old := save(t, store, "u1", png)
+	store.DeleteFails = 2
+
+	photos.Release(t.Context(), store, "u1", &old, "")
+	if got := store.Keys(); len(got) != 0 {
+		t.Errorf("objects are still %v", got)
+	}
 }
