@@ -76,6 +76,15 @@ describe("lastGood", () => {
     expect(await lastGood("cold", async () => "one")).toBe("one");
   });
 
+  it("holds an answer for less when asked", async () => {
+    const short = 15 * MINUTE;
+    await lastGood("short", async () => "one", short);
+    await vi.advanceTimersByTimeAsync(14 * MINUTE);
+    expect(await lastGood("short", async () => "two", short)).toBe("one");
+    await vi.advanceTimersByTimeAsync(16 * MINUTE);
+    expect(await lastGood("short", async () => "two", short)).toBe("two");
+  });
+
   it("asks Go again after a staff edit", async () => {
     await lastGood("edited", async () => "one");
     expirePublicAnswers();

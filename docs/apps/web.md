@@ -34,10 +34,10 @@ These pages have no signed-in caller, so they read the Go service through `publi
 
 Every public read times out after 10 seconds (`PUBLIC_TIMEOUT_MS`). `lastGood()` in `lib/rpc/public.ts` keeps each read's last good answer in the server instance's memory:
 
-- For an hour it is returned as is. Up to two hours it is returned at once and refreshed in the background. Older, the page waits for Go.
+- An answer is returned as is for an hour, or 15 minutes for events, where a room or a time can change. Up to twice that it is returned at once and refreshed in the background. Older, the page waits for Go.
 - If Go fails, the held answer stays.
 - With nothing held, the page waits for Go. If Go fails, `unreachable()` rethrows on a production server, so the visitor gets an error instead of an empty page. In dev the page renders its empty state.
-- A save in club events (check-ins count), club projects or bootcamp expires the held answers, so the next visit asks Go again. So does one that ends in a server error or times out, since it may still have saved. A refused one (4xx) and joining the bootcamp do not. Only the server instance that passed the save along knows. Other instances can be up to an hour behind (two for the first visitor after a quiet spell), and the CDN can add 5 minutes.
+- A save in club events (check-ins count), club projects or bootcamp expires the held answers, so the next visit asks Go again. So does one that ends in a server error or times out, since it may still have saved. A refused one (4xx) and joining the bootcamp do not. Only the server instance that passed the save along knows. Other instances can be 15 minutes behind on events and an hour on the rest (twice that for the first visitor after a quiet spell), and the CDN can add 5 minutes.
 
 `/status` shows Down instead and asks Go again on the next view.
 

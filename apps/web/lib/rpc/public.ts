@@ -24,7 +24,6 @@ export const publicClient = <T extends DescService>(service: T) =>
   );
 
 const FRESH_MS = 60 * 60_000;
-const MAX_STALE_MS = 2 * 60 * 60_000;
 
 type Answer = { value: unknown; at: number; refresh?: Promise<unknown> };
 
@@ -53,13 +52,15 @@ export function expirePublicAnswers() {
 
 /**
  * Remembers the last good answer to a public read on this server, so most page
- * views never wake the database. After an hour the old answer still goes out
- * right away while a new one loads. After two hours the visitor waits. If Go
- * fails we keep what we had. `key` names the read and its arguments.
+ * views never wake the database. Once it's older than `freshMs` the old answer
+ * still goes out right away while a new one loads. At twice that the visitor
+ * waits. If Go fails we keep what we had. `key` names the read and its
+ * arguments.
  */
 export async function lastGood<T>(
   key: string,
   read: () => Promise<T>,
+  freshMs = FRESH_MS,
 ): Promise<T> {
   const edits = answers.edits;
   const keep = (value: T) => {
@@ -73,14 +74,14 @@ export async function lastGood<T>(
   if (!entry) return keep(await read());
 
   const age = Date.now() - entry.at;
-  if (age < FRESH_MS) return entry.value as T;
+  if (age < freshMs) return entry.value as T;
 
   entry.refresh ??= read().then(keep, (error: unknown) => {
     entry.refresh = undefined;
     warn(key, error);
     return entry.value;
   });
-  return (age < MAX_STALE_MS ? entry.value : await entry.refresh) as T;
+  return (age < 2 * freshMs ? entry.value : await entry.refresh) as T;
 }
 
 /**
