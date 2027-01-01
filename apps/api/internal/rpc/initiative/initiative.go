@@ -66,11 +66,12 @@ func (s *Service) send(ctx context.Context, e mail.Email) {
 }
 
 // discard deletes a resume object no row points at. It runs even if the caller
-// has hung up. One that fails stays in the bucket, and the log line names it.
+// has hung up. One that will not go stays in the bucket, and the log line names
+// it.
 func (s *Service) discard(ctx context.Context, key string) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
-	if err := s.files.Delete(ctx, key); err != nil {
+	if err := resumefiles.DeleteProjectKey(ctx, s.files, key); err != nil {
 		slog.Error("initiative: resume object not deleted", "key", key, "err", err)
 	}
 }

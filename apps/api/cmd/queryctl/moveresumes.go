@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"time"
 
 	"github.com/DataScience-GT/query/apps/api/internal/db"
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
@@ -59,9 +60,12 @@ func moveResumesCommand(ctx context.Context, args []string, out io.Writer) error
 // anything of a person. Safe to stop and run again.
 func moveResumes(ctx context.Context, q *dbq.Queries, files resumefiles.Store, out io.Writer) error {
 	var moved, changed, unreadable int
-	// An object nothing points at costs storage and nothing else.
+	// An object nothing points at is still somebody's resume, and nothing expires
+	// it, so one that will not delete is named for a person to remove.
 	discard := func(key string) {
-		if err := files.Delete(ctx, key); err != nil {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer cancel()
+		if err := resumefiles.DeleteProjectKey(ctx, files, key); err != nil {
 			_, _ = fmt.Fprintf(out, "could not delete %s: %v\n", key, err)
 		}
 	}
@@ -82,12 +86,18 @@ func moveResumes(ctx context.Context, q *dbq.Queries, files resumefiles.Store, o
 			}
 			key := resumefiles.NewProjectKey()
 			if err := files.Put(ctx, key, pdf); err != nil {
-				return fmt.Errorf("after moving %d: %w", moved, err)
+				// It may have landed all the same.
+				discard(key)
+				return fmt.Errorf("after moving %d, uploading %s: %w", moved, key, err)
 			}
 			n, err := q.InitiativeResumeMoved(ctx, dbq.InitiativeResumeMovedParams{ID: row.ID, Key: key, Data: data})
 			if err != nil {
-				// The update may have happened, so the object stays.
-				return fmt.Errorf("after moving %d: %w", moved, err)
+				// The update may have happened, so nothing is deleted.
+				keys := key
+				if row.ResumeKey != nil {
+					keys += " and " + *row.ResumeKey
+				}
+				return fmt.Errorf("after moving %d, check %s against resume_key: %w", moved, keys, err)
 			}
 			if n == 0 {
 				changed++

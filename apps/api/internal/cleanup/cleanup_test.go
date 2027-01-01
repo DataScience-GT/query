@@ -3,6 +3,7 @@ package cleanup_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"testing"
@@ -321,5 +322,45 @@ func TestAnObjectThatWillNotDeleteDoesNotKeepItsRow(t *testing.T) {
 	k.left("keys", `SELECT user_id FROM initiative_application WHERE resume_key IS NOT NULL`)
 	if len(files.Keys()) != 1 {
 		t.Errorf("objects %q", files.Keys())
+	}
+}
+
+// Clearing a row is the last that is heard of its object, so without a bucket to
+// delete it from, the row stays.
+func TestWithoutABucketAResumeInOneIsLeft(t *testing.T) {
+	k := newKit(t)
+	decided := due(year)
+	initiative := k.initiative("Live", nil)
+	k.apply(initiative, "in-bucket", "rejected", &decided, nil)
+	k.apply(initiative, "in-row", "rejected", &decided, nil)
+	k.keyed(&resumefilestest.Store{}, "in-bucket")
+
+	if got := cleanup.Run(t.Context(), k.pool, nil, now); got["resumes"] != 1 {
+		t.Errorf("removed %v", got)
+	}
+	k.left("keys", `SELECT user_id FROM initiative_application WHERE resume_key IS NOT NULL`, "in-bucket")
+	k.left("rows", `SELECT user_id FROM initiative_application WHERE resume_data IS NOT NULL`)
+}
+
+// A bucket that is down costs one batch of orphaned objects a run, not twenty.
+func TestAFailedDeleteStopsTheResumeRule(t *testing.T) {
+	k := newKit(t)
+	decided := due(year)
+	initiative := k.initiative("Live", nil)
+	var users []string
+	// One more than a batch.
+	for i := range 11 {
+		users = append(users, fmt.Sprintf("u%d", i))
+		k.apply(initiative, users[i], "rejected", &decided, nil)
+	}
+	files := &resumefilestest.Store{}
+	k.keyed(files, users...)
+	files.DeleteErr = errors.New("bucket down")
+
+	if got := cleanup.Run(t.Context(), k.pool, files, now); got["resumes"] != 10 {
+		t.Errorf("removed %v", got)
+	}
+	if n := one[int](k, `SELECT count(*) FROM initiative_application WHERE resume_key IS NOT NULL`); n != 1 {
+		t.Errorf("%d rows left, want 1", n)
 	}
 }

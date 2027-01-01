@@ -40,8 +40,8 @@ type cronJobs struct {
 	// next day.
 	sweep func(context.Context) (checked, synced int)
 	// cleanup removes data with no further use and returns the rows removed by
-	// rule. It never fails, and gives up after 20 seconds, so it delays the other
-	// two by no more than that.
+	// rule. It never fails, and gives up after 20 seconds, or 25 when deleting
+	// resume objects is slow, so it delays the other two by no more than that.
 	cleanup func(context.Context) map[string]int64
 	// approve applies the judge approvals dated today or earlier and mails each
 	// judge, one at a time. It stops starting new approvals after the time limit,

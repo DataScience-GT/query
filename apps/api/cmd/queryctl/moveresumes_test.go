@@ -128,6 +128,35 @@ func TestMoveResumesTakesEveryBatchAndASecondRunNothing(t *testing.T) {
 	}
 }
 
+// Old code writes data beside a key, so the data is the newer resume.
+func TestMoveResumesReplacesTheObjectOfARowWithBoth(t *testing.T) {
+	t.Parallel()
+	pool, _ := testdb.New(t)
+	applications(t, pool, 1)
+	const older = "project-resumes/older.pdf"
+	files := &resumefilestest.Store{}
+	if err := files.Put(t.Context(), older, []byte("%PDF-older")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(t.Context(), `UPDATE initiative_application SET resume_key = $1`, older); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := moveResumes(t.Context(), dbq.New(pool), files, &out); err != nil {
+		t.Fatal(err)
+	}
+	var data, key *string
+	if err := pool.QueryRow(t.Context(), `SELECT resume_data, resume_key FROM initiative_application`).Scan(&data, &key); err != nil {
+		t.Fatal(err)
+	}
+	if data != nil || key == nil || *key == older || !slices.Equal(files.Keys(), []string{*key}) {
+		t.Fatalf("row %v %v, objects %q", data, key, files.Keys())
+	}
+	if pdf, err := files.Get(t.Context(), *key); err != nil || string(pdf) != "%PDF-1.4\n" {
+		t.Errorf("object %q, %v", pdf, err)
+	}
+}
+
 // changing runs onPut after each upload, as a request landing between the upload
 // and the update would.
 type changing struct {

@@ -4,7 +4,6 @@ package cleanup
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -13,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
+	"github.com/DataScience-GT/query/apps/api/internal/resumefiles"
 )
 
 // The ages: how long a row is kept past the moment it stopped being used.
@@ -35,6 +35,8 @@ const (
 	resumeBatch = 10
 	batches     = 20 // statements a rule
 	budget      = 20 * time.Second
+	// Deleting the objects of a batch runs past its rule's time, by this at most.
+	deleteTime = 5 * time.Second
 )
 
 type rule struct {
@@ -58,18 +60,14 @@ func batched[P ~struct {
 	}
 }
 
-// Files deletes the objects of the resumes that are in a bucket.
-type Files interface {
-	Delete(ctx context.Context, key string) error
-}
-
-// rules are the removals. files is only used to remove, and may be nil.
-func rules(files Files) []rule {
+// rules are the removals. pool and bucket are only used to remove, and bucket
+// is nil when none is configured.
+func rules(pool *pgxpool.Pool, bucket resumefiles.Deleter) []rule {
 	return []rule{
 		{"sessions", sessionAge, batch, batched((*dbq.Queries).CleanupSessions), (*dbq.Queries).CleanupSessionsDue},
 		{"codes", codeAge, batch, batched((*dbq.Queries).CleanupCodes), (*dbq.Queries).CleanupCodesDue},
 		{"throttles", throttleAge, batch, batched((*dbq.Queries).CleanupThrottles), (*dbq.Queries).CleanupThrottlesDue},
-		{"resumes", resumeAge, resumeBatch, resumes(files), (*dbq.Queries).CleanupResumesDue},
+		{"resumes", resumeAge, resumeBatch, resumes(pool, bucket), (*dbq.Queries).CleanupResumesDue},
 		{"drafts", draftAge, batch, batched((*dbq.Queries).CleanupDrafts), (*dbq.Queries).CleanupDraftsDue},
 	}
 }
@@ -77,36 +75,49 @@ func rules(files Files) []rule {
 // resumes clears a batch of resumes, then deletes their objects. The rows go
 // first, so a failure leaves an object nothing points at, never a row pointing
 // at nothing. The log line is then the only record of the key.
-func resumes(files Files) func(*dbq.Queries, context.Context, time.Time, int32) (int64, error) {
-	return func(q *dbq.Queries, ctx context.Context, before time.Time, n int32) (int64, error) {
-		keys, err := q.CleanupResumes(ctx, dbq.CleanupResumesParams{Before: before, Batch: n})
+func resumes(pool *pgxpool.Pool, bucket resumefiles.Deleter) func(*dbq.Queries, context.Context, time.Time, int32) (int64, error) {
+	return func(_ *dbq.Queries, ctx context.Context, before time.Time, n int32) (int64, error) {
+		// A transaction of our own, so the keys are in hand before the commit.
+		var keys []*string
+		err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) (err error) {
+			keys, err = dbq.New(tx).CleanupResumes(ctx, dbq.CleanupResumesParams{Bucket: bucket != nil, Before: before, Batch: n})
+			return err
+		})
 		if err != nil {
+			// The commit may have happened all the same.
+			for _, key := range keys {
+				if key != nil {
+					slog.ErrorContext(ctx, "cleanup: resume object may be left behind", "key", *key)
+				}
+			}
 			return 0, err
 		}
 		// Not the rule's deadline: these rows are already cleared.
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), deleteTime)
 		defer cancel()
+		failed := 0
 		for _, key := range keys {
 			if key == nil {
 				continue
 			}
-			err := errors.New("no resume bucket")
-			if files != nil {
-				err = files.Delete(ctx, *key)
-			}
-			if err != nil {
+			if err := resumefiles.DeleteProjectKey(ctx, bucket, *key); err != nil {
+				failed++
 				slog.ErrorContext(ctx, "cleanup: resume object not deleted", "key", *key, "err", err)
 			}
 		}
-		return int64(len(keys)), nil
+		// Failing stops the rule, so a bucket that is down does not orphan more.
+		if failed > 0 {
+			err = fmt.Errorf("%d resume objects not deleted", failed)
+		}
+		return int64(len(keys)), err
 	}
 }
 
 // Run removes what is past its age as of now, logs one line and returns the rows
 // removed by rule. It never fails: a rule that does is logged and the others
 // still run. Safe to repeat and to overlap.
-func Run(ctx context.Context, pool *pgxpool.Pool, files Files, now time.Time) map[string]int64 {
-	q, all := dbq.New(pool), rules(files)
+func Run(ctx context.Context, pool *pgxpool.Pool, bucket resumefiles.Deleter, now time.Time) map[string]int64 {
+	q, all := dbq.New(pool), rules(pool, bucket)
 	removed := make(map[string]int64, len(all))
 	for _, r := range all {
 		// An equal share each, so a rule that hangs cannot use up the rest's time.
@@ -114,11 +125,12 @@ func Run(ctx context.Context, pool *pgxpool.Pool, files Files, now time.Time) ma
 		removed[r.name] = 0
 		for range batches {
 			n, err := r.remove(q, ruleCtx, now.Add(-r.age), r.batch)
+			// A rule can remove rows and still fail.
+			removed[r.name] += n
 			if err != nil {
 				slog.ErrorContext(ctx, "cleanup rule failed", "rule", r.name, "err", err)
 				break
 			}
-			removed[r.name] += n
 			if n < int64(r.batch) {
 				break
 			}
@@ -132,7 +144,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool, files Files, now time.Time) ma
 // Preview counts what each rule would remove as of now, in a read-only
 // transaction so it cannot change anything.
 func Preview(ctx context.Context, pool *pgxpool.Pool, now time.Time) (map[string]int64, error) {
-	all := rules(nil)
+	all := rules(nil, nil)
 	due := make(map[string]int64, len(all))
 	err := pgx.BeginTxFunc(ctx, pool, pgx.TxOptions{AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
 		q := dbq.New(tx)

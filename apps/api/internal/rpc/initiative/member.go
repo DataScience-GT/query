@@ -13,6 +13,8 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/membership"
+	"github.com/DataScience-GT/query/apps/api/internal/ptr"
+	"github.com/DataScience-GT/query/apps/api/internal/ratelimit"
 	"github.com/DataScience-GT/query/apps/api/internal/resumefiles"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/clubproject"
@@ -99,6 +101,37 @@ func (s *Service) MyApplications(ctx context.Context, _ *connect.Request[queryv1
 	return connect.NewResponse(&queryv1.InitiativeServiceMyApplicationsResponse{Items: items}), nil
 }
 
+// hidden is whether an initiative answers as a made-up id does.
+func hidden(i dbq.Initiative) bool {
+	return i.ArchivedAt != nil || i.Status == "draft" || i.Status == "proposed" || i.Status == "declined"
+}
+
+const msgNoUpload = "Resume uploads are unavailable right now. Try again later."
+
+// mayUpload is whether the caller may put a resume in the bucket at all. The
+// transaction still judges the application; this keeps strangers and loops from
+// filling the bucket. It refuses in the order the transaction would.
+func (s *Service) mayUpload(ctx context.Context, initiativeID, userID string) error {
+	q := dbq.New(s.db)
+	initiative, err := q.InitiativeByID(ctx, initiativeID)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && hidden(initiative)) {
+		return errProject()
+	}
+	if err != nil {
+		return err
+	}
+	if err := RequireActiveMember(ctx, q, userID, msgNeedMember); err != nil {
+		return err
+	}
+	if s.files == nil {
+		return rpc.Refuse(connect.CodeUnavailable, msgNoUpload)
+	}
+	if shared := rpc.SharedFrom(ctx); shared != nil && !shared.Consume(ctx, "project-resume:"+userID, ratelimit.TenPerHour, 1).Allowed {
+		return rpc.Refuse(connect.CodeResourceExhausted, "Too many resume uploads. Try again later.")
+	}
+	return nil
+}
+
 // RequestToJoin applies to an open initiative. It answers a draft, proposed,
 // declined or archived one exactly as it answers a made-up id, so nobody learns
 // that somebody pitched an idea. While the semester being prepared is closed it
@@ -131,13 +164,14 @@ func (s *Service) RequestToJoin(ctx context.Context, req *connect.Request[queryv
 		if !ok {
 			return nil, rpc.BadRequest("That file is not a PDF.")
 		}
-		const msgNoUpload = "Resume uploads are unavailable right now. Try again later."
-		if s.files == nil {
-			return nil, rpc.Refuse(connect.CodeUnavailable, msgNoUpload)
+		if err := s.mayUpload(ctx, m.InitiativeId, c.ID); err != nil {
+			return nil, err
 		}
 		newKey := resumefiles.NewProjectKey()
 		if err := s.files.Put(ctx, newKey, pdf); err != nil {
-			slog.Error("initiative: resume not uploaded", "err", err)
+			slog.Error("initiative: resume not uploaded", "key", newKey, "err", err)
+			// It may have landed all the same.
+			s.discard(ctx, newKey)
 			return nil, rpc.Refuse(connect.CodeUnavailable, msgNoUpload)
 		}
 		stamp := rpc.Now()
@@ -167,7 +201,7 @@ func (s *Service) RequestToJoin(ctx context.Context, req *connect.Request[queryv
 		if err != nil {
 			return err
 		}
-		if initiative.ArchivedAt != nil || initiative.Status == "draft" || initiative.Status == "proposed" || initiative.Status == "declined" {
+		if hidden(initiative) {
 			return errProject()
 		}
 		if err := RequireActiveMember(ctx, q, c.ID, msgNeedMember); err != nil {
@@ -226,8 +260,14 @@ func (s *Service) RequestToJoin(ctx context.Context, req *connect.Request[queryv
 		return err
 	})
 	if err != nil {
-		if key != nil && !committing {
+		switch {
+		case key == nil:
+		case !committing:
 			s.discard(ctx, *key)
+		default:
+			// Whether the row took the new key is unknown, so both objects stay.
+			slog.Error("initiative: commit failed, check which resume object the row has",
+				"key", *key, "replaced", ptr.Deref(replaced), "err", err)
 		}
 		return nil, err
 	}

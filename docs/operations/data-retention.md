@@ -25,7 +25,8 @@ What the database keeps, and for how long. A daily cleanup removes what has no f
 It is the first job of the daily cron run, before reminder mail and the Discord sweep ([Reminder setup](../features/hackathons.md#reminder-setup)), so a hanging mail server cannot use up its time. Without `CRON_SECRET` on the Go service, none of the three runs.
 
 - Each rule removes 500 rows per statement (10 for resumes), at most 20 statements a run. Each statement commits on its own.
-- A run takes at most 20 seconds, 4 per rule. The rest waits for the next day.
+- A run takes at most 20 seconds of database work, 4 per rule, and up to 5 more to delete resume objects. The rest waits for the next day.
+- A resume object that will not delete is logged with its key and stops the resume rule after that batch. Without `RESUME_BUCKET`, resumes in a bucket are left.
 - A row someone is changing is skipped until the next run. Running it twice, or two at once, is safe.
 - The response counts removed rows: `"cleanup": { "sessions", "codes", "throttles", "resumes", "drafts" }`. The Go service logs the same as `cleanup run`.
 - A failing rule logs `cleanup rule failed`. The other rules, the reminders and the sweep still run.

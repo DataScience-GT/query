@@ -89,10 +89,11 @@ WITH due AS MATERIALIZED (
   SELECT a.id, a.resume_key FROM initiative_application a
   JOIN initiative i ON i.id = a.initiative_id
   WHERE (a.resume_data IS NOT NULL OR a.resume_key IS NOT NULL)
-    AND ((a.status IN ('accepted', 'rejected') AND a.decided_at < $1::timestamp with time zone)
-      OR (a.status = 'withdrawn' AND a.withdrawn_at < $1::timestamp with time zone)
-      OR i.archived_at < $1::timestamp with time zone)
-  LIMIT $2::int
+    AND (a.resume_key IS NULL OR $1::bool)
+    AND ((a.status IN ('accepted', 'rejected') AND a.decided_at < $2::timestamp with time zone)
+      OR (a.status = 'withdrawn' AND a.withdrawn_at < $2::timestamp with time zone)
+      OR i.archived_at < $2::timestamp with time zone)
+  LIMIT $3::int
   FOR UPDATE OF a SKIP LOCKED
   FOR SHARE OF i SKIP LOCKED)
 UPDATE initiative_application u
@@ -103,16 +104,18 @@ RETURNING due.resume_key
 `
 
 type CleanupResumesParams struct {
+	Bucket bool
 	Before time.Time
 	Batch  int32
 }
 
 // The row stays; only the PDF goes. The initiative is locked so that one being
 // restored is judged as it now is. Returns the key of each object to delete,
-// null for a resume that was in the row. MATERIALIZED, so the limit holds.
+// null for a resume that was in the row. Without a bucket an object cannot be
+// deleted, so its row is left. MATERIALIZED, so the limit holds.
 // shortcut: scans the table, add a partial index if this takes seconds.
 func (q *Queries) CleanupResumes(ctx context.Context, arg CleanupResumesParams) ([]*string, error) {
-	rows, err := q.db.Query(ctx, cleanupResumes, arg.Before, arg.Batch)
+	rows, err := q.db.Query(ctx, cleanupResumes, arg.Bucket, arg.Before, arg.Batch)
 	if err != nil {
 		return nil, err
 	}

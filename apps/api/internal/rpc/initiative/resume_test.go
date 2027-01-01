@@ -1,9 +1,12 @@
 package initiative_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"errors"
+	"log"
+	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -11,6 +14,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/rpctest"
@@ -201,6 +205,82 @@ func TestWithoutABucket(t *testing.T) {
 	r.exec(t, `UPDATE initiative_application SET resume_data = NULL, resume_key = 'project-resumes/x.pdf'`)
 	_, err := r.resume(t, "lead", id)
 	rpctest.Refused(t, "a resume in a bucket", err, connect.CodeUnavailable, "Resume storage is not configured.")
+}
+
+func TestResumeUploadsAreLimited(t *testing.T) {
+	t.Parallel()
+	r, id := applying(t)
+	apply := func(resume *queryv1.InitiativeServiceResume) error {
+		t.Helper()
+		r.exec(t, `UPDATE initiative_application SET status = 'withdrawn'`)
+		return r.join(t, "m", id, "Why me", resume)
+	}
+	for i := range 10 {
+		if err := apply(cv(pdfURI)); err != nil {
+			t.Fatalf("upload %d: %v", i+1, err)
+		}
+	}
+	tenth, _ := r.object(t)
+	rpctest.Refused(t, "the eleventh", apply(cv(otherURI)), connect.CodeResourceExhausted, "Too many resume uploads. Try again later.")
+	if kept, _ := r.object(t); kept != tenth {
+		t.Errorf("objects %q, want only %q", kept, tenth)
+	}
+	// Only uploads are counted.
+	if err := apply(nil); err != nil {
+		t.Errorf("without a resume: %v", err)
+	}
+}
+
+// lostCommit commits and then fails, as when the connection drops before the
+// answer arrives.
+type lostCommit struct{ *pgxpool.Pool }
+
+func (l lostCommit) Begin(ctx context.Context) (pgx.Tx, error) {
+	tx, err := l.Pool.Begin(ctx)
+	return lostTx{tx}, err
+}
+
+type lostTx struct{ pgx.Tx }
+
+func (l lostTx) Commit(ctx context.Context) error {
+	if err := l.Tx.Commit(ctx); err != nil {
+		return err
+	}
+	return errors.New("connection lost")
+}
+
+// Not parallel: it takes over the default logger.
+func TestAFailedCommitKeepsBothObjectsAndLogsTheirKeys(t *testing.T) {
+	first, id := applying(t)
+	if err := first.join(t, "m", id, "Why me", cv(pdfURI)); err != nil {
+		t.Fatal(err)
+	}
+	replaced, _ := first.object(t)
+	first.exec(t, `UPDATE initiative_application SET status = 'withdrawn'`)
+
+	var logs bytes.Buffer
+	was, out, flags := slog.Default(), log.Writer(), log.Flags()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() {
+		slog.SetDefault(was)
+		log.SetOutput(out)
+		log.SetFlags(flags)
+	})
+
+	r := newRigWith(t, first.pool, lostCommit{first.pool}, first.files)
+	if err := r.join(t, "m", id, "Why me", cv(otherURI)); err == nil {
+		t.Fatal("a failed commit was reported as done")
+	}
+	_, key := r.row(t)
+	if key == nil || *key == replaced {
+		t.Fatalf("row points at %v, want the new object", key)
+	}
+	if keys := first.files.Keys(); len(keys) != 2 || !slices.Contains(keys, replaced) || !slices.Contains(keys, *key) {
+		t.Errorf("objects %q, want %q and %q", keys, replaced, *key)
+	}
+	if got := logs.String(); !strings.Contains(got, "key="+*key) || !strings.Contains(got, "replaced="+replaced) {
+		t.Errorf("logs: %s", got)
+	}
 }
 
 // The upload happens before the transaction, so a transaction that rolls back

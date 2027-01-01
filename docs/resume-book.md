@@ -36,11 +36,12 @@ Resumes attached to a project application use the same bucket and `Store`, and n
 | Row | `initiative_application.resume_key`. Rows from before it hold the file as base64 in `resume_data` |
 | Upload and read | `RequestToJoin` and `ApplicantResume` in `apps/api/internal/rpc/initiative/`. The wire stays a data URI |
 | Removal | A new resume deletes the old object. The [daily cleanup](./operations/data-retention.md) deletes it a year on |
+| Limit | 10 uploads a person an hour, members only |
 
 The book lists and deletes only the keys in `member_resume`, and nothing lists the bucket, so it cannot reach these.
 
-- **Upload** writes the object, then the row. A refused or failed application deletes the object again.
-- **Removal** clears the row, then deletes the object. A delete that fails is logged with its key (`resume object not deleted`) and the object stays.
+- **Upload** writes the object, then the row. A refused or failed application deletes the object again. If the commit itself errors, nothing is deleted and the keys are logged.
+- **Removal** clears the row, then deletes the object, trying a few times. One that still fails is logged with its key (`resume object not deleted`). That PDF has no expiry, so delete it by hand.
 - Read `resume_data` if it is set, else the object. Both are set only if a server on the old code wrote a resume during a deploy or after a rollback.
 - With `RESUME_BUCKET` unset, applying with a resume returns `unavailable`. Applying without one and reading rows that still hold the file both work.
 
@@ -56,7 +57,7 @@ SELECT resume_key FROM initiative_application WHERE resume_key IS NOT NULL AND i
 
 ### Moving the old rows
 
-`queryctl move-project-resumes` counts the resumes still in the database. With `--apply` it uploads each one, then points its row at the object if the resume has not changed meanwhile. It is safe to run again. No deploy runs it. Run it once the release that added `resume_key` is live and will not be rolled back, because older code cannot read a moved resume.
+`queryctl move-project-resumes` counts the resumes still in the database. With `--apply` it uploads each one, then points its row at the object if the resume has not changed meanwhile. It is safe to run again. No deploy runs it. Run it once the release that added `resume_key` is live and will not be rolled back. Older code cannot read the bucket, so a rollback hides every resume uploaded since that release, and would hide the moved ones too.
 
 ```bash
 IMAGE=$(gcloud run services describe query-backend --project dsgt-website --region us-east4 \
