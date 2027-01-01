@@ -38,7 +38,7 @@ func (q *Queries) InitiativeActiveApplications(ctx context.Context, userID strin
 }
 
 const initiativeApplicantResume = `-- name: InitiativeApplicantResume :one
-SELECT resume_file_name, resume_data
+SELECT resume_file_name, resume_data, resume_key
 FROM initiative_application
 WHERE initiative_id = $1 AND user_id = $2
 LIMIT 1
@@ -52,12 +52,13 @@ type InitiativeApplicantResumeParams struct {
 type InitiativeApplicantResumeRow struct {
 	ResumeFileName *string
 	ResumeData     *string
+	ResumeKey      *string
 }
 
 func (q *Queries) InitiativeApplicantResume(ctx context.Context, arg InitiativeApplicantResumeParams) (InitiativeApplicantResumeRow, error) {
 	row := q.db.QueryRow(ctx, initiativeApplicantResume, arg.InitiativeID, arg.UserID)
 	var i InitiativeApplicantResumeRow
-	err := row.Scan(&i.ResumeFileName, &i.ResumeData)
+	err := row.Scan(&i.ResumeFileName, &i.ResumeData, &i.ResumeKey)
 	return i, err
 }
 
@@ -139,7 +140,7 @@ func (q *Queries) InitiativeApplicationDecide(ctx context.Context, arg Initiativ
 }
 
 const initiativeApplicationFor = `-- name: InitiativeApplicationFor :one
-SELECT id, initiative_id, user_id, status, pitch, resume_file_name, resume_data, resume_uploaded_at, applied_at, decided_at, decided_by_id, withdrawn_at FROM initiative_application WHERE initiative_id = $1 AND user_id = $2
+SELECT id, status, resume_key FROM initiative_application WHERE initiative_id = $1 AND user_id = $2 FOR UPDATE
 `
 
 type InitiativeApplicationForParams struct {
@@ -147,28 +148,22 @@ type InitiativeApplicationForParams struct {
 	UserID       string
 }
 
-func (q *Queries) InitiativeApplicationFor(ctx context.Context, arg InitiativeApplicationForParams) (InitiativeApplication, error) {
+type InitiativeApplicationForRow struct {
+	ID        string
+	Status    string
+	ResumeKey *string
+}
+
+// Locked, so the resume key read here is the one a re-application replaces.
+func (q *Queries) InitiativeApplicationFor(ctx context.Context, arg InitiativeApplicationForParams) (InitiativeApplicationForRow, error) {
 	row := q.db.QueryRow(ctx, initiativeApplicationFor, arg.InitiativeID, arg.UserID)
-	var i InitiativeApplication
-	err := row.Scan(
-		&i.ID,
-		&i.InitiativeID,
-		&i.UserID,
-		&i.Status,
-		&i.Pitch,
-		&i.ResumeFileName,
-		&i.ResumeData,
-		&i.ResumeUploadedAt,
-		&i.AppliedAt,
-		&i.DecidedAt,
-		&i.DecidedByID,
-		&i.WithdrawnAt,
-	)
+	var i InitiativeApplicationForRow
+	err := row.Scan(&i.ID, &i.Status, &i.ResumeKey)
 	return i, err
 }
 
 const initiativeApplicationInsert = `-- name: InitiativeApplicationInsert :exec
-INSERT INTO initiative_application (initiative_id, user_id, pitch, resume_file_name, resume_data, resume_uploaded_at, status)
+INSERT INTO initiative_application (initiative_id, user_id, pitch, resume_file_name, resume_key, resume_uploaded_at, status)
 VALUES ($1, $2, $3, $4, $5, $6, 'pending')
 `
 
@@ -177,7 +172,7 @@ type InitiativeApplicationInsertParams struct {
 	UserID           string
 	Pitch            *string
 	ResumeFileName   *string
-	ResumeData       *string
+	ResumeKey        *string
 	ResumeUploadedAt *time.Time
 }
 
@@ -187,7 +182,7 @@ func (q *Queries) InitiativeApplicationInsert(ctx context.Context, arg Initiativ
 		arg.UserID,
 		arg.Pitch,
 		arg.ResumeFileName,
-		arg.ResumeData,
+		arg.ResumeKey,
 		arg.ResumeUploadedAt,
 	)
 	return err
@@ -198,7 +193,8 @@ UPDATE initiative_application
 SET status = 'pending',
     pitch = $2,
     resume_file_name = COALESCE($4, resume_file_name),
-    resume_data = COALESCE($5, resume_data),
+    resume_key = COALESCE($5, resume_key),
+    resume_data = CASE WHEN $5::text IS NULL THEN resume_data END,
     resume_uploaded_at = COALESCE($6, resume_uploaded_at),
     applied_at = $3,
     decided_at = NULL,
@@ -212,19 +208,20 @@ type InitiativeApplicationReapplyParams struct {
 	Pitch            *string
 	AppliedAt        time.Time
 	ResumeFileName   *string
-	ResumeData       *string
+	ResumeKey        *string
 	ResumeUploadedAt *time.Time
 }
 
 // Re-applying reuses the row the unique index already holds and clears the stale
-// decision with it. A resume left out keeps the one on file.
+// decision with it. A resume left out keeps the one on file. A new one is in
+// the bucket, so any older copy in the row goes.
 func (q *Queries) InitiativeApplicationReapply(ctx context.Context, arg InitiativeApplicationReapplyParams) error {
 	_, err := q.db.Exec(ctx, initiativeApplicationReapply,
 		arg.ID,
 		arg.Pitch,
 		arg.AppliedAt,
 		arg.ResumeFileName,
-		arg.ResumeData,
+		arg.ResumeKey,
 		arg.ResumeUploadedAt,
 	)
 	return err
@@ -785,6 +782,85 @@ func (q *Queries) InitiativeProposedCount(ctx context.Context, leaderUserID stri
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const initiativeResumeBatch = `-- name: InitiativeResumeBatch :many
+SELECT id, resume_data, resume_key
+FROM initiative_application
+WHERE resume_data IS NOT NULL AND id > $1::uuid
+ORDER BY id
+LIMIT $2::int
+`
+
+type InitiativeResumeBatchParams struct {
+	After string
+	Batch int32
+}
+
+type InitiativeResumeBatchRow struct {
+	ID         string
+	ResumeData *string
+	ResumeKey  *string
+}
+
+func (q *Queries) InitiativeResumeBatch(ctx context.Context, arg InitiativeResumeBatchParams) ([]InitiativeResumeBatchRow, error) {
+	rows, err := q.db.Query(ctx, initiativeResumeBatch, arg.After, arg.Batch)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []InitiativeResumeBatchRow
+	for rows.Next() {
+		var i InitiativeResumeBatchRow
+		if err := rows.Scan(&i.ID, &i.ResumeData, &i.ResumeKey); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const initiativeResumeMoved = `-- name: InitiativeResumeMoved :execrows
+UPDATE initiative_application
+SET resume_key = $1::text, resume_data = NULL
+WHERE id = $2 AND resume_data = $3::text
+`
+
+type InitiativeResumeMovedParams struct {
+	Key  string
+	ID   string
+	Data string
+}
+
+// Only while the row still holds the resume that was uploaded.
+func (q *Queries) InitiativeResumeMoved(ctx context.Context, arg InitiativeResumeMovedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, initiativeResumeMoved, arg.Key, arg.ID, arg.Data)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const initiativeResumesInRows = `-- name: InitiativeResumesInRows :one
+SELECT count(*), COALESCE(sum(octet_length(resume_data)), 0)::bigint AS bytes
+FROM initiative_application
+WHERE resume_data IS NOT NULL
+`
+
+type InitiativeResumesInRowsRow struct {
+	Count int64
+	Bytes int64
+}
+
+// What `queryctl move-project-resumes` still has to move.
+func (q *Queries) InitiativeResumesInRows(ctx context.Context) (InitiativeResumesInRowsRow, error) {
+	row := q.db.QueryRow(ctx, initiativeResumesInRows)
+	var i InitiativeResumesInRowsRow
+	err := row.Scan(&i.Count, &i.Bytes)
+	return i, err
 }
 
 const initiativeReview = `-- name: InitiativeReview :one

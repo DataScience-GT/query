@@ -83,7 +83,7 @@ func registerServices(m *rpc.Mux, pool *pgxpool.Pool) error {
 			return queryv1connect.NewHackathonAdminServiceHandler(hackathonadmin.New(pool, d, mailer, os.Getenv), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
-			return queryv1connect.NewInitiativeServiceHandler(initiative.New(pool, mailer), opts...)
+			return queryv1connect.NewInitiativeServiceHandler(initiative.New(pool, mailer, resumeStore(os.Getenv)), opts...)
 		},
 		func(opts ...connect.HandlerOption) (string, http.Handler) {
 			return queryv1connect.NewSubteamServiceHandler(subteam.New(pool, mailer), opts...)

@@ -40,7 +40,7 @@ func cached(t *testing.T) (*rig, *cache.Cache) {
 		},
 	})
 	if err := m.Register(func(opts ...connect.HandlerOption) (string, http.Handler) {
-		return queryv1connect.NewInitiativeServiceHandler(initiative.New(pool, out), opts...)
+		return queryv1connect.NewInitiativeServiceHandler(initiative.New(pool, out, nil), opts...)
 	}); err != nil {
 		t.Fatal(err)
 	}

@@ -2,6 +2,8 @@ package cleanup_test
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"testing"
@@ -10,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/DataScience-GT/query/apps/api/internal/cleanup"
+	"github.com/DataScience-GT/query/apps/api/internal/resumefiles/resumefilestest"
 	"github.com/DataScience-GT/query/apps/api/internal/testdb"
 )
 
@@ -180,7 +183,7 @@ func TestEachRuleRemovesOnlyWhatIsPastItsAgeAndASecondRunNothing(t *testing.T) {
 	if got, err := cleanup.Preview(t.Context(), k.pool, now); err != nil || !maps.Equal(got, seeded) {
 		t.Errorf("preview %v %v, want %v", got, err, seeded)
 	}
-	if got := cleanup.Run(t.Context(), k.pool, now); !maps.Equal(got, seeded) {
+	if got := cleanup.Run(t.Context(), k.pool, nil, now); !maps.Equal(got, seeded) {
 		t.Errorf("removed %v, want %v", got, seeded)
 	}
 	k.keptWhatIsStillUsed()
@@ -195,7 +198,7 @@ func TestEachRuleRemovesOnlyWhatIsPastItsAgeAndASecondRunNothing(t *testing.T) {
 		t.Errorf("%d users, want %d", n, users)
 	}
 
-	if got := cleanup.Run(t.Context(), k.pool, now); !maps.Equal(got, none) {
+	if got := cleanup.Run(t.Context(), k.pool, nil, now); !maps.Equal(got, none) {
 		t.Errorf("a second run removed %v", got)
 	}
 	k.keptWhatIsStillUsed()
@@ -214,10 +217,10 @@ func TestARunTakesManyBatchesAndLeavesWhatIsPastItsLimitForTheNext(t *testing.T)
 		SELECT $1::uuid, 'a-' || n, 'rejected', 'data:application/pdf;base64,JVBERi0=', $2::timestamptz FROM generate_series(1, 120) AS n`,
 		initiative, due(year))
 
-	if got := cleanup.Run(t.Context(), k.pool, now); got["sessions"] != 10000 || got["resumes"] != 120 {
+	if got := cleanup.Run(t.Context(), k.pool, nil, now); got["sessions"] != 10000 || got["resumes"] != 120 {
 		t.Errorf("first run %v", got)
 	}
-	if got := cleanup.Run(t.Context(), k.pool, now); got["sessions"] != 7 || got["resumes"] != 0 {
+	if got := cleanup.Run(t.Context(), k.pool, nil, now); got["sessions"] != 7 || got["resumes"] != 0 {
 		t.Errorf("second run %v", got)
 	}
 	k.left("sessions", `SELECT "sessionToken" FROM session`, "s-live")
@@ -231,7 +234,7 @@ func TestARuleThatFailsDoesNotStopTheOthers(t *testing.T) {
 
 	want := maps.Clone(seeded)
 	want["sessions"] = 0
-	if got := cleanup.Run(t.Context(), k.pool, now); !maps.Equal(got, want) {
+	if got := cleanup.Run(t.Context(), k.pool, nil, now); !maps.Equal(got, want) {
 		t.Errorf("removed %v, want %v", got, want)
 	}
 	if _, err := cleanup.Preview(t.Context(), k.pool, now); err == nil {
@@ -256,14 +259,108 @@ func TestARunLeavesARowSomebodyIsChangingForTheNext(t *testing.T) {
 	if _, err := tx.Exec(t.Context(), `UPDATE initiative_application SET status = 'pending', decided_at = NULL WHERE user_id = 'again'`); err != nil {
 		t.Fatal(err)
 	}
-	if got := cleanup.Run(t.Context(), k.pool, now); got["resumes"] != 1 {
+	if got := cleanup.Run(t.Context(), k.pool, nil, now); got["resumes"] != 1 {
 		t.Errorf("removed %v with one row held, want the other", got)
 	}
 	if err := tx.Commit(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if got := cleanup.Run(t.Context(), k.pool, now); got["resumes"] != 0 {
+	if got := cleanup.Run(t.Context(), k.pool, nil, now); got["resumes"] != 0 {
 		t.Errorf("removed %v from a pending application", got)
 	}
 	k.left("resumes", `SELECT user_id FROM initiative_application WHERE resume_data IS NOT NULL`, "again")
+}
+
+// keyed puts the resumes of these users in the bucket, as an upload does.
+func (k *kit) keyed(files *resumefilestest.Store, users ...string) {
+	k.t.Helper()
+	for _, user := range users {
+		key := "project-resumes/" + user + ".pdf"
+		if err := files.Put(context.Background(), key, []byte("%PDF-")); err != nil {
+			k.t.Fatal(err)
+		}
+		k.exec(`UPDATE initiative_application SET resume_key = $2, resume_data = NULL WHERE user_id = $1`, user, key)
+	}
+}
+
+func TestClearingAResumeDeletesItsObject(t *testing.T) {
+	k := newKit(t)
+	decided, lately := due(year), inside(year)
+	initiative := k.initiative("Live", nil)
+	k.apply(initiative, "in-bucket", "rejected", &decided, nil)
+	k.apply(initiative, "in-row", "rejected", &decided, nil)
+	k.apply(initiative, "inside", "rejected", &lately, nil)
+	files := &resumefilestest.Store{}
+	k.keyed(files, "in-bucket", "inside")
+
+	if got, err := cleanup.Preview(t.Context(), k.pool, now); err != nil || got["resumes"] != 2 {
+		t.Errorf("preview %v %v", got, err)
+	}
+	if got := cleanup.Run(t.Context(), k.pool, files, now); got["resumes"] != 2 {
+		t.Errorf("removed %v", got)
+	}
+	k.left("keys", `SELECT user_id FROM initiative_application WHERE resume_key IS NOT NULL`, "inside")
+	k.left("names", `SELECT user_id FROM initiative_application WHERE resume_file_name IS NOT NULL`, "inside")
+	if keys := files.Keys(); !slices.Equal(keys, []string{"project-resumes/inside.pdf"}) {
+		t.Errorf("objects %q", keys)
+	}
+}
+
+// The row goes first, so a bucket that is down leaves an object behind and never
+// a row that points at nothing.
+func TestAnObjectThatWillNotDeleteDoesNotKeepItsRow(t *testing.T) {
+	k := newKit(t)
+	decided := due(year)
+	k.apply(k.initiative("Live", nil), "stuck", "rejected", &decided, nil)
+	files := &resumefilestest.Store{}
+	k.keyed(files, "stuck")
+	files.DeleteErr = errors.New("bucket down")
+
+	if got := cleanup.Run(t.Context(), k.pool, files, now); got["resumes"] != 1 {
+		t.Errorf("removed %v", got)
+	}
+	k.left("keys", `SELECT user_id FROM initiative_application WHERE resume_key IS NOT NULL`)
+	if len(files.Keys()) != 1 {
+		t.Errorf("objects %q", files.Keys())
+	}
+}
+
+// Clearing a row is the last that is heard of its object, so without a bucket to
+// delete it from, the row stays.
+func TestWithoutABucketAResumeInOneIsLeft(t *testing.T) {
+	k := newKit(t)
+	decided := due(year)
+	initiative := k.initiative("Live", nil)
+	k.apply(initiative, "in-bucket", "rejected", &decided, nil)
+	k.apply(initiative, "in-row", "rejected", &decided, nil)
+	k.keyed(&resumefilestest.Store{}, "in-bucket")
+
+	if got := cleanup.Run(t.Context(), k.pool, nil, now); got["resumes"] != 1 {
+		t.Errorf("removed %v", got)
+	}
+	k.left("keys", `SELECT user_id FROM initiative_application WHERE resume_key IS NOT NULL`, "in-bucket")
+	k.left("rows", `SELECT user_id FROM initiative_application WHERE resume_data IS NOT NULL`)
+}
+
+// A bucket that is down costs one batch of orphaned objects a run, not twenty.
+func TestAFailedDeleteStopsTheResumeRule(t *testing.T) {
+	k := newKit(t)
+	decided := due(year)
+	initiative := k.initiative("Live", nil)
+	var users []string
+	// One more than a batch.
+	for i := range 11 {
+		users = append(users, fmt.Sprintf("u%d", i))
+		k.apply(initiative, users[i], "rejected", &decided, nil)
+	}
+	files := &resumefilestest.Store{}
+	k.keyed(files, users...)
+	files.DeleteErr = errors.New("bucket down")
+
+	if got := cleanup.Run(t.Context(), k.pool, files, now); got["resumes"] != 10 {
+		t.Errorf("removed %v", got)
+	}
+	if n := one[int](k, `SELECT count(*) FROM initiative_application WHERE resume_key IS NOT NULL`); n != 1 {
+		t.Errorf("%d rows left, want 1", n)
+	}
 }

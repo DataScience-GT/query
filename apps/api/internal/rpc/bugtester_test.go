@@ -52,7 +52,7 @@ func TestBugTestersAreRefusedListsOfPeople(t *testing.T) {
 			return queryv1connect.NewHackathonServiceHandler(hackathon.New(pool, nil, nil, func(string) string { return "" }), o...)
 		},
 		func(o ...connect.HandlerOption) (string, http.Handler) {
-			return queryv1connect.NewInitiativeServiceHandler(initiative.New(pool, nil), o...)
+			return queryv1connect.NewInitiativeServiceHandler(initiative.New(pool, nil, nil), o...)
 		},
 	)
 	rpctest.User(t, pool, "tester")

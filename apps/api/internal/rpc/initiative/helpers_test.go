@@ -16,6 +16,8 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/gen/query/v1/queryv1connect"
 	"github.com/DataScience-GT/query/apps/api/internal/mail/mailtest"
 	"github.com/DataScience-GT/query/apps/api/internal/membership"
+	"github.com/DataScience-GT/query/apps/api/internal/resumefiles"
+	"github.com/DataScience-GT/query/apps/api/internal/resumefiles/resumefilestest"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/initiative"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/rpctest"
 	"github.com/DataScience-GT/query/apps/api/internal/testdb"
@@ -28,6 +30,8 @@ type rig struct {
 	pool *pgxpool.Pool
 	srv  *rpctest.Server
 	out  *mailtest.Outbox
+	// files is the resume bucket.
+	files *resumefilestest.Store
 }
 
 func newRig(t *testing.T) *rig {
@@ -39,9 +43,18 @@ func newRig(t *testing.T) *rig {
 // newRigOn serves the service on db, which reads and writes through pool.
 func newRigOn(t *testing.T, pool *pgxpool.Pool, db initiative.DB) *rig {
 	t.Helper()
+	files := &resumefilestest.Store{}
+	r := newRigWith(t, pool, db, files)
+	r.files = files
+	return r
+}
+
+// newRigWith is newRigOn with the bucket given, which may be nil.
+func newRigWith(t *testing.T, pool *pgxpool.Pool, db initiative.DB, files resumefiles.Store) *rig {
+	t.Helper()
 	out := &mailtest.Outbox{}
 	srv := rpctest.Start(t, pool, func(opts ...connect.HandlerOption) (string, http.Handler) {
-		return queryv1connect.NewInitiativeServiceHandler(initiative.New(db, out), opts...)
+		return queryv1connect.NewInitiativeServiceHandler(initiative.New(db, out, files), opts...)
 	})
 	r := &rig{pool: pool, srv: srv, out: out}
 	// The tests list and join, which needs the semester being prepared open.
