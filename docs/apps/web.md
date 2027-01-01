@@ -37,7 +37,7 @@ Every public read times out after 10 seconds (`PUBLIC_TIMEOUT_MS`). `lastGood()`
 - For an hour it is returned as is. Up to two hours it is returned at once and refreshed in the background. Older, the page waits for Go.
 - If Go fails, the held answer stays.
 - With nothing held, the page waits for Go. If Go fails, `unreachable()` rethrows on a production server, so the visitor gets an error instead of an empty page. In dev the page renders its empty state.
-- When staff save something in club events, club projects or bootcamp, the held answers expire, so the next visit asks Go again. Only the server instance that passed the save along knows. Other instances can be up to an hour behind (two for the first visitor after a quiet spell), and the CDN can add 5 minutes.
+- A save in club events (check-ins count), club projects or bootcamp expires the held answers, so the next visit asks Go again. So does one that ends in a server error or times out, since it may still have saved. A refused one (4xx) and joining the bootcamp do not. Only the server instance that passed the save along knows. Other instances can be up to an hour behind (two for the first visitor after a quiet spell), and the CDN can add 5 minutes.
 
 `/status` shows Down instead and asks Go again on the next view.
 

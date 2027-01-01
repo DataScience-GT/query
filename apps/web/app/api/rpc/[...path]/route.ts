@@ -28,6 +28,8 @@ const PUBLIC_EDITS = new Set(
       .map(({ name }) => `${service.typeName}/${name}`),
   ),
 );
+// Joining the bootcamp only changes your own membership.
+PUBLIC_EDITS.delete(`${BootcampService.typeName}/SetEnrolled`);
 
 /**
  * The browser's way to Go: `POST /api/rpc/query.v1.<Service>/<Method>`, Connect
@@ -61,6 +63,10 @@ export async function POST(
     // Only file uploads are this large, and they need a signed-in caller.
     requireSessionAbove: 1 << 20,
   });
-  if (res.ok && PUBLIC_EDITS.has(`${service}/${method}`)) expirePublicAnswers();
+  // A timeout or server error can still follow a saved write. A 4xx can't.
+  const refused = res.status >= 400 && res.status < 500;
+  if (!refused && PUBLIC_EDITS.has(`${service}/${method}`)) {
+    expirePublicAnswers();
+  }
   return res;
 }
