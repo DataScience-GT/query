@@ -20,7 +20,6 @@ import {
 } from "@/lib/uptime";
 import { pageMetadata } from "@/lib/share";
 import { CircleCheck, CircleX, TriangleAlert } from "lucide-react";
-import AutoRefresh from "./AutoRefresh";
 import { loadStatus } from "./load";
 import { loadUptime } from "./uptime";
 
@@ -116,7 +115,6 @@ export default async function StatusPage() {
         </div>
       }
     >
-      <AutoRefresh />
         <Block
           id="uptime-heading"
           title="Uptime, last 90 days"
