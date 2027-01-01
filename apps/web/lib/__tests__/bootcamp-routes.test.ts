@@ -9,6 +9,7 @@ import {
   POST as uploadFile,
 } from "../../app/(portal)/api/bootcamp/materials/[workshopId]/[kind]/route";
 import { DELETE as deleteWorkshop } from "../../app/(portal)/api/bootcamp/materials/[workshopId]/route";
+import { lastGood } from "../rpc/public";
 
 /**
  * The bootcamp file routes only forward: the rules (who may upload, who may
@@ -209,6 +210,22 @@ describe("bootcamp material download and removal", () => {
 
     expect(sent[0]?.url).toBe(`${GO}/files/bootcamp/${ID}`);
     expect(sent[0]?.init.method).toBe("DELETE");
+  });
+
+  it("makes the public pages ask Go again once a workshop is deleted", async () => {
+    const remove = () =>
+      deleteWorkshop(request("DELETE"), {
+        params: Promise.resolve({ workshopId: ID }),
+      });
+    await lastGood("sessions", async () => "old");
+
+    answer = () => new Response("{}", { status: 403 });
+    await remove();
+    expect(await lastGood("sessions", async () => "new")).toBe("old");
+
+    answer = () => new Response("{}");
+    await remove();
+    expect(await lastGood("sessions", async () => "new")).toBe("new");
   });
 
   it("never lets a path segment climb out of the route it names", async () => {

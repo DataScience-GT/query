@@ -23,13 +23,17 @@ export const publicClient = <T extends DescService>(service: T) =>
     }),
   );
 
-const FRESH_MS = 5 * 60_000;
-const MAX_STALE_MS = 30 * 60_000;
+const FRESH_MS = 60 * 60_000;
+const MAX_STALE_MS = 2 * 60 * 60_000;
 
-const held = new Map<
-  string,
-  { value: unknown; at: number; refresh?: Promise<unknown> }
->();
+type Answer = { value: unknown; at: number; refresh?: Promise<unknown> };
+
+// On globalThis because pages and route handlers can each get their own copy of
+// this file, and a staff edit in one has to reach the other.
+const shared = globalThis as typeof globalThis & {
+  publicAnswers?: { held: Map<string, Answer>; edits: number };
+};
+const answers = (shared.publicAnswers ??= { held: new Map(), edits: 0 });
 
 const warn = (what: string, error: unknown) =>
   console.warn(
@@ -37,27 +41,41 @@ const warn = (what: string, error: unknown) =>
   );
 
 /**
- * The last good answer to a public read, held by this server instance, so a page
- * rendered per request seldom waits for Go. Up to 30 minutes old it is returned
- * at once and replaced in the background; older, the caller waits for Go. A
- * failed read keeps it. With nothing held a failure throws. `key` names the
- * read and its arguments.
+ * Call this after a staff edit. The next visit waits for fresh data, and still
+ * gets the old answer if Go is down.
+ */
+export function expirePublicAnswers() {
+  answers.edits++;
+  for (const [key, { value }] of answers.held) {
+    answers.held.set(key, { value, at: 0 });
+  }
+}
+
+/**
+ * Remembers the last good answer to a public read on this server, so most page
+ * views never wake the database. After an hour the old answer still goes out
+ * right away while a new one loads. After two hours the visitor waits. If Go
+ * fails we keep what we had. `key` names the read and its arguments.
  */
 export async function lastGood<T>(
   key: string,
   read: () => Promise<T>,
 ): Promise<T> {
-  const store = (value: T) => {
-    held.set(key, { value, at: Date.now() });
+  const edits = answers.edits;
+  const keep = (value: T) => {
+    // If someone edited while we were reading, this may be the old data.
+    if (edits === answers.edits) {
+      answers.held.set(key, { value, at: Date.now() });
+    }
     return value;
   };
-  const entry = held.get(key);
-  if (!entry) return store(await read());
+  const entry = answers.held.get(key);
+  if (!entry) return keep(await read());
 
   const age = Date.now() - entry.at;
   if (age < FRESH_MS) return entry.value as T;
 
-  entry.refresh ??= read().then(store, (error: unknown) => {
+  entry.refresh ??= read().then(keep, (error: unknown) => {
     entry.refresh = undefined;
     warn(key, error);
     return entry.value;
