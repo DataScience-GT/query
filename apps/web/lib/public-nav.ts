@@ -1,3 +1,5 @@
+import { JOIN_HREF } from "@/lib/club-projects";
+
 import { HACKLYTICS_URL } from "@query/core";
 
 /** The public site's pages, as the header, the phone menu and the footer list them. */
@@ -12,3 +14,6 @@ export const PUBLIC_PAGES = [
 ];
 
 export const PORTAL_PAGE = { name: "Portal", to: "/login" };
+
+/** The portal pages that "Join" and "Apply" links point at. */
+export const PORTAL_INVITES = ["/club/bootcamp", JOIN_HREF];

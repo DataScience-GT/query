@@ -1,4 +1,5 @@
 import { forward } from "@/lib/rpc/forward";
+import { lastGood } from "@/lib/rpc/public";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { POST } from "../[...path]/route";
@@ -40,6 +41,49 @@ describe("/api/rpc", () => {
       expect.objectContaining({ requireSessionAbove: 1 << 20 }),
     );
   });
+
+  it.each([
+    ["query.v1.ClubEventService", "Update"],
+    ["query.v1.ClubEventService", "CheckIn"],
+    ["query.v1.ClubProjectService", "SetOpen"],
+    ["query.v1.BootcampService", "UpsertSession"],
+  ])("makes the public pages ask Go again after %s/%s", async (...path) => {
+    const key = path.join("/");
+    await lastGood(key, async () => "old");
+    await call(path);
+    expect(await lastGood(key, async () => "new")).toBe("new");
+  });
+
+  it.each([
+    ["query.v1.ClubEventService", "ListAll"],
+    ["query.v1.BootcampService", "AdminWorkshops"],
+    ["query.v1.BootcampService", "SetEnrolled"],
+    ["query.v1.UserService", "UpdateProfile"],
+  ])("keeps the held answers after %s/%s", async (...path) => {
+    const key = path.join("/");
+    await lastGood(key, async () => "old");
+    await call(path);
+    expect(await lastGood(key, async () => "new")).toBe("old");
+  });
+
+  it("keeps the held answers when Go refuses a write", async () => {
+    vi.mocked(forward).mockResolvedValueOnce(
+      new Response(null, { status: 403 }),
+    );
+    await lastGood("refused", async () => "old");
+    await call(["query.v1.ClubEventService", "Delete"]);
+    expect(await lastGood("refused", async () => "new")).toBe("old");
+  });
+
+  it.each([500, 503, 504])(
+    "makes the public pages ask Go again when a write ends in %i",
+    async (status) => {
+      vi.mocked(forward).mockResolvedValueOnce(new Response(null, { status }));
+      await lastGood(`failed ${status}`, async () => "old");
+      await call(["query.v1.ClubEventService", "Update"]);
+      expect(await lastGood(`failed ${status}`, async () => "new")).toBe("new");
+    },
+  );
 
   it("refuses a cross-origin call before Go sees it", async () => {
     const res = await call(["query.v1.MemberService", "List"], {

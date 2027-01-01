@@ -12,7 +12,6 @@ import Navbar from "@/components/Navbar";
 import Photo from "@/components/Photo";
 import ProjectTable from "@/components/ProjectTable";
 import { ButtonLink, TextLink, TYPE } from "@/components/PublicPage/parts";
-import WakeBackend from "@/components/WakeBackend";
 import { loadBootcampSessions } from "@/lib/bootcamp-sessions.server";
 import { groupClubProjects } from "@/lib/club-projects";
 import { loadClubProjects } from "@/lib/club-projects.server";
@@ -70,7 +69,6 @@ export default async function HomePage() {
 
       <main>
         {/* HERO */}
-        <WakeBackend />
         <section className="relative isolate -mt-[68px] min-h-[820px] overflow-hidden pt-[96px] pb-[240px] nav:-mt-[92px] nav:min-h-[970px] nav:pt-[132px]">
           <div className="absolute inset-x-0 bottom-0 h-[190px] nav:h-[300px]">
             <Photo

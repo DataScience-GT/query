@@ -102,7 +102,7 @@ Every write to an event or check-in clears the `event*` cache keys.
 
 | Route | What |
 | --- | --- |
-| `/events` | Public, up to a few minutes old ([what happens when Go does not answer](../apps/web.md#public-routes)). Club events only: the next 20 from the start of today, Eastern, then the last 20 with attendance. Upcoming events at their cap show "Full" |
+| `/events` | Public, up to 20 minutes old, or 35 for the first visitor after a quiet spell. Older only if Go does not answer ([how it is held](../apps/web.md#public-routes)). Club events only: the next 20 from the start of today, Eastern, then the last 20 with attendance. Upcoming events at their cap show "Full" |
 | `/checkin` | With `?code=`, the confirm screen. Without it, redirects to `/club#checkin`. Signed-out visitors sign in first and come back |
 | `/club` | Member page with the QR scanner and the member's own pass |
 | `/admin` | Staff event list. `?event=<id>` shows one event's attendees |
