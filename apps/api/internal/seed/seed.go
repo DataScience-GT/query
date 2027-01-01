@@ -376,5 +376,4 @@ func (s seeder) statusSamples() {
 			VALUES ($1, 'local-seed', $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING`,
 			bucket.Add(-time.Duration(i)*5*time.Minute), 40+(i*7)%60, errors, 60+(i*3)%40, 220+(i*11)%180, 400+(i*17)%500)
 	}
-	s.exec(`INSERT INTO system_settings (id) VALUES ('default') ON CONFLICT DO NOTHING`)
 }

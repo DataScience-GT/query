@@ -133,7 +133,7 @@ Resume upload and the resume book are in [Resume book](../resume-book.md).
 
 ## Historical tables
 
-`stripe_payment`, `payment_grant` and `user_account_link` still hold rows. No code reads or writes them. They are the record of money the club has taken, so do not drop them.
+Migration `00017_drop_unused_tables` drops the old payment tables: `stripe_payment`, `payment_grant` and `user_account_link`. The club decided on 2027-01-01 that it doesn't need a copy of the rows.
 
 ## Code and tests
 

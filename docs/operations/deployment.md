@@ -73,7 +73,7 @@ The `Deploy the service` step of `ci.yml` sets the whole configuration on every 
 - Add an optional setting to the deploy step, not to the service.
 - Create a secret before referring to it: a reference to a missing secret fails the deploy.
 - `apphosting.yaml` holds the web app's list. A name both read (auth, Discord, SMTP) must match in both.
-- Payments were removed. If it is not done yet: deactivate the Stripe payment links and products, cancel open payment intents and disable the webhook endpoint. Delete the `STRIPE_*` secrets only once you no longer want to roll back to a revision that uses them.
+- Payments were removed. If it is not done yet: deactivate the Stripe payment links and products, cancel open payment intents and disable the webhook endpoint. Delete the `STRIPE_*` secrets only once you no longer want to roll back to a revision that uses them. After migration `00017_drop_unused_tables`, payment features no longer work on a rollback to a revision older than v4.7.1.
 
 ### Roll back
 
