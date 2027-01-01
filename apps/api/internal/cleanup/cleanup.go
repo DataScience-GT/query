@@ -4,6 +4,7 @@ package cleanup
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -57,23 +58,59 @@ func batched[P ~struct {
 	}
 }
 
-var rules = []rule{
-	{"sessions", sessionAge, batch, batched((*dbq.Queries).CleanupSessions), (*dbq.Queries).CleanupSessionsDue},
-	{"codes", codeAge, batch, batched((*dbq.Queries).CleanupCodes), (*dbq.Queries).CleanupCodesDue},
-	{"throttles", throttleAge, batch, batched((*dbq.Queries).CleanupThrottles), (*dbq.Queries).CleanupThrottlesDue},
-	{"resumes", resumeAge, resumeBatch, batched((*dbq.Queries).CleanupResumes), (*dbq.Queries).CleanupResumesDue},
-	{"drafts", draftAge, batch, batched((*dbq.Queries).CleanupDrafts), (*dbq.Queries).CleanupDraftsDue},
+// Files deletes the objects of the resumes that are in a bucket.
+type Files interface {
+	Delete(ctx context.Context, key string) error
+}
+
+// rules are the removals. files is only used to remove, and may be nil.
+func rules(files Files) []rule {
+	return []rule{
+		{"sessions", sessionAge, batch, batched((*dbq.Queries).CleanupSessions), (*dbq.Queries).CleanupSessionsDue},
+		{"codes", codeAge, batch, batched((*dbq.Queries).CleanupCodes), (*dbq.Queries).CleanupCodesDue},
+		{"throttles", throttleAge, batch, batched((*dbq.Queries).CleanupThrottles), (*dbq.Queries).CleanupThrottlesDue},
+		{"resumes", resumeAge, resumeBatch, resumes(files), (*dbq.Queries).CleanupResumesDue},
+		{"drafts", draftAge, batch, batched((*dbq.Queries).CleanupDrafts), (*dbq.Queries).CleanupDraftsDue},
+	}
+}
+
+// resumes clears a batch of resumes, then deletes their objects. The rows go
+// first, so a failure leaves an object nothing points at, never a row pointing
+// at nothing. The log line is then the only record of the key.
+func resumes(files Files) func(*dbq.Queries, context.Context, time.Time, int32) (int64, error) {
+	return func(q *dbq.Queries, ctx context.Context, before time.Time, n int32) (int64, error) {
+		keys, err := q.CleanupResumes(ctx, dbq.CleanupResumesParams{Before: before, Batch: n})
+		if err != nil {
+			return 0, err
+		}
+		// Not the rule's deadline: these rows are already cleared.
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		for _, key := range keys {
+			if key == nil {
+				continue
+			}
+			err := errors.New("no resume bucket")
+			if files != nil {
+				err = files.Delete(ctx, *key)
+			}
+			if err != nil {
+				slog.ErrorContext(ctx, "cleanup: resume object not deleted", "key", *key, "err", err)
+			}
+		}
+		return int64(len(keys)), nil
+	}
 }
 
 // Run removes what is past its age as of now, logs one line and returns the rows
 // removed by rule. It never fails: a rule that does is logged and the others
 // still run. Safe to repeat and to overlap.
-func Run(ctx context.Context, pool *pgxpool.Pool, now time.Time) map[string]int64 {
-	q := dbq.New(pool)
-	removed := make(map[string]int64, len(rules))
-	for _, r := range rules {
+func Run(ctx context.Context, pool *pgxpool.Pool, files Files, now time.Time) map[string]int64 {
+	q, all := dbq.New(pool), rules(files)
+	removed := make(map[string]int64, len(all))
+	for _, r := range all {
 		// An equal share each, so a rule that hangs cannot use up the rest's time.
-		ruleCtx, cancel := context.WithTimeout(ctx, budget/time.Duration(len(rules)))
+		ruleCtx, cancel := context.WithTimeout(ctx, budget/time.Duration(len(all)))
 		removed[r.name] = 0
 		for range batches {
 			n, err := r.remove(q, ruleCtx, now.Add(-r.age), r.batch)
@@ -95,10 +132,11 @@ func Run(ctx context.Context, pool *pgxpool.Pool, now time.Time) map[string]int6
 // Preview counts what each rule would remove as of now, in a read-only
 // transaction so it cannot change anything.
 func Preview(ctx context.Context, pool *pgxpool.Pool, now time.Time) (map[string]int64, error) {
-	due := make(map[string]int64, len(rules))
+	all := rules(nil)
+	due := make(map[string]int64, len(all))
 	err := pgx.BeginTxFunc(ctx, pool, pgx.TxOptions{AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
 		q := dbq.New(tx)
-		for _, r := range rules {
+		for _, r := range all {
 			n, err := r.due(q, ctx, now.Add(-r.age))
 			if err != nil {
 				return fmt.Errorf("count %s: %w", r.name, err)

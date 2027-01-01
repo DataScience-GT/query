@@ -9,7 +9,7 @@ What the database keeps, and for how long. A daily cleanup removes what has no f
 | Sessions (`session`) | 7 days past expiry. A session lasts 30 days. |
 | Sign-in codes and links (`verificationToken`) | 7 days past expiry. A code lasts 10 minutes, a link an hour. |
 | Sign-in counters (`auth_code_throttle`) | 7 days past the last counting window and lock. A row with a lockout on record stays until a sign-in clears it, so each new lock is twice the last. |
-| Resume PDFs on project applications (`initiative_application`) | 1 year after the application was accepted, rejected or withdrawn, or after its project was archived. A pending application on a live project keeps its resume. Only the file, its name and upload date are cleared; the application stays. |
+| Resume PDFs on project applications (`initiative_application`) | 1 year after the application was accepted, rejected or withdrawn, or after its project was archived. A pending application on a live project keeps its resume. Only the file, its name and upload date are cleared, and the object in the [resume bucket](../resume-book.md#project-application-resumes) deleted; the application stays. |
 | Unsubmitted hackathon applications (`hackathon_application_draft`) | 1 year past both the hackathon's end date and the last save. Deleted sooner when the person registers. |
 | Audit log (`audit_logs`) | 90 days, `critical` entries 1 year. Pruned as entries are written. |
 | Status history (`status_sample`) | 90 days. Pruned once a day. |
@@ -46,6 +46,7 @@ Ages and run limits are constants at the top of `apps/api/internal/cleanup/clean
 ## Not covered
 
 - Resume book files in Cloud Storage.
+- Project resume objects whose delete failed (logged with the key), or whose application went with a user or project deleted by hand.
 - Profile photos in `user.image`.
 - Applications withdrawn before migration `00006_cleanup`, or during its deploy, have no withdrawal date. The first count their year from the day the migration ran; the second keep the resume until a year after the project is archived.
 - Deleted rows and files can remain in database backups and history until those expire.

@@ -2,9 +2,8 @@ package initiative
 
 import (
 	"context"
-	"encoding/base64"
 	"errors"
-	"strings"
+	"log/slog"
 	"time"
 
 	"connectrpc.com/connect"
@@ -14,6 +13,7 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
 	"github.com/DataScience-GT/query/apps/api/internal/membership"
+	"github.com/DataScience-GT/query/apps/api/internal/resumefiles"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/clubproject"
 )
@@ -99,16 +99,6 @@ func (s *Service) MyApplications(ctx context.Context, _ *connect.Request[queryv1
 	return connect.NewResponse(&queryv1.InitiativeServiceMyApplicationsResponse{Items: items}), nil
 }
 
-// isPDF checks the signature of a data URI that claims to be one: the declared
-// type is not the file's. Like Buffer.from(s, "base64"), it reads the first eight
-// characters as far as they go, padding or not.
-func isPDF(dataURL string) bool {
-	_, payload, _ := strings.Cut(dataURL, ",")
-	head := strings.TrimRight(payload[:min(len(payload), 8)], "=")
-	decoded, err := base64.RawStdEncoding.DecodeString(head)
-	return err == nil && strings.HasPrefix(string(decoded), "%PDF-")
-}
-
 // RequestToJoin applies to an open initiative. It answers a draft, proposed,
 // declined or archived one exactly as it answers a made-up id, so nobody learns
 // that somebody pitched an idea. While the semester being prepared is closed it
@@ -124,24 +114,42 @@ func (s *Service) RequestToJoin(ctx context.Context, req *connect.Request[queryv
 	}
 	f := &Form{}
 	pitch := f.Text("pitch", m.Pitch, 1, 1000, "Tell the leader why you want to join.")
-	var fileName, dataURL *string
+	var fileName *string
 	if r := m.Resume; r != nil {
 		name := f.Text("resume.file_name", r.FileName, 1, 200, "")
-		fileName, dataURL = &name, &r.DataUrl
+		fileName = &name
 	}
 	if err := f.Err(); err != nil {
 		return nil, err
 	}
+	// The PDF goes to the bucket before the transaction, so no lock is held over
+	// the upload and the row never points at an object that is not there.
+	var key *string
 	var uploadedAt *time.Time
-	if dataURL != nil {
-		if !isPDF(*dataURL) {
+	if m.Resume != nil {
+		pdf, ok := resumefiles.FromDataURL(m.Resume.DataUrl)
+		if !ok {
 			return nil, rpc.BadRequest("That file is not a PDF.")
 		}
+		const msgNoUpload = "Resume uploads are unavailable right now. Try again later."
+		if s.files == nil {
+			return nil, rpc.Refuse(connect.CodeUnavailable, msgNoUpload)
+		}
+		newKey := resumefiles.NewProjectKey()
+		if err := s.files.Put(ctx, newKey, pdf); err != nil {
+			slog.Error("initiative: resume not uploaded", "err", err)
+			return nil, rpc.Refuse(connect.CodeUnavailable, msgNoUpload)
+		}
 		stamp := rpc.Now()
-		uploadedAt = &stamp
+		key, uploadedAt = &newKey, &stamp
 	}
 
-	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+	var replaced *string
+	// Set once the transaction is about to commit. A commit that fails may still
+	// have happened, so from then on the new object has to stay.
+	committing := false
+	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) (err error) {
+		defer func() { committing = err == nil }()
 		q := dbq.New(tx)
 		// One person's applications take turns, or two to different projects would
 		// each count without the other. Taken before the initiative row, so whoever
@@ -198,14 +206,17 @@ func (s *Service) RequestToJoin(ctx context.Context, req *connect.Request[queryv
 			}
 		}
 		if applied {
+			if key != nil {
+				replaced = existing.ResumeKey
+			}
 			return q.InitiativeApplicationReapply(ctx, dbq.InitiativeApplicationReapplyParams{
 				ID: existing.ID, Pitch: &pitch, AppliedAt: rpc.Now(),
-				ResumeFileName: fileName, ResumeData: dataURL, ResumeUploadedAt: uploadedAt,
+				ResumeFileName: fileName, ResumeKey: key, ResumeUploadedAt: uploadedAt,
 			})
 		}
 		err = q.InitiativeApplicationInsert(ctx, dbq.InitiativeApplicationInsertParams{
 			InitiativeID: initiative.ID, UserID: c.ID, Pitch: &pitch,
-			ResumeFileName: fileName, ResumeData: dataURL, ResumeUploadedAt: uploadedAt,
+			ResumeFileName: fileName, ResumeKey: key, ResumeUploadedAt: uploadedAt,
 		})
 		// The read above only rules out rows committed before this transaction began;
 		// the unique index settles a true double submit.
@@ -215,7 +226,13 @@ func (s *Service) RequestToJoin(ctx context.Context, req *connect.Request[queryv
 		return err
 	})
 	if err != nil {
+		if key != nil && !committing {
+			s.discard(ctx, *key)
+		}
 		return nil, err
+	}
+	if replaced != nil {
+		s.discard(ctx, *replaced)
 	}
 	return connect.NewResponse(&queryv1.InitiativeServiceRequestToJoinResponse{Status: "pending"}), nil
 }

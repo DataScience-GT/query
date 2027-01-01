@@ -32,7 +32,7 @@ WHERE a.initiative_id = $1
 ORDER BY a.applied_at, a.id;
 
 -- name: InitiativeApplicantResume :one
-SELECT resume_file_name, resume_data
+SELECT resume_file_name, resume_data, resume_key
 FROM initiative_application
 WHERE initiative_id = $1 AND user_id = $2
 LIMIT 1;
@@ -70,7 +70,8 @@ JOIN initiative i ON i.id = a.initiative_id
 WHERE a.user_id = $1 AND a.status IN ('pending', 'accepted') AND i.archived_at IS NULL;
 
 -- name: InitiativeApplicationFor :one
-SELECT * FROM initiative_application WHERE initiative_id = $1 AND user_id = $2;
+-- Locked, so the resume key read here is the one a re-application replaces.
+SELECT id, status, resume_key FROM initiative_application WHERE initiative_id = $1 AND user_id = $2 FOR UPDATE;
 
 -- name: InitiativeAcceptedSeats :one
 -- Exact because every writer locks the initiative row before counting.
@@ -114,12 +115,14 @@ LIMIT 60;
 
 -- name: InitiativeApplicationReapply :exec
 -- Re-applying reuses the row the unique index already holds and clears the stale
--- decision with it. A resume left out keeps the one on file.
+-- decision with it. A resume left out keeps the one on file. A new one is in
+-- the bucket, so any older copy in the row goes.
 UPDATE initiative_application
 SET status = 'pending',
     pitch = $2,
     resume_file_name = COALESCE(sqlc.narg(resume_file_name), resume_file_name),
-    resume_data = COALESCE(sqlc.narg(resume_data), resume_data),
+    resume_key = COALESCE(sqlc.narg(resume_key), resume_key),
+    resume_data = CASE WHEN sqlc.narg(resume_key)::text IS NULL THEN resume_data END,
     resume_uploaded_at = COALESCE(sqlc.narg(resume_uploaded_at), resume_uploaded_at),
     applied_at = $3,
     decided_at = NULL,
@@ -128,7 +131,7 @@ SET status = 'pending',
 WHERE id = $1;
 
 -- name: InitiativeApplicationInsert :exec
-INSERT INTO initiative_application (initiative_id, user_id, pitch, resume_file_name, resume_data, resume_uploaded_at, status)
+INSERT INTO initiative_application (initiative_id, user_id, pitch, resume_file_name, resume_key, resume_uploaded_at, status)
 VALUES ($1, $2, $3, $4, $5, $6, 'pending');
 
 -- name: InitiativeApplicationWithdraw :execrows
@@ -188,3 +191,22 @@ FROM project_leader pl
 JOIN "user" u ON u.id = pl.user_id
 ORDER BY u.email, pl.id
 LIMIT 200;
+
+-- name: InitiativeResumesInRows :one
+-- What `queryctl move-project-resumes` still has to move.
+SELECT count(*), COALESCE(sum(octet_length(resume_data)), 0)::bigint AS bytes
+FROM initiative_application
+WHERE resume_data IS NOT NULL;
+
+-- name: InitiativeResumeBatch :many
+SELECT id, resume_data, resume_key
+FROM initiative_application
+WHERE resume_data IS NOT NULL AND id > sqlc.arg(after)::uuid
+ORDER BY id
+LIMIT sqlc.arg(batch)::int;
+
+-- name: InitiativeResumeMoved :execrows
+-- Only while the row still holds the resume that was uploaded.
+UPDATE initiative_application
+SET resume_key = sqlc.arg(key)::text, resume_data = NULL
+WHERE id = sqlc.arg(id) AND resume_data = sqlc.arg(data)::text;

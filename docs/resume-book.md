@@ -26,6 +26,54 @@ Keep the write order:
 
 The Go service reads and writes the bucket. Its account, `query-backend@dsgt-website.iam.gserviceaccount.com`, has `roles/storage.objectAdmin` on it ([setup](./operations/deployment.md#one-time-owner-setup)). `deploy-backend` in `ci.yml` sets `RESUME_BUCKET`. Locally, run `gcloud auth application-default login`. With `RESUME_BUCKET` unset, uploads and the ZIP return 503.
 
+## Project application resumes
+
+Resumes attached to a project application use the same bucket and `Store`, and nothing else of the resume book.
+
+| Piece | Path |
+| --- | --- |
+| Object | `project-resumes/<random>.pdf`. Each upload gets a new one |
+| Row | `initiative_application.resume_key`. Rows from before it hold the file as base64 in `resume_data` |
+| Upload and read | `RequestToJoin` and `ApplicantResume` in `apps/api/internal/rpc/initiative/`. The wire stays a data URI |
+| Removal | A new resume deletes the old object. The [daily cleanup](./operations/data-retention.md) deletes it a year on |
+
+The book lists and deletes only the keys in `member_resume`, and nothing lists the bucket, so it cannot reach these.
+
+- **Upload** writes the object, then the row. A refused or failed application deletes the object again.
+- **Removal** clears the row, then deletes the object. A delete that fails is logged with its key (`resume object not deleted`) and the object stays.
+- Read `resume_data` if it is set, else the object. Both are set only if a server on the old code wrote a resume during a deploy or after a rollback.
+- With `RESUME_BUCKET` unset, applying with a resume returns `unavailable`. Applying without one and reading rows that still hold the file both work.
+
+Deleting a user or a project by hand removes its applications by cascade and leaves their objects. No screen does either to a project with applications. Delete the objects first:
+
+```sql
+-- A user: their applications, and everyone's on projects they lead.
+SELECT a.resume_key FROM initiative_application a JOIN initiative i ON i.id = a.initiative_id
+WHERE a.resume_key IS NOT NULL AND (a.user_id = '<id>' OR i.leader_user_id = '<id>');
+-- A project.
+SELECT resume_key FROM initiative_application WHERE resume_key IS NOT NULL AND initiative_id = '<id>';
+```
+
+### Moving the old rows
+
+`queryctl move-project-resumes` counts the resumes still in the database. With `--apply` it uploads each one, then points its row at the object if the resume has not changed meanwhile. It is safe to run again. No deploy runs it. Run it once the release that added `resume_key` is live and will not be rolled back, because older code cannot read a moved resume.
+
+```bash
+IMAGE=$(gcloud run services describe query-backend --project dsgt-website --region us-east4 \
+  --format 'value(spec.template.spec.containers[0].image)')
+gcloud run jobs deploy query-move-resumes --project dsgt-website --region us-east4 \
+  --image "$IMAGE" --service-account query-backend@dsgt-website.iam.gserviceaccount.com \
+  --command /queryctl --args move-project-resumes \
+  --set-env-vars RESUME_BUCKET=dsgt-resumes \
+  --set-secrets DATABASE_URL=DATABASE_URL:latest \
+  --max-retries 0 --task-timeout 15m
+gcloud run jobs execute query-move-resumes --project dsgt-website --region us-east4 --wait  # counts only
+gcloud run jobs execute query-move-resumes --project dsgt-website --region us-east4 --wait \
+  --args move-project-resumes,--apply
+```
+
+The output is in the job's logs. Delete the job when the count is 0. `resume_data` can be dropped in a later release.
+
 ## The ZIP
 
 A merged PDF of 5000 resumes would be about 7500 pages and 1.5 GB, too big to build in a container or to open. So the book is a ZIP.
