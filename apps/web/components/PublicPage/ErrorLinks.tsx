@@ -18,6 +18,8 @@ export function ErrorLinks() {
           <li key={href}>
             <Link
               href={href}
+              // The portal asks who's signed in even on a prefetch.
+              prefetch={href === "/dashboard" ? false : undefined}
               className="group flex h-full flex-col gap-1 rounded-[22px] border border-[#ADE1E5]/15 p-6 transition-colors hover:bg-[#0C2A2B]"
             >
               <span className="group-hover:text-dsgt-teal text-xl font-semibold tracking-tight text-white transition-colors">

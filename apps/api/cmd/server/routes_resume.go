@@ -19,6 +19,14 @@ import (
 	"github.com/DataScience-GT/query/apps/api/internal/upstash"
 )
 
+// resumeStore is the RESUME_BUCKET bucket, or nil when the variable is unset.
+func resumeStore(getenv func(string) string) resumefiles.Store {
+	if bucket := getenv("RESUME_BUCKET"); bucket != "" {
+		return resumefiles.NewGCS(bucket)
+	}
+	return nil
+}
+
 // mountResume serves the resume PDFs under /files/resume: upload and removal of
 // the caller's own, download of one (staff may read anyone's), and the resume book
 // ZIP at /files/resume-book. Bytes go to the RESUME_BUCKET bucket; without one the
@@ -34,9 +42,7 @@ func mountResume(engine *gin.Engine, pool *pgxpool.Pool, rpcCache *cache.Cache, 
 		Limit: ratelimit.NewShared(upstash.FromEnv(getenv), ratelimit.NewBucket(nil)),
 		Cache: rpcCache,
 	}
-	if bucket := getenv("RESUME_BUCKET"); bucket != "" {
-		files.Store = resumefiles.NewGCS(bucket)
-	}
+	files.Store = resumeStore(getenv)
 	engine.POST("/files/resume", func(c *gin.Context) { files.Upload(c.Writer, c.Request) })
 	engine.DELETE("/files/resume", func(c *gin.Context) { files.Delete(c.Writer, c.Request) })
 	engine.GET("/files/resume/:userId", func(c *gin.Context) { files.Download(c.Writer, c.Request, c.Param("userId")) })

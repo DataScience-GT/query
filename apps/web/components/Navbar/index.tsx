@@ -1,9 +1,11 @@
 "use client";
 
+import type { ComponentProps } from "react";
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import WakeBackend from "@/components/WakeBackend";
 import { PORTAL_PAGE, PUBLIC_PAGES } from "@/lib/public-nav";
 
 import logo from "../../assets/images/dsgt/apple-touch-icon.png";
@@ -11,8 +13,27 @@ import logo from "../../assets/images/dsgt/apple-touch-icon.png";
 // The full menu replaces the menu button from this width.
 const WIDTH_THRESHOLD = 1000;
 
-// Rendered per request, so fetched whole ahead of a click.
-const FULL_PREFETCH = ["/bootcamp", "/projects", "/events"];
+// These pages read the database, so we only fetch them ahead once someone
+// actually reaches for the link.
+const ON_INTENT = ["/", "/bootcamp", "/projects", "/events"];
+
+function NavLink({
+  href,
+  ...props
+}: Omit<ComponentProps<typeof Link>, "href" | "prefetch"> & { href: string }) {
+  const [reached, setReached] = useState(false);
+  // Pointer enter covers touch too.
+  const reach = ON_INTENT.includes(href) ? () => setReached(true) : undefined;
+  return (
+    <Link
+      {...props}
+      href={href}
+      prefetch={reached || undefined}
+      onPointerEnter={reach}
+      onFocus={reach}
+    />
+  );
+}
 
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -49,11 +70,11 @@ export default function Navbar() {
 
   return (
     <>
+      <WakeBackend />
       <header className="nav:h-[92px] sticky top-0 z-40 h-[68px] bg-linear-to-b from-[#050505] from-40% to-transparent">
         <div className="nav:px-12 mx-auto flex h-full max-w-7xl items-center justify-between px-5 sm:px-8">
-          <Link
+          <NavLink
             href="/"
-            prefetch
             className="flex min-h-11 shrink-0 items-center gap-2.5 text-[21px] font-bold tracking-[-0.04em] text-white"
             onClick={close}
           >
@@ -66,17 +87,16 @@ export default function Navbar() {
               className="nav:h-9 h-[34px] w-auto"
             />
             DS@GT
-          </Link>
+          </NavLink>
 
           <nav
             aria-label="Main"
             className="nav:flex hidden gap-0.5 rounded-full border border-[#ADE1E5]/15 bg-[#0A2C2D]/60 p-[5px]"
           >
             {PUBLIC_PAGES.map(({ name, to }) => (
-              <Link
+              <NavLink
                 key={name}
                 href={to}
-                prefetch={FULL_PREFETCH.includes(to) || undefined}
                 aria-current={isCurrent(to) ? "page" : undefined}
                 className={`inline-flex min-h-10 items-center rounded-full px-2.5 text-[15px] whitespace-nowrap transition-colors min-[75rem]:px-[15px] ${
                   isCurrent(to)
@@ -85,7 +105,7 @@ export default function Navbar() {
                 }`}
               >
                 {name}
-              </Link>
+              </NavLink>
             ))}
           </nav>
 
@@ -140,10 +160,9 @@ export default function Navbar() {
       >
         <nav aria-label="Menu" className="flex flex-col">
           {[...PUBLIC_PAGES, PORTAL_PAGE].map(({ name, to }) => (
-            <Link
+            <NavLink
               key={name}
               href={to}
-              prefetch={FULL_PREFETCH.includes(to) || undefined}
               aria-current={isCurrent(to) ? "page" : undefined}
               onClick={close}
               className={`flex min-h-14 items-center border-b border-[#ADE1E5]/15 text-[32px] font-black tracking-[-0.02em] [font-kerning:none] ${
@@ -151,7 +170,7 @@ export default function Navbar() {
               }`}
             >
               {name}
-            </Link>
+            </NavLink>
           ))}
         </nav>
       </div>

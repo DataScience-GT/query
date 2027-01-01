@@ -53,6 +53,9 @@ export const dynamic = "force-dynamic";
 // an evening event while it was still running.
 const startOfToday = () => startOfEasternDay(new Date());
 
+// Held for less than the other public reads, since a room or time can change.
+const FRESH_MS = 15 * 60_000;
+
 /**
  * The next and the last 20 club events, counted from the check-in rows. Past
  * events, most recent first: leaving the upcoming list used to mean leaving the
@@ -61,10 +64,13 @@ const startOfToday = () => startOfEasternDay(new Date());
  */
 async function loadEvents() {
   try {
-    const { upcoming, past } = await lastGood("events", () =>
-      publicClient(PublicSiteService).events({
-        since: timestampFromDate(startOfToday()),
-      }),
+    const { upcoming, past } = await lastGood(
+      "events",
+      () =>
+        publicClient(PublicSiteService).events({
+          since: timestampFromDate(startOfToday()),
+        }),
+      FRESH_MS,
     );
     const listed = (event: (typeof upcoming)[number]) => ({
       id: event.id,

@@ -40,8 +40,8 @@ type cronJobs struct {
 	// next day.
 	sweep func(context.Context) (checked, synced int)
 	// cleanup removes data with no further use and returns the rows removed by
-	// rule. It never fails, and gives up after 20 seconds, so it delays the other
-	// two by no more than that.
+	// rule. It never fails, and gives up after 20 seconds, or 25 when deleting
+	// resume objects is slow, so it delays the other two by no more than that.
 	cleanup func(context.Context) map[string]int64
 	// approve applies the judge approvals dated today or earlier and mails each
 	// judge, one at a time. It stops starting new approvals after the time limit,
@@ -67,6 +67,7 @@ func newCronJobs(pool *pgxpool.Pool, c *cache.Cache, getenv func(string) string,
 		return nil
 	}
 	d, sender := domain.FromEnv(pool, getenv), senderFor(pool, getenv)
+	files := resumeStore(getenv)
 	// No desk: the daily run checks nobody in.
 	judges := judge.New(pool, nil, d, sender, judging.PortalOrigin(cmp.Or(getenv("NEXTAUTH_URL"), getenv("AUTH_URL"))))
 	return &cronJobs{
@@ -78,7 +79,7 @@ func newCronJobs(pool *pgxpool.Pool, c *cache.Cache, getenv func(string) string,
 			return reminders.Send(ctx, pool, sender, now)
 		},
 		sweep:   func(ctx context.Context) (int, int) { return d.SweepExpired(ctx, domain.SweepOptions{}) },
-		cleanup: func(ctx context.Context) map[string]int64 { return cleanup.Run(ctx, pool, time.Now()) },
+		cleanup: func(ctx context.Context) map[string]int64 { return cleanup.Run(ctx, pool, files, time.Now()) },
 		approve: func(ctx context.Context) (int, int, error) { return judges.ApproveScheduled(ctx, c, clock()) },
 		accept: func(ctx context.Context) (reminders.Run, error) {
 			return reminders.SendAcceptance(ctx, pool, sender, clock())

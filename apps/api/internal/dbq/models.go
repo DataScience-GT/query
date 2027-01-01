@@ -519,6 +519,7 @@ type InitiativeApplication struct {
 	DecidedAt        *time.Time
 	DecidedByID      *string
 	WithdrawnAt      *time.Time
+	ResumeKey        *string
 }
 
 type Judge struct {
