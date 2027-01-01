@@ -2,8 +2,8 @@
 -- The payment tables are left from Stripe, which the site no longer uses. Since
 -- June 2026 only the local seed has written system_settings.
 --
--- Before this is released, a person exports stripe_payment, payment_grant and
--- user_account_link. Those rows are the record of money the club has taken.
+-- The payment rows go for good. The club decided on 2027-01-01 that it doesn't
+-- need a copy.
 --
 -- No CASCADE, so anything unexpected that depends on one of these stops the
 -- whole migration.
@@ -16,7 +16,7 @@ DROP TABLE "user_account_link";
 DROP TABLE "stripe_payment";
 
 -- +goose Down
--- Brings back the empty structure. The rows are only in the export.
+-- Brings back the empty structure. The rows are gone.
 CREATE TABLE "stripe_payment" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
 	"stripe_session_id" text NOT NULL CONSTRAINT "stripe_payment_stripe_session_id_unique" UNIQUE,
