@@ -984,7 +984,8 @@ jobs:
       # there. This is Go's own list: apphosting.yaml holds only what mainweb
       # reads, and a name both need (AUTH_URL, the email settings) must match in
       # both. Left out on purpose until each exists: UPSTASH_REDIS_REST_URL and
-      # _TOKEN, GITHUB_TOKEN and JUDGING_CPSAT_URL (docs/operations/environment.md).
+      # _TOKEN, GITHUB_TOKEN, JUDGING_CPSAT_URL and PHOTO_BUCKET
+      # (docs/operations/environment.md).
       # BACKEND_ALLOWED_CALLER is the one service account Go answers: the unique ID
       # of firebase-app-hosting-compute@, the account mainweb runs as, matched to
       # the token's sub (always present, unlike email). Every other caller Cloud

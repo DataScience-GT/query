@@ -1,14 +1,12 @@
 import { backendUrl, serviceHeaders } from "@query/contract/backend";
 
 /**
- * Wakes the database for a visitor who has just arrived, so the sign-in or
- * registration page they open next does not wait for it. The home page and the
- * Hacklytics site ask for this; neither reads the database itself.
+ * Wakes the database when someone reaches for a sign-in, Join or Apply link, so
+ * the next page doesn't wait on it. Just reading the site never calls this.
  *
- * Neon bills compute while awake and suspends after five idle minutes, so this
- * runs at most once every four: the CDN and the browser keep the answer that
- * long, and `wokenAt` covers a URL the CDN has not seen. /api/ping is the uptime
- * probe's and must never come here.
+ * Neon bills for time awake and naps after five quiet minutes, so we only do it
+ * every four. The CDN and browser hang on to the answer that long, and `wokenAt`
+ * covers whoever gets past them. Never point /api/ping here.
  */
 export const dynamic = "force-dynamic";
 

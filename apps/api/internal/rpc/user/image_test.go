@@ -4,15 +4,19 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/binary"
+	"errors"
 	"image"
 	"image/jpeg"
 	"image/png"
+	"slices"
 	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
 
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
+	"github.com/DataScience-GT/query/apps/api/internal/photos"
+	"github.com/DataScience-GT/query/apps/api/internal/photos/photostest"
 	"github.com/DataScience-GT/query/apps/api/internal/rpc/rpctest"
 )
 
@@ -108,6 +112,107 @@ func TestUpdateProfileImageRefusesAPictureOverTwoThousandPixels(t *testing.T) {
 		"a huge WebP": webp(16384, 16384),
 	} {
 		rpctest.Refused(t, name, r.setImage(t, "u1", uri), connect.CodeInvalidArgument, message)
+	}
+}
+
+// link is the image of a user who uploaded with a bucket: a link whose photo is
+// in store.
+func (r *rig) link(t *testing.T, store *photostest.Store, id string) string {
+	t.Helper()
+	s := r.stored(t, id)
+	if s.image == nil || !strings.HasPrefix(*s.image, photos.Path) {
+		t.Fatalf("%s: image is not a photo link", id)
+	}
+	if key := "photos/" + strings.TrimPrefix(*s.image, photos.Path); !slices.Contains(store.Keys(), key) {
+		t.Fatalf("%s: no object %s in %v", id, key, store.Keys())
+	}
+	return *s.image
+}
+
+func TestUpdateProfileImageWithABucketStoresALinkAndDropsTheOldPhoto(t *testing.T) {
+	t.Parallel()
+	store := &photostest.Store{}
+	r := newRigStoring(t, store)
+	r.signedUp(t, "u1")
+
+	if err := r.setImage(t, "u1", encoded(t, "png", 64, 48)); err != nil {
+		t.Fatal(err)
+	}
+	first := r.link(t, store, "u1")
+	if !strings.HasSuffix(first, ".png") {
+		t.Errorf("a PNG is linked as %s", first)
+	}
+	if err := r.setImage(t, "u1", encoded(t, "jpeg", 64, 48)); err != nil {
+		t.Fatal(err)
+	}
+	if second := r.link(t, store, "u1"); second == first || !strings.HasSuffix(second, ".jpg") || len(store.Keys()) != 1 {
+		t.Errorf("after replacing: %s, objects %v", second, store.Keys())
+	}
+
+	// A name change keeps the photo, and a new image URL drops it.
+	if err := r.update(t, "u1", &queryv1.UserServiceUpdateProfileRequest{Name: new("Ada")}); err != nil {
+		t.Fatal(err)
+	}
+	r.link(t, store, "u1")
+	if err := r.update(t, "u1", &queryv1.UserServiceUpdateProfileRequest{Image: new("https://example.com/a.png")}); err != nil {
+		t.Fatal(err)
+	}
+	if keys := store.Keys(); len(keys) != 0 {
+		t.Errorf("objects left: %v", keys)
+	}
+}
+
+func TestReplacingAPhotoNeverDeletesSomebodyElses(t *testing.T) {
+	t.Parallel()
+	store := &photostest.Store{}
+	r := newRigStoring(t, store)
+	r.signedUp(t, "u1", "u2")
+	if err := r.setImage(t, "u2", encoded(t, "png", 8, 8)); err != nil {
+		t.Fatal(err)
+	}
+	theirs := r.link(t, store, "u2")
+
+	// The profile form takes no relative link, and whatever else put one there,
+	// it is not u1's to delete.
+	if err := r.update(t, "u1", &queryv1.UserServiceUpdateProfileRequest{Image: &theirs}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("a link to a photo as the image: %v", err)
+	}
+	r.exec(t, `UPDATE "user" SET image = $1 WHERE id = 'u1'`, theirs)
+	if err := r.setImage(t, "u1", encoded(t, "png", 8, 8)); err != nil {
+		t.Fatal(err)
+	}
+	r.link(t, store, "u2")
+	if len(store.Keys()) != 2 {
+		t.Errorf("objects: %v", store.Keys())
+	}
+}
+
+func TestUpdateProfileImageWhenTheBucketFails(t *testing.T) {
+	t.Parallel()
+	store := &photostest.Store{}
+	r := newRigStoring(t, store)
+	r.signedUp(t, "u1")
+	if err := r.setImage(t, "u1", encoded(t, "png", 8, 8)); err != nil {
+		t.Fatal(err)
+	}
+	first := r.link(t, store, "u1")
+
+	// A write that fails keeps the photo there was.
+	store.PutErr = errors.New("bucket down")
+	if err := r.setImage(t, "u1", encoded(t, "png", 8, 8)); err == nil {
+		t.Error("the upload succeeded")
+	}
+	if got := r.link(t, store, "u1"); got != first {
+		t.Errorf("image is now %s", got)
+	}
+
+	// A delete that fails only leaves the old object behind.
+	store.PutErr, store.DeleteErr = nil, errors.New("bucket down")
+	if err := r.setImage(t, "u1", encoded(t, "png", 8, 8)); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.link(t, store, "u1"); got == first || len(store.Keys()) != 2 {
+		t.Errorf("image %s, objects %v", got, store.Keys())
 	}
 }
 

@@ -67,13 +67,44 @@ The `Deploy the service` step of `ci.yml` sets the whole configuration on every 
 | --- | --- |
 | Secrets | `DATABASE_URL`, `AUTH_SECRET` (also as `NEXTAUTH_SECRET`), `CRON_SECRET`, `METRICS_TOKEN`, `DISCORD_CLIENT_SECRET` (secret `discord-client-secret`), `DISCORD_BOT_TOKEN` (secret `discord-bot-token`), `EMAIL_SERVER_PASSWORD` |
 | Values | `AUTH_URL`, `NEXTAUTH_URL`, `BACKEND_ALLOWED_CALLER`, `BOOTCAMP_BUCKET`, `RESUME_BUCKET`, `DISCORD_CLIENT_ID`, `DISCORD_INVITE_URL`, `DISCORD_GUILD_ID`, `DISCORD_ROLE_IDS`, `EMAIL_SERVER_HOST`, `EMAIL_SERVER_PORT`, `EMAIL_SERVER_USER`, `EMAIL_FROM`, `UPSTASH_REDIS_FROM`, `DDOS_BURST_THRESHOLD`, `DDOS_MAX_REQUESTS_PER_MINUTE`, `DDOS_SUSPICIOUS_THRESHOLD`, `DDOS_BLOCK_DURATION_MS` |
-| Optional, not set | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `GITHUB_TOKEN`, `JUDGING_CPSAT_URL` (and `JUDGING_CPSAT_PYTHON`, `JUDGING_CPSAT_SCRIPT`), `CACHE_PREFIX` |
+| Optional, not set | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `GITHUB_TOKEN`, `JUDGING_CPSAT_URL` (and `JUDGING_CPSAT_PYTHON`, `JUDGING_CPSAT_SCRIPT`), `CACHE_PREFIX`, [`PHOTO_BUCKET`](#profile-photo-bucket) |
 | Defaults | `EMAIL_MAX_CONNECTIONS`, `EMAIL_MAX_MESSAGES`, `DB_POOL_*`. Cloud Run sets `PORT` and `K_SERVICE` |
 
 - Add an optional setting to the deploy step, not to the service.
 - Create a secret before referring to it: a reference to a missing secret fails the deploy.
 - `apphosting.yaml` holds the web app's list. A name both read (auth, Discord, SMTP) must match in both.
-- Payments were removed. If it is not done yet: deactivate the Stripe payment links and products, cancel open payment intents and disable the webhook endpoint. Delete the `STRIPE_*` secrets only once you no longer want to roll back to a revision that uses them.
+- Payments were removed. If it is not done yet: deactivate the Stripe payment links and products, cancel open payment intents and disable the webhook endpoint. Delete the `STRIPE_*` secrets only once you no longer want to roll back to a revision that uses them. After migration `00017_drop_unused_tables`, payment features no longer work on a rollback to a revision older than v4.7.1.
+
+### Profile photo bucket
+
+Until this is done, uploaded photos stay in the database. Do it only once the web app and this service both run code that has `/api/photo`.
+
+1. Create a private bucket and let the runtime account use it. Use a new one, not the resume or bootcamp bucket.
+
+   ```bash
+   gcloud storage buckets create gs://<bucket> --project dsgt-website --location us-east4 \
+     --uniform-bucket-level-access --public-access-prevention --soft-delete-duration=0
+   gcloud storage buckets add-iam-policy-binding gs://<bucket> \
+     --member serviceAccount:query-backend@dsgt-website.iam.gserviceaccount.com --role roles/storage.objectAdmin
+   ```
+
+2. Add `PHOTO_BUCKET=<bucket>` to `env_vars` in the `Deploy the service` step of `ci.yml`, and merge to `main`. New uploads now go to the bucket.
+3. Move the photos already in the database. The first run only counts them:
+
+   ```bash
+   IMAGE=$(gcloud run services describe query-backend --project dsgt-website --region us-east4 \
+     --format 'value(spec.template.spec.containers[0].image)')
+   gcloud run jobs deploy query-move-photos --project dsgt-website --region us-east4 --image "$IMAGE" \
+     --service-account query-backend@dsgt-website.iam.gserviceaccount.com \
+     --command /queryctl --args move-photos \
+     --set-secrets DATABASE_URL=DATABASE_URL:latest --set-env-vars PHOTO_BUCKET=<bucket> \
+     --max-retries 0 --task-timeout 15m
+   gcloud run jobs execute query-move-photos --project dsgt-website --region us-east4 --wait
+   ```
+
+   Read the count in the job's log. To move them, run both commands again with `--args move-photos,--apply`. It is safe to repeat, and a photo someone replaces meanwhile is kept. A photo over 2 MiB is skipped and stays in the database.
+
+Rolling either app back to before `/api/photo` breaks uploaded photos until it is rolled forward again.
 
 ### Roll back
 

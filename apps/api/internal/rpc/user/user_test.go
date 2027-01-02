@@ -18,7 +18,7 @@ func me(t *testing.T, caller string) (*queryv1.UserServiceMeResponse, error) {
 	t.Helper()
 	pool, _ := testdb.New(t)
 	srv := rpctest.Start(t, pool, func(opts ...connect.HandlerOption) (string, http.Handler) {
-		return queryv1connect.NewUserServiceHandler(user.New(pool), opts...)
+		return queryv1connect.NewUserServiceHandler(user.New(pool, nil), opts...)
 	})
 	exec := func(sql string) {
 		if _, err := pool.Exec(t.Context(), sql); err != nil {

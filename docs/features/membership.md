@@ -93,7 +93,7 @@ In these tables "signed in" is `ACCESS_SIGNED_IN` and "admin" is `ACCESS_ADMIN`:
 | `Me` | signed in | Name, image and profile fields. Cached 120s |
 | `GetPortalContext` | signed in | See above. Cached 300s |
 | `UpdateProfile` | signed in | At least one field. `image` and `website` must be valid URLs, and `javascript:`, `data:`, `vbscript:` and `file:` are refused. `gt_email` must end in `gatech.edu` (subdomains allowed), is lowercased and is unique across accounts (`already_exists`). `""` clears `website` and `gt_email` |
-| `UpdateProfileImage` | signed in | Base64 data URL (2MB cap), JPEG, PNG or WebP, at most 2000 x 2000 pixels. The file header is read, not trusted. Stored in `user.image` |
+| `UpdateProfileImage` | signed in | Base64 data URL (2MB cap), JPEG, PNG or WebP, at most 2000 x 2000 pixels. The file header is read, not trusted. [Stored](#profile-photos) in the photo bucket, or in `user.image` without one |
 
 Text limits: name 100, bio 500, website 500, location 200.
 
@@ -131,9 +131,24 @@ To put someone out, use "End membership" (`AdminRevoke`). A membership that is o
 
 Resume upload and the resume book are in [Resume book](../resume-book.md).
 
+## Profile photos
+
+With `PHOTO_BUCKET` set, `UpdateProfileImage` writes the photo to `photos/<owner>-<random>.<type>` in that bucket and stores `/api/photo/<name>` in `user.image`, so the queries that read the column carry a short link and not the picture. Without it, the data URL goes into the column. Older data URLs keep showing either way, as do Google and other provider URLs. [`queryctl move-photos`](../operations/deployment.md#profile-photo-bucket) moves the old ones.
+
+- `/api/photo/<name>` forwards to the Go route `/files/photo/<name>`, which reads the bucket and never the database.
+- Anyone who has a link can open it, signed in or not. The name holds 128 random bits and is only handed out where the photo was before, which includes the public project rosters (`HackathonContentService.Projects`).
+- Browsers cache a photo for a year. Shared caches do not keep it.
+- Every upload gets a new name. Replacing a photo writes the row first and then deletes the old object, so a failure leaves an unused object. A list cached from before the change can show a missing photo until it expires, a few minutes at most.
+- `<owner>` comes from the user id, and only that user's own photos are ever deleted.
+
+| What | Where |
+| --- | --- |
+| Storage, serving, the move | `apps/api/internal/photos` |
+| Web route | `apps/web/app/(portal)/api/photo/[name]/route.ts` |
+
 ## Historical tables
 
-`stripe_payment`, `payment_grant` and `user_account_link` still hold rows. No code reads or writes them. They are the record of money the club has taken, so do not drop them.
+Migration `00017_drop_unused_tables` drops the old payment tables: `stripe_payment`, `payment_grant` and `user_account_link`. The club decided on 2027-01-01 that it doesn't need a copy of the rows.
 
 ## Code and tests
 

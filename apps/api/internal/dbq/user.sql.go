@@ -10,6 +10,80 @@ import (
 	"time"
 )
 
+const photoInlineBatch = `-- name: PhotoInlineBatch :many
+SELECT id, image FROM "user"
+WHERE image LIKE 'data:image/%' AND id > $1
+ORDER BY id
+LIMIT $2
+`
+
+type PhotoInlineBatchParams struct {
+	After string
+	Batch int32
+}
+
+type PhotoInlineBatchRow struct {
+	ID    string
+	Image *string
+}
+
+func (q *Queries) PhotoInlineBatch(ctx context.Context, arg PhotoInlineBatchParams) ([]PhotoInlineBatchRow, error) {
+	rows, err := q.db.Query(ctx, photoInlineBatch, arg.After, arg.Batch)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PhotoInlineBatchRow
+	for rows.Next() {
+		var i PhotoInlineBatchRow
+		if err := rows.Scan(&i.ID, &i.Image); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const photoInlineTotals = `-- name: PhotoInlineTotals :one
+SELECT count(*) AS photos, COALESCE(sum(octet_length(image)), 0)::bigint AS bytes
+FROM "user" WHERE image LIKE 'data:image/%'
+`
+
+type PhotoInlineTotalsRow struct {
+	Photos int64
+	Bytes  int64
+}
+
+// The photos still held in the row as data URIs, for `queryctl move-photos`.
+func (q *Queries) PhotoInlineTotals(ctx context.Context) (PhotoInlineTotalsRow, error) {
+	row := q.db.QueryRow(ctx, photoInlineTotals)
+	var i PhotoInlineTotalsRow
+	err := row.Scan(&i.Photos, &i.Bytes)
+	return i, err
+}
+
+const photoMove = `-- name: PhotoMove :execrows
+UPDATE "user" SET image = $1 WHERE id = $2 AND image = $3
+`
+
+type PhotoMoveParams struct {
+	Link   *string
+	ID     string
+	Inline *string
+}
+
+// Only while the row still holds what was uploaded, so a newer photo stays.
+func (q *Queries) PhotoMove(ctx context.Context, arg PhotoMoveParams) (int64, error) {
+	result, err := q.db.Exec(ctx, photoMove, arg.Link, arg.ID, arg.Inline)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const portalContextRows = `-- name: PortalContextRows :one
 SELECT
   a.id AS admin_id, a.role AS admin_role, a.permissions AS admin_permissions, a.expires_at AS admin_expires_at,
@@ -64,35 +138,26 @@ func (q *Queries) PortalContextRows(ctx context.Context, userID string) (PortalC
 	return i, err
 }
 
-const updateUserImage = `-- name: UpdateUserImage :exec
-UPDATE "user" SET image = $2 WHERE id = $1
-`
-
-type UpdateUserImageParams struct {
-	ID    string
-	Image *string
-}
-
-func (q *Queries) UpdateUserImage(ctx context.Context, arg UpdateUserImageParams) error {
-	_, err := q.db.Exec(ctx, updateUserImage, arg.ID, arg.Image)
-	return err
-}
-
-const updateUserNameImage = `-- name: UpdateUserNameImage :exec
-UPDATE "user" SET name = COALESCE($2, name), image = COALESCE($3, image)
-WHERE id = $1
+const updateUserNameImage = `-- name: UpdateUserNameImage :one
+UPDATE "user" u SET name = COALESCE($1, u.name), image = COALESCE($2, u.image)
+FROM (SELECT o.id, o.image FROM "user" o WHERE o.id = $3 FOR UPDATE) was
+WHERE u.id = was.id
+RETURNING was.image
 `
 
 type UpdateUserNameImageParams struct {
-	ID    string
 	Name  *string
 	Image *string
+	ID    string
 }
 
-// A field left NULL is left as it was.
-func (q *Queries) UpdateUserNameImage(ctx context.Context, arg UpdateUserNameImageParams) error {
-	_, err := q.db.Exec(ctx, updateUserNameImage, arg.ID, arg.Name, arg.Image)
-	return err
+// A field left NULL is left as it was. Returns the image from before the write,
+// read under the row lock, so two writes at once each see what they replaced.
+func (q *Queries) UpdateUserNameImage(ctx context.Context, arg UpdateUserNameImageParams) (*string, error) {
+	row := q.db.QueryRow(ctx, updateUserNameImage, arg.Name, arg.Image, arg.ID)
+	var image *string
+	err := row.Scan(&image)
+	return image, err
 }
 
 const upsertProfile = `-- name: UpsertProfile :exec

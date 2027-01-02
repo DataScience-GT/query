@@ -16,16 +16,20 @@ import (
 
 	"github.com/DataScience-GT/query/apps/api/internal/dbq"
 	queryv1 "github.com/DataScience-GT/query/apps/api/internal/gen/query/v1"
+	"github.com/DataScience-GT/query/apps/api/internal/photos"
 )
 
 // Service is query.v1.AuthService.
 type Service struct {
-	pool *pgxpool.Pool
-	now  func() time.Time
+	pool   *pgxpool.Pool
+	photos photos.Store // nil when there is no photo bucket
+	now    func() time.Time
 }
 
 // New reads and writes through pool.
-func New(pool *pgxpool.Pool) *Service { return &Service{pool: pool, now: time.Now} }
+func New(pool *pgxpool.Pool, store photos.Store) *Service {
+	return &Service{pool: pool, photos: store, now: time.Now}
+}
 
 func userMsg(u dbq.User) *queryv1.AuthUser {
 	out := &queryv1.AuthUser{Id: u.ID, Name: u.Name, Email: u.Email, Image: u.Image}
@@ -102,11 +106,24 @@ func (s *Service) CreateUser(ctx context.Context, req *connect.Request[queryv1.A
 // UpdateUser changes the fields that are sent.
 func (s *Service) UpdateUser(ctx context.Context, req *connect.Request[queryv1.AuthServiceUpdateUserRequest]) (*connect.Response[queryv1.AuthServiceUpdateUserResponse], error) {
 	m := req.Msg
-	user, err := userOf(dbq.New(s.pool).AuthUpdateUser(ctx, dbq.AuthUpdateUserParams{
+	q := dbq.New(s.pool)
+	// A new image may replace an uploaded photo, whose object then goes too.
+	var before *string
+	if m.Image != nil && s.photos != nil {
+		u, err := q.AuthUserByID(ctx, m.Id)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
+		before = u.Image
+	}
+	user, err := userOf(q.AuthUpdateUser(ctx, dbq.AuthUpdateUserParams{
 		ID: m.Id, Name: m.Name, Email: m.Email, EmailVerified: tsPtr(m.EmailVerified), Image: m.Image,
 	}))
 	if err != nil {
 		return nil, err
+	}
+	if m.Image != nil {
+		photos.Release(ctx, s.photos, m.Id, before, *m.Image)
 	}
 	return connect.NewResponse(&queryv1.AuthServiceUpdateUserResponse{User: user}), nil
 }
